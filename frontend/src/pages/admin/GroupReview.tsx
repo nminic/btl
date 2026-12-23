@@ -36,7 +36,7 @@ import {
 import { SECOND_PRESS_WITHIN } from './lettersHand'
 import { dropTheStaleList, dropWhatADecisionMoves, KEY } from './runDecision'
 import { ProofPicture } from './RunPanels'
-import type { Answered } from './verificationWrites'
+import { photoPath, type Answered } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
 import '../../styles/outsideLink.css'
 import './GroupReview.css'
@@ -146,6 +146,17 @@ function useTheHalfSecondOfAGroup() {
   }
 }
 
+/** Whether the picture at this address loads now, asked of a picture of its own, since the step that asks draws none. */
+function pictureLoads(address: string): Promise<boolean> {
+  return new Promise((done) => {
+    const picture = new Image()
+
+    picture.onload = () => done(true)
+    picture.onerror = () => done(false)
+    picture.src = address
+  })
+}
+
 export function GroupReviewWindow<T extends Reviewed>({
   scope,
   arrived,
@@ -189,13 +200,9 @@ export function GroupReviewWindow<T extends Reviewed>({
     t('groupReview.itemName', { kind: t(`groupReview.kindOne.${task.kind}`), who: task.item.who, subject: screen.subjectOf(task) })
 
   const reportTheProof = useCallback((id: string, photoId: number, outcome: PictureOutcome) => {
-    setProofs((were) => {
-      const next = new Map(were).set(pictureKey(id, photoId), outcome)
-
-      proofsNow.current = next
-
-      return next
-    })
+    /* The ref first and at once, since the sending asks it in the same turn it reports to it. */
+    proofsNow.current = new Map(proofsNow.current).set(pictureKey(id, photoId), outcome)
+    setProofs(proofsNow.current)
   }, [])
 
   /* THE GROUPS, kind by kind, by the measured height of each item and the room the window gives (the plan, §2). An item
@@ -209,7 +216,7 @@ export function GroupReviewWindow<T extends Reviewed>({
   const theHalfSecond = useTheHalfSecondOfAGroup()
   const ready = fit.filter((task) => marks.get(task.item.id) === 'prepared')
   const skipped = fit.filter((task) => marks.get(task.item.id) === 'skipped')
-  const unprepared = fit.filter((task) => marks.get(task.item.id) === undefined)
+  const unprepared = fit.filter((task) => !['prepared', 'skipped'].includes(marks.get(task.item.id) ?? ''))
 
   /* THE MEASURING (the plan, §2: „izmereno posle učitavanja slova, prevoda i slika”): the room the window gives a group,
      and the height of every item at the window's width, read off the page after each drawing and again whenever a size
@@ -277,6 +284,20 @@ export function GroupReviewWindow<T extends Reviewed>({
     }
   }, [step.at, groupStart])
 
+  /* THE FOCUS STAYS IN THE WINDOW (review of PR 963, S1; WCAG 2.2 AA, 2.4.3). The button that was pressed leaves with
+     its step („Pregledane” over the last group, „Odobri sve pregledane”, „Nazad” onto the first group, „Pokušaj ponovo”
+     with nothing left, Escape or a choice that takes the window to the question of closing and back), the focus fell on the
+     body, and there Escape and Tab reach nothing of the sheet. It goes where the sheet puts it when it opens, on the title:
+     this window is the one sheet open while its steps move. Asked after every drawing of the window and not after a list of
+     the things that redraw it, which the question of closing was missing from (review of PR 979, S2). */
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) {
+      for (const title of document.querySelectorAll<HTMLElement>('[role="dialog"] [data-prompt-first]')) {
+        title.focus({ preventScroll: true })
+      }
+    }
+  })
+
   /** „Pregledane (N), dalje”: the group made ready, and the next group, or the confirmation after the last. */
   function onward() {
     if (theHalfSecond.quick()) {
@@ -303,7 +324,7 @@ export function GroupReviewWindow<T extends Reviewed>({
     const next = new Map(marks)
 
     if (next.get(id) === 'skipped') {
-      next.delete(id)
+      next.set(id, 'restored')
     } else {
       next.set(id, 'skipped')
     }
@@ -327,6 +348,22 @@ export function GroupReviewWindow<T extends Reviewed>({
     setSendingAt(0)
 
     try {
+      /* „Pokušaj ponovo” asks a picture that failed once more (owner, 22.12.2026, (b): „ponovni pokušaj je preskače dok
+         slika i dalje ne radi”). No step after the groups draws it, so what was reported stood for ever and the retry
+         could never succeed (review of PR 967, N2). The first sending asks nothing: there such an item is not sent. */
+      for (const task of items) {
+        const { id, photoId } = task.item
+
+        if (
+          outcomes.has(id) &&
+          photoId !== null &&
+          cardPictureOf(task.item, proofsNow.current) === 'failed' &&
+          (await pictureLoads(photoPath(id, photoId)))
+        ) {
+          reportTheProof(id, photoId, 'loaded')
+        }
+      }
+
       const sent = await sendAll(items, {
         approval: screen.approval,
         failed: (task) => cardPictureOf(task.item, proofsNow.current) === 'failed',
@@ -409,7 +446,13 @@ export function GroupReviewWindow<T extends Reviewed>({
           key: task.item.id,
           line: t('groupReview.barredLine', {
             name: nameOf(task),
-            why: pictureWhy[cardPictureOf(task.item, proofs) === 'failed' ? 'failed' : 'late'],
+            /* An item brought back and passed by, with no press over it since, waited for no picture (963, round 4, N3). */
+            why:
+              cardPictureOf(task.item, proofs) === 'failed'
+                ? pictureWhy.failed
+                : marks.get(task.item.id) === 'restored'
+                  ? t('groupReview.barredWhy.returned')
+                  : pictureWhy.late,
           }),
         }))),
   ]
@@ -425,7 +468,8 @@ export function GroupReviewWindow<T extends Reviewed>({
               kinds: kindsSaid,
             })}
       </p>
-      <p className="group-review__counts">
+      {/* Not a paragraph: a list stands in it (review of PR 967, N6). */}
+      <div className="group-review__counts">
         {cannot.length > 0 && (
           <details className="group-review__cannot">
             <summary>{t('groupReview.cannot', { count: cannot.length })}</summary>
@@ -437,7 +481,7 @@ export function GroupReviewWindow<T extends Reviewed>({
           </details>
         )}
         <span>{t('groupReview.ready', { count: ready.length })}</span>
-      </p>
+      </div>
       {/* THE ONE LINE OF A TELEPHONE in place of the list (the sheet decides which of the two stands). Among the groups it is
           not read aloud, since the status below says the group already; on the other steps nothing else says where one is. */}
       <p className="group-review__where" aria-hidden={step.at === 'groups' ? true : undefined}>
@@ -703,7 +747,7 @@ function GroupItem({
     <div role="group" aria-label={name} className={skipped ? 'group-review__card group-review__card--skipped' : 'group-review__card'}>
       <div className="group-review__card-head">
         <p className="group-review__who">{who}</p>
-        {mark !== undefined && (
+        {(mark === 'skipped' || mark === 'prepared') && (
           <span className="group-review__mark">{t(skipped ? 'groupReview.skippedNote' : 'groupReview.preparedNote')}</span>
         )}
         <button

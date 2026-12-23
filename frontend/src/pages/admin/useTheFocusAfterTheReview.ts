@@ -7,7 +7,10 @@ import { useEffect, useState } from 'react'
  * has left (everything fit was approved, so nothing of the list may go into a group) the focus is on the body, and the title of
  * the work list is the pressed one of the views, which says „Zahteva akciju”.
  *
- * <p>One home for every screen that opens the review („Događaji” and „Timovi”).
+ * <p><b>Where the views are not drawn either</b>, the focus goes to `main`, as the portal does wherever what the reader
+ * stood on is replaced by another screen (`components/Resource.tsx`, `app/useNewScreen.ts`).
+ *
+ * <p>One home for every screen that opens the review („Događaji”, „Timovi” and „Takmičari”).
  *
  * @param buttonGone whether „Odobri sve” is not drawn now
  * @param views      what the group of the screen's views is called
@@ -28,11 +31,17 @@ export function useTheFocusAfterTheReview(buttonGone: boolean, views: string): (
       return
     }
 
-    for (const group of document.querySelectorAll('[role="group"]')) {
-      if (group.getAttribute('aria-label') === views) {
-        group.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
-      }
+    const group = [...document.querySelectorAll('[role="group"]')].find((one) => one.getAttribute('aria-label') === views)
+    const pressed = group?.querySelector<HTMLElement>('[aria-pressed="true"]')
+
+    if (pressed != null) {
+      pressed.focus()
+
+      return
     }
+
+    /* No views to go to: the list could not be read after the sending, and its failure stands in place of it. */
+    document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true })
   }, [justClosed, buttonGone, views])
 
   return () => setJustClosed(true)

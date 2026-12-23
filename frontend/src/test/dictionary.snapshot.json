@@ -3002,8 +3002,8 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
     "clash": {
-      "member": "Isti član je poslao i: {others}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena.",
-      "name": "Isti naziv traži i: {others}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena.",
+      "member": "Isti član je poslao i: {others}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća.",
+      "name": "Isti naziv traži i: {others}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća.",
       "thisFirst": "Prva po redu je ova stavka.",
       "first": "Prva po redu: {name}."
     },
@@ -3064,11 +3064,12 @@
       "newRace": "trke nema u kalendaru, pa ide kroz \"Upiši trku\".",
       "authorLost": "autor više nema odobren rezultat na ovom događaju.",
       "authorUnknown": "rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.",
-      "countedUnknown": "uračunati rezultat nije učitan.",
+      "countedUnknown": "rezultat koji se članu sada računa ne može da se prikaže, pa ispravka nema sa čim da se uporedi.",
       "pictureFailed": "slika se ne može učitati, pa se ne može ni odobriti.",
       "pictureLate": "slika nije stigla do pritiska na \"Pregledane\".",
       "photoFailed": "fotografija se ne može učitati, pa se ne može ni odobriti.",
-      "photoLate": "fotografija nije stigla do pritiska na \"Pregledane\"."
+      "photoLate": "fotografija nije stigla do pritiska na \"Pregledane\".",
+      "returned": "preskočena pa vraćena, a još nije pregledana."
     }
   }
 }

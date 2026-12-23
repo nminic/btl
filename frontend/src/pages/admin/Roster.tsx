@@ -325,7 +325,7 @@ export function Roster() {
 
           return (
             <>
-              {profiles.status === 'error' && (
+              {profiles.status === 'error' && operational === 'action' && (
                 <Unreadable
                   said={t('rosterScreen.profilesNotRead')}
                   reading={profiles.reading}
