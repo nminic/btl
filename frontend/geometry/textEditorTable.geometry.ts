@@ -860,6 +860,8 @@ for (const at of SCREENS) {
  *  with a drawing, which no page does today. */
 const sectionOf = (slug: string, at: number, of: { slug: string; sections: { body: string }[] }[] = pages) =>
   of.find((page) => page.slug === slug)?.sections[at - 1]?.body ?? ''
+/** Of the blocks of a text, those with words in them, and not the empty line beside a table or a drawing. */
+const WRITTEN_IN = { hasText: /\S/ }
 const PRESSED: Record<string, string> = {
   'section 5 of the privacy policy': sectionOf('politika-privatnosti', 5),
   'section 1 of the privacy policy': sectionOf('politika-privatnosti', 1),
@@ -870,7 +872,8 @@ const PRESSED: Record<string, string> = {
 for (const [name, text] of Object.entries(PRESSED)) {
   test(`a mouse pressed beside the words selects and never moves the block beside them, ${name}`, async ({ open }) => {
     const { page, first, box } = await openEditor(open, { width: 1280, text: 100 }, text)
-    const words = box.locator(':scope > :is(p, h3, h4)')
+    const words = box.locator(':scope > :is(p, h3, h4)').filter(WRITTEN_IN)
+    const begins = box.locator(':scope > :is(.md-editor__table, .md-editor__drawing)').first()
 
     /* All of the text in sight, so every press is on it. */
     await page.setViewportSize({ width: 1280, height: 2400 })
@@ -923,6 +926,11 @@ for (const [name, text] of Object.entries(PRESSED)) {
         await page.waitForTimeout(60)
 
         expect(await kept(first), `${before}, ${from}`).toBe(text)
+
+        /* What was selected before the press is let go of: the block above the words it was drawn over is not in it. */
+        if (/^[[|]/.test(text) && from !== 'between two') {
+          await expect(begins, `${before}, ${from}: the block above is selected`).not.toHaveClass(/md-editor__chosen|ProseMirror-selectednode/)
+        }
 
         /* From the very middle between two blocks Chrome selects nothing by itself, in any words that are written in. */
         if (from !== 'between two') {
@@ -1036,7 +1044,7 @@ async function placesIn(box: Locator): Promise<Record<(typeof PLACES)[number], r
   const [edge, block, words] = [
     await box.boundingBox(),
     await box.locator(':scope > :is(.md-editor__table, .md-editor__drawing)').first().boundingBox(),
-    await box.locator(':scope > :is(p, h3):not(:has(> .ProseMirror-trailingBreak:only-child))').last().boundingBox(),
+    await box.locator(':scope > :is(p, h3)').filter(WRITTEN_IN).last().boundingBox(),
   ]
 
   if (edge === null || block === null || words === null) {
