@@ -168,6 +168,37 @@ class PageWritesAtOneInstantTest {
 		assertThat(statuses(together(HttpMethod.DELETE, "/versions/2", "", ""))).containsExactly(204, 404);
 	}
 
+	/**
+	 * A publication and a throwing away read the draft, wait for the page, and find another save on it. What was read is
+	 * not what stands any more: publishing it would put before readers a text its writer never saw, and throwing it away
+	 * would lose one that was just saved.
+	 */
+	@Test
+	void aDraftSavedWhileAWriteWaitedIsNeitherPublishedNorThrownAway() throws Exception {
+		for (HttpMethod method : List.of(HttpMethod.POST, HttpMethod.DELETE)) {
+			long revision = mapper.readTree(send(HttpMethod.PUT, "/draft", form("Pre")).getContentAsString()).path("revision").asLong();
+			boolean publishing = method == HttpMethod.POST;
+
+			try (ExecutorService threads = Executors.newFixedThreadPool(1); AHeldTransaction held = new AHeldTransaction(pool)) {
+				held.db().sql("select id from static_page where slug = ? for update").param(PAGE).query(Long.class).single();
+
+				Future<MockHttpServletResponse> waiting = threads.submit(() -> send(method,
+						publishing ? "/versions" : "/draft/" + revision, mapper.createObjectNode().put("revision", revision)));
+
+				held.untilBehind(1, List.of(waiting));
+				held.db().sql("update page_draft set revision = nextval('page_draft_revision_seq')").update();
+				held.commit();
+
+				assertThat(waiting.get().getStatus()).as("%s", method).isEqualTo(409);
+				assertThat(body(waiting.get())).contains("theDraftHasMovedOn");
+			}
+
+			assertThat(db.sql("select revision from page_draft").query(Long.class).single()).isGreaterThan(revision);
+		}
+
+		assertThat(db.sql("select count(*) from page_version where number > 1").query(Integer.class).single()).isZero();
+	}
+
 	private static String body(MockHttpServletResponse answer) {
 		try {
 			return answer.getContentAsString();
