@@ -108,8 +108,6 @@ class PageWriteApi {
 	/** The shape V129 holds the key of a section to. The screen makes one for a section it adds. */
 	private static final Pattern A_KEY = Pattern.compile("[a-z0-9-]{1,40}");
 
-	private static final Set<String> DRAWINGS = Set.of("ducats", "prices");
-
 	private final JdbcClient db;
 
 	private final PageVersions versions;
@@ -554,7 +552,8 @@ class PageWriteApi {
 		for (TypedSection section : typed.sections()) {
 			if (section == null || section.key() == null || !A_KEY.matcher(section.key()).matches()
 					|| !keys.add(section.key())
-					|| (section.gallery() != null && !DRAWINGS.contains(section.gallery()))) {
+					|| (section.gallery() != null && PageDraftChecks.DRAWINGS.values().stream()
+							.noneMatch(drawings -> drawings.contains(section.gallery())))) {
 				return THE_FORM_IS_NOT_COMPLETE;
 			}
 

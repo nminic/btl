@@ -68,7 +68,7 @@ public final class PageDraftChecks {
 	static final String MARKER = "[[gallery]]";
 
 	/** The drawings each page has to carry, each exactly once. A page that is not here carries none. */
-	static final Map<String, List<String>> DRAWINGS = Map.of(THE_RULEBOOK, List.of("prices", "ducats"));
+	public static final Map<String, List<String>> DRAWINGS = Map.of(THE_RULEBOOK, List.of("prices", "ducats"));
 
 	/** Words in square brackets with an address in round ones behind them, whatever the address is. Wider than what the
 	 *  page draws as a link, on purpose: a link that is written wrongly is drawn as its own source. Possessive, so a long
@@ -90,14 +90,14 @@ public final class PageDraftChecks {
 	 * was read out of the rulebook by the author of this class and not decided by the owner; each has to be an article of
 	 * the text the portal starts from ({@code PageDraftChecksTest}).
 	 */
-	static final List<String> COMPUTED = List.of("Trajanje sezone", "Zatvaranje sezone", "Posle zamrzavanja",
+	public static final List<String> COMPUTED = List.of("Trajanje sezone", "Zatvaranje sezone", "Posle zamrzavanja",
 			"Pravo rangiranja", "Cena i rokovi", "Šta se ne boduje", "Bodovanje", "Prikaz i zaokruživanje", "Vreme",
 			"Uspon i spust", "Granice bodovanja", "Pet kategorija", "Bez tolerancije", "Podela po polu", "Uzrasne kategorije",
 			"Prelazak u stariju kategoriju", "Početnička kategorija", "Rok", "Kako se računa generalni plasman",
 			"Izjednačenje", "Deljenog mesta nema", "Poredak timova", "Promene tima i trkačkog para", "Šta se osvaja");
 
 	/** The one article the rulebook lets change during its season: „U toku sezone se ne menja, osim člana 58”. */
-	static final String MAY_CHANGE_DURING_THE_SEASON = "Sponzorske nagrade";
+	public static final String MAY_CHANGE_DURING_THE_SEASON = "Sponzorske nagrade";
 
 	private PageDraftChecks() {
 	}

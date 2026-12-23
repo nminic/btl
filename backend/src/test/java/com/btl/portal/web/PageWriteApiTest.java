@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -305,6 +307,21 @@ class PageWriteApiTest {
 
 		assertThat(state.path("refusals")).isEmpty();
 		assertThat(state.path("warnings")).isEmpty();
+	}
+
+	/** A title this list has and the rulebook does not would warn about nothing, and nobody would see that it does not. */
+	@Test
+	void everyArticleThePortalComputesIsAnArticleOfTheRulebookInForce() throws Exception {
+		String all = String.join("\n", texts(mapper.readTree(whatAVisitorReads("sr")).get(3).path("sections"), "body"));
+
+		List<String> named = new ArrayList<>(PageDraftChecks.COMPUTED);
+		named.add(PageDraftChecks.MAY_CHANGE_DURING_THE_SEASON);
+
+		for (String title : named) {
+			assertThat(all).containsPattern("(?m)^### Član \\d+\\. " + Pattern.quote(title) + "$");
+		}
+
+		assertThat(PageDraftChecks.COMPUTED).isNotEmpty().doesNotHaveDuplicates();
 	}
 
 	@Test
