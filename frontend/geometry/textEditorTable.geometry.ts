@@ -299,6 +299,48 @@ for (const at of SCREENS) {
   })
 }
 
+test('what is selected past one cell never cuts a word or a row, whatever key comes after it', async ({ open }) => {
+  const LONG = 'Uvodni pasus koji je duži od svega što stoji ispod njega u tabeli.'
+  const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `${LONG}\n\n${TABLE}\n\nKraj`)
+  const words = () => page.evaluate(() => getSelection()?.toString() ?? '')
+  const cell = (name: string) => box.getByRole('cell', { name, exact: true })
+
+  /* From the paragraph above into the last row, and an arrow down: out of the table, and not a letter of it moved. */
+  await box.getByText('Uvodni').click()
+  await cell('drugi').click({ modifiers: ['Shift'] })
+  await expect.poll(words).toContain('prvi')
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(words).toBe('')
+  expect(await kept(first)).toBe(`${LONG}\n\n${TABLE}\n\nKraj`)
+
+  /* And an arrow up from the head, selected from the words under the table. */
+  await box.getByText('Kraj').click()
+  await box.getByRole('columnheader', { name: 'Ime' }).click({ modifiers: ['Shift'] })
+  await expect.poll(words).toContain('prvi')
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(words).toBe('')
+  expect(await kept(first)).toBe(`${LONG}\n\n${TABLE}\n\nKraj`)
+
+  /* A cell chosen as the block it is, which is what a press with Ctrl held does: its words go and it stays, by every
+     key that deletes, and Tab goes on from it. */
+  const without = TABLE.replace('| prvi |', '| |')
+
+  for (const press of ['Delete', 'Backspace', 'ControlOrMeta+X']) {
+    /* Elsewhere first: a second press with Ctrl on what is chosen already chooses the row around it. */
+    await box.getByText('Uvodni').click()
+    await cell('prvi').click({ modifiers: ['ControlOrMeta'] })
+    await expect(cell('prvi')).toHaveClass(/ProseMirror-selectednode/)
+    await page.keyboard.press(press)
+    await expect(first.locator('output'), press).toHaveText(`${LONG}\n\n${without}\n\nKraj`)
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('X')
+    await expect(first.locator('output'), press).toContainText('| | 10X |')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect(first.locator('output'), press).toContainText('| prvi | 10 |')
+  }
+})
+
 test('a table copied from a page is a table of words, and nothing of its HTML', async ({ open }) => {
   const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `Uvod\n\n${TABLE}`)
 
