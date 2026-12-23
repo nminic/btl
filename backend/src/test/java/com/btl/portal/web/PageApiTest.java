@@ -159,14 +159,44 @@ class PageApiTest {
 		return words;
 	}
 
+	/**
+	 * A second version of one page, saying what the first one says, that this case may write words beside.
+	 *
+	 * <p>Version 1 was written by V129 in a transaction that is over, and the words of a version are written with it or
+	 * not at all, so a fixture cannot add a language or move a section of it. This one is published today, so it is the
+	 * version in force and the one every answer below is read from.
+	 */
+	private void aVersionOfItsOwnFor(String slug) {
+		assertThat(db.sql("insert into page_version (page_id, number, title, published_at, published_by_name, valid_from)"
+						+ " select v.page_id, 2, v.title, now(), 'Probni Urednik', (now() at time zone 'Europe/Belgrade')::date"
+						+ " from page_version v join static_page p on p.id = v.page_id where p.slug = ? and v.number = 1")
+				.param(slug).update()).as("there is no page at %s", slug).isOne();
+
+		String both = " join page_version one on one.id = %s.version_id and one.number = 1"
+				+ " join static_page p on p.id = one.page_id and p.slug = ?"
+				+ " join page_version two on two.page_id = p.id and two.number = 2";
+
+		db.sql("insert into page_version_translation (version_id, language, title) select two.id, t.language, t.title"
+				+ " from page_version_translation t" + both.formatted("t")).param(slug).update();
+		db.sql("insert into page_version_section (version_id, position, key, heading, body, gallery)"
+				+ " select two.id, s.position, s.key, s.heading, s.body, s.gallery from page_version_section s"
+				+ both.formatted("s")).param(slug).update();
+		db.sql("insert into page_version_section_translation (section_id, language, heading, body)"
+				+ " select mine.id, t.language, t.heading, t.body from page_version_section_translation t"
+				+ " join page_version_section s on s.id = t.section_id" + both.formatted("s")
+				+ " join page_version_section mine on mine.version_id = two.id and mine.key = s.key").param(slug).update();
+	}
+
 	/** One page's title, written under {@link #A_LANGUAGE_THESE_FIXTURES_OWN} rather than
 	 *  under {@code "en"} - see that constant for why - and still called "english" because
 	 *  the VALUE it writes is what a translation would read, {@link #ENGLISH_TITLE}. */
 	private void englishTitleFor(String slug) {
-		assertThat(db.sql("insert into static_page_translation (page_id, language, title)"
-						+ " select id, '" + A_LANGUAGE_THESE_FIXTURES_OWN + "', '" + ENGLISH_TITLE
-						+ "' || slug from static_page"
-						+ " where slug = :slug")
+		aVersionOfItsOwnFor(slug);
+
+		assertThat(db.sql("insert into page_version_translation (version_id, language, title)"
+						+ " select v.id, '" + A_LANGUAGE_THESE_FIXTURES_OWN + "', '" + ENGLISH_TITLE
+						+ "' || p.slug from page_version v join static_page p on p.id = v.page_id"
+						+ " where p.slug = :slug and v.number = 2")
 				.param("slug", slug).update())
 				.as("there is no page at %s to write an English title for", slug)
 				.isOne();
@@ -182,16 +212,16 @@ class PageApiTest {
 	 * measures.
 	 */
 	private int englishBlocksFor(String slug, int blocks) {
-		return db.sql("insert into static_page_section_translation"
+		return db.sql("insert into page_version_section_translation"
 						+ " (section_id, language, heading, body)"
 						+ " select s.id, '" + A_LANGUAGE_THESE_FIXTURES_OWN + "', '" + ENGLISH_HEADING
 						+ "' || s.position,"
 						+ "   '" + ENGLISH_BODY + "' || s.position"
 						+ "   || case when s.gallery is null then ''"
 						+ "           else E'\\n\\n" + MARK + "\\n' end"
-						+ " from static_page_section s"
-						+ " join static_page p on p.id = s.page_id"
-						+ " where p.slug = :slug and s.position <= :blocks")
+						+ " from page_version_section s join page_version v on v.id = s.version_id"
+						+ " join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = :slug and s.position <= :blocks")
 				.param("slug", slug).param("blocks", blocks).update();
 	}
 
@@ -625,17 +655,12 @@ class PageApiTest {
 	 * SECTION ORDER IS THE {@code position} COLUMN, AND NOT THE ORDER ROWS WERE WRITTEN IN.
 	 *
 	 * <p>Task instruction, section 5: dropping the {@code order by} on
-	 * {@code static_page_section} must fail this case, and the case must move a section
+	 * {@code page_version_section} must fail this case, and the case must move a section
 	 * to the START and not the end, „jer PostgreSQL pri UPDATE pise novu verziju reda na
 	 * kraj tabele pa neuredjeno citanje ionako vraca taj red poslednji". Moved to the end,
 	 * a plain scan with no {@code order by} would already agree with {@code position} by
 	 * accident and this case would say nothing; moved to the front, the two can only
 	 * agree if {@code position} is actually read.
-	 *
-	 * <p>The rulebook's nineteen sections are shifted out of the way first, mirroring
-	 * {@code PricingApiTest}'s {@code sort_order + 10}: the moved row needs a free
-	 * position at the front, and {@code static_page_section_position_unique} is checked
-	 * exactly where it is written (deferrable, initially immediate).
 	 */
 	@Test
 	void sectionOrderIsThePositionColumnAndNotTheOrderRowsWereWrittenIn() throws Exception {
@@ -646,19 +671,18 @@ class PageApiTest {
 						+ " to the front would measure something else")
 				.last().isEqualTo("19. Izmene pravilnika i završne odredbe");
 
-		int shifted = db.sql("update static_page_section set position = position + 100"
-						+ " where page_id = (select id from static_page where slug = 'pravilnik')")
+		/* A VERSION WHOSE LAST SECTION IS WRITTEN LAST AND STANDS FIRST. The rows go in in the order the first
+		   version reads them in, so the order they were written in and the order they are to be read in are two
+		   different ones. */
+		db.sql("insert into page_version (page_id, number, title, published_at, published_by_name, valid_from)"
+				+ " select id, 2, title, now(), 'Probni Urednik', (now() at time zone 'Europe/Belgrade')::date"
+				+ " from static_page where slug = 'pravilnik'").update();
+		int written = db.sql("insert into page_version_section (version_id, position, key, heading, body)"
+						+ " select two.id, case s.position when 19 then 1 else s.position + 1 end, s.key, s.heading, s.body"
+						+ " from page_version_section s join page_version one on one.id = s.version_id and one.number = 1"
+						+ " join page_version two on two.page_id = one.page_id and two.number = 2 order by s.position")
 				.update();
-		assertThat(shifted)
-				.as("the shift that frees a place at the front did not touch every section of the"
-						+ " rulebook")
-				.isEqualTo(19);
-
-		int moved = db.sql("update static_page_section set position = 1"
-						+ " where page_id = (select id from static_page where slug = 'pravilnik')"
-						+ "   and heading = '19. Izmene pravilnika i završne odredbe'")
-				.update();
-		assertThat(moved).as("the section this case moves was not found by its heading").isOne();
+		assertThat(written).as("the second version does not hold every section of the first").isEqualTo(19);
 
 		List<String> after = headingsOf("pravilnik");
 
@@ -727,9 +751,11 @@ class PageApiTest {
 				+ " ('temp-prva-po-azbuci-druga-po-poziciji', 'Prva po azbuci'),"
 				+ " ('temp-zadnja-po-azbuci-prva-po-poziciji', 'Zadnja po azbuci')")
 				.update();
-		db.sql("insert into static_page_section (page_id, position, heading, body) values"
-				+ " ((select id from static_page where slug = 'temp-zadnja-po-azbuci-prva-po-poziciji'),"
-				+ "  1, 'Only section', 'Text')")
+		db.sql("insert into page_version (page_id, number, title, published_at)"
+				+ " select id, 1, title, now() from static_page where slug like 'temp-%'").update();
+		db.sql("insert into page_version_section (version_id, position, key, heading, body)"
+				+ " select v.id, 1, 's1', 'Only section', 'Text' from page_version v join static_page p on p.id = v.page_id"
+				+ " where p.slug = 'temp-zadnja-po-azbuci-prva-po-poziciji'")
 				.update();
 		/* WRITTEN IN THE ORDER THAT DISAGREES WITH THE POSITIONS. The row carrying
 		   position 2 goes in FIRST, so it takes the lower `id` of the two. A query
@@ -1008,14 +1034,14 @@ class PageApiTest {
 		   completes the page is one named row and not a repeat of the insert above. Written
 		   under A_LANGUAGE_THESE_FIXTURES_OWN directly, like englishBlocksFor itself, rather
 		   than through real "en" - see that constant for why. */
-		assertThat(db.sql("insert into static_page_section_translation"
+		assertThat(db.sql("insert into page_version_section_translation"
 						+ " (section_id, language, heading, body)"
 						+ " select s.id, '" + A_LANGUAGE_THESE_FIXTURES_OWN + "', '" + ENGLISH_HEADING
 						+ "' || s.position,"
 						+ "   '" + ENGLISH_BODY + "' || s.position"
-						+ " from static_page_section s"
-						+ " join static_page p on p.id = s.page_id"
-						+ " where p.slug = 'uslovi-koriscenja' and s.position = 11")
+						+ " from page_version_section s join page_version v on v.id = s.version_id"
+						+ " join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = 'uslovi-koriscenja' and s.position = 11")
 				.update())
 				.as("the eleventh block of the terms of use was not found by its position")
 				.isOne();
@@ -1109,23 +1135,23 @@ class PageApiTest {
 		assertThat(englishBlocksFor("uslovi-koriscenja", 11)).isEqualTo(11);
 
 		/* A SECOND LANGUAGE, WHOLE, with words of its own. */
-		assertThat(db.sql("insert into static_page_translation (page_id, language, title)"
-						+ " select id, 'de', 'Deutscher Titel' from static_page"
-						+ " where slug = 'uslovi-koriscenja'")
+		assertThat(db.sql("insert into page_version_translation (version_id, language, title)"
+						+ " select v.id, 'de', 'Deutscher Titel' from page_version v join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = 'uslovi-koriscenja'")
 				.update()).isOne();
-		assertThat(db.sql("insert into static_page_section_translation"
+		assertThat(db.sql("insert into page_version_section_translation"
 						+ " (section_id, language, heading, body)"
 						+ " select s.id, 'de', 'Deutsche Ueberschrift ' || s.position,"
 						+ "   'Deutscher Text ' || s.position"
-						+ " from static_page_section s"
-						+ " join static_page p on p.id = s.page_id"
-						+ " where p.slug = 'uslovi-koriscenja'")
+						+ " from page_version_section s join page_version v on v.id = s.version_id"
+						+ " join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = 'uslovi-koriscenja'")
 				.update()).isEqualTo(11);
 
 		/* A THIRD LANGUAGE THAT IS A TITLE AND NOTHING ELSE. */
-		assertThat(db.sql("insert into static_page_translation (page_id, language, title)"
-						+ " select id, 'fr', 'Titre francais' from static_page"
-						+ " where slug = 'uslovi-koriscenja'")
+		assertThat(db.sql("insert into page_version_translation (version_id, language, title)"
+						+ " select v.id, 'fr', 'Titre francais' from page_version v join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = 'uslovi-koriscenja'")
 				.update()).isOne();
 
 		JsonNode english = answerIn(A_LANGUAGE_THESE_FIXTURES_OWN);
@@ -1214,9 +1240,9 @@ class PageApiTest {
 				.isEqualTo(19);
 
 		List<String> drawings = db
-				.sql("select s.gallery from static_page_section s"
-						+ " join static_page p on p.id = s.page_id"
-						+ " where p.slug = 'pravilnik' and s.gallery is not null"
+				.sql("select s.gallery from page_version_section s join page_version v on v.id = s.version_id"
+						+ " join static_page p on p.id = v.page_id"
+						+ " where v.number = 2 and p.slug = 'pravilnik' and s.gallery is not null"
 						+ " order by s.position")
 				.query(String.class).list();
 

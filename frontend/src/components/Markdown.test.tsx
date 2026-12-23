@@ -460,12 +460,13 @@ describe('Markdown, a link whose address reads as one host and opens another', (
     }
   })
 
-  it('is the link it has always been in a written page, which asks for no addresses', () => {
+  it('is the words it was typed as in a written page too, which asks for no bare addresses', () => {
     const text = `[x](${address(MISLEADING[0]?.typed ?? '')})`
+    const { container } = render(<Markdown text={`${text}\n\n| ${text} | [prava](https://primer.rs) |\n|---|---|`} />)
 
-    render(<Markdown text={text} outward />)
-
-    expect(screen.getByRole('link', { name: 'x' })).toHaveAttribute('href', 'https://www.runtrace.net@zlo.example')
+    expect(screen.getAllByRole('link').map((one) => one.textContent)).toEqual(['prava'])
+    expect(container.querySelector('p')?.textContent).toBe(text)
+    expect(screen.getByRole('columnheader', { name: text })).toBeVisible()
   })
 
   it('is a link again once the address under it is an address that opens what it says', () => {
