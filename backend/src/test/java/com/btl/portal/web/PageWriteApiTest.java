@@ -891,6 +891,59 @@ class PageWriteApiTest {
 		assertThat(texts(state.path("changes").get(0).path("languages"))).containsExactly("sr");
 	}
 
+	/**
+	 * The screen shows what the answer says and not what it sent: with another Serbian over the same English the section
+	 * stays for review, the save goes through, and nobody is told that it was read (review of PR 985, V1).
+	 */
+	@ParameterizedTest
+	@CsvSource({"true, false, false", "false, true, true", "true, true, true", "false, false, true"})
+	void theAnswerSaysWhetherTheEnglishIsReviewedWhateverWasSent(boolean anotherSerbian, boolean anotherEnglish, boolean stands) throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		write(form, 1, "sr", "Samo srpski");
+		ObjectNode sent = form(saved(TERMS, form, AN_EDITOR));
+		assertThat(sent.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
+
+		if (anotherSerbian) {
+			write(sent, 1, "sr", "Opet samo srpski");
+		}
+
+		if (anotherEnglish) {
+			write(sent, 1, "en", "The English as well");
+		}
+
+		((ObjectNode) sent.path("sections").get(1)).put("englishReviewed", true);
+		JsonNode answered = saved(TERMS, sent, AN_EDITOR);
+
+		assertThat(answered.path("sections").get(1).path("sr")).isEqualTo(sent.path("sections").get(1).path("sr"));
+		assertThat(answered.path("sections").get(1).path("englishReviewed").asBoolean()).isEqualTo(stands);
+		assertThat(texts(answered.path("warnings"), "section")).isEqualTo(stands ? List.of() : List.of("s2"));
+		assertThat(draftOf(TERMS).path("sections")).isEqualTo(answered.path("sections"));
+	}
+
+	/** One paragraph put right in English, while the Serbian of another has changed and nobody looked at that one. */
+	@Test
+	void oneLineOfTheEnglishPutRightDoesNotSpeakForAnother() throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		write(form, 1, "sr", "Prvi pasus.\n\nDrugi pasus.");
+		write(form, 1, "en", "The first.\n\nThe second.");
+		JsonNode anew = saved(TERMS, form, AN_EDITOR);
+		assertThat(anew.path("sections").get(1).path("englishReviewed").asBoolean())
+				.as("others in the place of those that stood, under the mark that stood").isFalse();
+		ObjectNode behind = form(anew);
+		((ObjectNode) behind.path("sections").get(1)).put("englishReviewed", true);
+		behind = form(saved(TERMS, behind, AN_EDITOR));
+		write(behind, 1, "sr", "Prvi pasus, drugačiji.\n\nDrugi pasus.");
+		ObjectNode corrected = form(saved(TERMS, behind, AN_EDITOR));
+
+		write(corrected, 1, "en", "The first.\n\nThe second one.");
+		JsonNode answered = saved(TERMS, corrected, AN_EDITOR);
+		assertThat(answered.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
+
+		ObjectNode both = form(answered);
+		write(both, 1, "en", "The first, another.\n\nThe second one.");
+		assertThat(saved(TERMS, both, AN_EDITOR).path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
+	}
+
 	/** What is published knows more about its own words than the save before this one does. */
 	@Test
 	void aSectionPutBackAsItIsPublishedIsReviewedAsItIsPublished() throws Exception {

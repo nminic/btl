@@ -1,6 +1,7 @@
 package com.btl.portal.domain.page;
 
 import com.btl.portal.domain.page.PageText.Section;
+import com.btl.portal.domain.page.PageText.Words;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -57,14 +58,26 @@ public record EnglishBeside(Lines heading, Lines body) {
 	 * @param serbian    which line of the Serbian it stands beside, or null where it stands beside none
 	 * @param writtenFor the Serbian it says in English, as it stood then; null where nobody knows, or where it stands
 	 *                   beside none and never did
-	 * @param guessed    laid there by its place alone while another Serbian line had none either: good enough to stand
-	 *                   where the writer put it, and not to be brought back once it is gone
+	 * @param laid       how it came to stand there; it is not known better until somebody says that the whole was read
 	 * @param by         {@link #BY_THE_VERSION}, {@link PageText#BY_A_PERSON} or {@link PageText#BY_A_MACHINE}
 	 */
-	public record Line(int english, Integer serbian, String writtenFor, boolean guessed, String by) {
+	public record Line(int english, Integer serbian, String writtenFor, Laid laid, String by) {
 	}
 
-	public record Pair(String serbian, String english, String by) {
+	/** Good enough, each of them, to stand where the writer put it. */
+	public enum Laid {
+		/** It could be of no other. */
+		SURELY,
+		/** Another Serbian line went, or moved, in the same save: found again when its line comes back, and not a reason to
+		 *  hold the section read. */
+		LIKELY,
+		/** By its place alone, while another Serbian line had none either, or put right as its own went: once it is gone
+		 *  it is not brought back. */
+		BY_ITS_PLACE
+	}
+
+	/** @param laid how the English came to stand beside the Serbian, which is known no better when it comes back */
+	public record Pair(String serbian, String english, String by, Laid laid) {
 	}
 
 	/** Over this many pairs of lines nothing is compared, and they are taken in their order. The longest section of the
@@ -115,6 +128,22 @@ public record EnglishBeside(Lines heading, Lines body) {
 		return Stream.of(heading, body).flatMap(text -> text.lines().stream()).anyMatch(line -> PageText.BY_A_MACHINE.equals(line.by()));
 	}
 
+	/**
+	 * Whether every line of the Serbian has an English that was written for it as it stands, in the same order, and nothing
+	 * is left of a line that went. What was laid somewhere by its place alone is not known to be that.
+	 */
+	boolean saysWhatTheSerbianSays(Words serbian) {
+		return saysWhatTheSerbianSays(heading, headingOf(serbian.heading())) && saysWhatTheSerbianSays(body, linesOf(serbian.body()));
+	}
+
+	private static boolean saysWhatTheSerbianSays(Lines known, List<String> serbian) {
+		List<Integer> said = known.lines().stream().map(Line::serbian).filter(Objects::nonNull).toList();
+
+		return said.equals(IntStream.range(0, serbian.size()).filter(at -> !serbian.get(at).isBlank()).boxed().toList())
+				&& known.lines().stream().allMatch(line -> line.laid() == Laid.SURELY && (line.serbian() == null ? line.writtenFor() == null
+						: line.writtenFor() != null && keyOf(line.writtenFor()).equals(keyOf(serbian.get(line.serbian())))));
+	}
+
 	static List<String> linesOf(String body) {
 		return List.of(body.split("\n", -1));
 	}
@@ -140,7 +169,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 		for (Line line : known.lines()) {
 			if (line.writtenFor() != null) {
 				pairs.computeIfAbsent(keyOf(line.writtenFor()), any -> new ArrayDeque<>())
-						.add(new Pair(line.writtenFor(), english.get(line.english()).strip(), line.by()));
+						.add(new Pair(line.writtenFor(), english.get(line.english()).strip(), line.by(), line.laid()));
 			}
 		}
 
@@ -159,7 +188,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 		for (int at = 0; at < english.size(); at++) {
 			if (!english.get(at).isBlank()) {
 				lines.add(new Line(at, fresh[at] < 0 ? null : fresh[at],
-						fresh[at] < 0 || !known ? null : serbian.get(fresh[at]).strip(), false, BY_THE_VERSION));
+						fresh[at] < 0 || !known ? null : serbian.get(fresh[at]).strip(), Laid.SURELY, BY_THE_VERSION));
 			}
 		}
 
@@ -179,7 +208,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 		Lines from(Lines before, BiFunction<List<String>, String, Optional<List<Line>>> proposed) {
 			Optional<List<Line>> taken = englishWas.equals(english) ? Optional.empty() : proposed.apply(english, by);
 
-			if (taken.isEmpty() || (PageText.BY_A_PERSON.equals(by) && mayBeOfAnother(taken.get()))) {
+			if (taken.isEmpty() || (PageText.BY_A_PERSON.equals(by) && mayBeOfAnother(before, taken.get()))) {
 				return from(before);
 			}
 
@@ -191,8 +220,10 @@ public record EnglishBeside(Lines heading, Lines body) {
 		}
 
 		/** Whether a person put this into a gap or beside a line he added next to it, or put there, in the same save: what is new
-		 *  in both languages was written together. Of a proposal the gaps are known, and what is beside them says nothing. */
-		private boolean mayBeOfAnother(List<Line> taken) {
+		 *  in both languages was written together. Or whether it is what is known to have been written for a line that went.
+		 *  Of a proposal the gaps are known, and what is beside them says nothing. */
+		private boolean mayBeOfAnother(Lines before, List<Line> taken) {
+			Set<String> ofAnother = ofThoseThatWent(whoWrote(before.aside())).keySet();
 			int[] where = whereEachIs(serbianWas, serbian, Set.of(), Set.of());
 			Set<Integer> stood = Arrays.stream(where).boxed().collect(Collectors.toSet());
 			TreeSet<Integer> written = IntStream.range(0, serbian.size()).filter(at -> !serbian.get(at).isBlank()).boxed()
@@ -200,7 +231,9 @@ public record EnglishBeside(Lines heading, Lines body) {
 			Set<String> stoodInEnglish = new HashSet<>(englishWas);
 
 			return taken.stream().filter(line -> !stoodInEnglish.contains(english.get(line.english()))).map(Line::serbian).filter(Objects::nonNull)
-					.anyMatch(line -> isNewBeside(written, stood, serbianWas.get(line), where[line]));
+					.anyMatch(line -> isNewBeside(written, stood, serbianWas.get(line), where[line]))
+					|| taken.stream().anyMatch(line -> line.writtenFor() != null && !stoodInEnglish.contains(english.get(line.english()))
+							&& ofAnother.contains(keyOf(english.get(line.english()))));
 		}
 
 		private boolean isNewBeside(TreeSet<Integer> written, Set<Integer> stood, String was, int is) {
@@ -210,7 +243,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 		private Lines from(Lines before) {
 			int[] serbianNow = whereEachIs(serbianWas, serbian, Set.of(), Set.of());
-			Map<String, Map<String, String>> known = whoWrote(before.aside());
+			Map<String, Map<String, Pair>> known = whoWrote(before.aside());
 			Set<String> back = serbian.stream().map(one -> known.getOrDefault(keyOf(one), Map.of()).keySet()).flatMap(Set::stream)
 					.map(EnglishBeside::keyOf).collect(Collectors.toSet());
 			int[] englishNow = whereEachIs(englishWas, english, back, givingWay(before, serbianNow, back, known));
@@ -233,7 +266,8 @@ public record EnglishBeside(Lines heading, Lines body) {
 				}
 
 				line[at] = one;
-				int beside = one.serbian() != null ? serbianNow[one.serbian()] : cameBack(one, unfollowed, followed);
+				int stays = one.serbian() == null ? -1 : serbianNow[one.serbian()];
+				int beside = stays >= 0 ? stays : cameBack(one, unfollowed, followed);
 
 				if (beside >= 0) {
 					serbianOf[at] = beside;
@@ -258,10 +292,18 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 			List<Line> lines = new ArrayList<>();
 			boolean oneIsFree = IntStream.range(0, serbian.size()).anyMatch(one -> englishOf[one] < 0 && !serbian.get(one).isBlank());
+			boolean oneWent = IntStream.range(0, serbianWas.size()).anyMatch(one -> serbianNow[one] < 0 && !serbianWas.get(one).isBlank());
+			boolean oneIsLeft = IntStream.range(0, english.size()).anyMatch(at -> serbianOf[at] < 0 && line[at] != null && !isAlone(line[at]));
+			boolean oneMoved = isOutOfOrder(Arrays.stream(serbianNow))
+					|| isOutOfOrder(IntStream.range(0, english.size()).filter(at -> line[at] != null).map(at -> serbianOf[at]));
+			Map<String, Pair> ofAnother = ofThoseThatWent(known);
+			Laid fresh = oneIsFree ? Laid.BY_ITS_PLACE : oneWent || oneMoved ? Laid.LIKELY : Laid.SURELY;
 
 			for (int at = 0; at < english.size(); at++) {
 				if (!english.get(at).isBlank()) {
-					lines.add(lineAt(at, serbianOf[at], line[at], known, oneIsFree));
+					Laid laid = line[at] == null ? fresh
+							: isTouchedAndMoved(line[at], at, serbianOf[at], serbianNow) ? Laid.BY_ITS_PLACE : line[at].laid();
+					lines.add(lineAt(at, serbianOf[at], line[at], known, ofAnother, holds && !oneIsFree && !oneIsLeft ? Laid.SURELY : laid));
 				}
 			}
 
@@ -289,11 +331,9 @@ public record EnglishBeside(Lines heading, Lines body) {
 		/** An English line that never had a Serbian one gets none, and one that lost its own gets another only where the
 		 *  writer has touched it since, and as the last.
 		 *  What was added to both texts at once was added together. */
-		private int worthOf(int inPlaceOf, int beside, boolean stood, int at, Line was, Map<String, Map<String, String>> known) {
+		private int worthOf(int inPlaceOf, int beside, boolean stood, int at, Line was, Map<String, Map<String, Pair>> known) {
 			if (was != null) {
-				boolean asItWas = englishWas.get(was.english()).strip().equals(english.get(at).strip());
-
-				return (was.serbian() == null && was.writtenFor() == null) || (asItWas && !holds) ? NEVER : A_LINE_WHOSE_SERBIAN_WENT;
+				return isAlone(was) || (isAsItWas(was, at) && !holds) ? NEVER : A_LINE_WHOSE_SERBIAN_WENT;
 			}
 
 			int fresh = inPlaceOf == beside ? A_LINE_REWRITTEN : inPlaceOf == NOWHERE ? NEVER : stood ? A_NEW_LINE : TWO_NEW_LINES;
@@ -315,7 +355,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 		}
 
 		/** The English lines whose Serbian has what was once written for it standing again: they were put aside, not reworded. */
-		private Set<Integer> givingWay(Lines before, int[] serbianNow, Set<String> back, Map<String, Map<String, String>> known) {
+		private Set<Integer> givingWay(Lines before, int[] serbianNow, Set<String> back, Map<String, Map<String, Pair>> known) {
 			Set<String> stand = english.stream().map(EnglishBeside::keyOf).filter(back::contains).collect(Collectors.toSet());
 
 			return before.lines().stream().filter(one -> one.serbian() != null && serbianNow[one.serbian()] >= 0)
@@ -323,44 +363,86 @@ public record EnglishBeside(Lines heading, Lines body) {
 					.map(Line::english).collect(Collectors.toSet());
 		}
 
-		private Line lineAt(int at, int beside, Line was, Map<String, Map<String, String>> known, boolean oneIsFree) {
-			String words = english.get(at).strip();
-			boolean asItWas = was != null && englishWas.get(was.english()).strip().equals(words);
+		/** An English line that was put right in the save that took its Serbian away may have been put right for that one. */
+		private boolean isTouchedAndMoved(Line was, int at, int beside, int[] serbianNow) {
+			boolean moved = was.serbian() == null || beside < 0 || serbianNow[was.serbian()] != beside;
+
+			return moved && !isAlone(was) && !isAsItWas(was, at);
+		}
+
+		/** An English line that never had a Serbian one. */
+		private static boolean isAlone(Line line) {
+			return line.serbian() == null && line.writtenFor() == null;
+		}
+
+		/** Lines that stand, each by where it stands now, or -1. */
+		private static boolean isOutOfOrder(IntStream places) {
+			int[] standing = places.filter(at -> at >= 0).toArray();
+
+			return !Arrays.equals(standing, Arrays.stream(standing).sorted().toArray());
+		}
+
+		/** The English that is known to have been written for a Serbian line that is not here, and what says itself in both
+		 *  languages: whoever brings it back beside another has not written it for that one. */
+		private Map<String, Pair> ofThoseThatWent(Map<String, Map<String, Pair>> known) {
+			Set<String> stand = serbian.stream().map(EnglishBeside::keyOf).collect(Collectors.toSet());
+			Map<String, Pair> went = new HashMap<>();
+			serbianWas.stream().map(EnglishBeside::keyOf).filter(one -> !stand.contains(one))
+					.forEach(one -> went.put(one, new Pair(one, one, PageText.BY_A_PERSON, Laid.SURELY)));
+			known.forEach((key, pairs) -> {
+				if (!stand.contains(key)) {
+					went.putAll(pairs);
+				}
+			});
+
+			return went;
+		}
+
+		/** The number of an item may be another: it is where the line stands. */
+		private boolean isAsItWas(Line was, int at) {
+			return keyOf(englishWas.get(was.english())).equals(keyOf(english.get(at)));
+		}
+
+		private Line lineAt(int at, int beside, Line was, Map<String, Map<String, Pair>> known, Map<String, Pair> ofAnother, Laid laid) {
+			String words = keyOf(english.get(at));
+			boolean asItWas = was != null && isAsItWas(was, at);
 
 			if (beside < 0) {
 				String gone = was == null || was.serbian() == null || was.writtenFor() != null ? null : serbianWas.get(was.serbian()).strip();
 
-				return new Line(at, null, was != null && was.writtenFor() != null ? was.writtenFor() : gone, was != null && was.guessed(), asItWas ? was.by() : by);
+				return new Line(at, null, was != null && was.writtenFor() != null ? was.writtenFor() : gone,
+						laid, asItWas ? was.by() : by);
 			}
 
 			String says = serbian.get(beside).strip();
-			boolean guessed = oneIsFree && (was == null || was.guessed());
 
 			if (!asItWas) {
-				return new Line(at, beside, says, guessed, holds ? PageText.BY_A_PERSON
-						: known.getOrDefault(keyOf(says), Map.of()).getOrDefault(words, by));
+				Pair his = new Pair(says, words, holds ? PageText.BY_A_PERSON : by, laid);
+				Pair whose = holds ? his : known.getOrDefault(keyOf(says), Map.of()).getOrDefault(words, ofAnother.getOrDefault(words, his));
+
+				return new Line(at, beside, whose.serbian(), laid.compareTo(whose.laid()) < 0 ? whose.laid() : laid, whose.by());
 			}
 
 			if (!holds || (says.equals(was.writtenFor()) && !PageText.BY_A_MACHINE.equals(was.by()))) {
-				return new Line(at, beside, was.writtenFor(), guessed, was.by());
+				return new Line(at, beside, was.writtenFor(), laid, was.by());
 			}
 
-			return new Line(at, beside, says, guessed, PageText.BY_A_PERSON);
+			return new Line(at, beside, says, laid, PageText.BY_A_PERSON);
 		}
 
 		/** Whose it is that a Serbian line had before, by {@link #keyOf} and by its words: where it has it again it is theirs,
 		 *  whoever put it back and with whatever else. */
-		private Map<String, Map<String, String>> whoWrote(List<Pair> aside) {
-			Map<String, Map<String, String>> known = new HashMap<>();
+		private Map<String, Map<String, Pair>> whoWrote(List<Pair> aside) {
+			Map<String, Map<String, Pair>> known = new HashMap<>();
 
-			published.forEach((key, pairs) -> pairs.forEach(one -> known.computeIfAbsent(key, any -> new HashMap<>()).put(one.english(), BY_THE_VERSION)));
-			aside.forEach(one -> known.computeIfAbsent(keyOf(one.serbian()), any -> new HashMap<>()).putIfAbsent(one.english(), one.by()));
+			published.forEach((key, pairs) -> pairs.forEach(one -> known.computeIfAbsent(key, any -> new HashMap<>()).put(keyOf(one.english()), one)));
+			aside.forEach(one -> known.computeIfAbsent(keyOf(one.serbian()), any -> new HashMap<>()).putIfAbsent(keyOf(one.english()), one));
 
 			return known;
 		}
 
-		private static boolean isKnown(Map<String, Map<String, String>> known, String serbian, String english) {
-			return known.getOrDefault(keyOf(serbian), Map.of()).containsKey(english.strip());
+		private static boolean isKnown(Map<String, Map<String, Pair>> known, String serbian, String english) {
+			return known.getOrDefault(keyOf(serbian), Map.of()).containsKey(keyOf(english));
 		}
 
 		/** The last ones, no more than so many characters: a draft may be saved any number of times. */
@@ -390,8 +472,8 @@ public record EnglishBeside(Lines heading, Lines body) {
 			}
 
 			for (Line line : before.lines()) {
-				if (line.writtenFor() != null && !line.guessed()) {
-					all.add(new Pair(line.writtenFor(), englishWas.get(line.english()).strip(), line.by()));
+				if (line.writtenFor() != null && (line.laid() != Laid.BY_ITS_PLACE || PageText.BY_A_MACHINE.equals(line.by()))) {
+					all.add(new Pair(line.writtenFor(), englishWas.get(line.english()).strip(), line.by(), line.laid()));
 				}
 			}
 

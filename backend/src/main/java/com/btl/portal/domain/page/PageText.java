@@ -238,46 +238,60 @@ public record PageText(Pair title, List<Section> sections) {
 	}
 
 	/**
+	 * Whether the writer says with this save that he has read the English of the section. A mark that was already standing
+	 * speaks of the words that stood then, and so does one that comes with another Serbian over the same English: the
+	 * screen may have sent it before it heard that the mark had fallen (review of PR 985, V1).
+	 *
+	 * @param was the section as it was last saved, or null where it is new
+	 */
+	static boolean isSaidToBeReadNow(Section was, Section now) {
+		return now.englishReviewed() && (was == null ? BY_A_MACHINE.equals(now.englishOrigin())
+				: !was.englishReviewed() && (was.sr().equals(now.sr()) || !was.en().equals(now.en())));
+	}
+
+	/**
 	 * This text, with {@link Section#englishReviewed} worked out rather than believed. What was sent is a wish; whether
-	 * it stands depends on what the text was one save ago.
+	 * it stands depends on what the text was one save ago, and on what is known of each line of the English.
 	 *
 	 * <ul>
 	 * <li>the section says exactly what the published one says: what is known about that one, or the word of the writer;
-	 * <li>the English changed since the last save and a person wrote it: it is reviewed;
-	 * <li>it changed and a machine wrote it: nobody has read it yet, unless the writer says so NOW and did not before. The
-	 * owner accepted a proposal that is „pregledan pre objave”, so taking one is not reading it;
-	 * <li>only the Serbian changed: it is not, unless the writer says so NOW and did not before. A mark that was already
-	 * standing speaks of the Serbian that stood then;
+	 * <li>only the Serbian changed: it is not reviewed, whatever was sent;
+	 * <li>the English changed and a machine wrote any of it: nobody has read it yet, unless the writer says so NOW
+	 * ({@link #isSaidToBeReadNow}). The owner accepted a proposal that is „pregledan pre objave”, so taking one is not reading it;
+	 * <li>it changed and a person wrote it: it is, where it was before and the Serbian stands, and otherwise where every
+	 * line of it was written for its Serbian. One line put right says nothing of another that is behind;
 	 * <li>neither changed: what the writer says.
 	 * </ul>
 	 *
 	 * @param saved     the text as it was last saved, or the version the draft begins from
 	 * @param published the version the draft is based on
+	 * @param beside    what is known of the English of each section after this save
 	 */
-	public PageText reviewed(PageText saved, PageText published) {
-		Map<String, Section> before = saved.byKey();
-		Map<String, Section> out = published.byKey();
+	PageText reviewed(PageText saved, PageText published, Map<String, EnglishBeside> beside) {
+		return new PageText(title, sections.stream()
+				.map(one -> new Section(one.key(), one.gallery(), one.sr(), one.en(),
+						isReviewed(saved.sectionOf(one.key()), one, published.sectionOf(one.key()), beside.get(one.key())), one.englishOrigin()))
+				.toList());
+	}
 
-		return new PageText(title, sections.stream().map(section -> {
-			Section was = before.get(section.key());
-			Section stands = out.get(section.key());
-			boolean known;
+	private static boolean isReviewed(Section was, Section now, Section published, EnglishBeside beside) {
+		boolean isNew = was == null;
+		boolean sameSerbian = !isNew && was.sr().equals(now.sr());
+		boolean sameEnglish = !isNew && was.en().equals(now.en());
+		boolean said = isSaidToBeReadNow(was, now);
 
-			if (stands != null && stands.sr().equals(section.sr()) && stands.en().equals(section.en())) {
-				known = stands.englishReviewed() || section.englishReviewed();
-			}
-			else if (was == null || !was.en().equals(section.en())) {
-				known = !BY_A_MACHINE.equals(section.englishOrigin())
-						|| (section.englishReviewed() && (was == null || !was.englishReviewed()));
-			}
-			else if (!was.sr().equals(section.sr())) {
-				known = section.englishReviewed() && !was.englishReviewed();
-			}
-			else {
-				known = section.englishReviewed();
-			}
+		if (published != null && published.sr().equals(now.sr()) && published.en().equals(now.en())) {
+			return published.englishReviewed() || said || (now.englishReviewed() && (isNew || (sameSerbian && sameEnglish)));
+		}
 
-			return new Section(section.key(), section.gallery(), section.sr(), section.en(), known, section.englishOrigin());
-		}).toList());
+		if (sameEnglish) {
+			return sameSerbian && now.englishReviewed();
+		}
+
+		if (said || BY_A_MACHINE.equals(now.englishOrigin())) {
+			return said;
+		}
+
+		return (sameSerbian && was.englishReviewed()) || beside.saysWhatTheSerbianSays(now.sr());
 	}
 }

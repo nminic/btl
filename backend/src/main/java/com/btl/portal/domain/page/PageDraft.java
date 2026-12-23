@@ -43,13 +43,13 @@ public record PageDraft(PageText text, Map<String, EnglishBeside> beside) {
 			Section was = text.sectionOf(now.key());
 			EnglishBeside known = was == null ? EnglishBeside.begun(orEmpty(version)) : beside.get(now.key());
 			EnglishBeside knows = known.followed(was == null ? orEmpty(version) : was, now, orEmpty(version),
-					now.englishReviewed() && (was == null || !was.englishReviewed()));
+					PageText.isSaidToBeReadNow(was, now));
 
 			after.put(now.key(), knows);
 			sections.add(knows.hasAMachines() ? now.by(PageText.BY_A_MACHINE) : now);
 		}
 
-		return new PageDraft(new PageText(sent.title(), sections).reviewed(text, published), after);
+		return new PageDraft(new PageText(sent.title(), sections).reviewed(text, published, after), after);
 	}
 
 	/** What a translator is asked about this section, which is one of the draft's. */

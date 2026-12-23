@@ -18,9 +18,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -46,6 +48,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>One change to a save, because two may be told in two ways: of two new Serbian lines and one new English one nobody can
  * say which it is of. What is then laid beside the wrong line is named in the proposal like everything else
  * ({@link com.btl.portal.domain.page.EnglishBeside}).
+ *
+ * <p>AND NO SECTION IS SAID TO BE REVIEWED WHILE ANY OF ITS ENGLISH IS BEHIND. The second case lets the writer do several
+ * things before he saves, take English lines out and write them again, say that he has read the whole of it, and send
+ * the mark that stood with another Serbian as a screen does that has not heard yet. What nobody can tell is allowed to
+ * cost a mark, never to raise one.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -77,6 +84,13 @@ class TheEnglishStaysWithItsSerbianTest {
 
 		private boolean aPersons;
 
+		private boolean aMachines;
+
+		/** The English as it was last saved, and whether it is known and accepted that a language is without this line. */
+		private String saved;
+
+		private boolean isSettled;
+
 		private String serbianThen;
 
 		private String englishThen;
@@ -89,6 +103,7 @@ class TheEnglishStaysWithItsSerbianTest {
 			mark = marked(serbian == null ? english : serbian).group(1);
 			this.serbian = serbian == null ? null : marked(serbian).group(2);
 			this.english = english == null ? null : marked(english).group(2);
+			saved = this.english;
 			says = this.english == null ? null : this.serbian;
 		}
 
@@ -128,8 +143,22 @@ class TheEnglishStaysWithItsSerbianTest {
 
 		private int words;
 
-		Writer(long seed, List<Section> sections, List<String[]> sentences) {
+		/** Whether he does what only the second case asks about. */
+		private final boolean isFree;
+
+		private boolean hasReadIt;
+
+		private boolean orderIsSettled = true;
+
+		/** Every Serbian line and the English that was once known to say it. */
+		private final Set<List<String>> written = new HashSet<>();
+
+		/** Whether what he took can no longer be told line by line, and he is let go. */
+		private boolean isLost;
+
+		Writer(long seed, boolean isFree, List<Section> sections, List<String[]> sentences) {
 			random = new Random(seed);
+			this.isFree = isFree;
 			this.sentences = sentences;
 			begun = sections.get((int) (seed % sections.size()));
 			published = new PageText(new PageText.Pair("", ""), List.of(begun));
@@ -168,40 +197,38 @@ class TheEnglishStaysWithItsSerbianTest {
 
 		private void doesSomething() {
 			Line line = any(serbian.stream().filter(Line::isWords).toList());
-			int what = random.nextInt(8);
+			int what = random.nextInt(isFree ? 11 : 8);
 
 			if (what == 4 || what == 5) {
 				String[] sentence = any(sentences.stream().filter(one -> serbian.stream().noneMatch(there -> there.written(true).equals(one[0]))
 						&& !begun.sr().body().contains(one[0])).toList());
 				Line added = new Line(sentence[0], what == 4 ? null : sentence[1]);
+				added.saved = null;
+				added.says = null;
 				serbian.add(random.nextInt(serbian.size() + 1), added);
 
 				if (what == 5) {
-					byAPerson(added);
 					stands(added);
 				}
 
 				did.add((what == 4 ? "adds " : "adds in both ") + sentence[0]);
 			}
 			else if (line != null) {
-				did.add(List.of("rewords ", "rewords ", "rewords the English of ", "rewords the English of ", "", "", "takes out ", "moves ").get(what)
+				did.add(List.of("rewords ", "rewords ", "rewords the English of ", "rewords the English of ", "", "", "takes out ", "moves ",
+						"takes out the English of ", "writes the English of ", "has read it, with ").get(what)
 						+ line.written(true));
 
 				if (what < 2) {
 					line.serbian = line.serbianThen != null && random.nextInt(3) == 0 ? line.serbianThen : reworded(line.serbian, 0);
+					line.isSettled = false;
 				}
 				else if (what < 4 && english.contains(line)) {
-					String before = line.english;
 					line.english = reworded(line.english, 1);
-
-					if (!line.english.equals(before)) {
-						byAPerson(line);
-					}
 				}
 				else if (what == 6) {
 					serbian.remove(line);
 
-					if (random.nextBoolean()) {
+					if (random.nextBoolean() || (isFree && line.says == null)) {
 						english.remove(line);
 					}
 				}
@@ -214,12 +241,23 @@ class TheEnglishStaysWithItsSerbianTest {
 						stands(line);
 					}
 				}
+				else if (what == 8) {
+					english.remove(line);
+				}
+				else if (what == 9 && !english.contains(line)) {
+					line.english = Line.marked(any(sentences)[1]).group(2);
+					stands(line);
+				}
+				else if (what == 10) {
+					hasReadIt = true;
+				}
 			}
 		}
 
 		private void byAPerson(Line line) {
 			line.says = line.serbian;
 			line.aPersons = true;
+			line.aMachines = false;
 
 			if (!line.english.equals(line.byTheMachine.get(line.serbian))) {
 				line.byAPerson.put(line.serbian, line.english);
@@ -238,10 +276,89 @@ class TheEnglishStaysWithItsSerbianTest {
 		}
 
 		private void saves(String origin) {
-			Section now = new Section(begun.key(), null, new Words(begun.sr().heading(), textOf(serbian, true)),
-					new Words(begun.en().heading(), textOf(english, false)), false, origin);
+			Section was = draft.text().sections().getFirst();
+			Words inSerbian = new Words(begun.sr().heading(), textOf(serbian, true));
+			Words inEnglish = new Words(begun.en().heading(), textOf(english, false));
+			boolean another = !was.sr().equals(inSerbian);
+			hasReadIt &= english.stream().filter(line -> line.serbian != null).toList().equals(serbian);
+			boolean sent = isFree && (was.englishReviewed() || hasReadIt || (another && was.en().equals(inEnglish) && random.nextBoolean()));
 
-			draft = draft.saved(new PageText(published.title(), List.of(now)), published);
+			english.stream().filter(line -> line.serbian != null && serbian.contains(line)).forEach(line -> {
+				if (!line.english.equals(line.saved)) {
+					byAPerson(line);
+				}
+
+				line.saved = line.english;
+			});
+
+			draft = draft.saved(new PageText(published.title(),
+					List.of(new Section(begun.key(), null, inSerbian, inEnglish, sent, origin))), published);
+
+			if (isFree) {
+				boolean isPublished = begun.sr().equals(inSerbian) && begun.en().equals(inEnglish);
+				boolean said = hasReadIt && !was.englishReviewed() && (!another || !was.en().equals(inEnglish));
+				seesTheMark(said, isPublished || (was.englishReviewed() && !another), isPublished);
+			}
+
+			hasReadIt = false;
+		}
+
+		/** What the writer took away himself under a mark that stood, with the Serbian as it was, he knows of. */
+		private void seesTheMark(boolean said, boolean isKnown, boolean isPublished) {
+			Section is = draft.text().sections().getFirst();
+			List<String> behind = new ArrayList<>();
+			boolean unread = false;
+			List<Line> both = serbian.stream().filter(english::contains).toList();
+			boolean inOrder = english.stream().filter(serbian::contains).toList().equals(both);
+
+			if (said) {
+				both.forEach(this::byAPerson);
+			}
+
+			if (isKnown) {
+				serbian.stream().filter(line -> !english.contains(line)).forEach(line -> line.isSettled = true);
+			}
+
+			orderIsSettled = inOrder || said || isKnown;
+
+			for (Line line : serbian.stream().filter(Line::isWords).toList()) {
+				if (!english.contains(line)) {
+					behind.addAll(line.isSettled ? List.of() : List.of("no English: " + line.serbian));
+					continue;
+				}
+
+				comesBack(line);
+				unread |= line.aMachines;
+				behind.addAll(line.serbian.equals(line.says) ? List.of() : List.of("of another Serbian: " + line.english));
+				behind.addAll(line.aMachines ? List.of("a machine's: " + line.english) : List.of());
+			}
+
+			english.stream().filter(line -> line.serbian != null && !serbian.contains(line)).forEach(line -> behind.add("left: " + line.english));
+			behind.addAll(orderIsSettled ? List.of() : List.of("in another order"));
+			String all = String.join("\n", did) + "\n\nSERBIAN\n" + is.sr().body() + "\n\nENGLISH\n" + is.en().body();
+
+			if (is.englishReviewed() && !isPublished) {
+				assertThat(behind).as(all).isEmpty();
+				reviewed++;
+			}
+
+			assertThat(is.englishOrigin()).as(all).isEqualTo(unread ? PageText.BY_A_MACHINE : is.englishOrigin());
+		}
+
+		/** What was once written for just this Serbian is its English again, whoever put it back. */
+		private void comesBack(Line line) {
+			if (line.serbian.equals(line.serbianThen) && line.english.equals(line.englishThen) || written.contains(List.of(line.serbian, line.english))) {
+				line.says = line.serbian;
+				line.aMachines = false;
+			}
+			else if (line.english.equals(line.byTheMachine.get(line.serbian)) && !line.serbian.equals(line.says)) {
+				line.says = line.serbian;
+				line.aMachines = true;
+			}
+
+			if (line.serbian.equals(line.says) && !line.aMachines) {
+				written.add(List.of(line.serbian, line.english));
+			}
 		}
 
 		private void asksForAProposal(int time) {
@@ -250,7 +367,7 @@ class TheEnglishStaysWithItsSerbianTest {
 			Proposal proposal = asked.with(sent.stream().map(text -> inNoLanguage(text, time)).toList()).orElseThrow();
 
 			assertThat(proposal.headingChanged()).as(did.toString()).isNull();
-			assertThat(wrongIn(sent, proposal)).as(() -> String.join("\n", did) + "\n\nSERBIAN\n" + draft.text().sections().getFirst().sr().body()
+			assertThat(isFree ? notNamedIn(proposal) : wrongIn(sent, proposal)).as(() -> String.join("\n", did) + "\n\nSERBIAN\n" + draft.text().sections().getFirst().sr().body()
 					+ "\n\nENGLISH\n" + draft.text().sections().getFirst().en().body() + "\n\nPROPOSED\n" + proposal.en().body()).isEmpty();
 
 			if (random.nextBoolean()) {
@@ -325,23 +442,49 @@ class TheEnglishStaysWithItsSerbianTest {
 		private void takes(Proposal proposal, int time) {
 			List<Line> alone = english.stream().filter(line -> line.serbian == null).toList();
 			List<String> proposed = new ArrayList<>(notBlankOf(proposal.en().body()));
+			Section was = draft.text().sections().getFirst();
+			Set<String> read = was.englishReviewed() ? new HashSet<>(notBlankOf(was.en().body())) : Set.of();
+			Set<String> aMachines = english.stream().filter(line -> line.aMachines).map(line -> line.written(false)).collect(Collectors.toSet());
 			int at = 0;
 			english.clear();
+			isLost = isFree && proposed.size() - alone.size() != serbian.size();
+
+			if (isLost) {
+				return;
+			}
 
 			for (String words : proposed) {
 				Line one = alone.stream().filter(line -> line.written(false).equals(words)).findFirst().orElse(null);
 
 				if (one == null) {
+					isLost = at == serbian.size() || !words.startsWith(serbian.get(at).mark);
+
+					if (isLost && isFree) {
+						return;
+					}
+
 					one = serbian.get(at++);
 					String now = words.substring(one.mark.length());
 
 					if (now.contains("T" + time + "x")) {
 						one.byTheMachine.put(one.serbian, now);
 						one.aPersons = false;
+						one.aMachines = true;
+					}
+					else if (isFree && !now.equals(one.english) && !read.contains(words)) {
+						one.aMachines = aMachines.contains(words);
+						one.says = null;
+					}
+					else if (!now.equals(one.english) || !one.serbian.equals(one.says)) {
+						one.aMachines = now.equals(one.byTheMachine.get(one.serbian)) && !written.contains(List.of(one.serbian, now));
+					}
+
+					if (!isFree || now.contains("T" + time + "x") || read.contains(words)) {
+						one.says = one.serbian;
 					}
 
 					one.english = now;
-					one.says = one.serbian;
+					one.saved = now;
 				}
 
 				english.add(one);
@@ -401,18 +544,53 @@ class TheEnglishStaysWithItsSerbianTest {
 		return pairs;
 	}
 
+	private int reviewed;
+
+	@Test
+	void noSectionIsReviewedWhileALineOfItsEnglishIsBehindHoweverManyThingsWereDoneBeforeItWasSaved() {
+		List<Section> sections = sections();
+		List<String[]> sentences = sentencesOf(sections);
+
+		for (long seed = 0; seed < 2 * WRITERS; seed++) {
+			Writer writer = new Writer(seed, true, sections, sentences);
+
+			for (int time = writer.random.nextInt(12); time >= 0 && !writer.isLost; time--) {
+				for (int more = seed % 2 == 0 ? 0 : writer.random.nextInt(4); more >= 0; more--) {
+					writer.doesSomething();
+				}
+
+				writer.did.add("saves");
+				writer.saves(PageText.BY_A_PERSON);
+
+				if (writer.random.nextBoolean()) {
+					writer.asksForAProposal((int) (seed * 100 + time));
+				}
+			}
+		}
+
+		assertThat(reviewed).as("the mark is raised as well").isGreaterThan(WRITERS);
+	}
+
+	private List<Section> sections() {
+		return db.sql("select id from page_version where number = 1 order by id").query(Long.class).list().stream()
+				.flatMap(id -> versions.textOf(id).undated().text().sections().stream()).toList();
+	}
+
+	private static List<String[]> sentencesOf(List<Section> sections) {
+		return sections.stream().flatMap(section -> pairsOf(section).stream())
+				.filter(pair -> pair[0] != null && pair[0].matches("(?s).*\\p{L}{2,} .*") && !pair[0].startsWith("[[")).toList();
+	}
+
 	@Test
 	void whateverAWriterDoesToThePagesHisEnglishAndThatOfTheVersionAreKeptAndEveryOtherChangeIsNamed() {
-		List<Section> sections = db.sql("select id from page_version where number = 1 order by id").query(Long.class).list().stream()
-				.flatMap(id -> versions.textOf(id).undated().text().sections().stream()).toList();
-		List<String[]> sentences = sections.stream().flatMap(section -> pairsOf(section).stream())
-				.filter(pair -> pair[0] != null && pair[0].matches("(?s).*\\p{L}{2,} .*") && !pair[0].startsWith("[[")).toList();
+		List<Section> sections = sections();
+		List<String[]> sentences = sentencesOf(sections);
 		int proposals = 0;
 
 		assertThat(sections).hasSizeGreaterThan(30);
 
 		for (long seed = 0; seed < WRITERS; seed++) {
-			Writer writer = new Writer(seed, sections, sentences);
+			Writer writer = new Writer(seed, false, sections, sentences);
 
 			for (int time = writer.random.nextInt(12); time >= 0; time--) {
 				writer.doesSomething();
