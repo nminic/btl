@@ -71,7 +71,9 @@ export type PageDraft = {
   /** Whether something typed is not saved, for whoever asks outside of a drawing. */
   unsaved: RefObject<boolean>
   /** The proposals of English that were taken and that no save has carried yet, by the section. */
-  taken: RefObject<Map<string, unknown>>
+  taken: RefObject<Set<string>>
+  /** How many times another person's draft took the place of the words: what was said of the words before is said of nothing. */
+  loads: number
 }
 
 /**
@@ -97,7 +99,8 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const held = useRef(false)
   const unsaved = useRef(false)
-  const taken = useRef(new Map<string, unknown>())
+  const taken = useRef(new Set<string>())
+  const [loads, setLoads] = useState(0)
   const gone = useRef(false)
 
   const put = useCallback(async (basedOn: number): Promise<Refusal | null> => {
@@ -117,11 +120,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
     const stood = now.current === sent
 
     /* One taken while this save was out is not in it, and waits for the next. */
-    for (const [key, proposal] of carried) {
-      if (taken.current.get(key) === proposal) {
-        taken.current.delete(key)
-      }
-    }
+    carried.forEach((key) => taken.current.delete(key))
 
     server.current = answer.body
     now.current = withTheMarks(now.current, sent, answer.body)
@@ -258,6 +257,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
     change,
     unsaved,
     taken,
+    loads,
     flush: useCallback(() => flush(false), [flush]),
     compareWithTheLatest: useCallback(() => flush(true), [flush]),
     readAgain: useCallback(async () => {
@@ -286,6 +286,7 @@ export function usePageDraft(slug: string, first: Draft): PageDraft {
         taken.current.clear()
         take(saving.by)
         setWords(saving.by)
+        setLoads((was) => was + 1)
         setSaving({ at: 'saved' })
       }
     },
