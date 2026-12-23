@@ -776,7 +776,7 @@ class BalanceBook {
 	 * other writers hold the member and his referrer together. {@code ResultsByTheLeagueApi#judged} locks every member a
 	 * save names in one statement, {@code order by id for update}; the deletion of a member holds him and every member
 	 * he brought in the same way ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}). An activation that
-	 * writes a line keeps that order too. Every door that activates calls {@link #holdTheOlderReferrerFirst} before it
+	 * writes a line keeps that order too. Every door that activates calls {@link #holdHisAccountAndTheOlderReferrerFirst} before it
 	 * holds the new member's row ({@code PaymentApi}, {@code StatementApi#confirmReliable},
 	 * {@link MemberMembershipApi}, {@link MyMembershipWriteApi}, {@link MembershipWriteApi}), so a referrer with the
 	 * smaller key is held before his member; a referrer with the larger key is held here, after the member, which is the
@@ -859,21 +859,36 @@ class BalanceBook {
 	}
 
 	/**
-	 * THE REFERRER HELD BEFORE HIS MEMBER WHEN HIS KEY IS THE SMALLER, AND ONLY WHEN A LINE IS ABOUT TO BE WRITTEN.
-	 * Called by every door that activates a member, before it holds the member's row, so that an activation takes the
-	 * two rows in the order of their keys, the order the save of results and the deletion of a member keep (see the
-	 * order of locks at {@link #aReferralWasActivated}).
+	 * WHAT EVERY DOOR THAT ACTIVATES A MEMBER HOLDS BEFORE HIS ROW: HIS ACCOUNT, AND THEN HIS REFERRER WHERE THE
+	 * REFERRER'S KEY IS THE SMALLER. One method and one call, so that a door cannot keep one half of the order.
+	 *
+	 * <p><b>His account first, always</b> (finding S2 of the review of PR 953). The deletion of a member, his own
+	 * correction of his data and the administration's all hold the account and then the row
+	 * ({@link CompetitorWriteApi#holdHimAndEveryMemberHisGoingTouches}, {@link MeWriteApi}, {@link MemberDataWriteApi}).
+	 * An activation reaches the account at its end: it confirms an address nobody confirmed
+	 * ({@link AnActivationConfirmsTheAddress}), and a member who activates himself is named in his own book by it. Taken
+	 * only there, it held the row and waited for the account while the deletion held the account and waited for the row:
+	 * {@code deadlock detected} at every door. {@code FOR NO KEY UPDATE}, which is what writing the address takes, so a
+	 * row that only names the account (a session, a line of a book) neither waits for this nor is waited for. A member
+	 * with no account holds nothing here.
+	 *
+	 * <p><b>THE REFERRER HELD BEFORE HIS MEMBER WHEN HIS KEY IS THE SMALLER, AND ONLY WHEN A LINE IS ABOUT TO BE
+	 * WRITTEN</b>, so that an activation takes the two rows in the order of their keys, the order the save of results
+	 * and the deletion of a member keep (see the order of locks at {@link #aReferralWasActivated}).
 	 *
 	 * <p>The same question and the same hold that {@link #aReferralWasActivated} puts, asked earlier: the worth without
 	 * the hold, to decide whether to wait at all, and then {@code for no key update} on the referrer of a member who has
 	 * no line yet. One more condition: the referrer's key is smaller than the member's. A referrer with the larger key
 	 * is held after the member, where {@link #aReferralWasActivated} holds him, which is the order of the keys too. What
 	 * decides the line is still asked under the hold, there; this decides only when to wait. A member nobody brought in,
-	 * a reward worth nothing and a member whose line is written take nothing here, as they take nothing there.
+	 * a reward worth nothing and a member whose line is written take no referrer here, as they take none there.
 	 *
 	 * @param newMember {@code competitor.id} of the member a door is about to activate; a key nobody has holds nothing
 	 */
-	void holdTheOlderReferrerFirst(long newMember) {
+	void holdHisAccountAndTheOlderReferrerFirst(long newMember) {
+		db.sql("select id from account where competitor_id = ? for no key update").param(newMember)
+				.query(Long.class).optional();
+
 		if (theRewardOf(newMember).isEmpty()) {
 			return;
 		}

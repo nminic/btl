@@ -7,11 +7,14 @@ import { SLACK, label, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
 
 /**
- * THE STRIP OF ICONS BESIDE ADMINISTRATION AND THE WHOLE WIDTH (owner, 28.11.2026, PDL P21, O2, O5, O10),
- * measured in Chrome over the built portal.
+ * THE ICONS OF ADMINISTRATION: THE STRIP BESIDE THE WORK (owner, 28.11.2026, PDL P21, O2 and O10) AND THE ROW UNDER THE MAIN
+ * NAVIGATION (owner, 23.12.2026: „Na mobilnom treba da vude 8 ikonica ispod glavne navigacije na isti fazon”), measured in Chrome
+ * over the built portal.
  *
  * - From 820px (51.25em) the column is a strip 3.5rem wide, every screen a field of 2.5rem with a drawing
- *   of 1.5rem; below it one button stands over the strip and the strip draws no drawing.
+ *   of 1.5rem.
+ * - Below it the same icons are one row across the window, flush under the header: cells as wide as each other however many there
+ *   are, no smaller than the cells of the header and under them, on another ground, with each tally over no other cell than its own.
  * - The work takes the rest of the window: at 1280 the column beside the strip is the window less the
  *   scrollbar, the two gutters, the strip and the gap between (about 1161px), while a public screen keeps
  *   its column of 1100px.
@@ -19,8 +22,8 @@ import type { At } from './support/harness.ts'
  * - The box with the name opens beside the icon on the pointer and on the keyboard, inside the window, and
  *   Escape puts it away.
  * - The lane of the dot is not drawn beside administration (MY derivation, `app/RaceInMotion.css`).
- * - Nothing scrolls sideways at 360, 768 and 1280, at 100% and 200% text (1280 at 200% is under 51.25em,
- *   so it has the button, and the strip at 200% is measured at 1700px).
+ * - Nothing scrolls sideways at 360, 768 and 1280, on a telephone on its side, at 100% and 200% text (1280 at 200% is under 51.25em,
+ *   so it has the row, and the strip at 200% is measured at 1700px).
  */
 
 const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
@@ -58,18 +61,41 @@ async function boxes(page: Page) {
 
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }
     }
+    /** The colour painted under an element: its own, or the nearest one above it that is not transparent. */
+    const groundOf = (one: Element | null): string => {
+      for (let at = one; at !== null; at = at.parentElement) {
+        const ground = getComputedStyle(at).backgroundColor
+
+        if (ground !== 'rgba(0, 0, 0, 0)' && ground !== 'transparent') {
+          return ground
+        }
+      }
+
+      return 'none'
+    }
     const shown = (one: Element) => getComputedStyle(one).display !== 'none' && one.getBoundingClientRect().width > 0
 
     return {
       body: box(document.querySelector('.adminsection__body')),
       sectors: box(document.querySelector('.adminsection__sectors')),
-      toggles: [...document.querySelectorAll('.adminsection__toggle')].filter(shown).map(box),
+      nav: box(document.querySelector('.adminsection__sector')),
+      navGround: groundOf(document.querySelector('.adminsection__sector')),
+      header: box(document.querySelector('.shell__header')),
+      headerGround: groundOf(document.querySelector('.shell__header')),
+      /* The cells of the row of the header: every link and button drawn in it, the list itself being no cell. */
+      headerCells: [...document.querySelectorAll('.shell__cells .shell__link, .shell__cells > a, .shell__cells .inbox__btn, .shell__cells .account__btn')]
+        .filter(shown)
+        .map(box),
+      alarm: box(document.querySelector('.adminsection__alarmwords')),
       links: [...document.querySelectorAll('.adminsection__link')]
         .filter(shown)
         .map((one) => ({
           box: box(one),
           symbol: box([...one.querySelectorAll('svg')].find(shown) ?? null),
           tally: box(one.querySelector('.adminsection__count')),
+          says: one.querySelector('.adminsection__count')?.textContent ?? null,
+          name: box(one.querySelector('.adminsection__name')),
+          ink: getComputedStyle(one).color,
           current: one.getAttribute('aria-current') === 'page',
           ground: getComputedStyle(one).backgroundColor,
           bar: getComputedStyle(one).boxShadow,
@@ -98,11 +124,48 @@ const WIDE: At[] = [
 const NARROW: At[] = [
   { width: 360, text: 100 },
   { width: 360, text: 200 },
+  { width: 390, text: 100 },
+  /* A telephone on its side, under and over the 700px at which the header becomes words. */
+  { width: 667, text: 100, height: 375 },
+  { width: 740, text: 100, height: 360 },
   { width: 768, text: 100 },
   { width: 819, text: 100 },
-  /* Under 51.25em of 32px: the button, as on a telephone. */
+  /* Under 51.25em of 32px: the row, as on a telephone. */
   { width: 1280, text: 200 },
 ]
+
+/** The sample with more work than a tally writes out on every screen that has one, the widest a tally gets. */
+const WITH_MUCH_WAITING = (() => {
+  const roster: unknown = everyAnswer()['/api/roster']
+  const waiting: unknown = everyAnswer()['/api/verification']
+
+  if (typeof roster !== 'object' || roster === null || !('competitors' in roster) || !Array.isArray(roster.competitors) || !Array.isArray(waiting)) {
+    throw new Error('NOT MEASURED: the sample is not of the shape this file reads')
+  }
+
+  const person: unknown = roster.competitors[0]
+  const comment: unknown = waiting.find((one: { queue?: string }) => one.queue === 'comments')
+  const team: unknown = waiting.find((one: { queue?: string }) => one.queue === 'teams')
+  const many = <T,>(make: (at: number) => T) => Array.from({ length: 120 }, (_, at) => make(at))
+
+  return {
+    ...ANSWERS,
+    '/api/roster': {
+      ...roster,
+      competitors: many((at) => ({ ...Object(person), competitorId: 7000 + at, tasks: [{ kind: 'bio', since: '2026-12-16' }] })),
+    },
+    '/api/verification': [
+      ...many((at) => ({ ...Object(comment), id: 80000 + at })),
+      ...many((at) => ({ ...Object(team), id: 90000 + at, kind: '', subjectId: '' })),
+    ],
+  }
+})()
+
+/** Two of the five records whose screens a moderator may open. */
+const A_MODERATOR = {
+  ...everyAnswer(),
+  '/api/me': { role: 'moderator', account: 7, mailLanguage: 'sr', seasonsOpenForAReport: [2027], mayLeave: false, rights: ['entity:leagues', 'entity:pricing'] },
+}
 
 for (const at of WIDE) {
   test(`the strip of icons stands beside the work, a field of 2.5rem per screen, at ${label(at)}`, async ({ open }) => {
@@ -111,7 +174,6 @@ for (const at of WIDE) {
     const rem = (16 * at.text) / 100
 
     expect(probe.sideways, 'sideways').toBe(0)
-    expect(seen.toggles, 'the button is not drawn beside the strip').toEqual([])
     expect(
       seen.links.length,
       'eight screens for the superadmin, all of the section Podaci: the section Verifikacija left the strip with its last two rows (phase 5d of Takmičari, 22.12.2026)',
@@ -174,33 +236,138 @@ for (const at of WIDE) {
   })
 }
 
+type Seen = Awaited<ReturnType<typeof boxes>>
+
+/** What holds of the row of icons however many there are, at every width under the strip. */
+function theRowIsOne(seen: Seen, room: number, rem: number) {
+  const cells = seen.links.map((one) => one.box)
+  const [firstCell] = cells
+  const [firstOfTheHeader] = seen.headerCells
+
+  expect(firstCell, 'NOT MEASURED: no icon is drawn').toBeTruthy()
+
+  for (const cell of cells) {
+    expect(cell?.width, 'every cell as wide as the next').toBeCloseTo(firstCell?.width ?? 0, 0)
+    expect(cell?.top, 'one row').toBeCloseTo(firstCell?.top ?? -1, 0)
+  }
+
+  /* From one gutter to the other of the column of the header, which is the window up to 1100px. */
+  expect((cells.at(-1)?.right ?? 0) - (firstCell?.left ?? 0)).toBeCloseTo(Math.min(room, 1100) - 2 * rem, 0)
+  expect((firstCell?.left ?? 0) + (cells.at(-1)?.right ?? 0), 'in the middle of the window').toBeCloseTo(room, 0)
+
+  /* Flush under the header, over the work, on another ground, across the whole window. */
+  expect(Math.abs((seen.nav?.top ?? 0) - (seen.header?.bottom ?? -9)), 'flush under the header').toBeLessThanOrEqual(1)
+  expect(seen.nav?.left).toBeCloseTo(0, 0)
+  expect(seen.nav?.right).toBeCloseTo(room, 0)
+  expect((seen.body?.top ?? 0) >= (seen.nav?.bottom ?? 0)).toBe(true)
+  expect(seen.navGround, 'the two rows stand on the same ground').not.toBe(seen.headerGround)
+
+  for (const [which, one] of seen.links.entries()) {
+    /* The drawing in the middle of its cell and inside it, and the word out of sight. */
+    expect(Math.abs((one.symbol?.left ?? 0) + (one.symbol?.right ?? 0) - (one.box?.left ?? 0) - (one.box?.right ?? 0)) / 2).toBeLessThanOrEqual(1)
+    expect((one.symbol?.width ?? 99) <= (one.box?.width ?? 0) + SLACK).toBe(true)
+    expect(one.name?.width ?? 99, 'the word is on the screen').toBeLessThanOrEqual(1)
+
+    /* The tally over no other cell and inside the window, whatever it says: with the text at 200% „99+” is wider than its cell by
+       less than the gap between two. */
+    if (one.tally !== null) {
+      expect(one.tally.left).toBeGreaterThanOrEqual((which === 0 ? 0 : (cells[which - 1]?.right ?? 9999)) - SLACK)
+      expect(one.tally.right).toBeLessThanOrEqual((one.box?.right ?? 0) + SLACK)
+      expect(one.tally.top).toBeGreaterThanOrEqual((one.box?.top ?? 0) - SLACK)
+      expect(one.tally.bottom).toBeLessThanOrEqual((one.box?.bottom ?? 0) + SLACK)
+    }
+  }
+
+  /* A cell is a target no smaller than one of the header at the same width, where the header is a row of cells. */
+  if (firstOfTheHeader) {
+    expect(firstCell?.height).toBeGreaterThanOrEqual(firstOfTheHeader.height - SLACK)
+  }
+
+  /* The screen in view: the ink of the text and a bar under it, which the others do not have. */
+  const here = seen.links.filter((one) => one.current)
+
+  expect(here).toHaveLength(1)
+  expect(here[0]?.bar).toContain('inset')
+  expect(seen.links.filter((one) => !one.current).every((one) => one.bar === 'none' && one.ink !== here[0]?.ink)).toBe(true)
+}
+
 for (const at of NARROW) {
-  test(`below 820px the section is one button over the strip and the strip draws nothing, at ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, SCREEN, '.adminsection__toggle', ANSWERS)
+  test(`below 820px the eight icons are one row under the main navigation, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, SCREEN, '.adminsection__link.active', WITH_MUCH_WAITING)
+
+    await expect(page.getByRole('link', { name: 'Događaji, 120 na čekanju' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Timovi, 120 na čekanju' })).toBeVisible()
+
     const seen = await boxes(page)
+    const room = await page.evaluate(() => document.documentElement.clientWidth)
 
     expect(probe.sideways, 'sideways').toBe(0)
-    /* One: the section Verifikacija is not drawn since nothing is left in it (owner, 22.12.2026, Q1), and the button of
-       Podaci takes the whole row. */
-    expect(seen.toggles).toHaveLength(1)
+    expect(seen.links).toHaveLength(8)
+    expect(seen.links.map((one) => one.says), 'the widest a tally gets').toEqual(['99+', '99+', '99+', null, null, null, null, null])
+    theRowIsOne(seen, room, (16 * at.text) / 100)
 
-    const [data] = seen.toggles
+    /* As the row of the header is: eight cells over eight, one under the other. */
+    if (seen.headerCells.length === 8) {
+      for (const [which, cell] of seen.headerCells.entries()) {
+        expect(seen.links[which]?.box?.left, `the cell ${String(which)} under the one of the header`).toBeCloseTo(cell?.left ?? -9, 0)
+        expect(seen.links[which]?.box?.width).toBeCloseTo(cell?.width ?? -9, 0)
+      }
+    }
 
-    expect(Math.abs((data?.width ?? 0) - (seen.sectors?.width ?? 1))).toBeLessThanOrEqual(1)
-    expect(data?.height).toBeGreaterThanOrEqual(40)
-    /* Folded: no entry is drawn until the button is pressed. */
-    expect(seen.links).toEqual([])
+    if (at.width < 700) {
+      expect(seen.headerCells, 'NOT MEASURED: the header of a telephone has eight cells for a superadmin').toHaveLength(8)
+    }
 
-    await page.locator('.adminsection__toggle').click()
+    /* WCAG 2.2 SC 2.5.8 at the least, and at the usual size the 44px of the header in height. */
+    expect(seen.links[0]?.box?.width).toBeGreaterThanOrEqual(24)
+    expect(seen.links[0]?.box?.height).toBeGreaterThanOrEqual(44 - SLACK)
 
-    const opened = await boxes(page)
+    /* THE NUMBER OF THE HEADER IS THE SUM OF THE ROW UNDER IT, on this width as beside the strip. */
+    const said = (name: string | null) => Number(/(\d+) na čekanju$/.exec(name ?? '')?.[1] ?? 0)
+    const names = await page.locator('.adminsection__link').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')))
+    const header = await page.getByRole('link', { name: /^Administracija, \d+ na čekanju$/ }).first().getAttribute('aria-label')
 
-    expect(opened.links.length).toBe(8)
-    /* The list says its words, and draws no drawing. */
-    expect(opened.links.every((one) => one.symbol === null)).toBe(true)
-    /* Under the button. */
-    expect(opened.links.every((one) => (one.box?.top ?? 0) >= (data?.bottom ?? 0))).toBe(true)
-    expect((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth))).toBe(0)
+    expect(said(header)).toBe(360)
+    expect(names.reduce((sum, one) => sum + said(one), 0)).toBe(360)
+
+    /* A press takes the reader to the screen, with nothing opened first and no box over the next icon. */
+    const icon = page.locator('.adminsection__link', { hasText: 'Lige' })
+
+    await icon.hover()
+    /* The box is in the document, so what is asked is that the sheet keeps it off the screen. */
+    await expect(page.locator('.action-tip--beside')).toHaveCount(1)
+    await expect(page.locator('.action-tip--beside')).toBeHidden()
+    await icon.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Lige' })).toBeAttached()
+  })
+}
+
+test('a moderator with two screens has two cells across the same row, at 360px', async ({ open }) => {
+  const { page, probe } = await open({ width: 360, text: 100 }, '/sr/administracija/lige', '.adminsection__link.active', A_MODERATOR)
+  const seen = await boxes(page)
+
+  expect(probe.sideways, 'sideways').toBe(0)
+  expect(seen.links).toHaveLength(2)
+  theRowIsOne(seen, 360, 16)
+  /* Half of the row each, the gap between them apart: nothing says six others were left out. */
+  expect(seen.links[0]?.box?.width).toBeCloseTo((360 - 32 - 4) / 2, 0)
+})
+
+for (const at of [{ width: 360, text: 100 }, { width: 360, text: 200 }] satisfies At[]) {
+  test(`the warning that the numbers are short is a sentence under the icons, which do not move for it, at ${label(at)}`, async ({ open }) => {
+    const well = await open(at, SCREEN, '.adminsection__link.active', ANSWERS)
+    const before = await boxes(well.page)
+
+    expect(before.alarm, 'NOT MEASURED: the warning stands where nothing failed').toBeNull()
+
+    /* The list the numbers are counted off is answered by nobody, which is a 404 (`support/harness.ts`). */
+    const short = await open(at, SCREEN, '.adminsection__alarm', Object.fromEntries(Object.entries(ANSWERS).filter(([path]) => path !== '/api/verification')))
+    const after = await boxes(short.page)
+
+    expect(short.probe.sideways, 'sideways').toBe(0)
+    expect(after.alarm?.width ?? 0, 'the sentence is on the screen').toBeGreaterThan(100)
+    expect((after.alarm?.top ?? 0) >= Math.max(...after.links.map((one) => one.box?.bottom ?? 0))).toBe(true)
+    expect(after.links.map((one) => one.box?.top)).toEqual(before.links.map((one) => one.box?.top))
   })
 }
 

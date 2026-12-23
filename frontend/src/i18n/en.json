@@ -103,18 +103,6 @@
       "title": "Administration",
       "description": "The way into the administrative part of the portal, with the queues and every record of the League."
     },
-    "adminEntities": {
-      "title": "Records (administration)",
-      "description": "Members, events, teams, competitions, written pages and the price list in one place, to enter and to correct."
-    },
-    "adminVerification": {
-      "title": "Verification (administration)",
-      "description": "The queues: reported results, new members and everything else that asks a moderator to decide."
-    },
-    "adminMembers": {
-      "title": "Members (administration)",
-      "description": "Member accounts: the details, the state of the membership and the basis the account was activated on."
-    },
     "adminEvents": {
       "title": "Events (administration)",
       "description": "Events, races and results in one place: entering and correcting results in the row, and the data of an event."
@@ -146,12 +134,6 @@
     "newResult": {
       "title": "A new race result",
       "description": "The time, the length, the ascent and the proof from a race."
-    },
-    "verificationQueue": {
-      "title": "A queue (administration)",
-      "description": "One queue in verification, with everything a moderator needs in order to decide.",
-      "queueTitle": "{name} (administration)",
-      "queueDescription": "{name}: {source}. One queue in verification."
     },
     "competitor": {
       "title": "A competitor's profile",
@@ -197,10 +179,6 @@
       "title": "Entering results",
       "description": "A moderator enters the results of members from a BTL race."
     },
-    "adminEnterResultsOldAddress": {
-      "title": "Results entry, old address (administration)",
-      "description": "The old address of the screen Results entry for an event, which leads on to the screen Events."
-    },
     "reportResult": {
       "title": "Reporting a result",
       "description": "Report your result from a BTL race."
@@ -224,14 +202,6 @@
     "adminRoster": {
       "title": "Competitors (administration)",
       "description": "Every competitor in one place: membership, payments, profile and communication."
-    },
-    "adminEventsOldAddress": {
-      "title": "Events, old address (administration)",
-      "description": "The old address of the screen Events, which leads on to it."
-    },
-    "adminTeamsOldAddress": {
-      "title": "Teams, old address (administration)",
-      "description": "The old address of the screen Teams, which leads on to it."
     }
   },
   "shell": {
@@ -288,8 +258,6 @@
     "membership": "My fee",
     "messages": "Messages",
     "admin": "Administration",
-    "entities": "Records",
-    "verification": "Verification",
     "settings": "Settings",
     "table": "BTL tables"
   },
@@ -1417,7 +1385,6 @@
   "admin": {
     "title": "Administration",
     "sectionNav": "The {name} section",
-    "sectionNow": "{section}, now showing {screen}",
     "members": "Members",
     "events": "Events",
     "memberColumns": {
@@ -1453,16 +1420,10 @@
       "notSaved": "Races that were not saved",
       "notDeleted": "The race {name} ({date}) was not deleted"
     },
-    "searchEvents": "A name or a town",
-    "showing": "Showing: {count}",
-    "ofMany": "of {count} in all. Narrow the search to see the others.",
     "change": "Change",
-    "races": "Races",
     "teams": "Teams",
     "leagues": "Competitions",
     "pages": "Written pages",
-    "organizer": "Organiser",
-    "noOrganizer": "No organiser",
     "noEvents": "No events",
     "moderators": "Moderators",
     "pageTitle": "Title",
@@ -1570,18 +1531,12 @@
     "everyPayment": "Every payment",
     "processingFeeHeading": "Payment processing charge",
     "processingFee": "A payment in euros is larger on the statement by the payment processing charge.",
-    "raceTaken": "This event already has a race of that length on that day.",
     "referral": "Referral",
-    "corrected": "Corrected",
     "referralNote": "The amount put onto the referrer's balance once a new member's fee is activated. It is set up to 21 November, for the season that then goes on sale.",
     "referralSettled": "The referral amount for season {season} does not change any more. The renewal of that season has been open since 21 November, and the amount is set up to that day.",
     "referralOpen": "The amount you enter now holds for season {season}. It is set up to 21 November.",
     "referralRunning": "Season {season} is already under way, and this entry changes its amount too.",
     "leagueRaces": "Competition races",
-    "leagueRacesOf": "Competition races, {name}",
-    "chooseEvent": "Event",
-    "chooseNothing": "Choose an event",
-    "chooseRace": "Race",
     "wholeEvent": "The whole event",
     "addRace": "Add to competition",
     "dropRace": "Drop",
@@ -1751,13 +1706,6 @@
       "theNoteIsTooLong": "The note is too long. Shorten it to at most 500 characters."
     },
     "sponsors": "Sponsors",
-    "sponsorLogo": "Logo",
-    "sponsorMain": "Main",
-    "sponsorInRotation": "Sponsor of the day",
-    "sponsorInStrip": "Strip",
-    "sponsorOrder": "Order",
-    "sponsorMainFirst": "Always first",
-    "sponsorNoLogo": "No logo, so it is not shown",
     "sponsorUp": "Move up",
     "sponsorUpNamed": "Move up: {name}",
     "sponsorDown": "Move down",
@@ -1912,7 +1860,6 @@
     "refusedCardNamed": "The answer for \"{name}\" was not accepted. Open the card.",
     "shortCount": "One source of data is unavailable, so some numbers may be smaller than the real ones. Refresh the page; if it happens again, report the fault.",
     "empty": "There is no item waiting at all.",
-    "subject": "Subject",
     "teamChange": "A change to an existing team",
     "teamChangeOf": "A change to the team \"{name}\"",
     "teamLogo": "Team logo",
@@ -1957,16 +1904,6 @@
       "bio": "Biography text",
       "photo": "Photograph"
     },
-    "results": "Results",
-    "payments": "Payments and activating members",
-    "teams": "New teams",
-    "profiles": "Racing profile",
-    "comments": "Comments",
-    "fromResults": "A result enters the tables only after approval",
-    "fromPayments": "A member becomes a full one once a payment is recorded",
-    "fromTeams": "A new team is approved by the Superadmin or by a moderator with the right over this queue",
-    "fromProfiles": "A member writes a text about themselves and sends a picture; both are approved or sent back with a reason that arrives in a message",
-    "fromComments": "A comment is accepted or deleted, at once and without an explanation",
     "delete": "Delete",
     "deleteNamed": "Delete: {name}",
     "deleteBox": "Deleting a comment: {name}",
@@ -2226,9 +2163,6 @@
   },
   "leagueResults": {
     "title": "Entering results: {race}",
-    "forAnEvent": "Results entry for an event",
-    "menu": "Results entry for an event",
-    "eventHint": "Choose an event from the calendar or enter the name of a new one. A new event and race go into the calendar when you save the results.",
     "editTitle": "Changing a result: {name}",
     "member": "Member",
     "inRow": "{field}, row {which}",
@@ -2240,7 +2174,6 @@
     "save": "Save",
     "saving": "Saving",
     "chooseMember": "Choose a member from the list.",
-    "chooseTheYear": "Choose the year from the list.",
     "figuresMissing": "Fill in every value asked for.",
     "edit": "Change",
     "editNamed": "Change the result: {name}",
@@ -2255,14 +2188,7 @@
       "heHoldsNoMembershipOfTheRunningSeason": "The member has no active membership for the season of this race.",
       "theFormIsNotComplete": "A time or a measure is missing, or a value is outside what is allowed.",
       "theGroupIsEmpty": "Add at least one member.",
-      "theGroupIsTooBig": "Too many rows for one save. Split them into two saves.",
-      "theEventIsNotKnown": "That event is no longer in the calendar. Choose it again or enter a new one.",
-      "theRaceIsNotKnown": "That race is no longer in the calendar. Choose it again or enter a new one.",
-      "theEventIsOfAnotherKind": "An event of that name is already in the calendar, but it is of another kind. Choose it from the list or change the name.",
-      "theTownIsMissing": "Enter the place of the new event.",
-      "theEventWouldMoveOntoAnother": "The race would move the event into a year in which an event with the same name already exists. Choose that event.",
-      "theDayIsNotInTheEventsYear": "The day of the race is not in the year of the chosen event.",
-      "anEventStillAheadWouldMoveIntoTheYearJustEnded": "The race is from last year. Choose an event from last year or enter a new one."
+      "theGroupIsTooBig": "Too many rows for one save. Split them into two saves."
     }
   },
   "memberData": {

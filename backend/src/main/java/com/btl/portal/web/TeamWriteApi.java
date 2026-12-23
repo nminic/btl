@@ -69,7 +69,7 @@ import java.util.Optional;
  *
  * <p><b>THREE ANSWERS ARE 404 WITH NO BODY, AND THAT IS A DECISION TAKEN BEFORE THE CODE
  * RATHER THAN A NUMBER PICKED WHILE WRITING IT.</b> An account with no member behind it,
- * a member who is already in a team, and a request outside the transfer window are all
+ * a member who is already in a team, and a request on a day no team may be entered are all
  * told the same nothing.
  *
  * <ul>
@@ -117,7 +117,7 @@ import java.util.Optional;
  *
  * <p><b>The boundary in the other direction, said out loud because a route that refused
  * everybody would satisfy every sentence above.</b> A signed in member with a competitor
- * record, in no team, inside the transfer window, is answered 201 and his proposal is
+ * record, in no team, on a day a team may be entered, is answered 201 and his proposal is
  * standing in the queue; that is the ordinary use of this route and the case that measures
  * it sits beside the three refusals in the same fixture.
  *
@@ -192,7 +192,7 @@ import java.util.Optional;
  *
  * <p><b>THE WINDOW AND THE TEAM HE MAY ALREADY BE IN ARE ONE QUESTION AND IT IS ASKED OF
  * {@link JoiningATeam}, WHICH ALREADY ANSWERS IT.</b> That class carries both halves -
- * {@code THE_WINDOW_IS_SHUT} off {@link SeasonClock#transferWindowOpen} and
+ * {@code THE_WINDOW_IS_SHUT} off {@link SeasonClock#aTeamMayBeEntered} and
  * {@code ALREADY_IN_A_TEAM} off the memberships - and it is the portal's home for them.
  *
  * <ul>
@@ -200,11 +200,13 @@ import java.util.Optional;
  * 05.09.2026: „Tim se osniva samo u prelaznom roku, 1. oktobra do 31. decembra... Isti
  * prozor u kom promena tima stupa na snagu 1. januara, pa se sve sto menja sastav desava u
  * jednom roku umesto u dva pravila. Portal taj rok vec ima i vec ga izgovara na strani
- * Clanarine ({@code membership.transferOpen}, {@code membership.transferShut})." A date
+ * Clanarine ({@code membership.transferOpen}, {@code membership.transferShut})." Since 22.12.2026
+ * a team is founded from 1 January to 31 March too (PDL P13, (a)), and leaving one is still the
+ * transfer window alone. A date
  * spelled out in this file would be that one window with a second home, free to drift the
  * day either moves.
  * <li><b>And it is measured in Belgrade, which is neither the server's zone nor the
- * database's.</b> {@link SeasonClock#transferWindowOpen} reads the moment in
+ * database's.</b> {@link SeasonClock#aTeamMayBeEntered} reads the moment in
  * {@link SeasonClock#ZONE} before it looks at the month, which is ADL A36 O2's sentence
  * that a season is counted in {@code Europe/Belgrade}; read off the machine it would be
  * right in Belgrade and wrong on a server kept in UTC, which is every server this portal
@@ -794,8 +796,8 @@ class TeamWriteApi {
 		}
 
 		/* THE WINDOW, ASKED OF THE ONE PLACE THAT HAS IT. `SeasonClock.transferWindowOpen`
-		   is where 21 November lives, and `JoiningATeam` reads the same method for the other
-		   direction; a month written out here would be that window with a second home. */
+		   is where 21 November lives; a month written out here would be that window with a
+		   second home. */
 		if (!SeasonClock.transferWindowOpen(now)) {
 			return no(HttpStatus.CONFLICT, THE_WINDOW_IS_SHUT);
 		}

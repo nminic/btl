@@ -258,22 +258,6 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
       <path d="M15.5 14.2a4.5 4.5 0 0 1 5.5 4.3" />
     </>
   ),
-  memberCard: (
-    <>
-      <rect x="2.5" y="5" width="19" height="14" rx="2" />
-      <circle cx="8.5" cy="10.5" r="2.5" />
-      <path d="M5 16.5a3.5 3.5 0 0 1 7 0" />
-      <path d="M14.5 10h4M14.5 14h4" />
-    </>
-  ),
-  eventFlag: (
-    <>
-      <rect x="3.5" y="5" width="17" height="15.5" rx="2" />
-      <path d="M3.5 10h17M8 3v4M16 3v4" />
-      <path d="M10 18.5v-6h5.5l-1.5 1.5 1.5 1.5h-5.5" />
-    </>
-  ),
-  vest: <path d="M9 3.5c.4 1.8 1.5 2.8 3 2.8s2.6-1 3-2.8l3.5 1.5v3l1.5 1.5v11h-16v-11l1.5-1.5v-3z" />,
   /* The vest in front, smaller and to the left, and the shoulder and the side of a second one showing past it: many
      teams, as `people` is many members. */
   vests: (
@@ -313,7 +297,7 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
       <circle cx="8" cy="8" r="1.5" />
     </>
   ),
-  /* The sheet of `eventFlag`, with two rows written under its head where the flag stood. */
+  /* A sheet of a calendar with two rows written under its head. */
   calendarRows: (
     <>
       <rect x="3.5" y="5" width="17" height="15.5" rx="2" />

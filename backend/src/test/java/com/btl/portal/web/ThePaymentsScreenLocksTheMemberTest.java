@@ -9,6 +9,8 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -44,7 +46,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * THE PAYMENTS SCREEN TAKES THE MEMBER'S ROW BEFORE IT READS HIS MONEY, AS A CHANGE ON HIS ROW AND
+ * THE PAYMENTS SCREEN TAKES THE MEMBER'S ACCOUNT AND HIS ROW BEFORE IT READS HIS MONEY, AS A CHANGE ON HIS ROW AND
  * {@code PUT /api/me} DO, SO THE THREE OF THEM TAKE TURNS.
  *
  * <p><b>Two facts that lived in two places with nothing between them</b> (security review of PR 568,
@@ -65,19 +67,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p><b>THE ROW CASES HOLD THE MEMBER'S ROW {@code FOR UPDATE}</b> and queue the two presses behind
  * it in the named order; either order ends in one payment and one harmless repeat.
  *
- * <p><b>THE BALANCE CASE DOES NOT HOLD HIS ROW AND THAT IS MEASURED, NOT CHOSEN.</b> A first draft
- * held the row {@code FOR NO KEY UPDATE} and queued his change of country and the booking behind it,
- * expecting the one queued first to be let through first. Postgres does not promise that: over six runs
- * of the unguarded screen the failing book came out in some and a clean one in others. What is
- * deterministic is a stop that does not involve his row at all. The member was brought in by somebody,
- * so a booking ends by writing the referrer's reward ({@link BalanceBook#aReferralWasActivated}), and
- * that {@code insert} waits for any other transaction holding the same {@code referred_competitor_id}.
- * The case holds exactly that, so the unguarded screen has spent his five euro and sits uncommitted
- * one statement before its end, while his change of country, which needs nothing the case holds, runs
- * to its commit and reads a book from which the spend is invisible. Only then is the hold let go. The
- * guarded screen is stopped at its FIRST statement instead, because its {@code for update} meets the
- * {@code for key share} that the held {@code insert} took on his row, and takes his money as the
- * change of country left it.
+ * <p><b>THE BALANCE CASES STOP THE BOOKING WITHOUT HOLDING HIS ROW.</b> The member was brought in by somebody, so
+ * a booking ends by writing the referrer's reward ({@link BalanceBook#aReferralWasActivated}), and the case holds
+ * that very reward, written and not committed. Its foreign key takes a {@code for key share} on his row, which stops
+ * a {@code for update} on it and nothing weaker, so with no lock of the booking's own the booking has spent his five
+ * euro and stands one statement before its end.
+ *
+ * <p><b>Until 22.12.2026 his change of country then ran to its commit in the middle of the booking,</b> because the
+ * booking waited for his row holding nothing of his. Since that day every door that activates holds his ACCOUNT
+ * before his row ({@link BalanceBook#holdHisAccountAndTheOlderReferrerFirst}, finding S2 of the review of PR 953),
+ * and his change of country holds the same account first ({@link MeWriteApi}), so the change waits for the whole
+ * booking and restates a book the booking has finished with. That is what the two balance cases ask of the lock
+ * manager, and what the sums of the book say afterwards.
+ *
+ * <p><b>The row is still what orders two presses for a member with NO account</b> (one the administration entered and
+ * who never signed in), so the two presses are measured on both.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -222,23 +226,21 @@ class ThePaymentsScreenLocksTheMemberTest {
 	}
 
 	/**
-	 * HIS CHANGE OF COUNTRY RUNS TO ITS COMMIT WHILE THE SCREEN'S BOOKING STANDS ONE STATEMENT FROM ITS
-	 * END, and the book must still come out right.
+	 * HIS CHANGE OF COUNTRY IS SENT WHILE THE SCREEN'S BOOKING IS STOPPED IN THE MIDDLE, and the book must come
+	 * out right.
 	 *
-	 * <p>This is the interleaving that left the euro book below nought: the unguarded screen has spent
-	 * his five euro and not committed, the change of country reads five euro, moves it to six hundred
-	 * dinars and commits, and the screen then commits its spend. The euro side sums to minus what the
-	 * screen spent and the dinar side holds all of it. With the screen's lock the screen is stopped
-	 * before it reads anything, the change of country runs first, and the screen then finds him billed
-	 * in dinars and spends out of the six hundred it finds there.
+	 * <p>The interleaving that left the euro book below nought: the unguarded screen has spent his five euro and
+	 * not committed, the change of country reads five euro, moves it to six hundred dinars and commits, and the
+	 * screen then commits its spend. The euro side sums to minus what the screen spent and the dinar side holds
+	 * all of it. With his account held the change waits for the booking, and restates what the booking left.
 	 */
 	@Test
-	void aChangeOfCountryThatCommitsInTheMiddleOfABookingLeavesNoCurrencyOfHisBookBelowNought()
+	void aChangeOfCountrySentInTheMiddleOfABookingWaitsForItAndLeavesNoCurrencyOfHisBookBelowNought()
 			throws Exception {
 
 		/* THE REFERRER'S REWARD FOR HIM: the booking's last write is the same row, and `on conflict do
 		   nothing` waits for the holder of a conflicting key. */
-		List<MockHttpServletResponse> both = hisChangeOfCountryCommitsInTheMiddleOf(
+		List<MockHttpServletResponse> both = hisChangeOfCountryIsSentInTheMiddleOf(
 				this::theScreenBooksHimWithHisBalance,
 				() -> db.sql("insert into balance_entry (competitor_id, amount, currency, reason,"
 								+ " referred_competitor_id, occurred_at, recorded_by_name) values"
@@ -260,7 +262,7 @@ class ThePaymentsScreenLocksTheMemberTest {
 	 * EUR, referral 40 EUR, membership -35 EUR, conversion -45 EUR, conversion 5400 RSD}.
 	 */
 	@Test
-	void aChangeOfCountryThatCommitsInTheMiddleOfHisOwnActivationLeavesNoCurrencyBelowNoughtEither()
+	void aChangeOfCountrySentInTheMiddleOfHisOwnActivationWaitsForItToo()
 			throws Exception {
 
 		db.sql("insert into balance_entry (competitor_id, amount, currency, reason,"
@@ -270,10 +272,8 @@ class ThePaymentsScreenLocksTheMemberTest {
 				.params(himself, referrer).update();
 
 		/* A MEMBERSHIP OF THE SAME SEASON, NOT COMMITTED: the activation reads his invoice and spends his
-		   euro first, and its own `insert into membership` then waits on this key. It cannot end on the
-		   referrer's reward the way the screen does, because it writes his row before
-		   that, and his change of country would then wait for it instead of running to its commit. */
-		List<MockHttpServletResponse> both = hisChangeOfCountryCommitsInTheMiddleOf(this::heActivatesHimself,
+		   euro first, and its own `insert into membership` then waits on this key. */
+		List<MockHttpServletResponse> both = hisChangeOfCountryIsSentInTheMiddleOf(this::heActivatesHimself,
 				() -> db.sql("insert into membership (competitor_id, season, basis, decided_by_name,"
 								+ " decided_at) values (?, 2028, 'feeExempt', 'Neko Ko Je Drzao', ?)")
 						.params(himself, Timestamp.from(AFTER_THE_FIFTEENTH)).update());
@@ -292,9 +292,17 @@ class ThePaymentsScreenLocksTheMemberTest {
 	 * harmless repeat. The case a lock weaker than {@code for update} fails on its status: with
 	 * {@code for share} the two take the share together and each waits on the other's upgrade, so the
 	 * second is answered 500 ({@code deadlock detected}).
+	 *
+	 * <p>For a member with an account the account orders them before the row is reached; for one with none the row
+	 * is the only thing that does, so the case is asked of both.
 	 */
-	@Test
-	void twoPressesOnTheScreenAtOnceBookOnePaymentAndTheSecondIsTheRepeat() throws Exception {
+	@ParameterizedTest(name = "he has an account: {0}")
+	@ValueSource(booleans = {true, false})
+	void twoPressesOnTheScreenAtOnceBookOnePaymentAndTheSecondIsTheRepeat(boolean anAccount) throws Exception {
+		if (!anAccount) {
+			db.sql("update account set competitor_id = null where id = ?").param(hisAccount).update();
+		}
+
 		List<MockHttpServletResponse> both = inThisOrder("for update",
 				this::theScreenBooksHimWithHisBalance, this::theScreenBooksHimWithHisBalance);
 
@@ -331,22 +339,67 @@ class ThePaymentsScreenLocksTheMemberTest {
 	}
 
 	/**
-	 * THE BOOKING IS STARTED, STOPPED ONE STATEMENT FROM ITS END, AND HIS CHANGE OF COUNTRY IS RUN TO ITS
-	 * COMMIT; then the booking is let go. Answers the booking first and the change second.
+	 * AND HIS OWN ACTIVATION WAITS FOR AN ACT THAT HOLDS HIS ROW AND NOT HIS ACCOUNT, which is what the cancellation of a
+	 * season does ({@link MemberMembershipApi}), and it may take money off his book. His account orders his activation
+	 * with a booking and with his own changes; only his row orders it with this. The case is that act: it holds his row,
+	 * takes the hundred euro off his book and commits while the activation waits, and the activation reads what is
+	 * left. Read before the hold was over, the hundred would be spent as well.
 	 */
-	private List<MockHttpServletResponse> hisChangeOfCountryCommitsInTheMiddleOf(
+	@Test
+	void hisActivationReadsWhatAnActThatHoldsHisRowAloneLeftOnHisBook() throws Exception {
+		db.sql("insert into balance_entry (competitor_id, amount, currency, reason,"
+						+ " referred_competitor_id, occurred_at, recorded_by_name) values"
+						+ " (?, 100, 'EUR', 'referral', ?, timestamptz '2027-10-03 09:00:00+00',"
+						+ " 'Neko Ko Je Knjizio')")
+				.params(himself, referrer).update();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
+
+		try {
+			holdingTheRow.executeWithoutResult(held -> {
+				db.sql("select 1 from competitor where id = ? for update").param(himself).query(Integer.class).single();
+				db.sql("delete from balance_entry where competitor_id = ? and referred_competitor_id = ?")
+						.params(himself, referrer).update();
+
+				try {
+					submitted.add(pool.submit(this::heActivatesHimself));
+					untilThisManyAreStopped(1, submitted);
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+
+			MockHttpServletResponse answered = within30Seconds(submitted.getFirst(), "his activation");
+
+			assertThat(answered.getStatus())
+					.as("he was let in on money that was off his book: %s", answered.getContentAsString())
+					.isEqualTo(409);
+			assertThat(answered.getContentAsString()).contains(MyMembershipWriteApi.NOT_ENOUGH);
+		} finally {
+			pool.shutdownNow();
+		}
+
+		assertThat(db.sql("select sum(amount) from balance_entry where competitor_id = ?").param(himself)
+				.query(java.math.BigDecimal.class).single()).as("his five euro stand").isEqualByComparingTo("5");
+	}
+
+	/**
+	 * THE BOOKING IS STARTED AND STOPPED BEHIND THE HELD ROW, HIS CHANGE OF COUNTRY IS SENT AND STOPS BEHIND THE
+	 * BOOKING, and only then is the hold let go. Answers the booking first and the change second.
+	 */
+	private List<MockHttpServletResponse> hisChangeOfCountryIsSentInTheMiddleOf(
 			Callable<MockHttpServletResponse> booking, Runnable theRowItEndsOn) throws Exception {
 
 		ExecutorService pool = Executors.newFixedThreadPool(2);
 		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
-		MockHttpServletResponse changed;
 
 		try {
-			changed = holdingTheRow.execute(held -> {
-				/* A ROW THE BOOKING ENDS ON, written and not committed, so the booking waits for this
-				   transaction one statement before its end (an insert that meets a conflicting key waits
-				   for the holder of it). Nothing here touches his own row except the key share that the
-				   foreign key takes, which stops a `for update` on it and nothing else. */
+			holdingTheRow.execute(held -> {
+				/* A ROW THE BOOKING ENDS ON, written and not committed. Nothing here touches his own row except the
+				   key share that the foreign key takes, which stops a `for update` on it and nothing else, and
+				   nothing here touches his account at all: a change of country that is stopped is stopped by the
+				   booking. */
 				theRowItEndsOn.run();
 
 				assertThat(BlockedBehindThisHold.count(db))
@@ -357,21 +410,22 @@ class ThePaymentsScreenLocksTheMemberTest {
 					submitted.add(pool.submit(booking));
 					untilThisManyAreStopped(1, submitted);
 
-					Future<MockHttpServletResponse> hisChange = pool.submit(this::movesToSerbia);
-					MockHttpServletResponse answered = answeredUnlessStoppedBehindTheBooking(hisChange);
-
-					assertThat(submitted.get(0).isDone())
-							.as("the booking was answered although the reward it waits for is not settled")
-							.isFalse();
-
-					held.setRollbackOnly();
-					return answered;
-				} catch (Exception e) {
+					submitted.add(pool.submit(this::movesToSerbia));
+					untilThisManyAreStopped(2, submitted);
+				} catch (InterruptedException e) {
 					throw new IllegalStateException(e);
 				}
+
+				assertThat(submitted).as("answered although the row the booking waits for is not settled")
+						.noneMatch(Future::isDone);
+
+				held.setRollbackOnly();
+
+				return null;
 			});
 
-			return List.of(within30Seconds(submitted.get(0), "the booking"), changed);
+			return List.of(within30Seconds(submitted.get(0), "the booking"),
+					within30Seconds(submitted.get(1), "his change of country"));
 		} finally {
 			pool.shutdownNow();
 		}
@@ -479,38 +533,6 @@ class ThePaymentsScreenLocksTheMemberTest {
 		}
 	}
 
-	/**
-	 * HIS CHANGE OF COUNTRY, ANSWERED OR SHOWN STOPPED BY THE LOCK MANAGER, whichever comes first, and a lock
-	 * that is too weak is the second. The booking is stopped behind this connection's hold and the test
-	 * thread waits for his change, so a booking that holds his row (a lock weaker than {@code for update}
-	 * lets it start) makes his change wait for the booking, which waits for the hold, which is released only
-	 * after this method returns: a circle through the test thread, that no deadlock detector of the database
-	 * can see, and that used to be found only when {@link #within30Seconds} ran out (measured 30,77 s for
-	 * the case, 7 run and 1 failed, with {@code PaymentApi#lockTheMember} at {@code for no key update}).
-	 *
-	 * <p>The guarded screen is stopped before it holds anything of his, so his change is not stopped by
-	 * anybody and is answered at once: <b>a second request behind the hold, asked of the lock manager
-	 * ({@link BlockedBehindThisHold#count}, the whole queue rooted at this connection), is his change stopped
-	 * by the booking</b>, and the case fails on a sentence of its own in the time it takes to ask.
-	 */
-	private MockHttpServletResponse answeredUnlessStoppedBehindTheBooking(Future<MockHttpServletResponse> hisChange)
-			throws Exception {
-
-		Instant deadline = Instant.now().plusSeconds(30);
-
-		while (!hisChange.isDone() && Instant.now().isBefore(deadline)) {
-			assertThat(BlockedBehindThisHold.count(db))
-					.as("his change of country is stopped behind the booking, which is stopped behind the"
-							+ " hold: the lock the booking takes on his row is too weak, since a booking that"
-							+ " holds his row is what makes his change wait for it")
-					.isLessThan(2);
-
-			Thread.sleep(20);
-		}
-
-		return within30Seconds(hisChange, "his change of country");
-	}
-
 	private void untilThisManyAreStopped(int expected, List<Future<MockHttpServletResponse>> submitted)
 			throws InterruptedException {
 
@@ -518,7 +540,7 @@ class ThePaymentsScreenLocksTheMemberTest {
 
 		while (BlockedBehindThisHold.count(db) < expected) {
 			if (Instant.now().isAfter(deadline)) {
-				throw new IllegalStateException(expected + " request(s) should have been stopped behind"
+				throw new AssertionError(expected + " request(s) should have been stopped behind"
 						+ " the held row within ten seconds. Futures: "
 						+ submitted.stream().map(ThePaymentsScreenLocksTheMemberTest::whatBecameOf).toList());
 			}

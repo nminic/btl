@@ -929,8 +929,10 @@ describe('the reasons the server can name', () => {
        15.11.2026: `theEventIsOfAnotherKind`, a new event typed that the calendar already has, of the other kind
        than the one chosen beside it (PDL, 15.11.2026, the kind of a new event is the one the league chooses).
        Sixteen since 23.11.2026: `theRunIsImpossible`, a row or the pencil at figures worth more than 999,99
-       points (PDL P4, 10.10.2026), declared again here rather than borrowed from `ResultWriteApi`. */
-    ['ResultsByTheLeagueApi.java', [THE_LEAGUE_ENTERING], 16],
+       points (PDL P4, 10.10.2026), declared again here rather than borrowed from `ResultWriteApi`.
+       Nine since 23.12.2026: the seven of the save that named an event and a race of its own went with that route,
+       which no screen called since phase 4 of „Događaji”. */
+    ['ResultsByTheLeagueApi.java', [THE_LEAGUE_ENTERING], 9],
     /* ADDED 25.10.2026 WITH THE BANK STATEMENT ON THE PAYMENTS SCREEN (PDL 24.10.2026). Seven constants:
        four refusals, answered by the statement box, and the three states of a line in `NOT_A_REASON`. */
     /* NINE SINCE 25.10.2026: „Nije članarina" names one refusal of its own, and a fourth state. */

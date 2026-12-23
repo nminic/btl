@@ -19,7 +19,7 @@ import { setupUser } from '../../test/user'
  * proposal, a change and a logo, sent on three days in an order that is not the order of their ids.
  */
 
-const ADDRESS = '/sr/administracija/timovi-pregled'
+const ADDRESS = '/sr/administracija/timovi'
 
 const json = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })

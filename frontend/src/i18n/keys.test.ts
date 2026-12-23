@@ -16,7 +16,6 @@ import { DUCAT_KINDS } from '../data/ducatRule'
 import { JUNIOR, PRICES } from '../data/pricing'
 import { ENTITY_FORMS, RACES } from '../pages/admin/entityForms'
 import { basisWordOf } from '../pages/admin/memberMembership'
-import { QUEUES } from '../pages/admin/queues'
 import { EVENT_STATES } from '../pages/league/leagueCounting'
 import en from './en.json'
 import sr from './sr.json'
@@ -229,25 +228,6 @@ describe('the names the portal composes out of a list', () => {
 })
 
 describe('the words the search engine is given', () => {
-  it('names each of the five queues, within the same 160 characters', () => {
-    /* The five queues share one address pattern, so their words are composed
-       rather than written out (QueueMeta). A search engine cuts a description at
-       the same place whether it was composed or not. */
-    const composed = QUEUES.map((queue) => ({
-      title: translate(dictionary, 'sr', 'seo.verificationQueue.queueTitle', {
-        name: translate(dictionary, 'sr', queue.labelKey),
-      }),
-      description: translate(dictionary, 'sr', 'seo.verificationQueue.queueDescription', {
-        name: translate(dictionary, 'sr', queue.labelKey),
-        source: translate(dictionary, 'sr', queue.sourceKey),
-      }),
-    }))
-
-    expect(new Set(composed.map((one) => one.title)).size).toBe(QUEUES.length)
-    expect(composed.filter((one) => one.description.length > 160)).toEqual([])
-    expect(composed.filter((one) => one.title.includes('{'))).toEqual([])
-  })
-
   it('calls the boards what the rulebook and the navigation call them', () => {
     /* "Rang liste" is not a second name for the page: it is the Top liste, in
        the navigation, on the page itself and in the article „Top liste" alike (PDL P28a; the

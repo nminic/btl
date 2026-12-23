@@ -4,8 +4,9 @@ import { PENDING_QUEUE_IDS, type ItemKind, type PendingQueueId } from '../../dat
  * moderator approves a great deal more than results, and every one of these
  * comes from a decision that was already written down (PDL P28a).
  *
- * All five have a screen, and every screen asks the same first question: is this
- * good enough to publish. Saying yes never asks the moderator for anything. What
+ * None of the five has a screen of its own since 23.12.2026: the work of each stands on the screen of
+ * what it is about (Takmičari, Događaji, Timovi), behind the view „Zahteva akciju". Every one asks the
+ * same first question: is this good enough to publish. Saying yes never asks the moderator for anything. What
  * the other answer is differs from queue to queue, and it is stated here rather
  * than on the screens, because it is a fact about the queue and not about the
  * screen that serves it.
@@ -59,9 +60,6 @@ export type QueueId = PendingQueueId
 
 export type Queue = {
   id: QueueId
-  labelKey: string
-  sourceKey: string
-  path: string
   /** What happens to an item here that is not approved as it stands. Stated on
    *  every queue rather than defaulted, so a ninth arrives having answered the
    *  question instead of inheriting somebody else's answer. */
@@ -81,8 +79,6 @@ export type Queue = {
    */
   returnedKey?: string
 }
-
-const ADDRESS = 'administracija/verifikacija'
 
 /**
  * The five, each under its own id, so a screen can be handed the queue it
@@ -104,14 +100,11 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   results: {
     id: 'results',
     returnedKey: 'verification.resultReturned',
-    labelKey: 'verification.results',
-    sourceKey: 'verification.fromResults',
-    path: `${ADDRESS}/rezultati`,
     outcome: 'sendBack',
   },
   /**
-   * THE ONE ENTRY THAT IS NO LONGER A QUEUE, and it keeps its place here because a TAB is
-   * still what it is: an address, a name and a right.
+   * THE ONE ENTRY THAT IS NO LONGER A QUEUE, and it keeps its place here because a right is
+   * still what it is, and what waits under it is counted on the screen „Takmičari”.
    *
    * <p><b>It has no `returnedKey` and no `outcome` that can be reached, and the absence is
    * the owner's decision of 27.09.2026 rather than a gap.</b> „Reda za verifikaciju uplate
@@ -124,24 +117,15 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
    */
   payments: {
     id: 'payments',
-    labelKey: 'verification.payments',
-    sourceKey: 'verification.fromPayments',
-    path: `${ADDRESS}/uplate`,
     outcome: 'sendBack',
   },
   teams: {
     id: 'teams',
     returnedKey: 'verification.teamReturned',
-    labelKey: 'verification.teams',
-    sourceKey: 'verification.fromTeams',
-    path: `${ADDRESS}/timovi`,
     outcome: 'sendBack',
   },
   profiles: {
     id: 'profiles',
-    labelKey: 'verification.profiles',
-    sourceKey: 'verification.fromProfiles',
-    path: `${ADDRESS}/trkacki-profil`,
     /* The one queue whose items are not all decided the same way, so this is
        never read: `outcomeFor` answers off the item before it ever reaches the
        queue. It stands because the type asks every queue for one, and a review
@@ -153,9 +137,6 @@ export const QUEUE: { [K in QueueId]: Queue & { id: K } } = {
   },
   comments: {
     id: 'comments',
-    labelKey: 'verification.comments',
-    sourceKey: 'verification.fromComments',
-    path: `${ADDRESS}/komentari`,
     outcome: 'delete',
   },
 }

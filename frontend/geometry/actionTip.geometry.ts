@@ -261,8 +261,8 @@ for (const at of WIDTHS) {
  * `components/ActionButton.css`, for every other.
  *
  * The square is laid out by `components/ActionButton.css`, but the look it wears is each screen's, and
- * a screen's rule of two classes is as heavy as the square's: `.review__decide .button` and
- * `.my-results__own .button` (Member.css) gave Odobri, Odbij, Ispravi and a member's pencil and cross a
+ * a screen's rule of two classes is as heavy as the square's: `.my-results__own .button`
+ * (Member.css), and the rule of the queue of results it was written after, gave Odobri, Odbij, Ispravi and a member's pencil and cross a
  * padding of 6px by 12px, and the symbol stood 6px off the centre. So this is asked of every screen,
  * with every answer the sample has (`src/test/mock`), at three widths: every symbol that is drawn is a
  * square of 32px with its drawing within one pixel of its centre, and each screen draws at least the

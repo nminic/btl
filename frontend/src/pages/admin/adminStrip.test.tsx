@@ -3,22 +3,23 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ROUTES } from '../../app/routes'
 import { DETAILS } from '../../app/screens'
+import { clearResourceCache } from '../../data/client'
+import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
-import { moderatorWith, renderAt } from '../../test/render'
+import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import type { ServedPendingItem } from '../../data/types'
-import { QUEUE } from './queues'
+import { QUEUE, QUEUES } from './queues'
 import { whereAdministrationOpens } from './useQueueCounts'
 
 /**
- * THE STRIP OF ICONS BESIDE ADMINISTRATION, AND THE TWO BUTTONS THAT TAKE ITS PLACE ON A TELEPHONE (owner,
- * 28.11.2026, PDL P21, O5 and O10).
+ * THE ICONS OF ADMINISTRATION: a strip beside the work from 51.25em (owner, 28.11.2026, PDL P21, O10) and a row under the
+ * main navigation below it (owner, 23.12.2026: „Na mobilnom treba da vude 8 ikonica ispod glavne navigacije na isti fazon”).
  *
- * jsdom applies no stylesheet, so the strip and the buttons are both in the document at every width and
- * what is held here is what they say and where they lead; how they are laid out at 360, 768, 820 and 1280
- * is asked of Chrome (`geometry/adminStrip.geometry.ts`).
+ * They are one list and jsdom applies no stylesheet, so what is held here is what the icons say and where they lead, at
+ * every width at once; how they are laid out at 360, 768, 820 and 1280 is asked of Chrome (`geometry/adminStrip.geometry.ts`).
  *
  * The numbers are set apart on purpose: every queue waits on a different number, so a tally that read the
  * number of the queue beside it cannot pass for the right one.
@@ -104,32 +105,20 @@ const stripLinks = () => [...document.querySelectorAll<HTMLElement>('nav.adminse
 const drawingOf = (link: HTMLElement) =>
   [...link.querySelectorAll('svg[data-symbol]')].map((one) => one.getAttribute('data-symbol'))
 
-/** No entry of the strip sends on any more: the row „Novi timovi” went out of it in phase 3 of „Timovi” and the rows
- *  „Rezultati”, „Komentari” and „Unos rezultata za događaj” in phase 4 of „Događaji” (the plan of 20.12.2026), „Članovi”,
- *  „Uplate” and „Trkački profil” in phase 5d of „Takmičari”, and their addresses, like the addresses the two screens stood
- *  at before, send on without being in the strip
- *  (`TeamAddressesThatLeadHere`, `EventAddressesThatLeadHere`, `RosterAddressesThatLeadHere`). The two sections and the way in are
- *  the other addresses that send on, and none of them is in the strip either. */
-const ENTRIES_THAT_SEND_ON: string[] = []
-
 describe('the strip', () => {
   it(
     'names every screen of administration the router serves, each with a drawing of its own',
     async () => {
       /* THE FLOOR, asked of the router and not of a list: every address under administration that the
          router serves and that does not carry a value is opened as the superadmin, who may open all of
-         them. An address that stays where it was opened is a screen, and the strip has to name it as the
-         screen in view; one that sends on (the two sections and the way in) is not a screen of its own
-         (owner, 30.07.2026), and the strip names where it sent. A screen added to the route table without
-         a place in the strip fails here on the day it is added. */
+         them. Each is a screen: it stays where it was opened (the way in is the one address that sends on), and the
+         strip has to name it as the screen in view. A screen added to the route table without a place in the strip
+         fails here on the day it is added, and so does an address that only leads elsewhere. */
       const addresses = [...ROUTES.map((one) => one.path), ...DETAILS.map((one) => one.path)].filter(
         (path) => path.startsWith('administracija/') && !path.includes(':'),
       )
 
-      expect(addresses.length).toBeGreaterThan(10)
-
-      const stayed: string[] = []
-      const sentOn: string[] = []
+      expect(addresses.length).toBeGreaterThan(7)
 
       for (const path of addresses) {
         const { router, unmount } = renderAt(`/sr/${path}`, 'superadmin')
@@ -139,12 +128,8 @@ describe('the strip', () => {
           { timeout: 4000 },
         )
 
-        if (router.state.location.pathname === `/sr/${path}`) {
-          stayed.push(path)
-          expect(here.getAttribute('href'), path).toBe(`/sr/${path}`)
-        } else {
-          sentOn.push(path)
-        }
+        expect(router.state.location.pathname, 'the address leads elsewhere').toBe(`/sr/${path}`)
+        expect(here.getAttribute('href'), path).toBe(`/sr/${path}`)
 
         unmount()
       }
@@ -157,18 +142,31 @@ describe('the strip', () => {
 
       expect(drawings.every((one) => one.length === 1)).toBe(true)
       expect(new Set(drawings.flat()).size).toBe(drawings.length)
-      /* Every screen that stayed is in the strip, and the strip names no address beyond them. */
-      expect(stripLinks().map((one) => one.getAttribute('href')).sort()).toEqual(
-        [...stayed, ...ENTRIES_THAT_SEND_ON].map((path) => `/sr/${path}`).sort(),
-      )
-      /* The entries that send on are exactly the ones named above: an address that begins to send on without being
-         named there is a screen the strip names and nobody can stay on. */
-      expect(sentOn.filter((path) => stripLinks().some((one) => one.getAttribute('href') === `/sr/${path}`)).sort()).toEqual(
-        [...ENTRIES_THAT_SEND_ON].sort(),
-      )
+      /* Every screen is in the strip, and the strip names no address beyond them. */
+      expect(stripLinks().map((one) => one.getAttribute('href')).sort()).toEqual(addresses.map((path) => `/sr/${path}`).sort())
     },
     SLOW * 6,
   )
+
+  it('is the eight screens the owner named, in their order, each an icon with its name and no button in front of them', async () => {
+    /* „Ostavi novih 8 strana. Na mobilnom treba da vude 8 ikonica ispod glavne navigacije” (owner, 23.12.2026). Nothing is
+       opened to reach them: every one is a link, and no button stands in the section. */
+    server = serve([], [])
+    renderAt('/sr/administracija/lige', 'superadmin')
+    await records().findByRole('link', { name: 'Lige', current: 'page' })
+
+    const names = ['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Statične strane', 'Moderatori', 'Cenovnik']
+
+    expect(records().getAllByRole('link').map((one) => one.textContent)).toEqual(names)
+
+    for (const link of records().getAllByRole('link')) {
+      /* The word stays as the name for a screen reader where the eye sees the drawing alone, hidden by the stylesheet
+         and never by the document (`geometry/adminStrip.geometry.ts` measures the drawing). */
+      expect(must(link.querySelector('.adminsection__name'), 'the name in words')).not.toHaveAttribute('aria-hidden')
+    }
+
+    expect(within(must(document.querySelector<HTMLElement>('.adminsection__sectors'), 'the section')).queryAllByRole('button')).toEqual([])
+  })
 
   it('is one section, „Podaci”, with a tally on the three screens that hold work and none on a record', async () => {
     /* Three teams wait, one comment on an event, and people with work are seven, so no number can pass for another. */
@@ -186,10 +184,9 @@ describe('the strip', () => {
     expect(records().getByRole('link', { name: 'Lige' }).querySelector('.adminsection__count')).toBeNull()
 
     /* „Sekcija „Verifikacija” nestaje iz trake kad u njoj ne ostane nijedna stavka” (owner, 21.12.2026, Q1): neither the
-       section nor its button, and none of the rows that were in it or of the screens that went with them. */
+       section nor any of the rows that were in it or of the screens that went with them. */
     expect(document.querySelectorAll('nav.adminsection__sector')).toHaveLength(1)
     expect(screen.queryByRole('navigation', { name: 'Odeljak Verifikacija' })).toBeNull()
-    expect(document.querySelectorAll('.adminsection__toggle')).toHaveLength(1)
 
     for (const name of [/^Rezultati/, /^Komentari/, /^Unos rezultata/, /^Novi timovi/, /^Uplate/, /^Trkački profil/, /^Članovi/]) {
       expect(records().queryByRole('link', { name })).toBeNull()
@@ -206,7 +203,7 @@ describe('the strip', () => {
     expect(records().getByRole('link', { name: 'Takmičari' }).querySelector('.adminsection__count')).toBeNull()
   })
 
-  it('draws no section and no button for whoever holds no screen of it', async () => {
+  it('draws no section for whoever holds no screen of it', async () => {
     /* He stands in administration only while the way in waits for its numbers, which are held here. */
     server = serve([], [], new Promise<void>(() => {}))
     renderAt('/sr/administracija', 'moderator', null, moderatorWith(['queue:comments']))
@@ -215,7 +212,37 @@ describe('the strip', () => {
 
     expect(document.querySelector('.adminsection')).not.toBeNull()
     expect(document.querySelectorAll('nav.adminsection__sector')).toHaveLength(0)
-    expect(document.querySelectorAll('.adminsection__toggle')).toHaveLength(0)
+  })
+
+  it.each([
+    [1, '1'],
+    [99, '99'],
+    [100, '99+'],
+  ])('writes %i people with work as „%s”', async (people, said) => {
+    server = serve([], peopleWithWork(people))
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    const link = await records().findByRole('link', { name: `Takmičari, ${String(people)} na čekanju` })
+
+    expect(must(link.querySelector('.adminsection__count'), 'the tally').textContent).toBe(said)
+  })
+
+  it('warns that the numbers are short where the list they are counted off fails, and says nothing where it has answered', async () => {
+    server = serve([], peopleWithWork(3))
+    const well = renderAt('/sr/administracija/lige', 'superadmin')
+
+    await records().findByRole('link', { name: 'Takmičari, 3 na čekanju' })
+    expect(records().queryByRole('alert')).toBeNull()
+
+    well.unmount()
+    server.stop()
+    clearResourceCache()
+    server = serverThat((path) => (path === '/api/verification' ? new Response('{}', { status: 500 }) : null))
+    renderAt('/sr/administracija/lige', 'superadmin')
+
+    expect(await records().findByRole('alert')).toHaveTextContent(sr.verification.shortCount)
+    /* And the icons stand beside it, all of them. */
+    expect(records().getAllByRole('link')).toHaveLength(8)
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {
@@ -291,44 +318,6 @@ describe('the box with the name beside an icon', () => {
   /* On the keyboard it opens as well, and that is asked of Chrome (`geometry/adminStrip.geometry.ts`): jsdom
      does not match `:focus-visible` on a link however it is reached (measured: `false` after three presses
      of Tab), and the box follows the focus the browser shows. */
-})
-
-describe('the button on a telephone', () => {
-  it.each([
-    /* Not the first of its section, so the first entry cannot pass for the screen in view. */
-    ['administracija/timovi', 'Podaci, sada Timovi', 'Timovi'],
-    ['administracija/dogadjaji', 'Podaci, sada Događaji', 'Događaji'],
-    ['administracija/takmicari', 'Podaci, sada Takmičari', 'Takmičari'],
-  ])('at %s says the screen in view', async (path, name, shows) => {
-    renderAt(`/sr/${path}`, 'superadmin')
-
-    const here = await screen.findByRole('button', { name })
-
-    expect(here.textContent).toBe(shows)
-    /* The words it shows are in its name (WCAG 2.2 SC 2.5.3). */
-    expect(name).toContain(shows)
-  })
-
-  it('opens the section under itself and folds it away again', async () => {
-    const user = setupUser()
-    renderAt('/sr/administracija/timovi', 'superadmin')
-
-    const data = await screen.findByRole('button', { name: 'Podaci, sada Timovi' })
-    const panel = must(document.getElementById(must(data.getAttribute('aria-controls'), 'controls')), 'panel')
-
-    expect(data).toHaveAttribute('aria-expanded', 'false')
-    expect(panel.className).not.toContain('adminsection__panel--open')
-
-    await user.click(data)
-
-    expect(data).toHaveAttribute('aria-expanded', 'true')
-    expect(panel.className).toContain('adminsection__panel--open')
-
-    await user.click(data)
-
-    expect(data).toHaveAttribute('aria-expanded', 'false')
-    expect(panel.className).not.toContain('adminsection__panel--open')
-  })
 })
 
 describe('the way into administration', () => {
@@ -413,29 +402,56 @@ describe('the way into administration', () => {
     })
   })
 
-  it('counts no queue the moderator may not open, and for one without the members opens his first record', async () => {
-    /* Teams wait, and he has no right to them; his own two queues are empty. So nothing is waiting
-       for HIM, and he may not open the members: his first record is the events. */
-    server = serve(waitingOf(3, 0, 0))
-    const { router } = renderAt(
-      '/sr/administracija',
-      'moderator',
-      null,
-      moderatorWith(['entity:events', 'queue:results', 'queue:profiles']),
+  it('leads each queue to the screen its work is on, with that work chosen', async () => {
+    /* The addresses themselves are gone, so what they sent on to is said here: „klik na „Administracija” vodi na prvi red koji
+       nešto čeka” (owner, 28.11.2026, O1). Every queue is asked with only itself waiting, and the five end on five different
+       choices but the payments, whose work is every kind of „Takmičari”. */
+    const led = Object.fromEntries(
+      QUEUES.map((queue) => [queue.id, whereAdministrationOpens(QUEUES.map((one) => ({ queue: one, count: one.id === queue.id ? 1 : 0 })), [])]),
     )
 
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/administracija/dogadjaji')
+    expect(led).toEqual({
+      results: 'administracija/dogadjaji?prikaz=akcija&vrsta=prijave%2Cispravke%2Cnove-trke',
+      payments: 'administracija/takmicari?prikaz=akcija',
+      teams: 'administracija/timovi?prikaz=akcija',
+      profiles: 'administracija/takmicari?prikaz=akcija&vrsta=bio%2Cphoto',
+      comments: 'administracija/dogadjaji?prikaz=akcija&vrsta=komentari',
     })
   })
 
-  it('opens the first queue he may where he holds no record and nothing waits', async () => {
-    server = serve([], [])
-    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith(['queue:comments']))
+  it('opens the comments of „Događaji” where only they wait', async () => {
+    server = serve(waitingOf(0, 0, 1), [])
+    const { router } = renderAt('/sr/administracija', 'superadmin')
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/administracija/verifikacija/komentari')
+      expect(endsAt(router)).toBe('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
     })
+  })
+
+  it('opens the first record a moderator may open, whatever waits on the screens he may not', async () => {
+    /* Comments and teams wait. He holds the box of the comments and not the one of the teams, and the screen of either is
+       the superadmin's alone (`needs.ts`), so what waits there is not work he can reach: he is led to „Lige”. Until the old
+       addresses went he was led to the comments and turned away at the door of „Događaji”, to the front page. */
+    server = serve(waitingOf(3, 0, 1))
+    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:leagues', 'queue:comments']))
+
+    await screen.findByRole('heading', { level: 1, name: 'Lige' })
+    expect(endsAt(router)).toBe('/sr/administracija/lige')
+  })
+
+  it.each([
+    ['a queue that is empty', 'queue:comments', 0],
+    ['a queue with work in it', 'queue:comments', 1],
+    ['the members', 'entity:members', 0],
+    ['the events', 'entity:events', 0],
+  ])('leads a moderator who holds only %s to the front page, as it did before the old addresses went', async (_what, right, comments) => {
+    /* He is offered administration by his right, and no screen of it is his: the three that took the old ones over are the
+       superadmin's alone until the rights are carried over by page. */
+    server = serve(waitingOf(0, 0, comments))
+    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith([right]))
+
+    await expectFrontPage()
+    expect(router.state.location.pathname).toBe('/sr')
   })
 
   it('waits for the numbers before it chooses, and draws nothing of its own meanwhile', async () => {
@@ -455,13 +471,13 @@ describe('the way into administration', () => {
     letGo()
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/administracija/verifikacija/timovi')
+      expect(router.state.location.pathname).toBe('/sr/administracija/timovi')
     })
   })
 
-  it('answers the front page where it is handed nothing at all, which the door never lets reach it', () => {
+  it('answers the front page where nothing waits and no screen is his', () => {
     expect(whereAdministrationOpens([], [])).toBe('')
-    expect(whereAdministrationOpens([{ queue: QUEUE.comments, count: 0 }], [])).toBe(QUEUE.comments.path)
+    expect(whereAdministrationOpens([{ queue: QUEUE.comments, count: 0 }], [])).toBe('')
   })
 })
 

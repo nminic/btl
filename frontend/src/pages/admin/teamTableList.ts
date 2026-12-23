@@ -14,9 +14,6 @@ import type { Competitor, LeadingGround, PendingItem, Team } from '../../data/ty
 /** The address of the screen, which it took over from the old „Timovi” in phase 3 (the plan of 20.12.2026). */
 export const TEAM_TABLE_PATH = 'administracija/timovi'
 
-/** The address it stood at in phases 1 and 2, kept so that a bookmark made then still leads here. */
-export const TEAM_TABLE_PROVISIONAL_PATH = 'administracija/timovi-pregled'
-
 /** The two views (owner, 19.12.2026): „Svi timovi” and „Zahteva akciju”. */
 export type Operational = 'all' | 'action'
 

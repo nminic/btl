@@ -316,6 +316,14 @@ class SponsorWriteApiTest {
 		   (review of PR 933, S1). */
 		db.sql("update sponsor set logo_id = ? where id = ?").params(aPhotoRow(), planinar).update();
 
+		/* AND ONE WITH A CUT FOR THE STRIP ALONE: its box is the original, never the cut made for the other place
+		   (review of PR 968, N2). */
+		long stripCut = aPhotoRow();
+
+		db.sql("update sponsor set logo_id = ? where id = ?").params(aPhotoRow(), volt).update();
+		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id) values (?, 'strip', ?)")
+				.params(volt, stripCut).update();
+
 		JsonNode list = body(all(OVER_THE_SPONSORS));
 		JsonNode first = list.get(0);
 		String digest = db.sql("select digest from photo where id = (select logo_id from sponsor where id = ?)")
@@ -353,6 +361,15 @@ class SponsorWriteApiTest {
 		assertThat(third.path("logo").asString()).isEqualTo("/api/photos/" + uncut);
 		assertThat(third.path("boxLogo").asString()).isEqualTo("/api/photos/" + uncut);
 		assertThat(third.path("stripLogo").asString()).isEqualTo("/api/photos/" + uncut);
+
+		JsonNode fourth = list.get(3);
+
+		assertThat(fourth.path("id").asLong()).isEqualTo(volt);
+		assertThat(fourth.path("boxLogo").asString()).as("the box fell to the cut made for the strip")
+				.isEqualTo("/api/photos/" + db.sql("select p.digest from photo p join sponsor s on s.logo_id = p.id"
+						+ " where s.id = ?").param(volt).query(String.class).single());
+		assertThat(fourth.path("stripLogo").asString()).isEqualTo("/api/photos/"
+				+ db.sql("select digest from photo where id = ?").param(stripCut).query(String.class).single());
 
 		assertThat(Answers.fieldsOf(first)).isEqualTo(Answers.servedFields("sponsors/all.json"));
 	}

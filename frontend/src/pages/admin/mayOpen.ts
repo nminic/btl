@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useRole } from '../../roles/useRole'
 import { ENTITY_FORMS, type ListedEntity } from './entityForms'
-import { mayOpen, needFor } from './needs'
+import { mayOpen, needFor, needForQueue } from './needs'
 import { QUEUES, type Queue } from './queues'
 import { useMay } from './rights'
 
@@ -52,18 +52,25 @@ export function useMayAskWhatWaits(): boolean {
   return usePermittedQueues().length > 0
 }
 
-/** The queues this person may work in, in the order the section names them. */
+/**
+ * The queues this person may work in, in the order of `QUEUES`.
+ *
+ * BY THE RIGHT ITSELF AND NOT BY AN ADDRESS. A queue has no address since the old screens of the verification went,
+ * and `useMayOpen` answers yes to an address the table has never heard of, which is every address outside
+ * administration: asked by one, every queue would be open to everybody.
+ */
 export function usePermittedQueues(): Queue[] {
-  const open = useMayOpen()
+  const { role } = useRole()
+  const may = useMay()
 
-  return useMemo(() => QUEUES.filter((queue) => open(queue.path)), [open])
+  return useMemo(() => QUEUES.filter((queue) => mayOpen(needForQueue(queue), role, may)), [role, may])
 }
 
 /**
  * The entities this person may open.
  *
- * Seven for the superadmin. For a moderator, those whose box is ticked, less
- * moderators themselves: assigning rights is the single thing the superadmin
+ * All eight for the superadmin. For a moderator, those whose box is ticked, less the three
+ * whose screens are the superadmin's alone so far (`needs.ts`) and less moderators themselves: assigning rights is the single thing the superadmin
  * cannot hand over (PDL P21), so that one has no box to tick and is answered by
  * the same table as everything else (needs.ts).
  *

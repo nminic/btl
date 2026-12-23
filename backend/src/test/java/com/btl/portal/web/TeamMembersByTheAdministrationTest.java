@@ -597,6 +597,12 @@ class TeamMembersByTheAdministrationTest {
 		assertThat(add(MODERATOR_OVER_TEAMS, theTeamsKey, FREE).getStatus()).isEqualTo(204);
 		assertThat(membershipsOf(FREE)).containsExactly(THE_TEAM + " 2028 null null");
 
+		/* AND THE MESSAGE NAMES THAT SEASON: in February the next one is 2029, so a sentence that read
+		   the season a transfer takes effect in would tell him a year he does not wait for. */
+		assertThat(theMessages()).filteredOn(one -> one.startsWith(FREE + "|"))
+				.as("what he was told about the season he runs for the team from")
+				.singleElement().asString().contains("i za njega trčiš od sezone 2028.");
+
 		MockHttpServletResponse out = remove(MODERATOR_OVER_TEAMS, theTeamsKey, BEGUN);
 
 		assertThat(List.of(out.getStatus(), reasonIn(out))).isEqualTo(List.of(409, "theWindowIsShut"));
