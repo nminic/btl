@@ -78,9 +78,7 @@ function endOf(table: Node, at: number, row: number, column: number): number {
 export const WHOLE = 'wholeTable'
 
 /** The cursor put at the end of a cell. */
-function goTo(tr: Transaction, at: number, row: number, column: number): Transaction {
-  const table = tr.doc.resolve(at).nodeAfter ?? tr.doc
-
+function goTo(tr: Transaction, table: Node, at: number, row: number, column: number): Transaction {
   return tr.setSelection(TextSelection.create(tr.doc, endOf(table, at, row, column))).scrollIntoView()
 }
 
@@ -91,7 +89,7 @@ function put(state: EditorState, place: CellAt, table: Node, row: number, column
     .setMeta(WHOLE, true)
     .replaceWith(place.at, place.at + place.table.nodeSize, table)
 
-  return goTo(tr, place.at, row, column)
+  return goTo(tr, table, place.at, row, column)
 }
 
 /** The table taken out, with an empty paragraph where it stood for the cursor to be in. */
@@ -161,7 +159,9 @@ export const insertTable: Command = (state, dispatch) => {
   const after = $to.depth === 0 ? $to.pos : $to.after(1)
   const from = empty ? $to.before(1) : after
 
-  dispatch?.(goTo(closeHistory(state.tr).replaceWith(from, after, tableOf(NEW, ['---', '---'])), from, 0, 0))
+  const table = tableOf(NEW, ['---', '---'])
+
+  dispatch?.(goTo(closeHistory(state.tr).replaceWith(from, after, table), table, from, 0, 0))
 
   return true
 }
@@ -173,7 +173,7 @@ export const insertTable: Command = (state, dispatch) => {
  * adds a row, and from the first one back out of the editor, so the table is not a trap for whoever
  * has no pointer (WCAG 2.2 SC 2.1.2).
  */
-export function step(by: 1 | -1, leave: () => boolean): Command {
+export function step(by: 1 | -1, leave?: () => boolean): Command {
   return (state, dispatch) => {
     const place = cellOfCursor(state)
 
@@ -189,10 +189,10 @@ export function step(by: 1 | -1, leave: () => boolean): Command {
     }
 
     if (next >= width * place.table.childCount) {
-      return leave()
+      return leave?.() === true
     }
 
-    dispatch?.(goTo(state.tr, place.at, Math.floor(next / width), next % width))
+    dispatch?.(goTo(state.tr, place.table, place.at, Math.floor(next / width), next % width))
 
     return true
   }
@@ -212,7 +212,7 @@ export const enterCell: Command = (state, dispatch) => {
   dispatch?.(
     under === place.table.childCount
       ? addRow(state, place)
-      : goTo(state.tr, place.at, under, place.column),
+      : goTo(state.tr, place.table, place.at, under, place.column),
   )
 
   return true

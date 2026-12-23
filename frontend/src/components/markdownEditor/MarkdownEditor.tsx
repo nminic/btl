@@ -208,8 +208,8 @@ function Controls({ view, id, locked, tables }: { view: EditorView; id: string; 
           <button
             type="button"
             className="md-editor__tool"
-            aria-label={words.table}
-            title={words.table}
+            aria-label={words.newTable}
+            title={words.newTable}
             aria-disabled={tableRefused ? true : undefined}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(insertTable, tableRefused)}
@@ -321,8 +321,9 @@ export default function MarkdownEditor(props: EditorProps) {
         return true
       },
       handleDrop: (into, event, slice, moved) => {
+        /* There is a place: a drop where the text has none is not handed to this. */
         const at = into.posAtCoords({ left: event.clientX, top: event.clientY })
-        const tr = at === null ? null : drop(into.state, at.pos, slice, moved)
+        const tr = drop(into.state, Number(at?.pos), slice, moved)
 
         if (tr !== null) {
           into.dispatch(tr)
@@ -347,7 +348,10 @@ export default function MarkdownEditor(props: EditorProps) {
   useEffect(() => {
     if (view !== null) {
       view.setProps({ attributes: attributesOf(props) })
-      blocks.current?.show({ words, drawing: props.drawing })
+      blocks.current?.show({
+        words,
+        drawing: props.drawing === undefined ? '' : `${words[props.drawing]} ${words.stays}`,
+      })
     }
   })
 

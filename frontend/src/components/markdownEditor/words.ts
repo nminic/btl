@@ -8,7 +8,7 @@ import { useI18n } from '../../i18n/useI18n'
 
 export type BlockWords = {
   /** The button that makes a table, and the name of the row of buttons under one. */
-  table: string
+  newTable: string
   strip: string
   addRow: string
   addColumn: string
@@ -27,7 +27,7 @@ export type BlockWords = {
 }
 
 const SR: BlockWords = {
-  table: 'Tabela',
+  newTable: 'Tabela',
   strip: 'Redovi i kolone',
   addRow: 'Dodaj red',
   addColumn: 'Dodaj kolonu',
@@ -43,7 +43,7 @@ const SR: BlockWords = {
 }
 
 const EN: BlockWords = {
-  table: 'Table',
+  newTable: 'Table',
   strip: 'Rows and columns',
   addRow: 'Add a row',
   addColumn: 'Add a column',

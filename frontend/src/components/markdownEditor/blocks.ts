@@ -3,7 +3,6 @@ import type { EditorState, Transaction } from 'prosemirror-state'
 import type { NodeViewConstructor } from 'prosemirror-view'
 import '../../styles/table.css'
 import { canMove, drawingsOf, move } from './keep'
-import type { EditorProps } from './props'
 import { addColumn, addRow, cellOfCursor, deleteColumn, deleteRow, type CellAt } from './table'
 import type { BlockWords } from './words'
 
@@ -16,8 +15,9 @@ import type { BlockWords } from './words'
  * change (`show`), from the same state the toolbar is drawn from.
  */
 
-/** What the screen says of the blocks when it draws: their words, and which drawing it is. */
-type Shown = { words: BlockWords; drawing: EditorProps['drawing'] }
+/** What the screen says of the blocks when it draws: their words, and the sentence that stands in
+ *  the place of its drawing. */
+type Shown = { words: BlockWords; drawing: string }
 
 /** The blocks of one editor: how ProseMirror makes them, and how what is on them is written. */
 type Blocks = { nodeViews: Record<string, NodeViewConstructor>; show: (shown: Shown) => void }
@@ -91,7 +91,9 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
   /* Every block that stands in the text now, by what writes its words. */
   const drawn = new Set<(shown: Shown) => void>()
 
-  const table: NodeViewConstructor = (_, view, getPos) => {
+  const table: NodeViewConstructor = (first, view, getPos) => {
+    /* The table as it stands now: the view of it outlives every change of its cells. */
+    let now = first
     const dom = element('div', 'md-editor__table')
     const box = element('div', 'table-scroll')
     const cells = element('table', 'table markdown__table')
@@ -107,14 +109,13 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
     const buttons = STRIP.map(({ act, deletes, change }) => {
       const made = button('md-editor__act', () => {
         const at = Number(getPos())
-        const whole = view.state.doc.resolve(at).nodeAfter ?? view.state.doc
 
         if (refused(deletes)) {
           return
         }
 
         /* Without the cursor in this table a row and a column are added at its end. */
-        const end = { table: whole, at, row: whole.childCount - 1, column: whole.child(0).childCount - 1 }
+        const end = { table: now, at, row: now.childCount - 1, column: now.child(0).childCount - 1 }
 
         view.dispatch(change(view.state, own() ?? end))
         view.focus()
@@ -144,7 +145,12 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
     return {
       dom,
       contentDOM: cells,
-      update: (node) => node.type.name === 'table',
+      update: (node) => {
+        /* Asked only with another table: a block of another kind is drawn anew. */
+        now = node
+
+        return true
+      },
       stopEvent: (event) => event.target instanceof window.Node && strip.contains(event.target),
       ignoreMutation: (record) => record.type !== 'selection' && !cells.contains(record.target),
       destroy: () => drawn.delete(show),
@@ -180,9 +186,7 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
 
       return { made, way, by }
     })
-    const show = ({ words: said, drawing: which }: Shown) => {
-      const whole = which === undefined ? '' : `${said[which]} ${said.stays}`
-
+    const show = ({ words: said, drawing: whole }: Shown) => {
       dom.setAttribute('aria-label', whole)
       write(sentence, whole)
 

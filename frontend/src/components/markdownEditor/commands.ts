@@ -398,7 +398,7 @@ const afterCell = edgeOfCell('end')
  *  outside the two. */
 const IN_BLOCKS = keymap({
   Tab: (state, dispatch, view) => step(1, () => toTheStrip(view))(state, dispatch),
-  'Shift-Tab': step(-1, () => false),
+  'Shift-Tab': step(-1),
   Enter: enterCell,
   'Shift-Enter': nothingInCell,
   'Mod-Enter': nothingInCell,
@@ -407,8 +407,8 @@ const IN_BLOCKS = keymap({
   'Mod-Backspace': beforeCell,
   Delete: afterCell,
   'Mod-Delete': afterCell,
-  ArrowUp: (state, dispatch, view) => stepOut(-1, () => view?.endOfTextblock('up') ?? true)(state, dispatch),
-  ArrowDown: (state, dispatch, view) => stepOut(1, () => view?.endOfTextblock('down') ?? true)(state, dispatch),
+  ArrowUp: (state, dispatch, view) => stepOut(-1, () => view?.endOfTextblock('up') === true)(state, dispatch),
+  ArrowDown: (state, dispatch, view) => stepOut(1, () => view?.endOfTextblock('down') === true)(state, dispatch),
 })
 
 /** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: outside a table it

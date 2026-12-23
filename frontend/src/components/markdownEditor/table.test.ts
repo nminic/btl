@@ -217,8 +217,8 @@ describe('the button that makes a table', () => {
 })
 
 describe('the keys in a table', () => {
-  const next = step(1, () => false)
-  const back = step(-1, () => false)
+  const next = step(1)
+  const back = step(-1)
 
   it('go from cell to cell and across the rows, with the cursor after the words', () => {
     const second = must(run(after(open(TEXT), 'Ime'), next))
@@ -579,6 +579,15 @@ describe('the place of a drawing', () => {
 
     expect(writtenOf(change(state, paste(state, 'a\n\n[[gallery]]\n\nb', undefined).tr))).toBe(
       'Prvoa\n\nb\n\nDrugo\n\n[[gallery]]\n\nTreće',
+    )
+  })
+
+  it('is there once when a text that has two of them is put over everything', () => {
+    const state = open(WITH)
+    const all = state.apply(state.tr.setSelection(new AllSelection(state.doc)))
+
+    expect(writtenOf(change(all, paste(all, 'a\n\n[[gallery]]\n\nb\n\n[[gallery]]', undefined).tr))).toBe(
+      'a\n\n[[gallery]]\n\nb',
     )
   })
 

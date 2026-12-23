@@ -392,7 +392,8 @@ function linesOfTable(table: Node, was: Written | null): string {
     return written.join('\n')
   }
 
-  const under = `|${Array.from({ length: width }, (_, index) => rule[index] ?? '---').join('|')}|`
+  /* As many dashes as there are columns: a piece that was copied may have fewer than its table. */
+  const under = `|${rule.slice(0, width).join('|')}|`
   const same = ruled && ruleOf(was.node)?.join('|') === rule.join('|') && width === rule.length
 
   return written.toSpliced(1, 0, (same ? before[1] : undefined) ?? under).join('\n')
@@ -437,11 +438,6 @@ function blockOf(block: Node, was: Written | null = null): string {
   }
 
   return paragraphOf(block)
-}
-
-/** Whether a block is written as nothing: a paragraph, a heading or a table with no word in it. */
-export function saysNothing(block: Node): boolean {
-  return blockOf(block) === ''
 }
 
 /** One block as it goes out, and which block of the text that came in it stands for. */
