@@ -291,7 +291,13 @@ export function GroupReviewWindow<T extends Reviewed>({
      the sheet puts it when it opens, on the title. */
   useLayoutEffect(() => {
     if (document.activeElement === document.body) {
-      drawnWindow.current!.closest('[role="dialog"]')!.querySelector<HTMLElement>('[data-prompt-first]')!.focus({ preventScroll: true })
+      for (const sheet of document.querySelectorAll('[role="dialog"]')) {
+        if (sheet.contains(drawnWindow.current)) {
+          for (const title of sheet.querySelectorAll<HTMLElement>('[data-prompt-first]')) {
+            title.focus({ preventScroll: true })
+          }
+        }
+      }
     }
   }, [step.at, groupStart, outcomes])
 
