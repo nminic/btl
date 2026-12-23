@@ -169,6 +169,14 @@ class PageTextTest {
 		assertThat(known(page(A, with(B, "Druga tekst", "Second text", true), C), saved, stale)).isTrue();
 	}
 
+	/** What is known about the published English is known about THOSE words, not about others beside the same Serbian. */
+	@Test
+	void anotherEnglishBesideThePublishedSerbianIsNotWhatWasReviewed() {
+		PageText saved = page(A, with(B, B.sr().body(), "other words", false), C);
+
+		assertThat(known(saved, saved, page(A, B, C))).isFalse();
+	}
+
 	@Test
 	void aSectionThatWasNotThereIsWrittenByWhoeverWritesIt() {
 		assertThat(page(A, with(B, "x", "y", false)).reviewed(page(A), page(A)).sections().get(1).englishReviewed()).isTrue();
