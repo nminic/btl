@@ -60,7 +60,7 @@ const draft = {
   revision: 7,
   basedOn: 4,
   latest: 4,
-  suggestedFrom: '2027-01-01',
+  suggestedFrom: '2028-01-01',
   savedAt: '2027-02-09T18:30:00Z',
   savedBy: 'Aleksandra Stefanović-Radosavljević',
   title,
@@ -76,7 +76,7 @@ const found = {
   ...draft,
   refusals: [
     { what: 'theLinkIsNotAllowed', section: 's3', language: 'sr', detail: LONG_LINK },
-    { what: 'theEnglishWasNotReviewed', section: 's5', language: 'en', detail: null },
+    { what: 'theMachinesEnglishWasNotRead', section: 's5', language: 'en', detail: null },
     { what: 'theDrawingIsMissing', section: null, language: null, detail: 'prices' },
   ],
   refusalsInAll: 12,
@@ -177,6 +177,12 @@ export const THE_LONGEST: Answers = {
 export const WITH_FINDINGS: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': found }
 
 /** A draft another version came after. */
+/** The rulebook published into the season that runs: the server asks for a reason. */
+export const IN_SEASON: Answers = {
+  ...THE_PAGES,
+  '/api/pages/pravilnik/draft': { ...draft, warnings: [{ what: 'theRulebookChangesDuringItsSeason', section: null, language: null, detail: '2027' }] },
+}
+
 export const BEHIND: Answers = { ...THE_PAGES, '/api/pages/pravilnik/draft': { ...found, latest: 5 } }
 
 const past = { number: 2, standing: 'past', inForceFrom: '2026-12-28', replacedOn: '2027-01-05' }
