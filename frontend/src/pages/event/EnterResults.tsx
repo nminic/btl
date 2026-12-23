@@ -244,7 +244,9 @@ function Rows({
     /* A number and not a yes: an effect still waiting from the draw before the press (the first one of the screen
        among them) is run with the press already made and the old number of rows, and a yes would send the cursor to
        the row before the new one (seen in loaded runs of the tests, 22.12.2026). */
-    if (added.current !== rows.length) {
+    /* Fewer rows than are owed is that earlier draw; as many or more pays the debt, so two presses answered by one
+       draw cannot leave one behind for a later draw to move the cursor with. */
+    if (added.current === null || rows.length < added.current) {
       return
     }
 

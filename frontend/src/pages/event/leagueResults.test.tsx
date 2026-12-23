@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Race, Result } from '../../data/types'
 import { must } from '../../test/at'
 import { sayYes } from '../../test/deleteSheet'
@@ -627,6 +627,53 @@ describe('the entry of several members', () => {
       expect(box('Član', row)).toHaveFocus()
     }
 
+    server.stop()
+  }, SLOW)
+
+  /* A press that lands between a draw of the screen and that draw's effect: a `MutationObserver` is told of the button
+     before React runs the effect of the draw that put it there (review of PR 974, S1). */
+  it('puts the cursor on the new row when the press lands before the effect of the draw that brought the button', async () => {
+    const server = serving()
+    let pressed = false
+    const atFirstSight = new MutationObserver(() => {
+      const button = [...document.querySelectorAll('button')].find((one) => /Dodaj člana/.test(one.textContent))
+
+      if (button !== undefined && !pressed) {
+        pressed = true
+        button.click()
+      }
+    })
+
+    atFirstSight.observe(document.body, { childList: true, subtree: true })
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await waitFor(() => expect(box('Član', 1)).toHaveFocus(), { timeout: SLOW / 2 })
+    atFirstSight.disconnect()
+    server.stop()
+  }, SLOW)
+
+  /* Two presses answered by one draw: the debt of the first is paid by that draw and none stays behind, so taking a row
+     away later moves no cursor (review of PR 974, N1). */
+  it('leaves no cursor owed after two presses answered by one draw', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+
+    const add = screen.getByRole('button', { name: /Dodaj člana/ })
+
+    act(() => {
+      add.click()
+      add.click()
+    })
+
+    expect(box('Član', 2)).toHaveFocus()
+
+    await user.click(screen.getAllByRole('button', { name: /^Ukloni/ })[0])
+
+    expect(box('Član', 1)).not.toHaveFocus()
     server.stop()
   }, SLOW)
 

@@ -541,15 +541,37 @@
   container-type: inline-size;
 }
 
+/* Such a box does not let the room above its first paragraph pass through it, so the two windows stood 8px taller, 16px
+   at 200 %, and the group review no longer fit a screen of 1280 by 800 (review of PR 974, N2). That room is the window's. */
+.event-work > p:first-child,
+.group-review__head > p:first-child {
+  margin-block-start: 0;
+}
+
 @container (width < 16em) {
   .event-work__facts {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* The box of a deletion in a card of a comment stood 10px past the window there (review of PR 970, N2): its own room
-     at the sides is given to its field and its two buttons. */
-  .event-comments__cards .review__reason {
+  /* The box of a deletion in a card of a comment stood past the window there (review of PR 970, N2): „(neobavezno)”
+     does not fit the field the card and the box left it. Their room at the sides is given to the field and the two
+     buttons, with some to spare for wider letters than these (Linux, review of PR 974); a word wider still than all of
+     that breaks by its letters and does not leave the window. */
+  .event-comments__cards .pending__item,
+  .event-comments__cards .review__reason,
+  .event-comments__cards .review__reason .button {
     padding-inline: var(--space-4);
+  }
+
+  .event-comments__cards .review__reason label {
+    overflow-wrap: anywhere;
+  }
+
+  /* In capitals and at its own size „(NEOBAVEZNO)” is wider than that room still, so here it is written small, in the
+     size of the name it belongs to. */
+  .event-comments__cards .review__reason .field__optional {
+    font-size: inherit;
+    text-transform: none;
   }
 }
 

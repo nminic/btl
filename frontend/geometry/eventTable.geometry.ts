@@ -765,17 +765,21 @@ for (const at of [
 }
 
 /* AND WITH THE TEXT AT 200 % ON A TELEPHONE, from both places the window opens from: an open card is no wider than the
-   window. The work list opens what waits alone, with no published comment under it. */
-for (const [from, path, opening] of [
-  ['the column of the event', ALL_COMMENTS_PATHS[0].path, 'td.event-table__comments .event-table__link--attention'],
-  ['the work list', '/sr/administracija/dogadjaji?prikaz=akcija', 'role=button[name=/^Komentari na čekanju: /]'],
+   window. The work list opens what waits alone, with no published comment under it. In both languages, and with the box
+   of a deletion measured again with its letters spread by 0.07em, about a tenth wider: the letters of Linux are wider
+   than those of Windows, and the box stood past the window on the one and not the other (review of PR 974, V1). */
+for (const [from, path, opening, list_, deletes] of [
+  ['the column of the event, sr', ALL_COMMENTS_PATHS[0].path, 'td.event-table__comments .event-table__link--attention', /^Čeka/, /^Obriši/],
+  ['the column of the event, en', ALL_COMMENTS_PATHS[1].path, 'td.event-table__comments .event-table__link--attention', /^Waiting/, /^Delete/],
+  ['the work list, sr', '/sr/administracija/dogadjaji?prikaz=akcija', 'role=button[name=/^Komentari na čekanju: /]', /^Čeka/, /^Obriši/],
+  ['the work list, en', '/en/administracija/dogadjaji?prikaz=akcija', 'role=button[name=/^Comments waiting: /]', /^Waiting/, /^Delete/],
 ] as const) {
   test(`a comment that waits stays inside its window, opened from ${from}, at 360px, text 200%`, async ({ open }) => {
     const { page } = await open({ width: 360, text: 200, height: 740 }, path, READY, COMMENTS_SAMPLE)
 
     await page.locator(opening).first().click()
 
-    const waiting = page.getByRole('dialog').getByRole('list', { name: /^Čeka/ })
+    const waiting = page.getByRole('dialog').getByRole('list', { name: list_ })
 
     await expect(waiting.locator('.pending__body')).toBeVisible()
 
@@ -793,23 +797,51 @@ for (const [from, path, opening] of [
        reason and its two buttons, and nothing of them may stand past the window or push it sideways. */
     /* A press at once from where the window was opened answers no button of it (`components/Prompt.tsx`). */
     await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
-    await waiting.getByRole('button', { name: /^Obriši/ }).first().click()
+    await waiting.getByRole('button', { name: deletes }).first().click()
     await expect(waiting.getByRole('textbox')).toBeVisible()
 
-    const open_ = await waiting.evaluate((list) => {
-      const window_ = list.closest('[role="dialog"]')
-      const right = window_?.getBoundingClientRect().right ?? 0
+    for (const spread of ['0', '0.07em']) {
+      await page.addStyleTag({ content: `.review__reason * { letter-spacing: ${spread}; }` })
 
-      return {
-        past: [...list.querySelectorAll('.pending__item, .pending__item *')]
-          .filter((inside) => inside.getBoundingClientRect().right > right + 0.5)
-          .map((inside) => `${inside.tagName.toLowerCase()}.${String(inside.getAttribute('class'))} by ${(inside.getBoundingClientRect().right - right).toFixed(1)}px`),
-        sideways: window_ === null ? Number.NaN : window_.scrollWidth - window_.clientWidth,
-      }
-    })
+      const open_ = await waiting.evaluate((list) => {
+        const window_ = list.closest('[role="dialog"]')
+        const right = window_?.getBoundingClientRect().right ?? 0
+        const broken: string[] = []
+        let asked = 0
 
-    expect(open_.past, 'something of the open deletion reaches past the window').toEqual([])
-    expect(open_.sideways, 'the window scrolls sideways with the deletion open').toBeLessThanOrEqual(0)
+        for (const place of list.querySelectorAll('.review__reason label, .review__reason button')) {
+          const walker = document.createTreeWalker(place, NodeFilter.SHOW_TEXT)
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+              const range = document.createRange()
+
+              range.setStart(node, word.index)
+              range.setEnd(node, word.index + word[0].length)
+              asked += 1
+
+              if (range.getClientRects().length > 1) {
+                broken.push(word[0])
+              }
+            }
+          }
+        }
+
+        return {
+          asked,
+          broken,
+          past: [...list.querySelectorAll('.pending__item, .pending__item *')]
+            .filter((inside) => inside.getBoundingClientRect().right > right + 0.5)
+            .map((inside) => `${inside.tagName.toLowerCase()}.${String(inside.getAttribute('class'))} by ${(inside.getBoundingClientRect().right - right).toFixed(1)}px`),
+          sideways: window_ === null ? Number.NaN : window_.scrollWidth - window_.clientWidth,
+        }
+      })
+
+      expect(open_.past, `something of the open deletion reaches past the window, letters spread ${spread}`).toEqual([])
+      expect(open_.sideways, `the window scrolls sideways with the deletion open, letters spread ${spread}`).toBeLessThanOrEqual(0)
+      expect(open_.asked, 'no word of the open deletion was read').toBeGreaterThan(4)
+      expect(open_.broken, `a word of the open deletion is broken by its letters, letters spread ${spread}`).toEqual([])
+    }
   })
 }
 
@@ -884,6 +916,17 @@ for (const text of [100, 200] as const) {
     await page.getByRole('button', { name: WORK_PATHS[0].approve }).first().click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
+    /* The first paragraph of a window stands where its body begins: a box that asks its width holds the room above that
+       paragraph inside itself, and made the window taller (review of PR 974, N2). */
+    const room = () =>
+      page.getByRole('dialog').evaluate((dialog) => {
+        const body = dialog.querySelector('.prompt__body')
+
+        return (body?.querySelector('p')?.getBoundingClientRect().top ?? Number.NaN) - (body?.getBoundingClientRect().top ?? Number.NaN)
+      })
+
+    expect(await room(), 'room of its own above the window of a report').toBeCloseTo(0, 0)
+
     const single = await theWordsOfTheFacts(page)
 
     expect(single.asked, 'no word of the window of a report was read').toBeGreaterThan(5)
@@ -897,6 +940,7 @@ for (const text of [100, 200] as const) {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('button', { name: 'Odobri sve', exact: true }).click()
     await page.locator('.group-review__group').waitFor({ state: 'visible' })
+    expect(await room(), 'room of its own above the window of the group review').toBeCloseTo(0, 0)
 
     let asked = 0
 
