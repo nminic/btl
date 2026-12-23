@@ -157,8 +157,8 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
  * cells are selected, which is what a deletion becomes where the selection goes from the first letter
  * of a table to its last.
  *
- * Where what is selected cuts through the table too, the change is what the writer asked of it, so what
- * it deletes of the selection is deleted as words, with the cells left where they are, and the words
+ * Where the change deletes something of what is selected, that much is what the writer asked for, so it
+ * is deleted as words, with the cells left where they are, and the words
  * it brings are put where that began. Of the selection and not of the step: a step that cannot be put
  * together takes out more than it was asked for, as far as the end of the text (measured 23.12.2026).
  * Where nothing that is selected says what was meant, the change is refused, and every word stays.
@@ -187,7 +187,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const swallows =
     overCells(state) &&
     tr.getMeta(WHOLE) !== true &&
-    steps.some(({ gone }) => takesTable(state.doc, gone, selection))
+    steps.some(({ gone }) => takesTable(state.doc, gone))
 
   if (!swallows && !steps.some((step) => step.cuts)) {
     return tr
@@ -198,7 +198,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
     to: Math.min(Math.max(...steps.map(({ gone }) => gone.to)), selection.to),
   }
 
-  if (!overCells(state) || asked.from >= asked.to) {
+  if (asked.from >= asked.to) {
     return state.tr
   }
 

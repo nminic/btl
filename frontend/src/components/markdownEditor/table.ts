@@ -62,13 +62,12 @@ export function overCells(state: EditorState): boolean {
   return cutsTable(state.selection.$from, state.selection.$to)
 }
 
-/** Whether a table lies in one stretch of a document whole and in another one not. */
-export function takesTable(doc: Node, taken: Stretch, asked: Stretch): boolean {
-  const within = ({ from, to }: Stretch, start: number, block: Node) => from <= start && start + block.nodeSize <= to
+/** Whether a table lies in a stretch of the document whole. */
+export function takesTable(doc: Node, { from, to }: Stretch): boolean {
   let takes = false
 
   doc.forEach((block, start) => {
-    takes ||= block.type === schema.nodes.table && within(taken, start, block) && !within(asked, start, block)
+    takes ||= block.type === schema.nodes.table && from <= start && start + block.nodeSize <= to
   })
 
   return takes

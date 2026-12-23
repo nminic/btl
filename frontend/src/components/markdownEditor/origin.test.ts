@@ -29,9 +29,18 @@ describe('which of the old pieces a piece stands for', () => {
     ['two equal ones side by side, the first changed and the end too', 'XaY', 'aak', '0? 1 2?'],
     ['two equal ones, one taken out before them', 'XapY', 'daapk', '0? 1 3 4?'],
     ['two pairs of equal ones, the first changed and the end too', 'XbabY', 'ababk', '0? 1 2 3 4?'],
+    ['two equal ones far from where they were, the nearer to the one before it', 'XcaY', 'sabcae', '0? 3 4 5?'],
     ['two equal ones, with one put in before them', 'NXpaY', 'apak', '0? - 1 2 3?'],
   ])('%s', (_, now, then, expected) => {
     expect(pairs(now, then)).toBe(expected)
+  })
+
+  it('keeps the writing of each of two equal tables at the end of a text where a paragraph is put in before them', () => {
+    const text = '|Ime|\n|---|\n|a|\n\n| Ime |\n|---|\n| a |'
+    const state = stateFor(text, () => undefined, { tables: true, drawing: false })
+    const [paragraph] = paragraphs('N')
+
+    expect(writtenOf(state.apply(guarded(state, state.tr.insert(0, paragraph ?? []))))).toBe(`N\n\n${text}`)
   })
 
   it('keeps the writing of the second of two equal tables, and of the cells nobody touched in the first', () => {

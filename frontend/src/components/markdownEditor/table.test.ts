@@ -486,6 +486,33 @@ describe('a change that would break a table', () => {
       expect(tr.docChanged).toBe(true)
       expect(writtenOf(change(state, tr))).toBe(TEXT)
     }
+
+    /* In a table of one column each half would be a table with rows of one length. */
+    const narrow = after(open('| a |\n|---|\n| bcd |'), 'bc')
+
+    expect(writtenOf(change(narrow, narrow.tr.insert(narrow.selection.from, paragraph)))).toBe('| a |\n|---|\n| bcd |')
+
+    const elsewhere = over(open(TEXT), 'Ime', 'prvi')
+    const words = schema.nodes.paragraph.create(null, schema.text('X'))
+
+    expect(writtenOf(change(elsewhere, elsewhere.tr.insert(placeOf(elsewhere.doc, 'drugi') + 2, words)))).toBe(TEXT)
+  })
+
+  it('deletes of a cell only what was selected in it, where it would take what stands behind as well', () => {
+    const state = open(TEXT)
+    const from = placeOf(state.doc, 'prvi')
+    const chosen = state.apply(state.tr.setSelection(TextSelection.create(state.doc, from + 1, from + 4)))
+
+    expect(table(change(chosen, chosen.tr.delete(from + 1, placeOf(chosen.doc, 'drugi') + 2)))).toContain(
+      '| p | 10 |\n| drugi | 20 |',
+    )
+  })
+
+  it('brings the words of all its steps, each once', () => {
+    const state = over(open(TEXT), 'prvi', '10')
+    const { from, to } = state.selection
+
+    expect(table(change(state, state.tr.insertText('X', from, to).insertText('Y', from + 1)))).toContain('| XY | |')
   })
 
   it('is refused where a table comes in with a row of another length', () => {
@@ -710,7 +737,8 @@ describe('words dragged', () => {
 
     const whole = other.apply(other.tr.setSelection(NodeSelection.create(other.doc, other.doc.child(0).nodeSize)))
 
-    expect(drop(state, 1, whole.selection.content(), false)).toBeNull()
+    /* Not `toBeNull`: a failure would print the whole of the change, and never end. */
+    expect(drop(state, 1, whole.selection.content(), false) === null).toBe(true)
   })
 
   it('anywhere else are the editor\'s own to move', () => {
@@ -793,7 +821,7 @@ describe('the place of a drawing', () => {
     expect(writtenOf(change(next, next.tr.insertText('X')))).toBe('## Naslov\n\n[[gallery]]\n\nX')
     expect(run(over(open(WITH), 'Prvo', 'Drugo'), enterBesideDrawing)).toBeNull()
 
-    const chosen = open('[[gallery]]')
+    const chosen = open('[[gallery]]\n\n[[gallery]]')
 
     expect(run(chosen.apply(chosen.tr.setSelection(NodeSelection.create(chosen.doc, 0))), enterBesideDrawing)).toBeNull()
   })

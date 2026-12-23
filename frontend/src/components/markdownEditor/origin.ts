@@ -34,11 +34,10 @@ export type Place = { at: number; same: boolean }
  * piece is still free and is of the same kind. Asked of the blocks of a text, of the rows of a table
  * and of the cells of a row alike.
  *
- * Two pieces may say the same and be written in two ways, so of the ones in the middle those that can
- * be only one are found first, and then the rest, each as the one nearest to where it is expected: as
- * far from the piece before it as it is now. Taken as the first of the equal ones, a table that nobody
- * touched was given the writing of the same table above it, and the one above, in which a letter had
- * been typed, lost its own.
+ * Two pieces may say the same and be written in two ways, so of the ones in the middle each is the one
+ * nearest to where it is expected: as far from the piece before it as it is now. Taken as the first of
+ * the equal ones, a table that nobody touched was given the writing of the same table above it, and the
+ * one above, in which a letter had been typed, lost its own.
  */
 export function placed(now: readonly Node[], then: readonly Node[]): (Place | null)[] {
   const places: (Place | null)[] = now.map(() => null)
@@ -69,21 +68,14 @@ export function placed(now: readonly Node[], then: readonly Node[]): (Place | nu
     put(now.length - 1 - back, at, true)
   }
 
-  for (const alone of [true, false]) {
-    for (const [index, node] of now.entries()) {
-      const equal = places[index] === null ? [...free].filter((at) => then[at]?.eq(node)) : []
+  for (const [index, node] of now.entries()) {
+    const equal = places[index] === null ? [...free].filter((at) => then[at]?.eq(node)) : []
+    const before = places.findLastIndex((place, other) => other < index && place !== null)
+    const expected = index - before + (places[before]?.at ?? before)
+    const [at] = equal.toSorted((left, right) => Math.abs(left - expected) - Math.abs(right - expected))
 
-      if (alone && equal.length !== 1) {
-        continue
-      }
-
-      const before = places.findLastIndex((place, other) => other < index && place !== null)
-      const expected = index - before + (places[before]?.at ?? before)
-      const [at] = equal.toSorted((left, right) => Math.abs(left - expected) - Math.abs(right - expected))
-
-      if (at !== undefined) {
-        put(index, at, true)
-      }
+    if (at !== undefined) {
+      put(index, at, true)
     }
   }
 

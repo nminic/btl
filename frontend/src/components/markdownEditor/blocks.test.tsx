@@ -421,6 +421,16 @@ describe('the place of a drawing in the editor', () => {
     expect(button('Pomeri dole')).toHaveFocus()
   })
 
+  it('leaves room to write where Enter takes out the whole list beside it', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: '[[gallery]]\n\n- jedan\n- dva', drawing: 'prices' })
+
+    put('jedan', 'dva')
+    await user.keyboard('{Enter}')
+    expect(last(onChange)).toBe('[[gallery]]')
+    expect(drawing()).toBeInTheDocument()
+  })
+
   it('cannot be moved up from the start of a text nor down from its end, whatever stands at the other end', () => {
     const { unmount } = draw({ value: 'Prvo\n\nDrugo\n\n[[gallery]]', drawing: 'prices' })
 
