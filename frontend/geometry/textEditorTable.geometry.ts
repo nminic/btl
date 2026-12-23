@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { CDPSession, Locator, Page } from '@playwright/test'
 import { build } from 'vite'
-import { SLACK, label, notMeasured, settle, test } from './support/harness.ts'
+import { LATER_THAN_THE_SECOND_PRESS, SLACK, label, notMeasured, settle, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
 import { oneOf, seeded } from '../src/test/randomText.ts'
 
@@ -709,6 +709,60 @@ test('a finger that scrolls over a table opens nothing, and one that taps a cell
   await drawFinger(chrome, [now.x + 20, now.y + now.height / 2])
   await expect(page.getByRole('textbox', { name: 'Red 10, kolona 1' })).toBeFocused()
 })
+
+for (const at of SCREENS) {
+  test(`a second press at once where the window of a table was opened answers no button of it, later it does, ${label(at)}`, async ({ open }) => {
+    /* The rule is the window's own (`Prompt`), asked here and not with the other windows of the portal
+       (`promptSecondPress.geometry.ts`) as long as no screen draws this one. */
+    const lines = Array.from({ length: 40 }, (_, line) => `Pasus ${String(line)}`).join('\n\n')
+    const { page, first } = await openEditor(open, at, `${lines}\n\n${TABLE}\n\n${lines}`)
+    const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
+    const edit = first.getByRole('button', { name: 'Izmeni tabelu' })
+    const middle = (one: Locator) =>
+      one.evaluate((element) => {
+        const box = element.getBoundingClientRect()
+
+        return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2, left: box.left, right: box.right }
+      })
+
+    await edit.click()
+    await expect(sheet).toBeVisible()
+
+    const targets = await Promise.all(
+      ['Upiši u tekst', 'Otkaži'].map(async (name) => ({ name, at: await middle(sheet.getByRole('button', { name })) })),
+    )
+    const reached: string[] = []
+
+    await page.keyboard.press('Escape')
+
+    for (const target of targets) {
+      const from = await middle(edit)
+
+      if (from.x <= target.at.left + 2 || from.x >= target.at.right - 2) {
+        continue
+      }
+
+      await page.evaluate((by) => window.scrollBy(0, by), from.y - target.at.y)
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+
+      const { x, y } = await middle(edit)
+
+      await page.mouse.click(x, y)
+      await expect(sheet).toBeVisible()
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(100)
+      await expect(sheet, `a second press on „${target.name}" put the window away`).toBeVisible()
+
+      /* And the same press later is an answer, so the first did stand on that button. */
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+      await page.mouse.click(x, y)
+      await expect(sheet).toHaveCount(0)
+      reached.push(target.name)
+    }
+
+    expect(reached, 'the second press reached no answer of the window').toContain('Upiši u tekst')
+  })
+}
 
 test('a table dragged to another text is a table there, and one put back over itself is there once', async ({ open }) => {
   const { page, first } = await openEditor(open, { width: 1280, text: 100 }, `Uvod\n\n${TABLE}\n\nKraj`)

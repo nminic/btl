@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon } from '../../app/icons'
 import { useI18n } from '../../i18n/useI18n'
 import { Prompt } from '../Prompt'
 import {
@@ -281,7 +283,7 @@ function Remove({ id, name, refused, onPress }: { id: string; name: string; refu
         }
       }}
     >
-      ×
+      <ActionSymbolIcon of={SYMBOL.cross} className="md-editor__icon" />
     </button>
   )
 }

@@ -396,11 +396,15 @@ const SCREENS: At[] = [
 /** More than the half second the sheet gives a second press: one number for every guard (`support/harness.ts`). */
 const LATER = LATER_THAN_THE_SECOND_PRESS
 
+/** Drawn by no screen yet, so by no page this file can open, and asked the same on a page of its own: the window of a table in the
+ *  editor of the written texts (`textEditorTable.geometry.ts`). The day a screen draws it, its row belongs above. */
+const ON_A_PAGE_OF_ITS_OWN = ['components/markdownEditor/TableDialog.tsx']
+
 test('every file that draws the sheet of a question has a row here', () => {
   const found = whoDraws('components/Prompt.tsx', 'Prompt')
 
   expect(found.reExports).toEqual([])
-  expect(SHEETS.map((one) => one.draws).sort()).toEqual(found.draws)
+  expect([...SHEETS.map((one) => one.draws), ...ON_A_PAGE_OF_ITS_OWN].sort()).toEqual(found.draws)
 })
 
 /** Every request that is not a read, as the page sent it. */
