@@ -1,9 +1,9 @@
 import { DOMSerializer, type Node } from 'prosemirror-model'
 import type { EditorState } from 'prosemirror-state'
-import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
+import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import type { Translate } from '../../i18n/context'
 import '../../styles/table.css'
-import { canMove, drawingsOf, move } from './keep'
+import { canMove, move } from './keep'
 import { sourceOf } from './schema'
 import { isWhole } from './table'
 import { drawnTable, type CellAt } from './tableText'
@@ -77,14 +77,24 @@ function cellUnder(box: HTMLElement, pressed: Event): CellAt | null {
       }
 }
 
-/** The two ways a drawing moves, what shows each, and what each is called: the words of the arrows of
+/** What happens to a button of a block is the button's own, and nothing of the editor. */
+function onButton({ target }: Event): boolean {
+  return target instanceof Element && target.closest('button') !== null
+}
+
+/** Whether something was pressed on a table or on the place of a drawing, and not beside it. */
+export function onWhole(pressed: Event): boolean {
+  return pressed.composedPath().some((one) => one instanceof Element && one.matches('.md-editor__table, .md-editor__drawing'))
+}
+
+/** The two ways a table or a drawing moves, what shows each, and what each is called: the words of the arrows of
  *  the sponsors, which move a thing the same two ways. */
 const WAYS = [
   { way: 'up', word: 'admin.sponsorUp', by: -1, arrow: '↑' },
   { way: 'down', word: 'admin.sponsorDown', by: 1, arrow: '↓' },
 ] as const
 
-/** The first words of the nearest block with words in it before a drawing, cut where a sentence read
+/** The first words of the nearest block with words in it before a table or a drawing, cut where a sentence read
  *  out would tire. */
 function wordsBefore(doc: Node, at: number): string {
   const words = doc.textBetween(0, at, '\n', ' ').split('\n').findLast((one) => one.trim() !== '') ?? ''
@@ -97,6 +107,52 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
   /* Every block that stands in the text now, by what writes its words. */
   const drawn = new Set<(shown: Shown) => void>()
 
+  /** The two arrows of a block, which stands where `at` says when one is pressed. */
+  const arrowsOf = (view: EditorView, at: () => number) => {
+    const arrows = WAYS.map(({ way, word, by, arrow }) => {
+      const made = button('md-editor__tool', () => {
+        const after = view.editable ? move(view.state, at(), by) : null
+
+        if (after === null) {
+          return
+        }
+
+        /* The cursor goes to the text first: the button it is on is about to be taken away with its
+           block, and a browser tells the editor of that as of somebody leaving it for nothing. */
+        view.focus()
+        view.dispatch(after.tr)
+
+        /* The block is drawn anew where it stands now, and the cursor goes back to the button that
+           was pressed, so it can be pressed again. */
+        const { doc } = view.state
+
+        view.dom.children[doc.resolve(after.at).index(0)]?.querySelector<HTMLElement>(`[data-way="${way}"]`)?.focus()
+
+        const before = wordsBefore(doc, after.at)
+
+        say(before === '' ? t()('editor.movedToStart') : t()('editor.movedAfter', { words: before }))
+      })
+
+      /* The press does not take the cursor out of the text first. */
+      made.addEventListener('mousedown', (event) => event.preventDefault())
+      made.dataset.way = way
+      made.textContent = arrow
+
+      return { made, word, by }
+    })
+
+    return {
+      buttons: arrows.map((one) => one.made),
+      show: (named: Translate) => {
+        for (const { made, word, by } of arrows) {
+          made.setAttribute('aria-label', named(word))
+          made.title = named(word)
+          hold(made, !view.editable || !canMove(view.state.doc, at(), by))
+        }
+      },
+    }
+  }
+
   const table: NodeViewConstructor = (first, view, getPos) => {
     /* The table as it stands now: the view of it outlives every change of its lines. */
     let now = first
@@ -108,6 +164,8 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
       }
     }
     const edit = button('md-editor__tool md-editor__act', () => open(null))
+    const arrows = arrowsOf(view, () => Number(getPos()))
+    const under = element('div', 'md-editor__under')
     const draw = () => {
       const drawn = DOMSerializer.renderSpec(document, drawnTable(sourceOf(now))).dom
 
@@ -119,13 +177,15 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
     const show = ({ t: named }: Shown) => {
       put(edit, named('editor.editTable'))
       hold(edit, !view.editable)
+      arrows.show(named)
     }
 
     draw()
     edit.setAttribute('aria-haspopup', 'dialog')
     box.addEventListener('click', (event) => open(cellUnder(box, event)))
     dom.contentEditable = 'false'
-    dom.append(box, edit)
+    under.append(edit, ...arrows.buttons)
+    dom.append(box, under)
     drawn.add(show)
 
     return {
@@ -144,7 +204,7 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
 
         return true
       },
-      stopEvent: (event) => event.target === edit,
+      stopEvent: onButton,
       destroy: () => drawn.delete(show),
     }
   }
@@ -152,56 +212,22 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
   const drawing: NodeViewConstructor = (_, view, getPos) => {
     const dom = element('div', 'md-editor__drawing')
     const sentence = element('span', 'md-editor__drawing-words')
-    const buttons = WAYS.map(({ way, word, by, arrow }) => {
-      const made = button('md-editor__tool', () => {
-        const after = view.editable ? move(view.state, Number(getPos()), by) : null
-
-        if (after === null) {
-          return
-        }
-
-        /* The cursor goes to the text first: the button it is on is about to be taken away with its
-           block, and a browser tells the editor of that as of somebody leaving it for nothing. */
-        view.focus()
-        view.dispatch(after.tr)
-
-        /* The block is drawn anew where it stands now, and the cursor goes back to the button that
-           was pressed, so it can be pressed again. */
-        const index = drawingsOf(view.state.doc).indexOf(after.at)
-
-        view.dom.querySelectorAll<HTMLElement>(`.md-editor__drawing [data-way="${way}"]`)[index]?.focus()
-
-        const before = wordsBefore(view.state.doc, after.at)
-
-        say(before === '' ? t()('editor.movedToStart') : t()('editor.movedAfter', { words: before }))
-      })
-
-      /* The press does not take the cursor out of the text first. */
-      made.addEventListener('mousedown', (event) => event.preventDefault())
-      made.dataset.way = way
-      made.textContent = arrow
-
-      return { made, word, by }
-    })
+    const arrows = arrowsOf(view, () => Number(getPos()))
     const show = ({ t: named, drawing: whole }: Shown) => {
       dom.setAttribute('aria-label', whole)
       put(sentence, whole)
 
-      for (const { made, word, by } of buttons) {
-        made.setAttribute('aria-label', named(word))
-        made.title = named(word)
-        hold(made, !view.editable || !canMove(view.state.doc, Number(getPos()), by))
-      }
+      arrows.show(named)
     }
 
     dom.contentEditable = 'false'
     dom.setAttribute('role', 'group')
-    dom.append(sentence, ...buttons.map((one) => one.made))
+    dom.append(sentence, ...arrows.buttons)
     drawn.add(show)
 
     return {
       dom,
-      stopEvent: (event) => event.target instanceof Element && event.target.closest('button') !== null,
+      stopEvent: onButton,
       destroy: () => drawn.delete(show),
     }
   }

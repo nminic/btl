@@ -129,6 +129,13 @@
   min-width: 0;
 }
 
+/* The button that opens its window, and the two arrows that move it, as the place of a drawing has. */
+.md-editor__under {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
 .md-editor__table > .table-scroll {
   max-inline-size: 100%;
   cursor: pointer;
@@ -189,13 +196,9 @@
 
 /* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
    fit and one under another where they do not, which on a telephone is every row, so nothing in the window
-   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone a cross
-   goes under its field too, since beside it the field would hold two letters. */
+   scrolls sideways. A line between two rows says which fields are one. */
 .md-editor__row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-start;
   gap: var(--space-8);
   padding-block: var(--space-8);
   border-block-start: 1px solid var(--border);
@@ -203,8 +206,9 @@
 
 .md-editor__cells {
   display: flex;
-  flex: 1 1 9rem;
+  flex: 1;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-6);
   min-width: 0;
 }
@@ -212,16 +216,41 @@
 .md-editor__cell {
   display: flex;
   flex: 1 1 10rem;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-end;
+  flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
 
+/* The line a cross stands in the middle of, as long as the column or the row it deletes. */
+.md-editor__span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.md-editor__span--row {
+  flex-direction: column;
+}
+
+.md-editor__span::before,
+.md-editor__span::after {
+  content: '';
+  flex: 1;
+  background: var(--control-border);
+}
+
+.md-editor__span--column::before,
+.md-editor__span--column::after {
+  block-size: 2px;
+}
+
+.md-editor__span--row::before,
+.md-editor__span--row::after {
+  inline-size: 2px;
+}
+
 /* As high as its words. */
 .md-editor__field.field__control {
-  flex: 1 1 7rem;
   min-width: 0;
   field-sizing: content;
   resize: vertical;

@@ -465,10 +465,14 @@ const KEYS = keymap({
 /** A state for a text, with the limit asked of `max` each time a change is about to happen, and with
  *  the blocks the screen asked for (`Can`). */
 export function stateFor(text: string, max: () => number | undefined, can: Can = NEITHER): EditorState {
-  const { doc, origin } = read(text, can)
+  const { doc: written, origin } = read(text, can)
+  const doc = withRoomBehind(written)
+  const start = doc.resolve(0)
 
   return EditorState.create({
-    doc: withRoomBehind(doc),
+    doc,
+    /* The first place for a cursor, and never a table or a drawing the text begins with, which nobody selected. */
+    selection: TextSelection.between(start, start),
     plugins: [
       keeping({ origin, can }),
       mailsShown,

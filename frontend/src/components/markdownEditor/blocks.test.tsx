@@ -244,6 +244,10 @@ describe('a table in the editor', () => {
     await user.keyboard('Z')
 
     expect(cell(3, 1)).toHaveValue('a/bx y/Zdrugi')
+
+    await user.keyboard('{Home}[[v](/a|b)')
+
+    expect(cell(3, 1)).toHaveValue('[v](/a%7Cb)a/bx y/Zdrugi')
   })
 
   it('lets a keyboard that puts a word together finish it before the bar is changed', () => {
@@ -274,7 +278,7 @@ describe('a table in the editor', () => {
     await user.click(within(box()).getByRole('columnheader', { name: 'Ime' }))
     await user.tab()
 
-    expect(button('Obriši kolonu 1')).toHaveFocus()
+    expect(button('Obriši kolonu 2')).toHaveFocus()
 
     await user.tab()
 
@@ -290,16 +294,16 @@ describe('a table in the editor', () => {
     expect(cell(3, 2)).toHaveFocus()
     expect(cell(3, 2)).toHaveValue('20')
 
-    /* The ring of the window: off its first field backwards is its last button, and back. */
-    act(() => cell(1, 1).focus())
+    /* The ring of the window: off the first thing in it backwards is its last button, and back. */
+    act(() => button('Obriši kolonu 1').focus())
     await user.tab({ shift: true })
 
     expect(sheet().contains(document.activeElement)).toBe(true)
-    expect(document.activeElement).not.toBe(cell(1, 1))
+    expect(document.activeElement).not.toBe(button('Obriši kolonu 1'))
 
     await user.tab()
 
-    expect(cell(1, 1)).toHaveFocus()
+    expect(button('Obriši kolonu 1')).toHaveFocus()
   })
 
   it('gains a row and a column after the one the cursor was last in, and at the end where it was in none', async () => {
@@ -535,6 +539,100 @@ describe('a table in the editor', () => {
     expect([...marked()].map((one) => one.classList[0])).toEqual(['md-editor__table', 'md-editor__drawing'])
   })
 
+  it('whose window is open is the one that is written, deleted and moved, and not the one that is selected', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: `Pre\n\n${OTHER}\n\n${TABLE}\n\nPosle` })
+    const ofSecond = (name: string) => at(screen.getAllByRole('button', { name }), 1)
+    const selectFirst = async () => {
+      put('Pre')
+      await user.keyboard('{Delete}')
+
+      expect(at(within(box()).getAllByRole('table'), 0).closest('.ProseMirror-selectednode')).not.toBeNull()
+    }
+
+    await selectFirst()
+    await user.click(ofSecond('Izmeni tabelu'))
+
+    expect(cell(1, 1)).toHaveValue('Ime')
+
+    await user.type(cell(1, 1), 'na')
+    await user.click(button('Upiši u tekst'))
+
+    expect(last(onChange)).toBe(`Pre\n\n${OTHER}\n\n${TABLE.replace('Ime', 'Imena')}\n\nPosle`)
+
+    await selectFirst()
+    await user.click(ofSecond('Pomeri dole'))
+
+    expect(last(onChange)).toBe(`Pre\n\n${OTHER}\n\nPosle\n\n${TABLE.replace('Ime', 'Imena')}`)
+
+    await selectFirst()
+    await user.click(ofSecond('Izmeni tabelu'))
+    await user.click(button('Obriši tabelu'))
+    await user.click(within(sheet('Obriši tabelu?')).getByRole('button', { name: 'Obriši tabelu' }))
+
+    expect(last(onChange)).toBe(`Pre\n\n${OTHER}\n\nPosle`)
+  })
+
+  it('is moved by its arrows, which keep the cursor and say where it stands, and is one step to undo', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: `Prvo\n\n${TABLE}\n\nDrugo` })
+
+    act(() => button('Pomeri gore').focus())
+    await user.keyboard('{Enter}')
+
+    expect(last(onChange)).toBe(`${TABLE}\n\nPrvo\n\nDrugo`)
+    expect(button('Pomeri gore')).toHaveFocus()
+    expect(button('Pomeri gore')).toHaveAttribute('aria-disabled', 'true')
+    expect(at(screen.getAllByRole('status'), 0)).toHaveTextContent('Pomereno na početak teksta.')
+
+    await user.click(button('Pomeri dole'))
+
+    expect(last(onChange)).toBe(`Prvo\n\n${TABLE}\n\nDrugo`)
+    expect(button('Pomeri dole')).toHaveFocus()
+    expect(at(screen.getAllByRole('status'), 0)).toHaveTextContent('Pomereno posle: Prvo')
+
+    put('Drugo')
+    await user.keyboard('{Control>}z{/Control}')
+
+    expect(last(onChange)).toBe(`${TABLE}\n\nPrvo\n\nDrugo`)
+  })
+
+  it('is not dragged, alone or among words, and a press beside it lets go of what was selected with it', async () => {
+    const user = setupUser()
+
+    draw({ value: `Pre\n\n${TABLE}\n\nPosle\n\n[[gallery]]\n\nKraj`, drawing: 'prices' })
+
+    const chosen = () => box().querySelectorAll('.md-editor__chosen').length
+    const table = within(box()).getByRole('table')
+    const words = within(box()).getByText('Kraj')
+    /* `false` where what began was stopped. */
+    const dragged = (from: Element) => fireEvent.dragStart(from, { dataTransfer: { clearData: () => undefined, setData: () => undefined, files: [] } })
+
+    put('Kraj')
+    expect(dragged(words)).toBe(true)
+    fireEvent.dragEnd(words)
+
+    put('Pre')
+    await user.keyboard('{Delete}')
+    expect(chosen()).toBe(1)
+    expect(dragged(table)).toBe(false)
+
+    put('Pre', 'Kraj')
+    expect(chosen()).toBe(2)
+    expect(dragged(words)).toBe(false)
+
+    /* The other button of a mouse asks for a menu over what is selected, Shift makes it longer, and a press on a block
+       is the block's. */
+    fireEvent.mouseDown(words, { button: 2 })
+    fireEvent.mouseDown(words, { shiftKey: true })
+    fireEvent.mouseDown(table)
+    fireEvent.mouseDown(drawing())
+    expect(chosen()).toBe(2)
+
+    fireEvent.mouseDown(words)
+    expect(chosen()).toBe(0)
+  })
+
   it('stays where a keyboard puts a word together over it, and the word has its own paragraph', () => {
     const { onChange } = draw({ value: `Pre\n\n${TABLE}\n\nPosle` })
 
@@ -666,9 +764,11 @@ describe('a table in the editor', () => {
     const user = setupUser()
     const { onChange } = draw({ value: `${TABLE}\n\n[[gallery]]`, drawing: 'prices', locked: true })
 
-    for (const name of ['Izmeni tabelu', 'Tabela', 'Pomeri gore']) {
-      expect(button(name), name).toHaveAttribute('aria-disabled', 'true')
-      await user.click(button(name))
+    for (const name of ['Izmeni tabelu', 'Tabela', 'Pomeri gore', 'Pomeri dole']) {
+      for (const one of screen.getAllByRole('button', { name })) {
+        expect(one, name).toHaveAttribute('aria-disabled', 'true')
+        await user.click(one)
+      }
     }
 
     await user.click(within(box()).getByRole('cell', { name: 'prvi' }))
@@ -699,8 +799,8 @@ describe('a table in the editor', () => {
     draw({ value: `${TABLE}\n\n[[gallery]]`, drawing: 'prices' }, 'en')
 
     expect(button('Table')).toBeVisible()
-    expect(button('Move up')).toBeVisible()
-    expect(button('Move down')).toBeVisible()
+    expect(screen.getAllByRole('button', { name: 'Move up' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Move down' })).toHaveLength(2)
     expect(screen.getByRole('group', { name: /^The portal shows the membership price list here/ })).toBeVisible()
 
     await user.click(button('Edit the table'))
