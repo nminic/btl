@@ -67,10 +67,9 @@ function needsRoom(doc: Node): boolean {
 }
 
 /** A block put back where it stood: between the words before it and the words after it, also where the
- *  change made one block of the two. What was brought in its place stands before it, or after it where
- *  that is asked. */
-function putBack(tr: Transaction, at: number, block: Node, before = false): void {
-  const $at = tr.doc.resolve(tr.mapping.map(at, before ? -1 : 1))
+ *  change made one block of the two. What was brought in the place of it alone stands after it. */
+function putBack(tr: Transaction, at: number, block: Node): void {
+  const $at = tr.doc.resolve(tr.mapping.map(at))
 
   if ($at.depth === 0) {
     tr.insert($at.pos, block)
@@ -148,7 +147,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
     if (again !== -1) {
       said.splice(again, 1)
     } else if (!goes) {
-      putBack(tr, at, block, at === chosen)
+      putBack(tr, at, block)
     }
   }
 

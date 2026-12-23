@@ -246,6 +246,8 @@ describe('Backspace and Delete at the edge of the words beside a table', () => {
     expect(towardsTable(-1)(over(state, 'Dva', 'Dva'))).toBe(false)
     expect(towardsTable(-1)(start('Tri'))).toBe(false)
     expect(towardsTable(1)(after(state, 'Dva'))).toBe(false)
+    /* A drawing is not on its way out, so the first press is the one that says it stays. */
+    expect(towardsTable(1)(after(open('Pre\n\n[[gallery]]\n\nPosle'), 'Pre'))).toBe(false)
     /* The empty paragraph behind the last table goes, and the table is selected, by the editor's own key. */
     expect(towardsTable(-1)(state.apply(state.tr.setSelection(Selection.atEnd(state.doc))))).toBe(false)
   })
@@ -341,6 +343,7 @@ describe('what a telephone does with no key pressed', () => {
     expect(write(over(open(TEXT), 'tabele', 'Posle'))).toBe('Pre Q tabele')
     expect(insteadOfBrowser(over(open(TEXT), 'Pre', 'tabele'), 'insertText', 'Q')).toBeNull()
     expect(insteadOfBrowser(start(open(TEXT), 'Posle'), 'insertText', 'Q')).toBeNull()
+    expect(insteadOfBrowser(after(open(TEXT), 'Pre tabele'), 'insertText', 'Q')).toBeNull()
     expect(done(insteadOfBrowser(chosen(open(TEXT)), 'insertText', 'Q'))(chosen(open(TEXT)))).toBe(true)
   })
 
@@ -597,6 +600,8 @@ describe('the place of a drawing', () => {
     const start = over(open(WITH), 'Drugo', 'Tre')
 
     expect(writtenOf(change(start, start.tr.deleteSelection()))).toBe('Prvo\n\n[[gallery]]\n\nće')
+    /* And no empty paragraph is made before it. */
+    expect(change(start, start.tr.deleteSelection()).doc.childCount).toBe(3)
 
     const end = over(open(WITH), 'ugo', 'Treće')
 

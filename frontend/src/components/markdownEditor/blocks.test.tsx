@@ -175,6 +175,23 @@ describe('a table in the editor', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('opens by Enter the one that is selected, and what is written goes in that one', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: `${OTHER}\n\nReč\n\n${TABLE}` })
+
+    put('Reč')
+    await user.keyboard('{Delete}{Enter}')
+
+    expect(fields()).toEqual(['Ime', 'Cena', 'prvi', '10', 'drugi', '20'])
+    /* A field takes no more than the whole text may hold. */
+    expect(cell(1, 1)).toHaveAttribute('maxlength', '2000')
+
+    await user.type(cell(1, 1), 'na')
+    await user.click(button('Upiši u tekst'))
+
+    expect(last(onChange)).toBe(`${OTHER}\n\nReč\n\n${TABLE.replace('Ime', 'Imena')}`)
+  })
+
   it('opens at the row that was pressed where the table has no head to draw, and with no field beside the cells', async () => {
     const user = setupUser()
 
@@ -390,9 +407,10 @@ describe('a table in the editor', () => {
 
   it('is deleted from its window, after a question that says what goes', async () => {
     const user = setupUser()
-    const { onChange } = draw({ value: `Pre\n\n${TABLE}\n\n${OTHER}` })
+    const { onChange } = draw({ value: `Pre\n\n${OTHER}\n\n${TABLE}` })
 
-    await user.click(within(box()).getByRole('cell', { name: 'prvi' }))
+    /* By the button, which goes with the table, so the cursor cannot be given back to it. */
+    await user.click(at(screen.getAllByRole('button', { name: 'Izmeni tabelu' }), 1))
     await user.click(button('Obriši tabelu'))
 
     const asked = sheet('Obriši tabelu?')
@@ -412,7 +430,7 @@ describe('a table in the editor', () => {
 
     await user.keyboard('{Control>}z{/Control}')
 
-    expect(last(onChange)).toBe(`Pre\n\n${TABLE}\n\n${OTHER}`)
+    expect(last(onChange)).toBe(`Pre\n\n${OTHER}\n\n${TABLE}`)
   })
 
   it('is not put in the text with no word in it, nor where the text would be too long, and says why', async () => {

@@ -726,6 +726,38 @@ test('a table dragged to another text is a table there, and one put back over it
   expect(written.match(/Uvod/g)).toHaveLength(2)
 })
 
+test('a mouse drawn from words to words takes the table between them, and one drawn from a cell or to it takes nothing of it', async ({ open }) => {
+  const text = `Iznad teksta\n\n${TABLE}\n\nIspod teksta`
+  const { page, first } = await openEditor(open, { width: 1280, text: 100 }, text)
+  const draw = async (from: Locator, to: Locator) => {
+    const [one, other] = [await from.boundingBox(), await to.boundingBox()]
+
+    await page.mouse.move((one?.x ?? 0) + 2, (one?.y ?? 0) + 10)
+    await page.mouse.down()
+    await page.mouse.move((other?.x ?? 0) + 2, (other?.y ?? 0) + 10, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(80)
+  }
+  const [above, under, cell] = [first.locator('.ProseMirror p').first(), first.locator('.ProseMirror p').last(), first.locator('td').last()]
+
+  /* The cursor stands behind the last word, where there is nothing for the key to take. */
+  await under.click()
+  await page.keyboard.press('End')
+  await draw(cell, under)
+  await page.keyboard.press('Delete')
+  expect(await kept(first)).toBe(text)
+
+  await draw(above, cell)
+  expect(await page.evaluate(() => getSelection()?.toString()), 'words of a cell are selected').not.toMatch(/Ime|prvi/)
+
+  /* Pressed on what is selected, a mouse would move it. */
+  await under.click()
+  await draw(above, under)
+  await expect(first.locator('.md-editor__chosen')).toHaveCount(1)
+  await page.keyboard.press('Delete')
+  expect(await kept(first)).toBe('Ispod teksta')
+})
+
 test('a table copied from a page is a table of words, and nothing of its HTML', async ({ open }) => {
   const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `Uvod\n\n${TABLE}`)
 
