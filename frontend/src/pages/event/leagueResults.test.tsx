@@ -647,7 +647,7 @@ describe('the entry of several members', () => {
     atFirstSight.observe(document.body, { childList: true, subtree: true })
     renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
 
-    await waitFor(() => expect(box('Član', 1)).toHaveFocus(), { timeout: SLOW / 2 })
+    await waitFor(() => expect(box('Član', 1)).toHaveFocus(), { timeout: 3000 })
     atFirstSight.disconnect()
     server.stop()
   }, SLOW)
