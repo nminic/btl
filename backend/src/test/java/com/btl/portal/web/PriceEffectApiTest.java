@@ -345,6 +345,12 @@ class PriceEffectApiTest {
 				assertThat(row.path("inForce").isNull()).as("%s is not asked whether it is in force", key).isTrue();
 			}
 
+			/* AND THE BILLS ARE READ ON THE SAME DAY AS THE LIST: nobody stands on a period that is not in force. */
+			if (aPeriod) {
+				assertThat(row.path("inDinars").path("owing").asInt() > 0).as("%s bills somebody at %s", key, at)
+						.isEqualTo(key.equals(inForce));
+			}
+
 			assertThat(row.path("startsOn").isNull()).as("%s says when it starts", key)
 					.isEqualTo(!aPeriod || key.equals(inForce));
 			assertThat(row.path("startsForSeason").isNull()).isEqualTo(row.path("startsOn").isNull());
