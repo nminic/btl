@@ -273,6 +273,20 @@ describe('a table in the editor', () => {
     expect(last(onChange)).toBe(`Prea|b\n\n${TABLE.replace('prvi', 'prvia/b')}`)
   })
 
+  it('takes a link from the box for links into the cell the cursor is in', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ tables: true, value: '| a | b |\n|---|---|\n| y | x |' })
+
+    put('x')
+
+    await user.click(button('Veza'))
+    await user.type(screen.getByLabelText(/^Ispis/), 'cena')
+    await user.type(screen.getByLabelText(/^Link/), 'primer.rs')
+    await user.click(button('Dodaj'))
+
+    expect(last(onChange)).toBe('| a | b |\n|---|---|\n| y | x[cena](https://primer.rs) |')
+  })
+
   it('keeps the buttons of each of two tables, and of each of two editors, to itself', async () => {
     const user = setupUser()
     const english = vi.fn<(text: string) => void>()
