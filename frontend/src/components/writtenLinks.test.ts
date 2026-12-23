@@ -10,6 +10,10 @@ import { blocksOf, inlineOf, type Inline } from './markdownText'
  * on purpose, `npx vitest run src/components/writtenLinks.test.ts -u` writes the list again, and the
  * test on the server says what has to follow.
  *
+ * A name that begins with `xn--` and says nothing in any alphabet (`xn--a`) is left out: whether it is an
+ * address is the one answer here that two versions of Node give differently, and so do browsers. The
+ * server refuses every name that begins so, and `PageDraftChecksTest` asks it about that one.
+ *
  * The texts are the ones the reviews of PR 978 tried, and random ones made of the pieces a link is
  * made of, from a number that is always the same. */
 
@@ -72,7 +76,6 @@ const WRITTEN = [
   '[a](https://[::1]/)',
   '[a](https://localhost/)',
   '[a](https:///primer.rs/)',
-  '[a](https://xn--a.rs/)',
   '[a](https://xn--ni-1xa.rs/)',
   '[a](https://a..rs/)',
   '[a](https://a_b.rs/)',
@@ -97,7 +100,7 @@ const PIECES = [
   '[', '[', '](', '](', ']', '(', ')', ')', '[a](', '[b](/pravilnik)', '\\', '`', '\n', '\n', '\n\n', ' ', '\u00a0', '\u2028',
   '|', '\n| ', ' |\n', '\n- ', '\n1. ', '\n2. ', '\n## ', '\n---\n', '\n[[gallery]]\n', '*', '_', '<b', '>', 'a', 'č', '.', '@', ':', '%', '-',
   '/', '/pravilnik', '/nepostoji', '//zlo.example', '/\\zlo.example', 'https://', 'https://primer.rs', 'http://primer.rs:8080/x',
-  'https://a@zlo.example', 'https://primer.rs:99999', 'https://127.0.0.1', 'https://xn--a', 'https://niš.rs', 'mailto:',
+  'https://a@zlo.example', 'https://primer.rs:99999', 'https://127.0.0.1', 'https://xn--ni-1xa.rs', 'https://niš.rs', 'mailto:',
   'mailto:liga@primer.rs', 'mailto:liga', 'javascript:x', '\u202e', '\u200b', '?x', '#y',
 ]
 
