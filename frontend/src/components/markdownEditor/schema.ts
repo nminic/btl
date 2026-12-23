@@ -105,7 +105,7 @@ export const schema = new Schema({
     table: { attrs: { source: {} }, group: 'block', atom: true, toDOM: (node) => drawnTable(sourceOf(node)) },
     /** The place of the drawing a section names (`[[gallery]]`): it is moved, and it is not deleted
      *  (`keep.ts`). Drawn by `blocks.ts`, which knows its words. */
-    drawing: { group: 'block', atom: true, draggable: true, toDOM: () => ['div'] },
+    drawing: { group: 'block', atom: true, toDOM: () => ['div'] },
     text: { group: 'inline' },
     /** A line break inside a paragraph, which a written text keeps (an address, a signature). */
     hard_break: {

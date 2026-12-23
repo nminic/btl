@@ -1,6 +1,6 @@
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
-import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state'
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
@@ -67,7 +67,8 @@ function needsRoom(doc: Node): boolean {
 }
 
 /** A block put back where it stood: between the words before it and the words after it, also where the
- *  change made one block of the two. What was brought in the place of it alone stands after it. */
+ *  change made one block of the two, with the cursor behind the words the change brought: the next letter of a word
+ *  typed over what was selected belongs to its first. What was brought in the place of it alone stands after it. */
 function putBack(tr: Transaction, at: number, block: Node): void {
   const $at = tr.doc.resolve(tr.mapping.map(at))
 
@@ -77,6 +78,7 @@ function putBack(tr: Transaction, at: number, block: Node): void {
     tr.insert($at.before(1), block)
   } else if ($at.depth === 1 && $at.pos < $at.end(1)) {
     tr.split($at.pos).insert($at.pos + 1, block)
+    tr.setSelection(TextSelection.create(tr.doc, $at.pos))
   } else {
     tr.insert($at.after(1), block)
   }
@@ -173,7 +175,7 @@ function brought(tr: Transaction, at: number): boolean {
   return from !== to && !tablesOf(tr.doc).some((table) => from <= table.at && table.at < to)
 }
 
-/** The blocks a drawing would be moved over, going up or down: the nearest one with words in it, and
+/** The blocks a table or a drawing would be moved over, going up or down: the nearest one with words in it, and
  *  every empty one on the way. Nothing where there is none. */
 function overBlocks(doc: Node, index: number, by: 1 | -1): number | null {
   for (let next = index + by; doc.maybeChild(next) !== null; next += by) {
@@ -187,12 +189,12 @@ function overBlocks(doc: Node, index: number, by: 1 | -1): number | null {
   return null
 }
 
-/** Whether a drawing can be moved that way at all. */
+/** Whether a table or a drawing can be moved that way at all. */
 export function canMove(doc: Node, at: number, by: 1 | -1): boolean {
   return overBlocks(doc, doc.resolve(at).index(0), by) !== null
 }
 
-/** The drawing moved over the block above it or under it, and where it stands now. */
+/** The table or the drawing that stands `at`, moved over the block above it or under it, and where it stands now. */
 export function move(state: EditorState, at: number, by: 1 | -1): { tr: Transaction; at: number } | null {
   const over = overBlocks(state.doc, state.doc.resolve(at).index(0), by)
 
@@ -202,7 +204,7 @@ export function move(state: EditorState, at: number, by: 1 | -1): { tr: Transact
 
   const start = state.doc.children.slice(0, over).reduce((size, block) => size + block.nodeSize, 0)
   const target = by === -1 ? start : start + state.doc.child(over).nodeSize - 1
-  const tr = closeHistory(state.tr).delete(at, at + 1).insert(target, schema.nodes.drawing.create())
+  const tr = closeHistory(state.tr).delete(at, at + 1).insert(target, state.doc.slice(at, at + 1).content)
 
   return { tr, at: target }
 }

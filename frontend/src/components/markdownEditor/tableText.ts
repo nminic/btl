@@ -12,7 +12,7 @@ import '../../styles/table.css'
  *
  * What stands in a field is what stands in the text, `**bold**` and `[link](/address)` included, and
  * what cannot stand in a cell of a written table is not let in: a bar ends a cell and the page has no
- * way of reading one inside it, so it becomes a slash, and a line break becomes a blank.
+ * way of reading one inside it, so it becomes a slash, or `%7C` in an address, and a line break becomes a blank.
  */
 
 /** A cell: its words, and the characters it was written with between its two bars. */
@@ -46,9 +46,14 @@ function dashed(line: string): boolean {
   return blocksOf(line).some((block) => block.kind === 'table' && block.rows.length === 0)
 }
 
-/** Words as one cell can hold them, letter for letter, so the cursor of a field stays where it is. */
+/** Words as one cell can hold them. A bar in the address of a link, also of one still being typed, is written the way an
+ *  address writes it, since a slash there would lead elsewhere. Each letter is decided by the ones before it, so what
+ *  stands before the cursor of a field comes out the same alone. */
 export function oneCell(words: string): string {
-  return words.replaceAll('|', '/').replaceAll('\n', ' ')
+  return words
+    .replace(/\]\([^\s)]*/g, (address) => address.replaceAll('|', '%7C'))
+    .replaceAll('|', '/')
+    .replaceAll('\n', ' ')
 }
 
 /** Words written between two bars. */

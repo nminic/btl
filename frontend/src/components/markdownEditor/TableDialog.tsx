@@ -86,7 +86,7 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
     /* What a cell cannot hold is changed in the field at once, with the cursor where it was; not while a
        keyboard is still putting a word together, which it would then put in twice. */
     if (!composing && oneCell(box.value) !== box.value) {
-      const cursor = box.selectionStart
+      const cursor = oneCell(box.value.slice(0, box.selectionStart)).length
 
       box.value = oneCell(box.value)
       box.setSelectionRange(cursor, cursor)
@@ -146,6 +146,18 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
               <div className="md-editor__cells">
                 {line.cells.map(({ words }, column) => (
                   <div key={column} className="md-editor__cell">
+                    {row === 0 && (
+                      <Remove
+                        of="column"
+                        id={columnEnd(column)}
+                        name={t('editor.deleteColumn', { column: column + 1 })}
+                        refused={columns === 1}
+                        onPress={() => {
+                          last.current = null
+                          change(deleteColumn(grid, column), columnEnd(Math.min(column, columns - 2)))
+                        }}
+                      />
+                    )}
                     <textarea
                       id={field(row, column)}
                       className="field__control md-editor__field"
@@ -162,21 +174,11 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
                       onCompositionEnd={(event) => type({ row, column }, event.currentTarget, false)}
                       onKeyDown={onFieldKey({ row, column })}
                     />
-                    {row === 0 && (
-                      <Remove
-                        id={columnEnd(column)}
-                        name={t('editor.deleteColumn', { column: column + 1 })}
-                        refused={columns === 1}
-                        onPress={() => {
-                          last.current = null
-                          change(deleteColumn(grid, column), columnEnd(Math.min(column, columns - 2)))
-                        }}
-                      />
-                    )}
                   </div>
                 ))}
               </div>
               <Remove
+                of="row"
                 id={rowEnd(row)}
                 name={t('editor.deleteRow', { row: row + 1 })}
                 refused={rows === 1}
@@ -266,24 +268,28 @@ function goTo(id: string): void {
   }
 }
 
-/** The cross at the end of a row and by the head of a column. Held where it is the only one: a table has one
- *  row and one column always, and the whole of it is deleted by its own button. */
-function Remove({ id, name, refused, onPress }: { id: string; name: string; refused: boolean; onPress: () => void }) {
+/** The cross that deletes a column, over its first field, or a row, at its end. Two crosses alike would stand beside each
+ *  other at the end of the head, so each is drawn with what it deletes: a line across over a column, a bracket down
+ *  beside a row. Held where it is the only one: a table has one row and one column always, and the whole of
+ *  it is deleted by its own button. */
+function Remove({ of, id, name, refused, onPress }: { of: 'row' | 'column'; id: string; name: string; refused: boolean; onPress: () => void }) {
   return (
-    <button
-      id={id}
-      type="button"
-      className="md-editor__tool"
-      aria-label={name}
-      title={name}
-      aria-disabled={refused ? true : undefined}
-      onClick={() => {
-        if (!refused) {
-          onPress()
-        }
-      }}
-    >
-      <ActionSymbolIcon of={SYMBOL.cross} className="md-editor__icon" />
-    </button>
+    <div className={`md-editor__span md-editor__span--${of}`}>
+      <button
+        id={id}
+        type="button"
+        className="md-editor__tool"
+        aria-label={name}
+        title={name}
+        aria-disabled={refused ? true : undefined}
+        onClick={() => {
+          if (!refused) {
+            onPress()
+          }
+        }}
+      >
+        <ActionSymbolIcon of={SYMBOL.cross} className="md-editor__icon" />
+      </button>
+    </div>
   )
 }

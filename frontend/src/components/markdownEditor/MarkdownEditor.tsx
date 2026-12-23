@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { Mark, MarkType } from 'prosemirror-model'
-import type { Command, EditorState } from 'prosemirror-state'
+import { TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
-import { blocksShown, chosenBlocks } from './blocks'
+import { blocksShown, chosenBlocks, onWhole, setCursorAgain, wholeSelected } from './blocks'
 import {
   bold,
   copied,
@@ -33,7 +33,7 @@ import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
-import { putTable, roomAfter, selectedTable, takeTable, wholeBetween } from './table'
+import { beginsWithWhole, putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
 import { TableDialog } from './TableDialog'
 import { TableIcon } from './TableIcon'
 import { NEW_TABLE, type CellAt } from './tableText'
@@ -284,7 +284,7 @@ function Controls({
  * Two blocks are there only for a screen that asks (`props.ts`), since 23.12.2026, when the owner
  * asked to write the pages of the portal on the portal: a table, drawn as the page draws it and written
  * in the fields of a window of its own (`TableDialog.tsx`), and the
- * place of a drawing the portal puts in the text, which is moved and never deleted.
+ * place of a drawing the portal puts in the text, which is never deleted. Both are moved by their arrows.
  */
 export default function MarkdownEditor(props: EditorProps) {
   const latest = useRef(props)
@@ -296,7 +296,7 @@ export default function MarkdownEditor(props: EditorProps) {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const [lost, setLost] = useState(0)
   const [writing, setWriting] = useState<Writing | null>(null)
-  /* What happened to a drawing, said to whoever cannot see it. Numbered, so the same sentence said
+  /* What happened to a drawing or to a table that was moved, said to whoever cannot see it. Numbered, so the same sentence said
      twice is said twice. */
   const [said, setSaid] = useState({ words: '', times: 0 })
   const { t } = useI18n()
@@ -362,9 +362,40 @@ export default function MarkdownEditor(props: EditorProps) {
           return true
         },
         compositionstart: (into) => {
-          roomAfter(into.state, into.dispatch)
+          roomToWrite(into.state, into.dispatch)
 
           return false
+        },
+        /* Where a text begins with a table or a drawing, Chrome puts the cursor of an editor that is just entered into
+           the words after it, and then loses the word a keyboard puts together there after its first letter. The same
+           place, set once more, keeps it. */
+        focus: (into) => {
+          if (beginsWithWhole(into.state)) {
+            setCursorAgain()
+          }
+
+          return false
+        },
+        /* A table and a drawing are moved by their arrows and never dragged, alone or with the words around them. A
+           mouse pressed on words that are selected would drag them, and with a block selected the editor would take
+           any press beside it for the start of dragging the block; so where a block is among what is selected, a press
+           anywhere but on a block lets the selection go first, and what the mouse then does is select. */
+        mousedown: (into, event) => {
+          if (event.button === 0 && !event.shiftKey && wholeSelected(into) && !onWhole(event)) {
+            const { $from } = into.state.selection
+
+            into.dispatch(into.state.tr.setSelection(TextSelection.between($from, $from)))
+            document.getSelection()?.removeAllRanges()
+          }
+
+          return false
+        },
+        dragstart: (into, event) => {
+          if (wholeSelected(into)) {
+            event.preventDefault()
+          }
+
+          return event.defaultPrevented
         },
       },
       /* Enter on a table that is selected is the press on it. */
@@ -381,7 +412,7 @@ export default function MarkdownEditor(props: EditorProps) {
         return true
       },
       handleDrop: (into, event) => {
-        /* What is dragged within the editor is moved by it, block or words. What comes from outside is put
+        /* Words dragged within the editor are moved by it. What comes from outside is put
            in as a paste is, where a screen asked for tables. */
         if (into.dragging !== null || latest.current.tables !== true) {
           return false
@@ -498,7 +529,7 @@ export default function MarkdownEditor(props: EditorProps) {
 
       <div ref={mount} />
 
-      {props.drawing !== undefined && (
+      {(props.drawing !== undefined || props.tables === true) && (
         <p className="visually-hidden" role="status">
           <span key={said.times}>{said.words}</span>
         </p>

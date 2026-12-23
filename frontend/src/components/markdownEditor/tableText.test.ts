@@ -94,6 +94,9 @@ describe('a table taken apart and put together', () => {
 
   it('holds no bar and no second line in a cell, and says so at once with as many letters', () => {
     expect(oneCell('a|b\nc')).toBe('a/b c')
+    /* In an address a slash leads elsewhere, so a bar is written there as an address writes it. */
+    expect(oneCell('a|b [c|d](/x?q=a|b|c) e|f [g](/h')).toBe('a/b [c/d](/x?q=a%7Cb%7Cc) e/f [g](/h')
+    expect(oneCell('[g](/h|')).toBe('[g](/h%7C')
     expect(writeGrid(withWords(grid, { row: 1, column: 1 }, ' 1|0\n0 '))).toBe(TABLE.replace('| 10 |', '| 1/0 0 |'))
   })
 
