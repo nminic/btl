@@ -4,7 +4,7 @@ import { PageMeta } from '../app/PageMeta'
 import { PageSectionBody } from '../components/PageSectionBody'
 import { Resource } from '../components/Resource'
 import { pageOf } from '../data/pages'
-import { lookedUp } from '../data/shape'
+import { lookedUp, readAs } from '../data/shape'
 import { dataOr, usePages } from '../data/useResource'
 import { dictionaryLocale } from '../i18n/config'
 import { formatDayInSentence } from '../i18n/format'
@@ -47,7 +47,7 @@ export function EarlierVersions() {
 function History({ slug }: { slug: string }) {
   const { locale, t } = useI18n()
   const page = pageOf(dataOr(usePages(), []), slug)
-  const read = useCallback(() => lookedUp(theHistoryOf(slug), isHistory), [slug])
+  const read = useCallback(() => readAs(theHistoryOf(slug), isHistory), [slug])
   const state = useHeldRead(read, slug, 'The versions of a page could not be read')
 
   /** When a version applied, in the words of a sentence that has begun with its number. */
@@ -73,7 +73,7 @@ function History({ slug }: { slug: string }) {
       <Resource state={state}>
         {(versions) => (
           <ol className="page-history">
-            {(versions.found ?? []).map((one) => (
+            {versions.map((one) => (
               <li key={one.number}>
                 <Link to={theVersionAt(locale, slug, one.number)}>{t('pageText.version', { number: one.number })}</Link>
                 <span className="page-history__says"> · {says(one)}</span>

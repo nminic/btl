@@ -177,7 +177,7 @@ function Findings({
                   aria-label={t('pageFinding.openNamed', { section: heading })}
                   onClick={() => onOpen(section.key, language)}
                 >
-                  {t('admin.form.open')}
+                  {t('pageReview.openSection')}
                 </button>
               )}
             </li>

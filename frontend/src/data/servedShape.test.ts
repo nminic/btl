@@ -45,6 +45,8 @@ import type {
   ServedMessage,
   ServedTeamInvitation,
   SponsorEntered,
+  PageDays,
+  PageInBrief,
   StaticPage,
   WhatIsWaiting,
 } from './types'
@@ -223,6 +225,37 @@ const aPage = {
   language: 'sr',
   sections: [{ heading: '1. Ko smo i koji propisi važe', body: 'Vašim podacima…', gallery: null }],
   includes: [],
+}
+
+/** The days of a written page (`PageApi`, `GET /api/page-days`), in both states of both: a page nobody has changed since there
+ *  are versions, and one that has and that changes again. */
+const aPageNobodyChanged: PageDays = { slug: 'politika-privatnosti', lastChangedOn: null, changesOn: null }
+const aPageThatChangesAgain: PageDays = { slug: 'pravilnik', lastChangedOn: '2027-01-01', changesOn: '2028-01-01' }
+
+/** A page in brief for the administration (`PageWriteApi`, `GET /api/pages/standing`): with the text the portal had before there
+ *  were versions and nothing under way, and with everything at once. */
+const aPageInBrief: PageInBrief = {
+  slug: 'politika-privatnosti',
+  title: 'Politika privatnosti',
+  sections: 7,
+  articles: 0,
+  inForce: { number: 1, publishedAt: '2026-12-23T05:58:12Z', publishedBy: null, validFrom: null },
+  scheduled: null,
+  draft: null,
+}
+const aPageUnderWay: PageInBrief = {
+  ...aPageInBrief,
+  inForce: { number: 2, publishedAt: '2027-01-04T10:00:00Z', publishedBy: 'Nikola Minić', validFrom: '2027-01-05' },
+  scheduled: { number: 3, publishedAt: '2027-01-06T10:00:00Z', publishedBy: 'Nikola Minić', validFrom: '2027-02-01' },
+  draft: {
+    revision: 4,
+    savedAt: '2027-01-07T10:00:00Z',
+    savedBy: 'Nikola Minić',
+    basedOn: 3,
+    behind: false,
+    changed: 2,
+    englishToReview: 1,
+  },
 }
 
 /** All sixteen since V27, which is why this one is read by its type below. The
@@ -886,6 +919,8 @@ describe('the answer the backend gives', () => {
       /* The same row with no points, in both states of the member number it already has two of. */
       ['unscored-results', [anUnscoredResult, anUnscoredResultOfNobody]],
       ['pages', [aPage]],
+      ['page-days', [aPageNobodyChanged, aPageThatChangesAgain]],
+      ['pages/standing', [aPageInBrief, aPageUnderWay]],
       ['ducats', [aDucat]],
       ['attendance', [anAttendance]],
       ['comments', [aComment, anOrphanedComment]],
@@ -1003,6 +1038,8 @@ describe('the answer the backend gives', () => {
     expect(missing(aResult, servedRow('results'))).toEqual([])
     expect(missing(anUnscoredResult, servedRow('unscored-results'))).toEqual([])
     expect(missing(aPage, servedRow('pages'))).toEqual([])
+    expect(missing(aPageNobodyChanged, servedRow('page-days'))).toEqual([])
+    expect(missing(aPageInBrief, servedRow('pages/standing'))).toEqual([])
     expect(missing(anAttendance, servedRow('attendance'))).toEqual([])
     expect(missing(aComment, servedRow('comments'))).toEqual([])
     expect(missing(aModerator, servedRow('moderators'))).toEqual([])
@@ -1220,6 +1257,10 @@ describe('the answer the backend gives', () => {
       /* THE LIST OF THE SCREEN „TAKMIČARI” (19.12.2026), measured on the day it arrives: the record and its
          rows in both states, whole and with every field the rights may leave out absent. */
       'roster',
+      /* THE TWO OF THE WRITTEN PAGES (23.12.2026), measured on the day they arrive, each in both states of what it leaves
+         empty. */
+      'page-days',
+      'pages/standing',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

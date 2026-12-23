@@ -91,7 +91,11 @@ describe('the list of resources', () => {
          when the caller changes (`theSubmissionsNowBelongTo`). */
       'me/result-submissions',
       'moderators',
+      /* Twenty-eight since 23.12.2026, with the written pages edited in the portal: the days a page last changed and changes
+         next, read by the pages themselves (`PageApi`), and the pages in brief for the table of the administration. */
+      'page-days',
       'pages',
+      'pages/standing',
       'pairs',
       'places',
       'pricing',
@@ -351,14 +355,23 @@ describe('the screens that draw a section of a written page', () => {
      at". The shared sweep carries its own floor, so the two move together. */
   const files = sources()
 
-  /* The two files that reach for the field itself, each for a reason that is not
-     drawing a page: one says what a page shows, the other lists the pages for the
-     administrator and counts the sections of each. */
-  const ALLOWED = [join('data', 'pages.ts'), join('pages', 'admin', 'AdminPages.tsx')]
+  /* The files that reach for the field itself, each for a reason that is not drawing
+     the record of a page: one says what a page shows, one counts the sections for the
+     table of the administrator, and since 23.12.2026 the windows work on a DRAFT or on
+     a VERSION, which is one text of a page with nothing taken in: what is written,
+     compared and published is that text's own sections and no other's. The page of an
+     earlier version is one of those texts. */
+  const ALLOWED = [
+    join('data', 'pages.ts'),
+    ...['AdminPages.tsx', 'PageEditing.tsx', 'PageReading.tsx', 'PageReview.tsx', 'PageWork.tsx', 'pageDiff.ts', 'usePageDraft.ts'].map(
+      (one) => join('pages', 'admin', one),
+    ),
+    join('pages', 'EarlierVersions.tsx'),
+  ]
 
-  it('reads the whole application, and finds both files that are allowed it', () => {
+  it('reads the whole application, and finds every file that is allowed it', () => {
     expect(files.length).toBeGreaterThan(WHOLE_PORTAL)
-    expect(files.filter(({ path }) => ALLOWED.some((one) => path.endsWith(one)))).toHaveLength(2)
+    expect(files.filter(({ path }) => ALLOWED.some((one) => path.endsWith(one)))).toHaveLength(ALLOWED.length)
   })
 
   it('reaches a record through sectionsOf, never through its own sections', () => {

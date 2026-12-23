@@ -616,6 +616,19 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       : new Response(null, { status: 404 })
   }
 
+  /* THE VERSIONS OF A WRITTEN PAGE (`PageApi`, 23.12.2026), answered as they stand on the day nobody has changed any of
+     them: one version, in force, without a day, and its text is the page itself, read off the file of the pages and never a
+     copy of it. A case about a second version puts its own server in front. */
+  const ofAVersion = /^\/api\/page-(history|versions)\/([a-z-]+)(?:\/1\?lang=[a-z]+)?$/.exec(asked)
+
+  if (ofAVersion !== null) {
+    const pages: unknown = JSON.parse(readFileSync(join(PUBLIC_DIR, '/mock/pages.json'), 'utf-8'))
+    const page = (Array.isArray(pages) ? pages : []).find((one) => field(one, 'slug') === ofAVersion[2])
+    const first = { number: 1, standing: 'inForce', inForceFrom: null, replacedOn: null }
+
+    return page === undefined ? new Response(null, { status: 404 }) : wrote(ofAVersion[1] === 'history' ? [first] : { ...page, ...first }, 200)
+  }
+
   /* THE DUCATS ONE MEMBER HOLDS (`DucatAwardApi`), answered off `mock/ducat-awards.json` for the member
      that file is the answer for, and as nothing for every other number: what the server says of a member
      who holds none, of a number nobody holds and of a deleted member alike. `DucatAwardApiTest` holds the

@@ -196,10 +196,9 @@ describe('every form definition in the portal', () => {
       'components/markdownEditor/TableDialog.tsx',
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
-      /* The title and the sections of a written page and the note with a version of it (23.12.2026): no form,
-         and the limits are the server's own, held to it by `pageWrites.test.ts`. */
+      /* The text of a section of a written page (23.12.2026): no form, and the limit is the server's own,
+         held to it by `pageWrites.test.ts`. */
       'pages/admin/PageEditing.tsx',
-      'pages/admin/PagePublish.tsx',
       'pages/admin/PendingQueue.tsx',
       /* The note of a deactivation of a membership (owner, 19.12.2026, „Uz svaki napomena po želji”), limited by its
          own definition through `limitOf`, the shape of the note to a member below. */
@@ -215,7 +214,7 @@ describe('every form definition in the portal', () => {
        renderer from the field it draws, the others through `limitOf`, and what no
        definition holds from the one list of the limits of a draft. */
     for (const { path, code } of drawn) {
-      expect(code, path).toMatch(/maxLength=\{(limitOf\(|maxLength\}|field\.maxLength\}|(?:HEADING|SECTION|NOTE)_AT_MOST\})/)
+      expect(code, path).toMatch(/maxLength=\{(limitOf\(|maxLength\}|field\.maxLength\}|SECTION_AT_MOST\})/)
     }
   }, SLOW)
 

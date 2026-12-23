@@ -259,6 +259,43 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `forms/suggestingUnreadable.test.tsx`: it is handed a read that failed as the way a field\'s list failed to come (`UnreadableList`, the field\'s `suggests`), says so under the box through `Unreadable`, and reads `reading` and `readAgain` off it to draw the asking and to ask again. It never turns the failure into an empty list: the rows of a list that failed are empty because the caller has none, and the sentence is what says why.',
   },
   {
+    file: 'pages/EarlierVersions.tsx',
+    how: 'says',
+    why: 'The list of the versions and the text of one are each a read of their own, and a failure of either says „se ne može učitati" with the button that asks again, through `Resource` (held by `pages/earlierVersions.test.tsx`). The written pages are asked only for the NAME of the page in the heading: where they failed, the heading is „Ranije verzije" without it.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(usePages(), [])' },
+    ],
+  },
+  {
+    file: 'pages/WhenItChanges.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/earlierVersions.test.tsx`: the day a page last changed and the sentence about a text still to come stand beside a text a visitor came for, and that text neither waits for them nor goes away with them. A page whose days cannot be read is the page as it was until 23.12.2026; a list of versions that cannot be read leaves the sentence about the next one without its link.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(usePageDays(), [])' },
+      { shape: 'dataOr', call: 'dataOr(history, [])' },
+    ],
+  },
+  {
+    file: 'pages/admin/AdminPages.tsx',
+    how: 'says',
+    why: 'A failure of the list of the pages is said in place of the table through `Resource`, with the button that asks again (held by `pages/admin/adminPages.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
+  },
+  {
+    file: 'pages/admin/PagePublish.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: whether the rulebook would be changed while its season runs is asked before anything is sent, so that the note can be asked for at once. Where that read failed nothing is claimed, and the server asks for the note itself (`theRulebookNeedsAReason`), which the window says in the same words (held by `pages/admin/pagePublish.test.tsx`).',
+  },
+  {
+    file: 'pages/admin/PageVersions.tsx',
+    how: 'says',
+    why: 'A failure of the list, of one version or of the two that are compared is said inside its window through `Resource` (held by `pages/admin/pageVersions.test.tsx`).',
+  },
+  {
+    file: 'pages/admin/PageWork.tsx',
+    how: 'says',
+    why: 'A failure of the draft is said inside the window through `Resource`, and nothing can be written until it is read; a failure of the version it is based on is said where the differences would stand (held by `pages/admin/pageWork.test.tsx`).',
+  },
+  {
     file: 'pages/AskingThisTeam.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/teamJoinOnTheServer.test.tsx` („says so when what he waits on cannot be read, and asks again" and „lets go and says so when the list read after the press cannot be read"): what a member waits on, read off `/api/me/applications` for „Prijavi se u tim" and „Povuci prijavu" on a team\'s page, says `data.error` under the row of controls through `Unreadable`, with the button that asks again, and draws neither button over it, because with nothing known the first could send a second application and the second has no key to send (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `useTeamQueue.ts`\'s answer to the same question. Written 10.10.2026 with T5.',

@@ -265,12 +265,30 @@
     "lastName",
     "rights"
   ],
+  "page-days.json": [
+    "changesOn",
+    "lastChangedOn",
+    "slug"
+  ],
   "pages.json": [
     "language",
     "sections",
     "sections.body",
     "sections.gallery",
     "sections.heading",
+    "slug",
+    "title"
+  ],
+  "pages/standing.json": [
+    "articles",
+    "draft",
+    "inForce",
+    "inForce.number",
+    "inForce.publishedAt",
+    "inForce.publishedBy",
+    "inForce.validFrom",
+    "scheduled",
+    "sections",
     "slug",
     "title"
   ],

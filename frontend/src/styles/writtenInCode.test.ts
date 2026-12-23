@@ -347,6 +347,10 @@ describe('what a screen says in its own voice', () => {
          `components/Segmented.tsx` that becomes `aria-labelledby`, which is already above. It carries the id
          „rankings-categories", which nobody hears; what is heard is the word it points at. */
       'labelledBy',
+      /* THE LANGUAGE OF THE WORDS INSIDE, 23.12.2026: the windows of a written page write „sr" over its Serbian text whatever
+         the language of the administration is. It tells a screen reader how to pronounce and is never read out, so
+         machinery, as `aria-modal` is. */
+      'lang',
       'leftId',
       'look',
       'name',

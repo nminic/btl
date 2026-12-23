@@ -3106,7 +3106,7 @@
     "startsOn": "applies from {day}",
     "today": "applies today",
     "replaced": "replaced on {to}",
-    "replacedSince": "in force from {from}, replaced on {to}",
+    "replacedSince": "in force from {from} until {to}",
     "isPast": "This is an earlier version and no longer applies.",
     "isAnnounced": "This version applies from {day} and is not in force until then.",
     "isInForce": "This is the version that applies today.",
@@ -3165,9 +3165,9 @@
     "applies": "In force",
     "note": "Note",
     "today": "today",
-    "todaySince": "since {day}, in force today",
+    "todaySince": "today, since {day}",
     "earlier": "earlier",
-    "earlierFrom": "from {day}, no longer in force",
+    "earlierFrom": "earlier, from {day}",
     "withdrawn": "withdrawn {when}",
     "carried": "the text the portal had when versions were introduced",
     "look": "View",
@@ -3179,16 +3179,15 @@
     "withdraw": "Withdraw",
     "withdrawNamed": "Withdraw Version {number}",
     "withdrawTitle": "Withdraw Version {number}?",
-    "withdrawSays": "Version {number}, scheduled for {day}, will not come into force. The text in force stays as it is, and the withdrawn version stays on the list.",
+    "withdrawSays": "Version {number} is scheduled for {day} and will not come into force. The text in force stays as it is, and the withdrawn version stays on the list.",
     "withdrawnSaid": "{page}: Version {number} is withdrawn.",
     "restoreNamed": "Restore Version {number}",
     "restoreTitle": "Restore Version {number}?",
     "restoreSays": "The text of Version {number} becomes the draft, in both languages. You review the differences and publish it as a new version, and every version so far stays on the list.",
     "restoreReplaces": "This page already has a draft ({when}). Restoring replaces it.",
     "restoreYes": "Make a draft from Version {number}",
-    "rule": "Only a version that has not come into force yet can be withdrawn. A version that was in force for even one day is never deleted and never changed.",
-    "back": "Back to the versions",
-    "version": "Version"
+    "version": "Version",
+    "onlyAhead": "Only a version that has not come into force yet can be withdrawn. A version that was in force for even one day is never deleted and never changed."
   },
   "pageEditor": {
     "title": "Editing: {page}",
@@ -3275,7 +3274,8 @@
     "inSerbian": "Serbian",
     "inEnglish": "English",
     "toEditing": "Back to editing",
-    "next": "Next: publishing"
+    "next": "Next: publishing",
+    "openSection": "Open the section"
   },
   "pageFinding": {
     "theTitleIsEmpty": "The page title is empty.",

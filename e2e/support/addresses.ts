@@ -114,6 +114,8 @@ export const THE_VISITOR_OPENS = [
   'lige',
   'kalendar',
   'pravilnik',
+  'ranije-verzije/:slug',
+  'ranije-verzije/:slug/:number',
   'politika-privatnosti',
   'uslovi-koriscenja',
   'timovi',

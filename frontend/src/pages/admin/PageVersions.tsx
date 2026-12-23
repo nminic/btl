@@ -80,7 +80,7 @@ export function PageVersions({
             {(all) => (
               <>
                 <VersionsTable versions={all} onOpen={setOver} />
-                <p className="page-window__quiet">{t('pageVersions.rule')}</p>
+                <p className="page-window__quiet">{t('pageVersions.onlyAhead')}</p>
               </>
             )}
           </Resource>
@@ -125,7 +125,7 @@ function VersionsTable({ versions, onOpen }: { versions: Version[]; onOpen: (ove
   const { t } = useI18n()
 
   return (
-    <div className="page-versions">
+    <div className="table-scroll">
       <table className="page-versions__table">
         <thead>
           <tr>
@@ -290,7 +290,7 @@ function OverTheList({ title, children, onClose }: { title: string; children: Re
   const { t } = useI18n()
 
   return (
-    <Prompt title={title} choices={[]} decline={t('pageVersions.back')} onDecline={onClose}>
+    <Prompt title={title} choices={[]} decline={t('groupReview.back')} onDecline={onClose}>
       <div className="page-window">{children}</div>
     </Prompt>
   )

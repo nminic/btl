@@ -368,7 +368,10 @@ describe('which fields the portal serves', () => {
        **Twenty-five since phase 5d of „Takmičari” (21.12.2026): `members.json` and `payments.json` went with
        the screens „Članovi” and „Uplate”**, which were all that read them; what they said is on a row of
        `roster.json`. Taken out of the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(25)
+    /* **Twenty-seven since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
+       (`PageApi`, `PageWriteApi`). A page is about nobody: its address, its title, two counts, and the number, the days and the
+       publisher of its versions, whose days are days of the text and not of a person. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(27)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

@@ -238,7 +238,7 @@ function RulebookPage({ pages, page }: { pages: StaticPage[]; page: StaticPage }
               <PageSectionBody section={section} language={page.language} />
             </section>
           ))}
-          <LastChanged slug={page.slug} sections={page.sections} />
+          <LastChanged slug={page.slug} sections={sections} />
         </div>
       </div>
     </article>

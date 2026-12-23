@@ -1,3 +1,5 @@
+@import '../../styles/table.css';
+
 /* THE SCREEN „STATIČNE STRANE” OF THE ADMINISTRATION (`AdminPages.tsx`, the plan of 23.12.2026). The table and its two
    lines are `components/TwoLines.css`; what is here is how a datum and an action look in it and how its windows are laid
    out, in the words of the screens „Timovi” and „Sponzori”, copied rather than shared. Orange only for what asks for the
