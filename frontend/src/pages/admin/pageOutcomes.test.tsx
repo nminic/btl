@@ -61,7 +61,7 @@ async function publishing(more: Partial<Pages> = {}) {
   await user.click(await screen.findByRole('button', { name: 'Pregledaj i objavi' }))
   await user.click(await screen.findByRole('button', { name: 'Dalje: objava' }))
 
-  const asks = await screen.findByRole('dialog', { name: `Objavi Verziju 3: ${TITLE.sr}` })
+  const asks = await screen.findByRole('dialog', { name: new RegExp(`^Objavi Verziju \\d: ${TITLE.sr}$`) })
 
   await user.type(within(asks).getByRole('textbox', { name: /^Beleška/ }), 'Moja beleška.')
   await user.click(within(asks).getByRole('checkbox'))
@@ -210,6 +210,36 @@ describe('an answer that was lost', () => {
     await press()
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
     expect(writesOf(pages().asked, 'POST')).toHaveLength(2)
+  })
+
+  it('is known for not published with no text to read, where no version came after the last one he looked at', async () => {
+    let off = false
+    const { asks, press } = await publishing({
+      answering: (path, init) => {
+        if (init?.method === 'POST') {
+          off = true
+
+          return lost()
+        }
+
+        return off && path.endsWith('/versions/2') ? answeredWith(502) : null
+      },
+    })
+
+    await press()
+    expect(await within(asks).findByText(NOT_DONE)).toBeVisible()
+  })
+
+  it('is not told as published by the same words in a version that was withdrawn', async () => {
+    const { asks, press } = await publishing({
+      versions: { [RULEBOOK]: [aVersion(3, { standing: 'withdrawn', validFrom: '2027-03-01', withdrawnAt: '2027-02-01T10:00:00Z' }), VERSION_2, VERSION_1] },
+      texts: { 3: CHANGED.sections },
+      answering: (_path, init) => (init?.method === 'POST' ? lost() : null),
+    })
+
+    await press()
+    expect(await within(asks).findByText(NOT_DONE)).toBeVisible()
+    expect(screen.queryByText(/je objavljena\.$/)).toBeNull()
   })
 
   it('is not told as published where another person’s version stands there', async () => {

@@ -1358,6 +1358,7 @@ describe('what the writer said and wrote, whatever comes in between', () => {
     await user.click(press('Srpski'))
     await user.click(press(/^Engleski/))
     expect(heading()).toHaveAttribute('readonly')
+    expect(await text()).toHaveAttribute('contenteditable', 'false')
     expect(screen.getByText('Predlog prevoda se čeka…')).toBeVisible()
 
     await letGo()
