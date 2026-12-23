@@ -3073,8 +3073,10 @@
       "item": "Stavka",
       "amount": "Iznos",
       "whom": "Kome",
-      "when": "Kad se menja"
+      "when": "Kad se menja",
+      "actions": "Akcije"
     },
+    "inForce": "važi danas",
     "selling": "Danas se prodaje sezona {season}, po ovom redu cenovnika:",
     "notCounted": "Cene su ispod, ali se nije učitalo koga izmena pogađa, pa cena može da se menja tek kad se i to učita.",
     "next": "Od {day} važi sledeći red.",

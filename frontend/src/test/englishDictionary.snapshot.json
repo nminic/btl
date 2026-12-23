@@ -3073,8 +3073,10 @@
       "item": "Item",
       "amount": "Amount",
       "whom": "For whom",
-      "when": "When it can change"
+      "when": "When it can change",
+      "actions": "Actions"
     },
+    "inForce": "applies today",
     "selling": "Season {season} is on sale today, under this row:",
     "notCounted": "The prices are below, but who a change would affect could not be loaded, so a price can be changed only after it has loaded.",
     "next": "The next row applies from {day}.",

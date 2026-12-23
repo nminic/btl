@@ -31,7 +31,7 @@ const PRICES = [
   { key: 'ranking', head: 'pricing.ranking', width: 18 },
   { key: 'today', head: 'priceTable.columns.today', width: 16 },
   { key: 'lastChange', head: 'priceTable.columns.lastChange', width: 15 },
-  { key: 'actions', head: 'pageTable.columns.actions', width: 8 },
+  { key: 'actions', head: 'priceTable.columns.actions', width: 8 },
 ] as const
 
 /** The columns of the two amounts that are no price of a season. */
@@ -41,7 +41,7 @@ const EXTRAS = [
   { key: 'whom', head: 'priceTable.columns.whom', width: 18 },
   { key: 'when', head: 'priceTable.columns.when', width: 16 },
   { key: 'lastChange', head: 'priceTable.columns.lastChange', width: 15 },
-  { key: 'actions', head: 'pageTable.columns.actions', width: 8 },
+  { key: 'actions', head: 'priceTable.columns.actions', width: 8 },
 ] as const
 
 /** How many grey rows stand while the list is read: rows are not added and not removed (owner, 30.07.2026). */
@@ -273,11 +273,11 @@ function PriceRow({ row, onOpen }: RowProps) {
       />
       <TwoLinesCell
         head={t('priceTable.columns.today')}
-        first={row.inSaleNow ? <span className={days === null ? 'price-table__in-force' : 'price-table__in-force price-table__on-sale'}>{t('pageText.today')}</span> : null}
+        first={row.inSaleNow ? <span className={days === null ? 'price-table__in-force' : 'price-table__in-force price-table__on-sale'}>{t('priceTable.inForce')}</span> : null}
         second={row.inSaleNow && owing > 0 ? t('priceTable.owing', { count: owing }) : null}
       />
       <LastChange head={t('priceTable.columns.lastChange')} row={row} onOpen={onOpen} />
-      <History head={t('pageTable.columns.actions')} row={row} onOpen={onOpen} />
+      <History head={t('priceTable.columns.actions')} row={row} onOpen={onOpen} />
     </TwoLinesRow>
   )
 }
@@ -305,7 +305,7 @@ function ExtraRow({ row, onOpen }: RowProps) {
         second={turns === null ? null : t(row.locked ? 'priceTable.opensOn' : 'priceTable.locksOn', { day: turns })}
       />
       <LastChange head={t('priceTable.columns.lastChange')} row={row} onOpen={onOpen} />
-      <History head={t('pageTable.columns.actions')} row={row} onOpen={onOpen} />
+      <History head={t('priceTable.columns.actions')} row={row} onOpen={onOpen} />
     </TwoLinesRow>
   )
 }
