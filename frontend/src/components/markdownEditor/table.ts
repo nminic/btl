@@ -138,10 +138,10 @@ export function wholeBetween($one: ResolvedPos, $other: ResolvedPos): NodeSelect
  * Somewhere to write, made before a keyboard begins to put a word together: what it puts together is written by the
  * browser and not by the editor, and over a block that cannot be written in the browser puts it wherever it likes.
  *
- * After a table or a drawing that is selected, a paragraph: the empty one that is there, or a new one. Where a table or a drawing is among what is selected, or
- * nothing but one is left beside it (a whole list between two tables), what is selected goes first, as the word would
- * have it go, and the word is begun in a text that stands still: a drawing put back under a word that is half written
- * leaves its first letter on one side and the rest on the other.
+ * After a table or a drawing that is selected, a paragraph: the empty one that is there, or a new one. Where one is
+ * among what is selected, or nothing else is left beside it (a whole list between two tables), what is selected goes
+ * first, as the word would have it go, and the word is begun in a text that stands still: a drawing put back under a
+ * word that is half written leaves its first letter on one side and the rest on the other.
  *
  * It has a space in it, and so has one that nothing is left in; the text is written without it. In an empty one
  * Chrome loses the first letter it wrote and writes it again.

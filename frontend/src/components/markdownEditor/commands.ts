@@ -413,7 +413,7 @@ const BESIDE_BLOCKS = keymap({
 /** A key that is pressed, for a browser that says what one asks without saying the key. */
 function press(key: string, shiftKey: boolean): Command {
   return (_, __, view) =>
-    view?.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, shiftKey }))) ?? false
+    view?.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, shiftKey }))) === true
 }
 
 /** What is done where a table or a drawing is among what is selected, by what the browser says it is about to do. */

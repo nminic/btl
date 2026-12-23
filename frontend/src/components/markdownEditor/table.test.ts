@@ -362,6 +362,8 @@ describe('what a telephone does with no key pressed', () => {
     expect(insteadOfBrowser(after(state, 'Pre'), 'deleteByCut', null)).toBeNull()
     expect(insteadOfBrowser(after(state, 'Pre'), 'insertParagraph', null)).toBeNull()
     expect(insteadOfBrowser(after(state, 'Pre'), 'formatBold', null)).toBeNull()
+    /* What a key does is the editor's on the screen (`blocks.test.tsx`), and nothing without one. */
+    expect(done(insteadOfBrowser(chosen(state), 'insertParagraph', null))(chosen(state))).toBe(false)
   })
 })
 
@@ -485,6 +487,16 @@ describe('somewhere for the cursor beside a table or a drawing', () => {
       expect(selectedTable(pressed)).toBe(tablesOf(state.doc)[table])
       expect(undo(pressed)).toBe(false)
     }
+  })
+
+  it('is what is left with the drawing where everything is deleted and only the drawing stood there, and that is said', () => {
+    const state = open('[[gallery]]')
+    const all = state.apply(state.tr.setSelection(new AllSelection(state.doc)))
+    const tr = guarded(all, all.tr.deleteSelection())
+
+    expect(tr.docChanged).toBe(false)
+    expect(tr.getMeta(DRAWING_STAYED)).toBe(true)
+    expect(all.apply(tr).selection.empty).toBe(true)
   })
 
   it('is made with the change that needs it, by one undo with it, and goes with the table that needed it', () => {

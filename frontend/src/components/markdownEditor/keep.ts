@@ -74,7 +74,7 @@ function noWordsAt(doc: Node, index: number): boolean {
 function placesWithoutRoom(doc: Node): number[] {
   const before = placesOf(doc, (block, index) => isWhole(block) && noWordsAt(doc, index - 1))
 
-  return (doc.childCount > 0 && noWordsAt(doc, doc.childCount - 1) ? [...before, doc.content.size] : before).reverse()
+  return (noWordsAt(doc, doc.childCount - 1) ? [...before, doc.content.size] : before).reverse()
 }
 
 /** The empty paragraphs that stand in such places. */
@@ -127,7 +127,9 @@ function keepingRoom(state: EditorState, tr: Transaction): Transaction {
   }
 
   /* An empty paragraph taken away and there again is no change of the text, only of what is selected. */
-  return missing.length > 0 && tr.doc.eq(state.doc) ? state.tr.setSelection(tr.selection.map(state.doc, new Mapping())) : tr
+  return missing.length > 0 && tr.doc.eq(state.doc)
+    ? state.tr.setSelection(tr.selection.map(state.doc, new Mapping())).setMeta(DRAWING_STAYED, tr.getMeta(DRAWING_STAYED))
+    : tr
 }
 
 /** A block put back where it stood: between the words before it and the words after it, also where the
