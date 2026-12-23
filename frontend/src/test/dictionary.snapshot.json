@@ -431,7 +431,18 @@
     "removeLink": "Ukloni vezu",
     "cancel": "Otkaži",
     "noAddress": "Upiši gde veza vodi.",
-    "wrongAddress": "Upiši adresu sajta (na primer runtrace.net), mejl adresu ili kosu crtu za stranu ovog portala, bez razmaka. Ime sajta, do prve kose crte, ne sme da ima \"@\", \"%\", kosu crtu unazad ni slova van engleske abecede (na primer š ili ć), a ni mejl adresa ne sme da ima ta slova."
+    "wrongAddress": "Upiši adresu sajta (na primer runtrace.net), mejl adresu ili kosu crtu za stranu ovog portala, bez razmaka. Ime sajta, do prve kose crte, ne sme da ima \"@\", \"%\", kosu crtu unazad ni slova van engleske abecede (na primer š ili ć), a ni mejl adresa ne sme da ima ta slova.",
+    "newTable": "Tabela",
+    "tableButtons": "Redovi i kolone",
+    "addRow": "Dodaj red",
+    "addColumn": "Dodaj kolonu",
+    "deleteRow": "Obriši red",
+    "deleteColumn": "Obriši kolonu",
+    "pricesHere": "Ovde portal prikazuje cenovnik članarine.",
+    "ducatsHere": "Ovde portal prikazuje dukate.",
+    "drawingStays": "Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.",
+    "movedToStart": "Pomereno na početak teksta.",
+    "movedAfter": "Pomereno posle: {words}"
   },
   "registration": {
     "title": "Registracija",

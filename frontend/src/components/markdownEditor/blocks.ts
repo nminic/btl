@@ -1,10 +1,10 @@
 import type { Node } from 'prosemirror-model'
 import type { EditorState, Transaction } from 'prosemirror-state'
 import type { NodeViewConstructor } from 'prosemirror-view'
+import type { Translate } from '../../i18n/context'
 import '../../styles/table.css'
 import { canMove, drawingsOf, move } from './keep'
 import { addColumn, addRow, cellOfCursor, deleteColumn, deleteRow, type CellAt } from './table'
-import type { BlockWords } from './blockWords'
 
 /*
  * HOW A TABLE AND THE PLACE OF A DRAWING ARE SHOWN IN THE EDITOR, with the buttons that belong to
@@ -15,9 +15,9 @@ import type { BlockWords } from './blockWords'
  * change (`show`), from the same state the toolbar is drawn from.
  */
 
-/** What the screen says of the blocks when it draws: their words, and the sentence that stands in
+/** What the screen says of the blocks when it draws: how their words are said, and the sentence that stands in
  *  the place of its drawing. */
-type Shown = { words: BlockWords; drawing: string }
+type Shown = { t: Translate; drawing: string }
 
 /** The blocks of one editor: how ProseMirror makes them, and how what is on them is written. */
 type Blocks = { nodeViews: Record<string, NodeViewConstructor>; show: (shown: Shown) => void }
@@ -62,20 +62,21 @@ function write(made: HTMLElement, words: string): void {
 /** What the buttons under a table do, in the order they stand in: Tab from the last cell goes to the
  *  first of them, so adding a row is the next thing a writer comes to. */
 const STRIP: readonly {
-  act: 'addRow' | 'addColumn' | 'deleteRow' | 'deleteColumn'
+  word: string
   deletes: boolean
   change: (state: EditorState, place: CellAt) => Transaction
 }[] = [
-  { act: 'addRow', deletes: false, change: addRow },
-  { act: 'addColumn', deletes: false, change: addColumn },
-  { act: 'deleteRow', deletes: true, change: deleteRow },
-  { act: 'deleteColumn', deletes: true, change: deleteColumn },
+  { word: 'editor.addRow', deletes: false, change: addRow },
+  { word: 'editor.addColumn', deletes: false, change: addColumn },
+  { word: 'editor.deleteRow', deletes: true, change: deleteRow },
+  { word: 'editor.deleteColumn', deletes: true, change: deleteColumn },
 ]
 
-/** The two ways a drawing moves, and what shows each. */
+/** The two ways a drawing moves, what shows each, and what each is called: the words of the arrows of
+ *  the sponsors, which move a thing the same two ways. */
 const WAYS = [
-  { way: 'up', by: -1, arrow: '↑' },
-  { way: 'down', by: 1, arrow: '↓' },
+  { way: 'up', word: 'admin.sponsorUp', by: -1, arrow: '↑' },
+  { way: 'down', word: 'admin.sponsorDown', by: 1, arrow: '↓' },
 ] as const
 
 /** The first words of the nearest block with words in it before a drawing, cut where a sentence read
@@ -86,8 +87,8 @@ function wordsBefore(doc: Node, at: number): string {
   return words.length > 60 ? `${words.slice(0, 60).trimEnd()}…` : words
 }
 
-/** The blocks of an editor. `words` and `say` are asked when something is said, and not kept. */
-export function blocksShown(words: () => BlockWords, say: (sentence: string) => void): Blocks {
+/** The blocks of an editor. `t` and `say` are asked when something is said, and not kept. */
+export function blocksShown(t: () => Translate, say: (sentence: string) => void): Blocks {
   /* Every block that stands in the text now, by what writes its words. */
   const drawn = new Set<(shown: Shown) => void>()
 
@@ -106,7 +107,7 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
       return place !== null && place.at === getPos() ? place : null
     }
     const refused = (deletes: boolean) => !view.editable || (deletes && own() === null)
-    const buttons = STRIP.map(({ act, deletes, change }) => {
+    const buttons = STRIP.map(({ word, deletes, change }) => {
       const made = button('md-editor__tool md-editor__act', () => {
         const at = Number(getPos())
 
@@ -121,13 +122,13 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
         view.focus()
       })
 
-      return { made, act, deletes }
+      return { made, word, deletes }
     })
-    const show = ({ words: said }: Shown) => {
-      strip.setAttribute('aria-label', said.strip)
+    const show = ({ t: say }: Shown) => {
+      strip.setAttribute('aria-label', say('editor.tableButtons'))
 
-      for (const { made, act, deletes } of buttons) {
-        write(made, said[act])
+      for (const { made, word, deletes } of buttons) {
+        write(made, say(word))
         /* Only the buttons of the table the cursor is in are in the order of focus: a text of four
            tables would otherwise put sixteen stops between two fields of a form. */
         made.tabIndex = own() === null ? -1 : 0
@@ -160,7 +161,7 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
   const drawing: NodeViewConstructor = (_, view, getPos) => {
     const dom = element('div', 'md-editor__drawing')
     const sentence = element('span', 'md-editor__drawing-words')
-    const buttons = WAYS.map(({ way, by, arrow }) => {
+    const buttons = WAYS.map(({ way, word, by, arrow }) => {
       const made = button('md-editor__tool', () => {
         const after = view.editable ? move(view.state, Number(getPos()), by) : null
 
@@ -181,21 +182,21 @@ export function blocksShown(words: () => BlockWords, say: (sentence: string) => 
 
         const before = wordsBefore(view.state.doc, after.at)
 
-        say(before === '' ? words().first : words().after.replace('{words}', () => before))
+        say(before === '' ? t()('editor.movedToStart') : t()('editor.movedAfter', { words: before }))
       })
 
       made.dataset.way = way
       made.textContent = arrow
 
-      return { made, way, by }
+      return { made, word, by }
     })
-    const show = ({ words: said, drawing: whole }: Shown) => {
+    const show = ({ t: named, drawing: whole }: Shown) => {
       dom.setAttribute('aria-label', whole)
       write(sentence, whole)
 
-      for (const { made, way, by } of buttons) {
-        made.setAttribute('aria-label', said[way])
-        made.title = said[way]
+      for (const { made, word, by } of buttons) {
+        made.setAttribute('aria-label', named(word))
+        made.title = named(word)
         hold(made, !view.editable || !canMove(view.state.doc, Number(getPos()), by))
       }
     }

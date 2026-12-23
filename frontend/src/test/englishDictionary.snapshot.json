@@ -431,7 +431,18 @@
     "removeLink": "Remove link",
     "cancel": "Cancel",
     "noAddress": "Type where the link leads.",
-    "wrongAddress": "Type the address of a site (runtrace.net, for example), a mail address, or a slash for a page of this portal, with no spaces. The name of the site, up to the first slash, may not hold \"@\", \"%\", a backslash or a letter outside the English alphabet, and neither may a mail address hold such a letter."
+    "wrongAddress": "Type the address of a site (runtrace.net, for example), a mail address, or a slash for a page of this portal, with no spaces. The name of the site, up to the first slash, may not hold \"@\", \"%\", a backslash or a letter outside the English alphabet, and neither may a mail address hold such a letter.",
+    "newTable": "Table",
+    "tableButtons": "Rows and columns",
+    "addRow": "Add a row",
+    "addColumn": "Add a column",
+    "deleteRow": "Delete the row",
+    "deleteColumn": "Delete the column",
+    "pricesHere": "The portal shows the membership price list here.",
+    "ducatsHere": "The portal shows the ducats here.",
+    "drawingStays": "You can move this part, but you cannot delete it.",
+    "movedToStart": "Moved to the start of the text.",
+    "movedAfter": "Moved after: {words}"
   },
   "registration": {
     "title": "Registration",

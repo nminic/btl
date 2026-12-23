@@ -33,7 +33,6 @@ import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
 import { insertTable } from './table'
 import { TableIcon } from './TableIcon'
-import { useBlockWords } from './blockWords'
 import 'prosemirror-view/style/prosemirror.css'
 import './MarkdownEditor.css'
 
@@ -114,12 +113,14 @@ function canOf(props: EditorProps): Can {
 }
 
 /** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
+/** What stands in the place of each drawing. */
+const DRAWN = { prices: 'editor.pricesHere', ducats: 'editor.ducatsHere' } as const
+
 type Linking = { words: string; address: string; existing: Mark | undefined }
 
 /** The toolbar and the box for a link, over a drawn editor. */
 function Controls({ view, id, locked, tables }: { view: EditorView; id: string; locked: boolean; tables: boolean }) {
   const { t } = useI18n()
-  const words = useBlockWords()
   const [linking, setLinking] = useState<Linking | null>(null)
   const { state } = view
 
@@ -208,8 +209,8 @@ function Controls({ view, id, locked, tables }: { view: EditorView; id: string; 
           <button
             type="button"
             className="md-editor__tool"
-            aria-label={words.newTable}
-            title={words.newTable}
+            aria-label={t('editor.newTable')}
+            title={t('editor.newTable')}
             aria-disabled={tableRefused ? true : undefined}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => run(insertTable, tableRefused)}
@@ -273,18 +274,18 @@ export default function MarkdownEditor(props: EditorProps) {
   /* What happened to a drawing, said to whoever cannot see it. Numbered, so the same sentence said
      twice is said twice. */
   const [said, setSaid] = useState({ words: '', times: 0 })
-  const words = useBlockWords()
-  const latestWords = useRef(words)
+  const { t } = useI18n()
+  const latestT = useRef(t)
   const blocks = useRef<ReturnType<typeof blocksShown> | null>(null)
 
   useEffect(() => {
     latest.current = props
-    latestWords.current = words
+    latestT.current = t
   })
 
   const mount = useCallback((place: HTMLDivElement | null) => {
     const say = (sentence: string) => setSaid(({ times }) => ({ words: sentence, times: times + 1 }))
-    const shown = blocksShown(() => latestWords.current, say)
+    const shown = blocksShown(() => latestT.current, say)
     const made: EditorView = new EditorView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
@@ -297,7 +298,7 @@ export default function MarkdownEditor(props: EditorProps) {
         redraw()
 
         if (tr.getMeta(DRAWING_STAYED) === true) {
-          say(latestWords.current.stays)
+          say(latestT.current('editor.drawingStays'))
         }
 
         if (tr.docChanged) {
@@ -349,8 +350,8 @@ export default function MarkdownEditor(props: EditorProps) {
     if (view !== null) {
       view.setProps({ attributes: attributesOf(props) })
       blocks.current?.show({
-        words,
-        drawing: props.drawing === undefined ? '' : `${words[props.drawing]} ${words.stays}`,
+        t,
+        drawing: props.drawing === undefined ? '' : `${t(DRAWN[props.drawing])} ${t('editor.drawingStays')}`,
       })
     }
   })
