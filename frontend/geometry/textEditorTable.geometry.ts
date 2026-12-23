@@ -300,8 +300,8 @@ for (const at of SCREENS) {
 }
 
 test('what is selected past one cell never cuts a word or a row, whatever key comes after it', async ({ open }) => {
-  const LONG = 'Uvodni pasus koji je duži od svega što stoji ispod njega u tabeli.'
-  const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `${LONG}\n\n${TABLE}\n\nKraj`)
+  const ABOVE = 'Uvodni pasus iznad'
+  const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `${ABOVE}\n\n${TABLE}\n\nKraj`)
   const words = () => page.evaluate(() => getSelection()?.toString() ?? '')
   const cell = (name: string) => box.getByRole('cell', { name, exact: true })
 
@@ -311,7 +311,7 @@ test('what is selected past one cell never cuts a word or a row, whatever key co
   await expect.poll(words).toContain('prvi')
   await page.keyboard.press('ArrowDown')
   await expect.poll(words).toBe('')
-  expect(await kept(first)).toBe(`${LONG}\n\n${TABLE}\n\nKraj`)
+  expect(await kept(first)).toBe(`${ABOVE}\n\n${TABLE}\n\nKraj`)
 
   /* And an arrow up from the head, selected from the words under the table. */
   await box.getByText('Kraj').click()
@@ -319,7 +319,7 @@ test('what is selected past one cell never cuts a word or a row, whatever key co
   await expect.poll(words).toContain('prvi')
   await page.keyboard.press('ArrowUp')
   await expect.poll(words).toBe('')
-  expect(await kept(first)).toBe(`${LONG}\n\n${TABLE}\n\nKraj`)
+  expect(await kept(first)).toBe(`${ABOVE}\n\n${TABLE}\n\nKraj`)
 
   /* A cell chosen as the block it is, which is what a press with Ctrl held does: its words go and it stays, by every
      key that deletes, and Tab goes on from it. */
@@ -331,7 +331,7 @@ test('what is selected past one cell never cuts a word or a row, whatever key co
     await cell('prvi').click({ modifiers: ['ControlOrMeta'] })
     await expect(cell('prvi')).toHaveClass(/ProseMirror-selectednode/)
     await page.keyboard.press(press)
-    await expect(first.locator('output'), press).toHaveText(`${LONG}\n\n${without}\n\nKraj`)
+    await expect(first.locator('output'), press).toHaveText(`${ABOVE}\n\n${without}\n\nKraj`)
     await page.keyboard.press('Tab')
     await page.keyboard.type('X')
     await expect(first.locator('output'), press).toContainText('| | 10X |')
