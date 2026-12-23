@@ -96,7 +96,7 @@ function theServer({
   rows = () => json({ seasonOnSale: 2027, competitors: EVERYBODY }),
   queue = () => json(QUEUE),
   decision = () => json({ id: 1, state: 'approved' }),
-}: { rows?: () => Response; queue?: () => Response; decision?: (id: string) => Response } = {}) {
+}: { rows?: () => Response; queue?: () => Response | Promise<Response>; decision?: (id: string) => Response | Promise<Response> } = {}) {
   const server = serverThat((path, init) => {
     const deciding = /^\/api\/verification\/(\d+)\/decision$/.exec(path)
 
@@ -627,6 +627,70 @@ describe('the sending', () => {
     await press(window, 'Odobri sve pregledane (1)')
     await waitFor(() => expect(screen.queryByRole('table', { name: 'Takmičari (administracija)', hidden: true })).toBeNull())
     expect(outcomeOf(screen.getByRole('dialog'), NB_JOVANA)).toBe(`${NB_JOVANA}Odobreno`)
+    /* Closed, the screen has neither the button nor its views: the focus goes to `main` (review of PR 973, N2). */
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
+  }, SLOW)
+
+  /* Review of PR 973, N5: each of the four was right and nothing held it. */
+  it('reads the list again where some of it was approved before the way broke', async () => {
+    const server = theServer({
+      rows: rowsOf(ANA, JOVANA),
+      queue: queueOf(B_JOVANA, B_ANA),
+      decision: (id) => (id === '701' ? Promise.reject(new TypeError('offline')) : json({ id: 1, state: 'approved' })),
+    })
+
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (2)')
+    await within(window).findByText('Slanje je stalo.')
+    await waitFor(() => expect(read(server.asked, '/api/roster')).toBe(2))
+  }, SLOW)
+
+  it('does not offer again what was just approved though the list read again still holds it', async () => {
+    const server = theServer({ rows: rowsOf(JOVANA), queue: queueOf(B_JOVANA) })
+
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (1)')
+    await within(window).findByText('Završeno.')
+    fireEvent.click(within(window).getByRole('button', { name: 'Zatvori' }))
+    await waitFor(() => expect(read(server.asked, '/api/verification')).toBe(2))
+    await later(0)
+    expect(screen.queryByRole('button', { name: 'Odobri sve' })).toBeNull()
+  }, SLOW)
+
+  it('does not count an item barred from the review as one that came while it stood', async () => {
+    theServer({ rows: rowsOf(JOVANA, STEVAN), queue: queueOf(P_STEVAN, B_JOVANA) })
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    expect(window.querySelector('.group-review__arrived')).toBeNull()
+  }, SLOW)
+
+  it('says nothing of a queue that is still being read, and says of one that failed over „Zahteva akciju” alone', async () => {
+    theServer({ queue: () => new Promise<Response>(() => {}) })
+    await opened()
+    await later(0)
+    expect(screen.queryByText(NOT_READ)).toBeNull()
+  }, SLOW)
+
+  it('draws the failure of the queue over the work list and not over all members (review of PR 973, N3)', async () => {
+    theServer({ queue: () => json({}, 500) })
+    await opened()
+    expect(await screen.findByText(NOT_READ)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Svi takmičari/ }))
+    await waitFor(() => expect(screen.queryByText(NOT_READ)).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: /^Zahteva akciju/ }))
+    expect(await screen.findByText(NOT_READ)).toBeInTheDocument()
   }, SLOW)
 
   it('puts the focus on „Zahteva akciju” when it closes over a list with nothing left for it', async () => {

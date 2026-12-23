@@ -133,7 +133,7 @@ describe('(a) two of which only one can pass', () => {
   const LOGO = logo('l1', '2026-12-01', 1, '000001')
   const fit = fitOf([LOGO, KEEPS_ITS_NAME, CHANGE_TO_IT, SAME_NAME, HIS_SECOND, NOT_IN_IT, HIS_FIRST])
   const told = (id: string, among = fit) =>
-    clashesOf(must(among.find((one) => one.item.id === id), id), among, []).map(({ on, others, first }) => [on, ids(others), first.item.id])
+    clashesOf(must(among.find((one) => one.item.id === id), id), among, [], TEAMS).map(({ on, others, first }) => [on, ids(others), first.item.id])
 
   it('names the other proposal of the same member, and whoever asks for the same name, a change of a name among them', () => {
     expect(ids(fit)).toEqual(['p1', 'p2', 'p3', 'p4', 'e1', 'e2', 'l1'])
@@ -164,6 +164,17 @@ describe('(a) two of which only one can pass', () => {
     expect(told('l9', both)).toEqual([])
   })
 
+  it('takes a logo for no request of a name, so it meets no change that keeps the name (review of PR 967, N1)', () => {
+    const both: TeamReviewTask[] = [
+      { kind: 'edit', item: edit('e8', '2026-12-01', 2, '000005', 'Nišavski maraton klub').item, team: must(TEAMS[1], 'team 2') },
+      { kind: 'logo', item: { ...logo('l8', '2026-12-01', 2, '000005', 25).item, subject: 'Nišavski maraton klub' }, team: must(TEAMS[1], 'team 2'), photoId: 25 },
+    ]
+
+    expect(both[0]?.item.subject).toBe(both[1]?.item.subject)
+    expect(told('e8', both)).toEqual([])
+    expect(told('l8', both)).toEqual([])
+  })
+
   it('names the first of those that stay in the review and not of the ones barred from it', () => {
     const barredFirst = proposal('p0', '2026-11-01', '000001', 'Timočka družina')
 
@@ -179,7 +190,7 @@ describe('(a) the first of a clash is the first of those in it, not of the revie
     const fit = fitOf([HIS_NEXT, HIS, OLDEST])
 
     expect(ids(fit)).toEqual(['p0', 'p1', 'p3'])
-    expect(clashesOf(must(fit[2], 'p3'), fit, []).map(({ first }) => first.item.id)).toEqual(['p1'])
+    expect(clashesOf(must(fit[2], 'p3'), fit, [], TEAMS).map(({ first }) => first.item.id)).toEqual(['p1'])
   })
 })
 
@@ -192,10 +203,25 @@ describe('(d) what waits outside of the review', () => {
   const ALL = [SEEN, ALSO_SEEN, HIS_HIDDEN, NAMED_HIDDEN, CHANGE_HIDDEN]
   const toldOf = (inReview: TeamTask[], all: TeamTask[], id = 'p1') => {
     const fit = fitOf(inReview)
-    const outside = waitingOutside(all, new Set(inReview.map((one) => one.item.id)), TEAMS, MEMBERS)
+    const outside = waitingOutside(all, new Set(inReview.map((one) => one.item.id)))
 
-    return clashesOf(must(fit.find((one) => one.item.id === id), id), fit, outside).map((clash) => [clash.on, ids(clash.others), ids(clash.outside)])
+    return clashesOf(must(fit.find((one) => one.item.id === id), id), fit, outside, TEAMS).map((clash) => [clash.on, ids(clash.others), ids(clash.outside)])
   }
+
+  it('meets a change that keeps its team’s name with no proposal for that name, from either side (review of PR 979, S1)', () => {
+    /* The name of team 2 in other letters, without its caron: the same address. */
+    const KEEPS = edit('e5', '2026-12-04', 2, '000005', 'nisavski KLUB')
+    const LEFT_OVER = proposal('p9', '2026-12-01', '000009', 'Nišavski klub')
+
+    expect(toldOf([SEEN, KEEPS], [SEEN, KEEPS, LEFT_OVER], 'e5')).toEqual([])
+
+    /* And from the side of the proposal, held by the rule alone: a review bars one whose name a team has. */
+    const left: TeamReviewTask = { kind: 'proposal', item: LEFT_OVER.item }
+
+    expect(clashesOf(left, [left], [KEEPS], TEAMS)).toEqual([])
+    /* A change whose team the list no longer has is held to the name it asks for. */
+    expect(clashesOf(left, [left], [edit('e6', '2026-12-04', 99, '000005', 'Nišavski klub')], TEAMS)).toHaveLength(1)
+  })
 
   it('names the hidden proposal of the same member, and whoever hidden asks for the same name, a change of a name among them', () => {
     expect(toldOf([SEEN, ALSO_SEEN], ALL)).toEqual([
@@ -213,14 +239,17 @@ describe('(d) what waits outside of the review', () => {
   })
 
   it('counts nothing that the review holds as outside of it, barred or not', () => {
-    expect(ids(waitingOutside(ALL, new Set(ALL.map((one) => one.item.id)), TEAMS, MEMBERS))).toEqual([])
+    expect(ids(waitingOutside(ALL, new Set(ALL.map((one) => one.item.id))))).toEqual([])
   })
 
-  it('counts no hidden item that could not pass as it stands', () => {
+  it('counts a hidden item that could not pass as it stands, since it can once it is corrected (review of PR 971, S1)', () => {
+    /* A name already taken and a proposal with no place: each is barred today and each is mended in its own window. */
     const takenName = proposal('p5', '2026-12-01', '000004', 'Dunavski trkači')
-    const notHisChange = edit('e5', '2026-12-01', 2, '000006', 'Timočka družina')
+    const noPlace = proposal('p6', '2026-12-02', '000004', 'Zapadni kurjaci')
+    const barred = { ...noPlace, item: { ...noPlace.item, city: '' } }
 
-    expect(toldOf([SEEN], [SEEN, takenName, notHisChange])).toEqual([])
+    expect(scopeOfTeams([takenName, barred], TEAMS, MEMBERS).fit).toEqual([])
+    expect(toldOf([SEEN], [SEEN, takenName, barred])).toEqual([['member', [], ['p5', 'p6']]])
   })
 })
 

@@ -126,7 +126,7 @@ export function TeamTable() {
   const [group, setGroup] = useState<{
     scope: { fit: NonEmpty<TeamReviewTask>; barred: ScopeOfTeams['barred'] }
     ids: ReadonlySet<string>
-    outside: readonly TeamReviewTask[]
+    outside: readonly TeamTask[]
   } | null>(null)
   const inAction = ready === null || operational !== 'action' ? [] : tasksInView(lines, ready[1], term, kinds)
   const scopeNow: ScopeOfTeams = ready === null ? { fit: [], barred: [] } : scopeOfTeams(inAction, ready[0], ready[1])
@@ -324,8 +324,6 @@ export function TeamTable() {
                         outside: waitingOutside(
                           lines.flatMap((line) => line.tasks),
                           ids,
-                          teams,
-                          competitors,
                         ),
                       })
                     }}
