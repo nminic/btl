@@ -10,8 +10,9 @@ import {
   type Block,
   type Inline,
 } from '../markdownText'
-import { placed, sourcesOf, type Origin, type Place, type Written } from './origin'
-import { hashesOf, hrefOf, numberOfItem, ruleOf, schema, startOf as startOfList } from './schema'
+import { placed, sourcesOf, type Origin, type Place } from './origin'
+import { hashesOf, hrefOf, numberOfItem, schema, sourceOf, startOf as startOfList } from './schema'
+import { isTable } from './tableText'
 
 /*
  * THE TWO DIRECTIONS BETWEEN A WRITTEN TEXT AND WHAT THE EDITOR HOLDS.
@@ -80,51 +81,6 @@ function line(text: string): Node[] {
   return nodesOf(inlineOf(text, 'mail', true), [])
 }
 
-/** The words of a cell, read as the page reads a cell: no mailbox in it is a link (`Table` in
- *  `Markdown.tsx`), and the host of a link is asked as everywhere in the editor. */
-export function fromCell(text: string): Node[] {
-  return nodesOf(inlineOf(text, false, true), [])
-}
-
-/** The cells of one line of a table, as they were written, with the blanks around their words. */
-function writtenCells(row: string): string[] {
-  return row.trim().slice(1, -1).split('|')
-}
-
-/** Whether a line of a table is the dashed one, which the reading of the page says by finding no row
- *  in it. */
-function dashed(row: string): boolean {
-  return blocksOf(row).some((block) => block.kind === 'table' && block.rows.length === 0)
-}
-
-/**
- * A table as cells, or nothing where the lines are not a table a writer could keep in one: a row
- * shorter or longer than the head, or a dashed line anywhere but under it. Such a table stays the
- * lines it is written in (`kept`), which is the one shape in which it can be put right.
- */
-function tableOf(source: readonly string[]): Node | null {
-  const under = source.slice(1, 2).filter(dashed)
-  const rows = source.toSpliced(1, under.length)
-  const [rule] = under
-  const widths = new Set(source.map((row) => writtenCells(row).length))
-
-  if (widths.size !== 1 || rows.some(dashed)) {
-    return null
-  }
-
-  return schema.nodes.table.create(
-    { rule: rule === undefined ? null : writtenCells(rule).map((dashes) => dashes.trim()) },
-    rows.map((row, index) =>
-      (index === 0 ? schema.nodes.table_head : schema.nodes.table_row).create(
-        null,
-        writtenCells(row).map((words) =>
-          (index === 0 ? schema.nodes.head_cell : schema.nodes.table_cell).create(null, fromCell(words.trim())),
-        ),
-      ),
-    ),
-  )
-}
-
 /** How many lines of the text a block was written in. */
 function linesOf(block: Block): number {
   if (block.kind === 'paragraph') {
@@ -146,7 +102,8 @@ export function fromMarkdown(text: string, can: Can = NEITHER): Node {
 /** The same, with what each of its blocks was written as. */
 export function read(text: string, can: Can): { doc: Node; origin: Origin } {
   const said = blocksOf(text)
-  const blocks = said.map((block): Node => {
+  const { lead, pieces } = sourcesOf(text, said.map(linesOf))
+  const nodeOf = (block: Block, written: string): Node => {
     if (block.kind === 'heading') {
       return schema.nodes.heading.create({ hashes: block.hashes }, line(block.text))
     }
@@ -174,19 +131,22 @@ export function read(text: string, can: Can): { doc: Node; origin: Origin } {
       return schema.nodes.drawing.create()
     }
 
-    const table = block.kind === 'table' && can.tables ? tableOf(block.source) : null
-    const source = block.kind === 'table' ? block.source.join('\n') : block.source
+    if (block.kind === 'table' && can.tables && isTable(written)) {
+      return schema.nodes.table.create({ source: written })
+    }
 
-    return table ?? schema.nodes.kept.create(null, schema.text(source))
-  })
-  const { lead, pieces } = sourcesOf(text, said.map(linesOf))
+    return schema.nodes.kept.create(null, schema.text(block.kind === 'table' ? block.source.join('\n') : block.source))
+  }
+  const blocks = said.flatMap((block, index) =>
+    pieces.slice(index, index + 1).map((piece) => ({ node: nodeOf(block, piece.source), ...piece })),
+  )
 
   return {
-    doc: schema.nodes.doc.create(null, blocks.length === 0 ? schema.nodes.paragraph.create() : blocks),
-    origin: {
-      lead,
-      blocks: blocks.flatMap((node, index) => pieces.slice(index, index + 1).map((piece) => ({ node, ...piece }))),
-    },
+    doc: schema.nodes.doc.create(
+      null,
+      blocks.length === 0 ? schema.nodes.paragraph.create() : blocks.map((block) => block.node),
+    ),
+    origin: { lead, blocks },
   }
 }
 
@@ -331,77 +291,9 @@ function paragraphOf(block: Node): string {
     .join('\n')
 }
 
-/** The pieces a node holds, as a list. */
-function piecesOf(node: Node): readonly Node[] {
-  return node.content.content
-}
-
-/**
- * The words of a cell. A bar in them can only stand in the address of a link (`keep.ts` lets none
- * into the words), where `%7C` is the same address and does not end the cell.
- */
-function cellOf(node: Node): string {
-  return oneLine(node).replaceAll('|', '%7C')
-}
-
-/** One row of a table, each cell that says what it said written the way it was, blanks and all, and
- *  a row shorter than the table filled up with empty cells (a piece of a table that was copied). */
-function rowOf(row: Node, width: number, was: { node: Node; source: string } | null): string {
-  const cells = was === null ? [] : writtenCells(was.source)
-  const places = placed(piecesOf(row), was === null ? [] : piecesOf(was.node))
-  const written = Array.from({ length: width }, (_, index) => {
-    const place = places[index]
-    const words = index < row.childCount ? cellOf(row.child(index)) : ''
-
-    return (place?.same === true ? cells[place.at] : undefined) ?? (words === '' ? ' ' : ` ${words} `)
-  })
-  const line = `|${written.join('|')}|`
-
-  /* A row of nothing but dashes would be read as the line under the head and lost, so the first of
-     them is made a word. */
-  return dashed(line) ? line.replace('-', '\\-') : line
-}
-
-/** A table written out: every row that says what it said as it was written, and the dashed line with
- *  it. A table with no word in it is written as nothing, as every empty block is. */
-function linesOfTable(table: Node, was: Written | null): string {
-  const rows = piecesOf(table)
-  const rule = ruleOf(table)
-  const width = Math.max(...rows.map((row) => row.childCount))
-  const before = was === null ? [] : was.source.split('\n')
-  const ruled = was !== null && ruleOf(was.node) !== null
-  const lines = ruled ? before.toSpliced(1, 1) : before
-  const old = was === null ? [] : piecesOf(was.node)
-  const places = placed(rows, old)
-
-  if (rows.every((row) => piecesOf(row).every(isBlank))) {
-    return ''
-  }
-
-  const written = rows.map((row, index) => {
-    const at = places[index]?.at ?? -1
-    const [node] = old.slice(at === -1 ? old.length : at)
-    const source = lines[at]
-
-    return places[index]?.same === true && source !== undefined
-      ? source
-      : rowOf(row, width, node === undefined || source === undefined ? null : { node, source })
-  })
-
-  if (rule === null) {
-    return written.join('\n')
-  }
-
-  /* As many dashes as there are columns: a piece that was copied may have fewer than its table. */
-  const under = `|${rule.slice(0, width).join('|')}|`
-  const same = ruled && ruleOf(was.node)?.join('|') === rule.join('|') && width === rule.length
-
-  return written.toSpliced(1, 0, (same ? before[1] : undefined) ?? under).join('\n')
-}
-
-function blockOf(block: Node, was: Written | null = null): string {
+function blockOf(block: Node): string {
   if (block.type === schema.nodes.table) {
-    return linesOfTable(block, was)
+    return sourceOf(block)
   }
 
   if (block.type === schema.nodes.drawing) {
@@ -487,7 +379,7 @@ export function toMarkdown(content: Fragment, origin: Origin = NOTHING): string 
       const place = places[index] ?? null
       const was = place === null ? undefined : origin.blocks[place.at]
 
-      return { node, place, text: place?.same === true && was !== undefined ? was.source : blockOf(node, was) }
+      return { node, place, text: place?.same === true && was !== undefined ? was.source : blockOf(node) }
     })
     .filter((part) => part.text !== '')
   const last = parts.at(-1)

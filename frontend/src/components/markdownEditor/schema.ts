@@ -1,5 +1,6 @@
 import { Schema, type Mark, type Node } from 'prosemirror-model'
 import { addressOf } from '../markdownText'
+import { drawnTable } from './tableText'
 
 /**
  * WHAT THE EDITOR CAN HOLD, which is exactly what a written text can say (`markdownText.ts`) and
@@ -97,29 +98,11 @@ export const schema = new Schema({
       toDOM: () => ['pre', { class: 'md-editor__kept' }, 0],
     },
     /**
-     * A table: a head and rows under it, each of as many cells as the head (`regular` in `table.ts`
-     * holds that after every change). `rule` is what the dashed line under the head was written with,
-     * a piece for each column (`---`, `:---:`), or nothing where the table was written without one:
-     * the page draws no alignment (`Markdown.tsx`), so it is kept and offered nowhere.
-     *
-     * Isolating, with its cells: a deletion or a paste that begins in one cell does not run into the
-     * one beside it.
+     * A table, as the lines it is written in, to the character. A block with nothing inside: it is drawn
+     * as the page draws it (`blocks.ts`), its words are written in the fields of a window
+     * (`TableDialog.tsx`), and no key and no selection has a way into it.
      */
-    table: {
-      attrs: { rule: { default: null } },
-      content: 'table_head table_row*',
-      group: 'block',
-      isolating: true,
-      toDOM: () => ['table', 0],
-    },
-    /* A body for every row, which HTML allows and which puts each of them under the rules the page
-       draws a written table by (`.markdown__table tbody td`, `Markdown.css`). */
-    table_head: { content: 'head_cell+', toDOM: () => ['thead', ['tr', 0]] },
-    table_row: { content: 'table_cell+', toDOM: () => ['tbody', ['tr', 0]] },
-    /** One line of words, which is all a cell of a written table can hold: no line break has a place
-     *  in it, so none can be put there. */
-    head_cell: { content: 'text*', isolating: true, toDOM: () => ['th', { scope: 'col' }, 0] },
-    table_cell: { content: 'text*', isolating: true, toDOM: () => ['td', 0] },
+    table: { attrs: { source: {} }, group: 'block', atom: true, toDOM: (node) => drawnTable(sourceOf(node)) },
     /** The place of the drawing a section names (`[[gallery]]`): it is moved, and it is not deleted
      *  (`keep.ts`). Drawn by `blocks.ts`, which knows its words. */
     drawing: { group: 'block', atom: true, draggable: true, toDOM: () => ['div'] },
@@ -219,8 +202,7 @@ export function hrefOf(mark: Mark): string {
   return String(mark.attrs.href)
 }
 
-/** What the dashed line under the head of a table was written with, a piece for each column, or
- *  nothing where there was none. Read here and nowhere else, as every attribute of ProseMirror is. */
-export function ruleOf(node: Node): string[] | null {
-  return Array.isArray(node.attrs.rule) ? node.attrs.rule.map(String) : null
+/** The lines of a table, read the same way. */
+export function sourceOf(node: Node): string {
+  return String(node.attrs.source)
 }

@@ -4,7 +4,6 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
 import { CLOSING, OPENING } from '../../pages/league/aroundAWord'
 import { mailsIn } from '../../pages/league/mailsIn'
 import { schema } from './schema'
-import { isCell } from './table'
 
 /*
  * THE MAILBOXES OF A TEXT, SHOWN IN THE EDITOR AS THE LINKS THE PAGE WILL MAKE OF THEM.
@@ -60,8 +59,7 @@ export function mailsOf(doc: Node): DecorationSet {
       return true
     }
 
-    /* Nor in a cell of a table, where the page draws none either (`Table` in `Markdown.tsx`). */
-    if (block.type.spec.code === true || isCell(block)) {
+    if (block.type.spec.code === true) {
       return false
     }
 

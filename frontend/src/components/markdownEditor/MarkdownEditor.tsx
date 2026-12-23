@@ -10,7 +10,8 @@ import { blocksShown } from './blocks'
 import {
   bold,
   copied,
-  drop,
+  dropped,
+  fits,
   heading,
   inHeading,
   inList,
@@ -26,13 +27,15 @@ import {
   stateFor,
   wordsAt,
 } from './commands'
-import { hrefOf, schema } from './schema'
+import { hrefOf, schema, sourceOf } from './schema'
 import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
-import { insertTable } from './table'
+import { putTable, selectedTable, takeTable } from './table'
+import { TableDialog } from './TableDialog'
 import { TableIcon } from './TableIcon'
+import { NEW_TABLE, type CellAt } from './tableText'
 import 'prosemirror-view/style/prosemirror.css'
 import './MarkdownEditor.css'
 
@@ -112,14 +115,29 @@ function canOf(props: EditorProps): Can {
   return { tables: props.tables === true, drawing: props.drawing !== undefined }
 }
 
-/** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
 /** What stands in the place of each drawing. */
 const DRAWN = { prices: 'editor.pricesHere', ducats: 'editor.ducatsHere' } as const
 
+/** What the window of a table is opened with: where the table stands, or nothing where it is a new one,
+ *  its lines, and the cell that was pressed. */
+type Writing = { at: number | null; source: string; cell: CellAt | null }
+
+/** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
 type Linking = { words: string; address: string; existing: Mark | undefined }
 
 /** The toolbar and the box for a link, over a drawn editor. */
-function Controls({ view, id, locked, tables }: { view: EditorView; id: string; locked: boolean; tables: boolean }) {
+function Controls({
+  view,
+  id,
+  locked,
+  onTable,
+}: {
+  view: EditorView
+  id: string
+  locked: boolean
+  /** Opens the window of a new table, where the screen asked for tables. */
+  onTable: (() => void) | undefined
+}) {
   const { t } = useI18n()
   const [linking, setLinking] = useState<Linking | null>(null)
   const { state } = view
@@ -141,7 +159,6 @@ function Controls({ view, id, locked, tables }: { view: EditorView; id: string; 
   }
 
   const linkRefused = locked || !linkable(state)
-  const tableRefused = locked || !insertTable(state)
 
   /* Taking a link off is offered only where there is one to take off. */
   const removing = (existing: Mark | undefined) =>
@@ -205,15 +222,20 @@ function Controls({ view, id, locked, tables }: { view: EditorView; id: string; 
           <LinkIcon className="md-editor__icon" />
         </button>
 
-        {tables && (
+        {onTable !== undefined && (
           <button
             type="button"
             className="md-editor__tool"
             aria-label={t('editor.newTable')}
             title={t('editor.newTable')}
-            aria-disabled={tableRefused ? true : undefined}
+            aria-haspopup="dialog"
+            aria-disabled={locked ? true : undefined}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => run(insertTable, tableRefused)}
+            onClick={() => {
+              if (!locked) {
+                onTable()
+              }
+            }}
           >
             <TableIcon className="md-editor__icon" />
           </button>
@@ -259,7 +281,8 @@ function Controls({ view, id, locked, tables }: { view: EditorView; id: string; 
  * and a press never takes the cursor out of the text.
  *
  * Two blocks are there only for a screen that asks (`props.ts`), since 23.12.2026, when the owner
- * asked to write the pages of the portal on the portal: a table that is written cell by cell, and the
+ * asked to write the pages of the portal on the portal: a table, drawn as the page draws it and written
+ * in the fields of a window of its own (`TableDialog.tsx`), and the
  * place of a drawing the portal puts in the text, which is moved and never deleted.
  */
 export default function MarkdownEditor(props: EditorProps) {
@@ -270,7 +293,8 @@ export default function MarkdownEditor(props: EditorProps) {
   const written = useRef(props.value)
   const [view, setView] = useState<EditorView | null>(null)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
-  const [dropped, setDropped] = useState(0)
+  const [lost, setLost] = useState(0)
+  const [writing, setWriting] = useState<Writing | null>(null)
   /* What happened to a drawing, said to whoever cannot see it. Numbered, so the same sentence said
      twice is said twice. */
   const [said, setSaid] = useState({ words: '', times: 0 })
@@ -285,7 +309,7 @@ export default function MarkdownEditor(props: EditorProps) {
 
   const mount = useCallback((place: HTMLDivElement | null) => {
     const say = (sentence: string) => setSaid(({ times }) => ({ words: sentence, times: times + 1 }))
-    const shown = blocksShown(() => latestT.current, say)
+    const shown = blocksShown(() => latestT.current, say, (at, source, cell) => setWriting({ at, source, cell }))
     const made: EditorView = new EditorView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
@@ -302,7 +326,7 @@ export default function MarkdownEditor(props: EditorProps) {
         }
 
         if (tr.docChanged) {
-          setDropped(0)
+          setLost(0)
           written.current = writtenOf(made.state)
           latest.current.onChange(written.current)
         }
@@ -317,20 +341,39 @@ export default function MarkdownEditor(props: EditorProps) {
         const cut = paste(into.state, text.replace(/\r\n?/g, '\n'), latest.current.maxLength)
 
         into.dispatch(cut.tr)
-        setDropped(cut.dropped)
+        setLost(cut.dropped)
 
         return true
       },
-      handleDrop: (into, event, slice, moved) => {
-        /* There is a place: a drop where the text has none is not handed to this. */
-        const at = into.posAtCoords({ left: event.clientX, top: event.clientY })
-        const tr = drop(into.state, Number(at?.pos), slice, moved)
+      /* Enter on a table that is selected is the press on it. */
+      handleKeyDown: (into, event) => {
+        const at = event.key === 'Enter' ? selectedTable(into.state) : null
+        const table = at === null ? null : into.state.doc.nodeAt(at)
 
-        if (tr !== null) {
-          into.dispatch(tr)
+        if (table === null) {
+          return false
         }
 
-        return tr !== null
+        setWriting({ at, source: sourceOf(table), cell: null })
+
+        return true
+      },
+      handleDrop: (into, event) => {
+        /* What is dragged within the editor is moved by it, block or words. What comes from outside is put
+           in as a paste is, where a screen asked for tables. */
+        if (into.dragging !== null || latest.current.tables !== true) {
+          return false
+        }
+
+        const place = into.posAtCoords({ left: event.clientX, top: event.clientY })
+        const text = String(event.dataTransfer?.getData('text/plain')).replace(/\r\n?/g, '\n')
+        /* There is a place: a drop where the text has none is not handed to this. */
+        const cut = dropped(into.state, Number(place?.pos), text, latest.current.maxLength)
+
+        into.dispatch(cut.tr)
+        setLost(cut.dropped)
+
+        return true
       },
       clipboardTextSerializer: copied,
     })
@@ -365,6 +408,8 @@ export default function MarkdownEditor(props: EditorProps) {
     if (view !== null && value !== written.current) {
       written.current = value
       view.updateState(stateFor(value, () => latest.current.maxLength, canOf(latest.current)))
+      /* The table whose window is open is not in this text. */
+      setWriting(null)
       redraw()
     }
   }, [view, value])
@@ -379,10 +424,53 @@ export default function MarkdownEditor(props: EditorProps) {
     }
   }
 
+  /* Closed by any road, the cursor goes to the text, and from there to what opened the window, if that can
+     have it (`Prompt.tsx`). */
+  const closeTable = () => {
+    setWriting(null)
+    view?.focus()
+  }
+
+  /* Deleting is offered for a table that is in the text. */
+  const removing = (at: number | null) =>
+    at === null
+      ? undefined
+      : () => {
+          view?.dispatch(takeTable(view.state, at))
+          closeTable()
+        }
+
   return (
     <div className="md-editor" onBlur={left}>
       {view !== null && (
-        <Controls view={view} id={props.id} locked={props.locked === true} tables={props.tables === true} />
+        <Controls
+          view={view}
+          id={props.id}
+          locked={props.locked === true}
+          onTable={props.tables === true ? () => setWriting({ at: null, source: NEW_TABLE, cell: { row: 0, column: 0 } }) : undefined}
+        />
+      )}
+
+      {view !== null && writing !== null && (
+        <TableDialog
+          id={props.id}
+          source={writing.source}
+          cell={writing.cell}
+          onKeep={(source) => {
+            const tr = putTable(view.state, writing.at, source)
+
+            if (!fits(tr, view.state, props.maxLength)) {
+              return false
+            }
+
+            view.dispatch(tr)
+            closeTable()
+
+            return true
+          }}
+          onDelete={removing(writing.at)}
+          onClose={closeTable}
+        />
       )}
 
       <div ref={mount} />
@@ -397,7 +485,7 @@ export default function MarkdownEditor(props: EditorProps) {
         length={view === null ? props.value.length : sizeOf(view.state)}
         maxLength={props.maxLength}
         leftId={props.leftId}
-        dropped={dropped}
+        dropped={lost}
       />
     </div>
   )

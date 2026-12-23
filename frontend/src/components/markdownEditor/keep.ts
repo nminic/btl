@@ -1,18 +1,18 @@
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history'
-import type { Node } from 'prosemirror-model'
-import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state'
+import { Fragment, type Node } from 'prosemirror-model'
+import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from 'prosemirror-state'
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
-import { clear, cutsTable, isCell, overCells, regular, takesTable, WHOLE, type Stretch } from './table'
+import { isWhole, selectedTable } from './table'
 
 /*
  * WHAT THE EDITOR HOLDS ON TO, whatever is done in it.
  *
  * Two things. The text it was handed, beside what it holds of it, so a block nobody touched is
  * written the way it was (`origin.ts`). And, where a screen asks for tables or for the place of a
- * drawing, what a change must never break: the drawing of a section is moved and not deleted, a
- * table keeps its cells when its words go, and a cell holds no bar.
+ * drawing, what a change must never break: the drawing of a section is moved and not deleted, and a
+ * table does not go because something was typed while it was selected.
  *
  * The second is asked of every change on its way in (`guarded`) and not of the keys, because there
  * is no list of the roads by which a text is deleted: a key, a cut, words typed or pasted over what
@@ -63,7 +63,7 @@ export function withRoomBehind(doc: Node): Node {
 }
 
 function needsRoom(doc: Node): boolean {
-  return doc.lastChild?.type === schema.nodes.table || doc.lastChild?.type === schema.nodes.drawing
+  return doc.lastChild !== null && isWhole(doc.lastChild)
 }
 
 /** The drawing put back where it stood: between the words before it and the words after it, also
@@ -83,27 +83,6 @@ function putBack(tr: Transaction, at: number): void {
   }
 }
 
-/** Every bar in the words of a cell made a slash. A bar ends a cell in the text that is kept, and
- *  the page has no way of reading one inside it, so it is not let in, and the writer sees what
- *  stands in its place the moment it is typed. */
-function withoutBars(tr: Transaction): void {
-  const bars: { at: number; text: Node }[] = []
-
-  tr.doc.descendants((node, at, parent) => {
-    if (node.isText && parent !== null && isCell(parent)) {
-      for (const bar of node.textContent.matchAll(/\|/g)) {
-        bars.push({ at: at + bar.index, text: schema.text('/', node.marks) })
-      }
-    }
-
-    return !node.isText
-  })
-
-  for (const { at, text } of bars) {
-    tr.replaceWith(at, at + 1, text)
-  }
-}
-
 /**
  * A change, as it may happen in this editor. Every change goes through here before it is applied
  * (`MarkdownEditor.tsx`), but the ones that take back or repeat a change that already did.
@@ -113,11 +92,9 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     return tr
   }
 
-  const kept = keepingTables(state, tr)
+  const kept = afterTable(state, tr) ?? tr
   const before = drawingsOf(state.doc)
   const after = drawingsOf(kept.doc)
-
-  withoutBars(kept)
 
   if (before[0] !== undefined && after.length === 0) {
     putBack(kept, before[0])
@@ -142,73 +119,45 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     kept.insert(kept.doc.content.size, schema.nodes.paragraph.create())
   }
 
-  return regular(kept.doc) ? kept : state.tr
+  return kept
 }
 
 /**
- * A change, with every table it cuts through kept whole.
+ * What was brought while a table was selected, put after it, or nothing where the change is not one of
+ * those.
  *
- * Asked of what each step of the change REPLACES, and never of what is selected or of what was
- * pressed: a step that begins or ends inside a table and is not whole within one cell of it, in the
- * document before it or in the one after, would leave a row with a cell too few or a table in two.
- * The step a selection makes is one of those, and so is a paragraph put in the middle of a cell, a
- * cell dragged out of its row, and a keyboard of a telephone that replaces what is selected from its
- * second letter on. Such a change is not made. Nor is one that takes a table whole where only its
- * cells are selected, which is what a deletion becomes where the selection goes from the first letter
- * of a table to its last.
- *
- * Where the change deletes something of what is selected, that much is what the writer asked for, so it
- * is deleted as words, with the cells left where they are, and the words
- * it brings are put where that began. Of the selection and not of the step: a step that cannot be put
- * together takes out more than it was asked for, as far as the end of the text (measured 23.12.2026).
- * Where nothing that is selected says what was meant, the change is refused, and every word stays.
+ * A table is selected when its window closes and when an arrow reaches it, and the first letter typed
+ * then would take the whole table away. So words, whatever brings them, stand after it, and it goes only
+ * where nothing is brought in its place (Backspace, Delete, a cut) or where a table is. Asked of what the
+ * change replaces and not of a key, because the keyboard of a telephone hands over a change and no key.
  */
-function keepingTables(state: EditorState, tr: Transaction): Transaction {
-  const docs = [...tr.docs, tr.doc]
-  const cuts = (doc: Node | undefined, from: number, to: number) =>
-    doc !== undefined && cutsTable(doc.resolve(from), doc.resolve(to))
-  const steps = tr.steps.flatMap((step, index) => {
+function afterTable(state: EditorState, tr: Transaction): Transaction | null {
+  const at = selectedTable(state)
+  let brought = Fragment.empty
+
+  if (at === null) {
+    return null
+  }
+
+  tr.steps.forEach((step, index) => {
     const back = tr.mapping.slice(0, index).invert()
     const on = tr.mapping.slice(index + 1)
-    const found: { cuts: boolean; gone: Stretch; put: Stretch }[] = []
 
     step.getMap().forEach((from, to, start, end) => {
-      found.push({
-        cuts: cuts(docs[index], from, to) || cuts(docs[index + 1], start, end),
-        gone: { from: back.map(from, -1), to: back.map(to, 1) },
-        put: { from: on.map(start, 1), to: on.map(end, -1) },
-      })
+      if (back.map(from, -1) <= at && back.map(to, 1) > at) {
+        brought = tr.doc.slice(on.map(start, -1), on.map(end, 1)).content
+      }
     })
-
-    return found
   })
 
-  const { selection } = state
-  const swallows =
-    overCells(state) &&
-    tr.getMeta(WHOLE) !== true &&
-    steps.some(({ gone }) => takesTable(state.doc, gone))
-
-  if (!swallows && !steps.some((step) => step.cuts)) {
-    return tr
+  if (brought.size === 0 || brought.content.some((block) => block.type === schema.nodes.table)) {
+    return null
   }
 
-  const asked = {
-    from: Math.max(Math.min(...steps.map(({ gone }) => gone.from)), selection.from),
-    to: Math.min(Math.max(...steps.map(({ gone }) => gone.to)), selection.to),
-  }
+  const blocks = brought.firstChild?.isInline === true ? Fragment.from(schema.nodes.paragraph.create(null, brought)) : brought
+  const instead = state.tr.insert(at + 1, blocks)
 
-  if (asked.from >= asked.to) {
-    return state.tr
-  }
-
-  const words = steps
-    .filter(({ put }) => put.from < put.to)
-    .map(({ put }) => tr.doc.textBetween(put.from, put.to, ' ', ' '))
-    .join('')
-  const instead = clear(state.tr, asked)
-
-  return words === '' ? instead : instead.insertText(words)
+  return instead.setSelection(Selection.near(instead.doc.resolve(at + 1 + blocks.size), -1))
 }
 
 /** The blocks a drawing would be moved over, going up or down: the nearest one with words in it, and

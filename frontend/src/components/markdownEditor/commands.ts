@@ -7,27 +7,15 @@ import {
 } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
-import { Fragment, Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
+import { Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
 import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
-import type { EditorView } from 'prosemirror-view'
 import { mailOf } from '../../pages/league/mailsIn'
-import { fromCell, fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
+import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
 import { canOf, guarded, keeping, withRoomBehind, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
-import {
-  acrossRows,
-  clear,
-  edgeOfCell,
-  enterCell,
-  inTable,
-  isCell,
-  nothingInCell,
-  overCells,
-  step,
-  type CellAt,
-} from './table'
+import { besideBlock } from './table'
 
 /*
  * WHAT THE BUTTONS AND THE KEYS OF THE EDITOR DO, without a screen, so each of them can be asked
@@ -152,10 +140,9 @@ export function linkIn(state: EditorState): Mark | undefined {
   return found
 }
 
-/** Whether a link can stand where the cursor is: not inside a block kept as written, and not over
- *  several cells of a table, because the words of a link are one run of words. */
+/** Whether a link can stand where the cursor is: not inside a block kept as written. */
 export function linkable(state: EditorState): boolean {
-  return !overCells(state) && toggleMark(schema.marks.link, { href: '' })(state)
+  return toggleMark(schema.marks.link, { href: '' })(state)
 }
 
 /** The words of the link the cursor stands in, from where they begin to where they end. */
@@ -283,13 +270,9 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out
  *  of this editor or out of a written page comes back with its shape. */
 function sliceOf(state: EditorState, text: string): Slice {
-  if (isCell(state.selection.$from.parent)) {
-    return new Slice(Fragment.from(fromCell(text.trim().replace(/\s*[\t\n]\s*/g, ' '))), 0, 0)
-  }
-
   const can = canOf(state)
 
-  return Slice.maxOpen(fromMarkdown(can.tables ? withTables(text) : text, can).content, false)
+  return Slice.maxOpen(fromMarkdown(can.tables ? withTables(text) : text, can).content)
 }
 
 /**
@@ -345,54 +328,19 @@ function beginsAnItem([first = '']: readonly string[]): boolean {
   return ITEM.test(first.trim())
 }
 
-/**
- * Words dragged into a cell, or out of several: put down as words, one line of them, so a cell
- * stays a cell. Taken from where they were only where that was one place. Nothing where neither is
- * so, and the editor does what it does with every other drag.
- */
-export function drop(state: EditorState, at: number, slice: Slice, moved: boolean): Transaction | null {
-  const over = overCells(state)
-  const { firstChild, lastChild } = slice.content
-  const { table } = schema.nodes
-  /* A piece of a table of another editor on the screen, which would come in as a table of its own, a
-     cell short in its first row or its last. */
-  const piece = (slice.openStart > 0 && firstChild?.type === table) || (slice.openEnd > 0 && lastChild?.type === table)
-
-  if (!over && !piece && !inTable(state.doc.resolve(at))) {
-    return null
-  }
-
-  const tr = moved && !over ? state.tr.deleteSelection() : state.tr
-  const place = Selection.near(tr.doc.resolve(tr.mapping.map(at)))
-  const words = slice.content.textBetween(0, slice.content.size, ' ', ' ')
-
-  return tr.insertText(words, place.from)
-}
-
 /** What goes to the clipboard as text: the text with its shape, written the way it is kept, so a
- *  paste back into this editor or into another one comes back the same. Out of one cell of a table
- *  it is the words of it, and not a table of one cell. */
+ *  paste back into this editor or into another one comes back the same. */
 export function copied({ content }: Slice): string {
-  const [only] = content.childCount === 1 ? content.content : []
-  const cell = only === undefined ? undefined : innermost(only)
-
-  if (cell !== undefined && isCell(cell)) {
-    return toMarkdown(Fragment.from(schema.nodes.paragraph.create(null, cell.content)))
-  }
-
-  /* A row selected as the block it is comes without its table. */
-  return toMarkdown(isRow(only) ? Fragment.from(schema.nodes.table.create(null, content)) : content)
+  return toMarkdown(content)
 }
 
-function isRow(node: Node | undefined): boolean {
-  return node?.type === schema.nodes.table_head || node?.type === schema.nodes.table_row
-}
-
-/** What a table or a row holds where that is one thing, down to the cell. */
-function innermost(node: Node): Node {
-  const [only] = (node.type === schema.nodes.table || isRow(node)) && node.childCount === 1 ? node.children : []
-
-  return only === undefined ? node : innermost(only)
+/**
+ * Words dropped from outside this editor, from a page of the web or from the editor beside it, put where
+ * they were dropped the way a paste is put: read from the plain text, so a table arrives as a table and
+ * nothing of how it looked arrives with it.
+ */
+export function dropped(state: EditorState, at: number, text: string, max: number | undefined): ReturnType<typeof paste> {
+  return paste(state.apply(state.tr.setSelection(Selection.near(state.doc.resolve(at)))), text, max)
 }
 
 /**
@@ -407,11 +355,8 @@ export function paste(
   text: string,
   max: number | undefined,
 ): { tr: Transaction; dropped: number } {
-  const upTo = (length: number) => {
-    const tr = overCells(state) ? clear(state.tr, state.selection) : state.tr
-
-    return guarded(state, tr.replaceSelection(sliceOf(state, text.slice(0, length)))).scrollIntoView()
-  }
+  const upTo = (length: number) =>
+    guarded(state, state.tr.replaceSelection(sliceOf(state, text.slice(0, length)))).scrollIntoView()
   const whole = upTo(text.length)
 
   if (max === undefined || sizeOf(state, whole.doc) <= max) {
@@ -434,27 +379,12 @@ export function paste(
   return { tr: upTo(fitting), dropped: text.length - fitting }
 }
 
-/** The buttons under a table, given the cursor (`blocks.ts`). The first of them is asked of the table
- *  itself and not by what is written on it: a key can arrive before the screen has said which table the
- *  cursor is in. */
-function toTheStrip(view: EditorView | undefined, { at }: CellAt): boolean {
-  const [table] = [view?.nodeDOM(at)].filter((one) => one instanceof Element)
-  const first = table?.querySelector('button')
-
-  first?.focus()
-
-  return first instanceof HTMLElement
-}
-
-const beforeCell = edgeOfCell('start')
-const afterCell = edgeOfCell('end')
-
 /**
- * Enter over words after which nothing but the place of a drawing is left for the cursor to be in: a
+ * Enter over words after which nothing but a table or a drawing is left for the cursor to be in: a
  * whole list that stands beside one. The words go and a paragraph stands where they were. Every other
  * Enter over a selection deletes it and splits the block it is in, and here there is no block.
  */
-export const enterBesideDrawing: Command = (state, dispatch) => {
+export const enterBesideBlock: Command = (state, dispatch) => {
   const tr = state.tr.deleteSelection()
 
   if (state.selection instanceof NodeSelection || !(tr.selection instanceof NodeSelection)) {
@@ -468,26 +398,16 @@ export const enterBesideDrawing: Command = (state, dispatch) => {
   return true
 }
 
-/** The keys of a table and of a drawing. Asked before the keys below, and none of them does a thing
- *  outside the two. */
-const IN_BLOCKS = keymap({
-  Tab: (state, dispatch, view) => step(1, (place) => toTheStrip(view, place))(state, dispatch),
-  'Shift-Tab': step(-1),
-  Enter: chainCommands(enterCell, enterBesideDrawing),
-  'Shift-Enter': nothingInCell,
-  'Mod-Enter': nothingInCell,
-  Backspace: beforeCell,
-  'Shift-Backspace': beforeCell,
-  'Mod-Backspace': beforeCell,
-  Delete: afterCell,
-  'Mod-Delete': afterCell,
-  ArrowUp: (state, dispatch, view) => acrossRows(-1, () => view?.endOfTextblock('up') === true)(state, dispatch),
-  ArrowDown: (state, dispatch, view) => acrossRows(1, () => view?.endOfTextblock('down') === true)(state, dispatch),
+/** The keys of a table and of a drawing that are selected. Asked before the keys below, and none of them
+ *  does a thing elsewhere. */
+const BESIDE_BLOCKS = keymap({
+  Enter: enterBesideBlock,
+  ArrowUp: besideBlock(-1),
+  ArrowDown: besideBlock(1),
 })
 
-/** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: outside a table it
- *  leaves the editor, as it leaves every other field, so nobody is trapped in it (WCAG 2.2 SC
- *  2.1.2). */
+/** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: it leaves the
+ *  editor, as it leaves every other field, so nobody is trapped in it (WCAG 2.2 SC 2.1.2). */
 const KEYS = keymap({
   'Mod-b': bold,
   'Mod-i': italic,
@@ -509,7 +429,7 @@ export function stateFor(text: string, max: () => number | undefined, can: Can =
       keeping({ origin, can }),
       mailsShown,
       history(),
-      IN_BLOCKS,
+      BESIDE_BLOCKS,
       KEYS,
       keymap(baseKeymap),
       new Plugin({ filterTransaction: (tr, state) => fits(tr, state, max()) }),

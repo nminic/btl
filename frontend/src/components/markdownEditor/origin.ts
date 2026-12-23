@@ -31,8 +31,7 @@ export type Place = { at: number; same: boolean }
  * Read from both ends first, because a change is nearly always in one place and everything before it
  * and after it is where it was; then the others that say what one of them said, wherever they are; and
  * last the ones that changed, each paired with the piece that followed the one before it, if that
- * piece is still free and is of the same kind. Asked of the blocks of a text, of the rows of a table
- * and of the cells of a row alike.
+ * piece is still free and is of the same kind.
  *
  * Two pieces may say the same and be written in two ways, so of the ones in the middle each is the one
  * nearest to where it is expected: as far from the piece before it as it is now. Taken as the first of

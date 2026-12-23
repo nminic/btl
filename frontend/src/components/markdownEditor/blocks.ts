@@ -1,10 +1,10 @@
-import type { Node } from 'prosemirror-model'
-import type { EditorState, Transaction } from 'prosemirror-state'
+import { DOMSerializer, type Node } from 'prosemirror-model'
 import type { NodeViewConstructor } from 'prosemirror-view'
 import type { Translate } from '../../i18n/context'
 import '../../styles/table.css'
 import { canMove, drawingsOf, move } from './keep'
-import { addColumn, addRow, cellOfCursor, deleteColumn, deleteRow, type CellAt } from './table'
+import { sourceOf } from './schema'
+import { drawnTable, type CellAt } from './tableText'
 
 /*
  * HOW A TABLE AND THE PLACE OF A DRAWING ARE SHOWN IN THE EDITOR, with the buttons that belong to
@@ -19,6 +19,10 @@ import { addColumn, addRow, cellOfCursor, deleteColumn, deleteRow, type CellAt }
  *  the place of its drawing. */
 type Shown = { t: Translate; drawing: string }
 
+/** Opens the window of the table that stands `at`, with the cursor in the field of a cell where one was
+ *  pressed. */
+type Write = (at: number, source: string, cell: CellAt | null) => void
+
 /** The blocks of one editor: how ProseMirror makes them, and how what is on them is written. */
 type Blocks = { nodeViews: Record<string, NodeViewConstructor>; show: (shown: Shown) => void }
 
@@ -30,12 +34,11 @@ function element(tag: string, className: string): HTMLElement {
   return made
 }
 
-/** A button inside the text. The press does not take the cursor out of the text first. */
+/** A button inside the text. */
 function button(className: string, press: () => void): HTMLElement {
   const made = element('button', className)
 
   made.setAttribute('type', 'button')
-  made.addEventListener('mousedown', (event) => event.preventDefault())
   made.addEventListener('click', press)
 
   return made
@@ -53,24 +56,24 @@ function hold(made: HTMLElement, refused: boolean): void {
 
 /** Words put on an element, only where they are not on it already: this is asked after every letter
  *  somebody types, and a reader of the screen is told of a change that is not one. */
-function write(made: HTMLElement, words: string): void {
+function put(made: HTMLElement, words: string): void {
   if (made.textContent !== words) {
     made.textContent = words
   }
 }
 
-/** What the buttons under a table do, in the order they stand in: Tab from the last cell goes to the
- *  first of them, so adding a row is the next thing a writer comes to. */
-const STRIP: readonly {
-  word: string
-  deletes: boolean
-  change: (state: EditorState, place: CellAt) => Transaction
-}[] = [
-  { word: 'editor.addRow', deletes: false, change: addRow },
-  { word: 'editor.addColumn', deletes: false, change: addColumn },
-  { word: 'editor.deleteRow', deletes: true, change: deleteRow },
-  { word: 'editor.deleteColumn', deletes: true, change: deleteColumn },
-]
+/** The cell of a drawn table that was pressed. A head with no word in it is not drawn, as on the page,
+ *  and is a row of the table all the same. */
+function cellUnder(box: HTMLElement, pressed: EventTarget | null): CellAt | null {
+  const cell = pressed instanceof Element ? pressed.closest<HTMLTableCellElement>('th, td') : null
+
+  return cell === null
+    ? null
+    : {
+        row: [...box.querySelectorAll('tr')].findIndex((row) => row.contains(cell)) + (box.querySelector('thead') === null ? 1 : 0),
+        column: cell.cellIndex,
+      }
+}
 
 /** The two ways a drawing moves, what shows each, and what each is called: the words of the arrows of
  *  the sponsors, which move a thing the same two ways. */
@@ -88,72 +91,51 @@ function wordsBefore(doc: Node, at: number): string {
 }
 
 /** The blocks of an editor. `t` and `say` are asked when something is said, and not kept. */
-export function blocksShown(t: () => Translate, say: (sentence: string) => void): Blocks {
+export function blocksShown(t: () => Translate, say: (sentence: string) => void, write: Write): Blocks {
   /* Every block that stands in the text now, by what writes its words. */
   const drawn = new Set<(shown: Shown) => void>()
 
   const table: NodeViewConstructor = (first, view, getPos) => {
-    /* The table as it stands now: the view of it outlives every change of its cells. */
+    /* The table as it stands now: the view of it outlives every change of its lines. */
     let now = first
     const dom = element('div', 'md-editor__table')
     const box = element('div', 'table-scroll')
-    const cells = element('table', 'table markdown__table')
-    const strip = element('div', 'md-editor__strip')
-
-    /** The cell the cursor is in, where it is in this table. */
-    const own = () => {
-      const place = cellOfCursor(view.state)
-
-      return place !== null && place.at === getPos() ? place : null
-    }
-    const refused = (deletes: boolean) => !view.editable || (deletes && own() === null)
-    const buttons = STRIP.map(({ word, deletes, change }) => {
-      const made = button('md-editor__tool md-editor__act', () => {
-        const at = Number(getPos())
-
-        if (refused(deletes)) {
-          return
-        }
-
-        /* Without the cursor in this table a row and a column are added at its end. */
-        const end = { table: now, at, row: now.childCount - 1, column: now.child(0).childCount - 1 }
-
-        view.dispatch(change(view.state, own() ?? end))
-        view.focus()
-      })
-
-      return { made, word, deletes }
-    })
-    const show = ({ t: say }: Shown) => {
-      strip.setAttribute('aria-label', say('editor.tableButtons'))
-
-      for (const { made, word, deletes } of buttons) {
-        write(made, say(word))
-        /* Only the buttons of the table the cursor is in are in the order of focus: a text of four
-           tables would otherwise put sixteen stops between two fields of a form. */
-        made.tabIndex = own() === null ? -1 : 0
-        hold(made, refused(deletes))
+    const open = (cell: CellAt | null) => {
+      if (view.editable) {
+        write(Number(getPos()), sourceOf(now), cell)
       }
     }
+    const edit = button('md-editor__tool md-editor__act', () => open(null))
+    const draw = () => {
+      const drawn = DOMSerializer.renderSpec(document, drawnTable(sourceOf(now))).dom
 
-    strip.contentEditable = 'false'
-    strip.setAttribute('role', 'group')
-    strip.append(...buttons.map((one) => one.made))
-    box.append(cells)
-    dom.append(box, strip)
+      /* A link of the table is drawn and is not one: a press on it opens the window, as anywhere else on
+         the table, and Tab does not stop on it. */
+      box.replaceChildren(drawn)
+      box.querySelectorAll('a').forEach((link) => link.removeAttribute('href'))
+    }
+    const show = ({ t: named }: Shown) => {
+      put(edit, named('editor.editTable'))
+      hold(edit, !view.editable)
+    }
+
+    draw()
+    edit.setAttribute('aria-haspopup', 'dialog')
+    box.addEventListener('click', (event) => open(cellUnder(box, event.target)))
+    dom.contentEditable = 'false'
+    dom.append(box, edit)
     drawn.add(show)
 
     return {
       dom,
-      contentDOM: cells,
       update: (node) => {
         /* Asked only with another table: a block of another kind is drawn anew. */
         now = node
+        draw()
 
         return true
       },
-      stopEvent: (event) => event.target instanceof window.Node && strip.contains(event.target),
-      ignoreMutation: (record) => record.type !== 'selection' && !cells.contains(record.target),
+      stopEvent: (event) => event.target === edit,
       destroy: () => drawn.delete(show),
     }
   }
@@ -185,6 +167,8 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void)
         say(before === '' ? t()('editor.movedToStart') : t()('editor.movedAfter', { words: before }))
       })
 
+      /* The press does not take the cursor out of the text first. */
+      made.addEventListener('mousedown', (event) => event.preventDefault())
       made.dataset.way = way
       made.textContent = arrow
 
@@ -192,7 +176,7 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void)
     })
     const show = ({ t: named, drawing: whole }: Shown) => {
       dom.setAttribute('aria-label', whole)
-      write(sentence, whole)
+      put(sentence, whole)
 
       for (const { made, word, by } of buttons) {
         made.setAttribute('aria-label', named(word))

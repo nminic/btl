@@ -111,34 +111,92 @@
   padding-inline-start: var(--space-8);
 }
 
-/* A table while it is written: the page's own (`.markdown__table`), in the page's own box that scrolls
-   when it is wider than the field, with lines around its cells so an empty one can be seen, and with
-   its buttons under it. */
+/* A table of the text, and the button that opens its window under it. Drawn by the page's own sheet
+   (`.markdown__table`) in the page's own box that scrolls when it is wider than the field.
+
+   Nothing in it can be selected letter by letter, nor in the place of a drawing: a stretch of either is no
+   stretch of the text, and a browser that was given one would have the next key delete something else. */
+.md-editor__table,
+.md-editor__drawing {
+  user-select: none;
+}
+
 .md-editor__table {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-6);
   min-width: 0;
 }
 
-/* `.table.markdown__table tbody td` is (0,2,2) and says nothing of these; three classes settle the one
-   border the shared sheet does draw. */
-.md-editor__table .table.markdown__table th,
-.md-editor__table .table.markdown__table td {
-  /* Narrower than this nothing can be typed into, and an empty column would be as wide as its blanks. */
-  min-inline-size: 5rem;
-  border: 1px solid var(--control-border);
-  /* A long word makes its column wider and the box scroll. Broken anywhere, as the words of the text
-     are, it would make a column one letter wide. */
+.md-editor__table > .table-scroll {
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+
+/* A long word makes its column wider and the box scroll. Broken anywhere, as the words of the text are, it
+   would make a column one letter wide. */
+.md-editor__table .table.markdown__table :is(th, td) {
   overflow-wrap: break-word;
-  /* Kept as typed, for the reason the words of the text are (above). */
-  white-space: pre-wrap;
 }
 
 .md-editor__strip {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
+  margin-block-start: var(--space-12);
+}
+
+/* The window of a table. Wider than a question, since a row of a table stands in it, and asked by what the
+   sheet holds, as the window of the group review is (`GroupReview.css`). */
+.prompt__sheet:has(.md-editor__grid) {
+  max-width: 64rem;
+}
+
+.md-editor__grid {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: var(--space-12);
+}
+
+/* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
+   fit and one under another where they do not, which on a telephone is every row, so nothing in the window
+   scrolls sideways. A line between two rows says which fields are one. */
+.md-editor__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+  border-block-start: 1px solid var(--border);
+}
+
+.md-editor__cells {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.md-editor__cell {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* As high as its words. */
+.md-editor__field.field__control {
+  flex: 1 1 auto;
+  min-width: 0;
+  field-sizing: content;
+  resize: vertical;
+}
+
+/* The words of the head are bold on the page too. */
+.md-editor__row:first-child .md-editor__field {
+  font-weight: 600;
 }
 
 /* A tool with a word in place of a symbol: as high as its lines, which at 200% text may be two. */
