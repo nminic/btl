@@ -444,6 +444,51 @@ class PageWriteApiTest {
 				.containsExactly("inForce", "past");
 	}
 
+	private JsonNode daysAVisitorReads() throws Exception {
+		MockHttpServletResponse answered = http.perform(request(HttpMethod.GET, "/api/page-days")).andReturn().getResponse();
+
+		assertThat(answered.getStatus()).isEqualTo(200);
+
+		return mapper.readTree(answered.getContentAsString(StandardCharsets.UTF_8));
+	}
+
+	private JsonNode days(String terms, String privacy) {
+		return mapper.readTree(("[{'slug':'politika-privatnosti'," + privacy + "},{'slug':'uslovi-koriscenja'," + terms + "},"
+				+ "{'slug':'rec-predsednika','lastChangedOn':null,'changesOn':null},"
+				+ "{'slug':'pravilnik','lastChangedOn':null,'changesOn':null}]").replace('\'', '"'));
+	}
+
+	/**
+	 * The whole answer is compared at every step, so a word, a note, a name or the fact of a draft that found its way into
+	 * it is a difference and not something nobody looked for.
+	 */
+	@Test
+	void aVisitorIsToldTheDayOfTheLastChangeAndTheDayOfTheNextAndNothingElse() throws Exception {
+		String none = "'lastChangedOn':null,'changesOn':null";
+		assertThat(daysAVisitorReads()).isEqualTo(days(none, none));
+
+		savedSaying(PRIVACY, "Nacrt", "Draft");
+		assertThat(daysAVisitorReads()).as("a draft is not spoken of").isEqualTo(days(none, none));
+
+		published(TERMS, savedSaying(TERMS, "Od danas", "From today"), null);
+		ObjectNode june = publication(savedSaying(TERMS, "Od juna", "From June"), "2027-06-01").put("note", "Interna beleška").put("material", true);
+		answer(200, HttpMethod.POST, TERMS + "/versions", june, AN_EDITOR);
+		published(TERMS, savedSaying(TERMS, "Od jula", "From July"), "2027-07-01");
+		published(PRIVACY, draftOf(PRIVACY), "2027-08-01");
+		assertThat(daysAVisitorReads()).as("of two still to come, the nearer one")
+				.isEqualTo(days("'lastChangedOn':'2027-05-04','changesOn':'2027-06-01'", "'lastChangedOn':null,'changesOn':'2027-08-01'"));
+
+		answer(204, HttpMethod.DELETE, PRIVACY + "/versions/2", null, AN_EDITOR);
+		assertThat(daysAVisitorReads()).as("a withdrawn one is not spoken of")
+				.isEqualTo(days("'lastChangedOn':'2027-05-04','changesOn':'2027-06-01'", none));
+
+		clock.moveTo(Instant.parse("2027-05-31T21:59:59Z"));
+		assertThat(daysAVisitorReads()).isEqualTo(days("'lastChangedOn':'2027-05-04','changesOn':'2027-06-01'", none));
+
+		clock.moveTo(Instant.parse("2027-05-31T22:00:00Z"));
+		assertThat(daysAVisitorReads()).isEqualTo(days("'lastChangedOn':'2027-06-01','changesOn':'2027-07-01'", none));
+	}
+
 	@Test
 	void aVersionDoesNotComeBeforeOneThatIsScheduledAndMayComeWithItOrAfter() throws Exception {
 		published(TERMS, savedSaying(TERMS, "Od prvog juna", "From the first of June"), "2027-06-01");

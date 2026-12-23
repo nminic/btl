@@ -86,6 +86,8 @@ class ApiSecurity {
 					"/api/teams",
 					"/api/pricing",
 					"/api/pages",
+					/* The day each written page last changed and the day it changes next, and nothing else (PageDaysApi). */
+					"/api/page-days",
 					/* Which seasons are frozen: public as their tables are (Član 73), see FrozenSeasonApi. */
 					"/api/frozen-seasons",
 					/* The sponsor of the day and the strip of the front page, public as the front page is (SponsorApi). */
