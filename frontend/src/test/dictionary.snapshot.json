@@ -3271,7 +3271,8 @@
     "otherLanguage": "Reči su izmenjene samo na drugom jeziku.",
     "removedWords": "obrisano:",
     "addedWords": "dodato:",
-    "heading": "naslov {level}.",
+    "heading": "Naslov:",
+    "headingOfRank": "Naslov {level}. ranga:",
     "unchanged": {
       "one": "{count} sekcija je nepromenjena i ne prikazuje se.",
       "few": "{count} sekcije su nepromenjene i ne prikazuju se.",

@@ -98,8 +98,9 @@ function joined(pieces: readonly Piece[]): Piece[] {
 /** The lines of a text, each with the end of the line it stands before, so that joined together they are the text. */
 const linesOf = (text: string): string[] => text.split(/(?<=\n)/)
 
-/** Its words, and what stands between them, for the same reason. */
-const wordsOf = (text: string): string[] => text.split(/(\s+)/).filter((one) => one !== '')
+/** Its words, and what stands between them, for the same reason. The mark of a heading is one with the first word after it:
+ *  by itself it is found again in any other line, and the line that lost it would then read as one that did not change. */
+const wordsOf = (text: string): string[] => text.match(/^#{1,6}[^\S\n]+\S+|\s+|\S+/gm) ?? []
 
 export function differences(before: string, after: string): Piece[] {
   const lines = joined(laidOver(linesOf(before), linesOf(after)))
@@ -127,40 +128,25 @@ export type Line = {
   marks: { what: Piece['what']; level: number }[]
 }
 
-const MARK = /^(#{1,6})(?=\s|$)/
+const MARK = /^(#{1,6})(?:\s+|$)/
 
-/** Takes the marks of a heading off the front of a line. */
-function withoutMarks(pieces: Piece[]): Line {
-  const marks: Line['marks'] = []
-  let rest = pieces
-
-  for (let first = rest[0]; first !== undefined; first = rest[0]) {
-    const mark = MARK.exec(first.words)?.[1]
-
-    if (mark === undefined) {
-      break
-    }
-
-    marks.push({ what: first.what, level: mark.length })
-
-    const words = first.words.slice(mark.length).trimStart()
-
-    rest = words === '' ? rest.slice(1) : [{ ...first, words }, ...rest.slice(1)]
-  }
-
-  const [start, ...others] = rest
-
-  if (marks.length > 0 && start !== undefined) {
-    rest = [{ ...start, words: start.words.trimStart() }, ...others].filter((one) => one.words !== '')
-  }
-
+/** Takes the marks of a heading off the front of a line: off what it began with, off what it begins with, or off both. */
+function withoutMarks(line: Piece[]): Line {
+  const heads = line.slice(0, line[0]?.what === 'removed' && line[1]?.what === 'added' ? 2 : 1)
+  const levels = heads.map(({ words }) => MARK.exec(words)?.[1]?.length ?? 0)
+  const bare = heads.map((one): Piece => ({ ...one, words: one.words.replace(MARK, '') }))
+  const [was, now] = bare
+  /* The same words under another mark did not change; the mark is said by itself. */
+  const begins = was !== undefined && now !== undefined && was.words.trimEnd() === now.words.trimEnd() ? [{ ...now, what: 'same' } satisfies Piece] : bare
+  const marked = heads.flatMap(({ what }, at) => (Number(levels[at]) > 0 ? [{ what, level: Number(levels[at]) }] : []))
   /* A line that is new or gone as a whole says so by its words, and its mark went with them. */
-  const whole = marks.length === 1 && rest.every((one) => one.what === marks[0]?.what)
+  const whole = line.every((one) => one.what === line[0]?.what)
+  const kept = marked.length === 2 && levels[0] === levels[1]
 
   return {
-    pieces: rest,
-    heading: marks.some((one) => one.what !== 'removed') || (whole && marks.length > 0),
-    marks: whole ? [] : marks.filter((one) => one.what !== 'same'),
+    pieces: joined([...begins, ...line.slice(heads.length)].filter((one) => one.words !== '')),
+    heading: marked.some((one) => whole || one.what !== 'removed'),
+    marks: whole || kept ? [] : marked.filter((one) => one.what !== 'same'),
   }
 }
 

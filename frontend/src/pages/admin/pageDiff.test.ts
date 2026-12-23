@@ -70,6 +70,15 @@ describe('the lines of a compared text', () => {
     ])
   })
 
+  it('keep the mark of each line its own, also where the lines around it changed', () => {
+    expect(lines('Prvi\n### Drugi\nKraj', '### Prvi\nDrugi\nKraj')).toEqual([
+      { says: ['Prvi\n'], heading: true, marks: [{ what: 'added', level: 3 }] },
+      { says: ['Drugi\n'], heading: false, marks: [{ what: 'removed', level: 3 }] },
+      { says: ['Kraj'], heading: false, marks: [] },
+    ])
+    expect(lines('### Cena 1', '### Rok 1')).toEqual([{ says: ['-Cena', '+Rok', ' 1'], heading: true, marks: [] }])
+  })
+
   it('leave alone what only looks like a mark', () => {
     expect(lines('#oznaka i # znak', '#oznaka i # znak')).toEqual([{ says: ['#oznaka i # znak'], heading: false, marks: [] }])
     expect(lines('##', '##')).toEqual([{ says: [], heading: true, marks: [] }])

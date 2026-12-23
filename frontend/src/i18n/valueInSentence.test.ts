@@ -693,7 +693,7 @@ describe('a sentence with a value put into it', () => {
       'pageReview.behind',
       'pageReview.changes',
       'pageReview.compare',
-      'pageReview.heading',
+      'pageReview.headingOfRank',
       'pageReview.more',
       'pageReview.place',
       'pageReview.same',

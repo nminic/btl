@@ -3271,7 +3271,8 @@
     "otherLanguage": "The words changed only in the other language.",
     "removedWords": "removed:",
     "addedWords": "added:",
-    "heading": "heading {level}",
+    "heading": "Heading:",
+    "headingOfRank": "Heading of rank {level}:",
     "unchanged": {
       "one": "{count} section is unchanged and is not shown.",
       "few": "{count} sections are unchanged and are not shown.",

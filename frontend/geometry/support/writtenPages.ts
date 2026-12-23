@@ -103,12 +103,12 @@ const versions = [
   version(1, 'past', { publishedBy: null, validFrom: null }),
 ]
 
-/** The text a version had: the words of the third section were others, so there is something to lay over. */
+/** The text a version had: the words of the third section were others, and its first article stood as a paragraph, so there is something to lay over. */
 const whole = (number: number) => ({
   version: versions.find((one) => one.number === number),
   title,
   sections: sections.map((one) =>
-    one.key === 's3' ? { ...one, sr: { heading: `${one.sr.heading} (pre izmene)`, body: `${one.sr.body}\n\nRečenica koje više nema.` } } : one,
+    one.key === 's3' ? { ...one, sr: { heading: `${one.sr.heading} (pre izmene)`, body: `${one.sr.body.replace('### ', '')}\n\nRečenica koje više nema.` } } : one,
   ),
 })
 
