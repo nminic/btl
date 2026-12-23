@@ -489,6 +489,36 @@ describe('a switch of a row', () => {
     expect(readsOfTheList(asked)).toBe(1)
   }, SLOW)
 
+  /* WHAT A REFUSAL LETS GO OF IS ITS OWN SWITCH, asked while another press is still out, so that there is another to keep.
+     It is also the one case that calls what picks the switch out on every run: with one press out, the list's first drawing
+     could empty what is held before the refusal came, and the whole suite then missed a function of the screen now and
+     again (coverage on CI, 23.12.2026). */
+  it('lets go of the refused switch alone while another press is still out', async () => {
+    const answers = new Map<string, (response: Response) => void>()
+
+    serving(EVERY, () => did())
+    const { stop } = serverThat((path, init) =>
+      path.endsWith('/shown') && init?.method === 'PUT' ? new Promise<Response>((resolve) => answers.set(path, resolve)) : null,
+    )
+
+    stops.push(stop)
+    drawn()
+
+    const sofra = rowOf(await theList(), 'Sofra')
+    const tempo = rowOf(screen.getByRole('table', { name: 'Sponzori' }), 'Tempo')
+
+    /* The list is on the screen with nothing of its first drawing left to run. */
+    await act(async () => {})
+    fireEvent.click(theSwitch(sofra, 'Sponzor dana: Sofra'))
+    fireEvent.click(theSwitch(tempo, 'Traka: Tempo'))
+    await waitFor(() => expect(answers.size).toBe(2))
+
+    await act(async () => must(answers.get('/api/sponsors/3/shown'), 'the press of Sofra')(refused('theFormIsNotComplete')))
+
+    await waitFor(() => expect(theSwitch(sofra, 'Sponzor dana: Sofra')).toHaveAttribute('aria-checked', 'false'))
+    expect(theSwitch(tempo, 'Traka: Tempo')).toHaveAttribute('aria-checked', 'true')
+  }, SLOW)
+
   it('takes the box out with the same press, and the box says its own words', async () => {
     const user = setupUser()
     const inTheBox = EVERY.map((one) => (one.id === SOFRA.id ? { ...one, inRotation: true } : one))

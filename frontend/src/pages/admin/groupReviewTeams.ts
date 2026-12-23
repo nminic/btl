@@ -31,24 +31,16 @@ export type ScopeOfTeams = {
 }
 
 /**
- * WHAT WAITS AND IS LEFT OUT of a review by its filter or its search, of that only what could pass as it stands: the rule of the
- * review itself, so an item that would be barred is told of nowhere (derived, mine, from (d): one that cannot pass is no rival).
- * What has been decided is not among the tasks handed in, since the list the screen draws no longer holds it.
+ * WHAT WAITS AND IS LEFT OUT of a review by its filter or its search, all of it (owner, 22.12.2026, (d): „ako filter ili
+ * pretraga sakriju drugi predlog istog člana ili istog naziva, uz stavku koja se vidi piše da postoji i drugi predlog”).
+ * One that would be barred as it stands is a rival as well, since it can pass once it is corrected (review of PR 971,
+ * S1). What has been decided is not among the tasks handed in, since the list the screen draws no longer holds it.
  *
  * @param all      every task that waits, whatever is chosen and searched
  * @param inReview the items the review holds, barred ones among them
  */
-export function waitingOutside(
-  all: readonly TeamTask[],
-  inReview: ReadonlySet<string>,
-  teams: Team[],
-  members: Competitor[],
-): readonly TeamReviewTask[] {
-  return scopeOfTeams(
-    all.filter((task) => !inReview.has(task.item.id)),
-    teams,
-    members,
-  ).fit
+export function waitingOutside(all: readonly TeamTask[], inReview: ReadonlySet<string>): readonly TeamTask[] {
+  return all.filter((task) => !inReview.has(task.item.id))
 }
 
 /**
@@ -117,9 +109,20 @@ export function scopeOfTeams(tasks: readonly TeamTask[], teams: Team[], members:
   return { fit, barred }
 }
 
-/** The address of the page an item asks for by its name, or nothing for a logo, which asks for none. */
-function addressItAsksFor(task: TeamReviewTask): string | null {
-  return task.kind === 'logo' ? null : addressOf(task.item.subject)
+/**
+ * The address an item asks for by its name, or nothing where it asks for none: a logo, and a change that keeps its team's name,
+ * that is its address, which the team holds already. The server asks a change of a name against every team but its own
+ * (`VerificationWriteApi.whyTheTeamCannotBeMade`), so whoever else waits for that address takes nothing from such a change.
+ */
+function addressItAsksFor(task: TeamTask, teams: readonly Team[]): string | null {
+  if (task.kind === 'logo') {
+    return null
+  }
+
+  const address = addressOf(task.item.subject)
+  const keeps = task.kind === 'edit' && teams.some((one) => String(one.id) === task.item.subjectId && addressOf(one.name) === address)
+
+  return keeps ? null : address
 }
 
 /** Items of which only one can pass: the ground they meet on, the others in the review, the first of those in the order they are
@@ -128,14 +131,14 @@ export type Clash = {
   on: 'member' | 'name'
   others: readonly TeamReviewTask[]
   first: TeamReviewTask
-  outside: readonly TeamReviewTask[]
+  outside: readonly TeamTask[]
 }
 
 /**
  * WHICH ITEMS OF THE REVIEW CANNOT PASS TOGETHER WITH THIS ONE (owner, 22.12.2026, (a)): another proposal of the same member, who
  * may found one team, and another item that asks for the same name, a change of a team's name among them. The same name is the
- * same address and not the same letters, as everywhere on the portal (`addressOf`). A change that keeps its team's name meets nobody:
- * whoever else asked for that name is barred (`refusal`), and a team has one change waiting (`TeamWriteApi.askForAChange`).
+ * same address and not the same letters, as everywhere on the portal (`addressOf`). A change that keeps its team's name meets nobody
+ * on a name, whether or not somebody else's proposal for that name still waits (`addressItAsksFor`).
  *
  * <p>Read over everything the review holds and in its order, which is the order of the sending, so two items that stand in two
  * groups are told of each other. What was passed over is deliberately not read here: the sentence says „prva po redu koja nije
@@ -145,14 +148,19 @@ export type Clash = {
  * <p>The same two grounds are asked of what waits outside of the review (`waitingOutside`), which has no place in the order of the
  * sending and so is never „the first”.
  */
-export function clashesOf(task: TeamReviewTask, fit: readonly TeamReviewTask[], outside: readonly TeamReviewTask[]): Clash[] {
-  const address = addressItAsksFor(task)
-  const grounds: { on: Clash['on']; meets: (other: TeamReviewTask) => boolean }[] = [
+export function clashesOf(
+  task: TeamReviewTask,
+  fit: readonly TeamReviewTask[],
+  outside: readonly TeamTask[],
+  teams: readonly Team[],
+): Clash[] {
+  const address = addressItAsksFor(task, teams)
+  const grounds: { on: Clash['on']; meets: (other: TeamTask) => boolean }[] = [
     {
       on: 'member',
       meets: (other) => task.kind === 'proposal' && other.kind === 'proposal' && other.item.memberNumber === task.item.memberNumber,
     },
-    { on: 'name', meets: (other) => address !== null && addressItAsksFor(other) === address },
+    { on: 'name', meets: (other) => address !== null && addressItAsksFor(other, teams) === address },
   ]
 
   return grounds.flatMap(({ on, meets }) => {

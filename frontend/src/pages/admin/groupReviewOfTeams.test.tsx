@@ -387,7 +387,7 @@ describe('a skipped item', () => {
 })
 
 describe('(a) two of which only one can pass', () => {
-  const HIS = `Isti član je poslao i: ${N3}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka.`
+  const HIS = `Isti član je poslao i: ${N3}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća. Prva po redu je ova stavka.`
   const warnings = (window: HTMLElement, name: string) => [...itemOf(window, name).querySelectorAll('.group-review__clash')].map((one) => one.textContent)
 
   it('both stand in the group, each with the warning, and one nobody stands in the way of has none', async () => {
@@ -398,10 +398,10 @@ describe('(a) two of which only one can pass', () => {
 
     expect(warnings(window, N1)).toEqual([
       HIS,
-      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka.`,
+      `Isti naziv traži i: ${N4}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća. Prva po redu je ova stavka.`,
     ])
     expect(warnings(window, N3)).toEqual([
-      `Isti član je poslao i: ${N1}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu: ${N1}.`,
+      `Isti član je poslao i: ${N1}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća. Prva po redu: ${N1}.`,
     ])
     expect(warnings(window, N2)).toEqual([])
   }, SLOW)
@@ -481,6 +481,17 @@ describe('(d) one of which only one can pass waits outside of the review', () =>
     ])
   }, SLOW)
 
+  it('says nothing to a change that keeps its team’s name where a proposal for that name waits hidden (review of PR 979, S1)', async () => {
+    theServer({ queue: () => [E2, TAKEN] })
+    await opened()
+    await without(/^Novi timovi/)
+
+    const window = await theWindow()
+
+    expect(shown(window)).toHaveLength(1)
+    expect(window.querySelectorAll('.group-review__clash')).toHaveLength(0)
+  }, SLOW)
+
   it('says so where the filter hides a change that asks for the same name, and of two hidden in the words of more', async () => {
     const SECOND = waiting('614', '2026-12-06', { kind: 'teamEdit', subjectId: '3', memberNumber: '000003', who: 'Anđelija Vukotić', subject: 'timočka družina' })
 
@@ -529,7 +540,7 @@ describe('(d) one of which only one can pass waits outside of the review', () =>
     const window = await theWindow()
 
     expect(warnings(window, N1)).toEqual([
-      `Isti naziv traži i: ${N4}. Računajući i ovu stavku, samo jedna može da prođe, a prednost ima prva po redu koja nije preskočena. Prva po redu je ova stavka. Isti naziv traži i druga stavka, koja nije u ovom pregledu: ${NE3}. Samo jedna od te dve može da prođe.`,
+      `Isti naziv traži i: ${N4}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća. Prva po redu je ova stavka. Isti naziv traži i druga stavka, koja nije u ovom pregledu: ${NE3}. Samo jedna od te dve može da prođe.`,
     ])
   }, SLOW)
 
