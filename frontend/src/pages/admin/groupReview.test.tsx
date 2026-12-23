@@ -709,7 +709,7 @@ describe('what an item shows, whole', () => {
 
     const window = await theWindow()
 
-    expect(window).toHaveTextContent(`Ispravka: Cvetko Treći, ${R2.name}: uračunati rezultat nije učitan.`)
+    expect(window).toHaveTextContent(`Ispravka: Cvetko Treći, ${R2.name}: rezultat koji se članu sada računa ne može da se prikaže, pa ispravka nema sa čim da se uporedi.`)
     expect(window).toHaveTextContent(`Komentar: Dara Četvrta, ${E1.name}: rezultati nisu učitani, pa se ne zna da li autor ima odobren rezultat.`)
     expect(within(window).getByRole('group', { name: item('Ana Prva', R1.name) })).toBeInTheDocument()
   }, SLOW)
@@ -764,6 +764,40 @@ describe('the keys and the presses of the window', () => {
     await press(window, 'Pregledane (2), dalje')
     expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (2)' })).toBeInTheDocument()
     expect(writes(server.asked)).toEqual([])
+  }, SLOW)
+
+  /* Review of PR 963, round 4, N3: a report with no picture at all was said to have waited for one. */
+  it('says of an item brought back and passed by that it was not reviewed, and nothing of a picture', async () => {
+    let first = 100
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return boxOf(this.dataset.groupItem === undefined ? 0 : this.dataset.groupItem === A.id ? first : 100)
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('group-review__group') ? 250 : 0
+    })
+    theServer(() => [A, B, K])
+    await opened()
+
+    const window = await theWindow()
+    const layOutAgain = (height: number) => {
+      first = height
+      fireEvent(globalThis.window, new Event('resize'))
+    }
+    const second = item('Bojan Drugi', R1.name)
+
+    /* Made ready with the first, then the first grows and the second stands with the third. */
+    await press(window, 'Pregledane (2), dalje')
+    layOutAgain(200)
+    await press(window, `Preskoči: ${second}`)
+    await press(window, `Vrati: ${second}`)
+    /* Brought back, it wears no mark. */
+    expect(within(window).getByRole('group', { name: second })).not.toHaveTextContent('pripremljena')
+    /* The first shrinks, and the second goes back into the group already passed. */
+    layOutAgain(100)
+    await press(window, 'Pregledane (1), dalje')
+    expect(window).toHaveTextContent(`Prijava: Bojan Drugi, ${R1.name}: preskočena pa vraćena, a još nije pregledana.`)
+    expect(within(window).getByRole('button', { name: 'Odobri sve pregledane (2)' })).toBeInTheDocument()
   }, SLOW)
 
   it('sends nothing for a press on „Odobri sve pregledane (0)”', async () => {

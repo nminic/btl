@@ -203,8 +203,9 @@ export function countedWords(run: RunTask['item'], results: readonly Result[] | 
 
   return counted === undefined ? notRead : figureOf(run.raceKind, counted, locale)
 }
-/** What the administrator has done with an item of a group: passed it over, or let it be made ready. Nothing is neither. */
-export type Mark = 'skipped' | 'prepared'
+/** What the administrator has done with an item of a group: passed it over, let it be made ready, or brought it back after
+ *  passing it over, which is not ready until a press of „Pregledane” finds it in its group. Nothing is none of these. */
+export type Mark = 'skipped' | 'prepared' | 'restored'
 
 /**
  * „PREGLEDANE (N), DALJE”, the one press that changes a status (the plan, §2: „To je jedini klik koji menja status”):

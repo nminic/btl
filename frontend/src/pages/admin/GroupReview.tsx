@@ -217,7 +217,7 @@ export function GroupReviewWindow<T extends Reviewed>({
   const theHalfSecond = useTheHalfSecondOfAGroup()
   const ready = fit.filter((task) => marks.get(task.item.id) === 'prepared')
   const skipped = fit.filter((task) => marks.get(task.item.id) === 'skipped')
-  const unprepared = fit.filter((task) => marks.get(task.item.id) === undefined)
+  const unprepared = fit.filter((task) => !['prepared', 'skipped'].includes(marks.get(task.item.id) ?? ''))
 
   /* THE MEASURING (the plan, §2: „izmereno posle učitavanja slova, prevoda i slika”): the room the window gives a group,
      and the height of every item at the window's width, read off the page after each drawing and again whenever a size
@@ -327,7 +327,7 @@ export function GroupReviewWindow<T extends Reviewed>({
     const next = new Map(marks)
 
     if (next.get(id) === 'skipped') {
-      next.delete(id)
+      next.set(id, 'restored')
     } else {
       next.set(id, 'skipped')
     }
@@ -449,7 +449,13 @@ export function GroupReviewWindow<T extends Reviewed>({
           key: task.item.id,
           line: t('groupReview.barredLine', {
             name: nameOf(task),
-            why: pictureWhy[cardPictureOf(task.item, proofs) === 'failed' ? 'failed' : 'late'],
+            /* An item brought back and passed by, with no press over it since, waited for no picture (963, round 4, N3). */
+            why:
+              cardPictureOf(task.item, proofs) === 'failed'
+                ? pictureWhy.failed
+                : marks.get(task.item.id) === 'restored'
+                  ? t('groupReview.barredWhy.returned')
+                  : pictureWhy.late,
           }),
         }))),
   ]
@@ -744,7 +750,7 @@ function GroupItem({
     <div role="group" aria-label={name} className={skipped ? 'group-review__card group-review__card--skipped' : 'group-review__card'}>
       <div className="group-review__card-head">
         <p className="group-review__who">{who}</p>
-        {mark !== undefined && (
+        {(mark === 'skipped' || mark === 'prepared') && (
           <span className="group-review__mark">{t(skipped ? 'groupReview.skippedNote' : 'groupReview.preparedNote')}</span>
         )}
         <button
