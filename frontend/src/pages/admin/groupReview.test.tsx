@@ -1249,6 +1249,71 @@ describe('the focus stays in the window while the review goes on (review of PR 9
   }, SLOW)
 })
 
+describe('the focus stays in the window over the question of closing (review of PR 979, S2)', () => {
+  const titled = (name: string) => screen.getByRole('heading', { name })
+
+  /** The first group made ready, so that closing asks, and a reader left standing on a button of the step. */
+  async function withSomethingReady() {
+    theServer(() => [A, C])
+    await opened()
+
+    const window = await theWindow()
+
+    await press(window, 'Pregledane (1), dalje')
+    must(withinAll(window, 'Pregledane (1), dalje')[0], 'the button').focus()
+
+    return window
+  }
+
+  /** Escape as it reaches the portal: on what has the focus. */
+  const escape = () => fireEvent.keyDown(must(document.activeElement, 'the focus'), { key: 'Escape' })
+
+  it('from a group to the question, where a second Escape still answers', async () => {
+    await withSomethingReady()
+
+    escape()
+    expect(titled('Zatvoriti pregled?')).toHaveFocus()
+    escape()
+    expect(screen.queryByRole('heading', { name: 'Zatvoriti pregled?' })).toBeNull()
+  }, SLOW)
+
+  it('from the question back to the review by Escape on one of its answers', async () => {
+    await withSomethingReady()
+
+    escape()
+    screen.getByRole('button', { name: 'Zatvori bez odobravanja' }).focus()
+    escape()
+    expect(titled('Grupni pregled: Događaji')).toHaveFocus()
+  }, SLOW)
+
+  it('from the question back to the review by the press that goes on', async () => {
+    const window = await withSomethingReady()
+
+    escape()
+    screen.getByRole('button', { name: 'Nastavi pregled' }).focus()
+    await press(window, 'Nastavi pregled')
+    expect(window.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(document.body)
+  }, SLOW)
+
+  it('while the sending is out', async () => {
+    theServer(
+      () => [A],
+      () => new Promise<Response>(() => undefined),
+    )
+    await opened()
+
+    const window = await theWindow()
+
+    await toTheConfirmation(window)
+    must(withinAll(window, 'Odobri sve pregledane (1)')[0], 'the button').focus()
+    await press(window, 'Odobri sve pregledane (1)')
+    await within(window).findByText(/^Šalje se 1 od 1/)
+    expect(window.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(document.body)
+  }, SLOW)
+})
+
 describe('the half second, by the frame and by a press inside it', () => {
   const ONWARD = 'Pregledane (1), dalje'
 

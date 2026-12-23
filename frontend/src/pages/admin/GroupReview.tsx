@@ -286,15 +286,17 @@ export function GroupReviewWindow<T extends Reviewed>({
 
   /* THE FOCUS STAYS IN THE WINDOW (review of PR 963, S1; WCAG 2.2 AA, 2.4.3). The button that was pressed leaves with
      its step („Pregledane” over the last group, „Odobri sve pregledane”, „Nazad” onto the first group, „Pokušaj ponovo”
-     with nothing left), the focus fell on the body, and there Escape and Tab reach nothing of the sheet. It goes where
-     the sheet puts it when it opens, on the title: this window is the one sheet open while its steps move. */
+     with nothing left, Escape or a choice that takes the window to the question of closing and back), the focus fell on the
+     body, and there Escape and Tab reach nothing of the sheet. It goes where the sheet puts it when it opens, on the title:
+     this window is the one sheet open while its steps move. Asked after every drawing of the window and not after a list of
+     the things that redraw it, which the question of closing was missing from (review of PR 979, S2). */
   useLayoutEffect(() => {
     if (document.activeElement === document.body) {
       for (const title of document.querySelectorAll<HTMLElement>('[role="dialog"] [data-prompt-first]')) {
         title.focus({ preventScroll: true })
       }
     }
-  }, [step.at, groupStart, outcomes])
+  })
 
   /** „Pregledane (N), dalje”: the group made ready, and the next group, or the confirmation after the last. */
   function onward() {

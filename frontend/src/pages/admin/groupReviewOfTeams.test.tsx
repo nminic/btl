@@ -481,6 +481,17 @@ describe('(d) one of which only one can pass waits outside of the review', () =>
     ])
   }, SLOW)
 
+  it('says nothing to a change that keeps its team’s name where a proposal for that name waits hidden (review of PR 979, S1)', async () => {
+    theServer({ queue: () => [E2, TAKEN] })
+    await opened()
+    await without(/^Novi timovi/)
+
+    const window = await theWindow()
+
+    expect(shown(window)).toHaveLength(1)
+    expect(window.querySelectorAll('.group-review__clash')).toHaveLength(0)
+  }, SLOW)
+
   it('says so where the filter hides a change that asks for the same name, and of two hidden in the words of more', async () => {
     const SECOND = waiting('614', '2026-12-06', { kind: 'teamEdit', subjectId: '3', memberNumber: '000003', who: 'Anđelija Vukotić', subject: 'timočka družina' })
 
