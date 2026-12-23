@@ -218,9 +218,13 @@ export function Membership() {
      instead (`data/useResource.ts`).
    *
      THE PRICE LIST IS READ AGAIN WHILE THIS SCREEN STANDS when a press of „Aktiviraj članstvo" is refused
-     (`member/fromTheBalance.ts` drops it), so the price above cannot stand beside another amount below. */
-  const pricesDropped = useHowManyTimesDropped('pricing')
-  const state = combineResources(useResults(), useTeams(), usePricing(pricesDropped))
+     (`member/fromTheBalance.ts` drops it), so the price above cannot stand beside another amount below. WHERE THAT
+     SECOND READING FAILS THE FIRST LIST STANDS: a screen replaced by „could not be read" would take away the
+     sentence that nothing was taken off his balance, and the amount beside the button is read apart from the list. */
+  const pricesAtFirst = usePricing()
+  const pricesNow = usePricing(useHowManyTimesDropped('pricing'))
+  const prices = pricesNow.status === 'error' && pricesAtFirst.status === 'ready' ? pricesAtFirst : pricesNow
+  const state = combineResources(useResults(), useTeams(), prices)
   /* Renewal only opens inside its window and the price changes three times
      inside it, so this screen is the one that changes most with the date. It
      reads the same clock as everything else (src/clock). */

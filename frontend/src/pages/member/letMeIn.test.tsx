@@ -767,6 +767,45 @@ describe('when the server refuses', () => {
     expect((await screen.findAllByText(/7\.777 RSD/)).length).toBeGreaterThan(0)
   }, SLOW)
 
+  /* AND WHERE THE LIST CANNOT BE READ AGAIN, he still reads that nothing was taken, and the new amount and the button
+     stand: they come off another answer. */
+  it('keeps the page where the price list cannot be read again', async () => {
+    const user = setupUser()
+    const inner = aServer({
+      invoices: [COVERED, anInvoice(2027, 'RSD', { toTransfer: 0, fromTheBalance: 5000, balance: 5100 })],
+      pressed: () => refused('theFeeHasMoved', 409),
+    })
+    let refusedAlready = false
+    let failed = 0
+    const outer = serverThat((path, init) => {
+      if (path === '/api/me/membership' && init?.method === 'POST') {
+        refusedAlready = true
+      }
+
+      if (path === '/api/pricing' && refusedAlready) {
+        failed += 1
+
+        return new Response(null, { status: 502 })
+      }
+
+      return null
+    })
+
+    stops.push(outer.stop)
+    openHisPage(inner)
+    await user.click(await theButton())
+
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 5.000 RSD, a ostaje 100 RSD.')).toBeVisible()
+    await waitFor(() => {
+      expect(failed).toBeGreaterThan(0)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent(/nije skinuto ništa\.$/)
+    expect(await theButton()).toBeVisible()
+  }, SLOW)
+
   it('says the server could not be reached, keeps the button, and asks nothing again', async () => {
     const user = setupUser()
     let tries = 0
