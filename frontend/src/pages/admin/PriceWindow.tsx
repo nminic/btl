@@ -19,6 +19,7 @@ import { usePriceNow } from './usePriceNow'
 
 const UNDERSTOOD = 'price-understood'
 const ACCOUNT = 'price-account'
+const SAID = 'price-said'
 const idOf = (box: Box) => `price-${box}`
 
 /** The dinars one euro is written at in the line under the amounts: how the list was first worked out, and nothing keeps it
@@ -153,6 +154,11 @@ export function PriceWindow({
     /* Refused by name, the row may be another one than the window shows: moved, or locked since. */
     if (answer.got === 'refused') {
       askAgain()
+
+      /* What it says stands at the top of the window, out of sight of who pressed at the bottom of it on a telephone. */
+      if (answer.reason === 'thePriceListHasMoved') {
+        point(SAID)
+      }
     }
   }
 
@@ -207,7 +213,7 @@ export function PriceWindow({
       working={working ? t('results.sending') : undefined}
     >
       <div className="price-window" ref={sheet}>
-        <div role="status" className="price-window__said">
+        <div id={SAID} tabIndex={-1} role="status" className="price-window__said">
           {(elsewhere || wasRefused) && (
             <div className="price-window__notice">
               <p>{t('priceWindow.moved')}</p>

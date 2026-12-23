@@ -510,6 +510,7 @@ describe('somebody else was faster', () => {
     await save(user, window)
 
     expect(await window.findByText(MOVED)).toBeVisible()
+    expect(document.activeElement).toHaveTextContent(MOVED)
     expect(await window.findByText(/Sada je: 4\.900 RSD, 41 EUR\. Tvoj unos je ostao\. Proveri ga i sačuvaj ponovo\.$/)).toBeVisible()
     expect(window.getByLabelText(RSD)).toHaveValue('5000')
     /* The box nobody touched follows the row, so a save does not put the old euro price back. */

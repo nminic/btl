@@ -328,7 +328,7 @@ for (const at of EVERY) {
     await sheet.getByLabel('Iznos u evrima').fill('40')
     await sheet.getByRole('checkbox').check()
     await answer(sheet.getByRole('button', { name: 'Sačuvaj' }))
-    await expect(sheet.getByText(/^Ovaj red je u međuvremenu promenjen/)).toBeVisible()
+    await expect(sheet.getByText(/^Ovaj red je u međuvremenu promenjen/)).toBeInViewport()
     await stands(sheet, 'the window over a price that moved')
     await picture(page, `izmena-promenjena-${named}`)
   })
