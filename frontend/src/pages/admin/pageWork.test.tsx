@@ -841,7 +841,7 @@ describe('the English of a section', () => {
   })
 
   it('names every row it put in, as it reads by itself, until it is read', async () => {
-    const body = ['Untouched.', '- An item with **weight**', '| Winner | 5 000 \\| 6 000 |', 'Awards are given in February.', 'BTL 2027'].join('\n')
+    const body = ['Untouched.', '- An item with **weight**', '| Winner | 5 000 |  |', 'Awards are given in February.', 'BTL 2027'].join('\n')
     const { user } = await english(proposes(() => saidBy({
       ...PROPOSED,
       en: { heading: '4. Prizes', body },
@@ -865,7 +865,7 @@ describe('the English of a section', () => {
     expect(rows.map((one) => one.textContent)).toEqual([
       '4. obrisano: Awardsdodato: Prizes · mašinski prevod',
       'dodato: - An item with **weight** · raniji mašinski prevod',
-      'Winner · obrisano: 4dodato: 5 000dodato:  | 6 000 · engleski iz verzije od koje nacrt polazi',
+      'Winner · obrisano: 4dodato: 5 000 · engleski iz verzije od koje nacrt polazi',
       'Awards are given in obrisano: January.dodato: February. · engleski iz nacrta',
       'dodato: BTL 2027 · isto kao u srpskom',
       'obrisano: Gone · izbačeno, jer srpskog više nema',

@@ -471,7 +471,7 @@ function NotTaken({ work }: { work: PageDraft }) {
 function readable(row: string): string {
   const [block] = blocksOf(row)
 
-  return block?.kind === 'table'
+  return block !== undefined && 'rows' in block
     ? block.rows
         .flat()
         .filter((cell) => cell !== '')
