@@ -1,6 +1,6 @@
 import { baseKeymap } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
-import { Slice, type Node } from 'prosemirror-model'
+import { DOMSerializer, Slice, type Node } from 'prosemirror-model'
 import { AllSelection, EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import { copied, dropped, enterBesideBlock, insteadOfBrowser, paste, stateFor } from './commands'
@@ -552,6 +552,14 @@ describe('a copy', () => {
     expect(copied(new AllSelection(open(TEXT).doc).content())).toBe(TEXT)
     expect(copied(new Slice(fromMarkdown('## Naslov\n\n- a').content, 0, 0))).toBe('## Naslov\n\n- a')
     expect(copied(Slice.empty)).toBe('')
+  })
+
+  it('of a table is a table in a program that takes a page too', () => {
+    const page = document.createElement('div')
+
+    page.append(DOMSerializer.fromSchema(schema).serializeFragment(chosen(open(TEXT)).selection.content().content))
+
+    expect([...page.querySelectorAll('table :is(th, td)')].map((cell) => cell.textContent)).toEqual(['Ime', 'Cena', 'prvi', '10', 'drugi', '20'])
   })
 })
 

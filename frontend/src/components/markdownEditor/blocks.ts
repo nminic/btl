@@ -66,10 +66,10 @@ function put(made: HTMLElement, words: string): void {
 
 /** The cell of a drawn table that was pressed. A head with no word in it is not drawn, as on the page,
  *  and is a row of the table all the same. */
-function cellUnder(box: HTMLElement, pressed: EventTarget | null): CellAt | null {
-  const cell = pressed instanceof Element ? pressed.closest<HTMLTableCellElement>('th, td') : null
+function cellUnder(box: HTMLElement, pressed: Event): CellAt | null {
+  const cell = [...box.querySelectorAll<HTMLTableCellElement>('th, td')].find((one) => pressed.composedPath().includes(one))
 
-  return cell === null
+  return cell === undefined
     ? null
     : {
         row: [...box.querySelectorAll('tr')].findIndex((row) => row.contains(cell)) + (box.querySelector('thead') === null ? 1 : 0),
@@ -123,7 +123,7 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
 
     draw()
     edit.setAttribute('aria-haspopup', 'dialog')
-    box.addEventListener('click', (event) => open(cellUnder(box, event.target)))
+    box.addEventListener('click', (event) => open(cellUnder(box, event)))
     dom.contentEditable = 'false'
     dom.append(box, edit)
     drawn.add(show)
