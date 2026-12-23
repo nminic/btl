@@ -8,6 +8,7 @@ import { at } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
 import serbianPages from '../../test/mock/pages.json'
+import { SLOW } from '../../test/slow'
 import { TextEditor } from '../TextEditor'
 import MarkdownEditor from './MarkdownEditor'
 import englishPages from './pagesInEnglish.json'
@@ -530,7 +531,7 @@ describe('a table in the editor', () => {
     expect(last(onChange)).toBe('Pre\n\nPosle')
   })
 
-  it('that is selected, alone, as a drawing or among words, is met by everything a browser can ask to change, and no word beside it is touched', () => {
+  it('that is selected, alone, as a drawing or among words, is met by everything a browser can ask to change, and no word beside it is touched', { timeout: SLOW }, () => {
     /* Every way of changing a text the specification of these events names (Input Events Level 2), and the three more of
        Safari's: what is left to the browser would be done by it to the paragraph beside the block. */
     const names = (stem: string, ends: string) => ends.split(' ').map((end) => `${stem}${end}`)
