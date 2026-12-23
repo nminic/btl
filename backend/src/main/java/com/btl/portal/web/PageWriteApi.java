@@ -93,6 +93,12 @@ class PageWriteApi {
 
 	static final String NOTHING_IS_DIFFERENT = "nothingIsDifferent";
 
+	/**
+	 * The rulebook changes while its season lasts, and nothing says why. Owner, 23.12.2026, who accepted the plan: „Portal
+	 * upozori i traži belešku sa razlogom, ali pušta.”
+	 */
+	static final String THE_RULEBOOK_NEEDS_A_REASON = "theRulebookNeedsAReason";
+
 	static final String THE_DAY_HAS_PASSED = "theDayHasPassed";
 
 	static final String THE_DAY_IS_TOO_FAR = "theDayIsTooFar";
@@ -489,6 +495,10 @@ class PageWriteApi {
 			return told(no(NOTHING_IS_DIFFERENT));
 		}
 
+		if (noteOf(typed) == null && PageDraftChecks.changesDuringItsSeason(slug, from, draft.text(), validFrom)) {
+			return told(no(THE_RULEBOOK_NEEDS_A_REASON));
+		}
+
 		int number = versions.write(page, draft.text(), new PageVersions.Published(now, by,
 				memberOfAccount.nameOf(by), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
 
@@ -501,8 +511,10 @@ class PageWriteApi {
 		};
 	}
 
+	/** A note in which nothing is seen is none: neither a space of any width nor a mark that is not drawn is a reason. */
 	private static String noteOf(ToPublish typed) {
-		return typed.note() == null || typed.note().isBlank() ? null : typed.note().strip();
+		return typed.note() == null || typed.note().codePoints().allMatch(one -> Character.isWhitespace(one)
+				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : typed.note().strip();
 	}
 
 	/** Every version of a page, the last one first, the withdrawn ones among them. */

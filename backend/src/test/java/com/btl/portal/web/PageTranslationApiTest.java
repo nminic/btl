@@ -3,6 +3,7 @@ package com.btl.portal.web;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.page.EnglishOfASection;
 import com.btl.portal.domain.page.PageText;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.Cookie;
@@ -11,6 +12,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -27,6 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -37,6 +41,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -62,6 +67,9 @@ class PageTranslationApiTest {
 
 	private static final String TERMS = "uslovi-koriscenja";
 
+	/** Shorter than the portal's, so that a case about a slow service is not twenty seconds long. */
+	private static final long THE_TERM = 2000;
+
 	private static final ATranslatorOfItsOwn SERVICE = started();
 
 	private static ATranslatorOfItsOwn started() {
@@ -77,6 +85,7 @@ class PageTranslationApiTest {
 		settings.add("btl.translator.key", () -> ATranslatorOfItsOwn.KEY);
 		settings.add("btl.translator.region", () -> ATranslatorOfItsOwn.REGION);
 		settings.add("btl.translator.address", SERVICE::address);
+		settings.add("btl.translator.wait-millis", () -> THE_TERM);
 	}
 
 	@AfterAll
@@ -96,6 +105,9 @@ class PageTranslationApiTest {
 	@Autowired
 	private ObjectMapper mapper;
 
+	@Autowired
+	private PageVersions versions;
+
 	private final Map<String, String> cookies = new HashMap<>();
 
 	private long revision;
@@ -104,6 +116,8 @@ class PageTranslationApiTest {
 	void aDraftOfTwoSections() throws Exception {
 		SERVICE.asked.clear();
 		SERVICE.status = 200;
+		SERVICE.waitMillis = 0;
+		SERVICE.answeredWithHalf.clear();
 		SERVICE.changing = text -> text;
 		account(AN_EDITOR, "entity:pages");
 		account(OVER_THE_SPONSORS, "entity:sponsors");
@@ -159,16 +173,34 @@ class PageTranslationApiTest {
 
 	private long saved(String heading, String body) throws Exception {
 		long standing = db.sql("select coalesce(max(d.revision), 0) from page_draft d").query(Long.class).single();
-		MockHttpServletResponse kept = send(HttpMethod.PUT, TERMS + "/draft", Map.of("revision", standing, "basedOn", 1,
+
+		return kept(Map.of("revision", standing, "basedOn", 1,
 				"title", Map.of("sr", "Uslovi", "en", "Terms"), "sections", List.of(
 						Map.of("key", "prva", "sr", Map.of("heading", "Naslov prve", "body", "Tekst prve"),
 								"en", Map.of("heading", "The first", "body", "Words of the first")),
 						Map.of("key", "druga", "sr", Map.of("heading", heading, "body", body),
-								"en", Map.of("heading", "The second", "body", "Words of the second")))), AN_EDITOR);
+								"en", Map.of("heading", "The second", "body", "Words of the second"))))).path("revision").asLong();
+	}
+
+	private JsonNode kept(Object draft) throws Exception {
+		MockHttpServletResponse kept = send(HttpMethod.PUT, TERMS + "/draft", draft, AN_EDITOR);
 
 		assertThat(kept.getStatus()).as(kept.getContentAsString()).isEqualTo(200);
 
-		return mapper.readTree(kept.getContentAsString()).path("revision").asLong();
+		return mapper.readTree(kept.getContentAsString());
+	}
+
+	/** The page as it is in force, with one line put behind the last of its third section in Serbian. */
+	private ObjectNode aLineAddedToTheTerms(String line) throws Exception {
+		db.sql("delete from page_draft").update();
+		JsonNode begun = mapper.readTree(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString());
+		ObjectNode draft = mapper.createObjectNode();
+
+		List.of("revision", "basedOn", "title", "sections").forEach(name -> draft.set(name, begun.path(name)));
+		ObjectNode serbian = (ObjectNode) draft.path("sections").get(2).path("sr");
+		serbian.put("body", serbian.path("body").asString() + "\n" + line);
+
+		return draft;
 	}
 
 	private Map<String, Object> of(String section) {
@@ -189,6 +221,80 @@ class PageTranslationApiTest {
 		assertThat(SERVICE.textsAsked())
 				.containsExactly("Naslov druge", "Pišite na info@primer.rs ili vidite [kalendar](/kalendar).");
 		assertThat(db.sql("select content::text from page_draft").query(String.class).single()).isEqualTo(before);
+		assertThat(proposed.path("headingProposed").asBoolean()).isTrue();
+		assertThat(proposed.path("proposed")).isEqualTo(mapper.readTree("[1]"));
+	}
+
+	/**
+	 * Of a section that is published already only the line that was added is sent, and its place among the lines of the
+	 * English is named. Taken into the draft as it came, it stays a proposal until somebody says that he read it.
+	 */
+	@Test
+	void ofASectionInForceOnlyWhatChangedIsProposedAndTakingItIsNotReadingIt() throws Exception {
+		JsonNode draft = kept(aLineAddedToTheTerms("\nNova obaveza."));
+		JsonNode section = draft.path("sections").get(2);
+		String english = section.path("en").path("body").asString();
+		revision = draft.path("revision").asLong();
+
+		JsonNode proposed = answer(200, of(section.path("key").asString()));
+
+		assertThat(SERVICE.textsAsked()).containsExactly("Nova obaveza.");
+		assertThat(proposed.path("en").path("heading")).isEqualTo(section.path("en").path("heading"));
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(english + "\n\nEN: Nova obaveza.");
+		assertThat(proposed.path("headingProposed").asBoolean()).isFalse();
+		assertThat(proposed.path("proposed")).isEqualTo(mapper.readTree("[" + (english.split("\n", -1).length + 2) + "]"));
+
+		ObjectNode taken = mapper.createObjectNode();
+		List.of("revision", "basedOn", "title", "sections").forEach(name -> taken.set(name, draft.path(name)));
+		((ObjectNode) taken.path("sections").get(2)).set("en", proposed.path("en"));
+		((ObjectNode) taken.path("sections").get(2)).set("englishOrigin", proposed.path("englishOrigin"));
+		JsonNode after = kept(taken);
+
+		assertThat(after.path("sections").get(2).path("englishReviewed").asBoolean()).isFalse();
+		assertThat(after.path("sections").get(2).path("englishOrigin").asString()).isEqualTo("machine");
+		assertThat(after.path("warnings").toString()).contains("theEnglishWasNotReviewed");
+
+		taken.set("revision", after.path("revision"));
+		((ObjectNode) taken.path("sections").get(2)).put("englishReviewed", true);
+		assertThat(kept(taken).path("sections").get(2).path("englishReviewed").asBoolean()).isTrue();
+	}
+
+	@Test
+	void whereNothingChangedNothingIsSentAndTheEnglishThatStandsIsAnswered() throws Exception {
+		ObjectNode draft = aLineAddedToTheTerms("Nova obaveza.");
+		revision = kept(draft).path("revision").asLong();
+		JsonNode other = draft.path("sections").get(1);
+
+		JsonNode proposed = answer(200, of(other.path("key").asString()));
+
+		assertThat(proposed.path("en")).isEqualTo(other.path("en"));
+		assertThat(proposed.path("proposed")).isEmpty();
+		assertThat(SERVICE.asked).isEmpty();
+	}
+
+	/**
+	 * What keeps the English of a line that did not change is that the two languages of a page have the same lines. Asked
+	 * of every section of every page there is, so that the proposal is of what changed and not of the whole page.
+	 */
+	@Test
+	void theTwoLanguagesOfEveryPageInForceStandSideBySide() {
+		List<PageText> pages = db.sql("select id from page_version").query(Long.class).list().stream()
+				.map(versions::textOf).map(text -> text.undated().text()).toList();
+
+		assertThat(pages).hasSize(4);
+		assertThat(pages.stream().flatMap(page -> page.sections().stream())
+				.filter(section -> !EnglishOfASection.of(section, section).texts().isEmpty()).map(PageText.Section::key)).isEmpty();
+	}
+
+	/** What a rulebook written anew would take of the two million free characters of a month, which the whole portal shares. */
+	@Test
+	void theWholeRulebookIsALittleOverOneInAHundredOfTheMonth() {
+		PageText rulebook = versions.textOf(db.sql("select v.id from page_version v join static_page p on p.id = v.page_id"
+				+ " where p.slug = 'pravilnik'").query(Long.class).single());
+		int characters = rulebook.sections().stream().flatMap(one -> EnglishOfASection.of(one, null).texts().stream())
+				.mapToInt(String::length).sum();
+
+		assertThat(characters).isBetween(18_000, 22_000);
 	}
 
 	/** Counted while the service holds the request: a transaction of the route would be a connection in use. */
@@ -202,18 +308,89 @@ class PageTranslationApiTest {
 		assertThat(inUse).hasValue(0);
 	}
 
+	/** Somebody saves the same draft while the service holds the request; a row held by the route would stop him. */
+	@Test
+	void theDraftCanBeSavedWhileTheServiceIsWaitedOn() throws Exception {
+		AtomicLong meanwhile = new AtomicLong();
+		SERVICE.whileAsked = () -> {
+			try {
+				db.sql("select 1 from page_draft d join static_page p on p.id = d.page_id for update nowait").query(Integer.class).single();
+				meanwhile.set(saved("Naslov druge", "Izmenjeno u međuvremenu"));
+			} catch (Exception failed) {
+				throw new IllegalStateException(failed);
+			}
+		};
+
+		assertThat(answer(200, of("druga")).path("en").path("body").asString()).startsWith("EN: Pišite");
+		assertThat(meanwhile.get()).isGreaterThan(revision);
+	}
+
+	@Test
+	void aServiceThatIsSlowerThanTheTermIsNotWaitedFor() throws Exception {
+		SERVICE.waitMillis = 3 * THE_TERM;
+		long from = System.nanoTime();
+
+		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslatorDidNotAnswer");
+		assertThat(Duration.ofNanos(System.nanoTime() - from)).isBetween(Duration.ofMillis(THE_TERM), Duration.ofMillis(3 * THE_TERM - 500));
+	}
+
+	@Test
+	void theSpentQuotaOfTheMonthIsSaidByItsName(CapturedOutput log) throws Exception {
+		int before = log.getAll().length();
+		SERVICE.status = 403;
+		String refusal = SERVICE.refusal;
+
+		try {
+			SERVICE.refusal = "{\"error\":{\"code\":403001,\"message\":\"Naslov druge: exceeded its free quota\"}}";
+			assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationQuotaIsSpent");
+		} finally {
+			SERVICE.refusal = refusal;
+		}
+
+		assertThat(log.getAll().substring(before)).contains("403001").doesNotContain("Naslov druge");
+	}
+
+	/** What stands in the words of a line comes back or nothing does; the table and the drawing are never sent at all. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '#', value = {"**kalendar** # kalendar", "[kalendar](/kalendar) # [kalendar] (/kalendar)",
+			"[kalendar](/kalendar) # [kalendar](/calendar)", "Subota # Sat | Sun", "Subota # ''"})
+	void aTranslationThatBrokeTheTextIsNotProposed(String was, String is) throws Exception {
+		String body = "Vidi **kalendar**, ovde: [kalendar](/kalendar)\n\n| Dan | Sat |\n|---|---|\n| Subota | 9 |\n\n[[gallery]]";
+		revision = saved("Naslov druge", body);
+
+		assertThat(answer(200, of("druga")).path("en").path("body").asString()).isEqualTo("EN: Vidi **kalendar**, ovde:"
+				+ " [kalendar](/kalendar)\n\n| EN: Dan | EN: Sat |\n|---|---|\n| EN: Subota | 9 |\n\n[[gallery]]");
+		assertThat(SERVICE.textsAsked()).containsExactly("Naslov druge", "Vidi **kalendar**, ovde: [kalendar](/kalendar)", "Dan", "Sat", "Subota");
+
+		SERVICE.changing = text -> is.isEmpty() && text.contains(was) ? "" : text.replace(was, is);
+		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationCannotBeUsed");
+	}
+
+	@Test
+	void moreLinesThanOneRequestMayCarryAreNotSent() throws Exception {
+		revision = saved("", "a\n".repeat(EnglishOfASection.TEXTS_AT_MOST));
+		assertThat(answer(200, of("druga")).path("proposed")).hasSize(EnglishOfASection.TEXTS_AT_MOST);
+		SERVICE.asked.clear();
+
+		revision = saved("", "a\n".repeat(EnglishOfASection.TEXTS_AT_MOST + 1));
+		assertThat(answer(400, of("druga")).path("reason").asString()).isEqualTo("thereIsTooMuchToTranslate");
+		assertThat(SERVICE.asked).isEmpty();
+	}
+
 	@Test
 	void whatIsBlankIsNotSentAndStaysBlank() throws Exception {
 		revision = saved("", "Samo tekst");
 		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"\",\"body\":\"EN: Samo tekst\"}"));
 
 		revision = saved("Samo naslov", " ");
-		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"EN: Samo naslov\",\"body\":\"\"}"));
+		assertThat(answer(200, of("druga")).path("en")).isEqualTo(mapper.readTree("{\"heading\":\"EN: Samo naslov\",\"body\":\" \"}"));
 		assertThat(SERVICE.textsAsked()).containsExactly("Samo tekst", "Samo naslov");
 	}
 
 	@Test
 	void nothingIsSentForWhatCannotBeTranslated() throws Exception {
+		revision = saved(" ", " \n ");
+		assertThat(answer(400, of("druga")).path("reason").asString()).isEqualTo("thereIsNothingToTranslate");
 		assertThat(answer(400, of("treca")).path("reason").asString()).isEqualTo("thereIsNothingToTranslate");
 		assertThat(answer(400, Map.of("revision", revision)).path("reason").asString()).isEqualTo("theFormIsNotComplete");
 		assertThat(answer(400, Map.of("section", "druga")).path("reason").asString()).isEqualTo("theFormIsNotComplete");
@@ -238,6 +415,7 @@ class PageTranslationApiTest {
 
 	@Test
 	void aServiceThatFailsIsSaidAndNoWordOfTheDraftIsLogged(CapturedOutput log) throws Exception {
+		int before = log.getAll().length();
 		SERVICE.status = 500;
 		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslatorDidNotAnswer");
 
@@ -249,13 +427,13 @@ class PageTranslationApiTest {
 		SERVICE.changing = text -> text.replace("/kalendar)", "/calendar)");
 		assertThat(answer(503, of("druga")).path("reason").asString()).isEqualTo("theTranslationCannotBeUsed");
 
-		assertThat(log.getAll()).doesNotContain("Naslov druge", "info@primer.rs");
+		assertThat(log.getAll().substring(before)).isNotEmpty().doesNotContain("Naslov druge", "info@primer.rs");
 	}
 
-	/** The longest section that can be saved goes in one request, in every language the service is asked for. */
+	/** The longest section that can be saved goes in one request. */
 	@Test
 	void theLongestSectionFitsInOneRequest() {
-		assertThat((PageWriteApi.A_HEADING_AT_MOST + PageWriteApi.A_SECTION_AT_MOST) * Translator.INTO.size())
+		assertThat(PageWriteApi.A_HEADING_AT_MOST + PageWriteApi.A_SECTION_AT_MOST)
 				.isLessThanOrEqualTo(Translator.AT_MOST_IN_ONE_REQUEST);
 	}
 }

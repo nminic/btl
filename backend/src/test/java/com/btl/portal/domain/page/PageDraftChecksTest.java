@@ -351,4 +351,18 @@ class PageDraftChecksTest {
 		assertThat(warnings("pravilnik", rulebook(SR, EN), rulebook(with(SR, 1, "Savez."), EN), validFrom).size())
 				.isEqualTo(said ? 1 : 0);
 	}
+
+	/** What asks for a reason is exactly what is warned of: another page, another article and another day are not. */
+	@ParameterizedTest
+	@CsvSource({"pravilnik,1,2027-06-01,true", "pravilnik,1,2028-01-01,false", "pravilnik,1,2028-03-01,true",
+			"pravilnik,5,2027-06-01,false", "uslovi-koriscenja,1,2027-06-01,false"})
+	void whatAsksForAReasonIsWhatIsWarnedOf(String slug, int line, LocalDate validFrom, boolean asked) {
+		PageText before = rulebook(SR, EN);
+		PageText after = rulebook(with(SR, line, "Savez."), EN);
+
+		assertThat(PageDraftChecks.changesDuringItsSeason(slug, before, after, validFrom)).isEqualTo(asked);
+		assertThat(warnings(slug, before, after, validFrom).stream().map(Finding::what)
+				.anyMatch(PageDraftChecks.THE_RULEBOOK_CHANGES_DURING_ITS_SEASON::equals)).isEqualTo(asked);
+		assertThat(PageDraftChecks.changesDuringItsSeason(slug, before, before, validFrom)).isFalse();
+	}
 }

@@ -58,8 +58,8 @@ class Translator {
 
 	private static final Logger LOG = LoggerFactory.getLogger(Translator.class);
 
-	/** How much of an answer that is not a success is logged. */
-	private static final int AT_MOST_LOGGED = 300;
+	/** What the service says when the month's free characters are spent (Microsoft Learn, „Error codes", 403001). */
+	private static final String THE_FREE_QUOTA_IS_SPENT = "403001";
 
 	/**
 	 * THE PORTAL'S LANGUAGES, AND WHAT THE SERVICE CALLS EACH. Serbian is asked for in the Latin script, because the
@@ -73,6 +73,7 @@ class Translator {
 	private final String key;
 	private final String region;
 	private final URI translate;
+	private final URI intoEnglish;
 	private final Duration term;
 	private final HttpClient client;
 	private final ObjectMapper json;
@@ -96,8 +97,9 @@ class Translator {
 		boolean on = hasKey && hasRegion;
 		this.key = on ? key.strip() : null;
 		this.region = on ? region.strip() : null;
-		this.translate = URI.create(URI.create(address).resolve("/translate") + "?api-version=3.0"
-				+ String.join("", INTO.values().stream().map(to -> "&to=" + to).toList()));
+		String asked = URI.create(address).resolve("/translate") + "?api-version=3.0";
+		this.translate = URI.create(asked + String.join("", INTO.values().stream().map(to -> "&to=" + to).toList()));
+		this.intoEnglish = URI.create(asked + "&from=" + INTO.get("sr") + "&to=" + INTO.get("en"));
 		this.term = Duration.ofMillis(waitMillis);
 		this.client = HttpClient.newBuilder().connectTimeout(term).build();
 		this.json = json;
@@ -136,12 +138,66 @@ class Translator {
 	 *              counts them, because it is the caller that decides what waits for the next pass
 	 */
 	CompletableFuture<Optional<List<Translated>>> translate(List<String> texts) {
+		return sent(translate, texts).thenApply(answered -> {
+			Optional<List<Translated>> read = answered.body().flatMap(body -> read(body, texts.size()));
+
+			sayIfUnread(answered, read.isPresent(), texts.size());
+
+			return read;
+		});
+	}
+
+	/**
+	 * @param texts        one per text that was sent, in their order; empty where there is no answer to use
+	 * @param quotaIsSpent whether that is because the free characters of the month are, which asking again does not mend
+	 */
+	record InEnglish(List<String> texts, boolean quotaIsSpent) {
+	}
+
+	/**
+	 * THE ENGLISH OF TEXTS KNOWN TO BE SERBIAN: the draft of a written page (owner, 23.12.2026, „Prihvatam sve"; PDL,
+	 * „planovi Statične strane i Cenovnik"), which is the one text that is sent before it is published.
+	 *
+	 * <p>One language and not both, because each language asked for is counted against the same two million characters a
+	 * month, and {@code from}, because a heading of one word is easily heard as another language. All of it or nothing:
+	 * a section is put before a person whole.
+	 *
+	 * @param texts at most {@link #AT_MOST_IN_ONE_REQUEST} characters, and a thousand of them
+	 */
+	CompletableFuture<InEnglish> intoEnglish(List<String> texts) {
+		return sent(intoEnglish, texts).thenApply(answered -> {
+			List<String> read = answered.body().map(body -> englishIn(body, texts.size())).orElse(List.of());
+
+			sayIfUnread(answered, !read.isEmpty(), texts.size());
+
+			return new InEnglish(read, answered.code().equals(THE_FREE_QUOTA_IS_SPENT));
+		});
+	}
+
+	private static void sayIfUnread(Answered answered, boolean read, int texts) {
+		if (answered.body().isPresent() && !read) {
+			LOG.warn("The translator answered {} texts with something that is not their translations", texts);
+		}
+	}
+
+	/**
+	 * @param body what it answered, where it did translate
+	 * @param code what it says is wrong, by its number, where it did not
+	 */
+	private record Answered(Optional<String> body, String code) {
+	}
+
+	private static final Answered NOTHING = new Answered(Optional.empty(), "");
+
+	/** Sends the texts, once, and never fails. Nothing of what the service says in words is logged: a refusal may quote
+	 *  what it was sent, and a draft is nobody's to read. */
+	private CompletableFuture<Answered> sent(URI address, List<String> texts) {
 		if (!isOn() || texts.isEmpty()) {
-			return CompletableFuture.completedFuture(Optional.empty());
+			return CompletableFuture.completedFuture(NOTHING);
 		}
 
 		List<Map<String, String>> body = texts.stream().map(text -> Map.of("Text", text)).toList();
-		HttpRequest request = HttpRequest.newBuilder(translate)
+		HttpRequest request = HttpRequest.newBuilder(address)
 				.timeout(term)
 				.header("Content-Type", "application/json; charset=UTF-8")
 				.header("Ocp-Apim-Subscription-Key", key)
@@ -153,25 +209,49 @@ class Translator {
 				.handle((answer, failed) -> {
 					if (failed != null) {
 						LOG.warn("The translator was not reached for {} texts: {}", texts.size(),
-								scrubbed(failed.toString()));
-						return Optional.<List<Translated>>empty();
+								failed.toString().replace(key, "[key]"));
+						return NOTHING;
 					}
 
 					if (answer.statusCode() / 100 != 2) {
-						LOG.warn("The translator refused {} texts: {} {}", texts.size(), answer.statusCode(),
-								scrubbed(answer.body()));
-						return Optional.<List<Translated>>empty();
+						String code = codeIn(answer.body());
+						LOG.warn("The translator refused {} texts: {} {}", texts.size(), answer.statusCode(), code);
+						return new Answered(Optional.empty(), code);
 					}
 
-					Optional<List<Translated>> read = read(answer.body(), texts.size());
-
-					if (read.isEmpty()) {
-						LOG.warn("The translator answered {} texts with something that is not their translations",
-								texts.size());
-					}
-
-					return read;
+					return new Answered(Optional.of(answer.body()), "");
 				});
+	}
+
+	/** The number the service gives what is wrong (Microsoft Learn, „Error codes"), or nothing where it gave none. */
+	private String codeIn(String refusal) {
+		JsonNode code = treeOf(refusal).path("error").path("code");
+
+		return code.isInt() ? code.asString() : "";
+	}
+
+	/** The answer as JSON, or an empty object where it is none, which every reader below finds nothing in. */
+	private JsonNode treeOf(String answer) {
+		try {
+			return json.readTree(answer);
+		} catch (RuntimeException notJson) {
+			return json.createObjectNode();
+		}
+	}
+
+	private List<String> englishIn(String answer, int texts) {
+		JsonNode all = treeOf(answer);
+		List<String> english = new ArrayList<>();
+
+		for (JsonNode one : all) {
+			JsonNode first = one.path("translations").path(0);
+
+			if (INTO.get("en").equals(first.path("to").asString("")) && first.path("text").isString()) {
+				english.add(first.path("text").asString());
+			}
+		}
+
+		return all.isArray() && all.size() == texts && english.size() == texts ? english : List.of();
 	}
 
 	/**
@@ -182,13 +262,7 @@ class Translator {
 	 * cannot move another.
 	 */
 	private Optional<List<Translated>> read(String answer, int texts) {
-		JsonNode all;
-
-		try {
-			all = json.readTree(answer);
-		} catch (RuntimeException notJson) {
-			return Optional.empty();
-		}
+		JsonNode all = treeOf(answer);
 
 		if (!all.isArray() || all.size() != texts) {
 			return Optional.empty();
@@ -214,13 +288,6 @@ class Translator {
 		}
 
 		return read.stream().allMatch(Objects::isNull) ? Optional.empty() : Optional.of(read);
-	}
-
-	/** The text without the key, and no longer than a line of the log. */
-	private String scrubbed(String text) {
-		String without = text.replace(key, "[key]");
-
-		return without.length() > AT_MOST_LOGGED ? without.substring(0, AT_MOST_LOGGED) + "..." : without;
 	}
 
 	private static Map<String, String> orderedOf(String... pairs) {

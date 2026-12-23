@@ -355,10 +355,34 @@ public final class PageDraftChecks {
 			}
 		}
 
-		/* Without the line of the last change in either: that it was taken out is not a change of the article it stood
-		   under. */
-		Map<String, Article> then = byTitle(before.undated().text());
-		Map<String, Article> now = byTitle(text.undated().text());
+		Map<String, Article> then = byTitle(before);
+		Map<String, Article> now = byTitle(text);
+		Set<String> changed = changedOf(then, now);
+
+		COMPUTED.stream().filter(then::containsKey).filter(changed::contains)
+				.forEach(title -> found.add(THE_PORTAL_COMPUTES_THIS_ARTICLE,
+						now.containsKey(title) ? now.get(title).section() : null, null, title));
+
+		if (isDuringItsSeason(changed, validFrom)) {
+			found.add(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear()));
+		}
+	}
+
+	/**
+	 * Whether this text, in force from this day, is the rulebook changed while its season lasts: what
+	 * {@link #THE_RULEBOOK_CHANGES_DURING_ITS_SEASON} is said of, and what is not published without a word on why.
+	 */
+	public static boolean changesDuringItsSeason(String slug, PageText before, PageText text, LocalDate validFrom) {
+		return THE_RULEBOOK.equals(slug) && isDuringItsSeason(changedOf(byTitle(before), byTitle(text)), validFrom);
+	}
+
+	private static boolean isDuringItsSeason(Set<String> changed, LocalDate validFrom) {
+		return changed.stream().anyMatch(title -> !MAY_CHANGE_DURING_THE_SEASON.equals(title))
+				&& validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1;
+	}
+
+	/** The titles of the articles whose words changed, that went, and that are new. */
+	private static Set<String> changedOf(Map<String, Article> then, Map<String, Article> now) {
 		Set<String> changed = new HashSet<>();
 
 		for (Map.Entry<String, Article> article : then.entrySet()) {
@@ -369,20 +393,15 @@ public final class PageDraftChecks {
 			}
 		}
 
-		COMPUTED.stream().filter(changed::contains).forEach(title -> found.add(THE_PORTAL_COMPUTES_THIS_ARTICLE,
-				now.containsKey(title) ? now.get(title).section() : null, null, title));
-
 		now.keySet().stream().filter(title -> !then.containsKey(title)).forEach(changed::add);
-		changed.remove(MAY_CHANGE_DURING_THE_SEASON);
 
-		if (!changed.isEmpty() && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1) {
-			found.add(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear()));
-		}
+		return changed;
 	}
 
+	/** Without the line of the last change: that it was taken out is not a change of the article it stood under. */
 	private static Map<String, Article> byTitle(PageText text) {
 		Map<String, Article> byTitle = new LinkedHashMap<>();
-		articles(text, PageText.SERBIAN).forEach(article -> byTitle.put(article.title(), article));
+		articles(text.undated().text(), PageText.SERBIAN).forEach(article -> byTitle.put(article.title(), article));
 		return byTitle;
 	}
 }

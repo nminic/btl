@@ -222,6 +222,28 @@ class PageTextTest {
 		assertThat(known(saved, saved, page(A, B, C))).isFalse();
 	}
 
+	private static PageText translated(boolean saidToBeRead) {
+		return page(A, new Section("b", null, new Words("Druga", "novo"), new Words("Second", "proposed"), saidToBeRead, "machine"), C);
+	}
+
+	/**
+	 * A proposal that was taken is not one that was read. The mark that stood before it speaks of the English that stood
+	 * then; the one set over it, in the same save or in a later one, is the word of somebody who has it in front of him.
+	 */
+	@Test
+	void theEnglishOfAMachineIsReviewedOnlyWhenSomebodySaysSo() {
+		PageText published = page(A, B, C);
+		PageText behind = page(A, with(B, "novo", "Second text", false), C);
+
+		assertThat(known(translated(false), behind, published)).isFalse();
+		assertThat(known(translated(true), published, published)).as("a mark that stood before it").isFalse();
+		assertThat(known(translated(true), behind, published)).as("set over it").isTrue();
+		assertThat(known(translated(true), translated(false), published)).as("set over it afterwards").isTrue();
+		assertThat(known(translated(false), translated(false), published)).isFalse();
+		assertThat(known(translated(false), page(A), published)).as("in a section that is new").isFalse();
+		assertThat(known(translated(true), page(A), published)).isTrue();
+	}
+
 	@Test
 	void aSectionThatWasNotThereIsWrittenByWhoeverWritesIt() {
 		assertThat(page(A, with(B, "x", "y", false)).reviewed(page(A), page(A)).sections().get(1).englishReviewed()).isTrue();

@@ -234,7 +234,9 @@ public record PageText(Pair title, List<Section> sections) {
 	 *
 	 * <ul>
 	 * <li>the section says exactly what the published one says: what is known about that one, or the word of the writer;
-	 * <li>the English changed since the last save: somebody has just written it, it is reviewed;
+	 * <li>the English changed since the last save and a person wrote it: it is reviewed;
+	 * <li>it changed and a machine wrote it: nobody has read it yet, unless the writer says so NOW and did not before. The
+	 * owner accepted a proposal that is „pregledan pre objave”, so taking one is not reading it;
 	 * <li>only the Serbian changed: it is not, unless the writer says so NOW and did not before. A mark that was already
 	 * standing speaks of the Serbian that stood then;
 	 * <li>neither changed: what the writer says.
@@ -256,7 +258,8 @@ public record PageText(Pair title, List<Section> sections) {
 				known = stands.englishReviewed() || section.englishReviewed();
 			}
 			else if (was == null || !was.en().equals(section.en())) {
-				known = true;
+				known = !BY_A_MACHINE.equals(section.englishOrigin())
+						|| (section.englishReviewed() && (was == null || !was.englishReviewed()));
 			}
 			else if (!was.sr().equals(section.sr())) {
 				known = section.englishReviewed() && !was.englishReviewed();

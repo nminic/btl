@@ -40,6 +40,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -707,7 +708,7 @@ class PageWriteApiTest {
 
 		assertThat(state.path("warningsInAll").asInt()).isEqualTo(state.path("warnings").size() + 40 - PageDraftChecks.OF_ONE_KIND_AT_MOST);
 
-		JsonNode version = published("pravilnik", state, null);
+		JsonNode version = answer(200, HttpMethod.POST, "pravilnik/versions", publication(state, null).put("note", "Greška"), AN_EDITOR);
 
 		assertThat(version.path("warnings")).isEqualTo(state.path("warnings"));
 		assertThat(version.path("warningsInAll")).isEqualTo(state.path("warningsInAll"));
@@ -741,6 +742,64 @@ class PageWriteApiTest {
 				.doesNotContain("theRulebookChangesDuringItsSeason");
 	}
 
+	/** The page with one sentence more in the first section that has this article. */
+	private JsonNode savedWithMoreIn(String slug, String article) throws Exception {
+		ObjectNode form = form(draftOf(slug));
+
+		for (JsonNode section : form.path("sections")) {
+			String body = section.path("sr").path("body").asString();
+
+			if (body.contains(article)) {
+				((ObjectNode) section.path("sr")).put("body", body.replaceFirst("(?m)^(.*" + article + ".*)$", "$1\n\nJoš jedna rečenica."));
+				return saved(slug, form, AN_EDITOR);
+			}
+		}
+
+		throw new AssertionError(slug + " has no " + article);
+	}
+
+	/**
+	 * Owner, 23.12.2026: „Portal upozori i traži belešku sa razlogom, ali pušta.” Asked of the publication and not of the
+	 * draft; and of the day the text comes into force, which is the season it changes.
+	 */
+	@Test
+	void theRulebookIsNotChangedDuringItsSeasonWithoutAWordOnWhy() throws Exception {
+		JsonNode state = savedWithMoreIn("pravilnik", "Izjednačenje");
+
+		for (String note : Arrays.asList(null, "", " \n\u00a0\u200b\t")) {
+			for (String day : Arrays.asList(null, "2027-05-04", "2027-12-31", "2028-01-02")) {
+				JsonNode refused = answer(400, HttpMethod.POST, "pravilnik/versions", publication(state, day).put("note", note), AN_EDITOR);
+				assertThat(refused.path("reason").asString()).as(note + " " + day).isEqualTo("theRulebookNeedsAReason");
+			}
+		}
+
+		assertThat(draftOf("pravilnik").path("revision")).as("and the draft stands").isEqualTo(state.path("revision"));
+		assertThat(texts(answer(200, HttpMethod.POST, "pravilnik/versions", publication(state, null).put("note", " Slovna greška "), AN_EDITOR)
+				.path("warnings"), "what")).contains("theRulebookChangesDuringItsSeason");
+		assertThat(db.sql("select note from page_version where number = 2").query(String.class).list()).containsExactly("Slovna greška");
+	}
+
+	/** The next season, the one article that may change, and a page that is not the rulebook; none of them has a note. */
+	@Test
+	void whatIsNotTheRulebookDuringItsSeasonIsPublishedWithoutANote() throws Exception {
+		published(TERMS, savedSaying(TERMS, "Tekst", "Text"), null);
+		published("pravilnik", savedWithMoreIn("pravilnik", "Sponzorske nagrade"), null);
+		published("pravilnik", savedWithMoreIn("pravilnik", "Izjednačenje"), "2028-01-01");
+	}
+
+	/** Bringing an earlier rulebook back is a draft, and what publishes that draft is asked the same. */
+	@Test
+	void anEarlierRulebookBroughtBackDuringItsSeasonNeedsAReasonToo() throws Exception {
+		answer(200, HttpMethod.POST, "pravilnik/versions",
+				publication(savedWithMoreIn("pravilnik", "Izjednačenje"), null).put("note", "Dopuna"), AN_EDITOR);
+		JsonNode restored = answer(200, HttpMethod.POST, "pravilnik/draft/restored",
+				mapper.createObjectNode().put("revision", 0).put("number", 1), AN_EDITOR);
+
+		assertThat(answer(400, HttpMethod.POST, "pravilnik/versions", publication(restored, null), AN_EDITOR).path("reason").asString())
+				.isEqualTo("theRulebookNeedsAReason");
+		answer(200, HttpMethod.POST, "pravilnik/versions", publication(restored, null).put("note", "Vraćeno"), AN_EDITOR);
+	}
+
 	@Test
 	void theEnglishNobodyReadAgainIsWrittenIntoTheVersionAndSoIsWhoTranslatedIt() throws Exception {
 		ObjectNode form = form(draftOf(TERMS));
@@ -751,14 +810,14 @@ class PageWriteApiTest {
 		((ObjectNode) form.path("sections").get(3)).put("englishOrigin", "somebody");
 		JsonNode state = saved(TERMS, form, AN_EDITOR);
 
-		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed");
-		assertThat(state.path("warnings").get(0).path("section").asString()).isEqualTo("s2");
+		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed", "theEnglishWasNotReviewed");
+		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2", "s3");
 		published(TERMS, state, null);
 
 		assertThat(db.sql("select s.key || ' ' || t.follows_original || ' ' || t.origin from page_version_section_translation t"
 						+ " join page_version_section s on s.id = t.section_id join page_version v on v.id = s.version_id"
 						+ " where v.number = 2 and s.position < 5 order by s.position").query(String.class).list())
-				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
+				.containsExactly("s1 true person", "s2 false person", "s3 false machine", "s4 true person");
 		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
 				.as("and the next draft begins with what the version knows").isFalse();
 	}
@@ -830,7 +889,8 @@ class PageWriteApiTest {
 		write(form, 0, "sr", "Nov prvi odeljak");
 		write(form, 0, "en", "A new first section");
 
-		published("pravilnik", saved("pravilnik", form, AN_EDITOR), null);
+		answer(200, HttpMethod.POST, "pravilnik/versions",
+				publication(saved("pravilnik", form, AN_EDITOR), null).put("note", "Nov prvi odeljak"), AN_EDITOR);
 
 		assertThat(whatAVisitorReads("sr")).contains("Nov prvi odeljak");
 		assertThat(before).filteredOn(one -> one.endsWith(" prices") || one.endsWith(" ducats")).hasSize(2);

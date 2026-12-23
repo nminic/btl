@@ -93,7 +93,9 @@ final class ATranslatorOfItsOwn implements AutoCloseable {
 				}
 			}
 
-			String answer = status == 200 ? (answeredInstead != null ? answeredInstead : translated(texts)) : refusal;
+			String answer = status == 200 ? (answeredInstead != null ? answeredInstead
+					: exchange.getRequestURI().getRawQuery().contains("&from=")
+							? translatedFrom(texts, exchange.getRequestURI().getRawQuery()) : translated(texts)) : refusal;
 			byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
 			exchange.sendResponseHeaders(status, bytes.length);
@@ -105,6 +107,15 @@ final class ATranslatorOfItsOwn implements AutoCloseable {
 			}
 		});
 		server.start();
+	}
+
+	/** What is answered where the language of the text was said: that language is not named, and only those asked for are. */
+	private String translatedFrom(List<String> texts, String query) {
+		String into = query.replaceAll(".*&to=", "");
+
+		return JSON.writeValueAsString(texts.stream()
+				.map(text -> Map.of("translations", List.of(answeredWithHalf.contains(text) ? Map.of("to", into)
+						: Map.of("text", changing.apply("EN: " + text), "to", into)))).toList());
 	}
 
 	private String translated(List<String> texts) {

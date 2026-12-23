@@ -143,29 +143,96 @@ class TranslatorTest {
 						Map.of("en", "EN: Through the town", "sr", "SR: Through the town")));
 	}
 
-	/** A service that refuses is nothing, and what it said is logged without the key it carries. */
+	/** A service that refuses is nothing, and of what it said only the number is logged: its words may be the text's. */
 	@ParameterizedTest
 	@ValueSource(ints = {401, 403, 429, 500, 503})
 	void aRefusalIsNothingAndTheKeyIsNotLogged(int status) throws Exception {
 		service.status = status;
+		service.refusal = service.refusal.replace("denied", "denied to 'Kroz grad'");
 
 		List<ILoggingEvent> heard = heardWhileGetting(() -> answered(translator(), List.of("Kroz grad")));
 
 		assertThat(heard).extracting(ILoggingEvent::getFormattedMessage)
 				.singleElement()
-				.satisfies(said -> assertThat(said).contains(String.valueOf(status)).contains("[key]")
-						.doesNotContain(ATranslatorOfItsOwn.KEY).doesNotContain("Kroz grad"));
+				.satisfies(said -> assertThat(said).endsWith("refused 1 texts: " + status + " 401000"));
 	}
 
-	/** What is logged of a refusal is one line of the log, however long the service's answer. */
-	@Test
-	void aLongRefusalIsLoggedAsOneLine() throws Exception {
+	/** And of one without a number nothing is, whatever it says and however long. */
+	@ParameterizedTest
+	@ValueSource(strings = {"{\"error\":\"Kroz grad\"}", "{\"error\":{\"code\":\"Kroz grad\"}}", "Kroz grad, a page of a gateway", ""})
+	void aRefusalWithoutANumberIsSaidWithoutOne(String refusal) throws Exception {
 		service.status = 400;
-		service.refusal = "{\"error\":\"" + "x".repeat(1000) + "\"}";
+		service.refusal = refusal;
 
 		List<ILoggingEvent> heard = heardWhileGetting(() -> answered(translator(), List.of("Kroz grad")));
 
-		assertThat(heard.get(0).getFormattedMessage()).endsWith("...").hasSizeLessThan(400);
+		assertThat(heard).extracting(ILoggingEvent::getFormattedMessage).singleElement().asString().endsWith("refused 1 texts: 400 ");
+	}
+
+	/* ---------------------------------------------------------------------------------------------------------- */
+	/* Into English alone                                                                                          */
+	/* ---------------------------------------------------------------------------------------------------------- */
+
+	private static Translator.InEnglish inEnglish(Translator translator, String... texts) throws Exception {
+		return translator.intoEnglish(List.of(texts)).get(10, TimeUnit.SECONDS);
+	}
+
+	private static final Translator.InEnglish NOTHING = new Translator.InEnglish(List.of(), false);
+
+	/** One language, so the text is counted once against the month, and the language it is written in is said. */
+	@Test
+	void aSerbianTextIsAskedForInEnglishAlone() throws Exception {
+		assertThat(inEnglish(translator(), "Kroz grad", "Cena"))
+				.isEqualTo(new Translator.InEnglish(List.of("EN: Kroz grad", "EN: Cena"), false));
+
+		ATranslatorOfItsOwn.Asked one = service.asked.get(0);
+		assertThat(one.path() + "?" + one.query()).isEqualTo("/translate?api-version=3.0&from=sr-Latn&to=en");
+		assertThat(one.headers()).containsEntry("ocp-apim-subscription-key", ATranslatorOfItsOwn.KEY);
+		assertThat(JSON.readTree(one.body()).toString()).isEqualTo("[{\"Text\":\"Kroz grad\"},{\"Text\":\"Cena\"}]");
+	}
+
+	@Test
+	void theSpentQuotaOfTheMonthIsToldFromEveryOtherRefusal() throws Exception {
+		service.status = 403;
+		service.refusal = "{\"error\":{\"code\":403001,\"message\":\"exceeded its free quota\"}}";
+		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(new Translator.InEnglish(List.of(), true));
+
+		service.refusal = "{\"error\":{\"code\":403000,\"message\":\"not allowed\"}}";
+		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(NOTHING);
+
+		service.status = 429;
+		service.refusal = "{\"error\":{\"code\":429001,\"message\":\"too fast\"}}";
+		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(NOTHING);
+	}
+
+	@Test
+	void offOrSlowOrWithNothingToSendThereIsNoEnglish() throws Exception {
+		assertThat(inEnglish(translator("", "", 2000), "Kroz grad")).isEqualTo(NOTHING);
+		assertThat(inEnglish(translator())).isEqualTo(NOTHING);
+		assertThat(service.asked).isEmpty();
+
+		service.waitMillis = 1500;
+		assertThat(inEnglish(translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION, 300), "Kroz grad")).isEqualTo(NOTHING);
+	}
+
+	/** One text of two that did not come back is both of them: a page is put before a person whole. */
+	@ParameterizedTest
+	@ValueSource(strings = {"[]", "not an answer", "{\"a\":{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]},\"b\":{\"translations\":[{\"text\":\"B\",\"to\":\"en\"}]}}",
+			"[{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]}]",
+			"[{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]},{\"translations\":[]}]",
+			"[{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]},{\"translations\":[{\"text\":7,\"to\":\"en\"}]}]",
+			"[{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]},{\"translations\":[{\"text\":\"B\",\"to\":\"de\"}]}]",
+			"[{\"translations\":[{\"text\":\"A\",\"to\":\"en\"}]},{\"translations\":[{\"text\":\"B\",\"to\":\"en\"}]},{\"translations\":[]}]"})
+	void anEnglishThatIsNotAllOfItIsNone(String answer) throws Exception {
+		service.answeredInstead = answer;
+
+		List<ILoggingEvent> heard = heardWhileGetting(() -> {
+			assertThat(inEnglish(translator(), "Kroz grad", "Cena")).isEqualTo(NOTHING);
+			return null;
+		});
+
+		assertThat(heard).extracting(ILoggingEvent::getFormattedMessage)
+				.containsExactly("The translator answered 2 texts with something that is not their translations");
 	}
 
 	/** A service that takes longer than the term is nothing. */
