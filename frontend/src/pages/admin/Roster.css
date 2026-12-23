@@ -82,9 +82,9 @@
   outline: none;
 }
 
-/* The import, a button of the portal, as tall as the two fields beside it; two classes, so it wins over `.button`
+/* The import and „Odobri sve”, buttons of the portal, as tall as the two fields beside them; two classes, so they win over `.button`
    whichever sheet is read last. */
-.button.roster__import {
+.button:is(.roster__import, .roster__group-review) {
   display: inline-flex;
   flex: none;
   align-items: center;

@@ -7,7 +7,8 @@ import { anApproval, decisionPath, namingTheProof, type Answered } from './verif
 /*
  * THE GROUP REVIEW („Odobri sve”), worked out here once and drawn by `GroupReview.tsx`. The rules of the window itself (the
  * groups, the marks, the sending, what an answer makes of an item) hold for every screen that opens it; what may go into a
- * group and in what order is each screen's own: „Događaji” here, „Timovi” in `groupReviewTeams.ts`.
+ * group and in what order is each screen's own: „Događaji” here, „Timovi” in `groupReviewTeams.ts`,
+ * „Takmičari” in `groupReviewProfiles.ts`.
  *
  * <p>The owner's decisions it carries out, word for word:
  * - 20.12.2026: „„Odobri sve” se vraća kao grupni pregled … dugme otvara prozor koji vodi kroz svaku stavku, a na kraju
@@ -244,13 +245,14 @@ export const ALREADY_DECIDED = 'O stavci je već odlučeno.'
 
 /**
  * THE SERVER'S OWN SENTENCES FOR AN ITEM THAT WAS CHANGED WHILE THE REVIEW STOOD (`VerificationWriteApi`,
- * `THE_CHANGE_OF_THE_TEAM_WAS_CHANGED` and `THE_PICTURE_WAS_CHANGED`): the member sent another change of the team, another
- * picture or the same one with its circle moved, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
+ * `THE_CHANGE_OF_THE_TEAM_WAS_CHANGED`, `THE_PICTURE_WAS_CHANGED` and `THE_TEXT_WAS_CHANGED`): the member sent another change of
+ * the team, another picture or the same one with its circle moved, or wrote his biography over, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
  * ponovo”). Held to the Java constants by `groupReviewRules.test.ts`, as the sentence above is.
  */
 export const CHANGED_MEANWHILE: readonly string[] = [
   'Izmena tima je promenjena, pogledaj je ponovo.',
   'Slika je promenjena, pogledaj je ponovo.',
+  'Tekst je promenjen, pogledaj ga ponovo.',
 ]
 
 /**
