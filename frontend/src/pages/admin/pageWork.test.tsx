@@ -464,10 +464,10 @@ describe('what was typed and is not saved', () => {
     await user.type(title(), ' A')
     await screen.findByText('Nacrt nije sačuvan. Portal pokušava ponovo.')
 
-    const before = Date.now()
+    const before = performance.now()
 
     await saved()
-    expect(Date.now() - before).toBeGreaterThan(TRIES_AGAIN_AFTER - 1000)
+    expect(performance.now() - before).toBeGreaterThan(TRIES_AGAIN_AFTER - 1000)
     expect(saves()).toHaveLength(2)
   })
 

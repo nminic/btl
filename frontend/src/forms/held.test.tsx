@@ -767,8 +767,9 @@ describe('what a held button wears', () => {
     /* The screen „Sponzori” (21.12.2026): an arrow of the manual order with nowhere to go („ostaje na svom mestu,
        providna”, the plan), and a switch whose press is out. Each a symbol or a track and not a `.button`, so the
        dress of a button does not reach them. */
-    /* An arrow over the first and under the last section of a written page (23.12.2026), as the arrow of the sponsors. */
-    'src/pages/admin/Pages.css': [".page-table__icon[aria-disabled='true']"],
+    /* An arrow over the first and under the last section of a written page (23.12.2026), as the arrow of the sponsors; and
+       the two beside the choice of a section on a telephone, at the first and the last of them. */
+    'src/pages/admin/Pages.css': [".page-editor__step[aria-disabled='true']", ".page-table__icon[aria-disabled='true']"],
     'src/pages/admin/Sponsors.css': [".sponsor-switch[aria-disabled='true']", ".sponsor-table__arrow[aria-disabled='true']"],
   }
 

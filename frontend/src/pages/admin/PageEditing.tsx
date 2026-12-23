@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { Markdown } from '../../components/Markdown'
+import { blocksOf } from '../../components/markdownText'
 import { Prompt } from '../../components/Prompt'
 import { TextEditor } from '../../components/TextEditor'
 import { withoutItsDay } from '../../data/lastChange'
@@ -466,16 +467,17 @@ function NotTaken({ work }: { work: PageDraft }) {
   )
 }
 
-/** A row of a text as it reads by itself: one of a table is its cells. */
-const readable = (row: string): string =>
-  row.startsWith('|')
-    ? row
-        .split(/(?<!\\)\|/)
-        .map((cell) => cell.trim())
+/** A row of a text as it reads by itself: one of a table is its cells, as the page reads them. */
+function readable(row: string): string {
+  const [block] = blocksOf(row)
+
+  return block?.kind === 'table'
+    ? block.rows
+        .flat()
         .filter((cell) => cell !== '')
         .join(' · ')
-        .replaceAll('\\|', '|')
     : row
+}
 
 type Row = { was: string; now: string; from: keyof typeof FROM }
 
