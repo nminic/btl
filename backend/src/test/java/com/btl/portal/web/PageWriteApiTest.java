@@ -346,6 +346,14 @@ class PageWriteApiTest {
 		assertThat(texts(state.path("changes"), "section")).containsExactly("s2", "s11");
 		assertThat(whatAVisitorReads("sr")).isEqualTo(before);
 		assertThat(whatAVisitorReads("en")).isEqualTo(english);
+
+		clock.moveTo(NOON.plusSeconds(180));
+		JsonNode next = saved(TERMS, form(state), AN_EDITOR);
+
+		assertThat(next.path("savedBy").asString()).as("the last to save, not the first").isEqualTo("Jelena Urednica");
+		assertThat(next.path("savedAt").asString()).isEqualTo("2027-05-04T10:03:00Z");
+		assertThat(db.sql("select a.email from page_draft d join account a on a.id = d.saved_by join static_page p on p.id = d.page_id"
+				+ " where p.slug = ?").param(TERMS).query(String.class).single()).isEqualTo(AN_EDITOR);
 	}
 
 	/** One editor with the page open on two devices, and two editors: the second to save is told, and nothing is lost. */
