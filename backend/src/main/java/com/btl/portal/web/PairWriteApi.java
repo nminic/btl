@@ -579,6 +579,15 @@ class PairWriteApi {
 	}
 
 	private ResponseEntity<?> settle(long me, long question, boolean accepted, ZonedDateTime now) {
+		int season = seasonBeingFormed(now);
+
+		/* EVERYBODY THE ANSWER NAMES IS HELD FIRST, in the order of the keys: him, the one who asked, and the half
+		   either of them leaves behind (`MembersHeldInTheOrderOfTheirKeys`, finding S3 of the review of PR 953). An
+		   answer that deleted the old pairs and only then told the halves they left held a pair and waited for a
+		   member whose deletion held him and waited for the pair. Everything below is read after the holds, so a
+		   member deleted meanwhile is not there to be read. */
+		MembersHeldInTheOrderOfTheirKeys.hold(db, () -> whomTheAnswerNames(me, question, season));
+
 		Optional<Long> whoAsked = db.sql("select from_id from pair_invite"
 						+ " where id = ? and to_id = ?")
 				.params(question, me)
@@ -629,8 +638,6 @@ class PairWriteApi {
 		if (mixed.isEmpty()) {
 			return no(HttpStatus.CONFLICT, THE_PAIR_WOULD_NOT_BE_MIXED);
 		}
-
-		int season = seasonBeingFormed(now);
 
 		/* BOTH SIDES, AND THE SEASON BEING FORMED IS THE WHOLE OF WHAT THIS REACHES. PDL,
 		   07.09.2026: „prihvatanje izvodi OBA clana iz onoga u cemu su za tu sezonu", and the
@@ -686,6 +693,24 @@ class PairWriteApi {
 		closed(question);
 
 		return ResponseEntity.ok(made);
+	}
+
+	/**
+	 * The two of the invitation and the other half of every pair of the season either of them stands in, each once and
+	 * in the order of the keys, or nobody where the invitation is not there or was not sent to him.
+	 */
+	private List<MembersHeldInTheOrderOfTheirKeys.Touched> whomTheAnswerNames(long me, long question, int season) {
+		return db.sql("with two as (select from_id as id from pair_invite where id = :question and to_id = :me"
+						+ " union select to_id from pair_invite where id = :question and to_id = :me)"
+						+ " select id from two"
+						+ " union select p.woman_id from racing_pair p join two on p.man_id = two.id where p.season = :season"
+						+ " union select p.man_id from racing_pair p join two on p.woman_id = two.id where p.season = :season"
+						+ " order by id")
+				.param("me", me)
+				.param("question", question)
+				.param("season", season)
+				.query((row, one) -> new MembersHeldInTheOrderOfTheirKeys.Touched(row.getLong(1), 1))
+				.list();
 	}
 
 	/** Somebody a pairing-up is about to take a partner from, and the name of who took him. */
@@ -813,6 +838,19 @@ class PairWriteApi {
 	 * the fault PDL's „javljao kroz jedna vrata a cutao kroz druga" describes.
 	 */
 	private ResponseEntity<?> end(long me, long pair, ZonedDateTime now) {
+		/* BOTH HALVES BEFORE THE PAIR, in the order of their keys, and the pair is read after them
+		   (`MembersHeldInTheOrderOfTheirKeys`, finding S3 of the review of PR 953): the deletion of the other half holds
+		   the two and then deletes the pair with him, so a break-up that deleted the pair and only then told him waited
+		   for a member whose deletion waited for the pair. One statement and no second reading, because the two halves of
+		   a pair never change. Where the deletion came first the pair is gone, and so is the answer. */
+		db.sql("select c.id from competitor c where exists(select 1 from racing_pair p where p.id = :pair"
+						+ " and :me in (p.man_id, p.woman_id) and c.id in (p.man_id, p.woman_id))"
+						+ " order by c.id for key share")
+				.param("pair", pair)
+				.param("me", me)
+				.query(Long.class)
+				.list();
+
 		Optional<Held> his = pairHeIsHalfOf(me, pair, now);
 
 		if (his.isEmpty()) {

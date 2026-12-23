@@ -193,9 +193,11 @@ class SponsorApiTest {
 		long both = sponsor("Obe", 0, false, true, true, null, true);
 		long boxOnly = sponsor("Boks", 1, false, false, true, null, true);
 		long none = sponsor("Nijedan", 2, false, false, true, null, true);
+		long stripOnly = sponsor("Traka", 3, false, false, true, null, true);
 		String bothBox = cut(both, "box");
 		String bothStrip = cut(both, "strip");
 		String boxOnlysBox = cut(boxOnly, "box");
+		String stripOnlysStrip = cut(stripOnly, "strip");
 
 		JsonNode answer = read("");
 
@@ -204,9 +206,10 @@ class SponsorApiTest {
 		assertThat(StreamSupport.stream(answer.get("strip").spliterator(), false)
 				.map(one -> one.path("name").asString() + " " + one.path("logo").asString()).toList())
 				.containsExactly("Obe /api/photos/" + bothStrip, "Boks /api/photos/" + originalOf(boxOnly),
-						"Nijedan /api/photos/" + originalOf(none));
+						"Nijedan /api/photos/" + originalOf(none), "Traka /api/photos/" + stripOnlysStrip);
 
-		/* And the box of a sponsor whose only cut is for the box, then of one with none. */
+		/* And the box of a sponsor whose only cut is for the box, then of one with none, then of one whose only
+		   cut is for the strip: the original again, never the cut made for the other place. */
 		db.sql("update sponsor set in_rotation = (id = ?)").param(boxOnly).update();
 
 		assertThat(read("").path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + boxOnlysBox);
@@ -214,6 +217,11 @@ class SponsorApiTest {
 		db.sql("update sponsor set in_rotation = (id = ?)").param(none).update();
 
 		assertThat(read("").path("ofTheDay").path("logo").asString()).isEqualTo("/api/photos/" + originalOf(none));
+
+		db.sql("update sponsor set in_rotation = (id = ?)").param(stripOnly).update();
+
+		assertThat(read("").path("ofTheDay").path("logo").asString())
+				.isEqualTo("/api/photos/" + originalOf(stripOnly));
 	}
 
 	@Test
