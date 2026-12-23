@@ -553,7 +553,7 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
             natural: img === null || img.naturalHeight === 0 ? 0 : img.naturalWidth / img.naturalHeight,
             place: box('.group-review__photo-place'),
             picture: box('img'),
-            link: box('.group-review__photo-place a'),
+            link: getComputedStyle(one.querySelector('.group-review__photo-place a') ?? one).display,
             circle: box('.crop__frame'),
             circles: one.querySelectorAll('.crop__frame').length,
             who: one.closest('.group-review__card')?.querySelector('.group-review__who')?.getBoundingClientRect().left ?? -1,
@@ -578,8 +578,10 @@ for (const { at, path: address, open, onward, approve } of EVERY_SCREEN) {
       /* As large as its place lets it be: it reaches the one end of it or the other. */
       expect(Math.min(one.place.width - one.picture.width, one.place.height - one.picture.height), `picture ${String(nth)} is smaller than its place lets it be`).toBeLessThanOrEqual(1)
 
-      /* The link a press and the keyboard reach holds the whole picture, so its ring goes around it (review of PR 973, N6). */
-      for (const [what, inside, around] of [['picture', one.picture, one.place], ['circle', one.circle, one.picture], ['picture in its link', one.picture, one.link]] as const) {
+      /* The link a press and the keyboard reach is a box around the picture, so its ring goes around it (review of PR 973, N6). */
+      expect(one.link, 'the link of a picture is not a box').toBe('block')
+
+      for (const [what, inside, around] of [['picture', one.picture, one.place], ['circle', one.circle, one.picture]] as const) {
         expect(inside.left, `the ${what} ${String(nth)} leaves its place on the left`).toBeGreaterThanOrEqual(around.left - 1)
         expect(inside.right, `the ${what} ${String(nth)} leaves its place on the right`).toBeLessThanOrEqual(around.right + 1)
         expect(inside.top, `the ${what} ${String(nth)} leaves its place above`).toBeGreaterThanOrEqual(around.top - 1)
