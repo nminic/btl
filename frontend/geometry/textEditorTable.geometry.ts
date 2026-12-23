@@ -164,6 +164,7 @@ for (const at of SCREENS) {
       return {
         sideways: root.scrollWidth - root.clientWidth,
         inner: innerWidth,
+        arrows: buttons.filter((one) => one.closest('.md-editor__drawing') !== null).map((one) => one.getBoundingClientRect().top),
         scrolls: boxes.map((box) => box.scrollWidth - box.clientWidth),
         buttons: buttons.map((one) => {
           const { left, right, width, height } = one.getBoundingClientRect()
@@ -179,6 +180,7 @@ for (const at of SCREENS) {
     expect(seen.scrolls[1] ?? 0, 'the wide table does not scroll in its box').toBeGreaterThan(at.width >= 1280 ? -1 : 0)
     /* One for each table and two for the drawing. */
     expect(seen.buttons).toHaveLength(4)
+    expect(new Set(seen.arrows).size, 'the two arrows of a drawing are apart').toBe(1)
 
     for (const one of seen.buttons) {
       expect(one.left).toBeGreaterThanOrEqual(-SLACK)
@@ -209,8 +211,10 @@ for (const at of SCREENS) {
       await page.setViewportSize({ width: 360, height: 330 })
     }
 
+    /* Room for a word at the size of the text: beside its crosses a field of a telephone at 200% holds two letters. */
+    const room = at.text === 200 ? 180 : 112
     const seen = () =>
-      page.evaluate(() => {
+      page.evaluate((word) => {
         const box = (element: Element | null | undefined) => element?.getBoundingClientRect() ?? new DOMRect()
         const prompt = document.querySelector('.prompt')
         const all = [...document.querySelectorAll('.prompt__sheet :is(textarea, button)')]
@@ -222,11 +226,11 @@ for (const at of SCREENS) {
           sticks: getComputedStyle(document.querySelector('.prompt__answers') ?? document.body).position === 'sticky',
           outside: all.filter((one) => box(one).left < 0 || box(one).right > innerWidth).length,
           cut: all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => `${one.id || (one.textContent ?? '')} ${String(one.scrollWidth)}/${String(one.clientWidth)}`),
-          narrow: all.filter((one) => box(one).width < (one.matches('textarea') ? 112 : 32) || box(one).height < 32).length,
+          narrow: all.filter((one) => box(one).width < (one.matches('textarea') ? word : 32) || box(one).height < 32).length,
           fields: document.querySelectorAll('.prompt__sheet textarea').length,
           inner: innerHeight,
         }
-      })
+      }, room)
 
     await page.keyboard.type('Z')
 

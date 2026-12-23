@@ -69,13 +69,11 @@ function nodesOf(pieces: Inline[], marks: readonly Mark[]): Node[] {
  *   mailboxes and not the ends of an italic piece, and the editor that read them as one showed an
  *   italic the page does not draw and no link where the page draws two (PR 546). The sites are not
  *   asked for, which is what the description of an event does.
- * - **The host of the address under the words of a link is asked** (`true`), because the terms and
- *   the prizes of a competition and the description of an event ask it (PDL P15, 03.10.2026, and the
- *   answer of 17.10.2026), as the box for a link does (`linkableAddress`).
+ * - **The host of the address under the words of a link is asked** (`true`), because every text that
+ *   is drawn asks it (PDL P15, 03.10.2026, and the answer of 17.10.2026; a written page since
+ *   23.12.2026), as the box for a link does (`linkableAddress`).
  *   `[x](https://www.runtrace.net@zlo.example)` is the words it was typed as, and not a link whose
- *   words say one host and whose address opens another. A written page asks nothing of its links,
- *   so a link of one that this refuses is words in the editor: the stricter of the two, as the box
- *   for a link already is.
+ *   words say one host and whose address opens another.
  */
 function line(text: string): Node[] {
   return nodesOf(inlineOf(text, 'mail', true), [])

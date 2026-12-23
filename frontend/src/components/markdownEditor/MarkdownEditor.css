@@ -254,8 +254,9 @@
   border-radius: var(--radius-4);
 }
 
+/* Narrow enough that on a telephone the two arrows stay beside each other. */
 .md-editor__drawing-words {
-  flex: 1 1 12rem;
+  flex: 1 1 10rem;
 }
 
 /* A mailbox the page will draw as a link (`mails.ts`), drawn here the way a link of the text is
