@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * MICROSOFT'S AZURE TRANSLATOR, AS THE PORTAL SPEAKS TO IT.
@@ -37,6 +39,8 @@ import java.util.concurrent.CompletableFuture;
  * goes in a header and never in the address. Without either of them it is off, half a pair is off too and says
  * so once at start, and what it logs of an answer it did not write is scrubbed of the key first. A request has
  * a term, is sent without waiting, and its future never fails, so nothing that waits on it can be thrown at.
+ * The term is over all of it, the last byte of the answer included, and an answer may be only so many times longer
+ * than what was sent ({@link #longestAnswerTo}), so a service that is not well holds neither a request nor memory.
  *
  * <p><b>WHAT IS SENT IS THE TEXT AND NOTHING ELSE.</b> The body is the array the service documents, one
  * {@code {"Text": ...}} per text, and the answer comes back in the same order, so nothing in the request
@@ -69,6 +73,15 @@ class Translator {
 
 	/** The most one request may carry, across all the languages it asks for (Microsoft Learn, „Service limits"). */
 	static final int AT_MOST_IN_ONE_REQUEST = 50_000;
+
+	/** An answer to nothing, and the page a gateway may send instead of one. */
+	private static final long AN_ANSWER_AT_LEAST = 100_000;
+
+	/** What stands around one translation: its language, what the original was heard as, and the names of the fields. */
+	private static final long AROUND_A_TEXT = 1_000;
+
+	/** Three characters of translation to one of the original, each written as {@code \\uXXXX}, which is six bytes, and over. */
+	private static final long BYTES_A_CHARACTER = 20;
 
 	private final String key;
 	private final String region;
@@ -150,8 +163,10 @@ class Translator {
 	/**
 	 * @param texts        one per text that was sent, in their order; empty where there is no answer to use
 	 * @param quotaIsSpent whether that is because the free characters of the month are, which asking again does not mend
+	 * @param mayBeCounted whether the service may have counted the characters against the month: it translated, or nobody
+	 *                     can say. Not where nothing was sent, nobody answered at the address, or the service refused
 	 */
-	record InEnglish(List<String> texts, boolean quotaIsSpent) {
+	record InEnglish(List<String> texts, boolean quotaIsSpent, boolean mayBeCounted) {
 	}
 
 	/**
@@ -170,7 +185,7 @@ class Translator {
 
 			sayIfUnread(answered, !read.isEmpty(), texts.size());
 
-			return new InEnglish(read, answered.code().equals(THE_FREE_QUOTA_IS_SPENT));
+			return new InEnglish(read, answered.code().equals(THE_FREE_QUOTA_IS_SPENT), answered.mayBeCounted());
 		});
 	}
 
@@ -184,13 +199,30 @@ class Translator {
 	 * @param body what it answered, where it did translate
 	 * @param code what it says is wrong, by its number, where it did not
 	 */
-	private record Answered(Optional<String> body, String code) {
+	private record Answered(Optional<String> body, String code, boolean mayBeCounted) {
 	}
 
-	private static final Answered NOTHING = new Answered(Optional.empty(), "");
+	private static final Answered NOTHING = new Answered(Optional.empty(), "", false);
 
-	/** Sends the texts, once, and never fails. Nothing of what the service says in words is logged: a refusal may quote
-	 *  what it was sent, and a draft is nobody's to read. */
+	/** In bytes, for these texts in one language after another. */
+	private static long longestAnswerTo(URI address, List<String> texts) {
+		long languages = address.getQuery().split("&to=", -1).length - 1L;
+		long characters = texts.stream().mapToLong(String::length).sum();
+
+		return AN_ANSWER_AT_LEAST + texts.size() * AROUND_A_TEXT + characters * languages * BYTES_A_CHARACTER;
+	}
+
+	/**
+	 * Sends the texts, once, and never fails. Nothing of what the service says in words is logged: a refusal may quote
+	 * what it was sent, and a draft is nobody's to read.
+	 *
+	 * <p>The term is kept here and not by {@code HttpRequest.timeout}, which is over once the headers have come, so a
+	 * body that never ends was waited on for ever (security review of PR 982, S2). When it runs out, or the answer is too
+	 * long, the exchange itself is broken off.
+	 *
+	 * <p>Microsoft names what it charges in a header of the answer that translates ({@code X-metered-usage}, „Translate"),
+	 * and calls the other answers a request it rejected or could not fulfil, so a refusal is taken as not counted.
+	 */
 	private CompletableFuture<Answered> sent(URI address, List<String> texts) {
 		if (!isOn() || texts.isEmpty()) {
 			return CompletableFuture.completedFuture(NOTHING);
@@ -198,28 +230,31 @@ class Translator {
 
 		List<Map<String, String>> body = texts.stream().map(text -> Map.of("Text", text)).toList();
 		HttpRequest request = HttpRequest.newBuilder(address)
-				.timeout(term)
 				.header("Content-Type", "application/json; charset=UTF-8")
 				.header("Ocp-Apim-Subscription-Key", key)
 				.header("Ocp-Apim-Subscription-Region", region)
 				.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
 				.build();
 
-		return client.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+		long longest = longestAnswerTo(address, texts);
+		CompletableFuture<HttpResponse<String>> exchange = client.sendAsync(request, about -> new AnAnswerOfAtMost(longest));
+
+		return exchange.copy().orTimeout(term.toMillis(), TimeUnit.MILLISECONDS)
 				.handle((answer, failed) -> {
 					if (failed != null) {
+						exchange.cancel(true);
 						LOG.warn("The translator was not reached for {} texts: {}", texts.size(),
 								failed.toString().replace(key, "[key]"));
-						return NOTHING;
+						return new Answered(Optional.empty(), "", !(failed.getCause() instanceof ConnectException));
 					}
 
 					if (answer.statusCode() / 100 != 2) {
 						String code = codeIn(answer.body());
 						LOG.warn("The translator refused {} texts: {} {}", texts.size(), answer.statusCode(), code);
-						return new Answered(Optional.empty(), code);
+						return new Answered(Optional.empty(), code, false);
 					}
 
-					return new Answered(Optional.of(answer.body()), "");
+					return new Answered(Optional.of(answer.body()), "", true);
 				});
 	}
 

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.UnaryOperator;
@@ -57,6 +58,14 @@ final class ATranslatorOfItsOwn implements AutoCloseable {
 	volatile Runnable whileAsked = () -> { };
 	/** The whole answer instead of the one this server would make, when a case needs a broken one. */
 	volatile String answeredInstead;
+	/** What stands in front of the answer, which is JSON all the same where it is blanks. */
+	volatile String inFront = "";
+	/** Whether the service begins its answer and then sends one blank after another without end. */
+	volatile boolean endless;
+	/** Whether the service breaks off before the end of the answer it announced. */
+	volatile boolean cut;
+	/** Counted down once whoever asked has let go of an answer that has no end. */
+	volatile CountDownLatch letGo = new CountDownLatch(1);
 	/** The texts whose element of the answer carries the English and no Serbian, the others being answered whole. */
 	final java.util.Set<String> answeredWithHalf = ConcurrentHashMap.newKeySet();
 
@@ -96,9 +105,16 @@ final class ATranslatorOfItsOwn implements AutoCloseable {
 			String answer = status == 200 ? (answeredInstead != null ? answeredInstead
 					: exchange.getRequestURI().getRawQuery().contains("&from=")
 							? translatedFrom(texts, exchange.getRequestURI().getRawQuery()) : translated(texts)) : refusal;
-			byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
+			byte[] bytes = (inFront + answer).getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
-			exchange.sendResponseHeaders(status, bytes.length);
+
+			if (endless) {
+				exchange.sendResponseHeaders(status, 0);
+				blanksUntilLetGo(exchange.getResponseBody());
+				return;
+			}
+
+			exchange.sendResponseHeaders(status, cut ? bytes.length + 1 : bytes.length);
 
 			try (OutputStream out = exchange.getResponseBody()) {
 				out.write(bytes);
@@ -107,6 +123,18 @@ final class ATranslatorOfItsOwn implements AutoCloseable {
 			}
 		});
 		server.start();
+	}
+
+	private void blanksUntilLetGo(OutputStream out) {
+		try {
+			while (true) {
+				out.write(' ');
+				out.flush();
+				Thread.sleep(20);
+			}
+		} catch (IOException | InterruptedException over) {
+			letGo.countDown();
+		}
 	}
 
 	/** What is answered where the language of the text was said: that language is not named, and only those asked for are. */

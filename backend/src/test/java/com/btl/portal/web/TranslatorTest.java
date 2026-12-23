@@ -14,9 +14,11 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,13 +179,17 @@ class TranslatorTest {
 		return translator.intoEnglish(List.of(texts)).get(10, TimeUnit.SECONDS);
 	}
 
-	private static final Translator.InEnglish NOTHING = new Translator.InEnglish(List.of(), false);
+	/** Nothing, and the month is as it was. */
+	private static final Translator.InEnglish NOTHING = new Translator.InEnglish(List.of(), false, false);
+
+	/** Nothing, and the service may have counted the text all the same. */
+	private static final Translator.InEnglish NOTHING_FOR_WHAT_WAS_SENT = new Translator.InEnglish(List.of(), false, true);
 
 	/** One language, so the text is counted once against the month, and the language it is written in is said. */
 	@Test
 	void aSerbianTextIsAskedForInEnglishAlone() throws Exception {
 		assertThat(inEnglish(translator(), "Kroz grad", "Cena"))
-				.isEqualTo(new Translator.InEnglish(List.of("EN: Kroz grad", "EN: Cena"), false));
+				.isEqualTo(new Translator.InEnglish(List.of("EN: Kroz grad", "EN: Cena"), false, true));
 
 		ATranslatorOfItsOwn.Asked one = service.asked.get(0);
 		assertThat(one.path() + "?" + one.query()).isEqualTo("/translate?api-version=3.0&from=sr-Latn&to=en");
@@ -195,7 +201,7 @@ class TranslatorTest {
 	void theSpentQuotaOfTheMonthIsToldFromEveryOtherRefusal() throws Exception {
 		service.status = 403;
 		service.refusal = "{\"error\":{\"code\":403001,\"message\":\"exceeded its free quota\"}}";
-		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(new Translator.InEnglish(List.of(), true));
+		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(new Translator.InEnglish(List.of(), true, false));
 
 		service.refusal = "{\"error\":{\"code\":403000,\"message\":\"not allowed\"}}";
 		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(NOTHING);
@@ -212,7 +218,69 @@ class TranslatorTest {
 		assertThat(service.asked).isEmpty();
 
 		service.waitMillis = 1500;
-		assertThat(inEnglish(translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION, 300), "Kroz grad")).isEqualTo(NOTHING);
+		assertThat(inEnglish(translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION, 300), "Kroz grad"))
+				.isEqualTo(NOTHING_FOR_WHAT_WAS_SENT);
+	}
+
+	@Test
+	void whereNobodyAnswersAtTheAddressNothingWasCounted() throws Exception {
+		assertThat(inEnglish(nowhere(), "Kroz grad")).isEqualTo(NOTHING);
+	}
+
+	/* ---------------------------------------------------------------------------------------------------------- */
+	/* A service that is not well (security review of PR 982, S2)                                                  */
+	/* ---------------------------------------------------------------------------------------------------------- */
+
+	/**
+	 * THE TERM IS OVER THE BODY TOO, for both roads: a service that says at once that it answers, and then never comes to
+	 * the end of it, is let go when the term is out, and the exchange with it, so nothing of it stays open.
+	 */
+	@Test
+	void aServiceThatBeginsToAnswerAndNeverEndsIsLetGoWhenTheTermIsOut() throws Exception {
+		service.endless = true;
+		Translator translator = translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION, 500);
+		long from = System.nanoTime();
+
+		assertThat(inEnglish(translator, "Kroz grad")).isEqualTo(NOTHING_FOR_WHAT_WAS_SENT);
+		assertThat(Duration.ofNanos(System.nanoTime() - from)).isBetween(Duration.ofMillis(500), Duration.ofSeconds(4));
+		assertThat(service.letGo.await(5, TimeUnit.SECONDS)).isTrue();
+
+		service.letGo = new CountDownLatch(1);
+		assertThat(answered(translator, List.of("Kroz grad"))).isEmpty();
+		assertThat(service.letGo.await(5, TimeUnit.SECONDS)).isTrue();
+	}
+
+	/**
+	 * AN ANSWER MANY TIMES LONGER THAN WHAT WAS SENT IS NOT READ TO ITS END. The blanks in front of it are JSON, so but
+	 * for its length it is the answer; how long it may be grows with what was sent, and with the languages asked for.
+	 */
+	@Test
+	void anAnswerManyTimesLongerThanWhatWasSentIsNothing() throws Exception {
+		String thousand = "Kroz grad ".repeat(100);
+
+		service.inFront = " ".repeat(119_000);
+		assertThat(inEnglish(translator(), thousand).texts()).containsExactly("EN: " + thousand);
+
+		service.inFront = " ".repeat(120_500);
+		List<ILoggingEvent> heard = heardWhileGetting(() -> {
+			assertThat(inEnglish(translator(), thousand)).isEqualTo(NOTHING_FOR_WHAT_WAS_SENT);
+			return null;
+		});
+		assertThat(heard).extracting(ILoggingEvent::getFormattedMessage).singleElement().asString()
+				.endsWith("the answer is longer than 121000 bytes");
+		assertThat(inEnglish(translator(), thousand, "Cena").texts()).hasSize(2);
+		assertThat(answered(translator(), List.of(thousand))).isPresent();
+
+		service.inFront = " ".repeat(141_000);
+		assertThat(answered(translator(), List.of(thousand))).isEmpty();
+	}
+
+	@Test
+	void anAnswerThatIsCutIsNothing() throws Exception {
+		service.cut = true;
+
+		assertThat(inEnglish(translator(), "Kroz grad")).isEqualTo(NOTHING_FOR_WHAT_WAS_SENT);
+		assertThat(answered(translator(), List.of("Kroz grad"))).isEmpty();
 	}
 
 	/** One text of two that did not come back is both of them: a page is put before a person whole. */
@@ -227,7 +295,7 @@ class TranslatorTest {
 		service.answeredInstead = answer;
 
 		List<ILoggingEvent> heard = heardWhileGetting(() -> {
-			assertThat(inEnglish(translator(), "Kroz grad", "Cena")).isEqualTo(NOTHING);
+			assertThat(inEnglish(translator(), "Kroz grad", "Cena")).isEqualTo(NOTHING_FOR_WHAT_WAS_SENT);
 			return null;
 		});
 
@@ -247,16 +315,17 @@ class TranslatorTest {
 	/** A service nobody answers at is nothing. */
 	@Test
 	void aServiceNotReachedIsNothing() throws Exception {
+		assertThat(answered(nowhere(), List.of("Kroz grad"))).isEmpty();
+	}
+
+	private static Translator nowhere() throws IOException {
 		int nobody;
 
 		try (ServerSocket free = new ServerSocket(0)) {
 			nobody = free.getLocalPort();
 		}
 
-		Translator nowhere = new Translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION,
-				"http://127.0.0.1:" + nobody, 2000, JSON);
-
-		assertThat(nowhere.translate(List.of("Kroz grad")).get(10, TimeUnit.SECONDS)).isEmpty();
+		return new Translator(ATranslatorOfItsOwn.KEY, ATranslatorOfItsOwn.REGION, "http://127.0.0.1:" + nobody, 9000, JSON);
 	}
 
 	/**
