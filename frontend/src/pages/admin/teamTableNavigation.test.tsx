@@ -1,7 +1,7 @@
 import { act, configure, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
-import { forgetTheTeamTableChoice, rememberTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
+import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
 import { must } from '../../test/at'
 import teamsServed from '../../test/mock/teams.json'
 import verificationServed from '../../test/mock/verification.json'
@@ -11,18 +11,15 @@ import { SLOW } from '../../test/slow'
 import { useTeamTableCount } from './useTeamTableCount'
 
 /**
- * THE SCREEN „TIMOVI”, PHASE 2: NAVIGATION AND ADDRESSES (the plan of 20.12.2026: „Broj uz „Timovi” bez nule; stara adresa
- * reda „Novi timovi” vodi na novi ekran, na „Zahteva akciju”, da obeleživač i veza iz poruke ne završe u praznom”, and the
- * owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”).
+ * THE SCREEN „TIMOVI”, PHASE 2: THE NUMBER IN THE NAVIGATION (the plan of 20.12.2026: „Broj uz „Timovi” bez nule”, and the
+ * owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). The old addresses the plan led here are gone
+ * (`administrationAddresses.test.tsx`).
  *
  * The axes, each with both its states in the set-up: the number nought and one or more; a team with two things waiting
- * (rows are not items); the old address bare and with a query; the choice remembered from the last visit and the view the
- * address names.
+ * (rows are not items).
  */
 
 const NEW_SCREEN = '/sr/administracija/timovi'
-const PROVISIONAL = '/sr/administracija/timovi-pregled'
-const OLD_ADDRESS = '/sr/administracija/verifikacija/timovi'
 
 const json = (body: unknown): Response =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -269,111 +266,3 @@ describe('the header with every sort of work waiting at once', () => {
     server.stop()
   }, SLOW)
 })
-
-describe('the old address of the row „Novi timovi”', () => {
-  it.each([
-    ['bare', OLD_ADDRESS],
-    ['with a query the old queue never read', `${OLD_ADDRESS}?vrsta=logoi`],
-  ])('sends the superadmin on to „Zahteva akciju” of the new screen, %s', async (_how, address) => {
-    const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER])
-    const { router } = renderAt(address, 'superadmin', '000001')
-
-    await screen.findByRole('heading', { name: 'Timovi' })
-
-    expect(router.state.location.pathname).toBe(NEW_SCREEN)
-    expect(router.state.location.search).toBe('?prikaz=akcija')
-    expect(await screen.findByRole('button', { name: 'Zahteva akciju 3' })).toHaveAttribute('aria-pressed', 'true')
-
-    server.stop()
-  }, SLOW)
-
-  it('names „Zahteva akciju” even where nothing waits and the screen would open on „Svi timovi”, and over the choice remembered', async () => {
-    rememberTeamTableChoice({ operational: 'all', kinds: null })
-    const server = serving([])
-    const { router } = renderAt(OLD_ADDRESS, 'superadmin', '000001')
-
-    await screen.findByRole('heading', { name: 'Timovi' })
-
-    expect(router.state.location.search).toBe('?prikaz=akcija')
-    expect(await screen.findByRole('button', { name: 'Zahteva akciju 0' })).toHaveAttribute('aria-pressed', 'true')
-
-    server.stop()
-  }, SLOW)
-
-  it('is not left in the history, so Back does not return to an address that sends on at once', async () => {
-    const server = serving([PROPOSAL])
-    const { router } = renderAt('/sr/administracija/lige', 'superadmin', '000001')
-
-    await screen.findByRole('heading', { name: 'Lige' })
-    await act(async () => {
-      await router.navigate(OLD_ADDRESS)
-    })
-    await screen.findByRole('heading', { name: 'Timovi' })
-    await act(async () => {
-      await router.navigate(-1)
-    })
-
-    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
-
-    server.stop()
-  }, SLOW)
-
-  it('answers somebody who may not open administration what it answers an address the portal does not have, and never sends him on', async () => {
-    const server = serving([PROPOSAL])
-    const { router } = renderAt(OLD_ADDRESS, 'competitor', '000002')
-
-    await screen.findByRole('heading', { level: 1, name: 'Balkanska trkačka liga' })
-
-    expect(router.state.location.pathname).not.toBe(NEW_SCREEN)
-    expect(router.state.location.search).toBe('')
-
-    server.stop()
-  }, SLOW)
-})
-
-describe('the address the screen stood at in phases 1 and 2', () => {
-  it.each([
-    ['bare', PROVISIONAL, ''],
-    ['with the view and the kinds the reader had chosen', `${PROVISIONAL}?prikaz=akcija&vrsta=logoi`, '?prikaz=akcija&vrsta=logoi'],
-  ])('sends on to the screen at its own address, %s, keeping what was chosen', async (_how, address, search) => {
-    const server = serving([PROPOSAL, EDIT, LOGO_OF_ANOTHER])
-    const { router } = renderAt(address, 'superadmin', '000001')
-
-    await screen.findByRole('heading', { name: 'Timovi' })
-
-    expect(router.state.location.pathname).toBe(NEW_SCREEN)
-    expect(router.state.location.search).toBe(search)
-
-    server.stop()
-  }, SLOW)
-
-  it('is not left in the history, so Back does not return to an address that sends on at once', async () => {
-    const server = serving([PROPOSAL])
-    const { router } = renderAt('/sr/administracija/lige', 'superadmin', '000001')
-
-    await screen.findByRole('heading', { name: 'Lige' })
-    await act(async () => {
-      await router.navigate(PROVISIONAL)
-    })
-    await screen.findByRole('heading', { name: 'Timovi' })
-    await act(async () => {
-      await router.navigate(-1)
-    })
-
-    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
-
-    server.stop()
-  }, SLOW)
-
-  it('is shut to whoever may not open the screen, as the screen itself is, and sends him nowhere', async () => {
-    const server = serving([PROPOSAL])
-    const { router } = renderAt(PROVISIONAL, 'competitor', '000002')
-
-    await screen.findByRole('heading', { level: 1, name: 'Balkanska trkačka liga' })
-
-    expect(router.state.location.pathname).not.toBe(NEW_SCREEN)
-
-    server.stop()
-  }, SLOW)
-})
-

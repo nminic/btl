@@ -270,8 +270,8 @@ describe('navigation', () => {
     await user.click(entry)
 
     // And it opens administration, whose navigation carries the one sector left since phase 5d of „Takmičari”.
-    expect(await screen.findByRole('button', { name: /^Podaci/ })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /^Verifikacija/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('navigation', { name: 'Odeljak Podaci' })).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: 'Odeljak Verifikacija' })).not.toBeInTheDocument()
   })
 
   it('no longer switches the theme from the header, and sends the cog to settings', async () => {

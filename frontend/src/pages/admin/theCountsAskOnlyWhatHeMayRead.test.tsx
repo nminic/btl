@@ -93,11 +93,10 @@ describe('a moderator who holds a record and no queue', () => {
 })
 
 describe('a moderator who holds a queue and a record, and whose queue file has not come back yet', () => {
-  it('is taken to the queue that has something waiting once the file arrives, and not to the record before it does', async () => {
+  it('is taken to his record once the file has arrived, and never towards the screen of the queue, which is not his', async () => {
     const disc = globalThis.fetch
 
-    /* THE QUEUE FILE IS HELD FOR 400 ms, the answer being the disc's own: with the answer instant, the way into
-       administration lands on the queue whether it waits for the file or not. */
+    /* The queue file is held for 400 ms, the answer being the disc's own, so the way in is asked while it is on its way too. */
     server = serverThat((path) =>
       path === '/api/me'
         ? json({
@@ -118,10 +117,12 @@ describe('a moderator who holds a queue and a record, and whose queue file has n
 
     router.subscribe((state) => stoodAt.push(state.location.pathname))
 
-    /* The address of the comments leads on to the screen „Događaji”, which turns him away, so where he was sent is read
-       off the way and not off the end of it. */
-    await waitFor(() => expect(stoodAt).toContain('/sr/administracija/dogadjaji'))
-    expect(stoodAt).not.toContain('/sr/administracija/cenovnik')
+    /* A comment waits on the screen „Događaji”, which is the superadmin's alone until the rights are carried over by page. Until the
+       old addresses went (owner, 23.12.2026) he was sent towards it and turned away at its door, to the front page, with a
+       record of his own standing in the strip. */
+    await waitFor(() => expect(stoodAt).toContain('/sr/administracija/cenovnik'))
+    expect(stoodAt).not.toContain('/sr/administracija/dogadjaji')
+    expect(stoodAt).not.toContain('/sr')
   }, SLOW)
 })
 

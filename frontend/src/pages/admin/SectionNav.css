@@ -1,19 +1,11 @@
-/* The column that stands beside administrative work. Below 51.25em the section
-   is a button that opens its list under itself (owner, 28.11.2026, PDL P21, O5); from 51.25em up the column is a strip of
-   icons that stays put beside the work and does not widen (O10).
+/* The navigation of administration. From 51.25em up it is a strip of icons that stays put
+   beside the work and does not widen (owner, 28.11.2026, PDL P21, O10). Below it, a row of
+   the same icons right under the main navigation and of the same shape (owner, 23.12.2026:
+   „Na mobilnom treba da vude 8 ikonica ispod glavne navigacije na isti fazon”).
 
    In em, which is 820 pixels for a reader who has not touched the text size and
    proportionally more for one who has: what decides this is whether the work fits
    beside the strip, and both grow with the text (tokens.css). */
-
-/* What stands above the list and the list itself, one under the other, with the
-   work beside them. One column carries both, so the space between them is written
-   here rather than falling out of a grid that has one child. */
-.adminsection__sectors {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-}
 
 .adminsection {
   display: grid;
@@ -21,98 +13,54 @@
   align-items: start;
 }
 
-/* The button of the section, which takes the row. */
-.adminsection__toggles {
+.adminsection__sectors {
+  min-width: 0;
+}
+
+/* THE ROW OF A TELEPHONE, from one edge of the window to the other and flush under the header:
+   the margins take back the room `.shell__main` keeps at its sides and over its first line
+   (`app/Shell.css`), so the two rows stand one under the other.
+
+   ON THE GROUND OF THE PAGE AND NOT OF THE HEADER, with a line of its own under it, so that
+   the row above is read as the portal's and this one as the part of it the reader is in.
+   MY derivation: the owner asked for the same shape and did not say how the two are told apart.
+
+   The warning stands under the icons and not over them (`SectionNav.tsx`, `Alarm`), which is
+   the one thing the order of the document does not say here. */
+.adminsection__sector {
+  display: flex;
+  flex-direction: column-reverse;
+  margin-block-start: calc(-1 * var(--space-20));
+  margin-inline: calc(-1 * var(--space-16));
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+/* One cell per screen and every cell as wide as the next, however many this person may open: the
+   columns, the gap, the gutters and the ceiling are those of the row of the header
+   (`.shell__cells`), so eight icons stand under the eight above them. */
+.adminsection__list {
+  list-style: none;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 var(--space-16);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-8);
+  column-gap: var(--space-4);
 }
 
-/* A section with its panel folded has nothing to draw, and the gap of the column
-   would stand under the button for nothing. */
-.adminsection__sector:not(:has(.adminsection__panel--open, .adminsection__alarm)) {
-  display: none;
-}
-
-.adminsection__toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  min-width: 0;
-  min-height: 2.5rem;
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.9rem;
-  text-align: left;
-  padding: var(--space-8) var(--space-12);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-8);
-  cursor: pointer;
-  transition: border-color var(--fast);
-}
-
-.adminsection__toggle:hover {
-  border-color: var(--accent);
-}
-
-/* The name of a screen may be longer than half a telephone. It is said whole in
-   the button's name (`aria-label`, which carries the same words). */
-.adminsection__togglewords {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.adminsection__chevron {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  transition: transform var(--fast);
-}
-
-.adminsection__toggle[aria-expanded='true'] .adminsection__chevron {
-  transform: rotate(180deg);
-}
-
-.adminsection__panel {
-  display: none;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  background: var(--surface);
-}
-
-.adminsection__panel--open {
-  display: block;
-}
-
-.adminsection__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
+/* As tall as a cell of the header, 2.75rem, so the target is at least 37.5 by 44 at 360px. */
 .adminsection__link {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-10);
-  padding: var(--space-8) var(--space-10);
+  justify-content: center;
+  block-size: 2.75rem;
   border-radius: var(--radius-8);
-  border-left: 2px solid transparent;
   color: var(--text-muted);
   text-decoration: none;
-  font-size: 0.88rem;
-  line-height: 1.35;
 }
 
 .adminsection__link:hover {
@@ -120,45 +68,66 @@
   color: var(--text);
 }
 
-/* The screen in view is marked three ways at once: the mark react-router puts
-   in the markup (`aria-current`), a ground the eye catches, and a bar down the
-   side. Colour alone would not carry it. */
+/* The screen in view as the header marks its own (`.shell__link.active`): the mark react-router
+   puts in the markup (`aria-current`), the colour of the text and a bar under it. Colour alone
+   would not carry it. */
 .adminsection__link.active {
-  background: var(--surface-hover);
-  border-left-color: var(--accent);
   color: var(--text);
-  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-/* On a telephone the list says its words, and the drawings belong to the strip. */
+/* Never wider than its cell, so with the text at 200% it grows until the cell is full and not
+   past it, as the symbols of the header do. */
 .adminsection__symbol {
-  display: none;
-}
-
-.adminsection__name {
-  min-width: 0;
-}
-
-.adminsection__count {
   flex: none;
-  min-width: 1.8rem;
-  padding: 0.05rem var(--space-6);
+  inline-size: min(1.375rem, 100%);
+  block-size: auto;
+  aspect-ratio: 1;
+}
+
+/* Out of sight and not out of the tree, with the declarations `.visually-hidden`
+   carries (index.css): the name is still the link's name, and in the strip the box beside the
+   icon says it on the pointer and on the keyboard. */
+.adminsection__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* At the corner of its cell, where the header has the number of its own (`.shell__waiting`).
+
+   ITS LETTERS STOP GROWING WITH THE WINDOW: 3.2vw is 11.5px at 360, over the
+   0.68rem it has at the usual size, and at 200% text it keeps „99+” off the cell beside it
+   (measured, `geometry/adminStrip.geometry.ts`). The name of the link says the number in full. */
+.adminsection__count {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-2);
+  min-width: 1.6em;
+  padding: 0 0.4em;
   border-radius: var(--radius-round);
   background: var(--accent);
   color: var(--accent-contrast);
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: min(0.68rem, 3.2vw);
+  line-height: 1.55;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-/* Above the numbers, because a number that is quietly short is worse than an
+/* Beside the numbers, because a number that is quietly short is worse than an
    error: five noughts read as work already done. */
 .adminsection__alarm {
   display: flex;
   align-items: flex-start;
   gap: var(--space-8);
-  margin: 0 0 var(--space-10);
+  margin: var(--space-4) var(--space-16);
   padding: var(--space-8) var(--space-10);
   border-radius: var(--radius-8);
   border: 1px solid var(--border);
@@ -183,16 +152,9 @@
 @media (min-width: 51.25em) {
   .adminsection {
     grid-template-columns: 3.5rem minmax(0, 1fr);
-    gap: var(--space-16);
   }
 
-  .adminsection__toggles {
-    display: none;
-  }
-
-  /* The column of both sectors together, not each of them: stuck separately they
-     share one containing block, so the second paints over the first as soon as
-     both are held. A column taller than a short window, or than one at 200% text,
+  /* A column taller than a short window, or than one at 200% text,
      scrolls inside itself; the boxes with the names are drawn into the body of the
      page (`useTip`), so this does not cut them off. */
   .adminsection__sectors {
@@ -200,78 +162,63 @@
     top: var(--space-16);
     max-height: calc(100svh - 2rem);
     overflow-y: auto;
-    gap: var(--space-6);
     padding-top: var(--space-6);
   }
 
-  .adminsection__sector,
-  .adminsection__sector:not(:has(.adminsection__panel--open, .adminsection__alarm)) {
+  .adminsection__sector {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .adminsection__list {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--space-6);
-  }
-
-  /* Records, then a line, then verification (owner, 29.08.2026). */
-  .adminsection__sector + .adminsection__sector::before {
-    content: '';
-    width: 2rem;
-    border-top: 1px solid var(--border);
-    margin-bottom: var(--space-6);
-  }
-
-  .adminsection__panel {
-    display: block;
+    width: auto;
     padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .adminsection__list {
-    align-items: center;
-    gap: var(--space-6);
   }
 
   .adminsection__link {
-    justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
-    padding: 0;
-    border-left: 0;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
   }
 
-  /* The bar down the side of the screen in view, drawn inside the field rather
-     than as a border, which would push the drawing off its middle. */
+  /* The screen in view is marked three ways at once: `aria-current`, a ground the eye catches,
+     and a bar down the side, drawn inside the field rather than as a border, which would push
+     the drawing off its middle. */
   .adminsection__link.active {
+    background: var(--surface-hover);
     box-shadow: inset 2px 0 0 var(--accent);
   }
 
   .adminsection__symbol {
-    display: block;
-    flex: none;
-    width: 1.5rem;
-    height: 1.5rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
   }
 
-  /* Out of sight and not out of the tree, with the declarations `.visually-hidden`
-     carries (index.css): the name is still the link's name, and the box beside the
-     icon says it on the pointer and on the keyboard. */
-  .adminsection__name,
+  /* In the strip the sentence of the warning has no room, so it goes the way of the names. */
   .adminsection__alarmwords {
     position: absolute;
     width: 1px;
     height: 1px;
+    margin: -1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    border: 0;
   }
 
   /* The tally in the upper right corner of its field, inside the 0.375rem between
      two fields and the 0.5rem beside the field, so it covers no other icon. */
   .adminsection__count {
-    position: absolute;
     top: calc(-1 * var(--space-4));
-    right: calc(-1 * var(--space-6));
+    inset-inline-end: calc(-1 * var(--space-6));
     min-width: 1.1rem;
     height: 1rem;
     padding: 0 var(--space-4);

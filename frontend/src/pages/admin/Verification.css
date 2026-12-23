@@ -80,14 +80,6 @@
   margin: 0;
 }
 
-/* The country under the town, so the cell stays narrow on a telephone. The way
-   a member pays follows the country (PDL P8), so it belongs beside the fee. */
-.pending__country {
-  display: block;
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
 /* The place the picture a moderator is deciding about stands in (`WaitingPicture`
    in `PendingQueue.tsx`): the member's own `CropWindow`, which draws the circle he
    chose with the rest dimmed and still there to be made out (PDL.md, „Odobravanje
@@ -339,30 +331,9 @@
   }
 }
 
-/* The numbers handed out, one to a line. A list of member numbers is read down
-   rather than across, and the bullet says nothing the line does not. */
-.pending__given {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-6);
-}
-
-/* The town the member gave for a race the calendar does not hold, under the race's name in the
-   queue of results (the owner's answer of 10.10.2026: the moderator sees it there). Anybody may
-   type it, so it wraps wherever it has to rather than push the table sideways (PDL P24), the way
-   the member's own words above it do (`.review__said`). */
-.review__town {
-  display: block;
-  margin-block-start: var(--space-4);
-  font-size: 0.85rem;
-  overflow-wrap: anywhere;
-}
-
-/* THE PICTURE SENT AS THE PROOF OF A RUN, under the member's own words and above his town: small enough
+/* THE PICTURE SENT AS THE PROOF OF A RUN, under the member's own words: small enough
    that the row stays a row at 360, and a press away from the whole of it (owner, 28.09.2026: „moderator ih
-   vidi uz rezultat u redu za proveru"). Its own block, as the words and the town are, so it never sits on
+   vidi uz rezultat u redu za proveru"). Its own block, as the words are, so it never sits on
    the line of the race's name. The sentence that stands in for a picture that cannot be loaded is muted
    the way `.pending__unavailable` is on the profile cards, for the same reason. */
 .review__proof {
@@ -384,16 +355,6 @@
   color: var(--text-muted);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-}
-
-/* The button that opens the panel naming the race is four words, where the other buttons of the
-   cell are one (`.review__decide .button` keeps each to a single line, Member.css). Held to one line
-   it set the width of the whole column of decisions, and measured at 360 in Chrome the table then
-   scrolled inside its box by 149 px instead of the 72 it scrolled by with „Odobri" in its place; let
-   to wrap, it is 72 again. Written with three classes, so it outweighs that rule's two wherever this
-   sheet stands. */
-.review__decide .button.review__place {
-  white-space: normal;
 }
 
 /* The box that hears a held letter over a queue of cards in a window draws nothing of its own (`useTheLettersOfAQueue`). */

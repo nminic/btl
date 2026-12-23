@@ -418,26 +418,6 @@
   color: var(--text-muted);
 }
 
-/* The buttons of one decision, inside the cell rather than instead of it.
-   `display: flex` used to sit on the `td` itself, which takes a cell out of the
-   table: the row wraps it in a cell of its own making, `vertical-align` never
-   reaches it, and the buttons ended up at a different height from the name they
-   decide about. The cell stays a cell and the flex goes on a box inside it.
-
-   Wrapping, because three buttons do not fit beside a name on a telephone. Each
-   label keeps to one line; the row of them breaks instead. */
-.review__decide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-6);
-}
-
-.review__decide .button {
-  padding: var(--space-6) var(--space-12);
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
-
 .review__reason {
   border: 1px solid var(--gold-400);
   border-radius: var(--radius-8);
@@ -452,33 +432,6 @@
 .review__about {
   margin: 0;
   font-weight: 700;
-}
-
-.editable {
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px dashed var(--control-border);
-  padding: var(--space-2) 0;
-  cursor: text;
-  text-align: inherit;
-}
-
-.editable:hover {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
-}
-
-.editable__input {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-4);
-  padding: var(--space-2) var(--space-4);
-  min-inline-size: 6rem;
-  inline-size: 100%;
 }
 
 /* The payment details in writing, beside the code that says the same thing
@@ -575,10 +528,11 @@
 /* The two things a member may still do with a result that has been counted, in
    the last cell of its row.
 
-   Written the same way as `.review__decide` above and for the same reason: a
-   pair of controls in a table cell needs a box of its own, because flex on the
-   `td` itself fights the table's own layout. What that comment there says about
-   the box applies here word for word.
+   `display: flex` used to sit on the `td` itself in the queue of results, which takes a cell out of the
+   table: the row wraps it in a cell of its own making, `vertical-align` never reaches it, and the
+   buttons ended up at a different height from the name they decide about. The cell stays a cell and the
+   flex goes on a box inside it. Wrapping, because the buttons do not fit beside a name on a telephone:
+   each label keeps to one line, and the row of them breaks instead.
 
    It was named in the markup and never written, and the gap is why that
    mattered rather than being untidy: measured by a review on 28.08.2026 at
@@ -586,7 +540,7 @@
    control sat flush against a harmless one with nothing between them to catch a
    thumb aimed at the wrong one.
 
-   The compact button is the same one the moderator's queue uses, and it is what
+   The compact button is the one the queue of results had while it was a table, and it is what
    lets both fit a phone: full-sized, this column alone added 106px to a table
    already 70px wider than the screen, and both controls ended up past the right
    edge where nothing on the screen said they were there. */

@@ -22,13 +22,6 @@
   cursor: pointer;
 }
 
-.entity-heading {
-  margin: var(--space-8) 0 0;
-  padding-block-start: var(--space-12);
-  border-block-start: 1px solid var(--border);
-  font-size: 1.05rem;
-}
-
 .entity-editor {
   display: flex;
   flex-direction: column;

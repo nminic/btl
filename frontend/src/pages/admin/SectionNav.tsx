@@ -1,14 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { AdminSymbol } from '../../app/adminSymbol'
 import { ADMIN_SYMBOL } from '../../app/adminSymbol'
-import { SYMBOL } from '../../app/actionSymbol'
-import { ActionSymbolIcon, AdminSymbolIcon, AlarmIcon } from '../../app/icons'
+import { AdminSymbolIcon, AlarmIcon } from '../../app/icons'
 import { useTip } from '../../components/ActionButton'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EVENT_TABLE_PATH } from './eventTableList'
-import { MEMBERS } from './entityForms'
 import { useMayOpen, usePermittedEntities } from './mayOpen'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
@@ -29,8 +27,12 @@ import './SectionNav.css'
  * ikonica levo na desktopu (od 820 px): ne širi se; samo ikonice i oblačić sa
  * imenom”). That changes the shape of the decision of 30.07.2026 („Entiteti i
  * redovi verifikacije stoje u levoj navigaciji, uz svaki ekran svog odeljka”)
- * and not its place. Below 51.25em the section is a button, and it says which screen
- * is in view (O5).
+ * and not its place. Below 51.25em it is a row of the same icons right under the main
+ * navigation (owner, 23.12.2026: „Na mobilnom treba da vude 8 ikonica ispod glavne
+ * navigacije na isti fazon”), in cells as wide as each other across the screen, as the row
+ * of the header is (`app/Shell.css`, `.shell__cells`). The button that opened a list there
+ * (O5, 28.11.2026) is gone. The two shapes are one list and one stylesheet, so an entry
+ * cannot be in one of them and missing from the other.
  *
  * ONE SECTION SINCE PHASE 5D OF „TAKMIČARI”, „Podaci”. „Verifikacija”, the second of the
  * two, went with its last two rows (owner, Q1: „Sekcija „Verifikacija” nestaje iz trake kad
@@ -54,7 +56,6 @@ export type SectionItem = {
 }
 
 type Drawn = {
-  id: string
   title: string
   items: SectionItem[]
   alarm?: string
@@ -65,7 +66,8 @@ const MOST_IN_A_TALLY = 99
 
 /**
  * One entry: a link with its drawing, its name and, where work waits, its tally, and the
- * box with its name beside it in the strip.
+ * box with its name beside it in the strip. In the row of a telephone there is no box, as
+ * there is none in the row of the header above it (`components/ActionButton.css`).
  *
  * The name is said in words or not at all. An aria-label replaces everything inside
  * the element, so the digit is hidden and the name carries it: a bare "0" read out
@@ -104,13 +106,14 @@ function Entry({ entry }: { entry: SectionItem }) {
 }
 
 /**
- * The warning that the numbers cannot be trusted, above the numbers it is about.
+ * The warning that the numbers cannot be trusted, beside the numbers it is about.
  *
- * **Outside** the folded panel, because an alert that is `display: none` when it is
- * drawn is not announced, and unfolding the list later does not announce it either.
- *
- * **Above** the list, because the strip is one column that scrolls inside itself:
+ * **Above** the list in the strip, because the strip is one column that scrolls inside itself:
  * under the list it fell off the bottom of a short window (measured 673px of viewport, `alarmBottomAt=673` of a column of 641).
+ *
+ * **Under** the icons on a telephone, as a sentence (`SectionNav.css`): it is drawn when an
+ * answer fails, which is after the icons are, and drawn above them it would push them
+ * down under a finger already on its way. MY derivation and not the owner's.
  *
  * In the strip the sentence has no room, so there it is a ring with a mark of
  * exclamation, and the sentence is in the same box the icons have, on the pointer
@@ -133,8 +136,8 @@ function Alarm({ words }: { words: string }) {
   )
 }
 
-/** The panel of one section: on a telephone behind its button, in the strip always shown. */
-function Section({ section, open }: { section: Drawn; open: boolean }) {
+/** The landmark with the icons of every screen this person may open. */
+function Section({ section }: { section: Drawn }) {
   const { t } = useI18n()
 
   return (
@@ -143,96 +146,28 @@ function Section({ section, open }: { section: Drawn; open: boolean }) {
        times over. */
     <nav aria-label={t('admin.sectionNav', { name: section.title })} className="adminsection__sector">
       {section.alarm !== undefined && <Alarm words={section.alarm} />}
-      <div
-        id={`section-${section.id}`}
-        className={open ? 'adminsection__panel adminsection__panel--open' : 'adminsection__panel'}
-      >
-        <ul className="adminsection__list">
-          {section.items.map((entry) => (
-            <Entry key={entry.path} entry={entry} />
-          ))}
-        </ul>
-      </div>
+      <ul className="adminsection__list">
+        {section.items.map((entry) => (
+          <Entry key={entry.path} entry={entry} />
+        ))}
+      </ul>
     </nav>
   )
 }
 
 /**
- * The button that opens the section on a telephone.
- *
- * It says the section, or, where the screen in view belongs to it, that screen
- * (owner, 28.11.2026, O5: „tekući ekran piše u svom dugmetu”), and its name says
- * both: „Podaci, sada Lige”. The words it shows are in its name, so
- * somebody who speaks to the page says what they see (WCAG 2.2 SC 2.5.3).
- */
-function Toggle({
-  section,
-  here,
-  open,
-  flip,
-}: {
-  section: Drawn
-  here: SectionItem | undefined
-  open: boolean
-  flip: () => void
-}) {
-  const { t } = useI18n()
-
-  return (
-    <button
-      type="button"
-      className="adminsection__toggle"
-      aria-expanded={open}
-      aria-controls={`section-${section.id}`}
-      aria-label={here === undefined ? undefined : t('admin.sectionNow', { section: section.title, screen: here.label })}
-      onClick={flip}
-    >
-      <span className="adminsection__togglewords">{here === undefined ? section.title : here.label}</span>
-      <ActionSymbolIcon of={SYMBOL.down} className="adminsection__chevron" />
-    </button>
-  )
-}
-
-/**
- * The frame the whole of administration is drawn in: the navigation on the left, and
- * whatever screen is open beside it (owner, 06.08.2026).
+ * The frame the whole of administration is drawn in: the navigation on the left, or over
+ * the work on a telephone, and whatever screen is open beside it (owner, 06.08.2026).
  *
  * It draws nothing of its own, because the landing page has nothing of its own.
  */
 export function AdminSections({ children }: { children: ReactNode }) {
-  const { locale } = useI18n()
   const { pathname } = useLocation()
-  const sections = useDrawnSections()
-  /* Which address each folded list was opened on, rather than whether it is open.
-     Going anywhere closes it, and without an effect that has to remember to:
-     leaving the section by the header menu or by the browser's back button used to
-     leave the panel standing over whatever came next. Each section for itself
-     (owner, 06.08.2026: „Na telefonu su oba odeljka sklopljena i otvaraju se
-     pritiskom, svaki za sebe"). */
-  const [openAt, setOpenAt] = useState<Record<string, string>>({})
-  const below = pathname.slice(`/${locale}/`.length)
+  const section = useDrawnSection()
 
   return (
     <div className="adminsection">
-      <div className="adminsection__sectors">
-        {/* The button before the panel, so the panel opens under it (O5). */}
-        <div className="adminsection__toggles">
-          {sections.map((section) => (
-            <Toggle
-              key={section.id}
-              section={section}
-              here={section.items.find((entry) => entry.path === below)}
-              open={openAt[section.id] === pathname}
-              flip={() => {
-                setOpenAt((was) => ({ ...was, [section.id]: was[section.id] === pathname ? '' : pathname }))
-              }}
-            />
-          ))}
-        </div>
-        {sections.map((section) => (
-          <Section key={section.id} section={section} open={openAt[section.id] === pathname} />
-        ))}
-      </div>
+      <div className="adminsection__sectors">{section !== null && <Section section={section} />}</div>
 
       {/* Keyed by the address, so moving from one screen to the next builds it
           again instead of handing the next one whatever the last one was in the
@@ -250,7 +185,7 @@ export function AdminSections({ children }: { children: ReactNode }) {
 /**
  * The section, and nothing at all where it would hold no entry.
  *
- * A section with nothing in it is not drawn, and neither is its button. A
+ * A section with nothing in it is not drawn. A
  * moderator is not to be aware that there are actions nobody gave him (owner,
  * 30.07.2026): naming a sector to somebody who holds nothing in it is telling him
  * about a room he may not enter.
@@ -260,7 +195,7 @@ export function AdminSections({ children }: { children: ReactNode }) {
  * screen the router does not serve, and `adminStrip.test.tsx` holds the other
  * direction against the route table.
  */
-function useDrawnSections(): Drawn[] {
+function useDrawnSection(): Drawn | null {
   const { t } = useI18n()
   const entities = usePermittedEntities()
   const { failed } = useQueueCounts()
@@ -316,21 +251,18 @@ function useDrawnSections(): Drawn[] {
        (`needs.ts`), so a record entry for it would be a second entry beside the first and a dead link for whoever holds only
        the old right. */
     ...entities
-      .filter((entity) => entity.path !== MEMBERS.path && entity.path !== TEAM_TABLE_PATH && entity.path !== EVENT_TABLE_PATH)
+      .filter((entity) => entity.path !== ROSTER_PATH && entity.path !== TEAM_TABLE_PATH && entity.path !== EVENT_TABLE_PATH)
       .map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
   ]
 
   return items.length === 0
-    ? []
-    : [
-        {
-          id: 'entiteti',
-          title: t('entities.title'),
-          items,
-          /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
-             only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
-             written down rather than guessed at again. */
-          alarm: failed ? t('verification.shortCount') : undefined,
-        },
-      ]
+    ? null
+    : {
+        title: t('entities.title'),
+        items,
+        /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
+           only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
+           written down rather than guessed at again. */
+        alarm: failed ? t('verification.shortCount') : undefined,
+      }
 }

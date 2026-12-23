@@ -44,8 +44,7 @@ import './Member.css'
  * superadmin beside him is accurate and useless to a member: it is the internal
  * vocabulary of the rights matrix, and P21 already settles the shorthand, since
  * granular rights describe what a moderator may do rather than what the
- * superadmin may. The screens facing the administration say it in full
- * (`verification.fromTeams`), because there it names who may press the button.
+ * superadmin may.
  *
  * A proposal and nothing more. It is deliberately not the administration's team
  * form: that one asks who organises the team, out of a list of every member,

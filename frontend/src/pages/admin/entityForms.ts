@@ -31,11 +31,6 @@ export type EntityDef = {
    * titles are written out rather than composed.
    */
   id: string
-  /** The words that name it: on the list of entities, and over its column in
-   *  the rights matrix. */
-  labelKey: string
-  /** Where its screen lives, below the language. */
-  path: string
   /**
    * Whether only the superadmin reaches it, rather than everybody on staff.
    *
@@ -119,9 +114,10 @@ export type DerivedValue = DerivedField & { value: string }
  */
 export const MEMBERS: ListedEntity = {
   id: 'members',
-  symbol: ADMIN_SYMBOL.memberCard,
+  symbol: ADMIN_SYMBOL.people,
   labelKey: 'admin.members',
-  path: 'administracija/clanovi',
+  /* The screen „Takmičari”, which took over the work on the members in its phase 5d. */
+  path: 'administracija/takmicari',
   form: clan,
   idField: 'memberNumber',
   handsOutIdentity: nextMemberNumber,
@@ -179,7 +175,7 @@ export const MEMBERS: ListedEntity = {
 
 export const EVENTS: ListedEntity = {
   id: 'events',
-  symbol: ADMIN_SYMBOL.eventFlag,
+  symbol: ADMIN_SYMBOL.calendarRows,
   labelKey: 'admin.events',
   path: 'administracija/dogadjaji',
   form: dogadjaj,
@@ -360,14 +356,6 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export const RACES: EntityDef = {
   id: 'races',
-  /* Neither of these two is read by anything. A definition carries both because
-     every entity does, and the races are the one entity whose screen is inside
-     another: nothing routes the address since 06.08.2026, and the words are on
-     the list of entities, which the races left the same day. They stay as what
-     the entity is called and where it would live, so a definition is a whole
-     entity rather than the part that happens to be used today. */
-  labelKey: 'admin.races',
-  path: 'administracija/trke',
   form: trka,
   idField: 'id',
   blank: {},
@@ -380,7 +368,7 @@ export const RACES: EntityDef = {
 
 export const TEAMS: ListedEntity = {
   id: 'teams',
-  symbol: ADMIN_SYMBOL.vest,
+  symbol: ADMIN_SYMBOL.vests,
   labelKey: 'admin.teams',
   path: 'administracija/timovi',
   form: tim,
@@ -591,6 +579,10 @@ export const ENTITY_FORMS: ListedEntity[] = [
  */
 export type ListedEntity = EntityDef & {
   symbol: AdminSymbol
+  /** The words that name its screen. */
+  labelKey: string
+  /** Where its screen lives, below the language. */
+  path: string
 }
 
 /** What the editor is open on: a record being changed, or a new one. */

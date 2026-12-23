@@ -141,8 +141,8 @@ export const NAV: NavSection[] = [
      ravnopravna opcija koja se otvara klikom na Timovi”): the rulebook is the first link of the
      footer, and the teams are the third card of the tables (`pages/TableCards.tsx`). */
   /* The way into administration, and the only entry a visitor never sees. What
-     it leads to draws nothing of its own since 06.08.2026: the navigation of two
-     sectors stands down the side of every screen behind it (SectionNav), so a
+     it leads to draws nothing of its own since 06.08.2026: the navigation of its
+     screens stands beside every one of them, and over it on a telephone (SectionNav), so a
      landing page listing the same entries was the list said twice. */
   {
     id: 'admin',
@@ -291,15 +291,6 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* Reached from the standing of the teams, by whoever is signed in. Not in the
      navigation: proposing a team is something a member does once, if ever. */
   { path: 'novi-tim', labelKey: 'teams.propose', seoKey: 'proposeTeam' },
-  /* The two sectors. They stood in the header while the navigation had groups;
-     they are reached from the navigation beside every administrative screen now
-     (owner, 04.08.2026). */
-  { path: 'administracija/entiteti', labelKey: 'nav.entities', seoKey: 'adminEntities' },
-  {
-    path: 'administracija/verifikacija',
-    labelKey: 'nav.verification',
-    seoKey: 'adminVerification',
-  },
   { path: 'administracija/cenovnik', labelKey: 'admin.pricing', seoKey: 'adminPricing' },
   /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
      phases are being built (`needs.ts`). */
@@ -364,19 +355,6 @@ export const EXTRA_ADDRESSES: Address[] = [
      address too). */
   { path: 'registracija/:code', seoKey: 'register' },
   { path: 'rezultat/novi', seoKey: 'newResult' },
-  /* One entry for every old queue under verification, because they are all the same kind of address:
-   * each leads on to the screen what waited in it waits on now (`app/screens.tsx`), and a tab needs a name for
-   * as long as that takes. */
-  { path: 'administracija/verifikacija/:queue', seoKey: 'verificationQueue' },
-  /* The address of the old „Članovi”, which leads on to the screen „Takmičari” (`RosterAddressesThatLeadHere.tsx`), as the
-     addresses of the old verification do. */
-  { path: 'administracija/clanovi', seoKey: 'adminMembers' },
-  /* The address the screen „Timovi” stood at in phases 1 and 2, which leads on to it (`TeamAddressesThatLeadHere.tsx`). */
-  { path: 'administracija/timovi-pregled', seoKey: 'adminTeamsOldAddress' },
-  /* The address the screen „Događaji” stood at in phases 1 to 3, and the address of the old „Unos rezultata za
-     događaj”, which both lead on to it (`EventAddressesThatLeadHere.tsx`). */
-  { path: 'administracija/dogadjaji-pregled', seoKey: 'adminEventsOldAddress' },
-  { path: 'administracija/unos-rezultata', seoKey: 'adminEnterResultsOldAddress' },
 ]
 
 /** Every address the router has to know about, navigation entry or not. */

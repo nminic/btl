@@ -104,7 +104,7 @@ type Screen = {
    ducats, which left administration on the same day. Nor, since 27.09.2026, are
    the written pages (see the file comment above). */
 const SCREENS: Screen[] = [
-  { entity: MEMBERS, path: 'administracija/clanovi', list: 'Takmičari' },
+  { entity: MEMBERS, path: 'administracija/takmicari', list: 'Takmičari' },
   { entity: EVENTS, path: 'administracija/dogadjaji', list: 'Događaji' },
   { entity: LEAGUES, path: 'administracija/lige', list: 'Lige' },
   /* The last of them. It is entered and changed by the same renderer reading the

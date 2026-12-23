@@ -30,7 +30,7 @@ async function settledCount(): Promise<number> {
   return headerCount()
 }
 
-const open = () => renderAt('/sr/administracija/verifikacija/trkacki-profil', 'superadmin', '000002', undefined, DAY)
+const open = () => renderAt('/sr/administracija/takmicari?prikaz=akcija&vrsta=bio%2Cphoto', 'superadmin', '000002', undefined, DAY)
 
 describe('the tasks of the events in the header', () => {
   it(

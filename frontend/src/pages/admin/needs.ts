@@ -1,10 +1,10 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
 import { ENTITY_FORMS, MEMBERS, type EntityDef } from './entityForms'
-import { EVENT_TABLE_PATH, EVENT_TABLE_PROVISIONAL_PATH } from './eventTableList'
+import { EVENT_TABLE_PATH } from './eventTableList'
 import { ROSTER_PATH } from './rosterList'
-import { TEAM_TABLE_PATH, TEAM_TABLE_PROVISIONAL_PATH } from './teamTableList'
-import { QUEUE, QUEUES, type Queue } from './queues'
+import { TEAM_TABLE_PATH } from './teamTableList'
+import { QUEUES, type Queue } from './queues'
 import { entityRight, queueRight, type Right } from './rights'
 
 /**
@@ -26,25 +26,13 @@ export type Need =
    *  record. The address draws no content of its own, so somebody who may open
    *  nothing there has nothing to arrive at. */
   | { of: 'anything' }
-  /**
-   * The way into a section: at least one thing inside it must be open.
-   *
-   * The two hubs used to ask only for staff, and that is what every moderator
-   * is. So a moderator holding one queue was still offered both section names in
-   * the menu, and both bounced him to the front page: two links that do nothing,
-   * on the one screen that is supposed to say what there is (owner, 30.07.2026).
-   * Asked as a need rather than in the menu, so the door and the menu go on
-   * answering out of one table.
-   */
-  | { of: 'anyQueue' }
-  | { of: 'anyEntity' }
   /** The superadmin alone, for the one entity no tick can ever open (PDL P21). */
   | { of: 'superadmin' }
   /** One box in the matrix. The right travels whole rather than as its key, so
    *  a refusal can name in words what the moderator has to ask for. */
   | { of: 'right'; right: Right }
 
-const HUB_NEEDS: Record<string, Need> = {
+const WAY_IN: Record<string, Need> = {
   /* At least one thing to open, and not merely the word staff.
    *
    * It asked only for staff, back when the address drew a panel listing whatever
@@ -55,8 +43,6 @@ const HUB_NEEDS: Record<string, Need> = {
    * offers him. Every other "you may open nothing here" on the portal answers
    * with the front page, and so does this. */
   administracija: { of: 'anything' },
-  'administracija/entiteti': { of: 'anyEntity' },
-  'administracija/verifikacija': { of: 'anyQueue' },
 }
 
 /**
@@ -75,21 +61,19 @@ function needForEntity(entity: EntityDef): Need {
     : { of: 'right', right: entityRight(entity) }
 }
 
-function needForQueue(queue: Queue): Need {
+/** Asked of the queue and never of an address: no queue has one since the old screens of the
+ *  verification went, and an address this table has never heard of is one that is open to
+ *  everybody (`mayOpen.ts`). */
+export function needForQueue(queue: Queue): Need {
   return { of: 'right', right: queueRight(queue) }
 }
 
-/* Read off the same two lists the matrix is built from, so an entity or a queue
- * arrives with its guard on the day it arrives, and cannot arrive with a column
- * in the matrix and no door on the screen behind it. */
+/* Read off the same list the matrix is built from, so an entity arrives with its
+ * guard on the day it arrives, and cannot arrive with a column in the matrix and
+ * no door on the screen behind it. */
 export const NEEDS: Record<string, Need> = {
-  ...HUB_NEEDS,
+  ...WAY_IN,
   ...Object.fromEntries(ENTITY_FORMS.map((entity) => [entity.path, needForEntity(entity)])),
-  ...Object.fromEntries(QUEUES.map((queue) => [queue.path, needForQueue(queue)])),
-  /* The address of the old „Unos rezultata za događaj” asks what it asked, the right of the queue of results; it only leads
-     on to the screen „Događaji”, behind that screen's own door (`EventAddressesThatLeadHere.tsx`), as the address of the
-     queue itself does. */
-  'administracija/unos-rezultata': needForQueue(QUEUE.results),
   /* The data of somebody with no member number ask what the data of a member ask: „Podatke člana bez
      članskog broja menjaju isti kao danas: admin i moderator sa pravom nad članovima" (owner, 10.11.2026). */
   [UNNUMBERED_DATA_ADDRESS]: needForEntity(MEMBERS),
@@ -103,13 +87,9 @@ export const NEEDS: Record<string, Need> = {
      superadmin.”). It took over the address of the old „Događaji” in phase 4, so this line overrides the right
      `entity:events` that `ENTITY_FORMS` gives that address above. */
   [EVENT_TABLE_PATH]: { of: 'superadmin' },
-  /* AND THE ADDRESS IT STOOD AT BEFORE PHASE 4, which leads on to it behind the same door. */
-  [EVENT_TABLE_PROVISIONAL_PATH]: { of: 'superadmin' },
   /* AND THE SCREEN „TIMOVI”, THE SAME WAY (owner, 19.12.2026: „Pušta se kao Takmičari: faze idu na produkciju, novi
      ekran vidi samo superadmin dok sve nije gotovo, stari „Timovi” i „Novi timovi” rade dalje”). */
   [TEAM_TABLE_PATH]: { of: 'superadmin' },
-  /* AND THE ADDRESS IT STOOD AT BEFORE PHASE 3, which leads on to it behind the same door. */
-  [TEAM_TABLE_PROVISIONAL_PATH]: { of: 'superadmin' },
 }
 
 /** What an address asks for, or nothing where it asks for nothing: every screen
@@ -141,28 +121,10 @@ export function mayOpen(need: Need, role: Role, may: (right: string) => boolean)
   }
 
   if (need.of === 'anything') {
-    /* Either sector will do. The address itself draws nothing, so what makes it
-       worth arriving at is that something stands beside it. */
-    return (
-      mayOpen({ of: 'anyQueue' }, role, may) || mayOpen({ of: 'anyEntity' }, role, may)
-    )
-  }
-
-  if (need.of === 'anyQueue') {
-    /* Asked of the queue itself rather than of its entry in the table above.
-       The queue is in hand, and its address is only the name the table files it
-       under, so going out to the table by that name is a lookup that has to
-       answer for an address the table has never heard of. It is the same
-       question either way, put to the thing that answers it. */
-    return QUEUES.some((queue) => mayOpen(needForQueue(queue), role, may))
-  }
-
-  if (need.of === 'anyEntity') {
-    /* Every one of them, the price list included since it joined the section
-       (mayOpen.ts). It used to be left out here too, and had to be, because a
-       moderator whose one entity right was the price list was offered a section
-       that opened empty. */
-    return ENTITY_FORMS.some((entity) => mayOpen(needForEntity(entity), role, may))
+    /* A queue or a record, either will do. Asked of each of them rather than of an entry
+       in the table above: the thing is in hand, and its address is only the name the table
+       files it under. */
+    return [...QUEUES.map(needForQueue), ...ENTITY_FORMS.map(needForEntity)].some((one) => mayOpen(one, role, may))
   }
 
   return may(need.right.key)

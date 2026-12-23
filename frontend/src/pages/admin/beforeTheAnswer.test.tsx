@@ -265,7 +265,8 @@ describe('the door on an administrative address, before the server has answered'
        shrinks fails here rather than passing on one address. */
     const addresses = everyAdministrativeAddress()
 
-    expect(addresses.length).toBeGreaterThan(13)
+    /* The way in and the eight screens. */
+    expect(addresses).toHaveLength(9)
     expect(new Set(addresses).size).toBe(addresses.length)
     expect(addresses.every((path) => path in NEEDS)).toBe(true)
 

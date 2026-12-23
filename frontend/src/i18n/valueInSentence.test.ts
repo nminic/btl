@@ -370,10 +370,6 @@ describe('a sentence with a value put into it', () => {
       'admin.referralRunning',
       'admin.referralSettled',
       'admin.sectionNav',
-      /* „Verifikacija, sada Rezultati", the name of the button of a section on a telephone (owner, 28.11.2026,
-         PDL P21, O5). Both values are names of the portal's own screens, each after a comma as the thing
-         named, in the nominative they are written in, so neither has a case to be wrong in. */
-      'admin.sectionNow',
       /* „Pomeri gore: {name}" and „Pomeri dole: {name}", the arrows on a sponsor's row (PDL 24.11.2026). The name
          stands after a colon as the thing named, a company's own name, which is not declined. */
       'admin.sponsorDownNamed',
@@ -829,8 +825,6 @@ describe('a sentence with a value put into it', () => {
       'seo.league.recordTitle',
       'seo.team.recordDescription',
       'seo.team.recordTitle',
-      'seo.verificationQueue.queueDescription',
-      'seo.verificationQueue.queueTitle',
       /* What the server answered, in the case where the screen can only repeat it: the
          name of a refusal this portal does not know. A value the server chose, so it
          cannot be written into the words. The number of an answer that is not one of the

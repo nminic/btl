@@ -1,15 +1,40 @@
-import { ROSTER_TASKS } from '../../data/types'
+import { ROSTER_TASKS, type RosterTaskKind } from '../../data/types'
 import { dataOr, failed, useRosterForTheCount } from '../../data/useResource'
 import { useSession } from '../../session/useSession'
+import { EVENT_TABLE_PATH } from './eventTableList'
+import { addressWithView, type EventTaskKind } from './eventWork'
 import { useMayAskWhatWaits, useMayOpen, usePermittedQueues } from './mayOpen'
 import { usePendingForTheCount, waitingIn } from './pending'
-import type { Queue } from './queues'
-import { addressWithChoice, ROSTER_PATH } from './rosterList'
+import type { Queue, QueueId } from './queues'
+import { addressWithChoice, ROSTER_PATH, type Operational } from './rosterList'
+import { addressWithChoice as teamsWithChoice, TEAM_TABLE_PATH, TEAM_TASKS } from './teamTableList'
 
-/** The view „Zahteva akciju” of „Takmičari” with every kind, written into the address so it wins over the remembered choice. */
-const WORK_OF_THE_ROSTER = `${ROSTER_PATH}?${addressWithChoice(new URLSearchParams(), 'action', new Set(ROSTER_TASKS)).toString()}`
+/* The screens with a view and the kinds of work chosen. Both are written into the address, which is what makes them win over
+   whatever the reader chose last. */
+const roster = (operational: Operational, kinds: readonly RosterTaskKind[]): string =>
+  `${ROSTER_PATH}?${addressWithChoice(new URLSearchParams(), operational, new Set(kinds)).toString()}`
+const events = (kinds: readonly EventTaskKind[]): string =>
+  `${EVENT_TABLE_PATH}?${addressWithView(new URLSearchParams(), 'action', new Set(kinds)).toString()}`
 
-/** What is waiting in each queue this person may work in, in the order of `QUEUES`. */
+/**
+ * THE SCREEN WHAT WAITS IN EACH QUEUE WAITS ON, and the address it opens at with that work chosen. The queues had addresses of
+ * their own that sent on to these, and they are gone (owner, 23.12.2026, PDL „osam strana administracije”, (f)), so the way in
+ * says where it leads itself.
+ */
+const WORK_OF: Record<QueueId, { screen: string; at: string }> = {
+  /* The three kinds its queue held: the reports, the corrections and the new races. */
+  results: { screen: EVENT_TABLE_PATH, at: events(['report', 'correction', 'newRace']) },
+  /* Every kind, since it is counted off „Takmičari” itself (`useQueueCounts`). */
+  payments: { screen: ROSTER_PATH, at: roster('action', ROSTER_TASKS) },
+  teams: {
+    screen: TEAM_TABLE_PATH,
+    at: `${TEAM_TABLE_PATH}?${teamsWithChoice(new URLSearchParams(), 'action', new Set(TEAM_TASKS)).toString()}`,
+  },
+  profiles: { screen: ROSTER_PATH, at: roster('action', ['bio', 'photo']) },
+  comments: { screen: EVENT_TABLE_PATH, at: events(['comment']) },
+}
+
+/** What is waiting in each queue whose screen this person may open, in the order of `QUEUES`. */
 export type QueueCounts = {
   counted: { queue: Queue; count: number }[]
   /** Whether the lists the numbers come from have answered, one way or the other. */
@@ -36,7 +61,7 @@ export type QueueCounts = {
  * Read for what it is worth rather than waited for: a list still on its way counts as nought. Whoever has to wait for the
  * real numbers asks `answered`.
  *
- * Only the queues this person may open (owner, 30.07.2026): a moderator is not to be aware
+ * Only the queues this person may work in and whose screen he may open (owner, 30.07.2026): a moderator is not to be aware
  * that there are actions nobody gave him, and a number that counted the rest would send him
  * looking for work he cannot reach.
  */
@@ -44,11 +69,12 @@ export function useQueueCounts(): QueueCounts {
   const { decisions } = useSession()
   const mayAsk = useMayAskWhatWaits()
   const items = usePendingForTheCount(mayAsk)
-  const queues = usePermittedQueues()
+  const open = useMayOpen()
+  const queues = usePermittedQueues().filter((queue) => open(WORK_OF[queue.id].screen))
   const waiting = dataOr(items, [])
-  const mayOpenRoster = useMayOpen()(ROSTER_PATH)
-  const roster = useRosterForTheCount(mayOpenRoster)
-  const onTheRoster = dataOr(roster, { seasonOnSale: 0, competitors: [] }).competitors.filter((row) =>
+  const mayOpenRoster = open(ROSTER_PATH)
+  const people = useRosterForTheCount(mayOpenRoster)
+  const onTheRoster = dataOr(people, { seasonOnSale: 0, competitors: [] }).competitors.filter((row) =>
     row.tasks.some((task) => task.kind !== 'bio' && task.kind !== 'photo'),
   ).length
 
@@ -59,40 +85,37 @@ export function useQueueCounts(): QueueCounts {
     })),
     /* An answer that is not asked for is never going to arrive, and a screen that waited for it (the
        way into administration) would wait for ever. */
-    answered: (!mayAsk || items.status !== 'loading') && (!mayOpenRoster || roster.status !== 'loading'),
+    answered: (!mayAsk || items.status !== 'loading') && (!mayOpenRoster || people.status !== 'loading'),
     failed: failed(items),
   }
 }
 
 /**
  * Where administration opens: the first queue with something waiting in it (owner, 28.11.2026,
- * PDL P21, O1: „klik na „Administracija” vodi na prvi red koji nešto čeka”).
+ * PDL P21, O1: „klik na „Administracija” vodi na prvi red koji nešto čeka”), which since the old screens went is
+ * the screen that work waits on, with that work chosen (`WORK_OF`).
  *
- * The address of a queue leads on to the screen its work waits on (`app/screens.tsx`), with that work chosen, and the
- * address of the members to „Takmičari”, „Svi takmičari”. Work counted off „Takmičari” itself leads to its view „Zahteva
- * akciju” with every kind, since the old address of the payments would choose the payments alone.
+ * In the order of `QUEUES`, and only among the queues whose screen this person may open, since work he
+ * may not reach is work he is not to know about (owner, 30.07.2026).
  *
- * In the order of `QUEUES`, and only among the queues this person may open, since a queue he
- * may not open is one he is not to know about (owner, 30.07.2026).
- *
- * Where nothing waits, the members, as the option the owner chose says („ako ništa ne čeka, na
- * Članove”, plan of 28.11.2026, O1-B). For somebody who may not open the members, the first record
- * he may, then the first queue he may, then the front page: MY derivation from the decision of
+ * Where nothing waits, „Takmičari” with everybody in it, as the option the owner chose says („ako ništa ne čeka, na
+ * Članove”, plan of 28.11.2026, O1-B; „Članovi” is that screen since its phase 5d). For somebody who may not open it, the
+ * first screen he may, and the front page where he may open none: MY derivation from the decision of
  * 30.07.2026 („Njihove adrese otvaraju prvi red odnosno prvi entitet koji ta osoba sme, a naslovnu
- * kad ne sme nijedan"), and not the owner's words. The members are the first of the records
- * (`ENTITY_FORMS`), so the first record he may open is the members whenever he may.
+ * kad ne sme nijedan"), and not the owner's words. „Takmičari” is the first of the records
+ * (`ENTITY_FORMS`), so it is the first one he may open whenever he may.
  *
- * The last step, the front page (`''`), is not reached through the portal: somebody who may open
- * neither a record nor a queue is turned away by the door of administration before this is asked
- * (`needs.ts`, `adminFlows.test.tsx`, „sends away a moderator who holds nothing at all"). It stands so
- * the answer is an address whatever is handed in, and not a branch nobody can walk.
+ * The last step (`''`) is a moderator whose every right is over work whose screen the superadmin alone opens so far (`needs.ts`): he is
+ * offered administration by his right and there is no screen of it for him yet.
  */
 export function whereAdministrationOpens(counted: QueueCounts['counted'], entities: { path: string }[]): string {
   const first = counted.find(({ count }) => count > 0)?.queue
 
-  if (first?.id === 'payments') {
-    return WORK_OF_THE_ROSTER
+  if (first !== undefined) {
+    return WORK_OF[first.id].at
   }
 
-  return first?.path ?? entities[0]?.path ?? counted[0]?.queue.path ?? ''
+  const screen = entities[0]?.path ?? ''
+
+  return screen === ROSTER_PATH ? roster('all', ROSTER_TASKS) : screen
 }

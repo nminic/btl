@@ -11,10 +11,6 @@ import type { ResourceState } from '../../data/useResource'
  */
 export const EVENT_TABLE_PATH = 'administracija/dogadjaji'
 
-/** The address it stood at in phases 1 to 3 (owner, 20.12.2026, PDL „Događaji faza 1, PR 941”, (a)), kept so that a
- *  bookmark made then still leads here. */
-export const EVENT_TABLE_PROVISIONAL_PATH = 'administracija/dogadjaji-pregled'
-
 /** „Prošli” or „Predstojeći”, never both at once (owner, 19.12.2026: „ne mogu da se vide istovremeno i jedni i drugi”). */
 export type Period = 'past' | 'upcoming'
 

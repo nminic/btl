@@ -161,7 +161,7 @@ final class TheDayOfAnEvent {
 	 * THE EVENT, AND HELD FOR THIS WRITE UNTIL IT COMMITS ({@code for no key update}), for a writer that
 	 * asked about the event before it began to write and must not write over a change made since.
 	 *
-	 * <p>Asked by {@link VerificationWriteApi}, by {@link ResultsByTheLeagueApi} and, since the
+	 * <p>Asked by {@link VerificationWriteApi} and, since the
 	 * reviews of PR 504 and PR 577, by {@link RaceWriteApi} too, which used to read the event plainly and
 	 * write in the same breath. A writer asks its questions before it writes, so between the two another
 	 * writer can delete the event, or put a race on it that moves its day: held, the event is read again
