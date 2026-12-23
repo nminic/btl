@@ -1,8 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.category.Category;
-import com.btl.portal.domain.event.EventAddress;
-import com.btl.portal.domain.event.WhatAnEventCarries;
 import com.btl.portal.domain.event.WhatARaceCarries;
 import com.btl.portal.domain.event.WhatARaceCarries.Figures;
 import com.btl.portal.domain.mail.MailLanguage;
@@ -41,7 +39,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /**
  * THE LEAGUE ENTERS, CHANGES AND DELETES MEMBERS' RESULTS FROM THE EVENT PAGE, AND WHAT IT
@@ -191,17 +188,6 @@ import java.util.stream.Stream;
  * only points at him; it still takes turns with another save, with an activation, with a deletion and with an approval
  * of his run, which all ask for the row at this strength or a harder one.
  *
- * <p><b>THE EVENT IS TAKEN BEFORE THE MEMBERS, ON EVERY ROAD OF THE ROUTE.</b> A save that names an
- * event, or whose new event's address already answers, holds that event ({@code for no key update},
- * {@link TheDayOfAnEvent#theEventHeldForThisWrite}) and only then locks its members. A save whose new
- * event does not exist yet locks its members first, because there is nothing to hold, and if its insert
- * then gives way to an event another save made, it does not go on to hold that event with the members
- * still in its hand: a second save on that event holds it and waits for a member this one has, and this
- * one waits for the event, a deadlock which was measured (the second save answered 500). It writes
- * nothing before that insert, so its transaction ends there, which lets its members go, and it is begun
- * again from the top in a transaction of its own, where the event it met is the event it asks for first.
- * {@code TwoLeagueSavesOnANewEventTest} holds the order in place.
- *
  * <p><b>AND THE ONLY OTHER WRITER OF HIS RESULT TAKES TURNS WITH THAT LOCK BY ASKING FOR THE SAME
  * ROW FIRST.</b> The approval of his run ({@link VerificationWriteApi}) takes his {@code competitor} row
  * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
@@ -265,79 +251,6 @@ class ResultsByTheLeagueApi {
 	static final String HE_HOLDS_NO_MEMBERSHIP_OF_THE_RUNNING_SEASON =
 			"heHoldsNoMembershipOfTheRunningSeason";
 
-	/*
-	 * THE THREE REFUSALS OF THE MODERATOR'S SCREEN „UNOS REZULTATA ZA DOGAĐAJ” THAT ARE ITS OWN, whose words
-	 * the owner approved on 19.10.2026 (PDL P9, „Reči ekrana „Unos rezultata za događaj” i panela”).
-	 */
-
-	/** The event chosen by its key is not in the calendar any more: „Taj događaj više nije u
-	 *  kalendaru. Izaberi ga ponovo ili upiši nov.” */
-	static final String THE_EVENT_IS_NOT_KNOWN = "theEventIsNotKnown";
-
-	/** The race chosen by its key is not one of that event's any more: „Ta trka više nije u
-	 *  kalendaru. Izaberi je ponovo ili upiši novu.” */
-	static final String THE_RACE_IS_NOT_KNOWN = "theRaceIsNotKnown";
-
-	/**
-	 * THE NEW EVENT TYPED IS ONE THE CALENDAR ALREADY HAS, and of the other kind than the one chosen beside
-	 * it: a scored race where an unscored one was chosen, or the other way round. The rows would go on that
-	 * event (the name and the year find it, PDL P9, 19.10.2026, „Isti naziv ne pravi drugi događaj"), and
-	 * so be of its kind and not of the one chosen; the kind of an event that is there is the event's, and
-	 * changing it is the administration's, not this screen's. 409.
-	 */
-	static final String THE_EVENT_IS_OF_ANOTHER_KIND = "theEventIsOfAnotherKind";
-
-	/** A new event names no town: „Upiši mesto novog događaja.” */
-	static final String THE_TOWN_IS_MISSING = "theTownIsMissing";
-
-	/**
-	 * A RACE WOULD MOVE ITS EVENT INTO ANOTHER YEAR, to an address another event holds already: „Trka bi
-	 * pomerila događaj u godinu u kojoj događaj sa istim nazivom već postoji. Izaberi taj događaj.” The
-	 * event begins on the day of its first race and its address moves with the year ({@link
-	 * TheDayOfAnEvent#addressFor}). Reachable in the direction of the year BEFORE only for an event that is
-	 * over (PDL P9, owner, 20.10.2026, „U prozoru 1. januara od 00:00 do 10:00 sme se sastaviti trka na
-	 * događaju druge godine”), and in the direction of the year AFTER by an event with no race at all: it
-	 * begins on the day of the first race entered, so on the morning of 1 January an empty event of New
-	 * Year's Eve given a race of the new year moves forward onto the address of the new year (found on the
-	 * review of PR 700, where the sentence had been taken away as unreachable and the answer was a 500 off
-	 * {@code btl_event_slug_unique}). The sentence is {@code VerificationWriteApi}'s for the same move,
-	 * said here for the same reason; 409.
-	 */
-	static final String THE_EVENT_WOULD_MOVE_ONTO_ANOTHER = "theEventWouldMoveOntoAnother";
-
-	/**
-	 * A RACE OF THE YEAR JUST ENDED WOULD PULL AN EVENT THAT IS STILL AHEAD BACK INTO THAT YEAR: „Događaj
-	 * tek predstoji, a trka je iz prošle godine, pa bi se događaj pomerio u prošlu godinu i izgubio najave
-	 * dolaska. Izaberi događaj iz prošle godine ili upiši nov.” PDL P9, owner, 06.11.2026, „U prozoru 1.
-	 * januara od 00:00 do 10:00 server odbija trku iz stare godine na događaju koji još predstoji”, widened
-	 * on 07.11.2026 to every time of the year, which narrows his decision of 20.10.2026
-	 * ({@link #THE_EVENT_WOULD_MOVE_ONTO_ANOTHER} says what is left of it) to the events that are not ahead;
-	 * {@link TheDayOfAnEvent#pullsAnEventStillAheadIntoTheYearJustEnded} is the question. The same literal
-	 * {@code RaceWriteApi} holds. 409.
-	 */
-	static final String AN_EVENT_STILL_AHEAD_WOULD_MOVE_INTO_THE_YEAR_JUST_ENDED =
-			"anEventStillAheadWouldMoveIntoTheYearJustEnded";
-
-	/**
-	 * A NEW RACE ON AN EVENT OF THE CALENDAR WHOSE DAY IS NOT IN THAT EVENT'S YEAR: „Dan trke nije u godini
-	 * izabranog događaja.” PDL, owner, 22.10.2026, „Ekran 7b: dan trke mora biti u godini izabranog
-	 * događaja” (the words were the coordinator's, approved by the choice), with his answer of the same day
-	 * that the morning of 1 January before ten stays the exception („Prozor 1. januara od 00:00 do 10:00
-	 * ostaje izuzetak”). Until then such a save was answered as a form not filled in, which said that a
-	 * time or a measure was missing when nothing was. 409, as its neighbours that are answered by what the
-	 * calendar holds rather than by what was sent: the year is the event's as it stands when the save holds
-	 * it, and the screen read it earlier (`THE_EVENT_IS_NOT_KNOWN`, `THE_RACE_IS_NOT_KNOWN`).
-	 *
-	 * <p><b>The screen does not build it for a name of ONE edition since 23.10.2026</b> (PDL, owner,
-	 * 23.10.2026, „Unos trke sa imenom događaja koji ima samo jedno izdanje, a dan trke je u drugoj godini,
-	 * pravi novo izdanje tog događaja, isto kao za ime sa više izdanja”): that save goes out as a new event
-	 * of the name, in the day's own year, and is answered as any new event is. The sentence stays for what
-	 * can still reach it: a request that names an event by its key (an edition chosen from a name of
-	 * several, a list that was stale, a request the screen did not make), and an event met at the address of
-	 * the day that was moved to another year ({@code ANewEventAnotherSaveMadeTest}).
-	 */
-	static final String THE_DAY_IS_NOT_IN_THE_EVENTS_YEAR = "theDayIsNotInTheEventsYear";
-
 	private final JdbcClient db;
 
 	private final DucatsFollowTheResults ducats;
@@ -382,39 +295,6 @@ class ResultsByTheLeagueApi {
 	record Rows(List<Row> rows) {
 	}
 
-	/**
-	 * THE EVENT A SAVE OF „UNOS REZULTATA ZA DOGAĐAJ” IS ON: one of the calendar by its {@code id},
-	 * or a new one by everything else, „Na moderatorovom ekranu nov događaj traži naziv, datum i
-	 * mesto” (PDL P9, owner's choice of 19.10.2026). The date is the day of its first race, which is
-	 * this one („nov događaj ima jedno polje „Datum” (isti dan kao njegova prva trka)”, approved the
-	 * same day). The town is typed, with its country, as {@code PlaceField} writes it.
-	 *
-	 * @param kind THE KIND OF A NEW EVENT, a scored race ({@code race}) or an unscored one
-	 *             ({@code unscored}). PDL, 15.11.2026, the owner on the questions of the author of steps 2b
-	 *             and 3: „Na ekranu lige „Unos rezultata za događaj”, kad liga pravi nov događaj, bira se
-	 *             Bodovana ili Nebodovana trka, podrazumevano Bodovana”. The default is the screen's; a new
-	 *             event sent without a kind is a form not filled in, never a scored race (ADL A8:
-	 *             „Izostavljeno polje nikad ne sme tiho da promeni vrednost"), and beside an event chosen
-	 *             by its key it is a second answer the calendar has given already
-	 */
-	record NamedEvent(Long id, String name, LocalDate date, String city, String country, String kind) {
-	}
-
-	/**
-	 * THE RACE THE ROWS ARE ON: one of the event's by its {@code id}, or a new one on it, with its
-	 * kind and what that kind fixes (a length its course, a race to a limit its limit, a free race
-	 * nothing, {@link WhatARaceCarries}). A figure the kind does not fix is not read, the rule a row's
-	 * figures have. Its {@code date} is asked on an event of the calendar only („postojeći nudi „Datum
-	 * trke” popunjen datumom događaja”); on a new event the event's date is the race's.
-	 */
-	record NamedRace(Long id, String name, LocalDate date, String kind, BigDecimal distanceKm,
-			Integer ascentM, Integer descentM, Integer limitSeconds) {
-	}
-
-	/** One save of the moderator's screen: the event, the race, and the rows on it. */
-	record OnARaceOfAnEvent(NamedEvent event, NamedRace race, List<Row> rows) {
-	}
-
 	/** What the pencil sends: the figures and nothing else. */
 	record Changed(BigDecimal distanceKm, Integer ascentM, Integer descentM, Integer seconds) {
 	}
@@ -429,14 +309,6 @@ class ResultsByTheLeagueApi {
 
 	/** The results a save wrote, in the order of its rows. */
 	record Entered(List<Long> results) {
-	}
-
-	/**
-	 * What the moderator's screen is answered: the results, and the ADDRESS of the event they are on,
-	 * which the screen goes to after saving („posle čuvanja ekran vodi na stranu događaja”, approved
-	 * 19.10.2026) and cannot know of an event the save made.
-	 */
-	record EnteredOn(List<Long> results, String event) {
 	}
 
 	record Refused(String reason) {
@@ -492,359 +364,6 @@ class ResultsByTheLeagueApi {
 		return postAfterwards(done);
 	}
 
-	/**
-	 * „UNOS REZULTATA ZA DOGAĐAJ”: THE EVENT, THE RACE AND THE ROWS IN ONE SAVE, AND NOTHING OF IT
-	 * WRITTEN IF ONE PART IS REFUSED.
-	 *
-	 * <p>PDL P9, owner, 19.10.2026: „Događaj, trka i rezultat u jednoj formi, i za člana na „Mojim
-	 * rezultatima” i za moderatora”, „Jedan ekran za sve”, and of what it writes: „Na moderatorovom
-	 * ekranu nov događaj traži naziv, datum i mesto; ostalo (opis, slika, veze) dopisuje se kasnije kroz
-	 * Administraciju → Događaji” and „Isti naziv ne pravi drugi događaj”, so a new event's name that the
-	 * calendar already has in that year is that event. A race on an event of the calendar moves the
-	 * event back to its day when it is earlier („Ne moze poceti trka pre dogadjaja na kojem je”),
-	 * {@link TheDayOfAnEvent}'s rule, which {@code RaceWriteApi} and the approval keep.
-	 *
-	 * <p><b>The right is {@link #THE_RIGHT} and not the calendar's</b> ({@code entity:events}): the
-	 * coordinator's derivation, PDL „[IZVEDENO 19.10.2026, moje, PR za 7b]”, (4), the same power the
-	 * approval already has when it makes an event and a race of a run.
-	 *
-	 * <p><b>Any year up to today</b> (PDL P9, owner, 21.10.2026: „Moderator i admin smeju da unose rezultate
-	 * za BILO KOJU prethodnu godinu, jedan po jedan”, which overturns his sentence of 20.10.2026, „NE NUDE
-	 * SE STARIJI DOGAĐAJI VAN TEKUĆE SEZONE! ONI SE UNOSE IMPORTOM.”, and the refusal of a day before the
-	 * league of 19.10.2026): a race of any year, those before 2027 too, is taken, new or of the calendar,
-	 * and only a race still to come is refused. The words a member is told for a year before the league or
-	 * for a season that has frozen are {@link #enteredWords}', the event page's own, and a year of the past
-	 * moves no category. The member's own report keeps its season ({@code ResultWriteApi}); the event page's
-	 * own entry of rows on a race of the calendar is not this route and already takes any year.
-	 *
-	 * <p><b>What has no sentence of its own is a form not filled in</b> ({@code theFormIsNotComplete}):
-	 * a key beside a name, a race of the calendar on a new event, an event that is not a race, a town
-	 * too long or with an invisible character or a country nobody has, and a figure the kind fixes
-	 * missing. The screen builds none of them; that reading is mine. <b>A new race on an event of another
-	 * year</b>, outside the one morning that allows it, has a sentence of its own since 22.10.2026
-	 * ({@link #THE_DAY_IS_NOT_IN_THE_EVENTS_YEAR}), and the screen does build that one, for an edition
-	 * chosen from a name of several, when its day is typed: its own box refuses it first
-	 * (`eventAndRace.ts`), and this is the answer to a request that gets past it. A name of one edition
-	 * builds none (owner, 23.10.2026): it goes as a new event.
-	 */
-	@PostMapping("/api/results/on-a-race-of-an-event")
-	@RightIsNeeded(THE_RIGHT)
-	ResponseEntity<?> enterOnARaceOfAnEvent(@RequestBody OnARaceOfAnEvent typed) {
-		List<Row> rows = typed.rows() == null ? List.of() : typed.rows();
-		ResponseEntity<?> group = whatIsWrongWithTheGroup(rows);
-
-		if (group != null) {
-			return group;
-		}
-
-		NamedEvent event = typed.event();
-		NamedRace race = typed.race();
-		ResponseEntity<?> wrong = event == null || race == null ? notComplete()
-				: whatIsWrongWith(event, race);
-
-		if (wrong != null) {
-			return wrong;
-		}
-
-		Done done = inOneTransaction.execute(committing -> theRaceAndItsRows(event, race, rows, false));
-
-		if (done == THE_ADDRESS_WAS_TAKEN) {
-			/* A SAVE THAT FOUND NO EVENT AT THE TOP AND THEN MET ONE AT ITS INSERT IS BEGUN AGAIN FROM THE
-			   TOP, in a transaction of its own, so the event it meets is the event it asks for first (see
-			   the class note on the order of the locks). The first transaction wrote nothing and has
-			   ended, so the members it held are let go before this one asks for anything. */
-			done = inOneTransaction.execute(committing -> theRaceAndItsRows(event, race, rows, true));
-		}
-
-		return postAfterwards(done);
-	}
-
-	/** The event and the race as the body names them, judged before anything is read or written. */
-	private ResponseEntity<?> whatIsWrongWith(NamedEvent event, NamedRace race) {
-		boolean newEvent = event.id() == null;
-		boolean newRace = race.id() == null;
-		boolean namedBesideTheKey = !newEvent
-				&& !nothingIn(event.name(), event.date(), event.city(), event.country(), event.kind());
-		boolean raceNamedBesideTheKey = !newRace && !nothingIn(race.name(), race.date(), race.kind(),
-				race.distanceKm(), race.ascentM(), race.descentM(), race.limitSeconds());
-
-		if (namedBesideTheKey || raceNamedBesideTheKey || (newEvent && !newRace)
-				|| (newEvent && (isNothing(event.name()) || event.date() == null || race.date() != null))
-				|| (newEvent && !WhatAnEventCarries.A_RACE.equals(event.kind())
-						&& !WhatAnEventCarries.AN_UNSCORED_RACE.equals(event.kind()))
-				|| (newRace && (isNothing(race.name()) || race.kind() == null
-						|| !WhatARaceCarries.KINDS.contains(race.kind())))
-				|| (newRace && !newEvent && race.date() == null)) {
-			return notComplete();
-		}
-
-		if (newEvent && isNothing(event.city())) {
-			return no(HttpStatus.BAD_REQUEST, THE_TOWN_IS_MISSING);
-		}
-
-		if (newEvent && !aTownTyped(event.city(), event.country())) {
-			return notComplete();
-		}
-
-		if (newRace && figuresOfANewRaceAreWrong(race)) {
-			return notComplete();
-		}
-
-		LocalDate day = newEvent ? event.date() : race.date();
-
-		if (newRace && day.isAfter(today())) {
-			return no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN);
-		}
-
-		return null;
-	}
-
-	/** A town typed, of the length and the characters a typed town may hold, in a country there is
-	 *  ({@code ResultWriteApi}'s rules for a typed town). */
-	private boolean aTownTyped(String city, String country) {
-		String town = city.strip();
-
-		return town.length() <= ResultWriteApi.A_TYPED_TOWN_HOLDS_AT_MOST
-				&& town.codePoints().noneMatch(ResultWriteApi::nobodySees)
-				&& !isNothing(country)
-				&& db.sql("select id from country where code = ?").param(country).query(Long.class)
-						.optional().isPresent();
-	}
-
-	/** What the kind of a new race fixes, missing or outside what the columns keep. */
-	private static boolean figuresOfANewRaceAreWrong(NamedRace race) {
-		boolean course = WhatARaceCarries.fixesTheCourse(race.kind());
-		boolean time = WhatARaceCarries.fixesTheTime(race.kind());
-
-		return (course && (ResultWriteApi.notADistance(race.distanceKm())
-				|| ResultWriteApi.notAClimb(race.ascentM()) || ResultWriteApi.notAClimb(race.descentM())))
-				|| (time && ResultWriteApi.notATime(race.limitSeconds()));
-	}
-
-	/**
-	 * INSIDE THE TRANSACTION: the event (held, or made, or found at its address), the race (found on
-	 * it, or made), and then the rows exactly as the event page enters them ({@link #theRows}).
-	 *
-	 * @param again whether this is the second time round, after the insert of a new event gave way once
-	 * @return {@link #THE_ADDRESS_WAS_TAKEN} where the insert of a new event gave way to one another save
-	 *         made, and nothing was written
-	 */
-	private Done theRaceAndItsRows(NamedEvent named, NamedRace race, List<Row> rows, boolean again) {
-		Optional<TheDayOfAnEvent.Standing> event = named.id() != null
-				? TheDayOfAnEvent.theEventHeldForThisWrite(db, named.id())
-				: TheDayOfAnEvent.theEventAt(db, EventAddress.of(named.name().strip(), named.date()))
-						.flatMap(there -> TheDayOfAnEvent.theEventHeldForThisWrite(db, there.id()));
-
-		if (named.id() != null && event.isEmpty()) {
-			return Done.only(no(HttpStatus.CONFLICT, THE_EVENT_IS_NOT_KNOWN));
-		}
-
-		if (event.isPresent() && !WhatAnEventCarries.holdsRaces(event.get().kind())) {
-			return Done.only(notComplete());
-		}
-
-		/* A NEW EVENT TYPED THAT THE CALENDAR ALREADY HAS, OF THE OTHER KIND (THE_EVENT_IS_OF_ANOTHER_KIND). */
-		if (named.id() == null && event.isPresent() && !event.get().kind().equals(named.kind())) {
-			return Done.only(no(HttpStatus.CONFLICT, THE_EVENT_IS_OF_ANOTHER_KIND));
-		}
-
-		if (race.id() != null) {
-			Optional<TheRace> found = raceOf(race.id())
-					.filter(one -> raceIsOn(one.id(), event.orElseThrow().id()));
-
-			if (found.isEmpty()) {
-				return Done.only(no(HttpStatus.CONFLICT, THE_RACE_IS_NOT_KNOWN));
-			}
-
-			if (found.get().day().isAfter(today())) {
-				return Done.only(no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_RACE_HAS_NOT_BEEN_RUN));
-			}
-
-			return onTheEvent(theRows(found.get(), rows), event.orElseThrow().id());
-		}
-
-		LocalDate day = named.id() == null ? named.date() : race.date();
-
-		/* A RACE THE EVENT ALREADY HAS UNDER THE NAME TYPED IS THE RACE, and the rows go on it
-		   (PDL, owner, 23.10.2026, „Unos rezultata ne sme da napravi duplu trku”: „pre nego što napravi
-		   novu trku, server traži trku istog imena u izdanju koje je našao, i rezultat ide na nju”).
-		   Asked of the event as it stands once it is HELD, so a save that waited for another save
-		   meets the race that one made. What makes a race „of that name” is
-		   {@link #theRaceTheEventAlreadyHas}. A race found is entered on exactly as one chosen by its
-		   key, so nothing below (the year of the day, the day the event begins on) is asked of it:
-		   no race is put on the event. */
-		if (event.isPresent()) {
-			Optional<TheRace> there = theRaceTheEventAlreadyHas(event.get().id(), race, day);
-
-			if (there.isPresent()) {
-				return onTheEvent(theRows(there.get(), rows), event.get().id());
-			}
-		}
-
-		/* A NEW RACE GOES ON AN EVENT OF ITS OWN YEAR, except on the morning of 1 January before ten, when
-		   it may go on an event of the year just ended or of the year just begun.
-
-		   Both halves are the owner's. The rule (PDL P9, 21.10.2026, of a new race of another year on an
-		   existing event: „NECE DE DESITI!!!!!! PREBACICE PRVO LICNO DOGADJAJ NA PRETHODNU GODINU!”): the
-		   moderator moves the event to the year first, and a race is not put on an event of another year,
-		   whatever the year of either is, those before 2027 and those long past included. The exception
-		   (PDL P9, 20.10.2026, „U prozoru 1. januara od 00:00 do 10:00 sme se sastaviti trka na događaju
-		   druge godine”, chosen against my recommendation) is the one morning it gives way, and the owner
-		   kept it so on 22.10.2026 („Prozor 1. januara od 00:00 do 10:00 ostaje izuzetak od pravila „dan
-		   trke u godini događaja” na ekranu 7b”). A request outside it is answered with the owner's sentence
-		   for it (PDL, 22.10.2026, „Ekran 7b: dan trke mora biti u godini izabranog događaja”): „Dan trke nije
-		   u godini izabranog događaja.” It was answered as a form not filled in until that day. Since
-		   23.10.2026 the screen sends a name of one edition as a new event, which never meets this question
-		   (owner, „pravi novo izdanje tog događaja”), so what reaches it is a request naming an event by its
-		   key.
-
-		   THE WINDOW IS NOT WRITTEN HERE. It is the seasons open for a report, which are two for those
-		   ten hours and one for the rest of the year ({@link SeasonClock#seasonsOpenForAReport}), so BOTH
-		   years being among them is the whole question: two different years can both be open only inside
-		   the window. That reading, and not "any year difference", is mine too, and since 21.10.2026 the
-		   year of the race has to be asked here as well as the year of the event: this route no longer
-		   refuses a race of a season that is not open, so a race of the year just ended is no longer
-		   known to be open by the time it gets here.
-
-		   When the race is the earlier of the two years the event begins on its day and moves into
-		   its year's address ({@link TheDayOfAnEvent}), which is asked below once the day is known. */
-		if (event.isPresent() && event.get().date().getYear() != day.getYear()
-				&& !(SeasonClock.aRunMayBeSentFor(event.get().date().getYear(), now())
-						&& SeasonClock.aRunMayBeSentFor(day.getYear(), now()))) {
-			return Done.only(no(HttpStatus.CONFLICT, THE_DAY_IS_NOT_IN_THE_EVENTS_YEAR));
-		}
-
-		/* THE ROWS FIRST, on the race as it will be: a race nobody has made yet has no result and no
-		   report on it, which is what its key nought answers (keys start at one). */
-		Judged judged = judged(new TheRace(0, race.name().strip(), day, race.kind(),
-				WhatARaceCarries.fixesTheTime(race.kind()) ? race.limitSeconds() : 0,
-				WhatARaceCarries.fixesTheCourse(race.kind()) ? race.distanceKm() : BigDecimal.ZERO,
-				WhatARaceCarries.fixesTheCourse(race.kind()) ? race.ascentM() : 0,
-				WhatARaceCarries.fixesTheCourse(race.kind()) ? race.descentM() : 0), rows,
-				/* Scored as the event it goes on is: the one there, or the new one of the kind named. */
-				WhatAnEventCarries.A_RACE.equals(event.map(TheDayOfAnEvent.Standing::kind)
-						.orElse(named.kind())));
-
-		if (judged.refused() != null) {
-			return Done.only(judged.refused());
-		}
-
-		long made;
-		long on;
-
-		if (event.isPresent()) {
-			TheDayOfAnEvent.Standing there = event.get();
-			LocalDate beginning = TheDayOfAnEvent.theDayItWillBeginOn(db, there, null, day);
-
-			/* AN EVENT STILL AHEAD IS NOT PULLED BACK INTO THE YEAR JUST ENDED (PDL P9, 06.11.2026), asked
-			   before the address because the move into the year before is what would change it. */
-			if (TheDayOfAnEvent.pullsAnEventStillAheadIntoTheYearJustEnded(there, beginning, now())) {
-				return Done.only(no(HttpStatus.CONFLICT,
-						AN_EVENT_STILL_AHEAD_WOULD_MOVE_INTO_THE_YEAR_JUST_ENDED));
-			}
-
-			String address = TheDayOfAnEvent.addressFor(there, beginning);
-
-			/* THE RACE MOVES THE EVENT INTO ANOTHER YEAR, where another event of that name may stand
-			   already (the same refusal as `RaceWriteApi` and the approval keep). Asked before anything
-			   is written; an event kept in its own year keeps its address and is never refused here. The
-			   year can be the next one: an event with no race begins on the day of the first, and the
-			   question of an event that is ahead does not ask for it. */
-			if (EventWriteApi.addressIsTakenBySomebodyElse(db, address, there.id())) {
-				return Done.only(no(HttpStatus.CONFLICT, THE_EVENT_WOULD_MOVE_ONTO_ANOTHER));
-			}
-
-			made = aNewRace(there.id(), race, day);
-			on = there.id();
-			TheDayOfAnEvent.theEventNowBeginsOn(db, there, beginning, address);
-		} else {
-			Optional<Long> newEvent = aNewEvent(named);
-
-			if (newEvent.isEmpty()) {
-				if (again) {
-					/* THE ADDRESS WAS TAKEN TWICE IN ONE SAVE: the event the first time was gone (a delete
-					   committed in that instant) when the second began, and another save made one again
-					   in the same instant. Begun a third time it could be so forever; it is a 500, as
-					   an event gone under a save always was. */
-					throw new IllegalStateException("The address of the event was taken twice in one save: "
-							+ EventAddress.of(named.name().strip(), named.date()));
-				}
-
-				return THE_ADDRESS_WAS_TAKEN;
-			}
-
-			on = newEvent.get();
-			made = aNewRace(on, race, day);
-		}
-
-		return onTheEvent(written(raceOf(made).orElseThrow(), judged), on);
-	}
-
-	/** A save written, answered with the address of the event it is on as that event now stands. */
-	private Done onTheEvent(Done done, long event) {
-		if (!(done.answer().getBody() instanceof Entered entered)) {
-			return done;
-		}
-
-		String address = db.sql("select slug from btl_event where id = ?").param(event)
-				.query(String.class).single();
-
-		return new Done(ResponseEntity.status(HttpStatus.CREATED)
-				.body(new EnteredOn(entered.results(), address)), done.letters(), done.members());
-	}
-
-	/**
-	 * The event, in the town typed, on the day of its first race, at its address, or nothing where
-	 * another save made an event at that address in between: the insert gives way to it, and the save is
-	 * begun again from the top ({@link #enterOnARaceOfAnEvent}), because the checks of a race on an event
-	 * that is there, and the order in which its locks are taken, are not this method's to make.
-	 *
-	 * @return the key of the event made, or nothing where the address was taken
-	 */
-	private Optional<Long> aNewEvent(NamedEvent named) {
-		String address = EventAddress.of(named.name().strip(), named.date());
-		Long country = db.sql("select id from country where code = ?").param(named.country())
-				.query(Long.class).single();
-
-		return db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind,"
-						+ " featured, description, link) values (?, ?, ?, null, ?, ?, ?, false, '', '')"
-						+ " on conflict (slug) do nothing returning id")
-				.params(address, named.name().strip(), named.date(), named.city().strip(), country,
-						named.kind())
-				.query(Long.class).optional();
-	}
-
-	/**
-	 * THE RACE OF THIS EVENT THAT A NEW RACE TYPED HERE WOULD BE A SECOND OF, or nothing: the race of
-	 * the same name, on the same day and of the same measure, which {@link TheRaceAnEventAlreadyHas}
-	 * says in full, because the approval of a member's run asks the same key (PDL, owner,
-	 * 23.10.2026) and the key has one home.
-	 */
-	private Optional<TheRace> theRaceTheEventAlreadyHas(long event, NamedRace race, LocalDate day) {
-		return TheRaceAnEventAlreadyHas.keyOf(db, event, race.name(), day, race.kind(),
-						race.distanceKm(), race.limitSeconds())
-				.flatMap(this::raceOf);
-	}
-
-	/** The race, with what its kind fixes and nought for the rest, as the approval writes one. */
-	private long aNewRace(long event, NamedRace race, LocalDate day) {
-		boolean course = WhatARaceCarries.fixesTheCourse(race.kind());
-		boolean time = WhatARaceCarries.fixesTheTime(race.kind());
-
-		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds,"
-						+ " distance_km, ascent_m, descent_m) values (?, ?, true, ?, ?, ?, ?, ?, ?)"
-						+ " returning id")
-				.params(event, race.name().strip(), day, race.kind(), time ? race.limitSeconds() : 0,
-						course ? race.distanceKm() : BigDecimal.ZERO, course ? race.ascentM() : 0,
-						course ? race.descentM() : 0)
-				.query(Long.class).single();
-	}
-
-	private boolean raceIsOn(long race, long event) {
-		return db.sql("select count(*) from race where id = ? and event_id = ?").params(race, event)
-				.query(Integer.class).single() == 1;
-	}
-
 	/** The save's own two refusals of the group as a whole, before any row is judged. */
 	private static ResponseEntity<?> whatIsWrongWithTheGroup(List<Row> rows) {
 		if (rows.isEmpty()) {
@@ -860,22 +379,9 @@ class ResultsByTheLeagueApi {
 		return null;
 	}
 
-	private static ResponseEntity<?> notComplete() {
-		return no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_FORM_IS_NOT_COMPLETE);
-	}
-
-	private static boolean isNothing(String value) {
-		return value == null || value.isBlank();
-	}
-
-	/** Whether none of these says anything: each is absent, or a text with nothing in it. */
-	private static boolean nothingIn(Object... values) {
-		return Stream.of(values).allMatch(one -> one == null || one instanceof String text && text.isBlank());
-	}
-
 	/**
 	 * THE ROWS OF ONE SAVE ON ONE RACE, judged all before the first is written, inside the caller's
-	 * transaction: the event page's save and the moderator's screen's are this one method.
+	 * transaction.
 	 */
 	private Done theRows(TheRace race, List<Row> rows) {
 		Judged judged = judged(race, rows, PointsOfARun.scored(db, race.id()));
@@ -885,9 +391,7 @@ class ResultsByTheLeagueApi {
 
 	/**
 	 * EVERY ROW JUDGED ON THE RACE, and nothing written: the refusal, or whose each row is and the
-	 * figures it is counted at. Asked of a race the save is about to make as well, before the event
-	 * and the race are written ({@link #theRaceAndItsRows}), so a refused row leaves nothing of the
-	 * save behind without the transaction having to take anything back.
+	 * figures it is counted at.
 	 */
 	private Judged judged(TheRace race, List<Row> rows, boolean scored) {
 		Map<String, Long> members = keysOf(rows);
@@ -1391,9 +895,4 @@ class ResultsByTheLeagueApi {
 			return new Done(answer, List.of(), List.of());
 		}
 	}
-
-	/** Not an answer: the insert of a new event gave way, nothing was written, and the save begins again.
-	 *  It is compared by identity, and a 500 if it were ever sent. */
-	private static final Done THE_ADDRESS_WAS_TAKEN = Done.only(
-			ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build());
 }

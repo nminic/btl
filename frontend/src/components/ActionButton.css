@@ -17,8 +17,8 @@
  * - **The size is the square's**, written on the class twice so it outweighs any one
  *   class of a look (`.button--compact` gives a height of its own).
  * - **Where the symbol stands is the square's, and padding has no say in it.** A
- *   screen dresses its buttons with rules of two classes (`.review__decide .button`,
- *   `.my-results__own .button`, Member.css) that are as heavy as anything here and come
+ *   screen dresses its buttons with rules of two classes (`.my-results__own .button`,
+ *   Member.css) that are as heavy as anything here and come
  *   later in the bundle, and with their padding the symbol stood 6px off the centre.
  *   So the symbol is not laid out in the flow at all: it is placed in the middle of
  *   the button's padding box (`position: absolute`, `inset: 0`, `margin: auto`), which
@@ -114,8 +114,8 @@
   padding-inline-start: var(--space-8);
 }
 
-/* Only beside the strip, which is drawn from 51.25em up. Below it the same links are a list that says its
-   words, and a box saying them again would stand over the list. */
+/* Only beside the strip, which is drawn from 51.25em up. Below it the same icons are a row across the screen of the shape
+   of the header's (owner, 23.12.2026), which has no box either, and one beside an icon would stand over the next icon. */
 @media (max-width: 51.24875em) {
   .action-tip--beside {
     display: none;

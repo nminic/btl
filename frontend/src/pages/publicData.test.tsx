@@ -1,7 +1,6 @@
 import { act, cleanup, screen, within } from '@testing-library/react'
 import { EXTRA_ADDRESSES, ROUTES, UNNUMBERED_DATA_ADDRESS } from '../app/routes'
 import { DEFAULT_LOCALE } from '../i18n/config'
-import { QUEUES } from './admin/queues'
 import type { Role } from '../roles/context'
 import { beginsWith, metSaid } from '../test/met'
 import { BEHIND, BEHIND_DAY, DAY, PUBLIC, WITH_ROWS, type Part } from '../test/addresses'
@@ -268,13 +267,10 @@ const FRONT = `/${DEFAULT_LOCALE}`
  * Nothing here draws the state after something is sent, so a way up on a confirmation would slip
  * past. Those six are held for what lies under them (`pages/backAfterSending.test.tsx`).
  */
-/** The one pattern that stands for five screens. Compared whole rather than by its ending:
- *  another address with the same parameter name would be swallowed by it and lose its row
- *  without a sound (review, 06.09.2026). */
-const QUEUE_PATTERN = 'administracija/verifikacija/:queue'
-
-/** And the one administration address with a key in it (owner, 10.11.2026), opened into the key of a
- *  registrant `test/mock/roster.json` serves with no member number. Compared whole, as the queue's is. */
+/** The one administration address with a key in it (owner, 10.11.2026), opened into the key of a
+ *  registrant `test/mock/roster.json` serves with no member number. Compared whole rather than by its ending:
+ *  another address with the same parameter name would be swallowed by it and lose its row without a sound
+ *  (review, 06.09.2026). */
 const UNNUMBERED_PATTERN = UNNUMBERED_DATA_ADDRESS
 const AN_UNNUMBERED_KEY = '108'
 
@@ -283,11 +279,6 @@ describe('what administration and the member forms offer', () => {
     const every = [...ROUTES, ...EXTRA_ADDRESSES]
       .map((route) => route.path)
       .filter((path) => path.startsWith('administracija'))
-      /* One pattern stands for five screens through three components, and four of them had
-         never been opened by anything. */
-      .flatMap((path) =>
-        path === QUEUE_PATTERN ? QUEUES.map((queue) => queue.path) : [path],
-      )
       .map((path) =>
         path === UNNUMBERED_PATTERN ? path.replace(':competitorId', AN_UNNUMBERED_KEY) : path,
       )
@@ -312,8 +303,9 @@ describe('what administration and the member forms offer', () => {
        (the pencil on its row), which it asks for too, and twenty one since 24.11.2026, with the sponsors
        (PDL, „Strana za upravljanje sponzorima"), which it asks for as well, and twenty two since 19.12.2026,
        with the roster of competitors (`administracija/takmicari`), which it asks for as well, and twenty three since
-       20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well, and twenty four since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), which it asks for as well. */
-    expect(BEHIND).toHaveLength(24)
+       20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well, and twenty four since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), which it asks for as well.
+       Thirteen since 23.12.2026, when the eleven old addresses that only sent on went (PDL „osam strana administracije”, (f)). */
+    expect(BEHIND).toHaveLength(13)
   })
 
   it.each(BEHIND)('offers no way of its own up a level on %s', async (
@@ -429,7 +421,7 @@ describe('what a browser downloads outside administration', () => {
   it('asks for it on the screen that decides on it', async () => {
     const asked = watch()
 
-    renderAt('/sr/administracija/verifikacija/komentari', 'superadmin')
+    renderAt('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari', 'superadmin')
 
     await quiet(asked)
 

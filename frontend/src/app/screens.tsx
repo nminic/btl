@@ -1,11 +1,7 @@
 import type { ReactElement } from 'react'
 import type { RouteObject } from 'react-router'
 import { Guard } from '../pages/admin/Guard'
-import { MEMBERS } from '../pages/admin/entityForms'
 import { needFor } from '../pages/admin/needs'
-import { QUEUE } from '../pages/admin/queues'
-import { TEAM_TABLE_PROVISIONAL_PATH } from '../pages/admin/teamTableList'
-import { EVENT_TABLE_PROVISIONAL_PATH } from '../pages/admin/eventTableList'
 import { AdminSections } from '../pages/admin/SectionNav'
 import { Placeholder } from '../pages/Placeholder'
 import { UNNUMBERED_DATA_ADDRESS, type RouteDef } from './routes'
@@ -71,9 +67,6 @@ export const SCREENS: Record<string, Load> = {
   poruke: of(() => import('../pages/member/Messages'), (m) => <m.Messages />),
   podesavanja: of(() => import('../pages/member/Settings'), (m) => <m.Settings />),
   administracija: of(() => import('../pages/admin/Admin'), (m) => <m.Admin />),
-  'administracija/entiteti': of(() => import('../pages/admin/Entities'), (m) => <m.Entities />),
-  /* The section „Verifikacija” is gone from the strip with its last two rows, and its address leads to „Takmičari”. */
-  'administracija/verifikacija': of(() => import('../pages/admin/RosterAddressesThatLeadHere'), (m) => <m.TheOldSectionOfVerification />),
   'administracija/takmicari': of(() => import('../pages/admin/Roster'), (m) => <m.Roster />),
   'administracija/dogadjaji': of(() => import('../pages/admin/EventTable'), (m) => <m.EventTable />),
   'administracija/cenovnik': of(() => import('../pages/admin/AdminPricing'), (m) => <m.AdminPricing />),
@@ -129,23 +122,6 @@ export const DETAILS: { path: string; load: Load }[] = [
      „Link preporuke nosi samo šifru u adresi strane za registraciju"). The same screen as
      `registracija`, which reads the segment itself (`pages/Registration.tsx`). */
   { path: 'registracija/:code', load: of(() => import('../pages/Registration'), (m) => <m.Registration />) },
-  /* THE ADDRESSES OF THE OLD VERIFICATION QUEUES, none of which has a screen of its own any more: what waits in each waits in
-     the view „Zahteva akciju” of the screen it belongs to, and each address leads there. */
-  /* „Rezultati”, „Komentari” and „Unos rezultata za događaj” are gone with the old screens (the plan of 20.12.2026, phase 4),
-     and their addresses lead to the screen „Događaji”, as the address it stood at before lead to it. */
-  { path: QUEUE.results.path, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldQueueOfResults />) },
-  { path: QUEUE.comments.path, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldQueueOfComments />) },
-  { path: 'administracija/unos-rezultata', load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheOldEntryOfResults />) },
-  { path: EVENT_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/EventAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfEvents />) },
-  /* „Članovi”, „Uplate” and „Trkački profil” are gone with the old screens (Takmičari, phase 5d), and their addresses lead to
-     the screen „Takmičari”. */
-  { path: MEMBERS.path, load: of(() => import('../pages/admin/RosterAddressesThatLeadHere'), (m) => <m.TheOldScreenOfMembers />) },
-  { path: QUEUE.payments.path, load: of(() => import('../pages/admin/RosterAddressesThatLeadHere'), (m) => <m.TheOldScreenOfPayments />) },
-  { path: QUEUE.profiles.path, load: of(() => import('../pages/admin/RosterAddressesThatLeadHere'), (m) => <m.TheOldQueueOfProfiles />) },
-  /* „Novi timovi” is gone with the old screens (the plan of 20.12.2026, phase 3), and its address leads to the view
-     „Zahteva akciju” of the screen „Timovi”, as the provisional address of phases 1 and 2 leads to the screen. */
-  { path: QUEUE.teams.path, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheOldQueueOfTeams />) },
-  { path: TEAM_TABLE_PROVISIONAL_PATH, load: of(() => import('../pages/admin/TeamAddressesThatLeadHere'), (m) => <m.TheProvisionalAddressOfTeams />) },
 ]
 
 /** The screen with the administration's navigation beside it (owner,

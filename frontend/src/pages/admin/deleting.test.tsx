@@ -2,17 +2,14 @@ import { SLOW } from '../../test/slow'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
 import { livePage } from '../../data/pages'
 import { I18nProvider } from '../../i18n/I18nProvider'
-import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import { must } from '../../test/at'
 import { Decided } from '../../test/decided'
 import { sayYes } from '../../test/deleteSheet'
-import { moderatorWith, expectFrontPage, renderAt } from '../../test/render'
+import { renderAt } from '../../test/render'
 import { setupUser } from '../../test/user'
-import { Entities } from './Entities'
 import { TEAMS } from './entityForms'
 import { RowActions } from './EntityEditor'
 import { fakeQueue } from '../../test/fakeQueue'
@@ -107,39 +104,6 @@ describe('a deleted written page', () => {
 
     expect(livePage([page], 'pravilnik', [])).toBe(page)
     expect(livePage([page], 'pravilnik', ['pravilnik'])).toBeUndefined()
-  })
-})
-
-describe('a section with nothing in it', () => {
-  /* Behind the door, which asks the same question first (needs.ts), so nobody
-     reaches this through the route table. Here in case the door is ever
-     loosened: a section that is empty must go to the front page and not draw
-     itself with nothing in it. */
-  const nobody = () => (
-    <I18nProvider locale="sr">
-      <SessionProvider>
-        <RoleProvider initialRole="moderator" initialModerator={moderatorWith([])}>
-          <MemoryRouter initialEntries={['/sr/administracija/entiteti']}>
-            <Entities />
-          </MemoryRouter>
-        </RoleProvider>
-      </SessionProvider>
-    </I18nProvider>
-  )
-
-  it('sends whoever reached it to the front page', () => {
-    // It renders a redirect and nothing else, so nothing of it is drawn.
-    const { container } = render(nobody())
-
-    expect(container).toBeEmptyDOMElement()
-  })
-})
-
-describe('the front page is where a closed door ends', () => {
-  it('is reached from a section a moderator holds nothing in', async () => {
-    renderAt('/sr/administracija/verifikacija', 'moderator', null, moderatorWith([]))
-
-    await expectFrontPage()
   })
 })
 
