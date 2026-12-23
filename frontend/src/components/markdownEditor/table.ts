@@ -95,6 +95,11 @@ export function towardsTable(by: 1 | -1): Command {
   }
 }
 
+/** Whether the first thing in a text is a table or a drawing, which no cursor stands in. */
+export function beginsWithWhole({ doc }: EditorState): boolean {
+  return doc.firstChild !== null && isWhole(doc.firstChild)
+}
+
 /** Whether a table or a drawing is among what is selected. */
 export function holdsWhole({ doc, selection: { from, to } }: EditorState): boolean {
   let holds = false
