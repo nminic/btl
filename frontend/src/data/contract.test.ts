@@ -366,7 +366,7 @@ describe('the screens that draw a section of a written page', () => {
      earlier version is one of those texts. */
   const ALLOWED = [
     join('data', 'pages.ts'),
-    ...['AdminPages.tsx', 'PageEditing.tsx', 'PageReading.tsx', 'PageReview.tsx', 'PageWork.tsx', 'pageDiff.ts', 'usePageDraft.ts'].map(
+    ...['AdminPages.tsx', 'PageEditing.tsx', 'PageReading.tsx', 'PageReview.tsx', 'PageWork.tsx', 'pageDiff.ts', 'pageDraftRun.ts', 'pageDraftState.ts', 'usePageDraft.ts'].map(
       (one) => join('pages', 'admin', one),
     ),
     join('pages', 'EarlierVersions.tsx'),
