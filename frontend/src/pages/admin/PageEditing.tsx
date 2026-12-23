@@ -2,24 +2,25 @@ import { useEffect, useState } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { Markdown } from '../../components/Markdown'
-import { blocksOf } from '../../components/markdownText'
 import { Prompt } from '../../components/Prompt'
 import { TextEditor } from '../../components/TextEditor'
 import { withoutItsDay } from '../../data/lastChange'
+import { readAs } from '../../data/shape'
 import type { PageInBrief } from '../../data/types'
 import { formatMoment, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { BlocksLeaving } from './BlocksLeaving'
-import { isProposal, type Language, type Proposal, type Section, type WholeVersion } from './pageAnswers'
+import { isDraft, type Language, type Section, type WholeVersion, type Words } from './pageAnswers'
 import { differences } from './pageDiff'
+import type { Row } from './pageDraftState'
 import { ComparedText, LanguageSwitch } from './PageReading'
 import {
   HEADING_AT_MOST,
   SECTION_AT_MOST,
+  theDraftOf,
+  theDraftsHaveChanged,
   THE_RULEBOOK,
-  theTranslationOf,
   WHEN_IT_IS_GONE,
   WHEN_PROPOSING,
   WHEN_REPLACING_A_DRAFT,
@@ -27,22 +28,14 @@ import {
   WHEN_THE_RIGHT_IS_GONE,
 } from './pageWrites'
 import type { PageDraft } from './usePageDraft'
-
-type Refusal = Exclude<Answer, { got: 'done' }>
+import { useKnownWrite } from './useKnownWrite'
+import { WriteSaid } from './WriteSaid'
 
 const HEADING = 'page-heading'
 const SAID = 'page-said'
+const TITLE = 'page-title'
+const PROPOSAL = 'page-proposal'
 const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
-
-/** The sections with one of them changed. */
-const withSection =
-  (key: string, how: (was: Section) => Section) =>
-  <T extends { sections: Section[] }>(was: T): T => ({
-    ...was,
-    sections: was.sections.map((one) => (one.key === key ? how(one) : one)),
-  })
-
-const empty = { heading: '', body: '' }
 
 /**
  * „UREĐIVANJE” (the plan of 23.12.2026): the title and the sections of a page in both of its languages, one section open
@@ -76,11 +69,12 @@ export function PageEditing({
 }) {
   const { t } = useI18n()
   const { slug, title } = page
-  const { draft, words, change } = work
+  const { draft, words, run } = work
   const [asking, setAsking] = useState<'delete' | 'back' | 'discard' | 'close' | null>(null)
   const [waiting, setWaiting] = useState(false)
   const [moved, setMoved] = useState('')
-  const at = words.sections.findIndex((one) => one.key === place)
+  /* The first one where the open one is there no more: the draft of another person need not have it. */
+  const at = Math.max(0, words.sections.findIndex((one) => one.key === place))
   const section = words.sections[at]
   /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
   /* State and not a ref: it is drawn together with what it points at, and an effect left over from the drawing before
@@ -92,6 +86,16 @@ export function PageEditing({
       document.getElementById(aim.at)?.focus()
     }
   }, [aim])
+
+  /* THE BUTTON THAT ASKED FOR A PROPOSAL LEAVES WHEN IT COMES, and the focus with it. It goes to what is said of the
+     proposal and not to the button that stands there now, which throws it away: a second Enter would. */
+  const proposal = section === undefined ? undefined : work.proposing[section.key]?.taken
+
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      document.getElementById(PROPOSAL)?.focus()
+    }
+  }, [proposal])
 
   const toReview = words.sections.filter((one) => !one.englishReviewed).length
   const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
@@ -115,13 +119,13 @@ export function PageEditing({
 
   /** Saves what is left to save and goes on; what stops it is said at the top of the window, where the focus goes. */
   async function saved(): Promise<boolean> {
-    if (!work.unsaved.current && work.saving.at !== 'moved') {
+    if (!run.unsaved.current && work.saving.at !== 'moved') {
       return true
     }
 
     setWaiting(true)
 
-    const said = await work.flush()
+    const said = await run.flush()
 
     setWaiting(false)
 
@@ -129,6 +133,8 @@ export function PageEditing({
   }
 
   async function review(): Promise<void> {
+    run.look()
+
     if (await saved()) {
       onReview()
     } else {
@@ -152,21 +158,14 @@ export function PageEditing({
     }
 
     setAim({ at: arrowAt(way) })
-    change((was) => {
-      const others = was.sections.filter((one) => one.key !== section.key)
-
-      return { ...was, sections: [...others.slice(0, to), section, ...others.slice(to)] }
-    })
+    run.does({ what: 'movedTo', key: section.key, place: to })
     setMoved(t('pageEditor.moved', { section: nameOf(section), place: to + 1 }))
   }
 
   function add(): void {
     const key = crypto.randomUUID()
 
-    change((was) => ({
-      ...was,
-      sections: [...was.sections, { key, gallery: null, sr: empty, en: empty, englishReviewed: true, englishOrigin: 'person' }],
-    }))
+    run.does({ what: 'added', key })
     setAim({ at: HEADING })
     onPlace(key)
   }
@@ -174,7 +173,7 @@ export function PageEditing({
   function remove(gone: Section): void {
     const next = words.sections[at + 1] ?? words.sections[at - 1]
 
-    change((was) => ({ ...was, sections: was.sections.filter((one) => one.key !== gone.key) }))
+    run.does({ what: 'removed', key: gone.key })
     setAsking(null)
     setAim({ at: next === undefined ? 'page-add' : HEADING })
     onPlace(next?.key ?? null)
@@ -194,7 +193,7 @@ export function PageEditing({
 
   return (
     <>
-      <BlocksLeaving out={work.unsaved} />
+      <BlocksLeaving out={run.unsaved} />
 
       <Prompt
         title={t('pageEditor.title', { page: title })}
@@ -212,23 +211,26 @@ export function PageEditing({
             />
             <Standing page={page} work={work} />
           </div>
-          <NotTaken work={work} />
+          <NotTaken
+            work={work}
+            onOverwrite={() => {
+              run.overwrite()
+              setAim({ at: TITLE })
+            }}
+            onLoad={() => void run.load().then((loaded) => setAim({ at: loaded ? TITLE : SAID }))}
+          />
 
           <div className="field">
-            <label className="field__label" htmlFor="page-title">
+            <label className="field__label" htmlFor={TITLE}>
               {t('admin.field.pageTitle')}
             </label>
             <input
-              id="page-title"
+              id={TITLE}
               className="field__control"
               lang={language}
               value={words.title[language]}
               maxLength={HEADING_AT_MOST}
-              onChange={(typed) => {
-                const { value } = typed.target
-
-                change((was) => ({ ...was, title: { ...was.title, [language]: value } }))
-              }}
+              onChange={(typed) => run.does({ what: 'titled', language, title: typed.target.value })}
             />
           </div>
 
@@ -271,11 +273,11 @@ export function PageEditing({
             <section className="page-editor__list" aria-label={t('pageEditor.sections')}>
               <ol className="page-editor__sections">
                 {words.sections.map((one, index) => (
-                  <li key={one.key} className={one.key === place ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
+                  <li key={one.key} className={one === section ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
                     <button
                       type="button"
                       className="page-editor__open"
-                      aria-current={one.key === place}
+                      aria-current={one === section}
                       onClick={() => onPlace(one.key)}
                     >
                       <span lang={language}>{nameOf(one)}</span>
@@ -286,7 +288,7 @@ export function PageEditing({
                         </span>
                       ))}
                     </button>
-                    {one.key === place && (
+                    {one === section && (
                       <span className="page-editor__arrows">
                         <span className="page-editor__move" aria-hidden="true">
                           {t('pageEditor.move')}
@@ -314,7 +316,7 @@ export function PageEditing({
             {section !== undefined && (
               <div className="page-editor__section">
                 <SectionFields
-                  key={`${section.key} ${language} ${String(work.loads)}`}
+                  key={`${section.key} ${language}`}
                   slug={slug}
                   section={section}
                   language={language}
@@ -366,7 +368,7 @@ export function PageEditing({
             {
               label: t('pageEditor.backYes'),
               onChoose: () => {
-                change(withSection(section.key, () => before))
+                run.does({ what: 'takenBack', key: section.key, section: before })
                 setAim({ at: HEADING })
                 setAsking(null)
               },
@@ -390,7 +392,7 @@ export function PageEditing({
             {
               label: t('pageEditor.closeYes'),
               onChoose: () => {
-                work.abandon()
+                run.abandon()
                 onClose()
               },
             },
@@ -417,11 +419,14 @@ function Arrow({ way, name, held, onMove }: { way: 'up' | 'down'; name: string; 
 function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
   const { locale, t } = useI18n()
   const { savedAt, savedBy, basedOn } = work.draft
+  const { saving } = work
   const next = page.scheduled
+  /* Refused by a draft that is still being read: nothing is saved, and what is in the way is said once it is known. */
+  const onItsWay = saving.at === 'saving' || (saving.at === 'moved' && saving.by === undefined)
 
   return (
     <p className="page-window__quiet">
-      {work.saving.at === 'saving'
+      {onItsWay
         ? t('pageEditor.saving')
         : savedAt === null
           ? t('pageEditor.notStarted')
@@ -435,7 +440,7 @@ function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
 }
 
 /** WHAT WAS TYPED IS NOT SAVED, and why, and what the writer can do about it. His words stay in the window throughout. */
-function NotTaken({ work }: { work: PageDraft }) {
+function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite: () => void; onLoad: () => void }) {
   const { t } = useI18n()
   const { saving } = work
 
@@ -445,19 +450,21 @@ function NotTaken({ work }: { work: PageDraft }) {
       {saving.at === 'refused' && (
         <ServerSaid answer={saving.answer} refusals={WHEN_SAVING_A_DRAFT} numbers={WHEN_THE_RIGHT_IS_GONE} announce={false} />
       )}
-      {saving.at === 'moved' && (
+      {saving.at === 'moved' && saving.by !== undefined && (
         <>
           <p>
-            {saving.by === null || saving.by.savedAt === null
-              ? t('pageEditor.movedAway')
-              : t('pageEditor.movedOn', { name: String(saving.by.savedBy), when: formatMoment(saving.by.savedAt) })}
+            {saving.by === null
+              ? t('pageEditor.movedUnread')
+              : saving.by.savedAt === null
+                ? t('pageEditor.movedAway')
+                : t('pageEditor.movedOn', { name: String(saving.by.savedBy), when: formatMoment(saving.by.savedAt) })}
           </p>
           <p>{t('pageEditor.overwriteSays')}</p>
           <div className="page-window__bar">
-            <button type="button" className="button" onClick={work.overwrite}>
+            <button type="button" className="button" onClick={onOverwrite}>
               {t('pageEditor.overwrite')}
             </button>
-            <button type="button" className="button button--secondary" onClick={work.load}>
+            <button type="button" className="button button--secondary" onClick={onLoad}>
               {t('pageEditor.load')}
             </button>
           </div>
@@ -467,22 +474,8 @@ function NotTaken({ work }: { work: PageDraft }) {
   )
 }
 
-/** A row of a text as it reads by itself: one of a table is its cells, as the page reads them. */
-function readable(row: string): string {
-  const [block] = blocksOf(row)
-
-  return block !== undefined && 'rows' in block
-    ? block.rows
-        .flat()
-        .filter((cell) => cell !== '')
-        .join(' · ')
-    : row
-}
-
-type Row = { was: string; now: string; from: keyof typeof FROM }
-
 /** Where a changed row comes from, which says what there is to check in it. */
-const FROM = {
+const FROM: Record<Row['from'], string> = {
   translated: 'pageEditor.from.translated',
   person: 'pageEditor.from.person',
   version: 'pageEditor.from.version',
@@ -491,21 +484,11 @@ const FROM = {
   dropped: 'pageEditor.from.dropped',
 }
 
-/** Everything a proposal changes in the English of the draft: the heading, the rows with other words, and the ones that go. */
-function rowsOf({ en, headingChanged, changed, dropped }: Proposal): Row[] {
-  const lines = en.body.split('\n')
-
-  return [
-    ...(headingChanged === null ? [] : [{ was: headingChanged.was ?? '', now: en.heading, from: headingChanged.from }]),
-    ...changed.map(({ line, from, was }) => ({ was: readable(was ?? ''), now: readable(String(lines[line - 1])), from })),
-    ...dropped.map((gone): Row => ({ was: readable(gone), now: '', from: 'dropped' })),
-  ]
-}
-
 /**
  * THE HEADING AND THE TEXT OF THE OPEN SECTION, in the language being written, and over the English what it is behind
  * and the proposal of a translation (owner, 23.12.2026, „Prihvatam sve”: the machine proposes, a person reads it before
- * both languages come out together).
+ * both languages come out together). It holds nothing: what it draws is the draft's, so it is there after a look at the
+ * Serbian and not there after the words were replaced.
  */
 function SectionFields({
   slug,
@@ -522,124 +505,79 @@ function SectionFields({
 }) {
   const { t } = useI18n()
   const { key } = section
-  const { change, taken } = work
-  /* What the server said last of the English of it: read, or there is nothing to say yet. */
-  const wasRead = work.draft.sections.find((one) => one.key === key)?.englishReviewed ?? true
-  const [proposing, setProposing] = useState(false)
-  const [refused, setRefused] = useState<Refusal | null>(null)
-  const [nothing, setNothing] = useState(false)
-  /* The English that stood before the proposal took its place. */
-  const [old, setOld] = useState<Section | null>(null)
-  /* What the proposal changes in it, row by row, for the person who has to read it. */
-  const [fresh, setFresh] = useState<Row[]>([])
+  const { run } = work
+  const { asking = null, said = null, taken = null } = work.proposing[key] ?? {}
   const words = section[language]
   const english = language === 'en'
-
-  /* WHAT A SAVE SAYS OF THE ENGLISH IT CARRIES (the contract with the server, 23.12.2026). The save that takes a proposal there
-     says whose the proposal is, also where the writer corrected it before it went; every later word of his is a person's,
-     and the server knows which lines nobody has read. And who said that he read the English and then went on with the
-     Serbian has not read it against what the Serbian says now. */
-  const type = (typed: Partial<Section['sr']>) =>
-    change(
-      withSection(key, (was) => ({
-        ...was,
-        [language]: { ...was[language], ...typed },
-        englishOrigin: english && !taken.current.has(key) ? 'person' : was.englishOrigin,
-        englishReviewed: was.englishReviewed && (english || wasRead),
-      })),
-    )
-
-  const read = () => {
-    change(withSection(key, (was) => ({ ...was, englishReviewed: true })))
-    setOld(null)
-    onRead()
-  }
-
-  async function propose(): Promise<void> {
-    setProposing(true)
-    setRefused(null)
-    setNothing(false)
-
-    /* The proposal is made of the saved draft, so what is typed goes there first; what stops that is said above. */
-    const saved = await work.flush()
-
-    if (saved !== null) {
-      const answer = await askTheServer(theTranslationOf(slug), { revision: saved.revision, section: key })
-
-      if (answer.got !== 'done') {
-        setRefused(answer)
-      } else if (!isProposal(answer.body)) {
-        setRefused({ got: 'nothing' })
-      } else if (rowsOf(answer.body).length === 0) {
-        setNothing(true)
-      } else {
-        const { en, englishOrigin } = answer.body
-
-        setOld(section)
-        setFresh(rowsOf(answer.body))
-        taken.current.add(key)
-        change(withSection(key, (was) => ({ ...was, en, englishOrigin, englishReviewed: false })))
-      }
-    }
-
-    setProposing(false)
-  }
-
-  const ofMore = fresh.some((row) => row.from !== 'translated')
+  const proposing = asking !== null
+  const type = (typed: Partial<Words>) => run.does({ what: 'typed', key, language, words: typed })
+  /* The Serbian went on after the proposal was made: another may be asked for beside the way back to the old English. */
+  const behind = taken === null || taken.sr.heading !== section.sr.heading || taken.sr.body !== section.sr.body
+  const ofMore = taken?.rows.some((row) => row.from !== 'translated') === true
   /* A proposal stays to be read until he says so, also where the server counts the section as reviewed already. */
-  const asks = english && (old !== null || !section.englishReviewed || section.en.body.trim() === '')
+  const asks = english && (taken !== null || !section.englishReviewed || section.en.body.trim() === '')
 
   return (
     <>
       {asks && (
         <div className="page-window__notice">
-          <p>{old === null ? t('pageEditor.outdated') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}</p>
+          <p id={PROPOSAL} tabIndex={-1}>
+            {behind ? t('pageEditor.outdated') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}
+          </p>
           <div className="page-window__bar">
-            {old === null ? (
+            {behind && (
               <button
+                key="propose"
                 type="button"
                 className="button button--secondary"
                 aria-disabled={proposing}
-                onClick={() => {
-                  if (!proposing) {
-                    void propose()
-                  }
-                }}
+                onClick={proposing ? undefined : () => void run.propose(key)}
               >
                 {t('pageEditor.propose')}
               </button>
-            ) : (
+            )}
+            {taken !== null && (
               <button
+                key="keepOld"
                 type="button"
                 className="button button--secondary"
-                onClick={() => {
-                  taken.current.delete(key)
-                  change(
-                    withSection(key, (was) => ({ ...was, en: old.en, englishOrigin: old.englishOrigin, englishReviewed: true })),
-                  )
-                  setOld(null)
-                  onRead()
-                }}
+                aria-disabled={proposing}
+                onClick={
+                  proposing
+                    ? undefined
+                    : () => {
+                        run.does({ what: 'keptTheOld', key })
+                        onRead()
+                      }
+                }
               >
                 {t('pageEditor.keepOld')}
               </button>
             )}
             {section.en.body.trim() !== '' && (
-              <button type="button" className="button button--secondary" aria-disabled={proposing} onClick={proposing ? undefined : read}>
+              <button
+                key="reviewed"
+                type="button"
+                className="button button--secondary"
+                aria-disabled={proposing}
+                onClick={
+                  proposing
+                    ? undefined
+                    : () => {
+                        run.does({ what: 'reviewed', key })
+                        onRead()
+                      }
+                }
+              >
                 {t('pageEditor.reviewed')}
               </button>
             )}
           </div>
-          <div role="status">
-            {proposing && <p>{t('pageEditor.proposing')}</p>}
-            {nothing && <p>{t('pageEditor.nothingProposed')}</p>}
-            {refused !== null && <ServerSaid answer={refused} refusals={WHEN_PROPOSING} numbers={WHEN_IT_IS_GONE} announce={false} />}
-          </div>
-          {old !== null && (
+          {taken !== null && (
             <details open className="page-editor__beside">
-              <summary>{t('pageEditor.proposedRows', { count: fresh.length })}</summary>
+              <summary>{t('pageEditor.proposedRows', { count: taken.rows.length })}</summary>
               <ul className="page-findings__list">
-                {fresh.map((row, at) => (
+                {taken.rows.map((row, at) => (
                   <li key={at}>
                     <ComparedText pieces={differences(row.was, row.now)} language={language} /> <span className="page-diff__what">· {t(FROM[row.from])}</span>
                   </li>
@@ -654,6 +592,16 @@ function SectionFields({
             </p>
             <Markdown text={section.sr.body} lang="sr" />
           </details>
+        </div>
+      )}
+
+      {/* Beside the notice and not in it: a proposal may come to nothing over a section that has nothing to be read. */}
+      {english && (
+        <div role="status">
+          {proposing && <p>{t('pageEditor.proposing')}</p>}
+          {said?.at === 'nothing' && <p>{t('pageEditor.nothingProposed')}</p>}
+          {said?.at === 'late' && <p>{t('pageEditor.proposalLate')}</p>}
+          {said?.at === 'refused' && <ServerSaid answer={said.answer} refusals={WHEN_PROPOSING} numbers={WHEN_IT_IS_GONE} announce={false} />}
         </div>
       )}
 
@@ -702,35 +650,34 @@ function SectionFields({
 
 function Discard({ work, onDone, onClose }: { work: PageDraft; onDone: () => void; onClose: () => void }) {
   const { t } = useI18n()
-  const [working, setWorking] = useState(false)
-  const [refused, setRefused] = useState<Refusal | null>(null)
+  const { run, draft } = work
+  const { working, told, press } = useKnownWrite<true>({
+    send: run.discard,
+    read: () => true,
+    /* Gone, and no version came of it: one that was published is gone as well. */
+    stands: async () => {
+      const said = await readAs(theDraftOf(run.slug), isDraft)
 
-  async function yes(): Promise<void> {
-    setWorking(true)
-
-    const answer = await work.discard()
-
-    setWorking(false)
-
-    if (answer.got === 'done') {
+      return said === null ? null : said.revision === 0 && said.latest === draft.latest
+    },
+    onDone: () => {
+      run.abandon()
+      theDraftsHaveChanged()
       onDone()
-    } else {
-      setRefused(answer)
-    }
-  }
+    },
+    onNotDone: theDraftsHaveChanged,
+  })
 
   return (
     <Prompt
       title={t('pageEditor.discardTitle')}
-      choices={[{ label: t('pageEditor.discard'), onChoose: () => void yes() }]}
+      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageEditor.discard'), onChoose: press }]}
       decline={t('admin.form.keep')}
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
     >
       <p>{t('pageEditor.discardSays')}</p>
-      <div role="status">
-        {refused !== null && <ServerSaid answer={refused} refusals={WHEN_REPLACING_A_DRAFT} numbers={WHEN_IT_IS_GONE} />}
-      </div>
+      <WriteSaid told={told} refusals={WHEN_REPLACING_A_DRAFT} />
     </Prompt>
   )
 }

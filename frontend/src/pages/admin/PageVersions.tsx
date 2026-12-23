@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
 import { readAs } from '../../data/shape'
@@ -6,22 +6,23 @@ import type { PageInBrief } from '../../data/types'
 import { formatMoment, formatShortDate } from '../../i18n/format'
 import { dictionaryLocale } from '../../i18n/config'
 import { useI18n } from '../../i18n/useI18n'
-import { askTheServer, type Answer } from '../account/askTheServer'
-import { ServerSaid } from '../account/ServerSaid'
+import { askTheServer } from '../account/askTheServer'
 import { useHeldRead } from '../member/useHeldRead'
-import { isVersions, isWholeVersion, type Language, type Version, type WholeVersion } from './pageAnswers'
+import { isDraft, isVersions, isWholeVersion, type Language, type Version, type WholeVersion } from './pageAnswers'
 import { changesBetween } from './pageDiff'
 import { LanguageSwitch, PageAsRead, PageDifferences } from './PageReading'
 import {
+  theDraftOf,
   theDraftsHaveChanged,
   theRestoredOf,
   theVersion,
   theVersionsHaveChanged,
   theVersionsOf,
-  WHEN_IT_IS_GONE,
   WHEN_REPLACING_A_DRAFT,
   WHEN_WITHDRAWING,
 } from './pageWrites'
+import { useKnownWrite } from './useKnownWrite'
+import { WriteSaid } from './WriteSaid'
 import './Pages.css'
 
 /** What stands over the list of the versions. */
@@ -31,6 +32,7 @@ type Over =
   | { act: 'withdraw'; version: Version }
   | { act: 'restore'; version: Version }
 
+const WINDOW = 'page-versions'
 const lookAt = (number: number): string => `page-version-${String(number)}`
 
 /**
@@ -61,26 +63,36 @@ export function PageVersions({
   }, [slug, turn])
   const state = useHeldRead(read, slug, 'The versions of a page could not be read')
   const [over, setOver] = useState<Over | null>(null)
-  const [withdrawn, setWithdrawn] = useState<number | null>(null)
   const versions = state.status === 'ready' ? state.data : null
   const back = () => setOver(null)
+  /* The row the last window was opened from. */
+  const row = useRef('')
+  const open = (what: Over) => {
+    row.current = lookAt(what.version.number)
+    setOver(what)
+  }
+  /* What was asked for may have changed the list, or found it changed. */
+  const again = () => {
+    setTurn((was) => was + 1)
+    theVersionsHaveChanged()
+  }
 
-  /* THE BUTTON THAT WITHDREW LEAVES WITH THE NEW LIST, and the focus with it: it goes to the first action of the row. */
+  /* THE BUTTON THAT OPENED A WINDOW MAY BE GONE WHEN IT CLOSES, and the focus with it: „Povuci” leaves with the new list, and
+     a list that could not be read again takes every row. It goes to the first action of the row, or to the window. */
   useEffect(() => {
-    if (withdrawn !== null && versions?.find((one) => one.number === withdrawn)?.standing === 'withdrawn') {
-      document.getElementById(lookAt(withdrawn))?.focus()
-      setWithdrawn(null)
+    if (over === null && document.activeElement === document.body) {
+      document.getElementById(document.getElementById(row.current) === null ? WINDOW : row.current)?.focus()
     }
-  }, [versions, withdrawn])
+  }, [over, state.status, versions])
 
   return (
     <>
       <Prompt title={t('pageTable.versionsNamed', { page: title })} choices={[]} decline={t('form.close')} onDecline={onClose}>
-        <div className="page-window page-window--wide">
+        <div id={WINDOW} tabIndex={-1} className="page-window page-window--wide">
           <Resource state={state} inline label={t('pageTable.versions')}>
             {(all) => (
               <>
-                <VersionsTable versions={all} onOpen={setOver} />
+                <VersionsTable versions={all} onOpen={open} />
                 <p className="page-window__quiet">{t('pageVersions.onlyAhead')}</p>
               </>
             )}
@@ -98,11 +110,10 @@ export function PageVersions({
           version={over.version}
           onDone={() => {
             back()
-            setWithdrawn(over.version.number)
-            setTurn((was) => was + 1)
-            theVersionsHaveChanged()
+            again()
             say(t('pageVersions.withdrawnSaid', { page: title, number: over.version.number }))
           }}
+          onNotDone={again}
           onClose={back}
         />
       )}
@@ -114,6 +125,7 @@ export function PageVersions({
             theDraftsHaveChanged()
             onRestored()
           }}
+          onNotDone={again}
           onClose={back}
         />
       )}
@@ -374,56 +386,43 @@ function CompareVersions({
   )
 }
 
-/** A question that sends one write and stays until it is answered, saying in the window what the server refused. */
-function useOneWrite(send: () => Promise<Answer>, onDone: () => void) {
-  const [working, setWorking] = useState(false)
-  const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
-
-  async function yes(): Promise<void> {
-    setWorking(true)
-    setRefused(null)
-
-    const answer = await send()
-
-    setWorking(false)
-
-    if (answer.got === 'done') {
-      onDone()
-    } else {
-      setRefused(answer)
-    }
-  }
-
-  return { working, refused, yes: () => void yes() }
-}
-
 function WithdrawAVersion({
   slug,
   version,
   onDone,
+  onNotDone,
   onClose,
 }: {
   slug: string
   version: Version
   onDone: () => void
+  onNotDone: () => void
   onClose: () => void
 }) {
   const { locale, t } = useI18n()
   const { number } = version
-  const { working, refused, yes } = useOneWrite(() => askTheServer(theVersion(slug, number), {}, 'DELETE'), onDone)
+  const { working, told, press } = useKnownWrite<true>({
+    send: () => askTheServer(theVersion(slug, number), {}, 'DELETE'),
+    read: () => true,
+    stands: async () => {
+      const versions = await readAs(theVersionsOf(slug), isVersions)
+
+      return versions === null ? null : versions.some((one) => one.number === number && one.standing === 'withdrawn')
+    },
+    onDone,
+    onNotDone,
+  })
 
   return (
     <Prompt
       title={t('pageVersions.withdrawTitle', { number })}
-      choices={[{ label: t('pageVersions.withdraw'), onChoose: yes }]}
+      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageVersions.withdraw'), onChoose: press }]}
       decline={t('admin.form.keep')}
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
     >
       <p>{t('pageVersions.withdrawSays', { number, day: formatShortDate(String(version.validFrom), locale) })}</p>
-      <div role="status">
-        {refused !== null && <ServerSaid answer={refused} refusals={WHEN_WITHDRAWING} numbers={WHEN_IT_IS_GONE} />}
-      </div>
+      <WriteSaid told={told} refusals={WHEN_WITHDRAWING} />
     </Prompt>
   )
 }
@@ -432,34 +431,54 @@ function RestoreAVersion({
   page,
   version,
   onDone,
+  onNotDone,
   onClose,
 }: {
   page: PageInBrief
   version: Version
   onDone: () => void
+  onNotDone: () => void
   onClose: () => void
 }) {
   const { t } = useI18n()
   const { number } = version
-  const { slug, draft } = page
-  const { working, refused, yes } = useOneWrite(
-    () => askTheServer(theRestoredOf(slug), { revision: draft?.revision ?? 0, number }),
+  const { slug } = page
+  /* THE DRAFT HE WAS TOLD ABOUT WHEN THE WINDOW OPENED, and no other: the list under it may be read again meanwhile, and a
+     press must not replace a draft this window never named. */
+  const [draft] = useState(page.draft)
+  const revision = draft?.revision ?? 0
+  const { working, told, press } = useKnownWrite<true>({
+    send: () => askTheServer(theRestoredOf(slug), { revision, number }),
+    read: (body) => (isDraft(body) ? true : null),
+    /* Another draft than the one he was told about, with the words of that version. */
+    stands: async () => {
+      const [said, whole] = await Promise.all([
+        readAs(theDraftOf(slug), isDraft),
+        readAs(theVersion(slug, number), isWholeVersion),
+      ])
+
+      return said === null || whole === null ? null : said.revision !== revision && changesBetween(whole, said).length === 0
+    },
     onDone,
-  )
+    onNotDone,
+  })
 
   return (
     <Prompt
       title={t('pageVersions.restoreTitle', { number })}
-      choices={[{ label: t('pageVersions.restoreYes', { number }), onChoose: yes }]}
+      choices={[
+        {
+          label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageVersions.restoreYes', { number }),
+          onChoose: press,
+        },
+      ]}
       decline={t('admin.form.keep')}
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
     >
       <p>{t('pageVersions.restoreSays', { number })}</p>
       {draft !== null && <p>{t('pageVersions.restoreReplaces', { when: formatMoment(draft.savedAt) })}</p>}
-      <div role="status">
-        {refused !== null && <ServerSaid answer={refused} refusals={WHEN_REPLACING_A_DRAFT} numbers={WHEN_IT_IS_GONE} />}
-      </div>
+      <WriteSaid told={told} refusals={WHEN_REPLACING_A_DRAFT} />
     </Prompt>
   )
 }

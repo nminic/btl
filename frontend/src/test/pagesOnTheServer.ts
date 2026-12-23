@@ -9,9 +9,10 @@ import { did, refused, serverThat, type Asked } from './serverAnswers'
  * brief, one draft per page behind a revision, and the versions. A save is taken over the revision the server knows and
  * over no other, which is the rule the window is built around.
  *
- * <p><b>WHAT THE SERVER WORKS OUT IS WRITTEN BY THE CASE AND NEVER WORKED OUT HERE</b>: which sections changed, what is
- * found in them, which English waits to be read (`saysOf`). A stub that worked it out by the screen's own rule would agree
- * with the screen whatever the rule said.
+ * <p><b>WHAT THE SERVER WORKS OUT IS WRITTEN BY THE CASE AND NEVER WORKED OUT HERE</b>: which sections changed and what is
+ * found in them (`saysOf`). A stub that worked it out by the screen's own rule would agree with the screen whatever the rule
+ * said. The one thing worked out is which English waits to be read, by THE SERVER'S rule and not the screen's
+ * (`reviewedByTheServer`): without it a window that sent a word nobody said was believed.
  */
 
 /** The day the cases read the portal on: after the text in force began and before the one that is announced. */
@@ -51,6 +52,29 @@ export const TITLE = { sr: 'Pravilnik lige', en: 'The rulebook' }
 /** The sections with one of them changed. */
 export const withOne = (key: string, how: (was: Section) => Section): Section[] =>
   SECTIONS.map((one) => (one.key === key ? how(one) : one))
+
+/**
+ * WHICH ENGLISH IS REVIEWED, as `PageText.reviewed` works it out, line by line (PR 982): over the text saved before and the
+ * version the draft is based on. No word about the English is taken in the save that changes the Serbian under it.
+ */
+export function reviewedByTheServer(saved: readonly Section[], published: readonly Section[], now: readonly Section[]): Section[] {
+  const same = (one: Section['sr'], other: Section['sr']) => one.heading === other.heading && one.body === other.body
+
+  return now.map((section) => {
+    const was = saved.find((one) => one.key === section.key)
+    const out = published.find((one) => one.key === section.key)
+    const saysItNow = section.englishReviewed && was?.englishReviewed !== true
+    const englishReviewed =
+      out !== undefined && same(out.sr, section.sr) && same(out.en, section.en)
+        ? out.englishReviewed || section.englishReviewed
+        : was === undefined || !same(was.en, section.en)
+          ? section.englishOrigin !== 'machine' || saysItNow
+          : same(was.sr, section.sr)
+            && section.englishReviewed
+
+    return { ...section, englishReviewed }
+  })
+}
 
 export function aDraft(more: Partial<Draft> = {}): Draft {
   return {
@@ -108,8 +132,9 @@ type Kept = {
   pages: PageInBrief[]
   drafts: Record<string, Draft>
   versions: Record<string, Version[]>
-  /** The texts of the versions that are not `SECTIONS`, by number. */
+  /** The texts of the versions that are not `SECTIONS`, by number, and their titles that are not `TITLE`. */
   texts: Record<number, Section[]>
+  titles: Record<number, typeof TITLE>
 }
 
 export type Pages = Kept & {
@@ -162,6 +187,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
     drafts: {},
     versions: {},
     texts: {},
+    titles: {},
     ...more,
     asked: [],
     answering: () => null,
@@ -169,6 +195,13 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
     stop: () => undefined,
   }
   const versionsOf = (slug: string) => kept.versions[slug] ?? [VERSION_2, VERSION_1]
+  const textOf = (number: number) => kept.texts[number] ?? [...SECTIONS]
+  /** The page with no draft of its own: it begins at the version that is the last one now. */
+  const without = (slug: string): Draft => {
+    const latest = must(versionsOf(slug).find((one) => one.standing !== 'withdrawn'), 'a version').number
+
+    return noDraft({ basedOn: latest, latest, title: kept.titles[latest] ?? TITLE, sections: textOf(latest) })
+  }
 
   const answer = (path: string, init: RequestInit | undefined): Response | null => {
     const method = init?.method ?? 'GET'
@@ -185,15 +218,25 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
 
     const slug = must(found[1], 'a page')
     const last = found[3]
-    const draft = kept.drafts[slug] ?? noDraft()
+    const draft = kept.drafts[slug] ?? without(slug)
 
     if (found[2] === 'versions') {
       const versions = versionsOf(slug)
 
       if (method === 'POST') {
         const number = Math.max(...versions.map((one) => one.number)) + 1
+        const validFrom = String(sentIn(init).validFrom ?? THE_DAY)
+        const now = validFrom <= THE_DAY
 
-        return json({ number, validFrom: sentIn(init).validFrom ?? THE_DAY, warnings: [], warningsInAll: 0 }, 201)
+        kept.versions[slug] = [
+          aVersion(number, { standing: now ? 'inForce' : 'scheduled', validFrom }),
+          ...versions.map((one): Version => (now && one.standing === 'inForce' ? { ...one, standing: 'past' } : one)),
+        ]
+        kept.texts[number] = draft.sections
+        kept.titles[number] = draft.title
+        delete kept.drafts[slug]
+
+        return json({ number, validFrom, warnings: [], warningsInAll: 0 }, 201)
       }
 
       if (last === undefined) {
@@ -209,7 +252,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       }
 
       const version = must(versions.find((one) => String(one.number) === last), 'a version')
-      const whole: WholeVersion = { version, title: TITLE, sections: kept.texts[version.number] ?? [...SECTIONS] }
+      const whole: WholeVersion = { version, title: kept.titles[version.number] ?? TITLE, sections: textOf(version.number) }
 
       return json(whole)
     }
@@ -220,16 +263,27 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
 
     const sent = sentIn(init)
 
-    if (last === 'restored') {
-      return json(draft)
-    }
-
     if (method === 'DELETE') {
+      if (last !== String(draft.revision)) {
+        return refused('theDraftHasMovedOn', 409)
+      }
+
+      delete kept.drafts[slug]
+
       return did()
     }
 
     if (sent.revision !== draft.revision) {
       return refused('theDraftHasMovedOn', 409)
+    }
+
+    if (last === 'restored') {
+      const from = Number(sent.number)
+      const made = { ...draft, revision: draft.revision + 1, title: kept.titles[from] ?? TITLE, sections: textOf(from) }
+
+      kept.drafts[slug] = made
+
+      return json(made)
     }
 
     const saved = kept.saysOf({
@@ -239,7 +293,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       savedAt: '2027-02-10T08:05:00Z',
       savedBy: 'Nikola Minić',
       title: isTitle(sent.title) ? sent.title : draft.title,
-      sections: sectionsIn(sent.sections),
+      sections: reviewedByTheServer(draft.sections, textOf(Number(sent.basedOn)), sectionsIn(sent.sections)),
     })
 
     kept.drafts[slug] = saved

@@ -3115,7 +3115,9 @@
     "isAnnounced": "Ova verzija stupa na snagu {day} i do tada ne važi.",
     "isInForce": "Ovo je verzija koja važi danas.",
     "seeToday": "Pogledaj današnju stranu",
-    "drawingNotKept": "Prikaz koji je stajao na ovom mestu nije sačuvan uz ovu verziju."
+    "drawingNotKept": "Prikaz koji je stajao na ovom mestu nije sačuvan uz ovu verziju.",
+    "replacedOneDay": "važila samo {day}",
+    "replacedSameDay": "zamenjena istog dana kad je stupila na snagu, {day}"
   },
   "pageTable": {
     "columns": {
@@ -3261,7 +3263,9 @@
     "nothingProposed": "Nijedan pasus ne traži nov prevod.",
     "keepOld": "Ostavi stari engleski",
     "reviewed": "Pregledano",
-    "away": "Više nemaš pravo na pisane strane, pa poslednje izmene nisu sačuvane. Prekopiraj tekst pre nego što zatvoriš prozor."
+    "away": "Više nemaš pravo na pisane strane, pa poslednje izmene nisu sačuvane. Prekopiraj tekst pre nego što zatvoriš prozor.",
+    "proposalLate": "U međuvremenu je promenjena sekcija, učitan drugi nacrt ili otvoren pregled, pa predlog prevoda nije upisan. Ako ti i dalje treba, zatraži ga ponovo.",
+    "movedUnread": "Nacrt je u međuvremenu promenjen sa drugog mesta, a portal trenutno ne može da pročita šta u njemu stoji. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan."
   },
   "pageReview": {
     "title": "Pregled i razlike: {page}",
@@ -3340,7 +3344,8 @@
     "yes": "Objavi",
     "working": "Objavljuje se…",
     "done": "{page}: Verzija {number} je objavljena.",
-    "doneLater": "{page}: od {day} važi Verzija {number}."
+    "doneLater": "{page}: od {day} važi Verzija {number}.",
+    "titleAlone": "Objavi novu verziju: {page}"
   },
   "pageRefused": {
     "theFormIsNotComplete": "Portal nije prihvatio ono što je poslato, pa ništa nije upisano. Ako imaš nesačuvan tekst, prekopiraj ga, pa osveži stranu.",
@@ -3366,5 +3371,10 @@
     "tooManyProposals": "Previše predloga za kratko vreme. Pokušaj ponovo za sat vremena ili otkucaj engleski ručno.",
     "theTranslationCannotBeUsed": "Predlog prevoda je pokvario oblik teksta (vezu, podebljano ili tabelu), pa nije upisan. Engleski otkucaj ručno.",
     "away": "Portal ovo više ne nalazi: ili je već urađeno sa drugog mesta, ili više nemaš pravo na pisane strane. Osveži stranu."
+  },
+  "pageOutcome": {
+    "notDone": "Odgovor servera nije stigao. Portal je proverio: ništa nije urađeno. Pokušaj ponovo.",
+    "unknown": "Odgovor servera nije stigao i ne zna se da li je ovo urađeno. Pre nego što pokušaš ponovo, pritisni \"Proveri\".",
+    "check": "Proveri"
   }
 }

@@ -3110,12 +3110,14 @@
     "startsOn": "applies from {day}",
     "today": "applies today",
     "replaced": "replaced on {to}",
-    "replacedSince": "in force from {from} until {to}",
+    "replacedSince": "in force from {from} to {to}",
     "isPast": "This is an earlier version and no longer applies.",
     "isAnnounced": "This version applies from {day} and is not in force until then.",
     "isInForce": "This is the version that applies today.",
     "seeToday": "See the page as it is today",
-    "drawingNotKept": "What the portal showed in this place was not kept with this version."
+    "drawingNotKept": "What the portal showed in this place was not kept with this version.",
+    "replacedOneDay": "in force only on {day}",
+    "replacedSameDay": "replaced on the day it came into force, {day}"
   },
   "pageTable": {
     "columns": {
@@ -3261,7 +3263,9 @@
     "nothingProposed": "No paragraph needs a new translation.",
     "keepOld": "Keep the old English",
     "reviewed": "Reviewed",
-    "away": "You no longer have the right to the written pages, so the latest changes are not saved. Copy the text before you close the window."
+    "away": "You no longer have the right to the written pages, so the latest changes are not saved. Copy the text before you close the window.",
+    "proposalLate": "In the meantime this section was changed, another draft was loaded or the preview was opened, so the suggested translation was not put in. Ask for it again if you still need it.",
+    "movedUnread": "In the meantime the draft was changed from elsewhere, and the portal cannot read what it says now. Your text is still in this window, but it is not saved."
   },
   "pageReview": {
     "title": "Preview and differences: {page}",
@@ -3340,7 +3344,8 @@
     "yes": "Publish",
     "working": "Publishing…",
     "done": "{page}: Version {number} is published.",
-    "doneLater": "{page}: Version {number} applies from {day}."
+    "doneLater": "{page}: Version {number} applies from {day}.",
+    "titleAlone": "Publish a new version: {page}"
   },
   "pageRefused": {
     "theFormIsNotComplete": "The portal did not accept what was sent, so nothing was written. If you have unsaved text, copy it, then refresh the page.",
@@ -3366,5 +3371,10 @@
     "tooManyProposals": "Too many suggestions in a short time. Try again in an hour or type the English by hand.",
     "theTranslationCannotBeUsed": "The suggested translation broke the shape of the text (a link, bold or a table), so it was not put in. Type the English by hand.",
     "away": "The portal no longer finds this: either it was already done from elsewhere, or you no longer have the right to the written pages. Refresh the page."
+  },
+  "pageOutcome": {
+    "notDone": "The server did not answer. The portal checked: nothing was done. Try again.",
+    "unknown": "The server did not answer, so it is not known whether this was done. Press \"Check\" before you try again.",
+    "check": "Check"
   }
 }

@@ -62,10 +62,46 @@ export function AdminPages() {
   const [said, say] = useToast()
   /* The first read is drawn as the empty table, as on the other screens (`AdminSponsors.tsx`). */
   const first = useRef(true)
+  /* THE LAST LIST THAT WAS READ, for the windows over it. Every save and every refusal asks for the list again, and a
+     window that lived by it was gone with the outcome, the note and the unsaved words the moment that read failed. */
+  const known = useRef<PageInBrief[]>([])
+  const [opened, setOpened] = useState<Opened | null>(null)
+  /* WHERE THE READER WAS WHEN THE FIRST WINDOW OPENED. A window puts the focus back on what opened it, and one opened out
+     of another was opened by a button that is gone; the button of the English goes with the work it asks for. */
+  const from = useRef('')
+  /* Whether one was open, because the first pass of the effect below can come after the press that opens the first of
+     them: read off `from` alone it took that press for a window that has closed, and the real closing found nothing. */
+  const wasOpen = useRef(false)
 
   if (state.status !== 'loading') {
     first.current = false
   }
+
+  if (state.status === 'ready') {
+    known.current = state.data
+  }
+
+  useEffect(() => {
+    if (opened === null && wasOpen.current) {
+      /* The row is gone where the list could not be read again. */
+      const at = document.getElementById(from.current) ?? document.querySelector<HTMLElement>('main')
+
+      at?.focus({ preventScroll: true })
+    }
+
+    wasOpen.current = opened !== null
+  }, [opened])
+
+  const open = (what: Opened, at: string) => {
+    from.current = at
+    setOpened(what)
+  }
+  const close = () => setOpened(null)
+  const done = (words: string) => {
+    close()
+    say(words)
+  }
+  const page = known.current.find((one) => one.slug === opened?.slug)
 
   return (
     <div className="member">
@@ -74,7 +110,20 @@ export function AdminPages() {
       {state.status === 'loading' && first.current ? (
         <Waiting />
       ) : (
-        <Resource state={state}>{(pages) => <Pages pages={pages} say={say} />}</Resource>
+        <Resource state={state}>{(pages) => <Pages pages={pages} onOpen={open} />}</Resource>
+      )}
+
+      {page !== undefined && opened?.act === 'versions' && (
+        <PageVersions
+          page={page}
+          onRestored={() => setOpened({ act: 'work', slug: page.slug, language: 'sr', reviewing: true })}
+          say={say}
+          onClose={close}
+        />
+      )}
+
+      {page !== undefined && opened?.act === 'work' && (
+        <PageWork page={page} language={opened.language} reviewing={opened.reviewing} onDone={done} onClose={close} />
       )}
 
       <Toast said={said} />
@@ -101,56 +150,15 @@ function Waiting() {
   )
 }
 
-function Pages({ pages, say }: { pages: PageInBrief[]; say: (words: ReactNode) => void }) {
+function Pages({ pages, onOpen }: { pages: PageInBrief[]; onOpen: (opened: Opened, from: string) => void }) {
   const { t } = useI18n()
-  const [opened, setOpened] = useState<Opened | null>(null)
-  const page = pages.find((one) => one.slug === opened?.slug)
-  /* WHERE THE READER WAS WHEN THE FIRST WINDOW OPENED. A window puts the focus back on what opened it, and one opened out
-     of another was opened by a button that is gone; the button of the English goes with the work it asks for. */
-  const from = useRef('')
-  /* Whether one was open, because the first pass of the effect below can come after the press that opens the first of
-     them: read off `from` alone it took that press for a window that has closed, and the real closing found nothing. */
-  const wasOpen = useRef(false)
-
-  useEffect(() => {
-    if (opened === null && wasOpen.current) {
-      document.getElementById(from.current)?.focus()
-    }
-
-    wasOpen.current = opened !== null
-  }, [opened])
-
-  const open = (what: Opened, at: string) => {
-    from.current = at
-    setOpened(what)
-  }
-  const close = () => setOpened(null)
-  const done = (words: string) => {
-    close()
-    say(words)
-  }
 
   return (
-    <>
-      <TwoLinesTable label={t('admin.pages')} columns={useColumns()}>
-        {pages.toSorted((one, other) => placeOf(one) - placeOf(other)).map((one) => (
-          <PageRow key={one.slug} page={one} onOpen={open} />
-        ))}
-      </TwoLinesTable>
-
-      {page !== undefined && opened?.act === 'versions' && (
-        <PageVersions
-          page={page}
-          onRestored={() => setOpened({ act: 'work', slug: page.slug, language: 'sr', reviewing: true })}
-          say={say}
-          onClose={close}
-        />
-      )}
-
-      {page !== undefined && opened?.act === 'work' && (
-        <PageWork page={page} language={opened.language} reviewing={opened.reviewing} onDone={done} onClose={close} />
-      )}
-    </>
+    <TwoLinesTable label={t('admin.pages')} columns={useColumns()}>
+      {pages.toSorted((one, other) => placeOf(one) - placeOf(other)).map((one) => (
+        <PageRow key={one.slug} page={one} onOpen={onOpen} />
+      ))}
+    </TwoLinesTable>
   )
 }
 

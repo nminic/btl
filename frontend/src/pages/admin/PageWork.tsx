@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Loader } from '../../components/Loader'
 import { Prompt } from '../../components/Prompt'
 import { Unreadable } from '../../components/Unreadable'
@@ -9,7 +9,7 @@ import { useHeldRead } from '../member/useHeldRead'
 import { isDraft, isWholeVersion, type Draft, type Language } from './pageAnswers'
 import { PageEditing } from './PageEditing'
 import { PagePublish } from './PagePublish'
-import { PageReview } from './PageReview'
+import { PageReview, WHAT_IT_IS_READ_AGAINST } from './PageReview'
 import { theDraftOf, theVersion } from './pageWrites'
 import { usePageDraft } from './usePageDraft'
 
@@ -66,6 +66,14 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
   const [language, setLanguage] = useState(begins)
   const [place, setPlace] = useState(first.sections[0]?.key ?? null)
 
+  /* THE BUTTON THAT COMPARED LEAVES ONCE THE DRAFT IS COMPARED, and the one that led to publishing may be gone on the way
+     back from there: the focus stays in the window, on what the draft is read against. */
+  useEffect(() => {
+    if (step === 'looking' && document.activeElement === document.body) {
+      document.getElementById(WHAT_IT_IS_READ_AGAINST)?.focus()
+    }
+  }, [step, work.draft])
+
   return (
     <>
       <PageEditing
@@ -88,7 +96,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
           base={base}
           language={language}
           onLanguage={setLanguage}
-          onCompare={() => void work.compareWithTheLatest().then((said) => (said === null ? setStep('writing') : undefined))}
+          onCompare={() => void work.run.compareWithTheLatest().then((said) => (said === null ? setStep('writing') : undefined))}
           onOpen={(key, where) => {
             setLanguage(where)
             setPlace(key)
@@ -104,7 +112,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
           page={page}
           draft={work.draft}
           onDone={onDone}
-          onStale={() => void work.readAgain()}
+          onStale={() => void work.run.readAgain()}
           onBack={() => setStep('looking')}
         />
       )}

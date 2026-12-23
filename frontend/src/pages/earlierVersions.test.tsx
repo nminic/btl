@@ -187,7 +187,7 @@ describe('the versions of a page', () => {
     expect(within(list).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
       'Verzija 5 · stupa na snagu 1. marta 2027.',
       'Verzija 4 · važi danas',
-      'Verzija 2 · važila od 5. januara 2027. do 20. januara 2027.',
+      'Verzija 2 · važila od 5. januara 2027. do 19. januara 2027.',
       'Verzija 1 · zamenjena 5. januara 2027.',
     ])
     /* The number of a version and not its place: number 3 was withdrawn and is told to nobody. */

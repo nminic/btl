@@ -9,21 +9,22 @@ import { DatePicker } from '../../forms/DatePicker'
 import { LongBox } from '../../forms/LongBox'
 import { formatNumericDate, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { askTheServer, type Answer } from '../account/askTheServer'
-import { ServerSaid } from '../account/ServerSaid'
+import { askTheServer } from '../account/askTheServer'
 import { useHeldRead } from '../member/useHeldRead'
-import { isDraft, isPublished, type Draft } from './pageAnswers'
+import { isDraft, isPublished, isVersions, isWholeVersion, type Draft } from './pageAnswers'
+import { changesBetween } from './pageDiff'
 import {
   NOTE_AT_MOST,
   PROMISES_A_LETTER,
   theDraftFor,
-  theDraftsHaveChanged,
+  theVersion,
   theVersionsHaveChanged,
   theVersionsOf,
   THE_RULEBOOK,
-  WHEN_IT_IS_GONE,
   WHEN_PUBLISHING,
 } from './pageWrites'
+import { useKnownWrite } from './useKnownWrite'
+import { WriteSaid } from './WriteSaid'
 
 const NOTE = 'page-note'
 const DAY = 'page-day'
@@ -45,6 +46,19 @@ function useChangesInSeason(slug: string, day: string): boolean {
   const state = useHeldRead(read, asked, 'The warnings about a draft could not be read')
 
   return state.status === 'ready' && state.data.warnings.some((one) => one.what === 'theRulebookChangesDuringItsSeason')
+}
+
+/** The number the version about to be published will carry, as the server counts it: a withdrawn one keeps its own. Nothing
+ *  where it is not known. */
+function useNextNumber(slug: string, turn: number): number | null {
+  const read = useCallback(() => {
+    void turn
+
+    return readAs(theVersionsOf(slug), isVersions)
+  }, [slug, turn])
+  const state = useHeldRead(read, slug, 'The versions of a page could not be read')
+
+  return state.status === 'ready' ? Math.max(...state.data.map((one) => one.number)) + 1 : null
 }
 
 /**
@@ -82,18 +96,59 @@ export function PagePublish({
   const [read, setRead] = useState(false)
   /* What was missing when he pressed; `reason` also where the server said so itself. */
   const [missing, setMissing] = useState<{ day?: boolean; reason?: boolean; read?: boolean }>({})
-  const [working, setWorking] = useState(false)
-  const [refused, setRefused] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const fields = useRef<HTMLDivElement>(null)
   const point = (id: string) => fields.current?.querySelector<HTMLElement>(`[id="${id}"]`)?.focus()
-  const number = Math.max(page.inForce.number, page.scheduled?.number ?? 0, draft.latest) + 1
+  const [turn, setTurn] = useState(0)
+  const number = useNextNumber(slug, turn)
   const ahead = day > today
+  const { working, told, press } = useKnownWrite({
+    send: () =>
+      askTheServer(theVersionsOf(slug), {
+        revision: draft.revision,
+        validFrom: when === 'now' ? null : day,
+        note: says(note) ? note.trim() : null,
+        material: false,
+      }),
+    read: (body) => (isPublished(body) ? body : null),
+    /* A version newer than the one the draft was measured against, with the very words that were looked at. */
+    stands: async () => {
+      const versions = await readAs(theVersionsOf(slug), isVersions)
+      const newest = versions?.find((one) => one.standing !== 'withdrawn')
 
-  async function publish(): Promise<void> {
+      if (newest === undefined || newest.number <= draft.latest) {
+        return versions === null ? null : false
+      }
+
+      const whole = await readAs(theVersion(slug, newest.number), isWholeVersion)
+
+      return whole === null
+        ? null
+        : changesBetween(whole, draft).length === 0 && { number: newest.number, validFrom: String(newest.validFrom) }
+    },
+    onDone: (said) => {
+      theVersionsHaveChanged()
+      onDone(
+        said.validFrom > today
+          ? t('pagePublish.doneLater', { page: title, number: said.number, day: formatShortDate(said.validFrom, locale) })
+          : t('pagePublish.done', { page: title, number: said.number }),
+      )
+    },
+    onNotDone: (answer) => {
+      theVersionsHaveChanged()
+      setTurn((was) => was + 1)
+      onStale()
+
+      if (answer?.got === 'refused' && answer.reason === 'theRulebookNeedsAReason') {
+        setMissing({ reason: true })
+        point(NOTE)
+      }
+    },
+  })
+
+  function publish(): void {
     const lacks = { day: day === '', reason: asksForAReason && !says(note), read: !read }
 
     setMissing(lacks)
-    setRefused(null)
 
     if (lacks.day || lacks.reason || lacks.read) {
       point(lacks.day ? DAY : lacks.reason ? NOTE : READ)
@@ -101,48 +156,13 @@ export function PagePublish({
       return
     }
 
-    setWorking(true)
-
-    const answer = await askTheServer(theVersionsOf(slug), {
-      revision: draft.revision,
-      validFrom: when === 'now' ? null : day,
-      note: says(note) ? note.trim() : null,
-      material: false,
-    })
-
-    setWorking(false)
-
-    if (answer.got !== 'done') {
-      if (answer.got === 'refused' && answer.reason === 'theRulebookNeedsAReason') {
-        setMissing({ reason: true })
-        point(NOTE)
-
-        return
-      }
-
-      setRefused(answer)
-      theDraftsHaveChanged()
-      onStale()
-
-      return
-    }
-
-    theVersionsHaveChanged()
-
-    /* The number and the day are the server's; an answer that is not one is still a version that was published. */
-    const said = isPublished(answer.body) ? answer.body : { number, validFrom: day }
-
-    onDone(
-      said.validFrom > today
-        ? t('pagePublish.doneLater', { page: title, number: said.number, day: formatShortDate(said.validFrom, locale) })
-        : t('pagePublish.done', { page: title, number: said.number }),
-    )
+    press()
   }
 
   return (
     <Prompt
-      title={t('pagePublish.title', { number, page: title })}
-      choices={[{ label: t('pagePublish.yes'), onChoose: () => void publish() }]}
+      title={number === null ? t('pagePublish.titleAlone', { page: title }) : t('pagePublish.title', { number, page: title })}
+      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pagePublish.yes'), onChoose: publish }]}
       decline={t('groupReview.back')}
       onDecline={onBack}
       working={working ? t('pagePublish.working') : undefined}
@@ -237,9 +257,8 @@ export function PagePublish({
         <p>{t('pagePublish.kept', { number: draft.latest })}</p>
         {PROMISES_A_LETTER.includes(slug) && <p>{t('pagePublish.letter')}</p>}
 
-        <div role="status">
-          {refused !== null && <ServerSaid answer={refused} refusals={WHEN_PUBLISHING} numbers={WHEN_IT_IS_GONE} />}
-        </div>
+        {/* The one refusal that is about a field is said under it. */}
+        <WriteSaid told={missing.reason === true && told?.at === 'refused' ? null : told} refusals={WHEN_PUBLISHING} />
       </div>
     </Prompt>
   )

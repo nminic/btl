@@ -1,0 +1,141 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { aStorm, PUBLISHED, type Hand } from '../../test/pageDraftStorm'
+import type { Draft } from './pageAnswers'
+import { runTheDraft } from './pageDraftRun'
+
+/** How many storms the module goes through on every pass, and how long each of them is. */
+const STORMS = 1500
+const STEPS = 45
+
+/** The writer over the module alone: every section and both languages in sight at once. */
+function overTheRun(begins: Draft): Promise<Hand> {
+  const run = runTheDraft('pravilnik', begins)
+  const leave = run.open()
+  const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
+  let step: 'writing' | 'looking' = 'writing'
+  let busy = false
+  const writes = () => step === 'writing' && !busy
+  const sectionOf = (key: string) => run.now().words.sections.find((one) => one.key === key)
+  const asking = (key: string) => run.now().proposing[key]?.asking != null
+  const does = (may: boolean, what: () => void): boolean => {
+    if (may) {
+      what()
+    }
+
+    return may
+  }
+
+  return Promise.resolve({
+    see: () => {
+      const { words, saving } = run.now()
+
+      return {
+        words: words.sections.flatMap(({ key, sr, en }) => [
+          { key, language: 'sr' as const, ...sr },
+          { key, language: 'en' as const, ...en },
+        ]),
+        title: null,
+        toReview: Object.fromEntries(words.sections.map((one) => [one.key, !one.englishReviewed])),
+        saved: saving.at === 'saved',
+        moved: saving.at === 'moved' && saving.by !== undefined,
+      }
+    },
+    open: writes,
+    type: (key, language, field, token) => {
+      const was = sectionOf(key)?.[language][field]
+
+      return does(writes() && was !== undefined && !(language === 'en' && asking(key)), () =>
+        run.does({ what: 'typed', key, language, words: { [field]: `${String(was)}${token}` } }),
+      )
+    },
+    title: (language, token) =>
+      does(writes(), () => run.does({ what: 'titled', language, title: `${run.now().words.title[language]}${token}` })),
+    add: () => does(writes(), () => run.does({ what: 'added', key: crypto.randomUUID() })),
+    remove: (key) => does(writes(), () => run.does({ what: 'removed', key })),
+    move: (key) => {
+      const at = run.now().words.sections.findIndex((one) => one.key === key)
+
+      return does(writes() && at > 0, () => run.does({ what: 'movedTo', key, place: at - 1 }))
+    },
+    takeBack: (key) => {
+      const section = PUBLISHED.find((one) => one.key === key)
+
+      return does(writes() && section !== undefined && sectionOf(key) !== undefined, () =>
+        run.does({ what: 'takenBack', key, section: section ?? PUBLISHED[0]! }),
+      )
+    },
+    ask: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => void run.propose(key)),
+    read: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => run.does({ what: 'reviewed', key })),
+    keepOld: (key) => does(writes() && run.now().proposing[key]?.taken != null && !asking(key), () => run.does({ what: 'keptTheOld', key })),
+    look: () =>
+      does(writes(), () => {
+        busy = true
+        run.look()
+        void run.flush().then((said) => {
+          busy = false
+          step = said === null ? 'writing' : 'looking'
+        })
+      }),
+    back: () =>
+      does(step === 'looking' && !busy, () => {
+        step = 'writing'
+      }),
+    compare: () =>
+      does(step === 'looking' && !busy && run.now().draft.basedOn < run.now().draft.latest, () => {
+        busy = true
+        void run.compareWithTheLatest().then((said) => {
+          busy = false
+          step = said === null ? 'writing' : 'looking'
+        })
+      }),
+    overwrite: () => does(writes(), () => run.overwrite()),
+    load: () => does(writes(), () => void run.load()),
+    close: async () => {
+      if (!writes()) {
+        return false
+      }
+
+      let said: Draft | null | undefined
+      busy = true
+      void run.flush().then((one) => {
+        said = one
+      })
+
+      while (said === undefined) {
+        await wait(100)
+      }
+
+      busy = false
+
+      if (said !== null) {
+        leave()
+      }
+
+      return said !== null
+    },
+    wait,
+    end: async () => {
+      leave()
+      await wait(20_000)
+    },
+  })
+}
+
+beforeEach(() => void vi.useFakeTimers())
+afterEach(() => void vi.useRealTimers())
+
+describe('any order of what can happen while a page is written', () => {
+  it('keeps every letter, writes over nobody unasked, calls no English read that nobody read, and says „saved” only of what is', async () => {
+    const wrong: string[] = []
+
+    for (let seed = 1; seed <= STORMS && wrong.length === 0; seed += 1) {
+      const said = await aStorm(seed, STEPS, overTheRun)
+
+      if (said !== null) {
+        wrong.push(`storm ${String(seed)}: ${said}`)
+      }
+    }
+
+    expect(wrong).toEqual([])
+  }, 60_000)
+})

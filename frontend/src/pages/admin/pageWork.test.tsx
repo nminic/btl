@@ -20,7 +20,8 @@ import { renderAt } from '../../test/render'
 import { answeredWith, did, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import { SAVES_AFTER, TRIES_AGAIN_AFTER } from './usePageDraft'
+import { SAVES_AFTER, TRIES_AGAIN_AFTER } from './pageDraftRun'
+import type { Draft } from './pageAnswers'
 import { SECTION_AT_MOST } from './pageWrites'
 
 /**
@@ -297,7 +298,9 @@ describe('the sections of a page', () => {
 
     expect(sections).toHaveLength(6)
     expect(SECTIONS.map((one) => one.key)).not.toContain(key)
-    expect(sectionSent(key)).toEqual({ key, gallery: null, sr: { heading: '6. Nova', body: '' }, en: { heading: '', body: '' }, englishReviewed: true, englishOrigin: 'person' })
+    expect(sectionSent(key)).toEqual({ key, gallery: null, sr: { heading: '6. Nova', body: '' }, en: { heading: '', body: '' }, englishReviewed: false, englishOrigin: 'person' })
+    /* There is a Serbian now and no English beside it, and the server's word that a person wrote it does not hide that. */
+    await waitFor(() => expect(names().at(-1)).toContain('engleski za pregled'))
   })
 
   it('are deleted only after a yes, and the focus goes to the one that takes the place', async () => {
@@ -362,7 +365,13 @@ describe('the sections of a page', () => {
   it('are taken back to the version they were changed from, in both languages, after a yes', async () => {
     const changed = withOne('nagrade', () => ({ ...at(SECTIONS, 3), sr: { heading: '4. Nagrade i medalje', body: 'Sasvim drugo.' }, en: { heading: '4. Medals', body: 'Something else.' }, englishReviewed: false }))
     /* The version it stands on ends that very section with its day, which no draft carries. */
-    const texts = { 2: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: `${was.sr.body}\n\nPoslednja izmena: 5.11.2026.` } })) }
+    const texts = {
+      2: withOne('nagrade', (was) => ({
+        ...was,
+        sr: { ...was.sr, body: `${was.sr.body}\n\nPoslednja izmena: 5.11.2026.` },
+        en: { ...was.en, body: `${was.en.body}\n\nLast changed on 5.11.2026.` },
+      })),
+    }
     const { user } = await write({
       texts,
       drafts: { [RULEBOOK]: aDraft({ sections: changed, changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr', 'en'] }] }) },
@@ -638,8 +647,14 @@ describe('a draft another person saved', () => {
     let failing = true
     const { user } = await twoOfThem(() => (failing ? answeredWith(500) : saidBy(HIS)))
 
-    expect(await screen.findByText(/^Nacrt je u međuvremenu objavljen ili odbačen/)).toBeVisible()
+    expect(await screen.findByText(/^Nacrt je u međuvremenu promenjen sa drugog mesta, a portal trenutno ne može da pročita/)).toBeVisible()
+
+    /* It is read again on the press, and where it still cannot be the reason keeps the focus and his words stay. */
+    const read = pages().asked.length
+
     await user.click(screen.getByRole('button', { name: 'Učitaj sačuvano' }))
+    await waitFor(() => expect(must(document.getElementById('page-said'), 'the reason')).toHaveFocus())
+    expect(pages().asked.length).toBeGreaterThan(read)
     expect(title()).toHaveValue('Pravilnik lige A')
 
     failing = false
@@ -759,6 +774,7 @@ describe('throwing the draft away', () => {
     await user.click(within(asks).getByRole('button', { name: 'Odbaci nacrt' }))
     expect(writesOf(pages().asked, 'DELETE')).toEqual([])
 
+    pages().drafts[RULEBOOK] = aDraft({ revision: 8 })
     await out.letGo(saidBy(aDraft({ revision: 8 })))
 
     expect(await screen.findByText(`${TITLE.sr}: nacrt je odbačen.`)).toBeVisible()
@@ -1015,18 +1031,17 @@ describe('the English of a section', () => {
     expect(saves()).toHaveLength(1)
     expect(sectionSent('nagrade')).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishReviewed: false })
 
-    /* Said and saved, and then the Serbian changed: what is sent is what the server knew, and its answer is what stands. */
+    /* Said and saved, and then the Serbian changed: what he said was of another Serbian. */
     await user.click(screen.getByRole('button', { name: /^Engleski/ }))
     await user.click(press('Pregledano'))
     await waitFor(() => expect(saves()).toHaveLength(2))
     await saved()
     expect(names()[3]).not.toContain('za pregled')
-    pages().saysOf = (now) => ({ ...now, sections: now.sections.map((one) => (one.key === 'nagrade' ? { ...one, englishReviewed: false } : one)) })
     await user.click(press('Srpski'))
     await user.type(heading(), '?')
     await waitFor(() => expect(saves()).toHaveLength(3))
-    expect(sectionSent('nagrade')).toMatchObject({ englishReviewed: true })
-    await waitFor(() => expect(names()[3]).toContain('za pregled'))
+    expect(sectionSent('nagrade')).toMatchObject({ englishReviewed: false })
+    expect(names()[3]).toContain('za pregled')
   })
 
   it('stays the old one where he says so, which is a word that he has read it', async () => {
@@ -1184,5 +1199,320 @@ describe('the English of a section', () => {
     expect(inputElement(await screen.findByRole('textbox', { name: 'Naslov strane' }))).toHaveValue(TITLE.en)
     await user.click(screen.getByRole('button', { name: 'Zatvori' }))
     await waitFor(() => expect(screen.getByRole('button', { name: TITLE.sr })).toHaveFocus())
+  })
+})
+
+/**
+ * EVERY ROAD THE REVIEW OF PR 985 FOUND, one case each: the storms (`pageDraftRun.test.ts`, `pageDraftHands.test.tsx`) hold the
+ * rule over any order, and these hold it over the very windows, with the words the writer sees.
+ */
+describe('what the writer said and wrote, whatever comes in between', () => {
+  const BY_HAND = 'Awards corrected by hand.'
+  const STALE = withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Nagrade se dodeljuju u februaru.' }, en: { ...was.en, body: BY_HAND }, englishReviewed: false }))
+  const PROPOSED = { section: 'nagrade', en: { heading: '4. Awards', body: 'Awards are given in February.' }, englishOrigin: 'machine', headingChanged: null, changed: [{ line: 1, from: 'translated', was: BY_HAND }], dropped: [] }
+  const CHANGES = [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed' as const, languages: ['sr' as const, 'en' as const] }]
+  const press = (name: string | RegExp) => screen.getByRole('button', { name })
+  const kept = () => must(pages().drafts[RULEBOOK]?.sections.find((one) => one.key === 'nagrade'), 'the section on the server')
+  const asked = () => writesOf(pages().asked, 'POST')
+  const later = (ms: number) => act(() => new Promise<void>((come) => setTimeout(come, ms)))
+
+  /** The English of a section that waits to be read, with an answer to a proposal that comes when the case lets it. */
+  async function waiting(more: Partial<Draft> = {}, answering: Pages['answering'] = () => null) {
+    const out = held()
+    const drawn = await write({
+      drafts: { [RULEBOOK]: aDraft({ sections: STALE, changes: CHANGES, ...more }) },
+      answering: (path, init) => (path.endsWith('/translated') ? out.answer : answering(path, init)),
+    })
+
+    await drawn.user.click(open('4. Nagrade'))
+    await drawn.user.click(press(/^Engleski/))
+
+    return { ...drawn, letGo: () => out.letGo(saidBy(PROPOSED)) }
+  }
+
+  /** Another person's draft in the way of the first save. */
+  const another = (his: Draft): Pages['answering'] => {
+    let moved = false
+
+    return (_path, init) => {
+      if (init?.method === 'PUT' && !moved) {
+        moved = true
+        pages().drafts[RULEBOOK] = his
+      }
+
+      return null
+    }
+  }
+
+  it('does not take the English for read where the Serbian goes on while a save is out', async () => {
+    const out = held()
+    let first = true
+    const { user } = await write({
+      drafts: { [RULEBOOK]: aDraft() },
+      answering: (_path, init) => {
+        if (init?.method !== 'PUT' || !first) {
+          return null
+        }
+
+        first = false
+
+        return out.answer
+      },
+    })
+
+    await user.click(open('4. Nagrade'))
+    await user.type(heading(), 'a')
+    await waitFor(() => expect(saves()).toHaveLength(1))
+    expect(sectionSent('nagrade')).toMatchObject({ englishReviewed: false })
+
+    await user.type(heading(), 'b')
+
+    const his = withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, heading: '4. Nagradea' }, englishReviewed: false }))
+
+    pages().drafts[RULEBOOK] = aDraft({ revision: 8, sections: his })
+    await out.letGo(saidBy(aDraft({ revision: 8, sections: his })))
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(sectionSent('nagrade')).toMatchObject({ sr: { heading: '4. Nagradeab' }, englishReviewed: false })
+    await saved()
+    expect(kept().englishReviewed).toBe(false)
+    expect(names()[3]).toContain('za pregled')
+  })
+
+  it('does not take it for read where the answer to the save that changed the Serbian was lost', async () => {
+    let lost = true
+    const { user } = await write({
+      drafts: { [RULEBOOK]: aDraft() },
+      answering: (_path, init) => {
+        if (init?.method !== 'PUT' || !lost) {
+          return null
+        }
+
+        lost = false
+        /* It was taken, and nobody heard. */
+        pages().drafts[RULEBOOK] = aDraft({ revision: 8, sections: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, heading: '4. Nagrade!' }, englishReviewed: false })) })
+
+        return Promise.reject(new TypeError('Failed to fetch'))
+      },
+    })
+
+    await user.click(open('4. Nagrade'))
+    await user.type(heading(), '!')
+    expect(await screen.findByText('Nacrt nije sačuvan. Portal pokušava ponovo.')).toBeVisible()
+
+    /* What stands on the server is his own save, so nobody is asked whose words stay. */
+    await waitFor(() => expect(screen.queryByText('Nacrt nije sačuvan. Portal pokušava ponovo.')).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Sačuvaj moj tekst' })).toBeNull()
+    expect(names()[3]).toContain('za pregled')
+    expect(kept()).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishReviewed: false })
+  })
+
+  it('does not take it for read where his words go over a draft with that section waiting', async () => {
+    const { user } = await write({
+      drafts: { [RULEBOOK]: aDraft() },
+      answering: another(aDraft({ revision: 12, savedBy: 'Žarko Šarić', sections: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Njegov srpski.' }, englishReviewed: false })) })),
+    })
+
+    await user.click(open('4. Nagrade'))
+    await user.type(heading(), '!')
+    await user.click(await screen.findByRole('button', { name: 'Sačuvaj moj tekst' }))
+    expect(title()).toHaveFocus()
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    await saved()
+    expect(kept()).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishReviewed: false })
+    expect(names()[3]).toContain('za pregled')
+  })
+
+  it('does not take it for read where his words only bring back an English another person had changed', async () => {
+    const other = withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Nagrade se dodeljuju u februaru.' }, en: { ...was.en, body: 'Another English.' } }))
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ sections: STALE }) }, answering: another(aDraft({ revision: 12, savedBy: 'Žarko Šarić', sections: other })) })
+
+    await user.type(title(), '!')
+    await user.click(await screen.findByRole('button', { name: 'Sačuvaj moj tekst' }))
+    await saved()
+    expect(kept()).toMatchObject({ en: { body: BY_HAND }, englishReviewed: false })
+    expect(names()[3]).toContain('za pregled')
+  })
+
+  it('sends „Pregledano” with the save after the one that takes the Serbian there, and he does not press twice', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft() } })
+
+    await user.click(open('4. Nagrade'))
+    await user.type(heading(), '!')
+    await user.click(press(/^Engleski/))
+    await user.click(press('Pregledano'))
+    expect(names()[3]).not.toContain('za pregled')
+
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(saves().map((one) => Reflect.get(Object(Reflect.get(Object(one.sent.sections), '3')), 'englishReviewed'))).toEqual([false, true])
+    await saved()
+    expect(kept()).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishReviewed: true })
+    expect(names()[3]).not.toContain('za pregled')
+    expect(saves()).toHaveLength(2)
+  })
+
+  it('keeps the English locked while a proposal is on its way, also after a look at the Serbian, and takes it then', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.click(press('Srpski'))
+    await user.click(press(/^Engleski/))
+    expect(heading()).toHaveAttribute('readonly')
+    expect(screen.getByText('Predlog prevoda se čeka…')).toBeVisible()
+
+    await letGo()
+    await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in February.'))
+
+    /* And what he can do about it is there after another look. */
+    await user.click(press('Srpski'))
+    await user.click(press(/^Engleski/))
+    expect(screen.getByText('Šta se menja u engleskom (1)')).toBeVisible()
+    await user.click(press('Ostavi stari engleski'))
+    await waitFor(async () => expect(await text()).toHaveTextContent(BY_HAND))
+  })
+
+  const LATE = 'U međuvremenu je promenjena sekcija, učitan drugi nacrt ili otvoren pregled, pa predlog prevoda nije upisan. Ako ti i dalje treba, zatraži ga ponovo.'
+
+  it('puts no proposal over a section whose Serbian went on, and says so', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.click(press('Srpski'))
+    await user.type(heading(), '!')
+    await letGo()
+    await user.click(press(/^Engleski/))
+    expect(await screen.findByText(LATE)).toBeVisible()
+    expect(await text()).toHaveTextContent(BY_HAND)
+    expect(press('Predloži prevod')).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('puts no proposal over the draft of another that he loaded', async () => {
+    const his = aDraft({ revision: 12, savedBy: 'Žarko Šarić', sections: STALE.map((one) => (one.key === 'nagrade' ? { ...one, en: { ...one.en, body: 'Her careful English.' } } : one)) })
+    const { user, letGo } = await waiting({}, another(his))
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.type(title(), '!')
+    await user.click(await screen.findByRole('button', { name: 'Učitaj sačuvano' }))
+    await waitFor(async () => expect(await text()).toHaveTextContent('Her careful English.'))
+    expect(title()).toHaveFocus()
+    await letGo()
+    expect(screen.getByText(LATE)).toBeVisible()
+    await later(SAVES_AFTER + 300)
+    expect(await text()).toHaveTextContent('Her careful English.')
+    expect(kept().en.body).toBe('Her careful English.')
+
+    /* What he writes next goes over HER draft, and not over his own from before. */
+    await user.type(title(), '?')
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(lastSave()).toMatchObject({ revision: 12, title: { en: `${TITLE.en}?` } })
+    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Her careful English.' } })
+  })
+
+  it('puts no proposal over a section he took back to its version, and leaves none standing there', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.click(press('Vrati sekciju na Verziju 2'))
+    await user.click(press('Vrati'))
+    await letGo()
+    await saved()
+    expect(sectionSent('nagrade')).toEqual(at(SECTIONS, 3))
+    expect(await text()).toHaveTextContent('Awards are given in January.')
+    expect(screen.queryByText(/^Ovo je predlog/)).toBeNull()
+  })
+
+  it('is no proposal any more once the section was taken back over it', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await letGo()
+    await screen.findByRole('button', { name: 'Ostavi stari engleski' })
+    await user.click(press('Vrati sekciju na Verziju 2'))
+    await user.click(press('Vrati'))
+    expect(screen.queryByRole('button', { name: 'Ostavi stari engleski' })).toBeNull()
+    expect(screen.queryByText(/^Ovo je predlog/)).toBeNull()
+  })
+
+  it('writes nothing once the window is closed', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.click(press('Zatvori'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await letGo()
+    await later(SAVES_AFTER + 300)
+    expect(saves()).toEqual([])
+  })
+
+  it('changes nothing under the look at the draft', async () => {
+    const { user, letGo } = await waiting()
+
+    await user.click(press('Predloži prevod'))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await user.click(press('Pregledaj i objavi'))
+    await screen.findByRole('dialog', { name: /^Pregled i razlike/ })
+    await letGo()
+    await later(SAVES_AFTER + 300)
+    expect(saves()).toEqual([])
+    await user.click(press('Nazad na uređivanje'))
+    expect(screen.getByText(LATE)).toBeVisible()
+  })
+
+  it('goes on asking whose words stay where it was found by a comparison, until he says', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ basedOn: 1, latest: 2 }) }, answering: another(aDraft({ revision: 12, basedOn: 1, latest: 2, savedBy: 'Žarko Šarić' })) })
+
+    await user.click(press('Pregledaj i objavi'))
+    await user.click(await screen.findByRole('button', { name: 'Uporedi sa Verzijom 2' }))
+    expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan/)).toBeVisible()
+
+    await user.click(press('Pregledaj i objavi'))
+    await waitFor(() => expect(must(document.getElementById('page-said'), 'the reason')).toHaveFocus())
+    expect(screen.queryByRole('dialog', { name: /^Pregled i razlike/ })).toBeNull()
+    expect(screen.getByText(/^Nacrt je u međuvremenu sačuvan/)).toBeVisible()
+
+    await user.type(title(), '!')
+    await user.click(press('Sačuvaj moj tekst'))
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(lastSave()).toMatchObject({ revision: 12, title: { sr: 'Pravilnik lige!' } })
+  })
+
+  it('has a section open after a draft without the one that was open is loaded', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft() }, answering: another(aDraft({ revision: 12, savedBy: 'Žarko Šarić', sections: SECTIONS.filter((one) => one.key !== 'nagrade') })) })
+
+    await user.click(open('4. Nagrade'))
+    await user.type(title(), '!')
+    await user.click(await screen.findByRole('button', { name: 'Učitaj sačuvano' }))
+    await waitFor(() => expect(heading()).toHaveValue('1. Opšte odredbe'))
+    expect(selectElement(screen.getByRole('combobox', { name: 'Otvorena sekcija' }))).toHaveValue('uvod')
+  })
+
+  it('takes a section back to the version the draft was begun from, and not to the latest', async () => {
+    const texts = {
+      1: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Iz prve verzije.' } })),
+      2: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Iz druge verzije.' } })),
+    }
+    const { user } = await write({ texts, drafts: { [RULEBOOK]: aDraft({ basedOn: 1, latest: 2, sections: STALE, changes: CHANGES }) } })
+
+    await user.click(open('4. Nagrade'))
+    await user.click(await screen.findByRole('button', { name: 'Vrati sekciju na Verziju 1' }))
+    await user.click(press('Vrati'))
+    await waitFor(async () => expect(await text()).toHaveTextContent('Iz prve verzije.'))
+  })
+
+  it('moves the focus to what is said of the proposal, where a second Enter throws nothing away', async () => {
+    const { user, letGo } = await waiting()
+
+    act(() => press('Predloži prevod').focus())
+    await user.keyboard('{Enter}')
+    await letGo()
+    await waitFor(() => expect(must(document.getElementById('page-proposal'), 'what is said of it')).toHaveFocus())
+    expect(document.activeElement).toHaveTextContent(/^Ovo je predlog/)
+    await user.keyboard('{Enter}')
+    expect(await text()).toHaveTextContent('Awards are given in February.')
+    expect(press('Ostavi stari engleski')).toBeVisible()
   })
 })

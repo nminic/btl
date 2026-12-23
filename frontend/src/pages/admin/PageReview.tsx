@@ -8,6 +8,9 @@ import { useI18n } from '../../i18n/useI18n'
 import type { Draft, Finding, Language, WholeVersion } from './pageAnswers'
 import { LanguageSwitch, PageAsRead, PageDifferences } from './PageReading'
 
+/** The line that says what the draft is measured against, where the focus goes when the button that had it is gone. */
+export const WHAT_IT_IS_READ_AGAINST = 'page-read-against'
+
 /**
  * „PREGLED I RAZLIKE” (the plan of 23.12.2026): the page as it will be read, or what is different and what the portal
  * found in it. All of it is read off the draft as the server holds it, because that is the draft that is published.
@@ -66,16 +69,22 @@ export function PageReview({
 
         {behind && (
           <div className="page-window__notice">
-            <p>{t('pageReview.behind', { number: latest })}</p>
+            <p id={WHAT_IT_IS_READ_AGAINST} tabIndex={-1}>
+              {t('pageReview.behind', { number: latest })}
+            </p>
             <button type="button" className="button button--secondary" onClick={onCompare}>
               {t('pageReview.compare', { number: latest })}
             </button>
           </div>
         )}
 
-        {changes.length === 0 ? (
-          <p>{t('pageReview.same', { number: basedOn })}</p>
-        ) : (
+        {!behind && (
+          <p id={WHAT_IT_IS_READ_AGAINST} tabIndex={-1} className={changes.length === 0 ? undefined : 'page-window__quiet'}>
+            {changes.length === 0 ? t('pageReview.same', { number: basedOn }) : t('pageVersions.comparedWith', { before: basedOn })}
+          </p>
+        )}
+
+        {changes.length > 0 && (
           <>
             <Findings
               title={t('pageReview.stops')}

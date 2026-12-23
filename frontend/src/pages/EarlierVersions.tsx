@@ -6,6 +6,7 @@ import { Resource } from '../components/Resource'
 import { pageOf } from '../data/pages'
 import { lookedUp, readAs } from '../data/shape'
 import { dataOr, usePages } from '../data/useResource'
+import { shiftDate } from '../forms/dateField'
 import { dictionaryLocale } from '../i18n/config'
 import { formatDayInSentence } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
@@ -61,15 +62,39 @@ function History({ slug }: { slug: string }) {
       return t('pageText.today')
     }
 
-    /* One that is past was replaced by the next one, on the day the server says. */
-    const to = formatDayInSentence(String(replacedOn), locale)
+    /* One that is past was replaced by the next one, on the day the server says, and that day is the next one's: the last
+       day of this one is the day before. */
+    const day = String(replacedOn)
+    const last = shiftDate(day, -1)
 
-    return from === '' ? t('pageText.replaced', { to }) : t('pageText.replacedSince', { from, to })
+    if (inForceFrom === null) {
+      return t('pageText.replaced', { to: formatDayInSentence(day, locale) })
+    }
+
+    return inForceFrom > last
+      ? t('pageText.replacedSameDay', { day: from })
+      : inForceFrom === last
+        ? t('pageText.replacedOneDay', { day: from })
+        : t('pageText.replacedSince', { from, to: formatDayInSentence(last, locale) })
   }
+
+  /* The title is in the language the page is written in, which need not be the one it is read in, and the words around it are
+     the portal's: each is said by a reader in its own. */
+  const [before, after] = t('pageText.earlierOf', { page: '\n' }).split('\n')
 
   return (
     <article className="page">
-      <h1>{page.title === '' ? t('pageText.earlier') : t('pageText.earlierOf', { page: page.title })}</h1>
+      <h1>
+        {page.title === '' ? (
+          t('pageText.earlier')
+        ) : (
+          <>
+            {before}
+            <span lang={page.language}>{page.title}</span>
+            {after}
+          </>
+        )}
+      </h1>
       <Resource state={state}>
         {(versions) => (
           <ol className="page-history">
