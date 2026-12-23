@@ -270,6 +270,8 @@ describe('a sentence with a value put into it', () => {
       /* What the portal found in a draft of a page, by the name the server gives it (`pageFinding.*`): the words quoted from the
          text stand in quotation marks, and the drawing is one of three whole phrases. */
       '? (PageReview.tsx)',
+      /* What is wrong with a box of a price, in the words of its form: a bound after „vrednost je". */
+      '? (PriceWindow.tsx)',
       /* What is wrong with one box of the panel that names the race of a run the calendar does
          not hold, in the words of the form the box comes from (`forms/validate.ts`): the same
          call `ReviewQueue.tsx` makes for the panel over a run from the calendar, with the same
@@ -369,8 +371,6 @@ describe('a sentence with a value put into it', () => {
          written in figures, inside the brackets, with no word for the month. */
       'admin.race.notDeleted <- formatShortDate',
       'admin.racesOf',
-      'admin.referralOpen',
-      'admin.referralRunning',
       'admin.referralSettled',
       'admin.sectionNav',
       /* „Pomeri gore: {name}" and „Pomeri dole: {name}", the arrows on a sponsor's row (PDL 24.11.2026). The name
@@ -692,6 +692,7 @@ describe('a sentence with a value put into it', () => {
       'pagePublish.doneLater <- formatShortDate',
       'pagePublish.kept',
       'pagePublish.title',
+      'pagePublish.titleAlone',
       'pagePublish.willSay <- formatNumericDate',
       'pageReview.behind',
       'pageReview.changes',
@@ -718,8 +719,10 @@ describe('a sentence with a value put into it', () => {
       'pageText.earlierOf',
       'pageText.isAnnounced <- formatDayInSentence',
       'pageText.lastChanged <- formatNumericDate',
-      'pageText.replaced',
-      'pageText.replacedSince',
+      'pageText.replaced <- formatDayInSentence',
+      'pageText.replacedOneDay',
+      'pageText.replacedSameDay',
+      'pageText.replacedSince <- formatDayInSentence',
       'pageText.startsOn',
       'pageText.version',
       'pageText.versionOf',
@@ -757,6 +760,38 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (23.12.2026): counts of members and of payments, each in the form its
+         number asks (`many`), days as figures, amounts with their currency after them, a season as a figure, and the name of a
+         row after a colon. No word of the portal is put into a case here. */
+      'priceHistory.name',
+      'priceTable.everyYear',
+      'priceTable.historyNamed',
+      'priceTable.locksOn',
+      'priceTable.next <- formatShortDate',
+      'priceTable.opensOn',
+      'priceTable.owing',
+      'priceTable.selling',
+      'priceTable.was',
+      'priceTable.was <- money',
+      'priceWindow.covered',
+      'priceWindow.doesToday <- formatShortDate',
+      'priceWindow.extraTitle',
+      'priceWindow.fixed',
+      'priceWindow.keptFees',
+      'priceWindow.keptPayments',
+      'priceWindow.keptRewards',
+      'priceWindow.movedNow',
+      'priceWindow.nameSaysOtherDays',
+      'priceWindow.owingDinars',
+      'priceWindow.owingEuro',
+      'priceWindow.owingFee',
+      'priceWindow.prepared',
+      'priceWindow.rate <- money',
+      'priceWindow.referralLocks <- formatShortDate',
+      'priceWindow.referralNow',
+      'priceWindow.referralOpens <- formatShortDate',
+      'priceWindow.startsOn <- formatShortDate',
+      'priceWindow.title',
       'profile.allDucats',
       'profile.allResults',
       'profile.inTeam',

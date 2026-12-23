@@ -106,7 +106,7 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
       <path d="M3.5 15h17M12 4v11" />
     </>
   ),
-  /* The face of a clock with its two hands: the versions a page had before this one. */
+  /* The face of a clock with its two hands: what a page or a price was before this one. */
   versions: (
     <>
       <circle cx="12" cy="12" r="9" />

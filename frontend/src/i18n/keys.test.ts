@@ -164,13 +164,10 @@ describe('the names the portal composes out of a list', () => {
        edited inside its event and is therefore not in ENTITY_FORMS, which is
        exactly how the heading over it came to be uncovered.
 
-       A fixed entity has no "new" heading and must not have one: its rows are the
-       year itself, nothing is added and nothing is removed (owner, 30.07.2026).
-
-       And the written pages have neither: they are written in a window of their own and not in a form. */
+       The price list and the written pages have neither: they are changed in windows of their own and not in a form. */
     {
       of: 'admin.form.new',
-      each: [...WITH_A_FORM, RACES].filter((one) => one.fixed !== true).map((one) => one.id),
+      each: [...WITH_A_FORM, RACES].map((one) => one.id),
     },
     { of: 'admin.form.edit', each: [...WITH_A_FORM, RACES].map((one) => one.id) },
     /* What a card of the racing profile is, said first in the line under its name (approved draft 07a,

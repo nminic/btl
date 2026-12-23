@@ -542,7 +542,7 @@ export function Membership() {
         /* THE FOUR AMOUNTS THIS SCREEN QUOTES, EACH AS A LIST OF NONE OR ONE.
          *
            A list even where exactly one row is expected, which is the portal's own idiom
-           for a row that might not be there (`admin/AdminPricing.tsx`, on the referral):
+           for a row that might not be there (`ofKind`, `data/priceList.ts`):
            „Walked as a list, the case where it is missing is the empty list and needs no
            guard at all." Read off a constant, all four were always there and none of them
            could be absent; read off an answer, what arrives is whatever the table holds.

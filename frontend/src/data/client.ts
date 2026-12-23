@@ -180,6 +180,7 @@ export const RESOURCE_NAMES = [
      the route and the page a member reads, together with the QR code he scans, went on
      carrying the old number. */
   'pricing',
+  'pricing/standing',
   'races',
   'results',
   /* WHOEVER A MODERATOR WHO CHECKS RESULTS MAY ENTER A RUN FOR (`ResultsByTheLeagueApi`, PDL P9,

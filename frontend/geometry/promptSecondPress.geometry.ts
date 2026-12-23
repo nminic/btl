@@ -8,6 +8,7 @@ import { whoIAm } from '../src/test/theAnswer.ts'
 import { answer, label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 import { THE_PAGES } from './support/writtenPages.ts'
+import { THE_PRICES } from './support/priceList.ts'
 import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
@@ -432,6 +433,28 @@ const SHEETS: Sheet[] = [
     neverAnswered: '**/api/pages/pravilnik/draft',
     asks: /^Uređivanje/,
     opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
+  },
+  {
+    draws: 'pages/admin/PriceWindow.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/cenovnik',
+    ready: '.price-table__link',
+    answers: THE_PRICES,
+    asks: /^Izmena iznosa/,
+    /* The referral while it is locked, whose one button stands inside the screen: the buttons of a row that may be changed
+       stand under the account of whom it touches, below the screen, so no press would have anything to land on. */
+    opener: (page) => page.locator('#price-referral-name'),
+  },
+  {
+    draws: 'pages/admin/PriceHistory.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/cenovnik',
+    ready: '.price-table__link',
+    answers: THE_PRICES,
+    asks: /^Istorija izmena/,
+    /* A row nobody has changed: its history is one sentence, so its one button stands within the screen. Under three
+       changes at 360px it stands below it, and no press had anything to land on (review of PR 984, S1). */
+    opener: (page) => page.locator('#price-early-history'),
   },
   {
     draws: 'pages/member/LeaveThePortal.tsx',

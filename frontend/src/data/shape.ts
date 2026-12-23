@@ -2,7 +2,7 @@
  * WHAT AN ANSWER OF THE SERVER HAS TO BE BEFORE A SCREEN MAY DRAW IT, written once per answer and read off the value.
  *
  * <p>The answers of the names in `data/client.ts` are believed as they come, which is one named assertion for all of
- * them. An address with a value in it (a page, a version, a revision) is none of those names, and what it answers is
+ * them. An address with a value in it (a page, a version, the history of one price) is none of those names, and what it answers is
  * narrowed here instead: an answer that is not what the screen draws from is no answer, and the screen says it cannot
  * load. Each guard asks one question, so a shape is a list of them and never a chain of conditions.
  */

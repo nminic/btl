@@ -153,9 +153,9 @@
 }
 
 /* The two languages stand one over the other where the text is enlarged, and ends as round as the whole box then cut across
-   the button in them: the corner is that of ONE row, half of its height and the room around it. */
+   the button in them: the corner is no more than half of ONE row, so one row is as round as every filter of the portal. */
 .page-window__bar .seg {
-  border-radius: calc(1rem + var(--space-4));
+  border-radius: calc(var(--space-16) + var(--space-4));
 }
 
 /* WHAT ASKS SOMETHING OF THE WRITER: the line of attention a row of the table has, and the words in the portal's own

@@ -97,6 +97,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   /* „Verzije” in the column Akcije of the screen „Statične strane” (the plan of 23.12.2026, accepted whole): a clock face, for
      what a text was and what it will be. */
   ['pageTable.versions', { symbol: SYMBOL.versions, word: 'Verzije' }],
+  /* „Istorija izmena” in the column Akcije of the screen „Cenovnik” (the plan of 23.12.2026, accepted whole): a clock face, for what the
+     price was before. */
+  ['priceTable.history', { symbol: SYMBOL.versions, word: 'Istorija izmena' }],
   /* The row of a race in the form of an event (PDL 20.10.2026, derived from the map). */
   ['admin.form.delete', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['admin.form.open', { symbol: SYMBOL.pencil, word: 'Otvori' }],

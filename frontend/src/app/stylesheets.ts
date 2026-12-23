@@ -110,4 +110,6 @@ import '../pages/admin/GroupReview.css'
 /* The screen „Statične strane” of the administration (23.12.2026): every selector its own (`page-table`, `page-window`,
    `page-editor`, `page-versions`, `page-diff`) but the width of its sheets, asked the same way. */
 import '../pages/admin/Pages.css'
+/* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
+import '../pages/admin/Pricing.css'
 import '../components/Toast.css'

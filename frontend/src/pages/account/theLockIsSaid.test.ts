@@ -366,9 +366,9 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: each of the four writes goes through `ServerSaid` (`saying`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
-    file: 'pages/admin/AdminPricing.tsx',
+    file: 'pages/admin/PriceWindow.tsx',
     how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: saving a price goes through `ServerSaid` (`saying`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+    why: 'MY REASONING, read off the code on 23.12.2026: the window of a price keeps every answer that is not done and draws it through `ServerSaid` under what was typed, except the one refusal it says itself (`thePriceListHasMoved`). No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/admin/LeagueMarkModeration.tsx',

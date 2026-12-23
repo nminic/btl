@@ -9,7 +9,6 @@ import {
   MEMBERS,
   MODERATORS,
   numbersItsRecords,
-  PRICING,
   RACES,
   recordsOf,
   SPONSORS,
@@ -101,17 +100,6 @@ const SERVED_AS: [EntityDef, ResourceName | null][] = [
      administration as `sponsors/all` (`SponsorWriteApi.all`). */
   [SPONSORS, 'sponsors/all'],
   [MODERATORS, 'moderators'],
-  /* THE PRICE LIST WAS THE ONE ENTITY NOTHING SERVED, AND SINCE 26.09.2026 IT IS SERVED
-     LIKE THE OTHER SEVEN. What stood here said „its rows are the four windows of the year
-     and they live in `data/pricing.ts`", which was true and was the fault: `/api/pricing`
-     had answered `price_row` since the codebooks went in while the screens read a constant
-     compiled into the bundle, so a price the administration set reached what a member was
-     CHARGED and nothing he was SHOWN.
-
-     `fixed` still says what it always said and is a different question: nothing is added to
-     this entity and nothing removed, which is why `PricingWriteApi` has one verb. Being
-     served and being fixed are not the same fact, and this line used to carry both. */
-  [PRICING, 'pricing'],
 ]
 
 describe('the entities whose records are numbered', () => {
@@ -151,8 +139,9 @@ describe('the entities whose records are numbered', () => {
   it('reads every entity the portal has, plus the races, which have no screen of their own', () => {
     /* Without this the walk above passes on a list somebody shortened. The races
        are not on `ENTITY_FORMS` since 06.08.2026 - they are entered under their
-       event - and they are the very pair this whole file is about. The written pages
-       have a screen and no form, so no record of theirs is ever laid over another. */
+       event - and they are the very pair this whole file is about. The price list and
+       the written pages have a screen and no form, so no record of theirs is ever
+       laid over another. */
     expect(SERVED_AS.map(([entity]) => entity.id).sort()).toEqual(
       [...ENTITY_FORMS.filter((entity) => entity.form !== undefined).map((entity) => entity.id), RACES.id].sort(),
     )

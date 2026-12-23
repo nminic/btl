@@ -368,10 +368,13 @@ describe('which fields the portal serves', () => {
        **Twenty-five since phase 5d of „Takmičari” (21.12.2026): `members.json` and `payments.json` went with
        the screens „Članovi” and „Uplate”**, which were all that read them; what they said is on a row of
        `roster.json`. Taken out of the snapshot by hand. */
-    /* **Twenty-seven since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
+    /* **Twenty-six since the screen „Cenovnik” (23.12.2026): `pricing/standing.json`** (`PriceEffectApi`). Seven prices, how many
+       members each touches and the last change of each: counts and never names, so nothing about anybody. Added to the
+       snapshot by hand; its two seasons are named in `MAY_HOLD_A_YEAR`. */
+    /* **Twenty-eight since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
        (`PageApi`, `PageWriteApi`). A page is about nobody: its address, its title, two counts, and the number, the days and the
        publisher of its versions, whose days are days of the text and not of a person. Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(27)
+    expect(Object.keys(served)).toHaveLength(28)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
@@ -486,6 +489,10 @@ describe('what the portal serves about how old somebody is', () => {
     'frozen-tables.json:season',
     'leagues.json:season',
     'pairs.json:season',
+    /* THE SEASON ON SALE AND THE SEASON A PERIOD NEXT STARTS FOR, since 23.12.2026 (`PriceEffectApi`): facts about a price and
+       never about a person, read off the clock of the sale; their values in the file are 2027 and 2028. */
+    'pricing/standing.json:rows.startsForSeason',
+    'pricing/standing.json:seasonOnSale',
     'races.json:ascentM',
     'races.json:descentM',
     'results.json:ascentM',
