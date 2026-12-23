@@ -3002,8 +3002,8 @@
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
     "clash": {
-      "member": "The same member also sent: {others}. Counting this item too, only one can pass, and the first in order that is not skipped has priority.",
-      "name": "The same name is also asked for by: {others}. Counting this item too, only one can pass, and the first in order that is not skipped has priority.",
+      "member": "The same member also sent: {others}. Between those and this one, only one can pass: the first in order that you do not skip. If the server refuses it, the next one gets its turn.",
+      "name": "The same name is also asked for by: {others}. Between those and this one, only one can pass: the first in order that you do not skip. If the server refuses it, the next one gets its turn.",
       "thisFirst": "This item is the first in order.",
       "first": "First in order: {name}."
     },
@@ -3064,11 +3064,12 @@
       "newRace": "the race is not in the calendar, so it goes through \"Enter the race\".",
       "authorLost": "the author no longer has an approved result at this event.",
       "authorUnknown": "the results have not loaded, so it is not known whether the author has an approved result.",
-      "countedUnknown": "the counted result has not loaded.",
+      "countedUnknown": "the result that now counts for the member cannot be shown, so there is nothing to compare the correction with.",
       "pictureFailed": "the picture cannot be loaded, so it cannot be approved either.",
       "pictureLate": "the picture had not arrived when \"Reviewed\" was pressed.",
       "photoFailed": "the photo cannot be loaded, so it cannot be approved either.",
-      "photoLate": "the photo had not arrived when \"Reviewed\" was pressed."
+      "photoLate": "the photo had not arrived when \"Reviewed\" was pressed.",
+      "returned": "skipped and then restored, but not reviewed yet."
     }
   }
 }
