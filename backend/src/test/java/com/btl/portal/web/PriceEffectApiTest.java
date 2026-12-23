@@ -44,6 +44,7 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -167,6 +168,8 @@ class PriceEffectApiTest {
 		long abroadInPart = member("abroadInPart", "HR", A_GROWN_UP);
 		balance(abroadInPart, "EUR", 5, "overpayment");
 		promised(abroadInPart, 2028, 5, "EUR");
+		/* A FEE ON ITS WAY IS NOT WRITTEN DOWN YET. */
+		payment(abroadInPart, 2028, "regular", "EUR", 3, "awaited");
 		balance(member("abroadCovered", "HR", A_GROWN_UP), "EUR", 100, "overpayment");
 		member("abroadJunior", "HR", A_JUNIOR);
 
@@ -249,6 +252,60 @@ class PriceEffectApiTest {
 				"{\"owing\":6,\"codePrepared\":5,\"nothingToTransfer\":1}");
 		assertThat(members(after, "junior", "EUR").toString()).isEqualTo(
 				"{\"owing\":1,\"codePrepared\":1,\"nothingToTransfer\":0}");
+	}
+
+	/**
+	 * THE AGE IS MEASURED IN THE SEASON BEING PAID FOR, 2028, while 2027 still runs: born in 2013 he is fifteen in it
+	 * and a junior, born in 2012 he is not, though in the season that runs he still would be.
+	 */
+	@Test
+	void theJuniorLevelIsAskedOfTheSeasonOnSale() throws Exception {
+		member("lastJuniorYear", "RS", "2013-05-05");
+		member("firstGrownYear", "RS", "2012-05-05");
+
+		assertThat(screenOf("lastJuniorYear").path("priceKey").asString()).isEqualTo("junior");
+		assertThat(screenOf("firstGrownYear").path("priceKey").asString()).isEqualTo("regular");
+
+		assertThat(counts(standing())).contains("regular RSD 7/2/1 EUR 2/1/1 recorded 3",
+				"junior RSD 2/1/1 EUR 1/0/0 recorded 0");
+	}
+
+	/**
+	 * A PROMISE IN A MONEY HE IS NOT BILLED IN, which a look racing a change of country can leave behind, is no promise:
+	 * both screens answer, with today's amount, and his next look writes one in his own money, which then stands.
+	 */
+	@ParameterizedTest
+	@CsvSource({"HR, EUR, 5, RSD, 600, 35", "RS, RSD, 600, EUR, 5, 4200"})
+	void aPromiseInAnotherMoneyIsNoPromise(String country, String his, int held, String other, int stale, int owed)
+			throws Exception {
+		long moved = member("moved", country, A_GROWN_UP);
+		balance(moved, his, held, "overpayment");
+		JsonNode without = members(standing(), "regular", his);
+		promised(moved, 2028, stale, other);
+		Logger invoice = (Logger) LoggerFactory.getLogger(MembershipInvoice.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+		heard.start();
+		invoice.addAppender(heard);
+
+		try {
+			assertThatCode(() -> assertThat(members(standing(), "regular", his)).isEqualTo(without))
+					.as("one promise in another money took the whole answer down").doesNotThrowAnyException();
+		} finally {
+			invoice.detachAppender(heard);
+		}
+
+		assertThat(heard.list).extracting(ILoggingEvent::getFormattedMessage).containsExactly("competitor " + moved
+				+ " holds a promise in " + other + " and is billed in " + his + "; it is not counted");
+
+		assertThatCode(() -> assertThat(screenOf("moved").path("toTransfer").path("amount").asInt()).isEqualTo(owed))
+				.as("his own screen").doesNotThrowAnyException();
+		assertThat(members(standing(), "regular", his).path("codePrepared").asInt())
+				.isEqualTo(without.path("codePrepared").asInt() + 1);
+
+		balance(moved, his, 1, "overpayment");
+
+		assertThat(screenOf("moved").path("toTransfer").path("amount").asInt()).as("the new promise stands")
+				.isEqualTo(owed);
 	}
 
 	/** THE PROMISE OF THE WINDOW: change the price and exactly that many of them are asked for another amount. */

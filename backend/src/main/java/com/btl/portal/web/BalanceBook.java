@@ -325,8 +325,9 @@ class BalanceBook {
 	 * activates. A member who never pays keeps his whole balance, because this row is a note and not a
 	 * withdrawal.
 	 *
-	 * <p><b>WRITTEN ONCE PER SEASON AND NEVER REWRITTEN, and that is the answer to „two codes in one
-	 * day".</b> The first look of a season fixes what that season's code promises; a second look is
+	 * <p><b>WRITTEN ONCE PER SEASON AND NEVER REWRITTEN IN THE SAME MONEY, and that is the answer to „two codes in one
+	 * day".</b> The one row that is replaced is a promise in a money he is no longer billed in, whose code nobody can
+	 * pay. The first look of a season fixes what that season's code promises; a second look is
 	 * served the number that already stands ({@link Balance#asThePromiseStands}). An earlier draft made
 	 * it an upsert, on the reasoning that „the member is looking at one screen showing one amount" - and
 	 * that reasoning was measured false: a slip already printed is not on the screen, so a member whose
@@ -336,9 +337,9 @@ class BalanceBook {
 	 * <p><b>WHAT ACTUALLY HOLDS „ONCE" IS THE CALLER'S ORDER AND NOT THIS CLAUSE, and that is measured
 	 * rather than argued.</b> {@link MyMembershipApi} reads the promise BEFORE it writes and calls this
 	 * only when none stands, so a second look never reaches this statement at all. The measurement:
-	 * replacing {@code on conflict do nothing} below with an upsert leaves every case of
-	 * {@code MyMembershipApiTest} green, because through one request after another the conflict path is
-	 * unreachable. The clause is therefore <b>not the guard</b>; it is what makes a RACE safe, where
+	 * dropping the {@code where} of the {@code on conflict} below leaves every case of
+	 * {@code MyMembershipApiTest} green, because through one request after another a promise in the same
+	 * money never reaches this statement. The clause is therefore <b>not the guard</b>; it is what makes a RACE safe, where
 	 * two requests both read no promise before either writes: the earlier one stands instead of the
 	 * later meeting {@code balance_promise_pk} and answering 500, and the loser reads back and serves
 	 * what the winner wrote.
@@ -353,7 +354,9 @@ class BalanceBook {
 	void promise(long competitorId, int season, Balance.Money amount) {
 		db.sql("insert into balance_promise (competitor_id, season, amount, currency, promised_at)"
 						+ " values (?, ?, ?, ?, ?)"
-						+ " on conflict (competitor_id, season) do nothing")
+						+ " on conflict (competitor_id, season) do update set amount = excluded.amount,"
+						+ " currency = excluded.currency, promised_at = excluded.promised_at"
+						+ " where balance_promise.currency <> excluded.currency")
 				.params(competitorId, season, amount.amount(), amount.currency().name(),
 						Timestamp.from(clock.instant()))
 				.update();
@@ -373,7 +376,7 @@ class BalanceBook {
 	 * is fixed". That is why a promise of nought is a row rather than an absent one.
 	 *
 	 * <p><b>It answers in the money the code was minted in, which need not be his money today</b>, and
-	 * the caller is the one that has to notice: {@link MyMembershipApi} discards a promise in any other
+	 * the caller is the one that has to notice: {@link MembershipInvoice} discards a promise in any other
 	 * currency, because a slip minted before he moved country is not payable and holding him to its
 	 * number would be holding him to another country's price.
 	 */
