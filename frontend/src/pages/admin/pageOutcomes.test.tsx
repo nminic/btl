@@ -371,6 +371,7 @@ describe('an answer that was lost', () => {
     ['made', 'the restored one', true, lost],
     ['made though nobody can read the answer', 'the restored one', true, () => saidBy({ revision: 'eight' })],
     ['not made', 'the one from before', false, lost],
+    ['not made though something answered', 'the one from before', false, () => saidBy({ revision: 'eight' })],
   ])('of a restoring is told by the draft: %s, because it is %s', async (_named, _why, done, heard) => {
     const user = open({
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
