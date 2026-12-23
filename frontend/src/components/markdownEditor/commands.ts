@@ -9,7 +9,7 @@ import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
 import { Fragment, Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { EditorState, Plugin, Selection, type Command, type Transaction } from 'prosemirror-state'
+import { EditorState, NodeSelection, Plugin, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { mailOf } from '../../pages/league/mailsIn'
 import { fromCell, fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
@@ -18,9 +18,10 @@ import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
 import {
   acrossRows,
-  cleared,
+  clear,
   edgeOfCell,
   enterCell,
+  inTable,
   isCell,
   nothingInCell,
   overCells,
@@ -298,26 +299,50 @@ function sliceOf(state: EditorState, text: string): Slice {
  * of the clipboard as lines whose cells stand a tab apart. Two such lines or more, one under the
  * other and with as many tabs in each, are a table, and the first of them is its head. Read from
  * the plain text and never from the HTML beside it, so nothing of how the table looked comes in.
+ *
+ * A word processor puts a tab after the number or the sign of an item of a list as well, and before
+ * the first word of a paragraph that begins further in. Lines of two pieces that ALL begin so are a
+ * list or paragraphs, as they were before there was a table to make of them; one that does not, the
+ * head of a column of numbers for one, makes a table of them all.
  */
 function withTables(text: string): string {
-  const lines = text.split('\n')
-  const tabs = lines.map((line) => line.split('\t').length - 1)
+  const runs: string[][][] = []
 
-  return lines
-    .flatMap((line, index) => {
-      const count = line.split('\t').length - 1
-      const above = tabs[index - 1] === count
+  for (const line of text.split('\n')) {
+    const pieces = line.split('\t')
+    const run = runs.at(-1)
 
-      if (count === 0 || (!above && tabs[index + 1] !== count)) {
-        return [line]
+    if (run?.[0]?.length === pieces.length) {
+      run.push(pieces)
+    } else {
+      runs.push([pieces])
+    }
+  }
+
+  return runs
+    .flatMap((run) => {
+      const [head = []] = run
+
+      if (run.length === 1 || head.length === 1 || (head.length === 2 && run.every(beginsAnItem))) {
+        return run.map((pieces) => pieces.join('\t'))
       }
 
-      const cells = line.replaceAll('|', '/').split('\t')
-      const row = `|${cells.map((words) => ` ${words.trim()} `).join('|')}|`
+      const [first, ...rest] = run.map(
+        (pieces) => `|${pieces.map((words) => ` ${words.replaceAll('|', '/').trim()} `).join('|')}|`,
+      )
 
-      return above ? [row] : ['', row, `|${'---|'.repeat(cells.length)}`]
+      return ['', first, `|${'---|'.repeat(head.length)}`, ...rest]
     })
     .join('\n')
+}
+
+/** What an item of a list begins with in the plain text of a word processor: a number or a letter with
+ *  a full stop or a bracket behind it (`1.`, `2.1.`, `a)`, `(iv)`), one sign that is neither (`•`),
+ *  the letter `o` a list inside a list is drawn with, or nothing, before a paragraph. */
+const ITEM = /^(?:\(?(?:\d+(?:\.\d+)*|\p{L}|[ivxlcdm]+)[.)]|o|[^\p{L}\p{N}])?$/iu
+
+function beginsAnItem([first = '']: readonly string[]): boolean {
+  return ITEM.test(first.trim())
 }
 
 /**
@@ -327,8 +352,13 @@ function withTables(text: string): string {
  */
 export function drop(state: EditorState, at: number, slice: Slice, moved: boolean): Transaction | null {
   const over = overCells(state)
+  const { firstChild, lastChild } = slice.content
+  const { table } = schema.nodes
+  /* A piece of a table of another editor on the screen, which would come in as a table of its own, a
+     cell short in its first row or its last. */
+  const piece = (slice.openStart > 0 && firstChild?.type === table) || (slice.openEnd > 0 && lastChild?.type === table)
 
-  if (!over && !isCell(state.doc.resolve(at).parent)) {
+  if (!over && !piece && !inTable(state.doc.resolve(at))) {
     return null
   }
 
@@ -342,15 +372,27 @@ export function drop(state: EditorState, at: number, slice: Slice, moved: boolea
 /** What goes to the clipboard as text: the text with its shape, written the way it is kept, so a
  *  paste back into this editor or into another one comes back the same. Out of one cell of a table
  *  it is the words of it, and not a table of one cell. */
-export function copied(slice: Slice): string {
-  const [table] = slice.content.content
-  const [row] = table?.type === schema.nodes.table ? table.children : []
-  const [cell] = row?.children ?? []
-  const alone = [slice.content, table, row].every((one) => one?.childCount === 1)
+export function copied({ content }: Slice): string {
+  const [only] = content.childCount === 1 ? content.content : []
+  const cell = only === undefined ? undefined : innermost(only)
 
-  return toMarkdown(
-    cell !== undefined && alone ? Fragment.from(schema.nodes.paragraph.create(null, cell.content)) : slice.content,
-  )
+  if (cell !== undefined && isCell(cell)) {
+    return toMarkdown(Fragment.from(schema.nodes.paragraph.create(null, cell.content)))
+  }
+
+  /* A row selected as the block it is comes without its table. */
+  return toMarkdown(isRow(only) ? Fragment.from(schema.nodes.table.create(null, content)) : content)
+}
+
+function isRow(node: Node | undefined): boolean {
+  return node?.type === schema.nodes.table_head || node?.type === schema.nodes.table_row
+}
+
+/** What a table or a row holds where that is one thing, down to the cell. */
+function innermost(node: Node): Node {
+  const [only] = (node.type === schema.nodes.table || isRow(node)) && node.childCount === 1 ? node.children : []
+
+  return only === undefined ? node : innermost(only)
 }
 
 /**
@@ -366,7 +408,7 @@ export function paste(
   max: number | undefined,
 ): { tr: Transaction; dropped: number } {
   const upTo = (length: number) => {
-    const tr = overCells(state) ? cleared(state) : state.tr
+    const tr = overCells(state) ? clear(state.tr, state.selection) : state.tr
 
     return guarded(state, tr.replaceSelection(sliceOf(state, text.slice(0, length)))).scrollIntoView()
   }
@@ -407,12 +449,31 @@ function toTheStrip(view: EditorView | undefined, { at }: CellAt): boolean {
 const beforeCell = edgeOfCell('start')
 const afterCell = edgeOfCell('end')
 
+/**
+ * Enter over words after which nothing but the place of a drawing is left for the cursor to be in: a
+ * whole list that stands beside one. The words go and a paragraph stands where they were. Every other
+ * Enter over a selection deletes it and splits the block it is in, and here there is no block.
+ */
+export const enterBesideDrawing: Command = (state, dispatch) => {
+  const tr = state.tr.deleteSelection()
+
+  if (state.selection instanceof NodeSelection || !(tr.selection instanceof NodeSelection)) {
+    return false
+  }
+
+  const at = tr.mapping.map(state.selection.from)
+
+  dispatch?.(tr.insert(at, schema.nodes.paragraph.create()).setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView())
+
+  return true
+}
+
 /** The keys of a table and of a drawing. Asked before the keys below, and none of them does a thing
  *  outside the two. */
 const IN_BLOCKS = keymap({
   Tab: (state, dispatch, view) => step(1, (place) => toTheStrip(view, place))(state, dispatch),
   'Shift-Tab': step(-1),
-  Enter: enterCell,
+  Enter: chainCommands(enterCell, enterBesideDrawing),
   'Shift-Enter': nothingInCell,
   'Mod-Enter': nothingInCell,
   Backspace: beforeCell,

@@ -37,11 +37,48 @@ export function cellOfCursor(state: EditorState): CellAt | null {
   return cellAt(state.selection.$head)
 }
 
-/** Whether what is selected begins or ends in a cell and does not stay in it. */
-export function overCells(state: EditorState): boolean {
-  const { $from, $to } = state.selection
+/** A stretch of a document. */
+export type Stretch = { from: number; to: number }
 
-  return !$from.sameParent($to) && (isCell($from.parent) || isCell($to.parent))
+/** Whether a place of the document is anywhere inside a table: in a cell, or between two of them. */
+export function inTable($pos: ResolvedPos): boolean {
+  return $pos.depth > 0 && $pos.node(1).type === schema.nodes.table
+}
+
+/**
+ * Whether a stretch of the document cuts through a table: it begins or ends inside one, and is not
+ * whole within the words of one cell. A table that lies inside the stretch whole is not cut.
+ *
+ * The one question asked of what is selected (`overCells`) and of what a change replaces (`keep.ts`)
+ * alike, so there is no kind of selection, and no road to a change, that only one of them knows.
+ */
+export function cutsTable($from: ResolvedPos, $to: ResolvedPos): boolean {
+  return (inTable($from) || inTable($to)) && !($from.sameParent($to) && isCell($from.parent))
+}
+
+/** Whether what is selected cuts through a table: it runs over several cells, from a cell to the
+ *  words outside, or it is a cell or a row selected as the block it is. */
+export function overCells(state: EditorState): boolean {
+  return cutsTable(state.selection.$from, state.selection.$to)
+}
+
+/** Whether a table lies in one stretch of a document whole and in another one not. */
+export function takesTable(doc: Node, taken: Stretch, asked: Stretch): boolean {
+  const within = ({ from, to }: Stretch, start: number, block: Node) => from <= start && start + block.nodeSize <= to
+  let takes = false
+
+  doc.forEach((block, start) => {
+    takes ||= block.type === schema.nodes.table && within(taken, start, block) && !within(asked, start, block)
+  })
+
+  return takes
+}
+
+/** Whether every row of every table has as many cells as its head. */
+export function regular(doc: Node): boolean {
+  return doc.children.every(
+    (block) => block.type !== schema.nodes.table || new Set(block.children.map((row) => row.childCount)).size === 1,
+  )
 }
 
 /** The words of every cell, row by row. */
@@ -73,8 +110,8 @@ function endOf(table: Node, at: number, row: number, column: number): number {
   return at + 3 + above + before + line.child(column).content.size
 }
 
-/** Said of a change that puts a whole table in the place of another, so the guard over what is taken
- *  out (`keep.ts`) does not take it for words deleted over several cells. */
+/** Said of a change that means the whole table the cursor is in (its buttons, Enter in its last row), so
+ *  the guard over the tables (`keep.ts`) does not take it for the cells that are selected deleted. */
 export const WHOLE = 'wholeTable'
 
 /** The cursor put at the end of a cell. */
@@ -150,7 +187,7 @@ const NEW: Grid = [0, 1, 2].map(() => [Fragment.empty, Fragment.empty])
 export const insertTable: Command = (state, dispatch) => {
   const { $from, $to } = state.selection
 
-  if (isCell($from.parent) || isCell($to.parent)) {
+  if (inTable($from) || inTable($to)) {
     return false
   }
 
@@ -243,7 +280,7 @@ export function edgeOfCell(edge: 'start' | 'end'): Command {
 export function acrossRows(by: 1 | -1, atEdge: () => boolean): Command {
   return (state, dispatch) => {
     const place = cellOfCursor(state)
-    const { from, $from } = state.selection
+    const { from } = state.selection
     const drawing = state.selection instanceof NodeSelection && state.selection.node.type === schema.nodes.drawing
 
     if ((place === null && !drawing) || !atEdge()) {
@@ -256,9 +293,11 @@ export function acrossRows(by: 1 | -1, atEdge: () => boolean): Command {
       return true
     }
 
-    const index = $from.index(0)
-    const beside = state.doc.maybeChild(index + by)
+    /* Of the block the cursor is in, and not of the one where the selection began, which may be the
+       words above the table. */
     const start = place === null ? from : place.at
+    const index = state.doc.resolve(start).index(0)
+    const beside = state.doc.maybeChild(index + by)
     const at = by === -1 ? start : start + state.doc.child(index).nodeSize
 
     if (beside !== null && beside.type !== schema.nodes.table && beside.type !== schema.nodes.drawing) {
@@ -276,17 +315,14 @@ export function acrossRows(by: 1 | -1, atEdge: () => boolean): Command {
 }
 
 /**
- * What is selected taken out where the selection begins or ends in a cell and does not stay in it:
- * the words go and the cells stay, as they do in every editor of tables, and a block that is
- * selected whole goes whole, unless it is the place of a drawing. The cursor stays where the
- * selection began.
+ * A stretch of the text taken out where it cuts through a table: the words go and the cells stay, as
+ * they do in every editor of tables, and a block that lies in it whole goes whole, unless it is the
+ * place of a drawing. The cursor is put where the stretch began.
  */
-export function cleared(state: EditorState): Transaction {
-  const { from, to } = state.selection
-  const { tr } = state
-  const parts: { from: number; to: number }[] = []
+export function clear(tr: Transaction, { from, to }: Stretch): Transaction {
+  const parts: Stretch[] = []
 
-  state.doc.forEach((block, start) => {
+  tr.doc.forEach((block, start) => {
     const end = start + block.nodeSize
 
     if (from <= start && end <= to) {

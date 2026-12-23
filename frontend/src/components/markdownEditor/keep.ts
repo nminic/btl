@@ -4,7 +4,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirr
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
-import { cleared, isCell, overCells, WHOLE } from './table'
+import { clear, cutsTable, isCell, overCells, regular, takesTable, WHOLE, type Stretch } from './table'
 
 /*
  * WHAT THE EDITOR HOLDS ON TO, whatever is done in it.
@@ -113,7 +113,7 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     return tr
   }
 
-  const kept = keepingCells(state, tr)
+  const kept = keepingTables(state, tr)
   const before = drawingsOf(state.doc)
   const after = drawingsOf(kept.doc)
 
@@ -142,20 +142,71 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
     kept.insert(kept.doc.content.size, schema.nodes.paragraph.create())
   }
 
-  return kept
+  return regular(kept.doc) ? kept : state.tr
 }
 
-/** A change that takes out what is selected over several cells, made one that takes out their words
- *  and leaves the cells, with whatever it put in their place put where the selection began. */
-function keepingCells(state: EditorState, tr: Transaction): Transaction {
-  const { from, to } = state.selection
+/**
+ * A change, with every table it cuts through kept whole.
+ *
+ * Asked of what each step of the change REPLACES, and never of what is selected or of what was
+ * pressed: a step that begins or ends inside a table and is not whole within one cell of it, in the
+ * document before it or in the one after, would leave a row with a cell too few or a table in two.
+ * The step a selection makes is one of those, and so is a paragraph put in the middle of a cell, a
+ * cell dragged out of its row, and a keyboard of a telephone that replaces what is selected from its
+ * second letter on. Such a change is not made. Nor is one that takes a table whole where only its
+ * cells are selected, which is what a deletion becomes where the selection goes from the first letter
+ * of a table to its last.
+ *
+ * Where what is selected cuts through the table too, the change is what the writer asked of it, so what
+ * it deletes of the selection is deleted as words, with the cells left where they are, and the words
+ * it brings are put where that began. Of the selection and not of the step: a step that cannot be put
+ * together takes out more than it was asked for, as far as the end of the text (measured 23.12.2026).
+ * Where nothing that is selected says what was meant, the change is refused, and every word stays.
+ */
+function keepingTables(state: EditorState, tr: Transaction): Transaction {
+  const docs = [...tr.docs, tr.doc]
+  const cuts = (doc: Node | undefined, from: number, to: number) =>
+    doc !== undefined && cutsTable(doc.resolve(from), doc.resolve(to))
+  const steps = tr.steps.flatMap((step, index) => {
+    const back = tr.mapping.slice(0, index).invert()
+    const on = tr.mapping.slice(index + 1)
+    const found: { cuts: boolean; gone: Stretch; put: Stretch }[] = []
 
-  if (!overCells(state) || tr.getMeta(WHOLE) === true || !tr.mapping.mapResult(from, 1).deleted) {
+    step.getMap().forEach((from, to, start, end) => {
+      found.push({
+        cuts: cuts(docs[index], from, to) || cuts(docs[index + 1], start, end),
+        gone: { from: back.map(from, -1), to: back.map(to, 1) },
+        put: { from: on.map(start, 1), to: on.map(end, -1) },
+      })
+    })
+
+    return found
+  })
+
+  const { selection } = state
+  const swallows =
+    overCells(state) &&
+    tr.getMeta(WHOLE) !== true &&
+    steps.some(({ gone }) => takesTable(state.doc, gone, selection))
+
+  if (!swallows && !steps.some((step) => step.cuts)) {
     return tr
   }
 
-  const words = tr.doc.textBetween(tr.mapping.map(from, -1), tr.mapping.map(to, 1), ' ', ' ')
-  const instead = cleared(state)
+  const asked = {
+    from: Math.max(Math.min(...steps.map(({ gone }) => gone.from)), selection.from),
+    to: Math.min(Math.max(...steps.map(({ gone }) => gone.to)), selection.to),
+  }
+
+  if (!overCells(state) || asked.from >= asked.to) {
+    return state.tr
+  }
+
+  const words = steps
+    .filter(({ put }) => put.from < put.to)
+    .map(({ put }) => tr.doc.textBetween(put.from, put.to, ' ', ' '))
+    .join('')
+  const instead = clear(state.tr, asked)
 
   return words === '' ? instead : instead.insertText(words)
 }

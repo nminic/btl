@@ -474,7 +474,10 @@ const NOTHING: Origin = { lead: '', blocks: [] }
  * what it said goes out as it was written, with what stood around it (`origin.ts`).
  */
 export function toMarkdown(content: Fragment, origin: Origin = NOTHING): string {
-  const nodes = content.content
+  /* Without the paragraphs that hold nothing: they are written as nothing and stand for nothing of the
+     text that came in, and the one the editor keeps under a last table (`keep.ts`) would otherwise
+     hide that everything above it is still where it was. */
+  const nodes = content.content.filter((node) => node.type !== schema.nodes.paragraph || node.content.size > 0)
   const places = placed(
     nodes,
     origin.blocks.map((block) => block.node),
