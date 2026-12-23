@@ -179,11 +179,13 @@ export function runTheDraft(slug: string, first: Draft) {
     load: async (said: Draft | null | undefined): Promise<boolean> => {
       const by = said ?? (await readAs(theDraftOf(slug), isDraft))
 
-      if (by !== null) {
-        tell({ what: 'loaded', by })
+      if (by === null) {
+        return false
       }
 
-      return by !== null
+      tell({ what: 'loaded', by })
+
+      return true
     },
 
     /** Asks for the English of a section, made of the saved draft; what stops the saving is said by the saving. */
