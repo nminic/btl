@@ -206,9 +206,9 @@ import java.util.stream.Stream;
  * ROW FIRST.</b> The approval of his run ({@link VerificationWriteApi}) takes his {@code competitor} row
  * {@code for no key update} BEFORE its insert ({@code VerificationWriteApi#countTheResult}), at this save's own
  * strength, and so does a run or a correction he sends in ({@code ResultWriteApi#writeTheSubmission}), which this
- * save asks about before it judges his row. The share that {@code result_competitor_fk} takes by itself would not do: it lets this save through, and
- * the save's insert would then meet the approval's row in V65's unique index and answer 500. The two meet in one of
- * two orders. If the approval
+ * save asks about before it judges his row. The share that {@code result_competitor_fk} takes by itself would not
+ * do: it lets this save through, and the save's insert would then meet the approval's row in V65's unique index and
+ * answer 500. The two meet in one of two orders. If the approval
  * commits before this save takes its lock, the save's own question meets its row. If this save has
  * the lock, the approval waits for it before it writes anything and, once the save has committed,
  * meets V65's key and answers with the owner's sentence. Measured by

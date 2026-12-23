@@ -366,7 +366,7 @@ class MemberPictureAndWordsApi {
 	 * approved, over the circle he had set, with a 200. Read {@code for update of c}, the approval's own write to that
 	 * row waits behind this request until it has written, or, where the approval was first, this read waits for it and
 	 * is then answered with the row as the approval left it, which names a picture the request did not. The precedent
-	 * is {@code VerificationWriteApi#publishTheComment}, which takes the same row for the same reason.
+	 * is {@code VerificationWriteApi#theMemberIsHeldBeforeHisCard}, which takes the same row for the same reason.
 	 */
 	private Optional<String> theDigestStandingOnUnderALock(long member) {
 		return db.sql("select p.digest from competitor c join photo p on p.id = c.photo_id where c.id = ?"
