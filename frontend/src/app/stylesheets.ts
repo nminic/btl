@@ -106,4 +106,7 @@ import '../pages/admin/LeagueTable.css'
 /* The window of the group review of „Događaji” (22.12.2026): every selector its own (`group-review`) but the width of the
    sheet it stands in, which it asks of `.prompt__sheet` by what the sheet holds. */
 import '../pages/admin/GroupReview.css'
+/* The screen „Statične strane” of the administration (23.12.2026): every selector its own (`page-table`, `page-window`,
+   `page-editor`, `page-versions`, `page-diff`) but the width of its sheets, asked the same way. */
+import '../pages/admin/Pages.css'
 import '../components/Toast.css'

@@ -1,0 +1,88 @@
+import { isFlag, isListOf, isNullOr, isNumber, isOneOf, isRecordOf, isText, type Of } from '../../data/shape'
+
+/**
+ * WHAT THE ROUTES OF THE WRITTEN PAGES ANSWER (`PageWriteApi`, `PageTranslationApi`), narrowed before a window draws it.
+ * Only what a window reads is asked for: a field the server adds is no reason to refuse its answer.
+ */
+export const LANGUAGES = ['sr', 'en'] as const
+
+export type Language = (typeof LANGUAGES)[number]
+
+const isWords = isRecordOf({ heading: isText, body: isText })
+
+const isPair = isRecordOf({ sr: isText, en: isText })
+
+const isDrawing = isOneOf(['prices', 'ducats'])
+
+const isSection = isRecordOf({
+  key: isText,
+  gallery: isNullOr(isDrawing),
+  sr: isWords,
+  en: isWords,
+  englishReviewed: isFlag,
+  englishOrigin: isOneOf(['person', 'machine']),
+})
+
+const isChange = isRecordOf({
+  section: isNullOr(isText),
+  heading: isText,
+  what: isOneOf(['title', 'new', 'changed', 'moved', 'drawing', 'deleted']),
+  languages: isListOf(isText),
+})
+
+const isFinding = isRecordOf({
+  what: isText,
+  section: isNullOr(isText),
+  language: isNullOr(isText),
+  detail: isNullOr(isText),
+})
+
+export const isDraft = isRecordOf({
+  revision: isNumber,
+  basedOn: isNumber,
+  latest: isNumber,
+  savedAt: isNullOr(isText),
+  savedBy: isNullOr(isText),
+  title: isPair,
+  sections: isListOf(isSection),
+  changes: isListOf(isChange),
+  refusals: isListOf(isFinding),
+  refusalsInAll: isNumber,
+  warnings: isListOf(isFinding),
+  warningsInAll: isNumber,
+})
+
+const isVersion = isRecordOf({
+  number: isNumber,
+  standing: isOneOf(['inForce', 'scheduled', 'past', 'withdrawn']),
+  publishedAt: isText,
+  publishedBy: isNullOr(isText),
+  validFrom: isNullOr(isText),
+  note: isNullOr(isText),
+  withdrawnAt: isNullOr(isText),
+})
+
+export const isVersions = isListOf(isVersion)
+
+export const isWholeVersion = isRecordOf({ version: isVersion, title: isPair, sections: isListOf(isSection) })
+
+export const isPublished = isRecordOf({ number: isNumber, validFrom: isText })
+
+export const isProposal = isRecordOf({
+  section: isText,
+  en: isWords,
+  headingProposed: isFlag,
+  proposed: isListOf(isNumber),
+})
+
+export type Words = Of<typeof isWords>
+export type Section = Of<typeof isSection>
+export type Change = Of<typeof isChange>
+export type Finding = Of<typeof isFinding>
+export type Draft = Of<typeof isDraft>
+export type Version = Of<typeof isVersion>
+export type WholeVersion = Of<typeof isWholeVersion>
+export type Proposal = Of<typeof isProposal>
+
+/** The words of a page in both of its languages: what a draft and a version have in common. */
+export type PageWords = { title: { sr: string; en: string }; sections: Section[] }

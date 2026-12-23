@@ -156,7 +156,14 @@ export const RESOURCE_NAMES = [
      place. That is `theSubmissionsNowBelongTo` in `data/useResource.ts`. */
   'me/result-submissions',
   'moderators',
+  /* WHEN THE TEXT OF EACH WRITTEN PAGE LAST CHANGED, AND WHEN IT CHANGES NEXT (`PageDaysApi`, 23.12.2026): public, two
+     days per page and nothing else. An address of its own and not two fields of `pages`, because that answer keeps the
+     bytes it had before the pages had versions. */
+  'page-days',
   'pages',
+  /* THE SCREEN „STATIČNE STRANE” (`PageWriteApi.standing`, 23.12.2026): one row per page, under the right
+     `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
+  'pages/standing',
   'pairs',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,

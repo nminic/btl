@@ -1,0 +1,652 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon } from '../../app/icons'
+import { Markdown } from '../../components/Markdown'
+import { Prompt } from '../../components/Prompt'
+import { TextEditor } from '../../components/TextEditor'
+import { withoutItsDay } from '../../data/lastChange'
+import type { PageInBrief } from '../../data/types'
+import { formatMoment, formatShortDate } from '../../i18n/format'
+import { useI18n } from '../../i18n/useI18n'
+import { askTheServer, type Answer } from '../account/askTheServer'
+import { ServerSaid } from '../account/ServerSaid'
+import { BlocksLeaving } from './BlocksLeaving'
+import { isProposal, type Language, type Section, type WholeVersion } from './pageAnswers'
+import { LanguageSwitch } from './PageReading'
+import {
+  HEADING_AT_MOST,
+  SECTION_AT_MOST,
+  THE_RULEBOOK,
+  theTranslationOf,
+  WHEN_IT_IS_GONE,
+  WHEN_PROPOSING,
+  WHEN_REPLACING_A_DRAFT,
+  WHEN_SAVING_A_DRAFT,
+  WHEN_THE_RIGHT_IS_GONE,
+} from './pageWrites'
+import type { PageDraft } from './usePageDraft'
+
+/** Which section is open, and on a telephone whether the reader is in it or on the list of them. */
+export type Place = { key: string | null; inside: boolean }
+
+type Refusal = Exclude<Answer, { got: 'done' }>
+
+const HEADING = 'page-heading'
+const SAID = 'page-said'
+const sectionAt = (key: string): string => `page-section-${key}`
+const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
+
+/** The sections with one of them changed. */
+const withSection =
+  (key: string, how: (was: Section) => Section) =>
+  <T extends { sections: Section[] }>(was: T): T => ({
+    ...was,
+    sections: was.sections.map((one) => (one.key === key ? how(one) : one)),
+  })
+
+const empty = { heading: '', body: '' }
+
+/**
+ * „UREĐIVANJE” (the plan of 23.12.2026): the title and the sections of a page in both of its languages, one section open
+ * at a time, saved by itself. On a telephone the list of the sections comes first and a section opens over it.
+ */
+export function PageEditing({
+  page,
+  work,
+  base,
+  language,
+  onLanguage,
+  place,
+  onPlace,
+  onReview,
+  onDone,
+  onClose,
+}: {
+  page: PageInBrief
+  work: PageDraft
+  /** The version the draft is based on, once it is read. */
+  base: WholeVersion | null
+  language: Language
+  onLanguage: (language: Language) => void
+  place: Place
+  onPlace: (place: Place) => void
+  onReview: () => void
+  onDone: (words: string) => void
+  onClose: () => void
+}) {
+  const { t } = useI18n()
+  const { slug, title } = page
+  const { draft, words, change } = work
+  const [asking, setAsking] = useState<'delete' | 'back' | 'discard' | 'close' | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const [moved, setMoved] = useState('')
+  const at = words.sections.findIndex((one) => one.key === place.key)
+  const section = words.sections[at]
+  /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
+  const aim = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (aim.current !== null) {
+      document.getElementById(aim.current)?.focus()
+      aim.current = null
+    }
+  })
+
+  const toReview = words.sections.filter((one) => !one.englishReviewed).length
+  const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
+  const added = new Set(draft.changes.filter((one) => one.what === 'new').map((one) => one.section))
+  const nameOf = (one: Section) => one[language].heading || t('pageEditor.noHeading')
+
+  /** Saves what is left to save and goes on; what stops it is said at the top of the window, where the focus goes. */
+  async function saved(): Promise<boolean> {
+    if (!work.unsaved.current && work.saving.at !== 'moved') {
+      return true
+    }
+
+    setWaiting(true)
+
+    const said = await work.flush()
+
+    setWaiting(false)
+
+    return said !== null
+  }
+
+  async function review(): Promise<void> {
+    if (await saved()) {
+      onReview()
+    } else {
+      aim.current = SAID
+    }
+  }
+
+  async function close(): Promise<void> {
+    if (await saved()) {
+      onClose()
+    } else {
+      setAsking('close')
+    }
+  }
+
+  function move(way: 'up' | 'down'): void {
+    const to = way === 'up' ? at - 1 : at + 1
+
+    if (section === undefined || to < 0 || to >= words.sections.length) {
+      return
+    }
+
+    aim.current = arrowAt(way)
+    change((was) => {
+      const others = was.sections.filter((one) => one.key !== section.key)
+
+      return { ...was, sections: [...others.slice(0, to), section, ...others.slice(to)] }
+    })
+    setMoved(t('pageEditor.moved', { section: nameOf(section), place: to + 1 }))
+  }
+
+  function add(): void {
+    const key = crypto.randomUUID()
+
+    change((was) => ({
+      ...was,
+      sections: [...was.sections, { key, gallery: null, sr: empty, en: empty, englishReviewed: true, englishOrigin: 'person' }],
+    }))
+    aim.current = HEADING
+    onPlace({ key, inside: true })
+  }
+
+  function remove(gone: Section): void {
+    const next = words.sections[at + 1] ?? words.sections[at - 1]
+
+    change((was) => ({ ...was, sections: was.sections.filter((one) => one.key !== gone.key) }))
+    setAsking(null)
+    aim.current = next === undefined ? 'page-add' : sectionAt(next.key)
+    onPlace({ key: next?.key ?? null, inside: false })
+  }
+
+  /* The day at the end of a text from before there were versions is no part of what a draft goes back to: the server takes
+     it out of every draft, and the portal writes it. */
+  const stood = section === undefined ? undefined : base?.sections.find((one) => one.key === section.key)
+  const before =
+    stood === undefined
+      ? undefined
+      : {
+          ...stood,
+          sr: { ...stood.sr, body: withoutItsDay(stood.sr.body) },
+          en: { ...stood.en, body: withoutItsDay(stood.en.body) },
+        }
+
+  return (
+    <>
+      <BlocksLeaving out={work.unsaved} />
+
+      <Prompt
+        title={t('pageEditor.title', { page: title })}
+        choices={[{ label: t('pageEditor.review'), onChoose: () => void review() }]}
+        decline={t('form.close')}
+        onDecline={() => void close()}
+        working={waiting ? t('pageEditor.saving') : undefined}
+      >
+        <div className="page-window page-window--wide">
+          <div className="page-window__bar">
+            <LanguageSwitch
+              language={language}
+              english={toReview > 0 ? t('pageEditor.englishToReview', { count: toReview }) : undefined}
+              onChange={onLanguage}
+            />
+            <Standing page={page} work={work} />
+          </div>
+          <NotTaken work={work} />
+
+          <div className="field">
+            <label className="field__label" htmlFor="page-title">
+              {t('admin.field.pageTitle')}
+            </label>
+            <input
+              id="page-title"
+              className="field__control"
+              lang={language}
+              value={words.title[language]}
+              maxLength={HEADING_AT_MOST}
+              onChange={(typed) => {
+                const { value } = typed.target
+
+                change((was) => ({ ...was, title: { ...was.title, [language]: value } }))
+              }}
+            />
+          </div>
+
+          <div className={place.inside ? 'page-editor page-editor--inside' : 'page-editor'}>
+            <section className="page-editor__list" aria-label={t('pageEditor.sections')}>
+              <ol className="page-editor__sections">
+                {words.sections.map((one, index) => (
+                  <li key={one.key} className={one.key === place.key ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
+                    <button
+                      type="button"
+                      id={sectionAt(one.key)}
+                      className="page-editor__open"
+                      aria-current={one.key === place.key}
+                      onClick={(pressed) => {
+                        onPlace({ key: one.key, inside: true })
+
+                        /* On a telephone the list gives its place to the section, and the focus goes with it. */
+                        if (getComputedStyle(pressed.currentTarget).getPropertyValue('--page-editor-narrow') === '1') {
+                          aim.current = HEADING
+                        }
+                      }}
+                    >
+                      <span className="page-editor__number">{index + 1}.</span>{' '}
+                      <span lang={language}>{nameOf(one)}</span>
+                      {(added.has(one.key) || changed.has(one.key)) && (
+                        <span className="page-editor__mark"> {t(added.has(one.key) ? 'pageEditor.new' : 'pageEditor.changed')}</span>
+                      )}
+                      {!one.englishReviewed && <span className="page-editor__mark"> {t('pageEditor.toReview')}</span>}
+                    </button>
+                    {one.key === place.key && (
+                      <span className="page-editor__arrows">
+                        <Arrow way="up" name={t('pageEditor.up', { section: nameOf(one) })} held={index === 0} onMove={move} />
+                        <Arrow
+                          way="down"
+                          name={t('pageEditor.down', { section: nameOf(one) })}
+                          held={index === words.sections.length - 1}
+                          onMove={move}
+                        />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <p className="visually-hidden" role="status">
+                {moved}
+              </p>
+              <button type="button" id="page-add" className="page-table__action" onClick={add}>
+                {t('pageEditor.add')}
+              </button>
+            </section>
+
+            {section !== undefined && (
+              <div className="page-editor__section">
+                <button
+                  type="button"
+                  className="page-table__action page-editor__back"
+                  onClick={() => {
+                    aim.current = sectionAt(section.key)
+                    onPlace({ ...place, inside: false })
+                  }}
+                >
+                  ‹ {t('pageEditor.allSections')}
+                </button>
+                <SectionFields
+                  key={`${section.key} ${language}`}
+                  slug={slug}
+                  section={section}
+                  language={language}
+                  work={work}
+                  onRead={() => {
+                    aim.current = HEADING
+                  }}
+                />
+                <div className="page-editor__acts">
+                  {changed.has(section.key) && before !== undefined && (
+                    <button type="button" className="page-table__action" onClick={() => setAsking('back')}>
+                      {t('pageEditor.back', { number: draft.basedOn })}
+                    </button>
+                  )}
+                  <button type="button" className="page-table__action page-table__action--danger" onClick={() => setAsking('delete')}>
+                    {t('pageEditor.delete')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {draft.revision > 0 && (
+            <p className="page-window__discard">
+              <button type="button" className="page-table__action page-table__action--danger" onClick={() => setAsking('discard')}>
+                {t('pageEditor.discard')}
+              </button>
+            </p>
+          )}
+        </div>
+      </Prompt>
+
+      {asking === 'delete' && section !== undefined && (
+        <Prompt
+          title={t('pageEditor.deleteTitle')}
+          choices={[{ label: t('admin.form.delete'), onChoose: () => remove(section) }]}
+          decline={t('admin.form.keep')}
+          onDecline={() => setAsking(null)}
+        >
+          <p>{t('pageEditor.deleteSays', { section: nameOf(section) })}</p>
+          {section.gallery !== null && <p>{t('pageEditor.deleteDrawing')}</p>}
+        </Prompt>
+      )}
+
+      {asking === 'back' && section !== undefined && before !== undefined && (
+        <Prompt
+          title={t('pageEditor.backTitle', { number: draft.basedOn })}
+          choices={[
+            {
+              label: t('pageEditor.backYes'),
+              onChoose: () => {
+                change(withSection(section.key, () => before))
+                aim.current = HEADING
+                setAsking(null)
+              },
+            },
+          ]}
+          decline={t('admin.form.keep')}
+          onDecline={() => setAsking(null)}
+        >
+          <p>{t('pageEditor.backSays', { section: nameOf(section) })}</p>
+        </Prompt>
+      )}
+
+      {asking === 'discard' && (
+        <Discard work={work} onDone={() => onDone(t('pageEditor.discarded', { page: title }))} onClose={() => setAsking(null)} />
+      )}
+
+      {asking === 'close' && (
+        <Prompt
+          title={t('pageEditor.closeTitle')}
+          choices={[
+            {
+              label: t('pageEditor.closeYes'),
+              onChoose: () => {
+                work.abandon()
+                onClose()
+              },
+            },
+          ]}
+          decline={t('editor.keepEditing')}
+          onDecline={() => setAsking(null)}
+        >
+          <p>{t('pageEditor.closeSays')}</p>
+        </Prompt>
+      )}
+    </>
+  )
+}
+
+function Arrow({ way, name, held, onMove }: { way: 'up' | 'down'; name: string; held: boolean; onMove: (way: 'up' | 'down') => void }) {
+  return (
+    <button type="button" id={arrowAt(way)} className="page-table__icon page-editor__arrow" aria-label={name} aria-disabled={held} onClick={() => onMove(way)}>
+      <ActionSymbolIcon of={way === 'up' ? SYMBOL.up : SYMBOL.down} className="page-table__symbol" />
+    </button>
+  )
+}
+
+/** Where the draft stands: when it was saved and by whom, and what it was written over. */
+function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
+  const { locale, t } = useI18n()
+  const { savedAt, savedBy, basedOn } = work.draft
+  const next = page.scheduled
+
+  return (
+    <p className="page-window__quiet">
+      {work.saving.at === 'saving'
+        ? t('pageEditor.saving')
+        : savedAt === null
+          ? t('pageEditor.notStarted')
+          : t('pageEditor.savedAt', { when: formatMoment(savedAt), name: String(savedBy) })}{' '}
+      {next !== null && next.validFrom !== null && next.number === basedOn
+        ? t('pageEditor.basedOnScheduled', { number: basedOn, day: formatShortDate(next.validFrom, locale) })
+        : t('pageEditor.basedOn', { number: basedOn })}{' '}
+      {t('pageEditor.whoSees')}
+    </p>
+  )
+}
+
+/** WHAT WAS TYPED IS NOT SAVED, and why, and what the writer can do about it. His words stay in the window throughout. */
+function NotTaken({ work }: { work: PageDraft }) {
+  const { t } = useI18n()
+  const { saving } = work
+
+  return (
+    <div id={SAID} tabIndex={-1} role="alert" className={saving.at === 'saved' || saving.at === 'saving' ? undefined : 'page-window__notice'}>
+      {saving.at === 'notSaved' && <p>{t('pageEditor.notSaved')}</p>}
+      {saving.at === 'refused' && (
+        <ServerSaid answer={saving.answer} refusals={WHEN_SAVING_A_DRAFT} numbers={WHEN_THE_RIGHT_IS_GONE} announce={false} />
+      )}
+      {saving.at === 'moved' && (
+        <>
+          <p>
+            {saving.by === null || saving.by.savedAt === null
+              ? t('pageEditor.movedAway')
+              : t('pageEditor.movedOn', { name: String(saving.by.savedBy), when: formatMoment(saving.by.savedAt) })}
+          </p>
+          <p>{t('pageEditor.overwriteSays')}</p>
+          <div className="page-window__bar">
+            <button type="button" className="button" onClick={work.overwrite}>
+              {t('pageEditor.overwrite')}
+            </button>
+            <button type="button" className="button button--secondary" onClick={work.load}>
+              {t('pageEditor.load')}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * THE HEADING AND THE TEXT OF THE OPEN SECTION, in the language being written, and over the English what it is behind
+ * and the proposal of a translation (owner, 23.12.2026, „Prihvatam sve”: the machine proposes, a person reads it before
+ * both languages come out together).
+ */
+function SectionFields({
+  slug,
+  section,
+  language,
+  work,
+  onRead,
+}: {
+  slug: string
+  section: Section
+  language: Language
+  work: PageDraft
+  onRead: () => void
+}) {
+  const { t } = useI18n()
+  const { key } = section
+  const { change } = work
+  const [proposing, setProposing] = useState(false)
+  const [refused, setRefused] = useState<Refusal | null>(null)
+  const [nothing, setNothing] = useState(false)
+  /* The English that stood before the proposal took its place. */
+  const [old, setOld] = useState<Section | null>(null)
+  /* THE EDITOR READS ITS TEXT WHEN IT ARRIVES, so words put in from outside are words of a new one. */
+  const [turn, setTurn] = useState(0)
+  const written = useRef(section[language].body)
+  const words = section[language]
+  const english = language === 'en'
+
+  useLayoutEffect(() => {
+    if (written.current !== words.body) {
+      written.current = words.body
+      setTurn((was) => was + 1)
+    }
+  }, [words.body])
+
+  const type = (typed: Partial<Section['sr']>) =>
+    change(
+      withSection(key, (was) => ({
+        ...was,
+        [language]: { ...was[language], ...typed },
+        englishOrigin: english ? 'person' : was.englishOrigin,
+      })),
+    )
+
+  const read = () => {
+    change(withSection(key, (was) => ({ ...was, englishReviewed: true })))
+    setOld(null)
+    onRead()
+  }
+
+  async function propose(): Promise<void> {
+    setProposing(true)
+    setRefused(null)
+    setNothing(false)
+
+    /* The proposal is made of the saved draft, so what is typed goes there first; what stops that is said above. */
+    const saved = await work.flush()
+
+    if (saved !== null) {
+      const answer = await askTheServer(theTranslationOf(slug), { revision: saved.revision, section: key })
+
+      if (answer.got !== 'done') {
+        setRefused(answer)
+      } else if (!isProposal(answer.body)) {
+        setRefused({ got: 'nothing' })
+      } else if (!answer.body.headingProposed && answer.body.proposed.length === 0) {
+        setNothing(true)
+      } else {
+        const { en } = answer.body
+
+        setOld(section)
+        change(withSection(key, (was) => ({ ...was, en, englishOrigin: 'machine', englishReviewed: false })))
+      }
+    }
+
+    setProposing(false)
+  }
+
+  const asks = english && (!section.englishReviewed || section.en.body.trim() === '')
+
+  return (
+    <>
+      {asks && (
+        <div className="page-window__notice">
+          <p>{old === null ? t('pageEditor.outdated') : t('pageEditor.proposed')}</p>
+          <div className="page-window__bar">
+            {old === null ? (
+              <button
+                type="button"
+                className="button button--secondary"
+                aria-disabled={proposing}
+                onClick={() => {
+                  if (!proposing) {
+                    void propose()
+                  }
+                }}
+              >
+                {t('pageEditor.propose')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={() => {
+                  change(
+                    withSection(key, (was) => ({ ...was, en: old.en, englishOrigin: old.englishOrigin, englishReviewed: true })),
+                  )
+                  setOld(null)
+                  onRead()
+                }}
+              >
+                {t('pageEditor.keepOld')}
+              </button>
+            )}
+            {section.en.body.trim() !== '' && (
+              <button type="button" className="button button--secondary" aria-disabled={proposing} onClick={proposing ? undefined : read}>
+                {t('pageEditor.reviewed')}
+              </button>
+            )}
+          </div>
+          <div role="status">
+            {proposing && <p>{t('pageEditor.proposing')}</p>}
+            {nothing && <p>{t('pageEditor.nothingProposed')}</p>}
+            {refused !== null && <ServerSaid answer={refused} refusals={WHEN_PROPOSING} numbers={WHEN_IT_IS_GONE} announce={false} />}
+          </div>
+          <details className="page-editor__serbian">
+            <summary>{t('pageEditor.serbianText')}</summary>
+            <p lang="sr">
+              <strong>{section.sr.heading}</strong>
+            </p>
+            <Markdown text={section.sr.body} lang="sr" />
+          </details>
+        </div>
+      )}
+
+      <div className="field">
+        <label className="field__label" htmlFor={HEADING}>
+          {t('pageEditor.heading')}
+        </label>
+        <input
+          id={HEADING}
+          className="field__control"
+          lang={language}
+          value={words.heading}
+          maxLength={HEADING_AT_MOST}
+          readOnly={english && proposing}
+          aria-describedby={slug === THE_RULEBOOK ? 'page-heading-hint' : undefined}
+          onChange={(typed) => type({ heading: typed.target.value })}
+        />
+        {slug === THE_RULEBOOK && (
+          <p id="page-heading-hint" className="page-window__quiet">
+            {t('pageEditor.headingHint')}
+          </p>
+        )}
+      </div>
+
+      <div className="field">
+        <span className="field__label" id="page-text-label">
+          {t('pageEditor.text')}
+        </span>
+        <TextEditor
+          key={turn}
+          id="page-text"
+          value={words.body}
+          maxLength={SECTION_AT_MOST}
+          leftId="page-text-left"
+          labelledBy="page-text-label"
+          describedBy="page-text-left"
+          tables
+          drawing={section.gallery ?? undefined}
+          locked={english && proposing}
+          onChange={(body) => {
+            written.current = body
+            type({ body })
+          }}
+          onLeave={() => undefined}
+        />
+      </div>
+    </>
+  )
+}
+
+function Discard({ work, onDone, onClose }: { work: PageDraft; onDone: () => void; onClose: () => void }) {
+  const { t } = useI18n()
+  const [working, setWorking] = useState(false)
+  const [refused, setRefused] = useState<Refusal | null>(null)
+
+  async function yes(): Promise<void> {
+    setWorking(true)
+
+    const answer = await work.discard()
+
+    setWorking(false)
+
+    if (answer.got === 'done') {
+      onDone()
+    } else {
+      setRefused(answer)
+    }
+  }
+
+  return (
+    <Prompt
+      title={t('pageEditor.discardTitle')}
+      choices={[{ label: t('pageEditor.discard'), onChoose: () => void yes() }]}
+      decline={t('admin.form.keep')}
+      onDecline={onClose}
+      working={working ? t('results.sending') : undefined}
+    >
+      <p>{t('pageEditor.discardSays')}</p>
+      <div role="status">
+        {refused !== null && <ServerSaid answer={refused} refusals={WHEN_REPLACING_A_DRAFT} numbers={WHEN_IT_IS_GONE} />}
+      </div>
+    </Prompt>
+  )
+}

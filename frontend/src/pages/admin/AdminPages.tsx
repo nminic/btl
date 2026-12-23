@@ -1,129 +1,314 @@
-import { Link } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SYMBOL } from '../../app/actionSymbol'
+import { ActionSymbolIcon, LinkIcon } from '../../app/icons'
+import { useTip } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
-import { withoutOwnAddress } from '../../data/pages'
-import type { StaticPage } from '../../data/types'
-import { usePages } from '../../data/useResource'
-import { formatNumber } from '../../i18n/format'
+import { Toast } from '../../components/Toast'
+import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable, type TwoLinesColumn } from '../../components/TwoLines'
+import { useToast } from '../../components/useToast'
+import { PRESIDENT_PAGE } from '../../data/pages'
+import type { PageInBrief } from '../../data/types'
+import { usePagesInBrief } from '../../data/useResource'
+import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import '../member/Member.css'
+import type { Language } from './pageAnswers'
+import { PageVersions } from './PageVersions'
+import { PageWork } from './PageWork'
+import { THE_RULEBOOK } from './pageWrites'
+import './Pages.css'
 
-/* The written pages: the rulebook, the privacy policy, the terms, and the
- * address of the president. AN OVERVIEW AND NOTHING ELSE, since 27.09.2026.
+/** The window a row has open: the versions of a page, or the work on its draft, which may begin at the comparison (a
+ *  version just restored) or in one language (the English that waits to be read). */
+type Opened =
+  | { act: 'versions'; slug: string }
+  | { act: 'work'; slug: string; language: Language; reviewing: boolean }
+
+/** The columns and what each takes of the table (the plan of 23.12.2026, „Tabela”). */
+const COLUMNS = [
+  { key: 'page', width: 27 },
+  { key: 'inForce', width: 18 },
+  { key: 'draft', width: 15 },
+  { key: 'english', width: 17 },
+  { key: 'content', width: 12 },
+  { key: 'actions', width: 11 },
+] as const
+
+/** How many rows there are, which is how many grey ones stand while they are read: the pages are not added or removed. */
+const PAGES = 4
+
+function useColumns(): TwoLinesColumn[] {
+  const { t } = useI18n()
+
+  return COLUMNS.map((one) => ({ ...one, head: t(`pageTable.columns.${one.key}`) }))
+}
+
+/**
+ * THE SCREEN „STATIČNE STRANE” OF THE ADMINISTRATION (owner, 23.12.2026: „Zelim da i staticne strane mogu da se uređuju i
+ * online”, and „Prihvatam sve” over the plan `strane-plan-v1.html`).
  *
- * A written page is never edited through the portal (ADL.md, resolved
- * 18.09.2026, owner: "Nijedna pisana strana se ne uredjuje u portalu.
- * Upisne rute za strane nema i nece je biti."). The screen used to offer a
- * form to add one, a cell to rename one in place, and a way to open and
- * delete a row, and every one of those wrote nowhere a byte of it could
- * reach: a written page is one of the six entities administration still
- * edits as a browser-only overlay (entityForms.ts, EntityEditor.tsx) rather
- * than through a route, and unlike the other five this one was never going
- * to grow one. A control that writes nowhere is worse than no control
- * (PDL.md, "Kontrola koja nista ne radi je gora nego da je nema"), so this
- * screen keeps only what it can actually do: read what the server serves.
- *
- * The delete button was worse than merely silent. Deleting a row here left
- * `deletions.pages` holding the slug for the rest of the visit, and both
- * public readers of a written page (Rulebook.tsx, StaticPage.tsx) check it
- * before drawing the page - so an administrator who "removed" the rulebook
- * or the terms of use saw that same public address answer 404 for the rest
- * of the session, while every other visitor went on reading it unchanged.
- * Nothing here reaches for that overlay any more, and read-only was chosen
- * over reproducing that behaviour on purpose.
+ * <p>The shape of the other screens of the administration: one table of rows of two lines, a card where it does not fit,
+ * every action a window over the table, its outcome in the bubble. Four rows and no more, so there is no search, no
+ * number in the navigation and no button that adds a page.
  */
-type PageRow = {
-  slug: string
-  title: string
-  heading: string
-  /** The language the title and the heading are really in, which is the page's own and not the
-   *  address's: a page that is not whole in the language asked for comes back in Serbian
-   *  (`PageApi.pagesIn`), and the cells that draw its words have to say so. */
-  language: string
-  sectionCount: number
-}
-
-/** The record read the way this screen shows it: only the first section's own
- *  heading, which is the same partial view the table always drew. A page
- *  that has not been written yet has no sections at all, and is listed with
- *  an empty heading rather than being left off. */
-function pageRows(pages: StaticPage[]): PageRow[] {
-  return pages.map((page) => ({
-    slug: page.slug,
-    title: page.title,
-    heading: page.sections.at(0)?.heading ?? '',
-    language: page.language,
-    sectionCount: page.sections.length,
-  }))
-}
-
-/* The pages with no address of their own: the address of the president is
- * written once and drawn inside the front page (PDL P28a). Its row is here,
- * because this is where it is maintained, but a link to /rec-predsednika would
- * lead nowhere. Asked of the data layer, which is where both ways of being
- * drawn inside something else are named (src/data/pages.ts). */
-
 export function AdminPages() {
-  const { locale, t } = useI18n()
-  const state = usePages()
+  const { t } = useI18n()
+  const state = usePagesInBrief()
+  const [said, say] = useToast()
+  /* The first read is drawn as the empty table, as on the other screens (`AdminSponsors.tsx`). */
+  const first = useRef(true)
+
+  if (state.status !== 'loading') {
+    first.current = false
+  }
 
   return (
     <div className="member">
-      {/* The name of the screen is in the navigation beside it and in the
-          browser tab (owner, 30.07.2026). It stays in the markup so the page
-          has a name for anyone who cannot see which entry is marked. */}
       <h1 className="visually-hidden">{t('admin.pages')}</h1>
 
-      <Resource state={state}>
-        {(pages) => {
-          const rows = pageRows(pages)
-          const inside = withoutOwnAddress(pages)
+      {state.status === 'loading' && first.current ? (
+        <Waiting />
+      ) : (
+        <Resource state={state}>{(pages) => <Pages pages={pages} say={say} />}</Resource>
+      )}
 
-          return (
-            <>
-              {/* Said once, at the top, because the absence of every control that
-                  used to be here is not an explanation on its own (same shape as
-                  `AdminPricing.tsx`'s `admin.pricingFixed`, for the same reason). */}
-              <p className="member__note">{t('admin.pagesNotEditable')}</p>
-
-              <div className="table-scroll">
-                <table className="table">
-                  <caption className="visually-hidden">{t('admin.pages')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('admin.pageTitle')}</th>
-                      <th scope="col">{t('admin.address')}</th>
-                      <th scope="col">{t('admin.field.sectionHeading')}</th>
-                      <th scope="col">{t('admin.sections')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((page) => (
-                      <tr key={page.slug}>
-                        {/* THE WORDS OF A WRITTEN RECORD CARRY THEIR OWN LANGUAGE, here as on the three
-                            screens that draw it as a page (`StaticPage.tsx`, `Rulebook.tsx`, the card
-                            of the president). Without it a title that fell back to Serbian stood under
-                            the document's `lang="en"` and was read with English phonetics (WCAG 2.2 AA
-                            3.1.2). Only the two cells that hold the record's words: the address, the
-                            count and the column headings are the portal's and keep the document's. */}
-                        <td lang={page.language}>{page.title}</td>
-                        <td>
-                          {inside.has(page.slug) ? (
-                            <span className="member__note">{t('admin.noAddress')}</span>
-                          ) : (
-                            <Link to={`/${locale}/${page.slug}`}>/{page.slug}</Link>
-                          )}
-                        </td>
-                        <td lang={page.language}>{page.heading}</td>
-                        <td>{formatNumber(page.sectionCount, locale)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )
-        }}
-      </Resource>
+      <Toast said={said} />
     </div>
+  )
+}
+
+function Waiting() {
+  const { t } = useI18n()
+  const columns = useColumns()
+
+  return (
+    <div aria-busy={true}>
+      <TwoLinesTable label={t('admin.pages')} columns={columns}>
+        {Array.from({ length: PAGES }, (_, one) => (
+          <TwoLinesRow key={one} attention={false}>
+            <td className="two-lines__cell page-table__waiting" colSpan={columns.length}>
+              <span className="page-table__bar-of-a-row" />
+            </td>
+          </TwoLinesRow>
+        ))}
+      </TwoLinesTable>
+    </div>
+  )
+}
+
+function Pages({ pages, say }: { pages: PageInBrief[]; say: (words: ReactNode) => void }) {
+  const { t } = useI18n()
+  const [opened, setOpened] = useState<Opened | null>(null)
+  const page = pages.find((one) => one.slug === opened?.slug)
+  /* WHERE THE READER WAS WHEN THE FIRST WINDOW OPENED. A window puts the focus back on what opened it, and one opened out
+     of another was opened by a button that is gone; the button of the English goes with the work it asks for. */
+  const from = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (opened === null && from.current !== null) {
+      document.getElementById(from.current)?.focus()
+      from.current = null
+    }
+  }, [opened])
+
+  const open = (what: Opened, at: string) => {
+    from.current = at
+    setOpened(what)
+  }
+  const close = () => setOpened(null)
+  const done = (words: string) => {
+    close()
+    say(words)
+  }
+
+  return (
+    <>
+      <TwoLinesTable label={t('admin.pages')} columns={useColumns()}>
+        {pages.map((one) => (
+          <PageRow key={one.slug} page={one} onOpen={open} />
+        ))}
+      </TwoLinesTable>
+
+      {page !== undefined && opened?.act === 'versions' && (
+        <PageVersions
+          page={page}
+          onRestored={() => setOpened({ act: 'work', slug: page.slug, language: 'sr', reviewing: true })}
+          say={say}
+          onClose={close}
+        />
+      )}
+
+      {page !== undefined && opened?.act === 'work' && (
+        <PageWork page={page} language={opened.language} reviewing={opened.reviewing} onDone={done} onClose={close} />
+      )}
+    </>
+  )
+}
+
+/** One page: a row of two lines on a computer, a card under about 1040 px of content. */
+function PageRow({ page, onOpen }: { page: PageInBrief; onOpen: (opened: Opened, from: string) => void }) {
+  const { locale, t } = useI18n()
+  const { slug, title, inForce, scheduled, draft } = page
+  const head = (column: (typeof COLUMNS)[number]['key']) => t(`pageTable.columns.${column}`)
+  const at = (where: string) => `page-${slug}-${where}`
+  const work = (language: Language, from: string) => onOpen({ act: 'work', slug, language, reviewing: false }, from)
+  const toReview = draft?.englishToReview ?? 0
+  const behind = draft?.behind === true
+  /* The word of the president has no address: it stands on the front page. */
+  const address = slug === PRESIDENT_PAGE ? `/${locale}` : `/${locale}/${slug}`
+
+  return (
+    <TwoLinesRow attention={behind || toReview > 0}>
+      <TwoLinesCell
+        head={head('page')}
+        first={
+          <button type="button" id={at('name')} className="page-table__link two-lines__datum" lang="sr" title={title} onClick={() => work('sr', at('name'))}>
+            {title}
+          </button>
+        }
+        second={
+          slug === PRESIDENT_PAGE ? (
+            <span className="page-table__muted">{t('pageTable.noAddress')}</span>
+          ) : (
+            <Datum whole={address}>{address}</Datum>
+          )
+        }
+      />
+      <TwoLinesCell
+        head={head('inForce')}
+        first={
+          <button
+            type="button"
+            className="page-table__action"
+            aria-label={t('pageTable.versionNamed', { number: inForce.number, page: title })}
+            id={at('version')}
+            onClick={() => onOpen({ act: 'versions', slug }, at('version'))}
+          >
+            {t('pageText.version', { number: inForce.number })}
+          </button>
+        }
+        second={
+          scheduled !== null && scheduled.validFrom !== null ? (
+            t('pageTable.next', { number: scheduled.number, day: formatShortDate(scheduled.validFrom, locale) })
+          ) : (
+            <span className="page-table__muted">
+              {inForce.validFrom === null
+                ? t('pageTable.carried')
+                : t('pageTable.since', { day: formatShortDate(inForce.validFrom, locale) })}
+            </span>
+          )
+        }
+      />
+      <TwoLinesCell
+        head={head('draft')}
+        first={
+          <button
+            type="button"
+            className="page-table__action"
+            aria-label={t(draft === null ? 'pageTable.startNamed' : 'pageTable.goOnNamed', { page: title })}
+            id={at('draft')}
+            onClick={() => work('sr', at('draft'))}
+          >
+            {t(draft === null ? 'pageTable.start' : 'pageTable.goOn')}
+          </button>
+        }
+        second={
+          draft === null ? null : behind ? (
+            <span className="page-table__attention">{t('pageTable.behind')}</span>
+          ) : (
+            t('pageTable.changes', { count: draft.changed })
+          )
+        }
+      />
+      <TwoLinesCell
+        head={head('english')}
+        first={
+          toReview > 0 ? (
+            <button
+              type="button"
+              className="page-table__action page-table__action--attention"
+              aria-label={`${t('pageTable.toReviewNamed', { page: title })}. ${t('pageTable.toReview', { count: toReview })}`}
+              onClick={() => work('en', at('name'))}
+            >
+              {t('pageTable.toReview', { count: toReview })}
+            </button>
+          ) : (
+            <span className="page-table__agrees">{t('pageTable.agrees')}</span>
+          )
+        }
+        second={toReview > 0 ? <span className="page-table__muted">{t('pageTable.inTheDraft')}</span> : null}
+      />
+      <TwoLinesCell
+        head={head('content')}
+        first={t('pageTable.sections', { count: page.sections })}
+        second={slug === THE_RULEBOOK ? t('pageTable.articles', { count: page.articles }) : null}
+      />
+      <TwoLinesCell
+        head={head('actions')}
+        first={
+          <span className="page-table__actions">
+            <IconAction
+              icon={<LinkIcon className="page-table__symbol" />}
+              word={t('pageTable.open')}
+              name={t('pageTable.openNamed', { page: title })}
+              to={address}
+            />
+            <IconAction
+              icon={<ActionSymbolIcon of={SYMBOL.versions} className="page-table__symbol" />}
+              word={t('pageTable.versions')}
+              name={t('pageTable.versionsNamed', { page: title })}
+              id={at('versions')}
+              onClick={() => onOpen({ act: 'versions', slug }, at('versions'))}
+            />
+          </span>
+        }
+      />
+    </TwoLinesRow>
+  )
+}
+
+/**
+ * AN ACTION DRAWN AS A SYMBOL, or a way out of the administration drawn the same: on a computer the drawing alone, its
+ * words in the bubble and in the name a reader hears; in a card the words beside it. The shape of `IconAction` of the
+ * screen „Lige” (`AdminLeagues.tsx`), copied and not shared, as every one of these screens has it.
+ */
+function IconAction({
+  icon,
+  word,
+  name,
+  id,
+  to,
+  onClick,
+}: {
+  icon: ReactNode
+  word: string
+  name: string
+  id?: string
+  /** Where it leads, in a new tab; without it the action is a button. */
+  to?: string
+  onClick?: () => void
+}) {
+  const { held, tip } = useTip(word)
+  const face = (
+    <>
+      {icon}
+      <span className="page-table__icon-word" aria-hidden="true">
+        {word}
+      </span>
+    </>
+  )
+
+  return (
+    <>
+      {to === undefined ? (
+        <button type="button" id={id} className="page-table__icon" aria-label={name} onClick={onClick} {...held}>
+          {face}
+        </button>
+      ) : (
+        <a className="page-table__icon" href={to} target="_blank" rel="noopener noreferrer" aria-label={name} {...held}>
+          {face}
+        </a>
+      )}
+      {tip}
+    </>
   )
 }

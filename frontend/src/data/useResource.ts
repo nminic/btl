@@ -23,6 +23,8 @@ import type {
   InboxLine,
   League,
   Moderator,
+  PageDays,
+  PageInBrief,
   Price,
   Race,
   RacingPair,
@@ -858,6 +860,14 @@ export function useSponsors(): ResourceState<FrontPageSponsors> {
  */
 export const useEnteredSponsors = (revision?: number) =>
   useResource<SponsorEntered[]>('sponsors/all', { revision })
+
+/** The four written pages as the administration reads them, asked again after every write (`admin/pageWrites.ts`). */
+export const usePagesInBrief = () =>
+  useResource<PageInBrief[]>('pages/standing', { revision: useHowManyTimesDropped('pages/standing') })
+
+/** The day each written page last changed and the day it changes next. */
+export const usePageDays = () => useResource<PageDays[]>('page-days')
+
 /**
  * The price list, in the order the server gave it.
  *

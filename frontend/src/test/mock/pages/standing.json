@@ -1,0 +1,38 @@
+[
+  {
+    "slug": "politika-privatnosti",
+    "title": "Politika privatnosti",
+    "sections": 7,
+    "articles": 0,
+    "inForce": { "number": 1, "publishedAt": "2026-12-23T05:58:12Z", "publishedBy": null, "validFrom": null },
+    "scheduled": null,
+    "draft": null
+  },
+  {
+    "slug": "uslovi-koriscenja",
+    "title": "Uslovi korišćenja",
+    "sections": 11,
+    "articles": 0,
+    "inForce": { "number": 1, "publishedAt": "2026-12-23T05:58:12Z", "publishedBy": null, "validFrom": null },
+    "scheduled": null,
+    "draft": null
+  },
+  {
+    "slug": "rec-predsednika",
+    "title": "Reč predsednika",
+    "sections": 1,
+    "articles": 0,
+    "inForce": { "number": 1, "publishedAt": "2026-12-23T05:58:12Z", "publishedBy": null, "validFrom": null },
+    "scheduled": null,
+    "draft": null
+  },
+  {
+    "slug": "pravilnik",
+    "title": "Opšti pravilnik Balkanske trkačke lige za sezonu 2027",
+    "sections": 19,
+    "articles": 68,
+    "inForce": { "number": 1, "publishedAt": "2026-12-23T05:58:12Z", "publishedBy": null, "validFrom": null },
+    "scheduled": null,
+    "draft": null
+  }
+]
