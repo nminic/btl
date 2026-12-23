@@ -29,13 +29,15 @@ export function keeping(kept: Kept): Plugin<Kept> {
   return new Plugin<Kept>({ key: KEY, state: { init: () => kept, apply: (_, before) => before } })
 }
 
+const keptIn = (state: EditorState): Kept => KEY.getState(state) ?? NOTHING
+
 export function canOf(state: EditorState): Can {
-  return (KEY.getState(state) ?? NOTHING).can
+  return keptIn(state).can
 }
 
 /** The text of a document of this editor, as it would be kept. */
 export function writtenOf(state: EditorState, doc: Node = state.doc): string {
-  return toMarkdown(doc.content, (KEY.getState(state) ?? NOTHING).origin)
+  return toMarkdown(doc.content, keptIn(state).origin)
 }
 
 /** Said of a change that would have taken the drawing out, so the screen can say why it stayed. */
