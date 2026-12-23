@@ -2284,7 +2284,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/**
 	 * AND A RUN HE DESCRIBED HOLDS HIM AS HARD AS THE OTHERS ONCE IT IS BEING COUNTED, though only for his key before that:
-	 * asked of the lock itself, at the message the approval ends on, because which of two writers asks about the category
+	 * asked of the lock itself, at the result the approval is about to write, because which of two writers asks about the category
 	 * last is luck once both are let go.
 	 */
 	@Test
@@ -2295,14 +2295,14 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		long card = waits(Card.A_RUN, he, race);
 		ExecutorService requests = Executors.newSingleThreadExecutor();
 
-		try (AHeldTransaction atTheMessage = new AHeldTransaction(pool)) {
-			holdingTheTable("message").accept(atTheMessage.db());
+		try (AHeldTransaction atTheResult = new AHeldTransaction(pool)) {
+			holdingTheTable("result").accept(atTheResult.db());
 
 			List<Future<String>> deciding = List.of(requests.submit(() -> decided(Card.A_RUN, card, true, race)));
-			atTheMessage.untilBehind(1, deciding);
+			atTheResult.untilBehind(1, deciding);
 
-			assertThat(whatIsLeftOf(he)).isEqualTo("key share");
-			atTheMessage.commit();
+			assertThat(whatIsLeftOf(he)).as("the locks left on him").isEqualTo("key share");
+			atTheResult.commit();
 
 			assertThat(deciding.getFirst().get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
 		} finally {
