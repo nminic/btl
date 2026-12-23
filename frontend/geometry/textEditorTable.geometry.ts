@@ -910,6 +910,8 @@ for (const { phone, how, write } of HANDS) {
     const OVER = [
       ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 5], ['Drugi pasus', 5], 'Prvi nov\n\n[[gallery]]\n\npasus'],
       ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 0], ['Drugi pasus', 3], together ? '[[gallery]]\n\nnovgi pasus' : 'nov\n\n[[gallery]]\n\ngi pasus'],
+      ['Prvi pasus\n\n[[gallery]]\n\nDrugi pasus', ['Prvi pasus', 0], ['Drugi pasus', -1], 'nov\n\n[[gallery]]'],
+      ['Prvi pasus\n\n[[gallery]]', ['Prvi pasus', 0], ['Prvi pasus', -1], 'nov\n\n[[gallery]]'],
       [`Prvi pasus\n\n${TABLE}\n\nDrugi pasus`, ['Prvi pasus', 5], ['Drugi pasus', 5], 'Prvi nov pasus'],
       [`${TABLE}\n\n- jedan\n- dva\n\n${TABLE}`, ['jedan', 0], ['dva', -1], `${TABLE}\n\n${together ? '' : '- '}nov\n\n${TABLE}`],
     ] as const

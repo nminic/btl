@@ -373,12 +373,12 @@ describe('a word put together over a table or a drawing that is selected', () =>
     expect(roomToWrite(chosen(open(TEXT)))).toBe(true)
   })
 
-  it('is begun once what was selected with one of them has gone, and the drawing is back before it', () => {
+  it('is begun once what was selected with one of them has gone, where words stand or a space does', () => {
     const LIST = '- jedan\n- dva'
 
     for (const [text, first, last, expected] of [
       ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'pasus', 'drugi', 'prvi Q\n\n[[gallery]]\n\npasus'],
-      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'prvi pasus', 'drugi pasus', '[[gallery]]\n\nQ'],
+      ['prvi pasus\n\n[[gallery]]\n\ndrugi pasus', 'prvi pasus', 'drugi pasus', 'Q\n\n[[gallery]]'],
       [TEXT, 'tabele', 'Posle', 'Pre Q tabele'],
       [`${TABLE}\n\n${LIST}\n\n${OTHER}`, 'jedan', 'dva', `${TABLE}\n\nQ\n\n${OTHER}`],
       [`${TABLE}\n\n${LIST}\n\n${OTHER}\n\nKraj`, 'jedan', 'Kraj', `${TABLE}\n\n- Q`],
@@ -386,6 +386,7 @@ describe('a word put together over a table or a drawing that is selected', () =>
       const room = must(run(over(open(text), first, last), roomToWrite))
 
       expect(room.selection).toBeInstanceOf(TextSelection)
+      expect(room.selection.$from.parent.textContent).not.toBe('')
       expect(writtenOf(change(room, room.tr.insertText('Q')))).toBe(expected)
       expect(roomToWrite(over(open(text), first, last))).toBe(true)
     }

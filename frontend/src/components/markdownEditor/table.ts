@@ -173,8 +173,8 @@ export function besideBlock(by: 1 | -1): Command {
  * have it go, and the word is begun in a text that stands still: a drawing put back under a word that is half written
  * leaves its first letter on one side and the rest on the other.
  *
- * The new paragraph has a space in it, which the text is written without: in one made at that moment and empty, Chrome
- * loses the first letter it wrote and writes it again.
+ * A new paragraph has a space in it, and so has one that nothing is left in; the text is written without it. In an
+ * empty one Chrome loses the first letter it wrote and writes it again.
  */
 export const roomToWrite: Command = (state, dispatch) => {
   const { selection } = state
@@ -184,6 +184,10 @@ export const roomToWrite: Command = (state, dispatch) => {
   if (!(tr.selection instanceof NodeSelection)) {
     if (!holdsWhole(state)) {
       return false
+    }
+
+    if (tr.selection.$from.parent.content.size === 0) {
+      tr.insertText(' ')
     }
 
     dispatch?.(tr.scrollIntoView())
