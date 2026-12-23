@@ -773,9 +773,10 @@ class PaymentApi {
 	}
 
 	private void lockTheMember(long competitorId) {
-		/* AND HIS REFERRER BEFORE HIM WHEN THE REFERRER'S KEY IS THE SMALLER, so an activation that writes a reward
-		   takes the two rows in the order of the keys (`BalanceBook.holdTheOlderReferrerFirst`). */
-		book.holdTheOlderReferrerFirst(competitorId);
+		/* AND BEFORE HIM HIS ACCOUNT, as a deletion takes the two, and his referrer where the referrer's key is the
+		   smaller, so an activation that writes a reward takes the rows in the order of the keys
+		   (`BalanceBook.holdHisAccountAndTheOlderReferrerFirst`). */
+		book.holdHisAccountAndTheOlderReferrerFirst(competitorId);
 
 		db.sql("select id from competitor where id = ? for update")
 				.param(competitorId)
