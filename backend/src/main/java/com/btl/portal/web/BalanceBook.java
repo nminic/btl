@@ -386,6 +386,20 @@ class BalanceBook {
 				.optional();
 	}
 
+	/** {@link #promised} for everybody at once, by {@code competitor.id}; nobody is in it who was promised nothing at all. */
+	Map<Long, Balance.Money> promisedToEverybodyFor(int season) {
+		Map<Long, Balance.Money> promised = new HashMap<>();
+
+		db.sql("select competitor_id, amount, currency from balance_promise where season = ?")
+				.param(season)
+				.query(row -> {
+					promised.put(row.getLong(1),
+							new Balance.Money(row.getBigDecimal(2), Currency.valueOf(row.getString(3))));
+				});
+
+		return promised;
+	}
+
 	/**
 	 * AND A PROMISE MINTED BEFORE A MEMBER CHANGED COUNTRY IS TAKEN AWAY RATHER THAN TRANSLATED.
 	 *

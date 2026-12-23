@@ -35,6 +35,15 @@ import org.springframework.stereotype.Component;
 @Component
 class CurrencyOfMember {
 
+	/** His country through both of its homes, over {@link #OF_A_COMPETITOR}. */
+	static final String HIS_COUNTRY = "coalesce(town_country.code, typed_country.code)";
+
+	/** {@code competitor c} and the two roads to his country, for this class and for one reading of many of them. */
+	static final String OF_A_COMPETITOR = " from competitor c"
+			+ " left join place town on town.id = c.place_id"
+			+ " left join country town_country on town_country.id = town.country_id"
+			+ " left join country typed_country on typed_country.id = c.country_id";
+
 	private final JdbcClient db;
 
 	CurrencyOfMember(JdbcClient db) {
@@ -51,12 +60,7 @@ class CurrencyOfMember {
 	 * @param competitorId {@code competitor.id}
 	 */
 	Currency of(long competitorId) {
-		return Currency.of(db.sql("select coalesce(town_country.code, typed_country.code)"
-						+ " from competitor c"
-						+ " left join place town on town.id = c.place_id"
-						+ " left join country town_country on town_country.id = town.country_id"
-						+ " left join country typed_country on typed_country.id = c.country_id"
-						+ " where c.id = ?")
+		return Currency.of(db.sql("select " + HIS_COUNTRY + OF_A_COMPETITOR + " where c.id = ?")
 				.param(competitorId)
 				.query(String.class)
 				.single());
