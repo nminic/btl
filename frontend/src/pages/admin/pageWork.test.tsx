@@ -193,6 +193,13 @@ describe('writing a page', () => {
     )
   })
 
+  it('names no version to come where the draft was begun from the one in force', async () => {
+    const scheduled = { number: 3, publishedAt: '2027-02-01T10:00:00Z', publishedBy: 'Nikola Minić', validFrom: '2027-03-01' }
+    const { window } = await write({ pages: [aPage(RULEBOOK, { scheduled })], drafts: { [RULEBOOK]: aDraft({ basedOn: 2, latest: 3 }) } })
+
+    expect(within(window).getByText(/^Nacrt je sačuvan/)).toHaveTextContent('Polazi od Verzije 2. Vidi ga')
+  })
+
   it('marks what the server says was changed, what is new and what waits to be read in English', async () => {
     await write({
       drafts: {
@@ -545,7 +552,7 @@ describe('what was typed and is not saved', () => {
 })
 
 describe('a draft another person saved', () => {
-  const HIS = aDraft({ revision: 12, savedAt: '2027-02-10T08:40:00Z', savedBy: 'Mila Petrović', title: { sr: 'Njen naslov', en: 'Her title' } })
+  const HIS = aDraft({ revision: 12, savedAt: '2027-02-10T08:40:00Z', savedBy: 'Žarko Šarić', title: { sr: 'Njen naslov', en: 'Her title' } })
 
   async function twoOfThem(now: () => Response) {
     let moved = true
@@ -572,7 +579,7 @@ describe('a draft another person saved', () => {
     const { user } = await twoOfThem(() => saidBy(HIS))
 
     expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan/)).toHaveTextContent(
-      'Nacrt je u međuvremenu sačuvan sa drugog mesta (Mila Petrović, 10.02.2027. 09:40). Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.',
+      'Nacrt je u međuvremenu sačuvan sa drugog mesta (Žarko Šarić, 10.02.2027. 09:40). Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.',
     )
     expect(title()).toHaveValue('Pravilnik lige A')
 
@@ -594,7 +601,7 @@ describe('a draft another person saved', () => {
 
     expect(title()).toHaveValue('Njen naslov')
     expect(screen.queryByText(/^Nacrt je u međuvremenu/)).toBeNull()
-    expect(screen.getByText(/^Nacrt je sačuvan 10\.02\.2027\. 09:40 \(Mila Petrović\)/)).toBeVisible()
+    expect(screen.getByText(/^Nacrt je sačuvan 10\.02\.2027\. 09:40 \(Žarko Šarić\)/)).toBeVisible()
     await new Promise((later) => setTimeout(later, SAVES_AFTER + 300))
     expect(saves()).toHaveLength(1)
   })
