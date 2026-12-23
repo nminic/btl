@@ -25,7 +25,7 @@ import {
   ofKind,
   pricedInBoth,
 } from '../../data/priceList'
-import { combineResources, usePricing, useTeams } from '../../data/useResource'
+import { combineResources, useHowManyTimesDropped, usePricing, useTeams } from '../../data/useResource'
 import { money } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { type Answer } from '../account/askTheServer'
@@ -215,8 +215,16 @@ export function Membership() {
      above, and it answers him whether or not his fee is standing, which `/api/competitors`
      (`AMemberIsActive`) never did. `combineResources` is the same three-argument combiner
      this screen read the members list through until today, now pointed at the price list
-     instead (`data/useResource.ts`). */
-  const state = combineResources(useResults(), useTeams(), usePricing())
+     instead (`data/useResource.ts`).
+   *
+     THE PRICE LIST IS READ AGAIN WHILE THIS SCREEN STANDS when a press of „Aktiviraj članstvo" is refused
+     (`member/fromTheBalance.ts` drops it), so the price above cannot stand beside another amount below. WHERE THAT
+     SECOND READING FAILS THE FIRST LIST STANDS: a screen replaced by „could not be read" would take away the
+     sentence that nothing was taken off his balance, and the amount beside the button is read apart from the list. */
+  const pricesAtFirst = usePricing()
+  const pricesNow = usePricing(useHowManyTimesDropped('pricing'))
+  const prices = pricesNow.status === 'error' && pricesAtFirst.status === 'ready' ? pricesAtFirst : pricesNow
+  const state = combineResources(useResults(), useTeams(), prices)
   /* Renewal only opens inside its window and the price changes three times
      inside it, so this screen is the one that changes most with the date. It
      reads the same clock as everything else (src/clock). */
@@ -317,7 +325,8 @@ export function Membership() {
    * <p><b>What it came to is drawn HERE, at the head of the renewal panel, and not beside the button</b>,
    * because every answer takes the button away: let in, he holds the season and the panel says so;
    * refused for holding it or owing nothing, the same; refused because the balance no longer reaches the
-   * fee, the part is read again and draws the slip instead. A sentence drawn beside the button would go
+   * fee, the part is read again and draws the slip instead; refused because the fee moved, it is read again and
+   * draws the button with the new amount. A sentence drawn beside the button would go
    * with it. The focus goes to the sentence, for the reason the button that took it is gone (WCAG 2.2,
    * 2.4.3), and to the heading of the panel on the one road that draws no sentence.
    */
@@ -997,8 +1006,9 @@ export function Membership() {
                     purpose={purpose}
                     reference={reference}
                     sending={lettingIn.sending}
-                    onLetMeIn={() => {
-                      void lettingIn.letMeIn(neverPaid)
+                    movedFrom={lettingIn.outcome?.got === 'not' ? lettingIn.outcome.movedFrom : null}
+                    onLetMeIn={(seen) => {
+                      void lettingIn.letMeIn(neverPaid, seen)
                     }}
                     onCovered={setCoveredNow}
                   />

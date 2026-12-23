@@ -321,7 +321,7 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 					+ " lapsed member included", (f, owner) -> json(put("/api/me/mail-language"),
 					"{\"language\":\"en\"}"))),
 			entry("POST /api/me/membership", new Before("„plaćanje\": his own membership, out of his"
-					+ " balance", (f, owner) -> post("/api/me/membership"))),
+					+ " balance", (f, owner) -> json(post("/api/me/membership"), TheFeeHeSaw.body("35", "EUR")))),
 			/* NOT ON P8's LIST, AND THE ONLY ROUTE HERE THAT A MEMBER WHOSE FEE STANDS MAY NOT USE: the
 			   owner, 20.11.2026, „Moze li na kraju strane Moja Članarina da bude Obriši nalog. …
 			   jednostavno da se obriše član kao da nikad nije ni registrovan i to je to, ionako nema

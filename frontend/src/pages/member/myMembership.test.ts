@@ -22,6 +22,8 @@ describe('what the server says he sends', () => {
       expect(await whatIOwe()).toEqual({
         season: 2027,
         alreadyAMember: false,
+        fee: { amount: 4800, currency: 'RSD' },
+        balance: { amount: 1100, currency: 'RSD' },
         fromTheBalance: { amount: 1100, currency: 'RSD' },
         toTransfer: { amount: 3700, currency: 'RSD' },
         processingFeeEur: 0,
@@ -74,6 +76,8 @@ describe('the answer, narrowed by looking at it', () => {
     ['a fee that is not finite', { ...FULL, processingFeeEur: Number.POSITIVE_INFINITY }],
     ['no amount to transfer', { ...FULL, toTransfer: undefined }],
     ['an amount to transfer in a money the portal does not know', { ...FULL, toTransfer: { amount: 1, currency: 'USD' } }],
+    ['no fee of the season', { ...FULL, fee: undefined }],
+    ['no word on what the book holds', { ...FULL, balance: undefined }],
     ['no share of the balance', { ...FULL, fromTheBalance: undefined }],
     ['no word on whether the balance covers it', { ...FULL, coveredByTheBalance: undefined }],
     ['a word on it that is not a yes or a no', { ...FULL, coveredByTheBalance: 'true' }],
@@ -104,6 +108,10 @@ describe('the answer, narrowed by looking at it', () => {
 
     expect(grew?.coveredByTheBalance).toBe(true)
     expect(grew?.toTransfer.amount).toBe(4200)
+    /* And the three figures of the one answer are three: the fee, the book and the promise. */
+    expect(grew?.fee.amount).toBe(4800)
+    expect(grew?.balance.amount).toBe(4800)
+    expect(grew?.fromTheBalance.amount).toBe(600)
     expect(short?.coveredByTheBalance).toBe(false)
     expect(short?.toTransfer.amount).toBe(0)
   })
@@ -119,7 +127,7 @@ describe('the names it reads, against the record the route serves', () => {
     const read = Object.keys(owedIn(FULL) ?? {})
 
     expect(declared.length, 'the record was found and read').toBeGreaterThan(5)
-    expect(read.length).toBe(7)
+    expect(read.length).toBe(9)
     expect(read.filter((name) => !declared.includes(name))).toEqual([])
   })
 

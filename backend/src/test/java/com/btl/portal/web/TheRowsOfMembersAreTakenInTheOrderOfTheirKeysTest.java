@@ -699,7 +699,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
 					.content("{\"from\": \"feeExempt\", \"to\": \"payment\", \"received\": 4200, \"method\": \"ips\"}"));
 			case HIS_OWN_BALANCE -> sent(post("/api/me/membership").with(csrf())
-					.cookie(new Cookie(SessionCookie.NAME, sessionOf(email))));
+					.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))
+					.contentType(MediaType.APPLICATION_JSON).content(TheFeeHeSaw.body("4200", "RSD")));
 			case THE_RELIABLE_LINES -> confirmingTheReliableLine();
 		};
 	}
@@ -881,7 +882,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		Came came = raced(stopBeforeTheAccount(Door.HIS_OWN_BALANCE),
 				() -> sent(post("/api/me/membership").with(csrf())
-						.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))),
+						.cookie(new Cookie(SessionCookie.NAME, sessionOf(email)))
+						.contentType(MediaType.APPLICATION_JSON).content(TheFeeHeSaw.body("4200", "RSD"))),
 				() -> deleting(road, member, email));
 
 		came.assertNoDeadlock();

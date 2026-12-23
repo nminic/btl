@@ -649,6 +649,9 @@ describe('a sentence with a value put into it', () => {
          labels that do not decline. */
       'membership.letIn',
       'membership.letInNumber',
+      /* What the press takes off his balance and what it leaves, both amounts: „Aktivacijom se sa balansa skida
+         4.800 RSD, a ostaje 300 RSD." A figure with its money does not decline. */
+      'membership.letInTakes',
       /* And the two bases of the season on sale said in „Stanje" with the year, after „sezonu",
          which the year follows as a label and does not decline (PDL P8, 18.10.2026). */
       'membership.paidFor',
