@@ -260,17 +260,17 @@ describe('the button, where the balance covers the fee', () => {
     })
   }, SLOW)
 
-  /* A FRACTION LEFT IS WRITTEN IN TWO DECIMALS and not as the machine subtracts it (42.6 less 40 is
-     2.6000000000000014). */
+  /* A WHOLE AMOUNT LEFT IS WRITTEN WHOLE, as every amount of the portal is, and not as the machine subtracts it:
+     64.4 less 39.4 is 25.000000000000007, which would be written „25,00". */
   it('says what is left to the cent', async () => {
     openHisPage(
       aServer({
         record: { ...aLapsedMembersPage, country: 'HR' },
-        invoices: [anInvoice(2027, 'EUR', { toTransfer: 0, fromTheBalance: 39.4, balance: 42.4 })],
+        invoices: [anInvoice(2027, 'EUR', { toTransfer: 0, fromTheBalance: 39.4, balance: 64.4 })],
       }),
     )
 
-    expect(await screen.findByText('Aktivacijom se sa balansa skida 39,40 EUR, a ostaje 3 EUR.')).toBeVisible()
+    expect(await screen.findByText('Aktivacijom se sa balansa skida 39,40 EUR, a ostaje 25 EUR.')).toBeVisible()
   }, SLOW)
 
   /* THE MEMBER THE OWNER DECIDED ABOUT (25.10.2026): his slip promised 600 off the book, the book has
