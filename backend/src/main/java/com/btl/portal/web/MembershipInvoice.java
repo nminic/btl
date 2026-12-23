@@ -7,6 +7,8 @@ import com.btl.portal.domain.payment.IpsSlip;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -56,6 +58,8 @@ class MembershipInvoice {
 	 * rather than comparing one written word against another.
 	 */
 	private static final String FEE_EXEMPT = "feeExempt";
+
+	private static final Logger LOG = LoggerFactory.getLogger(MembershipInvoice.class);
 
 	private final JdbcClient db;
 
@@ -202,7 +206,8 @@ class MembershipInvoice {
 	 * @param slip             what {@link #asTheSlipPromises} would serve him at this moment
 	 * @param aCodeIsPrepared  a slip for this season has been put in front of him before ({@code balance_promise}). It
 	 *                         says that a code was prepared and not that he saw an amount: the amount of the price is
-	 *                         kept nowhere, and a letter prepares a code as his own screen does
+	 *                         kept nowhere, and a letter prepares a code as his own screen does. A code in a money he
+	 *                         is no longer billed in is not one ({@link #asThePromiseSays})
 	 */
 	record Unpaid(long competitorId, String priceKey, Balance.Settlement slip, boolean aCodeIsPrepared) {
 	}
@@ -237,8 +242,8 @@ class MembershipInvoice {
 		return book.forEveryOneOf(monies).entrySet().stream().map(one -> {
 			long him = one.getKey();
 			Priced priced = priced(rows, today, born.get(him), season, one.getValue());
-			Optional<Balance.Settlement> standing = Optional.ofNullable(promised.get(him))
-					.map(promise -> Balance.asThePromiseStands(priced.settled(), promise));
+			Optional<Balance.Settlement> standing = asThePromiseSays(him, priced.settled(),
+					Optional.ofNullable(promised.get(him)));
 
 			return new Unpaid(him, priced.price().key(), standing.orElse(priced.settled()), standing.isPresent());
 		}).toList();
@@ -261,8 +266,7 @@ class MembershipInvoice {
 	 * covers the whole fee mints no code, so there is nothing to promise about.
 	 */
 	Balance.Settlement asTheSlipPromises(long me, Invoice owed) {
-		return book.promised(me, owed.season())
-				.map(standing -> Balance.asThePromiseStands(owed.settled(), standing))
+		return asThePromiseSays(me, owed.settled(), book.promised(me, owed.season()))
 				.orElseGet(() -> {
 					if (!owed.settled().coveredByTheBalance()) {
 						book.promise(me, owed.season(), owed.settled().fromTheBalance());
@@ -270,6 +274,29 @@ class MembershipInvoice {
 
 					return owed.settled();
 				});
+	}
+
+	/**
+	 * WHAT THE PROMISE THAT STANDS MAKES OF TODAY'S BILL, or nothing where no promise stands, for one member and for
+	 * everybody alike.
+	 *
+	 * <p><b>A promise in a money he is not billed in does not stand</b>: its slip cannot be paid ({@link
+	 * BalanceBook#forgetEveryPromise}). A change of country takes promises away, but one minted by a look that read his
+	 * money just before the change can be written just after it, and it is said in the log rather than passed over. His
+	 * next slip replaces it ({@link BalanceBook#promise}).
+	 */
+	private static Optional<Balance.Settlement> asThePromiseSays(long him, Balance.Settlement today,
+			Optional<Balance.Money> promised) {
+		return promised.flatMap(promise -> {
+			if (promise.currency() != today.fee().currency()) {
+				LOG.warn("competitor {} holds a promise in {} and is billed in {}; it is not counted", him,
+						promise.currency(), today.fee().currency());
+
+				return Optional.empty();
+			}
+
+			return Optional.of(Balance.asThePromiseStands(today, promise));
+		});
 	}
 
 	/**
