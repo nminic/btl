@@ -119,6 +119,11 @@
   max-width: 64rem;
 }
 
+/* What hears every press of the windows, and has no place of its own on the page. */
+.page-work {
+  display: contents;
+}
+
 /* One window of the work at a time is seen: the one under it waits where it was left. */
 .prompt:has(.page-window):has(~ .prompt .page-window) {
   visibility: hidden;

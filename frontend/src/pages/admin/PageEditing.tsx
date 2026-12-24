@@ -35,6 +35,8 @@ const HEADING = 'page-heading'
 const SAID = 'page-said'
 const TITLE = 'page-title'
 const PROPOSAL = 'page-proposal'
+/** „Učitaj sačuvano”, the one button that does not take back what it began. */
+export const LOADS = 'page-load'
 const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
 
 /**
@@ -449,7 +451,10 @@ function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
 /** WHAT WAS TYPED IS NOT SAVED, and why, and what the writer can do about it. His words stay in the window throughout. */
 function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite: () => void; onLoad: (by: Draft | null | undefined) => void }) {
   const { t } = useI18n()
-  const { saving } = work
+  const { draft, saving } = work
+  /* The draft that is in the way, where there is one to be read. */
+  const by = saving.at === 'moved' ? (saving.by ?? null) : null
+  const none = by !== null && by.savedAt === null
   const reading = saving.at === 'moved' && saving.reading !== undefined
 
   return (
@@ -464,16 +469,20 @@ function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite:
             {saving.by === null
               ? t(reading ? 'pageEditor.movedReading' : 'pageEditor.movedUnread')
               : saving.by.savedAt === null
-                ? t('pageEditor.movedAway')
+                ? saving.by.latest > draft.latest
+                  ? t('pageEditor.movedPublished', { number: saving.by.latest })
+                  : t('pageEditor.movedDiscarded')
                 : t('pageEditor.movedOn', { name: String(saving.by.savedBy), when: formatMoment(saving.by.savedAt) })}
           </p>
-          <p>{t('pageEditor.overwriteSays')}</p>
+          {by !== null && by.latest > draft.basedOn && <p>{t('pageEditor.withoutVersion', { number: by.latest })}</p>}
+          <p>{none ? t('pageEditor.overwriteNone', { number: by.latest }) : t('pageEditor.overwriteSays')}</p>
           <div className="page-window__bar">
             <button type="button" className="button" onClick={onOverwrite}>
               {t('pageEditor.overwrite')}
             </button>
             <button
               type="button"
+              id={LOADS}
               className="button button--secondary"
               aria-disabled={reading}
               onClick={() => {

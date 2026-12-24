@@ -168,6 +168,8 @@ export function runTheDraft(slug: string, first: Draft) {
         tell({ what: 'said', said })
       }
     },
+    /** He pressed or chose something: a saved draft that is still being read does not come over it. */
+    goesOn: () => tell({ what: 'wentOn' }),
     /** Goes to look at the page as it is saved: a proposal still on its way does not come under it. */
     look: () => tell({ what: 'looking' }),
 

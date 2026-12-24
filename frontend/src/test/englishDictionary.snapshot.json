@@ -3230,9 +3230,12 @@
     "closeSays": "The latest changes are not saved. If you close the window, they are lost.",
     "closeYes": "Close without saving",
     "movedOn": "In the meantime the draft was saved from elsewhere ({name}, {when}). Your text is still in this window, but it is not saved.",
-    "movedAway": "In the meantime the draft was published or discarded from elsewhere. Your text is still in this window, but it is not saved.",
+    "movedPublished": "In the meantime Version {number} was published. Your text is still in this window, but it is not saved.",
+    "movedDiscarded": "In the meantime the draft was discarded from elsewhere. Your text is still in this window, but it is not saved.",
+    "withoutVersion": "The changes of Version {number} are not in your text. If you save it, compare it with that version before you publish.",
     "overwrite": "Save my text",
     "overwriteSays": "\"Save my text\" replaces the saved draft with yours. \"Load the saved text\" throws away your latest changes.",
+    "overwriteNone": "\"Save my text\" makes a new draft of your text. \"Load the saved text\" throws away your latest changes and opens the text of Version {number}.",
     "load": "Load the saved text",
     "outdated": "The Serbian text of this section has changed, and the English has not been reviewed yet.",
     "serbianText": "The Serbian text of this section",
@@ -3255,7 +3258,7 @@
     "away": "You no longer have the right to the written pages, so the latest changes are not saved. Copy the text before you close the window.",
     "proposalLate": "In the meantime this section was changed, another draft was loaded or the preview was opened, so the suggested translation was not put in. Ask for it again if you still need it.",
     "movedUnread": "In the meantime the draft was changed from elsewhere, and the portal cannot read what it says now. Your text is still in this window, but it is not saved.",
-    "movedReading": "Reading the saved draft. If you keep typing or press the other button, your text stays."
+    "movedReading": "Reading the saved draft. If you keep typing or press another button, your text stays."
   },
   "pageReview": {
     "title": "Preview and differences: {page}",
