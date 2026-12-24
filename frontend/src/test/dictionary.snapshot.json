@@ -1564,7 +1564,7 @@
       "theAddressIsNotShaped": "Adresa sme da ima samo mala slova i cifre, sa po jednom crticom između njih. Ne sme da počne ni da se završi crticom.",
       "theAddressIsTaken": "Na toj adresi već stoji jedna liga.",
       "theSeasonIsNotThisOneOrTheNext": "Liga se pravi samo za tekuću ili narednu sezonu.",
-      "theSeasonIsFrozen": "Sezona ove lige je zamrznuta. Liga se može samo obrisati.",
+      "theSeasonIsFrozen": "Sezona ove lige je zamrznuta. Liga se može obrisati, a iz nje se trke mogu samo izbaciti.",
       "theSeasonCannotMoveWhileRacesCount": "Sezona se ne može pomeriti dok liga broji makar jednu trku. Prvo izbaci trke, pa promeni sezonu."
     },
     "eventSaveRefused": {

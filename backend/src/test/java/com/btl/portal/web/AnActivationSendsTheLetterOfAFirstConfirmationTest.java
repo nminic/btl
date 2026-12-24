@@ -1,5 +1,9 @@
 package com.btl.portal.web;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
@@ -9,7 +13,10 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -23,6 +30,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -37,9 +46,12 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -104,6 +116,15 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 	@MockitoSpyBean
 	private Postman postman;
+
+	@MockitoSpyBean
+	private MembershipInvoice invoice;
+
+	@Autowired
+	private AnActivationConfirmsTheAddress confirming;
+
+	@Autowired
+	private PlatformTransactionManager transactions;
 
 	private String cookie;
 
@@ -282,6 +303,51 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 		assertThat(takenByAnother).as("the account is held while the letter is with the relay")
 				.containsExactly("[" + hisAccount + "]");
+	}
+
+	/**
+	 * A fault that is not the post's, in writing the letter or in handing it over, fails nothing (review of PR 992),
+	 * and is written to the log, which is the only place it is then seen (review of PR 996, N3).
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void aFaultInTheLetterThatIsNotThePostsDoesNotFailTheActivation(boolean inWritingIt) throws Exception {
+		if (inWritingIt) {
+			doThrow(new IllegalStateException("not the post")).when(invoice).forMember(anyLong());
+		} else {
+			doThrow(new IllegalStateException("not the post")).when(postman).send(any(Said.class), anyString());
+		}
+
+		Logger speaking = (Logger) LoggerFactory.getLogger(TheLetterAfterTheAddress.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+
+		heard.start();
+		speaking.addAppender(heard);
+
+		try {
+			assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
+					+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+		} finally {
+			speaking.detachAppender(heard);
+			heard.stop();
+		}
+
+		assertThat(heard.list).singleElement().satisfies(line -> {
+			assertThat(line.getLevel()).isEqualTo(Level.WARN);
+			assertThat(line.getFormattedMessage()).contains("did not go out");
+			assertThat(line.getThrowableProxy().getMessage()).isEqualTo("not the post");
+		});
+	}
+
+	@Test
+	void anActivationThatIsRolledBackSendsNothing() {
+		new TransactionTemplate(transactions).executeWithoutResult(activation -> {
+			confirming.of(unnumbered);
+			activation.setRollbackOnly();
+		});
+
+		/* By either of the postman's two doors: a letter with a slip goes through the second. */
+		assertThat(mockingDetails(postman).getInvocations()).isEmpty();
 	}
 
 	@Test

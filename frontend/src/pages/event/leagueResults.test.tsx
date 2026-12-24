@@ -71,6 +71,8 @@ const SECOND = must(ITS_RESULTS[1], 'a second result on the event')
  */
 function serving(
   write: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null = () => created(),
+  /** The calendar answered with the event of these cases as one which is not scored. */
+  unscored = false,
 ) {
   const real = globalThis.fetch
   const server = serverThat((path, init) => {
@@ -81,6 +83,15 @@ function serving(
         const all: Race[] = await answer.json()
 
         return new Response(JSON.stringify(all.map(reshaped)), { status: 200 })
+      })
+    }
+
+    if (unscored && path.endsWith('/api/events') && method === 'GET') {
+      return real(path).then(async (answer) => {
+        const all: { slug: string }[] = await answer.json()
+        const read = all.map((one) => (one.slug === EVENT ? { ...one, kind: 'unscored' } : one))
+
+        return new Response(JSON.stringify(read), { status: 200 })
       })
     }
 
@@ -858,6 +869,48 @@ describe('a press the screen refuses itself', () => {
     await user.click(screen.getByRole('button', { name: /Dodaj člana/ }))
     await choose(user, 1, 'Đuriš', /Vladan Đurišić \(000001\)/)
   }
+
+  /* At an unscored race the climb and the fall may be left out, and „250m” went out as nothing, which the server
+     writes as nought (measured 24.12.2026). It is lacking, as in a box that must be filled. */
+  it('refuses a climb that reads as no number where it may be left out, puts the cursor on it, and sends an empty one', async () => {
+    const user = setupUser()
+    const server = serving(undefined, true)
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(TIMED)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+    await choose(user, 0, 'Momčilo', /Relja Momčilović \(000002\)/)
+    await user.type(box('Dužina (km)', 0), '12')
+    await user.type(box('Uspon (m)', 0), '250m')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText(SAID)).toBeVisible()
+    expect(box('Uspon (m)', 0)).toHaveFocus()
+    expect(box('Uspon (m)', 0)).toHaveAccessibleDescription(SAID)
+    expect(box('Uspon (m)', 0)).toHaveValue('250m')
+
+    /* A number the server would cut to another one is refused too, with the box named. */
+    await user.clear(box('Uspon (m)', 0))
+    await user.type(box('Uspon (m)', 0), '1.9')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText('Uspon (m): Unesi ceo broj.')).toBeVisible()
+    expect(box('Uspon (m)', 0)).toHaveFocus()
+    expect(box('Uspon (m)', 0)).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Spust (m)', 0)).toHaveAttribute('aria-invalid', 'false')
+    expect(writes(server.asked)).toEqual([])
+
+    await user.clear(box('Uspon (m)', 0))
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    await waitFor(() => {
+      expect(writes(server.asked)).toHaveLength(1)
+    })
+    expect(writes(server.asked)[0]?.body).toEqual({
+      rows: [{ memberNumber: '000002', distanceKm: 12, ascentM: null, descentM: null, seconds: null }],
+    })
+    server.stop()
+  }, SLOW)
 
   /* The fault of the second row is read off the second row and not off the first (review of PR 994, N3). */
   it('names the box of the second row, when only the second has a fault of the clock', async () => {

@@ -1116,32 +1116,38 @@ class ResultWriteApi {
 		   messages about a result follows the language of the letter). There is no letter for a
 		   run sent in, and so no address to read the language beside; it is read off the account
 		   whose member this is, which `account_competitor_unique` (V23) makes one row. */
-		Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
-				+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
-				.param(me)
-				.query(ResultWriteApi::aRecipient)
-				.single();
-		Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
-
-		Long made = inOneTransaction.execute(committing -> {
+		return inOneTransaction.execute(committing -> {
 			if (picture != null && !roomForAnotherPicture(me)) {
-				return null;
+				return no(THREE_PICTURES_WAIT);
 			}
 
+			/* A MEMBER DELETED WHILE HIS RUN CAME IN is answered as an account that names no member is, and an event
+			   deleted as a chosen event that is not there is (`described`). Both are asked under a hold, so what is
+			   read below is there until this commits. */
+			if (db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class)
+					.optional().isEmpty()) {
+				return awayAtAnOpenAddress();
+			}
+
+			if (event.chosen() != null && db.sql("select id from btl_event where id = ? for key share")
+					.param(event.chosen()).query(Long.class).optional().isEmpty()) {
+				return no(THE_RACE_IS_NOT_KNOWN);
+			}
+
+			Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
+					+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
+					.param(me)
+					.query(ResultWriteApi::aRecipient)
+					.single();
+			Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
 			long submission = writeTheSubmission(me, raceId, day, raceName, raceKind, theTownsKey,
 					city, theCountrysKey, event, eventKind, run, typed.link(), typed.comment(), null);
 
 			queue(me, submission, subject, typed.comment(), picture);
 			tell(me, said);
 
-			return submission;
+			return ResponseEntity.status(HttpStatus.CREATED).body(new Made(submission));
 		});
-
-		if (made == null) {
-			return no(THREE_PICTURES_WAIT);
-		}
-
-		return ResponseEntity.status(HttpStatus.CREATED).body(new Made(made));
 	}
 
 	/**
