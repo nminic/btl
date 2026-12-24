@@ -319,6 +319,84 @@ describe('a link, from the box for a link', () => {
     expect(box()).toHaveFocus()
   })
 
+  /* Review of PR 993, S1: held as a form holds a box, with the reason under it, and the words stay as they are. */
+  it('holds Ispis where the words stand in more than one block, says why, and puts the address on them', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: 'Pre\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nPosle' })
+
+    act(() => box().focus())
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(tool('Veza'))
+
+    expect(words()).toHaveValue('Pre Posle')
+    expect(words()).toHaveAttribute('readonly')
+    expect(words()).toHaveAttribute('aria-disabled', 'true')
+    expect(words()).toHaveClass('field__control--held')
+    expect(words()).toHaveAccessibleDescription(
+      'Izabran je tekst iz više pasusa, stavki ili naslova, pa ga ovde ne možeš menjati. Veza ide na sve izabrane reči, osim onih u tabeli.',
+    )
+    expect(address()).toHaveFocus()
+
+    await user.type(words(), 'NOVO')
+    await user.type(address(), '/a{Enter}')
+
+    expect(last(onChange)).toBe('[Pre](/a)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n[Posle](/a)')
+
+    /* Opened again the address is there, and the cursor in it and not in the box that is held. */
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(tool('Veza'))
+    expect(address()).toHaveValue('/a')
+    expect(address()).toHaveFocus()
+    await user.click(press('Otkaži'))
+
+    select('Posle', 0, 5)
+    await user.click(tool('Veza'))
+    expect(words()).not.toHaveAttribute('readonly')
+    expect(words()).not.toHaveAttribute('aria-disabled')
+    expect(words()).not.toHaveClass('field__control--held')
+    expect(words()).not.toHaveAccessibleDescription()
+  })
+
+  it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
+    const { onChange } = draw({ value: '---\n\nVidi sajt\n\n[tamo](/a)' })
+
+    const pressedAfter = (name: string, to: (selection: Selection) => void) =>
+      act(() => {
+        for (const selection of [document.getSelection()]) {
+          if (selection !== null) {
+            to(selection)
+          }
+        }
+
+        /* And no word of it from the browser, which comes only after the press. */
+        tool(name).click()
+      })
+
+    /* From the line across, where no link can stand, into words. */
+    select('---', 1)
+    expect(tool('Veza')).toHaveAttribute('aria-disabled', 'true')
+    pressedAfter('Veza', (selection) => selection.collapse(screen.getByText('Vidi sajt').firstChild, 0))
+    expect(words()).toHaveValue('')
+    fireEvent.click(press('Otkaži'))
+
+    /* From one word into the paragraph under it, where a link is. */
+    select('sajt', 0, 3)
+    pressedAfter('Veza', (selection) => selection.extend(at([...screen.getByText('tamo').childNodes], 0), 2))
+    expect(words()).toHaveValue('sajt ta')
+    expect(words()).toHaveAttribute('readonly')
+    expect(address()).toHaveValue('/a')
+    fireEvent.click(press('Otkaži'))
+
+    /* Every button of the row, and one that was refused where the cursor was. */
+    select('sajt', 0, 3)
+    pressedAfter('Podebljano', (selection) => selection.extend(screen.getByText('Vidi sajt').firstChild ?? box(), 9))
+    expect(last(onChange)).toBe('---\n\nVidi **sajt**\n\n[tamo](/a)')
+    select('---', 1)
+    expect(tool('Podebljano')).toHaveAttribute('aria-disabled', 'true')
+    pressedAfter('Podebljano', (selection) => selection.selectAllChildren(screen.getByText('tamo')))
+    expect(last(onChange)).toBe('---\n\nVidi **sajt**\n\n[**tamo**](/a)')
+  })
+
   it('takes the words typed into Ispis, and the cursor starts there when nothing is selected', async () => {
     const user = setupUser()
     const { onChange } = draw({ value: 'Pišite' })
@@ -630,13 +708,11 @@ describe('the editor as a field of a form', () => {
 
     for (const name of TOOLBAR) {
       expect(tool(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(tool(name))
     }
 
-    await user.click(tool('Podebljano'))
-    await user.click(tool('Veza'))
-
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.queryByRole('textbox', { name: 'Adresa veze' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('takes a text handed in after it is drawn, and not its own text handed back', async () => {
