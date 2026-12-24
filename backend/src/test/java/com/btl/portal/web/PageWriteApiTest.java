@@ -1083,6 +1083,26 @@ class PageWriteApiTest {
 		assertThat(kept.path("sections")).allMatch(section -> section.path("englishReviewed").asBoolean());
 	}
 
+	/** Whether the lines of a section are compared or there are too many of them, only the press says that it was read. */
+	@ParameterizedTest
+	@ValueSource(ints = {500, 501})
+	void aSectionTooLongToBeComparedIsNotPublishedUntilSomebodyReadsItEither(int lines) throws Exception {
+		String sr = "red\n".repeat(lines - 1);
+		JsonNode read = savedSaying(TERMS, sr + "kraj", "line\n".repeat(lines - 1) + "end");
+		assertThat(read.path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
+
+		ObjectNode form = form(read);
+		write(form, 1, "sr", sr + "drugi kraj");
+		((ObjectNode) form.path("sections").get(1)).put("englishRead", "no");
+		JsonNode state = saved(TERMS, form, AN_EDITOR);
+
+		assertThat(state.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
+		JsonNode refused = answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR);
+		assertThat(refused.path("reason").asString()).isEqualTo("theDraftCannotBePublished");
+		assertThat(texts(refused.path("refusals"), "what")).containsExactly("theEnglishWasNotReviewed");
+		assertThat(texts(refused.path("refusals"), "section")).containsExactly("s2");
+	}
+
 	/** A late save is refused before anything of the draft is read, however large: this one could not be read at all. */
 	@Test
 	void aLateSaveIsRefusedBeforeTheDraftIsRead() throws Exception {
