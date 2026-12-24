@@ -855,8 +855,9 @@ class TeamLogoApiTest {
 	/**
 	 * APPROVED, THE PICTURE BECOMES THIS TEAM'S LOGO, WITH THE CIRCLE THE MODERATOR LEFT, AND NOBODY IS TOLD.
 	 *
-	 * <p>The team is the one the ROW names, and the sender's own portrait is not touched, so an approval that fell
-	 * through to the profile is told apart.
+	 * <p>The team is the one the ROW names, and the sender has since left it for the team beside it, so an approval
+	 * that wrote into the sender's team is told apart; the sender's own portrait is not touched, so an approval that
+	 * fell through to the profile is told apart too.
 	 */
 	@Test
 	void anApprovedLogoStandsOnTheTeamTheRowNamesWithTheModeratorsCircle() throws Exception {
@@ -864,6 +865,10 @@ class TeamLogoApiTest {
 
 		long row = theRowThatWaits();
 		long picture = thePictureThatWaits();
+
+		db.sql("update team_membership set season_to = 2027, left_reason = 'left' where competitor_id = ?")
+				.param(idOf(THE_EDITOR)).update();
+		in(THE_EDITOR, theOther, 2028);
 
 		MockHttpServletResponse answer = decide(row, "{\"approved\":true," + seen(row)
 				+ ",\"crop\":{\"x\":0.4,\"y\":0.6,\"size\":0.35}}", OVER_THE_TEAMS_QUEUE);
@@ -954,29 +959,6 @@ class TeamLogoApiTest {
 		TheEndOfTheTransaction.broughtForward(db);
 
 		assertThat(stands(picture)).isFalse();
-	}
-
-	/**
-	 * A LOGO WHOSE SENDER NO LONGER LEADS THE TEAM IS NOT APPROVED, in the words the screen says for it, and is still
-	 * refused as any other (review of PR 967, N3).
-	 */
-	@Test
-	void aLogoOfWhoeverNoLongerLeadsTheTeamIsNotApprovedAndIsStillRefused() throws Exception {
-		send(ours, aJpeg("urednik je smenjen"), as(THE_EDITOR));
-
-		long row = theRowThatWaits();
-
-		seat(ours, A_PLAIN_MEMBER);
-
-		MockHttpServletResponse approval = decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS_QUEUE);
-
-		assertThat(approval.getStatus()).isEqualTo(409);
-		assertThat(body(approval).path("reason").asString()).isEqualTo(mapper.readTree(Files.readString(
-				Path.of("..", "frontend", "src", "i18n", "sr.json"), StandardCharsets.UTF_8))
-				.path("verification").path("teamLogoNotYours").asString()).isNotEmpty();
-		assertThat(everyLogo()).containsExactlyElementsOf(asTheyWere());
-		assertThat(decide(row, "{\"approved\":false,\"reason\":\"Nisi vodja\"," + seen(row) + "}", OVER_THE_TEAMS_QUEUE)
-				.getStatus()).isEqualTo(200);
 	}
 
 	/** A decision about a logo names the picture the moderator saw; one naming another circle is refused. */

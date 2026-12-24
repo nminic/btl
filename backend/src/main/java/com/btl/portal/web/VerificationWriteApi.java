@@ -376,14 +376,6 @@ class VerificationWriteApi {
 
 	private static final String HE_IS_ALREADY_IN_A_TEAM = "Osnivač je već u nekom timu.";
 
-	/** The screen's own sentences ({@code verification.teamNotYours} and {@code teamLogoNotYours} in `sr.json`,
-	 *  which a case holds them to), for a change and a logo whose sender no longer leads the team. */
-	static final String THE_CHANGE_IS_NOT_THE_LEADERS = "Ovu izmenu je poslao član koji više ne vodi taj tim."
-			+ " Odbij izmenu uz objašnjenje.";
-
-	static final String THE_LOGO_IS_NOT_THE_LEADERS = "Ovaj logo je poslao član koji više ne vodi taj tim."
-			+ " Odbij ga uz objašnjenje.";
-
 	/**
 	 * THE FOUNDER HAS NOT PAID THE SEASON THE TEAM WOULD TAKE HIM IN FOR, SAID TO THE MODERATOR
 	 * WHO IS ABOUT TO APPROVE IT.
@@ -1483,18 +1475,6 @@ class VerificationWriteApi {
 		   fact with two homes, which is the thing this file spends most of its words avoiding. */
 		int season = SeasonClock.seasonAProposedTeamIsOf(item.raisedAt().atZone(SeasonClock.ZONE),
 				clock.instant().atZone(SeasonClock.ZONE));
-
-		/* A CHANGE OF A TEAM AND A LOGO OF ONE ARE APPROVED ONLY WHILE WHOEVER SENT THEM STILL LEADS IT, asked today and
-		   not when they were sent, because this is when the team is written (derived on 05.09.2026 from the decision
-		   about the administrator, and held by the screen alone until the review of PR 967, N3). A refusal writes
-		   nothing on the team and is let through. */
-		if (answer.yes()) {
-			Optional<ResponseEntity<?>> notTheLeaders = whyTheTeamIsNotHisToChange(item, proposal);
-
-			if (notTheLeaders.isPresent()) {
-				return new Carried(notTheLeaders.get(), null, null);
-			}
-		}
 
 		if (answer.yes() && proposal != null) {
 			Optional<ResponseEntity<?>> refused = whyTheTeamCannotBeMade(proposal, season);
@@ -2976,19 +2956,6 @@ class VerificationWriteApi {
 	 * from the one place P10a leaves it: `EventWriteApi.change`, the shape both copies
 	 * answered to rather than to each other, on the administrator's own screen.
 	 */
-
-	/** The refusal of a change or a logo of a team by whoever no longer leads it, or nothing. */
-	private Optional<ResponseEntity<?>> whyTheTeamIsNotHisToChange(Item item, Proposal proposal) {
-		boolean isAChange = proposal != null && proposal.teamId() != null;
-		boolean isALogo = TEAMS.equals(item.queue()) && item.photoId() != null;
-
-		if (!isAChange && !isALogo || TeamApi.administers(db, item.competitorId(),
-				isAChange ? proposal.teamId() : item.teamId(), clock.instant().atZone(SeasonClock.ZONE))) {
-			return Optional.empty();
-		}
-
-		return Optional.of(no(HttpStatus.CONFLICT, isAChange ? THE_CHANGE_IS_NOT_THE_LEADERS : THE_LOGO_IS_NOT_THE_LEADERS));
-	}
 
 	/**
 	 * THE TWO THINGS THAT REFUSE AN APPROVAL, ASKED WITHOUT WRITING ANYTHING.
