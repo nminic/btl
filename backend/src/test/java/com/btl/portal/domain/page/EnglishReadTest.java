@@ -171,6 +171,19 @@ class EnglishReadTest {
 		assertThat(saved(itself).englishReviewed()).isTrue();
 	}
 
+	/** Not known to have been written for its Serbian, it is his all the same: it stands beside it and is not proposed anew. */
+	@Test
+	void whatNobodyReadKeepsItsWordsAndItsPlace() {
+		PageText version = page(three("Cena je 4.800.", "The first line.", "The price is 4,800."));
+		PageDraft typed = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(three("Cena je 8.000.", "The first line.", "The price is 8,000."))), version);
+		PageDraft after = typed.saved(Says.of(EnglishRead.WRITTEN, page(three("Cena je 8.000.", "The very first line.", "The price is 8,000."))), version);
+
+		assertThat(saved(after).englishReviewed()).as("another line speaks for itself alone").isFalse();
+		assertThat(saved(after).en()).isEqualTo(three("Cena je 8.000.", "The very first line.", "The price is 8,000.").en());
+		assertThat(saved(after).englishOrigin()).isEqualTo(PageText.BY_A_PERSON);
+		assertThat(after.englishOf("s1", version).texts()).isEmpty();
+	}
+
 	/** What was once written for just that Serbian says it again, with whatever word it is sent. */
 	@Test
 	void aPairThatIsKnownIsKnownHoweverItComesBack() {
@@ -197,6 +210,8 @@ class EnglishReadTest {
 		PageDraft begun = PageDraft.begun(version);
 		PageDraft left = begun.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The very first line." + ORIGINAL + LEFT))), version);
 
+		assertThat(saved(begun.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The very first line." + ORIGINAL))), version))
+				.englishReviewed()).as("the sentence that was read with the version is in nobody's way").isTrue();
 		assertThat(saved(left).englishReviewed()).as("the mark stood, and a line is left").isFalse();
 		assertThat(saved(left.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The first of the lines." + ORIGINAL + LEFT))), version))
 				.englishReviewed()).as("and stays left").isFalse();
