@@ -1,4 +1,4 @@
-import { act, cleanup, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import { at, inputElement, must, selectElement } from '../../test/at'
 import {
@@ -1536,7 +1536,8 @@ describe('what the writer said and wrote, whatever comes in between', () => {
       expect(all).toBeGreaterThan(20)
 
       if (one instanceof HTMLSelectElement) {
-        await user.selectOptions(one, at([...one.options].filter((each) => !each.selected), 0))
+        /* Chosen with the arrows, where nothing is clicked. */
+        fireEvent.change(one, { target: { value: at([...one.options].filter((each) => !each.selected), 0).value } })
       } else {
         await user.click(one)
       }
