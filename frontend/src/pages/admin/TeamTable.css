@@ -181,3 +181,16 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* THE CARD OF A PROPOSAL OR A CHANGE NO WIDER THAN ITS WINDOW, WHATEVER THE NAME: at 360px with the text at 200 % a long
+   name of a team, which never goes under the width of its own longest word (`Verification.css`), set the width of the card,
+   and the window cut off its buttons and the fields of a correction (measured in Chrome, `geometry/teamWindowCard.geometry.ts`).
+   Here a word wider than the line breaks by its letters; a word which fits its line is not broken. */
+.team-moderation .submissions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.team-moderation .pending__who .pending__subject,
+.team-moderation .pending__where {
+  min-inline-size: 0;
+}

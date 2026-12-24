@@ -851,7 +851,7 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
       <Prompt title={title} choices={[]} decline={t('teamTable.close')} onDecline={() => (unsent.current ? setAsking(true) : onClose())}>
         <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
         {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
-        <div {...letters}>
+        <div {...letters} className="team-moderation">
           <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
         </div>
       </Prompt>
