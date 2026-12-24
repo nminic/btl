@@ -85,6 +85,34 @@ function put(words: string, to: string | null = null, where = box()): void {
   })
 }
 
+/** Every way of changing a text the specification of these events names (Input Events Level 2), and the three
+ *  more of Safari's: what is left to the browser would be done by it to the paragraph beside the block. */
+const names = (stem: string, ends: string) => ends.split(' ').map((end) => `${stem}${end}`)
+const WRITTEN = names('insert', 'Text ReplacementText FromYank')
+const DELETED = names('delete', 'WordBackward WordForward SoftLineBackward SoftLineForward EntireSoftLine HardLineBackward HardLineForward ByDrag ByCut Content ContentBackward ContentForward ByComposition CompositionText')
+const NOTHING = [
+  ...names('insert', 'OrderedList UnorderedList HorizontalRule FromDrop FromPaste FromPasteAsQuotation Transpose Link FromComposition'),
+  ...names('history', 'Undo Redo'),
+  ...names('format', 'Underline StrikeThrough Superscript Subscript JustifyFull JustifyCenter JustifyRight JustifyLeft Indent Outdent Remove SetBlockTextDirection SetInlineTextDirection BackColor FontColor FontName'),
+]
+
+/** What the page holds as selected once `one` has the focus and all that hears of it has. Asked then, since jsdom puts the
+ *  selection into whatever is given the focus, a moment later, which no browser does. */
+function selectedOn(one: HTMLElement): { ranges: number; words: string } {
+  const seen = { ranges: -1, words: '' }
+  const look = () => {
+    const selected = document.getSelection()
+
+    seen.ranges = selected?.rangeCount ?? -1
+    seen.words = String(selected)
+  }
+
+  document.addEventListener('focusin', look, { once: true })
+  act(() => one.focus())
+
+  return seen
+}
+
 /** What a keyboard that puts a word together writes in a field: the words, and that it is not done. */
 function setValue(field: HTMLElement, value: string, isComposing: boolean): void {
   const own = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
@@ -154,7 +182,9 @@ describe('a table in the editor', () => {
     await user.click(button('Otkaži'))
 
     noSheet()
-    expect(button('Izmeni tabelu')).toHaveFocus()
+    /* The cursor is in the text and on that table, so what is typed next goes after it, whichever way it was opened. */
+    expect(box()).toHaveFocus()
+    expect(within(box()).getByRole('table').closest('.ProseMirror-selectednode')).not.toBeNull()
 
     await user.click(within(box()).getByRole('cell', { name: '10' }))
 
@@ -532,16 +562,6 @@ describe('a table in the editor', () => {
   })
 
   it('that is selected, alone, as a drawing or among words, is met by everything a browser can ask to change, and no word beside it is touched', { timeout: SLOW }, () => {
-    /* Every way of changing a text the specification of these events names (Input Events Level 2), and the three more of
-       Safari's: what is left to the browser would be done by it to the paragraph beside the block. */
-    const names = (stem: string, ends: string) => ends.split(' ').map((end) => `${stem}${end}`)
-    const WRITTEN = names('insert', 'Text ReplacementText FromYank')
-    const DELETED = names('delete', 'WordBackward WordForward SoftLineBackward SoftLineForward EntireSoftLine HardLineBackward HardLineForward ByDrag ByCut Content ContentBackward ContentForward ByComposition CompositionText')
-    const NOTHING = [
-      ...names('insert', 'OrderedList UnorderedList HorizontalRule FromDrop FromPaste FromPasteAsQuotation Transpose Link FromComposition'),
-      ...names('history', 'Undo Redo'),
-      ...names('format', 'Underline StrikeThrough Superscript Subscript JustifyFull JustifyCenter JustifyRight JustifyLeft Indent Outdent Remove SetBlockTextDirection SetInlineTextDirection BackColor FontColor FontName'),
-    ]
     const LIST = '1. jedan\n2. dva'
     const TEXTS = {
       table: `${LIST}\n\n${TABLE}\n\nprvi drugi`,
@@ -601,6 +621,88 @@ describe('a table in the editor', () => {
     expect(asked('drawing', 'insertParagraph').shapes).toEqual(['OL', 'DIV', 'P', 'P'])
     expect(texts('insertLineBreak')).toEqual([TEXTS.table, TEXTS.drawing, ''])
     expect(['insertParagraph', 'insertLineBreak'].map((one) => asked('words', one).breaks)).toEqual([0, 1])
+  })
+
+  it('with nothing on any button of the editor left for a browser to write in, and all of it given back with the cursor', async () => {
+    const user = setupUser()
+    const value = `Pre\n\n${TABLE}\n\nIzmedju\n\n[[gallery]]\n\nPosle`
+    const { container, onChange } = draw({ value, drawing: 'prices' })
+    const selected = () => [...box().querySelectorAll('.ProseMirror-selectednode')].map((one) => one.classList[0])
+    /* All that takes the focus, read off what is drawn, but the text itself and the button after the editor. */
+    const stops = [...container.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href], [tabindex]')].filter((one) => one !== button('Posle'))
+    const clipboardData = { getData: () => 'nalepljeno', setData: () => undefined, clearData: () => undefined, files: [] }
+
+    expect(stops.filter((one) => box().contains(one))).toHaveLength(5)
+    expect(stops).toHaveLength(11)
+
+    for (const [words, block] of [['Pre', 'md-editor__table'], ['Izmedju', 'md-editor__drawing']] as const) {
+      for (const stop of stops) {
+        put(words)
+        fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+        expect(selected()).toEqual([block])
+        expect(document.getSelection()?.rangeCount).toBe(1)
+
+        /* A browser writes where its selection is, wherever the focus is. */
+        expect(selectedOn(stop).ranges, `${stop.title}${stop.textContent}`).toBe(0)
+
+        for (const inputType of [...WRITTEN, ...DELETED, ...NOTHING, 'insertParagraph', 'insertLineBreak', 'formatBold', 'formatItalic']) {
+          fireEvent(stop, new InputEvent('beforeinput', { inputType, data: 'Q', bubbles: true, cancelable: true }))
+        }
+
+        for (const key of ['Q', 'Backspace', 'Delete', 'ArrowDown']) {
+          fireEvent.keyDown(stop, { key, keyCode: { Backspace: 8, Delete: 46, ArrowDown: 40 }[key] ?? 81 })
+          fireEvent.keyPress(stop, { key, charCode: 81 })
+        }
+
+        for (const type of ['compositionstart', 'compositionupdate', 'compositionend']) {
+          fireEvent(stop, new CompositionEvent(type, { bubbles: true, data: 'Q' }))
+        }
+
+        fireEvent.paste(stop, { clipboardData })
+        fireEvent.cut(stop, { clipboardData })
+        fireEvent.drop(stop, { dataTransfer: clipboardData })
+
+        expect(onChange, `${stop.title}${stop.textContent}`).not.toHaveBeenCalled()
+        expect(stop).toHaveFocus()
+        expect(selected()).toEqual([block])
+      }
+    }
+
+    /* Given back with the focus: the next letter goes after the block. */
+    put('Pre')
+    fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+    await user.tab()
+    expect(button('Izmeni tabelu')).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(box()).toHaveFocus()
+    fireEvent.keyPress(box(), { key: 'Q', charCode: 81 })
+    expect(last(onChange)).toBe(value.replace('Izmedju', 'Q\n\nIzmedju'))
+  })
+
+  it('and words that are selected stay in sight as selected on a button of the toolbar, which acts on them', () => {
+    draw({ value: `Pre\n\n${TABLE}` })
+    put('Pre', 'Pre')
+    expect(selectedOn(button('Podebljano'))).toEqual({ ranges: 1, words: 'Pre' })
+  })
+
+  it('selected, takes back what was written before when a browser asks to undo, and brings it again when it asks to redo', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: `Pre\n\n${TABLE}` })
+    const asks = (inputType: string) => fireEvent(box(), new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true }))
+
+    put('Pre')
+    await user.keyboard('!')
+    expect(last(onChange)).toBe(`Pre!\n\n${TABLE}`)
+    fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+    expect(box().querySelector('.ProseMirror-selectednode')).not.toBeNull()
+
+    expect(asks('historyUndo')).toBe(false)
+    expect(last(onChange)).toBe(`Pre\n\n${TABLE}`)
+
+    fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+    expect(box().querySelector('.ProseMirror-selectednode')).not.toBeNull()
+    expect(asks('historyRedo')).toBe(false)
+    expect(last(onChange)).toBe(`Pre!\n\n${TABLE}`)
   })
 
   it('is marked with the words around it when they are selected, and a drawing too, and a line across the page is not', () => {
@@ -1087,6 +1189,31 @@ describe('the place of a drawing in the editor', () => {
     await user.keyboard('{Control>}z{/Control}{Control>}z{/Control}{Control>}z{/Control}')
 
     expect(last(onChange)).toBe(TEXT)
+  })
+
+  it('says it cannot be deleted only where somebody tried to, and not when an empty line beside a table is', () => {
+    const { onChange } = draw({ value: `${TABLE}\n\n${OTHER}\n\n[[gallery]]\n\nKraj`, drawing: 'prices' })
+    const said = () => at(screen.getAllByRole('status'), 0).textContent
+    const [first] = box().querySelectorAll('.md-editor__table')
+    const between = first?.nextElementSibling ?? box()
+
+    expect(between.textContent).toBe('')
+    act(() => {
+      box().focus()
+      document.getSelection()?.collapse(between, 0)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    fireEvent.keyDown(box(), { key: 'Backspace', keyCode: 8 })
+    fireEvent.keyDown(box(), { key: 'Backspace', keyCode: 8 })
+
+    expect(said()).toBe('')
+
+    put('Kraj')
+    fireEvent.keyDown(box(), { key: 'a', keyCode: 65, ctrlKey: true })
+    fireEvent.keyDown(box(), { key: 'Backspace', keyCode: 8 })
+
+    expect(last(onChange)).toBe('[[gallery]]')
+    expect(said()).toBe('Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
   })
 })
 
