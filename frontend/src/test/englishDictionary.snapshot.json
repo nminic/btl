@@ -2539,7 +2539,15 @@
       "balance": "Balance",
       "send": "Send…",
       "sendTip": "Send a letter",
-      "noLetter": "There is no letter to send right now."
+      "noLetter": "There is no letter to send right now.",
+      "due": "due now",
+      "registration": "Registration",
+      "address": {
+        "confirmed": "address confirmed",
+        "unconfirmed": "address not confirmed",
+        "invitation": "invitation without a password",
+        "noAccount": "no account"
+      }
     },
     "whatGoes": "What will be sent",
     "whatGoesOf": {

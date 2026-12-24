@@ -2539,7 +2539,15 @@
       "balance": "Balans",
       "send": "Pošalji…",
       "sendTip": "Pošalji pismo",
-      "noLetter": "Trenutno nema nijednog pisma za slanje."
+      "noLetter": "Trenutno nema nijednog pisma za slanje.",
+      "due": "vreme je za slanje",
+      "registration": "Prijava",
+      "address": {
+        "confirmed": "adresa potvrđena",
+        "unconfirmed": "adresa nije potvrđena",
+        "invitation": "pozivnica bez lozinke",
+        "noAccount": "bez naloga"
+      }
     },
     "whatGoes": "Šta odlazi",
     "whatGoesOf": {
