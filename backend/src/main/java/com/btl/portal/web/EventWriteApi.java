@@ -335,8 +335,7 @@ class EventWriteApi {
 			   (`ResultsByTheLeagueApi.raceHeldAsItIs`): it is waited for here and then seen by the questions below, and
 			   one that comes later reads what this writes. Asked first and held by the update further down, the
 			   questions did not see it, and a run kept its points on an event that had become an unscored race. */
-			db.sql("select id from race where event_id = ? order by id for no key update")
-					.param(id).query(Long.class).list();
+			holdItsRaces(id);
 
 			/* INTO A SCORED OR AN UNSCORED RACE FROM ANY OTHER KIND, ONLY WHILE NO RESULT STANDS (see
 			   {@link #A_KIND_WITH_RESULTS_DOES_NOT_CHANGE} and `WhatAnEventCarries.entersAKindThatHoldsRaces`,
@@ -454,11 +453,30 @@ class EventWriteApi {
 		   alone until the ducats needed this list; the delete and the answer are the ones it had. */
 		List<Long> gone = new ArrayList<>();
 		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
+			/* THE EVENT, THEN ITS RACES, THEN THE MEMBERS, AS A CHANGE OF IT AND EVERY WRITE OF A RESULT TAKE THEM, and
+			   only then the delete, which takes the event and the races {@code for update}. Deleted outright, the event
+			   stood held so while the cascade waited for a race: the writer of a run held that race and waited for his
+			   row, and whoever held his row was rating the event or describing a run onto it and waited for the event
+			   (review of PR 992, S1). {@code for no key update} lets that rating through, and the delete waits for it
+			   to commit. */
+			if (db.sql("select id from btl_event where id = ? for no key update").param(id)
+					.query(Long.class).optional().isEmpty()) {
+				return no(HttpStatus.NOT_FOUND, null);
+			}
+
+			holdItsRaces(id);
+
+			/* AND EVERYBODY WHOSE RATING OF IT HE SENT IN, because an approval of such a rating holds his row and its
+			   card and only then writes onto the event: without his row first, the cascade waited for the card while the
+			   approval waited for the event. */
+			db.sql("select id from competitor where id in (select competitor_id from comment_submission"
+							+ " where event_id = ?) order by id for no key update")
+					.param(id).query(Long.class).list();
+
 			gone.addAll(whoRanAt(id));
+			db.sql("delete from btl_event where id = ?").param(id).update();
 
-			int deleted = db.sql("delete from btl_event where id = ?").param(id).update();
-
-			return deleted == 0 ? no(HttpStatus.NOT_FOUND, null) : ResponseEntity.noContent().build();
+			return ResponseEntity.noContent().build();
 		});
 
 		/* AND THEIR DUCATS AFTER THE COMMIT: the owner, 11.08.2026, „Ne.” to telling anybody of the deletion,
@@ -467,6 +485,12 @@ class EventWriteApi {
 		ducats.follow(gone);
 
 		return answer;
+	}
+
+	/** Every race of this event held until the commit, in the order of their keys. */
+	private void holdItsRaces(long event) {
+		db.sql("select id from race where event_id = ? order by id for no key update")
+				.param(event).query(Long.class).list();
 	}
 
 	/** Whether a race of this event carries a result at all, whoever's and of whatever kind. */

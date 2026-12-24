@@ -383,10 +383,19 @@ class CommentWriteApi {
 	private ResponseEntity<?> write(long me, Rated typed) {
 		/* THE MEMBER'S ROW, FIRST (see the class note): of two ratings of this member at one instant the
 		   second waits here and then reads what the first committed. */
-		db.sql("select id from competitor where id = ? for update")
-				.param(me)
-				.query(Long.class)
-				.single();
+		if (db.sql("select id from competitor where id = ? for update").param(me).query(Long.class).optional()
+				.isEmpty()) {
+			/* DELETED WHILE THIS REQUEST CAME: the answer an account that names no member gets. */
+			throw nothingIsHere();
+		}
+
+		/* AND THE EVENT, HELD AS LIGHTLY AS THE ROW THAT WILL POINT AT IT HOLDS IT, BEFORE HIS OLDER RATING IS TOUCHED:
+		   a deletion of the event that is under way is waited for here, and then this is a rating of an event that is
+		   not known rather than a key the database refuses with a 500. */
+		if (db.sql("select id from btl_event where id = ? for key share").param(typed.eventId()).query(Long.class)
+				.optional().isEmpty()) {
+			return no(HttpStatus.BAD_REQUEST, THE_EVENT_IS_NOT_KNOWN);
+		}
 
 		String body = orEmpty(typed.body());
 

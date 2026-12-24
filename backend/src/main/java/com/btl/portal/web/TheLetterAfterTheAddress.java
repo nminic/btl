@@ -138,13 +138,15 @@ class TheLetterAfterTheAddress {
 	 *                     itself is in neither, so nothing is held while the relay is waited for
 	 */
 	private void sendTo(long account, Why why, TransactionOperations transactions) {
-		Written letter = transactions.execute(writing -> written(account, why));
-
-		if (letter == null) {
-			return;
-		}
-
+		/* WHATEVER STOPS IT, NOT ONLY THE POST: it is sent after what confirmed the address has committed, so a fault
+		   here has nothing to undo and would only answer as failed what was done (review of PR 992, N2). */
 		try {
+			Written letter = transactions.execute(writing -> written(account, why));
+
+			if (letter == null) {
+				return;
+			}
+
 			if (letter.slip() == null) {
 				postman.send(letter.said(), letter.to());
 			} else {
@@ -161,9 +163,9 @@ class TheLetterAfterTheAddress {
 			if (letter.asksForMoney()) {
 				transactions.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
 			}
-		} catch (MailException theRelayDidNotTakeIt) {
+		} catch (RuntimeException theLetterFailed) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
-					+ " same facts stand on his membership page", account, theRelayDidNotTakeIt);
+					+ " same facts stand on his membership page", account, theLetterFailed);
 		}
 	}
 
