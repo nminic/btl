@@ -743,6 +743,23 @@ describe('the kinds of race and the shapes of a result', () => {
     server.stop()
   }, SLOW)
 
+  it('offers a result by the day of the RACE, not of its event, where the two differ (PDL P9)', async () => {
+    const answers = OWN_ANSWERS['/api/races'] as { id: number }[]
+    const server = serving((path, init) =>
+      (init?.method ?? 'GET') === 'GET' && path === '/api/races'
+        ? json(answers.map((one) => (one.id === OWN.length ? { ...one, date: '2026-07-12' } : one)))
+        : path in OWN_ANSWERS
+          ? json(OWN_ANSWERS[path])
+          : null,
+    )
+
+    await ownOpened()
+
+    expect(screen.getByRole('button', { name: '+ Rezultat: Palić 24h' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Rezultat: Palić 10K' })).toBeNull()
+    server.stop()
+  }, SLOW)
+
   it('asks for a member when Enter is pressed in an empty box', async () => {
     const server = ownWorld()
     const user = await ownOpened()

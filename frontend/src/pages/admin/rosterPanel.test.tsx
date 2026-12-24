@@ -167,6 +167,24 @@ describe('the panel „Filteri”', () => {
     server.stop()
   }, SLOW)
 
+  it('keeps the focus where the chip of the order stood, after the filters before it (review of PR 988, N6)', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.click(within(filterBox('Država')).getByRole('checkbox', { name: 'Hrvatska' }))
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Lokacija: država')
+    await user.keyboard('{Escape}')
+
+    /* The chip of the order stands after the one filter: what takes its place is „Poništi filtere”, and not the ✕ of
+       the first chip. */
+    await user.click(within(choice()).getByRole('button', { name: 'Vrati podrazumevani redosled' }))
+    expect(within(choice()).getByRole('button', { name: 'Poništi filtere' })).toHaveFocus()
+    server.stop()
+  }, SLOW)
+
   it('shuts on a press outside it, and says why the list is empty with a way out', async () => {
     const server = serving(sample())
     const user = setupUser()
