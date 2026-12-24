@@ -202,9 +202,16 @@ class ManyDraftsAtOnceTest {
 			}));
 			assertThat(begun.await(10, TimeUnit.SECONDS)).as("the turn is free when the case begins").isTrue();
 			List<Future<MockHttpServletResponse>> waiting = new ArrayList<>();
+			ObjectNode late = mapper.createObjectNode().put("revision", 0).put("section", "t0");
 
 			for (int at = 0; at < OneDraftAtATime.WAITING_AT_MOST; at++) {
-				waiting.add(threads.submit(() -> send(HttpMethod.GET, "pages/" + PAGE + "/draft", "")));
+				int one = at % 4;
+				waiting.add(threads.submit(() -> switch (one) {
+					case 0 -> send(HttpMethod.GET, "pages/" + PAGE + "/draft", "");
+					case 1 -> send(HttpMethod.PUT, "pages/" + PAGE + "/draft", largest(0, "b", "d"));
+					case 2 -> send(HttpMethod.POST, "pages/" + PAGE + "/draft/translated", late);
+					default -> send(HttpMethod.POST, "pages/" + PAGE + "/versions", late);
+				}));
 			}
 
 			until(() -> drafting.waiting() == OneDraftAtATime.WAITING_AT_MOST);
@@ -226,8 +233,9 @@ class ManyDraftsAtOnceTest {
 			over.countDown();
 			assertThat(turn.get()).isTrue();
 
-			for (Future<MockHttpServletResponse> one : waiting) {
-				assertThat(one.get().getStatus()).as("who waited has his turn").isEqualTo(200);
+			for (int at = 0; at < waiting.size(); at++) {
+				assertThat(waiting.get(at).get().getStatus()).as("who waited has his turn, and three of four come from an older draft")
+						.isEqualTo(at % 4 == 0 ? 200 : 409);
 			}
 
 			assertThat(send(HttpMethod.GET, "pages/standing", "").getStatus()).isEqualTo(200);

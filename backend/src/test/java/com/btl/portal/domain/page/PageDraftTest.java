@@ -510,7 +510,7 @@ class PageDraftTest {
 	@ParameterizedTest
 	@CsvSource({"500,true", "501,false"})
 	void aSectionOfMoreLinesThanAnyPageHasIsNotLaidBeside(int lines, boolean laid) {
-		String many = IntStream.range(0, lines).mapToObj(at -> "l" + at).collect(Collectors.joining("\n"));
+		String many = IntStream.range(0, lines).mapToObj(at -> "l" + at).collect(Collectors.joining("\n\n"));
 		PageText version = longPage(1, "x", "y");
 		PageDraft draft = PageDraft.begun(version).saved(new PageDraft.Sent(longPage(1, many, many), Set.of()), version);
 
