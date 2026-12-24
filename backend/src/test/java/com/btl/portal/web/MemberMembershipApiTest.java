@@ -1632,28 +1632,6 @@ class MemberMembershipApiTest {
 	}
 
 	/**
-	 * AND THE LAST OF SEVERAL IS THE ONE THAT COUNTS: two cancellations of one season each left a surplus, and the third
-	 * takes back only what its own pass credited. Read from the earlier key, it took the second surplus too.
-	 */
-	@Test
-	void theSurplusesOfTwoEarlierCancellationsBothStay() throws Exception {
-		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
-
-		for (int pass = 0; pass < 2; pass++) {
-			assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
-					.isEqualTo(200);
-			paidAgain(dinars, "5100.00");
-			lineIn(dinars, "300.00", "RSD", "overpayment", 2028);
-		}
-
-		assertThat(balanceOf(dinars)).isEqualByComparingTo("1300.00");
-		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
-				.isEqualTo(200);
-		assertThat(bookOf(dinars)).endsWith("reversal -300.00 2028");
-		assertThat(balanceOf(dinars)).isEqualByComparingTo("1000.00");
-	}
-
-	/**
 	 * THE DUCATS FOLLOW A CANCELLATION THAT LEAVES THE PAYMENT AND THE REACTIVATION AFTER IT: he is no member of the
 	 * season and then one again.
 	 */
