@@ -57,6 +57,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -2026,6 +2027,265 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 	}
 
+	private long eventOf(long race) {
+		return db.sql("select event_id from race where id = ?").param(race).query(Long.class).single();
+	}
+
+	/** A second race of the event of this one, on the same day. */
+	private long anotherRaceOfItsEvent(long race) {
+		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+						+ " descent_m) select event_id, 'Druga trka', true, date, kind, limit_seconds, distance_km,"
+						+ " ascent_m, descent_m from race where id = ? returning id")
+				.param(race).query(Long.class).single();
+	}
+
+	private String rates(long event, String session) {
+		return sent(post("/api/comments").with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"eventId\": " + event
+						+ ", \"organisation\": 4, \"value\": 4, \"ambience\": 4, \"body\": \"Lepo\"}"));
+	}
+
+	private String describes(long event, String session) {
+		return sent(post("/api/results").with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"eventId\": " + event
+						+ ", \"raceName\": \"Opisana\", \"day\": \"2027-05-01\", \"raceKind\": \"length\","
+						+ " \"distanceKm\": 10.00, \"ascentM\": 50, \"descentM\": 50, \"seconds\": 3500,"
+						+ " \"link\": \"https://primer.rs/opisana\", \"comment\": \"\"}"));
+	}
+
+	private String theEventIsDeleted(long event) {
+		return sent(delete("/api/events/" + event).with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie)));
+	}
+
+	/** What writes about him onto an event, and what holds a race of it and waits for him (review of PR 992, S1). */
+	enum AboutTheEvent { A_RATING, A_DESCRIBED_RUN }
+
+	enum AtTheRace { A_CORRECTION, AN_APPROVAL, THE_SAVE }
+
+	/**
+	 * THE EVENT DELETED WHILE TWO REQUESTS ABOUT ONE MEMBER ARE UNDER WAY: one about to write onto the event with his
+	 * row, one holding a race of it and waiting for his row. All three go through, in whatever order.
+	 */
+	@ParameterizedTest
+	@CsvSource({"A_RATING,A_CORRECTION", "A_RATING,AN_APPROVAL", "A_RATING,THE_SAVE",
+			"A_DESCRIBED_RUN,A_CORRECTION", "A_DESCRIBED_RUN,AN_APPROVAL", "A_DESCRIBED_RUN,THE_SAVE"})
+	void theEventIsDeletedWhileOneWritesOntoItAndAnotherHoldsItsRace(AboutTheEvent first, AtTheRace second)
+			throws Exception {
+		long he = member("Dva", "Zahteva", "M", true);
+		holds2027(he);
+		account("dva-zahteva@primer.rs", he, "competitor", NOW);
+		String session = sessionOf("dva-zahteva@primer.rs");
+		long race = aRaceOf2027("red-kljuceva-brisanje-dogadjaja");
+		long event = eventOf(race);
+		long result = aResult(race, he, 3600, 6.01);
+		long other = second == AtTheRace.THE_SAVE ? anotherRaceOfItsEvent(race) : race;
+		long card = second == AtTheRace.AN_APPROVAL ? aRunFromTheCalendarWaits(race, he, 3400, result) : 0;
+		ExecutorService three = Executors.newFixedThreadPool(3);
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(holding.db());
+			Future<String> one = three.submit(() -> first == AboutTheEvent.A_RATING ? rates(event, session)
+					: describes(event, session));
+			holding.untilBehind(1, List.of(one));
+			Future<String> two = three.submit(() -> switch (second) {
+				case A_CORRECTION -> sent(aCorrectionOfHis(result, session, 3300));
+				case AN_APPROVAL -> approved(card);
+				case THE_SAVE -> saved(other, he, 3300);
+			});
+			holding.untilBehind(2, List.of(one, two));
+			Future<String> gone = three.submit(() -> theEventIsDeleted(event));
+			holding.untilBehind(3, List.of(one, two, gone));
+			holding.commit();
+
+			String all = one.get(60, TimeUnit.SECONDS) + " | " + two.get(60, TimeUnit.SECONDS) + " | "
+					+ gone.get(60, TimeUnit.SECONDS);
+
+			assertThat(all).doesNotContain("deadlock").doesNotContain("THROWN").doesNotContain("HTTP 500")
+					.endsWith("HTTP 204");
+			assertThat(one.get()).isEqualTo("HTTP 201");
+		} finally {
+			three.shutdownNow();
+		}
+	}
+
+	/**
+	 * AN APPROVAL OF A RATING IN THE MIDDLE OF ITS WORK HOLDS HIS ROW AND THE CARD AND HAS YET TO WRITE ONTO THE EVENT:
+	 * the deletion of the event waits for him at his row, and not at the card with the event already held against that
+	 * write.
+	 */
+	@Test
+	void theDeletionOfAnEventWaitsForAMemberWhoseRatingIsBeingApprovedBeforeItTakesTheEvent() throws Exception {
+		long he = member("Ocena", "Odobrava", "M", true);
+		long race = aRaceOf2027("red-kljuceva-ocena-se-odobrava");
+		long event = eventOf(race);
+		long card = waits(Card.A_RATING, he, race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction approval = new AHeldTransaction(pool)) {
+			approval.db().sql("select id from competitor where id = ? for no key update").param(he)
+					.query(Long.class).single();
+			approval.db().sql("select id from verification where id = ? for update").param(card)
+					.query(Long.class).single();
+			Future<String> gone = one.submit(() -> theEventIsDeleted(event));
+			approval.untilBehind(1, List.of(gone));
+
+			assertThatCode(() -> {
+				approval.db().sql("insert into event_comment (event_id, competitor_id, who, published_at,"
+								+ " rating_organisation, rating_value, rating_ambience, body) values (?, ?, 'On',"
+								+ " now(), 1, 1, 1, 'Novi opis')")
+						.params(event, he).update();
+				approval.commit();
+			}).doesNotThrowAnyException();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/**
+	 * A WRITE OF ONE OF ITS RACES HOLDS THE EVENT AND THEN THE RACE: the deletion of the event waits for it at the
+	 * event, and not with a race already held against it.
+	 */
+	@Test
+	void theDeletionOfAnEventTakesTheEventBeforeItsRaces() throws Exception {
+		long race = aRaceOf2027("red-kljuceva-dogadjaj-pre-trke");
+		long event = eventOf(race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction edit = new AHeldTransaction(pool)) {
+			edit.db().sql("select id from btl_event where id = ? for no key update").param(event)
+					.query(Long.class).single();
+			Future<String> gone = one.submit(() -> theEventIsDeleted(event));
+			edit.untilBehind(1, List.of(gone));
+
+			assertThatCode(() -> {
+				edit.db().sql("select id from race where id = ? for no key update").param(race)
+						.query(Long.class).single();
+				edit.commit();
+			}).doesNotThrowAnyException();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/**
+	 * THE RACES BEFORE THE MEMBERS AT THE DELETION OF AN EVENT: stopped at the row of a member whose rating of it
+	 * waits, it holds its races already (review of PR 996, N4).
+	 */
+	@Test
+	void theDeletionOfAnEventTakesItsRacesBeforeTheMembersWhoRatedIt() throws Exception {
+		long he = member("Ocena", "Posle", "M", true);
+		long race = aRaceOf2027("red-kljuceva-trke-pre-ocenjivaca");
+		long event = eventOf(race);
+		waits(Card.A_RATING, he, race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> gone = one.submit(() -> theEventIsDeleted(event));
+			him.untilBehind(1, List.of(gone));
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatThrownBy(() -> probe.db().sql("select id from race where id = ? for no key update nowait")
+						.param(race).query(Long.class).single()).hasStackTraceContaining("could not obtain lock");
+			}
+
+			him.commit();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/**
+	 * THE EVENT BEFORE THE MEMBER AT THE APPROVAL OF A DESCRIBED RUN: stopped at his row, it holds the event already
+	 * (review of PR 992, N4).
+	 */
+	@Test
+	void theApprovalOfADescribedRunHoldsTheEventBeforeTheMember() throws Exception {
+		long he = member("Opisana", "Trka", "M", true);
+		long event = eventOf(aRaceOf2027("red-kljuceva-opisana-drzi-dogadjaj"));
+		long card = waits(Card.A_RUN, he, 0);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> approval = one.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"approved\": true, \"newRace\": {\"eventId\": " + event + "}}")));
+			him.untilBehind(1, List.of(approval));
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatThrownBy(() -> probe.db().sql("select id from btl_event where id = ? for no key update nowait")
+						.param(event).query(Long.class).single()).hasStackTraceContaining("could not obtain lock");
+			}
+
+			him.commit();
+			approval.get(60, TimeUnit.SECONDS);
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/** What he sends about himself or about an event, each gone while it waits for his row (review of PR 992, N1). */
+	@ParameterizedTest
+	@CsvSource({"A_RATING,true", "A_DESCRIBED_RUN,true", "A_RATING,false", "A_DESCRIBED_RUN,false"})
+	void whatHeSendsMeetsWhatWasDeletedMeanwhileAndSaysSo(AboutTheEvent what, boolean theEvent) throws Exception {
+		long he = member("Zakasneli", "Zapis", "M", true);
+		holds2027(he);
+		account("zakasneli-zapis@primer.rs", he, "competitor", NOW);
+		String session = sessionOf("zakasneli-zapis@primer.rs");
+		long race = aRaceOf2027("red-kljuceva-zakasneli-zapis");
+		long event = eventOf(race);
+		aResult(race, he, 3600, 6.01);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction deletion = new AHeldTransaction(pool)) {
+			if (theEvent) {
+				/* His row is left free: a request that did not take the event would read it as still there. */
+				deletion.db().sql("delete from btl_event where id = ?").param(event).update();
+			} else {
+				deletion.db().sql("delete from result where competitor_id = ?").param(he).update();
+				deletion.db().sql("delete from account_session where account_id in (select id from account where"
+						+ " competitor_id = ?)").param(he).update();
+				deletion.db().sql("delete from account where competitor_id = ?").param(he).update();
+				deletion.db().sql("delete from membership where competitor_id = ?").param(he).update();
+				deletion.db().sql("delete from competitor where id = ?").param(he).update();
+			}
+
+			Future<String> sent = one.submit(() -> answered(what, event, session));
+			deletion.untilBehind(1, List.of(sent));
+			deletion.commit();
+
+			assertThat(sent.get(60, TimeUnit.SECONDS)).isEqualTo(!theEvent ? "404"
+					: "400 " + (what == AboutTheEvent.A_RATING ? "theEventIsNotKnown" : "theRaceIsNotKnown"));
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/** The status of it, and the reason where it carries one. */
+	private String answered(AboutTheEvent what, long event, String session) {
+		String content = what == AboutTheEvent.A_RATING
+				? "{\"eventId\": " + event + ", \"organisation\": 4, \"value\": 4, \"ambience\": 4, \"body\": \"Lepo\"}"
+				: "{\"eventId\": " + event + ", \"raceName\": \"Opisana\", \"day\": \"2027-05-01\", \"raceKind\":"
+						+ " \"length\", \"distanceKm\": 10.00, \"ascentM\": 50, \"descentM\": 50, \"seconds\": 3500,"
+						+ " \"link\": \"https://primer.rs/opisana\", \"comment\": \"\"}";
+
+		try {
+			MockHttpServletResponse answer = http.perform(post(what == AboutTheEvent.A_RATING ? "/api/comments"
+					: "/api/results").with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))
+					.contentType(MediaType.APPLICATION_JSON).content(content)).andReturn().getResponse();
+			String body = answer.getContentAsString();
+
+			return (answer.getStatus() + " " + (body.isBlank() ? ""
+					: mapper.readTree(body).path("reason").asString(""))).strip();
+		} catch (Exception thrown) {
+			return named(thrown);
+		}
+	}
+
 	private long aRaceOf2027(String slug) {
 		return aRace(slug, LocalDate.of(2027, 5, 1));
 	}
@@ -2293,6 +2553,14 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		account("dve-slike@primer.rs", he, "competitor", NOW);
 		long race = aRaceOf2027("red-kljuceva-dve-slike");
 		long result = aResult(race, he, 3600, 6.01);
+
+		/* The turn is keyed by the member; a result whose key happened to be his would hide a turn keyed by it. */
+		if (result == he) {
+			db.sql("delete from result where id = ?").param(result).update();
+			result = aResult(race, he, 3600, 6.01);
+		}
+
+		long hisResult = result;
 		long another = aRaceOf2027("red-kljuceva-dve-slike-druga");
 		String session = sessionOf("dve-slike@primer.rs");
 		byte[] picture = aPicture();
@@ -2305,7 +2573,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 								.getBytes(StandardCharsets.UTF_8)))
 						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, session))),
-				() -> sent(multipart(HttpMethod.PUT, "/api/results/" + result)
+				() -> sent(multipart(HttpMethod.PUT, "/api/results/" + hisResult)
 						.part(new MockPart("run", "{\"seconds\": 3300, \"link\": \"\", \"comment\": \"Sat\"}".getBytes(StandardCharsets.UTF_8)))
 						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, session))));

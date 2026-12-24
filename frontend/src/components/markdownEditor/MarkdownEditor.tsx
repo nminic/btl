@@ -27,6 +27,7 @@ import {
   sizeOf,
   stateFor,
   wordsAt,
+  wordsHeld,
 } from './commands'
 import { hrefOf, schema, sourceOf } from './schema'
 import { DRAWING_STAYED, guarded, writtenOf } from './keep'
@@ -123,8 +124,8 @@ const DRAWN = { prices: 'editor.pricesHere', ducats: 'editor.ducatsHere' } as co
  *  its lines, and the cell that was pressed. */
 type Writing = { at: number | null; source: string; cell: CellAt | null }
 
-/** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
-type Linking = { words: string; address: string; existing: Mark | undefined }
+/** What the box for a link is opened with: its two fields, whether the first is held, and the link the cursor stood in. */
+type Linking = { words: string; held: boolean; address: string; existing: Mark | undefined }
 
 /**
  * While a button of a block has the focus, or one of the toolbar with a block selected, the page has nothing selected.
@@ -139,6 +140,17 @@ function nothingSelected(): false {
   document.getSelection()?.removeAllRanges()
 
   return false
+}
+
+/**
+ * The editor told to read what the page has selected, before a button of the row acts on it.
+ *
+ * A browser says that the selection changed after the event that changed it, and a press right behind a key comes in between:
+ * measured in Chrome, nine letters selected by the keys and „Veza" at once, and the box was empty (review of PR 993, one
+ * case in 973). The editor reads the selection where it hears the word the browser is late with, so it is said here.
+ */
+function selectionRead(): void {
+  document.dispatchEvent(new Event('selectionchange'))
 }
 
 /** The toolbar and the box for a link, over a drawn editor. */
@@ -161,9 +173,8 @@ function Controls({
   /* A button that cannot act stays where it is and says so (`aria-disabled`), rather than leaving the
      order of focus: held, not switched off, which is how every control of a form on the portal is
      held (`forms/FormRenderer.tsx`). So the press is refused here. */
-  const run = (command: Command, refused: boolean) => {
-    if (!refused) {
-      command(view.state, view.dispatch)
+  const run = (command: Command) => {
+    if (!locked && command(view.state, view.dispatch)) {
       view.focus()
     }
   }
@@ -191,6 +202,7 @@ function Controls({
         className="md-editor__tools"
         role="group"
         aria-label={t('editor.tools')}
+        onClickCapture={selectionRead}
         onFocus={() => state.selection instanceof NodeSelection && nothingSelected()}
       >
         {TOOLS.map((tool) => {
@@ -211,7 +223,7 @@ function Controls({
               /* The press must not take the cursor out of the text first: what is selected is what
                  the button acts on. */
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => run(tool.command, refused)}
+              onClick={() => run(tool.command)}
             >
               {tool.symbol}
             </button>
@@ -227,14 +239,18 @@ function Controls({
           aria-disabled={linkRefused ? true : undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            if (linkRefused) {
+            /* What is selected now, and not when this row was last drawn (`selectionRead`). */
+            const now = view.state
+
+            if (locked || !linkable(now)) {
               return
             }
 
-            const existing = linkIn(state)
+            const existing = linkIn(now)
 
             setLinking({
-              words: wordsAt(state),
+              words: wordsAt(now),
+              held: wordsHeld(now),
               address: existing === undefined ? '' : hrefOf(existing),
               existing,
             })
@@ -267,6 +283,7 @@ function Controls({
         <LinkDialog
           id={id}
           words={linking.words}
+          held={linking.held}
           address={linking.address}
           onKeep={(words, href) => {
             view.dispatch(putLink(view.state, words, href))
