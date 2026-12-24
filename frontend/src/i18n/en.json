@@ -3263,6 +3263,11 @@
     "movedReading": "Reading the saved draft. If you keep typing or press another button, your text stays."
   },
   "pageReview": {
+    "calm": "Unchanged paragraphs: {count}",
+    "whole": "Show the whole section",
+    "wholeNamed": "Show the whole section: {section}",
+    "onlyChanged": "Show only the changes",
+    "onlyChangedNamed": "Show only the changes: {section}",
     "title": "Preview and differences: {page}",
     "view": "View",
     "look": "How it will look",

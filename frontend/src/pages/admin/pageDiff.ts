@@ -126,9 +126,14 @@ export type Line = {
   heading: boolean
   /** The mark, where the line became a heading, stopped being one or changed its rank; its words may be the same. */
   marks: { what: Piece['what']; level: number }[]
+  /** What stands before an item of a list as it is read, or nothing. One whose own mark changed keeps it among its words. */
+  item: string
+  /** Whether anything in it is another than it was, a blank too. */
+  changed: boolean
 }
 
 const MARK = /^(#{1,6})(?:\s+|$)/
+const ITEM = /^(?:[-*]|(\d{1,9}\.))[^\S\n]+(?=\S|$)/
 
 /** Takes the marks of a heading off the front of a line: off what it began with, off what it begins with, or off both. */
 function withoutMarks(line: Piece[]): Line {
@@ -142,11 +147,16 @@ function withoutMarks(line: Piece[]): Line {
   /* A line that is new or gone as a whole says so by its words, and its mark went with them. */
   const whole = line.every((one) => one.what === line[0]?.what)
   const kept = marked.length === 2 && levels[0] === levels[1]
+  const pieces = joined([...begins, ...line.slice(heads.length)].filter((one) => one.words !== ''))
+  const [first, ...rest] = pieces
+  const item = first !== undefined && (whole || first.what === 'same') ? ITEM.exec(first.words) : null
 
   return {
-    pieces: joined([...begins, ...line.slice(heads.length)].filter((one) => one.words !== '')),
+    pieces: first === undefined || item === null ? pieces : [{ ...first, words: first.words.slice(item[0].length) }, ...rest].filter((one) => one.words !== ''),
     heading: marked.some((one) => whole || one.what !== 'removed'),
     marks: whole || kept ? [] : marked.filter((one) => one.what !== 'same'),
+    item: item === null ? '' : `${item[1] ?? '•'} `,
+    changed: line.some((one) => one.what !== 'same'),
   }
 }
 
@@ -165,6 +175,45 @@ export function linesOfPieces(pieces: readonly Piece[]): Line[] {
   }
 
   return lines.filter((one) => one.length > 0).map(withoutMarks)
+}
+
+/** Lines that stand together: read, or folded because nothing in them changed. */
+export type Stretch = { folded: boolean; lines: Line[] }
+
+/** So many paragraphs without a change, one after another, are folded. */
+const LONG = 2
+
+const isBlank = (line: Line): boolean => line.pieces.every((one) => one.words.trim() === '')
+export const paragraphsIn = (lines: readonly Line[]): number => lines.filter((one) => !isBlank(one)).length
+
+/**
+ * WHERE THE CHANGES OF A TEXT BEGIN AND END: a section of the rulebook is five articles long, and the two paragraphs that
+ * changed stood at the bottom of all of it (the review of PR 985, N2). What did not change is folded where it is long, but
+ * for the heading a change stands under. A line with a change in it is never folded.
+ */
+export function stretchesOf(lines: readonly Line[]): Stretch[] {
+  const calm = (some: readonly Line[]): Stretch[] => (some.length === 0 ? [] : [{ folded: paragraphsIn(some) >= LONG, lines: [...some] }])
+  const out: Stretch[] = []
+  let from = 0
+
+  const settle = (to: number, change: boolean) => {
+    const run = lines.slice(from, to)
+    const heading = change ? run.findLastIndex((one) => one.heading) : -1
+
+    out.push(...(heading < 0 ? calm(run) : [...calm(run.slice(0, heading)), { folded: false, lines: run.slice(heading, heading + 1) }, ...calm(run.slice(heading + 1))]))
+    from = to
+  }
+
+  lines.forEach((line, at) => {
+    if (line.changed) {
+      settle(at, true)
+      out.push({ folded: false, lines: [line] })
+      from = at + 1
+    }
+  })
+  settle(lines.length, false)
+
+  return out
 }
 
 const same = (one: Section['sr'], other: Section['sr']): boolean =>

@@ -1,5 +1,6 @@
 import { aSection } from '../../test/pagesOnTheServer'
-import { changesBetween, differences, linesOfPieces, type Piece } from './pageDiff'
+import { at } from '../../test/at'
+import { changesBetween, differences, linesOfPieces, paragraphsIn, stretchesOf, type Piece } from './pageDiff'
 
 const said = (pieces: Piece[]) => pieces.map(({ what, words }) => `${{ same: '', added: '+', removed: '-' }[what]}${words}`)
 const before = (pieces: Piece[]) => pieces.filter((one) => one.what !== 'added').map((one) => one.words).join('')
@@ -86,6 +87,59 @@ describe('the lines of a compared text', () => {
   it('leave alone what only looks like a mark', () => {
     expect(lines('#oznaka i # znak', '#oznaka i # znak')).toEqual([{ says: ['#oznaka i # znak'], heading: false, marks: [] }])
     expect(lines('##', '##')).toEqual([{ says: [], heading: true, marks: [] }])
+  })
+})
+
+describe('what is folded of a compared text', () => {
+  const shown = (was: string, now: string) =>
+    stretchesOf(linesOfPieces(differences(was, now))).map((one) => (one.folded ? paragraphsIn(one.lines) : said(one.lines.flatMap((line) => line.pieces)).join('').trim()))
+
+  it('is what did not change where it is long, but for the heading the change stands under', () => {
+    expect(shown('### A\n\nPrvi.\n\nDrugi.\n\n### B\n\nTreći.\n\nStaro.\n\nPeti.\n\nŠesti.', '### A\n\nPrvi.\n\nDrugi.\n\n### B\n\nTreći.\n\nNovo.\n\nPeti.\n\nŠesti.')).toEqual([3, 'B', 'Treći.', '-Staro.+Novo.', 2])
+  })
+
+  it('is nothing of a short one, and the whole of one where nothing changed', () => {
+    expect(shown('Prvi.\nStaro.\nTreći.', 'Prvi.\nNovo.\nTreći.')).toEqual(['Prvi.', '-Staro.+Novo.', 'Treći.'])
+    expect(shown('Prvi.\nDrugi.', 'Prvi.\nDrugi.')).toEqual([2])
+  })
+
+  it('is never anything that changed, a mark and a blank line too, and every line is there once and in its place', () => {
+    const LINES = ['### Glava', '## Glava', 'Glava', 'Prvi pasus.', 'Drugi pasus.', '- stavka', '* stavka', '1. stavka', '2. stavka', '', ' ', '| a | b |']
+    let seed = 7
+    const next = (under: number) => (seed = (seed * 48271) % 2147483647) % under
+    const some = () => Array.from({ length: next(14) }, () => at(LINES, next(LINES.length)))
+    let folded = 0
+
+    for (let time = 0; time < 3000; time += 1) {
+      const was = some()
+      const now = next(4) === 0 ? some() : was.flatMap((one) => (next(5) > 0 ? [one] : next(2) > 0 ? [] : [at(LINES, next(LINES.length)), one]))
+      const pieces = differences(was.join('\n'), now.join('\n'))
+      const lines = linesOfPieces(pieces)
+      const stretches = stretchesOf(lines)
+      const hidden = stretches.filter((one) => one.folded).flatMap((one) => one.lines)
+
+      expect(stretches.flatMap((one) => one.lines)).toEqual(lines)
+      expect(hidden.filter((one) => one.changed || one.marks.length > 0 || one.pieces.some((piece) => piece.what !== 'same'))).toEqual([])
+      expect(lines.filter((one) => one.changed).length > 0).toBe(pieces.some((one) => one.what !== 'same'))
+      folded += hidden.length
+    }
+
+    expect(folded).toBeGreaterThan(1000)
+  })
+})
+
+describe('an item of a list in a compared text', () => {
+  const items = (was: string, now: string) => linesOfPieces(differences(was, now)).map(({ item, pieces }) => [item, ...said(pieces)])
+
+  it('is read with a point or its number and not with the mark it is written by', () => {
+    expect(items('- Staro ime\n* Drugo\n3. Treće', '- Novo ime\n* Drugo\n3. Treće')).toEqual([['• ', '-Staro', '+Novo', ' ime\n'], ['• ', 'Drugo\n'], ['3. ', 'Treće']])
+    expect(items('A', 'A\n- Dodata')).toEqual([['', 'A', '+\n'], ['• ', '+Dodata']])
+  })
+
+  it('keeps the mark among its words where the mark is what changed, and is none where it only looks like one', () => {
+    expect(items('1. Stavka', '2. Stavka')).toEqual([['', '-1.', '+2.', ' Stavka']])
+    expect(items('-5 stepeni', '-5 stepeni')).toEqual([['', '-5 stepeni']])
+    expect(items('2027. godina\n**Važno**', '2027. godina\n**Važno**')).toEqual([['2027. ', 'godina\n'], ['', '**Važno**']])
   })
 })
 

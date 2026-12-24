@@ -121,6 +121,27 @@ describe('the look at a draft', () => {
     expect(within(row).getByText('Reči su izmenjene samo na drugom jeziku.')).toBeVisible()
   })
 
+  it('begins with what changed, says how much did not, and shows the whole section where that is asked for', async () => {
+    const saying = (one: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.` } })
+    const { user, window } = await look(
+      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }] }),
+      { texts: { 2: withOne('nagrade', saying('Stara')) } },
+    )
+    const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
+    const words = () => must(row.querySelector('.page-diff__words'), 'the words')
+
+    await waitFor(() => expect(row.querySelector('ins')).not.toBeNull())
+    expect(words()).toHaveTextContent(/^4\. Nagrade ?Pasusa bez izmene: 3 ?Drugi član • obrisano: Staradodato: Nova stavka Miran tri\. ?Prikaži celu sekciju$/)
+
+    await user.click(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' }))
+    expect(words()).toHaveTextContent(/^4\. Nagrade ?Prvi član Miran jedan\. Miran dva\. Drugi član • obrisano: Staradodato: Nova stavka Miran tri\. ?Prikaži samo izmene$/)
+    const back = within(row).getByRole('button', { name: 'Prikaži samo izmene: 4. Nagrade' })
+
+    expect(back).toHaveFocus()
+    await user.click(back)
+    expect(words()).not.toHaveTextContent('Miran jedan')
+  })
+
   it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
     const saying = (body: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body } })
     const { window } = await look(
