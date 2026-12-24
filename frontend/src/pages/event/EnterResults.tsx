@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useFilterParams } from '../../app/useFilterParams'
 import { useToday } from '../../clock/useClock'
@@ -177,7 +177,6 @@ function TheRows() {
  * THE ROWS OF MEMBERS AND THEIR FIGURES, AND THE ONE PRESS THAT SAVES THEM, which the event page's
  * entry and the moderator's own screen share („Jedan ekran za sve”, PDL P9, 19.10.2026): the caller
  * names the heading, the kind the rows are asked under, what the press sends and where it goes after.
- * What stands `above` the rows is the caller's too, and the press asks it first (`blockIsWrong`).
  */
 function Rows({
   heading,
@@ -187,8 +186,6 @@ function Rows({
   editing,
   save,
   after,
-  above,
-  blockIsWrong,
 }: {
   heading: string
   /** Read through the one function that knows the three words (`data/raceKind.ts`) by the caller. */
@@ -201,9 +198,6 @@ function Rows({
   save: (rows: LeagueRow[], kind: RaceKind) => Promise<Answer>
   /** Where the screen goes once the save is written. */
   after: (answer: Answer) => string
-  above?: ReactNode
-  /** Asked before the rows on every press, and the save waits while it says something is wrong. */
-  blockIsWrong?: () => boolean
 }) {
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -226,8 +220,7 @@ function Rows({
   const offered = runnersToOffer(runners)
   /** The form itself, so the cursor can be put on a control inside it without asking the whole
    *  document for an address (`forms/FormRenderer.tsx` keeps the same ref), and the call that owes the
-   *  cursor to what is wrong after a press this screen refused itself (`forms/cursorOnTheFault.ts`).
-   *  The block above the rows stands first in the document, so it is the first thing that is wrong. */
+   *  cursor to what is wrong after a press this screen refused itself (`forms/cursorOnTheFault.ts`). */
   const [sheet, oweTheCursor] = useCursorOnTheFault<HTMLFormElement>()
   /** How many rows there are once the row of a press of „+ Dodaj člana" is drawn, while the cursor is still owed
    *  to the box of its member. Set by the press, by a mouse or by Enter alike, and spent by the effect below. */
@@ -282,19 +275,16 @@ function Rows({
 
   async function send() {
     const wrong = rows.map((one) => faultOf(one, kind, scored))
-    /* Both asked on every press, so the block and the rows say what is wrong with them together. */
-    const blockWrong = blockIsWrong?.() === true
-
     setChecked(wrong)
     setRefusal(null)
 
-    const refused = blockWrong || wrong.some((one) => one !== undefined)
+    const refused = wrong.some((one) => one !== undefined)
 
     if (refused) {
       const at = wrong.findIndex((one) => one !== undefined)
       const missing = wrong[at]?.missing
 
-      oweTheCursor(blockWrong || missing === undefined ? undefined : `#league-row-${String(at + 1)}-${missing}`)
+      oweTheCursor(missing === undefined ? undefined : `#league-row-${String(at + 1)}-${missing}`)
 
       return
     }
@@ -330,7 +320,6 @@ function Rows({
     <>
       <h1>{heading}</h1>
       <form noValidate onSubmit={onSubmit} ref={sheet} className="league-entry">
-        {above}
         {/* THE MEMBERS AS THE ROWS OF A TABLE (owner, 28.11.2026: „Odobravam ekrane", the approved draft
             `08-unos-rezultata`; 04.12.2026, PDL „Ekran „Unos rezultata za događaj” po nacrtu 08”, (2): „tabela
             članova važi i za unos sa strane događaja u Kalendaru, a olovka postaje tabela od jednog reda sa

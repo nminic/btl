@@ -93,6 +93,55 @@ describe('a box of the clock the member’s own form would refuse (review of PR 
     /* The box of the clock that reads as nothing, and the first of the clock where all read and the whole is nought. */
     expect(lacking({ ...course, hours: '1', seconds: 'abc' })).toBe('seconds')
     expect(lacking({ ...course, minutes: '0' })).toBe('hours')
+    /* Both wrong: the course is drawn before the clock, so it is the first (review of PR 994). */
+    expect(lacking({ ...course, descentM: '', seconds: 'abc' })).toBe('descentM')
+    expect(lacking({ ...course, distanceKm: '', hours: '' })).toBe('distanceKm')
+    /* Where the climb and the fall may be left out, one that reads as no number is still what is lacking. */
+    expect(lacking({ distanceKm: '10', ascentM: '250m', hours: '1' }, false)).toBe('ascentM')
+    expect(lacking({ distanceKm: '10', descentM: 'x', hours: '1' }, false)).toBe('descentM')
+  })
+
+  it('refuses an unreadable climb or fall which may be left out, on a race of either kind that asks for them', () => {
+    for (const kind of ['free', 'time'] as const) {
+      for (const figure of ['ascentM', 'descentM'] as const) {
+        const typed = filled({ distanceKm: '10', hours: '1', [figure]: 'x' })
+
+        expect(faultOf(typed, kind, false), `${kind} ${figure}`).toEqual({
+          key: 'leagueResults.figuresMissing',
+          missing: figure,
+        })
+        expect(faultOf({ ...typed, [figure]: ' ' }, kind, false), `${kind} ${figure} empty`).toBeUndefined()
+      }
+    }
+
+    /* A race of a length draws neither box, so what stands in them is nobody's business. */
+    expect(faultOf(filled({ ascentM: 'x', descentM: '1.9', hours: '1' }), 'length', false)).toBeUndefined()
+  })
+
+  /* „1.9” metres went to the server, which keeps a whole number and cut it to one (measured 24.12.2026). */
+  it('holds a number of the course to what the member’s own form takes', () => {
+    const course = { distanceKm: '10', ascentM: '5', descentM: '5' }
+    const fault = (typed: Partial<LeagueRow>, scored = true) => faultOf(filled({ ...course, ...typed }), 'time', scored)
+
+    for (const figure of ['ascentM', 'descentM'] as const) {
+      for (const scored of [true, false]) {
+        expect(fault({ [figure]: '1.9' }, scored), figure).toEqual({ key: 'form.errors.integer', figure })
+        expect(fault({ [figure]: '1,200' }, scored), figure).toEqual({ key: 'form.errors.integer', figure })
+      }
+
+      expect(fault({ [figure]: '-1' })).toEqual({ key: 'form.errors.min', params: { min: 0 }, figure })
+      expect(fault({ [figure]: '30001' })).toEqual({ key: 'form.errors.max', params: { max: 30000 }, figure })
+      expect(fault({ [figure]: '30000' })).toBeUndefined()
+      expect(fault({ [figure]: '0' })).toBeUndefined()
+    }
+
+    expect(fault({ distanceKm: '0.05' })).toEqual({ key: 'form.errors.min', params: { min: 0.1 }, figure: 'distanceKm' })
+    expect(fault({ distanceKm: '1000,5' })).toEqual({
+      key: 'form.errors.max',
+      params: { max: 1000 },
+      figure: 'distanceKm',
+    })
+    expect(fault({ distanceKm: '21,0975' })).toBeUndefined()
   })
 })
 

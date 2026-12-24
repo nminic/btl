@@ -184,6 +184,9 @@ export type Offer = { id: string; event: BtlEvent; race: Race | null; label: str
  * WHAT THE ONE BOX OF THE PART „TRKE U LIGI” OFFERS (the plan: „Jedno polje sa predlozima iz sezone lige; izbor
  * događaja dodaje sve njegove trke, izbor trke samo nju”): every event of the season that has a race the league may
  * still take, as a whole, and under it every such race of it on its own. A race already counted is not offered again.
+ *
+ * <p>The event as a whole only where EVERY race of it is one the league may count: the route takes all the races of
+ * the event or none, and refuses the whole where one is of another year (`theRaceIsNotOfTheLeaguesSeason`).
  */
 export function offersFor(
   league: League,
@@ -206,9 +209,12 @@ export function offersFor(
       }
 
       const all = races.filter((race) => race.eventId === event.id)
+      const whole: Offer[] = all.every((race) => mayCount(race, events, league.season))
+        ? [{ id: `e${String(event.id)}`, event, race: null, label: eventLabel(event) }]
+        : []
 
       return [
-        { id: `e${String(event.id)}`, event, race: null, label: eventLabel(event) },
+        ...whole,
         ...free.map((race) => ({
           id: `r${String(race.id)}`,
           event,

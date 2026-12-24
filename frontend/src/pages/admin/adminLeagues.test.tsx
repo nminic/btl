@@ -491,7 +491,7 @@ describe('the box „Istakni događaje” in the row (owner, 21.12.2026, Lige (3
 
     await user.click(box)
 
-    expect(await screen.findByText('Sezona ove lige je zamrznuta. Liga se može samo obrisati.')).toBeVisible()
+    expect(await screen.findByText('Sezona ove lige je zamrznuta. Liga se može obrisati, a iz nje se trke mogu samo izbaciti.')).toBeVisible()
     await waitFor(() => expect(box).toBeChecked())
     expect(timesDropped('events')).toBe(events)
 
