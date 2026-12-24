@@ -394,6 +394,50 @@ describe('the screen „Timovi”', () => {
     })
   }, SLOW)
 
+  it('leaves the focus where the reader has put it while the list was still being read', async () => {
+    clearResourceCache()
+
+    const served = teams()
+    let gone = false
+    let arrive = () => {}
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    const server = serverThat((path, init) => {
+      if (init?.method === 'DELETE') {
+        served.splice(served.findIndex((one) => one.id === 2), 1)
+        gone = true
+
+        return did()
+      }
+
+      if (path === '/api/teams') {
+        return gone ? held.then(() => json(served)) : json(served)
+      }
+
+      return path === '/api/competitors' ? json(competitorsServed) : path === '/api/verification' ? json([]) : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+    await screen.findByText('Tim je obrisan.')
+
+    const search = screen.getByRole('searchbox', { name: 'Naziv tima, mesto ili organizator' })
+
+    await user.click(search)
+    arrive()
+
+    await waitFor(() => {
+      expect(namesIn(screen.getByRole('table', { name: 'Timovi (administracija)' }))).not.toContain('Nišavski maraton klub')
+    })
+    expect(screen.getByRole('searchbox', { name: 'Naziv tima, mesto ili organizator' })).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
   it('says the route\'s sentence in the window when the deletion is refused, and deletes nothing', async () => {
     const server = serving([], (_path, init) => (init?.method === 'DELETE' ? refused('theWindowIsShut', 409) : null))
     const user = setupUser()
