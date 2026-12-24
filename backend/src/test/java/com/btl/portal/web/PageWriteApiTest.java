@@ -325,6 +325,9 @@ class PageWriteApiTest {
 
 		assertThat(state.path("refusals")).isEmpty();
 		assertThat(state.path("warnings")).isEmpty();
+		state.path("sections").forEach(section -> List.of("sr", "en").forEach(language ->
+				assertThat(section.path(language).path("body").asString().lines().filter(line -> !line.isBlank()).count())
+						.as("a section as long as those that are not compared at all, by far").isLessThan(50)));
 	}
 
 	/** A title this list has and the rulebook does not would warn about nothing, and nobody would see that it does not. */

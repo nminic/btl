@@ -89,7 +89,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 	}
 
 	/** The lines of one text that are compared with another's, the blank ones not counted. Of a longer text nothing is laid beside
-	 *  anything, so that what one save takes is bounded. The longest section of the four pages has @@REAL@@. */
+	 *  anything, so that what one save takes is bounded. The longest section of the four pages has 42 lines. */
 	static final int LINES_AT_MOST = 500;
 
 	/** Characters of what is put aside in one text: several times the longest section of the four pages. */

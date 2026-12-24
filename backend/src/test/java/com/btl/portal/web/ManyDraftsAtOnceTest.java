@@ -10,7 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -105,14 +105,18 @@ class ManyDraftsAtOnceTest {
 
 	/** The reviewer's text: five sections, as many lines of one letter as fit into each, in both languages. */
 	private ObjectNode largest(long revision, String sr, String en) {
+		return written(5, 9_990, revision, sr, en);
+	}
+
+	private ObjectNode written(int parts, int lines, long revision, String sr, String en) {
 		ObjectNode form = mapper.createObjectNode().put("revision", revision).put("basedOn", 1);
 		form.putObject("title").put("sr", "Naslov").put("en", "Title");
 		ArrayNode sections = form.putArray("sections");
 
-		for (int at = 0; at < 5; at++) {
+		for (int at = 0; at < parts; at++) {
 			ObjectNode section = sections.addObject().put("key", "t" + at).put("englishOrigin", "person").put("englishRead", "no");
-			section.putObject("sr").put("heading", "N").put("body", String.join("\n", Collections.nCopies(9_990, sr)));
-			section.putObject("en").put("heading", "H").put("body", String.join("\n", Collections.nCopies(9_990, en)));
+			section.putObject("sr").put("heading", "N").put("body", String.join("\n", Collections.nCopies(lines, sr)));
+			section.putObject("en").put("heading", "H").put("body", String.join("\n", Collections.nCopies(lines, en)));
 		}
 
 		return form;
@@ -132,13 +136,14 @@ class ManyDraftsAtOnceTest {
 	 * One of them is saved and the others are told, that the draft has moved on or that they come too early; none fails.
 	 * Meanwhile the rest of the portal answers. All of them together take no more than a few would, each on its own turn:
 	 * that is what keeps the memory, and it is counted here because the machine of the test has more of it than the server.
+	 * The second text is the dearest of those that are compared at all: every section has just as many lines as may be.
 	 */
 	@ParameterizedTest
-	@ValueSource(ints = {32, 64})
-	void manySavesOfTheLargestTextAtOnceLeaveThePortalAnswering(int together) throws Exception {
-		MockHttpServletResponse first = send(HttpMethod.PUT, "pages/" + PAGE + "/draft", largest(0, "a", "c"));
+	@CsvSource({"32,5,9990", "64,5,9990", "32,49,500", "64,49,500"})
+	void manySavesOfTheLargestTextAtOnceLeaveThePortalAnswering(int together, int parts, int lines) throws Exception {
+		MockHttpServletResponse first = send(HttpMethod.PUT, "pages/" + PAGE + "/draft", written(parts, lines, 0, "a", "c"));
 		assertThat(first.getStatus()).isEqualTo(200);
-		ObjectNode next = largest(mapper.readTree(first.getContentAsString()).path("revision").asLong(), "b", "d");
+		ObjectNode next = written(parts, lines, mapper.readTree(first.getContentAsString()).path("revision").asLong(), "b", "d");
 		CountDownLatch go = new CountDownLatch(1);
 
 		try (ExecutorService threads = Executors.newFixedThreadPool(together)) {
@@ -172,7 +177,7 @@ class ManyDraftsAtOnceTest {
 
 			assertThat(others).isPositive();
 			assertThat(answers).extracting(Answered::status).containsOnlyOnce(200).allMatch(status -> List.of(200, 409, 503).contains(status));
-			assertThat(answers.stream().mapToLong(Answered::bytes).sum() / 1_048_576).as("megabytes, of all of them").isLessThan(1_500);
+			assertThat(answers.stream().mapToLong(Answered::bytes).sum() / 1_048_576).as("megabytes, of all of them").isLessThan(6_000);
 		}
 	}
 
@@ -195,7 +200,7 @@ class ManyDraftsAtOnceTest {
 					throw new IllegalStateException(stopped);
 				}
 			}));
-			begun.await();
+			assertThat(begun.await(10, TimeUnit.SECONDS)).as("the turn is free when the case begins").isTrue();
 			List<Future<MockHttpServletResponse>> waiting = new ArrayList<>();
 
 			for (int at = 0; at < OneDraftAtATime.WAITING_AT_MOST; at++) {
