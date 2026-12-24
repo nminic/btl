@@ -68,6 +68,9 @@ public record EnglishBeside(Lines heading, Lines body) {
 	public enum Laid {
 		/** It could be of no other. */
 		SURELY,
+		/** Its Serbian changed in the same save, or the writer said that nobody read it: it may have been typed for the
+		 *  Serbian that stood before. Known better as soon as he types in it again, after that Serbian. */
+		TOGETHER,
 		/** Another Serbian line went, or moved, in the same save: found again when its line comes back, and not a reason to
 		 *  hold the section read. */
 		LIKELY,
@@ -103,10 +106,10 @@ public record EnglishBeside(Lines heading, Lines body) {
 	 * @param was     the section as this knows it, which is how it stood one save ago
 	 * @param now     the section as it was sent, its {@link Section#englishOrigin} saying who wrote what is new in the English
 	 * @param version the section in the version the draft begins from
-	 * @param holds   whether the writer said now that the English says what the Serbian says
+	 * @param read    what the writer says of the English, as far as it is taken
 	 */
-	EnglishBeside followed(Section was, Section now, Section version, boolean holds) {
-		if (!holds && was.sr().equals(now.sr()) && was.en().equals(now.en())) {
+	EnglishBeside followed(Section was, Section now, Section version, EnglishRead read) {
+		if (read != EnglishRead.SAID && was.sr().equals(now.sr()) && was.en().equals(now.en())) {
 			return this;
 		}
 
@@ -116,11 +119,11 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 		return new EnglishBeside(
 				new Following(headingOf(was.sr().heading()), headingOf(was.en().heading()), headingOf(now.sr().heading()),
-						headingOf(now.en().heading()), pairsOf(published.heading, headingOf(version.en().heading())), by, holds)
-						.from(heading, proposed::headingTaken),
+						headingOf(now.en().heading()), pairsOf(published.heading, headingOf(version.en().heading())), by, read)
+						.after(heading, proposed::headingTaken),
 				new Following(linesOf(was.sr().body()), linesOf(was.en().body()), linesOf(now.sr().body()),
-						linesOf(now.en().body()), pairsOf(published.body, linesOf(version.en().body())), by, holds)
-						.from(body, proposed::bodyTaken));
+						linesOf(now.en().body()), pairsOf(published.body, linesOf(version.en().body())), by, read)
+						.after(body, proposed::bodyTaken));
 	}
 
 	/** Whether any English that stands is a machine's and nobody has said that he read it. */
@@ -197,7 +200,49 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 	/** One text of the section between two saves. */
 	private record Following(List<String> serbianWas, List<String> englishWas, List<String> serbian, List<String> english,
-			Map<String, Deque<Pair>> published, String by, boolean holds) {
+			Map<String, Deque<Pair>> published, String by, EnglishRead read) {
+
+		/** Whether the writer said now that the English says what the Serbian says. */
+		private boolean holds() {
+			return read == EnglishRead.SAID;
+		}
+
+		/** What is known of the lines, and of those that were typed for this save which of the two texts came first. */
+		Lines after(Lines stood, BiFunction<List<String>, String, Optional<List<Line>>> proposed) {
+			Lines now = from(stood, proposed);
+
+			if (holds()) {
+				return now;
+			}
+
+			Map<String, Map<String, Pair>> known = whoWrote(stood.aside());
+			Set<String> serbianTyped = typedIn(serbianWas, serbian);
+			Set<String> englishTyped = typedIn(englishWas, english);
+
+			return new Lines(now.lines().stream().map(line -> {
+				String words = english.get(line.english());
+				String says = line.serbian() == null ? "" : serbian.get(line.serbian());
+				Pair before = known.getOrDefault(keyOf(says), Map.of()).get(keyOf(words));
+
+				if (!englishTyped.contains(keyOf(words)) || line.laid().compareTo(Laid.TOGETHER) > 0) {
+					return line;
+				}
+
+				/* What was once written for just this Serbian says it, whichever of the two came back first. */
+				boolean isKnownToSayIt = (before != null && before.laid() == Laid.SURELY)
+						|| (read == EnglishRead.WRITTEN && !serbianTyped.contains(keyOf(says)));
+
+				return new Line(line.english(), line.serbian(), line.writtenFor(), isKnownToSayIt ? Laid.SURELY : Laid.TOGETHER, line.by());
+			}).toList(), now.aside());
+		}
+
+		/** What stands in a text more often than it did one save ago, by {@link #keyOf}. */
+		private static Set<String> typedIn(List<String> was, List<String> now) {
+			List<String> typed = new ArrayList<>(now.stream().map(EnglishBeside::keyOf).toList());
+			was.forEach(line -> typed.remove(keyOf(line)));
+
+			return Set.copyOf(typed);
+		}
 
 		/**
 		 * Where the English is what would have been proposed for the Serbian as it stood, with something in every gap of it,
@@ -213,10 +258,10 @@ public record EnglishBeside(Lines heading, Lines body) {
 			}
 
 			Lines half = new Lines(taken.get(),
-					new Following(serbianWas, englishWas, serbianWas, english, published, by, false).aside(before, taken.get()));
+					new Following(serbianWas, englishWas, serbianWas, english, published, by, EnglishRead.NO).aside(before, taken.get()));
 
-			return serbianWas.equals(serbian) && !holds ? half
-					: new Following(serbianWas, english, serbian, english, published, by, holds).from(half);
+			return serbianWas.equals(serbian) && !holds() ? half
+					: new Following(serbianWas, english, serbian, english, published, by, read).from(half);
 		}
 
 		/** Whether a person put this into a gap or beside a line he added next to it, or put there, in the same save: what is new
@@ -303,7 +348,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 				if (!english.get(at).isBlank()) {
 					Laid laid = line[at] == null ? fresh
 							: isTouchedAndMoved(line[at], at, serbianOf[at], serbianNow) ? Laid.BY_ITS_PLACE : line[at].laid();
-					lines.add(lineAt(at, serbianOf[at], line[at], known, ofAnother, holds && !oneIsFree && !oneIsLeft ? Laid.SURELY : laid));
+					lines.add(lineAt(at, serbianOf[at], line[at], known, ofAnother, holds() && !oneIsFree && !oneIsLeft ? Laid.SURELY : laid));
 				}
 			}
 
@@ -333,7 +378,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 		 *  What was added to both texts at once was added together. */
 		private int worthOf(int inPlaceOf, int beside, boolean stood, int at, Line was, Map<String, Map<String, Pair>> known) {
 			if (was != null) {
-				return isAlone(was) || (isAsItWas(was, at) && !holds) ? NEVER : A_LINE_WHOSE_SERBIAN_WENT;
+				return isAlone(was) || (isAsItWas(was, at) && !holds()) ? NEVER : A_LINE_WHOSE_SERBIAN_WENT;
 			}
 
 			int fresh = inPlaceOf == beside ? A_LINE_REWRITTEN : inPlaceOf == NOWHERE ? NEVER : stood ? A_NEW_LINE : TWO_NEW_LINES;
@@ -417,13 +462,13 @@ public record EnglishBeside(Lines heading, Lines body) {
 			String says = serbian.get(beside).strip();
 
 			if (!asItWas) {
-				Pair his = new Pair(says, words, holds ? PageText.BY_A_PERSON : by, laid);
-				Pair whose = holds ? his : known.getOrDefault(keyOf(says), Map.of()).getOrDefault(words, ofAnother.getOrDefault(words, his));
+				Pair his = new Pair(says, words, holds() ? PageText.BY_A_PERSON : by, laid);
+				Pair whose = holds() ? his : known.getOrDefault(keyOf(says), Map.of()).getOrDefault(words, ofAnother.getOrDefault(words, his));
 
 				return new Line(at, beside, whose.serbian(), laid.compareTo(whose.laid()) < 0 ? whose.laid() : laid, whose.by());
 			}
 
-			if (!holds || (says.equals(was.writtenFor()) && !PageText.BY_A_MACHINE.equals(was.by()))) {
+			if (!holds() || (says.equals(was.writtenFor()) && !PageText.BY_A_MACHINE.equals(was.by()))) {
 				return new Line(at, beside, was.writtenFor(), laid, was.by());
 			}
 

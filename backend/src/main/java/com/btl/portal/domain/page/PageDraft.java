@@ -16,6 +16,15 @@ import java.util.Map;
  */
 public record PageDraft(PageText text, Map<String, EnglishBeside> beside) {
 
+	/**
+	 * What comes with a save.
+	 *
+	 * @param text the words; what their sections say of a review is not looked at
+	 * @param read what the writer says of the English of each section, by its key
+	 */
+	public record Sent(PageText text, Map<String, EnglishRead> read) {
+	}
+
 	/** A draft that begins with the words of a version. */
 	public static PageDraft begun(PageText version) {
 		Map<String, EnglishBeside> beside = new LinkedHashMap<>();
@@ -31,25 +40,52 @@ public record PageDraft(PageText text, Map<String, EnglishBeside> beside) {
 	 * proposal he took has not read the other lines by that, so the section is a machine's until they are all somebody's
 	 * or somebody says that he has read them.
 	 *
-	 * @param sent      the words as they were sent, with what the writer says of them
+	 * <p>And whether it is reviewed is worked out. It is where the writer says so over the two texts that are sent
+	 * ({@link EnglishRead#SAID}); where neither of them changed and it was; and where they say exactly what the published
+	 * ones say and those are. Beyond that a save raises the mark, or leaves it over another English, only where a person
+	 * typed in the English after the Serbian ({@link EnglishRead#WRITTEN}): the mark stood and so does the Serbian, or
+	 * every line of the English is known to have been written for its own. One line put right says nothing of another that
+	 * is behind, and a proposal that was taken has not been read: the owner accepted one that is „pregledan pre objave”.
+	 *
 	 * @param published the version the draft is written from
 	 */
-	public PageDraft saved(PageText sent, PageText published) {
+	public PageDraft saved(Sent sent, PageText published) {
 		Map<String, EnglishBeside> after = new LinkedHashMap<>();
 		List<Section> sections = new ArrayList<>();
 
-		for (Section now : sent.sections()) {
+		for (Section now : sent.text().sections()) {
 			Section version = published.sectionOf(now.key());
 			Section was = text.sectionOf(now.key());
-			EnglishBeside known = was == null ? EnglishBeside.begun(orEmpty(version)) : beside.get(now.key());
-			EnglishBeside knows = known.followed(was == null ? orEmpty(version) : was, now, orEmpty(version),
-					PageText.isSaidToBeReadNow(was, now));
+			Section before = was == null ? orEmpty(version) : was;
+			EnglishRead taken = sent.read().get(now.key()).taken(before, now);
+			EnglishBeside known = was == null ? EnglishBeside.begun(before) : beside.get(now.key());
+			EnglishBeside knows = known.followed(before, now, orEmpty(version), taken);
+			String whose = knows.hasAMachines() ? PageText.BY_A_MACHINE : now.englishOrigin();
 
 			after.put(now.key(), knows);
-			sections.add(knows.hasAMachines() ? now.by(PageText.BY_A_MACHINE) : now);
+			sections.add(new Section(now.key(), now.gallery(), now.sr(), now.en(),
+					taken == EnglishRead.SAID || isReviewed(was, now, version, whose, taken, knows), whose));
 		}
 
-		return new PageDraft(new PageText(sent.title(), sections).reviewed(text, published, after), after);
+		return new PageDraft(new PageText(sent.text().title(), sections), after);
+	}
+
+	/** Whether a section is reviewed that the writer said nothing of, or something that was not taken. */
+	private static boolean isReviewed(Section was, Section now, Section version, String whose, EnglishRead read, EnglishBeside knows) {
+		boolean sameSerbian = was != null && was.sr().equals(now.sr());
+		boolean sameEnglish = was != null && was.en().equals(now.en());
+		boolean stood = sameSerbian && was.englishReviewed();
+
+		if (stood && sameEnglish) {
+			return true;
+		}
+
+		if (version != null && version.sr().equals(now.sr()) && version.en().equals(now.en())) {
+			return version.englishReviewed();
+		}
+
+		return read == EnglishRead.WRITTEN && !sameEnglish && !PageText.BY_A_MACHINE.equals(whose)
+				&& (stood || knows.saysWhatTheSerbianSays(now.sr()));
 	}
 
 	/** What a translator is asked about this section, which is one of the draft's. */

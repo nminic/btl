@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.page.EnglishBeside;
+import com.btl.portal.domain.page.EnglishRead;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * THE ONE DRAFT A WRITTEN PAGE MAY HAVE (V129), read and written by {@link PageWriteApi} alone.
@@ -75,7 +77,9 @@ class PageDrafts {
 		if (kept.beside() == null) {
 			PageText version = versions.textOf(from.id()).undated().text();
 
-			return new PageDraft(text, PageDraft.begun(version).saved(text, version).beside());
+			Map<String, EnglishRead> unread = text.sections().stream().collect(Collectors.toMap(PageText.Section::key, any -> EnglishRead.NO));
+
+			return new PageDraft(text, PageDraft.begun(version).saved(new PageDraft.Sent(text, unread), version).beside());
 		}
 
 		return new PageDraft(text, kept.beside());

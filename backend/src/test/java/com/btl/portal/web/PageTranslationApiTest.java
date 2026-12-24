@@ -6,6 +6,7 @@ import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.page.EnglishOfASection;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
+import com.btl.portal.domain.page.Says;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterAll;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -201,8 +203,11 @@ class PageTranslationApiTest {
 						Map.of("key", "druga", "sr", Map.of("heading", heading, "body", body))))).path("revision").asLong();
 	}
 
+	/** Saved as it is given; where it does not say what the writer read, he typed in the English last. */
 	private JsonNode kept(Object draft) throws Exception {
-		MockHttpServletResponse kept = send(HttpMethod.PUT, TERMS + "/draft", draft, AN_EDITOR);
+		ObjectNode sent = mapper.valueToTree(draft);
+		sent.path("sections").forEach(section -> ((ObjectNode) section).putIfAbsent("englishRead", StringNode.valueOf("written")));
+		MockHttpServletResponse kept = send(HttpMethod.PUT, TERMS + "/draft", sent, AN_EDITOR);
 
 		assertThat(kept.getStatus()).as(kept.getContentAsString()).isEqualTo(200);
 
@@ -274,7 +279,7 @@ class PageTranslationApiTest {
 		assertThat(after.path("refusals").toString()).contains("theMachinesEnglishWasNotRead");
 
 		taken.set("revision", after.path("revision"));
-		((ObjectNode) taken.path("sections").get(2)).put("englishReviewed", true);
+		((ObjectNode) taken.path("sections").get(2)).put("englishRead", "said");
 		assertThat(kept(taken).path("sections").get(2).path("englishReviewed").asBoolean()).isTrue();
 	}
 
@@ -492,8 +497,8 @@ class PageTranslationApiTest {
 		PageText rulebook = versions.textOf(db.sql("select v.id from page_version v join static_page p on p.id = v.page_id"
 				+ " where p.slug = 'pravilnik'").query(Long.class).single());
 		PageText nothing = new PageText(rulebook.title(), List.of());
-		PageDraft written = PageDraft.begun(nothing).saved(new PageText(rulebook.title(), rulebook.sections().stream()
-				.map(one -> new PageText.Section(one.key(), null, one.sr(), new PageText.Words("", ""), false, "person")).toList()), nothing);
+		PageDraft written = PageDraft.begun(nothing).saved(Says.said(new PageText(rulebook.title(), rulebook.sections().stream()
+				.map(one -> new PageText.Section(one.key(), null, one.sr(), new PageText.Words("", ""), false, "person")).toList())), nothing);
 		int characters = rulebook.sections().stream().flatMap(one -> written.englishOf(one.key(), nothing).texts().stream())
 				.mapToInt(String::length).sum();
 

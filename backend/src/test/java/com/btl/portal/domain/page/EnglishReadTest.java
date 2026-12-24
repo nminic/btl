@@ -1,0 +1,206 @@
+package com.btl.portal.domain.page;
+
+import com.btl.portal.domain.page.PageText.Pair;
+import com.btl.portal.domain.page.PageText.Section;
+import com.btl.portal.domain.page.PageText.Words;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** WHAT THE WRITER SAYS OF AN ENGLISH, AND WHAT COMES OF IT ({@link EnglishRead}). */
+class EnglishReadTest {
+
+	/** The same examples the screen is asked about ({@code englishRead.test.ts}), so that the two do not come to differ. */
+	private static final Path WHAT_THE_SCREEN_COUNTS_ON = Path.of("..", "frontend", "src", "test", "englishRead.json");
+
+	private static Section section(Words sr, Words en, boolean reviewed, String origin) {
+		return new Section("s1", null, sr, en, reviewed, origin);
+	}
+
+	private static Section section(String sr, String en) {
+		return section(new Words("Naslov", sr), new Words("Heading", en), true, "person");
+	}
+
+	private static PageText page(Section... sections) {
+		return new PageText(new Pair("", ""), List.of(sections));
+	}
+
+	private static Section saved(PageDraft draft) {
+		return draft.text().sections().getFirst();
+	}
+
+	private static Words words(JsonNode of) {
+		assertThat(of.size()).isEqualTo(2);
+
+		return new Words(of.get(0).asString(), of.get(1).asString());
+	}
+
+	private static void isOf(JsonNode node, String... fields) {
+		assertThat(node.propertyNames()).as("%s", node).containsExactlyInAnyOrder(fields);
+	}
+
+	@Test
+	void everyExampleOfTheScreenIsAnsweredAsItCountsOn() throws IOException {
+		JsonNode examples = new ObjectMapper().readTree(Files.readString(WHAT_THE_SCREEN_COUNTS_ON, StandardCharsets.UTF_8));
+		Set<List<Object>> met = new HashSet<>();
+
+		for (JsonNode example : examples) {
+			isOf(example, "says", "version", "saves");
+			JsonNode begins = example.path("version");
+			PageText version = page();
+
+			if (!begins.isNull()) {
+				isOf(begins, "sr", "en", "reviewed");
+				version = page(section(words(begins.path("sr")), words(begins.path("en")), begins.path("reviewed").booleanValue(), "person"));
+			}
+
+			PageDraft draft = PageDraft.begun(version);
+			int at = 0;
+
+			for (JsonNode save : example.path("saves")) {
+				isOf(save, "over", "sr", "en", "by", "read", "then");
+				isOf(save.path("then"), "reviewed", "by");
+				String over = save.path("over").asString();
+				assertThat(over).isIn("draft", "version");
+				EnglishRead read = EnglishRead.named(save.path("read").asString()).orElseThrow();
+
+				draft = ("version".equals(over) ? PageDraft.begun(version) : draft).saved(Says.of(read,
+						page(section(words(save.path("sr")), words(save.path("en")), false, save.path("by").asString()))), version);
+
+				assertThat(List.of(saved(draft).englishReviewed(), saved(draft).englishOrigin())).as("%s, save %d", example.path("says"), ++at)
+						.isEqualTo(List.of(save.path("then").path("reviewed").booleanValue(), save.path("then").path("by").asString()));
+				met.add(List.of(read, saved(draft).englishReviewed()));
+			}
+
+			assertThat(at).as("%s", example.path("says")).isPositive();
+		}
+
+		assertThat(examples.size()).isPositive();
+		assertThat(met).as("each of the three with both answers").hasSize(6);
+	}
+
+	/**
+	 * Each of the three, with either language changed or not, over a section that was not reviewed and over one that was;
+	 * and the same sent once more, which only „Pregledano” makes anything else of. The words are none of the version's.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+			"SAID,    false, false, true,  true,  true",
+			"SAID,    true,  false, false, false, true",
+			"SAID,    false, true,  true,  true,  true",
+			"SAID,    true,  true,  true,  true,  true",
+			"WRITTEN, false, false, false, true,  ",
+			"WRITTEN, true,  false, false, false, ",
+			"WRITTEN, false, true,  true,  true,  ",
+			"WRITTEN, true,  true,  false, false, ",
+			"NO,      false, false, false, true,  ",
+			"NO,      true,  false, false, false, ",
+			"NO,      false, true,  false, false, ",
+			"NO,      true,  true,  false, false, ",
+	})
+	void whatHeSaysIsAnswerableToWhatTheSaveChanges(EnglishRead read, boolean anotherSerbian, boolean anotherEnglish, boolean whereItWasNot,
+			boolean whereItWas, Boolean onceMore) {
+		PageText version = page(section("Prvi.", "The first."));
+
+		for (boolean stood : List.of(false, true)) {
+			PageDraft before = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(section("Drugi.", "The first."))), version)
+					.saved(Says.of(stood ? EnglishRead.SAID : EnglishRead.NO, page(section("Drugi.", "The first."))), version);
+			assertThat(saved(before).englishReviewed()).isEqualTo(stood);
+			PageDraft.Sent sent = Says.of(read, page(section(anotherSerbian ? "Treći." : "Drugi.", anotherEnglish ? "The third." : "The first.")));
+			boolean expected = stood ? whereItWas : whereItWasNot;
+
+			PageDraft after = before.saved(sent, version);
+
+			assertThat(saved(after).englishReviewed()).as("it was: %s", stood).isEqualTo(expected);
+			assertThat(saved(after.saved(sent, version)).englishReviewed()).as("it was: %s, and once more", stood)
+					.isEqualTo(onceMore == null ? expected : onceMore);
+		}
+	}
+
+	/** An English a machine wrote, whatever is said short of „Pregledano”, over a mark that stood and over none. */
+	@ParameterizedTest
+	@CsvSource({"SAID, true, person", "WRITTEN, false, machine", "NO, false, machine"})
+	void aMachinesEnglishIsReviewedByNothingButThatWord(EnglishRead read, boolean reviewed, String by) {
+		PageText version = page(section("Prvi.\n\nDrugi.", "The first.\n\nThe second."));
+		PageText proposed = page(section(new Words("Naslov", "Prvi.\n\nTreći."), new Words("Heading", "The first.\n\nThe third."), true, "machine"));
+
+		for (EnglishRead before : List.of(EnglishRead.NO, EnglishRead.SAID)) {
+			PageText behind = page(section("Prvi.\n\nTreći.", "The first.\n\nThe second."));
+			PageDraft draft = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, behind), version).saved(Says.of(before, behind), version);
+			PageDraft taken = draft.saved(Says.of(read, proposed), version);
+
+			assertThat(saved(taken).englishReviewed()).as("after %s", before).isEqualTo(reviewed);
+			assertThat(taken.beside().get("s1").body().lines().getLast().by()).as("after %s", before).isEqualTo(by);
+		}
+	}
+
+	private static Section three(String second, String firstInEnglish, String secondInEnglish) {
+		return section("Prvi red.\n\n" + second + "\n\nTreći red.", firstInEnglish + "\n\n" + secondInEnglish + "\n\nThe third line.");
+	}
+
+	/**
+	 * The English and the Serbian of a paragraph change in one save, and which of the two was last the words do not say
+	 * (review of PR 985, round 2, V2): the paragraph waits until somebody types in just that English, or reads the whole.
+	 */
+	@ParameterizedTest
+	@CsvSource({"NO", "WRITTEN"})
+	void anEnglishThatCameWithItsSerbianIsNotKnownToSayIt(EnglishRead read) {
+		PageText version = page(three("Cena je 4.800.", "The first line.", "The price is 4,800."));
+		PageDraft both = PageDraft.begun(version).saved(Says.of(read, page(three("Cena je 8.000.", "The first line.", "The price is now 4,800."))), version);
+		assertThat(saved(both).englishReviewed()).isFalse();
+
+		PageDraft another = both.saved(Says.of(EnglishRead.WRITTEN, page(three("Cena je 8.000.", "The very first line.", "The price is now 4,800."))), version);
+		assertThat(saved(another).englishReviewed()).as("another paragraph put right says nothing of it").isFalse();
+
+		PageDraft unsaid = another.saved(Says.of(EnglishRead.NO, page(three("Cena je 8.000.", "The very first line.", "The price is 8,000."))), version);
+		assertThat(saved(unsaid).englishReviewed()).as("and neither does a change of it that nobody vouches for").isFalse();
+
+		PageDraft itself = unsaid.saved(Says.of(EnglishRead.WRITTEN, page(three("Cena je 8.000.", "The very first line.", "The price is 8,000 now."))), version);
+		assertThat(saved(itself).englishReviewed()).isTrue();
+	}
+
+	/** What was once written for just that Serbian says it again, with whatever word it is sent. */
+	@Test
+	void aPairThatIsKnownIsKnownHoweverItComesBack() {
+		PageText version = page(three("Cena je 4.800.", "The first line.", "The price is 4,800."));
+		PageDraft away = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(three("Cena je 4.800.", "The first line.", "The price is 8,000."))), version);
+		PageDraft back = away.saved(Says.of(EnglishRead.NO, page(three("Cena je 4.800.", "The very first line.", "The price is 4,800."))), version);
+
+		assertThat(saved(back).englishReviewed()).as("the first line was typed, and nobody says after what").isFalse();
+		assertThat(saved(back.saved(Says.of(EnglishRead.WRITTEN, page(three("Cena je 4.800.", "The first of the lines.", "The price is 4,800."))), version))
+				.englishReviewed()).isTrue();
+	}
+
+	/** A line in English alone is written for no Serbian, so none of it can have changed after. */
+	@Test
+	void aLineInEnglishAloneIsBehindNothingOnceItIsTypedLast() {
+		PageText version = page(section("Prvi red.", "The first line.\n\nThe Serbian is the original."));
+		PageDraft behind = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(section("Prvi, nov red.", "The first line.\n\nThe Serbian is the original."))), version);
+
+		assertThat(saved(behind.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi, nov red.", "The first, new line.\n\nThe Serbian text binds."))), version))
+				.englishReviewed()).isTrue();
+		assertThat(saved(behind.saved(Says.of(EnglishRead.NO, page(section("Prvi, nov red.", "The first line.\n\nThe Serbian text binds."))), version)
+				.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi, nov red.", "The first, new line.\n\nThe Serbian text binds."))), version))
+				.englishReviewed()).as("typed, and nobody says when").isFalse();
+	}
+
+	@Test
+	void onlyTheThreeAreKnownAndOnlyInSmallLetters() {
+		assertThat(List.of("said", "written", "no")).extracting(one -> EnglishRead.named(one).orElseThrow()).containsExactly(EnglishRead.values());
+		assertThat(EnglishRead.named("SAID")).isEmpty();
+		assertThat(EnglishRead.named("")).isEmpty();
+		assertThat(EnglishRead.named(null)).isEmpty();
+	}
+}

@@ -4,10 +4,12 @@ import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.page.EnglishOfASection;
 import com.btl.portal.domain.page.EnglishOfASection.Changed;
 import com.btl.portal.domain.page.EnglishOfASection.Proposal;
+import com.btl.portal.domain.page.EnglishRead;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.page.PageText.Words;
+import com.btl.portal.domain.page.Says;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,9 +53,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ({@link com.btl.portal.domain.page.EnglishBeside}).
  *
  * <p>AND NO SECTION IS SAID TO BE REVIEWED WHILE ANY OF ITS ENGLISH IS BEHIND. The second case lets the writer do several
- * things before he saves, take English lines out and write them again, say that he has read the whole of it, and send
- * the mark that stood with another Serbian as a screen does that has not heard yet. What nobody can tell is allowed to
- * cost a mark, never to raise one.
+ * things before he saves, take English lines out and write them again, say that he has read the whole of it, and say so
+ * again with another Serbian as a screen does that has not heard yet. With every save he says what a screen knows: that
+ * he read it, that the last thing he typed in was the English, or neither. An English line says the Serbian that stood
+ * when it was TYPED, so one put right a moment before its Serbian changed is behind, saved or not (review of PR 985,
+ * round 2, V2). What nobody can tell is allowed to cost a mark, never to raise one.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -86,9 +91,7 @@ class TheEnglishStaysWithItsSerbianTest {
 
 		private boolean aMachines;
 
-		/** The English as it was last saved, and whether it is known and accepted that a language is without this line. */
-		private String saved;
-
+		/** Whether it is known and accepted that a language is without this line. */
 		private boolean isSettled;
 
 		private String serbianThen;
@@ -103,7 +106,6 @@ class TheEnglishStaysWithItsSerbianTest {
 			mark = marked(serbian == null ? english : serbian).group(1);
 			this.serbian = serbian == null ? null : marked(serbian).group(2);
 			this.english = english == null ? null : marked(english).group(2);
-			saved = this.english;
 			says = this.english == null ? null : this.serbian;
 		}
 
@@ -147,6 +149,9 @@ class TheEnglishStaysWithItsSerbianTest {
 		private final boolean isFree;
 
 		private boolean hasReadIt;
+
+		/** Whether the last thing he typed in was the English. */
+		private boolean typedInEnglish;
 
 		private boolean orderIsSettled = true;
 
@@ -203,17 +208,21 @@ class TheEnglishStaysWithItsSerbianTest {
 				String[] sentence = any(sentences.stream().filter(one -> serbian.stream().noneMatch(there -> there.written(true).equals(one[0]))
 						&& !begun.sr().body().contains(one[0])).toList());
 				Line added = new Line(sentence[0], what == 4 ? null : sentence[1]);
-				added.saved = null;
 				added.says = null;
 				serbian.add(random.nextInt(serbian.size() + 1), added);
 
 				if (what == 5) {
 					stands(added);
+					types(added);
 				}
 
+				typedInEnglish = what == 5;
+				hasReadIt = false;
 				did.add((what == 4 ? "adds " : "adds in both ") + sentence[0]);
 			}
 			else if (line != null) {
+				hasReadIt = what == 10;
+				typedInEnglish = what == 10 ? typedInEnglish : what == 2 || what == 3 || what == 8 || what == 9;
 				did.add(List.of("rewords ", "rewords ", "rewords the English of ", "rewords the English of ", "", "", "takes out ", "moves ",
 						"takes out the English of ", "writes the English of ", "has read it, with ").get(what)
 						+ line.written(true));
@@ -224,6 +233,7 @@ class TheEnglishStaysWithItsSerbianTest {
 				}
 				else if (what < 4 && english.contains(line)) {
 					line.english = reworded(line.english, 1);
+					types(line);
 				}
 				else if (what == 6) {
 					serbian.remove(line);
@@ -247,10 +257,14 @@ class TheEnglishStaysWithItsSerbianTest {
 				else if (what == 9 && !english.contains(line)) {
 					line.english = Line.marked(any(sentences)[1]).group(2);
 					stands(line);
+					types(line);
 				}
-				else if (what == 10) {
-					hasReadIt = true;
-				}
+			}
+		}
+
+		private void types(Line line) {
+			if (line.serbian != null) {
+				byAPerson(line);
 			}
 		}
 
@@ -281,23 +295,19 @@ class TheEnglishStaysWithItsSerbianTest {
 			Words inEnglish = new Words(begun.en().heading(), textOf(english, false));
 			boolean another = !was.sr().equals(inSerbian);
 			hasReadIt &= english.stream().filter(line -> line.serbian != null).toList().equals(serbian);
-			boolean sent = isFree && (was.englishReviewed() || hasReadIt || (another && was.en().equals(inEnglish) && random.nextBoolean()));
+			boolean anotherEnglish = !was.en().equals(inEnglish);
+			boolean hasNotHeard = isFree && another && !anotherEnglish && random.nextBoolean();
+			EnglishRead read = hasReadIt || hasNotHeard ? EnglishRead.SAID : typedInEnglish ? EnglishRead.WRITTEN : EnglishRead.NO;
+			did.add("saves, " + read);
 
-			english.stream().filter(line -> line.serbian != null && serbian.contains(line)).forEach(line -> {
-				if (!line.english.equals(line.saved)) {
-					byAPerson(line);
-				}
-
-				line.saved = line.english;
-			});
-
-			draft = draft.saved(new PageText(published.title(),
-					List.of(new Section(begun.key(), null, inSerbian, inEnglish, sent, origin))), published);
+			draft = draft.saved(Says.of(read, new PageText(published.title(),
+					List.of(new Section(begun.key(), null, inSerbian, inEnglish, false, origin)))), published);
 
 			if (isFree) {
 				boolean isPublished = begun.sr().equals(inSerbian) && begun.en().equals(inEnglish);
-				boolean said = hasReadIt && !was.englishReviewed() && (!another || !was.en().equals(inEnglish));
-				seesTheMark(said, isPublished || (was.englishReviewed() && !another), isPublished);
+				boolean said = hasReadIt && (!another || anotherEnglish);
+				seesTheMark(said, isPublished || (was.englishReviewed() && !another && (read != EnglishRead.NO || !anotherEnglish)), isPublished);
+				once.merge(read, 1, Integer::sum);
 			}
 
 			hasReadIt = false;
@@ -484,12 +494,13 @@ class TheEnglishStaysWithItsSerbianTest {
 					}
 
 					one.english = now;
-					one.saved = now;
 				}
 
 				english.add(one);
 			}
 
+			typedInEnglish = false;
+			hasReadIt = false;
 			assertThat(at).isEqualTo(serbian.size());
 
 			if (random.nextInt(3) == 0) {
@@ -546,6 +557,8 @@ class TheEnglishStaysWithItsSerbianTest {
 
 	private int reviewed;
 
+	private final Map<EnglishRead, Integer> once = new EnumMap<>(EnglishRead.class);
+
 	@Test
 	void noSectionIsReviewedWhileALineOfItsEnglishIsBehindHoweverManyThingsWereDoneBeforeItWasSaved() {
 		List<Section> sections = sections();
@@ -559,7 +572,6 @@ class TheEnglishStaysWithItsSerbianTest {
 					writer.doesSomething();
 				}
 
-				writer.did.add("saves");
 				writer.saves(PageText.BY_A_PERSON);
 
 				if (writer.random.nextBoolean()) {
@@ -569,6 +581,7 @@ class TheEnglishStaysWithItsSerbianTest {
 		}
 
 		assertThat(reviewed).as("the mark is raised as well").isGreaterThan(WRITERS);
+		assertThat(once.values()).as("and each of the three is sent").hasSize(3).allMatch(times -> times > WRITERS / 2);
 	}
 
 	private List<Section> sections() {

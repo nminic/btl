@@ -62,7 +62,7 @@ class EnglishOfASectionTest {
 		PageDraft draft = PageDraft.begun(published);
 
 		for (Section save : saves) {
-			draft = draft.saved(new PageText(NO_TITLE, List.of(save)), published);
+			draft = draft.saved(Says.said(new PageText(NO_TITLE, List.of(save))), published);
 		}
 
 		return draft.englishOf("cene", published);

@@ -36,7 +36,7 @@ public record PageText(Pair title, List<Section> sections) {
 	 * @param gallery         the drawing the section carries, {@code ducats} or {@code prices}, or null
 	 * @param englishReviewed whether the English is known to say what the Serbian says: false from the moment the
 	 *                        Serbian changes under an English that did not, until the English changes too or somebody
-	 *                        says that it still holds ({@link #reviewed})
+	 *                        says that it still holds ({@link PageDraft#saved})
 	 * @param englishOrigin   {@link #BY_A_PERSON} or {@link #BY_A_MACHINE}
 	 */
 	public record Section(String key, String gallery, Words sr, Words en, boolean englishReviewed, String englishOrigin) {
@@ -235,63 +235,5 @@ public record PageText(Pair title, List<Section> sections) {
 		return sections.stream()
 				.map(one -> one.by(BY_A_PERSON))
 				.toList();
-	}
-
-	/**
-	 * Whether the writer says with this save that he has read the English of the section. A mark that was already standing
-	 * speaks of the words that stood then, and so does one that comes with another Serbian over the same English: the
-	 * screen may have sent it before it heard that the mark had fallen (review of PR 985, V1).
-	 *
-	 * @param was the section as it was last saved, or null where it is new
-	 */
-	static boolean isSaidToBeReadNow(Section was, Section now) {
-		return now.englishReviewed() && (was == null ? BY_A_MACHINE.equals(now.englishOrigin())
-				: !was.englishReviewed() && (was.sr().equals(now.sr()) || !was.en().equals(now.en())));
-	}
-
-	/**
-	 * This text, with {@link Section#englishReviewed} worked out rather than believed. What was sent is a wish; whether
-	 * it stands depends on what the text was one save ago, and on what is known of each line of the English.
-	 *
-	 * <ul>
-	 * <li>the section says exactly what the published one says: what is known about that one, or the word of the writer;
-	 * <li>only the Serbian changed: it is not reviewed, whatever was sent;
-	 * <li>the English changed and a machine wrote any of it: nobody has read it yet, unless the writer says so NOW
-	 * ({@link #isSaidToBeReadNow}). The owner accepted a proposal that is „pregledan pre objave”, so taking one is not reading it;
-	 * <li>it changed and a person wrote it: it is, where it was before and the Serbian stands, and otherwise where every
-	 * line of it was written for its Serbian. One line put right says nothing of another that is behind;
-	 * <li>neither changed: what the writer says.
-	 * </ul>
-	 *
-	 * @param saved     the text as it was last saved, or the version the draft begins from
-	 * @param published the version the draft is based on
-	 * @param beside    what is known of the English of each section after this save
-	 */
-	PageText reviewed(PageText saved, PageText published, Map<String, EnglishBeside> beside) {
-		return new PageText(title, sections.stream()
-				.map(one -> new Section(one.key(), one.gallery(), one.sr(), one.en(),
-						isReviewed(saved.sectionOf(one.key()), one, published.sectionOf(one.key()), beside.get(one.key())), one.englishOrigin()))
-				.toList());
-	}
-
-	private static boolean isReviewed(Section was, Section now, Section published, EnglishBeside beside) {
-		boolean isNew = was == null;
-		boolean sameSerbian = !isNew && was.sr().equals(now.sr());
-		boolean sameEnglish = !isNew && was.en().equals(now.en());
-		boolean said = isSaidToBeReadNow(was, now);
-
-		if (published != null && published.sr().equals(now.sr()) && published.en().equals(now.en())) {
-			return published.englishReviewed() || said || (now.englishReviewed() && (isNew || (sameSerbian && sameEnglish)));
-		}
-
-		if (sameEnglish) {
-			return sameSerbian && now.englishReviewed();
-		}
-
-		if (said || BY_A_MACHINE.equals(now.englishOrigin())) {
-			return said;
-		}
-
-		return (sameSerbian && was.englishReviewed()) || beside.saysWhatTheSerbianSays(now.sr());
 	}
 }

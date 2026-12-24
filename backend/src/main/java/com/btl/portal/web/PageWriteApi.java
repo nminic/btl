@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.EnglishRead;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
@@ -35,11 +36,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * THE WRITTEN PAGES AS THEY ARE EDITED: ONE DRAFT A PAGE, AND EVERY PUBLISHED VERSION KEPT.
@@ -159,8 +162,13 @@ class PageWriteApi {
 			Integer refusalsInAll) {
 	}
 
-	/** A section as the screen sends it. Whatever is left out is empty. */
-	record TypedSection(String key, String gallery, Words sr, Words en, Boolean englishReviewed, String englishOrigin) {
+	/**
+	 * A section as the screen sends it. Whatever is left out is empty, except what the writer says of the English: a screen
+	 * that does not say it is refused, because every answer that could be given in its place would be a guess.
+	 *
+	 * @param englishRead one of {@link EnglishRead}, in small letters
+	 */
+	record TypedSection(String key, String gallery, Words sr, Words en, String englishRead, String englishOrigin) {
 	}
 
 	/**
@@ -321,7 +329,7 @@ class PageWriteApi {
 		PageText published = versions.textOf(from.get().id()).undated().text();
 
 		return kept(slug, page, typed.revision(), asking.account(), from.get(),
-				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(textOf(typed), published),
+				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(new PageDraft.Sent(textOf(typed), readOf(typed)), published),
 				null);
 	}
 
@@ -646,7 +654,7 @@ class PageWriteApi {
 
 		for (TypedSection section : typed.sections()) {
 			if (section == null || section.key() == null || !A_KEY.matcher(section.key()).matches()
-					|| !keys.add(section.key())
+					|| !keys.add(section.key()) || EnglishRead.named(section.englishRead()).isEmpty()
 					|| (section.gallery() != null && PageDraftChecks.DRAWINGS.values().stream()
 							.noneMatch(drawings -> drawings.contains(section.gallery())))) {
 				return THE_FORM_IS_NOT_COMPLETE;
@@ -678,9 +686,14 @@ class PageWriteApi {
 	private static PageText textOf(TypedDraft typed) {
 		return new PageText(new Pair(oneLine(orEmpty(typed.title().sr())), oneLine(orEmpty(typed.title().en()))),
 				typed.sections().stream().map(section -> new Section(section.key(), section.gallery(),
-						asWritten(section.sr()), asWritten(section.en()), Boolean.TRUE.equals(section.englishReviewed()),
+						asWritten(section.sr()), asWritten(section.en()), false,
 						PageText.BY_A_MACHINE.equals(section.englishOrigin()) ? PageText.BY_A_MACHINE : PageText.BY_A_PERSON))
 						.toList());
+	}
+
+	private static Map<String, EnglishRead> readOf(TypedDraft typed) {
+		return typed.sections().stream()
+				.collect(Collectors.toMap(TypedSection::key, section -> EnglishRead.named(section.englishRead()).orElseThrow()));
 	}
 
 	private static Words asWritten(Words sent) {

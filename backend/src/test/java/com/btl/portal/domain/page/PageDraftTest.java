@@ -35,7 +35,7 @@ class PageDraftTest {
 	}
 
 	private static PageDraft saved(PageDraft draft, String sr, String en, boolean reviewed, String origin) {
-		return draft.saved(page(section("Naslov", sr, "Heading", en, reviewed, origin)), VERSION);
+		return draft.saved(Says.said(page(section("Naslov", sr, "Heading", en, reviewed, origin))), VERSION);
 	}
 
 	private static PageDraft saved(PageDraft draft, String sr, String en) {
@@ -176,7 +176,7 @@ class PageDraftTest {
 		PageDraft draft = PageDraft.begun(version);
 
 		for (String english : List.of(EN + alone, EN + "\n\nOnly what stands in the first of the two binds.")) {
-			draft = draft.saved(page(section("Naslov", serbian, "Heading", english, false, "person")), version);
+			draft = draft.saved(Says.said(page(section("Naslov", serbian, "Heading", english, false, "person"))), version);
 		}
 
 		assertThat(draft.englishOf("s1", version).texts()).containsExactly("Nov.");
@@ -195,7 +195,7 @@ class PageDraftTest {
 	@Test
 	void anItemPutBehindAnotherGetsItsNumber() {
 		PageText version = page(section("N", "1. Prvo.", "H", "1. First.", true, "person"));
-		PageDraft draft = PageDraft.begun(version).saved(page(section("N", "1. Novo.\n2. Prvo.", "H", "1. First.", false, "person")), version);
+		PageDraft draft = PageDraft.begun(version).saved(Says.said(page(section("N", "1. Novo.\n2. Prvo.", "H", "1. First.", false, "person"))), version);
 		EnglishOfASection asked = draft.englishOf("s1", version);
 
 		assertThat(asked.texts()).containsExactly("Novo.");
@@ -256,8 +256,8 @@ class PageDraftTest {
 		String original = "\n\nThese terms are published in the Serbian language.";
 		PageText version = page(section("Naslov", SR, "Heading", EN + original, true, "person"));
 		String another = EN + "\n\nOnly what stands in the first of the two binds.";
-		PageDraft draft = PageDraft.begun(version).saved(page(section("Naslov", SR, "Heading", another, false, "person")), version)
-				.saved(page(section("Naslov", SR + "\n\nNov.", "Heading", another, false, "person")), version);
+		PageDraft draft = PageDraft.begun(version).saved(Says.said(page(section("Naslov", SR, "Heading", another, false, "person"))), version)
+				.saved(Says.said(page(section("Naslov", SR + "\n\nNov.", "Heading", another, false, "person"))), version);
 		EnglishOfASection asked = draft.englishOf("s1", version);
 
 		assertThat(asked.texts()).containsExactly("Nov.");
@@ -272,7 +272,7 @@ class PageDraftTest {
 		PageDraft draft = PageDraft.begun(version);
 
 		for (String serbian : List.of("Kraj.", "Isto.\n\nKraj.")) {
-			draft = draft.saved(page(section("N", serbian, "H", "Same.\n\nThe same.\n\nEnd.", false, "person")), version);
+			draft = draft.saved(Says.said(page(section("N", serbian, "H", "Same.\n\nThe same.\n\nEnd.", false, "person"))), version);
 		}
 
 		EnglishOfASection asked = draft.englishOf("s1", version);
@@ -289,7 +289,7 @@ class PageDraftTest {
 
 		for (List<String> save : List.of(List.of("Isto.\n\nIsto.\n\nKraj.", "Same.\n\nWhat he wrote.\n\nEnd."), List.of("Kraj.", "End."),
 				List.of("Isto.\n\nKraj.", "End."))) {
-			draft = draft.saved(page(section("N", save.get(0), "H", save.get(1), false, "person")), version);
+			draft = draft.saved(Says.said(page(section("N", save.get(0), "H", save.get(1), false, "person"))), version);
 		}
 
 		assertThat(draft.englishOf("s1", version).with(List.of()).orElseThrow().en().body()).isEqualTo("What he wrote.\n\nEnd.");
@@ -299,8 +299,8 @@ class PageDraftTest {
 	@Test
 	void theEnglishNobodyReadGoesWithItsSerbianToo() {
 		PageText version = page(section("Naslov", SR, "Heading", EN, false, "person"));
-		PageDraft draft = PageDraft.begun(version).saved(page(section("Naslov", SR.replace("Drugi pasus o ligi.\n\n", ""), "Heading", EN, false,
-				"person")), version);
+		PageDraft draft = PageDraft.begun(version).saved(Says.said(page(section("Naslov", SR.replace("Drugi pasus o ligi.\n\n", ""), "Heading", EN, false,
+				"person"))), version);
 		EnglishOfASection asked = draft.englishOf("s1", version);
 		Proposal proposal = asked.with(asked.texts().stream().map(text -> "EN: " + text).toList()).orElseThrow();
 
@@ -312,7 +312,7 @@ class PageDraftTest {
 	@Test
 	void anItemWhoseEnglishHasNoNumberKeepsItsWords() {
 		PageText version = page(section("N", "1. Prvo.", "H", "First.", true, "person"));
-		PageDraft draft = PageDraft.begun(version).saved(page(section("N", "2. Prvo.", "H", "First.", false, "person")), version);
+		PageDraft draft = PageDraft.begun(version).saved(Says.said(page(section("N", "2. Prvo.", "H", "First.", false, "person"))), version);
 
 		assertThat(draft.englishOf("s1", version).with(List.of()).orElseThrow().en().body()).isEqualTo("First.");
 	}
@@ -320,17 +320,17 @@ class PageDraftTest {
 	/** The heading is the same as a line: another, and the one that was. */
 	@Test
 	void theHeadingIsRememberedAsALineIs() {
-		PageDraft another = PageDraft.begun(VERSION).saved(page(section("Drugi", SR, "Heading", EN, false, "person")), VERSION);
+		PageDraft another = PageDraft.begun(VERSION).saved(Says.said(page(section("Drugi", SR, "Heading", EN, false, "person"))), VERSION);
 		assertThat(another.englishOf("s1", VERSION).texts()).containsExactly("Drugi");
 
-		PageDraft his = another.saved(page(section("Drugi", SR, "The other", EN, false, "person")), VERSION);
+		PageDraft his = another.saved(Says.said(page(section("Drugi", SR, "The other", EN, false, "person"))), VERSION);
 		assertThat(his.englishOf("s1", VERSION).texts()).isEmpty();
 
-		Proposal back = proposed(his.saved(page(section("Naslov", SR, "The other", EN, false, "person")), VERSION));
+		Proposal back = proposed(his.saved(Says.said(page(section("Naslov", SR, "The other", EN, false, "person"))), VERSION));
 		assertThat(back.en().heading()).isEqualTo("Heading");
 		assertThat(back.headingChanged()).isEqualTo(new EnglishOfASection.Changed(1, "version", "The other"));
 
-		PageDraft none = his.saved(page(section("", SR, "The other", EN, false, "person")), VERSION);
+		PageDraft none = his.saved(Says.said(page(section("", SR, "The other", EN, false, "person"))), VERSION);
 		assertThat(proposed(none).en().heading()).isEmpty();
 		assertThat(proposed(none).dropped()).containsExactly("The other");
 	}
@@ -338,12 +338,12 @@ class PageDraftTest {
 	/** A section taken out and put back is the version's again; one that never was in it begins with nothing known. */
 	@Test
 	void aSectionPutBackBeginsFromTheVersion() {
-		PageDraft without = PageDraft.begun(VERSION).saved(page(), VERSION);
+		PageDraft without = PageDraft.begun(VERSION).saved(Says.said(page()), VERSION);
 		assertThat(without.beside()).isEmpty();
 		assertThat(saved(without, SR, EN).beside()).isEqualTo(PageDraft.begun(VERSION).beside());
 
 		PageText nothing = page();
-		PageDraft fresh = PageDraft.begun(nothing).saved(page(section("Naslov", SR, "", "", false, "person")), nothing);
+		PageDraft fresh = PageDraft.begun(nothing).saved(Says.said(page(section("Naslov", SR, "", "", false, "person"))), nothing);
 		assertThat(fresh.englishOf("s1", nothing).texts()).hasSize(4);
 	}
 
@@ -412,12 +412,12 @@ class PageDraftTest {
 	@Test
 	void theHeadingIsBehindAsALineIs() {
 		PageDraft draft = PageDraft.begun(VERSION)
-				.saved(page(section("Drugi naslov", SR, "Heading", EN, false, "person")), VERSION);
+				.saved(Says.said(page(section("Drugi naslov", SR, "Heading", EN, false, "person"))), VERSION);
 
-		draft = draft.saved(page(section("Drugi naslov", SR, "Heading", EN + " Indeed.", false, "person")), VERSION);
+		draft = draft.saved(Says.said(page(section("Drugi naslov", SR, "Heading", EN + " Indeed.", false, "person"))), VERSION);
 		assertThat(isReviewed(draft)).isFalse();
 
-		draft = draft.saved(page(section("Drugi naslov", SR, "Another heading", EN + " Indeed.", false, "person")), VERSION);
+		draft = draft.saved(Says.said(page(section("Drugi naslov", SR, "Another heading", EN + " Indeed.", false, "person"))), VERSION);
 		assertThat(isReviewed(draft)).isTrue();
 	}
 
@@ -427,16 +427,19 @@ class PageDraftTest {
 		PageText version = page(section("Naslov", SR, "Heading", EN, false, "person"));
 		PageText sent = page(section("Naslov", SR, "Heading", EN.replace("races", "all races"), false, "person"));
 
-		assertThat(isReviewed(PageDraft.begun(version).saved(sent, version))).isFalse();
+		assertThat(isReviewed(PageDraft.begun(version).saved(Says.said(sent), version))).isFalse();
 	}
 
 	@Test
 	void whatStandsInEnglishAloneIsBehindNothing() {
 		PageText version = page(section("Naslov", SR, "Heading", EN + "\n\nThe Serbian is the original.", true, "person"));
-		PageText sent = page(section("Naslov", SR.replace("trkama", "svim trkama"), "Heading",
-				EN.replace("races", "all races") + "\n\nThe Serbian is the original.", false, "person"));
+		String serbian = SR.replace("trkama", "svim trkama");
+		PageDraft behind = PageDraft.begun(version).saved(Says.said(page(section("Naslov", serbian, "Heading",
+				EN + "\n\nThe Serbian is the original.", false, "person"))), version);
 
-		assertThat(isReviewed(PageDraft.begun(version).saved(sent, version))).isTrue();
+		assertThat(isReviewed(behind)).isFalse();
+		assertThat(isReviewed(behind.saved(Says.said(page(section("Naslov", serbian, "Heading",
+				EN.replace("races", "all races") + "\n\nThe Serbian is the original.", false, "person"))), version))).isTrue();
 	}
 
 	/** Two lines are without an English and he writes one: it is laid beside the first, and may have been of the second. */
@@ -446,9 +449,10 @@ class PageDraftTest {
 		PageDraft full = saved(draft, of(A, D, E), of(A_EN, "The one.", "The other."));
 
 		assertThat(isReviewed(full)).as("every line has one now").isFalse();
-		assertThat(isReviewed(saved(reads(full), of(A.replace("trkama", "svim trkama"), D, E), of(A_EN.replace("races", "all races"), "The one.", "The other."))))
+		String another = of(A.replace("trkama", "svim trkama"), D, E);
+		assertThat(isReviewed(saved(saved(reads(full), another, of(full).en().body()), another, of(A_EN.replace("races", "all races"), "The one.", "The other."))))
 				.as("read, and another one put right in both languages").isTrue();
-		assertThat(isReviewed(saved(reads(draft), of(A.replace("trkama", "svim trkama"), D, E), of(A_EN.replace("races", "all races"), "The one.", "The other."))))
+		assertThat(isReviewed(saved(saved(reads(draft), another, of(draft).en().body()), another, of(A_EN.replace("races", "all races"), "The one.", "The other."))))
 				.as("read while a line had none, so the lines are told apart no better").isFalse();
 		assertThat(proposed(saved(draft, of(A, D, E), of(A_EN))).en().body()).as("taken out, it is not brought back as the English of that line")
 				.isEqualTo(of(A_EN, "EN: " + D, "EN: " + E));
@@ -457,7 +461,7 @@ class PageDraftTest {
 	/** Another sentence in both languages is one he wrote anew, or one that went and one that came. */
 	@Test
 	void anotherSentenceInThePlaceOfOneInBothLanguagesIsNotTakenForReviewed() {
-		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, C_EN), true, "person");
+		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, C_EN));
 
 		assertThat(isReviewed(draft)).isFalse();
 		assertThat(proposed(draft).changed()).as("and it is what he wrote").isEmpty();
@@ -625,7 +629,7 @@ class PageDraftTest {
 				PageText sent = page(section("N", save.heading(), "H", save.body(), "machine".equals(origin), origin));
 
 				UnderASecond.is(() -> {
-					draft[0] = before.saved(sent, version);
+					draft[0] = before.saved(Says.said(sent), version);
 					EnglishOfASection asked = draft[0].englishOf("s1", version);
 					asked.with(asked.texts());
 				}, () -> words + " " + saves.indexOf(save) + " " + origin);
@@ -643,8 +647,8 @@ class PageDraftTest {
 		for (int round = 0; round < 6; round++) {
 			int of = round;
 			String english = String.join("\n\n", IntStream.range(0, 40).mapToObj(at -> "His " + of + " paragraph " + at + " " + "b".repeat(1500)).toList());
-			draft = draft.saved(page(section("N", String.join("\n\n", serbian), "H", english, false, "person")), version);
-			draft = draft.saved(page(section("N", "Ništa.", "H", "Nothing.", false, "person")), version);
+			draft = draft.saved(Says.said(page(section("N", String.join("\n\n", serbian), "H", english, false, "person"))), version);
+			draft = draft.saved(Says.said(page(section("N", "Ništa.", "H", "Nothing.", false, "person"))), version);
 		}
 
 		List<EnglishBeside.Pair> aside = draft.beside().get("s1").body().aside();
