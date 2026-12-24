@@ -620,7 +620,7 @@ export function RosterChoiceRow({
       aria-label={t('rosterScreen.panel.choice')}
       ref={box}
       onClickCapture={(event) => {
-        const control = (event.target as Element).closest('button')
+        const control = event.target instanceof Element ? event.target.closest('button') : null
 
         pressed.current = control === null ? null : [...event.currentTarget.querySelectorAll('button')].indexOf(control)
       }}
