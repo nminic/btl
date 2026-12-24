@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>AND NO SECTION IS SAID TO BE REVIEWED WHILE ANY OF ITS ENGLISH IS BEHIND. The second case lets the writer do several
  * things before he saves, take English lines out and write them again, say that he has read the whole of it, and say so
  * again with another Serbian as a screen does that has not heard yet. With every save he says what a screen knows: that
- * he read it, that the last thing he typed in was the English, or neither. An English line says the Serbian that stood
+ * he read it, that whatever he typed in the English since the last save was typed after the Serbian, or neither. An English line says the Serbian that stood
  * when it was TYPED, so one put right a moment before its Serbian changed is behind, saved or not (review of PR 985,
  * round 2, V2). What nobody can tell is allowed to cost a mark, never to raise one.
  */
@@ -153,6 +153,11 @@ class TheEnglishStaysWithItsSerbianTest {
 		/** Whether the last thing he typed in was the English. */
 		private boolean typedInEnglish;
 
+		/** Whether he typed in the English since the last save, and whether in the Serbian after that. */
+		private boolean hasTypedInEnglish;
+
+		private boolean serbianCameAfter;
+
 		private boolean orderIsSettled = true;
 
 		/** Every Serbian line and the English that was once known to say it. */
@@ -216,13 +221,22 @@ class TheEnglishStaysWithItsSerbianTest {
 					types(added);
 				}
 
-				typedInEnglish = what == 5;
+				typesIn(false);
+
+				if (what == 5) {
+					typesIn(true);
+				}
+
 				hasReadIt = false;
 				did.add((what == 4 ? "adds " : "adds in both ") + sentence[0]);
 			}
 			else if (line != null) {
 				hasReadIt = what == 10;
-				typedInEnglish = what == 10 ? typedInEnglish : what == 2 || what == 3 || what == 8 || what == 9;
+
+				if (what != 10) {
+					typesIn(what == 2 || what == 3 || what == 8 || what == 9);
+				}
+
 				did.add(List.of("rewords ", "rewords ", "rewords the English of ", "rewords the English of ", "", "", "takes out ", "moves ",
 						"takes out the English of ", "writes the English of ", "has read it, with ").get(what)
 						+ line.written(true));
@@ -262,6 +276,12 @@ class TheEnglishStaysWithItsSerbianTest {
 			}
 		}
 
+		private void typesIn(boolean theEnglish) {
+			serbianCameAfter |= !theEnglish && hasTypedInEnglish;
+			hasTypedInEnglish |= theEnglish;
+			typedInEnglish = theEnglish;
+		}
+
 		private void types(Line line) {
 			if (line.serbian != null) {
 				byAPerson(line);
@@ -297,7 +317,8 @@ class TheEnglishStaysWithItsSerbianTest {
 			hasReadIt &= english.stream().filter(line -> line.serbian != null).toList().equals(serbian);
 			boolean anotherEnglish = !was.en().equals(inEnglish);
 			boolean hasNotHeard = isFree && another && !anotherEnglish && random.nextBoolean();
-			EnglishRead read = hasReadIt || hasNotHeard ? EnglishRead.SAID : typedInEnglish ? EnglishRead.WRITTEN : EnglishRead.NO;
+			EnglishRead read = hasReadIt || hasNotHeard ? EnglishRead.SAID
+					: typedInEnglish && !serbianCameAfter ? EnglishRead.WRITTEN : EnglishRead.NO;
 			did.add("saves, " + read);
 
 			draft = draft.saved(Says.of(read, new PageText(published.title(),
@@ -311,6 +332,8 @@ class TheEnglishStaysWithItsSerbianTest {
 			}
 
 			hasReadIt = false;
+			hasTypedInEnglish = false;
+			serbianCameAfter = false;
 		}
 
 		/** What the writer took away himself under a mark that stood, with the Serbian as it was, he knows of. */
