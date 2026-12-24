@@ -63,8 +63,8 @@ export type DraftState = {
   saving: Saving
   /** Saves that got no answer since the last that did: any of them may have been taken. */
   lost: readonly Sent[]
-  /** What he pressed that he has read in this window, by the section: the words as they stood under his press. */
-  pressed: Readonly<Record<string, Pair>>
+  /** The sections whose English he pressed that he has read in this window, as they stood under his press. */
+  pressed: readonly Section[]
   proposing: Readonly<Record<string, Proposing>>
   /** The draft is being thrown away, or the window was left without it: nothing is sent. */
   paused: boolean
@@ -108,7 +108,7 @@ export const begun = (first: Draft): DraftState => ({
   kept: first,
   saving: { at: 'saved' },
   lost: [],
-  pressed: {},
+  pressed: [],
   proposing: {},
   paused: false,
 })
@@ -167,21 +167,17 @@ const askingOf = (was: DraftState, key: string, id: number) => {
 }
 
 /** Whether he pressed that he has read this English beside this Serbian. */
-const isPressed = ({ pressed }: DraftState, one: Section): boolean => {
-  const its = pressed[one.key]
-
-  return its !== undefined && samePair(its, one)
-}
+const isPressed = ({ pressed }: DraftState, one: Section): boolean => pressed.some((its) => its.key === one.key && samePair(its, one))
+const letGoOf = (pressed: readonly Section[], key: string): Section[] => pressed.filter((one) => one.key !== key)
 
 /** He pressed it over the section as it stands now. */
 const pressedOver = (was: DraftState, key: string): DraftState => {
   const now = withSection(was, key, (one) => ({ ...one, englishReviewed: true }))
-  const section = sectionOf(now.words, key)
 
   return {
     ...now,
     proposing: without(now.proposing, key),
-    pressed: section === undefined ? now.pressed : { ...now.pressed, [key]: { sr: section.sr, en: section.en } },
+    pressed: [...letGoOf(now.pressed, key), ...now.words.sections.filter((one) => one.key === key)],
   }
 }
 
@@ -295,7 +291,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
           englishReviewed: false,
           englishOrigin: event.language === 'en' ? 'person' : one.englishOrigin,
         })),
-        pressed: without(was.pressed, event.key),
+        pressed: letGoOf(was.pressed, event.key),
       }
 
     case 'reviewed':
