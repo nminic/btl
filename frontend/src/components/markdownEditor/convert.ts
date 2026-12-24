@@ -178,7 +178,8 @@ type Run = { text: string; marks: readonly Mark[] } | { text: '\n'; marks: null 
  *
  * A value between backticks is written whole and never split by another mark, so it becomes words
  * of its own here: a run with the code mark is written between backticks at once, unless its words
- * hold a backtick, which a value cannot say, and then it is written as the words it is.
+ * hold a backtick, which a value cannot say, and then it is written as the words it is. So is one with a closing bracket
+ * in the words of a link: that bracket, which cannot be escaped between backticks, would end the link before its address.
  *
  * Bold and italic may not open on a blank or close on one (an italic piece that begins with a blank
  * is not one, `markdownText.ts`), so a blank at either end of a marked run is moved outside the
@@ -197,7 +198,9 @@ function runsOf(block: Node): Run[] {
     const code = schema.marks.code.isInSet(child.marks) !== undefined
     const marks = child.marks.filter((mark) => mark.type !== schema.marks.code)
 
-    if (code && !text.includes('`')) {
+    const sayable = !text.includes('`') && !(text.includes(']') && schema.marks.link.isInSet(marks))
+
+    if (code && sayable) {
       runs.push({ text: `\`${text}\``, marks })
       return
     }
@@ -223,15 +226,30 @@ function runsOf(block: Node): Run[] {
   return runs
 }
 
-/** The words of a block, with the marks of every run opened and closed around it. */
+/**
+ * The words of a block, with the marks of every run opened and closed around it.
+ *
+ * A backslash the marked words end with stands behind the marks, as a blank does (`runsOf`): in front of what closes a
+ * mark it would make that literal, and the link or the bold would be gone when the text is opened again. Where the words
+ * are nothing but backslashes there is nothing left to mark.
+ */
 function wordsOf(block: Node): string {
-  const open: Mark[] = []
+  /* Every mark that is open, and where in the text the words inside it begin. */
+  const open: { mark: Mark; at: number }[] = []
   let out = ''
 
   const closeTo = (depth: number) => {
-    for (const mark of open.splice(depth).reverse()) {
-      out += closingOf(mark)
+    const closing = open.splice(depth).reverse()
+    const words = closing.length === 0 ? out : out.replace(/\\+$/, '')
+    const behind = out.slice(words.length)
+
+    out = words
+
+    for (const { mark, at } of closing) {
+      out = out.length > at ? out + closingOf(mark) : out.slice(0, at - opening(mark).length)
     }
+
+    out += behind
   }
 
   for (const run of runsOf(block)) {
@@ -244,17 +262,18 @@ function wordsOf(block: Node): string {
     const wanted = run.marks.toSorted((left, right) => rank(left) - rank(right))
     /* How many of the marks already open this run keeps, counted from the outermost: the first
        one that differs closes, and every mark inside it with it. */
-    const differs = wanted.findIndex((mark, index) => !(open[index]?.eq(mark) ?? false))
+    const differs = wanted.findIndex((mark, index) => !(open[index]?.mark.eq(mark) ?? false))
     const same = differs === -1 ? wanted.length : differs
 
     closeTo(same)
 
     for (const mark of wanted.slice(same)) {
       out += opening(mark)
-      open.push(mark)
+      open.push({ mark, at: out.length })
     }
 
-    out += run.text
+    /* Behind a backslash of the run before, as `escapeWords` does inside one. */
+    out += out.endsWith('\\') ? run.text.replace(/^[#.|-]/, '\\$&') : run.text
   }
 
   closeTo(0)

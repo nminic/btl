@@ -93,16 +93,18 @@ public final class ReversingAMembership {
 
 	/**
 	 * The lines one season holds now: the ones naming it, after the last reversal of it and after the key of
-	 * the book its last cancellation that left the credit remembered, in the order they were written.
+	 * the book the last act that ended a pass of it remembered, in the order they were written.
 	 *
 	 * <p><b>AFTER THE KEY THE TRAIL REMEMBERED.</b> The owner, 20.12.2026: „Granica u tragu storna: zapis storna
 	 * pamti dokle je knjiga balansa stigla, pa kasniji storno iste sezone (npr. „Greška u evidenciji” nove uplate)
-	 * ne skida višak koji je raniji storno ostavio.” A cancellation that leaves the credit and finds nothing spent
-	 * writes no reversal, so the reversal alone does not close that payment's pass; the key does (V126).
+	 * ne skida višak koji je raniji storno ostavio.” An act that ends a pass may write no reversal (nothing was
+	 * spent, or nothing was left to take), so the reversal alone does not close that payment's pass; the key does
+	 * (V126). Every act that ends a pass writes it, the ones that take the credit back as the ones that leave it.
 	 *
 	 * @param book        every line of ONE member's book, in any order
-	 * @param bookReached the key of the last line of his book when the season was last cancelled leaving its
-	 *                    credit, or nought when it never was; only lines written after it are the season's now
+	 * @param bookReached the key of the last line of his book when a pass of the season last ended (a cancellation
+	 *                    that undoes the payment, or its change into an exemption), or nought when none has; only
+	 *                    lines written after it are the season's now
 	 */
 	public static List<BookLine> whatTheSeasonHolds(List<BookLine> book, int season, long bookReached) {
 		Objects.requireNonNull(book, "book");

@@ -107,8 +107,9 @@ class RosterApiTest {
 
 		/* A REGISTRATION WHOSE LINK RAN OUT, and one whose link still holds. */
 		long ranOut = competitor(null, "Uros", "Uzalud", "M", "", null, false);
-		long ranOutAccount = account("uros@primer.rs", ranOut, "2027-11-10 09:00:00+00", false, true);
-		/* TWO LINKS, BOTH RUN OUT: the task begins when the LAST one did, which is seven days after the last sending. */
+		long ranOutAccount = account("uros@primer.rs", ranOut, "2027-11-08 09:00:00+00", false, true);
+		/* TWO LINKS, BOTH RUN OUT: the task begins when the LAST one did, which is seven days after the last sending, and
+		   NOT seven days after the registration (the 15th), so an end counted from the account is another moment. */
 		link(ranOutAccount, "2027-11-12 09:00:00+00");
 		link(ranOutAccount, "2027-11-17 09:00:00+00");
 		ids.put("ranOut", ranOut);

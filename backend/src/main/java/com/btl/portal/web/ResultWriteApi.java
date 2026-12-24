@@ -630,6 +630,18 @@ class ResultWriteApi {
 							+ " where r.id = ? and r.competitor_id = ? for share of ra")
 					.params(id.value(), me).query(Long.class).list();
 
+			/* AND THEN HIS ROW, BEFORE THE RESULT IS READ, as his removal of it holds it ({@link #remove}): read without
+			   it, an approval of an earlier correction that committed in between left the message naming the figures it had
+			   just replaced, and a removal in between left this request writing a correction of a result that was gone,
+			   which the database refused with a 500. THE TURN OF HIS PICTURES COMES BEFORE IT, as a send takes the two
+			   ({@link #write}): taken the other way round, a run and a correction of his sent together with a picture each
+			   waited for the other. */
+			if (carried.picture() != null) {
+				oneSendOfHisPicturesAtATime(me);
+			}
+
+			db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).optional();
+
 			return correct(asking, me, id.value(), typed, carried);
 		});
 
@@ -1146,16 +1158,21 @@ class ResultWriteApi {
 	 * another tab and is not a proof.
 	 */
 	private boolean roomForAnotherPicture(long me) {
-		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
-				.param("proof-picture:" + me)
-				.query(String.class)
-				.single();
+		oneSendOfHisPicturesAtATime(me);
 
 		return db.sql("select count(*) from verification where competitor_id = ? and queue = ?"
 						+ " and state = 'waiting' and photo_id is not null")
 				.params(me, RESULTS)
 				.query(Long.class)
 				.single() < AT_MOST_PICTURES_WAITING;
+	}
+
+	/** The turn of this member's pictures of a proof, held until the transaction ends; taken twice by one it is one. */
+	private void oneSendOfHisPicturesAtATime(long me) {
+		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
+				.param("proof-picture:" + me)
+				.query(String.class)
+				.single();
 	}
 
 	/**

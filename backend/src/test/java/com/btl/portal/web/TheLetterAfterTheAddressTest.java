@@ -27,6 +27,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -115,6 +116,10 @@ class TheLetterAfterTheAddressTest {
 
 	@Autowired
 	private TheLetterAfterTheAddress welcome;
+
+	/** What the letter of an activation is written in here: the case's own transaction, which holds what it wrote. */
+	@Autowired
+	private TransactionTemplate inOneTransaction;
 
 	@MockitoSpyBean
 	private com.btl.portal.mail.Postman postman;
@@ -430,7 +435,7 @@ class TheLetterAfterTheAddressTest {
 	void theLetterThatAsksForMoneyBeginsWithTheWelcomeInTheTextAndInTheHtmlWhenAnActivationSendsIt() throws Exception {
 		long account = aMember("aktiviranje-uplatnica@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
 
-		welcome.sendAfterAnActivation(account);
+		welcome.sendAfterAnActivation(account, inOneTransaction);
 
 		Opened letter = opened(theOnlyLetterTo("aktiviranje-uplatnica@primer.rs"));
 		String welcomed = "Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.";
@@ -456,8 +461,8 @@ class TheLetterAfterTheAddressTest {
 		db.sql("update competitor set gender = 'F' where id = ?").param(memberOf(woman)).update();
 		db.sql("update account set mail_language = 'en' where id = ?").param(english).update();
 
-		welcome.sendAfterAnActivation(woman);
-		welcome.sendAfterAnActivation(english);
+		welcome.sendAfterAnActivation(woman, inOneTransaction);
+		welcome.sendAfterAnActivation(english, inOneTransaction);
 
 		Opened feminine = opened(theOnlyLetterTo("aktiviranje-zena@primer.rs"));
 		String welcomedAWoman = "Dobrodošla u Balkansku trkačku ligu, drago nam je što si sa nama.";
