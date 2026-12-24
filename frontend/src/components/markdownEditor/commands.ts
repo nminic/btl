@@ -258,9 +258,11 @@ export function putLink(state: EditorState, words: string, href: string): Transa
   }
 
   const tr = state.tr
-  const to = textOf(state, range) === words ? range.to : range.from + words.length
+  const asTheyWere = textOf(state, range) === words
+  const to = asTheyWere ? range.to : range.from + words.length
 
-  if (to !== range.to) {
+  /* Asked by the words and never by how many letters they have: „ovde" and „tamo" have four each. */
+  if (!asTheyWere) {
     tr.insertText(words, range.from, range.to)
   }
 

@@ -226,6 +226,18 @@ describe('a table in the editor', () => {
     expect(last(onChange)).toBe(`${OTHER}\n\nReč\n\n${TABLE.replace('Ime', 'Imena')}`)
   })
 
+  it('takes other words of a link in a cell, as many letters as the old ones had', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: '| Gde |\n|---|\n| [ovde](/a) |' })
+
+    await user.click(within(box()).getByRole('cell', { name: 'ovde' }))
+    await user.keyboard('{Control>}a{/Control}[[tamo](/a)')
+    await user.click(button('Upiši u tekst'))
+
+    expect(last(onChange)).toBe('| Gde |\n|---|\n| [tamo](/a) |')
+    expect(within(box()).getByRole('cell', { name: 'tamo' })).toBeVisible()
+  })
+
   it('opens at the row that was pressed where the table has no head to draw, and with no field beside the cells', async () => {
     const user = setupUser()
 
@@ -1297,7 +1309,7 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a list', by: 'Spisak', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
     { what: 'a list of a heading', value: '## Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
     { what: 'a new link', by: 'Veza', value: 'Reči', start: 'Reči', acts: [keys('x'), linked('ovde', '/a'), keys('{Backspace}')] },
-    { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('drugde', '/b')), over('drugde', linked('negde', '/c')), over('negde', keys('y'))] },
+    { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('tamo', '/b')), over('tamo', linked('negde', '/c')), over('negde', keys('y'))] },
     {
       what: 'a link taken off',
       value: '[ovde](/a)',
