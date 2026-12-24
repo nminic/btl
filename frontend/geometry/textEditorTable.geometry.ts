@@ -1454,8 +1454,8 @@ test('a link put over what a double click, a triple click or the keys selected c
   const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
   const sheet = page.getByRole('dialog', { name: 'Veza' })
   const twice = (word: string) => () => box.getByText(word).last().dblclick()
-  /** By the keys, from before the first of the letters to behind the word, as the system does it. */
-  const byKeys = (before: number, pressed: string) => async () => {
+  /** By the keys, from behind so many letters of the first paragraph. */
+  const byKeys = (before: number, ...pressed: string[]) => async () => {
     await box.locator('p').first().click()
     await page.keyboard.press('Home')
 
@@ -1463,7 +1463,9 @@ test('a link put over what a double click, a triple click or the keys selected c
       await page.keyboard.press('ArrowRight')
     }
 
-    await page.keyboard.press(pressed)
+    for (const key of pressed) {
+      await page.keyboard.press(key)
+    }
   }
   /** A double click over the letter at `letter` of the first paragraph. */
   const twiceAt = (letter: number) => async () => {
@@ -1503,7 +1505,7 @@ test('a link put over what a double click, a triple click or the keys selected c
     { text: 'ovde do **petka**', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do **petka**](/b)' },
     { text: 'ovde do\n\npetka', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do](/b)\n\npetka' },
     { text: 'je ovde do', choose: byKeys(3, 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
-    { text: 'je ovde do', choose: byKeys(2, 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
+    { text: 'je ovde do', choose: byKeys(2, 'Control+Shift+ArrowRight', 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
     { text: 'je ovde do', choose: byKeys(8, 'Control+Shift+ArrowLeft'), now: 'je [ovde](/b) do' },
     { text: 'je ovde do', choose: byKeys(3, 'Shift+End'), words: 'ovde od', now: 'je [ovde od](/b)' },
   ]

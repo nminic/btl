@@ -1300,6 +1300,17 @@ describe('what a window or a button did is one step to undo', () => {
     await user.keyboard('{Delete}y')
   }
 
+  /** From the words above a block to the ones under it, taken out together. */
+  const ACROSS: [Act, Act, Act] = [
+    keys('x'),
+    (user) => {
+      put('Prex', 'Posle')
+
+      return user.keyboard('{Backspace}')
+    },
+    keys('y'),
+  ]
+
   /** What is done, the button that does it where one does, the text and the cursor before, and the three changes. */
   const DONE: { what: string; by?: string; value: string; start?: string; drawing?: 'prices'; acts: [Act, Act, Act] }[] = [
     { what: 'bold', by: 'Podebljano', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', press('Podebljano')), keys('y')] },
@@ -1336,15 +1347,7 @@ describe('what a window or a button did is one step to undo', () => {
       what: `${around}, deleted with a table between`,
       value,
       start: 'Pre',
-      acts: [
-        keys('x'),
-        (user: Hand) => {
-          put('Prex', 'Posle')
-
-          return user.keyboard('{Backspace}')
-        },
-        keys('y'),
-      ],
+      acts: ACROSS,
     })),
     { what: 'a table deleted by Backspace', value: TABLE, acts: [written('a'), keys('{Backspace}'), keys('y')] },
     { what: 'a table deleted by Delete', value: TABLE, acts: [written('a'), keys('{Delete}'), keys('y')] },
