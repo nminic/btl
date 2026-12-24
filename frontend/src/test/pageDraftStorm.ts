@@ -10,7 +10,7 @@ import { answeredWith, did, refused, serverThat } from './serverAnswers'
  * another section and another language, a proposal asked for, come, late or failed, a save out, taken, refused or with its
  * answer lost, a section taken back, the page looked at, the window closed and opened again. And everybody else over the same
  * draft: a second window, a person who saves into it, throws it away or publishes it, all of it also while „Učitaj sačuvano”
- * is still reading.
+ * is still reading, with every button of the window pressed under it.
  *
  * <p>Nothing here knows how the window keeps its draft. It presses and types through a `Hand`, reads what the window says, and
  * holds what it says to its own account of what each writer did: so one storm runs over the module alone, over the windows,
@@ -32,6 +32,8 @@ export type Seen = {
   saved: boolean
   /** It says that another person's draft is in the way. */
   moved: boolean
+  /** The version it says that his words are without, null where it says there is none; left out where that is not drawn. */
+  without?: number | null
 }
 
 /** The writer's hands. Each answers whether there was anything to press. */
@@ -39,6 +41,8 @@ export type Hand = {
   see: () => Seen
   /** Brings a section into sight in one of its languages. */
   open: (key: string, language: Language) => boolean
+  /** The same as something he does by itself: whether there was a language or a section to press. */
+  turn: (key: string, language: Language) => boolean
   /** Types the token at the end of a row of the text, or of the heading. */
   type: (key: string, language: Language, field: Field, row: number, token: string) => boolean
   title: (language: Language, token: string) => boolean
@@ -52,11 +56,13 @@ export type Hand = {
   keepOld: (key: string) => boolean
   look: () => boolean
   back: () => boolean
-  compare: () => boolean
+  /** The number of the version it was compared with, or null where there was nothing to press. */
+  compare: () => number | null
   overwrite: () => boolean
   load: () => boolean
-  /** „Zatvori”; where it asks, „Nastavi uređivanje”, or „Zatvori bez čuvanja”: whether the window is gone. */
-  close: (withoutSaving: boolean) => Promise<boolean>
+  /** „Zatvori”; where it asks, „Nastavi uređivanje”, or „Zatvori bez čuvanja”: whether the window is gone, or null where
+   *  there was nothing to press. */
+  close: (withoutSaving: boolean) => Promise<boolean | null>
   /** Lets the time go by, with whatever comes in it. */
   wait: (ms: number) => Promise<void>
   /** Takes the window off the page. */
@@ -105,9 +111,9 @@ export function typedInto(text: string, row: number, token: string): string {
  *  the latest version. Rolled evenly, the storm was all typing and another person, and in three hundred of them the machine
  *  answered twenty three times. */
 const KINDS = [
-  { type: 26, undo: 5, title: 2, add: 1, remove: 1, move: 2, takeBack: 4, ask: 20, read: 8, keepOld: 6, look: 4, back: 6, compare: 1, other: 2, discards: 2, publishes: 1, overwrite: 6, load: 5, close: 2, wait: 18 },
-  { type: 24, undo: 5, title: 4, add: 2, remove: 2, move: 2, takeBack: 3, ask: 8, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 5, discards: 3, publishes: 1, overwrite: 9, load: 9, close: 2, wait: 20 },
-  { type: 18, undo: 5, title: 3, add: 1, remove: 1, move: 1, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 4, discards: 2, publishes: 3, overwrite: 5, load: 5, close: 2, wait: 20 },
+  { type: 26, turn: 3, undo: 5, title: 2, add: 1, remove: 1, move: 2, takeBack: 4, ask: 20, read: 8, keepOld: 6, look: 4, back: 6, compare: 1, other: 2, discards: 2, publishes: 1, overwrite: 6, load: 5, close: 2, wait: 18 },
+  { type: 24, turn: 3, undo: 5, title: 4, add: 2, remove: 2, move: 2, takeBack: 3, ask: 8, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 5, discards: 3, publishes: 1, overwrite: 9, load: 9, close: 2, wait: 20 },
+  { type: 18, turn: 3, undo: 5, title: 3, add: 1, remove: 1, move: 1, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 4, discards: 2, publishes: 3, overwrite: 5, load: 5, close: 2, wait: 20 },
 ] as const
 
 /** The same numbers for the same seed, on every machine. */
@@ -144,6 +150,8 @@ type Writer = {
   holds: Draft
   /** The revisions he may write over: the ones he began from, made, loaded or chose over. */
   may: Set<number>
+  /** The versions his words have met: what he began or loaded is based on, and what he compared them with. */
+  met: Set<number>
   /** The texts that left the window, for telling his own draft from another's. */
   sent: Set<string>
   /** „Učitaj sačuvano” is pressed, and nothing was typed or chosen since. */
@@ -161,7 +169,8 @@ type Version = { title: PageWords['title']; sections: Section[] }
 /** What the storms of a case have to come to, every one of these. */
 export const HAPPENS = [
   'a proposal taken', 'kept the old', 'another saved', 'another threw it away', 'another published it', 'two windows', 'compared',
-  'chose his own words', 'loaded', 'went on while it was read', 'opened again', 'took his Serbian back',
+  'chose his own words', 'chose them over a new version', 'loaded', 'went on while it was read', 'pressed another button while it was read',
+  'opened again', 'took his Serbian back',
 ] as const
 
 /**
@@ -293,6 +302,11 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
     if (wordsIn(body) !== wordsIn(writer.words)) {
       miss(`a save went with ${wordsIn(body)} and he left ${wordsIn(writer.words)}`)
+    }
+
+    /* What another published while he wrote is not in his words: the draft may not say that it begins there. */
+    if (!writer.met.has(body.basedOn)) {
+      miss(`a save says that it begins with Version ${String(body.basedOn)}, and his words never met it`)
     }
 
     if (writer.puts > 300) {
@@ -501,6 +515,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       heard: [given],
       holds: given,
       may: new Set([given.revision]),
+      met: new Set([given.basedOn]),
       sent: new Set(),
       loading: false,
       key: '',
@@ -523,6 +538,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       writer.holds = its
       writer.words = { title: its.title, sections: its.sections }
       writer.may.add(its.revision)
+      writer.met = new Set([its.basedOn])
       writer.asking = []
       writer.before.clear()
       writer.typedLast.clear()
@@ -558,6 +574,14 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       }
     }
 
+    if (seen.moved && seen.without !== undefined) {
+      const lacks = writer.given.latest > Math.max(...writer.met) ? writer.given.latest : null
+
+      if (seen.without !== lacks) {
+        miss(`${when}: his words are without Version ${String(lacks)}, and it says ${String(seen.without)}`)
+      }
+    }
+
     if (seen.saved && ![writer.given, writer.holds].some((said) => wordsIn(said) === wordsIn(writer.words))) {
       miss(`${when}: it says „saved”, and the server never answered with what stands in the window`)
     }
@@ -573,7 +597,24 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     }
   }
 
+  /** The same of a button that has nothing to do with the choice: any of them, says the window. */
+  const pressed = (writer: Writer) => {
+    if (writer.loading) {
+      count('pressed another button while it was read')
+    }
+
+    goesOn(writer)
+  }
+
   const acts: Record<string, (writer: Writer, key: string) => void | Promise<void>> = {
+    turn: (writer, key) => {
+      const language = pick(['sr', 'en'] as const)
+
+      if (writer.hand.turn(key, language)) {
+        pressed(writer)
+        said(`${writer.slug}: turned to the ${language} of ${key}`)
+      }
+    },
     type: (writer, key) => {
       /* In the English of a proposal more than in its Serbian. */
       const [language, field, row, token] = [chance(writer.before.has(key) ? 25 : 60) ? ('sr' as const) : ('en' as const), chance(25) ? ('heading' as const) : ('body' as const), roll(3), next()]
@@ -673,6 +714,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     },
     ask: (writer, key) => {
       if (writer.hand.ask(key)) {
+        pressed(writer)
         said(`${writer.slug}: asked for the English of ${key}`)
         soon.push('rest', 'rest', 'type', 'rest')
       }
@@ -712,6 +754,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     },
     look: (writer) => {
       if (writer.hand.look()) {
+        pressed(writer)
         said(`${writer.slug}: went to look at it`)
       }
     },
@@ -721,7 +764,10 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       }
     },
     compare: (writer) => {
-      if (writer.hand.compare()) {
+      const number = writer.hand.compare()
+
+      if (number !== null) {
+        writer.met.add(number)
         said(`${writer.slug}: compared it with the latest version`)
         count('compared')
       }
@@ -732,12 +778,17 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     overwrite: (writer) => {
       if (writer.hand.see().moved) {
         const his = writer.given.revision
+        const over = writer.given.latest > Math.max(...writer.met)
 
         if (writer.hand.overwrite()) {
           goesOn(writer)
           writer.may.add(his)
           said(`${writer.slug}: chose his own words`)
           count('chose his own words')
+
+          if (over) {
+            count('chose them over a new version')
+          }
         }
       }
     },
@@ -745,6 +796,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       if (writer.hand.see().moved && writer.hand.load()) {
         writer.loading = true
         said(`${writer.slug}: pressed „Učitaj sačuvano”`)
+        soon.unshift(pick(['turn', 'ask', 'look', 'close', 'type', 'rest']))
       }
     },
     close: async (writer) => {
@@ -752,7 +804,13 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       said(`${writer.slug}: pressed „Zatvori”`)
 
-      if (await writer.hand.close(withoutSaving)) {
+      const gone = await writer.hand.close(withoutSaving)
+
+      if (gone !== null) {
+        pressed(writer)
+      }
+
+      if (gone === true) {
         writers.delete(writer.slug)
         said('and the window is gone')
 

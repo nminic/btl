@@ -113,9 +113,16 @@ export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Pro
           toReview: list === null ? null : Object.fromEntries([...list.options].map((one) => [one.value, one.text.includes('engleski za pregled')])),
           saved: said === '' && !must(sheets()[0], 'the writing').textContent.includes('Nacrt se čuva…'),
           moved: said.includes('Sačuvaj moj tekst'),
+          /* What could not be read says nothing of versions. */
+          without: said.includes('ne može da pročita') || said.includes('Čita se') ? undefined : Number(/Izmene iz Verzije (\d+) nisu/.exec(said)?.[1] ?? 0) || null,
         }
       },
       open,
+      turn: (key, where) => {
+        const at = [language(), chosen()?.value]
+
+        return open(key, where) && (language() !== at[0] || chosen()?.value !== at[1])
+      },
       type: (key, where, field, row, token) => open(key, where) && type(field === 'heading' ? 'page-heading' : 'page-text', token, row),
       title: (where, token) => {
         if (!writes()) {
@@ -158,12 +165,17 @@ export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Pro
       keepOld: (key) => open(key, 'en') && press(/^Ostavi stari engleski$/),
       look: () => writes() && press(/^Pregledaj i objavi$/),
       back: () => sheets().length === 2 && press(/^Nazad/),
-      compare: () => sheets().length === 2 && press(/^Uporedi sa/),
+      compare: () => {
+        const button = sheets().length === 2 ? named(/^Uporedi sa/) : undefined
+        const number = Number(/\d+/.exec(String(button?.textContent))?.[0])
+
+        return button !== undefined && press(/^Uporedi sa/) ? number : null
+      },
       overwrite: () => writes() && press(/^Sačuvaj moj tekst$/),
       load: () => writes() && press(/^Učitaj sačuvano$/),
       close: async (withoutSaving) => {
         if (!writes()) {
-          return false
+          return null
         }
 
         press(/^Zatvori$/)
