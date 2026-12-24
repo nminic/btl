@@ -51,8 +51,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p><b>AFTER THE ACTIVATION HAS COMMITTED, AND IN A TRANSACTION OF ITS OWN</b>, the shape
  * {@link TheLetterAfterTheAddress} asks of its callers („the confirmation is the member's and does not wait on
- * this, nor fail with it”): the letter is written in one new transaction and the row of its sending in another, and the
- * send stands between them, so no account is held while the relay is waited for (review of PR 989, N4: sent inside one,
+ * this, nor fail with it”): the letter is written in one new transaction and the row of its sending, where it has one, in
+ * another, and the send stands between them, so no account is held while the relay is waited for (review of PR 989, N4: sent inside one,
  * it kept the member's sign-in waiting for the post). An activation refused or rolled back sends nothing, and a relay that will not take the
  * letter costs the activation nothing. The callers are several and deep inside a route's transaction, so the
  * letter is put after that transaction's commit ({@link TransactionSynchronization#afterCommit}, the shape
