@@ -2371,6 +2371,10 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
 			holding.db().sql("select id from verification where id = ? for update").param(card).query(Long.class).single();
+			/* AND ANOTHER WRITE OF HIS, as hard as a save holds him: the payment waits behind it, and the edit behind
+			   the payment. */
+			holding.db().sql("select id from competitor where id = ? for no key update").param(he).query(Long.class)
+					.single();
 			Future<String> approval = three.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
 					.content("{\"approved\": true, \"newRace\": {" + (byItsName
