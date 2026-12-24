@@ -263,9 +263,15 @@ const SHEETS: Sheet[] = [
        holds only the word that shuts it and the link „Istorija balansa” (N10: a word, a link to another window), so the
        press at once is measured on those two. The sample answers the two readings the window makes. */
     draws: 'pages/admin/RosterBookWindows.tsx',
-    /* On a telephone the link stands across the right end of the number that opened the window (review of PR 990, N2). */
+    /* On a telephone the link stands under the number that opened the window (review of PR 990, N2). Where it ends and
+       whether it wraps depend on the widths of the letters of the machine that draws it (measured 24.12.2026: 16px of the
+       number on Windows, none on the Linux of CI), so this row alone draws the link across its whole line: what is
+       measured is the half second, which no font changes. */
     reaches: { width: 360, text: 100 },
     lands: ['Zatvori', 'Istorija balansa'],
+    before: async (page) => {
+      await page.addStyleTag({ content: '.roster-book__window p .roster__action { display: block; width: 100%; }' })
+    },
     path: '/sr/administracija/takmicari?prikaz=svi',
     ready: 'table.two-lines__table tbody tr, .two-lines__card',
     answers: {
