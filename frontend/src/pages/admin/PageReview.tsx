@@ -147,15 +147,8 @@ function Findings({
     return null
   }
 
-  const words = ({ what, section, detail }: Finding): string => {
-    /* The title of the page has no section, and it is not read but translated by hand. */
-    const key = what === 'theEnglishWasNotReviewed' && section === null ? 'theEnglishTitleWasNotReviewed' : what
-
-    return t(`pageFinding.${key}`, {
-      detail: detail ?? '',
-      drawing: t(DRAWINGS[detail ?? ''] ?? 'pageFinding.anyDrawing'),
-    })
-  }
+  const words = ({ what, detail }: Finding): string =>
+    t(`pageFinding.${what}`, { detail: detail ?? '', drawing: t(DRAWINGS[detail ?? ''] ?? 'pageFinding.anyDrawing') })
 
   return (
     <section className={stops ? 'page-findings page-findings--stop' : 'page-findings'}>

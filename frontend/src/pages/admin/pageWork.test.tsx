@@ -580,10 +580,10 @@ describe('what was typed and is not saved', () => {
 describe('a draft another person saved', () => {
   const HIS = aDraft({ revision: 12, savedAt: '2027-02-10T08:40:00Z', savedBy: 'Žarko Šarić', title: { sr: 'Njen naslov', en: 'Her title' } })
 
-  async function twoOfThem(now: () => Response) {
+  async function twoOfThem(now: () => Response, first = aDraft()) {
     let moved = true
     const drawn = await write({
-      drafts: { [RULEBOOK]: aDraft() },
+      drafts: { [RULEBOOK]: first },
       answering: (path, init) => {
         if (init?.method === 'PUT' && moved) {
           pages().drafts[RULEBOOK] = HIS
@@ -673,6 +673,16 @@ describe('a draft another person saved', () => {
     expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan sa drugog mesta \(Žarko Šarić/)).toBeVisible()
     expect(screen.getByText(/^Izmene iz Verzije 3 nisu u tvom tekstu\./)).toBeVisible()
     expect(screen.getByText(/^"Sačuvaj moj tekst" zamenjuje sačuvani nacrt tvojim\./)).toBeVisible()
+  })
+
+  it('says that it was thrown away, and no publication, where the version he is without was there before he began', async () => {
+    const none = { savedAt: null, savedBy: null, revision: 0, basedOn: 3, latest: 3 }
+
+    await twoOfThem(() => saidBy(aDraft(none)), aDraft({ basedOn: 2, latest: 3 }))
+
+    expect(await screen.findByText(/^Nacrt je u međuvremenu odbačen sa drugog mesta\./)).toBeVisible()
+    expect(screen.queryByText(/je objavljena Verzija/)).toBeNull()
+    expect(screen.getByText(/^Izmene iz Verzije 3 nisu u tvom tekstu\./)).toBeVisible()
   })
 
   it('says nothing of a version where none came meanwhile', async () => {

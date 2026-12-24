@@ -4,7 +4,7 @@ import { savedByTheServer } from './englishOnTheServer'
 import examples from './englishRead.json'
 
 type Pair = readonly [string, string]
-type Save = { over: string; sr: Pair; en: Pair; by: 'person' | 'machine'; read: EnglishRead; then: { reviewed: boolean; by: string } }
+type Save = { sr: Pair; en: Pair; by: 'person' | 'machine'; read: EnglishRead; then: { reviewed: boolean; by: string } }
 type Example = { says: string; version: { sr: Pair; en: Pair; reviewed: boolean } | null; saves: Save[] }
 
 /* The list as it is read off the file, where a pair is a list of any length. */
@@ -29,11 +29,10 @@ describe('which English is read, save by save', () => {
     const published = version === null ? [] : [sectionOf(version.sr, version.en, version.reviewed)]
     let draft = published
 
-    const said = saves.map(({ over, sr, en, by, read }) => {
+    const said = saves.map(({ sr, en, by, read }) => {
       const now = { key: 'cene', gallery: null, sr: words(sr), en: words(en), englishOrigin: by, englishRead: read }
 
-      /* „version”: the draft was thrown away meanwhile, and what was known of its rows with it. */
-      draft = savedByTheServer(over === 'version' ? published : draft, published, [now])
+      draft = savedByTheServer(draft, published, [now])
 
       return draft.map((one) => ({ reviewed: one.englishReviewed, by: one.englishOrigin }))
     })
