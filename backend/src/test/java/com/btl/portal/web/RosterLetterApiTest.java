@@ -682,6 +682,23 @@ class RosterLetterApiTest {
 		assertThat(row(roster, "Nada Nalogic").path("mayReset").asBoolean()).isFalse();
 	}
 
+	/** OF TWO SENDINGS OF ONE KIND the window shows the newer, and the work list counts from it. */
+	@Test
+	void ofTwoRemindersTheWindowShowsTheNewer() throws Exception {
+		long nada = competitor(null, "Nada", "Dva");
+		long nadaAccount = account("nada-dva@primer.rs", nada, "2027-11-01 09:00:00+00", true, true, "sr");
+
+		db.sql("insert into letter_sent (account_id, kind, sent_at) values (?, 'reminder', timestamptz '2027-11-05 10:00:00+00')")
+				.param(nadaAccount).update();
+		db.sql("insert into letter_sent (account_id, kind, sent_at) values (?, 'reminder', timestamptz '2027-11-09 10:00:00+00')")
+				.param(nadaAccount).update();
+
+		JsonNode shown = row(rosterFor(), "Nada Dva").path("lastSent").path("reminder");
+
+		assertThat(shown.path("id").asLong()).isEqualTo(newest(nadaAccount));
+		assertThat(shown.path("at").asString()).isEqualTo("2027-11-09T10:00:00Z");
+	}
+
 	private MockHttpServletResponse send(String asking, String who, String kind, Long lastSent) throws Exception {
 		return http.perform(post("/api/roster/" + ids.get(who) + "/letter").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(asking).secret()))

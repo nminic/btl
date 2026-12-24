@@ -1199,6 +1199,15 @@ class MemberMembershipApiTest {
 
 	private static final String GRANTED = "Oslobođen si članarine";
 
+	/** The box is the box of the season on sale or of a frozen one; a season still to come is neither. */
+	@Test
+	void aSeasonNotYetOnSaleIsNotGranted() throws Exception {
+		MockHttpServletResponse answer = grantedFor("000005", onSale() + 1, "feeExempt", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
+	}
+
 	@Test
 	void aGrantIsRefusedToAVisitorAndToAnybodyWithoutTheRight() throws Exception {
 		assertThat(granted("000005", "feeExempt", null).getStatus()).isEqualTo(401);

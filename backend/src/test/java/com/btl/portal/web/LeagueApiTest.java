@@ -343,6 +343,14 @@ class LeagueApiTest {
 	 * floor at the end of this file existed: {@code select 999 as id, l.slug, 'x' as name,
 	 * ...} passed the whole file.
 	 */
+	/** A season before the first season of the league has frozen too: the field asks the calendar and not the list. */
+	@Test
+	void aSeasonBeforeTheFirstOfTheLeagueIsFrozenAsWell() throws Exception {
+		league("liga-pre-prve", 2026);
+
+		assertThat(league("liga-pre-prve").path("frozen").asBoolean()).isTrue();
+	}
+
 	private void league(String slug, int season) {
 		db.sql("insert into league (slug, name, season, rules, prizes) values (?, ?, ?, ?, ?)")
 				.params(slug, "Liga " + season, season, "Pravila lige " + season,

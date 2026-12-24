@@ -110,6 +110,9 @@ class MyMembershipApiTest {
 	private JdbcClient db;
 
 	@Autowired
+	private BalanceBook book;
+
+	@Autowired
 	private Clock clock;
 
 	private final Map<String, SecretToken> sessions = new HashMap<>();
@@ -488,6 +491,23 @@ class MyMembershipApiTest {
 		assertThat(promiseTo(BROUGHT_IN_SEVEN))
 				.as("the second look wrote the row the first one rightly left out")
 				.isEqualTo("nothing promised");
+	}
+
+	/**
+	 * A LOOK THAT READ HIS MONEY BEFORE HE MOVED AND WRITES AFTER a look of the new one does not put the old money back:
+	 * he is billed in dinars, the note in dinars stands, and a late note in euros leaves it as it is.
+	 */
+	@Test
+	void aLateNoteInAMoneyHeIsNotBilledInDoesNotReplaceTheOneThatIsRight() throws Exception {
+		invoiceOf(BROUGHT_IN_SIX);
+		String standing = promiseTo(BROUGHT_IN_SIX);
+
+		book.promise(db.sql("select id from competitor where member_number = ?").param(BROUGHT_IN_SIX)
+				.query(Long.class).single(), THE_SEASON_ON_SALE,
+				new Balance.Money(new java.math.BigDecimal("5.00"), com.btl.portal.domain.pricing.Currency.EUR));
+
+		assertThat(standing).endsWith("RSD");
+		assertThat(promiseTo(BROUGHT_IN_SIX)).isEqualTo(standing);
 	}
 
 	/** And looking twice leaves one note, saying the same thing. */
