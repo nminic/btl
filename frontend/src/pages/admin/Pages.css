@@ -247,6 +247,25 @@
   font-weight: 700;
 }
 
+.page-diff__item {
+  display: block;
+  padding-inline-start: var(--space-20);
+  text-indent: calc(-1 * var(--space-20));
+}
+
+/* What did not change and is not shown, on a line of its own between what is. */
+.page-diff__calm {
+  display: block;
+  margin-block: var(--space-6);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.page-diff__whole {
+  display: block;
+  margin-block-start: var(--space-8);
+}
+
 .page-diff__removed {
   color: var(--danger);
 }
