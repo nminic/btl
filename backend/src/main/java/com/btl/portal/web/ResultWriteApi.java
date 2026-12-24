@@ -579,7 +579,11 @@ class ResultWriteApi {
 		}
 
 		return typed.raceId() == null ? described(me, typed, carried.picture())
-				: fromTheCalendar(me, typed, carried.picture());
+				: inOneTransaction.execute(holding -> {
+					holdingTheRace(typed.raceId());
+
+					return fromTheCalendar(me, typed, carried.picture());
+				});
 	}
 
 	/**
@@ -620,7 +624,35 @@ class ResultWriteApi {
 			return no(THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		Optional<Counted> standing = his(id.value(), me);
+		Correcting outcome = inOneTransaction.execute(committing -> {
+			/* THE RACE IS HELD FIRST, AND THE RESULT IS READ UNDER THE HOLD (see {@link #holdingTheRace}). */
+			db.sql("select ra.id from result r join race ra on ra.id = r.race_id"
+							+ " where r.id = ? and r.competitor_id = ? for share of ra")
+					.params(id.value(), me).query(Long.class).list();
+
+			return correct(asking, me, id.value(), typed, carried);
+		});
+
+		if (outcome.told() == null) {
+			return outcome.answer();
+		}
+
+		post(asking.account(), outcome.him(), outcome.told());
+
+		return outcome.answer();
+	}
+
+	/** A correction answered, and whom to write to about it once it stands; {@code told} is null where nothing was written. */
+	private record Correcting(ResponseEntity<?> answer, Recipient him, Said told) {
+
+		static Correcting refused(ResponseEntity<?> answer) {
+			return new Correcting(answer, null, null);
+		}
+	}
+
+	private Correcting correct(WhoIsAsking.Member asking, long me, long result, Correction typed,
+			Carried<Correction> carried) {
+		Optional<Counted> standing = his(result, me);
 
 		if (standing.isEmpty()) {
 			throw nothingIsHere();
@@ -630,14 +662,14 @@ class ResultWriteApi {
 		   answered as that result is, and nothing about the file is told about a result he may not
 		   know of (ADL A8). */
 		if (carried.refused() != null) {
-			return carried.refused();
+			return Correcting.refused(carried.refused());
 		}
 
 		ResponseEntity<?> proof = whatIsWrongWithTheProof(typed.link(), carried.picture() != null,
 				typed.comment());
 
 		if (proof != null) {
-			return proof;
+			return Correcting.refused(proof);
 		}
 
 		/* THE RACE ANSWERS FOR WHAT IT FIXES HERE TOO (see the class note). `result_race_fk`
@@ -654,11 +686,11 @@ class ResultWriteApi {
 
 		if (notADistance(figures.distanceKm()) || notAClimb(figures.ascentM())
 				|| notAClimb(figures.descentM()) || notATime(figures.seconds())) {
-			return no(THE_FORM_IS_NOT_COMPLETE);
+			return Correcting.refused(no(THE_FORM_IS_NOT_COMPLETE));
 		}
 
 		if (PointsOfARun.impossible(before.scored(), race.kind(), figures)) {
-			return no(THE_RUN_IS_IMPOSSIBLE);
+			return Correcting.refused(no(THE_RUN_IS_IMPOSSIBLE));
 		}
 
 		Run after = new Run(before.raceName(), before.day(), figures.distanceKm(),
@@ -669,30 +701,19 @@ class ResultWriteApi {
 		Recipient him = recipient(asking.account());
 		Said said = WhatAResultChangeSays.changed(before.run(), after, him.language(), him.gender());
 
-		Long made = inOneTransaction.execute(committing -> {
-			if (carried.picture() != null && !roomForAnotherPicture(me)) {
-				return null;
-			}
-
-			long submission = writeTheSubmission(me, before.raceId(), before.day(), null, null,
-					null, null, null, TheEvent.NONE, null, after, typed.link(), typed.comment(),
-					id.value());
-
-			queue(me, submission, before.raceName(), typed.comment(), carried.picture());
-			tell(me, said);
-
-			return submission;
-		});
-
-		/* THREE OF HIS PICTURES ALREADY WAIT, and nothing was written: no correction, no line in his inbox, no
+		/* THREE OF HIS PICTURES ALREADY WAIT, and nothing is written: no correction, no line in his inbox, no
 		   letter. */
-		if (made == null) {
-			return no(THREE_PICTURES_WAIT);
+		if (carried.picture() != null && !roomForAnotherPicture(me)) {
+			return Correcting.refused(no(THREE_PICTURES_WAIT));
 		}
 
-		post(asking.account(), him, said);
+		long submission = writeTheSubmission(me, before.raceId(), before.day(), null, null,
+				null, null, null, TheEvent.NONE, null, after, typed.link(), typed.comment(), result);
 
-		return ResponseEntity.ok(new Made(made));
+		queue(me, submission, before.raceName(), typed.comment(), carried.picture());
+		tell(me, said);
+
+		return new Correcting(ResponseEntity.ok(new Made(submission)), him, said);
 	}
 
 	/**
@@ -728,13 +749,18 @@ class ResultWriteApi {
 		}
 
 		Recipient him = recipient(asking.account());
-		Said said = WhatAResultChangeSays.deleted(standing.get().run(), him.language());
 
-		inOneTransaction.executeWithoutResult(committing -> {
+		Said said = inOneTransaction.execute(committing -> {
 			/* HIS ROW FIRST, as an approval of a correction of this result takes it before the card
 			   (`VerificationWriteApi.theMemberIsHeldBeforeHisCard`): the cascade below takes the correction that waits and
 			   its card with the result, and an approval in the middle of its work holds that card and wants the result. */
 			db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).optional();
+
+			/* THE MESSAGE CARRIES THE FIGURES AS THEY STAND UNDER THE HOLD: read before it, an approval of a correction that
+			   committed in between left the message naming the figures the correction had just replaced. A result that went
+			   in that instant is answered as one that is not there. */
+			Said asItStands = WhatAResultChangeSays.deleted(his(id.value(), me).orElseThrow(ResultWriteApi::nothingIsHere)
+					.run(), him.language());
 
 			/* WHOSE IT IS IS IN THIS STATEMENT TOO, AND IT IS A SECOND LOCK WITH NO CASE OF
 			   ITS OWN. Measured rather than believed: taking `competitor_id` off this line
@@ -747,7 +773,9 @@ class ResultWriteApi {
 			   delete as dead, and this one is what stands between a future caller of this
 			   method - one that has not read `his` - and deleting a stranger's result. */
 			db.sql("delete from result where id = ? and competitor_id = ?").params(id.value(), me).update();
-			tell(me, said);
+			tell(me, asItStands);
+
+			return asItStands;
 		});
 
 		post(asking.account(), him, said);
@@ -1313,6 +1341,15 @@ class ResultWriteApi {
 						row.getInt(6), row.getInt(7), row.getInt(8), row.getBigDecimal(9),
 						row.getBoolean(10)))
 				.optional();
+	}
+
+	/**
+	 * THE RACE HELD {@code for share} FROM BEFORE IT IS READ UNTIL THE SUBMISSION IS WRITTEN, before the member's row, as
+	 * {@link ResultsByTheLeagueApi} holds them. {@code result_submission_race_fk} is over the race and its day, so a run
+	 * written with a day read before a correction of the race moved it was refused by the database and answered 500.
+	 */
+	private void holdingTheRace(long id) {
+		db.sql("select id from race where id = ? for share").param(id).query(Long.class).list();
 	}
 
 	private Optional<TheRace> raceOf(long id) {
