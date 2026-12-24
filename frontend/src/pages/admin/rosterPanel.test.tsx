@@ -141,6 +141,32 @@ describe('the panel „Filteri”', () => {
     server.stop()
   }, SLOW)
 
+  it('refuses the repeats of a held Enter on the ✕ of a chip, on „Poništi filtere” and on „Filteri”', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.click(within(filterBox('Država')).getByRole('checkbox', { name: 'Hrvatska' }))
+    await user.keyboard('{Escape}')
+
+    /* Asked of the keydown itself, since a repeat is a flag of the event that a button presses itself on unless the
+       default is taken: the first press keeps its default, every repeat loses it. The keyboard of `userEvent` sets no
+       such flag, so a held key cannot be typed here. */
+    for (const one of [
+      within(choice()).getByRole('button', { name: 'Ukloni filter Država' }),
+      within(choice()).getByRole('button', { name: 'Poništi filtere' }),
+      screen.getByRole('button', { name: /^Filteri/ }),
+    ]) {
+      expect(fireEvent.keyDown(one, { key: 'Enter', repeat: true }), `${one.textContent ?? ''} answered a repeat`).toBe(false)
+      expect(fireEvent.keyDown(one, { key: 'Enter' }), `${one.textContent ?? ''} refused a press`).toBe(true)
+      expect(fireEvent.keyDown(one, { key: 'Tab', repeat: true }), 'a held Tab was stopped').toBe(true)
+    }
+
+    server.stop()
+  }, SLOW)
+
   it('shuts on a press outside it, and says why the list is empty with a way out', async () => {
     const server = serving(sample())
     const user = setupUser()
