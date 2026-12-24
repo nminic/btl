@@ -358,9 +358,9 @@ describe('a link, from the box for a link', () => {
   })
 
   it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
-    draw({ value: '---\n\nVidi sajt\n\n[tamo](/a)' })
+    const { onChange } = draw({ value: '---\n\nVidi sajt\n\n[tamo](/a)' })
 
-    const pressedAfter = (to: (selection: Selection) => void) =>
+    const pressedAfter = (name: string, to: (selection: Selection) => void) =>
       act(() => {
         for (const selection of [document.getSelection()]) {
           if (selection !== null) {
@@ -368,23 +368,33 @@ describe('a link, from the box for a link', () => {
           }
         }
 
-        document.dispatchEvent(new Event('selectionchange'))
-        tool('Veza').click()
+        /* And no word of it from the browser, which comes only after the press. */
+        tool(name).click()
       })
 
     /* From the line across, where no link can stand, into words. */
     select('---', 1)
     expect(tool('Veza')).toHaveAttribute('aria-disabled', 'true')
-    pressedAfter((selection) => selection.collapse(screen.getByText('Vidi sajt').firstChild, 0))
+    pressedAfter('Veza', (selection) => selection.collapse(screen.getByText('Vidi sajt').firstChild, 0))
     expect(words()).toHaveValue('')
     fireEvent.click(press('Otkaži'))
 
     /* From one word into the paragraph under it, where a link is. */
     select('sajt', 0, 3)
-    pressedAfter((selection) => selection.extend(at([...screen.getByText('tamo').childNodes], 0), 2))
+    pressedAfter('Veza', (selection) => selection.extend(at([...screen.getByText('tamo').childNodes], 0), 2))
     expect(words()).toHaveValue('sajt ta')
     expect(words()).toHaveAttribute('readonly')
     expect(address()).toHaveValue('/a')
+    fireEvent.click(press('Otkaži'))
+
+    /* Every button of the row, and one that was refused where the cursor was. */
+    select('sajt', 0, 3)
+    pressedAfter('Podebljano', (selection) => selection.extend(screen.getByText('Vidi sajt').firstChild ?? box(), 9))
+    expect(last(onChange)).toBe('---\n\nVidi **sajt**\n\n[tamo](/a)')
+    select('---', 1)
+    expect(tool('Podebljano')).toHaveAttribute('aria-disabled', 'true')
+    pressedAfter('Podebljano', (selection) => selection.selectAllChildren(screen.getByText('tamo')))
+    expect(last(onChange)).toBe('---\n\nVidi **sajt**\n\n[**tamo**](/a)')
   })
 
   it('takes the words typed into Ispis, and the cursor starts there when nothing is selected', async () => {

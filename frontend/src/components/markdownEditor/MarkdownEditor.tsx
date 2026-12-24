@@ -142,6 +142,17 @@ function nothingSelected(): false {
   return false
 }
 
+/**
+ * The editor told to read what the page has selected, before a button of the row acts on it.
+ *
+ * A browser says that the selection changed after the event that changed it, and a press right behind a key comes in between:
+ * measured in Chrome, nine letters selected by the keys and „Veza" at once, and the box was empty (review of PR 993, one
+ * case in 973). The editor reads the selection where it hears the word the browser is late with, so it is said here.
+ */
+function selectionRead(): void {
+  document.dispatchEvent(new Event('selectionchange'))
+}
+
 /** The toolbar and the box for a link, over a drawn editor. */
 function Controls({
   view,
@@ -162,9 +173,8 @@ function Controls({
   /* A button that cannot act stays where it is and says so (`aria-disabled`), rather than leaving the
      order of focus: held, not switched off, which is how every control of a form on the portal is
      held (`forms/FormRenderer.tsx`). So the press is refused here. */
-  const run = (command: Command, refused: boolean) => {
-    if (!refused) {
-      command(view.state, view.dispatch)
+  const run = (command: Command) => {
+    if (!locked && command(view.state, view.dispatch)) {
       view.focus()
     }
   }
@@ -192,6 +202,7 @@ function Controls({
         className="md-editor__tools"
         role="group"
         aria-label={t('editor.tools')}
+        onClickCapture={selectionRead}
         onFocus={() => state.selection instanceof NodeSelection && nothingSelected()}
       >
         {TOOLS.map((tool) => {
@@ -212,7 +223,7 @@ function Controls({
               /* The press must not take the cursor out of the text first: what is selected is what
                  the button acts on. */
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => run(tool.command, refused)}
+              onClick={() => run(tool.command)}
             >
               {tool.symbol}
             </button>
@@ -228,7 +239,7 @@ function Controls({
           aria-disabled={linkRefused ? true : undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            /* What is selected now: a press can come between a key that selects one more letter and the drawing after it. */
+            /* What is selected now, and not when this row was last drawn (`selectionRead`). */
             const now = view.state
 
             if (locked || !linkable(now)) {

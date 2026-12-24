@@ -1602,24 +1602,36 @@ test('a link over more than one block shows the words and holds them, at every w
   }
 })
 
-test('the box for a link starts with what is selected as it is opened, however soon after the key', async ({ open }) => {
-  const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+/* The one case in 973 the review of PR 993 could not explain: the keys and the press reach the browser in one turn, and it says
+   that the selection changed only behind both. */
+test('a button acts on what is selected as it is pressed, however soon after the key', async ({ open }) => {
+  const { page, first, box, draw, chrome } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+  const right = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, modifiers: 8 }
+  /** Nine letters from the beginning selected by the keys, and the button pressed at once. */
+  const nineAnd = async (name: string) => {
+    await draw('Vidi sajt ovde')
+    await box.locator('p').first().click()
+    await page.keyboard.press('Home')
 
-  await draw('Vidi sajt')
-  await box.locator('p').first().click()
-  await page.keyboard.press('End')
+    const place = await first.getByRole('button', { name }).boundingBox()
+    const mouse = { x: (place?.x ?? 0) + 8, y: (place?.y ?? 0) + 8, button: 'left', clickCount: 1 } as const
 
-  for (let letter = 0; letter < 3; letter += 1) {
-    await page.keyboard.press('Shift+ArrowLeft')
+    await page.mouse.move(mouse.x, mouse.y)
+    await Promise.all([
+      ...Array.from({ length: 9 }, () => [
+        chrome.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...right }),
+        chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', ...right }),
+      ]).flat(),
+      chrome.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse }),
+      chrome.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse }),
+    ])
   }
 
-  /* The press comes right behind the browser saying that one more letter is selected, before anything is drawn. */
-  await first.getByRole('button', { name: 'Veza' }).evaluate((button) => {
-    document.addEventListener('selectionchange', () => button instanceof HTMLElement && button.click(), { once: true })
-  })
-  await page.keyboard.press('Shift+ArrowLeft')
+  await nineAnd('Veza')
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('Vidi sajt')
 
-  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('sajt')
+  await nineAnd('Podebljano')
+  await expect.poll(() => kept(first)).toBe('**Vidi sajt** ovde')
 })
 
 /** Every section of the written pages with a table in it, in both languages. */
