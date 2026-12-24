@@ -398,6 +398,17 @@ class PageDraftTest {
 		assertThat(linesOf(draft)).extracting(Line::serbian).containsExactly(2, 0, 4);
 	}
 
+	/** Gone from both texts and put back into both, next to a line that is new: whichever stands first, each is beside its own. */
+	@ParameterizedTest
+	@CsvSource({"true", "false"})
+	void aLinePutBackIntoBothTextsIsBesideItsOwnAndNotBesideTheNewOne(boolean first) {
+		PageDraft gone = saved(PageDraft.begun(VERSION), of(A, C), of(A_EN, C_EN));
+		PageDraft back = saved(gone, first ? of(A, B, D, C) : of(A, D, B, C), of(A_EN, B_EN, C_EN));
+
+		assertThat(linesOf(back)).extracting(Line::serbian).containsExactly(0, first ? 2 : 4, 6);
+		assertThat(back.englishOf("s1", VERSION).texts()).containsExactly(D);
+	}
+
 	private static String lines(String words, boolean numbered, int from) {
 		StringBuilder text = new StringBuilder();
 
@@ -493,6 +504,17 @@ class PageDraftTest {
 		assertThat(lines.getFirst()).extracting(Line::serbian).doesNotContainNull();
 		assertThat(lines.getLast()).hasSameSizeAs(lines.getFirst()).extracting(Line::serbian).containsOnlyNulls();
 		assertThat(draft.englishOf("s48", version).texts()).as("and all of it is asked for").hasSizeGreaterThan(300);
+	}
+
+	/** One comparison has a measure of its own, however much is left, so that no table of it is large. */
+	@ParameterizedTest
+	@CsvSource({"500,true", "501,false"})
+	void aSectionOfMoreLinesThanAnyPageHasIsNotLaidBeside(int lines, boolean laid) {
+		String many = IntStream.range(0, lines).mapToObj(at -> "l" + at).collect(Collectors.joining("\n"));
+		PageText version = longPage(1, "x", "y");
+		PageDraft draft = PageDraft.begun(version).saved(new PageDraft.Sent(longPage(1, many, many), Set.of()), version);
+
+		assertThat(draft.beside().get("s0").body().lines()).hasSize(lines).allMatch(line -> laid == (line.serbian() != null));
 	}
 
 	/** A draft may be saved any number of times: what it puts aside has a measure, and the newest is what stays. */
