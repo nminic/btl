@@ -785,15 +785,10 @@ for (const sheet of SHEETS) {
 
             await opened(page, sheet, dialog, await pressAt(page, at, point), point)
 
-            /* The press first and the reading of what stands there after it: a press that answers nothing moves nothing,
-               and on a sheet that reads, the half second has the read in it already. */
+            under = await sheetButtonAt(page, point)
             await tapAt(page, at, point)
 
-            const took = performance.now() - openedAt
-
-            under = await sheetButtonAt(page, point)
-
-            return took
+            return performance.now() - openedAt
           })
 
           await page.waitForTimeout(150)
