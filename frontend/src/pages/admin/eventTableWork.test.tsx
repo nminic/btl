@@ -598,6 +598,11 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(button).toHaveTextContent(/^1 čeka$/)
     expect(button).not.toHaveTextContent('Komentari')
     expect(button).not.toHaveTextContent('0')
+    /* And its window stays open over the one comment that waits, though none is published (review of PR 954, round 2). */
+    await setupUser().click(button)
+    const window = await screen.findByRole('dialog')
+    expect(await within(window).findByText(OWN.body)).toBeVisible()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   }, SLOW)
 })
 
