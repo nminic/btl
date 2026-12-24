@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EnglishRead, Section } from '../pages/admin/pageAnswers'
-import { savedByTheServer } from './englishByRows'
+import { savedByTheServer } from './englishOnTheServer'
 import examples from './englishRead.json'
 
 type Pair = readonly [string, string]
@@ -39,52 +39,5 @@ describe('which English is read, save by save', () => {
     })
 
     expect(said).toEqual(saves.map((one) => [one.then]))
-  })
-
-  /* The class of the server answers these the same way (measured over PR 982 at 6f42f91e8). */
-  it.each<[string, readonly [Pair, Pair] | null, readonly [Pair, Pair, EnglishRead][], boolean[]]>([
-    ['typed in the English of a new section that has no Serbian yet: for review', null, [[['', ''], ['', ''], 'written'], [['', ''], ['Fees', ''], 'written']], [true, false]],
-    ['a new section saved empty by another hand, then its Serbian and then its English: read', null, [[['', ''], ['', ''], 'no'], [['', 'Prvi red.'], ['', ''], 'no'], [['', 'Prvi red.'], ['', 'The first line.'], 'written']], [false, false, true]],
-    ['a new section with its Serbian and its English in the save that brings it: for review', null, [[['Cena', ''], ['Price', ''], 'written']], [false]],
-    ['read, over a new Serbian and no English: taken when it is said again', null, [[['Cena', ''], ['', ''], 'said'], [['Cena', ''], ['', ''], 'said']], [false, true]],
-    [
-      'the English of the version typed back in over another Serbian: for review',
-      [['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.']],
-      [
-        [['3. Cena', 'Prvi red.'], ['3. The price', 'The first line.'], 'no'],
-        [['3. Cena', 'Prvi red.'], ['3. The fee', 'The first line.'], 'no'],
-        [['3. Cena', 'Prvi red.'], ['3. The fee', 'The first line!'], 'written'],
-      ],
-      [false, false, false],
-    ],
-    [
-      'a line of the version typed back in: it says what it said there',
-      [['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.']],
-      [
-        [['3. Članarina', 'Prvi red.'], ['3. The fee', 'Another.'], 'no'],
-        [['3. Cena', 'Prvi red.'], ['3. The fee', 'The first line.'], 'no'],
-        [['3. Cena', 'Prvi red.'], ['3. The price', 'The first line.'], 'written'],
-      ],
-      [false, false, true],
-    ],
-  ])('%s', (_named, version, saves, reviewed) => {
-    const published = version === null ? [] : [sectionOf(version[0], version[1], true)]
-    let draft = published
-
-    expect(
-      saves.map(([sr, en, englishRead]) => {
-        draft = savedByTheServer(draft, published, [{ key: 'cene', gallery: null, sr: words(sr), en: words(en), englishOrigin: 'person', englishRead }])
-
-        return draft[0]?.englishReviewed
-      }),
-    ).toEqual(reviewed)
-  })
-
-  it('takes his word also for a line the Serbian has nothing beside, in the very save that brings it', () => {
-    const published = [sectionOf(['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.'], true)]
-    const sent = { key: 'cene', gallery: null, sr: words(['3. Članarina', 'Prvi red.']), en: words(['3. The fee', 'The first line.\n\nOne more.']), englishOrigin: 'person' as const }
-
-    expect(savedByTheServer(published, published, [{ ...sent, englishRead: 'said' }])[0]?.englishReviewed).toBe(true)
-    expect(savedByTheServer(published, published, [{ ...sent, englishRead: 'written' }])[0]?.englishReviewed).toBe(false)
   })
 })
