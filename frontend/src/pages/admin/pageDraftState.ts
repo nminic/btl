@@ -47,9 +47,19 @@ export type Proposing = {
   taken: { old: Section; rows: Row[]; sr: Words; en: Words } | null
 }
 
-/** A save as it was sent: the words of the window, their sections as they went, and the proposals no save had carried before
- *  it. */
-export type Sent = { words: PageWords; sections: readonly SentSection[]; carries: readonly string[] }
+/** THE CHANGES OF THE ENGLISH, NUMBERED, for telling whether all of it that the next save brings was written after the last
+ *  letter of the Serbian. By the section: the last one, and the last one a Serbian came after. */
+type Strokes = {
+  count: number
+  /** How many of them the server is known to have: a save that got no answer brought none. */
+  landed: number
+  last: Readonly<Record<string, number>>
+  before: Readonly<Record<string, number>>
+}
+
+/** A save as it was sent: the words of the window, their sections as they went, the proposals no save had carried before
+ *  it, and how many changes of the English it had in it. */
+export type Sent = { words: PageWords; sections: readonly SentSection[]; carries: readonly string[]; strokes: number }
 
 export type DraftState = {
   /** The draft as the server said it last. */
@@ -68,6 +78,7 @@ export type DraftState = {
   machines: readonly string[]
   /** What he did about the English over the Serbian that stands, until the server has answered it. */
   read: Readonly<Record<string, Exclude<EnglishRead, 'no'>>>
+  strokes: Strokes
   proposing: Readonly<Record<string, Proposing>>
   /** The draft is being thrown away, or the window was left without it: nothing is sent. */
   paused: boolean
@@ -115,6 +126,7 @@ export const begun = (first: Draft): DraftState => ({
   uncarried: [],
   machines: ofAMachine(first),
   read: {},
+  strokes: { count: 0, landed: 0, last: {}, before: {} },
   proposing: {},
   paused: false,
 })
@@ -171,11 +183,32 @@ const askingOf = (was: DraftState, key: string, id: number) => {
   return asking?.id === id ? asking : null
 }
 
-/** THE NEXT SAVE: the words as they stand, and of every English what the writer did about it. */
-export const toSend = ({ words, uncarried, read }: DraftState): Sent => ({
+/** The English of these sections is another one now. */
+const newEnglish = ({ strokes }: DraftState, ...keys: string[]): Strokes => {
+  const count = strokes.count + 1
+
+  return { ...strokes, count, last: { ...strokes.last, ...Object.fromEntries(keys.map((key) => [key, count])) } }
+}
+
+/** And none of it was typed for the Serbian that stands: it came with one that was put there, or over another's draft. */
+const putThere = (was: DraftState, ...keys: string[]): Strokes => {
+  const now = newEnglish(was, ...keys)
+
+  return { ...now, before: { ...now.before, ...Object.fromEntries(keys.map((key) => [key, now.count])) } }
+}
+
+/** THE NEXT SAVE: the words as they stand, and of every English what the writer did about it. „Written” is of everything the
+ *  save brings: where he wrote an English, changed the Serbian and wrote another, the server cannot tell which row is of
+ *  which, also where the Serbian is back to what it was (the contract, 24.12.2026). */
+export const toSend = ({ words, uncarried, read, strokes }: DraftState): Sent => ({
   words,
-  sections: words.sections.map(({ key, gallery, sr, en, englishOrigin }) => ({ key, gallery, sr, en, englishOrigin, englishRead: read[key] ?? 'no' })),
+  sections: words.sections.map(({ key, gallery, sr, en, englishOrigin }) => {
+    const did = read[key] ?? 'no'
+
+    return { key, gallery, sr, en, englishOrigin, englishRead: did === 'written' && (strokes.before[key] ?? 0) > strokes.landed ? 'no' : did }
+  }),
   carries: uncarried,
+  strokes: strokes.count,
 })
 
 /** A save the server took, with what it worked out about every section: whether its English has been read, and whether a
@@ -222,6 +255,7 @@ function saved(was: DraftState, sent: Sent, said: Draft): DraftState {
     uncarried: was.uncarried.filter((key) => !sent.carries.includes(key)),
     machines,
     read,
+    strokes: { ...was.strokes, landed: sent.strokes },
   }
 }
 
@@ -249,6 +283,7 @@ function overwritten(was: DraftState, by: Draft | null | undefined): DraftState 
     },
     uncarried: was.words.sections.flatMap((one) => (again(one) || was.uncarried.includes(one.key) ? [one.key] : [])),
     read: Object.fromEntries(was.words.sections.flatMap((one) => (isRead(one) ? [[one.key, 'said' as const]] : []))),
+    strokes: putThere(was, ...was.words.sections.map((one) => one.key)),
     saving: { at: 'saving' },
     lost: [],
   }
@@ -305,6 +340,7 @@ function proposed(was: DraftState, key: string, over: Section | null, proposal: 
     uncarried: [...less(was.uncarried, key), key],
     machines: englishOrigin === 'machine' ? [...less(was.machines, key), key] : less(was.machines, key),
     read: without(was.read, key),
+    strokes: newEnglish(was, key),
   }
 }
 
@@ -322,6 +358,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
         ? {
             ...withSection(was, event.key, (one) => ({ ...one, sr: { ...one.sr, ...event.words }, englishReviewed: false })),
             read: without(was.read, event.key),
+            strokes: { ...was.strokes, before: { ...was.strokes.before, [event.key]: was.strokes.last[event.key] ?? 0 } },
           }
         : {
             ...withSection(was, event.key, (one) => ({
@@ -330,6 +367,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
               englishOrigin: was.uncarried.includes(one.key) ? one.englishOrigin : 'person',
             })),
             read: { ...was.read, [event.key]: was.read[event.key] ?? 'written' },
+            strokes: newEnglish(was, event.key),
           }
 
     case 'reviewed':
@@ -349,6 +387,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
         uncarried: less(was.uncarried, event.key),
         machines: less(was.machines, event.key),
         read: { ...was.read, [event.key]: 'said' },
+        strokes: newEnglish(was, event.key),
       }
     }
 
@@ -359,6 +398,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
         uncarried: less(was.uncarried, event.key),
         machines: less(was.machines, event.key),
         read: without(was.read, event.key),
+        strokes: putThere(was, event.key),
       }
 
     case 'added':

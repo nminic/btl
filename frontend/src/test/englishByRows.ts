@@ -8,8 +8,10 @@ import type { Section, SentSection, Words } from '../pages/admin/pageAnswers'
  * <ul>
  * <li>`said`: he said that he has read it. Not taken in the save that changes the Serbian under an English that stays;
  * <li>`written`: he typed in the English after the last letter of the Serbian. It is read then where the mark stood over the
- *     same Serbian, or where every row is known to be of its own Serbian; a row changed in both languages at once is not;
- * <li>`no`: nobody has. It never raises the mark, and takes none from a section nothing changed in.
+ *     same Serbian, or where every row is known to be of its own Serbian; a row changed in both languages at once is not, and
+ *     neither is one typed in the English alone, with no Serbian beside it;
+ * <li>`no`: nobody has. It never raises the mark, and takes none from a section nothing changed in. What an English row that
+ *     came with it was written for, nobody knows.
  * </ul>
  *
  * <p><b>IT WAS MILDER THAN THE SERVER, and that hid three faults</b> (the review of PR 985, second round): it knew nothing of
@@ -82,21 +84,24 @@ export function savedByTheServer(saved: readonly Section[], published: readonly 
       }
 
       const stood = rows[at]?.english === english ? rows[at] : rows.find((one) => one.english === english)
-      /* Typed together with its Serbian, it may be of the one that stood before the last letter. */
-      const together = was !== undefined && before[at] !== serbian[at]
+      /* Typed together with its Serbian, or before a Serbian that was put back, it may be of another one. */
+      const together = englishRead === 'no' || (was !== undefined && before[at] !== serbian[at])
 
       return stood ?? { english, of: together ? null : (serbian[at] ?? null), by: now.englishOrigin }
     })
     const ofAMachine = followed.some((one) => one.by === 'machine')
     const everyRow = followed.length === serbian.length && followed.every((one, at) => one.of === serbian[at] && isBlank(one.english) === isBlank(serbian[at]))
     const stands = sameSerbian && was.englishReviewed
+    const isNew = followed.map((one) => !rows.some((row) => row.english === one.english))
+    /* Typed in the English alone: a row past the last one of the Serbian, or one more than there were. */
+    const alone = isNew.some((itIs, at) => itIs && at >= serbian.length) || (isNew.includes(true) && followed.length > Math.max(serbian.length, rows.length))
     const made: Section = {
       ...now,
       englishOrigin: ofAMachine ? 'machine' : now.englishOrigin,
       englishReviewed:
         version !== undefined && same(version.sr, now.sr) && same(version.en, now.en)
           ? version.englishReviewed || said || (stands && sameEnglish)
-          : said || (sameEnglish ? stands : !ofAMachine && englishRead === 'written' && (stands || everyRow)),
+          : said || (sameEnglish ? stands : !ofAMachine && englishRead === 'written' && !alone && (stands || everyRow)),
     }
 
     known.set(made, followed)
