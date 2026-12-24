@@ -8,8 +8,12 @@ import com.btl.portal.domain.page.PageText.Words;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,15 +100,16 @@ class PageDraftTest {
 		assertThat(stays.englishOf("s1", VERSION).texts()).isEmpty();
 	}
 
-	/** Somebody who only read it again, without a change of a word, and somebody who takes that word back. */
+	/** His word is of the Serbian that he sends with it, in the save that brings that Serbian too: nothing of it is sent. */
 	@Test
-	void whatWasReadOnceIsReadAgainOnlyWhenItIsSaid() {
+	void whatIsSaidToBeReadIsNotAskedOfTheService() {
 		PageDraft stale = saved(PageDraft.begun(VERSION), SR.replace("ligi", "sezoni"), EN);
 		PageDraft read = saved(stale, SR.replace("ligi", "sezoni"), EN, true, "person");
 		PageDraft again = saved(read, SR.replace("ligi", "sezoni").replace("timu", "ekipi"), EN, true, "person");
 
 		assertThat(stale.englishOf("s1", VERSION).texts()).containsExactly("Drugi pasus o sezoni.");
-		assertThat(again.englishOf("s1", VERSION).texts()).as("he had said so before this change").containsExactly("Treći pasus o ekipi.");
+		assertThat(again.englishOf("s1", VERSION).texts()).isEmpty();
+		assertThat(saved(again, SR, EN).englishOf("s1", VERSION).texts()).as("and back to what is published").isEmpty();
 	}
 
 	/** In the gap of one line, or beside another that was added with it: of a proposal the first, of a person the second. */
@@ -374,189 +379,7 @@ class PageDraftTest {
 		return String.join("\n\n", paragraphs);
 	}
 
-	private static boolean isReviewed(PageDraft draft) {
-		return of(draft).englishReviewed();
-	}
 
-	private static PageDraft reads(PageDraft draft) {
-		PageDraft read = saved(draft, of(draft).sr().body(), of(draft).en().body(), true, of(draft).englishOrigin());
-		assertThat(isReviewed(read)).isTrue();
-
-		return read;
-	}
-
-	/** One line of the English put right says nothing of the others: each of them may be behind in its own way. */
-	@Test
-	void oneLinePutRightIsAReviewOfTheSectionOnlyWhereNoOtherIsBehind() {
-		String corrected = "First paragraph on all the races.";
-		String other = B.replace("ligi", "sezoni");
-		PageDraft begun = PageDraft.begun(VERSION);
-
-		PageDraft stale = saved(saved(begun, of(A, other, C), EN), of(A, other, C), of(corrected, B_EN, C_EN));
-		assertThat(isReviewed(stale)).as("the Serbian of another changed").isFalse();
-		assertThat(isReviewed(saved(stale, of(A, other, C), of(corrected, B_EN.replace("league", "season"), C_EN)))).isTrue();
-
-		PageDraft missing = saved(saved(begun, of(A, B, C, D), EN), of(A, B, C, D), of(corrected, B_EN, C_EN));
-		assertThat(isReviewed(missing)).as("another has none").isFalse();
-		assertThat(isReviewed(saved(missing, of(A, B, C, D), of(corrected, B_EN, C_EN, D_EN)))).isTrue();
-
-		PageDraft left = saved(saved(begun, of(A, B), EN), of(A, B), of(corrected, B_EN, C_EN));
-		assertThat(isReviewed(left)).as("the Serbian of another went").isFalse();
-		assertThat(isReviewed(saved(left, of(A, B), of(corrected, B_EN)))).isTrue();
-
-		PageDraft moved = saved(saved(begun, of(B, A, C), EN), of(B, A, C), of(corrected, B_EN, C_EN));
-		assertThat(isReviewed(moved)).as("they stand in another order").isFalse();
-		assertThat(isReviewed(saved(moved, of(B, A, C), of(B_EN, corrected, C_EN)))).isTrue();
-	}
-
-	@Test
-	void theHeadingIsBehindAsALineIs() {
-		PageDraft draft = PageDraft.begun(VERSION)
-				.saved(Says.said(page(section("Drugi naslov", SR, "Heading", EN, false, "person"))), VERSION);
-
-		draft = draft.saved(Says.said(page(section("Drugi naslov", SR, "Heading", EN + " Indeed.", false, "person"))), VERSION);
-		assertThat(isReviewed(draft)).isFalse();
-
-		draft = draft.saved(Says.said(page(section("Drugi naslov", SR, "Another heading", EN + " Indeed.", false, "person"))), VERSION);
-		assertThat(isReviewed(draft)).isTrue();
-	}
-
-	/** What nobody read when it was published is not known to say anything. */
-	@Test
-	void aVersionNobodyReadIsNotReviewedByOneLineOfIt() {
-		PageText version = page(section("Naslov", SR, "Heading", EN, false, "person"));
-		PageText sent = page(section("Naslov", SR, "Heading", EN.replace("races", "all races"), false, "person"));
-
-		assertThat(isReviewed(PageDraft.begun(version).saved(Says.said(sent), version))).isFalse();
-	}
-
-	@Test
-	void whatStandsInEnglishAloneIsBehindNothing() {
-		PageText version = page(section("Naslov", SR, "Heading", EN + "\n\nThe Serbian is the original.", true, "person"));
-		String serbian = SR.replace("trkama", "svim trkama");
-		PageDraft behind = PageDraft.begun(version).saved(Says.said(page(section("Naslov", serbian, "Heading",
-				EN + "\n\nThe Serbian is the original.", false, "person"))), version);
-
-		assertThat(isReviewed(behind)).isFalse();
-		assertThat(isReviewed(behind.saved(Says.said(page(section("Naslov", serbian, "Heading",
-				EN.replace("races", "all races") + "\n\nThe Serbian is the original.", false, "person"))), version))).isTrue();
-	}
-
-	/** Two lines are without an English and he writes one: it is laid beside the first, and may have been of the second. */
-	@Test
-	void whatWasLaidByItsPlaceStaysAGuessUntilSomebodySaysThatHeReadIt() {
-		PageDraft draft = saved(saved(PageDraft.begun(VERSION), of(A, D, E), of(A_EN)), of(A, D, E), of(A_EN, "The one."));
-		PageDraft full = saved(draft, of(A, D, E), of(A_EN, "The one.", "The other."));
-
-		assertThat(isReviewed(full)).as("every line has one now").isFalse();
-		String another = of(A.replace("trkama", "svim trkama"), D, E);
-		assertThat(isReviewed(saved(saved(reads(full), another, of(full).en().body()), another, of(A_EN.replace("races", "all races"), "The one.", "The other."))))
-				.as("read, and another one put right in both languages").isTrue();
-		assertThat(isReviewed(saved(saved(reads(draft), another, of(draft).en().body()), another, of(A_EN.replace("races", "all races"), "The one.", "The other."))))
-				.as("read while a line had none, so the lines are told apart no better").isFalse();
-		assertThat(proposed(saved(draft, of(A, D, E), of(A_EN))).en().body()).as("taken out, it is not brought back as the English of that line")
-				.isEqualTo(of(A_EN, "EN: " + D, "EN: " + E));
-	}
-
-	/** Another sentence in both languages is one he wrote anew, or one that went and one that came. */
-	@Test
-	void anotherSentenceInThePlaceOfOneInBothLanguagesIsNotTakenForReviewed() {
-		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, C_EN));
-
-		assertThat(isReviewed(draft)).isFalse();
-		assertThat(proposed(draft).changed()).as("and it is what he wrote").isEmpty();
-		assertThat(isReviewed(saved(draft, of(A, D, C), of(A_EN, D_EN, C_EN), true, "person"))).isTrue();
-	}
-
-	/** What he wrote so comes back with its Serbian, whoever puts it there, and is known no better than it was. */
-	@Test
-	void whatOnlyLikelyWasOfALineIsNoSurerWhenItComesBack() {
-		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, C_EN));
-		PageDraft without = saved(draft, of(A, D, C), of(A_EN, C_EN));
-		String english = proposed(without).en().body();
-
-		assertThat(english).isEqualTo(of(A_EN, D_EN, C_EN));
-		assertThat(isReviewed(saved(without, of(A, D, C), english))).isFalse();
-		assertThat(isReviewed(saved(without, of(A, D, C), english.replace("races", "all races")))).as("and corrected in another line").isFalse();
-	}
-
-	/** Put right in the save that takes its Serbian away: of which of the two it was then, nobody knows. */
-	@Test
-	void anEnglishPutRightAsItsSerbianWentIsNotBroughtBackAsHis() {
-		PageDraft draft = saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, B_EN.replace("Second", "Another"), C_EN));
-
-		assertThat(isReviewed(draft)).isFalse();
-		assertThat(proposed(saved(draft, SR, of(A_EN, C_EN))).en().body()).isEqualTo(EN);
-	}
-
-	/** Written over as its Serbian went, or after it: it may say something else by the time that one comes back. */
-	@Test
-	void anEnglishWrittenOverWithoutItsSerbianIsNotKnownToBeOfTheOneThatComesBack() {
-		String over = B_EN.replace("Second", "Another");
-		PageDraft asItWent = saved(PageDraft.begun(VERSION), of(A, C), of(A_EN, over, C_EN));
-		PageDraft afterIt = saved(saved(PageDraft.begun(VERSION), of(A, C), EN), of(A, C), of(A_EN, over, C_EN));
-
-		for (PageDraft draft : List.of(asItWent, afterIt)) {
-			assertThat(isReviewed(saved(draft, SR, of(A_EN.replace("races", "all races"), over, C_EN)))).isFalse();
-		}
-
-		assertThat(isReviewed(saved(saved(PageDraft.begun(VERSION), of(A, C), EN), SR, of(A_EN.replace("races", "all races"), B_EN, C_EN))))
-				.as("and left as it was it is").isTrue();
-	}
-
-	/** He read it with a line too many, so which of the two was of the new Serbian is known no better. */
-	@Test
-	void whatWasReadWithALineTooManyDoesNotSayWhichOneWasOfWhich() {
-		PageDraft read = reads(saved(PageDraft.begun(VERSION), of(A, D, C), of(A_EN, D_EN, B_EN, C_EN)));
-
-		assertThat(isReviewed(read)).isTrue();
-		assertThat(isReviewed(saved(read, of(A.replace("trkama", "svim trkama"), D, C), of(A_EN.replace("races", "all races"), D_EN, C_EN)))).isFalse();
-	}
-
-	/** The word of somebody who read it stands while he corrects what he read, whatever is known of the lines. */
-	@Test
-	void aCorrectionOfWhatSomebodyReadLeavesItRead() {
-		PageDraft read = reads(saved(PageDraft.begun(VERSION), of(A, D, E), of(A_EN)));
-
-		assertThat(isReviewed(read)).isTrue();
-		assertThat(isReviewed(saved(read, of(A, D, E), of(A_EN.replace("races", "all races"))))).isTrue();
-	}
-
-	/** The English stands in an order of its own, and two lines are added to it in that order. */
-	@Test
-	void linesAddedWhileTheOrderIsAnotherAreNotKnownToBeOfOneAnother() {
-		PageDraft moved = saved(PageDraft.begun(VERSION), of(C, A, B), EN);
-		PageDraft added = saved(moved, of(C, D, A, E, B), of(A_EN, E_EN, B_EN, C_EN, D_EN));
-		PageDraft put = saved(added, of(added).sr().body(), proposed(added).en().body());
-
-		assertThat(of(put).en().body()).contains(D_EN, E_EN);
-		assertThat(isReviewed(put)).isFalse();
-	}
-
-	/** Two lines written anew while their Serbian changes places. */
-	@Test
-	void linesWrittenAnewWhileTheSerbianMovesAreNotKnownToBeOfOneAnother() {
-		assertThat(isReviewed(saved(PageDraft.begun(VERSION), of(B, A, C), of(D_EN, E_EN, C_EN)))).isFalse();
-	}
-
-	@Test
-	void theEnglishOfALineThatWentIsNotThatOfTheNextOneToCome() {
-		PageDraft went = saved(saved(PageDraft.begun(VERSION), of(A, B), of(A_EN, B_EN)), of(A, B, D), of(A_EN, B_EN));
-
-		assertThat(isReviewed(saved(went, of(A, B, D), of(A_EN, B_EN, C_EN)))).isFalse();
-		assertThat(isReviewed(saved(went, of(A, B, D), of(A_EN, B_EN, D_EN)))).isTrue();
-	}
-
-	/** A name says the same in both languages, and is of the line it was in Serbian. */
-	@Test
-	void aLineThatWasTheSameInBothLanguagesIsOfTheOneThatWent() {
-		PageDraft named = saved(PageDraft.begun(VERSION), of(A, B, C, "**Nikola Minić**"), EN);
-
-		PageDraft another = saved(named, of(A, B, C, D), of(A_EN, B_EN, C_EN, "**Nikola Minić**"));
-
-		assertThat(isReviewed(another)).isFalse();
-		assertThat(proposed(another).changed()).as("the name was not written for it").isNotEmpty();
-	}
 
 	/** Its Serbian went and came back, with the English standing there all the while. */
 	@Test
@@ -573,19 +396,6 @@ class PageDraftTest {
 		PageDraft draft = saved(saved(PageDraft.begun(VERSION), of(D, B, C), EN), of(B, A, C), EN);
 
 		assertThat(linesOf(draft)).extracting(Line::serbian).containsExactly(2, 0, 4);
-	}
-
-	/** The proposal was for two lines and he took one of the two; taken out and typed again it is no more his than it was. */
-	@Test
-	void theEnglishOfAMachineIsStillOfTheMachineWhenItIsTypedAgain() {
-		PageDraft asked = saved(PageDraft.begun(VERSION), of(A, B, C, D, E), EN);
-		PageDraft one = saved(asked, of(asked).sr().body(), EN + "\n\nEN: " + D, false, "machine");
-		PageDraft without = saved(one, of(asked).sr().body(), EN);
-		PageDraft again = saved(without, of(asked).sr().body(), EN + "\n\nEN: " + D);
-
-		assertThat(of(one).englishOrigin()).isEqualTo("machine");
-		assertThat(of(without).englishOrigin()).isEqualTo("person");
-		assertThat(of(again).englishOrigin()).isEqualTo("machine");
 	}
 
 	private static String lines(String words, boolean numbered, int from) {
@@ -635,6 +445,54 @@ class PageDraftTest {
 				}, () -> words + " " + saves.indexOf(save) + " " + origin);
 			}
 		}
+	}
+
+	/** So many sections, or a page of them that is as long as a request may be, with this in each. */
+	private static PageText longPage(int sections, String sr, String en) {
+		return new PageText(new Pair("", ""), IntStream.range(0, sections)
+				.mapToObj(at -> new Section("s" + at, null, new Words("N", sr), new Words("H", en), false, "person")).toList());
+	}
+
+	/** Lines of one word each, as many as a section of this page may have: the most lines there can be to compare. */
+	private static String words(String begin, int sections) {
+		return IntStream.range(0, 100_000).mapToObj(at -> begin + Integer.toString(at, 36)).limit(Math.min(19_000, 98_000 / sections) / 5).collect(Collectors.joining("\n"));
+	}
+
+	/**
+	 * The whole of a page in one save, and not only the longest section of it: what may be compared is for the request.
+	 * One shape crosses two lines over all the others (review of PR 982, round 2, V2), and one has every line another.
+	 */
+	@ParameterizedTest
+	@ValueSource(ints = {1, 5, 10, 49})
+	void aWholePageIsSavedInUnderASecondHoweverManySectionsItHas(int sections) {
+		String many = words("L", sections);
+		String last = many.toLowerCase(Locale.ROOT);
+		List<Words> saves = List.of(new Words("Kkk\nMmm\n" + many, "kkk\nmmm"), new Words("Kkk\nMmm\n" + many, "mmm\n" + last + "\nkkk"),
+				new Words(words("P", sections), words("p", sections)), new Words(words("Q", sections), "q\n" + words("p", sections)));
+		PageText version = longPage(sections, "x", "y");
+		PageDraft[] draft = {PageDraft.begun(version)};
+
+		for (Words save : saves) {
+			PageDraft before = draft[0];
+
+			UnderASecond.is(() -> draft[0] = before.saved(new PageDraft.Sent(longPage(sections, save.heading(), save.body()), Set.of()), version),
+					() -> sections + " sections, save " + saves.indexOf(save));
+			assertThat(draft[0].text().sections()).extracting(one -> one.en().body()).containsOnly(save.body());
+			UnderASecond.is(() -> draft[0].englishOf("s0", version).texts(), () -> "a proposal of the first of " + sections);
+		}
+	}
+
+	/** What the first sections took is not there for the last ones: those keep every word and lay none beside another. */
+	@Test
+	void whatIsLeftToCompareIsLeftToTheSectionsBehind() {
+		String many = words("L", 5);
+		PageText version = longPage(49, "x", "y");
+		PageDraft draft = PageDraft.begun(version).saved(new PageDraft.Sent(longPage(49, many.substring(0, 1_900), many.substring(0, 1_900)), Set.of()), version);
+		List<List<Line>> lines = draft.text().sections().stream().map(one -> draft.beside().get(one.key()).body().lines()).toList();
+
+		assertThat(lines.getFirst()).extracting(Line::serbian).doesNotContainNull();
+		assertThat(lines.getLast()).hasSameSizeAs(lines.getFirst()).extracting(Line::serbian).containsOnlyNulls();
+		assertThat(draft.englishOf("s48", version).texts()).as("and all of it is asked for").hasSizeGreaterThan(300);
 	}
 
 	/** A draft may be saved any number of times: what it puts aside has a measure, and the newest is what stays. */

@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.page.EnglishBeside;
-import com.btl.portal.domain.page.EnglishRead;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
+import java.util.Set;
 
 /**
  * THE ONE DRAFT A WRITTEN PAGE MAY HAVE (V129), read and written by {@link PageWriteApi} alone.
@@ -69,7 +68,8 @@ class PageDrafts {
 						draftOf(row.content(), versions.numbered(page, row.basedOn()).orElseThrow()), row.savedAt(), row.savedBy()));
 	}
 
-	/** A draft that was kept before this was known of it is read as one saved once, from the version it was written from. */
+	/** A draft that was kept before this was known of it is read as one saved once, from the version it was written from:
+	 *  its words are as they are, and what it says of a review is what is asked now. */
 	private PageDraft draftOf(String content, PageVersions.Version from) {
 		Content kept = json.readValue(content, Content.class);
 		PageText text = new PageText(kept.title(), kept.sections());
@@ -77,9 +77,7 @@ class PageDrafts {
 		if (kept.beside() == null) {
 			PageText version = versions.textOf(from.id()).undated().text();
 
-			Map<String, EnglishRead> unread = text.sections().stream().collect(Collectors.toMap(PageText.Section::key, any -> EnglishRead.NO));
-
-			return new PageDraft(text, PageDraft.begun(version).saved(new PageDraft.Sent(text, unread), version).beside());
+			return PageDraft.begun(version).saved(new PageDraft.Sent(text, Set.of()), version);
 		}
 
 		return new PageDraft(text, kept.beside());

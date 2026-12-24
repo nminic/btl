@@ -44,7 +44,9 @@ public final class PageDraftChecks {
 	public record Finding(String what, String section, String language, String detail) {
 	}
 
-	/** How many findings of one kind are named. A kind is never left out for another one, however many there are of that. */
+	/** How many findings of one kind are named. A kind is never left out for another one, however many there are of that.
+	 *  Every section whose English was not reviewed is named: there is one of it for a section and no more, and the writer
+	 *  goes through them one by one. */
 	public static final int OF_ONE_KIND_AT_MOST = 25;
 
 	/** How much of the text a finding quotes: enough to find the place by. */
@@ -72,7 +74,7 @@ public final class PageDraftChecks {
 		void add(String what, String section, String language, String detail) {
 			inAll++;
 
-			if (ofAKind.merge(what, 1, Integer::sum) <= OF_ONE_KIND_AT_MOST) {
+			if (ofAKind.merge(what, 1, Integer::sum) <= OF_ONE_KIND_AT_MOST || THE_ENGLISH_WAS_NOT_REVIEWED.equals(what)) {
 				first.add(new Finding(what, section, language, quoted(detail)));
 			}
 		}
@@ -104,13 +106,16 @@ public final class PageDraftChecks {
 	public static final String THE_TEXT_CARRIES_HTML = "theTextCarriesHtml";
 	public static final String THE_DIRECTION_OF_THE_TEXT_IS_TURNED = "theDirectionOfTheTextIsTurned";
 
-	/** The writer reads what the machine proposed and both languages come out together: that is what the owner accepted,
-	 *  23.12.2026, and a legal text in English that nobody has read is what he did not. */
-	public static final String THE_MACHINES_ENGLISH_WAS_NOT_READ = "theMachinesEnglishWasNotRead";
+	/** Nobody has said of the two texts of this section, as they stand, that he read the one against the other. Whose the
+	 *  English is, is not asked. Owner, 23.12.2026: „Mora neko da pročita i pritisne »Pregledano«”. */
+	public static final String THE_ENGLISH_WAS_NOT_REVIEWED = "theEnglishWasNotReviewed";
 
 	/* Warnings. */
 	public static final String THE_DATE_IS_TYPED_IN_THE_TEXT = "theDateIsTypedInTheText";
-	public static final String THE_ENGLISH_WAS_NOT_REVIEWED = "theEnglishWasNotReviewed";
+
+	/** The Serbian title of the page is another and the English one is not. Of a title nobody can say that he read it, for
+	 *  it belongs to no section, so this does not stop him: there would be nothing to press. */
+	public static final String THE_ENGLISH_TITLE_WAS_NOT_CHANGED = "theEnglishTitleWasNotChanged";
 	public static final String THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER = "theArticlesAreNotNumberedInOrder";
 	public static final String THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST = "theArticleReferredToDoesNotExist";
 	public static final String THE_PORTAL_COMPUTES_THIS_ARTICLE = "thePortalComputesThisArticle";
@@ -155,14 +160,9 @@ public final class PageDraftChecks {
 	private PageDraftChecks() {
 	}
 
-	/**
-	 * Everything that stops this text from being published as this page.
-	 *
-	 * @param before the version this text would follow
-	 */
-	public static Findings refusals(String slug, PageText before, PageText text) {
+	/** Everything that stops this text from being published as this page. */
+	public static Findings refusals(String slug, PageText text) {
 		Gathered found = new Gathered();
-		PageText read = before.undated().text();
 
 		for (String language : PageText.LANGUAGES) {
 			String title = PageText.SERBIAN.equals(language) ? text.title().sr() : text.title().en();
@@ -193,23 +193,14 @@ public final class PageDraftChecks {
 				addLinks(found, section.key(), language, words.body());
 			}
 
-			if (isAMachinesAndNotRead(read, section)) {
-				found.add(THE_MACHINES_ENGLISH_WAS_NOT_READ, section.key(), PageText.ENGLISH, null);
+			if (!section.englishReviewed()) {
+				found.add(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null);
 			}
 		}
 
 		addDrawings(found, slug, text);
 
 		return found.all();
-	}
-
-	/** An English that was read once and stands as it was read is not refused when its Serbian changes: the writer who
-	 *  leaves it is warned, as he is of one that a person wrote. */
-	private static boolean isAMachinesAndNotRead(PageText before, Section section) {
-		Section was = before.sectionOf(section.key());
-
-		return PageText.BY_A_MACHINE.equals(section.englishOrigin()) && !section.englishReviewed()
-				&& !(was != null && was.englishReviewed() && was.en().equals(section.en()));
 	}
 
 	/** The first of it, in words that are read together: a tag may be broken over two lines of a paragraph, and two signs
@@ -293,10 +284,9 @@ public final class PageDraftChecks {
 	 */
 	public static Findings warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
 		Gathered found = new Gathered();
-		PageText read = before.undated().text();
 
 		if (!text.title().sr().equals(before.title().sr()) && text.title().en().equals(before.title().en())) {
-			found.add(THE_ENGLISH_WAS_NOT_REVIEWED, null, PageText.ENGLISH, null);
+			found.add(THE_ENGLISH_TITLE_WAS_NOT_CHANGED, null, PageText.ENGLISH, null);
 		}
 
 		for (Section section : text.sections()) {
@@ -308,9 +298,6 @@ public final class PageDraftChecks {
 				}
 			}
 
-			if (!section.englishReviewed() && !isAMachinesAndNotRead(read, section)) {
-				found.add(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null);
-			}
 		}
 
 		if (THE_RULEBOOK.equals(slug)) {

@@ -1,6 +1,5 @@
 package com.btl.portal.domain.page;
 
-import com.btl.portal.domain.page.EnglishBeside.Laid;
 import com.btl.portal.domain.page.EnglishBeside.Line;
 import com.btl.portal.domain.page.EnglishBeside.Lines;
 import com.btl.portal.domain.page.EnglishBeside.Pair;
@@ -87,9 +86,8 @@ public final class EnglishOfASection {
 	/**
 	 * @param from    null for a blank line, which nobody wrote
 	 * @param serbian which line of the Serbian it says, or null where it stands in English alone
-	 * @param laid    how what it keeps came to stand beside this line
 	 */
-	private record Out(Written written, String from, String was, Integer serbian, Laid laid) {
+	private record Out(Written written, String from, String was, Integer serbian) {
 	}
 
 	/** @param stands the English of the draft, where nothing of it would be otherwise */
@@ -106,13 +104,12 @@ public final class EnglishOfASection {
 	}
 
 	/**
-	 * @param section the section of the draft
-	 * @param known   what the draft remembers of it
-	 * @param version the same section of the version the draft begins from, an empty one where there was none
+	 * @param section   the section of the draft
+	 * @param known     what the draft remembers of it
+	 * @param version   the same section of the version the draft begins from, an empty one where there was none
+	 * @param published what that version began with
 	 */
-	public static EnglishOfASection of(Section section, EnglishBeside known, Section version) {
-		EnglishBeside published = EnglishBeside.begun(version);
-
+	static EnglishOfASection of(Section section, EnglishBeside known, Section version, EnglishBeside published) {
 		return new EnglishOfASection(
 				textOf(EnglishBeside.headingOf(section.sr().heading()), EnglishBeside.headingOf(section.en().heading()),
 						known.heading(), published.heading(), EnglishBeside.headingOf(version.sr().heading()),
@@ -153,7 +150,7 @@ public final class EnglishOfASection {
 		for (int at = 0; at < serbian.size(); at++) {
 			Line line = beside.get(at);
 			Out one = outOf(serbian.get(at), line, line == null ? null : english.get(line.english()), aside, then);
-			out.add(new Out(one.written(), one.from(), one.was(), at, one.laid()));
+			out.add(new Out(one.written(), one.from(), one.was(), at));
 		}
 
 		boolean empty = english.stream().allMatch(String::isBlank);
@@ -167,17 +164,17 @@ public final class EnglishOfASection {
 		String was = stands == null ? null : stands.strip();
 
 		if (whole.isEmpty()) {
-			return new Out(standing(serbian), null, null, null, Laid.SURELY);
+			return new Out(standing(serbian), null, null, null);
 		}
 
 		if (isAMarkAlone(whole)) {
-			return new Out(standing(serbian), THE_SERBIAN, was, null, Laid.SURELY);
+			return new Out(standing(serbian), THE_SERBIAN, was, null);
 		}
 
 		String key = EnglishBeside.keyOf(whole);
 
 		if (line != null && line.writtenFor() != null && EnglishBeside.keyOf(line.writtenFor()).equals(key)) {
-			return kept(serbian, stands, line.by(), was, line.laid());
+			return kept(serbian, stands, line.by(), was);
 		}
 
 		Optional<Pair> before = Optional.ofNullable(aside.get(key));
@@ -190,18 +187,18 @@ public final class EnglishOfASection {
 				published.add(kept);
 			}
 
-			return kept(serbian, kept.english(), kept.by(), was, kept.laid());
+			return kept(serbian, kept.english(), kept.by(), was);
 		}
 
 		Written sent = lineOf(serbian);
 
-		return new Out(sent, sent.texts().isEmpty() ? THE_SERBIAN : TRANSLATED, was, null, Laid.SURELY);
+		return new Out(sent, sent.texts().isEmpty() ? THE_SERBIAN : TRANSLATED, was, null);
 	}
 
-	private static Out kept(String serbian, String english, String by, String was, Laid laid) {
+	private static Out kept(String serbian, String english, String by, String was) {
 		String line = numberedAs(serbian.strip(), english);
 
-		return new Out(standing(line), line.strip().equals(serbian.strip()) ? THE_SERBIAN : by, was, null, laid);
+		return new Out(standing(line), line.strip().equals(serbian.strip()) ? THE_SERBIAN : by, was, null);
 	}
 
 	/** An item that others were put before has another number now and the same words. */
@@ -229,7 +226,7 @@ public final class EnglishOfASection {
 			}
 			else if (line.writtenFor() == null) {
 				String words = english.get(line.english());
-				before.computeIfAbsent(next, any -> new ArrayList<>()).addFirst(new Out(standing(words), line.by(), empty ? null : words.strip(), null, line.laid()));
+				before.computeIfAbsent(next, any -> new ArrayList<>()).addFirst(new Out(standing(words), line.by(), empty ? null : words.strip(), null));
 			}
 		}
 
@@ -261,7 +258,7 @@ public final class EnglishOfASection {
 		return all;
 	}
 
-	private static final Out BLANK = new Out(standing(""), null, null, null, Laid.SURELY);
+	private static final Out BLANK = new Out(standing(""), null, null, null);
 
 	/** Everything that is to be sent, in the order it is read, the heading first. */
 	public List<String> texts() {
@@ -338,7 +335,7 @@ public final class EnglishOfASection {
 				return Optional.empty();
 			}
 
-			lines.add(new Line(at.get(one), line.serbian(), says, line.laid(),
+			lines.add(new Line(at.get(one), line.serbian(), says,
 					gap ? by : THE_SERBIAN.equals(line.from()) ? PageText.BY_A_PERSON : line.from()));
 		}
 

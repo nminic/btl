@@ -131,7 +131,7 @@ class WrittenLinksTest {
 						PageText.BY_A_PERSON)).toList());
 
 		org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
-			Findings refused = PageDraftChecks.refusals(PageDraftChecks.THE_RULEBOOK, text, text);
+			Findings refused = PageDraftChecks.refusals(PageDraftChecks.THE_RULEBOOK, text);
 			Findings warned = PageDraftChecks.warnings(PageDraftChecks.THE_RULEBOOK, text, text, java.time.LocalDate.of(2027, 5, 4));
 
 			assertThat(refused.first().size() + warned.first().size()).isLessThan(200);
