@@ -242,6 +242,40 @@ for (const at of WIDTHS) {
   }
 }
 
+/* A CARD HAS NO HEADS, SO NOTHING IN THEM IS A STOP OF TAB (review of PR 956, S1; WCAG 2.2, 2.4.7). Asked of the focus
+   itself: a button clipped away takes it, and is „visible” to the runner all the same. */
+for (const { path, language } of LANGUAGES) {
+  for (const at of WIDTHS) {
+    test(`the sort button of a head takes the focus where the head is drawn, and nowhere else, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, `${path}?prikaz=svi`, 'table.two-lines__table tbody tr', SAMPLE)
+      const taking = await page.locator('th .two-lines__sort').evaluateAll((buttons) =>
+        buttons.filter((one) => {
+          if (one instanceof HTMLElement) {
+            one.focus()
+          }
+
+          return document.activeElement === one
+        }).length,
+      )
+
+      expect(taking).toBe(at.width === 1280 ? 8 : 0)
+
+      /* AND EVERY COLUMN KEEPS A NAME for a reader, off the tree of accessibility and not off the sheet (review of PR
+         994, S1): the head of a table is named by its button, and on a card, where there is none, by the word the card
+         stands beside each datum. */
+      const names = at.width === 1280
+        ? await page.locator('th button').evaluateAll((buttons) => buttons.map((one) => one.getAttribute('aria-label') ?? ''))
+        : await page.locator('tbody tr').first().locator('.two-lines__label').allTextContents()
+
+      expect(names).toHaveLength(8)
+
+      for (const [column, name] of names.entries()) {
+        await expect(page.getByRole('columnheader').nth(column)).toHaveAccessibleName(name)
+      }
+    })
+  }
+}
+
 for (const { path, language } of LANGUAGES) {
   const at: At = { width: 1280, text: 100, height: 800 }
 

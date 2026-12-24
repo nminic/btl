@@ -830,8 +830,16 @@ describe('a time the member’s own form would refuse (review of PR 941, S3)', (
     await user.type(box('Minuti', 0), '75')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
-    expect(await screen.findByText('Najveća dozvoljena vrednost je 59.')).toBeVisible()
-    expect(box('Sati', 0)).toHaveAccessibleDescription('Najveća dozvoljena vrednost je 59.')
+    /* The sentence names the box it is about, that box alone is marked, and the cursor goes to it and not to the
+       member (review of PR 988, N2). */
+    expect(await screen.findByText('Minuti: Najveća dozvoljena vrednost je 59.')).toBeVisible()
+    expect(box('Minuti', 0)).toHaveAccessibleDescription('Minuti: Najveća dozvoljena vrednost je 59.')
+    expect(box('Minuti', 0)).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Sati', 0)).toHaveAttribute('aria-invalid', 'false')
+    expect(box('Sati', 0)).not.toHaveAccessibleDescription()
+    expect(must(screen.getAllByLabelText(/^Član/)[0], 'the member')).toHaveAttribute('aria-invalid', 'false')
+    expect(must(screen.getAllByLabelText(/^Član/)[0], 'the member')).not.toHaveAccessibleDescription()
+    expect(box('Minuti', 0)).toHaveFocus()
     expect(writes(server.asked)).toEqual([])
     server.stop()
   }, SLOW)
@@ -851,7 +859,28 @@ describe('a press the screen refuses itself', () => {
     await choose(user, 1, 'Đuriš', /Vladan Đurišić \(000001\)/)
   }
 
-  it('puts the cursor on the first control of the row that is wrong, when only the second is, and reads its sentence', async () => {
+  /* The fault of the second row is read off the second row and not off the first (review of PR 994, N3). */
+  it('names the box of the second row, when only the second has a fault of the clock', async () => {
+    const user = setupUser()
+    const server = serving()
+
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await twoRowsTheSecondWithNoFigures(user)
+    await user.type(box('Minuti', 1), '75')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText('Minuti: Najveća dozvoljena vrednost je 59.')).toBeVisible()
+    expect(box('Minuti', 1)).toHaveFocus()
+    expect(box('Minuti', 1)).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Sati', 1)).toHaveAttribute('aria-invalid', 'false')
+    expect(must(screen.getAllByLabelText(/^Član/)[1], 'the second member')).toHaveAttribute('aria-invalid', 'false')
+    expect(box('Minuti', 0)).toHaveAttribute('aria-invalid', 'false')
+    expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+
+  it('puts the cursor on the box that lacks its value in the row that is wrong, when only the second is, and reads the sentence', async () => {
     const user = setupUser()
     const server = serving()
 
@@ -862,11 +891,9 @@ describe('a press the screen refuses itself', () => {
 
     expect(await screen.findByText(SAID)).toBeVisible()
 
-    const second = must(screen.getAllByLabelText(/^Član/)[1], 'the member box of the second row')
-
-    expect(second).toHaveFocus()
+    expect(box('Sati', 1)).toHaveFocus()
     /* What is read when the cursor arrives: the sentence, through the description of the control. */
-    expect(second).toHaveAccessibleDescription(SAID)
+    expect(box('Sati', 1)).toHaveAccessibleDescription(SAID)
     expect(box('Sati', 0)).toHaveAttribute('aria-invalid', 'false')
     expect(writes(server.asked)).toEqual([])
     server.stop()
@@ -897,7 +924,7 @@ describe('a press the screen refuses itself', () => {
     await twoRowsTheSecondWithNoFigures(user)
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
     expect(await screen.findByText(SAID)).toBeVisible()
-    expect(must(screen.getAllByLabelText(/^Član/)[1], 'the member box of the second row')).toHaveFocus()
+    expect(box('Sati', 1)).toHaveFocus()
 
     /* The sentence is still there, so the second row is still wrong while the reader fixes the first. */
     await user.type(box('Sati', 0), '1')
@@ -949,12 +976,12 @@ describe('a press the screen refuses itself', () => {
     await user.click(screen.getByRole('button', { name: 'Ukloni 1. red' }))
     expect(screen.queryByText(SAID)).toBeNull()
     expect(rowsDrawn()).toHaveLength(1)
-    expect(screen.getByLabelText(/^Član/)).not.toHaveFocus()
+    expect(box('Sati', 0)).not.toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     expect(await screen.findByText(SAID)).toBeVisible()
-    expect(must(screen.getAllByLabelText(/^Član/)[0], 'the member box of the row left')).toHaveFocus()
+    expect(box('Sati', 0)).toHaveFocus()
     server.stop()
   }, SLOW)
 })
