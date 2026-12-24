@@ -72,8 +72,11 @@ class PageTranslationApi {
 
 	private final AttemptsAtTheDoor door;
 
+	private final OneDraftAtATime drafting;
+
 	PageTranslationApi(JdbcClient db, PageDrafts drafts, PageVersions versions, Translator translator,
-			PageTranslationAllowance allowance, AttemptsAtTheDoor door) {
+			PageTranslationAllowance allowance, AttemptsAtTheDoor door, OneDraftAtATime drafting) {
+		this.drafting = drafting;
 		this.allowance = allowance;
 		this.door = door;
 		this.db = db;
@@ -129,21 +132,18 @@ class PageTranslationApi {
 			return refused(HttpStatus.BAD_REQUEST, PageWriteApi.THE_FORM_IS_NOT_COMPLETE, null);
 		}
 
-		Optional<PageDrafts.Saved> draft = drafts.of(page.get());
-		long revision = draft.map(PageDrafts.Saved::revision).orElse(0L);
+		Found found = drafting.inTurn(turn -> drafts.of(page.get(), turn)
+				.map(draft -> new Found(draft.revision(), englishOf(asked.section(), draft))).orElse(new Found(0, null)));
 
-		if (draft.isEmpty() || revision != asked.revision()) {
-			return refused(HttpStatus.CONFLICT, PageWriteApi.THE_DRAFT_HAS_MOVED_ON, revision);
+		if (found.revision() == 0 || found.revision() != asked.revision()) {
+			return refused(HttpStatus.CONFLICT, PageWriteApi.THE_DRAFT_HAS_MOVED_ON, found.revision());
 		}
 
-		Section section = draft.get().text().sectionOf(asked.section());
-
-		if (section == null || (section.sr().heading().isBlank() && section.sr().body().isBlank())) {
+		if (found.english() == null) {
 			return refused(HttpStatus.BAD_REQUEST, THERE_IS_NOTHING_TO_TRANSLATE, null);
 		}
 
-		EnglishOfASection english = draft.get().draft().englishOf(asked.section(),
-				versions.textOf(draft.get().basedOn().id()).undated().text());
+		EnglishOfASection english = found.english();
 		List<String> texts = english.texts();
 
 		if (texts.size() > EnglishOfASection.TEXTS_AT_MOST) {
@@ -178,6 +178,17 @@ class PageTranslationApi {
 		}
 
 		return ResponseEntity.ok(Proposed.of(asked.section(), proposal.get()));
+	}
+
+	/** @param english what there is to ask about the section, or null where it says nothing in Serbian */
+	private record Found(long revision, EnglishOfASection english) {
+	}
+
+	private EnglishOfASection englishOf(String key, PageDrafts.Saved draft) {
+		Section section = draft.text().sectionOf(key);
+
+		return section == null || (section.sr().heading().isBlank() && section.sr().body().isBlank()) ? null
+				: draft.draft().englishOf(key, versions.textOf(draft.basedOn().id()).undated().text());
 	}
 
 	private Translator.InEnglish inEnglish(long account, List<String> texts) {

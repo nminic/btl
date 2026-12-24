@@ -474,7 +474,7 @@ class PageDraftTest {
 	 * One shape crosses two lines over all the others (review of PR 982, round 2, V2), and one has every line another.
 	 */
 	@ParameterizedTest
-	@ValueSource(ints = {1, 5, 10, 49})
+	@ValueSource(ints = {1, 5, 10, 40, 49})
 	void aWholePageIsSavedInUnderASecondHoweverManySectionsItHas(int sections) {
 		String many = words("L", sections);
 		String last = many.toLowerCase(Locale.ROOT);
@@ -506,7 +506,7 @@ class PageDraftTest {
 		assertThat(draft.englishOf("s48", version).texts()).as("and all of it is asked for").hasSizeGreaterThan(300);
 	}
 
-	/** One comparison has a measure of its own, however much is left, so that no table of it is large. */
+	/** Of a text of more lines nothing is compared, so that what one section takes is bounded, however much is left. */
 	@ParameterizedTest
 	@CsvSource({"500,true", "501,false"})
 	void aSectionOfMoreLinesThanAnyPageHasIsNotLaidBeside(int lines, boolean laid) {

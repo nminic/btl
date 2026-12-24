@@ -1066,6 +1066,30 @@ class PageWriteApiTest {
 		assertThat(saved(TERMS, asPublished, AN_EDITOR).path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
 	}
 
+	/** Another version came while he wrote from the one before it: what he left as that one has it is as reviewed as there. */
+	@Test
+	void aDraftIsMeasuredAgainstTheVersionItIsWrittenFromAndNotAgainstTheLast() throws Exception {
+		ObjectNode form = form(draftOf(TERMS));
+		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "no"));
+		published(TERMS, savedSaying(TERMS, "Druga verzija", "The second version"), null);
+
+		JsonNode kept = saved(TERMS, form, AN_EDITOR);
+
+		assertThat(kept.path("basedOn").asInt()).isEqualTo(1);
+		assertThat(kept.path("latest").asInt()).isEqualTo(2);
+		assertThat(kept.path("sections")).allMatch(section -> section.path("englishReviewed").asBoolean());
+	}
+
+	/** A late save is refused before anything of the draft is read, however large: this one could not be read at all. */
+	@Test
+	void aLateSaveIsRefusedBeforeTheDraftIsRead() throws Exception {
+		ObjectNode form = form(savedSaying(TERMS, "Sačuvano", "Saved"));
+		form.put("revision", form.path("revision").asLong() - 1);
+		db.sql("update page_draft set content = '[]'::jsonb").update();
+
+		assertThat(answer(409, HttpMethod.PUT, TERMS + "/draft", form, AN_EDITOR).path("reason").asString()).isEqualTo("theDraftHasMovedOn");
+	}
+
 	@Test
 	void anotherTitleAndAnotherDrawingAreAmongTheDifferencesAndCounted() throws Exception {
 		ObjectNode form = form(draftOf("pravilnik"));

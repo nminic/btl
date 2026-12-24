@@ -57,7 +57,8 @@ class PageDrafts {
 	private record Row(long revision, int basedOn, String content, Instant savedAt, String savedBy) {
 	}
 
-	Optional<Saved> of(long page) {
+	/** The whole of it, for whoever has a turn: read by many at once, the largest there may be would take all the memory. */
+	Optional<Saved> of(long page, OneDraftAtATime.Turn turn) {
 		return db.sql("select d.revision, v.number, d.content::text, d.saved_at, d.saved_by_name from page_draft d"
 						+ " join page_version v on v.id = d.based_on where d.page_id = ?")
 				.param(page)
@@ -66,6 +67,11 @@ class PageDrafts {
 				.optional()
 				.map(row -> new Saved(row.revision(), versions.numbered(page, row.basedOn()).orElseThrow(),
 						draftOf(row.content(), versions.numbered(page, row.basedOn()).orElseThrow()), row.savedAt(), row.savedBy()));
+	}
+
+	/** Where the draft stands, 0 where there is none: all that a write asks while it holds the row of the page. */
+	long revisionOf(long page) {
+		return db.sql("select revision from page_draft where page_id = ?").param(page).query(Long.class).optional().orElse(0L);
 	}
 
 	/** A draft that was kept before this was known of it is read as one saved once, from the version it was written from:
@@ -83,16 +89,19 @@ class PageDrafts {
 		return new PageDraft(text, kept.beside());
 	}
 
-	/** Writes the draft whole over the one that stands, under a revision no draft ever had. */
-	void keep(long page, PageVersions.Version from, PageDraft draft, long by) {
-		db.sql("insert into page_draft (page_id, based_on, content, saved_at, saved_by, saved_by_name)"
+	/** Writes the draft whole over the one that stands, under a revision no draft ever had, and says how it is kept. */
+	Saved keep(long page, PageVersions.Version from, PageDraft draft, long by) {
+		String name = memberOfAccount.nameOf(by);
+
+		return db.sql("insert into page_draft (page_id, based_on, content, saved_at, saved_by, saved_by_name)"
 						+ " values (?, ?, ?::jsonb, ?, ?, ?) on conflict (page_id) do update set revision = excluded.revision,"
 						+ " based_on = excluded.based_on, content = excluded.content, saved_at = excluded.saved_at,"
-						+ " saved_by = excluded.saved_by, saved_by_name = excluded.saved_by_name")
+						+ " saved_by = excluded.saved_by, saved_by_name = excluded.saved_by_name returning revision, saved_at")
 				.params(page, from.id(),
 						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside())),
-						Timestamp.from(clock.instant()), by, memberOfAccount.nameOf(by))
-				.update();
+						Timestamp.from(clock.instant()), by, name)
+				.query((row, at) -> new Saved(row.getLong(1), from, draft, row.getTimestamp(2).toInstant(), name))
+				.single();
 	}
 
 	void delete(long page) {

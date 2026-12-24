@@ -76,20 +76,21 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 		private static final long AT_MOST = 5_000_000;
 
-		/** Of one comparison, so that no table of it is large. The longest section of the four pages has some sixty lines. */
-		private static final long PAIRS_AT_MOST = 250_000;
-
 		private long left = AT_MOST;
 
 		private boolean pays(List<Said> some, List<Said> others) {
 			long pairs = (long) some.size() * others.size();
 			long cost = pairs + others.size() * some.stream().mapToLong(one -> one.counted().size()).sum();
-			boolean enough = pairs <= PAIRS_AT_MOST && cost <= left;
+			boolean enough = cost <= left;
 			left -= enough ? cost : 0;
 
 			return enough;
 		}
 	}
+
+	/** The lines of one text that are compared with another's, the blank ones not counted. Of a longer text nothing is laid beside
+	 *  anything, so that what one save takes is bounded. The longest section of the four pages has @@REAL@@. */
+	static final int LINES_AT_MOST = 500;
 
 	/** Characters of what is put aside in one text: several times the longest section of the four pages. */
 	static final int ASIDE_AT_MOST = 40_000;
@@ -652,6 +653,10 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 		static List<Said> of(List<String> lines) {
 			List<Said> said = new ArrayList<>();
+
+			if (lines.stream().filter(line -> !line.isBlank()).count() > LINES_AT_MOST) {
+				return said;
+			}
 
 			for (int at = 0; at < lines.size(); at++) {
 				if (!lines.get(at).isBlank()) {
