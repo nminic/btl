@@ -93,6 +93,24 @@ describe('his words over the draft of another', () => {
   })
 })
 
+describe('what goes over the draft of another', () => {
+  it('stays a machine’s where a proposal was taken and not saved yet, whatever he puts right in it then', () => {
+    expect(sent([...ANOTHER, typed('en', 'By hand.')].reduce(after, through(...ASKED, COMES)))?.englishOrigin).toBe('machine')
+  })
+
+  it('is said to be read once more where the other had changed the Serbian alone', () => {
+    const his = aDraft({ sections: withOne('nagrade', (was) => ({ ...was, englishReviewed: true })) })
+    const over = (theirs: Section[]) =>
+      answered(
+        ([{ what: 'typed', key: 'kraj', language: 'sr', words: { body: 'Nova.' } }, { what: 'overtaken' }, { what: 'otherRead', by: aDraft({ revision: 12, sections: theirs }) }, { what: 'overwritten' }] satisfies DraftEvent[]).reduce(after, begun(his)),
+        { englishReviewed: false },
+      ).saving.at
+
+    expect(over(STALE)).toBe('saving')
+    expect(over(his.sections)).toBe('saved')
+  })
+})
+
 describe('the choice between two drafts', () => {
   it.each<[string, DraftEvent]>([
     ['his words', { what: 'overwritten' }],
@@ -153,6 +171,15 @@ describe('an English is said to be written for its Serbian', () => {
     expect(sent(rest.reduce(after, answered(first)))?.englishRead).toBe('written')
     /* It was out while he went on. */
     expect(sent(answered(rest.reduce(after, first), {}, save))?.englishRead).toBe('written')
+    /* And what he put right while it was out is not in it. */
+    expect(sent(answered([typed('en', 'March!'), ...rest].reduce(after, first), {}, save))?.englishRead).toBe('no')
+  })
+
+  it('whatever was put right over an older Serbian of another section', () => {
+    const elsewhere: DraftEvent[] = PUT_BACK.map((one) => ({ ...one, key: 'kraj' }))
+
+    expect(sent(through(...elsewhere, typed('en', 'By hand.')))?.englishRead).toBe('written')
+    expect(sent(through(...elsewhere, typed('sr', 'U martu.'), typed('en', 'In March.')))?.englishRead).toBe('written')
   })
 
   it.each<[string, DraftEvent[]]>([

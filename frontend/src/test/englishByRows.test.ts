@@ -40,4 +40,12 @@ describe('which English is read, save by save', () => {
 
     expect(said).toEqual(saves.map((one) => [one.then]))
   })
+
+  it('takes his word also for a line the Serbian has nothing beside, in the very save that brings it', () => {
+    const published = [sectionOf(['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.'], true)]
+    const sent = { key: 'cene', gallery: null, sr: words(['3. Članarina', 'Prvi red.']), en: words(['3. The fee', 'The first line.\n\nOne more.']), englishOrigin: 'person' as const }
+
+    expect(savedByTheServer(published, published, [{ ...sent, englishRead: 'said' }])[0]?.englishReviewed).toBe(true)
+    expect(savedByTheServer(published, published, [{ ...sent, englishRead: 'written' }])[0]?.englishReviewed).toBe(false)
+  })
 })
