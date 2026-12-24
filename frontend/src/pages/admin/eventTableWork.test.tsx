@@ -601,7 +601,7 @@ describe('the window of the comments, past the first comment decided', () => {
   }, SLOW)
 
   /* The window of every comment, opened from the screen „Događaji”, holds the one that waits though none is published
-     (review of PR 954, round 2). It reads nothing left only where nothing waits either. */
+     (review of PR 954, S1). It reads nothing left only where nothing waits either. */
   it('keeps the window of every comment open where one waits and none is published', async () => {
     const user = setupUser()
     const ZERO = must(servedEvents.find((one) => one.id === 3), 'an event with no published comment')
