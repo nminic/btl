@@ -2141,6 +2141,33 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 	}
 
+	/**
+	 * A WRITE OF ONE OF ITS RACES HOLDS THE EVENT AND THEN THE RACE: the deletion of the event waits for it at the
+	 * event, and not with a race already held against it.
+	 */
+	@Test
+	void theDeletionOfAnEventTakesTheEventBeforeItsRaces() throws Exception {
+		long race = aRaceOf2027("red-kljuceva-dogadjaj-pre-trke");
+		long event = eventOf(race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction edit = new AHeldTransaction(pool)) {
+			edit.db().sql("select id from btl_event where id = ? for no key update").param(event)
+					.query(Long.class).single();
+			Future<String> gone = one.submit(() -> theEventIsDeleted(event));
+			edit.untilBehind(1, List.of(gone));
+
+			assertThatCode(() -> {
+				edit.db().sql("select id from race where id = ? for no key update").param(race)
+						.query(Long.class).single();
+				edit.commit();
+			}).doesNotThrowAnyException();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
 	/** What he sends about himself or about an event, each gone while it waits for his row (review of PR 992, N1). */
 	@ParameterizedTest
 	@CsvSource({"A_RATING,true", "A_DESCRIBED_RUN,true", "A_RATING,false", "A_DESCRIBED_RUN,false"})
@@ -2156,7 +2183,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		try (AHeldTransaction deletion = new AHeldTransaction(pool)) {
 			if (theEvent) {
-				holdingTheRowOf(he).accept(deletion.db());
+				/* His row is left free: a request that did not take the event would read it as still there. */
 				deletion.db().sql("delete from btl_event where id = ?").param(event).update();
 			} else {
 				deletion.db().sql("delete from result where competitor_id = ?").param(he).update();
