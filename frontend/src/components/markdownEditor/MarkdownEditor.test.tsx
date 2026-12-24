@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useState } from 'react'
 import axe from 'axe-core'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, onTestFinished } from 'vitest'
+import { EditorView } from 'prosemirror-view'
 import { at } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { ruleFor } from '../../test/stylesheet'
@@ -701,6 +702,12 @@ describe('the editor as a field of a form', () => {
 
   it('is held where the form holds it: reachable, read out, and not changed by a key or a button', async () => {
     const user = setupUser()
+    /* A held box takes no focus from `EditorView.focus`, so where the focus stands cannot tell whether a refused press
+       asked for it: the asking is watched (review of PR 999, N3). */
+    const asked = vi.spyOn(EditorView.prototype, 'focus')
+
+    onTestFinished(() => asked.mockRestore())
+
     const { onChange } = draw({ value: 'Reči', locked: true })
 
     expect(box()).toHaveAttribute('aria-disabled', 'true')
@@ -718,6 +725,8 @@ describe('the editor as a field of a form', () => {
       expect(tool(name)).toHaveFocus()
     }
 
+    /* Of this box alone: an editor of an earlier case may still ask on its own late timer. */
+    expect(asked.mock.contexts.filter((view) => view instanceof EditorView && view.dom === box())).toEqual([])
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
   })

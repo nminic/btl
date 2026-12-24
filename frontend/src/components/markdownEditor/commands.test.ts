@@ -432,8 +432,8 @@ describe('a link', () => {
     expect(toMarkdown(all.apply(putLink(all, 'prva nova treća', '/b')).doc.content)).toBe('[prva](/b)\n[nova](/b)\n[treća](/b)')
   })
 
-  /* A link put on the words of several blocks moves no letter, so the history parts it from the letter typed just before
-     it on its own (`step.ts`): one undo takes the link and leaves the letter (review of PR 995, N2). */
+  /* One undo takes the link and leaves the letter typed before it (review of PR 995, N2). The history parts the two by
+     itself here; the case below is the one where only `ownStep` does. */
   it('is taken back alone where the words stand in more than one block, and not with the letter typed before it', () => {
     const start = at('prva\n\ndruga', 5)
     const typed = start.apply(start.tr.insertText('X'))
@@ -446,6 +446,24 @@ describe('a link', () => {
     })
     expect(toMarkdown(linked.doc.content)).toBe('[prvaX](/b)\n\n[druga](/b)')
     expect(toMarkdown(back.doc.content)).toBe('prvaX\n\ndruga')
+  })
+
+  /* A keyboard of a telephone composes its words, and the history joins changes of one composition without asking what
+     touches what or when: the link carries no number of its own, so the word composed after it, under the number of the
+     word before it, took the link back with it (review of PR 999, S1). */
+  it('is left standing when the word composed after it is taken back, under the number of the word composed before it', () => {
+    const composed = (state: EditorState, words: string) => state.apply(state.tr.insertText(words).setMeta('composition', 1))
+    const typed = composed(at('prva\n\ndruga', 5), 'X')
+    const chosen = typed.apply(typed.tr.setSelection(new AllSelection(typed.doc)))
+    const linked = chosen.apply(putLink(chosen, wordsAt(chosen), '/b'))
+    const more = composed(linked.apply(linked.tr.setSelection(TextSelection.atEnd(linked.doc))), 'Y')
+    let back = more
+
+    undo(more, (tr) => {
+      back = more.apply(tr)
+    })
+    expect(toMarkdown(more.doc.content)).not.toBe(toMarkdown(linked.doc.content))
+    expect(toMarkdown(back.doc.content)).toBe('[prvaX](/b)\n\n[druga](/b)')
   })
 
   /* A word added, with every old one left: the ends that stayed the same are counted once and not twice (review of PR 993,

@@ -883,6 +883,50 @@ describe('the kinds of race and the shapes of a result', () => {
     server.stop()
   }, SLOW)
 
+  /* The same of the row that changes a result already there (review of PR 999, N2). The results of an event that is not
+     scored are served apart from the scored ones. */
+  it.each([
+    { what: 'a scored event', kind: 'race', sent: 0 },
+    { what: 'an unscored event', kind: 'unscored', sent: 1 },
+  ])('asks for the climb as $what does, on the row of a result being changed', async ({ kind, sent }) => {
+    const mine = [ownResult(9201, OWN.timed, '000002', { distanceKm: 168.42, ascentM: 10, descentM: 12 })]
+    const server = serving((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return did()
+      }
+
+      if (path === '/api/events') {
+        return json([{ ...OWN_EVENT, kind }])
+      }
+
+      if (path === '/api/results' || path === '/api/unscored-results') {
+        return json((path === '/api/unscored-results') === (kind === 'unscored') ? mine : [])
+      }
+
+      return path in OWN_ANSWERS ? json(OWN_ANSWERS[path]) : null
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: /^168,420 km, izmeni rezultat:/ }))
+
+    const climb = screen.getByRole('textbox', { name: 'Uspon (m)' })
+
+    await user.clear(climb)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    if (sent === 0) {
+      expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+      expect(writes(server.asked)).toEqual([])
+    } else {
+      await waitFor(() => {
+        expect(writes(server.asked)).toHaveLength(sent)
+      })
+      expect(bodyOf(writes(server.asked)[0])).toEqual({ distanceKm: 168.42, ascentM: null, descentM: 12, seconds: null })
+    }
+
+    server.stop()
+  }, SLOW)
+
   it('offers a result by the day of the RACE, not of its event, where the two differ (PDL P9)', async () => {
     const server = serving((path, init) =>
       (init?.method ?? 'GET') === 'GET' && path === '/api/races'

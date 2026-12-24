@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { SLACK, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -62,6 +62,8 @@ async function read(page: Page) {
         .filter((one) => one.closest('.table-scroll, .visually-hidden') === null && one.getBoundingClientRect().right > right + 0.5)
         .map((one) => `${one.tagName.toLowerCase()}.${String(one.getAttribute('class'))} by ${(one.getBoundingClientRect().right - right).toFixed(1)}px`),
       /* The words of every paragraph, read off their own lines: a paragraph's box stays put while a word runs out of it. */
+      /* The two days and the calendar button, on one line or two. */
+      heights: [...sheet.querySelectorAll('.datepicker__tools button')].map((one) => one.getBoundingClientRect().height),
       words: [...sheet.querySelectorAll('.prompt__body p')].map((one) => one.scrollWidth - one.clientWidth).filter((by) => by > 0),
     }
   })
@@ -85,6 +87,12 @@ for (const one of WINDOWS) {
         expect(seen.words, 'a word runs out of its paragraph').toEqual([])
         expect(seen.past, 'something reaches past the sheet').toEqual([])
         expect(seen.inner, 'the sheet scrolls sideways').toBeLessThanOrEqual(0)
+
+        /* „Dva dugmeta iste visine kao to dugme” (owner, 23.08.2026, PDL „Kopiranje događaja bira korak”). */
+        if (one.what === 'the copy of an event') {
+          expect(seen.heights).toHaveLength(3)
+          expect(Math.max(...seen.heights) - Math.min(...seen.heights), 'the days are not as tall as the calendar button').toBeLessThanOrEqual(SLACK)
+        }
       })
     }
   }

@@ -391,8 +391,7 @@ export function putLink(state: EditorState, words: string, href: string): Transa
       tr.addMark(piece.from, piece.to, mark)
     }
 
-    /* No letter moves, so it is a step of its own without saying so (`step.ts`). */
-    return tr
+    return ownStep(tr)
   }
 
   rewrite(state, tr, only, words)

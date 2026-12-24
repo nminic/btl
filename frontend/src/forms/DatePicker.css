@@ -72,6 +72,8 @@
    `aria-pressed` is read by a screen reader and seen by nobody. */
 .datepicker__step {
   flex: 0 0 auto;
+  /* As tall as the calendar button also where that one wraps under them and no line stretches them to it. */
+  min-block-size: var(--control-height);
   padding-inline: var(--space-8);
   font: inherit;
   font-size: 0.85rem;
