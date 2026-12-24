@@ -976,6 +976,45 @@ class ResultsByTheLeagueApiTest {
 	}
 
 	/**
+	 * A FRACTION OF A METRE OR OF A SECOND IS REFUSED AND NOTHING OF IT IS WRITTEN, by the save and by the pencil, with the
+	 * reason the screen has a sentence for; it was read as the whole number under it (1.9 as 1). At an unscored race too,
+	 * where a climb that is left out is nought: a climb of 1.9 is not one left out. A whole number written „1.0” is whole.
+	 */
+	@Test
+	void aFractionWhereAWholeNumberIsAskedIsRefusedByTheSaveAndByThePencil() throws Exception {
+		long swim = race(anUnscoredEvent("plivanje-razlomak", "Plivanje", LocalDate.of(2027, 5, 9)), "Plivanje",
+				LocalDate.of(2027, 5, 9), "free", 0, "0", 0, 0);
+		long veras = resultAlreadyCounted(VERA, theHill, LocalDate.of(2027, 5, 8), AN_HOUR, "5.00", "10.00", 100, 80);
+		List<String> before = resultsOf(VERA);
+
+		for (String figures : List.of("\"ascentM\":1.9,\"descentM\":1,\"seconds\":3600",
+				"\"ascentM\":1,\"descentM\":1.9,\"seconds\":3600", "\"ascentM\":1,\"descentM\":1,\"seconds\":3600.5")) {
+			for (long race : List.of(theHill, swim)) {
+				MockHttpServletResponse answer = entered(RESULTS_MODERATOR, race,
+						"{\"rows\":[{\"memberNumber\":\"" + BOJAN + "\",\"distanceKm\":10," + figures + "}]}");
+
+				assertThat(answer.getStatus()).as(figures).isEqualTo(400);
+				assertThat(reasonIn(answer)).isEqualTo(ResultWriteApi.THE_FORM_IS_NOT_COMPLETE);
+				assertThat(wrongRows(answer)).isEmpty();
+			}
+
+			MockHttpServletResponse answer = changed(RESULTS_MODERATOR, theHill, veras,
+					"{\"distanceKm\":10," + figures + "}");
+
+			assertThat(answer.getStatus()).as(figures).isEqualTo(400);
+			assertThat(reasonIn(answer)).isEqualTo(ResultWriteApi.THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		assertThat(resultsOf(BOJAN)).isEmpty();
+		assertThat(resultsOf(VERA)).isEqualTo(before);
+
+		assertThat(entered(RESULTS_MODERATOR, theHill, "{\"rows\":[{\"memberNumber\":\"" + BOJAN
+				+ "\",\"distanceKm\":10.5,\"ascentM\":20.0,\"descentM\":10,\"seconds\":3600.0}]}").getStatus())
+				.isEqualTo(201);
+		assertThat(resultsOf(BOJAN)).singleElement().asString().contains("10.5 km, up 20, down 10, 3600 s");
+	}
+
+	/**
 	 * A RESULT IS FOUND ONLY ON ITS OWN RACE: addressed through another race of the same event it is
 	 * not there, for the pencil and for the x, and neither is a result that does not exist.
 	 */

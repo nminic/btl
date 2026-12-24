@@ -2228,6 +2228,94 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 	}
 
+	/**
+	 * A RATING SENT ONCE THE DELETION OF THE EVENT HAS READ WHO RATED IT, AND APPROVED WHILE THE DELETION WAITS (review of
+	 * PR 996, N1): the deletion holds nothing of the man who sent it, so nothing but the event can put the two in turn. The
+	 * approval stands behind the deletion and finds the card gone. It was {@code deadlock detected}: the approval held the
+	 * card and wanted the event, the deletion held the event and came to the card by cascade. His earlier published rating
+	 * is held by the case so that an approval which does not take the event first is stopped with the card in its hands.
+	 */
+	@Test
+	void aRatingSentWhileTheDeletionOfTheEventWaitsAndThenApprovedTakesItsTurnAtTheEvent() throws Exception {
+		long first = member("Ocenio", "Ranije", "M", true);
+		long he = member("Ocenio", "Kasnije", "M", true);
+		account("ocenio-kasnije@primer.rs", he, "competitor", NOW);
+		holds2027(he);
+		String session = sessionOf("ocenio-kasnije@primer.rs");
+		long race = aRaceOf2027("red-kljuceva-ocena-kasni");
+		long event = eventOf(race);
+		aResult(race, he, 3600, 6.01);
+		waits(Card.A_RATING, first, race);
+		long published = hisPublishedRating(he, race);
+		ExecutorService two = Executors.newFixedThreadPool(2);
+
+		try (AHeldTransaction theFirst = new AHeldTransaction(pool);
+				AHeldTransaction hisRating = new AHeldTransaction(pool)) {
+			holdingTheRowOf(first).accept(theFirst.db());
+			hisRating.db().sql("select id from event_comment where id = ? for update").param(published)
+					.query(Long.class).single();
+
+			Future<String> gone = two.submit(() -> theEventIsDeleted(event));
+			theFirst.untilBehind(1, List.of(gone));
+
+			assertThat(rates(event, session)).isEqualTo("HTTP 201");
+			long card = db.sql("select v.id from verification v join comment_submission cs on cs.id ="
+							+ " v.comment_submission_id where cs.competitor_id = ?")
+					.param(he).query(Long.class).single();
+
+			Future<String> approval = two.submit(() -> decided(Card.A_RATING, card, true, race));
+			Instant deadline = Instant.now().plusSeconds(15);
+
+			while (theFirst.behind() + hisRating.behind() < 2 && Instant.now().isBefore(deadline)) {
+				Thread.sleep(20);
+			}
+
+			assertThat(theFirst.behind() + hisRating.behind()).as("the deletion and the approval both stand").isEqualTo(2);
+			theFirst.commit();
+			hisRating.untilBehind(1, List.of(gone));
+			hisRating.commit();
+
+			assertThat(gone.get(60, TimeUnit.SECONDS) + " | " + approval.get(60, TimeUnit.SECONDS))
+					.isEqualTo("HTTP 204 | HTTP 409");
+		} finally {
+			two.shutdownNow();
+		}
+	}
+
+	/**
+	 * THE EVENT BEFORE THE MEMBER AT THE APPROVAL OF A RATING, AND THE EVENT OF THAT RATING: stopped at his row it holds the
+	 * event already, as hard as another writer of the event does, and no other event. A refusal writes nothing onto the
+	 * event and holds none.
+	 */
+	@ParameterizedTest
+	@CsvSource({"true", "false"})
+	void theApprovalOfARatingHoldsItsEventBeforeTheMember(boolean approved) throws Exception {
+		long he = member("Ocena", "Drzi", "M", true);
+		long another = eventOf(aRaceOf2027("red-kljuceva-ocena-drugi-dogadjaj"));
+		long race = aRaceOf2027("red-kljuceva-ocena-drzi-dogadjaj");
+		long event = eventOf(race);
+		long card = waits(Card.A_RATING, he, race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> decision = one.submit(() -> decided(Card.A_RATING, card, approved, race));
+			him.untilBehind(1, List.of(decision));
+
+			assertThat(db.sql("select id from btl_event where id in (?, ?) for no key update skip locked")
+					.params(event, another).query(Long.class).list())
+					.containsExactlyInAnyOrderElementsOf(approved ? List.of(another) : List.of(event, another));
+			/* A rating sent in the meantime, which only names the event, is not made to wait for it. */
+			assertThat(db.sql("select id from btl_event where id = ? for key share skip locked").param(event)
+					.query(Long.class).list()).containsExactly(event);
+
+			him.commit();
+			assertThat(decision.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
 	/** What he sends about himself or about an event, each gone while it waits for his row (review of PR 992, N1). */
 	@ParameterizedTest
 	@CsvSource({"A_RATING,true", "A_DESCRIBED_RUN,true", "A_RATING,false", "A_DESCRIBED_RUN,false"})

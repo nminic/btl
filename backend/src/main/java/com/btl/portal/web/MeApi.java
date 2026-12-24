@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.category.Category;
+import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -548,9 +549,9 @@ class MeApi {
 		Long me = memberOfAccount.competitorId(member.account());
 
 		/* THE LANGUAGE OF HIS OWN ACCOUNT, by the account the chain resolved and by nothing in the
-		   request. */
+		   request. An account deleted since then has none, and is answered the one every account begins with. */
 		String mailLanguage = db.sql("select mail_language from account where id = ?")
-				.param(member.account()).query(String.class).single();
+				.param(member.account()).query(String.class).optional().orElse(MailLanguage.SERBIAN.code());
 
 		/* THE CLOCK, read once for the whole answer: whether his fee stands, his category and the
 		   seasons open for a report are three answers about one moment. */
