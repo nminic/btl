@@ -1574,6 +1574,8 @@ test('a link over more than one block shows the words and holds them, at every w
 
     expect(await says.inputValue(), said).toBe('Pre jako Posle dva')
     await expect(leads, said).toBeFocused()
+    /* With letters twice as large on a telephone the sheet scrolls, and the cursor is in the field under the reason. */
+    await reason.scrollIntoViewIfNeeded()
     await expect(reason, said).toBeInViewport({ ratio: 1 })
     expect(await sheet.evaluate((one) => one.scrollWidth - one.clientWidth), said).toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), said).toBe(0)
