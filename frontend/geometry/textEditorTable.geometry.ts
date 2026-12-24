@@ -1766,6 +1766,134 @@ test('the first letter goes where the writer was, once the focus is back from a 
   await expect.poll(() => kept(first)).toBe(`Drugi paXci\n\n${TABLE}`)
 })
 
+/** Enough lines that nothing a case asks of the middle of them is near an end of the page. */
+const LINES = Array.from({ length: 40 }, (_, line) => `Red ${String(line)}`)
+
+/* The page went to the top of a tall table under whoever pressed a button at its end (review of PR 1001, 25.12.2026: 651px on
+   a telephone for „Izmeni tabelu", and an arrow away from under the mouse), because the editor takes the focus to the text on
+   the way to its window and back to its arrow, and showed the cursor each time as to a writer who came back with a key. */
+for (const width of [360, 1280]) {
+  for (const by of ['a mouse', 'a finger', 'a key'] as const) {
+    test(`the page stands under whoever presses a button of a table or of a drawing, by ${by}, ${String(width)}px`, async ({ open }) => {
+      const { page, first, box, chrome, draw } = await openEditor(open, { width, text: 100 }, TABLE, { phone: by === 'a finger' })
+      const scrolled = () => page.evaluate(() => Math.round(scrollY))
+      const top = async (of: Locator) => Math.round((await of.boundingBox())?.y ?? Number.NaN)
+      const press = async (button: Locator) => {
+        if (by === 'a key') {
+          return page.keyboard.press('Enter')
+        }
+
+        const at = (await button.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+        const middle = [at.x + at.width / 2, at.y + at.height / 2] as const
+
+        return by === 'a finger' ? drawFinger(chrome, middle) : page.mouse.click(...middle)
+      }
+      const place = async () => ((await kept(first)) ?? '').split('\n\n').findIndex((one) => /^(\||\[\[)/.test(one))
+
+      for (const [name, block] of [['a table', LONG], ['a drawing', '[[gallery]]']] as const) {
+        for (const what of name === 'a table' ? ['edit', 'delete', 'up', 'down'] : ['up', 'down']) {
+          /* Where the writer was: far from the block, or nowhere, as on a page just opened. Tab starts from the text. */
+          for (const writes of by === 'a key' ? [true] : [true, false]) {
+            const said = `${what} of ${name}, ${writes ? 'the cursor in a line above' : 'no cursor'}`
+
+            await draw([...LINES, block, ...LINES].join('\n\n'))
+
+            const at = box.locator(':scope > :is(.md-editor__table, .md-editor__drawing)')
+            const button = at.locator(what === 'up' || what === 'down' ? `[data-way="${what}"]` : '.md-editor__act')
+
+            if (writes) {
+              await box.locator('p').first().click()
+            }
+
+            if (by === 'a key') {
+              await tabTo(page, button)
+            }
+
+            /* Near the top of the window, so that all of a tall table is above it and out of sight. */
+            await button.evaluate((element) => {
+              scrollBy(0, element.getBoundingClientRect().top - 180)
+            })
+
+            const [was, stood, from] = [await scrolled(), await top(button), await place()]
+
+            if (from !== LINES.length || Math.abs(stood - 180) > 2) {
+              throw notMeasured(`${said}: the block is in place ${String(from)} and its button at ${String(stood)}`)
+            }
+
+            if (what === 'up' || what === 'down') {
+              const way = what === 'up' ? -1 : 1
+
+              for (let pressed = 1; pressed <= 4; pressed += 1) {
+                const before = await top(button)
+
+                await press(button)
+                await expect.poll(place, said).toBe(from + pressed * way)
+                await page.waitForTimeout(60)
+
+                /* The browser itself holds the line a tall table goes under, and then shows the arrow in the middle: it is
+                   only asked to be in sight. */
+                if (what === 'down' && name === 'a table') {
+                  await expect(button, said).toBeInViewport({ ratio: 1 })
+                } else {
+                  /* No more than the line it went over: 37px. */
+                  expect(Math.abs((await top(button)) - before), `${said}, pressed ${String(pressed)} times`).toBeLessThan(40)
+                }
+              }
+
+              continue
+            }
+
+            await press(button)
+            await expect(page.getByRole('dialog')).toHaveCount(1)
+            await page.waitForTimeout(60)
+            expect([await scrolled(), await top(button)], `${said}, with the window open`).toEqual([was, stood])
+
+            if (what === 'edit') {
+              await closeWindow(page)
+              await page.waitForTimeout(60)
+              expect([await scrolled(), await top(button)], `${said}, with the window closed`).toEqual([was, stood])
+              continue
+            }
+
+            /* Past the time a second press answers nothing in. */
+            await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+            await page.getByRole('button', { name: 'Obriši tabelu' }).click()
+            await page.getByRole('dialog').last().getByRole('button', { name: 'Obriši tabelu' }).last().click()
+            await expect(at).toHaveCount(0)
+            await expect(page.getByRole('dialog')).toHaveCount(0)
+            await expect(box.locator('p').nth(LINES.length), `${said}: the line that came to its place`).toBeInViewport()
+          }
+        }
+      }
+    })
+  }
+
+  test(`the cursor is in sight as soon as a key brings the focus back to the text, however far it is, ${String(width)}px`, async ({ open }) => {
+    const { page, first, box, draw } = await openEditor(open, { width, text: 100 }, TABLE)
+
+    for (const [name, block] of [['a table', LONG], ['a drawing', '[[gallery]]']] as const) {
+      for (const [where, written] of [['above', 0], ['below', 2 * LINES.length - 1]] as const) {
+        const said = `the cursor far ${where} ${name}`
+        const text = [...LINES, block, ...LINES]
+
+        await draw(text.join('\n\n'))
+
+        const line = box.locator(':scope > p').nth(written)
+
+        await line.click({ position: { x: 1, y: 10 } })
+        await page.keyboard.press('Tab')
+        await expect(line, `${said}: the button Tab went to is far from it`).not.toBeInViewport()
+        await page.keyboard.press('Shift+Tab')
+        await expect(box).toBeFocused()
+        await expect(line, said).toBeInViewport({ ratio: 1 })
+        await page.keyboard.type('X')
+        text[written === 0 ? 0 : written + 1] = `X${LINES[written % LINES.length] ?? ''}`
+        await expect.poll(() => kept(first), said).toBe(text.join('\n\n'))
+      }
+    }
+  })
+}
+
 test('what the keys selected is still selected on a button Tab went to, however late the browser says it', async ({ open }) => {
   const { page, box } = await openEditor(open, { width: 768, text: 100 }, `Vidi sajt ovde\n\n${TABLE}`)
 

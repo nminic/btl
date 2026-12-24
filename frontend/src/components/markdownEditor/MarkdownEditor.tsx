@@ -175,7 +175,8 @@ const AFTER_A_FOCUS = 20
  * A text the focus came to with nothing selected is given a cursor by the browser, at its start. The library knows that
  * cursor from a chosen one by the clock (`DOMObserver.flush` of `prosemirror-view`): it has to hear of it within 200 ms of the
  * focus and 300 ms after the last press, and a letter that comes before it has heard goes to the start whatever the clock
- * says. What was taken by `nothingSelected` is known without a clock, and here it is put back before anybody can type.
+ * says. What was taken by `nothingSelected` is known without a clock, and here it is put back before anybody can type, and
+ * brought into sight, since the browser has just shown the start.
  *
  * THE WAIT IS OURS AND NOT THE LIBRARY'S (`handlers.focus`). A moment after the text got the focus the library puts its own
  * selection over the page's wherever the two differ. They differ as well while the browser is late with its word
@@ -187,7 +188,7 @@ const AFTER_A_FOCUS = 20
 function focusHeard(into: EditorView): ReturnType<typeof setTimeout> {
   Reflect.set(into, 'focused', true)
 
-  if (TAKEN_FROM.delete(into.dom)) {
+  if (TAKEN_FROM.has(into.dom)) {
     into.focus()
     into.dispatch(into.state.tr.scrollIntoView())
   }
@@ -199,6 +200,21 @@ function focusHeard(into: EditorView): ReturnType<typeof setTimeout> {
       into.focus()
     }
   }, AFTER_A_FOCUS)
+}
+
+/**
+ * The editor, whose own `focus` leaves the page where it stands.
+ *
+ * It is what every button and window of the editor calls on its way to the text and back, and the library puts the selection
+ * on the page in it. So what was taken from the page is not left for `focusHeard`, which brings the cursor into sight as well:
+ * that is for a writer who came with Tab, and under the one who pressed „Izmeni tabelu" the page went to the top of the table,
+ * 651px on a telephone (review of PR 1001, 25.12.2026).
+ */
+class TextView extends EditorView {
+  override focus(): void {
+    TAKEN_FROM.delete(this.dom)
+    super.focus()
+  }
 }
 
 /** The toolbar and the box for a link, over a drawn editor. */
@@ -404,7 +420,7 @@ export default function MarkdownEditor(props: EditorProps) {
     })
     /* One wait after a focus at a time, and none for an editor that is gone. */
     let waiting: ReturnType<typeof setTimeout> | undefined
-    const made: EditorView = new EditorView(place, {
+    const made: EditorView = new TextView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
       attributes: attributesOf(latest.current),
