@@ -298,9 +298,8 @@ function rewrite(state: EditorState, tr: Transaction, range: { from: number; to:
     to -= 1
   }
 
-  if (from < to || before + after < words.length) {
-    tr.insertText(words.slice(before, words.length - after), from, to)
-  }
+  /* Nothing in the place of nothing, where every word stayed. */
+  tr.insertText(words.slice(before, words.length - after), from, to)
 }
 
 /** Whether every word of a range leads to where `mark` does, and nothing would be changed by putting it there. */

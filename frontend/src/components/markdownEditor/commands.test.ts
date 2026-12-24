@@ -440,6 +440,7 @@ describe('a link', () => {
     for (const state of [at('Vidi [**ov**de](/a) sve', 8), at('Vidi [ovde](/a) sve', 6, 11), at('Vidi [ovde ](/a)sve', 6, 11)]) {
       expect(putLink(state, wordsAt(state), '/a').steps).toEqual([])
       expect(putLink(state, wordsAt(state), '/b').steps).not.toEqual([])
+      expect(state.apply(putLink(state, 'tamo', '/a')).doc.textContent).toBe(state.doc.textContent.replace('ovde', 'tamo'))
     }
 
     /* Half of what is selected leads there: that is a change. */
