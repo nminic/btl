@@ -101,6 +101,8 @@ describe('what is folded of a compared text', () => {
   it('is nothing of a short one, and the whole of one where nothing changed', () => {
     expect(shown('Prvi.\nStaro.\nTreći.', 'Prvi.\nNovo.\nTreći.')).toEqual(['Prvi.', '-Staro.+Novo.', 'Treći.'])
     expect(shown('Prvi.\nDrugi.', 'Prvi.\nDrugi.')).toEqual([2])
+    /* No heading stands over a change that is not there. */
+    expect(shown('Staro.\n### B\nDrugi.', 'Novo.\n### B\nDrugi.')).toEqual(['-Staro.+Novo.', 2])
   })
 
   it('is never anything that changed, a mark and a blank line too, and every line is there once and in its place', () => {
@@ -138,6 +140,7 @@ describe('an item of a list in a compared text', () => {
 
   it('keeps the mark among its words where the mark is what changed, and is none where it only looks like one', () => {
     expect(items('1. Stavka', '2. Stavka')).toEqual([['', '-1.', '+2.', ' Stavka']])
+    expect(items('Stavka', '- Stavka')).toEqual([['', '+- ', 'Stavka']])
     expect(items('-5 stepeni', '-5 stepeni')).toEqual([['', '-5 stepeni']])
     expect(items('2027. godina\n**Važno**', '2027. godina\n**Važno**')).toEqual([['2027. ', 'godina\n'], ['', '**Važno**']])
   })
