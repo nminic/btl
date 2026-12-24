@@ -196,6 +196,13 @@
      three is let shrink to the cell instead and its actions go under one another, where the line, grown to the words
      it holds, keeps every one of them in reach (found in Chrome at 768px, 21.12.2026: „Obriši prijavu” stood outside
      the line and under nothing a pointer could press). */
+  /* A CARD HAS NO HEADS, SO THEIR SORT BUTTONS TAKE NO FOCUS (review of PR 956, S1). `TwoLines.css` clips the head away
+     on a card, and the eight buttons in it stayed stops of Tab that nobody could see (WCAG 2.2, 2.4.7). The one way to
+     sort there is „Poređaj po” of the panel (the draft of phase 5a). */
+  .roster .two-lines__sort {
+    visibility: hidden;
+  }
+
   .roster .two-lines__first > .roster__acts {
     flex: 1 1 auto;
     min-width: 0;

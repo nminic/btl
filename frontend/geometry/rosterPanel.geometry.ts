@@ -242,6 +242,25 @@ for (const at of WIDTHS) {
   }
 }
 
+/* A CARD HAS NO HEADS, SO NOTHING IN THEM IS A STOP OF TAB (review of PR 956, S1; WCAG 2.2, 2.4.7). Asked of the focus
+   itself: a button clipped away takes it, and is „visible” to the runner all the same. */
+for (const at of WIDTHS) {
+  test(`the sort button of a head takes the focus where the head is drawn, and nowhere else, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/administracija/takmicari?prikaz=svi`, 'table.two-lines__table tbody tr', SAMPLE)
+    const taking = await page.locator('th .two-lines__sort').evaluateAll((buttons) =>
+      buttons.filter((one) => {
+        if (one instanceof HTMLElement) {
+          one.focus()
+        }
+
+        return document.activeElement === one
+      }).length,
+    )
+
+    expect(taking).toBe(at.width === 1280 ? 8 : 0)
+  })
+}
+
 for (const { path, language } of LANGUAGES) {
   const at: At = { width: 1280, text: 100, height: 800 }
 
