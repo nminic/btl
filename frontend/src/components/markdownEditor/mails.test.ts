@@ -79,6 +79,12 @@ describe('the mailboxes the editor shows as links', () => {
     expect(drawn(text)).toEqual(mails)
   })
 
+  it('are not links in a cell of a table, where the page draws none, and are under it', () => {
+    const text = '| info@primer.rs |\n|---|\n| liga@runtrace.net |\n\nmika@primer.rs'
+
+    expect(shownIn(fromMarkdown(text, { tables: true, drawing: false }))).toEqual(['mika@primer.rs'])
+  })
+
   it('are found again when the text changes, and kept as they were when only the cursor moves', () => {
     const state = stateFor('Piši na', () => undefined)
     const typed = state.apply(state.tr.insertText(' info@primer.rs', 8))

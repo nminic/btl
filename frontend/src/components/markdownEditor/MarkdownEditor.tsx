@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { Mark, MarkType } from 'prosemirror-model'
-import type { Command, EditorState } from 'prosemirror-state'
+import { NodeSelection, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
 import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
+import { blocksShown, chosenBlocks, onWhole, wholeSelected } from './blocks'
 import {
   bold,
+  copied,
+  insteadOfBrowser,
+  dropped,
+  fits,
   heading,
   inHeading,
   inList,
@@ -23,10 +28,15 @@ import {
   stateFor,
   wordsAt,
 } from './commands'
-import { hrefOf, schema } from './schema'
-import { toMarkdown } from './convert'
+import { hrefOf, schema, sourceOf } from './schema'
+import { DRAWING_STAYED, guarded, writtenOf } from './keep'
+import type { Can } from './convert'
 import { LinkDialog } from './LinkDialog'
 import type { EditorProps } from './props'
+import { putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
+import { TableDialog } from './TableDialog'
+import { TableIcon } from './TableIcon'
+import { NEW_TABLE, type CellAt } from './tableText'
 import 'prosemirror-view/style/prosemirror.css'
 import './MarkdownEditor.css'
 
@@ -101,11 +111,49 @@ function attributesOf(props: EditorProps): Record<string, string> {
   return attributes
 }
 
+/** The blocks a screen asked for. */
+function canOf(props: EditorProps): Can {
+  return { tables: props.tables === true, drawing: props.drawing !== undefined }
+}
+
+/** What stands in the place of each drawing. */
+const DRAWN = { prices: 'editor.pricesHere', ducats: 'editor.ducatsHere' } as const
+
+/** What the window of a table is opened with: where the table stands, or nothing where it is a new one,
+ *  its lines, and the cell that was pressed. */
+type Writing = { at: number | null; source: string; cell: CellAt | null }
+
 /** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
 type Linking = { words: string; address: string; existing: Mark | undefined }
 
+/**
+ * While a button of a block has the focus, or one of the toolbar with a block selected, the page has nothing selected.
+ *
+ * A browser writes where its selection is and not where the focus is. A button of a block stands inside the text, so
+ * with its block selected a letter, a Backspace or a paste was done to the text by the browser alone, past everything
+ * written here, and the paragraph under a table went into the list above it. With nothing selected it has nowhere to
+ * write, whatever is asked and however. The editor keeps what is selected in it, still marked, and gives it back to
+ * the page with the focus.
+ */
+function nothingSelected(): false {
+  document.getSelection()?.removeAllRanges()
+
+  return false
+}
+
 /** The toolbar and the box for a link, over a drawn editor. */
-function Controls({ view, id, locked }: { view: EditorView; id: string; locked: boolean }) {
+function Controls({
+  view,
+  id,
+  locked,
+  onTable,
+}: {
+  view: EditorView
+  id: string
+  locked: boolean
+  /** Opens the window of a new table, where the screen asked for tables. */
+  onTable: (() => void) | undefined
+}) {
   const { t } = useI18n()
   const [linking, setLinking] = useState<Linking | null>(null)
   const { state } = view
@@ -139,7 +187,12 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
 
   return (
     <>
-      <div className="md-editor__tools" role="group" aria-label={t('editor.tools')}>
+      <div
+        className="md-editor__tools"
+        role="group"
+        aria-label={t('editor.tools')}
+        onFocus={() => state.selection instanceof NodeSelection && nothingSelected()}
+      >
         {TOOLS.map((tool) => {
           const refused = locked || !tool.command(state)
 
@@ -189,6 +242,25 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
         >
           <LinkIcon className="md-editor__icon" />
         </button>
+
+        {onTable !== undefined && (
+          <button
+            type="button"
+            className="md-editor__tool"
+            aria-label={t('editor.newTable')}
+            title={t('editor.newTable')}
+            aria-haspopup="dialog"
+            aria-disabled={locked ? true : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (!locked) {
+                onTable()
+              }
+            }}
+          >
+            <TableIcon className="md-editor__icon" />
+          </button>
+        )}
       </div>
 
       {linking !== null && (
@@ -228,6 +300,11 @@ function Controls({ view, id, locked }: { view: EditorView; id: string; locked: 
  * the same word shown where a pointer rests on it (`title`). Until that day they showed their words,
  * which the owner found clumsy. Each of the four that switch says whether it is on (`aria-pressed`),
  * and a press never takes the cursor out of the text.
+ *
+ * Two blocks are there only for a screen that asks (`props.ts`), since 23.12.2026, when the owner
+ * asked to write the pages of the portal on the portal: a table, drawn as the page draws it and written
+ * in the fields of a window of its own (`TableDialog.tsx`), and the
+ * place of a drawing the portal puts in the text, which is never deleted. Both are moved by their arrows.
  */
 export default function MarkdownEditor(props: EditorProps) {
   const latest = useRef(props)
@@ -237,24 +314,47 @@ export default function MarkdownEditor(props: EditorProps) {
   const written = useRef(props.value)
   const [view, setView] = useState<EditorView | null>(null)
   const [, redraw] = useReducer((count: number) => count + 1, 0)
-  const [dropped, setDropped] = useState(0)
+  const [lost, setLost] = useState(0)
+  const [writing, setWriting] = useState<Writing | null>(null)
+  /* What happened to a drawing or to a table that was moved, said to whoever cannot see it. Numbered, so the same sentence said
+     twice is said twice. */
+  const [said, setSaid] = useState({ words: '', times: 0 })
+  const { t } = useI18n()
+  const latestT = useRef(t)
+  const blocks = useRef<ReturnType<typeof blocksShown> | null>(null)
 
   useEffect(() => {
     latest.current = props
+    latestT.current = t
   })
 
   const mount = useCallback((place: HTMLDivElement | null) => {
+    const say = (sentence: string) => setSaid(({ times }) => ({ words: sentence, times: times + 1 }))
+    /* The table whose window opens is the one that is selected, whatever was before, and the text has the focus: the
+       window gives it back to where it was, so what is typed once it is closed goes after that table. */
+    const shown = blocksShown(() => latestT.current, say, (at, source, cell) => {
+      made.dispatch(made.state.tr.setSelection(NodeSelection.create(made.state.doc, at)))
+      made.focus()
+      setWriting({ at, source, cell })
+    })
     const made: EditorView = new EditorView(place, {
-      state: stateFor(latest.current.value, () => latest.current.maxLength),
+      state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
+      nodeViews: shown.nodeViews,
       attributes: attributesOf(latest.current),
       editable: () => latest.current.locked !== true,
-      dispatchTransaction: (tr) => {
+      dispatchTransaction: (asked) => {
+        const tr = guarded(made.state, asked)
+
         made.updateState(made.state.apply(tr))
         redraw()
 
+        if (tr.getMeta(DRAWING_STAYED) === true) {
+          say(latestT.current('editor.drawingStays'))
+        }
+
         if (tr.docChanged) {
-          setDropped(0)
-          written.current = toMarkdown(made.state.doc.content)
+          setLost(0)
+          written.current = writtenOf(made.state)
           latest.current.onChange(written.current)
         }
       },
@@ -268,16 +368,88 @@ export default function MarkdownEditor(props: EditorProps) {
         const cut = paste(into.state, text.replace(/\r\n?/g, '\n'), latest.current.maxLength)
 
         into.dispatch(cut.tr)
-        setDropped(cut.dropped)
+        setLost(cut.dropped)
 
         return true
       },
-      /* What goes to the clipboard is the text with its shape, written the way it is kept, so a
-         paste back into this editor or into another one comes back the same. */
-      clipboardTextSerializer: (slice) => toMarkdown(slice.content),
+      decorations: chosenBlocks,
+      createSelectionBetween: (_, $anchor, $head) => wholeBetween($anchor, $head),
+      handleDOMEvents: {
+        beforeinput: (into, event) => {
+          const command = event.cancelable ? insteadOfBrowser(into.state, event.inputType, event.data) : null
+
+          if (command === null) {
+            return false
+          }
+
+          event.preventDefault()
+          command(into.state, into.dispatch, into)
+
+          return true
+        },
+        focusin: (into, { target }) => target !== into.dom && nothingSelected(),
+        compositionstart: (into) => {
+          roomToWrite(into.state, into.dispatch)
+
+          return false
+        },
+        /* A table and a drawing are moved by their arrows and never dragged, alone or with the words around them. A
+           mouse pressed on words that are selected would drag them, and with a block selected the editor would take
+           any press beside it for the start of dragging the block; so where a block is among what is selected, a press
+           anywhere but on a block lets the selection go first, and what the mouse then does is select. */
+        mousedown: (into, event) => {
+          if (event.button === 0 && !event.shiftKey && wholeSelected(into) && !onWhole(event)) {
+            const { $from } = into.state.selection
+
+            into.dispatch(into.state.tr.setSelection(TextSelection.between($from, $from)))
+            document.getSelection()?.removeAllRanges()
+          }
+
+          return false
+        },
+        dragstart: (into, event) => {
+          if (wholeSelected(into)) {
+            event.preventDefault()
+          }
+
+          return event.defaultPrevented
+        },
+      },
+      /* Enter on a table that is selected is the press on it. */
+      handleKeyDown: (into, event) => {
+        const at = event.key === 'Enter' ? selectedTable(into.state) : null
+        const table = at === null ? null : into.state.doc.nodeAt(at)
+
+        if (table === null) {
+          return false
+        }
+
+        setWriting({ at, source: sourceOf(table), cell: null })
+
+        return true
+      },
+      handleDrop: (into, event) => {
+        /* Words dragged within the editor are moved by it. What comes from outside is put
+           in as a paste is, where a screen asked for tables. */
+        if (into.dragging !== null || latest.current.tables !== true) {
+          return false
+        }
+
+        const place = into.posAtCoords({ left: event.clientX, top: event.clientY })
+        const text = String(event.dataTransfer?.getData('text/plain')).replace(/\r\n?/g, '\n')
+        /* There is a place: a drop where the text has none is not handed to this. */
+        const cut = dropped(into.state, Number(place?.pos), text, latest.current.maxLength)
+
+        into.dispatch(cut.tr)
+        setLost(cut.dropped)
+
+        return true
+      },
+      clipboardTextSerializer: copied,
     })
 
     setView(made)
+    blocks.current = shown
 
     if (latest.current.autoFocus === true) {
       made.focus()
@@ -290,6 +462,10 @@ export default function MarkdownEditor(props: EditorProps) {
   useEffect(() => {
     if (view !== null) {
       view.setProps({ attributes: attributesOf(props) })
+      blocks.current?.show({
+        t,
+        drawing: props.drawing === undefined ? '' : `${t(DRAWN[props.drawing])} ${t('editor.drawingStays')}`,
+      })
     }
   })
 
@@ -301,7 +477,9 @@ export default function MarkdownEditor(props: EditorProps) {
   useEffect(() => {
     if (view !== null && value !== written.current) {
       written.current = value
-      view.updateState(stateFor(value, () => latest.current.maxLength))
+      view.updateState(stateFor(value, () => latest.current.maxLength, canOf(latest.current)))
+      /* The table whose window is open is not in this text. */
+      setWriting(null)
       redraw()
     }
   }, [view, value])
@@ -316,17 +494,75 @@ export default function MarkdownEditor(props: EditorProps) {
     }
   }
 
+  /* Closed by any road, the cursor goes to the text, and from there to what opened the window, if that can
+     have it (`Prompt.tsx`). */
+  const closeTable = () => {
+    setWriting(null)
+    view?.focus()
+  }
+
+  /* The focus goes to the text first, as it does after every button of the row, so the window gives it back there. */
+  const newTable = () => {
+    view?.focus()
+    setWriting({ at: null, source: NEW_TABLE, cell: { row: 0, column: 0 } })
+  }
+
+  /* Deleting is offered for a table that is in the text. */
+  const removing = (at: number | null) =>
+    at === null
+      ? undefined
+      : () => {
+          view?.dispatch(takeTable(view.state, at))
+          closeTable()
+        }
+
   return (
     <div className="md-editor" onBlur={left}>
-      {view !== null && <Controls view={view} id={props.id} locked={props.locked === true} />}
+      {view !== null && (
+        <Controls
+          view={view}
+          id={props.id}
+          locked={props.locked === true}
+          onTable={props.tables === true ? newTable : undefined}
+        />
+      )}
+
+      {view !== null && writing !== null && (
+        <TableDialog
+          id={props.id}
+          source={writing.source}
+          maxLength={props.maxLength}
+          cell={writing.cell}
+          onKeep={(source) => {
+            const tr = putTable(view.state, writing.at, source)
+
+            if (!fits(tr, view.state, props.maxLength)) {
+              return false
+            }
+
+            view.dispatch(tr)
+            closeTable()
+
+            return true
+          }}
+          onDelete={removing(writing.at)}
+          onClose={closeTable}
+        />
+      )}
 
       <div ref={mount} />
 
+      {(props.drawing !== undefined || props.tables === true) && (
+        <p className="visually-hidden" role="status">
+          <span key={said.times}>{said.words}</span>
+        </p>
+      )}
+
       <Room
-        length={view === null ? props.value.length : sizeOf(view.state.doc)}
+        length={view === null ? props.value.length : sizeOf(view.state)}
         maxLength={props.maxLength}
         leftId={props.leftId}
-        dropped={dropped}
+        dropped={lost}
       />
     </div>
   )

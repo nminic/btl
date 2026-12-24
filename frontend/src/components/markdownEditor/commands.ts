@@ -1,7 +1,12 @@
 import {
   baseKeymap,
   chainCommands,
+  deleteSelection,
+  joinBackward,
+  joinForward,
   newlineInCode,
+  selectNodeBackward,
+  selectNodeForward,
   setBlockType,
   toggleMark,
 } from 'prosemirror-commands'
@@ -9,20 +14,24 @@ import { history, redo, undo } from 'prosemirror-history'
 import { keymap } from 'prosemirror-keymap'
 import { Slice, type Mark, type MarkType, type Node } from 'prosemirror-model'
 import { liftListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
-import { EditorState, Plugin, type Command, type Transaction } from 'prosemirror-state'
+import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from 'prosemirror-state'
 import { mailOf } from '../../pages/league/mailsIn'
-import { fromMarkdown, isBlank, toMarkdown } from './convert'
+import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
+import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
+import { holdsWhole, meetsWhole, towardsTable } from './table'
+import { asCell } from './tableText'
 
 /*
  * WHAT THE BUTTONS AND THE KEYS OF THE EDITOR DO, without a screen, so each of them can be asked
  * of a state and answered by a state.
  */
 
-/** How long a document is, counted as what the server keeps and counts: the Markdown. */
-export function sizeOf(doc: Node): number {
-  return toMarkdown(doc.content).length
+/** How long a document is, counted as what the server keeps and counts: the Markdown, written the way
+ *  this editor would write it. */
+export function sizeOf(state: EditorState, doc: Node = state.doc): number {
+  return writtenOf(state, doc).length
 }
 
 /**
@@ -34,7 +43,7 @@ export function sizeOf(doc: Node): number {
  * stopped by the length they are taking away.
  */
 export function fits(tr: Transaction, state: EditorState, max: number | undefined): boolean {
-  return !tr.docChanged || max === undefined || sizeOf(tr.doc) <= Math.max(max, sizeOf(state.doc))
+  return !tr.docChanged || max === undefined || sizeOf(state, tr.doc) <= Math.max(max, sizeOf(state))
 }
 
 export const bold = toggleMark(schema.marks.strong)
@@ -266,8 +275,78 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
 
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out
  *  of this editor or out of a written page comes back with its shape. */
-function sliceOf(text: string): Slice {
-  return Slice.maxOpen(fromMarkdown(text).content)
+function sliceOf(state: EditorState, text: string): Slice {
+  const can = canOf(state)
+
+  return Slice.maxOpen(fromMarkdown(can.tables ? withTables(text) : text, can).content)
+}
+
+/**
+ * The tables of a pasted text, written the way a table is kept.
+ *
+ * A table copied out of a word processor, a spreadsheet or a page of the web comes in the plain text
+ * of the clipboard as lines whose cells stand a tab apart. Two such lines or more, one under the
+ * other and with as many tabs in each, are a table, and the first of them is its head. Read from
+ * the plain text and never from the HTML beside it, so nothing of how the table looked comes in.
+ *
+ * A word processor puts a tab after the number or the sign of an item of a list as well, and before
+ * the first word of a paragraph that begins further in. Lines of two pieces that ALL begin so are a
+ * list or paragraphs, as they were before there was a table to make of them; one that does not, the
+ * head of a column of numbers for one, makes a table of them all.
+ */
+function withTables(text: string): string {
+  const runs: string[][][] = []
+
+  for (const line of text.split('\n')) {
+    const pieces = line.split('\t')
+    const run = runs.at(-1)
+
+    if (run?.[0]?.length === pieces.length) {
+      run.push(pieces)
+    } else {
+      runs.push([pieces])
+    }
+  }
+
+  return runs
+    .flatMap((run) => {
+      const [head = []] = run
+
+      if (run.length === 1 || head.length === 1 || (head.length === 2 && run.every(beginsAnItem))) {
+        return run.map((pieces) => pieces.join('\t'))
+      }
+
+      const [first, ...rest] = run.map(
+        (pieces) => `|${pieces.map(asCell).join('|')}|`,
+      )
+
+      return ['', first, `|${'---|'.repeat(head.length)}`, ...rest]
+    })
+    .join('\n')
+}
+
+/** What an item of a list begins with in the plain text of a word processor: a number or a letter with
+ *  a full stop or a bracket behind it (`1.`, `2.1.`, `a)`, `(iv)`), one sign that is neither (`•`),
+ *  the letter `o` a list inside a list is drawn with, or nothing, before a paragraph. */
+const ITEM = /^(?:\(?(?:\d+(?:\.\d+)*|\p{L}|[ivxlcdm]+)[.)]|o|[^\p{L}\p{N}])?$/iu
+
+function beginsAnItem([first = '']: readonly string[]): boolean {
+  return ITEM.test(first.trim())
+}
+
+/** What goes to the clipboard as text: the text with its shape, written the way it is kept, so a
+ *  paste back into this editor or into another one comes back the same. */
+export function copied({ content }: Slice): string {
+  return toMarkdown(content)
+}
+
+/**
+ * Words dropped from outside this editor, from a page of the web or from the editor beside it, put where
+ * they were dropped the way a paste is put: read from the plain text, so a table arrives as a table and
+ * nothing of how it looked arrives with it.
+ */
+export function dropped(state: EditorState, at: number, text: string, max: number | undefined): ReturnType<typeof paste> {
+  return paste(state.apply(state.tr.setSelection(Selection.near(state.doc.resolve(at)))), text, max)
 }
 
 /**
@@ -283,10 +362,10 @@ export function paste(
   max: number | undefined,
 ): { tr: Transaction; dropped: number } {
   const upTo = (length: number) =>
-    state.tr.replaceSelection(sliceOf(text.slice(0, length))).scrollIntoView()
+    guarded(state, state.tr.replaceSelection(sliceOf(state, text.slice(0, length)))).scrollIntoView()
   const whole = upTo(text.length)
 
-  if (max === undefined || sizeOf(whole.doc) <= max) {
+  if (max === undefined || sizeOf(state, whole.doc) <= max) {
     return { tr: whole, dropped: 0 }
   }
 
@@ -296,7 +375,7 @@ export function paste(
   while (over - fitting > 1) {
     const middle = Math.floor((fitting + over) / 2)
 
-    if (sizeOf(upTo(middle).doc) <= max) {
+    if (sizeOf(state, upTo(middle).doc) <= max) {
       fitting = middle
     } else {
       over = middle
@@ -304,6 +383,88 @@ export function paste(
   }
 
   return { tr: upTo(fitting), dropped: text.length - fitting }
+}
+
+/**
+ * Enter over words after which nothing but a table or a drawing is left for the cursor to be in: a
+ * whole list that stands beside one. The words go, and the cursor is in the empty paragraph that stands there then
+ * (`keep.ts`). Every other Enter over a selection deletes it and splits the block it is in, and here there is no block.
+ */
+export const enterBesideBlock: Command = (state, dispatch) => {
+  const tr = state.tr.deleteSelection()
+
+  if (state.selection instanceof NodeSelection || !(tr.selection instanceof NodeSelection)) {
+    return false
+  }
+
+  dispatch?.(tr.scrollIntoView())
+
+  return true
+}
+
+/** The keys of a table and of a drawing that are selected, or stand beside the cursor. Asked before the keys
+ *  below, and none of them does a thing elsewhere. */
+const BESIDE_BLOCKS = keymap({
+  Enter: enterBesideBlock,
+  ...pressedAs(baseKeymap.Backspace, towardsTable(-1)),
+  ...pressedAs(baseKeymap.Delete, towardsTable(1)),
+})
+
+/** A key that is pressed, for a browser that says what one asks without saying the key. */
+function press(key: string, shiftKey: boolean): Command {
+  return (_, __, view) =>
+    view?.someProp('handleKeyDown', (handle) => handle(view, new KeyboardEvent('keydown', { key, shiftKey }))) === true
+}
+
+/** What is done where a table or a drawing is among what is selected, by what the browser says it is about to do. */
+const OVER_BLOCKS: Partial<Record<string, Command>> = {
+  insertParagraph: press('Enter', false),
+  insertLineBreak: press('Enter', true),
+  historyUndo: undo,
+  historyRedo: redo,
+  formatBold: bold,
+  formatItalic: italic,
+}
+
+/**
+ * What the browser is about to do by itself, done here where it meets a table or a drawing.
+ *
+ * A keyboard of a telephone presses no key: it says what it deletes or writes, and the browser does it. Beside
+ * an element that cannot be written in, or over one, no two browsers do the same thing. One took two tables and
+ * the end of a list for one letter, put a word before the table that stood above the selected one, and for Enter
+ * put the paragraph under a table into the list above it.
+ *
+ * So where a table or a drawing is among what is selected, the browser does nothing at all: words are written and
+ * deletions done as by a key, and what has no meaning here (a colour, a list of the browser's own) is not done.
+ * With the cursor beside one, a deletion towards it. Nothing where only words are met.
+ */
+export function insteadOfBrowser(state: EditorState, inputType: string, data: string | null): Command | null {
+  const over = holdsWhole(state)
+
+  if (over && data !== null && /^insert(Text|ReplacementText|FromYank)$/.test(inputType)) {
+    return ({ tr }, dispatch) => {
+      dispatch?.(tr.insertText(data).scrollIntoView())
+
+      return true
+    }
+  }
+
+  const [deletes, way] = /^delete.*?(Backward|Forward)?$/.exec(inputType) ?? []
+  const by = way === 'Backward' ? -1 : 1
+
+  if (deletes === undefined || !(over || (way !== undefined && meetsWhole(state, by)))) {
+    return over ? (OVER_BLOCKS[inputType] ?? (() => true)) : null
+  }
+
+  return by === -1
+    ? chainCommands(deleteSelection, towardsTable(by), joinBackward, selectNodeBackward)
+    : chainCommands(deleteSelection, towardsTable(by), joinForward, selectNodeForward)
+}
+
+/** The command, by every key and with every key held beside it by which the editor's own is pressed: with
+ *  Ctrl, with Shift, and by the names a Mac has for the two. */
+function pressedAs(own: Command | undefined, command: Command): Record<string, Command> {
+  return Object.fromEntries(Object.entries(baseKeymap).flatMap(([key, one]) => (one === own ? [[key, command]] : [])))
 }
 
 /** The keys, beside the ones every ProseMirror editor has. Tab is not one of them: it leaves the
@@ -318,13 +479,18 @@ const KEYS = keymap({
   'Shift-Enter': lineBreak,
 })
 
-/** A state for a text, with the limit asked of `max` each time a change is about to happen. */
-export function stateFor(text: string, max: () => number | undefined): EditorState {
+/** A state for a text, with the limit asked of `max` each time a change is about to happen, and with
+ *  the blocks the screen asked for (`Can`). */
+export function stateFor(text: string, max: () => number | undefined, can: Can = NEITHER): EditorState {
+  const { doc: written, origin } = read(text, can)
+
   return EditorState.create({
-    doc: fromMarkdown(text),
+    doc: withRoom(written),
     plugins: [
+      keeping({ origin, can }),
       mailsShown,
       history(),
+      BESIDE_BLOCKS,
       KEYS,
       keymap(baseKeymap),
       new Plugin({ filterTransaction: (tr, state) => fits(tr, state, max()) }),

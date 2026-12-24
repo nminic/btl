@@ -353,6 +353,11 @@ describe('what a screen says in its own voice', () => {
       'leftId',
       'look',
       'name',
+      /* WHAT A CROSS IN THE WINDOW OF A TABLE DELETES, 23.12.2026, and it is machinery rather than speech. It carries
+         „row" or „column", which becomes a class and never a word: what a reader hears is the name of the button,
+         which says which row or column goes. `components/markdownEditor/TableDialog.tsx` is the only thing that
+         writes it. Same kind of name as `look` above. */
+      'of',
       /* HOW A DRAWING MEETS ITS BOX, 15.11.2026, and it is machinery rather than speech. It carries
          „none", which a reader never meets: the drawing is hidden from him as a whole. Written by
          `app/RaceInMotion.tsx` alone, on the lanes of the header, which are narrowed across to the

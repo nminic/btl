@@ -1,3 +1,5 @@
+import type { PageSection } from '../../data/types'
+
 /**
  * What a screen hands the editor of a written text.
  *
@@ -25,6 +27,13 @@ export type EditorProps = {
   /** Held: reachable, read out, and not to be changed (`forms/FormRenderer.tsx` says why). */
   locked?: boolean
   autoFocus?: boolean
+  /** Whether a table of the text is shown as one and can be written, with a button that makes one.
+   *  Off where it is not said: nobody has asked for one in the description of an event or in the terms
+   *  and the prizes of a competition, and a table there stays the lines it is written in. */
+  tables?: boolean
+  /** The drawing the portal puts in this text, where it puts one: it is shown in its place, moved and
+   *  never deleted. Where it is not said, a line that names a place for one is kept as the line it is. */
+  drawing?: NonNullable<PageSection['gallery']>
   /** Every change, as the Markdown it will be kept as. */
   onChange: (text: string) => void
   /** The cursor has left the editor and everything that belongs to it, with the text as it is. */
