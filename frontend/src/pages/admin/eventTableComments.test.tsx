@@ -196,7 +196,12 @@ describe('the window of every comment of an event', () => {
     const { user, window } = await theWindow()
 
     await user.click(within(window).getByRole('button', { name: `Obriši: ${CARRIED.who}` }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši komentar?' })).getByRole('button', { name: 'Obriši' }))
+
+    const ask = await screen.findByRole('dialog', { name: 'Obriši komentar?' })
+
+    /* The question says which edition the comment is of, as its card does. */
+    expect(ask).toHaveTextContent(`${CARRIED.who} · ${EDITION.name} · Izdanje 2024. · `)
+    await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual([
       `/api/events/${String(EARLIER)}/comments/${String(CARRIED.id)}`,
@@ -209,7 +214,12 @@ describe('the window of every comment of an event', () => {
     const { user, window } = await theWindow()
 
     await user.click(within(window).getByRole('button', { name: `Obriši: ${GONE_AUTHOR.who}` }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši komentar?' })).getByRole('button', { name: 'Obriši' }))
+
+    const ask = await screen.findByRole('dialog', { name: 'Obriši komentar?' })
+
+    /* A comment of this edition names none. */
+    expect(ask).not.toHaveTextContent('Izdanje')
+    await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
     const again = await screen.findByRole('dialog', { name: `Komentari: ${EDITION.name}` })
 

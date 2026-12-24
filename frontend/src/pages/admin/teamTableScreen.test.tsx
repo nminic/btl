@@ -1,4 +1,4 @@
-import { configure, screen, within } from '@testing-library/react'
+import { configure, screen, within, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
@@ -361,6 +361,37 @@ describe('the screen „Timovi”', () => {
     expect(deleted).toEqual(['/api/teams/2'])
 
     server.stop()
+  }, SLOW)
+
+  /* The row goes with its team once the list is read again, and the focus would go with it to the `body`. */
+  it('puts the focus on the view in force once the deleted team has left the list', async () => {
+    const served = teams()
+    serving(
+      [],
+      (_path, init) => {
+        if (init?.method !== 'DELETE') {
+          return null
+        }
+
+        served.splice(served.findIndex((one) => one.id === 2), 1)
+
+        return did()
+      },
+      served,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+
+    await waitFor(() => {
+      expect(namesIn(screen.getByRole('table', { name: 'Timovi (administracija)' }))).not.toContain('Nišavski maraton klub')
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Svi timovi/ })).toHaveFocus()
+    })
   }, SLOW)
 
   it('says the route\'s sentence in the window when the deletion is refused, and deletes nothing', async () => {
