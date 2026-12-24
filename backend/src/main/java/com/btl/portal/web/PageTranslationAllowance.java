@@ -22,9 +22,9 @@ import java.util.concurrent.TimeUnit;
  * whose row was committed second reads both, and the two cannot pass the limit together. In the last characters both may
  * read both and both be refused, and one of them is let in when he asks again: that is the side to be wrong on.
  *
- * <p><b>Two statements and no transaction around them</b>, on purpose. A transaction opened while a request is answered
- * keeps its connection until the answer is sent ({@code spring.jpa.open-in-view}), so it would be held for the whole of
- * the term of the service; measured in {@code PageTranslationApiTest#nothingIsHeldWhileTheServiceIsWaitedOn}.
+ * <p><b>Two statements and no transaction around them</b>, on purpose: the row has to be committed before it is summed,
+ * and nothing of the database is to be held for the term of the service; measured in
+ * {@code PageTranslationApiTest#nothingIsHeldWhileTheServiceIsWaitedOn}.
  *
  * <p>They are given back where the service is known not to have counted them
  * ({@link Translator.InEnglish#mayBeCounted}). A request the portal went down in the middle of stays counted.

@@ -31,6 +31,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
@@ -45,6 +47,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -341,13 +344,63 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 	@Test
 	void anActivationThatIsRolledBackSendsNothing() {
-		new TransactionTemplate(transactions).executeWithoutResult(activation -> {
+		confirming.withItsLetters(new TransactionTemplate(transactions), activation -> {
 			confirming.of(unnumbered);
 			activation.setRollbackOnly();
+
+			return null;
 		});
 
 		/* By either of the postman's two doors: a letter with a slip goes through the second. */
 		assertThat(mockingDetails(postman).getInvocations()).isEmpty();
+	}
+
+	/** A booking refused at its last step goes back to its savepoint, and the refusal is committed ({@code PaymentApi.booked}). */
+	@Test
+	void anActivationTakenBackToItsSavepointSendsNothing() {
+		confirming.withItsLetters(new TransactionTemplate(transactions), activation -> {
+			db.sql("savepoint before").update();
+			confirming.of(unnumbered);
+
+			return db.sql("rollback to savepoint before").update();
+		});
+
+		assertThat(mockingDetails(postman).getInvocations()).isEmpty();
+	}
+
+	/**
+	 * A road that opens its transaction by itself is refused before it confirms anything, whether or not the same thread
+	 * has activated somebody before: the address would be confirmed and nobody would send the letter.
+	 */
+	@Test
+	void anActivationWhoseLetterNobodyWouldSendIsRefused() {
+		TransactionTemplate byItself = new TransactionTemplate(transactions);
+
+		confirming.withItsLetters(byItself, activation -> null);
+
+		assertThatThrownBy(() -> byItself.executeWithoutResult(activation -> confirming.of(unnumbered)))
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("withItsLetters");
+		assertThat(db.sql("select email_confirmed_at is null from account where competitor_id = ?").param(unnumbered)
+				.query(Boolean.class).single()).isTrue();
+	}
+
+	/** What fails after the commit does not take the letter of what is committed with it. */
+	@Test
+	void aFaultAfterTheCommitDoesNotKeepTheLetterBack() {
+		assertThatThrownBy(() -> confirming.withItsLetters(new TransactionTemplate(transactions), activation -> {
+			confirming.of(unnumbered);
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+
+				@Override
+				public void afterCommit() {
+					throw new IllegalStateException("after the commit");
+				}
+			});
+
+			return null;
+		})).hasMessage("after the commit");
+
+		assertThat(mockingDetails(postman).getInvocations()).hasSize(1);
 	}
 
 	@Test

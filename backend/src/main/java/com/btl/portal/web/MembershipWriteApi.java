@@ -242,10 +242,13 @@ class MembershipWriteApi {
 	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
 	private final BalanceBook book;
 
+	private final AnActivationConfirmsTheAddress confirming;
+
 	MembershipWriteApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction,
 			GrantingASeason granting, MembershipInvoice invoice, CurrencyOfMember currencyOf,
-			ABeginnersCategoryAMembershipMoves category, BalanceBook book) {
+			ABeginnersCategoryAMembershipMoves category, BalanceBook book, AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.book = book;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
@@ -309,7 +312,7 @@ class MembershipWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_GROUND_IS_NOT_KNOWN);
 		}
 
-		return inOneTransaction.execute(committing -> write(typed, ground, asking));
+		return confirming.withItsLetters(inOneTransaction, committing -> write(typed, ground, asking));
 	}
 
 	private ResponseEntity<?> write(Grant typed, GrantingAMembership.Ground ground,

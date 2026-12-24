@@ -351,8 +351,8 @@ class MemberMembershipApi {
 	ResponseEntity<?> grant(@PathVariable String memberNumber, @RequestBody Granting typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
-		ResponseEntity<?> answer =
-				inOneTransaction.execute(committing -> grantingTheExemption(memberNumber, typed, asking));
+		ResponseEntity<?> answer = confirming.withItsLetters(inOneTransaction,
+				committing -> grantingTheExemption(memberNumber, typed, asking));
 
 		/* A REACTIVATION GIVES HIS DUCATS OF THE SEASON BACK, after the commit and for the reason a cancellation
 		   takes them (below): the season stands again. An exemption granted asks nothing here, as before. */
@@ -466,7 +466,7 @@ class MemberMembershipApi {
 	ResponseEntity<?> change(@PathVariable String memberNumber, @RequestBody Changing typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
-		return inOneTransaction.execute(committing -> changing(memberNumber, typed, asking));
+		return confirming.withItsLetters(inOneTransaction, committing -> changing(memberNumber, typed, asking));
 	}
 
 	/**
