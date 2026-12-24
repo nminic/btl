@@ -133,6 +133,7 @@ for (const one of WINDOWS) {
 
         return {
           asked: parts.length,
+          sideways: dialog.scrollWidth - dialog.clientWidth,
           past: parts
             .filter((part) => part.getBoundingClientRect().right > right + 0.5)
             .map((part) => `${part.tagName.toLowerCase()}.${String(part.getAttribute('class'))}`),
@@ -144,6 +145,7 @@ for (const one of WINDOWS) {
       }
 
       expect(seen.past, `something of the card reaches past the sheet, ${state}`).toEqual([])
+      expect(seen.sideways, `the sheet scrolls sideways, ${state}`).toBeLessThanOrEqual(0)
     }
   })
 }

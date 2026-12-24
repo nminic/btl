@@ -52,6 +52,9 @@
   font-size: 1.125rem;
   line-height: 1.35;
   color: var(--text);
+  /* A word of a name wider than the sheet, which a long one is at 360px with the text at 200 %, breaks by its letters:
+     whole, it made the sheet scroll sideways. */
+  overflow-wrap: break-word;
 }
 
 .prompt__body {
