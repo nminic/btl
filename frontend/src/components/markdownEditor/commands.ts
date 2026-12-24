@@ -20,6 +20,7 @@ import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './co
 import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
+import { asOwnStep, endingOwnSteps, ownStep } from './step'
 import { holdsWhole, meetsWhole, towardsTable } from './table'
 import { asCell } from './tableText'
 
@@ -46,8 +47,8 @@ export function fits(tr: Transaction, state: EditorState, max: number | undefine
   return !tr.docChanged || max === undefined || sizeOf(state, tr.doc) <= Math.max(max, sizeOf(state))
 }
 
-export const bold = toggleMark(schema.marks.strong)
-export const italic = toggleMark(schema.marks.em)
+export const bold = asOwnStep(toggleMark(schema.marks.strong))
+export const italic = asOwnStep(toggleMark(schema.marks.em))
 
 /** A line break inside a paragraph, or inside a block that is kept as written. */
 export const lineBreak: Command = chainCommands(newlineInCode, (state, dispatch) => {
@@ -62,10 +63,11 @@ export function inHeading(state: EditorState): boolean {
 }
 
 /** A heading, or a paragraph again where it already is one. */
-export const heading: Command = (state, dispatch) =>
+export const heading = asOwnStep((state, dispatch) =>
   inHeading(state)
     ? setBlockType(schema.nodes.paragraph)(state, dispatch)
-    : setBlockType(schema.nodes.heading, { hashes: 2 })(state, dispatch)
+    : setBlockType(schema.nodes.heading, { hashes: 2 })(state, dispatch),
+)
 
 /** Whether the cursor stands in an item of a list, of either kind. */
 export function inList(state: EditorState): boolean {
@@ -80,7 +82,7 @@ export function inList(state: EditorState): boolean {
  * A heading becomes an item too: it is made a paragraph first, because an item of a written list is
  * one line of words and not a heading, and both happen in one change, so one undo takes back both.
  */
-export const list: Command = (state, dispatch) => {
+export const list = asOwnStep((state, dispatch) => {
   if (inList(state)) {
     return liftListItem(schema.nodes.list_item)(state, dispatch)
   }
@@ -95,7 +97,7 @@ export const list: Command = (state, dispatch) => {
     wrapped.steps.forEach((step) => tr.step(step))
     dispatch?.(tr.scrollIntoView())
   })
-}
+})
 
 /**
  * Enter in an item of a list: a new item, numbered the way the item before it counts on, and the
@@ -252,7 +254,7 @@ export function putLink(state: EditorState, words: string, href: string): Transa
   const range = rangeOf(state)
 
   if (range === null) {
-    return state.tr.replaceSelectionWith(schema.text(words, [mark]), false)
+    return ownStep(state.tr.replaceSelectionWith(schema.text(words, [mark]), false))
   }
 
   const tr = state.tr
@@ -262,7 +264,7 @@ export function putLink(state: EditorState, words: string, href: string): Transa
     tr.insertText(words, range.from, range.to)
   }
 
-  return tr.removeMark(range.from, to, schema.marks.link).addMark(range.from, to, mark)
+  return ownStep(tr.removeMark(range.from, to, schema.marks.link).addMark(range.from, to, mark))
 }
 
 /** The link the cursor stands in, or every link in the selection, taken off its words. */
@@ -270,7 +272,7 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
   const { empty, from, to } = state.selection
   const range = empty ? aroundCursor(state, existing) : { from, to }
 
-  return state.tr.removeMark(range.from, range.to, schema.marks.link)
+  return ownStep(state.tr.removeMark(range.from, range.to, schema.marks.link))
 }
 
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out
@@ -490,6 +492,7 @@ export function stateFor(text: string, max: () => number | undefined, can: Can =
       keeping({ origin, can }),
       mailsShown,
       history(),
+      endingOwnSteps(),
       BESIDE_BLOCKS,
       KEYS,
       keymap(baseKeymap),
