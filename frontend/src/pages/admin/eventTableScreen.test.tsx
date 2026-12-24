@@ -654,13 +654,15 @@ const ownResult = (id: number, raceId: number, memberNumber: string | null, more
   ...more,
 })
 
+const OWN_RACES = [
+  ownRace(OWN.timed, 'Palić 24h', 'time', { limitSeconds: 86400 }),
+  ownRace(OWN.free, 'Palić slobodna', 'free'),
+  ownRace(OWN.length, 'Palić 10K', 'length', { distanceKm: 10, ascentM: 5, descentM: 5 }),
+]
+
 const OWN_ANSWERS: Record<string, unknown> = {
   '/api/events': [OWN_EVENT],
-  '/api/races': [
-    ownRace(OWN.timed, 'Palić 24h', 'time', { limitSeconds: 86400 }),
-    ownRace(OWN.free, 'Palić slobodna', 'free'),
-    ownRace(OWN.length, 'Palić 10K', 'length', { distanceKm: 10, ascentM: 5, descentM: 5 }),
-  ],
+  '/api/races': OWN_RACES,
   '/api/results': [
     ownResult(9201, OWN.timed, '000002', { distanceKm: 168.42, points: 90 }),
     ownResult(9202, OWN.length, null, { points: 20, seconds: 3000 }),
@@ -744,10 +746,9 @@ describe('the kinds of race and the shapes of a result', () => {
   }, SLOW)
 
   it('offers a result by the day of the RACE, not of its event, where the two differ (PDL P9)', async () => {
-    const answers = OWN_ANSWERS['/api/races'] as { id: number }[]
     const server = serving((path, init) =>
       (init?.method ?? 'GET') === 'GET' && path === '/api/races'
-        ? json(answers.map((one) => (one.id === OWN.length ? { ...one, date: '2026-07-12' } : one)))
+        ? json(OWN_RACES.map((one) => (one.id === OWN.length ? { ...one, date: '2026-07-12' } : one)))
         : path in OWN_ANSWERS
           ? json(OWN_ANSWERS[path])
           : null,
@@ -1021,7 +1022,7 @@ describe('the reads that failed, further', () => {
     renderAt(ADDRESS, 'superadmin', null, undefined, TODAY)
     expect(await screen.findByRole('alert')).toHaveTextContent('Događaji nisu učitani.')
     failing = false
-    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
     expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
     server.stop()
   }, SLOW)
@@ -1049,7 +1050,7 @@ describe('the reads that failed, further', () => {
     await user.click(screen.getByRole('button', { name: 'Odustani' }))
 
     failing = false
-    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
     await waitFor(() => {
       expect(screen.queryByText('nije učitano')).toBeNull()
     })

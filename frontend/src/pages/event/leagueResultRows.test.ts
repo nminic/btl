@@ -51,14 +51,15 @@ describe('what is wrong with a row before it is sent', () => {
 })
 
 describe('a box of the clock the member’s own form would refuse (review of PR 941, S3)', () => {
-  const INTEGER = { key: 'form.errors.integer' }
-  const atMost = (max: number) => ({ key: 'form.errors.max', params: { max } })
+  const INTEGER = { key: 'form.errors.integer', figure: 'minutes' }
+  const atMost = (max: number, figure: string) => ({ key: 'form.errors.max', params: { max }, figure })
 
-  it.each<[Partial<LeagueRow>, { key: string; params?: Record<string, number> }]>([
-    [{ hours: '1', minutes: '75' }, atMost(59)],
-    [{ hours: '1', seconds: '60' }, atMost(59)],
-    [{ hours: '201' }, atMost(200)],
-    [{ hours: '1', minutes: '-5' }, { key: 'form.errors.min', params: { min: 0 } }],
+  /* Each names its box, which the screens say in front of the sentence (review of PR 988, N2). */
+  it.each<[Partial<LeagueRow>, { key: string; params?: Record<string, number>; figure: string }]>([
+    [{ hours: '1', minutes: '75' }, atMost(59, 'minutes')],
+    [{ hours: '1', seconds: '60' }, atMost(59, 'seconds')],
+    [{ hours: '201' }, atMost(200, 'hours')],
+    [{ hours: '1', minutes: '-5' }, { key: 'form.errors.min', params: { min: 0 }, figure: 'minutes' }],
     [{ minutes: '30,5' }, INTEGER],
     [{ minutes: '1e1' }, INTEGER],
   ])('says what is wrong with %o, at a length race and at a free one', (typed, said) => {
