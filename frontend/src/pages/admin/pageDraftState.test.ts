@@ -69,6 +69,17 @@ describe('his words over the draft of another', () => {
   })
 })
 
+describe('the choice between two drafts', () => {
+  it.each<[string, DraftEvent]>([
+    ['his words', { what: 'overwritten' }],
+    ['the other draft', { what: 'reading', id: 2 }],
+  ])('is made once: %s, pressed before the window has drawn the first press, chooses nothing', (_named, second) => {
+    const chosen = through(...ANOTHER)
+
+    expect(after(chosen, second)).toBe(chosen)
+  })
+})
+
 describe('an English is said to be written for its Serbian', () => {
   const PUT_BACK = [typed('sr', 'Nagrade se dodeljuju u martu.'), typed('en', 'March.'), typed('sr', 'Nagrade se dodeljuju u februaru.'), typed('en', 'March. Two.')]
 
