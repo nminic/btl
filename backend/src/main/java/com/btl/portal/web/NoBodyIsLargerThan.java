@@ -39,8 +39,8 @@ import java.util.Locale;
  * does not look at the address at all.
  *
  * <p><b>THE NUMBER IS 512 KIB, AND IT IS DERIVED FROM THE LARGEST BODY THE PORTAL CAN LEGITIMATELY SEND,
- * NOT CHOSEN.</b> That body is not a form. The longest single form, the written-page editor
- * ({@code admin-strana}), is about 25 KB with every box full of three-byte characters, and A56 derived its
+ * NOT CHOSEN.</b> That body is not a form. The longest single form, the old editor of the
+ * written pages (deleted 24.12.2026), was about 25 KB with every box full of three-byte characters, and A56 derived its
  * 256 KB from that on 19.09.2026, before the route that takes a GROUP existed. {@code POST /api/competitors}
  * takes up to {@code CompetitorWriteApi.THE_MOST_IN_ONE_GROUP} rows of the registration form, and a hundred
  * full rows are 162 KiB with the Serbian alphabet (two bytes a character), 216 KiB with three-byte

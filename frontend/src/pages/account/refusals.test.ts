@@ -418,6 +418,8 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
   'CompetitorApi.java': ['entity:members'],
   /* WHOSE the English of a section is, a word of the draft that is saved and no refusal of it. */
   'PageText.java': ['person', 'machine'],
+  /* Where a line of a proposed text comes from, the other half of the same field. */
+  'EnglishOfASection.java': ['translated'],
   /* And `queue:payments`, which the routes of a season and a payment name beside `entity:members` since 19.12.2026
      („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
   'RosterApi.java': ['queue:payments'],
@@ -501,9 +503,6 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      increment until step 3, which maps it on the panel of a competition's races (`admin/leagueWrites.ts`,
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
 }
-
-/** A reason a screen answers before its server is in `main`; a case below says when it goes. */
-const SAID_BY_THE_NEXT_SERVER = 'PageWriteApi.java: theRulebookNeedsAReason'
 
 describe('the reasons the server can name', () => {
   const routes: [file: string, screens: Record<string, string>[], howMany: number][] = [
@@ -650,10 +649,12 @@ describe('the reasons the server can name', () => {
        screen answers them in `WHEN_SENDING_A_LOGO`, the same words as `WHEN_SENDING_A_PICTURE` less the
        circle a logo has not got. */
     ['SponsorWriteApi.java', [WHEN_WRITING_A_SPONSOR], 4],
-    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fourteen constants,
-       all refusals, over the four acts of the class. The reason of the note of the rulebook and the whole route of the
-       proposed English are on the server's next branch: `SAID_BY_THE_NEXT_SERVER` below. */
-    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 14],
+    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fifteen constants,
+       all refusals, over the four acts of the class. */
+    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 15],
+    /* The proposed English beside them (24.12.2026): five of its own, all refusals, and three it answers in the words of
+       the class above and of the account. */
+    ['PageTranslationApi.java', [WHEN_PROPOSING], 5],
     /* THE LANGUAGE OF AN ACCOUNT'S MAIL, added 17.10.2026 with the panel that meets it
        (`member/MailLanguageChoice.tsx`). One constant, `theFormIsNotComplete`, and it is a refusal: a
        body with no language, or one the portal does not write in. Counted over the file like every
@@ -1089,16 +1090,7 @@ describe('the reasons the server can name', () => {
     /* The other direction, and it is not decoration: a key left behind by a reason the
        server dropped is a sentence in the dictionary that nothing can ever draw, and
        the next reader has no way to tell it from one that is live. */
-    expect(claimedBeyondTheirRoutes(routes).filter((one) => one !== SAID_BY_THE_NEXT_SERVER)).toEqual([])
-  })
-
-  it('and what the written pages answer ahead of their server is not on it yet', () => {
-    /* The screen is written against the contract of `b-strane-prevod`, which is not in `main`. The day it is, this case
-       fails: the constant above and this case go, `PageWriteApi.java` is fifteen, and `PageTranslationApi.java` gets its
-       own row with `WHEN_PROPOSING`. */
-    expect(claimedBeyondTheirRoutes(routes)).toContain(SAID_BY_THE_NEXT_SERVER)
-    expect(existsSync(join(WEB, 'PageTranslationApi.java')), 'the route of the proposed English has arrived').toBe(false)
-    expect(Object.keys(WHEN_PROPOSING)).not.toEqual([])
+    expect(claimedBeyondTheirRoutes(routes)).toEqual([])
   })
 
   it('and that is asked of each screen against its own routes, not against every route there is', () => {
