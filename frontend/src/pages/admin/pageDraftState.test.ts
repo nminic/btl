@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { aDraft, withOne } from '../../test/pagesOnTheServer'
 import type { Proposal, Section } from './pageAnswers'
-import { after, begun, type DraftEvent, type DraftState } from './pageDraftState'
+import { after, begun, toSend, type DraftEvent, type DraftState } from './pageDraftState'
 
 /**
  * THE TWO GUARDS OF A PROPOSAL THAT STAND BEHIND ANOTHER ONE: the box of the English is locked while one is on its way, and
@@ -40,6 +40,65 @@ describe('the draft of another', () => {
     )
 
     expect(english(now).body).toBe('By hand.')
+  })
+})
+
+const typed = (language: 'sr' | 'en', body: string): DraftEvent => ({ what: 'typed', key: 'nagrade', language, words: { body } })
+/** The section as the next save carries it. */
+const sent = (now: DraftState) => toSend(now).sections.find((one) => one.key === 'nagrade')
+const ANOTHER: DraftEvent[] = [{ what: 'overtaken' }, { what: 'otherRead', by: aDraft({ revision: 12 }) }, { what: 'overwritten' }]
+/** That state once the server has answered its save, with what it says of the section. */
+const answered = (now: DraftState, its: Partial<Section> = {}, of = toSend(now)): DraftState =>
+  after(now, { what: 'saved', sent: of, said: aDraft({ revision: 8, sections: now.words.sections.map((one) => (one.key === 'nagrade' ? { ...one, ...its } : one)) }) })
+
+describe('his words over the draft of another', () => {
+  it.each(['machine', 'person'] as const)('say whose the English is as the server knew it last: a %s', (englishOrigin) => {
+    const corrected = answered(through(...ASKED, COMES, typed('en', 'By hand.')), { englishOrigin })
+
+    expect(sent(ANOTHER.reduce(after, corrected))).toMatchObject({ en: { body: 'By hand.' }, englishOrigin, englishRead: 'no' })
+  })
+
+  it('say that an English is read which the server knew as read, and not one he typed since', () => {
+    const read = answered(through(typed('en', 'Awards are given in February.')), { englishReviewed: true })
+    const over = ANOTHER.reduce(after, read)
+    const typedSince = ANOTHER.reduce(after, after(read, typed('en', 'Awards are given in February!')))
+
+    expect(sent(over)?.englishRead).toBe('said')
+    expect(sent(typedSince)?.englishRead).toBe('no')
+    expect(typedSince.words.sections.find((one) => one.key === 'nagrade')?.englishReviewed).toBe(false)
+  })
+})
+
+describe('an English is said to be written for its Serbian', () => {
+  const PUT_BACK = [typed('sr', 'Nagrade se dodeljuju u martu.'), typed('en', 'March.'), typed('sr', 'Nagrade se dodeljuju u februaru.'), typed('en', 'March. Two.')]
+
+  it('where all of it that the save brings was typed after the last letter of the Serbian', () => {
+    expect(sent(through(typed('sr', 'U martu.'), typed('en', 'In March.')))?.englishRead).toBe('written')
+    expect(sent(through(...PUT_BACK))?.englishRead).toBe('no')
+  })
+
+  it('and by what the server has: an answer that was lost brought nothing there, and one that came did', () => {
+    const first = through(...PUT_BACK.slice(0, 2))
+    const save = toSend(first)
+    const rest = PUT_BACK.slice(2)
+    const lost = after(first, { what: 'failed', sent: save, saving: { at: 'notSaved' }, mayStand: true })
+
+    expect(sent(rest.reduce(after, lost))?.englishRead).toBe('no')
+    expect(sent(rest.reduce(after, answered(first)))?.englishRead).toBe('written')
+    /* It was out while he went on. */
+    expect(sent(answered(rest.reduce(after, first), {}, save))?.englishRead).toBe('written')
+  })
+
+  it.each<[string, DraftEvent[]]>([
+    ['a section put back to its version', [{ what: 'takenBack', key: 'nagrade', section: must(STALE.find((one) => one.key === 'nagrade'), 'the section') }]],
+    ['his words over the draft of another', ANOTHER],
+    ['a proposal, and a Serbian changed after it', [...ASKED, COMES, typed('sr', 'U martu.')]],
+    ['the old English kept, and a Serbian changed after it', [{ what: 'keptTheOld', key: 'nagrade', old: must(STALE.find((one) => one.key === 'nagrade'), 'the section') }, typed('sr', 'U martu.')]],
+  ])('and not where he puts something right over %s, before that is saved', (_named, before) => {
+    const now = after(through(...before), typed('en', 'In March.'))
+
+    expect(sent(now)?.englishRead).toBe('no')
+    expect(sent(after(answered(now), typed('en', 'In March!')))?.englishRead).toBe('written')
   })
 })
 
