@@ -1396,6 +1396,8 @@ describe('what the writer said and wrote, whatever comes in between', () => {
 
     /* From the Serbian of a section that waits, its own English is the next. */
     await user.click(open('4. Nagrade'))
+    expect(screen.queryByText(/^Engleski ove sekcije/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pregledano' })).toBeNull()
     await user.click(press('Sledeća za pregled (2)'))
     expect(heading()).toHaveValue('4. Awards')
     expect(says()).toHaveFocus()
