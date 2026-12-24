@@ -1116,26 +1116,14 @@ class ResultWriteApi {
 		   messages about a result follows the language of the letter). There is no letter for a
 		   run sent in, and so no address to read the language beside; it is read off the account
 		   whose member this is, which `account_competitor_unique` (V23) makes one row. */
-		/* A MEMBER DELETED WHILE HIS RUN CAME IN is answered as an account that names no member is, here and under
-		   the hold on his row below, and an event deleted as a chosen event that is not there is (`described`). */
-		Optional<Recipient> found = db.sql("select a.email, a.mail_language, c.gender from account a"
-				+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
-				.param(me)
-				.query(ResultWriteApi::aRecipient)
-				.optional();
-
-		if (found.isEmpty()) {
-			return awayAtAnOpenAddress();
-		}
-
-		Recipient him = found.get();
-		Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
-
 		return inOneTransaction.execute(committing -> {
 			if (picture != null && !roomForAnotherPicture(me)) {
 				return no(THREE_PICTURES_WAIT);
 			}
 
+			/* A MEMBER DELETED WHILE HIS RUN CAME IN is answered as an account that names no member is, and an event
+			   deleted as a chosen event that is not there is (`described`). Both are asked under a hold, so what is
+			   read below is there until this commits. */
 			if (db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class)
 					.optional().isEmpty()) {
 				return awayAtAnOpenAddress();
@@ -1146,6 +1134,12 @@ class ResultWriteApi {
 				return no(THE_RACE_IS_NOT_KNOWN);
 			}
 
+			Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
+					+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
+					.param(me)
+					.query(ResultWriteApi::aRecipient)
+					.single();
+			Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
 			long submission = writeTheSubmission(me, raceId, day, raceName, raceKind, theTownsKey,
 					city, theCountrysKey, event, eventKind, run, typed.link(), typed.comment(), null);
 
