@@ -122,9 +122,13 @@ describe('the look at a draft', () => {
   })
 
   it('begins with what changed, says how much did not, and shows the whole section where that is asked for', async () => {
-    const saying = (one: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.` } })
+    const saying = (one: string) => (was: Section): Section => ({
+      ...was,
+      sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.` },
+      en: { ...was.en, body: `Calm one.\n\nCalm two.\n\n${one}` },
+    })
     const { user, window } = await look(
-      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }] }),
+      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
       { texts: { 2: withOne('nagrade', saying('Stara')) } },
     )
     const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
@@ -140,6 +144,11 @@ describe('the look at a draft', () => {
     expect(back).toHaveFocus()
     await user.click(back)
     expect(words()).not.toHaveTextContent('Miran jedan')
+
+    /* What was unfolded is unfolded in the language it was read in. */
+    await user.click(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' }))
+    await user.click(within(window).getByRole('button', { name: 'Engleski' }))
+    expect(words()).toHaveTextContent(/Pasusa bez izmene: 2 ?obrisano: Staradodato: Nova ?Prikaži celu sekciju$/)
   })
 
   it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
