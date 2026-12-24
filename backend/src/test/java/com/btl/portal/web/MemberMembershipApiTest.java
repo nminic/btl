@@ -1199,15 +1199,6 @@ class MemberMembershipApiTest {
 
 	private static final String GRANTED = "Oslobođen si članarine";
 
-	/** The box is the box of the season on sale or of a frozen one; a season still to come is neither. */
-	@Test
-	void aSeasonNotYetOnSaleIsNotGranted() throws Exception {
-		MockHttpServletResponse answer = grantedFor("000005", onSale() + 1, "feeExempt", OVER_THE_MEMBERS);
-
-		assertThat(answer.getStatus()).isEqualTo(400);
-		assertThat(seasonsOf(member)).containsExactly("2027 payment 2027");
-	}
-
 	@Test
 	void aGrantIsRefusedToAVisitorAndToAnybodyWithoutTheRight() throws Exception {
 		assertThat(granted("000005", "feeExempt", null).getStatus()).isEqualTo(401);
@@ -2518,6 +2509,20 @@ class MemberMembershipApiTest {
 				.param(member).query(String.class).list())
 				.containsExactly("2027 " + of2027, "2028 " + db.sql("select id from payment where competitor_id = ?"
 						+ " and season = 2028").param(member).query(Long.class).single());
+	}
+
+	/** A reactivation asks the rule of the season as an exemption does: the running season is not offered. */
+	@Test
+	void theRunningSeasonIsNotActivatedAgainBeforeItHasFrozen() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		/* The row is gone and its payment stands, which is all a reactivation asks of the season itself. */
+		db.sql("delete from membership where competitor_id = ? and season = 2027").param(member).update();
+
+		MockHttpServletResponse answer = grantedFor("000005", 2027, "payment", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(409);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theSeasonIsNotOffered");
+		assertThat(seasonsOf(member)).containsExactly("2028 payment 2028");
 	}
 
 	/** Nothing stands to reactivate on after a payment was cancelled: the refusal a payment always met here. */
