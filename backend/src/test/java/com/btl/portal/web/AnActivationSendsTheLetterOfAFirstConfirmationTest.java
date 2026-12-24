@@ -317,7 +317,7 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 	@Test
 	void anActivationThatIsRolledBackSendsNothing() {
 		new TransactionTemplate(transactions).executeWithoutResult(activation -> {
-			confirming.of(him);
+			confirming.of(unnumbered);
 			activation.setRollbackOnly();
 		});
 
