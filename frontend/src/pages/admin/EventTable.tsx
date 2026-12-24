@@ -809,6 +809,7 @@ function TheList({
                     onTask={(task) => onTask(task, everyLine)}
                     onDeleteEvent={onDeleteEvent}
                     onSaid={onSaid}
+                    today={today}
                   />
                 ),
               )}
@@ -1138,7 +1139,9 @@ function EventLines({
   onTask,
   onDeleteEvent,
   onSaid,
+  today,
 }: {
+  today: string
   event: BtlEvent
   races: Race[]
   results: Result[] | null
@@ -1341,18 +1344,22 @@ function EventLines({
                       <span className="event-table__waiting"> · {t('eventTable.work.waiting', { count: waitingHere.length })}</span>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    className="event-table__link"
-                    aria-label={t('eventTable.addResultTo', { race: race.name })}
-                    onClick={() => {
-                      flipRace(race, true)
-                      setEditing(null)
-                      setEntering(race.id)
-                    }}
-                  >
-                    {t('eventTable.addResult')}
-                  </button>
+                  {/* Only on a race that has been run, as the event's page offers it: a result dated in the future is
+                      refused (PDL P9; review of PR 941, S4). */}
+                  {race.date <= today && (
+                    <button
+                      type="button"
+                      className="event-table__link"
+                      aria-label={t('eventTable.addResultTo', { race: race.name })}
+                      onClick={() => {
+                        flipRace(race, true)
+                        setEditing(null)
+                        setEntering(race.id)
+                      }}
+                    >
+                      {t('eventTable.addResult')}
+                    </button>
+                  )}
                 </td>
                 <td className="event-table__comments" aria-hidden="true" />
                 <td className="event-table__actions" data-head={t('eventTable.columns.actions')}>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import type { RosterRow } from '../../data/types'
@@ -584,6 +584,24 @@ export function RosterChoiceRow({
 }) {
   const { t, locale } = useI18n()
   const chosen = FILTERS.filter((key) => isChosen(key, filters))
+  const box = useRef<HTMLDivElement>(null)
+  /* Which of the controls of the row was pressed, until the row is drawn without it. */
+  const pressed = useRef<number | null>(null)
+
+  /* A ✕ AND „Poništi filtere” TAKE THEMSELVES AWAY, and the focus with them, to the `body` (review of PR 956). It goes
+     to the control that stands where that one stood, else to the last one left, and to „Filteri” where the row is gone. */
+  useLayoutEffect(() => {
+    const at = pressed.current
+    pressed.current = null
+
+    if (at === null || document.activeElement !== document.body) {
+      return
+    }
+
+    const left = box.current === null ? [] : [...box.current.querySelectorAll('button')]
+
+    ;(left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.roster-panel__button'))?.focus()
+  })
 
   if (chosen.length === 0 && sort === null && !searched) {
     return null
@@ -596,27 +614,43 @@ export function RosterChoiceRow({
   }
 
   return (
-    <div className="roster-choice" role="group" aria-label={t('rosterScreen.panel.choice')}>
+    <div
+      className="roster-choice"
+      role="group"
+      aria-label={t('rosterScreen.panel.choice')}
+      ref={box}
+    >
       <span className="roster-choice__shown" role="status">
         {t('rosterScreen.panel.shown', { shown: formatNumber(shown, locale), total: formatNumber(total, locale) })}
       </span>
-      {chosen.map((key) => (
+      {chosen.map((key, at) => (
         <Chip
           key={key}
           words={`${filterName(t, key, season)}: ${chosenWords(t, key, filters)}`}
           remove={t('rosterScreen.panel.removeFilter', { filter: filterName(t, key, season) })}
-          onRemove={() => onFilters(without(key))}
+          onRemove={() => {
+            pressed.current = at
+            onFilters(without(key))
+          }}
         />
       ))}
       {sort !== null && (
         <Chip
           words={t(`rosterScreen.sort.chip.${sort.order}`, { detail: detailWords(t, sort.detail) })}
           remove={t('rosterScreen.sort.backToDefault')}
-          onRemove={() => onSort(null)}
+          onRemove={() => {
+            pressed.current = chosen.length
+            onSort(null)
+          }}
         />
       )}
       {chosen.length > 0 && (
-        <button type="button" className="roster__action roster-choice__clear" onClick={() => onFilters(NO_FILTERS)}>
+        <button type="button" className="roster__action roster-choice__clear"
+          onClick={() => {
+            pressed.current = chosen.length
+            onFilters(NO_FILTERS)
+          }}
+        >
           {t('rosterScreen.panel.clear')}
         </button>
       )}

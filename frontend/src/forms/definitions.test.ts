@@ -192,6 +192,9 @@ describe('every form definition in the portal', () => {
        and 11.08.2026 „odobriti, editovati i odobriti ili odbiti"; the description is on the card
        since „[ODLUKE 23.11.2026 ...]"), limited by `admin-tim.form.json` through `limitOf`. */
     expect(drawn.map(({ path }) => path).sort()).toEqual([
+      /* The fields of the window a table of a text is written in, each limited by what the whole text may hold,
+         which the editor is handed by the field of the form (23.12.2026). */
+      'components/markdownEditor/TableDialog.tsx',
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
       'pages/admin/PendingQueue.tsx',
@@ -200,6 +203,8 @@ describe('every form definition in the portal', () => {
       'pages/admin/RosterWindows.tsx',
       /* The note to a member, on his profile since 28.11.2026 (it was `event/GoingToEvent.tsx`). */
       'pages/profile/WriteToMember.tsx',
+      /* The page Chrome measures a table and a drawing on, until a screen asks for them (23.12.2026). */
+      'test/editorPage.tsx',
     ])
     expect(loose).toEqual([])
 

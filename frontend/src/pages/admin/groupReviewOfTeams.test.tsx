@@ -459,6 +459,54 @@ describe('(a) two of which only one can pass', () => {
   }, SLOW)
 })
 
+describe('two equal proposals of one member (owner, 23.12.2026)', () => {
+  const AGAIN = waiting('605', '2026-12-14', { ...CASLAV, subject: 'Timočka družina' })
+  const FIRST = named('Predlog tima', CASLAV.who, 'Timočka družina (poslato 10.12.2026.)')
+  const SECOND = named('Predlog tima', CASLAV.who, 'Timočka družina (poslato 14.12.2026.)')
+
+  it('say the day each was sent, in the warning and in the outcome, and the others say none', async () => {
+    theServer({ queue: () => [P1, P2, AGAIN] })
+    await opened()
+
+    const window = await theWindow()
+    const warning = itemOf(window, FIRST).querySelector('.group-review__clash')
+
+    expect(warning).toHaveTextContent(`Isti član je poslao i: ${SECOND}.`)
+    expect(itemOf(window, N2)).toBeDefined()
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (3)')
+    await within(window).findByText('Završeno.')
+    expect(window).toHaveTextContent(FIRST)
+    expect(window).toHaveTextContent(SECOND)
+    /* The date ends in a full stop of its own, and no sentence that holds it adds a second one or a colon to it. */
+    expect(window).not.toHaveTextContent(/\.\.|\.:/)
+  }, SLOW)
+
+  it('says the day beside the one seen where the search hides the other (review of PR 988, N4)', async () => {
+    theServer({ queue: () => [P1, waiting('605', '2026-12-14', { ...CASLAV, subject: 'Timočka družina', city: 'Pirot' })] })
+    await opened()
+    await screen.findByRole('button', { name: 'Odobri sve' })
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Pirot' } })
+
+    const window = await theWindow()
+
+    expect(shown(window)).toEqual([SECOND])
+    expect(itemOf(window, SECOND).querySelector('.group-review__clash')).toHaveTextContent(`nije u ovom pregledu: ${FIRST}.`)
+    expect(window).not.toHaveTextContent(/\.\.|\.:/)
+  }, SLOW)
+
+  it('says the day beside the one that fits where the other is barred, and on the line of the barred one (review of PR 988, N4)', async () => {
+    theServer({ queue: () => [P1, waiting('605', '2026-12-14', { ...CASLAV, subject: 'Timočka družina', city: '' })] })
+    await opened()
+
+    const window = await theWindow()
+
+    expect(shown(window)).toEqual([FIRST])
+    expect(window).toHaveTextContent(`${SECOND}: `)
+    expect(window).not.toHaveTextContent(/\.\.|\.:/)
+  }, SLOW)
+})
+
 describe('(d) one of which only one can pass waits outside of the review', () => {
   /* A change of team 2, by the member who leads it, that asks for the name of P1 and of P4. */
   const E3 = waiting('613', '2026-12-05', { kind: 'teamEdit', subjectId: '2', memberNumber: '000005', who: 'Bogoljub Nikolajević', subject: 'Timočka Družina' })

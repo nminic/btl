@@ -1,5 +1,8 @@
-import { act, configure, renderHook, waitFor } from '@testing-library/react'
+import { act, configure, renderHook as renderBare, waitFor, type RenderHookOptions } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { ClockProvider } from '../../clock/ClockProvider'
+import { useClock } from '../../clock/useClock'
 import type { PaymentMethod } from '../../data/paymentQr'
 import { anInvoice, answeringInvoice, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -15,6 +18,13 @@ import { useMyMembership } from './useMyMembership'
 configure({ asyncUtilTimeout: SLOW / 2 })
 
 let stop: (() => void) | null = null
+
+const onADay = ({ children }: { children: ReactNode }) => <ClockProvider simulatedDay="2026-12-31">{children}</ClockProvider>
+
+/** The hook under the clock it reads the day from. */
+function renderHook<Result, Props>(hook: (props: Props) => Result, options?: RenderHookOptions<Props>) {
+  return renderBare(hook, { ...options, wrapper: onADay })
+}
 
 afterEach(() => {
   stop?.()
@@ -91,6 +101,19 @@ describe('what he owes', () => {
     await waitFor(() =>
       expect(result.current).toMatchObject({ status: 'ready', data: { toTransfer: { currency: 'EUR' } } }),
     )
+  }, SLOW)
+
+  it('is asked again when the day turns under an open page (review of PR 986, N1)', async () => {
+    const server = theServer()
+    const { result } = renderHook(() => ({ owes: useMyMembership('000032', 2027, ['ips']), clock: useClock() }))
+
+    await waitFor(() => expect(server.count()).toBe(1))
+    await server.answer(0, answeringInvoice(anInvoice(2027, 'RSD')))
+    await waitFor(() => expect(result.current.owes.status).toBe('ready'))
+
+    act(() => result.current.clock.simulate('2027-01-01'))
+    await waitFor(() => expect(server.count()).toBe(2))
+    act(() => result.current.clock.simulate(null))
   }, SLOW)
 
   /* The caller hands in a new array on every render; asking again for each would be a read on every

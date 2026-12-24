@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
@@ -15,7 +15,7 @@ import { ServerSaid } from '../account/ServerSaid'
 import { PAGES } from './entityForms'
 import { amountIn, amountsOf, asTyped, BOXES, isTheSame, movedIn, namesOtherDays, wrongWith, type Box, type Typed } from './priceChange'
 import { WHEN_THE_PRICE_IS_GONE, WHEN_WRITING_A_PRICE, thePriceListHasChanged, thePriceOf, type TheForm } from './priceWrites'
-import { usePriceNow } from './usePriceNow'
+import { theRowNow, usePriceNow } from './usePriceNow'
 
 const UNDERSTOOD = 'price-understood'
 const ACCOUNT = 'price-account'
@@ -93,6 +93,20 @@ export function PriceWindow({
   const elsewhere = !isTheSame(over, row) && Object.keys(typed).length > 0
   const wasRefused = refused?.got === 'refused' && refused.reason === 'thePriceListHasMoved'
 
+  /* THE BOX THAT LEAVES AT MIDNIGHT TAKES THE FOCUS WITH IT (review of PR 984, N2): the row is no longer in sale, the
+     box is not drawn, and a reader who stood on it is on the body, where neither Escape nor Tab reaches the window. */
+  const theBoxStood = useRef(false)
+
+  useLayoutEffect(() => {
+    const stands = !row.locked && asksForIt
+
+    if (theBoxStood.current && !stands && document.activeElement === document.body) {
+      point(ACCOUNT)
+    }
+
+    theBoxStood.current = stands
+  })
+
   const type = (box: Box, said: string) => {
     if (Object.keys(typed).length === 0) {
       setOver(row)
@@ -139,6 +153,23 @@ export function PriceWindow({
       point(UNDERSTOOD)
 
       return
+    }
+
+    /* A ROW THAT CAME ON SALE SINCE IT WAS COUNTED IS NOT SAVED UNCONFIRMED (review of PR 984, N1). The window counts when
+       it is opened and when the day of this browser turns, which it looks at once a minute and which may run ahead of the
+       server's; so whether the row is in sale is asked once more at the press, where the box was never offered. */
+    if (amounts && !row.inSaleNow) {
+      setWorking(true)
+
+      const now = await theRowNow(row.key)
+
+      if (now === null || now.row.inSaleNow) {
+        setWorking(false)
+        askAgain()
+        point(ACCOUNT)
+
+        return
+      }
     }
 
     const body: TheForm = {

@@ -28,7 +28,8 @@ import {
   runnerLabel,
   runnersToOffer,
   theOnlyRow,
-  whatIsWrongWith,
+  faultOf,
+  type RowFault,
   type Figure,
   type LeagueRow,
 } from './leagueResultRows'
@@ -214,7 +215,7 @@ function Rows({
         [rowOf(editing.result, editing.result.memberNumber ?? editing.name, editing.name)],
   )
   /* What the screen found wrong with each row before sending, by row, after the last press. */
-  const [checked, setChecked] = useState<(string | undefined)[]>([])
+  const [checked, setChecked] = useState<(RowFault | undefined)[]>([])
   const [refusal, setRefusal] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const [sending, setSending] = useState(false)
   /* A ref and not the state beside it, because two presses can arrive before one redraw (the shape
@@ -288,7 +289,7 @@ function Rows({
     const own = checked[at]
 
     if (own !== undefined) {
-      return t(`leagueResults.${own}`)
+      return t(own.key, own.params)
     }
 
     const refused = refusedRows.find((one) => one.row === at)
@@ -305,7 +306,7 @@ function Rows({
   }
 
   async function send() {
-    const wrong = rows.map((one) => whatIsWrongWith(one, kind, scored))
+    const wrong = rows.map((one) => faultOf(one, kind, scored))
     /* Both asked on every press, so the block and the rows say what is wrong with them together. */
     const blockWrong = blockIsWrong?.() === true
 

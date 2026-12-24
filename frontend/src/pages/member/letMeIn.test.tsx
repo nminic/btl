@@ -533,6 +533,22 @@ describe('a double press', () => {
   }, SLOW)
 })
 
+describe('the second click of a double click (review of PR 986, N4)', () => {
+  it('sends nothing, so it confirms no amount nobody has read', async () => {
+    const asked = openHisPage()
+    const button = await theButton()
+
+    expect(button).toHaveAccessibleDescription(/^Aktivacijom se sa balansa skida/)
+    fireEvent.click(button, { detail: 2 })
+    /* A press that goes out says so on the button at once, which this one did not. */
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(presses(asked)).toBe(0)
+    fireEvent.click(button, { detail: 1 })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    await waitFor(() => expect(presses(asked)).toBe(1))
+  }, SLOW)
+})
+
 describe('when the server refuses', () => {
   it('says he holds the season already, and the page says so too', async () => {
     const user = setupUser()
@@ -624,6 +640,10 @@ describe('when the server refuses', () => {
     expect(await screen.findByText('Aktivacijom se sa balansa skida 8.000 RSD, a ostaje 1.000 RSD.')).toBeVisible()
     expect(screen.getByText('Ovo je nov iznos. Ako ti odgovara, pritisni dugme još jednom.')).toBeVisible()
     expect(screen.queryByText(/skida 4\.800 RSD/)).not.toBeInTheDocument()
+    /* Whoever stands on the button hears what it takes, and that it is another amount (review of PR 986, N3). */
+    expect(await theButton()).toHaveAccessibleDescription(
+      'Aktivacijom se sa balansa skida 8.000 RSD, a ostaje 1.000 RSD. Ovo je nov iznos. Ako ti odgovara, pritisni dugme još jednom.',
+    )
     await waitFor(() => {
       expect(must(document.activeElement, 'the focus').contains(alert)).toBe(true)
     })

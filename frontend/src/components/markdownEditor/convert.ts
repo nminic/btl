@@ -1,6 +1,18 @@
 import { Fragment, type Mark, type Node } from 'prosemirror-model'
-import { blocksOf, breakOf, escapeLineStart, escapeWords, inlineOf, startOf, type Inline } from '../markdownText'
-import { hashesOf, hrefOf, numberOfItem, schema, startOf as startOfList } from './schema'
+import {
+  blocksOf,
+  breakOf,
+  escapeLineStart,
+  escapeWords,
+  inlineOf,
+  MARKER,
+  startOf,
+  type Block,
+  type Inline,
+} from '../markdownText'
+import { placed, sourcesOf, type Origin, type Place } from './origin'
+import { hashesOf, hrefOf, numberOfItem, schema, sourceOf, startOf as startOfList } from './schema'
+import { isTable } from './tableText'
 
 /*
  * THE TWO DIRECTIONS BETWEEN A WRITTEN TEXT AND WHAT THE EDITOR HOLDS.
@@ -8,7 +20,15 @@ import { hashesOf, hrefOf, numberOfItem, schema, startOf as startOfList } from '
  * In: read by `markdownText.ts`, the same reading the public page draws from, so a text opened in
  * the editor shows what the page shows. Out: written back in the shape that reading understands,
  * and checked against it (`convert.test.ts` holds that what goes out reads back as what was held).
+ * And a block that still says what it said goes out as it came in, character for character
+ * (`origin.ts`).
  */
+
+/** Which of the two blocks a screen may ask for the editor holds as what they are, and not as the
+ *  lines they are written in (`tables` and `drawing` in `props.ts`). */
+export type Can = { tables: boolean; drawing: boolean }
+
+export const NEITHER: Can = { tables: false, drawing: false }
 
 /** The text nodes of a piece of a line, with the marks it carries. A line break inside a paragraph
  *  is a node of its own, which is the one way ProseMirror has of holding it. */
@@ -49,21 +69,39 @@ function nodesOf(pieces: Inline[], marks: readonly Mark[]): Node[] {
  *   mailboxes and not the ends of an italic piece, and the editor that read them as one showed an
  *   italic the page does not draw and no link where the page draws two (PR 546). The sites are not
  *   asked for, which is what the description of an event does.
- * - **The host of the address under the words of a link is asked** (`true`), because the terms and
- *   the prizes of a competition and the description of an event ask it (PDL P15, 03.10.2026, and the
- *   answer of 17.10.2026), as the box for a link does (`linkableAddress`).
+ * - **The host of the address under the words of a link is asked** (`true`), because every text that
+ *   is drawn asks it (PDL P15, 03.10.2026, and the answer of 17.10.2026; a written page since
+ *   23.12.2026), as the box for a link does (`linkableAddress`).
  *   `[x](https://www.runtrace.net@zlo.example)` is the words it was typed as, and not a link whose
- *   words say one host and whose address opens another. A written page asks nothing of its links,
- *   so a link of one that this refuses is words in the editor: the stricter of the two, as the box
- *   for a link already is.
+ *   words say one host and whose address opens another.
  */
 function line(text: string): Node[] {
   return nodesOf(inlineOf(text, 'mail', true), [])
 }
 
+/** How many lines of the text a block was written in. */
+function linesOf(block: Block): number {
+  if (block.kind === 'paragraph') {
+    return block.lines.length
+  }
+
+  if (block.kind === 'list') {
+    return block.items.length
+  }
+
+  return block.kind === 'table' ? block.source.length : 1
+}
+
 /** What the editor holds for a text. Never empty: a document holds at least one paragraph. */
-export function fromMarkdown(text: string): Node {
-  const blocks = blocksOf(text).map((block): Node => {
+export function fromMarkdown(text: string, can: Can = NEITHER): Node {
+  return read(text, can).doc
+}
+
+/** The same, with what each of its blocks was written as. */
+export function read(text: string, can: Can): { doc: Node; origin: Origin } {
+  const said = blocksOf(text)
+  const { lead, pieces } = sourcesOf(text, said.map(linesOf))
+  const nodeOf = (block: Block, written: string): Node => {
     if (block.kind === 'heading') {
       return schema.nodes.heading.create({ hashes: block.hashes }, line(block.text))
     }
@@ -87,12 +125,27 @@ export function fromMarkdown(text: string): Node {
         : schema.nodes.bullet_list.create(null, items)
     }
 
-    const source = block.kind === 'table' ? block.source.join('\n') : block.source
+    if (block.kind === 'marker' && can.drawing) {
+      return schema.nodes.drawing.create()
+    }
 
-    return schema.nodes.kept.create(null, schema.text(source))
-  })
+    if (block.kind === 'table' && can.tables && isTable(written)) {
+      return schema.nodes.table.create({ source: written })
+    }
 
-  return schema.nodes.doc.create(null, blocks.length === 0 ? schema.nodes.paragraph.create() : blocks)
+    return schema.nodes.kept.create(null, schema.text(block.kind === 'table' ? block.source.join('\n') : block.source))
+  }
+  const blocks = said.flatMap((block, index) =>
+    pieces.slice(index, index + 1).map((piece) => ({ node: nodeOf(block, piece.source), ...piece })),
+  )
+
+  return {
+    doc: schema.nodes.doc.create(
+      null,
+      blocks.length === 0 ? schema.nodes.paragraph.create() : blocks.map((block) => block.node),
+    ),
+    origin: { lead, blocks },
+  }
 }
 
 /** The order in which the marks of a piece open, outermost first: the schema's own order. */
@@ -237,6 +290,14 @@ function paragraphOf(block: Node): string {
 }
 
 function blockOf(block: Node): string {
+  if (block.type === schema.nodes.table) {
+    return sourceOf(block)
+  }
+
+  if (block.type === schema.nodes.drawing) {
+    return MARKER
+  }
+
   if (block.type === schema.nodes.heading) {
     const words = oneLine(block)
 
@@ -269,19 +330,74 @@ function blockOf(block: Node): string {
   return paragraphOf(block)
 }
 
-/** The text of what the editor holds, or of a piece of it (a copy to the clipboard). */
-export function toMarkdown(content: Fragment): string {
-  const blocks: string[] = []
+/** One block as it goes out, and which block of the text that came in it stands for. */
+type Part = { node: Node; place: Place | null; text: string }
 
-  content.forEach((block) => {
-    const written = blockOf(block)
+/**
+ * Whether a block may stand right under another, or right above it, with no blank line between them.
+ *
+ * It may where it stood so and says what it said. Changed, it may where nothing it can say now would
+ * be read together with its neighbour: a numbered list is begun under words only by a one, and a
+ * block kept as its lines can be made into anything at all, so those two get their blank line.
+ */
+function standsClose({ node, place }: Part): boolean {
+  return place?.same === true || (node.type !== schema.nodes.ordered_list && node.type !== schema.nodes.kept)
+}
 
-    if (written !== '') {
-      blocks.push(written)
+/** What stands between two blocks: what stood between them where they are still neighbours, and a
+ *  blank line where they are not. */
+function between(before: Part, part: Part, origin: Origin): string {
+  const stood = part.place !== null && before.place?.at === part.place.at - 1 ? origin.blocks[before.place.at] : undefined
+
+  return stood !== undefined &&
+    (/\n[^\S\n]*\n/.test(stood.after) || (standsClose(before) && standsClose(part)))
+    ? stood.after
+    : '\n\n'
+}
+
+const NOTHING: Origin = { lead: '', blocks: [] }
+
+/**
+ * The text of what the editor holds, or of a piece of it (a copy to the clipboard).
+ *
+ * `origin` is the text the editor was handed, where it was handed one: every block that still says
+ * what it said goes out as it was written, with what stood around it (`origin.ts`).
+ */
+export function toMarkdown(content: Fragment, origin: Origin = NOTHING): string {
+  /* Without the paragraphs that hold nothing: they are written as nothing and stand for nothing of the
+     text that came in, and the one the editor keeps under a last table (`keep.ts`) would otherwise
+     hide that everything above it is still where it was. */
+  const nodes = content.content.filter((node) => node.type !== schema.nodes.paragraph || node.content.size > 0)
+  const places = placed(
+    nodes,
+    origin.blocks.map((block) => block.node),
+  )
+  const parts = nodes
+    .map((node, index): Part => {
+      const place = places[index] ?? null
+      const was = place === null ? undefined : origin.blocks[place.at]
+
+      return { node, place, text: place?.same === true && was !== undefined ? was.source : blockOf(node) }
+    })
+    .filter((part) => part.text !== '')
+  const last = parts.at(-1)
+
+  if (last === undefined) {
+    return origin.blocks.length === 0 ? origin.lead : ''
+  }
+
+  const written = parts.map((part, index) => {
+    const before = parts[index - 1]
+
+    if (before !== undefined) {
+      return between(before, part, origin) + part.text
     }
-  })
 
-  return blocks.join('\n\n')
+    return part.place?.at === 0 ? origin.lead + part.text : part.text
+  })
+  const tail = last.place?.at === origin.blocks.length - 1 ? origin.blocks.at(-1)?.after : undefined
+
+  return written.join('') + (tail ?? '')
 }
 
 export { Fragment }
