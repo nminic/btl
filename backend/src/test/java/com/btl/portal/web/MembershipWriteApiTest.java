@@ -826,6 +826,19 @@ class MembershipWriteApiTest {
 		assertThat(competitorRow(him)).isEqualTo("none none");
 	}
 
+	/** The right over the members opens it as the one over the payments does, and the one over the profiles does not. */
+	@Test
+	void theRightOverTheMembersOpensItAndTheOneOverTheProfilesDoesNot() throws Exception {
+		String profiles = account("profili-clanstvo@primer.rs", "moderator", "Treci", "Probic");
+		ticked("profili-clanstvo@primer.rs", "queue:profiles");
+		String members = account("clanovi-clanstvo@primer.rs", "moderator", "Cetvrti", "Probic");
+		ticked("clanovi-clanstvo@primer.rs", "entity:members");
+
+		assertThat(freeHim(him, profiles).getStatus()).isEqualTo(404);
+		assertThat(membershipCount()).isEqualTo(1);
+		assertThat(freeHim(him, members).getStatus()).isEqualTo(201);
+	}
+
 	/**
 	 * The form has TWO fields since 27.09.2026 and both are required.
 	 *

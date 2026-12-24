@@ -629,6 +629,20 @@ class RightsOverRealHttpTest {
 	}
 
 	/**
+	 * AND SO DOES THE LIST OF THE SCREEN „TAKMIČARI”, which carries no {@link RightIsNeeded} and refuses by its own
+	 * line, because any of three rights opens it.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {A_COMPETITOR, WITHOUT_THE_TICK})
+	void theRosterAnswersWhoMayNotReadItExactlyLikeAnAddressThatIsNotThere(String asking) throws Exception {
+		assertThat(answerTo("GET", "/api/roster", THE_SUPERADMIN))
+				.as("the list does not answer the superadmin either, so this comparison measures nothing")
+				.startsWith("HTTP/1.1 200");
+
+		answersTheSameWay("GET", "/api/roster", twinOf("/api/roster"), asking);
+	}
+
+	/**
 	 * AND SO DOES THE ROUTE NO TICK OPENS, WHICH IS THE OTHER KIND OF GUARD.
 	 *
 	 * <p><b>This had no case at all until 14.09.2026, and what that cost was measured

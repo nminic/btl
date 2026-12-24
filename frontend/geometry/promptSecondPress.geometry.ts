@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
 import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
@@ -152,12 +152,20 @@ type Sheet = {
   /** The name of the box of the editor of a written text the screen draws (`components/TextEditor.tsx`), whose code
    *  arrives after the page: the case holds it back and waits for the box itself before a point is read off the page. */
   editor?: string
+  /**
+   * WHAT ONLY THE WINDOW THAT HAS READ HAS, on a sheet that asks the server for something as it opens. Its buttons
+   * stand elsewhere, or are not there at all, while the read is out, so every opening waits for this before a point is
+   * read or pressed. `NOTHING_IT_DRAWS` where the read changes nothing this row's window draws.
+   */
+  loaded?: ((dialog: Locator) => Locator) | typeof NOTHING_IT_DRAWS
   /** The screen on which the press MUST land on a button of the sheet, measured: without one, the row would ask
    *  nothing a sheet without the rule would not pass. None where the opener stands in a window that does not scroll with the page (the members
    *  of a team, phase 3 of „Timovi”): no scroll of the page moves it, and the press at once somewhere else on the sheet (3 below) is what that
    *  row asks. */
   reaches?: At
 }
+
+const NOTHING_IT_DRAWS = 'the read changes nothing the window draws'
 
 const SHEETS: Sheet[] = [
   {
@@ -265,6 +273,9 @@ const SHEETS: Sheet[] = [
     },
     asks: /^Preporuke: /,
     opener: (page) => page.getByRole('button', { name: /Preporuke: Petar Lazić$/ }).filter({ visible: true }).first(),
+    /* The link to the history, which the window has only once it has read who was brought: without it the only button
+       read off the sheet is the way out. */
+    loaded: (dialog) => dialog.getByRole('button', { name: /Istorija balansa/ }),
   },
   {
     draws: 'pages/admin/TeamMembers.tsx',
@@ -370,6 +381,8 @@ const SHEETS: Sheet[] = [
     /* The referral while it is locked, whose one button stands inside the screen: the buttons of a row that may be changed
        stand under the account of whom it touches, below the screen, so no press would have anything to land on. */
     opener: (page) => page.locator('#price-referral-name'),
+    /* The window reads the price again as it opens, for the account of whom a change touches, which a locked row does not draw. */
+    loaded: NOTHING_IT_DRAWS,
   },
   {
     draws: 'pages/admin/PriceHistory.tsx',
@@ -381,6 +394,9 @@ const SHEETS: Sheet[] = [
     /* A row nobody has changed: its history is one sentence, so its one button stands within the screen. Under three
        changes at 360px it stands below it, and no press had anything to land on (review of PR 984, S1). */
     opener: (page) => page.locator('#price-early-history'),
+    /* The sentence of a row nobody has changed. While the changes are read the way out stands elsewhere: at 360px and
+       200% text 270px higher (measured 24.12.2026). */
+    loaded: (dialog) => dialog.getByText('Za ovaj red još nema zabeleženih izmena', { exact: false }),
   },
   {
     draws: 'pages/member/LeaveThePortal.tsx',
@@ -493,13 +509,18 @@ const sceneAt = (page: Page, point: { x: number; y: number }): Promise<string> =
 async function pressAt(page: Page, at: At, point: { x: number; y: number }): Promise<string> {
   const scene = await sceneAt(page, point)
 
+  await tapAt(page, at, point)
+
+  return scene
+}
+
+/** The press alone, for one that comes at once after another: nothing is asked of the page before it. */
+async function tapAt(page: Page, at: At, point: { x: number; y: number }): Promise<void> {
   if (at.touch === true) {
     await page.touchscreen.tap(point.x, point.y)
   } else {
     await page.mouse.click(point.x, point.y)
   }
-
-  return scene
 }
 
 /**
@@ -511,13 +532,23 @@ async function pressAt(page: Page, at: At, point: { x: number; y: number }): Pro
  */
 const OPENS_WITHIN = 15_000
 
-async function opened(page: Page, dialog: Locator, pressed: string, point: { x: number; y: number }): Promise<void> {
+async function opened(
+  page: Page,
+  sheet: Sheet,
+  dialog: Locator,
+  pressed: string,
+  point: { x: number; y: number },
+): Promise<void> {
   try {
     await dialog.waitFor({ state: 'visible', timeout: OPENS_WITHIN })
   } catch {
     const now = await sceneAt(page, point).catch(() => 'the page is gone')
 
     throw new Error(`the press opened no sheet within ${String(OPENS_WITHIN)} ms. At the press: ${pressed}. Afterwards: ${now}`)
+  }
+
+  if (typeof sheet.loaded === 'function') {
+    await expect(sheet.loaded(dialog), 'the sheet opened and what it reads never stood in it').toBeVisible({ timeout: OPENS_WITHIN })
   }
 }
 
@@ -635,6 +666,33 @@ async function scrollUnder(page: Page, sheet: Sheet, opener: Locator, by: number
   }, by)
 }
 
+/**
+ * TWO PRESSES THAT WERE TO COME AT ONCE, MADE AGAIN WHERE THEY DID NOT: a second press later than the half second is an
+ * answer and asks nothing of the rule. On a sheet that reads, the read and then Chrome's own taking of the press stand
+ * between the two (measured 24.12.2026: a tap of 2 to 12 ms came back after 479 now and then). Three late pairs in a
+ * row are not a measurement, and on a sheet that reads nothing the first late one is judged by what follows, as before.
+ */
+async function pairAtOnce(
+  page: Page,
+  sheet: Sheet,
+  dialog: Locator,
+  what: string,
+  pair: () => Promise<number>,
+): Promise<void> {
+  for (let attempt = 1; (await pair()) >= 450; attempt += 1) {
+    if (typeof sheet.loaded !== 'function' && what === 'the second press') {
+      return
+    }
+
+    if (typeof sheet.loaded !== 'function' || attempt === 3) {
+      throw notMeasured(`${what} came later than half a second after the opening one`)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+}
+
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
@@ -667,10 +725,21 @@ for (const sheet of SHEETS) {
            (review of PR 872), like every opening after it, so a sheet that never comes fails here by name and not on
            the 90 s of the whole case. */
         const first = middle(await boxOf(opener))
+        let asked = 0
+        const countsAReading = (request: Request) => {
+          asked += new URL(request.url()).pathname.startsWith('/api/') ? 1 : 0
+        }
 
+        page.on('request', countsAReading)
         await opener.click({ timeout: OPENS_WITHIN })
-        await opened(page, dialog, 'the first press on the opener, which reads where the buttons of the sheet stand', first)
+        await opened(page, sheet, dialog, 'the first press on the opener, which reads where the buttons of the sheet stand', first)
         await settled(page)
+        await standStill(dialog.getByRole('button').last(), 'the way out of the sheet')
+        page.off('request', countsAReading)
+
+        if (asked > 0 && sheet.loaded === undefined) {
+          throw notMeasured('the sheet asks the server as it opens, and its row does not say what only the window that has read has')
+        }
 
         const buttons = await buttonsOf(page)
 
@@ -707,12 +776,21 @@ for (const sheet of SHEETS) {
           }
 
           /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
-          await aDoubleClickApart(page, sheet)
-          await opened(page, dialog, await pressAt(page, at, point), point)
+          let under: string | null = null
 
-          const under = await sheetButtonAt(page, point)
+          await pairAtOnce(page, sheet, dialog, 'the second press', async () => {
+            await aDoubleClickApart(page, sheet)
 
-          await pressAt(page, at, point)
+            const openedAt = performance.now()
+
+            await opened(page, sheet, dialog, await pressAt(page, at, point), point)
+
+            under = await sheetButtonAt(page, point)
+            await tapAt(page, at, point)
+
+            return performance.now() - openedAt
+          })
+
           await page.waitForTimeout(150)
 
           await expect(dialog, `a second press on „${String(under)}" put the sheet away`).toHaveCount(1)
@@ -731,7 +809,7 @@ for (const sheet of SHEETS) {
              out, whose answer is the same on every sheet and writes nothing: it puts the sheet away. */
           if (target === buttons[buttons.length - 1]) {
             await aDoubleClickApart(page, sheet)
-            await opened(page, dialog, await pressAt(page, at, point), point)
+            await opened(page, sheet, dialog, await pressAt(page, at, point), point)
             await page.waitForTimeout(LATER)
             await pressAt(page, at, point)
 
@@ -766,16 +844,16 @@ for (const sheet of SHEETS) {
         )
 
         if (away !== undefined) {
-          await aDoubleClickApart(page, sheet)
+          await pairAtOnce(page, sheet, dialog, 'the press elsewhere', async () => {
+            await aDoubleClickApart(page, sheet)
 
-          const pressed = performance.now()
+            const pressed = performance.now()
 
-          await opened(page, dialog, await pressAt(page, at, middle(from)), middle(from))
-          await pressAt(page, at, away)
+            await opened(page, sheet, dialog, await pressAt(page, at, middle(from)), middle(from))
+            await tapAt(page, at, away)
 
-          if (performance.now() - pressed >= 450) {
-            throw notMeasured('the press elsewhere came later than half a second after the opening one')
-          }
+            return performance.now() - pressed
+          })
 
           await expect(dialog, `„${out.text}" pressed elsewhere at once did not answer`).toHaveCount(0)
         }
@@ -807,8 +885,8 @@ for (const sheet of SHEETS) {
 
             const pressed = performance.now()
 
-            await opened(page, dialog, 'Enter on the opener', away)
-            await pressAt(page, at, away)
+            await opened(page, sheet, dialog, 'Enter on the opener', away)
+            await tapAt(page, at, away)
 
             if (performance.now() - pressed >= 450) {
               throw notMeasured('the press after the words came later than half a second after the sheet opened')

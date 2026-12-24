@@ -1221,6 +1221,24 @@ class PaymentApiTest {
 		assertThat(paymentCount()).isZero();
 	}
 
+	/**
+	 * „ČLANSTVO I UPLATE MENJA SVAKO KO IMA PRAVO NAD ČLANOVIMA ILI PRAVO NAD UPLATAMA” (owner, 19.12.2026): the right
+	 * over the members opens this route as the one over the payments does, and the one over the profiles does not.
+	 */
+	@Test
+	void theRightOverTheMembersOpensItAndTheOneOverTheProfilesDoesNot() throws Exception {
+		long id = competitor("b9", null, "1990-05-15");
+		String profiles = account("profili-uplata@primer.rs", "moderator");
+		ticked("profili-uplata@primer.rs", "queue:profiles");
+		String members = account("clanovi-uplata@primer.rs", "moderator");
+		ticked("clanovi-uplata@primer.rs", "entity:members");
+		String body = json(new PaymentApi.Confirm(id, WHAT_A_EURO_MEMBER_SENDS, false, "paypal", null));
+
+		assertThat(confirm(body, profiles).getStatus()).isEqualTo(404);
+		assertThat(paymentCount()).isZero();
+		assertThat(confirm(body, members).getStatus()).isEqualTo(201);
+	}
+
 	/* ------------------------------------------------------------------------------------------
 	 * AND WHAT THE BOOK OF BALANCE DOES WHEN THE MONEY LANDS, WHICH SINCE 27.09.2026 IS DECIDED BY
 	 * THE TICK BOX ON THE MODERATOR'S SCREEN AND NOT BY WHAT A QR CODE PROMISED
