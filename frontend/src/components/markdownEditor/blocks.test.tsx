@@ -1282,6 +1282,12 @@ describe('what a window or a button did is one step to undo', () => {
     await user.click(within(sheet('Obriši tabelu?')).getByRole('button', { name: 'Obriši tabelu' }))
   }
 
+  /** A word under the block that stands after `words`, which is selected first, by the key. */
+  const under = (words: string): Act => async (user) => {
+    put(words)
+    await user.keyboard('{Delete}y')
+  }
+
   /** What is done, the button that does it where one does, the text and the cursor before, and the three changes. */
   const DONE: { what: string; by?: string; value: string; start?: string; drawing?: 'prices'; acts: [Act, Act, Act] }[] = [
     { what: 'bold', by: 'Podebljano', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', press('Podebljano')), keys('y')] },
@@ -1340,6 +1346,8 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a table moved up', by: 'Pomeri gore', value: `Pre\n\nPosle\n\n${TABLE}`, acts: [written('a'), press('Pomeri gore'), press('Pomeri gore')] },
     { what: 'a table moved down', by: 'Pomeri dole', value: `${TABLE}\n\nPre\n\nPosle`, acts: [written('a'), press('Pomeri dole'), press('Pomeri dole')] },
     { what: 'a table moved and brought back', value: `Pre\n\n${TABLE}\n\nPosle`, acts: [written('a'), press('Pomeri gore'), written('b')] },
+    { what: 'a table moved, and a word written under it', value: `Pre\n\nPosle\n\n${TABLE}`, acts: [written('a'), press('Pomeri gore'), under('Pre')] },
+    { what: 'a drawing moved, and a word written under it', value: 'Pre\n\nPosle\n\n[[gallery]]\n\nKraj', drawing: 'prices', start: 'Kraj', acts: [keys('x'), press('Pomeri gore'), under('Pre')] },
     { what: 'a drawing moved up', value: 'Pre\n\nPosle\n\n[[gallery]]\n\nKraj', drawing: 'prices', start: 'Kraj', acts: [keys('x'), press('Pomeri gore'), press('Pomeri gore')] },
     { what: 'a drawing moved down', value: 'Pre\n\n[[gallery]]\n\nPosle\n\nKraj', drawing: 'prices', start: 'Pre', acts: [keys('x'), press('Pomeri dole'), press('Pomeri dole')] },
   ]
