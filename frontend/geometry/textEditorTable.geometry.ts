@@ -1410,6 +1410,45 @@ for (const { phone, how, write } of HANDS) {
   })
 }
 
+/* The change of the window is one step, whatever the hand does next and however fast (review of PR 977, round 6, S1). */
+test('taken out at once after its window, a table comes back as the window left it, and once more is what was there before the window', async ({ open }) => {
+  const text = `prvi pasus\n\n${TABLE}`
+  const { page, first, draw } = await openEditor(open, { width: 768, text: 100 }, text)
+  const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
+
+  for (const opened of ['Izmeni tabelu', 'Tabela']) {
+    for (const gap of [0, 100, 400, 700]) {
+      const at = `${opened}, ${String(gap)} ms`
+
+      await draw(text)
+      await first.getByRole('button', { name: opened, exact: true }).click()
+      await sheet.getByRole('textbox').first().fill('X')
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+      await tabTo(page, sheet.getByRole('button', { name: 'Upiši u tekst' }))
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(gap)
+      await page.keyboard.press('Backspace')
+      await expect(sheet).toHaveCount(0)
+
+      const gone = await kept(first)
+
+      await page.keyboard.press('Control+z')
+
+      const written = (await kept(first)) ?? ''
+
+      expect(written, at).toContain('| X |')
+      expect(gone, at).not.toContain('X')
+
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => kept(first), at).toBe(text)
+      await page.keyboard.press('Control+y')
+      await expect.poll(() => kept(first), at).toBe(written)
+      await page.keyboard.press('Control+y')
+      await expect.poll(() => kept(first), at).toBe(gone)
+    }
+  }
+})
+
 /** Every section of the written pages with a table in it, in both languages. */
 const WITH_TABLE = [pages, english].flatMap((of, language) =>
   of.flatMap(({ slug, sections }) =>
