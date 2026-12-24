@@ -111,6 +111,7 @@ class PageWritesAtOneInstantTest {
 		form.set("basedOn", state.path("basedOn"));
 		form.set("title", state.path("title"));
 		form.set("sections", state.path("sections"));
+		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "no"));
 		((ObjectNode) form.path("sections").get(0).path("sr")).put("body", says);
 		return form;
 	}

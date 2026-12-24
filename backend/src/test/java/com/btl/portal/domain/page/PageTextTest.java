@@ -161,8 +161,9 @@ class PageTextTest {
 		assertThat(ending("BTL", "League").datesMissingFrom(version)).isEmpty();
 	}
 
+	/** The mark after a save, with the draft remembering all that it could have since the version. */
 	private static boolean known(PageText sent, PageText saved, PageText published) {
-		return sent.reviewed(saved, published).sections().get(1).englishReviewed();
+		return PageDraft.begun(published).saved(Says.said(saved), published).saved(Says.said(sent), published).text().sections().get(1).englishReviewed();
 	}
 
 	@Test
@@ -171,7 +172,7 @@ class PageTextTest {
 		PageText changed = page(A, with(B, "novo", "Second text", true), C);
 
 		assertThat(known(changed, published, published)).as("a mark that stood before the change says nothing of it").isFalse();
-		assertThat(changed.reviewed(published, published).sections()).extracting(Section::englishReviewed)
+		assertThat(PageDraft.begun(published).saved(Says.said(changed), published).text().sections()).extracting(Section::englishReviewed)
 				.as("and only that section loses it").containsExactly(true, false, true);
 	}
 
@@ -186,13 +187,14 @@ class PageTextTest {
 	}
 
 	@Test
-	void theMarkSetInTheSaveThatChangesTheSerbianAgainIsBelievedOnlyWhereItDidNotStandBefore() {
+	void theMarkSentWithAnotherSerbianOverTheSameEnglishIsNeverBelieved() {
 		PageText published = page(A, B, C);
+		PageText sent = page(A, with(B, "treće", "Second text", true), C);
 
-		assertThat(known(page(A, with(B, "treće", "Second text", true), C),
-				page(A, with(B, "novo", "Second text", true), C), published)).isFalse();
-		assertThat(known(page(A, with(B, "treće", "Second text", true), C),
-				page(A, with(B, "novo", "Second text", false), C), published)).isTrue();
+		assertThat(known(sent, page(A, B, C), published)).as("it stood before").isFalse();
+		assertThat(known(sent, page(A, with(B, "novo", "Second text", false), C), published))
+				.as("it did not stand, and the screen may not have heard of that yet (review of PR 985, V1)").isFalse();
+		assertThat(known(sent, sent, published)).as("said in the save after").isTrue();
 	}
 
 	@Test
@@ -203,7 +205,28 @@ class PageTextTest {
 
 		assertThat(known(page(A, with(B, "Druga tekst", "Second text", false), C), saved, published)).isTrue();
 		assertThat(known(page(A, with(B, "Druga tekst", "Second text", false), C), saved, stale)).isFalse();
-		assertThat(known(page(A, with(B, "Druga tekst", "Second text", true), C), saved, stale)).isTrue();
+		assertThat(known(page(A, with(B, "Druga tekst", "Second text", true), C), saved, stale)).as("said with another Serbian").isFalse();
+		assertThat(known(page(A, with(B, "Druga tekst", "Second text", true), C), stale, stale)).isTrue();
+	}
+
+	/** Back to words that nobody had read when they were published, under a mark that was set over others. */
+	@Test
+	void theMarkOverOtherWordsIsNotOneOverThePublishedOnes() {
+		PageText stale = page(A, with(B, "Druga tekst", "Second text", false), C);
+		PageText back = page(A, with(B, "Druga tekst", "Second text", true), C);
+		PageDraft read = PageDraft.begun(stale).saved(Says.said(back), stale);
+
+		assertThat(read.saved(Says.said(back), stale).text().sections().get(1).englishReviewed()).as("it stands while nothing changes").isTrue();
+		assertThat(reviewedAfter(read, page(A, with(B, "Druga tekst", "other text", true), C), stale, stale)).as("another English").isFalse();
+		assertThat(reviewedAfter(PageDraft.begun(stale).saved(Says.said(page(A, with(B, "novo", "Second text", false), C)), stale),
+				page(A, with(B, "novo", "Second text", true), C), stale, stale)).as("another Serbian").isFalse();
+	}
+
+	private static boolean reviewedAfter(PageDraft draft, PageText first, PageText then, PageText published) {
+		PageDraft read = draft.saved(Says.said(first), published);
+		assertThat(read.text().sections().get(1).englishReviewed()).isTrue();
+
+		return read.saved(Says.said(then), published).text().sections().get(1).englishReviewed();
 	}
 
 	/** The Serbian changes a second time under an English that was already behind, and nobody says that it holds. */
@@ -219,11 +242,50 @@ class PageTextTest {
 	void anotherEnglishBesideThePublishedSerbianIsNotWhatWasReviewed() {
 		PageText saved = page(A, with(B, B.sr().body(), "other words", false), C);
 
-		assertThat(known(saved, saved, page(A, B, C))).isFalse();
+		PageDraft typed = PageDraft.begun(page(A, B, C)).saved(Says.of(EnglishRead.NO, saved), page(A, B, C));
+
+		assertThat(typed.text().sections().get(1).englishReviewed()).isFalse();
+		assertThat(typed.saved(Says.said(saved), page(A, B, C)).text().sections().get(1).englishReviewed()).isFalse();
+	}
+
+	private static PageText translated(boolean saidToBeRead) {
+		return page(A, new Section("b", null, new Words("Druga", "novo"), new Words("Second", "proposed"), saidToBeRead, "machine"), C);
+	}
+
+	/**
+	 * A proposal that was taken is not one that was read. The mark that stood before it speaks of the English that stood
+	 * then; the one set over it, in the same save or in a later one, is the word of somebody who has it in front of him.
+	 */
+	@Test
+	void theEnglishOfAMachineIsReviewedOnlyWhenSomebodySaysSo() {
+		PageText published = page(A, B, C);
+		PageText behind = page(A, with(B, "novo", "Second text", false), C);
+
+		assertThat(known(translated(false), behind, published)).isFalse();
+		assertThat(known(translated(false), published, published)).as("a mark that stood before it").isFalse();
+		assertThat(known(translated(true), behind, published)).as("set over it").isTrue();
+		assertThat(known(translated(true), translated(false), published)).as("set over it afterwards").isTrue();
+		assertThat(known(translated(false), translated(false), published)).isFalse();
+		assertThat(known(translated(false), page(A), published)).as("in a section that is new").isFalse();
+		assertThat(known(translated(true), page(A), published)).isTrue();
 	}
 
 	@Test
 	void aSectionThatWasNotThereIsWrittenByWhoeverWritesIt() {
-		assertThat(page(A, with(B, "x", "y", false)).reviewed(page(A), page(A)).sections().get(1).englishReviewed()).isTrue();
+		PageText serbian = page(A, new Section("b", null, new Words("Druga", "x"), new Words("", ""), false, "person"));
+
+		assertThat(known(page(A, with(B, "x", "y", false)), serbian, page(A))).isTrue();
+		assertThat(known(page(A, with(B, "x", "y", false)), page(A), page(A))).as("both in one save").isFalse();
+		assertThat(known(page(A, with(B, "x\n\nz", "y", false)), serbian, page(A))).as("a line of it has no English").isFalse();
+	}
+
+	/** Brought back from the version it was taken out of: what is known of the version, and the word of whoever brings it. */
+	@Test
+	void aSectionBroughtBackIsKnownAsWellAsThePublishedOne() {
+		PageText stale = page(A, with(B, "Druga tekst", "Second text", false), C);
+
+		assertThat(known(page(A, B, C), page(A, C), page(A, B, C))).isTrue();
+		assertThat(known(page(A, with(B, "Druga tekst", "Second text", false), C), page(A, C), stale)).isFalse();
+		assertThat(known(page(A, B, C), page(A, C), stale)).isTrue();
 	}
 }

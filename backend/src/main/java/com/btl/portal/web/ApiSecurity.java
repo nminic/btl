@@ -152,7 +152,11 @@ class ApiSecurity {
 			   (CompetitorCardMarkApi, PDL P11, 16.11.2026). Anybody, because it is a piece of the digest the
 			   address of the card above already carries in the head of every profile, and it is there
 			   exactly when that card is. */
-			CompetitorCardMarkApi.ASKED_AT);
+			CompetitorCardMarkApi.ASKED_AT,
+			/* The versions of the rulebook and the two legal texts, and the words of one of them (PageHistoryApi).
+			   Anybody: owner, 23.12.2026, „Prihvatam sve", and the plan he accepted, „Svi, preko veze „Ranije
+			   verzije" na dnu Pravilnika, Uslova i Politike. Reč predsednika je nema." */
+			PageHistoryApi.VERSIONS_ARE_LISTED_AT, PageHistoryApi.A_VERSION_IS_READ_AT);
 
 	/**
 	 * WHO THE SETTINGS NAME, ANSWERED ONCE FOR THE WHOLE APPLICATION AND NOT ONLY FOR THIS

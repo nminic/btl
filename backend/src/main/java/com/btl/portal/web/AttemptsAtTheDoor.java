@@ -26,6 +26,10 @@ import java.util.Optional;
  * confirmation and neither spends that of the new password: they are three different things somebody
  * does, and one bucket for all would let a run of one shut the other two.
  *
+ * <p><b>And one door that sends no letter</b>: the English of a section of a written page, which the portal pays for in
+ * the free characters of its translator (security review of PR 982, S3, 23.12.2026). Counted by the account that asks,
+ * and only where something would be sent; the number is not the owner's word.
+ *
  * <p><b>Every attempt counts, whatever comes of it</b> (owner, through the coordinator, 21.11.2026:
  * the decision is about „broja pokušaja"). A registration refused for a field left empty or for an
  * address already taken spends the allowance exactly as one that is written does; a request for a
@@ -72,15 +76,19 @@ class AttemptsAtTheDoor {
 
 	private final AttemptsPerHour newPasswordLetters;
 
+	private final AttemptsPerHour proposals;
+
 	AttemptsAtTheDoor(Clock clock,
 			@Value("${btl.attempts.registrations-per-hour}") int registrations,
 			@Value("${btl.attempts.confirmation-letters-per-hour}") int confirmationLetters,
-			@Value("${btl.attempts.new-password-letters-per-hour}") int newPasswordLetters) {
+			@Value("${btl.attempts.new-password-letters-per-hour}") int newPasswordLetters,
+			@Value("${btl.attempts.page-proposals-per-hour}") int proposals) {
 
 		this.clock = clock;
 		this.registrations = new AttemptsPerHour(registrations, MOST_REMEMBERED);
 		this.confirmationLetters = new AttemptsPerHour(confirmationLetters, MOST_REMEMBERED);
 		this.newPasswordLetters = new AttemptsPerHour(newPasswordLetters, MOST_REMEMBERED);
+		this.proposals = new AttemptsPerHour(proposals, MOST_REMEMBERED);
 	}
 
 	/** A registration, counted by the network it comes from; empty when it is let in. */
@@ -108,7 +116,12 @@ class AttemptsAtTheDoor {
 				refused);
 	}
 
-	/** How many keys the three counts keep between them, which is what the memory they hold grows with. */
+	/** A request for the English of a section of a page, counted by the account; empty when it is let in. */
+	<T> Optional<ResponseEntity<T>> aProposal(long account, T refused) {
+		return refusedIf(proposals.knock(Long.toString(account), clock.instant()), refused);
+	}
+
+	/** How many keys the counts keep between them for the letters, which is what strangers can make them grow with. */
 	int keysRemembered() {
 		return registrations.keysRemembered() + confirmationLetters.keysRemembered()
 				+ newPasswordLetters.keysRemembered();

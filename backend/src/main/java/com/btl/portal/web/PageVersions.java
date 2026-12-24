@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -85,6 +86,50 @@ class PageVersions {
 	/** Every version of a page, the last one first, the withdrawn ones among them. */
 	List<Version> all(long page) {
 		return read("p.id = :page order by v.number desc", page, 0);
+	}
+
+	/**
+	 * What anybody may be told of a version.
+	 *
+	 * @param standing    {@code announced} while its day has not come, {@code inForce} or {@code past}
+	 * @param inForceFrom its day, or null on the one V129 carried
+	 * @param replacedOn  the day of the one that came or comes after it, or null
+	 */
+	record Readable(long id, int number, String standing, LocalDate inForceFrom, LocalDate replacedOn) {
+	}
+
+	/**
+	 * The versions somebody has read as the one in force, or will, the last one first.
+	 *
+	 * <p>Not a withdrawn one, whose day never came, and not one that was replaced before its day: where two are scheduled
+	 * for one day, the later one comes into force on it and the earlier never does. One that was replaced on its own day
+	 * was in force until then, and stays.
+	 */
+	List<Readable> readable(long page) {
+		LocalDate today = today();
+		List<Readable> readable = new ArrayList<>();
+		Version next = null;
+
+		for (Version one : all(page)) {
+			if (one.withdrawnAt() != null) {
+				continue;
+			}
+
+			boolean neverCame = next != null && next.validFrom().equals(one.validFrom())
+					&& dayOf(next.publishedAt()).isBefore(next.validFrom());
+
+			if (!neverCame) {
+				boolean over = next != null && next.isInForceOrWas(today);
+
+				readable.add(new Readable(one.id(), one.number(),
+						!one.isInForceOrWas(today) ? "announced" : over ? "past" : "inForce", one.validFrom(),
+						next == null ? null : next.validFrom()));
+			}
+
+			next = one;
+		}
+
+		return readable;
 	}
 
 	private Optional<Version> one(String which, long page, int number) {
