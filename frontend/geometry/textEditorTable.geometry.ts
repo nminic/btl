@@ -1634,6 +1634,31 @@ test('a button acts on what is selected as it is pressed, however soon after the
   await expect.poll(() => kept(first)).toBe('**Vidi sajt** ovde')
 })
 
+/* The race behind an empty box of a link, made to happen: the keys select right after the click that brought the focus, the
+   browser has not said so yet, and the time the library waits after a focus runs out (CI of PR 985, 24.12.2026). */
+test('what the keys selected stands when the library compares the selections after a focus, however late the browser says it', async ({ open }) => {
+  const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `Vidi sajt ovde\n\n${TABLE}`)
+  const selected = () => page.evaluate(() => document.getSelection()?.toString())
+
+  await page.evaluate(() => {
+    window.addEventListener('selectionchange', (event) => event.isTrusted && event.stopImmediatePropagation(), true)
+  })
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000))
+  await box.locator('p').first().click()
+  await page.keyboard.press('Home')
+
+  for (let letter = 0; letter < 9; letter += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
+
+  expect(await selected()).toBe('Vidi sajt')
+  await page.clock.runFor(100)
+  expect(await selected()).toBe('Vidi sajt')
+
+  await first.getByRole('button', { name: 'Veza' }).click()
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('Vidi sajt')
+})
+
 /** Every section of the written pages with a table in it, in both languages. */
 const WITH_TABLE = [pages, english].flatMap((of, language) =>
   of.flatMap(({ slug, sections }) =>
