@@ -1305,8 +1305,6 @@ for (const { name, words, key, from, many } of [
 
     const found: string[] = []
     const stops: string[] = []
-    const reached = new Set<string>()
-
     const all = await first.locator('button, input, textarea, select, a[href], [tabindex], .ProseMirror').count()
 
     /* From the text through the buttons of the blocks, or back through the toolbar over it, until the focus is out of the
@@ -1323,28 +1321,29 @@ for (const { name, words, key, from, many } of [
       stops.push(focus.name)
 
       /* Asked in the text itself each of them changes it, so each does reach the browser. A drawing is not deleted, so this
-         is seen on the table alone. */
-      for (const [asked, act] of Object.entries(focus.inText ? ASKED : ASKED_OF_A_BUTTON)) {
+         is seen on the table alone. A telephone's keyboard says what it deletes a moment later. */
+      if (focus.inText) {
+        for (const [asked, act] of Object.entries(ASKED)) {
+          await act()
+          await expect.poll(() => kept(first), `${asked}, in the text`).not.toBe(text)
+          await goTo(times)
+        }
+
+        continue
+      }
+
+      for (const [asked, act] of Object.entries(ASKED_OF_A_BUTTON)) {
         await act()
-        await page.waitForTimeout(focus.inText ? 60 : 25)
+        await page.waitForTimeout(25)
 
         const now = await kept(first)
 
         if (now !== text) {
-          if (focus.inText) {
-            reached.add(asked)
-          } else {
-            found.push(`${asked} on ${focus.name}: ${JSON.stringify(now)}`)
-          }
-
+          found.push(`${asked} on ${focus.name}: ${JSON.stringify(now)}`)
           await goTo(times)
-        } else if (!focus.inText) {
+        } else {
           expect(await here(), `${asked} took the focus from ${focus.name}`).toEqual(focus)
         }
-      }
-
-      if (focus.inText) {
-        continue
       }
 
       /* Undoing is the editor's own from wherever it is asked. */
@@ -1371,7 +1370,6 @@ for (const { name, words, key, from, many } of [
     /* The text, three buttons of the table and two of the drawing, or the six of the toolbar: all there is to come to. */
     expect(stops, stops.join(', ')).toHaveLength(many)
     expect(all).toBe(12)
-    expect([...reached]).toEqual(from === 0 ? Object.keys(ASKED) : [])
   })
 }
 
