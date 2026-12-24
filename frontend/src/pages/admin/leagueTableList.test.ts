@@ -235,9 +235,9 @@ describe('what the box of the part „Trke u ligi” offers', () => {
   )
 
   it('offers every event of its season with a race it may still take, whole and race by race, and nothing it counts', () => {
-    expect(offered.map((one) => one.id)).toEqual(['e10', 'r103', 'e30', 'r301', 'r302'])
+    /* Event 10 has a race of the year after, so it is not offered whole: the route would refuse all of it. */
+    expect(offered.map((one) => one.id)).toEqual(['r103', 'e30', 'r301', 'r302'])
     expect(offered.map((one) => one.label)).toEqual([
-      'BBKT · ceo događaj',
       'BBKT · 3 km',
       'Novosadski polumaraton · ceo događaj',
       'Novosadski polumaraton · 21.1 km',

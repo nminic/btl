@@ -43,6 +43,12 @@ const KEPT = 'admin.form.back'
  */
 const IN_THE_GROUP_REVIEW = ['groupReview.back', 'groupReview.onlyStep']
 
+/**
+ * THE SAME STEP INSIDE THE WINDOW OF A WRITTEN PAGE, from looking at a draft back to writing it. The words are of the plan of
+ * 23.12.2026, whose windows the owner accepted whole („Prihvatam sve”), and it is a step of one window and not a link.
+ */
+const IN_THE_WINDOW_OF_A_PAGE = ['pageReview.toEditing']
+
 /*
  * (There was a second sentence here, `membership.leaveTeamAsk`, from 10.10.2026 until 10.11.2026: its „Nazad"
  * was about coming back INTO A TEAM, and the case below let it through by name. The owner's words of
@@ -68,7 +74,7 @@ describe('the portal offers no way back of its own', () => {
       .filter(([, value]) => value.includes('Nazad'))
       .map(([name]) => name)
 
-    expect([...saying].sort()).toEqual([KEPT, ...IN_THE_GROUP_REVIEW].sort())
+    expect([...saying].sort()).toEqual([KEPT, ...IN_THE_GROUP_REVIEW, ...IN_THE_WINDOW_OF_A_PAGE].sort())
   })
 
   it('is not vacuous: the sentence it allows is really there', () => {
@@ -78,9 +84,9 @@ describe('the portal offers no way back of its own', () => {
 
     expect(kept?.[1]).toBe('Nazad na spisak')
 
-    /* And the two of the group review are there, and say the word: allowed and not said, the allowance would be a
+    /* And the steps inside a window are there, and say the word: allowed and not said, the allowance would be a
        blank cheque the next „Nazad” could cash under their names. */
-    for (const name of IN_THE_GROUP_REVIEW) {
+    for (const name of [...IN_THE_GROUP_REVIEW, ...IN_THE_WINDOW_OF_A_PAGE]) {
       expect(every(sr).find(([key]) => key === name)?.[1]).toContain('Nazad')
     }
   })

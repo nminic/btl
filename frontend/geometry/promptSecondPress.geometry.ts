@@ -5,8 +5,9 @@ import { expect } from '@playwright/test'
 import type { Locator, Page, Request } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
-import { label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
+import { answer, label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { THE_PAGES } from './support/writtenPages.ts'
 import { THE_PRICES } from './support/priceList.ts'
 import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
@@ -147,6 +148,8 @@ type Sheet = {
   opener: (page: Page) => Locator
   /** What is done on the screen before the opener can be pressed. */
   before?: (page: Page) => Promise<void>
+  /** An address whose answer never comes, for a sheet that stands only while something is read. */
+  neverAnswered?: string
   /** The screens it is asked on, where it is not on every one of them. */
   at?: At[]
   /** The name of the box of the editor of a written text the screen draws (`components/TextEditor.tsx`), whose code
@@ -169,6 +172,18 @@ type Sheet = {
   /** What holds on the sheet where no press answered it, for a button whose answer neither shuts the sheet nor sends
    *  anything, so that „one sheet, nothing sent" could not tell a swallowed press from an answered one. */
   untouched?: (dialog: Locator) => Promise<void>
+}
+
+const THE_WRITTEN_PAGES = '/sr/administracija/strane'
+const A_WRITTEN_PAGE = 'table.two-lines__table tbody tr .page-table__link'
+
+/** The window of writing over the rulebook, open long enough for its buttons to answer, with its editor in it. */
+async function writeTheRulebook(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first().click()
+  /* The list of the sections stands beside the text where there is room for both, and one row to choose from where there is not. */
+  await page.locator('.page-editor__open, .page-editor__pick').filter({ visible: true }).first().waitFor()
+  await expect(page.locator('.md-editor--waiting')).toHaveCount(0)
+  await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
 }
 
 const NOTHING_IT_DRAWS = 'the read changes nothing the window draws'
@@ -394,6 +409,68 @@ const SHEETS: Sheet[] = [
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
     asks: 'Obriši ligu?',
     opener: (page) => page.getByRole('button', { name: /^Obriši ligu / }).filter({ visible: true }).first(),
+  },
+  /* THE SCREEN „STATIČNE STRANE” (23.12.2026), five files that draw a sheet, each asked over the rulebook of the sample. The
+     window of writing itself is not the sheet asked of `PageEditing.tsx`: it holds a button for each of nineteen sections,
+     and three openings for each would outlast the case; the question over it is drawn by the same file. */
+  {
+    draws: 'pages/admin/PageEditing.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => writeTheRulebook(page),
+    asks: 'Odbaci nacrt?',
+    opener: (page) => page.getByRole('button', { name: 'Odbaci nacrt', exact: true }).last(),
+  },
+  {
+    draws: 'pages/admin/PageReview.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => writeTheRulebook(page),
+    asks: /^Pregled i razlike/,
+    opener: (page) => page.getByRole('button', { name: 'Pregledaj i objavi', exact: true }),
+  },
+  {
+    draws: 'pages/admin/PagePublish.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => {
+      await writeTheRulebook(page)
+      await answer(page.getByRole('button', { name: 'Pregledaj i objavi', exact: true }))
+      await page.locator('.page-diff__added, .page-diff__removed').first().waitFor()
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+    },
+    asks: /^Objavi Verziju/,
+    opener: (page) => page.getByRole('button', { name: 'Dalje: objava', exact: true }),
+    /* The number of the version in its title, which the window counts once it has read the versions. */
+    loaded: (dialog) => dialog.getByRole('heading', { name: /^Objavi Verziju \d+/ }),
+  },
+  {
+    draws: 'pages/admin/PageVersions.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => {
+      await page.getByRole('button', { name: /^Verzije: Opšti pravilnik/ }).filter({ visible: true }).first().click()
+      await page.getByRole('button', { name: 'Povuci Verziju 5' }).waitFor()
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+    },
+    asks: 'Povuci Verziju 5?',
+    opener: (page) => page.getByRole('button', { name: 'Povuci Verziju 5', exact: true }),
+  },
+  {
+    /* The sheet that stands while the draft is read, the only one this file draws itself. The reading never ends here: the
+       sheet of a draft that could not be read is a taller one, and its way out would move under the hand of the case. */
+    draws: 'pages/admin/PageWork.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    neverAnswered: '**/api/pages/pravilnik/draft',
+    asks: /^Uređivanje/,
+    opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
+    loaded: NOTHING_IT_DRAWS,
   },
   {
     draws: 'pages/admin/PriceWindow.tsx',
@@ -735,6 +812,10 @@ for (const sheet of SHEETS) {
         const { page } = await open(at, sheet.path, sheet.ready, sheet.answers)
         const writes = await writesOf(page)
         const dialog = page.getByRole('dialog', { name: sheet.asks })
+
+        if (sheet.neverAnswered !== undefined) {
+          await page.route(sheet.neverAnswered, () => new Promise<void>(() => {}))
+        }
 
         await theEditorArrived(page, sheet)
         await sheet.before?.(page)

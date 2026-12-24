@@ -1,10 +1,11 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useState } from 'react'
 import axe from 'axe-core'
-import { describe, expect, it, vi } from 'vitest'
-import { at } from '../../test/at'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { EditorView } from 'prosemirror-view'
+import { at, must } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { ruleFor } from '../../test/stylesheet'
 import { setupUser } from '../../test/user'
@@ -104,6 +105,68 @@ describe('the editor of a written text', () => {
     }
 
     expect(tool('Veza')).toHaveAttribute('aria-haspopup', 'dialog')
+  })
+
+  /* A moment after a focus the library writes its selection over the page's (`focusHeard`); the race itself is made to happen in
+     Chrome (`geometry/textEditorTable.geometry.ts`). */
+  it('reads, a moment after it got the focus, what the page has selected and nobody said', async () => {
+    const late = (event: Event) => event.isTrusted && event.stopImmediatePropagation()
+
+    window.addEventListener('selectionchange', late, true)
+    onTestFinished(() => window.removeEventListener('selectionchange', late, true))
+    draw({ value: 'Reči **jako**' })
+    box().focus()
+
+    const strong = must(box().querySelector('strong'), 'the bold words')
+
+    document.getSelection()?.setBaseAndExtent(must(strong.firstChild, 'their text'), 0, must(strong.firstChild, 'their text'), 4)
+    await waitFor(() => expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'true'), { timeout: 2000 })
+    expect(document.getSelection()?.toString()).toBe('jako')
+  })
+
+  it('gives the page its cursor back where the focus came with none, and leaves the page alone once the focus has gone on', async () => {
+    draw({ value: 'Reči' })
+    after('Reči')
+    act(() => box().blur())
+
+    const cursor = () => document.getSelection()?.anchorNode ?? null
+
+    act(() => box().focus())
+    document.getSelection()?.removeAllRanges()
+    await waitFor(() => expect(cursor()?.textContent).toBe('Reči'), { timeout: 2000 })
+    expect(document.getSelection()?.anchorOffset).toBe(4)
+
+    act(() => box().blur())
+    act(() => box().focus())
+    act(() => screen.getByRole('button', { name: 'Posle' }).focus())
+    document.getSelection()?.removeAllRanges()
+    await act(() => new Promise<void>((done) => setTimeout(done, 60)))
+    expect(cursor()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Posle' })).toHaveFocus()
+  })
+
+  /* The timer of an editor that was gone ran after the page was, on the CI of PR 985 (24.12.2026): „document is not defined”. */
+  it('waits once after two focuses in a row, and not at all once it is gone', async () => {
+    const said = vi.fn<(event: Event) => void>()
+    const hear = (event: Event) => event.isTrusted || said(event)
+    const theWait = () => act(() => new Promise<void>((done) => setTimeout(done, 60)))
+
+    document.addEventListener('selectionchange', hear)
+    onTestFinished(() => document.removeEventListener('selectionchange', hear))
+
+    const { unmount } = draw({ value: 'Reči' })
+
+    act(() => box().focus())
+    act(() => box().blur())
+    act(() => box().focus())
+    await theWait()
+    expect(said).toHaveBeenCalledTimes(1)
+
+    act(() => box().blur())
+    act(() => box().focus())
+    unmount()
+    await theWait()
+    expect(said).toHaveBeenCalledTimes(1)
   })
 
   it('meets every rule axe can ask of it, with the box for a link open', async () => {
@@ -355,6 +418,8 @@ describe('a link, from the box for a link', () => {
     expect(words()).not.toHaveAttribute('aria-disabled')
     expect(words()).not.toHaveClass('field__control--held')
     expect(words()).not.toHaveAccessibleDescription()
+    /* Not only untied from the box: the sentence is not drawn at all (review of PR 995, N2). */
+    expect(within(sheet()).queryByText(/^Izabran je tekst iz više pasusa/)).toBeNull()
   })
 
   it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
@@ -699,6 +764,12 @@ describe('the editor as a field of a form', () => {
 
   it('is held where the form holds it: reachable, read out, and not changed by a key or a button', async () => {
     const user = setupUser()
+    /* A held box takes no focus from `EditorView.focus`, so where the focus stands cannot tell whether a refused press
+       asked for it: the asking is watched (review of PR 999, N3). */
+    const asked = vi.spyOn(EditorView.prototype, 'focus')
+
+    onTestFinished(() => asked.mockRestore())
+
     const { onChange } = draw({ value: 'Reči', locked: true })
 
     expect(box()).toHaveAttribute('aria-disabled', 'true')
@@ -709,10 +780,31 @@ describe('the editor as a field of a form', () => {
     for (const name of TOOLBAR) {
       expect(tool(name)).toHaveAttribute('aria-disabled', 'true')
       await user.click(tool(name))
+      /* Pressed from the keyboard, the refusal leaves the focus on the button: nothing was done in the text to go back
+         to (review of PR 995, N2). A press of the mouse never moves it (`onMouseDown`). */
+      act(() => tool(name).focus())
+      await user.keyboard('{Enter}')
+      expect(tool(name)).toHaveFocus()
     }
 
+    /* Of this box alone: an editor of an earlier case may still ask on its own late timer. */
+    expect(asked.mock.contexts.filter((view) => view instanceof EditorView && view.dom === box())).toEqual([])
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  /* Refused by where the cursor stands and not by a held field: the focus is not taken back into the text either. */
+  it('leaves the focus on a button whose command is refused where the cursor stands', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: '---\n\nReči' })
+
+    select('---', 1)
+    expect(tool('Podebljano')).toHaveAttribute('aria-disabled', 'true')
+    act(() => tool('Podebljano').focus())
+    await user.keyboard('{Enter}')
+
+    expect(tool('Podebljano')).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('takes a text handed in after it is drawn, and not its own text handed back', async () => {

@@ -398,6 +398,20 @@ describe('what one answer is taken to mean', () => {
     })
   })
 
+  it('carries a refusal named by a 503, and leaves one that names nothing the bare number', async () => {
+    server = serverThat(() => refused('theTranslatorDidNotAnswer', 503))
+
+    expect(await askTheServer('/api/pages/pravilnik/draft/translated', {})).toEqual({
+      got: 'refused',
+      reason: 'theTranslatorDidNotAnswer',
+    })
+
+    server.stop()
+    server = serverThat(() => new Response('<html>503</html>', { status: 503 }))
+
+    expect(await askTheServer('/api/pages/pravilnik/draft/translated', {})).toEqual({ got: 'wrong', status: 503 })
+  })
+
   it('leaves a 429 with no reason in it the bare number, which is the proxy speaking', async () => {
     /* nginx's own per-minute limit answers 429 with a page of its own (`frontend/nginx.conf`). Read
        as `tooManyAttempts` it would tell the reader to wait an hour over a limit that lets him in

@@ -103,3 +103,50 @@ for (const at of AT) {
     })
   }
 }
+
+/* AND WITH THE TEXT AT 200 % ON A TELEPHONE, with a name whose words are longer than what the card leaves a line: the
+   card, its buttons and the fields of an open correction stay inside the sheet. „Sada” and „Traži” stand in a box of their
+   own which scrolls, and are not part of the card. */
+const LONG = 'Sremskokarlovački planinarsko-trkački klub Fruškogorskihvukova'
+const NAMED: Answers = { ...ANSWERS, '/api/verification': ITEMS.map((one) => ({ ...one, subject: LONG })) }
+
+for (const one of WINDOWS) {
+  test(`a long name leaves the card inside its sheet, ${String(one.title)}, at 360px, text 200%`, async ({ open }) => {
+    const { page } = await open({ width: 360, text: 200, height: 740 }, '/sr/administracija/timovi?prikaz=akcija', 'table', NAMED)
+
+    await page.getByRole('button', { name: one.opener }).first().click()
+
+    const sheet = page.getByRole('dialog', { name: one.title })
+
+    await sheet.waitFor()
+
+    for (const state of ['closed', 'with a correction open']) {
+      if (state !== 'closed') {
+        await answer(sheet.getByRole('button', { name: 'Ispravi', exact: true }))
+        await sheet.getByRole('textbox').first().waitFor()
+      }
+
+      const seen = await sheet.evaluate((dialog) => {
+        const right = dialog.getBoundingClientRect().right
+        const card = dialog.querySelector('.pending__item')
+        const parts = card === null ? [] : [card, ...card.querySelectorAll('*')].filter((part) => part.getBoundingClientRect().width > 0)
+
+        return {
+          asked: parts.length,
+          sideways: dialog.scrollWidth - dialog.clientWidth,
+          past: parts
+            .filter((part) => part.getBoundingClientRect().right > right + 0.5)
+            .map((part) => `${part.tagName.toLowerCase()}.${String(part.getAttribute('class'))}`),
+        }
+      })
+
+      if (seen.asked < 10) {
+        throw notMeasured('the card of the window was not drawn')
+      }
+
+      expect(seen.past, `something of the card reaches past the sheet, ${state}`).toEqual([])
+      expect(seen.sideways, `the sheet scrolls sideways, ${state}`).toBeLessThanOrEqual(0)
+    }
+  })
+}
+

@@ -1,6 +1,6 @@
 import { fieldDate } from '../../forms/dateField'
 import { WHOLE } from '../../components/crop'
-import { clan, dogadjaj, liga, moderator, sponzor, strana, tim, trka } from '../../forms/definitions'
+import { clan, dogadjaj, liga, moderator, sponzor, tim, trka } from '../../forms/definitions'
 import { nextMemberNumber } from '../../data/memberNumber'
 import { nextIdentity } from './raceIds'
 import { isoDate } from '../../forms/dateField'
@@ -489,17 +489,13 @@ export const PRICING: ListedEntity = {
   path: 'administracija/cenovnik',
 }
 
-/** A written page is a title and a list of sections. The form reaches the first
- *  section, which is what a page starts with; the rest wait for the editor that
- *  arrives with the database. */
-export const PAGES: EntityDef & ListedEntity = {
+/** The written pages: a screen of its own with its own right, and no form. What is written on it is a draft of a whole page
+ *  (`admin/PageWork.tsx`), and no page is made or deleted. */
+export const PAGES: ListedEntity = {
   id: 'pages',
   symbol: ADMIN_SYMBOL.page,
   labelKey: 'admin.pages',
   path: 'administracija/strane',
-  form: strana,
-  idField: 'slug',
-  blank: { sectionCount: 1 },
 }
 
 /**
@@ -586,19 +582,14 @@ export type Editing =
     }
   | { mode: 'one'; record: Record<string, unknown> }
 
-/** Whether the form itself asks for the identity of the record it creates. */
-export function namesItself(entity: EntityDef): boolean {
-  return entity.form.fields.some((field) => field.name === entity.idField)
-}
-
 /**
  * Whether this entity's records are identified by a number the system counts up.
  *
  * **Read off the name of the identity, which is not a coincidence but the shape of
  * the schema.** Everything the backend files under `id` is a `bigserial` it hands
  * out (`CalendarApi`, `TeamApi`, `LeagueApi`, `ModeratorApi`); everything with a
- * natural key is named for that key instead, and there are three of them: a member
- * is `memberNumber`, a written page is `slug`, a price window is `key`. So this
+ * natural key is named for that key instead, and there are two of them: a member
+ * is `memberNumber`, a price window is `key`. So this
  * needs no list to keep in step with, and `entityForms.test.tsx` holds it against
  * the files the portal actually serves.
  *
@@ -611,17 +602,16 @@ export function numbersItsRecords(entity: EntityDef): boolean {
 }
 
 /**
- * The identity a record about to be created gets, in the three ways an entity can
- * come by one: handed out by the system out of what is free, typed where the form
- * asks for it, or made up where nobody should be typing it.
+ * The identity a record about to be created gets, in the two ways an entity can
+ * come by one: handed out by the system out of what is free, or made up where nobody
+ * should be typing it.
  *
  * `taken` is every identity that is spoken for, which is what makes the first of
- * the three possible. The list is the one the screen is showing rather than the
+ * the two possible. The list is the one the screen is showing rather than the
  * file it read, so numbers taken by records entered during this visit are in it.
  */
 export function idFor(
   entity: EntityDef,
-  values: FormValues,
   made: string[],
   taken: string[],
 ): string {
@@ -629,13 +619,9 @@ export function idFor(
     return entity.handsOutIdentity(taken)
   }
 
-  if (namesItself(entity)) {
-    return String(values[entity.idField])
-  }
-
   /* What is left is a record filed under a number, and that is not a fallback but
-   * the only remaining case: an entity either hands out its own identity, or asks
-   * for it on the form, or is filed under `id`, and `id` is a `bigserial`
+   * the only remaining case: an entity either hands out its own identity or is
+   * filed under `id`, and `id` is a `bigserial`
    * (`numbersItsRecords`). `overlayKeys.test.ts` holds that against the files the
    * portal serves.
    *
@@ -657,14 +643,10 @@ export function idFor(
  * Whether the address typed into the form is answered at by something already,
  * as an error beside that field.
  *
- * An address is unique or it is not an address. Without this it was taken as
- * typed: two written pages answered on /pravilnik, the list drew two rows under
- * one key, and one change reached both, because the overlay of changes is keyed
- * by the identity a page is filed under, which is its address.
+ * An address is unique or it is not an address.
  *
- * Only for the two entities whose form asks for one: a written page, filed under
- * its address, and a league, filed under an id nobody sees and answering at an
- * address somebody chose (`addressField`). An event's address is worked out from
+ * Only for the entity whose form asks for one: a league, filed under an id nobody
+ * sees and answering at an address somebody chose (`addressField`). An event's address is worked out from
  * the name and the year and refused by a rule of its own (`eventClash`). A member
  * number is unique too (PDL P8) and kept so by being handed out rather than
  * checked: the number the system gives is the first nobody holds, so there is no
@@ -675,11 +657,10 @@ export function takenAddress(
   values: FormValues,
   taken: string[],
 ): Record<string, FieldError> {
-  /* The field the address is typed into, which is the identity for a written
-     page and a field of its own for a league: a league is filed under an id it
-     never shows and answers at an address somebody chose (`zimska-liga` is not
-     what the rule would make of "Zimska liga 2028"). Either way it is the one
-     field two records must not share. */
+  /* The field the address is typed into: a league is filed under an id it never
+     shows and answers at an address somebody chose (`zimska-liga` is not what the
+     rule would make of "Zimska liga 2028"). It is the one field two records must
+     not share. */
   const named = addressField(entity)
   const typed = String(values[named] ?? '').trim()
 
@@ -691,10 +672,8 @@ export function takenAddress(
  * ask for one.
  *
  * It is the field called `slug`, wherever it appears, and that is the whole
- * rule. A written page is filed under its address, so for it the field is the
- * identity as well; a league is filed under an id nobody sees and answers at an
- * address somebody chose, so there it is a field like any other. An event is
- * neither: its address is worked out from the name and the year and never typed,
+ * rule. A league is filed under an id nobody sees and answers at an address
+ * somebody chose, so there it is a field like any other. An event has none: its address is worked out from the name and the year and never typed,
  * so its form has no such field and this answers with nothing.
  */
 export function addressField(entity: EntityDef): string {

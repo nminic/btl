@@ -1096,7 +1096,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			/* V130. Every change of the price list is remembered (owner, 23.12.2026, „Prihvatam sve” over the plan of the
 			   price list). A new table and nothing read back: a price that stands has no history, and none is invented
 			   (PriceChangeCarriedOverTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("130", "V130__every_change_of_the_price_list_is_remembered.sql", 901153119));
+			new Applied("130", "V130__every_change_of_the_price_list_is_remembered.sql", 901153119),
+			/* V131. What every request for the English of a written page sent to the translator is counted (security review
+			   of PR 982, S3). A table of its own and nothing read of what stands; run over accounts that stood before it
+			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
+			   section 9). */
+			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

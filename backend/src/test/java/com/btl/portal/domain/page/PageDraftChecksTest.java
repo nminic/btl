@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -239,7 +240,7 @@ class PageDraftChecksTest {
 	}
 
 	@Test
-	void aDateTypedInTheTextAndAnEnglishNobodyReadAgainAreSaid() {
+	void aDateTypedInTheTextAndAnEnglishTitleLeftBehindAreSaid() {
 		PageText before = terms("a", "b");
 
 		assertThat(warnings(TERMS, before, before, IN_THE_SEASON)).isEmpty();
@@ -248,13 +249,8 @@ class PageDraftChecksTest {
 		assertThat(warnings(TERMS, before, terms("a", "b, last amended: today"), IN_THE_SEASON))
 				.containsExactly(new Finding("theDateIsTypedInTheText", "s2", "en", "b, last amended: today"));
 
-		PageText unread = page(section("s1", null, "a", "b"),
-				new Section("s2", null, new Words("N", "a"), new Words("H", "b"), false, "person"));
-
-		assertThat(warnings(TERMS, before, unread, IN_THE_SEASON))
-				.containsExactly(new Finding("theEnglishWasNotReviewed", "s2", "en", null));
 		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "Title"), before.sections()), IN_THE_SEASON))
-				.containsExactly(new Finding("theEnglishWasNotReviewed", null, "en", null));
+				.containsExactly(new Finding("theEnglishTitleWasNotChanged", null, "en", null));
 		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "New"), before.sections()), IN_THE_SEASON))
 				.isEmpty();
 	}
@@ -300,7 +296,7 @@ class PageDraftChecksTest {
 		assertThat(warnings(rulebook(SR, EN), rulebook(SR, with(EN, 4, "5. Sponsor awards"))))
 				.containsExactly(new Finding("theArticlesAreNotNumberedInOrder", "s2", "en", "2 → 5"));
 		assertThat(warnings(rulebook(SR, EN), rulebook(with(SR, 4, "2. Sponzorske nagrade"), EN)))
-				.containsExactly(new Finding("theArticlesAreNotNumberedInOrder", "s2", "sr", "2 → 2"));
+				.containsExactly(new Finding("theArticlesAreNotNumberedInOrder", "s2", "sr", "2 → 2"), DURING);
 	}
 
 	@ParameterizedTest
@@ -345,10 +341,113 @@ class PageDraftChecksTest {
 		assertThat(warnings(rulebook(SR, EN), rulebook(more.toArray(String[]::new), EN))).containsExactly(DURING);
 	}
 
+	private static PageText serbianOf(PageText text, int section, String heading, String body) {
+		List<Section> sections = new ArrayList<>(text.sections());
+		Section was = sections.get(section);
+		sections.set(section, new Section(was.key(), was.gallery(), new Words(heading, body), was.en(), true, "person"));
+
+		return new PageText(text.title(), sections);
+	}
+
+	/** Wherever in the Serbian it stands (review of PR 982, S2): all of these passed without a word when only the articles
+	 *  were compared. Each is changed alone, beside a sponsors' article that changed too and is not what is spoken of. */
+	@Test
+	void everyOtherChangeOfTheSerbianIsAChangeOfTheRulebook() {
+		PageText before = rulebook(SR, EN);
+		PageText sponsors = rulebook(with(SR, 5, "Druge."), EN);
+		String first = sponsors.sections().get(0).sr().body();
+		String second = sponsors.sections().get(1).sr().body();
+		Section added = section("s3", null, "Pravilo bez broja.", "A rule without a number.");
+
+		assertThat(List.of(
+				new PageText(new Pair("Pravila", "Title"), sponsors.sections()),
+				serbianOf(sponsors, 0, "Drugi naslov", first),
+				serbianOf(sponsors, 0, "Naslov s1", first.replace("Uvod", "Uvod, i šta nije dozvoljeno")),
+				serbianOf(sponsors, 1, "Naslov s2", second.replace("Uvod", "Uvod, i šta nije dozvoljeno")),
+				serbianOf(sponsors, 1, "Naslov s2", second + "### Član 3a. Nov\n\nNovo pravilo."),
+				serbianOf(sponsors, 1, "Naslov s2", second + "## Nov odeljak\n\nNovo pravilo."),
+				serbianOf(sponsors, 1, "Naslov s2", second.replace("### Član 3. Sponzorske nagrade", "Sponzorske nagrade")),
+				page(sponsors.sections().get(1), sponsors.sections().get(0)),
+				page(sponsors.sections().get(0), sponsors.sections().get(1), added),
+				page(sponsors.sections().get(1)),
+				page(sponsors.sections().get(0), new Section("s2", "prices", sponsors.sections().get(1).sr(),
+						sponsors.sections().get(1).en(), true, "person"))))
+				.allSatisfy(changed -> {
+					assertThat(warnings(before, changed)).contains(DURING);
+					assertThat(PageDraftChecks.changesDuringItsSeason("pravilnik", before, changed, IN_THE_SEASON)).isTrue();
+				});
+		assertThat(warnings(before, sponsors)).isEmpty();
+	}
+
+	/** What may change ends where the next article begins, and what stands under that one is not the sponsors'. */
+	@Test
+	void theArticleBehindTheSponsorsOneIsNotTheirs() {
+		PageText rules = rulebook(SR, EN);
+		String second = rules.sections().get(1).sr().body();
+
+		assertThat(PageDraftChecks.changesDuringItsSeason("pravilnik", serbianOf(rules, 1, "Naslov s2", second + "\n\n### Član 4. Nov\n\nStaro."),
+				serbianOf(rules, 1, "Naslov s2", second + "\n\n### Član 4. Nov\n\nNovo."), IN_THE_SEASON)).isTrue();
+	}
+
+	/** The Serbian binds, so a better English of any of it is no change of the rulebook; and the line of the last change,
+	 *  which every draft begins without, is none either. */
+	@Test
+	void theEnglishAloneAndTheLineOfTheLastChangeAreNotAChangeOfTheRulebook() {
+		PageText before = rulebook(SR, EN);
+		PageText english = rulebook(SR, with(EN, 1, "The union."));
+		PageText dated = serbianOf(before, 1, "Naslov s2", before.sections().get(1).sr().body() + "\nPoslednja izmena: 21.11.2026.");
+
+		assertThat(warnings(before, new PageText(new Pair("Naslov", "Rules"), english.sections()))).isEmpty();
+		assertThat(PageDraftChecks.changesDuringItsSeason("pravilnik", dated,
+				new PageText(before.title(), dated.undated().text().sections()), IN_THE_SEASON)).isFalse();
+	}
+
+	/** Today, and the first day of the next season for the rulebook changed in this one; never before what is scheduled. */
+	@ParameterizedTest
+	@CsvSource({"pravilnik,1,2027-05-04,,2028-01-01", "pravilnik,5,2027-05-04,,2027-05-04", "uslovi-koriscenja,1,2027-05-04,,2027-05-04",
+			"pravilnik,1,2026-12-23,,2026-12-23", "pravilnik,1,2027-01-01,,2027-01-01", "pravilnik,1,2027-05-04,2028-02-01,2028-02-01",
+			"pravilnik,1,2027-05-04,2027-06-01,2028-01-01", "pravilnik,5,2027-05-04,2027-06-01,2027-06-01",
+			"pravilnik,5,2027-05-04,2027-04-01,2027-05-04"})
+	void theDayThatIsOfferedKeepsTheRulebookForTheNextSeason(String slug, int line, LocalDate today, LocalDate latest, LocalDate offered) {
+		assertThat(PageDraftChecks.suggestedFrom(slug, rulebook(SR, EN), rulebook(with(SR, line, "Savez."), EN), today, latest))
+				.isEqualTo(offered);
+	}
+
+	private static Section english(String key, String sr, String en, boolean reviewed, String origin) {
+		return new Section(key, null, new Words("Naslov " + key, sr), new Words("Heading " + key, en), reviewed, origin);
+	}
+
+	/** Whoever wrote it and however many there are: thirty is more than of any other kind is named, and the writer goes
+	 *  through them one by one. The title is no section, so nobody can read it, and it stops nothing. */
+	@Test
+	void everySectionWhoseEnglishNobodyReadIsNamedAndStopsTheText() {
+		List<Section> sections = IntStream.range(0, 32).mapToObj(at -> english("s" + at, "a", "one", at == 3 || at == 4, at % 2 == 0 ? "machine" : "person")).toList();
+		PageText text = new PageText(new Pair("Nov", "Title"), sections);
+
+		assertThat(refusals(TERMS, text)).containsExactlyElementsOf(sections.stream().filter(one -> !one.englishReviewed())
+				.map(one -> new Finding("theEnglishWasNotReviewed", one.key(), "en", null)).toList()).hasSize(30);
+		assertThat(warnings(TERMS, new PageText(new Pair("Naslov", "Title"), sections), text, IN_THE_SEASON))
+				.containsExactly(new Finding("theEnglishTitleWasNotChanged", null, "en", null));
+	}
+
 	@ParameterizedTest
 	@CsvSource({"2026-12-31,false", "2027-01-01,false", "2027-01-02,true", "2027-12-31,true", "2028-01-01,false"})
 	void theSeasonIsTheOneOfTheDayTheTextComesIntoForce(LocalDate validFrom, boolean said) {
 		assertThat(warnings("pravilnik", rulebook(SR, EN), rulebook(with(SR, 1, "Savez."), EN), validFrom).size())
 				.isEqualTo(said ? 1 : 0);
+	}
+
+	/** What asks for a reason is exactly what is warned of: another page, another article and another day are not. */
+	@ParameterizedTest
+	@CsvSource({"pravilnik,1,2027-06-01,true", "pravilnik,1,2028-01-01,false", "pravilnik,1,2028-03-01,true",
+			"pravilnik,5,2027-06-01,false", "uslovi-koriscenja,1,2027-06-01,false"})
+	void whatAsksForAReasonIsWhatIsWarnedOf(String slug, int line, LocalDate validFrom, boolean asked) {
+		PageText before = rulebook(SR, EN);
+		PageText after = rulebook(with(SR, line, "Savez."), EN);
+
+		assertThat(PageDraftChecks.changesDuringItsSeason(slug, before, after, validFrom)).isEqualTo(asked);
+		assertThat(warnings(slug, before, after, validFrom).stream().map(Finding::what)
+				.anyMatch(PageDraftChecks.THE_RULEBOOK_CHANGES_DURING_ITS_SEASON::equals)).isEqualTo(asked);
+		assertThat(PageDraftChecks.changesDuringItsSeason(slug, before, before, validFrom)).isFalse();
 	}
 }

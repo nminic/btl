@@ -109,6 +109,7 @@ function drawing(gallery: PageSection['gallery']): ReactNode {
 export function PageSectionBody({
   section,
   language,
+  instead,
 }: {
   section: PageSection
   /**
@@ -121,13 +122,17 @@ export function PageSectionBody({
    * exists to prevent turned the other way round (WCAG 2.2 AA 3.1.2).
    */
   language: string
+  /** What stands in the place of the drawing where the drawing is not this text's own: an earlier version of a page says
+   *  that the portal did not keep it, because today's prices under a text of last year would say that they were paid. */
+  instead?: ReactNode
 }) {
   const { before, after } = around(section.body)
+  const drawn = drawing(section.gallery)
 
   return (
     <div className="section-body">
       {hasWords(before) && <Markdown text={before} lang={language} />}
-      {drawing(section.gallery)}
+      {drawn === undefined ? undefined : (instead ?? drawn)}
       {hasWords(after) && <Markdown text={after} lang={language} />}
     </div>
   )

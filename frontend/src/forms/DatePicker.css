@@ -72,6 +72,8 @@
    `aria-pressed` is read by a screen reader and seen by nobody. */
 .datepicker__step {
   flex: 0 0 auto;
+  /* As tall as the calendar button also where that one wraps under them and no line stretches them to it. */
+  min-block-size: var(--control-height);
   padding-inline: var(--space-8);
   font: inherit;
   font-size: 0.85rem;
@@ -147,9 +149,13 @@
   flex: 1 1 7rem;
 }
 
+/* And where the group alone is wider than the line it took (the window of a copy at 360px with the text at 200 %, review of
+   PR 997, N5: 278px of a row of 216), it wraps inside itself. It still leaves the box whole. */
 .datepicker__tools {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   gap: var(--space-6);
 }
 

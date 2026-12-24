@@ -153,6 +153,30 @@ function selectionRead(): void {
   document.dispatchEvent(new Event('selectionchange'))
 }
 
+/** How long after a focus the page is asked what it has selected, as long as the library waits. */
+const AFTER_A_FOCUS = 20
+
+/**
+ * THE WAIT AFTER A FOCUS IS OURS AND NOT THE LIBRARY'S (`handlers.focus` of `prosemirror-view`).
+ *
+ * A moment after the text got the focus the library puts its own selection over the page's wherever the two differ, for a
+ * focus that came with no selection. They differ as well while the browser is late with its word (`selectionRead`), and then
+ * what the keys had selected by that moment was gone and „Veza" opened empty (CI of PR 985, 24.12.2026; measured as often
+ * without that change). Here the page is read first, in the same turn, and the editor's selection is put on it only where the
+ * text has none. The library waits only where it is not yet `focused`, so that is said before it asks.
+ */
+function focusHeard(into: EditorView): ReturnType<typeof setTimeout> {
+  Reflect.set(into, 'focused', true)
+
+  return setTimeout(() => {
+    selectionRead()
+
+    if (into.hasFocus() && !into.dom.contains(document.getSelection()?.anchorNode ?? null)) {
+      into.focus()
+    }
+  }, AFTER_A_FOCUS)
+}
+
 /** The toolbar and the box for a link, over a drawn editor. */
 function Controls({
   view,
@@ -354,6 +378,8 @@ export default function MarkdownEditor(props: EditorProps) {
       made.focus()
       setWriting({ at, source, cell })
     })
+    /* One wait after a focus at a time, and none for an editor that is gone. */
+    let waiting: ReturnType<typeof setTimeout> | undefined
     const made: EditorView = new EditorView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
@@ -405,6 +431,12 @@ export default function MarkdownEditor(props: EditorProps) {
           return true
         },
         focusin: (into, { target }) => target !== into.dom && nothingSelected(),
+        focus: (into) => {
+          clearTimeout(waiting)
+          waiting = focusHeard(into)
+
+          return false
+        },
         compositionstart: (into) => {
           roomToWrite(into.state, into.dispatch)
 
@@ -472,7 +504,10 @@ export default function MarkdownEditor(props: EditorProps) {
       made.focus()
     }
 
-    return () => made.destroy()
+    return () => {
+      clearTimeout(waiting)
+      made.destroy()
+    }
   }, [])
 
   /* What a screen hands in after the box is drawn: the attributes, every time it draws. */

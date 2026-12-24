@@ -150,7 +150,7 @@ final class WrittenLinks {
 				|| (number.lookingAt() && (!afterWords || number.group(1).equals("1")));
 	}
 
-	private static boolean isARow(String line) {
+	static boolean isARow(String line) {
 		return line.length() > 1 && line.startsWith("|") && line.endsWith("|")
 				&& line.chars().noneMatch(one -> LINE_ENDS.indexOf(one) >= 0);
 	}

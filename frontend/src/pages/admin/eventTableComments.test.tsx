@@ -48,7 +48,9 @@ const NEWEST = { id: 101, eventId: EDITION.id, memberNumber: '000007', who: 'Ana
 const MARKS_ALONE = { id: 103, eventId: EDITION.id, memberNumber: '000012', who: 'Vera Zvezdice', date: '2027-01-18', rating, body: '' }
 /* Of the time before the marks (nought on all three, `types.ts`): its overall is „Bez ocene”, never 0,0. */
 const GONE_AUTHOR = { id: 105, eventId: EDITION.id, memberNumber: null, who: 'Obrisani član', date: '2027-01-17', rating: { organisation: 0, value: 0, ambience: 0 }, body: 'Autor više nije član.' }
-const CARRIED = { id: 104, eventId: EARLIER, memberNumber: '000001', who: 'Vladan Đurišić', date: '2024-01-15', rating, body: 'Staza uz Savu, ravna i brza.' }
+/* Written the year after its edition, so the year of the edition and the year of the comment are two facts (review of
+   PR 997, N2). */
+const CARRIED = { id: 104, eventId: EARLIER, memberNumber: '000001', who: 'Vladan Đurišić', date: '2025-01-15', rating, body: 'Staza uz Savu, ravna i brza.' }
 const PUBLISHED = [OF_ANOTHER_EVENT, NEWEST, MARKS_ALONE, GONE_AUTHOR, CARRIED]
 
 const COMMENT = must(servedVerification.find((one) => one.queue === 'comments'), 'a comment in the mock')
@@ -196,7 +198,12 @@ describe('the window of every comment of an event', () => {
     const { user, window } = await theWindow()
 
     await user.click(within(window).getByRole('button', { name: `Obriši: ${CARRIED.who}` }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši komentar?' })).getByRole('button', { name: 'Obriši' }))
+
+    const ask = await screen.findByRole('dialog', { name: 'Obriši komentar?' })
+
+    /* The question says which edition the comment is of, as its card does. */
+    expect(ask).toHaveTextContent(`${CARRIED.who} · ${EDITION.name} · Izdanje 2024. · `)
+    await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
     await waitFor(() => expect(writes(server.asked).map((one) => one.path)).toEqual([
       `/api/events/${String(EARLIER)}/comments/${String(CARRIED.id)}`,
@@ -209,7 +216,12 @@ describe('the window of every comment of an event', () => {
     const { user, window } = await theWindow()
 
     await user.click(within(window).getByRole('button', { name: `Obriši: ${GONE_AUTHOR.who}` }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši komentar?' })).getByRole('button', { name: 'Obriši' }))
+
+    const ask = await screen.findByRole('dialog', { name: 'Obriši komentar?' })
+
+    /* A comment of this edition names none. */
+    expect(ask).not.toHaveTextContent('Izdanje')
+    await user.click(within(ask).getByRole('button', { name: 'Obriši' }))
 
     const again = await screen.findByRole('dialog', { name: `Komentari: ${EDITION.name}` })
 

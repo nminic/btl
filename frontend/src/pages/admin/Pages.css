@@ -1,0 +1,587 @@
+@import '../../styles/table.css';
+
+/* THE SCREEN „STATIČNE STRANE” OF THE ADMINISTRATION (`AdminPages.tsx`, the plan of 23.12.2026). The table and its two
+   lines are `components/TwoLines.css`; what is here is how a datum and an action look in it and how its windows are laid
+   out, in the words of the screens „Timovi” and „Sponzori”, copied rather than shared. Orange only for what asks for the
+   administrator, red only for what deletes; every colour clears 4,5:1 (ADL A7). */
+.page-table__link,
+.page-table__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* An action in a line never shrinks and is never cut (`TwoLines.css`). */
+.page-table__action {
+  white-space: nowrap;
+}
+
+.page-table__action--attention {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.page-table__action--danger {
+  color: var(--danger);
+}
+
+.page-table__muted {
+  color: var(--text-muted);
+}
+
+.page-table__attention {
+  color: var(--attention);
+}
+
+.page-table__agrees {
+  color: var(--up);
+}
+
+.page-table__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.page-table__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-inline-size: 20px;
+  min-block-size: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-table__icon[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.page-table__symbol {
+  display: block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.page-table__icon-word {
+  display: none;
+}
+
+/* THE TABLE BEFORE THE LIST IS HERE: a grey bar the height of the two lines of a row. */
+.page-table__waiting {
+  block-size: calc(var(--two-lines-first) + var(--two-lines-gap) + var(--two-lines-second));
+}
+
+.page-table__bar-of-a-row {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--radius-6);
+  background: var(--surface);
+}
+
+/* A card: an action carries its words beside its symbol (owner, 20.12.2026). */
+@container (width < 65em) {
+  .page-table__icon-word {
+    display: inline;
+    white-space: nowrap;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .page-table__actions {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+
+/* THE WINDOWS. A text is read and written in them, so they are wider than a question, and what is laid out in them asks
+   the width of the window and not of the screen. */
+.prompt__sheet:has(.page-window) {
+  max-width: 51.25rem;
+}
+
+.prompt__sheet:has(.page-window--wide) {
+  max-width: 64rem;
+}
+
+/* What hears every press of the windows, and has no place of its own on the page. */
+.page-work {
+  display: contents;
+}
+
+/* One window of the work at a time is seen: the one under it waits where it was left. */
+.prompt:has(.page-window):has(~ .prompt .page-window) {
+  visibility: hidden;
+}
+
+.page-window {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.page-window > * + * {
+  margin-block-start: var(--space-16);
+}
+
+/* A switch at twice the text lets its words break before it runs out of the window (WCAG 1.4.10). */
+.page-window .seg__b,
+.page-window .page-table__action {
+  white-space: normal;
+}
+
+.page-window__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+}
+
+.prompt__body .page-window__quiet {
+  margin-block: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+/* The two languages stand one over the other where the text is enlarged, and ends as round as the whole box then cut across
+   the button in them: the corner is no more than half of ONE row, so one row is as round as every filter of the portal. */
+.page-window__bar .seg {
+  border-radius: calc(var(--space-16) + var(--space-4));
+}
+
+/* WHAT ASKS SOMETHING OF THE WRITER: the line of attention a row of the table has, and the words in the portal's own
+   colour, so the colour is never all there is. */
+.page-window__notice {
+  /* No more of the width than a telephone can give: at twice the text the longest word of a notice is as wide as the
+     sheet, and a room that grew with the text broke it in two („Pregledan/o"). */
+  padding: var(--space-10) min(var(--space-12), 2.5vw);
+  border-inline-start: 3px solid var(--attention);
+  border-radius: var(--radius-6);
+  background: var(--surface-hover);
+}
+
+.page-window__notice > * + * {
+  margin-block-start: var(--space-8);
+}
+
+.prompt__body .page-window__notice > p {
+  margin-block-start: 0;
+}
+
+.page-window__discard {
+  text-align: end;
+}
+
+/* THE PAGE AS IT WILL BE READ, on a ground of its own so the text of the page is told from the words of the window. */
+.page-window__page {
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.prompt__body .page-window__name {
+  color: var(--heading);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.page-window__page h3 {
+  margin: 0;
+}
+
+/* WHAT IS DIFFERENT. Struck out and red, underlined and green, and said in words to who sees neither. */
+.page-diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+  margin-inline: 0;
+  margin-block-end: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-diff__heading,
+.page-findings__title {
+  margin: 0 0 var(--space-6);
+  font-size: 1rem;
+}
+
+.page-diff__what {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+.page-diff__words {
+  padding: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt__body .page-diff__title {
+  margin: 0 0 var(--space-8);
+  font-weight: 700;
+}
+
+.page-diff__line-heading {
+  color: var(--heading);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.page-diff__removed {
+  color: var(--danger);
+}
+
+.page-diff__added {
+  color: var(--up);
+}
+
+.page-findings {
+  padding: var(--space-10) var(--space-12);
+  border-inline-start: 3px solid var(--attention);
+  border-radius: var(--radius-6);
+  background: var(--surface-hover);
+}
+
+.page-findings--stop {
+  border-inline-start-color: var(--danger);
+}
+
+.page-findings__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  margin: 0;
+  padding-inline-start: var(--space-20);
+  overflow-wrap: anywhere;
+}
+
+.page-findings__place {
+  color: var(--text-muted);
+}
+
+/* THE SECTIONS AND THE ONE THAT IS OPEN, side by side where the window has room for both. */
+.page-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  gap: var(--space-20);
+  align-items: start;
+}
+
+.page-editor__sections {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-12);
+  padding: 0;
+  list-style: none;
+}
+
+.page-editor__one {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding-inline: var(--space-8);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--radius-6);
+}
+
+.page-editor__one--open {
+  border-inline-start-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.page-editor__open {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-block: var(--space-6);
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.page-editor__one--open .page-editor__open {
+  font-weight: 600;
+}
+
+.page-editor__mark {
+  color: var(--attention);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.page-editor__arrows {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-4);
+}
+
+.page-editor__arrow {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+
+.page-editor__section > * + * {
+  margin-block-start: var(--space-16);
+}
+
+.page-editor__acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+}
+
+.page-editor__beside summary {
+  cursor: pointer;
+}
+
+/* ON A TELEPHONE THE LIST IS ONE ROW that chooses among the sections (the group review does the same with its groups, owner,
+   22.12.2026), so the text of a section stands right under it whichever is open. Of the list only what moves the open
+   section and what adds one stay, under the text. */
+.page-editor__pick,
+.page-editor__marks,
+.page-editor__move {
+  display: none;
+}
+
+@container (width < 44em) {
+  .page-editor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12) var(--space-16);
+  }
+
+  .page-editor__pick {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: stretch;
+    gap: var(--space-8);
+    min-inline-size: 0;
+  }
+
+  .page-editor__pick .field__control {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    text-overflow: ellipsis;
+  }
+
+  .page-editor__section {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+
+  .page-editor__list,
+  .page-editor__sections,
+  .page-editor__one--open {
+    display: contents;
+  }
+
+  .page-editor__one:not(.page-editor__one--open),
+  .page-editor__open {
+    display: none;
+  }
+
+  .page-editor__arrows,
+  .page-editor__list > .page-table__action {
+    order: 1;
+  }
+
+  .page-editor__arrows {
+    align-items: center;
+    gap: var(--space-8);
+  }
+
+  .page-editor__move {
+    display: inline;
+  }
+}
+
+/* Where the choice cuts its words, what waits in the open section is said under it. */
+@container (width < 30em) {
+  .prompt__body .page-editor__marks {
+    display: block;
+    flex: 1 1 100%;
+    margin: calc(-1 * var(--space-6)) 0 0;
+  }
+}
+
+.page-editor__step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* The arrows of the order, laid on their side: before and after. */
+.page-editor__side {
+  transform: rotate(-90deg);
+}
+
+.page-editor__step[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* THE VERSIONS: a table where the window has room for its columns, and a card for each where it has not. */
+.page-versions__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.page-versions__table th,
+.page-versions__table td {
+  padding: var(--space-8);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.page-versions__table thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.page-versions__row > th {
+  white-space: nowrap;
+}
+
+/* The note is what gives way: a day, a name and an action stand whole. */
+.page-versions__note {
+  overflow-wrap: anywhere;
+}
+
+@container (width >= 44em) {
+  .page-versions__table :is(th, td):not(.page-versions__note) {
+    overflow-wrap: normal;
+  }
+
+  .page-versions__when {
+    white-space: nowrap;
+  }
+
+  .page-versions__actions {
+    flex-wrap: nowrap;
+  }
+}
+
+.page-versions__who {
+  display: block;
+  color: var(--text-muted);
+}
+
+.page-versions__in-force {
+  color: var(--up);
+}
+
+.page-versions__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-12);
+}
+
+.page-versions__label {
+  display: none;
+}
+
+@container (width < 44em) {
+  .page-versions__table,
+  .page-versions__table tbody {
+    display: block;
+  }
+
+  .page-versions__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .page-versions__row {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .page-versions__table th,
+  .page-versions__table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .page-versions__table .page-versions__none {
+    display: none;
+  }
+
+  .page-versions__who {
+    display: inline;
+  }
+
+  .page-versions__label {
+    display: inline;
+    margin-inline-end: var(--space-6);
+    color: var(--text-muted);
+  }
+
+  .page-versions__actions .page-table__action {
+    padding-block: var(--space-6);
+  }
+}
+
+.page-publish__when {
+  display: grid;
+  gap: var(--space-8);
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
+.page-publish__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  inline-size: fit-content;
+  cursor: pointer;
+}
+
+.page-publish__choice input {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block: var(--space-2);
+  accent-color: var(--accent);
+}
