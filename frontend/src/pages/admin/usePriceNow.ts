@@ -10,6 +10,15 @@ export const THE_STANDING = '/api/pricing/standing'
 
 type Heard = { asked: string; failed: boolean }
 
+/** One row of the price list as the server holds it at this moment, with the season on sale, or nothing where it did not
+ *  answer with that row. */
+export async function theRowNow(key: string): Promise<{ row: PriceStandingRow; season: number } | null> {
+  const said = await readAs(THE_STANDING, isPriceStanding)
+  const row = said?.rows.find((one) => one.key === key)
+
+  return said === null || row === undefined ? null : { row, season: said.seasonOnSale }
+}
+
 /**
  * ONE ROW OF THE PRICE LIST AS IT STANDS NOW, asked for by the window that changes it and not taken from the table under it:
  * the table may have been open for an hour.
@@ -21,27 +30,32 @@ type Heard = { asked: string; failed: boolean }
  */
 export function usePriceNow(inTheTable: PriceStandingRow, seasonOfTheTable: number) {
   const today = useToday()
-  const [turn, setTurn] = useState(0)
+  /* WHICH ASKING THIS IS, a number that only grows: a day that turns and turns back (the clock of the browser put right)
+     would otherwise be the same asking again, and a tick given over it would stand (review of PR 984, N1). */
+  const [reading, setReading] = useState({ day: today, nth: 0 })
   const [known, setKnown] = useState({ row: inTheTable, season: seasonOfTheTable })
   const [heard, setHeard] = useState<Heard | null>(null)
   const { key } = inTheTable
-  const asked = `${today} ${String(turn)}`
+
+  if (reading.day !== today) {
+    setReading({ day: today, nth: reading.nth + 1 })
+  }
+
+  const asked = `${reading.day} ${String(reading.nth)}`
 
   useEffect(() => {
     let stillHere = true
 
-    void readAs(THE_STANDING, isPriceStanding).then((said) => {
-      const row = said?.rows.find((one) => one.key === key)
-
+    void theRowNow(key).then((now) => {
       if (!stillHere) {
         return
       }
 
-      if (said !== null && row !== undefined) {
-        setKnown({ row, season: said.seasonOnSale })
+      if (now !== null) {
+        setKnown(now)
       }
 
-      setHeard({ asked, failed: row === undefined })
+      setHeard({ asked, failed: now === null })
     })
 
     return () => {
@@ -49,7 +63,7 @@ export function usePriceNow(inTheTable: PriceStandingRow, seasonOfTheTable: numb
     }
   }, [key, asked])
 
-  const askAgain = useCallback(() => setTurn((one) => one + 1), [])
+  const askAgain = useCallback(() => setReading((one) => ({ ...one, nth: one.nth + 1 })), [])
   const answered = heard?.asked === asked
   const counted: ResourceState<PriceStandingRow> =
     heard?.failed === true

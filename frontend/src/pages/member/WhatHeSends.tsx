@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef } from 'react'
 import { CopyField } from '../../components/CopyField'
 import { QrCode } from '../../components/QrCode'
 import { Unreadable } from '../../components/Unreadable'
@@ -107,6 +107,9 @@ export function WhatHeSends({
   const { locale, t } = useI18n()
   const owed = useMyMembership(asked, season, methods)
   const anchor = useRef<HTMLSpanElement>(null)
+  /* What the button is described by: the amount it takes, and that the amount is another one (review of PR 986, N3). */
+  const takes = useId()
+  const anew = useId()
   const keptTheFocus = useRef(false)
   const failedOnce = useRef(false)
 
@@ -182,7 +185,7 @@ export function WhatHeSends({
           {/* WHAT THE PRESS TAKES AND WHAT IT LEAVES (owner, 23.12.2026: „Pokaži nov iznos, traži potvrdu”),
               off `fee` and today's `balance`: the promise of the slip beside it may be smaller. The amount
               said here is the object handed to the press below, so the two cannot be two numbers. */}
-          <p className="member__note">
+          <p className="member__note" id={takes}>
             {t('membership.letInTakes', {
               fee: written(one.fee, locale),
               left: written(
@@ -196,14 +199,24 @@ export function WhatHeSends({
               pressed on. */}
           {movedFrom !== null &&
             (one.fee.amount !== movedFrom.amount || one.fee.currency !== movedFrom.currency) && (
-              <p className="member__note">{t('membership.letInNewAmount')}</p>
+              <p className="member__note" id={anew}>
+                {t('membership.letInNewAmount')}
+              </p>
             )}
           <div className="member__links">
             <button
               type="button"
               className="button button--primary"
               aria-disabled={sending ? true : undefined}
-              onClick={() => {
+              /* An id that no sentence carries is passed over, so both are named whether the second is drawn or not. */
+              aria-describedby={`${takes} ${anew}`}
+              onClick={(pressed) => {
+                /* THE SECOND CLICK OF A DOUBLE CLICK SENDS NOTHING (review of PR 986, N4): the button stays where it is
+                   after a second refusal, so it would confirm an amount nobody has read. */
+                if (pressed.detail > 1) {
+                  return
+                }
+
                 onLetMeIn(one.fee)
               }}
             >

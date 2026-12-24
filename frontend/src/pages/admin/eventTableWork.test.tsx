@@ -234,8 +234,8 @@ afterEach(() => {
   }
 })
 
-async function opened(path = ADDRESS) {
-  const drawn = renderAt(path, 'superadmin', null, undefined, TODAY)
+async function opened(path = ADDRESS, today = TODAY) {
+  const drawn = renderAt(path, 'superadmin', null, undefined, today)
 
   await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
 
@@ -1563,12 +1563,13 @@ describe('the season of a row being entered, and of a result deleted', () => {
   const race2027 = must(servedRaces.find((race) => race.date.startsWith('2027')), 'a race of 2027')
   const event2027 = must(servedEvents.find((one) => one.id === race2027.eventId), 'its event')
 
+  /* Read on the day of the race, since a row is entered only under a race that has been run. */
   it('says above the row of a frozen season that the table does not move, and nothing where it is not frozen', async () => {
     const user = setupUser()
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 
@@ -1580,7 +1581,7 @@ describe('the season of a row being entered, and of a result deleted', () => {
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 

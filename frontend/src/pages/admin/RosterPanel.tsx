@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import type { RosterRow } from '../../data/types'
@@ -584,6 +584,24 @@ export function RosterChoiceRow({
 }) {
   const { t, locale } = useI18n()
   const chosen = FILTERS.filter((key) => isChosen(key, filters))
+  const box = useRef<HTMLDivElement>(null)
+  /* Which of the controls of the row was pressed, until the row is drawn without it. */
+  const pressed = useRef<number | null>(null)
+
+  /* A ✕ AND „Poništi filtere” TAKE THEMSELVES AWAY, and the focus with them, to the `body` (review of PR 956). It goes
+     to the control that stands where that one stood, else to the last one left, and to „Filteri” where the row is gone. */
+  useLayoutEffect(() => {
+    const at = pressed.current
+    pressed.current = null
+
+    if (at === null || document.activeElement !== document.body) {
+      return
+    }
+
+    const left = box.current === null ? [] : [...box.current.querySelectorAll('button')]
+
+    ;(left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.roster-panel__button'))?.focus()
+  })
 
   if (chosen.length === 0 && sort === null && !searched) {
     return null
@@ -596,7 +614,17 @@ export function RosterChoiceRow({
   }
 
   return (
-    <div className="roster-choice" role="group" aria-label={t('rosterScreen.panel.choice')}>
+    <div
+      className="roster-choice"
+      role="group"
+      aria-label={t('rosterScreen.panel.choice')}
+      ref={box}
+      onClickCapture={(event) => {
+        const control = (event.target as Element).closest('button')
+
+        pressed.current = control === null ? null : [...event.currentTarget.querySelectorAll('button')].indexOf(control)
+      }}
+    >
       <span className="roster-choice__shown" role="status">
         {t('rosterScreen.panel.shown', { shown: formatNumber(shown, locale), total: formatNumber(total, locale) })}
       </span>

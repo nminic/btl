@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useToday } from '../../clock/useClock'
 import { methodFor, type PaymentMethod } from '../../data/paymentQr'
 import type { ResourceState } from '../../data/useResource'
 import { whatIOwe, type MyMembership } from './myMembership'
@@ -33,7 +34,9 @@ function aboutThisPanel(said: MyMembership, season: number, ways: readonly strin
  * turned into the `null` `useHeldRead` already keeps for „answered something the portal cannot
  * believe", which is what carries the way to ask again; deciding it on the screen instead would leave
  * a ready answer with no such way. The season and the ways to pay are part of the key, so an answer
- * believed for one season is never drawn for another while it is asked again.
+ * believed for one season is never drawn for another while it is asked again. So is the day: a page left
+ * open over midnight reads the price of the new day above, and would say yesterday's beside the button
+ * (review of PR 986, N1).
  */
 export function useMyMembership(
   asked: number | string,
@@ -43,11 +46,12 @@ export function useMyMembership(
   /* One string and not the array, because the caller hands in a new array on every render and the
      read must stay the same function while nothing it depends on has moved. */
   const ways = methods.join(' ')
+  const today = useToday()
   const read = useCallback(async () => {
     const said = await whatIOwe()
 
     return said !== null && aboutThisPanel(said, season, ways.split(' ')) ? said : null
   }, [season, ways])
 
-  return useHeldRead(read, `${String(asked)} ${String(season)} ${ways}`, 'What he owes could not be read')
+  return useHeldRead(read, `${String(asked)} ${String(season)} ${ways} ${today}`, 'What he owes could not be read')
 }

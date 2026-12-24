@@ -1,6 +1,7 @@
 import type { RaceKind, Runner } from '../../data/types'
+import { unosRezultata } from '../../forms/definitions'
 import { fromBoxes, inBoxes } from '../../forms/clock'
-import { parseNumber } from '../../forms/numberField'
+import { isWhole, parseNumber } from '../../forms/numberField'
 import type { Suggestion } from '../../forms/types'
 
 /**
@@ -125,6 +126,54 @@ export function whatIsWrongWith(
       fromBoxes({ hours: row.hours, minutes: row.minutes, seconds: row.seconds }) > 0)
 
   return aCourse && aClock ? undefined : 'figuresMissing'
+}
+
+/** What stands under a row that may not be sent: the key of a sentence, and its number where it has one. */
+export type RowFault = { key: string; params?: Record<string, number> }
+
+/**
+ * A BOX OF THE CLOCK THAT THE MEMBER'S OWN FORM WOULD REFUSE (review of PR 941, S3): 75 minutes, minus five, half a
+ * second and `1e1` went out as some other time than the one typed. The limits are those of the form a result is
+ * reported on (`unos-rezultata.form.json`) and the sentences are the ones every form says, so the two cannot part.
+ * A box holding no number at all is left to `figuresMissing`, and an empty one is nought, as before.
+ */
+function clockFault(row: LeagueRow, kind: RaceKind): RowFault | undefined {
+  const asked = figuresAskedOn(kind)
+
+  for (const figure of THE_CLOCK.filter((one) => asked.includes(one))) {
+    const written = row[figure]
+    const read = numberIn(written)
+    const field = unosRezultata.fields.find((one) => one.name === figure)
+
+    if (read === null) {
+      continue
+    }
+
+    if (!isWhole(written)) {
+      return { key: 'form.errors.integer' }
+    }
+
+    if (field?.min !== undefined && read < field.min) {
+      return { key: 'form.errors.min', params: { min: field.min } }
+    }
+
+    if (field?.max !== undefined && read > field.max) {
+      return { key: 'form.errors.max', params: { max: field.max } }
+    }
+  }
+
+  return undefined
+}
+
+/** Everything that stops a row, as the sentence under it: the member first, then the clock, then an empty box. */
+export function faultOf(row: LeagueRow, kind: RaceKind, scored = true): RowFault | undefined {
+  const wrong = whatIsWrongWith(row, kind, scored)
+
+  if (wrong === 'chooseMember') {
+    return { key: 'leagueResults.chooseMember' }
+  }
+
+  return clockFault(row, kind) ?? (wrong === undefined ? undefined : { key: 'leagueResults.figuresMissing' })
 }
 
 /** The four figures the server takes, and only the ones this kind asks for; the rest go as nothing. */

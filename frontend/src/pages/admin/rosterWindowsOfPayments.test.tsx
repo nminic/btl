@@ -420,6 +420,38 @@ describe('a line of a statement (owner, 25.10.2026 and 29.11.2026)', () => {
   }, SLOW)
 })
 
+describe('the lines of the statements that could not be read (review of PR 966, N3)', () => {
+  it('says so and asks again, and draws the lines once they arrive with the focus in the window', async () => {
+    let failing = true
+    const server = serving(
+      sample(),
+      () => did(),
+      () => (failing ? new Response(null, { status: 500 }) : json([aLine({ id: 1, payer: 'PRVA', candidates: [] })])),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    /* By hand and not through `theStatement`, which waits for a line. */
+    await screen.findByRole('table', { name: 'Takmičari (administracija)' })
+    await user.click(screen.getByRole('button', { name: 'Import izvoda' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Import izvoda' })
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Podaci se ne mogu učitati.')
+    expect(within(sheet).queryByText('Nema uplata koje čekaju.')).toBeNull()
+
+    failing = false
+    await user.click(within(sheet).getByRole('button', { name: 'Pokušaj ponovo' }))
+
+    expect(await within(sheet).findByText('PRVA', { exact: false })).toBeVisible()
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    expect(sheet.contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).not.toBe(document.body)
+
+    server.stop()
+  }, SLOW)
+})
+
 describe('the keys and the focus over the lines (owner, 04.12.2026)', () => {
   const THREE = () => [
     aLine({ id: 1, payer: 'PRVA', candidates: [] }),
@@ -775,10 +807,15 @@ describe('what is read again after an act of a row', () => {
 
     expect(forgotten.filter((_name, at) => held[at] === undefined), 'never landed, so nothing is measured').toEqual([])
 
+    /* His own envelope among them, since a payment may send him a message (review of PR 966, N1). */
+    await loadResource('inbox')
+    expect(arrivedResource('inbox')).not.toBeUndefined()
+
     await user.click(within(sheet).getByRole('button', { name: 'Upiši uplatu' }))
     await screen.findByText('Osnov članstva je promenjen.')
 
     expect(forgotten.filter((name, at) => arrivedResource(name) === held[at])).toEqual([])
+    expect(arrivedResource('inbox')).toBeUndefined()
 
     server.stop()
   }, SLOW)
