@@ -263,7 +263,7 @@ class ARatingSentTwiceAtOnceTest {
 		assertThat(anApprovalAndThenARatingBehind("select 1 from verification where id = ? for update", card, card))
 				.as("the approval and the rating are each taken")
 				.containsExactly(200, 201);
-		assertThat(hisPublishedRatings()).as("one rating of the event, and the newest").containsExactly(":5");
+		assertThat(hisRatingsOnTheEvent()).as("one rating of the event, and the newest").containsExactly(":5");
 		assertThat(statesOf(card)).as("a decided card stays").containsExactly("approved");
 	}
 
@@ -280,7 +280,7 @@ class ARatingSentTwiceAtOnceTest {
 		assertThat(anApprovalAndThenARatingBehind("select 1 from btl_event where id = ? for update", event, card))
 				.as("the rating is taken and the approval is told that the card is not waiting")
 				.containsExactly(409, 201);
-		assertThat(hisPublishedRatings()).as("one rating of the event, and the newest").containsExactly(":5");
+		assertThat(hisRatingsOnTheEvent()).as("one rating of the event, and the newest").containsExactly(":5");
 		assertThat(statesOf(card)).as("the card is withdrawn by the newer rating").isEmpty();
 	}
 
@@ -294,7 +294,7 @@ class ARatingSentTwiceAtOnceTest {
 		return waitingCardWithWords("Sa rečima.");
 	}
 
-	private List<String> hisPublishedRatings() {
+	private List<String> hisRatingsOnTheEvent() {
 		return db.sql("select body || ':' || rating_organisation from event_comment where event_id = ? and competitor_id = ?")
 				.params(event, him).query(String.class).list();
 	}
