@@ -282,6 +282,8 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 		assertThat(takenByAnother).as("the account is held while the letter is with the relay")
 				.containsExactly("[" + hisAccount + "]");
+		assertThat(db.sql("select count(*) from letter_sent where account_id = ?").param(hisAccount)
+				.query(Long.class).single()).as("the sending is written down").isEqualTo(1L);
 	}
 
 	@Test
