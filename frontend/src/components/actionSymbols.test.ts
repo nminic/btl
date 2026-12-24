@@ -254,6 +254,10 @@ const STAYS_A_WORD = new Map([
   ['pageEditor.propose', 'the button over the English of a section (the plan of 23.12.2026, „Predloži prevod”)'],
   ['pageEditor.keepOld', 'the other answer to a proposal'],
   ['pageEditor.reviewed', 'the word of the writer that he read the English (the plan of 23.12.2026, „Pregledano”)'],
+  /* „Sledeća za pregled (N)” above the text and the one named under the English: both lead to the next section that waits
+     to be read and do nothing to it, as the two of the pager. */
+  ['pageEditor.nextToReview', NOT_AN_ACTION],
+  ['pageEditor.nextNamed', NOT_AN_ACTION],
   ['pageReview.compare', 'the button that measures the draft against the latest version'],
   ['pageReview.openSection', 'the button of a finding that opens the section it is about'],
   ['leagueTable.newLeague', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Nova liga” of the old screen'],
