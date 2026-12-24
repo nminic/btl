@@ -1276,11 +1276,15 @@ for (const { name, words, key, from, many } of [
       await box.getByText('drugi pasus').click()
       await page.keyboard.press('End')
       await page.keyboard.type('q')
-      await box.getByText(words).click({ position: { x: 1, y: 8 } })
-      await page.keyboard.press('Home')
-      await page.waitForTimeout(60)
-      await page.keyboard.press('ArrowUp')
-      await expect(first.locator('.ProseMirror-selectednode')).toHaveCount(1)
+      /* A browser tells of a press a moment after it, later still with other pages open, and an arrow pressed before that
+         goes from where the cursor was. */
+      await expect(async () => {
+        await box.getByText(words).click({ position: { x: 1, y: 8 } })
+        await page.keyboard.press('Home')
+        await page.waitForTimeout(60)
+        await page.keyboard.press('ArrowUp')
+        await expect(first.locator(`.ProseMirror-selectednode${name === 'a table' ? '.md-editor__table' : '.md-editor__drawing'}`)).toHaveCount(1, { timeout: 100 })
+      }).toPass({ timeout: 5000 })
     }
     const goTo = async (times: number) => {
       await select()
