@@ -41,6 +41,33 @@ describe('which English is read, save by save', () => {
     expect(said).toEqual(saves.map((one) => [one.then]))
   })
 
+  /* The class of the server answers these the same way (measured over PR 982 at 6f42f91e8). */
+  it.each<[string, readonly [Pair, Pair] | null, readonly [Pair, Pair, EnglishRead][], boolean[]]>([
+    ['typed in the English of a new section that has no Serbian yet: for review', null, [[['', ''], ['', ''], 'written'], [['', ''], ['Fees', ''], 'written']], [true, false]],
+    ['a new section saved empty by another hand, then its Serbian and then its English: read', null, [[['', ''], ['', ''], 'no'], [['', 'Prvi red.'], ['', ''], 'no'], [['', 'Prvi red.'], ['', 'The first line.'], 'written']], [false, false, true]],
+    [
+      'a line of the version typed back in: it says what it said there',
+      [['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.']],
+      [
+        [['3. Članarina', 'Prvi red.'], ['3. The fee', 'Another.'], 'no'],
+        [['3. Cena', 'Prvi red.'], ['3. The fee', 'The first line.'], 'no'],
+        [['3. Cena', 'Prvi red.'], ['3. The price', 'The first line.'], 'written'],
+      ],
+      [false, false, true],
+    ],
+  ])('%s', (_named, version, saves, reviewed) => {
+    const published = version === null ? [] : [sectionOf(version[0], version[1], true)]
+    let draft = published
+
+    expect(
+      saves.map(([sr, en, englishRead]) => {
+        draft = savedByTheServer(draft, published, [{ key: 'cene', gallery: null, sr: words(sr), en: words(en), englishOrigin: 'person', englishRead }])
+
+        return draft[0]?.englishReviewed
+      }),
+    ).toEqual(reviewed)
+  })
+
   it('takes his word also for a line the Serbian has nothing beside, in the very save that brings it', () => {
     const published = [sectionOf(['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.'], true)]
     const sent = { key: 'cene', gallery: null, sr: words(['3. Članarina', 'Prvi red.']), en: words(['3. The fee', 'The first line.\n\nOne more.']), englishOrigin: 'person' as const }
