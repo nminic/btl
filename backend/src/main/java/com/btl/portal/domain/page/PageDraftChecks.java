@@ -44,7 +44,9 @@ public final class PageDraftChecks {
 	public record Finding(String what, String section, String language, String detail) {
 	}
 
-	/** How many findings of one kind are named. A kind is never left out for another one, however many there are of that. */
+	/** How many findings of one kind are named. A kind is never left out for another one, however many there are of that.
+	 *  Every section whose English was not reviewed is named: there is one of it for a section and no more, and the writer
+	 *  goes through them one by one. */
 	public static final int OF_ONE_KIND_AT_MOST = 25;
 
 	/** How much of the text a finding quotes: enough to find the place by. */
@@ -72,7 +74,7 @@ public final class PageDraftChecks {
 		void add(String what, String section, String language, String detail) {
 			inAll++;
 
-			if (ofAKind.merge(what, 1, Integer::sum) <= OF_ONE_KIND_AT_MOST) {
+			if (ofAKind.merge(what, 1, Integer::sum) <= OF_ONE_KIND_AT_MOST || THE_ENGLISH_WAS_NOT_REVIEWED.equals(what)) {
 				first.add(new Finding(what, section, language, quoted(detail)));
 			}
 		}
@@ -104,9 +106,16 @@ public final class PageDraftChecks {
 	public static final String THE_TEXT_CARRIES_HTML = "theTextCarriesHtml";
 	public static final String THE_DIRECTION_OF_THE_TEXT_IS_TURNED = "theDirectionOfTheTextIsTurned";
 
+	/** Nobody has said of the two texts of this section, as they stand, that he read the one against the other. Whose the
+	 *  English is, is not asked. Owner, 23.12.2026: „Mora neko da pročita i pritisne »Pregledano«”. */
+	public static final String THE_ENGLISH_WAS_NOT_REVIEWED = "theEnglishWasNotReviewed";
+
 	/* Warnings. */
 	public static final String THE_DATE_IS_TYPED_IN_THE_TEXT = "theDateIsTypedInTheText";
-	public static final String THE_ENGLISH_WAS_NOT_REVIEWED = "theEnglishWasNotReviewed";
+
+	/** The Serbian title of the page is another and the English one is not. Of a title nobody can say that he read it, for
+	 *  it belongs to no section, so this does not stop him: there would be nothing to press. */
+	public static final String THE_ENGLISH_TITLE_WAS_NOT_CHANGED = "theEnglishTitleWasNotChanged";
 	public static final String THE_ARTICLES_ARE_NOT_NUMBERED_IN_ORDER = "theArticlesAreNotNumberedInOrder";
 	public static final String THE_ARTICLE_REFERRED_TO_DOES_NOT_EXIST = "theArticleReferredToDoesNotExist";
 	public static final String THE_PORTAL_COMPUTES_THIS_ARTICLE = "thePortalComputesThisArticle";
@@ -182,6 +191,10 @@ public final class PageDraftChecks {
 				addHtml(found, section.key(), language, WrittenLinks.piecesOf(words.body()));
 				addTurns(found, section.key(), language, words.heading() + words.body());
 				addLinks(found, section.key(), language, words.body());
+			}
+
+			if (!section.englishReviewed()) {
+				found.add(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null);
 			}
 		}
 
@@ -273,7 +286,7 @@ public final class PageDraftChecks {
 		Gathered found = new Gathered();
 
 		if (!text.title().sr().equals(before.title().sr()) && text.title().en().equals(before.title().en())) {
-			found.add(THE_ENGLISH_WAS_NOT_REVIEWED, null, PageText.ENGLISH, null);
+			found.add(THE_ENGLISH_TITLE_WAS_NOT_CHANGED, null, PageText.ENGLISH, null);
 		}
 
 		for (Section section : text.sections()) {
@@ -285,9 +298,6 @@ public final class PageDraftChecks {
 				}
 			}
 
-			if (!section.englishReviewed()) {
-				found.add(THE_ENGLISH_WAS_NOT_REVIEWED, section.key(), PageText.ENGLISH, null);
-			}
 		}
 
 		if (THE_RULEBOOK.equals(slug)) {
@@ -355,10 +365,80 @@ public final class PageDraftChecks {
 			}
 		}
 
-		/* Without the line of the last change in either: that it was taken out is not a change of the article it stood
-		   under. */
-		Map<String, Article> then = byTitle(before.undated().text());
-		Map<String, Article> now = byTitle(text.undated().text());
+		Map<String, Article> then = byTitle(before);
+		Map<String, Article> now = byTitle(text);
+		Set<String> changed = changedOf(then, now);
+
+		COMPUTED.stream().filter(then::containsKey).filter(changed::contains)
+				.forEach(title -> found.add(THE_PORTAL_COMPUTES_THIS_ARTICLE,
+						now.containsKey(title) ? now.get(title).section() : null, null, title));
+
+		if (changesDuringItsSeason(THE_RULEBOOK, before, text, validFrom)) {
+			found.add(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear()));
+		}
+	}
+
+	/**
+	 * Whether this text, in force from this day, is the rulebook changed while its season lasts: what
+	 * {@link #THE_RULEBOOK_CHANGES_DURING_ITS_SEASON} is said of, and what is not published without a word on why.
+	 *
+	 * <p>The whole of the Serbian is compared, wherever a sentence stands: „U toku sezone se ne menja, osim člana 58”. The
+	 * Serbian binds, so a better English is not a change of the rulebook.
+	 */
+	public static boolean changesDuringItsSeason(String slug, PageText before, PageText text, LocalDate validFrom) {
+		return THE_RULEBOOK.equals(slug) && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1
+				&& !whatBindsIn(before).equals(whatBindsIn(text));
+	}
+
+	/**
+	 * The day a version of this text is offered to come into force: today, and for the rulebook changed while its season
+	 * lasts the first day of the next one.
+	 *
+	 * @param latest the day the last version comes into force, or null; none is published to come before it
+	 */
+	public static LocalDate suggestedFrom(String slug, PageText before, PageText text, LocalDate today, LocalDate latest) {
+		LocalDate from = changesDuringItsSeason(slug, before, text, today) ? LocalDate.of(today.getYear() + 1, 1, 1) : today;
+
+		return latest != null && latest.isAfter(from) ? latest : from;
+	}
+
+	/** One text of the rulebook as it binds, without the line of its last change. */
+	private record Binding(String heading, String body, String drawing) {
+	}
+
+	private static List<Binding> whatBindsIn(PageText text) {
+		List<Binding> all = new ArrayList<>(List.of(new Binding(text.title().sr(), "", null)));
+
+		text.undated().text().sections().forEach(section -> all.add(new Binding(section.sr().heading(),
+				withoutWhatMayChange(section.sr().body()), section.gallery())));
+
+		return all;
+	}
+
+	/** The article on the awards of the sponsors keeps its heading here and loses its words, up to the next heading of any
+	 *  kind: an article „58a” put behind it is another one. */
+	private static String withoutWhatMayChange(String body) {
+		StringBuilder kept = new StringBuilder();
+		boolean mayChange = false;
+
+		for (String line : body.split("\n", -1)) {
+			if (A_HEADING.matcher(line).lookingAt()) {
+				Matcher article = AN_ARTICLE.matcher(line);
+				mayChange = article.matches() && MAY_CHANGE_DURING_THE_SEASON.equals(article.group(2).strip());
+				kept.append(line).append('\n');
+			}
+			else if (!mayChange) {
+				kept.append(line).append('\n');
+			}
+		}
+
+		return kept.toString();
+	}
+
+	private static final Pattern A_HEADING = Pattern.compile("#{1,6}\\s");
+
+	/** The titles of the articles whose words changed, that went, and that are new. */
+	private static Set<String> changedOf(Map<String, Article> then, Map<String, Article> now) {
 		Set<String> changed = new HashSet<>();
 
 		for (Map.Entry<String, Article> article : then.entrySet()) {
@@ -369,20 +449,15 @@ public final class PageDraftChecks {
 			}
 		}
 
-		COMPUTED.stream().filter(changed::contains).forEach(title -> found.add(THE_PORTAL_COMPUTES_THIS_ARTICLE,
-				now.containsKey(title) ? now.get(title).section() : null, null, title));
-
 		now.keySet().stream().filter(title -> !then.containsKey(title)).forEach(changed::add);
-		changed.remove(MAY_CHANGE_DURING_THE_SEASON);
 
-		if (!changed.isEmpty() && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1) {
-			found.add(THE_RULEBOOK_CHANGES_DURING_ITS_SEASON, null, null, String.valueOf(validFrom.getYear()));
-		}
+		return changed;
 	}
 
+	/** Without the line of the last change: that it was taken out is not a change of the article it stood under. */
 	private static Map<String, Article> byTitle(PageText text) {
 		Map<String, Article> byTitle = new LinkedHashMap<>();
-		articles(text, PageText.SERBIAN).forEach(article -> byTitle.put(article.title(), article));
+		articles(text.undated().text(), PageText.SERBIAN).forEach(article -> byTitle.put(article.title(), article));
 		return byTitle;
 	}
 }

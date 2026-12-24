@@ -4,7 +4,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+import java.util.regex.Pattern;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /** The rule of what a reader is shown, and the two readings it rests on, without a database. */
 class TranslatedTextTest {
@@ -85,6 +92,54 @@ class TranslatedTextTest {
 		assertThat(TranslatedText.addressesIn("Vidi HTTPS://Primer.RS")).containsExactly("https://primer.rs");
 		assertThat(TranslatedText.addressesIn("Vidi www.Primer.RS?Ko=1 i www.Drugi.RS#Gore"))
 				.containsExactly("www.drugi.rs#Gore", "www.primer.rs?Ko=1");
+	}
+
+	/** The pattern as it stood until 23.12.2026, which asked for a mailbox at every letter (security review of PR 982). */
+	private static final Pattern AS_IT_WAS = Pattern.compile(
+			"(?i)(?:https?://|mailto:|www\\.)[^\\s<>()\\[\\]\"']+|[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}"
+					+ "|(?<=\\]\\()[^\\s<>()\\[\\]\"']+");
+
+	/** THE FASTER WALK FINDS WHAT THE SLOW ONE DID, in texts made of the pieces addresses are made of. */
+	@Test
+	void theAddressesAreTheOnesFoundBeforeTheWalkWasMadeFaster() {
+		List<String> pieces = List.of("a", "B", "1", "@", ".", ".", "rs", "-", "_", "%", "www.", "https://", "mailto:", "](", ")",
+				" ", "/", "!", ",", "č", "a@b.rs", "[");
+		Random any = new Random(982);
+		int with = 0;
+
+		for (int one = 0; one < 200_000; one++) {
+			StringBuilder text = new StringBuilder();
+
+			for (int at = any.nextInt(14); at >= 0; at--) {
+				text.append(pieces.get(any.nextInt(pieces.size())));
+			}
+
+			List<String> before = AS_IT_WAS.matcher(text).results()
+					.map(found -> found.group().replaceAll("[.,;:!?]+$", "").toLowerCase(Locale.ROOT)).sorted().toList();
+
+			with += before.size();
+			assertThat(TranslatedText.addressesIn(text.toString()).stream().map(found -> found.toLowerCase(Locale.ROOT))
+					.sorted().toList()).as(text.toString()).isEqualTo(before);
+		}
+
+		assertThat(with).isGreaterThan(100_000);
+	}
+
+	/** An answer of two hundred thousand characters that begins an address at each, and ends none (S1 of the same review). */
+	@Test
+	void anAnswerMadeOfBeginningsIsReadUnderASecond() {
+		for (String beginning : List.of("a", "a@", "a@a.", "a@a", ".", "@", "www.", "https://", "https://a!", "!", "](", "](a", "-")) {
+			for (String end : List.of("", "a", "@", "!a", "@a.")) {
+				String text = beginning.repeat(200_000 / beginning.length()) + end;
+
+				assertTimeoutPreemptively(Duration.ofSeconds(1), () -> TranslatedText.keepsTheAddresses(text, text),
+						() -> "an answer of \"" + beginning + "\" that ends in \"" + end + "\"");
+			}
+		}
+
+		String one = "https://a" + "!".repeat(200_000) + "a";
+
+		assertTimeoutPreemptively(Duration.ofSeconds(1), () -> TranslatedText.keepsTheAddresses(one, one));
 	}
 
 	/** A reader whose language the original is in is shown the original, even where a translation exists. */

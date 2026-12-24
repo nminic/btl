@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageDraftChecks.Findings;
@@ -34,11 +35,13 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * THE WRITTEN PAGES AS THEY ARE EDITED: ONE DRAFT A PAGE, AND EVERY PUBLISHED VERSION KEPT.
@@ -93,6 +96,12 @@ class PageWriteApi {
 
 	static final String NOTHING_IS_DIFFERENT = "nothingIsDifferent";
 
+	/**
+	 * The rulebook changes while its season lasts, and nothing says why. Owner, 23.12.2026, who accepted the plan: „Portal
+	 * upozori i traži belešku sa razlogom, ali pušta.”
+	 */
+	static final String THE_RULEBOOK_NEEDS_A_REASON = "theRulebookNeedsAReason";
+
 	static final String THE_DAY_HAS_PASSED = "theDayHasPassed";
 
 	static final String THE_DAY_IS_TOO_FAR = "theDayIsTooFar";
@@ -115,6 +124,12 @@ class PageWriteApi {
 
 	static final int A_NOTE_AT_MOST = 300;
 
+	/** The writer pressed „Pregledano”, or left the English as it is, over exactly the words he sends. */
+	static final String SAID = "said";
+
+	/** He did not. The mark stays where neither text is another, and where the two are published as reviewed. */
+	static final String NOT_SAID = "no";
+
 	/** The shape V129 holds the key of a section to. The screen makes one for a section it adds. */
 	private static final Pattern A_KEY = Pattern.compile("[a-z0-9-]{1,40}");
 
@@ -126,12 +141,15 @@ class PageWriteApi {
 
 	private final PageDrafts drafts;
 
+	private final OneDraftAtATime drafting;
+
 	private final Clock clock;
 
 	private final TransactionTemplate transaction;
 
 	PageWriteApi(JdbcClient db, PageVersions versions, PageDrafts drafts, MemberOfAccount memberOfAccount,
-			Clock clock, TransactionTemplate transaction) {
+			Clock clock, TransactionTemplate transaction, OneDraftAtATime drafting) {
+		this.drafting = drafting;
 		this.transaction = transaction;
 		this.db = db;
 		this.versions = versions;
@@ -152,8 +170,13 @@ class PageWriteApi {
 			Integer refusalsInAll) {
 	}
 
-	/** A section as the screen sends it. Whatever is left out is empty. */
-	record TypedSection(String key, String gallery, Words sr, Words en, Boolean englishReviewed, String englishOrigin) {
+	/**
+	 * A section as the screen sends it. Whatever is left out is empty, except what the writer says of the English: a screen
+	 * that does not say it is refused, because every answer that could be given in its place would be a guess.
+	 *
+	 * @param englishRead {@link #SAID} or {@link #NOT_SAID}, of the four texts that stand beside it here and of no others
+	 */
+	record TypedSection(String key, String gallery, Words sr, Words en, String englishRead, String englishOrigin) {
 	}
 
 	/**
@@ -197,11 +220,12 @@ class PageWriteApi {
 	 *                     published, by reading what changed and saving it with this number
 	 * @param datesTakenOut the lines „Poslednja izmena: …” that stood at the end of the version and were taken out when
 	 *                      the draft began, because the day of a version is a fact the portal keeps
+	 * @param suggestedFrom the day the screen offers for it to come into force ({@link PageDraftChecks#suggestedFrom})
 	 * @param changes      the title and then section by section, from the version the draft is based on
 	 */
 	record Draft(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
 			List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, List<Finding> refusals,
-			int refusalsInAll, List<Finding> warnings, int warningsInAll) {
+			int refusalsInAll, List<Finding> warnings, int warningsInAll, LocalDate suggestedFrom) {
 	}
 
 	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings, int warningsInAll) {
@@ -219,15 +243,15 @@ class PageWriteApi {
 	@GetMapping("/api/pages/standing")
 	@RightIsNeeded("entity:pages")
 	List<PageInBrief> standing() {
-		return db.sql("select id, slug from static_page order by id")
-				.query((row, at) -> standingOf(row.getLong(1), row.getString(2))).list();
+		return drafting.inTurn(turn -> db.sql("select id, slug from static_page order by id")
+				.query((row, at) -> standingOf(row.getLong(1), row.getString(2), turn)).list());
 	}
 
-	private PageInBrief standingOf(long page, String slug) {
+	private PageInBrief standingOf(long page, String slug, OneDraftAtATime.Turn turn) {
 		PageVersions.Version latest = versions.latest(page);
 		PageVersions.Version inForce = versions.inForce(page);
 		PageText text = versions.textOf(inForce.id());
-		DraftInBrief draft = drafts.of(page).map(one -> {
+		DraftInBrief draft = drafts.of(page, turn).map(one -> {
 			PageText from = versions.textOf(one.basedOn().id());
 
 			return new DraftInBrief(one.revision(), one.savedAt(), one.savedBy(), one.basedOn().number(),
@@ -256,31 +280,32 @@ class PageWriteApi {
 		Long page = pageAt(slug, "");
 
 		return page == null ? away(response)
-				: ResponseEntity.ok(draftOf(slug, standsAs(page), null, validFrom == null ? versions.today() : validFrom));
+				: ResponseEntity.ok(drafting.inTurn(turn -> draftOf(slug, standsAs(page, turn), null, validFrom, versions.today())));
 	}
 
-	/** Where a draft stands, before anything is asked of its text: what is read while the row of the page is held. */
+	/** Where a draft stands, before anything is asked of its text. */
 	private record Stands(PageVersions.Version latest, PageDrafts.Saved saved, PageText from) {
 	}
 
-	private Stands standsAs(long page) {
+	private Stands standsAs(long page, OneDraftAtATime.Turn turn) {
 		PageVersions.Version latest = versions.latest(page);
-		PageDrafts.Saved saved = drafts.of(page).orElseGet(() -> new PageDrafts.Saved(0, latest,
-				versions.textOf(latest.id()).undated().text(), null, null));
+		PageDrafts.Saved saved = drafts.of(page, turn).orElseGet(() -> new PageDrafts.Saved(0, latest,
+				PageDraft.begun(versions.textOf(latest.id()).undated().text()), null, null));
 
 		return new Stands(latest, saved, versions.textOf(saved.basedOn().id()));
 	}
 
-	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom) {
+	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
 		PageDrafts.Saved saved = stands.saved();
 		PageText text = saved.text();
 		Findings refusals = PageDraftChecks.refusals(slug, text);
-		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom);
+		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom == null ? today : validFrom);
 
 		return new Draft(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
 				saved.savedBy(), text.title(), text.sections(),
 				datesTakenOut == null ? stands.from().datesMissingFrom(text) : datesTakenOut, text.changesFrom(stands.from()),
-				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll());
+				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll(),
+				PageDraftChecks.suggestedFrom(slug, stands.from(), text, today, stands.latest().validFrom()));
 	}
 
 	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
@@ -312,32 +337,43 @@ class PageWriteApi {
 		PageText published = versions.textOf(from.get().id()).undated().text();
 
 		return kept(slug, page, typed.revision(), asking.account(), from.get(),
-				before -> textOf(typed).reviewed(before.map(PageDrafts.Saved::text).orElse(published), published), null);
+				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(new PageDraft.Sent(textOf(typed), saidOf(typed)), published),
+				null);
 	}
 
 	/**
-	 * Keeps a draft over the one the writer has in front of him, with the row of the page held for no longer than that.
+	 * Keeps a draft over the one the writer has in front of him, with the row of the page held for no longer than that:
+	 * what is kept is worked out before it, from the revision he names, and written only where that one still stands.
 	 *
 	 * @param from          the version it is written from, or null for the last one there is
 	 * @param datesTakenOut the lines of a last change that were taken off now, or null for those the draft is without
 	 */
 	private ResponseEntity<?> kept(String slug, long page, long revision, long by, PageVersions.Version from,
-			Function<Optional<PageDrafts.Saved>, PageText> text, List<DateLine> datesTakenOut) {
+			Function<Optional<PageDrafts.Saved>, PageDraft> draft, List<DateLine> datesTakenOut) {
+		Optional<PageDraft> worked = worked(page, revision, draft);
+
+		if (worked.isEmpty()) {
+			return movedOn(page);
+		}
+
 		return answered(() -> {
 			hold(page);
 
-			Optional<PageDrafts.Saved> before = drafts.of(page);
-
-			if (isNotAt(revision, before)) {
-				return told(movedOn(page, before));
+			if (drafts.revisionOf(page) != revision) {
+				return told(movedOn(page));
 			}
 
-			drafts.keep(page, from == null ? versions.latest(page) : from, text.apply(before), by);
+			PageVersions.Version latest = versions.latest(page);
+			PageDrafts.Saved kept = drafts.keep(page, from == null ? latest : from, worked.get(), by);
+			Stands stands = new Stands(latest, kept, versions.textOf(kept.basedOn().id()));
 
-			Stands stands = standsAs(page);
-
-			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, versions.today()));
+			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, null, versions.today()));
 		});
+	}
+
+	/** What is made of the draft of that revision, or nothing where it stands at another: a late one is not even read. */
+	private <T> Optional<T> worked(long page, long revision, Function<Optional<PageDrafts.Saved>, T> work) {
+		return drafting.inTurn(turn -> drafts.revisionOf(page) == revision ? Optional.of(work.apply(drafts.of(page, turn))) : Optional.empty());
 	}
 
 	/** Runs a write in its transaction and works out what is answered when it is over and the row is free again. */
@@ -377,7 +413,7 @@ class PageWriteApi {
 
 		Undated text = versions.textOf(earlier.get().id()).undated();
 
-		return kept(slug, page, typed.revision(), asking.account(), null, before -> text.text(), text.takenOut());
+		return kept(slug, page, typed.revision(), asking.account(), null, before -> PageDraft.begun(text.text()), text.takenOut());
 	}
 
 	@DeleteMapping("/api/pages/{slug}/draft/{revision}")
@@ -391,14 +427,14 @@ class PageWriteApi {
 			return away(response);
 		}
 
-		Optional<PageDrafts.Saved> before = drafts.of(page);
+		long stands = drafts.revisionOf(page);
 
-		if (before.isEmpty()) {
+		if (stands == 0) {
 			return away(response);
 		}
 
-		if (isNotAt(revision, before)) {
-			return movedOn(page, before);
+		if (stands != revision) {
+			return movedOn(page);
 		}
 
 		drafts.delete(page);
@@ -431,29 +467,30 @@ class PageWriteApi {
 			return no(PageDraftChecks.THE_DIRECTION_OF_THE_TEXT_IS_TURNED);
 		}
 
-		Optional<PageDrafts.Saved> read = drafts.of(page);
+		Optional<Optional<PageDrafts.Saved>> read = worked(page, typed.revision(), draft -> draft);
 
-		if (read.isEmpty() || isNotAt(typed.revision(), read)) {
-			return movedOn(page, read);
+		if (read.isEmpty() || read.get().isEmpty()) {
+			return movedOn(page);
 		}
 
-		Findings refusals = PageDraftChecks.refusals(slug, read.get().text());
+		PageDrafts.Saved draft = read.get().get();
+		Findings refusals = PageDraftChecks.refusals(slug, draft.text());
 
-		return answered(() -> publishedAs(page, slug, typed, asking.account(), refusals));
+		return answered(() -> publishedAs(page, slug, typed, asking.account(), draft, refusals));
 	}
 
-	/** @param refusals what the text of the revision the writer names was refused, asked before the row was held */
+	/**
+	 * @param draft    the one the writer names, read before the row was held: no other ever has its revision
+	 * @param refusals what its text was refused
+	 */
 	private Supplier<ResponseEntity<?>> publishedAs(long page, String slug, ToPublish typed, long by,
-			Findings refusals) {
+			PageDrafts.Saved draft, Findings refusals) {
 		hold(page);
 
-		Optional<PageDrafts.Saved> before = drafts.of(page);
-
-		if (isNotAt(typed.revision(), before)) {
-			return told(movedOn(page, before));
+		if (drafts.revisionOf(page) != typed.revision()) {
+			return told(movedOn(page));
 		}
 
-		PageDrafts.Saved draft = before.get();
 		PageVersions.Version latest = versions.latest(page);
 
 		if (draft.basedOn().number() != latest.number()) {
@@ -489,6 +526,10 @@ class PageWriteApi {
 			return told(no(NOTHING_IS_DIFFERENT));
 		}
 
+		if (noteOf(typed) == null && PageDraftChecks.changesDuringItsSeason(slug, from, draft.text(), validFrom)) {
+			return told(no(THE_RULEBOOK_NEEDS_A_REASON));
+		}
+
 		int number = versions.write(page, draft.text(), new PageVersions.Published(now, by,
 				memberOfAccount.nameOf(by), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
 
@@ -501,8 +542,10 @@ class PageWriteApi {
 		};
 	}
 
+	/** A note in which nothing is seen is none: neither a space of any width nor a mark that is not drawn is a reason. */
 	private static String noteOf(ToPublish typed) {
-		return typed.note() == null || typed.note().isBlank() ? null : typed.note().strip();
+		return typed.note() == null || typed.note().codePoints().allMatch(one -> Character.isWhitespace(one)
+				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : typed.note().strip();
 	}
 
 	/** Every version of a page, the last one first, the withdrawn ones among them. */
@@ -596,12 +639,8 @@ class PageWriteApi {
 		db.sql("select id from static_page where id = ? for update").param(page).query(Long.class).single();
 	}
 
-	private static boolean isNotAt(long revision, Optional<PageDrafts.Saved> draft) {
-		return draft.map(PageDrafts.Saved::revision).orElse(0L) != revision;
-	}
-
-	private ResponseEntity<?> movedOn(long page, Optional<PageDrafts.Saved> draft) {
-		return conflict(THE_DRAFT_HAS_MOVED_ON, draft.map(PageDrafts.Saved::revision).orElse(0L), versions.latest(page));
+	private ResponseEntity<?> movedOn(long page) {
+		return conflict(THE_DRAFT_HAS_MOVED_ON, drafts.revisionOf(page), versions.latest(page));
 	}
 
 	/** What is wrong with the shape or the size of what was sent, or null where nothing is. */
@@ -621,7 +660,7 @@ class PageWriteApi {
 
 		for (TypedSection section : typed.sections()) {
 			if (section == null || section.key() == null || !A_KEY.matcher(section.key()).matches()
-					|| !keys.add(section.key())
+					|| !keys.add(section.key()) || !(SAID.equals(section.englishRead()) || NOT_SAID.equals(section.englishRead()))
 					|| (section.gallery() != null && PageDraftChecks.DRAWINGS.values().stream()
 							.noneMatch(drawings -> drawings.contains(section.gallery())))) {
 				return THE_FORM_IS_NOT_COMPLETE;
@@ -653,9 +692,14 @@ class PageWriteApi {
 	private static PageText textOf(TypedDraft typed) {
 		return new PageText(new Pair(oneLine(orEmpty(typed.title().sr())), oneLine(orEmpty(typed.title().en()))),
 				typed.sections().stream().map(section -> new Section(section.key(), section.gallery(),
-						asWritten(section.sr()), asWritten(section.en()), Boolean.TRUE.equals(section.englishReviewed()),
+						asWritten(section.sr()), asWritten(section.en()), false,
 						PageText.BY_A_MACHINE.equals(section.englishOrigin()) ? PageText.BY_A_MACHINE : PageText.BY_A_PERSON))
 						.toList());
+	}
+
+	private static Set<String> saidOf(TypedDraft typed) {
+		return typed.sections().stream().filter(section -> SAID.equals(section.englishRead())).map(TypedSection::key)
+				.collect(Collectors.toSet());
 	}
 
 	private static Words asWritten(Words sent) {

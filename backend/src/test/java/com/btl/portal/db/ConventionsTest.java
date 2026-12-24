@@ -129,7 +129,7 @@ class ConventionsTest extends DatabaseTest {
 				"bank_statement_line", "bank_statement_line_man_gone", "bank_statement_line_unbound", "btl_event", "category_wish",
 				"comment_submission",
 				"competitor", "competitor_document", "country", "ducat", "ducat_award", "ducat_kind", "email_verification_token", "event_comment", "league", "league_race", "letter_sent", "membership", "membership_change", "message",
-				"message_read", "page_draft", "page_version", "page_version_section", "page_version_section_translation",
+				"message_read", "page_draft", "page_translation_request", "page_version", "page_version_section", "page_version_section_translation",
 				"page_version_translation", "pair_invite", "parental_consent", "password_reset_token", "payment",
 				"photo", "place", "price_change", "price_row",
 				"race", "racing_pair", "result", "result_submission", "role", "season_award", "season_board",
