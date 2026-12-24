@@ -827,6 +827,62 @@ describe('the kinds of race and the shapes of a result', () => {
     server.stop()
   }, SLOW)
 
+  /* The climb and the descent may be left out on a race of an event that is not scored, and only there (review of PR 997,
+     N1): the row of the table says so to the box, takes the empty box, and still refuses words that read as no number. */
+  it.each([
+    { what: 'a scored event', kind: 'race', required: 'true', sent: 0 },
+    { what: 'an unscored event', kind: 'unscored', required: 'false', sent: 1 },
+  ])('asks for the climb as $what does, on the row under its race', async ({ kind, required, sent }) => {
+    const server = serving((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        return did()
+      }
+
+      return path === '/api/events'
+        ? json((OWN_ANSWERS[path] as BtlEvent[]).map((one) => ({ ...one, kind })))
+        : path in OWN_ANSWERS
+          ? json(OWN_ANSWERS[path])
+          : null
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: '+ Rezultat: Palić 24h' }))
+    await user.type(screen.getByRole('combobox', { name: 'Član, Palić 24h' }), '000004')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}')
+
+    const climb = screen.getByRole('textbox', { name: 'Uspon (m)' })
+    const descent = screen.getByRole('textbox', { name: 'Spust (m)' })
+
+    expect(screen.getByRole('textbox', { name: 'Pređeno (km)' })).toHaveAttribute('aria-required', 'true')
+    expect(climb).toHaveAttribute('aria-required', required)
+    expect(descent).toHaveAttribute('aria-required', required)
+
+    await user.type(screen.getByRole('textbox', { name: 'Pređeno (km)' }), '142,05')
+    await user.type(climb, '250m')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+    expect(climb).toHaveFocus()
+    expect(writes(server.asked)).toEqual([])
+
+    await user.clear(climb)
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    if (sent === 0) {
+      expect(screen.getByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+      expect(climb).toHaveFocus()
+      expect(writes(server.asked)).toEqual([])
+    } else {
+      await waitFor(() => {
+        expect(writes(server.asked)).toHaveLength(sent)
+      })
+      expect(bodyOf(writes(server.asked)[0])).toEqual({
+        rows: [{ memberNumber: '000004', distanceKm: 142.05, ascentM: null, descentM: null, seconds: null }],
+      })
+    }
+
+    server.stop()
+  }, SLOW)
+
   it('offers a result by the day of the RACE, not of its event, where the two differ (PDL P9)', async () => {
     const server = serving((path, init) =>
       (init?.method ?? 'GET') === 'GET' && path === '/api/races'

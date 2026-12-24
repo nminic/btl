@@ -432,6 +432,22 @@ describe('a link', () => {
     expect(toMarkdown(all.apply(putLink(all, 'prva nova treća', '/b')).doc.content)).toBe('[prva](/b)\n[nova](/b)\n[treća](/b)')
   })
 
+  /* A link put on the words of several blocks moves no letter, so the history parts it from the letter typed just before
+     it on its own (`step.ts`): one undo takes the link and leaves the letter (review of PR 995, N2). */
+  it('is taken back alone where the words stand in more than one block, and not with the letter typed before it', () => {
+    const start = at('prva\n\ndruga', 5)
+    const typed = start.apply(start.tr.insertText('X'))
+    const chosen = typed.apply(typed.tr.setSelection(new AllSelection(typed.doc)))
+    const linked = chosen.apply(putLink(chosen, wordsAt(chosen), '/b'))
+    let back = linked
+
+    undo(linked, (tr) => {
+      back = linked.apply(tr)
+    })
+    expect(toMarkdown(linked.doc.content)).toBe('[prvaX](/b)\n\n[druga](/b)')
+    expect(toMarkdown(back.doc.content)).toBe('prvaX\n\ndruga')
+  })
+
   /* A word added, with every old one left: the ends that stayed the same are counted once and not twice (review of PR 993,
      N3). Undone, it is what it was. */
   it('takes back a word that was added, and nothing of the ones beside it', () => {

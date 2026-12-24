@@ -355,6 +355,8 @@ describe('a link, from the box for a link', () => {
     expect(words()).not.toHaveAttribute('aria-disabled')
     expect(words()).not.toHaveClass('field__control--held')
     expect(words()).not.toHaveAccessibleDescription()
+    /* Not only untied from the box: the sentence is not drawn at all (review of PR 995, N2). */
+    expect(within(sheet()).queryByText(/^Izabran je tekst iz više pasusa/)).toBeNull()
   })
 
   it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
@@ -709,10 +711,29 @@ describe('the editor as a field of a form', () => {
     for (const name of TOOLBAR) {
       expect(tool(name)).toHaveAttribute('aria-disabled', 'true')
       await user.click(tool(name))
+      /* Pressed from the keyboard, the refusal leaves the focus on the button: nothing was done in the text to go back
+         to (review of PR 995, N2). A press of the mouse never moves it (`onMouseDown`). */
+      act(() => tool(name).focus())
+      await user.keyboard('{Enter}')
+      expect(tool(name)).toHaveFocus()
     }
 
     expect(onChange).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  /* Refused by where the cursor stands and not by a held field: the focus is not taken back into the text either. */
+  it('leaves the focus on a button whose command is refused where the cursor stands', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: '---\n\nReči' })
+
+    select('---', 1)
+    expect(tool('Podebljano')).toHaveAttribute('aria-disabled', 'true')
+    act(() => tool('Podebljano').focus())
+    await user.keyboard('{Enter}')
+
+    expect(tool('Podebljano')).toHaveFocus()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('takes a text handed in after it is drawn, and not its own text handed back', async () => {
