@@ -1351,7 +1351,7 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a drawing moved down', value: 'Pre\n\n[[gallery]]\n\nPosle\n\nKraj', drawing: 'prices', start: 'Pre', acts: [keys('x'), press('Pomeri dole'), press('Pomeri dole')] },
   ]
   /** So much after what was done before it. */
-  const later = (gap: number) => vi.setSystemTime(Date.now() + gap)
+  const later = (gap: number) => vi.advanceTimersByTime(gap)
 
   /** The changes, and then every undo and every redo: what the text was at each. */
   async function walked({ value, start, drawing: shown, acts }: { value: string; start?: string; drawing?: 'prices'; acts: Act[] }, gap: number) {
