@@ -420,6 +420,8 @@ const SHEETS: Sheet[] = [
     },
     asks: /^Objavi Verziju/,
     opener: (page) => page.getByRole('button', { name: 'Dalje: objava', exact: true }),
+    /* The number of the version in its title, which the window counts once it has read the versions. */
+    loaded: (dialog) => dialog.getByRole('heading', { name: /^Objavi Verziju \d+/ }),
   },
   {
     draws: 'pages/admin/PageVersions.tsx',
@@ -444,6 +446,7 @@ const SHEETS: Sheet[] = [
     neverAnswered: '**/api/pages/pravilnik/draft',
     asks: /^Uređivanje/,
     opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
+    loaded: NOTHING_IT_DRAWS,
   },
   {
     draws: 'pages/admin/PriceWindow.tsx',
