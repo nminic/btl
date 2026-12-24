@@ -1015,6 +1015,29 @@ class ResultsByTheLeagueApiTest {
 	}
 
 	/**
+	 * A BODY THAT IS NOT SENT AS JSON IS NOT READ, however good it is: 415 and nothing written, by the save and by the
+	 * pencil, and the same figures sent as JSON are taken.
+	 */
+	@Test
+	void whatIsNotSentAsJsonIsNotRead() throws Exception {
+		long veras = resultAlreadyCounted(VERA, theHill, LocalDate.of(2027, 5, 8), AN_HOUR, "5.00", "10.00", 100, 80);
+		List<String> before = resultsOf(VERA);
+		String aRow = "{\"rows\":[{\"memberNumber\":\"" + BOJAN
+				+ "\",\"distanceKm\":10,\"ascentM\":20,\"descentM\":10,\"seconds\":3600}]}";
+		String figures = "{\"distanceKm\":10,\"ascentM\":20,\"descentM\":10,\"seconds\":3000}";
+
+		assertThat(http.perform(asking(RESULTS_MODERATOR, post("/api/races/" + theHill + "/results"))
+				.contentType(MediaType.TEXT_PLAIN).content(aRow)).andReturn().getResponse().getStatus()).isEqualTo(415);
+		assertThat(http.perform(asking(RESULTS_MODERATOR, put("/api/races/" + theHill + "/results/" + veras))
+				.contentType(MediaType.TEXT_PLAIN).content(figures)).andReturn().getResponse().getStatus()).isEqualTo(415);
+		assertThat(resultsOf(BOJAN)).isEmpty();
+		assertThat(resultsOf(VERA)).isEqualTo(before);
+
+		assertThat(entered(RESULTS_MODERATOR, theHill, aRow).getStatus()).isEqualTo(201);
+		assertThat(changed(RESULTS_MODERATOR, theHill, veras, figures).getStatus()).isEqualTo(204);
+	}
+
+	/**
 	 * A RESULT IS FOUND ONLY ON ITS OWN RACE: addressed through another race of the same event it is
 	 * not there, for the pencil and for the x, and neither is a result that does not exist.
 	 */

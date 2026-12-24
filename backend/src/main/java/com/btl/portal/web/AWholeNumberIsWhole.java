@@ -30,8 +30,9 @@ import tools.jackson.databind.module.SimpleModule;
  * broj.”) and send digits alone, so nothing that goes through them is refused here.
  *
  * <p><b>What the caller is told is what he is told about a body that cannot be read, and nothing new</b>: a route that
- * reads the body through {@link WhatWasSent} or by hand answers its own {@code theFormIsNotComplete}, and a route that
- * binds it with {@code @RequestBody} gives the container's 400.
+ * reads the body through {@link WhatWasSent} or by hand answers its own {@code theFormIsNotComplete}, the league's two
+ * writes of results do too ({@link ResultsByTheLeagueApi#whatCannotBeRead}), and any other route that binds it with
+ * {@code @RequestBody} gives the container's 400.
  */
 @Configuration(proxyBeanMethods = false)
 class AWholeNumberIsWhole {

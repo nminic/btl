@@ -17,17 +17,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -334,24 +336,23 @@ class ResultsByTheLeagueApi {
 	}
 
 	/**
+	 * A BODY THAT CANNOT BE READ, a fraction of a metre among it ({@link AWholeNumberIsWhole}), IS REFUSED WITH A REASON THE
+	 * SCREEN HAS A SENTENCE FOR, by the save and by the pencil. No row is named, because none was read. It is here and not
+	 * in the two routes, so that they go on binding their body: something that is not JSON is a 415 and is never read.
+	 */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ResponseEntity<NotEntered> whatCannotBeRead() {
+		return ResponseEntity.badRequest().body(new NotEntered(ResultWriteApi.THE_FORM_IS_NOT_COMPLETE, List.of()));
+	}
+
+	/**
 	 * ONE SAVE OF SEVERAL ROWS FOR ONE RACE, written together or not at all.
-	 *
-	 * <p>The body is read here and not bound as an argument, so that one that cannot be read, a fraction of a metre among
-	 * it ({@link AWholeNumberIsWhole}), is refused with a reason the screen has a sentence for. No row is named, because
-	 * none was read.
 	 *
 	 * @param id the race, which the row of the event page the moderator pressed already knows
 	 */
 	@PostMapping("/api/races/{id}/results")
 	@RightIsNeeded(THE_RIGHT)
-	ResponseEntity<?> enter(@PathVariable long id, WhatWasSent<Rows> sent) throws IOException {
-		Rows typed = sent.read();
-
-		if (typed == null) {
-			return ResponseEntity.badRequest()
-					.body(new NotEntered(ResultWriteApi.THE_FORM_IS_NOT_COMPLETE, List.of()));
-		}
-
+	ResponseEntity<?> enter(@PathVariable long id, @RequestBody Rows typed) {
 		List<Row> rows = typed.rows() == null ? List.of() : typed.rows();
 		ResponseEntity<?> group = whatIsWrongWithTheGroup(rows);
 
@@ -501,13 +502,7 @@ class ResultsByTheLeagueApi {
 	@PutMapping("/api/races/{id}/results/{result}")
 	@RightIsNeeded(THE_RIGHT)
 	ResponseEntity<?> change(@PathVariable long id, @PathVariable long result,
-			WhatWasSent<Changed> sent) throws IOException {
-		Changed typed = sent.read();
-
-		if (typed == null) {
-			return no(HttpStatus.BAD_REQUEST, ResultWriteApi.THE_FORM_IS_NOT_COMPLETE);
-		}
-
+			@RequestBody Changed typed) {
 		Done done = inOneTransaction.execute(committing -> {
 			Optional<Standing> found = standing(result, id);
 

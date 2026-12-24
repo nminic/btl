@@ -458,9 +458,14 @@ class EventWriteApi {
 			   stood held so while the cascade waited for a race: the writer of a run held that race and waited for his
 			   row, and whoever held his row was rating the event or describing a run onto it and waited for the event
 			   (review of PR 992, S1). {@code for no key update} lets that rating through, and the delete waits for it
-			   to commit. */
-			if (db.sql("select id from btl_event where id = ? for no key update").param(id)
-					.query(Long.class).optional().isEmpty()) {
+			   to commit.
+
+			   AND WITH IT EVERY EVENT THAT WAS COPIED FROM IT, all of them by their keys: the delete takes its name out
+			   of their rows (`btl_event_copied_from_fk`, on delete set null), and taken only then, a later running was
+			   wanted by a deletion that held a member who rated both, against an approval or an edit of a race that held
+			   the later running and wanted him (review of PR 998, S1). */
+			if (!db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+					.params(id, id).query(Long.class).list().contains(id)) {
 				return no(HttpStatus.NOT_FOUND, null);
 			}
 

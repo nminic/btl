@@ -2284,16 +2284,18 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 	/**
 	 * THE EVENT BEFORE THE MEMBER AT THE APPROVAL OF A RATING, AND THE EVENT OF THAT RATING: stopped at his row it holds the
-	 * event already, as hard as another writer of the event does, and no other event. A refusal writes nothing onto the
-	 * event and holds none.
+	 * event already, as hard as another writer of the event does, and no other event, the one of another rating of his that
+	 * waits among them. A refusal writes nothing onto the event and holds none.
 	 */
 	@ParameterizedTest
 	@CsvSource({"true", "false"})
 	void theApprovalOfARatingHoldsItsEventBeforeTheMember(boolean approved) throws Exception {
 		long he = member("Ocena", "Drzi", "M", true);
-		long another = eventOf(aRaceOf2027("red-kljuceva-ocena-drugi-dogadjaj"));
+		long ratedAsWell = aRaceOf2027("red-kljuceva-ocena-drugi-dogadjaj");
+		long another = eventOf(ratedAsWell);
 		long race = aRaceOf2027("red-kljuceva-ocena-drzi-dogadjaj");
 		long event = eventOf(race);
+		waits(Card.A_RATING, he, ratedAsWell);
 		long card = waits(Card.A_RATING, he, race);
 		ExecutorService one = Executors.newSingleThreadExecutor();
 
@@ -2314,6 +2316,87 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		} finally {
 			one.shutdownNow();
 		}
+	}
+
+	/** What holds the later running of an event and then a member who rated the earlier one. */
+	enum AtTheLaterRunning { AN_APPROVAL_OF_HIS_RATING, AN_EDIT_OF_ITS_RACE }
+
+	/**
+	 * AN EARLIER RUNNING DELETED WHILE THE LATER ONE IS WRITTEN (review of PR 998, S1). The later one names the earlier as
+	 * the event it was copied from, and the deletion takes that name out of its row, so the deletion holds it before the
+	 * members, as everybody else does. Taken at the end instead, the deletion held the man who rated both and wanted the
+	 * later running, against an approval or an edit that held the later running and wanted him ({@code deadlock
+	 * detected}). A second member who rated the earlier one is held by the case, so that the deletion stands with the
+	 * first in its hands.
+	 */
+	@ParameterizedTest
+	@EnumSource(AtTheLaterRunning.class)
+	void theDeletionOfAnEarlierRunningTakesItsTurnAtTheLaterOneBeforeTheMembers(AtTheLaterRunning what)
+			throws Exception {
+		long both = member("Ocenio", "Oba", "M", true);
+		long earlierOnly = member("Ocenio", "Starije", "M", true);
+		long earlier = aRaceOf2027("red-kljuceva-starije-izdanje-" + what.ordinal());
+		long later = aRaceOf2027("red-kljuceva-novije-izdanje-" + what.ordinal());
+		wasCopiedFrom(later, earlier);
+		aResult(later, both, 3600, 6.01);
+		waits(Card.A_RATING, both, earlier);
+		waits(Card.A_RATING, earlierOnly, earlier);
+		long card = waits(Card.A_RATING, both, later);
+		ExecutorService two = Executors.newFixedThreadPool(2);
+
+		try (AHeldTransaction last = new AHeldTransaction(pool)) {
+			holdingTheRowOf(earlierOnly).accept(last.db());
+			Future<String> gone = two.submit(() -> theEventIsDeleted(eventOf(earlier)));
+			last.untilBehind(1, List.of(gone));
+			Future<String> written = two.submit(() -> what == AtTheLaterRunning.AN_EDIT_OF_ITS_RACE
+					? theRaceBecomes(later, "12.00", 60, 60) : decided(Card.A_RATING, card, true, later));
+			last.untilBehind(2, List.of(gone, written));
+			last.commit();
+
+			assertThat(gone.get(60, TimeUnit.SECONDS) + " | " + written.get(60, TimeUnit.SECONDS))
+					.isEqualTo("HTTP 204 | HTTP 200");
+			assertThat(db.sql("select count(*) from btl_event where id = ? and copied_from is null").param(eventOf(later))
+					.query(Long.class).single()).isEqualTo(1);
+		} finally {
+			two.shutdownNow();
+		}
+	}
+
+	/**
+	 * WHAT THE DELETION OF AN EVENT HOLDS WHILE IT WAITS FOR A MEMBER: the event and what was copied from it, and neither
+	 * the event it was copied from itself nor one that has nothing to do with it.
+	 */
+	@Test
+	void theDeletionOfAnEventHoldsWhatWasCopiedFromItAndNoOtherEvent() throws Exception {
+		long he = member("Ocenio", "Srednje", "M", true);
+		long first = aRaceOf2027("red-kljuceva-izdanje-1");
+		long second = aRaceOf2027("red-kljuceva-izdanje-2");
+		long third = aRaceOf2027("red-kljuceva-izdanje-3");
+		long unrelated = aRaceOf2027("red-kljuceva-izdanje-tudje");
+		wasCopiedFrom(second, first);
+		wasCopiedFrom(third, second);
+		waits(Card.A_RATING, he, second);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> gone = one.submit(() -> theEventIsDeleted(eventOf(second)));
+			him.untilBehind(1, List.of(gone));
+
+			assertThat(db.sql("select id from btl_event where id in (?, ?, ?, ?) for no key update skip locked")
+					.params(eventOf(first), eventOf(second), eventOf(third), eventOf(unrelated)).query(Long.class).list())
+					.containsExactlyInAnyOrder(eventOf(first), eventOf(unrelated));
+
+			him.commit();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/** The event of the later race becomes a copy of the event of the earlier, as an import of a season writes it. */
+	private void wasCopiedFrom(long later, long earlier) {
+		db.sql("update btl_event set copied_from = ? where id = ?").params(eventOf(earlier), eventOf(later)).update();
 	}
 
 	/** What he sends about himself or about an event, each gone while it waits for his row (review of PR 992, N1). */
