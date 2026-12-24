@@ -172,6 +172,10 @@ const STAYS_A_WORD = new Map([
   ['editor.add', FORM],
   ['editor.cancel', FORM],
   ['editor.removeLink', FORM],
+  /* The window of a table of the text (23.12.2026): the three under its fields. A row and a column are deleted by a cross. */
+  ['editor.addRow', FORM],
+  ['editor.addColumn', FORM],
+  ['editor.deleteTable', FORM],
   /* The owner's answer of 20.10.2026, on being asked: it stays a word. */
   ['event.addComment', 'the link to the rating of an event keeps its word (owner, 20.10.2026, on being asked)'],
   ['event.commentCancel', FORM],
