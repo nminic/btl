@@ -666,6 +666,33 @@ async function scrollUnder(page: Page, sheet: Sheet, opener: Locator, by: number
   }, by)
 }
 
+/**
+ * TWO PRESSES THAT WERE TO COME AT ONCE, MADE AGAIN WHERE THEY DID NOT: a second press later than the half second is an
+ * answer and asks nothing of the rule. On a sheet that reads, the read and then Chrome's own taking of the press stand
+ * between the two (measured 24.12.2026: a tap of 2 to 12 ms came back after 479 now and then). Three late pairs in a
+ * row are not a measurement, and on a sheet that reads nothing the first late one is judged by what follows, as before.
+ */
+async function pairAtOnce(
+  page: Page,
+  sheet: Sheet,
+  dialog: Locator,
+  what: string,
+  pair: () => Promise<number>,
+): Promise<void> {
+  for (let attempt = 1; (await pair()) >= 450; attempt += 1) {
+    if (typeof sheet.loaded !== 'function' && what === 'the second press') {
+      return
+    }
+
+    if (typeof sheet.loaded !== 'function' || attempt === 3) {
+      throw notMeasured(`${what} came later than half a second after the opening one`)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+}
+
 /** Waits for the sheet's arrival to end, so a box read off it is where it stays. */
 const settled = (page: Page) =>
   page.waitForFunction(() => document.getAnimations().length === 0, undefined, { timeout: OPENS_WITHIN })
@@ -749,22 +776,25 @@ for (const sheet of SHEETS) {
           }
 
           /* 1. TWO PRESSES ON THAT SPOT, the first opening the sheet. */
-          await aDoubleClickApart(page, sheet)
+          let under: string | null = null
 
-          const openedAt = performance.now()
+          await pairAtOnce(page, sheet, dialog, 'the second press', async () => {
+            await aDoubleClickApart(page, sheet)
 
-          await opened(page, sheet, dialog, await pressAt(page, at, point), point)
+            const openedAt = performance.now()
 
-          /* The press first and the reading of what stands there after it: a press that answers nothing moves nothing, and
-             on a sheet that reads, the half second has the read in it already. */
-          await tapAt(page, at, point)
+            await opened(page, sheet, dialog, await pressAt(page, at, point), point)
 
-          const under = await sheetButtonAt(page, point)
+            /* The press first and the reading of what stands there after it: a press that answers nothing moves nothing,
+               and on a sheet that reads, the half second has the read in it already. */
+            await tapAt(page, at, point)
 
-          /* A read that took the half second makes the second press an answer, and this would ask nothing of it. */
-          if (typeof sheet.loaded === 'function' && performance.now() - openedAt >= 450) {
-            throw notMeasured('the second press came later than half a second after the opening one')
-          }
+            const took = performance.now() - openedAt
+
+            under = await sheetButtonAt(page, point)
+
+            return took
+          })
 
           await page.waitForTimeout(150)
 
@@ -819,16 +849,16 @@ for (const sheet of SHEETS) {
         )
 
         if (away !== undefined) {
-          await aDoubleClickApart(page, sheet)
+          await pairAtOnce(page, sheet, dialog, 'the press elsewhere', async () => {
+            await aDoubleClickApart(page, sheet)
 
-          const pressed = performance.now()
+            const pressed = performance.now()
 
-          await opened(page, sheet, dialog, await pressAt(page, at, middle(from)), middle(from))
-          await tapAt(page, at, away)
+            await opened(page, sheet, dialog, await pressAt(page, at, middle(from)), middle(from))
+            await tapAt(page, at, away)
 
-          if (performance.now() - pressed >= 450) {
-            throw notMeasured('the press elsewhere came later than half a second after the opening one')
-          }
+            return performance.now() - pressed
+          })
 
           await expect(dialog, `„${out.text}" pressed elsewhere at once did not answer`).toHaveCount(0)
         }
