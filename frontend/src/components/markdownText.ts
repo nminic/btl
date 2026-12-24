@@ -560,5 +560,5 @@ export function escapeLineStart(line: string, afterWords: boolean): string {
 /** The characters of words that would otherwise mark a piece of the line, escaped, and with them every one that a
  *  backslash standing before it would make literal, taking itself away (`ESCAPABLE`): „C:\.git" keeps its backslash. */
 export function escapeWords(text: string): string {
-  return text.replace(/[*_`[\]]|(?<=\\)[#.|-]/g, '\\$&')
+  return text.replace(/[*_`[\]]/g, '\\$&').replace(/\\(?=[#.|-])/g, '\\\\')
 }
