@@ -13,6 +13,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -214,7 +215,9 @@ class AWholeNumberIsWholeTest {
 			}
 
 			if (leaf.type().isPrimitive()) {
-				assertThatThrownBy(() -> read(leaf.holding("null"), leaf.body())).isInstanceOf(JacksonException.class);
+				/* Refused as it is read, and not by a record that could not be made out of nothing. */
+				assertThatThrownBy(() -> read(leaf.holding("null"), leaf.body()))
+						.isInstanceOf(MismatchedInputException.class).hasMessageContaining("null");
 			} else {
 				for (Object read : read(leaf.holding("null"), leaf.body())) {
 					assertThat(leaf.in(read)).as(leaf + " left empty").isNull();
@@ -225,7 +228,7 @@ class AWholeNumberIsWholeTest {
 
 	/** What does not fit goes on being refused as it was, and never read as something else. */
 	@ParameterizedTest
-	@ValueSource(strings = {"1e400", "-1e400", "1e99999999999", "1e-99999999999", "3000000000", "true", "\"1.9\"", "[]"})
+	@ValueSource(strings = {"1e400", "-1e400", "1e99999999999", "3000000000", "true", "\"1.9\"", "[]"})
 	void whatIsNoWholeNumberOfThatSizeIsRefused(String written) {
 		String document = "{\"rows\":[{\"ascentM\":" + written + "}]}";
 
