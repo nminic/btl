@@ -194,3 +194,19 @@
 .team-moderation .pending__where {
   min-inline-size: 0;
 }
+
+/* AND THE GUTTERS OF THAT WINDOW NO WIDER THAN A SHARE OF THE SCREEN, so that a long word of a name has a line it fits:
+   at 360px with the text at 200 % the gutters, which grow with the text, left the name 164px, and „Karađorđevićevski”
+   asks 242 (measured in Chrome, `geometry/verificationCards.geometry.ts`). With the text at 100 % each share is more
+   than the gutter it bounds, at any width from 360px up, so nothing moves there. */
+.prompt:has(.team-moderation) {
+  padding-inline: min(var(--space-16), 4.5vw);
+}
+
+.prompt__sheet:has(.team-moderation) {
+  padding-inline: min(var(--space-20), 5.6vw);
+}
+
+.team-moderation .pending__item {
+  padding-inline: min(var(--space-12), 3.4vw);
+}
