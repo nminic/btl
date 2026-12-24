@@ -2706,7 +2706,8 @@ class VerificationWriteApi {
 	 *
 	 * <p>Asked again here, after the claim and with the event held until this commits
 	 * ({@link TheDayOfAnEvent#theEventHeldForThisWrite} says why), because the event may have
-	 * changed since {@link #howTheRunIsCounted} asked: what answers differently now is thrown out
+	 * changed since {@link #howTheRunIsCounted} asked (one that was there when the answer came is held from
+	 * before that, {@link #theEventOfADescribedRunIsHeld}; one made since is not): what answers differently now is thrown out
 	 * of the transaction ({@link TheCalendarMovedMeanwhile}) and takes the claim back with it.
 	 *
 	 * <p><b>The race the event already has under the name typed is asked FIRST of the event once it is

@@ -1025,17 +1025,16 @@ class VerificationDecisionConcurrencyTest {
 	}
 
 	/**
-	 * AN EVENT DELETED AFTER THE APPROVAL ASKED ABOUT IT REFUSES THE APPROVAL IN WORDS, AND THE ROW IT
-	 * HAD CLAIMED WAITS AGAIN.
+	 * AN EVENT BEING DELETED AS THE APPROVAL COMES REFUSES THE APPROVAL IN WORDS, AND THE ROW WAITS.
 	 *
-	 * <p>The moderator chose the event by its key, the route found it and claimed the row; then this
-	 * connection deletes the event and holds the delete uncommitted. The route reads the event again
-	 * HELD for its write ({@code TheDayOfAnEvent.theEventHeldForThisWrite}), so it stops behind the
-	 * delete and, once it commits, finds no event and says so. Read plainly instead, it would have gone
-	 * on to write a race on an event being deleted, and met {@code race_event_fk} as a 500.
+	 * <p>The moderator chose the event by its key, and this connection deletes it and holds the delete
+	 * uncommitted. The route HOLDS the event before it asks anything about it
+	 * ({@code VerificationWriteApi.theEventOfADescribedRunIsHeld}), so it stops behind the delete and,
+	 * once that commits, finds no event and says so, as it would a moment later. Read plainly all the
+	 * way, it would have written a race on an event being deleted, and met {@code race_event_fk} as a 500.
 	 */
 	@Test
-	void anEventDeletedAfterTheApprovalAskedAboutItRefusesItInWordsAndTheRowWaitsAgain()
+	void anEventBeingDeletedAsTheApprovalComesRefusesItInWordsAndTheRowWaits()
 			throws Exception {
 		aRunOnARaceTheCalendarDoesNotHoldWaits();
 
@@ -1061,7 +1060,7 @@ class VerificationDecisionConcurrencyTest {
 
 			MockHttpServletResponse refused = held.get(30, TimeUnit.SECONDS);
 
-			assertThat(refused.getStatus()).isEqualTo(409);
+			assertThat(refused.getStatus()).isEqualTo(400);
 			assertThat(refused.getContentAsString(StandardCharsets.UTF_8))
 					.contains("Izabrani događaj više ne postoji u kalendaru.");
 			theRowWaitsAsItWasSent();
