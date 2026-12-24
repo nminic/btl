@@ -708,13 +708,11 @@ describe('the editor as a field of a form', () => {
 
     for (const name of TOOLBAR) {
       expect(tool(name)).toHaveAttribute('aria-disabled', 'true')
+      await user.click(tool(name))
     }
 
-    await user.click(tool('Podebljano'))
-    await user.click(tool('Veza'))
-
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.queryByRole('textbox', { name: 'Adresa veze' })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('takes a text handed in after it is drawn, and not its own text handed back', async () => {
