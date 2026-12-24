@@ -1,5 +1,5 @@
 import { configure, screen, within, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
 import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
@@ -364,10 +364,14 @@ describe('the screen „Timovi”', () => {
   }, SLOW)
 
   /* The row goes with its team once the list is read again, and the focus would go with it to the `body`. */
-  it('puts the focus on the view in force once the deleted team has left the list', async () => {
+  it.each([
+    { what: 'all the teams', queue: [], view: /^Svi timovi/ },
+    /* The second switch of its group, so the first one of the screen is not the one in force. */
+    { what: 'what waits', queue: [LOGO], view: /^Zahteva akciju/ },
+  ])('puts the focus on the view in force once the deleted team has left the list: $what', async ({ queue, view }) => {
     const served = teams()
     serving(
-      [],
+      queue,
       (_path, init) => {
         if (init?.method !== 'DELETE') {
           return null
@@ -383,14 +387,26 @@ describe('the screen „Timovi”', () => {
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
     await table()
 
+    /* A group with a pressed switch that stands before the views on the page, so the views are found by their name and
+       not as whatever group comes first (review of PR 997, N3). */
+    const other = document.createElement('div')
+
+    other.setAttribute('role', 'group')
+    other.innerHTML = '<button type="button" aria-pressed="true">Drugo</button>'
+    document.body.prepend(other)
+    onTestFinished(() => {
+      other.remove()
+    })
+
     await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
     await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
 
+    /* The team is gone when its cross is: in the list of what waits, a logo sent for it stays as a row of its own. */
     await waitFor(() => {
-      expect(namesIn(screen.getByRole('table', { name: 'Timovi (administracija)' }))).not.toContain('Nišavski maraton klub')
+      expect(screen.queryByRole('button', { name: 'Obriši tim Nišavski maraton klub' })).toBeNull()
     })
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Svi timovi/ })).toHaveFocus()
+      expect(screen.getByRole('button', { name: view })).toHaveFocus()
     })
   }, SLOW)
 
