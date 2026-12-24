@@ -46,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -320,7 +321,8 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 			activation.setRollbackOnly();
 		});
 
-		assertThat(letters()).isEmpty();
+		/* By either of the postman's two doors: a letter with a slip goes through the second. */
+		assertThat(mockingDetails(postman).getInvocations()).isEmpty();
 	}
 
 	@Test
