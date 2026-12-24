@@ -68,33 +68,42 @@ export async function eventsCalled(user: Pressing, name: string): Promise<number
 export async function showTheEvent(user: Pressing, name: string, day?: string): Promise<HTMLElement> {
   await theTableOfEvents(user)
 
-  for (const period of ['past', 'upcoming']) {
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), period)
+  /* TWO ROUNDS, THE FIRST OF WHICH WAITS FOR NOTHING (24.12.2026). One wait over both periods stood here, so an event
+     that is still ahead cost the whole four seconds of the wait on „Prošli” before „Predstojeći” was so much as asked:
+     measured 9,9 s for the case that opens one twice, and past the 20 s of its clock on CI. What is on the table as soon
+     as the search is typed is taken at once; only where neither period shows it is each period waited on, as before. */
+  for (const patience of [0, 4000]) {
+    for (const period of ['past', 'upcoming']) {
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Period' }), period)
 
-    /* Over every year, which is what the old list searched: „Prošli” opens on one season. */
-    const year = screen.queryByRole('combobox', { name: /^(Godina|Year)$/ })
+      /* Over every year, which is what the old list searched: „Prošli” opens on one season. */
+      const year = screen.queryByRole('combobox', { name: /^(Godina|Year)$/ })
 
-    if (year !== null) {
-      await user.selectOptions(year, within(year).getByRole('option', { name: /^(Sve godine|All years)$/ }))
-    }
+      if (year !== null) {
+        await user.selectOptions(year, within(year).getByRole('option', { name: /^(Sve godine|All years)$/ }))
+      }
 
-    const search = screen.getByRole('searchbox', { name: /^(Događaj, mesto ili član|Event, town or member)$/ })
+      const search = screen.getByRole('searchbox', { name: /^(Događaj, mesto ili član|Event, town or member)$/ })
 
-    await user.clear(search)
-    await user.type(search, name)
+      await user.clear(search)
+      await user.type(search, name)
 
-    const found = () =>
-      screen
-        .queryAllByRole('button', { name: /^(Podaci događaja|Event data): / })
-        .filter((one) => (one.textContent ?? '').includes(name))
-        .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
+      const found = () =>
+        screen
+          .queryAllByRole('button', { name: /^(Podaci događaja|Event data): / })
+          .filter((one) => (one.textContent ?? '').includes(name))
+          .filter((one) => day === undefined || (one.closest('tr')?.textContent ?? '').includes(day))
 
-    /* Waited for: over every year the table draws a thousand events, and what was searched stands a while after the last
-       letter (measured 21.12.2026: not there after one second on a loaded machine, there after a little more). */
-    const there = await waitFor(() => must(found()[0], `the name of ${name}`), { timeout: 4000 }).catch(() => null)
+      /* Waited for: over every year the table draws a thousand events, and what was searched stands a while after the
+         last letter (measured 21.12.2026: not there after one second on a loaded machine, there after a little more). */
+      const there =
+        patience === 0
+          ? (found()[0] ?? null)
+          : await waitFor(() => must(found()[0], `the name of ${name}`), { timeout: patience }).catch(() => null)
 
-    if (there !== null) {
-      return there
+      if (there !== null) {
+        return there
+      }
     }
   }
 

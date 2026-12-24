@@ -51,14 +51,15 @@ describe('what is wrong with a row before it is sent', () => {
 })
 
 describe('a box of the clock the member’s own form would refuse (review of PR 941, S3)', () => {
-  const INTEGER = { key: 'form.errors.integer' }
-  const atMost = (max: number) => ({ key: 'form.errors.max', params: { max } })
+  const INTEGER = { key: 'form.errors.integer', figure: 'minutes' }
+  const atMost = (max: number, figure: string) => ({ key: 'form.errors.max', params: { max }, figure })
 
-  it.each<[Partial<LeagueRow>, { key: string; params?: Record<string, number> }]>([
-    [{ hours: '1', minutes: '75' }, atMost(59)],
-    [{ hours: '1', seconds: '60' }, atMost(59)],
-    [{ hours: '201' }, atMost(200)],
-    [{ hours: '1', minutes: '-5' }, { key: 'form.errors.min', params: { min: 0 } }],
+  /* Each names its box, which the screens say in front of the sentence (review of PR 988, N2). */
+  it.each<[Partial<LeagueRow>, { key: string; params?: Record<string, number>; figure: string }]>([
+    [{ hours: '1', minutes: '75' }, atMost(59, 'minutes')],
+    [{ hours: '1', seconds: '60' }, atMost(59, 'seconds')],
+    [{ hours: '201' }, atMost(200, 'hours')],
+    [{ hours: '1', minutes: '-5' }, { key: 'form.errors.min', params: { min: 0 }, figure: 'minutes' }],
     [{ minutes: '30,5' }, INTEGER],
     [{ minutes: '1e1' }, INTEGER],
   ])('says what is wrong with %o, at a length race and at a free one', (typed, said) => {
@@ -73,8 +74,25 @@ describe('a box of the clock the member’s own form would refuse (review of PR 
 
   it('asks for the member before it says anything of the clock, and for the values where nothing can be read', () => {
     expect(faultOf({ ...filled({ minutes: '75' }), memberNumber: '' }, 'length')).toEqual({ key: 'leagueResults.chooseMember' })
-    expect(faultOf(filled({ hours: '3', minutes: 'pola' }), 'length')).toEqual({ key: 'leagueResults.figuresMissing' })
-    expect(faultOf(filled({}), 'length')).toEqual({ key: 'leagueResults.figuresMissing' })
+    expect(faultOf(filled({ hours: '3', minutes: 'pola' }), 'length')).toEqual({ key: 'leagueResults.figuresMissing', missing: 'minutes' })
+    expect(faultOf(filled({}), 'length')).toEqual({ key: 'leagueResults.figuresMissing', missing: 'hours' })
+  })
+
+  /* Where the sentence is about the whole row, the cursor goes to the first box that does not hold what is asked of it
+     (review of PR 994, N4). */
+  it('names the first box that lacks its value', () => {
+    const course = { distanceKm: '10', ascentM: '5', descentM: '5' }
+    const clock = { hours: '1' }
+    const lacking = (typed: Partial<LeagueRow>, scored = true) => faultOf(filled(typed), 'free', scored)?.missing
+
+    expect(lacking({ ...course, ...clock, ascentM: 'x' })).toBe('ascentM')
+    expect(lacking({ ...course, ...clock, descentM: '' })).toBe('descentM')
+    expect(lacking({ ...course, ...clock, distanceKm: '' })).toBe('distanceKm')
+    /* A climb and a fall that may be left out are not what is lacking. */
+    expect(lacking({ distanceKm: '10', ascentM: '', descentM: '' }, false)).toBe('hours')
+    /* The box of the clock that reads as nothing, and the first of the clock where all read and the whole is nought. */
+    expect(lacking({ ...course, hours: '1', seconds: 'abc' })).toBe('seconds')
+    expect(lacking({ ...course, minutes: '0' })).toBe('hours')
   })
 })
 

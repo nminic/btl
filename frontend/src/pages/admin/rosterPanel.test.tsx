@@ -141,6 +141,50 @@ describe('the panel „Filteri”', () => {
     server.stop()
   }, SLOW)
 
+  it('refuses the repeats of a held Enter on the ✕ of a chip, on „Poništi filtere” and on „Filteri”', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.click(within(filterBox('Država')).getByRole('checkbox', { name: 'Hrvatska' }))
+    await user.keyboard('{Escape}')
+
+    /* Asked of the keydown itself, since a repeat is a flag of the event that a button presses itself on unless the
+       default is taken: the first press keeps its default, every repeat loses it. The keyboard of `userEvent` sets no
+       such flag, so a held key cannot be typed here. */
+    for (const one of [
+      within(choice()).getByRole('button', { name: 'Ukloni filter Država' }),
+      within(choice()).getByRole('button', { name: 'Poništi filtere' }),
+      screen.getByRole('button', { name: /^Filteri/ }),
+    ]) {
+      expect(fireEvent.keyDown(one, { key: 'Enter', repeat: true }), `${one.textContent ?? ''} answered a repeat`).toBe(false)
+      expect(fireEvent.keyDown(one, { key: 'Enter' }), `${one.textContent ?? ''} refused a press`).toBe(true)
+      expect(fireEvent.keyDown(one, { key: 'Tab', repeat: true }), 'a held Tab was stopped').toBe(true)
+    }
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps the focus where the chip of the order stood, after the filters before it (review of PR 988, N6)', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi`, 'superadmin', null, undefined, '2026-12-19')
+
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Filteri' }))
+    await user.click(within(filterBox('Država')).getByRole('checkbox', { name: 'Hrvatska' }))
+    await user.selectOptions(within(panel()).getByRole('combobox', { name: 'Poređaj po' }), 'Lokacija: država')
+    await user.keyboard('{Escape}')
+
+    /* The chip of the order stands after the one filter: what takes its place is „Poništi filtere”, and not the ✕ of
+       the first chip. */
+    await user.click(within(choice()).getByRole('button', { name: 'Vrati podrazumevani redosled' }))
+    expect(within(choice()).getByRole('button', { name: 'Poništi filtere' })).toHaveFocus()
+    server.stop()
+  }, SLOW)
+
   it('shuts on a press outside it, and says why the list is empty with a way out', async () => {
     const server = serving(sample())
     const user = setupUser()
@@ -161,6 +205,8 @@ describe('the panel „Filteri”', () => {
 
     await user.click(must(out.at(-1), 'the way out under the empty list'))
     expect(await table()).toBeVisible()
+    /* The button went with the empty list, and the focus is on „Filteri” and not on the `body` (review of PR 994, N5). */
+    expect(screen.getByRole('button', { name: /^Filteri/ })).toHaveFocus()
 
     server.stop()
   }, SLOW)

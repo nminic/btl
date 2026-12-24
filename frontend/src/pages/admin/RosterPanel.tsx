@@ -233,6 +233,7 @@ export function RosterFiltersButton({
         className={count > 0 ? 'roster-panel__button roster-panel__button--chosen' : 'roster-panel__button'}
         aria-expanded={open}
         aria-controls={id}
+        onKeyDown={refuseAHeldEnter}
         onClick={() => setOpen((was) => !was)}
       >
         {count > 0 ? t('rosterScreen.panel.buttonWith', { count: formatNumber(count, locale) }) : t('rosterScreen.panel.button')}
@@ -558,6 +559,17 @@ function Places({
 }
 
 /**
+ * A HELD ENTER IS ONE PRESS (review of PR 988, N3; the rule of `components/Prompt.tsx`). A ✕ takes itself away and the
+ * focus goes on to the next control, so every repeat pressed the one it had just reached: five repeats took every filter
+ * off and opened the panel from „Filteri”.
+ */
+function refuseAHeldEnter(pressed: ReactKeyboardEvent<HTMLElement>) {
+  if (pressed.repeat && pressed.key === 'Enter') {
+    pressed.preventDefault()
+  }
+}
+
+/**
  * THE ROW OF THE CHOICE OVER THE TABLE (the draft: „„Prikazano N od M”, čip za svaki filter sa ✕, čip redosleda i
  * „Poništi filtere”. Red se crta samo kad je nešto izabrano (filter, pretraga ili redosled), pa prazan ekran izgleda kao
  * danas”). M is how many rows the chosen view holds, the kinds chosen included (owner, 21.12.2026, N2), and N how many
@@ -619,6 +631,7 @@ export function RosterChoiceRow({
       role="group"
       aria-label={t('rosterScreen.panel.choice')}
       ref={box}
+      onKeyDown={refuseAHeldEnter}
     >
       <span className="roster-choice__shown" role="status">
         {t('rosterScreen.panel.shown', { shown: formatNumber(shown, locale), total: formatNumber(total, locale) })}

@@ -1387,6 +1387,7 @@ class VerificationWriteApi {
 
 		/* THE RACE A RUN IS COUNTED ON BEFORE EVERYBODY, held as it is until the result is written. */
 		if (answer.yes() && RESULTS.equals(item.queue())) {
+			theEventOfADescribedRunIsHeld(item, typed);
 			theRaceOfTheRunIsHeld(item, typed);
 		}
 
@@ -1614,7 +1615,9 @@ class VerificationWriteApi {
 	 * his, which holds him {@code for update}, takes turns with it.
 	 *
 	 * <p><b>A card of a run he DESCRIBED is the one kind held only {@code for key share} here</b>, which is all that his
-	 * deletion has to meet. An approval of such a run may have to hold an event after the card ({@link #aRaceOnTheEvent}),
+	 * deletion has to meet. An approval of such a run may have to hold an event after the card ({@link #aRaceOnTheEvent}:
+	 * one that is there when the answer comes is held before him, {@link #theEventOfADescribedRunIsHeld}, and one made
+	 * between then and the insert is not),
 	 * and an edit of a race holds the event, the race and then every member whose run it counts again
 	 * ({@link RaceWriteApi}); held harder here, he would come before the event and the two would be a cycle.
 	 * {@link #countTheResult} takes him at that strength once the event is held. A run on a race of the calendar holds no
@@ -1631,6 +1634,30 @@ class VerificationWriteApi {
 	}
 
 	/**
+	 * THE EVENT THE ANSWER NAMES FOR A RUN HE DESCRIBED, WHERE IT IS THERE ALREADY, HELD BEFORE THE MEMBER AND THE CARD:
+	 * the order an edit of a race keeps (the event, the race, everybody who ran). Held after them, the approval stood with
+	 * his row and his card while it waited for the event, and an edit of a race that held the event and waited behind
+	 * another writer of his row closed the circle, which the database broke with a 500 (review of PR 980, round 2,
+	 * N1). The event is found as {@link #howTheRunIsCounted} finds it, by its key or by the address its name has in the
+	 * year of the run, and nothing is judged here: an answer that is refused is refused by the questions below.
+	 */
+	private void theEventOfADescribedRunIsHeld(Item item, Answered typed) {
+		NewRace asked = typed.newRace();
+
+		if (asked == null) {
+			return;
+		}
+
+		db.sql("select race_date from result_submission where id = ? and race_id is null")
+				.param(item.resultSubmissionId()).query(LocalDate.class).optional()
+				.flatMap(day -> asked.eventId() != null ? Optional.of(asked.eventId())
+						: isNothing(asked.eventName()) ? Optional.<Long>empty()
+								: TheDayOfAnEvent.theEventAt(db, EventAddress.of(asked.eventName().strip(), day))
+										.map(TheDayOfAnEvent.Standing::id))
+				.ifPresent(event -> TheDayOfAnEvent.theEventHeldForThisWrite(db, event));
+	}
+
+	/**
 	 * THE RACE THE RUN WILL BE COUNTED ON, HELD AS IT IS ({@code for share}) UNTIL THE RESULT IS WRITTEN: the run's own, or
 	 * the one the answer names for a run he described. {@link ResultsByTheLeagueApi} holds it the same way at its save and
 	 * says why; read plainly, a race whose length was being changed gave an approved run the points of the old length, and an
@@ -1640,7 +1667,8 @@ class VerificationWriteApi {
 	 * and a deletion of the race holds it and takes the submissions on it, with their cards, by cascade.
 	 *
 	 * <p>A run on a race named by words holds no race here: it goes on an event, the event is held
-	 * ({@link #aRaceOnTheEvent}), and every edit of a race holds its event first.
+	 * ({@link #theEventOfADescribedRunIsHeld}, {@link #aRaceOnTheEvent}), and every edit of a race holds its event
+	 * first.
 	 */
 	private void theRaceOfTheRunIsHeld(Item item, Answered typed) {
 		db.sql("select id from race where id = coalesce((select race_id from result_submission where id = ?),"
@@ -2678,7 +2706,8 @@ class VerificationWriteApi {
 	 *
 	 * <p>Asked again here, after the claim and with the event held until this commits
 	 * ({@link TheDayOfAnEvent#theEventHeldForThisWrite} says why), because the event may have
-	 * changed since {@link #howTheRunIsCounted} asked: what answers differently now is thrown out
+	 * changed since {@link #howTheRunIsCounted} asked (one that was there when the answer came is held from
+	 * before that, {@link #theEventOfADescribedRunIsHeld}; one made since is not): what answers differently now is thrown out
 	 * of the transaction ({@link TheCalendarMovedMeanwhile}) and takes the claim back with it.
 	 *
 	 * <p><b>The race the event already has under the name typed is asked FIRST of the event once it is
@@ -2705,7 +2734,7 @@ class VerificationWriteApi {
 		   kad je ime trke otkucano, a trka istog imena, istog dana i iste mere postoji u izdanju,
 		   rezultat ide na nju (isti ključ kao PR 637)”). Asked of the event as it stands once it is
 		   HELD, so an approval that waited for another approval meets the race that one made. The
-		   key is {@link TheRaceAnEventAlreadyHas}, the one the save of results asks. The measure
+		   key is {@link TheRaceAnEventAlreadyHas}. The measure
 		   asked is the one THIS approval would write, the four figures it counts at: the length of a
 		   race of a length, the time of a race to a limit (which is the limit it would be made with,
 		   {@link #theRace}). A race found is counted at as a race chosen by its key is
