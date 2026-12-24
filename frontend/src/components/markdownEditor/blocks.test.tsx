@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FormRenderer } from '../../forms/FormRenderer'
 import { dogadjaj, liga } from '../../forms/definitions'
 import { at } from '../../test/at'
@@ -1225,6 +1225,176 @@ describe('the place of a drawing in the editor', () => {
 
     expect(last(onChange)).toBe('[[gallery]]')
     expect(said()).toBe('Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.')
+  })
+})
+
+/* Three changes one after the other, the one in the middle made by a window, by a button or by a block taken out, and as many
+   undos: each takes back one of them and nothing else, however fast they followed (review of PR 977, round 6, S1). The
+   ones around it touch it wherever they can: the history takes two changes for one only where they do. */
+describe('what a window or a button did is one step to undo', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  type Hand = ReturnType<typeof setupUser>
+  type Act = (user: Hand) => Promise<void>
+
+  const keys = (pressed: string): Act => (user) => user.keyboard(pressed)
+  const press = (name: string): Act => (user) => user.click(button(name))
+  /** The text again, from a button of a block: what is typed goes to the text. */
+  const back = (then: Act): Act => async (user) => {
+    act(() => box().focus())
+    await then(user)
+  }
+  /** A word more in the first field of the window of the table, by its button, and its answer. */
+  const written = (more: string): Act => async (user) => {
+    await user.click(button('Izmeni tabelu'))
+    await user.type(cell(1, 1), more)
+    await user.click(button('Upiši u tekst'))
+  }
+  const made: Act = async (user) => {
+    await user.click(button('Tabela'))
+    await user.keyboard('Glava')
+    await user.click(button('Upiši u tekst'))
+  }
+  const linked = (words: string, address: string): Act => async (user) => {
+    await user.click(button('Veza'))
+
+    const [shown, leads] = within(sheet('Veza')).getAllByRole('textbox')
+
+    if (shown === undefined || leads === undefined) {
+      throw new Error('the box for a link has no two fields')
+    }
+
+    await user.clear(shown)
+    await user.type(shown, words)
+    await user.clear(leads)
+    await user.type(leads, address)
+    await user.click(button('Dodaj'))
+  }
+  const over = (words: string, then: Act): Act => async (user) => {
+    put(words, words)
+    await then(user)
+  }
+  const deletedInWindow: Act = async (user) => {
+    await user.click(button('Izmeni tabelu'))
+    await user.click(button('Obriši tabelu'))
+    await user.click(within(sheet('Obriši tabelu?')).getByRole('button', { name: 'Obriši tabelu' }))
+  }
+
+  /** What is done, the button that does it where one does, the text and the cursor before, and the three changes. */
+  const DONE: { what: string; by?: string; value: string; start?: string; drawing?: 'prices'; acts: [Act, Act, Act] }[] = [
+    { what: 'bold', by: 'Podebljano', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', press('Podebljano')), keys('y')] },
+    { what: 'bold by its key', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', keys('{Control>}b{/Control}')), keys('y')] },
+    { what: 'italic', by: 'Kurziv', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', press('Kurziv')), keys('y')] },
+    { what: 'a heading', by: 'Naslov', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Naslov'), keys('y')] },
+    { what: 'a list', by: 'Spisak', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
+    { what: 'a new link', by: 'Veza', value: 'Reči', start: 'Reči', acts: [keys('x'), linked('ovde', '/a'), keys('{Backspace}')] },
+    { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('tamo', '/b')), over('tamo', linked('negde', '/c')), over('negde', keys('y'))] },
+    {
+      what: 'a link taken off',
+      value: '[ovde](/a)',
+      acts: [
+        over('ovde', linked('tamo', '/b')),
+        over('tamo', async (user) => {
+          await user.click(button('Veza'))
+          await user.click(button('Ukloni vezu'))
+        }),
+        over('tamo', keys('y')),
+      ],
+    },
+    { what: 'a new table', by: 'Tabela', value: 'Reči', start: 'Reči', acts: [made, made, keys('{Backspace}')] },
+    { what: 'a table written in its window', by: 'Izmeni tabelu', value: TABLE, acts: [written('a'), written('b'), keys('{Backspace}')] },
+    { what: 'a table deleted in its window', value: TABLE, acts: [written('a'), deletedInWindow, keys('y')] },
+    { what: 'a table deleted by Backspace', value: TABLE, acts: [written('a'), keys('{Backspace}'), keys('y')] },
+    { what: 'a table deleted by Delete', value: TABLE, acts: [written('a'), keys('{Delete}'), keys('y')] },
+    {
+      what: 'a table deleted by the keyboard of a telephone',
+      value: TABLE,
+      acts: [
+        written('a'),
+        () => {
+          fireEvent(box(), new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'deleteContentBackward' }))
+
+          return Promise.resolve()
+        },
+        keys('y'),
+      ],
+    },
+    { what: 'a table moved up', by: 'Pomeri gore', value: `Pre\n\nPosle\n\n${TABLE}`, acts: [written('a'), press('Pomeri gore'), press('Pomeri gore')] },
+    { what: 'a table moved down', by: 'Pomeri dole', value: `${TABLE}\n\nPre\n\nPosle`, acts: [written('a'), press('Pomeri dole'), press('Pomeri dole')] },
+    { what: 'a table moved and brought back', value: `Pre\n\n${TABLE}\n\nPosle`, acts: [written('a'), press('Pomeri gore'), written('b')] },
+    { what: 'a drawing moved up', value: 'Pre\n\nPosle\n\n[[gallery]]\n\nKraj', drawing: 'prices', start: 'Kraj', acts: [keys('x'), press('Pomeri gore'), press('Pomeri gore')] },
+    { what: 'a drawing moved down', value: 'Pre\n\n[[gallery]]\n\nPosle\n\nKraj', drawing: 'prices', start: 'Pre', acts: [keys('x'), press('Pomeri dole'), press('Pomeri dole')] },
+  ]
+  /** So much after what was done before it. */
+  const later = (gap: number) => vi.setSystemTime(Date.now() + gap)
+
+  /** The changes, and then every undo and every redo: what the text was at each. */
+  async function walked({ value, start, drawing: shown, acts }: { value: string; start?: string; drawing?: 'prices'; acts: Act[] }, gap: number) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    const user = setupUser()
+    const { onChange } = draw({ value, drawing: shown })
+    const now = () => last(onChange) ?? value
+    const after = async (all: Act[]) => {
+      const texts: string[] = []
+
+      for (const one of all) {
+        later(gap)
+        await one(user)
+        texts.push(now())
+      }
+
+      return texts
+    }
+
+    if (start !== undefined) {
+      put(start)
+    }
+
+    return {
+      done: [value, ...(await after(acts))],
+      undone: await after(acts.map(() => back(keys('{Control>}z{/Control}')))),
+      redone: await after(acts.map(() => back(keys('{Control>}y{/Control}')))),
+    }
+  }
+
+  it('asks it of every button the editor draws', () => {
+    draw({ value: `${TABLE}\n\n[[gallery]]`, drawing: 'prices' })
+
+    const drawn = [...document.querySelectorAll('.md-editor button')].map((one) => one.getAttribute('aria-label') ?? one.textContent)
+
+    expect(new Set(DONE.flatMap(({ by }) => by ?? []))).toEqual(new Set(drawn))
+  })
+
+  it.each(DONE.flatMap((one) => [0, 100, 400, 700].map((gap) => ({ ...one, gap }))))(
+    '$what, $gap ms after what came before it and before what came after it',
+    async ({ gap, ...one }) => {
+      const { done, undone, redone } = await walked(one, gap)
+
+      expect(new Set(done).size, done.join(' / ')).toBe(4)
+      expect(undone).toEqual(done.slice(0, -1).reverse())
+      expect(redone).toEqual(done.slice(1))
+    },
+    SLOW,
+  )
+
+  /* And what is typed is not: the letters of a word go together, also of one typed over a table. */
+  it.each([
+    { what: 'letters', value: 'Reči', start: 'Reči', acts: [keys('x'), keys('y')] },
+    { what: 'letters over a table and the words around it', value: `Pre\n\n${TABLE}\n\nPosle`, start: 'Pre', acts: [keys('{Control>}a{/Control}x'), keys('y')] },
+  ])('$what are one step within half a second and two after it', async (one) => {
+    const { done, undone } = await walked(one, 400)
+
+    expect(new Set(done).size, done.join(' / ')).toBe(3)
+    expect(undone[0]).toBe(one.value)
+
+    document.body.replaceChildren()
+
+    const slow = await walked(one, 700)
+
+    expect(slow.undone).toEqual(slow.done.slice(0, -1).reverse())
   })
 })
 
