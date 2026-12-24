@@ -205,6 +205,8 @@ describe('the panel „Filteri”', () => {
 
     await user.click(must(out.at(-1), 'the way out under the empty list'))
     expect(await table()).toBeVisible()
+    /* The button went with the empty list, and the focus is on „Filteri” and not on the `body` (review of PR 994, N5). */
+    expect(screen.getByRole('button', { name: /^Filteri/ })).toHaveFocus()
 
     server.stop()
   }, SLOW)

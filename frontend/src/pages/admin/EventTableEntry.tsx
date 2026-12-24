@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { raceKind } from '../../data/raceKind'
 import type { Race, RaceKind, Result, Runner } from '../../data/types'
+import { useCursorOnTheFault } from '../../forms/cursorOnTheFault'
 import { heldControl } from '../../forms/held'
 import { fromBoxes, inBoxes } from '../../forms/clock'
 import type { Suggestion } from '../../forms/types'
@@ -61,6 +62,12 @@ function saidOfARow(wrong: RowFault, t: ReturnType<typeof useI18n>['t']): string
   const said = t(wrong.key, wrong.params)
 
   return wrong.figure === undefined ? said : `${t(`eventTable.figure.${wrong.figure}`)}: ${said}`
+}
+
+/** Where the cursor is owed after a row of the table was refused: the box that lacks its value, where the sentence is
+ *  about the whole row, else the first marked control (review of PR 994, S2 and N4). */
+function theBoxOwed(wrong: RowFault, id: string): string | undefined {
+  return wrong.missing === undefined ? undefined : `[id="${id}-${wrong.missing}"]`
 }
 
 /** The four figures the route takes, the ones this kind asks for and nothing for the rest. */
@@ -174,8 +181,9 @@ export function ResultEntry({
   const [typed, setTyped] = useState<Typed>(NOTHING_TYPED)
   const [problem, setProblem] = useState<ReactNode>(null)
   const [sending, setSending] = useState(false)
-  /* The box the sentence under the row is about, set with every sentence the screen says itself. */
-  const [only, setOnly] = useState<Box>()
+  /* What the sentence under the row is about, set with every sentence: the member, one box, or the whole row. */
+  const [about, setAbout] = useState<Box | 'member'>()
+  const [row, oweTheCursor] = useCursorOnTheFault<HTMLTableRowElement>()
   const out = useRef(false)
   const first = useRef<HTMLInputElement | null>(null)
   const memberId = `${id}-member`
@@ -197,7 +205,8 @@ export function ResultEntry({
 
     if (wrong !== undefined) {
       setProblem(saidOfARow(wrong, t))
-      setOnly(wrong.figure)
+      setAbout(memberNumber === '' ? 'member' : wrong.figure)
+      oweTheCursor(theBoxOwed(wrong, id))
 
       return
     }
@@ -209,7 +218,7 @@ export function ResultEntry({
       const answer = await theLeagueEntered(race.id, [{ memberNumber, ...figuresOf(typed, kind) }])
 
       if (answer.got !== 'done') {
-        setOnly(undefined)
+        setAbout(undefined)
         setProblem(<ServerSaid answer={refusalOfTheRow(answer)} refusals={THE_LEAGUE_ENTERING} announce={false} />)
 
         return
@@ -255,6 +264,7 @@ export function ResultEntry({
     if (pressed.target instanceof HTMLElement && pressed.target.id === memberId) {
       if (memberNumber === '') {
         setProblem(t('leagueResults.chooseMember'))
+        setAbout('member')
 
         return
       }
@@ -268,7 +278,7 @@ export function ResultEntry({
   }
 
   return (
-    <tr className="event-table__row event-table__row--entry" aria-level={3}>
+    <tr ref={row} className="event-table__row event-table__row--entry" aria-level={3}>
       <td colSpan={6} className="event-table__entry-cell">
         <div className="event-table__entry" onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown}>
           <div className="event-table__entry-member">
@@ -280,8 +290,8 @@ export function ResultEntry({
               name="member"
               value={typedName}
               suggestions={suggestions}
-              invalid={problem !== null && memberNumber === ''}
-              describedBy={problem === null ? undefined : problemId}
+              invalid={problem !== null && about === 'member'}
+              describedBy={problem !== null && (about === 'member' || about === undefined) ? problemId : undefined}
               placeholder={t('leagueResults.memberPlaceholder')}
               onType={(next) => {
                 /* A NAME TYPED OVER A CHOSEN MEMBER IS NOBODY AGAIN (the plan: „promenjen tekst imena poništava izbor”). */
@@ -300,9 +310,9 @@ export function ResultEntry({
             scored={scored}
             typed={typed}
             idOf={(box) => `${id}-${box}`}
-            describedBy={problem === null ? '' : problemId}
-            invalid={problem !== null && memberNumber !== ''}
-            only={only}
+            describedBy={problem === null || about === 'member' ? '' : problemId}
+            invalid={problem !== null && about !== 'member'}
+            only={about === 'member' ? undefined : about}
             locked={sending}
             onType={(box, value) => setTyped((was) => ({ ...was, [box]: value }))}
             firstRef={(box) => {
@@ -373,6 +383,7 @@ export function ResultEdit({
   const [sending, setSending] = useState(false)
   /* The box the sentence under the row is about, set with every sentence the screen says itself. */
   const [only, setOnly] = useState<Box>()
+  const [row, oweTheCursor] = useCursorOnTheFault<HTMLTableRowElement>()
   const out = useRef(false)
   const first = useRef<HTMLInputElement | null>(null)
   const problemId = `${id}-problem`
@@ -392,6 +403,7 @@ export function ResultEdit({
     if (wrong !== undefined) {
       setProblem(saidOfARow(wrong, t))
       setOnly(wrong.figure)
+      oweTheCursor(theBoxOwed(wrong, id))
 
       return
     }
@@ -417,7 +429,7 @@ export function ResultEdit({
   }
 
   return (
-    <tr className="event-table__row event-table__row--entry" aria-level={3}>
+    <tr ref={row} className="event-table__row event-table__row--entry" aria-level={3}>
       <td colSpan={6} className="event-table__entry-cell">
         <div
           className="event-table__entry"
