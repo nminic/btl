@@ -1255,7 +1255,7 @@ class CompetitorWriteApiTest {
 	 * A ROW THAT ARRIVES AS A JSON {@code null} IS AN INCOMPLETE FORM, REFUSED BY ITS INDEX, AND NOT A FAULT.
 	 *
 	 * <p>{@code {"members":[null]}} passes the checks of the group's size, and there is no
-	 * {@code @ExceptionHandler} under {@code src/main}, so a row that was handed on as it arrived was a
+	 * {@code @ExceptionHandler} over this route, so a row that was handed on as it arrived was a
 	 * NullPointerException and the screen's request an HTTP 500. The body carries two {@code null} rows
 	 * and not one, so the index the refusal names is asked of a row that is not the first, and what is
 	 * compared is the whole of what the route answers beside {@code {}}: the same refusal, row for row.

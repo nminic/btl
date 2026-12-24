@@ -17,10 +17,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -331,6 +333,16 @@ class ResultsByTheLeagueApi {
 						+ " where member_number is not null order by member_number")
 				.query((row, one) -> new Runner(row.getString(1), row.getString(2), row.getString(3)))
 				.list();
+	}
+
+	/**
+	 * A BODY THAT CANNOT BE READ, a fraction of a metre among it ({@link AWholeNumberIsWhole}), IS REFUSED WITH A REASON THE
+	 * SCREEN HAS A SENTENCE FOR, by the save and by the pencil. No row is named, because none was read. It is here and not
+	 * in the two routes, so that they go on binding their body: something that is not JSON is a 415 and is never read.
+	 */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ResponseEntity<NotEntered> whatCannotBeRead() {
+		return ResponseEntity.badRequest().body(new NotEntered(ResultWriteApi.THE_FORM_IS_NOT_COMPLETE, List.of()));
 	}
 
 	/**
