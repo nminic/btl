@@ -525,7 +525,7 @@ describe('a sentence with a value put into it', () => {
       'groupReview.skipNamed',
       'groupReview.skipped',
       'groupReview.stepOf',
-      /* „{subject}, poslato {day}”: the name of a team and a date in figures, neither declined by the sentence. */
+      /* „{subject} (poslato {day})”: the name of a team and a date in figures, neither declined by the sentence. */
       'groupReview.subjectSent <- formatNumericDate',
       'groupReview.title',
       'groupReview.unskipNamed',
