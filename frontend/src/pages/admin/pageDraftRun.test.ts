@@ -41,6 +41,7 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
       }
     },
     open: writes,
+    turn: () => does(writes(), run.goesOn),
     type: (key, language, field, row, token) => {
       const was = sectionOf(key)?.[language][field]
 
@@ -63,7 +64,11 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
 
       return section !== undefined && does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, section })) ? basedOn : null
     },
-    ask: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => void run.propose(key)),
+    ask: (key) =>
+      does(writes() && sectionOf(key) !== undefined && !asking(key), () => {
+        run.goesOn()
+        void run.propose(key)
+      }),
     read: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => run.does({ what: 'reviewed', key })),
     keepOld: (key) => {
       const taken = run.now().proposing[key]?.taken
@@ -73,6 +78,7 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
     look: () =>
       does(writes(), () => {
         busy = true
+        run.goesOn()
         run.look()
         void run.flush().then((said) => {
           busy = false
@@ -83,14 +89,19 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
       does(step === 'looking' && !busy, () => {
         step = 'writing'
       }),
-    compare: () =>
-      does(step === 'looking' && !busy && run.now().draft.basedOn < run.now().draft.latest, () => {
+    compare: () => {
+      const { basedOn, latest } = run.now().draft
+
+      return does(step === 'looking' && !busy && basedOn < latest, () => {
         busy = true
         void run.compareWithTheLatest().then((said) => {
           busy = false
           step = said === null ? 'writing' : 'looking'
         })
-      }),
+      })
+        ? latest
+        : null
+    },
     overwrite: () => does(writes(), () => run.overwrite()),
     load: () => {
       const { saving } = run.now()
@@ -99,8 +110,10 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
     },
     close: async (withoutSaving) => {
       if (!writes()) {
-        return false
+        return null
       }
+
+      run.goesOn()
 
       let gone: boolean | undefined
       busy = true
