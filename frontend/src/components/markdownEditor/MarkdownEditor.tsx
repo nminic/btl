@@ -127,6 +127,9 @@ type Writing = { at: number | null; source: string; cell: CellAt | null }
 /** What the box for a link is opened with: its two fields, whether the first is held, and the link the cursor stood in. */
 type Linking = { words: string; held: boolean; address: string; existing: Mark | undefined }
 
+/** The texts the page's selection was taken out of, until each is given it back (`focusHeard`). */
+const TAKEN_FROM = new WeakSet<Element>()
+
 /**
  * While a button of a block has the focus, or one of the toolbar with a block selected, the page has nothing selected.
  *
@@ -137,7 +140,15 @@ type Linking = { words: string; held: boolean; address: string; existing: Mark |
  * the page with the focus.
  */
 function nothingSelected(): false {
-  document.getSelection()?.removeAllRanges()
+  const selected = document.getSelection()
+  const at = selected?.anchorNode
+  const text = (at instanceof Element ? at : at?.parentElement)?.closest('.md-editor__area')
+
+  if (text) {
+    TAKEN_FROM.add(text)
+  }
+
+  selected?.removeAllRanges()
 
   return false
 }
@@ -147,7 +158,9 @@ function nothingSelected(): false {
  *
  * A browser says that the selection changed after the event that changed it, and a press right behind a key comes in between:
  * measured in Chrome, nine letters selected by the keys and „Veza" at once, and the box was empty (review of PR 993, one
- * case in 973). The editor reads the selection where it hears the word the browser is late with, so it is said here.
+ * case in 973). The editor reads the selection where it hears the word the browser is late with, so it is said here. It is
+ * said before Tab as well: once the focus is out of the text the editor reads nothing more, and what the keys had selected by
+ * then was gone.
  */
 function selectionRead(): void {
   document.dispatchEvent(new Event('selectionchange'))
@@ -157,21 +170,32 @@ function selectionRead(): void {
 const AFTER_A_FOCUS = 20
 
 /**
- * THE WAIT AFTER A FOCUS IS OURS AND NOT THE LIBRARY'S (`handlers.focus` of `prosemirror-view`).
+ * What is done as the text gets the focus: the page gets back what was taken from it, at once, and is asked a moment later.
  *
- * A moment after the text got the focus the library puts its own selection over the page's wherever the two differ, for a
- * focus that came with no selection. They differ as well while the browser is late with its word (`selectionRead`), and then
- * what the keys had selected by that moment was gone and „Veza" opened empty (CI of PR 985, 24.12.2026; measured as often
- * without that change). Here the page is read first, in the same turn, and the editor's selection is put on it only where the
- * text has none. The library waits only where it is not yet `focused`, so that is said before it asks.
+ * A text the focus came to with nothing selected is given a cursor by the browser, at its start. The library knows that
+ * cursor from a chosen one by the clock (`DOMObserver.flush` of `prosemirror-view`): it has to hear of it within 200 ms of the
+ * focus and 300 ms after the last press, and a letter that comes before it has heard goes to the start whatever the clock
+ * says. What was taken by `nothingSelected` is known without a clock, and here it is put back before anybody can type.
+ *
+ * THE WAIT IS OURS AND NOT THE LIBRARY'S (`handlers.focus`). A moment after the text got the focus the library puts its own
+ * selection over the page's wherever the two differ. They differ as well while the browser is late with its word
+ * (`selectionRead`), and then what the keys had selected by that moment was gone and „Veza" opened empty (CI of PR 985,
+ * 24.12.2026; measured as often without that change). Here the page is read first, in the same turn, and what is put on it is
+ * what was just read, or what the editor holds where the page has nothing. The library waits only where it is not yet
+ * `focused`, so that is said before it asks.
  */
 function focusHeard(into: EditorView): ReturnType<typeof setTimeout> {
   Reflect.set(into, 'focused', true)
 
+  if (TAKEN_FROM.delete(into.dom)) {
+    into.focus()
+    into.dispatch(into.state.tr.scrollIntoView())
+  }
+
   return setTimeout(() => {
     selectionRead()
 
-    if (into.hasFocus() && !into.dom.contains(document.getSelection()?.anchorNode ?? null)) {
+    if (into.hasFocus()) {
       into.focus()
     }
   }, AFTER_A_FOCUS)
@@ -447,6 +471,9 @@ export default function MarkdownEditor(props: EditorProps) {
            any press beside it for the start of dragging the block; so where a block is among what is selected, a press
            anywhere but on a block lets the selection go first, and what the mouse then does is select. */
         mousedown: (into, event) => {
+          /* The mouse says where the cursor goes. Words given back under it would be dragged and not selected anew. */
+          TAKEN_FROM.delete(into.dom)
+
           if (event.button === 0 && !event.shiftKey && wholeSelected(into) && !onWhole(event)) {
             const { $from } = into.state.selection
 
@@ -466,6 +493,10 @@ export default function MarkdownEditor(props: EditorProps) {
       },
       /* Enter on a table that is selected is the press on it. */
       handleKeyDown: (into, event) => {
+        if (event.key === 'Tab') {
+          selectionRead()
+        }
+
         const at = event.key === 'Enter' ? selectedTable(into.state) : null
         const table = at === null ? null : into.state.doc.nodeAt(at)
 
