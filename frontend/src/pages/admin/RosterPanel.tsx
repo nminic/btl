@@ -619,32 +619,38 @@ export function RosterChoiceRow({
       role="group"
       aria-label={t('rosterScreen.panel.choice')}
       ref={box}
-      onClickCapture={(event) => {
-        const control = event.target instanceof Element ? event.target.closest('button') : null
-
-        pressed.current = control === null ? null : [...event.currentTarget.querySelectorAll('button')].indexOf(control)
-      }}
     >
       <span className="roster-choice__shown" role="status">
         {t('rosterScreen.panel.shown', { shown: formatNumber(shown, locale), total: formatNumber(total, locale) })}
       </span>
-      {chosen.map((key) => (
+      {chosen.map((key, at) => (
         <Chip
           key={key}
           words={`${filterName(t, key, season)}: ${chosenWords(t, key, filters)}`}
           remove={t('rosterScreen.panel.removeFilter', { filter: filterName(t, key, season) })}
-          onRemove={() => onFilters(without(key))}
+          onRemove={() => {
+            pressed.current = at
+            onFilters(without(key))
+          }}
         />
       ))}
       {sort !== null && (
         <Chip
           words={t(`rosterScreen.sort.chip.${sort.order}`, { detail: detailWords(t, sort.detail) })}
           remove={t('rosterScreen.sort.backToDefault')}
-          onRemove={() => onSort(null)}
+          onRemove={() => {
+            pressed.current = chosen.length
+            onSort(null)
+          }}
         />
       )}
       {chosen.length > 0 && (
-        <button type="button" className="roster__action roster-choice__clear" onClick={() => onFilters(NO_FILTERS)}>
+        <button type="button" className="roster__action roster-choice__clear"
+          onClick={() => {
+            pressed.current = chosen.length
+            onFilters(NO_FILTERS)
+          }}
+        >
           {t('rosterScreen.panel.clear')}
         </button>
       )}

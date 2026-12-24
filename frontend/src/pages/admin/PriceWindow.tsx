@@ -101,7 +101,7 @@ export function PriceWindow({
     const stands = !row.locked && asksForIt
 
     if (theBoxStood.current && !stands && document.activeElement === document.body) {
-      point(row.locked ? SAID : ACCOUNT)
+      point(ACCOUNT)
     }
 
     theBoxStood.current = stands
