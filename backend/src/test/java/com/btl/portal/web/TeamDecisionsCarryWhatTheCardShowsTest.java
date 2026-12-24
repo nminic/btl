@@ -1,5 +1,8 @@
 package com.btl.portal.web;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.season.SeasonClock;
@@ -327,6 +330,29 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		assertThat(stateOf(item)).isEqualTo("waiting");
 		assertThat(count("message")).as("somebody was written to about a decision that was not taken")
 				.isEqualTo(messages);
+	}
+
+	/** A change whose sender no longer leads the team is not approved, in the screen's words, and is still refused. */
+	@Test
+	void aChangeOfWhoeverNoLongerLeadsTheTeamIsNotApprovedAndIsStillRefused() throws Exception {
+		long item = aChangeWaiting("Dunavski trkači Zemun", "Prvi opis", "https://prvi.example");
+		List<String> before = db.sql("select name || '|' || bio from team where slug = ?").param(THE_TEAM)
+				.query(String.class).list();
+		String seen = words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis", "https://prvi.example");
+
+		db.sql("delete from team_membership where competitor_id = ?").param(id(THE_LEADER)).update();
+
+		MockHttpServletResponse approval = decideAsSent(item, "{\"approved\":true,\"seenTeam\":" + seen + "}");
+
+		assertThat(approval.getStatus()).isEqualTo(409);
+		assertThat(approval.getContentAsString(StandardCharsets.UTF_8)).contains(new ObjectMapper()
+				.readTree(Files.readString(Path.of("..", "frontend", "src", "i18n", "sr.json"), StandardCharsets.UTF_8))
+				.path("verification").path("teamNotYours").asString("nothing"));
+		assertThat(stateOf(item)).isEqualTo("waiting");
+		assertThat(db.sql("select name || '|' || bio from team where slug = ?").param(THE_TEAM).query(String.class)
+				.list()).isEqualTo(before);
+		assertThat(decideAsSent(item, "{\"approved\":false,\"reason\":\"Nisi vodja\",\"seenTeam\":" + seen + "}")
+				.getStatus()).isEqualTo(200);
 	}
 
 	@Test
