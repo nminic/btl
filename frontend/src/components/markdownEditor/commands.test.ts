@@ -479,6 +479,14 @@ describe('a link', () => {
     }
   })
 
+  it('is a change where one block leads there and another does not, whichever comes first', () => {
+    for (const text of ['[a](/b)\n\nc', 'a\n\n[c](/b)']) {
+      const all = everything(text)
+
+      expect(toMarkdown(all.apply(putLink(all, 'a c', '/b')).doc.content)).toBe('[a](/b)\n\n[c](/b)')
+    }
+  })
+
   it('changes a word beside a table or a drawing, and never the block', () => {
     for (const block of [TABLE, '[[gallery]]', '---']) {
       for (const can of [{ tables: false, drawing: false }, { tables: true, drawing: true }]) {

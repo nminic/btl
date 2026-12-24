@@ -358,18 +358,33 @@ describe('a link, from the box for a link', () => {
   })
 
   it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
-    draw({ value: 'Vidi sajt' })
+    draw({ value: '---\n\nVidi sajt\n\n[tamo](/a)' })
+
+    const pressedAfter = (to: (selection: Selection) => void) =>
+      act(() => {
+        for (const selection of [document.getSelection()]) {
+          if (selection !== null) {
+            to(selection)
+          }
+        }
+
+        document.dispatchEvent(new Event('selectionchange'))
+        tool('Veza').click()
+      })
+
+    /* From the line across, where no link can stand, into words. */
+    select('---', 1)
+    expect(tool('Veza')).toHaveAttribute('aria-disabled', 'true')
+    pressedAfter((selection) => selection.collapse(screen.getByText('Vidi sajt').firstChild, 0))
+    expect(words()).toHaveValue('')
+    fireEvent.click(press('Otkaži'))
+
+    /* From one word into the paragraph under it, where a link is. */
     select('sajt', 0, 3)
-
-    act(() => {
-      const { focusNode, focusOffset } = document.getSelection() ?? {}
-
-      document.getSelection()?.extend(at([focusNode ?? null], 0) ?? box(), Number(focusOffset) + 1)
-      document.dispatchEvent(new Event('selectionchange'))
-      tool('Veza').click()
-    })
-
-    expect(words()).toHaveValue('sajt')
+    pressedAfter((selection) => selection.extend(at([...screen.getByText('tamo').childNodes], 0), 2))
+    expect(words()).toHaveValue('sajt ta')
+    expect(words()).toHaveAttribute('readonly')
+    expect(address()).toHaveValue('/a')
   })
 
   it('takes the words typed into Ispis, and the cursor starts there when nothing is selected', async () => {
