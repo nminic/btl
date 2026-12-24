@@ -598,11 +598,22 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(button).toHaveTextContent(/^1 čeka$/)
     expect(button).not.toHaveTextContent('Komentari')
     expect(button).not.toHaveTextContent('0')
-    /* And its window stays open over the one comment that waits, though none is published (review of PR 954, round 2). */
-    await setupUser().click(button)
+  }, SLOW)
+
+  /* The window of every comment, opened from the screen „Događaji”, holds the one that waits though none is published
+     (review of PR 954, round 2). It reads nothing left only where nothing waits either. */
+  it('keeps the window of every comment open where one waits and none is published', async () => {
+    const user = setupUser()
+    const ZERO = must(servedEvents.find((one) => one.id === 3), 'an event with no published comment')
+    const OWN = { ...D, id: '530', date: '2026-07-04', subjectId: String(ZERO.id), subject: ZERO.name, body: 'Jedini komentar koji čeka.' }
+
+    theServer([OWN])
+    await opened(`${ADDRESS}?prikaz=dogadjaji&godina=${ZERO.date.slice(0, 4)}`)
+    await user.click(screen.getByRole('button', { name: new RegExp(`1 čeka.*${ZERO.name}|${ZERO.name}.*1 čeka`) }))
+
     const window = await screen.findByRole('dialog')
+
     expect(await within(window).findByText(OWN.body)).toBeVisible()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
   }, SLOW)
 })
 
