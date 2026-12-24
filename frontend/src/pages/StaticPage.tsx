@@ -4,6 +4,7 @@ import { livePage, sectionsOf } from '../data/pages'
 import { usePages } from '../data/useResource'
 import { useI18n } from '../i18n/useI18n'
 import { useSession } from '../session/useSession'
+import { Announced, LastChanged } from './WhenItChanges'
 import './StaticPage.css'
 
 /* Written pages: the terms, the privacy policy, the page about the league, the
@@ -33,6 +34,8 @@ export function StaticPage({ slug }: { slug: string }) {
           return <h1>{t('notFound.title')}</h1>
         }
 
+        const sections = sectionsOf(pages, page)
+
         return (
           /* THE LANGUAGE OF THE WORDS, WHICH IS THE PAGE'S OWN AND NOT THE ADDRESS'S.
              A page answers in the language asked for only when it is whole in it
@@ -51,13 +54,15 @@ export function StaticPage({ slug }: { slug: string }) {
              on nothing that holds a drawing. */
           <article className="page">
             <h1 lang={page.language}>{page.title}</h1>
+            <Announced slug={page.slug} />
 
-            {sectionsOf(pages, page).map((section) => (
+            {sections.map((section) => (
               <section key={section.heading}>
                 <h2 lang={page.language}>{section.heading}</h2>
                 <PageSectionBody section={section} language={page.language} />
               </section>
             ))}
+            <LastChanged slug={page.slug} sections={sections} />
           </article>
         )
       }}

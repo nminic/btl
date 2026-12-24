@@ -452,11 +452,9 @@ describe('the section being read', () => {
   })
 })
 
-/* A written page may take in another one, and the rulebook is a written page:
- * an administrator who adds `includes` to it is told by the list of pages that
- * the text has been taken in (AdminPages), so the rulebook has to draw it. It
- * used to read its own sections and nothing else, so the two screens disagreed
- * about one record and neither said which was right. */
+/* A written page may take in another one, and the rulebook is a written page, so
+ * it has to draw what it takes in. It used to read its own sections and nothing
+ * else. */
 describe('the rulebook that takes in another page', () => {
   const original = globalThis.fetch
 

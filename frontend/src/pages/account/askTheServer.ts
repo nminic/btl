@@ -462,7 +462,10 @@ async function whatItMeans(answer: Response): Promise<Answer> {
      with no reason in it is the proxy's own per-minute limit (`frontend/nginx.conf`), which answers
      with a page of its own, and stays the bare number: the general sentence („Pokušaj ponovo za koji
      minut") is the true one for it, while „za sat vremena" would not be. */
-  if (answer.status === 400 || answer.status === 409 || answer.status === 429) {
+  /* AND 503 READ THE SAME WAY, since 23.12.2026: the proposal of a translation refuses with it and names why (the translator
+     did not answer, or its month is spent), and the writer is told to type the English himself. A 503 with no reason is a
+     portal that is not there, and stays the bare number. */
+  if (answer.status === 400 || answer.status === 409 || answer.status === 429 || answer.status === 503) {
     const refusal = await refusalIn(answer)
 
     return refusal === null

@@ -2227,6 +2227,50 @@ export type FrontPageSponsors = {
   strip: SponsorShown[]
 }
 
+/** WHEN ONE WRITTEN PAGE CHANGED AND WHEN IT CHANGES NEXT (`PageDaysApi.PageDays`). */
+export type PageDays = {
+  slug: string
+  /** Nothing while the page is read from the text it had before there were versions, whose day stands in the text. */
+  lastChangedOn: string | null
+  /** The first day still to come on which a published text comes into force. */
+  changesOn: string | null
+}
+
+/** One version of a page, as the list of the pages names it (`PageWriteApi.Brief`). */
+export type PageVersionInBrief = {
+  number: number
+  /** The moment it was published, or for Version 1 the moment the versions were introduced. */
+  publishedAt: string
+  publishedBy: string | null
+  /** Nothing on Version 1, whose day stands in its text. */
+  validFrom: string | null
+}
+
+/** The draft of a page, as the list of the pages names it (`PageWriteApi.DraftInBrief`). */
+export type PageDraftInBrief = {
+  revision: number
+  savedAt: string
+  savedBy: string
+  basedOn: number
+  /** Whether another version is the latest one now. */
+  behind: boolean
+  changed: number
+  englishToReview: number
+}
+
+/** ONE WRITTEN PAGE AS THE ADMINISTRATION'S LIST DRAWS IT (`PageWriteApi.PageInBrief`), in the server's order. */
+export type PageInBrief = {
+  slug: string
+  /** The Serbian title of the text in force. */
+  title: string
+  sections: number
+  /** How many articles its text has; nought for a page that is not written in articles. */
+  articles: number
+  inForce: PageVersionInBrief
+  scheduled: PageVersionInBrief | null
+  draft: PageDraftInBrief | null
+}
+
 /**
  * ONE SPONSOR AS THE ADMINISTRATION'S LIST DRAWS IT (`SponsorWriteApi.Entered`), in the order of the
  * strip: the main one first, then the manual order („Redosled u traci: glavni sponzor prvi, pa ručni

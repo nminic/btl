@@ -1,7 +1,7 @@
-import { isFlag, isListOf, isNullOr, isNumber, isRecordOf, isText, readAs } from './shape'
+import { isFlag, isListOf, isNullOr, isNumber, isOneOf, isRecordOf, isText, lookedUp, readAs } from './shape'
 
 describe('the shape an answer has to have', () => {
-  const isPage = isRecordOf({ slug: isText, number: isNumber, open: isFlag, day: isNullOr(isText), kinds: isListOf(isText) })
+  const isPage = isRecordOf({ slug: isText, number: isNumber, open: isFlag, day: isNullOr(isText), kinds: isListOf(isOneOf(['sr', 'en'])) })
   const page = { slug: 'a', number: 1, open: false, day: null, kinds: ['sr'] }
 
   it('lets the record through, and one with a day', () => {
@@ -18,7 +18,7 @@ describe('the shape an answer has to have', () => {
     { ...page, open: 'false' },
     { ...page, day: 5 },
     { ...page, kinds: 'sr' },
-    { ...page, kinds: [5] },
+    { ...page, kinds: ['de'] },
   ])('and nothing else: %j', (said) => {
     expect(isPage(said)).toBe(false)
   })
@@ -31,11 +31,13 @@ describe('one read of an address', () => {
     vi.restoreAllMocks()
   })
 
-  it('is what stands there, and nothing where the server says that nothing does', async () => {
+  it('tells what stands there from what does not, and both from a read that did not come through', async () => {
     answering(() => Promise.resolve(new Response('"a"')))
+    expect(await lookedUp('/x', isText)).toEqual({ found: 'a' })
     expect(await readAs('/x', isText)).toBe('a')
 
     answering(() => Promise.resolve(new Response('"a"', { status: 404 })))
+    expect(await lookedUp('/x', isText)).toEqual({ found: null })
     expect(await readAs('/x', isText)).toBeNull()
   })
 
@@ -47,6 +49,7 @@ describe('one read of an address', () => {
   ])('is null for %s', async (_, answer) => {
     answering(answer)
 
+    expect(await lookedUp('/x', isText)).toBeNull()
     expect(await readAs('/x', isText)).toBeNull()
   })
 })

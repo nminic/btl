@@ -8,6 +8,7 @@
  * after it either (`listening.ts`).
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test'
+import { A_VERSION } from './addresses.ts'
 import { listen, type Ears } from './listening.ts'
 import { notMeasured, type State } from './stack.ts'
 import type { Facts } from './seed.ts'
@@ -93,7 +94,9 @@ export function theAddressOf(path: string, state: State): string {
                   ? facts.team?.slug
                   : first === 'liga'
                     ? facts.league?.slug
-                    : undefined
+                    : first === 'ranije-verzije'
+                      ? A_VERSION[part]
+                      : undefined
 
       if (value === undefined) {
         throw notMeasured(`${path} asks for ${part}, which the seed did not make on ${state.day} (${JSON.stringify(state.refused)})`)

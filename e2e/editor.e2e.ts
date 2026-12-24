@@ -1,14 +1,8 @@
 /**
- * A5: THE EDITOR OF TEXT, FROM ITS BUTTONS TO THE SERVER AND BACK TO THE PUBLIC PAGE, AND THE WRITTEN PAGES WITH NO WAY TO
- * WRITE THEM (predlog e2e, phase 3, „Tekst iz uređivača putuje do servera i nazad na javnu stranu; samo nad bačenom e2e
- * bazom, nikad nad pravim tekstovima.").
- *
- * <p><b>WHAT A5 MEASURES IS DERIVED, and not a rewording of the row of the proposal by the owner</b>: the row names „Strane
- * portala kroz uređivač teksta", and PDL says „Pisane strane ostaju van portala (odluka od 18.09.2026 stoji); uređivač teksta
- * je za opis događaja i za Propozicije i Nagrade lige." (17.10.2026), with ADL 18.09.2026, „Nijedna pisana strana se ne
- * uređuje u portalu." So the editor is measured where that decision puts it, the Propozicije and Nagrade of a league and the
- * description of an event, and the written pages are measured as what the same decision makes them: listed in the
- * administration, and with no route that writes them (the coordinator approved this reading on 09.12.2026).
+ * A5: THE EDITOR OF TEXT, FROM ITS BUTTONS TO THE SERVER AND BACK TO THE PUBLIC PAGE (predlog e2e, phase 3, „Tekst iz
+ * uređivača putuje do servera i nazad na javnu stranu; samo nad bačenom e2e bazom, nikad nad pravim tekstovima."), over the
+ * Propozicije and Nagrade of a league and the description of an event. The written pages, which had no way of being written
+ * when this was, have a file of their own since 23.12.2026 (`pages.e2e.ts`).
  *
  * <p><b>What the editor is</b>, PDL 16.10.2026: „Uređivač je „vidiš šta dobijaš"", with buttons for bold, italic, a heading,
  * a list and a link, and „tekst se čuva kao Markdown, isto kao pisane strane". Every text here is the case's own, written
@@ -242,54 +236,5 @@ test('A5, the event: a description written with the editor\'s buttons is kept as
     await shown(visitor.page.getByRole('heading', { level: 1, name: event.name }))
     await holdsTheText(visitor.page.getByRole('main'), text, 'the description on the public page of the event')
     quiet(visitor, 'a visitor read the event\'s description')
-  })
-})
-
-test('A5, the written pages: the administration lists what the server serves and offers nothing that writes, and no route writes a page, not even for the superadmin', async ({ browser }) => {
-  const admin = theSuperadmin(state)
-  const before = await admin.send('GET', '/api/pages')
-
-  made('reading the written pages', before)
-
-  const pages: unknown = before.json()
-  const titles = (Array.isArray(pages) ? pages : []).flatMap((one: unknown) => (typeof one === 'object' && one !== null && 'title' in one ? [String(one.title)] : []))
-  const slugs = (Array.isArray(pages) ? pages : []).flatMap((one: unknown) => (typeof one === 'object' && one !== null && 'slug' in one ? [String(one.slug)] : []))
-  const [first] = slugs
-
-  if (first === undefined) {
-    throw notMeasured('the server serves no written page')
-  }
-
-  /* EVERY WAY OF WRITING A PAGE, by the superadmin, is answered as a thing that is not there, and nothing moves. */
-  const asked = [
-    await admin.send('POST', '/api/pages', { slug: `e2e-${aMark()}`, title: 'E2e', sections: [] }),
-    await admin.send('PUT', `/api/pages/${first}`, { title: 'E2e' }),
-    await admin.send('PUT', '/api/pages', { slug: first, title: 'E2e' }),
-    await admin.send('DELETE', `/api/pages/${first}`),
-  ]
-
-  expect(asked.map((one) => one.status >= 200 && one.status < 300), `a route wrote a page for the superadmin: ${JSON.stringify(asked.map((one) => [one.status, one.text.slice(0, 80)]))}`).toEqual([false, false, false, false])
-  expect((await admin.send('GET', '/api/pages')).text, 'the written pages moved').toBe(before.text)
-
-  const desk = await aVisitor(browser, state, 'superadmin')
-
-  await withVisits([desk], async () => {
-    await open(desk, `${state.portal}/sr/administracija/strane`)
-
-    const table = desk.page.getByRole('table', { name: words('admin.pages'), exact: true })
-
-    await shown(table, 'the administration\'s list of the written pages is not drawn')
-    await expect(table.getByRole('row'), 'the list does not hold one row for each page the server serves, and the row of headings').toHaveCount(titles.length + 1)
-
-    for (const title of titles) {
-      await expect(table.getByRole('cell', { name: title, exact: true }).first(), `the list does not name the page ${title}`).toBeAttached()
-    }
-
-    const main = desk.page.getByRole('main')
-
-    await expect(main.getByRole('button'), 'the list of the written pages offers a button').toHaveCount(0)
-    await expect(main.getByRole('textbox'), 'the list of the written pages offers a box to type in').toHaveCount(0)
-    await expect(main.getByRole('form'), 'the list of the written pages offers a form').toHaveCount(0)
-    quiet(desk, 'the superadmin read the list of the written pages')
   })
 })

@@ -371,7 +371,10 @@ describe('which fields the portal serves', () => {
     /* **Twenty-six since the screen „Cenovnik” (23.12.2026): `pricing/standing.json`** (`PriceEffectApi`). Seven prices, how many
        members each touches and the last change of each: counts and never names, so nothing about anybody. Added to the
        snapshot by hand; its two seasons are named in `MAY_HOLD_A_YEAR`. */
-    expect(Object.keys(served)).toHaveLength(26)
+    /* **Twenty-eight since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
+       (`PageApi`, `PageWriteApi`). A page is about nobody: its address, its title, two counts, and the number, the days and the
+       publisher of its versions, whose days are days of the text and not of a person. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(28)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

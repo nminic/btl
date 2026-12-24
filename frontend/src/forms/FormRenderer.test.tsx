@@ -1979,7 +1979,6 @@ describe('what a form hands over beside what it sends', () => {
       'admin-liga.form.json': [],
       'admin-moderator.form.json': [],
       'admin-sponzor.form.json': [],
-      'admin-strana.form.json': [],
       'admin-tim.form.json': [],
       'admin-trka.form.json': [],
       'predlog-tima.form.json': [],
