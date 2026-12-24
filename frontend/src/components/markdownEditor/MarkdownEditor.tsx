@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import type { Mark, MarkType } from 'prosemirror-model'
-import { TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { NodeSelection, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { LinkIcon, ListIcon } from '../../app/icons'
 import { Room } from '../../forms/LongBox'
@@ -126,6 +126,21 @@ type Writing = { at: number | null; source: string; cell: CellAt | null }
 /** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
 type Linking = { words: string; address: string; existing: Mark | undefined }
 
+/**
+ * While a button of a block has the focus, or one of the toolbar with a block selected, the page has nothing selected.
+ *
+ * A browser writes where its selection is and not where the focus is. A button of a block stands inside the text, so
+ * with its block selected a letter, a Backspace or a paste was done to the text by the browser alone, past everything
+ * written here, and the paragraph under a table went into the list above it. With nothing selected it has nowhere to
+ * write, whatever is asked and however. The editor keeps what is selected in it, still marked, and gives it back to
+ * the page with the focus.
+ */
+function nothingSelected(): false {
+  document.getSelection()?.removeAllRanges()
+
+  return false
+}
+
 /** The toolbar and the box for a link, over a drawn editor. */
 function Controls({
   view,
@@ -172,7 +187,12 @@ function Controls({
 
   return (
     <>
-      <div className="md-editor__tools" role="group" aria-label={t('editor.tools')}>
+      <div
+        className="md-editor__tools"
+        role="group"
+        aria-label={t('editor.tools')}
+        onFocus={() => state.selection instanceof NodeSelection && nothingSelected()}
+      >
         {TOOLS.map((tool) => {
           const refused = locked || !tool.command(state)
 
@@ -310,7 +330,13 @@ export default function MarkdownEditor(props: EditorProps) {
 
   const mount = useCallback((place: HTMLDivElement | null) => {
     const say = (sentence: string) => setSaid(({ times }) => ({ words: sentence, times: times + 1 }))
-    const shown = blocksShown(() => latestT.current, say, (at, source, cell) => setWriting({ at, source, cell }))
+    /* The table whose window opens is the one that is selected, whatever was before, and the text has the focus: the
+       window gives it back to where it was, so what is typed once it is closed goes after that table. */
+    const shown = blocksShown(() => latestT.current, say, (at, source, cell) => {
+      made.dispatch(made.state.tr.setSelection(NodeSelection.create(made.state.doc, at)))
+      made.focus()
+      setWriting({ at, source, cell })
+    })
     const made: EditorView = new EditorView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
@@ -361,6 +387,7 @@ export default function MarkdownEditor(props: EditorProps) {
 
           return true
         },
+        focusin: (into, { target }) => target !== into.dom && nothingSelected(),
         compositionstart: (into) => {
           roomToWrite(into.state, into.dispatch)
 
@@ -474,6 +501,12 @@ export default function MarkdownEditor(props: EditorProps) {
     view?.focus()
   }
 
+  /* The focus goes to the text first, as it does after every button of the row, so the window gives it back there. */
+  const newTable = () => {
+    view?.focus()
+    setWriting({ at: null, source: NEW_TABLE, cell: { row: 0, column: 0 } })
+  }
+
   /* Deleting is offered for a table that is in the text. */
   const removing = (at: number | null) =>
     at === null
@@ -490,7 +523,7 @@ export default function MarkdownEditor(props: EditorProps) {
           view={view}
           id={props.id}
           locked={props.locked === true}
-          onTable={props.tables === true ? () => setWriting({ at: null, source: NEW_TABLE, cell: { row: 0, column: 0 } }) : undefined}
+          onTable={props.tables === true ? newTable : undefined}
         />
       )}
 
