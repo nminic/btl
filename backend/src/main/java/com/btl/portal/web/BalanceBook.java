@@ -564,7 +564,8 @@ class BalanceBook {
 	 *
 	 * <p><b>What the balance paid for the season now is the one answer the portal already has</b>:
 	 * {@link ReversingAMembership#reversalOfWhatItTook}, over the lines the season holds after its last reversal and
-	 * after the key its last cancellation remembered ({@link #bookReached}), which is what a cancellation would give back.
+	 * after the key the last act that ended a pass remembered ({@link #bookReached}), which is what a cancellation would
+	 * give back.
 	 * So a season cancelled and activated again on the same payment, whose spending was given back, counts only what
 	 * arrived, and a line written in the money he paid in before a change of country is translated into the money of the
 	 * payment the way a reversal translates it (PDL 26, 1 EUR = 120 RSD).
@@ -668,8 +669,7 @@ class BalanceBook {
 	}
 
 	/**
-	 * HOW FAR HIS BOOK HAD COME WHEN THE SEASON WAS LAST CANCELLED LEAVING ITS CREDIT (V126), or nought when it never
-	 * was: the key {@link ReversingAMembership#whatTheSeasonHolds} reads the season's lines after. The owner, 20.12.2026:
+	 * HOW FAR HIS BOOK HAD COME WHEN A PASS OF THE SEASON LAST ENDED (V126), or nought when none has: the key {@link ReversingAMembership#whatTheSeasonHolds} reads the season's lines after. The owner, 20.12.2026:
 	 * „zapis storna pamti dokle je knjiga balansa stigla”. The latest is the one that counts, since every later pass
 	 * is written after it.
 	 */
@@ -682,7 +682,7 @@ class BalanceBook {
 	}
 
 	/**
-	 * THE KEY OF THE LAST LINE OF HIS BOOK, or nothing for an empty book: what a cancellation that leaves the credit
+	 * THE KEY OF THE LAST LINE OF HIS BOOK, or nothing for an empty book: what an act that ends a pass of a season
 	 * writes into its trail (V126), read under the lock the caller holds on his row, so no line can be written
 	 * between this and the trail.
 	 */

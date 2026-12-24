@@ -29,11 +29,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -248,6 +253,35 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 		assertThat(letters()).as("the letter went twice, or to somebody who confirmed his address himself")
 				.containsExactly(UNCONFIRMED + " Član si lige za 2028. godinu");
+	}
+
+	/**
+	 * NOTHING HOLDS HIS ACCOUNT WHILE THE RELAY IS WAITED FOR (review of PR 989, N4): his sign-in takes it {@code for
+	 * update}, and waited for the post as long as the letter stood inside the transaction that wrote it.
+	 */
+	@Test
+	void theAccountIsFreeWhileTheLetterIsWithTheRelay() throws Exception {
+		long hisAccount = db.sql("select id from account where competitor_id = ?").param(unnumbered).query(Long.class)
+				.single();
+		List<String> takenByAnother = new ArrayList<>();
+		ExecutorService another = Executors.newSingleThreadExecutor();
+
+		try {
+			doAnswer(sending -> {
+				takenByAnother.add(another.submit(() -> db.sql("select id from account where id = ? for update skip locked")
+						.param(hisAccount).query(Long.class).list().toString()).get(30, TimeUnit.SECONDS));
+
+				return null;
+			}).when(postman).send(any(Said.class), anyString());
+
+			assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
+					+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+		} finally {
+			another.shutdownNow();
+		}
+
+		assertThat(takenByAnother).as("the account is held while the letter is with the relay")
+				.containsExactly("[" + hisAccount + "]");
 	}
 
 	@Test
