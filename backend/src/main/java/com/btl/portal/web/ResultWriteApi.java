@@ -1116,16 +1116,34 @@ class ResultWriteApi {
 		   messages about a result follows the language of the letter). There is no letter for a
 		   run sent in, and so no address to read the language beside; it is read off the account
 		   whose member this is, which `account_competitor_unique` (V23) makes one row. */
-		Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
+		/* A MEMBER DELETED WHILE HIS RUN CAME IN is answered as an account that names no member is, here and under
+		   the hold on his row below, and an event deleted as a chosen event that is not there is (`described`). */
+		Optional<Recipient> found = db.sql("select a.email, a.mail_language, c.gender from account a"
 				+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
 				.param(me)
 				.query(ResultWriteApi::aRecipient)
-				.single();
+				.optional();
+
+		if (found.isEmpty()) {
+			return awayAtAnOpenAddress();
+		}
+
+		Recipient him = found.get();
 		Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
 
-		Long made = inOneTransaction.execute(committing -> {
+		return inOneTransaction.execute(committing -> {
 			if (picture != null && !roomForAnotherPicture(me)) {
-				return null;
+				return no(THREE_PICTURES_WAIT);
+			}
+
+			if (db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class)
+					.optional().isEmpty()) {
+				return awayAtAnOpenAddress();
+			}
+
+			if (event.chosen() != null && db.sql("select id from btl_event where id = ? for key share")
+					.param(event.chosen()).query(Long.class).optional().isEmpty()) {
+				return no(THE_RACE_IS_NOT_KNOWN);
 			}
 
 			long submission = writeTheSubmission(me, raceId, day, raceName, raceKind, theTownsKey,
@@ -1134,14 +1152,8 @@ class ResultWriteApi {
 			queue(me, submission, subject, typed.comment(), picture);
 			tell(me, said);
 
-			return submission;
+			return ResponseEntity.status(HttpStatus.CREATED).body(new Made(submission));
 		});
-
-		if (made == null) {
-			return no(THREE_PICTURES_WAIT);
-		}
-
-		return ResponseEntity.status(HttpStatus.CREATED).body(new Made(made));
 	}
 
 	/**
