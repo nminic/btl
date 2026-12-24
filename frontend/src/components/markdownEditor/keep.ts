@@ -206,7 +206,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const taken = tablesOf(state.doc).filter(({ at }) => tr.mapping.mapResult(at).deletedAfter)
   const stayed = tablesOf(state.doc).filter(({ at }) => !tr.mapping.mapResult(at).deletedAfter)
   const said = tablesOf(tr.doc).map(({ block }) => block)
-  const writes = tr.steps.some((step) => step instanceof ReplaceStep && step.slice.size > 0)
+  const writes = tr.steps.some((step) => step instanceof ReplaceStep && bringsWords(step.slice.content))
 
   for (const { block, at } of [...stayed, ...taken]) {
     const again = said.findIndex((one) => one.eq(block))
@@ -224,6 +224,18 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
   }
 
   return tr
+}
+
+/** Whether a piece of a text holds a word or a block, and not only the empty paragraph or item that a deletion which begins
+ *  or ends in a list leaves behind. */
+function bringsWords(piece: Fragment): boolean {
+  let found = false
+
+  piece.descendants((node) => {
+    found = found || node.isLeaf
+  })
+
+  return found
 }
 
 function tablesOf(doc: Node): { block: Node; at: number }[] {
