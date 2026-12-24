@@ -1,10 +1,11 @@
 import { closeHistory, isHistoryTransaction } from 'prosemirror-history'
 import { Fragment, type Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state'
-import { Mapping } from 'prosemirror-transform'
+import { Mapping, ReplaceStep } from 'prosemirror-transform'
 import { isBlank, NEITHER, toMarkdown, type Can } from './convert'
 import type { Origin } from './origin'
 import { schema } from './schema'
+import { ownStep } from './step'
 import { emptyParagraph, isWhole, selectedTable, TABLE_CHANGED } from './table'
 
 /*
@@ -196,6 +197,8 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
  *
  * A change read off the screen says a block again that is still there, so a table is gone where there is no
  * other with its lines in the place of it.
+ *
+ * One that goes begins a step of the history, and ends it where nothing came in its place: a word typed over it goes on.
  */
 function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const { from, to } = state.selection
@@ -203,6 +206,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const taken = tablesOf(state.doc).filter(({ at }) => tr.mapping.mapResult(at).deletedAfter)
   const stayed = tablesOf(state.doc).filter(({ at }) => !tr.mapping.mapResult(at).deletedAfter)
   const said = tablesOf(tr.doc).map(({ block }) => block)
+  const writes = tr.steps.some((step) => step instanceof ReplaceStep && step.slice.size > 0)
 
   for (const { block, at } of [...stayed, ...taken]) {
     const again = said.findIndex((one) => one.eq(block))
@@ -212,6 +216,10 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
       said.splice(again, 1)
     } else if (!goes) {
       putBack(tr, at, block)
+    } else if (writes) {
+      closeHistory(tr)
+    } else {
+      ownStep(tr)
     }
   }
 
@@ -266,7 +274,7 @@ export function move(state: EditorState, at: number, by: 1 | -1): { tr: Transact
 
   const start = state.doc.children.slice(0, over).reduce((size, block) => size + block.nodeSize, 0)
   const target = by === -1 ? start : start + state.doc.child(over).nodeSize - 1
-  const tr = closeHistory(state.tr).delete(at, at + 1).insert(target, state.doc.slice(at, at + 1).content)
+  const tr = ownStep(state.tr.delete(at, at + 1).insert(target, state.doc.slice(at, at + 1).content))
   const moved = tr.steps.length
 
   return { tr: guarded(state, tr), at: tr.mapping.slice(moved).map(target) }
