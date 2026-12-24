@@ -30,7 +30,7 @@ export type Saving =
   | { at: 'refused'; answer: Refusal }
   /** Somebody else saved the draft, or it is gone (`by` is then a draft at revision nought), or what stands could not be
    *  read (null) or is being read (undefined). Nothing is sent until the writer chooses whose words stay. `reading` is his
-   *  press on „Učitaj sačuvano” while the draft is read for it: what he does after that press takes it back. */
+   *  press on „Učitaj sačuvano” while the draft is read for it: anything he writes or presses after it takes it back. */
   | { at: 'moved'; by: Draft | null | undefined; reading?: number }
 
 /** A row a proposal changes, and where its new words come from. */
@@ -101,6 +101,7 @@ export type DraftEvent =
   | { what: 'otherRead'; by: Draft | null }
   | { what: 'overwritten' }
   | { what: 'reading'; id: number }
+  | { what: 'wentOn' }
   | { what: 'loaded'; id: number; by: Draft }
   | { what: 'notLoaded'; id: number }
   | { what: 'said'; said: Draft }
@@ -155,7 +156,7 @@ const without = <T,>(all: Readonly<Record<string, T>>, key: string): Record<stri
 const onItsWay = (was: Saving): Saving => (was.at === 'saved' ? { at: 'saving' } : was)
 
 /** He went on after „Učitaj sačuvano”, so what it is still reading is not to come over that. */
-const notLoading = (was: Saving): Saving => (was.at === 'moved' ? { at: 'moved', by: was.by } : was)
+const notLoading = (was: Saving): Saving => (was.at === 'moved' && was.reading !== undefined ? { at: 'moved', by: was.by } : was)
 
 /** The writer changed something. */
 const changed = (was: DraftState, words: PageWords): DraftState => ({ ...was, words, saving: notLoading(onItsWay(was.saving)) })
@@ -264,6 +265,9 @@ function saved(was: DraftState, sent: Sent, said: Draft): DraftState {
  * HIS WORDS OVER THE DRAFT SOMEBODY ELSE SAVED, or over none. What the server knew of the rows of his went with the draft it
  * knew them in, so what is so has to be said again: read, where he said it or the server had already said it of these very
  * words, and a machine's, where nobody has read what a machine wrote. What he typed and nobody answered is asked about.
+ *
+ * <p>THE DRAFT GOES ON FROM THE VERSION HIS WORDS COME FROM (the review of PR 985, S2). It took the other's, so his text began
+ * with a version somebody published meanwhile without a word of it, and publishing it put that version back unasked.
  */
 function overwritten(was: DraftState, by: Draft | null | undefined): DraftState {
   const isRead = (one: Section): boolean => one.englishReviewed && was.read[one.key] !== 'written'
@@ -271,7 +275,7 @@ function overwritten(was: DraftState, by: Draft | null | undefined): DraftState 
 
   return {
     ...was,
-    draft: by ?? was.draft,
+    draft: by == null ? was.draft : { ...by, basedOn: was.draft.basedOn },
     /* What the server holds now, and never the very same words: his go over them also where they are alike. */
     kept: by ?? was.kept,
     words: {
@@ -457,6 +461,12 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
 
     case 'reading':
       return was.saving.at === 'moved' ? { ...was, saving: { ...was.saving, reading: event.id } } : was
+
+    case 'wentOn': {
+      const saving = notLoading(was.saving)
+
+      return saving === was.saving ? was : { ...was, saving }
+    }
 
     case 'notLoaded':
       return isReading(was, event.id) ? { ...was, saving: notLoading(was.saving) } : was

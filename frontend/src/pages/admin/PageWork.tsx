@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react'
 import { Loader } from '../../components/Loader'
 import { Prompt } from '../../components/Prompt'
 import { Unreadable } from '../../components/Unreadable'
@@ -7,7 +7,7 @@ import type { PageInBrief } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useHeldRead } from '../member/useHeldRead'
 import { isDraft, isWholeVersion, type Draft, type Language } from './pageAnswers'
-import { PageEditing } from './PageEditing'
+import { LOADS, PageEditing } from './PageEditing'
 import { PagePublish } from './PagePublish'
 import { PageReview, WHAT_IT_IS_READ_AGAINST } from './PageReview'
 import { theDraftOf, theVersion } from './pageWrites'
@@ -74,8 +74,25 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
     }
   }, [step, work.draft])
 
+  /* ANY BUTTON AND ANY CHOICE OF THE WINDOWS, whatever it is and in whichever of them it stands, is his going on after „Učitaj
+     sačuvano” (the review of PR 985, S1): the window says so while it reads, and a list of them forgot five. */
+  const goesOn = ({ target }: SyntheticEvent): void => {
+    if (target instanceof Element && target.closest('button')?.id !== LOADS) {
+      work.run.goesOn()
+    }
+  }
+
   return (
-    <>
+    <div
+      className="page-work"
+      onClickCapture={goesOn}
+      onChangeCapture={goesOn}
+      onKeyDownCapture={(pressed) => {
+        if (pressed.key === 'Escape') {
+          work.run.goesOn()
+        }
+      }}
+    >
       <PageEditing
         page={page}
         work={work}
@@ -116,6 +133,6 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
           onBack={() => setStep('looking')}
         />
       )}
-    </>
+    </div>
   )
 }

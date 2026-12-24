@@ -632,17 +632,54 @@ describe('a draft another person saved', () => {
     expect(saves()).toHaveLength(1)
   })
 
-  it('says that the draft was published or thrown away where there is none any more, and begins one of his words', async () => {
-    const { user } = await twoOfThem(() => {
-      pages().drafts[RULEBOOK] = noDraft({ basedOn: 3, latest: 3 })
+  /** Version 3 published by another meanwhile, over the draft that was begun from Version 2 and is no more. */
+  const NONE_NOW = { savedAt: null, savedBy: null, revision: 0, basedOn: 3, latest: 3 }
 
-      return saidBy(noDraft({ basedOn: 3, latest: 3 }))
+  it('says which version was published meanwhile, and that his words are without it, and keeps where they come from', async () => {
+    const { user } = await twoOfThem(() => {
+      pages().drafts[RULEBOOK] = aDraft(NONE_NOW)
+
+      return saidBy(aDraft(NONE_NOW))
     })
 
-    expect(await screen.findByText(/^Nacrt je u međuvremenu objavljen ili odbačen/)).toBeVisible()
+    expect(await screen.findByText('U međuvremenu je objavljena Verzija 3. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.')).toBeVisible()
+    expect(screen.getByText(/^Izmene iz Verzije 3 nisu u tvom tekstu\./)).toBeVisible()
+    expect(screen.getByText(/^"Sačuvaj moj tekst" pravi nov nacrt .* otvara tekst Verzije 3\.$/)).toBeVisible()
+    expect(screen.queryByText(/odbačen sa drugog mesta/)).toBeNull()
+
     await user.click(screen.getByRole('button', { name: 'Sačuvaj moj tekst' }))
     await saved()
-    expect(lastSave()).toMatchObject({ revision: 0, basedOn: 3, title: { sr: 'Pravilnik lige A' } })
+    expect(lastSave()).toMatchObject({ revision: 0, basedOn: 2, title: { sr: 'Pravilnik lige A' } })
+  })
+
+  it('says that it was thrown away where no version came meanwhile, and begins one of his words', async () => {
+    const none = { savedAt: null, savedBy: null, revision: 0, basedOn: 2, latest: 2 }
+    const { user } = await twoOfThem(() => {
+      pages().drafts[RULEBOOK] = aDraft(none)
+
+      return saidBy(aDraft(none))
+    })
+
+    expect(await screen.findByText('Nacrt je u međuvremenu odbačen sa drugog mesta. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.')).toBeVisible()
+    expect(screen.queryByText(/je objavljena Verzija/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj moj tekst' }))
+    await saved()
+    expect(lastSave()).toMatchObject({ revision: 0, basedOn: 2, title: { sr: 'Pravilnik lige A' } })
+  })
+
+  it('says that his words are without the new version also where another draft was already begun from it', async () => {
+    await twoOfThem(() => saidBy({ ...HIS, basedOn: 3, latest: 3 }))
+
+    expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan sa drugog mesta \(Žarko Šarić/)).toBeVisible()
+    expect(screen.getByText(/^Izmene iz Verzije 3 nisu u tvom tekstu\./)).toBeVisible()
+    expect(screen.getByText(/^"Sačuvaj moj tekst" zamenjuje sačuvani nacrt tvojim\./)).toBeVisible()
+  })
+
+  it('says nothing of a version where none came meanwhile', async () => {
+    await twoOfThem(() => saidBy(HIS))
+
+    expect(await screen.findByText(/^Nacrt je u međuvremenu sačuvan/)).toBeVisible()
+    expect(screen.queryByText(/^Izmene iz Verzije/)).toBeNull()
   })
 
   it('stays with his words where the other draft cannot be read, and asks again when he presses', async () => {
@@ -1466,6 +1503,55 @@ describe('what the writer said and wrote, whatever comes in between', () => {
     await comes()
     expect(heading()).toHaveValue('2. Kategorije NOVO')
     expect(heading()).toHaveFocus()
+    expect(title()).toHaveValue(`${TITLE.sr} MOJE`)
+    expect(press('Sačuvaj moj tekst')).toBeVisible()
+  })
+
+  /** Everything of the window that is pressed or chosen, but for the one that loads: read from what is drawn, so a button that
+   *  comes tomorrow is in it. */
+  const everythingPressed = () => [
+    ...must(screen.getByRole('dialog', { name: TITLE_OF_IT }), 'the window').querySelectorAll<HTMLElement>('button, select, summary'),
+  ].filter((one) => one.textContent !== 'Učitaj sačuvano')
+  const PARTS = 6
+
+  it.each(Array.from({ length: PARTS }, (_, part) => part))('keeps his words where any button or choice of the window comes after it (part %i)', async (part) => {
+    let nth = part
+    let all = PARTS
+
+    for (; nth < all; nth += PARTS) {
+      const { user, comes } = await readingAnother()
+      const every = everythingPressed()
+      const one = at(every, nth)
+      const what = `${String(nth)} ${one.tagName} ${one.getAttribute('aria-label') ?? one.textContent}`
+
+      all = every.length
+      expect(all).toBeGreaterThan(20)
+
+      if (one instanceof HTMLSelectElement) {
+        await user.selectOptions(one, at([...one.options].filter((each) => !each.selected), 0))
+      } else {
+        await user.click(one)
+      }
+
+      await comes()
+      await later(20)
+
+      const serbian = within(screen.getByRole('dialog', { name: TITLE_OF_IT, hidden: true })).getByRole('button', { name: 'Srpski', hidden: true })
+
+      act(() => serbian.click())
+      expect(screen.getByLabelText('Naslov strane'), what).toHaveValue(`${TITLE.sr} MOJE`)
+      cleanup()
+      pages().stop()
+      clearResourceCache()
+    }
+  })
+
+  it('keeps his words where he asks to close with the key, and stays', async () => {
+    const { user, comes } = await readingAnother()
+
+    await user.keyboard('{Escape}')
+    await comes()
+    await user.click(await screen.findByRole('button', { name: 'Nastavi sa izmenom' }))
     expect(title()).toHaveValue(`${TITLE.sr} MOJE`)
     expect(press('Sačuvaj moj tekst')).toBeVisible()
   })

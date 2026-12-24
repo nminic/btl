@@ -304,8 +304,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       miss(`a save went with ${wordsIn(body)} and he left ${wordsIn(writer.words)}`)
     }
 
-    /* What another published while he wrote is not in his words: the draft may not say that it begins there. */
-    if (!writer.met.has(body.basedOn)) {
+    /* What another published while he wrote is not in his words: the draft may not say that it begins there.
+       Where what was published is his own save, whose answer was lost, his words do come from it. */
+    if (!writer.met.has(body.basedOn) && !writer.sent.has(wordsIn(version(body.basedOn)))) {
       miss(`a save says that it begins with Version ${String(body.basedOn)}, and his words never met it`)
     }
 
@@ -575,10 +576,12 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     }
 
     if (seen.moved && seen.without !== undefined) {
-      const lacks = writer.given.latest > Math.max(...writer.met) ? writer.given.latest : null
+      const { latest: newest } = writer.given
+      /* A comparison he asked for that was refused, or whose answer was lost, is one or the other: both are true to him. */
+      const may = [...(newest > writer.holds.basedOn ? [newest] : []), ...(newest <= Math.max(...writer.met) ? [null] : [])]
 
-      if (seen.without !== lacks) {
-        miss(`${when}: his words are without Version ${String(lacks)}, and it says ${String(seen.without)}`)
+      if (!may.includes(seen.without)) {
+        miss(`${when}: it says that his words are without Version ${String(seen.without)}, and it is one of ${JSON.stringify(may)}`)
       }
     }
 
