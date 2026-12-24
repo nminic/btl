@@ -57,6 +57,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -2168,6 +2169,36 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 	}
 
+	/**
+	 * THE EVENT BEFORE THE MEMBER AT THE APPROVAL OF A DESCRIBED RUN: stopped at his row, it holds the event already
+	 * (review of PR 992, N4).
+	 */
+	@Test
+	void theApprovalOfADescribedRunHoldsTheEventBeforeTheMember() throws Exception {
+		long he = member("Opisana", "Trka", "M", true);
+		long event = eventOf(aRaceOf2027("red-kljuceva-opisana-drzi-dogadjaj"));
+		long card = waits(Card.A_RUN, he, 0);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> approval = one.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"approved\": true, \"newRace\": {\"eventId\": " + event + "}}")));
+			him.untilBehind(1, List.of(approval));
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatThrownBy(() -> probe.db().sql("select id from btl_event where id = ? for no key update nowait")
+						.param(event).query(Long.class).single()).hasStackTraceContaining("could not obtain lock");
+			}
+
+			him.commit();
+			approval.get(60, TimeUnit.SECONDS);
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
 	/** What he sends about himself or about an event, each gone while it waits for his row (review of PR 992, N1). */
 	@ParameterizedTest
 	@CsvSource({"A_RATING,true", "A_DESCRIBED_RUN,true", "A_RATING,false", "A_DESCRIBED_RUN,false"})
@@ -2493,6 +2524,14 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		account("dve-slike@primer.rs", he, "competitor", NOW);
 		long race = aRaceOf2027("red-kljuceva-dve-slike");
 		long result = aResult(race, he, 3600, 6.01);
+
+		/* The turn is keyed by the member; a result whose key happened to be his would hide a turn keyed by it. */
+		if (result == he) {
+			db.sql("delete from result where id = ?").param(result).update();
+			result = aResult(race, he, 3600, 6.01);
+		}
+
+		long hisResult = result;
 		long another = aRaceOf2027("red-kljuceva-dve-slike-druga");
 		String session = sessionOf("dve-slike@primer.rs");
 		byte[] picture = aPicture();
@@ -2505,7 +2544,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 								.getBytes(StandardCharsets.UTF_8)))
 						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, session))),
-				() -> sent(multipart(HttpMethod.PUT, "/api/results/" + result)
+				() -> sent(multipart(HttpMethod.PUT, "/api/results/" + hisResult)
 						.part(new MockPart("run", "{\"seconds\": 3300, \"link\": \"\", \"comment\": \"Sat\"}".getBytes(StandardCharsets.UTF_8)))
 						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, session))));

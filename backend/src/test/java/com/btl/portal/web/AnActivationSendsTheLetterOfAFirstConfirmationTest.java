@@ -9,6 +9,8 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +25,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -37,9 +41,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -104,6 +110,15 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 	@MockitoSpyBean
 	private Postman postman;
+
+	@MockitoSpyBean
+	private MembershipInvoice invoice;
+
+	@Autowired
+	private AnActivationConfirmsTheAddress confirming;
+
+	@Autowired
+	private PlatformTransactionManager transactions;
 
 	private String cookie;
 
@@ -282,6 +297,30 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 
 		assertThat(takenByAnother).as("the account is held while the letter is with the relay")
 				.containsExactly("[" + hisAccount + "]");
+	}
+
+	/** A fault that is not the post's, in writing the letter or in handing it over, fails nothing (review of PR 992). */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void aFaultInTheLetterThatIsNotThePostsDoesNotFailTheActivation(boolean inWritingIt) throws Exception {
+		if (inWritingIt) {
+			doThrow(new IllegalStateException("not the post")).when(invoice).forMember(anyLong());
+		} else {
+			doThrow(new IllegalStateException("not the post")).when(postman).send(any(Said.class), anyString());
+		}
+
+		assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
+				+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+	}
+
+	@Test
+	void anActivationThatIsRolledBackSendsNothing() {
+		new TransactionTemplate(transactions).executeWithoutResult(activation -> {
+			confirming.of(him);
+			activation.setRollbackOnly();
+		});
+
+		assertThat(letters()).isEmpty();
 	}
 
 	@Test
