@@ -310,6 +310,45 @@ class PriceEffectApiTest {
 				.isEqualTo(owed);
 	}
 
+	/**
+	 * THE LINE IN THE LOG IS ONE FOR A MEMBER AND A MONEY: a second member in the same money is told of too, and so is
+	 * the same member once he holds a promise in the other money (a change of country and back leaves one behind).
+	 */
+	@Test
+	void theLogSaysItOnceForEachMemberAndEachMoney() throws Exception {
+		long first = member("first", "HR", A_GROWN_UP);
+		long second = member("second", "HR", A_GROWN_UP);
+
+		for (long one : new long[] {first, second}) {
+			balance(one, "EUR", 5, "overpayment");
+			promised(one, 2028, 600, "RSD");
+		}
+
+		Logger invoice = (Logger) LoggerFactory.getLogger(MembershipInvoice.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+		heard.start();
+		invoice.addAppender(heard);
+
+		try {
+			standing();
+			/* He moves to Serbia, with money on the book in it and a promise still in the euros. */
+			db.sql("update competitor set place_id = (select p.id from place p join country c on c.id = p.country_id"
+					+ " where c.code = 'RS' order by p.rank limit 1) where id = ?").param(first).update();
+			db.sql("delete from balance_entry where competitor_id = ?").param(first).update();
+			db.sql("delete from balance_promise where competitor_id = ?").param(first).update();
+			balance(first, "RSD", 600, "overpayment");
+			promised(first, 2028, 5, "EUR");
+			standing();
+		} finally {
+			invoice.detachAppender(heard);
+		}
+
+		assertThat(heard.list).extracting(ILoggingEvent::getFormattedMessage).containsExactlyInAnyOrder(
+				"competitor " + first + " holds a promise in RSD and is billed in EUR; it is not counted",
+				"competitor " + second + " holds a promise in RSD and is billed in EUR; it is not counted",
+				"competitor " + first + " holds a promise in EUR and is billed in RSD; it is not counted");
+	}
+
 	/** THE PROMISE OF THE WINDOW: change the price and exactly that many of them are asked for another amount. */
 	@Test
 	void aChangedPriceMovesTheAmountOfExactlyTheMembersThatWereCounted() throws Exception {

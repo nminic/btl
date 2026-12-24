@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -119,7 +120,7 @@ class TheLetterAfterTheAddress {
 	 * @param account the account whose address was confirmed by the caller's own statement
 	 */
 	void sendTo(long account) {
-		sendTo(account, Why.THE_MEMBER_CONFIRMED);
+		sendTo(account, Why.THE_MEMBER_CONFIRMED, inOneTransaction);
 	}
 
 	/**
@@ -128,12 +129,16 @@ class TheLetterAfterTheAddress {
 	 * 20.12.2026: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u Balkansku
 	 * trkačku ligu, drago nam je što si sa nama.""; „ostatak pisma ostaje isti").
 	 */
-	void sendAfterAnActivation(long account) {
-		sendTo(account, Why.THE_ACTIVATION_CONFIRMED);
+	void sendAfterAnActivation(long account, TransactionOperations ofItsOwn) {
+		sendTo(account, Why.THE_ACTIVATION_CONFIRMED, ofItsOwn);
 	}
 
-	private void sendTo(long account, Why why) {
-		Written letter = inOneTransaction.execute(writing -> written(account, why));
+	/**
+	 * @param transactions what each of the two writings runs in, the letter and the row of its sending; the send
+	 *                     itself is in neither, so nothing is held while the relay is waited for
+	 */
+	private void sendTo(long account, Why why, TransactionOperations transactions) {
+		Written letter = transactions.execute(writing -> written(account, why));
 
 		if (letter == null) {
 			return;
@@ -154,7 +159,7 @@ class TheLetterAfterTheAddress {
 			   three that say a season is already his are no reminder of anything, and (l): „Pismo „balans pokriva”
 			   (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok”. */
 			if (letter.asksForMoney()) {
-				letters.wentAfterTheAddress(account);
+				transactions.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
 			}
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
