@@ -31,10 +31,12 @@ import type { PageDraft } from './usePageDraft'
 import { useKnownWrite } from './useKnownWrite'
 import { WriteSaid } from './WriteSaid'
 
-const HEADING = 'page-heading'
+/** Where the writing of an opened section begins: what is said of its English, or its heading where nothing is. */
+export const PROPOSAL = 'page-proposal'
+export const HEADING = 'page-heading'
 const SAID = 'page-said'
 const TITLE = 'page-title'
-const PROPOSAL = 'page-proposal'
+const NEXT = 'page-next-to-review'
 /** „Učitaj sačuvano”, the one button that does not take back what it began. */
 export const LOADS = 'page-load'
 const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
@@ -52,6 +54,7 @@ export function PageEditing({
   onLanguage,
   place,
   onPlace,
+  onOpen,
   onReview,
   onDone,
   onClose,
@@ -65,6 +68,8 @@ export function PageEditing({
   /** The key of the open section, or null where the page has none. */
   place: string | null
   onPlace: (place: string | null) => void
+  /** Opens a section in that language, with the focus where its writing begins. */
+  onOpen: (section: string, language: Language) => void
   onReview: () => void
   onDone: (words: string) => void
   onClose: () => void
@@ -99,7 +104,11 @@ export function PageEditing({
     }
   }, [proposal])
 
-  const toReview = words.sections.filter((one) => !one.englishReviewed).length
+  /* THE ENGLISH THAT WAITS TO BE READ, beginning after the one that is open: publishing refuses the page while there is any
+     (PDL, 24.12.2026), so one press goes from each to the next. */
+  const from = language === 'en' ? at + 1 : at
+  const toReview = [...words.sections.slice(from), ...words.sections.slice(0, from)].filter((one) => !one.englishReviewed)
+  const [next] = toReview
   const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
   const added = new Set(draft.changes.filter((one) => one.what === 'new').map((one) => one.section))
   const nameOf = (one: Section) => one[language].heading || t('pageEditor.noHeading')
@@ -206,11 +215,12 @@ export function PageEditing({
       >
         <div className="page-window page-window--wide">
           <div className="page-window__bar">
-            <LanguageSwitch
-              language={language}
-              english={toReview > 0 ? t('pageEditor.englishToReview', { count: toReview }) : undefined}
-              onChange={onLanguage}
-            />
+            <LanguageSwitch language={language} onChange={onLanguage} />
+            {next !== undefined && (
+              <button type="button" className="page-table__action" onClick={() => onOpen(next.key, 'en')}>
+                {t('pageEditor.nextToReview', { count: toReview.length })}
+              </button>
+            )}
             <Standing page={page} work={work} />
           </div>
           <NotTaken
@@ -330,8 +340,10 @@ export function PageEditing({
                   section={section}
                   language={language}
                   work={work}
+                  next={next}
+                  onOpen={onOpen}
                   onRead={() => {
-                    setAim({ at: HEADING })
+                    setAim({ at: next === undefined || next === section ? HEADING : NEXT })
                   }}
                 />
                 <div className="page-editor__acts">
@@ -521,12 +533,17 @@ function SectionFields({
   section,
   language,
   work,
+  next,
+  onOpen,
   onRead,
 }: {
   slug: string
   section: Section
   language: Language
   work: PageDraft
+  /** The next one whose English waits to be read, where there is one. */
+  next: Section | undefined
+  onOpen: (section: string, language: Language) => void
   onRead: () => void
 }) {
   const { t } = useI18n()
@@ -540,15 +557,16 @@ function SectionFields({
   /* The Serbian went on after the proposal was made: another may be asked for beside the way back to the old English. */
   const behind = taken === null || taken.sr.heading !== section.sr.heading || taken.sr.body !== section.sr.body
   const ofMore = taken?.rows.some((row) => row.from !== 'translated') === true
-  /* A proposal stays to be read until he says so, also where the server counts the section as reviewed already. */
-  const asks = english && (taken !== null || !section.englishReviewed || section.en.body.trim() === '')
+  const asks = english && !section.englishReviewed
+  const canBeRead = section.en.body.trim() !== ''
 
   return (
     <>
       {asks && (
         <div className="page-window__notice">
           <p id={PROPOSAL} tabIndex={-1}>
-            {behind ? t('pageEditor.outdated') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}
+            {behind ? t('pageEditor.unread') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}
+            {behind && canBeRead && ` ${t('pageEditor.readIt')}`}
           </p>
           <div className="page-window__bar">
             {behind && (
@@ -578,24 +596,6 @@ function SectionFields({
                 }
               >
                 {t('pageEditor.keepOld')}
-              </button>
-            )}
-            {section.en.body.trim() !== '' && (
-              <button
-                key="reviewed"
-                type="button"
-                className="button button--secondary"
-                aria-disabled={proposing}
-                onClick={
-                  proposing
-                    ? undefined
-                    : () => {
-                        run.does({ what: 'reviewed', key })
-                        onRead()
-                      }
-                }
-              >
-                {t('pageEditor.reviewed')}
               </button>
             )}
           </div>
@@ -670,6 +670,36 @@ function SectionFields({
           onLeave={() => undefined}
         />
       </div>
+
+      {/* UNDER THE ENGLISH, where the reading of it ends, and in its place the way on to the next one. */}
+      {english && (asks ? canBeRead : next !== undefined) && (
+        <div className="page-window__bar">
+          {asks ? (
+            <button
+              key="reviewed"
+              type="button"
+              className="button button--secondary"
+              aria-disabled={proposing}
+              onClick={
+                proposing
+                  ? undefined
+                  : () => {
+                      run.does({ what: 'reviewed', key })
+                      onRead()
+                    }
+              }
+            >
+              {t('pageEditor.reviewed')}
+            </button>
+          ) : (
+            next !== undefined && (
+              <button key="next" type="button" id={NEXT} className="button button--secondary" onClick={() => onOpen(next.key, 'en')}>
+                {t('pageEditor.nextNamed', { section: next.en.heading || t('pageEditor.noHeading') })}
+              </button>
+            )
+          )}
+        </div>
+      )}
     </>
   )
 }

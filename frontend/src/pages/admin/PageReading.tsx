@@ -9,12 +9,9 @@ import { differences, linesOfPieces, type Piece } from './pageDiff'
 /** The two languages of a page, one of them being looked at. The words of the two may be the caller's own. */
 export function LanguageSwitch({
   language,
-  english,
   onChange,
 }: {
   language: Language
-  /** What the button of the English says where it says more than its name. */
-  english?: string
   onChange: (language: Language) => void
 }) {
   const { t } = useI18n()
@@ -25,7 +22,7 @@ export function LanguageSwitch({
       label={t('pageEditor.language')}
       options={[
         { key: 'sr', content: t('pageEditor.serbian') },
-        { key: 'en', content: english ?? t('pageEditor.english') },
+        { key: 'en', content: t('pageEditor.english') },
       ]}
       value={language}
       onChange={onChange}

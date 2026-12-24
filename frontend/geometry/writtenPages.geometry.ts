@@ -299,6 +299,12 @@ for (const at of EVERY) {
 
     expect(lines, 'the name of the button is broken over two lines').toBe(1)
     await picture(page, `uredjivanje-predlog-${named}`)
+
+    /* Read, and in the place of that button the way on to the next one that waits. */
+    await sheet.getByRole('button', { name: 'Pregledano', exact: true }).click()
+    await expect(sheet.getByRole('button', { name: /^Sledeća za pregled: / })).toBeFocused()
+    await stands(sheet, 'an English that is read, with the next one offered')
+    await picture(page, `uredjivanje-pregledano-${named}`)
   })
 
   test(`the look at a draft, what stops it and what is different, at ${label(at)}`, async ({ open }) => {

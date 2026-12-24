@@ -41,7 +41,7 @@ const sections = rulebook.sections.map((one, at) => ({
   gallery: one.gallery ?? null,
   sr: { heading: one.heading, body: one.body },
   en: { heading: one.heading, body: one.body },
-  englishReviewed: at !== 3,
+  englishReviewed: at !== 3 && at !== 5,
   englishOrigin: 'person',
 }))
 const title = { sr: rulebook.title, en: 'General rulebook of the Balkan running league' }
@@ -76,7 +76,7 @@ const found = {
   ...draft,
   refusals: [
     { what: 'theLinkIsNotAllowed', section: 's3', language: 'sr', detail: LONG_LINK },
-    { what: 'theMachinesEnglishWasNotRead', section: 's5', language: 'en', detail: null },
+    { what: 'theEnglishWasNotReviewed', section: 's5', language: 'en', detail: null },
     { what: 'theDrawingIsMissing', section: null, language: null, detail: 'prices' },
   ],
   refusalsInAll: 12,

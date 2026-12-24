@@ -1,7 +1,7 @@
 import type { Draft, PageWords, Section, SentSection, Words } from '../pages/admin/pageAnswers'
 import { changesBetween } from '../pages/admin/pageDiff'
 import { must } from './at'
-import { besideEachRow, rowsIn, savedByTheServer } from './englishByRows'
+import { savedByTheServer } from './englishOnTheServer'
 import { aDraft, aSection, aVersion, noDraft, saidBy, sentIn, TITLE } from './pagesOnTheServer'
 import { answeredWith, did, refused, serverThat } from './serverAnswers'
 
@@ -14,8 +14,9 @@ import { answeredWith, did, refused, serverThat } from './serverAnswers'
  *
  * <p>Nothing here knows how the window keeps its draft. It presses and types through a `Hand`, reads what the window says, and
  * holds what it says to its own account of what each writer did: so one storm runs over the module alone, over the windows,
- * and over the shapes they had before. In the first round this asked for one window, one other person and proposals of one
- * row, over a server that knew nothing of rows, and three high faults went through it (second round, S1).
+ * and over the shapes they had before. Of the English it holds one thing, and that both ways (PDL, 24.12.2026): no pair of
+ * Serbian and English counts as read unless somebody pressed it over these very words, and once he did and changed nothing,
+ * the page can be published.
  */
 
 export type Language = 'sr' | 'en'
@@ -89,6 +90,8 @@ const inVersion = (number: number): Section[] =>
 const pairOf = ({ sr, en }: { sr: Words; en: Words }): string => JSON.stringify([sr.heading, sr.body, en.heading, en.body])
 const wordsIn = ({ title, sections }: { title: PageWords['title']; sections: readonly { key: string; sr: Words; en: Words }[] }): string =>
   JSON.stringify([title.sr, title.en, sections.map((one) => [one.key, pairOf(one)])])
+/** The heading is the first row, also where it is empty; a blank row of the text is none. */
+const rowsIn = ({ heading, body }: Words): string[] => [`## ${heading}`, ...body.split('\n').filter((row) => row.trim() !== '')]
 const sameWords = (one: Words, other: Words): boolean => one.heading === other.heading && one.body === other.body
 
 /** What takes a token out again, wherever in the text it stands. */
@@ -111,9 +114,9 @@ export function typedInto(text: string, row: number, token: string): string {
  *  the latest version. Rolled evenly, the storm was all typing and another person, and in three hundred of them the machine
  *  answered twenty three times. */
 const KINDS = [
-  { type: 26, turn: 3, undo: 5, title: 2, add: 1, remove: 1, move: 2, takeBack: 4, ask: 20, read: 8, keepOld: 6, look: 4, back: 6, compare: 1, other: 2, discards: 2, publishes: 1, overwrite: 6, load: 5, close: 2, wait: 18 },
-  { type: 24, turn: 3, undo: 5, title: 4, add: 2, remove: 2, move: 2, takeBack: 3, ask: 8, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 5, discards: 3, publishes: 1, overwrite: 9, load: 9, close: 2, wait: 20 },
-  { type: 18, turn: 3, undo: 5, title: 3, add: 1, remove: 1, move: 1, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 4, discards: 2, publishes: 3, overwrite: 5, load: 5, close: 2, wait: 20 },
+  { type: 26, turn: 3, undo: 5, title: 2, add: 1, remove: 1, move: 4, takeBack: 4, ask: 20, read: 8, keepOld: 6, look: 4, back: 6, compare: 1, other: 2, discards: 2, publishes: 1, overwrite: 6, load: 5, close: 2, wait: 18 },
+  { type: 24, turn: 3, undo: 5, title: 4, add: 2, remove: 2, move: 4, takeBack: 3, ask: 8, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 5, discards: 3, publishes: 1, overwrite: 9, load: 9, close: 2, wait: 20 },
+  { type: 18, turn: 3, undo: 5, title: 3, add: 1, remove: 1, move: 3, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 4, discards: 2, publishes: 3, overwrite: 5, load: 5, close: 2, wait: 20 },
 ] as const
 
 /** The same numbers for the same seed, on every machine. */
@@ -140,8 +143,8 @@ type Writer = {
   words: PageWords
   asking: Asking[]
   before: Map<string, { old: Words; put: Words }>
-  /** The sections whose English he typed after the last letter of the Serbian. */
-  typedLast: Set<string>
+  /** What he pressed „Pregledano” over, by the section, until he typed in it. */
+  pressed: Map<string, string>
   /** The last draft the window was given. */
   given: Draft
   /** Every one it was given since a save of his was taken. */
@@ -170,7 +173,7 @@ type Version = { title: PageWords['title']; sections: Section[] }
 export const HAPPENS = [
   'a proposal taken', 'kept the old', 'another saved', 'another threw it away', 'another published it', 'two windows', 'compared',
   'chose his own words', 'chose them over a new version', 'loaded', 'went on while it was read', 'pressed another button while it was read',
-  'opened again', 'took his Serbian back',
+  'opened again', 'took his Serbian back', 'moved a section', 'read all of it in the end',
 ] as const
 
 /**
@@ -224,33 +227,15 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     /* THE ONE THING A READER COULD PAY FOR: the server lets out what it holds as read, and somebody must have read it. */
     made.forEach((one) => {
       if (one.englishReviewed && !isRead(one)) {
-        miss(`the server holds the English of ${one.key} as read, and nobody read ${pairOf(one)}${rowsIn(one.en).some((row) => unread.has(row)) ? ' (a machine’s)' : ''}`)
+        miss(`the server holds the English of ${one.key} as read, and nobody read ${pairOf(one)}`)
       }
     })
   }
 
-  /** The pairs of Serbian and English somebody has read: said so of the whole, or typed that row of English over that row. */
+  /** The pairs of Serbian and English somebody pressed that he has read, or that were published as read. */
   const read = new Set<string>()
-  const rowOf = (one: Pair, at: number) => JSON.stringify([rowsIn(one.sr)[at], rowsIn(one.en)[at]])
-  const isRead = (one: Pair) =>
-    read.has(pairOf(one)) || (rowsIn(one.sr).length === rowsIn(one.en).length && rowsIn(one.en).every((_row, at) => read.has(rowOf(one, at))))
-  /** The rows a machine wrote that nobody has read. Typing in one makes it his, and says nothing of the others. */
-  const unread = new Set<string>()
-  const wasRead = (one: Pair) => {
-    read.add(pairOf(one))
-    rowsIn(one.en).forEach((row, at) => {
-      unread.delete(row)
-      read.add(rowOf(one, at))
-    })
-  }
-  /** Of the rows of a section he has read the one he typed in, over the Serbian that stood beside it. */
-  const wasTyped = (one: Pair, before: Words) => {
-    rowsIn(one.en).forEach((row, at) => {
-      if (row !== rowsIn(before)[at]) {
-        read.add(rowOf(one, at))
-      }
-    })
-  }
+  const isRead = (one: Pair) => read.has(pairOf(one))
+  const wasRead = (one: Pair) => void read.add(pairOf(one))
 
   versions.flatMap((one) => one.sections).forEach(wasRead)
 
@@ -288,7 +273,6 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       count('a proposal taken')
       writer.before.set(key, { old: last !== undefined && sameWords(last.put, one.en) ? last.old : one.en, put: en })
-      writer.typedLast.delete(key)
     }
 
     put(writer, key, (was) => ({ ...was, en }))
@@ -315,32 +299,30 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     }
 
     body.sections.forEach((one) => {
-      if (one.englishRead === 'said' && !isRead(one)) {
-        miss(`a save says that he has read the English of ${one.key}, and he has not: ${pairOf(one)}`)
-      }
-
-      if (one.englishRead === 'written' && !writer.typedLast.has(one.key)) {
-        miss(`a save says that the English of ${one.key} was typed after its Serbian, and it was not`)
+      if ((one.englishRead === 'said') !== (writer.pressed.get(one.key) === pairOf(one))) {
+        miss(`a save says „${one.englishRead}” of the English of ${one.key}, and he pressed it over ${String(writer.pressed.get(one.key))}: ${pairOf(one)}`)
       }
     })
   }
 
+  /** A row reads as in the version where its Serbian does, and the machine writes the others. */
   const translated = (section: Section, basedOn: number) => {
     const id = (proposals += 1)
-    const rows = besideEachRow(section, version(basedOn).sections.find((one) => one.key === section.key)).map(({ serbian, english, by }) => {
-      const row = english ?? `${serbian.startsWith('## ') ? '## ' : ''}M${String(id)}(${serbian.replace('## ', '')})`
+    const its = version(basedOn).sections.find((one) => one.key === section.key)
+    const rows = rowsIn(section.sr).map((serbian, at) => {
+      const row = its === undefined || rowsIn(its.sr)[at] !== serbian ? undefined : rowsIn(its.en)[at]
 
-      return { row, from: english === null ? ('translated' as const) : by, was: english }
+      return row === undefined
+        ? { row: `${serbian.startsWith('## ') ? '## ' : ''}M${String(id)}(${serbian.replace('## ', '')})`, from: 'translated' as const }
+        : { row, from: 'version' as const }
     })
-
-    rows.filter((one) => one.from === 'translated').forEach((one) => unread.add(one.row))
 
     const [heading, ...body] = rows
     const old = rowsIn(section.en)
 
     return {
       gives: { heading: must(heading, 'the heading').row.slice(3), body: body.map((one) => one.row).join('\n') },
-      englishOrigin: rows.some((one) => unread.has(one.row)) ? 'machine' : 'person',
+      englishOrigin: rows.some((one) => one.from === 'translated') ? 'machine' : 'person',
       headingChanged: must(heading, 'the heading').from === 'translated' ? { from: 'translated', was: section.en.heading } : null,
       changed: body.flatMap((one, at) => (one.row === old[at + 1] ? [] : [{ line: at + 1, from: one.from, was: old[at + 1] ?? null }])),
       dropped: old.slice(rows.length),
@@ -463,17 +445,18 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       const at = roll(Math.max(1, sections.length))
       const language: Language = chance(50) ? 'sr' : 'en'
       const row = roll(3)
+      const reads = chance(50)
       const sent = sections.map((one, index): SentSection => {
         const { englishReviewed: _mark, ...its } = one
 
         return index === at
-          ? { ...its, [language]: { ...one[language], body: typedInto(one[language].body, row, token) }, englishOrigin: 'person', englishRead: language === 'en' ? 'written' : 'no' }
+          ? { ...its, [language]: { ...one[language], body: typedInto(one[language].body, row, token) }, englishOrigin: 'person', englishRead: reads ? 'said' : 'no' }
           : { ...its, englishRead: 'no' }
       })
       const changed = sent[at]
 
-      if (changed !== undefined && language === 'en') {
-        wasTyped(changed, must(sections[at], 'the section').en)
+      if (changed !== undefined && reads) {
+        wasRead(changed)
       }
 
       keep({ basedOn, title, sections: sent }, 'Žarko Šarić')
@@ -489,7 +472,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       }
     },
     publishes: () => {
-      if (saved !== null && saved.sections.every((one) => one.englishOrigin === 'person')) {
+      if (saved !== null && saved.sections.every((one) => one.englishReviewed)) {
         versions.push({ title: saved.title, sections: saved.sections.map((one) => ({ ...one })) })
         saved = null
         said(`another person published Version ${String(latest())}`)
@@ -511,7 +494,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       words: { title: given.title, sections: given.sections },
       asking: [],
       before: new Map(),
-      typedLast: new Set(),
+      pressed: new Map(),
       given,
       heard: [given],
       holds: given,
@@ -542,7 +525,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       writer.met = new Set([its.basedOn])
       writer.asking = []
       writer.before.clear()
-      writer.typedLast.clear()
+      writer.pressed.clear()
       writer.loading = false
       said(`loaded ${String(its.revision)}`)
       count('loaded')
@@ -568,8 +551,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
     if (seen.toReview !== null) {
       for (const one of writer.words.sections) {
-        /* What he typed last is for the server to say, and it has not been asked yet. */
-        if (seen.toReview[one.key] === false && !isRead(one) && !(writer.typedLast.has(one.key) && !seen.saved)) {
+        if (seen.toReview[one.key] === false && !isRead(one)) {
           miss(`${when}: the English of ${one.key} is shown as read, and nobody read ${pairOf(one)}`)
         }
       }
@@ -609,6 +591,15 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     goesOn(writer)
   }
 
+  /** He says that he has read the English of a section as it stands. */
+  const presses = (writer: Writer, key: string) => {
+    const one = must(sectionOf(writer, key), key)
+
+    wasRead(one)
+    writer.pressed.set(key, pairOf(one))
+    writer.before.delete(key)
+  }
+
   const acts: Record<string, (writer: Writer, key: string) => void | Promise<void>> = {
     turn: (writer, key) => {
       const language = pick(['sr', 'en'] as const)
@@ -626,26 +617,11 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       holds(writer, 'before typing')
 
       if (writer.hand.type(key, language, field, row, token)) {
-        const before = must(sectionOf(writer, key), key).en
-
         goesOn(writer)
+        writer.pressed.delete(key)
         put(writer, key, (one) => ({ ...one, [language]: { ...one[language], [field]: typedInto(one[language][field], row, token) } }))
         said(`${writer.slug}: typed ${language} ${field} of ${key}${token}`)
 
-        if (language === 'en') {
-          const now = must(sectionOf(writer, key), key)
-
-          /* What he puts right in an English he has just read is read with it, a row with no Serbian too. */
-          if (read.has(pairOf({ ...now, en: before }))) {
-            wasRead(now)
-          } else {
-            wasTyped(now, before)
-          }
-
-          writer.typedLast.add(key)
-        } else {
-          writer.typedLast.delete(key)
-        }
       }
     },
     /* TAKES A LETTER OF HIS SERBIAN BACK, and with it the Serbian some of his English was typed for. */
@@ -655,7 +631,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       if (last !== undefined && writer.hand.type(key, 'sr', 'body', 0, `${GONE}${last}`)) {
         goesOn(writer)
         put(writer, key, (one) => ({ ...one, sr: { ...one.sr, body: typedInto(one.sr.body, 0, `${GONE}${last}`) } }))
-        writer.typedLast.delete(key)
+        writer.pressed.delete(key)
         said(`${writer.slug}: took${last} of the Serbian of ${key} back`)
         count('took his Serbian back')
         soon.push('type')
@@ -676,11 +652,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
         /* Its key is the window's own, and the storm takes it from there. */
         const its = must(writer.hand.see().words.at(-1), 'the new section').key
-        const made: Section = { key: its, gallery: null, sr: { heading: '', body: '' }, en: { heading: '', body: '' }, englishReviewed: true, englishOrigin: 'person' }
+        const made: Section = { key: its, gallery: null, sr: { heading: '', body: '' }, en: { heading: '', body: '' }, englishReviewed: false, englishOrigin: 'person' }
 
         writer.words = { ...writer.words, sections: [...writer.words.sections, made] }
-        writer.typedLast.add(its)
-        wasRead(made)
         said(`${writer.slug}: added a section`)
       }
     },
@@ -701,6 +675,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
         writer.words = { ...writer.words, sections: [...others.slice(0, place - 1), must(sectionOf(writer, key), key), ...others.slice(place - 1)] }
         said(`${writer.slug}: moved ${key} up`)
+        count('moved a section')
       }
     },
     takeBack: (writer, key) => {
@@ -710,7 +685,6 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
         goesOn(writer)
         put(writer, key, () => must(version(basedOn).sections.find((one) => one.key === key), key))
         writer.before.delete(key)
-        writer.typedLast.delete(key)
         writer.asking = writer.asking.filter((one) => one.key !== key)
         said(`${writer.slug}: took ${key} back to its version`)
       }
@@ -728,8 +702,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       if (writer.hand.read(key)) {
         goesOn(writer)
-        wasRead(must(sectionOf(writer, key), key))
-        writer.before.delete(key)
+        presses(writer, key)
         said(`${writer.slug}: said that ${key} is read`)
       }
     },
@@ -746,9 +719,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
           miss(`there was an old English of ${key} to keep, and no proposal took its place`)
         } else {
           put(writer, key, (one) => ({ ...one, en: last.old }))
-          wasRead(must(sectionOf(writer, key), key))
-          writer.before.delete(key)
-          writer.typedLast.delete(key)
+          presses(writer, key)
         }
 
         said(`${writer.slug}: kept the old English of ${key}`)
@@ -887,6 +858,27 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       if (seen.saved && writer.may.has(stands().revision) && stands().revision > 0 && wordsIn(stands()) !== wordsIn(writer.words)) {
         miss('in the calm the server does not hold what stands in the window')
+      }
+
+      /* AND HE CAN ALWAYS FINISH: one press over each English that waits, and the page can be published. */
+      if (seen.saved) {
+        for (const { key, en } of writer.words.sections) {
+          if (seen.toReview?.[key] === true && en.body.trim() !== '' && writer.hand.open(key, 'en') && writer.hand.read(key)) {
+            presses(writer, key)
+          }
+        }
+
+        await writer.hand.wait(20_000)
+
+        const still = holds(writer, `${writer.slug}, once he has read it all`)
+        const waits = stands().sections.filter((one) => one.en.body.trim() !== '' && (!one.englishReviewed || still.toReview?.[one.key] !== false))
+
+        /* The draft on the server may be the other window's, which is asked for itself. */
+        if (!still.moved && saved !== null && writer.may.has(revision) && waits.length > 0) {
+          miss(`he pressed that he has read all of it, and it cannot be published over ${waits.map((one) => one.key).join(', ')}`)
+        }
+
+        count('read all of it in the end')
       }
     }
   }

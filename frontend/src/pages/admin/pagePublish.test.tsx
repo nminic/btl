@@ -188,7 +188,7 @@ describe('the look at a draft', () => {
         finding('theDrawingIsMissing', { detail: 'prices' }),
         finding('theDrawingIsThereTwice', { detail: 'ducats' }),
         finding('theDrawingIsNotOfThisPage', { section: 'kraj', detail: '[[gallery]]' }),
-        finding('theMachinesEnglishWasNotRead', { section: 'uzrast', language: 'en' }),
+        finding('theEnglishWasNotReviewed', { section: 'uzrast', language: 'en' }),
         finding('theEnglishWasNotReviewed'),
       ],
       refusalsInAll: 9,
@@ -203,7 +203,7 @@ describe('the look at a draft', () => {
       'Nedostaje mesto za tabelu cena.',
       'Strana sme da ima prikaz dukata samo jednom.',
       '5. Završne odredbe Ova sekcija ne sme da ima mesto za tabelu cena ili dukate. Otvori sekciju',
-      '2. Categories (engleski) Engleski je mašinski prevod koji još niko nije pregledao. Pročitaj ga, pa pritisni "Pregledano". Otvori sekciju',
+      '2. Categories (engleski) Engleski nije pregledan. Pročitaj ga uz srpski, pa pritisni "Pregledano". Otvori sekciju',
       'Srpski naslov strane je izmenjen, a engleski nije.',
     ])
     expect(within(window).getByText('i još 3')).toBeVisible()
@@ -216,13 +216,15 @@ describe('the look at a draft', () => {
     await user.click(within(window).getByRole('button', { name: 'Otvori sekciju 2. Categories' }))
     expect(screen.queryByRole('dialog', { name: /^Pregled i razlike/ })).toBeNull()
     expect(inputElement(screen.getByRole('textbox', { name: 'Naslov sekcije' }))).toHaveValue('2. Categories')
+    /* Where its writing begins: nothing waits to be read in this one, so in its heading. */
+    expect(screen.getByRole('textbox', { name: 'Naslov sekcije' })).toHaveFocus()
   })
 
   it('has a sentence for everything the server finds, and shows no reader a name out of the code', async () => {
     const all = [
       'theTitleIsEmpty', 'thePageHasNoSections', 'theSectionIsEmpty', 'theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage',
       'theLinkIsNotAllowed', 'thePortalHasNoSuchAddress', 'theTextCarriesHtml', 'theDirectionOfTheTextIsTurned', 'theDateIsTypedInTheText',
-      'theEnglishWasNotReviewed', 'theMachinesEnglishWasNotRead', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
+      'theEnglishWasNotReviewed', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
     ]
     const { window } = await look({ ...CHANGED, refusals: all.map((one) => finding(one, { detail: 'X9' })), refusalsInAll: all.length })
 
