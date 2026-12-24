@@ -45,7 +45,8 @@ export type Hand = {
   add: () => boolean
   remove: (key: string) => boolean
   move: (key: string) => boolean
-  takeBack: (key: string) => boolean
+  /** The number of the version the section went back to, or null where there was nothing to press. */
+  takeBack: (key: string) => number | null
   ask: (key: string) => boolean
   read: (key: string) => boolean
   keepOld: (key: string) => boolean
@@ -128,8 +129,6 @@ type Writer = {
   typedLast: Set<string>
   /** The last draft the window was given. */
   given: Draft
-  /** The version his draft is measured against. */
-  basedOn: number
   /** The revisions he may write over: the ones he began from, made, loaded or chose over. */
   may: Set<number>
   /** The texts that left the window, for telling his own draft from another's. */
@@ -169,6 +168,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
   const often = Object.entries(must(KINDS[kind], 'a kind')).flatMap(([act, times]) => Array.from({ length: times }, () => act))
   const writers = new Map<string, Writer>()
   let letter = 0
+  /* WHAT A PERSON DOES NEXT, and dice alone hardly ever do: waits for the proposal he asked for and types in it, meets the
+     draft of another and chooses. Four in ten times something else happens all the same. */
+  const soon: string[] = []
   const next = () => ` ~${String((letter += 1))}`
 
   /* THE SERVER: versions, and one draft behind a revision, whatever window it is written from. */
@@ -182,7 +184,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
   const without = (): Draft => noDraft({ basedOn: latest(), latest: latest(), title: version(latest()).title, sections: version(latest()).sections })
   const stands = (): Draft => (saved === null ? without() : { ...saved, latest: latest() })
   const keep = (what: { basedOn: number; title: PageWords['title']; sections: readonly SentSection[] }, savedBy: string) => {
-    const made = savedByTheServer(stands().sections, version(what.basedOn).sections, what.sections)
+    /* Where there is no draft, one begins with the version it says that it is based on, and not with the latest one. */
+    const published = version(what.basedOn).sections
+    const made = savedByTheServer(saved?.sections ?? published, published, what.sections)
 
     revision += 1
     saved = aDraft({
@@ -328,8 +332,6 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       if (writer !== undefined) {
         writer.given = one
-        /* The answer to his own save, or his own draft met after its answer was lost. */
-        writer.basedOn = method === 'PUT' || writer.sent.has(wordsIn(one)) ? one.basedOn : writer.basedOn
       }
 
       return saidBy(one)
@@ -437,6 +439,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
         saved = null
         said('another person threw the draft away')
         count('another threw it away')
+        soon.push('type', 'rest', chance(60) ? 'overwrite' : 'load')
       }
     },
     publishes: () => {
@@ -464,7 +467,6 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       before: new Map(),
       typedLast: new Set(),
       given,
-      basedOn: given.basedOn,
       may: new Set([given.revision]),
       sent: new Set(),
       loading: false,
@@ -481,7 +483,6 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     if (writer.loading && !seen.moved) {
       writer.words = { title: writer.given.title, sections: writer.given.sections }
       writer.may.add(writer.given.revision)
-      writer.basedOn = writer.given.basedOn
       writer.asking = []
       writer.before.clear()
       writer.typedLast.clear()
@@ -533,7 +534,8 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
   const acts: Record<string, (writer: Writer, key: string) => void | Promise<void>> = {
     type: (writer, key) => {
-      const [language, field, row, token] = [chance(60) ? ('sr' as const) : ('en' as const), chance(25) ? ('heading' as const) : ('body' as const), roll(3), next()]
+      /* In the English of a proposal more than in its Serbian. */
+      const [language, field, row, token] = [chance(writer.before.has(key) ? 25 : 60) ? ('sr' as const) : ('en' as const), chance(25) ? ('heading' as const) : ('body' as const), roll(3), next()]
 
       writer.hand.open(key, language)
       holds(writer, 'before typing')
@@ -594,9 +596,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       }
     },
     takeBack: (writer, key) => {
-      const { basedOn } = writer
+      const basedOn = writer.hand.takeBack(key)
 
-      if (writer.hand.takeBack(key)) {
+      if (basedOn !== null) {
         goesOn(writer)
         put(writer, key, () => must(version(basedOn).sections.find((one) => one.key === key), key))
         writer.before.delete(key)
@@ -608,6 +610,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     ask: (writer, key) => {
       if (writer.hand.ask(key)) {
         said(`${writer.slug}: asked for the English of ${key}`)
+        soon.push('rest', 'rest', 'type', 'rest')
       }
     },
     read: (writer, key) => {
@@ -664,12 +667,11 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     publishes: another.publishes,
     overwrite: (writer) => {
       if (writer.hand.see().moved) {
-        const { revision: his, basedOn } = writer.given
+        const his = writer.given.revision
 
         if (writer.hand.overwrite()) {
           goesOn(writer)
           writer.may.add(his)
-          writer.basedOn = basedOn
           said(`${writer.slug}: chose his own words`)
           count('chose his own words')
         }
@@ -697,6 +699,10 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
         await sits(writer.slug)
         count('opened again')
       }
+    },
+    rest: async (writer) => {
+      await writer.hand.wait(6000)
+      said('6000 ms')
     },
     wait: async (writer) => {
       const ms = pick([20, 200, 700, 1600, 1600, 3200, 6000])
@@ -726,7 +732,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
   for (let at = 0; at < steps && wrong.length === 0; at += 1) {
     const writer = pick([...writers.values()])
     const keys = writer.words.sections.map((one) => one.key)
-    const what = pick(often)
+    const what = soon.length > 0 && chance(70) ? must(soon.shift(), 'what comes next') : pick(often)
     /* What is said of an English is said mostly of one that waits for it, and a writer stays with a section for a while. */
     const waiting = ['ask', 'read', 'keepOld'].includes(what) ? keys.filter((one) => writer.hand.see().toReview?.[one] === true) : []
     const key = keys.length === 0 ? 'none' : waiting.length > 0 ? pick(waiting) : keys.includes(writer.key) && chance(75) ? writer.key : pick(keys)

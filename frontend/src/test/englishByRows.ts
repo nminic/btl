@@ -35,6 +35,8 @@ const known = new WeakMap<Section, Row[]>()
 /** The heading is the first row, also where it is empty; a blank row of the text is none. */
 export const rowsIn = ({ heading, body }: Words): string[] => [`## ${heading}`, ...body.split('\n').filter((row) => row.trim() !== '')]
 
+const isBlank = (row: string): boolean => row.replace('## ', '').trim() === ''
+
 const same = (one: Words, other: Words): boolean => one.heading === other.heading && one.body === other.body
 
 /** What is known of a section nobody saved here: one of a version, or one a case put into the draft by hand. */
@@ -90,7 +92,7 @@ export function savedByTheServer(saved: readonly Section[], published: readonly 
       return stood ?? { english, of: together ? null : (serbian[at] ?? null), by: now.englishOrigin }
     })
     const ofAMachine = followed.some((one) => one.by === 'machine')
-    const everyRow = followed.length === serbian.length && followed.every((one, at) => one.of === serbian[at])
+    const everyRow = followed.length === serbian.length && followed.every((one, at) => one.of === serbian[at] && isBlank(one.english) === isBlank(serbian[at]))
     const stands = sameSerbian && was.englishReviewed
     const made: Section = {
       ...now,

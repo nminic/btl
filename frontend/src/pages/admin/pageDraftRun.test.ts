@@ -58,13 +58,10 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
       return does(writes() && at > 0, () => run.does({ what: 'movedTo', key, place: at - 1 }))
     },
     takeBack: (key) => {
-      const section = inVersion(run.now().draft.basedOn).find((one) => one.key === key)
+      const { basedOn } = run.now().draft
+      const section = inVersion(basedOn).find((one) => one.key === key)
 
-      if (section === undefined) {
-        return false
-      }
-
-      return does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, section }))
+      return section !== undefined && does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, section })) ? basedOn : null
     },
     ask: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => void run.propose(key)),
     read: (key) => does(writes() && sectionOf(key) !== undefined && !asking(key), () => run.does({ what: 'reviewed', key })),

@@ -146,7 +146,12 @@ export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Pro
 
         return true
       },
-      takeBack: (key) => open(key, language()) && press(/^Vrati sekciju na/) && press(/^Vrati$/),
+      takeBack: (key) => {
+        const button = open(key, language()) ? named(/^Vrati sekciju na/) : undefined
+        const number = Number(/\d+/.exec(String(button?.textContent))?.[0])
+
+        return button !== undefined && press(/^Vrati sekciju na/) && press(/^Vrati$/) ? number : null
+      },
       ask: (key) => open(key, 'en') && press(/^Predloži prevod$/),
       read: (key) => open(key, 'en') && press(/^Pregledano$/),
       keepOld: (key) => open(key, 'en') && press(/^Ostavi stari engleski$/),
