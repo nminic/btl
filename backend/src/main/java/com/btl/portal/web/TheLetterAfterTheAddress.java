@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * THE LETTER A MEMBER IS SENT THE MOMENT HIS ADDRESS IS CONFIRMED FOR THE FIRST TIME.
@@ -190,18 +191,28 @@ class TheLetterAfterTheAddress {
 		return true;
 	}
 
-	private Reader readerOf(long account) {
+	/**
+	 * Whom the letter is for, with his account held against deletion until the letter is written out; empty for an account
+	 * that is gone by now.
+	 */
+	private Optional<Reader> readerOf(long account) {
 		return db.sql("select a.email, a.mail_language, a.competitor_id, c.gender from account a"
-				+ " left join competitor c on c.id = a.competitor_id where a.id = ?")
+				+ " left join competitor c on c.id = a.competitor_id where a.id = ? for key share of a")
 				.param(account)
 				.query((row, i) -> new Reader(row.getString(1), MailLanguage.ofTheColumn(row.getString(2)),
 						row.getObject(3, Long.class), row.getString(4) == null ? null : Gender.ofTheColumn(row.getString(4))))
-				.single();
+				.optional();
 	}
 
 	private Written written(long account, Why why) {
 		boolean asAReminder = why == Why.A_REMINDER;
-		Reader reader = readerOf(account);
+		Optional<Reader> found = readerOf(account);
+
+		if (found.isEmpty()) {
+			return null;
+		}
+
+		Reader reader = found.get();
 
 		/* AN ACCOUNT THAT NAMES NO MEMBER HAS NO MEMBERSHIP TO BE TOLD ABOUT: a moderator who does
 		   not race, invited and taking his account over through the same link. `GET
@@ -243,8 +254,8 @@ class TheLetterAfterTheAddress {
 
 	/** The HTML version of a letter with its first sentence changed the way the plain one was, or none where there is none. */
 	private static Postman.Slip re(Postman.Slip slip, java.util.function.UnaryOperator<String> reopened) {
-		return slip == null ? null : new Postman.Slip(reopened.apply(slip.html()), slip.contentId(), slip.name(), slip.alt(),
-				slip.drawn());
+		return slip == null ? null : new Postman.Slip(reopened.apply(slip.html()), slip.language(), slip.contentId(),
+				slip.name(), slip.alt(), slip.drawn());
 	}
 
 	/** @param reference the reference of a member who has a number, {@code null} for one who has none */
@@ -264,7 +275,7 @@ class TheLetterAfterTheAddress {
 					new Postman.Slip(
 							WhatTheWelcomeSays.withASlipForHtml(in, reader.gender(), owed.season(), IpsSlip.recipientAsWritten(),
 									IpsSlip.accountAsWritten(), amount, purpose, portal, reference),
-							QR_CONTENT_ID, "uplatnica-" + owed.season() + ".png", WhatTheWelcomeSays.pictureIs(in),
+							in.code(), QR_CONTENT_ID, "uplatnica-" + owed.season() + ".png", WhatTheWelcomeSays.pictureIs(in),
 							() -> IpsPicture.png(payload, List.of(WhatTheWelcomeSays.caption(in), purpose, amount))),
 					true);
 		}

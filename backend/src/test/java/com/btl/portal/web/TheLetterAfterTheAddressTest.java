@@ -322,6 +322,12 @@ class TheLetterAfterTheAddressTest {
 				com.btl.portal.domain.mail.MailLanguage.SERBIAN);
 	}
 
+	/** An account that went between the route's own look and the writing of the letter has nothing to be written. */
+	@Test
+	void anAccountThatIsGoneIsRemindedOfNothing() {
+		assertThat(welcome.remind(Long.MAX_VALUE)).isFalse();
+	}
+
 	// --- who is sent which letter ---
 
 	/**
@@ -405,7 +411,7 @@ class TheLetterAfterTheAddressTest {
 		assertThat(new String(ReadingTheCode.in(one.file()).bytes(), StandardCharsets.UTF_8)).endsWith("|RO:2027009901");
 		assertThat(none.html()).contains("jer članski broj još nemaš").doesNotContain("2027009901");
 		assertThat(one.html()).contains("Poziv na broj je 2027009901").doesNotContain("članski broj još nemaš")
-				.startsWith("<!DOCTYPE html><html><body><p>Podsećamo te da članarina za 2027. godinu još nije uplaćena.</p>");
+				.startsWith("<!DOCTYPE html><html lang=\"sr\"><body><p>Podsećamo te da članarina za 2027. godinu još nije uplaćena.</p>");
 		assertThat(one.text()).startsWith("Podsećamo te da članarina za 2027. godinu još nije uplaćena.\n\n")
 				.contains("Poziv na broj je 2027009901");
 		assertThat(one.pictureIn()).startsWith("multipart/related");
@@ -430,7 +436,7 @@ class TheLetterAfterTheAddressTest {
 		String welcomed = "Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.";
 
 		assertThat(letter.text()).startsWith(welcomed + "\n\n").doesNotContain("potvrdio svoju adresu");
-		assertThat(letter.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomed + "</p>")
+		assertThat(letter.html()).startsWith("<!DOCTYPE html><html lang=\"sr\"><body><p>" + welcomed + "</p>")
 				.doesNotContain("potvrdio svoju adresu");
 		assertThat(letter.html()).contains("skeniranjem QR koda ispod u aplikaciji");
 	}
@@ -457,7 +463,7 @@ class TheLetterAfterTheAddressTest {
 		String welcomedAWoman = "Dobrodošla u Balkansku trkačku ligu, drago nam je što si sa nama.";
 
 		assertThat(feminine.text()).startsWith(welcomedAWoman + "\n\n").doesNotContain("Dobrodošao");
-		assertThat(feminine.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomedAWoman + "</p>")
+		assertThat(feminine.html()).startsWith("<!DOCTYPE html><html lang=\"sr\"><body><p>" + welcomedAWoman + "</p>")
 				.doesNotContain("Dobrodošao");
 
 		Opened inEnglish = opened(theOnlyLetterTo("aktiviranje-en@primer.rs"));
@@ -467,7 +473,7 @@ class TheLetterAfterTheAddressTest {
 		assertThat(theAltInEnglish).as("the two languages say the picture differently, or this asks nothing")
 				.isNotEqualTo(com.btl.portal.domain.mail.WhatTheWelcomeSays.pictureIs(com.btl.portal.domain.mail.MailLanguage.SERBIAN));
 		assertThat(inEnglish.text()).startsWith(welcomedInEnglish + "\n\n").doesNotContain("Dobrodošao");
-		assertThat(inEnglish.html()).startsWith("<!DOCTYPE html><html><body><p>" + welcomedInEnglish + "</p>")
+		assertThat(inEnglish.html()).startsWith("<!DOCTYPE html><html lang=\"en\"><body><p>" + welcomedInEnglish + "</p>")
 				.contains("alt=\"" + theAltInEnglish + "\"").doesNotContain("Dobrodošao");
 	}
 

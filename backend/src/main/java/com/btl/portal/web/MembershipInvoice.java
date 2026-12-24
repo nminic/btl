@@ -20,6 +20,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * WHAT ONE MEMBER OWES FOR THE SEASON ON SALE, worked out in ONE place because two routes act on
@@ -60,6 +62,9 @@ class MembershipInvoice {
 	private static final String FEE_EXEMPT = "feeExempt";
 
 	private static final Logger LOG = LoggerFactory.getLogger(MembershipInvoice.class);
+
+	/** The promises in another money already written to the log, by member and money. */
+	private static final Set<String> SAID_OF_A_PROMISE = ConcurrentHashMap.newKeySet();
 
 	private final JdbcClient db;
 
@@ -289,8 +294,12 @@ class MembershipInvoice {
 			Optional<Balance.Money> promised) {
 		return promised.flatMap(promise -> {
 			if (promise.currency() != today.fee().currency()) {
-				LOG.warn("competitor {} holds a promise in {} and is billed in {}; it is not counted", him,
-						promise.currency(), today.fee().currency());
+				/* ONCE FOR A MEMBER AND A MONEY FOR AS LONG AS THE PROCESS RUNS: the question is asked at every reading of
+				   the window of the price list, and a line a reading tells nothing the first did not. */
+				if (SAID_OF_A_PROMISE.add(him + " " + promise.currency())) {
+					LOG.warn("competitor {} holds a promise in {} and is billed in {}; it is not counted", him,
+							promise.currency(), today.fee().currency());
+				}
 
 				return Optional.empty();
 			}

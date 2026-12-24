@@ -225,13 +225,20 @@ class RosterLetterApi {
 		record Held(long id, String email, MailLanguage language, String invitation, boolean confirmed) {
 		}
 
-		Held held = db.sql("select id, email, mail_language,"
+		Optional<Held> locked = db.sql("select id, email, mail_language,"
 						+ " case when password_hash is null then 'due' else 'passwordSet' end,"
 						+ " email_confirmed_at is not null from account where id = ? for update")
 				.param(him.get().account())
 				.query((row, i) -> new Held(row.getLong(1), row.getString(2), MailLanguage.ofTheColumn(row.getString(3)),
 						row.getString(4), row.getBoolean(5)))
-				.single();
+				.optional();
+
+		/* HIS ACCOUNT MAY BE DELETED BETWEEN THE TWO READS: the row then offers no letter. */
+		if (locked.isEmpty()) {
+			return Decided.refused(conflict(NOT_THIS_LETTER));
+		}
+
+		Held held = locked.get();
 
 		boolean offered = kind == TheLettersSent.Kind.NEW_PASSWORD
 				? WhichLetter.mayReset(held.invitation(), held.confirmed())

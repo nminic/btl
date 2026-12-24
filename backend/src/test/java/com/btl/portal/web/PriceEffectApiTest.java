@@ -290,6 +290,8 @@ class PriceEffectApiTest {
 		try {
 			assertThatCode(() -> assertThat(members(standing(), "regular", his)).isEqualTo(without))
 					.as("one promise in another money took the whole answer down").doesNotThrowAnyException();
+			/* And a second reading of the window says nothing the first did not. */
+			standing();
 		} finally {
 			invoice.detachAppender(heard);
 		}
