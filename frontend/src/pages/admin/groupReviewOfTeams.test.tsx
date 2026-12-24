@@ -459,6 +459,28 @@ describe('(a) two of which only one can pass', () => {
   }, SLOW)
 })
 
+describe('two equal proposals of one member (owner, 23.12.2026)', () => {
+  const AGAIN = waiting('605', '2026-12-14', { ...CASLAV, subject: 'Timočka družina' })
+  const FIRST = named('Predlog tima', CASLAV.who, 'Timočka družina, poslato 10.12.2026.')
+  const SECOND = named('Predlog tima', CASLAV.who, 'Timočka družina, poslato 14.12.2026.')
+
+  it('say the day each was sent, in the warning and in the outcome, and the others say none', async () => {
+    theServer({ queue: () => [P1, P2, AGAIN] })
+    await opened()
+
+    const window = await theWindow()
+    const warning = itemOf(window, FIRST).querySelector('.group-review__clash')
+
+    expect(warning).toHaveTextContent(`Isti član je poslao i: ${SECOND}.`)
+    expect(itemOf(window, N2)).toBeDefined()
+    await toTheConfirmation(window)
+    await press(window, 'Odobri sve pregledane (3)')
+    await within(window).findByText('Završeno.')
+    expect(window).toHaveTextContent(FIRST)
+    expect(window).toHaveTextContent(SECOND)
+  }, SLOW)
+})
+
 describe('(d) one of which only one can pass waits outside of the review', () => {
   /* A change of team 2, by the member who leads it, that asks for the name of P1 and of P4. */
   const E3 = waiting('613', '2026-12-05', { kind: 'teamEdit', subjectId: '2', memberNumber: '000005', who: 'Bogoljub Nikolajević', subject: 'Timočka Družina' })

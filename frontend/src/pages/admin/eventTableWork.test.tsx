@@ -1569,11 +1569,27 @@ describe('the season of a row being entered, and of a result deleted', () => {
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`, race2027.date)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=prosli&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 
     expect(await screen.findByText(/Sezona 2027 je zamrznuta: rezultat ide na profil/)).toBeInTheDocument()
+  }, SLOW)
+
+  const DAY_BEFORE = new Date(Date.parse(race2027.date) - 86_400_000).toISOString().slice(0, 10)
+
+  it.each([
+    ['the day before the race', DAY_BEFORE, 0],
+    ['the day of the race', race2027.date, 1],
+  ])('offers a row under a race only from the day it is run, read on %s (review of PR 941, S4)', async (_when, today, offered) => {
+    const user = setupUser()
+
+    theServer([])
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=${offered === 0 ? 'predstojeci' : 'prosli'}&godina=2027`, today)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
+    /* The event and its race bear one name, so the unfolded race is the second of the two. */
+    expect(screen.getAllByText(race2027.name).length).toBeGreaterThan(1)
+    expect(screen.queryAllByRole('button', { name: `+ Rezultat: ${race2027.name}` })).toHaveLength(offered)
   }, SLOW)
 
   it('says nothing above the row where the season is not frozen', async () => {
@@ -1581,7 +1597,7 @@ describe('the season of a row being entered, and of a result deleted', () => {
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`, race2027.date)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=prosli&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 
