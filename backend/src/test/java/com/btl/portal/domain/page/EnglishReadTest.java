@@ -171,6 +171,120 @@ class EnglishReadTest {
 		assertThat(saved(itself).englishReviewed()).isTrue();
 	}
 
+	/** The one Serbian line that is left, over the English of the other: a word put right in it does not make it say the first. */
+	@Test
+	void theEnglishOfALineThatWentIsNotReadBesideAnother() {
+		PageText version = page(three("Cena je 4.800.", FIRST, "The price is 4,800."));
+		PageDraft other = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(section("Prvi red.", "The price is 4,800."))), version);
+
+		assertThat(saved(other.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The price is 4,800 now."))), version))
+				.englishReviewed()).isFalse();
+
+		PageDraft alone = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(three("Cena je 4.800.", "", "The price is 4,800."))), version);
+
+		assertThat(saved(alone.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The price is 4,800 now."))), version))
+				.englishReviewed()).as("its own Serbian went in the save he typed in it").isFalse();
+
+		PageDraft read = PageDraft.begun(version).saved(Says.of(EnglishRead.SAID, page(section("Prvi red.", FIRST + "\n\nThe price was 4,800."))), version);
+
+		assertThat(saved(read).englishReviewed()).as("he read them as they stand together").isTrue();
+		assertThat(saved(read.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The price was 4,800."))), version))
+				.englishReviewed()).as("and took out the one that said the Serbian").isFalse();
+	}
+
+	/** What nobody read is not read by being taken out and typed again. */
+	@Test
+	void aPairThatNobodyReadIsNoSurerWhenItComesBack() {
+		String serbian = "Prvi red.";
+		PageText version = page(section(serbian, FIRST));
+		PageDraft draft = PageDraft.begun(version);
+
+		for (boolean stands : List.of(true, false, true)) {
+			draft = draft.saved(Says.of(EnglishRead.NO, page(section(serbian + (stands ? "\n\nCena je 8.000." : ""),
+					FIRST + (stands ? "\n\nThe price is 8,000." : "")))), version);
+		}
+
+		assertThat(saved(draft.saved(Says.of(EnglishRead.WRITTEN,
+				page(section(serbian + "\n\nCena je 8.000.", "The very first line.\n\nThe price is 8,000."))), version)).englishReviewed()).isFalse();
+	}
+
+	/** He typed a line while the ones around it stood in another order: of which Serbian it was is no surer once they are back. */
+	@Test
+	void aLineTypedWhileTheOthersWereInAnotherOrderIsNotKnownToBeOfItsOwn() {
+		String serbian = "Prvi red.\n\nDrugi stoji tu.\n\nCena je 4.800.";
+		PageText version = page(section(serbian, FIRST + "\n\nThe second stands here.\n\nThe price is 4,800."));
+		PageDraft draft = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(section(serbian, FIRST + "\n\nThe second stands here."))), version)
+				.saved(Says.of(EnglishRead.WRITTEN, page(section(serbian, "The second stands here.\n\n" + FIRST + "\n\nIt costs 4,800 now."))), version)
+				.saved(Says.of(EnglishRead.WRITTEN, page(section(serbian, FIRST + "\n\nThe second stands here.\n\nIt costs 4,800 now."))), version);
+
+		assertThat(saved(draft).englishReviewed()).isFalse();
+	}
+
+	/** The heading is a text of its own, and typed before its Serbian as easily. */
+	@Test
+	void aHeadingThatNobodyReadIsNotReadWithTheWords() {
+		PageText version = page(section(new Words("Cenovnik", "Prvi red."), new Words("Price list", FIRST), true, PageText.BY_A_PERSON));
+		PageDraft draft = PageDraft.begun(version).saved(Says.of(EnglishRead.NO,
+				page(section(new Words("Cenovnik lige", "Prvi red."), new Words("Price list of the league", FIRST), false, PageText.BY_A_PERSON))), version);
+
+		assertThat(saved(draft.saved(Says.of(EnglishRead.WRITTEN,
+				page(section(new Words("Cenovnik lige", "Prvi red."), new Words("Price list of the league", "The very first line."), false, PageText.BY_A_PERSON))), version))
+				.englishReviewed()).isFalse();
+		assertThat(saved(draft.saved(Says.of(EnglishRead.WRITTEN,
+				page(section(new Words("Cenovnik lige", "Prvi red."), new Words("The price list of the league", FIRST), false, PageText.BY_A_PERSON))), version))
+				.englishReviewed()).isTrue();
+	}
+
+	/** A section taken out and put back with another Serbian over the English of the version: that word is of the old one. */
+	@Test
+	void aSectionThatComesBackIsReadAgainstTheVersion() {
+		PageText version = page(section("Prvi red.", FIRST));
+		PageDraft without = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page()), version);
+
+		assertThat(saved(without.saved(Says.of(EnglishRead.SAID, page(section("Prvi, nov red.", FIRST))), version)).englishReviewed()).isFalse();
+		assertThat(saved(without.saved(Says.of(EnglishRead.NO, page(section("Prvi red.", FIRST))), version)).englishReviewed()).isTrue();
+	}
+
+	/** Every line of it was written for its Serbian, and one of them by a machine: whoever the screen says wrote it now. */
+	@Test
+	void aMachinesLineIsNotReadBecauseAPersonTypedInAnother() {
+		PageText version = page(three("Cena je 4.800.", FIRST, "The price is 4,800."));
+		Section changed = three("Cena je 8.000.", FIRST, "The price is 4,800.");
+		Section proposed = three("Cena je 8.000.", FIRST, "The price is 8,000.");
+		PageDraft taken = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(changed)), version)
+				.saved(Says.of(EnglishRead.WRITTEN, page(proposed.by(PageText.BY_A_MACHINE))), version);
+		PageDraft typed = taken.saved(Says.of(EnglishRead.WRITTEN, page(three("Cena je 8.000.", "The very first line.", "The price is 8,000."))), version);
+
+		assertThat(saved(typed).englishReviewed()).isFalse();
+		assertThat(saved(typed).englishOrigin()).isEqualTo(PageText.BY_A_MACHINE);
+	}
+
+	/** He put the Serbian back under an English that is not touched: nothing was typed, whatever the screen says. */
+	@Test
+	void nothingIsReadByASerbianThatIsPutBack() {
+		PageText version = page(three("Cena je 4.800.", FIRST, "The price is 4,800."));
+		Section right = three("Cena je 4.800.", "The very first line.", "The price is 4,800.");
+		PageDraft reviewed = PageDraft.begun(version).saved(Says.of(EnglishRead.WRITTEN, page(right)), version);
+		PageDraft away = reviewed.saved(Says.of(EnglishRead.NO, page(three("Cena je 8.000.", "The very first line.", "The price is 4,800."))), version);
+
+		assertThat(saved(reviewed).englishReviewed()).isTrue();
+		assertThat(saved(away).englishReviewed()).isFalse();
+		assertThat(saved(away.saved(Says.of(EnglishRead.WRITTEN, page(right)), version)).englishReviewed()).isFalse();
+	}
+
+	/** He read a section where one Serbian line has no English yet. Which line the other English is of stays a guess, and the
+	 *  mark he gave stands over it. */
+	@Test
+	void whatHeReadStaysReadWhereALineStandsByItsPlace() {
+		PageText version = page(section("Prvi red.", FIRST));
+		PageText one = page(section("Prvi red.\n\nCena je 4.800.\n\nCena je 8.000.", FIRST + LEFT));
+		PageDraft read = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, one), version).saved(Says.of(EnglishRead.SAID, one), version);
+		PageText more = page(section("Prvi red.\n\nCena je 4.800.\n\nCena je 8.000.", "The very first line." + LEFT));
+
+		assertThat(saved(read).englishReviewed()).isTrue();
+		assertThat(saved(read.saved(Says.of(EnglishRead.WRITTEN, more), version)).englishReviewed()).isTrue();
+	}
+
 	/** Not known to have been written for its Serbian, it is his all the same: it stands beside it and is not proposed anew. */
 	@Test
 	void whatNobodyReadKeepsItsWordsAndItsPlace() {
