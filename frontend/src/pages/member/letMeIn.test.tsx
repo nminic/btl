@@ -540,8 +540,11 @@ describe('the second click of a double click (review of PR 986, N4)', () => {
 
     expect(button).toHaveAccessibleDescription(/^Aktivacijom se sa balansa skida/)
     fireEvent.click(button, { detail: 2 })
+    /* A press that goes out says so on the button at once, which this one did not. */
+    expect(button).not.toHaveAttribute('aria-disabled')
     expect(presses(asked)).toBe(0)
     fireEvent.click(button, { detail: 1 })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
     await waitFor(() => expect(presses(asked)).toBe(1))
   }, SLOW)
 })
