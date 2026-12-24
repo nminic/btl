@@ -338,10 +338,10 @@ const SHEETS: Sheet[] = [
   {
     /* The group review of „Događaji” (PR 963, 22.12.2026): one window, opened by „Odobri sve” of the bar of „Zahteva akciju”,
        over two of the reports of the row above: with all thirty the head of the window names thirty steps and every button stands
-       below the screen, so no press would have anything to land on (measured 22.12.2026). No `reaches`: the opener stands at
-       the top of a page that cannot scroll up, above the way out of the window on every screen, so no scroll puts „Zatvori”
-       under it. What is asked is the press at once on „Zatvori” elsewhere (3 below), at 768 and 1280, and the two presses on
-       the spot, which at 360px land on „Preskoči”. */
+       below the screen, so no press would have anything to land on (measured 22.12.2026). The opener stands at the top of a
+       page that cannot scroll up, above the way out of the window on every screen, so no scroll puts „Zatvori” under it:
+       what is asked of „Zatvori” is the press at once elsewhere (3 below), at 768 and 1280, and of the spot the two presses
+       on „Preskoči”, at 360px. */
     draws: 'pages/admin/GroupReview.tsx',
     /* „Preskoči” of the first card, which shuts nothing and sends nothing: the card says it was skipped (review of PR 990, N1). */
     reaches: { width: 360, text: 100 },
