@@ -49,26 +49,22 @@ class MemberOfAccount {
 	 * @param account {@code account.id}, read off {@link WhoIsAsking.Member} - never a
 	 *                value the caller supplies, for the same reason {@link WhatHeMayDo}
 	 *                reads the session and not the request
-	 * @return {@code account.competitor_id}, or {@code null} exactly when that column is
-	 *         null: an account that names no member. The row itself always exists - it is
-	 *         the account of whoever is asking, already resolved once by
-	 *         {@link WhoIsAsking} to get this far - so there is no case here for zero rows,
-	 *         only for the one column that may or may not be there.
+	 * @return {@code account.competitor_id}, or {@code null} for an account that names no
+	 *         member and for one that is GONE: {@link WhoIsAsking} resolved it to get this far,
+	 *         and it can be deleted between that and this question (review of PR 996, N2, a 500
+	 *         until then). An account that is not there names nobody, so he is told what every
+	 *         account that names nobody is told.
 	 *
-	 *         <p>Read through {@code .list().get(0)} rather than {@code .single()}: measured
-	 *         on 17.09.2026, {@code JdbcClient}'s {@code single()} refuses a null result
-	 *         outright ({@code DataAccessUtils.requiredSingleResult}, „Result value is null
-	 *         but no null value expected") even though exactly one row came back, which is
-	 *         precisely the ordinary case this method exists for. {@code list()} carries no
-	 *         such rule, and the one row this query can ever return is already guaranteed by
-	 *         {@code account}'s own primary key.
+	 *         <p>Read through {@code .optional()} rather than {@code .single()}, which refuses a
+	 *         null result outright even though exactly one row came back (measured 17.09.2026),
+	 *         and that is the ordinary case this method exists for.
 	 */
 	Long competitorId(long account) {
 		return db.sql("select competitor_id from account where id = ?")
 				.param(account)
 				.query(Long.class)
-				.list()
-				.get(0);
+				.optional()
+				.orElse(null);
 	}
 
 	/**

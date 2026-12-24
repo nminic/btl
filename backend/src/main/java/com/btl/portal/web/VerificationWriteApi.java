@@ -1391,6 +1391,11 @@ class VerificationWriteApi {
 			theRaceOfTheRunIsHeld(item, typed);
 		}
 
+		/* AND THE EVENT A RATING IS WRITTEN ONTO, for the same reason: before the man who sent it and before the card. */
+		if (answer.yes() && COMMENTS.equals(item.queue())) {
+			theEventOfTheRatingIsHeld(item);
+		}
+
 		/* THE MEMBER, AND THEN HIS CARD. One who is gone has taken his cards with him, so there is nothing left to answer,
 		   and the sentence is the one the claim below gives to a card that is not waiting any more. */
 		if (!theMemberIsHeldBeforeHisCard(item)) {
@@ -1655,6 +1660,24 @@ class VerificationWriteApi {
 								: TheDayOfAnEvent.theEventAt(db, EventAddress.of(asked.eventName().strip(), day))
 										.map(TheDayOfAnEvent.Standing::id))
 				.ifPresent(event -> TheDayOfAnEvent.theEventHeldForThisWrite(db, event));
+	}
+
+	/**
+	 * THE EVENT A RATING IS ABOUT, HELD BEFORE THE MAN WHO SENT IT AND BEFORE THE CARD, by an approval, which writes the
+	 * rating onto it ({@link #publishTheComment}). The deletion of an event holds the event and then everybody who had rated
+	 * it, and comes to their cards by cascade. A man who sends his rating after the deletion has read them is held by
+	 * nobody, so an approval of it took his card and then wanted the event, against the deletion that held the event and
+	 * wanted the card ({@code deadlock detected}, review of PR 996, N1).
+	 *
+	 * <p><b>{@code for no key update} and not the share the insert takes</b>: the deletion takes the event that way first and
+	 * harder at its end, so two that shared it would each wait for the other.
+	 *
+	 * <p>An event that is gone has taken the card with it, and the claim below answers that.
+	 */
+	private void theEventOfTheRatingIsHeld(Item item) {
+		db.sql("select e.id from btl_event e join comment_submission cs on cs.event_id = e.id where cs.id = ?"
+						+ " for no key update of e")
+				.param(item.commentSubmissionId()).query(Long.class).optional();
 	}
 
 	/**
