@@ -392,6 +392,9 @@ const NOT_A_REASON: Record<string, string[]> = {
      on `MePhotoApi`), and `Rezultati`, the name the portal writes a member's inbox line under, the
      same shape as the subject lines `PairWriteApi` declares above. */
   'ResultsByTheLeagueApi.java': ['queue:results', 'Rezultati'],
+  /* What a save says of the English of a section, „said” or „no” (24.12.2026): the screen sends the words, and the server
+     refuses none of them. */
+  'PageWriteApi.java': ['said', 'no'],
 }
 
 /**
@@ -649,9 +652,9 @@ describe('the reasons the server can name', () => {
        screen answers them in `WHEN_SENDING_A_LOGO`, the same words as `WHEN_SENDING_A_PICTURE` less the
        circle a logo has not got. */
     ['SponsorWriteApi.java', [WHEN_WRITING_A_SPONSOR], 4],
-    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fifteen constants,
-       all refusals, over the four acts of the class. */
-    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 15],
+    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fifteen refusals
+       over the four acts of the class, and the two words a save says of an English (`NOT_A_REASON`). */
+    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 17],
     /* The proposed English beside them (24.12.2026): five of its own, all refusals, and three it answers in the words of
        the class above and of the account. */
     ['PageTranslationApi.java', [WHEN_PROPOSING], 5],
