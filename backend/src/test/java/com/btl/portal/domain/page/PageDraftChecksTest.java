@@ -14,9 +14,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * What stops a page from being published and what its writer is only told.
@@ -49,7 +49,7 @@ class PageDraftChecksTest {
 	}
 
 	private static List<Finding> refusals(String slug, PageText text) {
-		return all(PageDraftChecks.refusals(slug, page(), text));
+		return all(PageDraftChecks.refusals(slug, text));
 	}
 
 	private static List<Finding> warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
@@ -59,7 +59,7 @@ class PageDraftChecksTest {
 	/** Each kind up to its own number, so that a thousand links do not hide the one drawing that is missing. */
 	@Test
 	void whatIsFoundIsNamedUpToANumberOfEachKindAndTheRestIsCounted() {
-		Findings found = PageDraftChecks.refusals("pravilnik", page(), terms("[a](x) ".repeat(26) + "[b](/nema) ".repeat(25), "<b>"));
+		Findings found = PageDraftChecks.refusals("pravilnik", terms("[a](x) ".repeat(26) + "[b](/nema) ".repeat(25), "<b>"));
 
 		assertThat(found.inAll()).isEqualTo(26 + 25 + 1 + 2);
 		assertThat(found.first()).filteredOn(one -> one.what().equals("theLinkIsNotAllowed")).hasSize(25);
@@ -240,7 +240,7 @@ class PageDraftChecksTest {
 	}
 
 	@Test
-	void aDateTypedInTheTextAndAnEnglishNobodyReadAgainAreSaid() {
+	void aDateTypedInTheTextAndAnEnglishTitleLeftBehindAreSaid() {
 		PageText before = terms("a", "b");
 
 		assertThat(warnings(TERMS, before, before, IN_THE_SEASON)).isEmpty();
@@ -249,13 +249,8 @@ class PageDraftChecksTest {
 		assertThat(warnings(TERMS, before, terms("a", "b, last amended: today"), IN_THE_SEASON))
 				.containsExactly(new Finding("theDateIsTypedInTheText", "s2", "en", "b, last amended: today"));
 
-		PageText unread = page(section("s1", null, "a", "b"),
-				new Section("s2", null, new Words("N", "a"), new Words("H", "b"), false, "person"));
-
-		assertThat(warnings(TERMS, before, unread, IN_THE_SEASON))
-				.containsExactly(new Finding("theEnglishWasNotReviewed", "s2", "en", null));
 		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "Title"), before.sections()), IN_THE_SEASON))
-				.containsExactly(new Finding("theEnglishWasNotReviewed", null, "en", null));
+				.containsExactly(new Finding("theEnglishTitleWasNotChanged", null, "en", null));
 		assertThat(warnings(TERMS, before, new PageText(new Pair("Nov", "New"), before.sections()), IN_THE_SEASON))
 				.isEmpty();
 	}
@@ -422,33 +417,17 @@ class PageDraftChecksTest {
 		return new Section(key, null, new Words("Naslov " + key, sr), new Words("Heading " + key, en), reviewed, origin);
 	}
 
-	/**
-	 * The machine's English that nobody read stops the text, and is not warned of besides. What a person wrote, or left
-	 * standing under another Serbian, and what was read once in the version before, is only warned of.
-	 */
+	/** Whoever wrote it and however many there are: thirty is more than of any other kind is named, and the writer goes
+	 *  through them one by one. The title is no section, so nobody can read it, and it stops nothing. */
 	@Test
-	void theMachinesEnglishThatNobodyReadIsRefusedAndAnyOtherIsWarnedOf() {
-		PageText before = page(english("s1", "a", "one", true, "machine"), english("s2", "b", "two", false, "machine"),
-				english("s3", "c", "three", true, "machine"));
-		PageText text = page(english("s1", "a", "machine one", false, "machine"), english("s2", "x", "two", false, "machine"),
-				english("s3", "x", "three", false, "machine"), english("s4", "d", "four", false, "machine"),
-				english("s5", "e", "five", true, "machine"), english("s6", "f", "six", false, "person"));
+	void everySectionWhoseEnglishNobodyReadIsNamedAndStopsTheText() {
+		List<Section> sections = IntStream.range(0, 32).mapToObj(at -> english("s" + at, "a", "one", at == 3 || at == 4, at % 2 == 0 ? "machine" : "person")).toList();
+		PageText text = new PageText(new Pair("Nov", "Title"), sections);
 
-		assertThat(all(PageDraftChecks.refusals(TERMS, before, text))).extracting(Finding::what, Finding::section, Finding::language)
-				.containsExactly(tuple("theMachinesEnglishWasNotRead", "s1", "en"), tuple("theMachinesEnglishWasNotRead", "s2", "en"),
-						tuple("theMachinesEnglishWasNotRead", "s4", "en"));
-		assertThat(warnings(TERMS, before, text, IN_THE_SEASON)).extracting(Finding::what, Finding::section)
-				.containsExactly(tuple("theEnglishWasNotReviewed", "s3"), tuple("theEnglishWasNotReviewed", "s6"));
-	}
-
-	/** The last section of a version ends with the line of its last change, and the draft's does not. */
-	@Test
-	void theEnglishThatWasReadIsTheSameWithoutTheLineOfItsLastChange() {
-		PageText before = page(english("s1", "a", "one\nLast amended: 21.11.2026.", true, "machine"));
-		PageText text = page(english("s1", "x", "one", false, "machine"));
-
-		assertThat(PageDraftChecks.refusals(TERMS, before, text).first()).isEmpty();
-		assertThat(warnings(TERMS, before, text, IN_THE_SEASON)).extracting(Finding::what).containsExactly("theEnglishWasNotReviewed");
+		assertThat(refusals(TERMS, text)).containsExactlyElementsOf(sections.stream().filter(one -> !one.englishReviewed())
+				.map(one -> new Finding("theEnglishWasNotReviewed", one.key(), "en", null)).toList()).hasSize(30);
+		assertThat(warnings(TERMS, new PageText(new Pair("Naslov", "Title"), sections), text, IN_THE_SEASON))
+				.containsExactly(new Finding("theEnglishTitleWasNotChanged", null, "en", null));
 	}
 
 	@ParameterizedTest

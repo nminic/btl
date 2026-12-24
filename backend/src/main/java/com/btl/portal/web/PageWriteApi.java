@@ -1,6 +1,5 @@
 package com.btl.portal.web;
 
-import com.btl.portal.domain.page.EnglishRead;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
@@ -125,6 +124,12 @@ class PageWriteApi {
 
 	static final int A_NOTE_AT_MOST = 300;
 
+	/** The writer pressed „Pregledano”, or left the English as it is, over exactly the words he sends. */
+	static final String SAID = "said";
+
+	/** He did not. The mark stays where neither text is another, and where the two are published as reviewed. */
+	static final String NOT_SAID = "no";
+
 	/** The shape V129 holds the key of a section to. The screen makes one for a section it adds. */
 	private static final Pattern A_KEY = Pattern.compile("[a-z0-9-]{1,40}");
 
@@ -166,7 +171,7 @@ class PageWriteApi {
 	 * A section as the screen sends it. Whatever is left out is empty, except what the writer says of the English: a screen
 	 * that does not say it is refused, because every answer that could be given in its place would be a guess.
 	 *
-	 * @param englishRead one of {@link EnglishRead}, in small letters
+	 * @param englishRead {@link #SAID} or {@link #NOT_SAID}, of the four texts that stand beside it here and of no others
 	 */
 	record TypedSection(String key, String gallery, Words sr, Words en, String englishRead, String englishOrigin) {
 	}
@@ -290,7 +295,7 @@ class PageWriteApi {
 	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
 		PageDrafts.Saved saved = stands.saved();
 		PageText text = saved.text();
-		Findings refusals = PageDraftChecks.refusals(slug, stands.from(), text);
+		Findings refusals = PageDraftChecks.refusals(slug, text);
 		Findings warnings = PageDraftChecks.warnings(slug, stands.from(), text, validFrom == null ? today : validFrom);
 
 		return new Draft(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
@@ -329,7 +334,7 @@ class PageWriteApi {
 		PageText published = versions.textOf(from.get().id()).undated().text();
 
 		return kept(slug, page, typed.revision(), asking.account(), from.get(),
-				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(new PageDraft.Sent(textOf(typed), readOf(typed)), published),
+				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(new PageDraft.Sent(textOf(typed), saidOf(typed)), published),
 				null);
 	}
 
@@ -464,7 +469,7 @@ class PageWriteApi {
 			return movedOn(page, read);
 		}
 
-		Findings refusals = PageDraftChecks.refusals(slug, versions.textOf(read.get().basedOn().id()), read.get().text());
+		Findings refusals = PageDraftChecks.refusals(slug, read.get().text());
 
 		return answered(() -> publishedAs(page, slug, typed, asking.account(), refusals));
 	}
@@ -654,7 +659,7 @@ class PageWriteApi {
 
 		for (TypedSection section : typed.sections()) {
 			if (section == null || section.key() == null || !A_KEY.matcher(section.key()).matches()
-					|| !keys.add(section.key()) || EnglishRead.named(section.englishRead()).isEmpty()
+					|| !keys.add(section.key()) || !(SAID.equals(section.englishRead()) || NOT_SAID.equals(section.englishRead()))
 					|| (section.gallery() != null && PageDraftChecks.DRAWINGS.values().stream()
 							.noneMatch(drawings -> drawings.contains(section.gallery())))) {
 				return THE_FORM_IS_NOT_COMPLETE;
@@ -691,9 +696,9 @@ class PageWriteApi {
 						.toList());
 	}
 
-	private static Map<String, EnglishRead> readOf(TypedDraft typed) {
-		return typed.sections().stream()
-				.collect(Collectors.toMap(TypedSection::key, section -> EnglishRead.named(section.englishRead()).orElseThrow()));
+	private static Set<String> saidOf(TypedDraft typed) {
+		return typed.sections().stream().filter(section -> SAID.equals(section.englishRead())).map(TypedSection::key)
+				.collect(Collectors.toSet());
 	}
 
 	private static Words asWritten(Words sent) {

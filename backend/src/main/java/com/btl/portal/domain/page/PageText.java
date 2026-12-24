@@ -34,9 +34,8 @@ public record PageText(Pair title, List<Section> sections) {
 	 * @param key             which section this is, through every version: „the section moved” and „the words of this one
 	 *                        changed” cannot be said by a position or by a heading
 	 * @param gallery         the drawing the section carries, {@code ducats} or {@code prices}, or null
-	 * @param englishReviewed whether the English is known to say what the Serbian says: false from the moment the
-	 *                        Serbian changes under an English that did not, until the English changes too or somebody
-	 *                        says that it still holds ({@link PageDraft#saved})
+	 * @param englishReviewed whether somebody read this very English against this very Serbian and said so
+	 *                        ({@link PageDraft#saved})
 	 * @param englishOrigin   {@link #BY_A_PERSON} or {@link #BY_A_MACHINE}
 	 */
 	public record Section(String key, String gallery, Words sr, Words en, boolean englishReviewed, String englishOrigin) {

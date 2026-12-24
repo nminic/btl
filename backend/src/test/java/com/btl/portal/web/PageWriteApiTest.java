@@ -205,14 +205,14 @@ class PageWriteApiTest {
 		return (ObjectNode) answer(200, HttpMethod.GET, slug + "/draft", null, AN_EDITOR);
 	}
 
-	/** The state as the screen would send it back: the same fields, and nothing it was only told. */
+	/** The state as the screen would send it back by a writer who has read it all: the same fields, and nothing it was only told. */
 	private ObjectNode form(JsonNode state) {
 		ObjectNode form = mapper.createObjectNode();
 		form.set("revision", state.path("revision"));
 		form.set("basedOn", state.path("basedOn"));
 		form.set("title", state.path("title").deepCopy());
 		form.set("sections", state.path("sections").deepCopy());
-		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "written"));
+		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "said"));
 		return form;
 	}
 
@@ -828,45 +828,36 @@ class PageWriteApiTest {
 		answer(200, HttpMethod.POST, "pravilnik/versions", publication(restored, null).put("note", "Vraćeno"), AN_EDITOR);
 	}
 
+	/** Left as it was, or written by the machine and by himself: each is named and none is published until he has read it. */
 	@Test
-	void theEnglishNobodyReadAgainIsWrittenIntoTheVersionAndSoIsWhoTranslatedIt() throws Exception {
+	void noEnglishIsPublishedThatNobodyReadAndTheVersionKnowsWhoTranslatedIt() throws Exception {
 		ObjectNode form = form(draftOf(TERMS));
 		write(form, 1, "sr", "Samo srpski");
 		write(form, 2, "sr", "Prevedeno mašinski");
 		write(form, 2, "en", "Translated by a machine");
 		((ObjectNode) form.path("sections").get(2)).put("englishOrigin", "machine");
+		write(form, 3, "en", "Written by himself");
 		((ObjectNode) form.path("sections").get(3)).put("englishOrigin", "somebody");
+		List.of(1, 2, 3).forEach(at -> ((ObjectNode) form.path("sections").get(at)).put("englishRead", "no"));
 		JsonNode state = saved(TERMS, form, AN_EDITOR);
 
-		assertThat(texts(state.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed");
-		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2");
-		assertThat(texts(state.path("refusals"), "what")).containsExactly("theMachinesEnglishWasNotRead");
-		assertThat(texts(state.path("refusals"), "section")).containsExactly("s3");
+		assertThat(texts(state.path("refusals"), "what")).containsOnly("theEnglishWasNotReviewed");
+		assertThat(texts(state.path("refusals"), "section")).containsExactly("s2", "s3", "s4");
+		assertThat(state.path("warnings")).isEmpty();
 
 		JsonNode refused = answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR);
 		assertThat(refused.path("reason").asString()).isEqualTo("theDraftCannotBePublished");
-		assertThat(refused.path("refusals")).as("a machine's English that nobody read (S1 of the review)").isEqualTo(state.path("refusals"));
+		assertThat(refused.path("refusals")).isEqualTo(state.path("refusals"));
 		assertThat(whatAVisitorReads("en")).doesNotContain("Translated by a machine");
 
-		ObjectNode read = form(state);
-		((ObjectNode) read.path("sections").get(2)).put("englishRead", "said");
-		state = saved(TERMS, read, AN_EDITOR);
+		state = saved(TERMS, form(state), AN_EDITOR);
 		assertThat(state.path("refusals")).isEmpty();
 		published(TERMS, state, null);
 
 		assertThat(db.sql("select s.key || ' ' || t.follows_original || ' ' || t.origin from page_version_section_translation t"
 						+ " join page_version_section s on s.id = t.section_id join page_version v on v.id = s.version_id"
 						+ " where v.number = 2 and s.position < 5 order by s.position").query(String.class).list())
-				.containsExactly("s1 true person", "s2 false person", "s3 true machine", "s4 true person");
-		assertThat(draftOf(TERMS).path("sections").get(1).path("englishReviewed").asBoolean())
-				.as("and the next draft begins with what the version knows").isFalse();
-
-		ObjectNode corrected = form(draftOf(TERMS));
-		write(corrected, 2, "sr", "Prevedeno mašinski, i ispravljeno");
-		state = saved(TERMS, corrected, AN_EDITOR);
-		assertThat(state.path("refusals")).as("read once, in the version, and left as it was").isEmpty();
-		assertThat(texts(state.path("warnings"), "section")).containsExactly("s2", "s3");
-		published(TERMS, state, null);
+				.containsExactly("s1 true person", "s2 true person", "s3 true machine", "s4 true person");
 	}
 
 	/**
@@ -882,38 +873,33 @@ class PageWriteApiTest {
 
 		assertThat(draftOf(slug).path("datesTakenOut")).hasSize(2);
 		write(form, last, "sr", form.path("sections").get(last).path("sr").path("body").asString() + "\n\nNova obaveza.");
-		((ObjectNode) form.path("sections").get(last)).put("englishRead", "written");
+		((ObjectNode) form.path("sections").get(last)).put("englishRead", "no");
 
 		JsonNode state = saved(slug, form, AN_EDITOR);
 
 		assertThat(state.path("sections").get(last).path("englishReviewed").asBoolean()).isFalse();
-		assertThat(texts(state.path("warnings"), "what")).contains("theEnglishWasNotReviewed");
+		assertThat(texts(state.path("refusals"), "section")).containsExactly(key);
 		assertThat(texts(state.path("changes"), "section")).containsExactly(key);
 		assertThat(texts(state.path("changes").get(0).path("languages"))).containsExactly("sr");
 	}
 
 	/**
 	 * The screen shows what the answer says and not what it sent. Each word of the writer's, with either language changed
-	 * or not, over a section that was not reviewed and over one that was; and the same body once more, which is how a word
-	 * that was not taken is said again.
+	 * or not, over a section that was not reviewed and over one that was; and the same words once more, with nothing said.
 	 */
 	@ParameterizedTest
 	@CsvSource({
-			"said,    false, false, true,  true,  true",
-			"said,    true,  false, false, false, true",
-			"said,    false, true,  true,  true,  true",
-			"said,    true,  true,  true,  true,  true",
-			"written, false, false, false, true,  ",
-			"written, true,  false, false, false, ",
-			"written, false, true,  true,  true,  ",
-			"written, true,  true,  false, false, ",
-			"no,      false, false, false, true,  ",
-			"no,      true,  false, false, false, ",
-			"no,      false, true,  false, false, ",
-			"no,      true,  true,  false, false, ",
+			"said, false, false, true,  true",
+			"said, true,  false, true,  true",
+			"said, false, true,  true,  true",
+			"said, true,  true,  true,  true",
+			"no,   false, false, false, true",
+			"no,   true,  false, false, false",
+			"no,   false, true,  false, false",
+			"no,   true,  true,  false, false",
 	})
 	void theAnswerSaysWhetherTheEnglishIsReviewedWhateverWasSent(String read, boolean anotherSerbian, boolean anotherEnglish,
-			boolean whereItWasNot, boolean whereItWas, Boolean onceMore) throws Exception {
+			boolean whereItWasNot, boolean whereItWas) throws Exception {
 		ObjectNode form = form(draftOf(TERMS));
 		write(form, 1, "sr", "Samo srpski");
 		write(form, 1, "en", "Only the English");
@@ -938,7 +924,8 @@ class PageWriteApiTest {
 			boolean expected = stood ? whereItWas : whereItWasNot;
 			isAnswered(saved(TERMS, sent, AN_EDITOR), sent, expected);
 			sent.set("revision", draftOf(TERMS).path("revision"));
-			isAnswered(saved(TERMS, sent, AN_EDITOR), sent, onceMore == null ? expected : onceMore);
+			second(sent).put("englishRead", "no");
+			isAnswered(saved(TERMS, sent, AN_EDITOR), sent, expected);
 
 			ObjectNode back = form.deepCopy();
 			back.set("revision", draftOf(TERMS).path("revision"));
@@ -953,7 +940,7 @@ class PageWriteApiTest {
 		assertThat(answered.path("sections").get(1).path("en")).isEqualTo(sent.path("sections").get(1).path("en"));
 		assertThat(answered.path("sections").get(1).path("englishReviewed").asBoolean()).isEqualTo(stands);
 		assertThat(answered.path("sections").get(1).propertyNames()).doesNotContain("englishRead");
-		assertThat(texts(answered.path("warnings"), "section")).isEqualTo(stands ? List.of() : List.of("s2"));
+		assertThat(texts(answered.path("refusals"), "section")).isEqualTo(stands ? List.of() : List.of("s2"));
 		assertThat(draftOf(TERMS).path("sections")).isEqualTo(answered.path("sections"));
 	}
 
@@ -971,7 +958,7 @@ class PageWriteApiTest {
 	private void isAMachinesAndNotPublished(JsonNode state) throws Exception {
 		assertThat(second((ObjectNode) state).path("englishOrigin").asString()).isEqualTo("machine");
 		assertThat(second((ObjectNode) state).path("englishReviewed").asBoolean()).isFalse();
-		assertThat(texts(state.path("refusals"), "what")).containsExactly("theMachinesEnglishWasNotRead");
+		assertThat(texts(state.path("refusals"), "what")).containsExactly("theEnglishWasNotReviewed");
 		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(state, null), AN_EDITOR).path("reason").asString())
 				.isEqualTo("theDraftCannotBePublished");
 	}
@@ -1003,7 +990,7 @@ class PageWriteApiTest {
 		JsonNode mine = saved(TERMS, twoParagraphs(draftOf(TERMS), corrected, "Kotizacija je 8.000 dinara.", body, "machine", "no"), AN_EDITOR);
 		isAMachinesAndNotPublished(mine);
 
-		ObjectNode again = twoParagraphs(mine, corrected + ", again", "Kotizacija je 8.000 dinara.", body.replace("first", "first one"), "person", "written");
+		ObjectNode again = twoParagraphs(mine, corrected + ", again", "Kotizacija je 8.000 dinara.", body.replace("first", "first one"), "person", "no");
 		mine = saved(TERMS, again, AN_EDITOR);
 		isAMachinesAndNotPublished(mine);
 
@@ -1016,66 +1003,51 @@ class PageWriteApiTest {
 		assertThat(whatAVisitorReads("en")).contains("80,000");
 	}
 
-	/** „Pregledano” over a draft that is not the one he read it in: refused where only the Serbian is another, and taken the
-	 *  next time, so a screen that says it again is answered. */
+	/** „Pregledano” over a draft that another has saved since is of the words he sends with it, and is taken at once. */
 	@Test
-	void whatHeReadIsTakenOverAnothersDraftByTheSecondSaveAtTheLatest() throws Exception {
+	void whatHeReadIsTakenOverAnothersDraft() throws Exception {
 		saved(TERMS, twoParagraphs(draftOf(TERMS), "Fee", "Kotizacija je 9.000 dinara.", "The first.\n\nThe fee is as agreed.", "person", "no"), ANOTHER_EDITOR);
-		ObjectNode mine = twoParagraphs(draftOf(TERMS), "Fee", "Kotizacija je po dogovoru.", "The first.\n\nThe fee is as agreed.", "person", "said");
+		JsonNode mine = saved(TERMS, twoParagraphs(draftOf(TERMS), "Fee", "Kotizacija je po dogovoru.", "The first.\n\nThe fee is as agreed.", "person", "said"),
+				AN_EDITOR);
 
-		JsonNode first = saved(TERMS, mine, AN_EDITOR);
-		assertThat(second((ObjectNode) first).path("englishReviewed").asBoolean()).isFalse();
-
-		mine.set("revision", first.path("revision"));
-		JsonNode then = saved(TERMS, mine, AN_EDITOR);
-		assertThat(second((ObjectNode) then).path("englishReviewed").asBoolean()).isTrue();
-		assertThat(then.path("warnings")).isEmpty();
+		assertThat(second((ObjectNode) mine).path("englishReviewed").asBoolean()).isTrue();
+		assertThat(mine.path("refusals")).isEmpty();
 	}
 
-	/**
-	 * The English of a paragraph is put right and then its Serbian says another price, before a save has left, and the
-	 * window is closed: who opens the draft next is told that the English was not reviewed, and so is whoever publishes it
-	 * (review of PR 985, round 2, V2).
-	 */
+	/** Who opens the draft next is told, however the first one closed his window (review of PR 985, round 2, V2). */
 	@Test
-	void anEnglishTypedBeforeItsSerbianInOneSaveIsNotReviewedForWhoeverOpensTheDraftNext() throws Exception {
+	void anEnglishTypedInOneSaveWithAnotherSerbianIsNotReviewedForWhoeverOpensTheDraftNext() throws Exception {
 		JsonNode read = saved(TERMS, twoParagraphs(draftOf(TERMS), "Fee", "Kotizacija je 4.800 dinara.", "The first.\n\nThe fee is 4,800 dinars.", "person", "said"), AN_EDITOR);
-		assertThat(read.path("warnings")).isEmpty();
+		assertThat(read.path("refusals")).isEmpty();
 
 		saved(TERMS, twoParagraphs(read, "Fee", "Kotizacija je 8.000 dinara.", "The first.\n\nThe fee is 4,800 dinars a year.", "person", "no"), AN_EDITOR);
 		JsonNode opened = draftOf(TERMS);
 		assertThat(second((ObjectNode) opened).path("englishReviewed").asBoolean()).isFalse();
-		assertThat(texts(opened.path("warnings"), "what")).containsExactly("theEnglishWasNotReviewed");
-
-		JsonNode polished = saved(TERMS, twoParagraphs(opened, "Fee", "Kotizacija je 8.000 dinara.", "The very first.\n\nThe fee is 4,800 dinars a year.", "person",
-				"written"), AN_EDITOR);
-		assertThat(texts(polished.path("warnings"), "what")).as("another paragraph says nothing of it").containsExactly("theEnglishWasNotReviewed");
-		published(TERMS, polished, null);
-		assertThat(second(form(draftOf(TERMS))).path("englishReviewed").asBoolean()).as("and the version knows").isFalse();
+		assertThat(texts(opened.path("refusals"), "section")).containsExactly("s2");
 	}
 
-	/** One paragraph put right in English, while the Serbian of another has changed and nobody looked at that one. */
+	/** A line is carried out of one section into another, on both of its sides (review of PR 982, round 2, V1). */
 	@Test
-	void oneLineOfTheEnglishPutRightDoesNotSpeakForAnother() throws Exception {
+	void aMachinesLineCarriedIntoAnotherSectionIsNotPublishedUntilSomebodyReadsIt() throws Exception {
 		ObjectNode form = form(draftOf(TERMS));
-		write(form, 1, "sr", "Prvi pasus.\n\nDrugi pasus.");
-		write(form, 1, "en", "The first.\n\nThe second.");
-		JsonNode anew = saved(TERMS, form, AN_EDITOR);
-		assertThat(anew.path("sections").get(1).path("englishReviewed").asBoolean())
-				.as("others in the place of those that stood, under the mark that stood").isFalse();
-		ObjectNode behind = form(anew);
-		((ObjectNode) behind.path("sections").get(1)).put("englishRead", "said");
-		behind = form(saved(TERMS, behind, AN_EDITOR));
-		write(behind, 1, "sr", "Prvi pasus, drugačiji.\n\nDrugi pasus.");
-		ObjectNode corrected = form(saved(TERMS, behind, AN_EDITOR));
+		String serbian = form.path("sections").get(2).path("sr").path("body").asString();
+		String english = form.path("sections").get(2).path("en").path("body").asString();
+		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "no"));
+		write(form, 1, "sr", "Prvi pasus.\n\nKotizacija je 8.000 dinara.");
+		write(form, 1, "en", "The first.\n\nThe fee is 80,000 dinars.");
+		second(form).put("englishOrigin", "machine");
+		form.set("revision", saved(TERMS, form, AN_EDITOR).path("revision"));
 
-		write(corrected, 1, "en", "The first.\n\nThe second one.");
-		JsonNode answered = saved(TERMS, corrected, AN_EDITOR);
-		assertThat(answered.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
+		write(form, 1, "sr", "Prvi pasus.");
+		write(form, 2, "sr", serbian + "\n\nKotizacija je 8.000 dinara.");
+		form.set("revision", saved(TERMS, form, AN_EDITOR).path("revision"));
+		write(form, 1, "en", "The first.");
+		write(form, 2, "en", english + "\n\nThe fee is 80,000 dinars.");
+		second(form).put("englishOrigin", "person");
+		JsonNode carried = saved(TERMS, form, AN_EDITOR);
 
-		ObjectNode both = form(answered);
-		write(both, 1, "en", "The first, another.\n\nThe second one.");
-		assertThat(saved(TERMS, both, AN_EDITOR).path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
+		assertThat(texts(carried.path("refusals"), "section")).containsExactly("s2", "s3");
+		assertThat(answer(400, HttpMethod.POST, TERMS + "/versions", publication(carried, null), AN_EDITOR).path("refusals")).isEqualTo(carried.path("refusals"));
 	}
 
 	/** What is published knows more about its own words than the save before this one does. */
@@ -1084,11 +1056,12 @@ class PageWriteApiTest {
 		ObjectNode form = form(draftOf(TERMS));
 		ObjectNode asPublished = form.deepCopy();
 		write(form, 1, "sr", "Samo srpski");
+		second(form).put("englishRead", "no");
 		JsonNode state = saved(TERMS, form, AN_EDITOR);
 		assertThat(state.path("sections").get(1).path("englishReviewed").asBoolean()).isFalse();
 
 		asPublished.set("revision", state.path("revision"));
-		((ObjectNode) asPublished.path("sections").get(1)).put("englishRead", "written");
+		second(asPublished).put("englishRead", "no");
 
 		assertThat(saved(TERMS, asPublished, AN_EDITOR).path("sections").get(1).path("englishReviewed").asBoolean()).isTrue();
 	}
@@ -1243,6 +1216,7 @@ class PageWriteApiTest {
 		ObjectNode form = form(draftOf(PRIVACY));
 		write(form, 0, "sr", "Samo srpski");
 		write(form, 1, "sr", "I ovde");
+		form.path("sections").forEach(section -> ((ObjectNode) section).put("englishRead", "no"));
 		JsonNode draft = saved(PRIVACY, form, ANOTHER_EDITOR);
 
 		JsonNode standing = answer(200, HttpMethod.GET, "standing", null, AN_EDITOR);
@@ -1301,6 +1275,7 @@ class PageWriteApiTest {
 		refused(incomplete, form -> second(form).remove("englishRead"));
 		refused(incomplete, form -> second(form).putNull("englishRead"));
 		refused(incomplete, form -> second(form).put("englishRead", "SAID"));
+		refused(incomplete, form -> second(form).put("englishRead", "written"));
 		refused(incomplete, form -> second(form).put("englishRead", true));
 		refused(incomplete, form -> ((ObjectNode) second(form).path("sr")).put("body", "TAJNA \ud83d"));
 		refused(incomplete, form -> ((ObjectNode) second(form).path("en")).put("heading", "TAJNA \ude00"));

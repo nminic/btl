@@ -203,10 +203,10 @@ class PageTranslationApiTest {
 						Map.of("key", "druga", "sr", Map.of("heading", heading, "body", body))))).path("revision").asLong();
 	}
 
-	/** Saved as it is given; where it does not say what the writer read, he typed in the English last. */
+	/** Saved as it is given; where it does not say that the writer read it, he did not. */
 	private JsonNode kept(Object draft) throws Exception {
 		ObjectNode sent = mapper.valueToTree(draft);
-		sent.path("sections").forEach(section -> ((ObjectNode) section).putIfAbsent("englishRead", StringNode.valueOf("written")));
+		sent.path("sections").forEach(section -> ((ObjectNode) section).putIfAbsent("englishRead", StringNode.valueOf("no")));
 		MockHttpServletResponse kept = send(HttpMethod.PUT, TERMS + "/draft", sent, AN_EDITOR);
 
 		assertThat(kept.getStatus()).as(kept.getContentAsString()).isEqualTo(200);
@@ -276,7 +276,7 @@ class PageTranslationApiTest {
 
 		assertThat(after.path("sections").get(2).path("englishReviewed").asBoolean()).isFalse();
 		assertThat(after.path("sections").get(2).path("englishOrigin").asString()).isEqualTo("machine");
-		assertThat(after.path("refusals").toString()).contains("theMachinesEnglishWasNotRead");
+		assertThat(after.path("refusals").toString()).contains("theEnglishWasNotReviewed");
 
 		taken.set("revision", after.path("revision"));
 		((ObjectNode) taken.path("sections").get(2)).put("englishRead", "said");
@@ -401,12 +401,13 @@ class PageTranslationApiTest {
 			taken.set("revision", mapper.readTree(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()).path("revision"));
 
 			assertThat(section.path("englishOrigin").asString()).as(put[1]).isEqualTo(put[2]);
-			assertThat(section.path("englishReviewed").asBoolean()).as(put[1]).isEqualTo("person".equals(put[2]));
+			assertThat(section.path("englishReviewed").asBoolean()).as("nobody said that he read it").isFalse();
 		}
 	}
 
 	/** Kept before anything was known of its English, a draft is read as one saved once from its version: the heading
-	 *  whose Serbian he changed waits for its English, though the section counts as read since he changed a line of it. */
+	 *  whose Serbian he changed waits for its English. By the rule of that day the section was reviewed, since he changed a
+	 *  line of it; not a word of it changes, nor whose it is, and it waits to be read. */
 	@Test
 	void aDraftKeptBeforeIsReadAsSavedOnceFromItsVersion() throws Exception {
 		ObjectNode draft = aLineAddedToTheTerms("\nNova obaveza.");
@@ -415,13 +416,19 @@ class PageTranslationApiTest {
 		write(draft, "en", english);
 		((ObjectNode) draft.path("sections").get(2).path("sr")).put("heading", "Drugi naslov");
 		revision = kept(draft).path("revision").asLong();
-		assertThat(db.sql("update page_draft set content = content - 'beside' where jsonb_exists(content, 'beside')").update()).isEqualTo(1);
+		assertThat(db.sql("update page_draft set content = jsonb_set(jsonb_set(content - 'beside', '{sections,2,englishReviewed}', 'true'),"
+				+ " '{sections,2,englishOrigin}', '\"machine\"') where jsonb_exists(content, 'beside')").update()).isEqualTo(1);
 
 		JsonNode proposed = answer(200, of(draft.path("sections").get(2).path("key").asString()));
 
 		assertThat(SERVICE.textsAsked()).containsExactly("Drugi naslov", "Nova obaveza.");
 		assertThat(proposed.path("en").path("body").asString()).isEqualTo(String.join("\n", english) + "\n\nEN: Nova obaveza.");
-		assertThat(send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString()).doesNotContain("beside", "writtenFor");
+		String read = send(HttpMethod.GET, TERMS + "/draft", "", AN_EDITOR).getContentAsString();
+		assertThat(read).doesNotContain("beside", "writtenFor");
+		ObjectNode section = (ObjectNode) mapper.readTree(read).path("sections").get(2);
+		assertThat(section.path("englishReviewed").asBoolean()).isFalse();
+		assertThat(section.path("englishOrigin").asString()).isEqualTo("machine");
+		assertThat(List.of(section.path("sr"), section.path("en"))).isEqualTo(List.of(draft.path("sections").get(2).path("sr"), draft.path("sections").get(2).path("en")));
 	}
 
 	/**
