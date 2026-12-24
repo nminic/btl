@@ -2170,6 +2170,35 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	}
 
 	/**
+	 * THE RACES BEFORE THE MEMBERS AT THE DELETION OF AN EVENT: stopped at the row of a member whose rating of it
+	 * waits, it holds its races already (review of PR 996, N4).
+	 */
+	@Test
+	void theDeletionOfAnEventTakesItsRacesBeforeTheMembersWhoRatedIt() throws Exception {
+		long he = member("Ocena", "Posle", "M", true);
+		long race = aRaceOf2027("red-kljuceva-trke-pre-ocenjivaca");
+		long event = eventOf(race);
+		waits(Card.A_RATING, he, race);
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction him = new AHeldTransaction(pool)) {
+			holdingTheRowOf(he).accept(him.db());
+			Future<String> gone = one.submit(() -> theEventIsDeleted(event));
+			him.untilBehind(1, List.of(gone));
+
+			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
+				assertThatThrownBy(() -> probe.db().sql("select id from race where id = ? for no key update nowait")
+						.param(race).query(Long.class).single()).hasStackTraceContaining("could not obtain lock");
+			}
+
+			him.commit();
+			assertThat(gone.get(60, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+	}
+
+	/**
 	 * THE EVENT BEFORE THE MEMBER AT THE APPROVAL OF A DESCRIBED RUN: stopped at his row, it holds the event already
 	 * (review of PR 992, N4).
 	 */

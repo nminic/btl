@@ -1,5 +1,9 @@
 package com.btl.portal.web;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
@@ -12,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -300,7 +305,10 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 				.containsExactly("[" + hisAccount + "]");
 	}
 
-	/** A fault that is not the post's, in writing the letter or in handing it over, fails nothing (review of PR 992). */
+	/**
+	 * A fault that is not the post's, in writing the letter or in handing it over, fails nothing (review of PR 992),
+	 * and is written to the log, which is the only place it is then seen (review of PR 996, N3).
+	 */
 	@ParameterizedTest
 	@ValueSource(booleans = {true, false})
 	void aFaultInTheLetterThatIsNotThePostsDoesNotFailTheActivation(boolean inWritingIt) throws Exception {
@@ -310,8 +318,25 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 			doThrow(new IllegalStateException("not the post")).when(postman).send(any(Said.class), anyString());
 		}
 
-		assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
-				+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+		Logger speaking = (Logger) LoggerFactory.getLogger(TheLetterAfterTheAddress.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+
+		heard.start();
+		speaking.addAppender(heard);
+
+		try {
+			assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
+					+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+		} finally {
+			speaking.detachAppender(heard);
+			heard.stop();
+		}
+
+		assertThat(heard.list).singleElement().satisfies(line -> {
+			assertThat(line.getLevel()).isEqualTo(Level.WARN);
+			assertThat(line.getFormattedMessage()).contains("did not go out");
+			assertThat(line.getThrowableProxy().getMessage()).isEqualTo("not the post");
+		});
 	}
 
 	@Test
