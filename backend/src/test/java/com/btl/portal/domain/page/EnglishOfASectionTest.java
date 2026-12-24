@@ -181,6 +181,25 @@ class EnglishOfASectionTest {
 		assertThat(translated(asked).en().body()).isEqualTo("EN: Nova reč.\n" + EN.replace("- item one\n", ""));
 	}
 
+	/** Of two lines that say the same one was cut and the other moved: one of the two English ones goes with it, once. */
+	@Test
+	void ofTwoLinesThatSayTheSameOneMovesAndTheOtherIsLeftOut() {
+		Section stood = section("", "Da\nDa\nNe\nMožda", "", "Yes\nIndeed\nNo\nMaybe", true);
+		EnglishOfASection asked = asked(stood, section("", "Ne\nMožda\nDa", "", "Yes\nIndeed\nNo\nMaybe", false));
+
+		assertThat(asked.texts()).isEmpty();
+		isProposed(asked.with(List.of()).orElseThrow(), "", "No\nMaybe\nYes", false, "dropped Indeed");
+	}
+
+	/** An item that became a paragraph is another line and not that one rewritten: its English is left out and not replaced. */
+	@Test
+	void aLineOfAnotherKindInItsPlaceDoesNotReplaceIt() {
+		EnglishOfASection asked = asked(SR.replace("- druga stavka", "Ovde je sada pasus."));
+
+		assertThat(asked.texts()).containsExactly("Ovde je sada pasus.");
+		isProposed(translated(asked), "Prices", EN.replace("- item two", "EN: Ovde je sada pasus."), true, "4 translated null", "dropped - item two");
+	}
+
 	/** Two lines that say the same in Serbian were translated in two ways, each in its place; a third is what is known
 	 *  to say it, and is not sent. */
 	@Test
