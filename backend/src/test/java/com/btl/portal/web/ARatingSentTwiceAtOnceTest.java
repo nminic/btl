@@ -46,16 +46,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * {@link CommentWriteApi} takes on the member's row first: the second request waits there, then
  * deletes what the first committed and inserts its own.
  *
- * <p><b>The approval's side of the same lock is measured here as well</b>
- * ({@link #anApprovalAndARatingWithNoWordsAtOnceLeaveOneRatingOfTheEvent}), and it needs another hold: the
- * member's row is not what stops an approval, because without its lock the approval does not ask for it.
- * What stops both requests is the EVENT row, held {@code FOR UPDATE}: the foreign key of their
- * {@code event_comment} insert asks for it. The approval is sent first and waited for until it stands on
- * the event row (it has claimed its card and holds nothing of the member's), the rating second and
- * waited for in the same way, and only then is the hold let go. With the lock in the approval the
- * rating waits for the member's row behind it; without it the two overlap and the member ends with two
- * published ratings of one event. The first idea, that this order cannot be forced, was wrong
- * (review of PR 578, round 2, measured).
+ * <p><b>The approval's side of the same lock is measured here as well, in both orders.</b> An approval holds the
+ * event, then the member, then his card, so where it is stopped says who is first at the member's row. Stopped at
+ * the card it holds him, and the rating comes after it
+ * ({@link #aRatingWithNoWordsBehindAnApprovalReplacesWhatWasApproved}). Stopped at the event it holds nothing of his,
+ * and the rating comes before it ({@link #aRatingWithNoWordsThatOvertakesAnApprovalWithdrawsTheCard}). Each is sent
+ * and waited for until it stands, the approval first, and only then is the hold let go.
  *
  * <p><b>NOT {@code @Transactional}, and the order is taken from the scheduler</b>, the shape
  * {@code FreeingTwiceAtOneInstantTest} sets out and {@link BlockedBehindThisHold} counts with:
@@ -255,37 +251,69 @@ class ARatingSentTwiceAtOnceTest {
 	}
 
 	/**
-	 * AN APPROVAL AND A RATING WITH NO WORDS FROM ONE MEMBER AT ONE INSTANT LEAVE HIM ONE PUBLISHED RATING
-	 * OF THE EVENT. His rating with words waits; the moderator approves it while the member sends a rating
-	 * with no words. The approval takes the member's row before it deletes his older ratings and inserts
-	 * the approved one ({@code VerificationWriteApi#publishTheComment}), the rating takes the same row
-	 * first; the second of the two waits for the first and then replaces it. Without the approval's lock
-	 * both read nothing, both insert, and the member holds the one with words and the one without.
-	 *
-	 * <p>Forced the way the class note says: the EVENT row is held, the approval is sent and waited for,
-	 * then the rating, and only then is the row let go. Which of the two ends up as the row is not
-	 * claimed; that it is one is.
+	 * AN APPROVAL AND A RATING WITH NO WORDS FROM ONE MEMBER AT ONE INSTANT LEAVE HIM ONE PUBLISHED RATING OF THE EVENT,
+	 * AND IT IS THE ONE HE SENT LAST. Here the approval is first at his row: both are taken, the approved one is published
+	 * and then replaced, and its card stands decided. Without the approval's lock on him the rating would not stop behind
+	 * it, and he would hold the one with words and the one without.
 	 */
 	@Test
-	void anApprovalAndARatingWithNoWordsAtOnceLeaveOneRatingOfTheEvent() throws Exception {
-		/* HE HAS NO PUBLISHED RATING OF THE EVENT HERE: the one every other case seeds is taken away, so
-		   neither request has a row of his to delete and what each one writes is the first. With one
-		   standing, the two deletes meet on it and the overlap ends as a deadlock the database breaks
-		   (a 500), which is a different fault from the one measured here and not an assertion. */
-		db.sql("delete from event_comment where event_id = ? and competitor_id = ?")
-				.params(event, him).update();
+	void aRatingWithNoWordsBehindAnApprovalReplacesWhatWasApproved() throws Exception {
+		long card = hisOnlyRatingWaits();
 
-		long card = waitingCardWithWords("Sa rečima.");
+		assertThat(anApprovalAndThenARatingBehind("select 1 from verification where id = ? for update", card, card))
+				.as("the approval and the rating are each taken")
+				.containsExactly(200, 201);
+		assertThat(hisPublishedRatings()).as("one rating of the event, and the newest").containsExactly(":5");
+		assertThat(statesOf(card)).as("a decided card stays").containsExactly("approved");
+	}
+
+	/**
+	 * THE OTHER ORDER: THE APPROVAL WAITS FOR THE EVENT AND THE RATING PASSES IT AT HIS ROW. The rating withdraws the card
+	 * that waits, as it does whenever it comes before the decision, so the approval finds nothing to decide and says so;
+	 * what he sent last is what is published, exactly as in the case above. The approval asks for the event before the
+	 * member because the deletion of an event does ({@code VerificationWriteApi#theEventOfTheRatingIsHeld}).
+	 */
+	@Test
+	void aRatingWithNoWordsThatOvertakesAnApprovalWithdrawsTheCard() throws Exception {
+		long card = hisOnlyRatingWaits();
+
+		assertThat(anApprovalAndThenARatingBehind("select 1 from btl_event where id = ? for update", event, card))
+				.as("the rating is taken and the approval is told that the card is not waiting")
+				.containsExactly(409, 201);
+		assertThat(hisPublishedRatings()).as("one rating of the event, and the newest").containsExactly(":5");
+		assertThat(statesOf(card)).as("the card is withdrawn by the newer rating").isEmpty();
+	}
+
+	/**
+	 * HE HAS NO PUBLISHED RATING OF THE EVENT: the one every other case seeds is taken away, so neither request has a row
+	 * of his to delete and to meet the other on, and what is measured is the lock on him and not on that row.
+	 */
+	private long hisOnlyRatingWaits() {
+		db.sql("delete from event_comment where event_id = ? and competitor_id = ?").params(event, him).update();
+
+		return waitingCardWithWords("Sa rečima.");
+	}
+
+	private List<String> hisPublishedRatings() {
+		return db.sql("select body || ':' || rating_organisation from event_comment where event_id = ? and competitor_id = ?")
+				.params(event, him).query(String.class).list();
+	}
+
+	private List<String> statesOf(long card) {
+		return db.sql("select state from verification where id = ?").param(card).query(String.class).list();
+	}
+
+	/** The two answers, the approval's first, with the approval and then the rating stopped behind this one held row. */
+	private List<Integer> anApprovalAndThenARatingBehind(String hold, long row, long card) throws Exception {
 		ExecutorService pool = Executors.newFixedThreadPool(2);
 		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
 
 		try {
 			holdingTheRow.execute(heldOpen -> {
-				db.sql("select 1 from btl_event where id = ? for update")
-						.param(event).query(Integer.class).single();
+				db.sql(hold).param(row).query(Integer.class).single();
 
 				assertThat(BlockedBehindThisHold.count(db))
-						.as("the event row is locked and nothing has been submitted yet")
+						.as("the row is locked and nothing has been submitted yet")
 						.isZero();
 
 				submitted.add(pool.submit(() -> approved(card)));
@@ -300,18 +328,11 @@ class ARatingSentTwiceAtOnceTest {
 				return null;
 			});
 
-			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS).getStatus(),
-					submitted.get(1).get(30, TimeUnit.SECONDS).getStatus()))
-					.as("the approval and the rating are each taken")
-					.containsExactly(200, 201);
+			return List.of(submitted.get(0).get(30, TimeUnit.SECONDS).getStatus(),
+					submitted.get(1).get(30, TimeUnit.SECONDS).getStatus());
 		} finally {
 			pool.shutdownNow();
 		}
-
-		assertThat(db.sql("select body || ':' || rating_organisation from event_comment where event_id = ?"
-						+ " and competitor_id = ?").params(event, him).query(String.class).list())
-				.as("the member holds two published ratings of one event")
-				.hasSize(1);
 	}
 
 	/** A rating with words of his, waiting, and the card that carries it. */
@@ -353,7 +374,7 @@ class ARatingSentTwiceAtOnceTest {
 		}
 
 		assertThat(BlockedBehindThisHold.count(db))
-				.as("requests stopped behind the held event row")
+				.as("requests stopped behind the held row")
 				.isEqualTo(expected);
 	}
 
