@@ -396,7 +396,7 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.locator('#price-early-history'),
     /* The sentence of a row nobody has changed. While the changes are read the way out stands elsewhere: at 360px and
        200% text 270px higher (measured 24.12.2026). */
-    loaded: (dialog) => dialog.getByText('Ovaj red niko nije menjao', { exact: false }),
+    loaded: (dialog) => dialog.getByText('Za ovaj red još nema zabeleženih izmena', { exact: false }),
   },
   {
     draws: 'pages/member/LeaveThePortal.tsx',
