@@ -452,6 +452,43 @@ describe('the lines of the statements that could not be read (review of PR 966, 
   }, SLOW)
 })
 
+describe('asking for the lines again (review of PR 988, N6)', () => {
+  it('says that it is reading while the second read is out', async () => {
+    let asked = 0
+    let arrive: (answer: Response) => void = () => {}
+    const server = serving(
+      sample(),
+      () => did(),
+      () => {
+        asked += 1
+
+        return asked === 1
+          ? new Response(null, { status: 500 })
+          : new Promise<Response>((resolve) => {
+              arrive = resolve
+            })
+      },
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    await screen.findByRole('table', { name: 'Takmičari (administracija)' })
+    await user.click(screen.getByRole('button', { name: 'Import izvoda' }))
+
+    const sheet = await screen.findByRole('dialog', { name: 'Import izvoda' })
+
+    await user.click(await within(sheet).findByRole('button', { name: 'Pokušaj ponovo' }))
+
+    expect(within(sheet).getByText('Učitavanje')).toBeVisible()
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Pokušaj ponovo' })).toHaveAttribute('aria-disabled', 'true')
+
+    arrive(json([aLine({ id: 1, payer: 'PRVA', candidates: [] })]))
+    expect(await within(sheet).findByText('PRVA', { exact: false })).toBeVisible()
+    server.stop()
+  }, SLOW)
+})
+
 describe('the keys and the focus over the lines (owner, 04.12.2026)', () => {
   const THREE = () => [
     aLine({ id: 1, payer: 'PRVA', candidates: [] }),

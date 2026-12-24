@@ -38,6 +38,70 @@ function said(text: string): unknown {
 const SECTIONS: string[] = pages.flatMap((page) => page.sections.map((section) => section.body))
 const LEAGUE_TEXTS: string[] = leagues.flatMap((league) => [league.rules, league.prizes])
 
+describe('a value between backticks in the words of a link', () => {
+  it('keeps its look, and gives it up for the link where it holds a closing bracket', () => {
+    const line = (words: string) =>
+      nodes.doc.create(null, nodes.paragraph.create(null, [schema.text(words, [marks.link.create({ href: '/a' }), marks.code.create()])]))
+
+    expect(toMarkdown(line('a[0').content)).toBe('[`a[0`](/a)')
+    expect(fromMarkdown('[`a[0`](/a)').eq(line('a[0'))).toBe(true)
+    expect(toMarkdown(line('a[0]').content)).toBe('[a\\[0\\]](/a)')
+    expect(fromMarkdown('[a\\[0\\]](/a)').textContent).toBe('a[0]')
+    expect(toMarkdown(nodes.doc.create(null, nodes.paragraph.create(null, [schema.text('a[0]', [marks.code.create()])])).content)).toBe('`a[0]`')
+  })
+})
+
+/* A backslash makes the character after it literal, so one that ends the words of a link, or stands before a full stop, took
+   the link or itself away when the text was opened again (review of PR 991, N3). */
+describe('a backslash among the words', () => {
+  const link = marks.link.create({ href: '/a' })
+  const strong = marks.strong.create()
+  const em = marks.em.create()
+  const line = (...words: Node[]) => nodes.doc.create(null, nodes.paragraph.create(null, words))
+
+  it('stays a letter wherever it stands, and what is marked beside it stays marked', () => {
+    for (const [look, written] of [
+      [[link], '[abcd](/a)\\'],
+      [[strong], '**abcd**\\'],
+      [[em], '_abcd_\\'],
+      [[link, strong], '[**abcd**](/a)\\'],
+    ] as const) {
+      for (const [behind, says] of [['', ''], [' sve', ' sve'], ['.', '\\.'], ['*', '\\*'], [']', '\\]']] as const) {
+        const text = toMarkdown(line(schema.text('abcd\\', look), ...(behind === '' ? [] : [schema.text(behind)])).content)
+
+        expect(text).toBe(written + says)
+        expect(toMarkdown(fromMarkdown(text).content)).toBe(text)
+        expect(fromMarkdown(text).textContent).toBe(`abcd\\${behind}`)
+        expect(fromMarkdown(text).nodeAt(1)?.marks).toEqual(look)
+      }
+    }
+  })
+
+  it('keeps itself before a character it would make literal, in one piece of words and between two', () => {
+    for (const words of ['a\\.b', '1\\. x', '\\- a', 'C:\\#1', 'a\\|b', 'a\\*b', 'a\\\\.b', 'C:\\Users']) {
+      for (const look of [[], [link], [strong]]) {
+        const doc = line(schema.text(words, look))
+
+        expect(fromMarkdown(toMarkdown(doc.content)).eq(doc), toMarkdown(doc.content)).toBe(true)
+      }
+    }
+  })
+
+  it('keeps itself where the look changes behind it and a character it would make literal comes next', () => {
+    for (const next of ['.b', '#b', '|b', '-b']) {
+      const doc = line(schema.text('a\\', [strong]), schema.text(next))
+
+      expect(toMarkdown(doc.content)).toBe(`**a**\\\\${next}`)
+      expect(fromMarkdown(toMarkdown(doc.content)).textContent).toBe(`a\\${next}`)
+    }
+  })
+
+  it('is a letter with no mark where there is nothing else to mark, and stays in a link that goes on behind it', () => {
+    expect(toMarkdown(line(schema.text('a '), schema.text('\\', [link, strong]), schema.text(' b')).content)).toBe('a \\ b')
+    expect(toMarkdown(line(schema.text('ab\\', [link, strong]), schema.text('cd', [link])).content)).toBe('[**ab**\\cd](/a)')
+  })
+})
+
 describe('a text opened in the editor and left as it is', () => {
   it('says what it said, for every section of every written page and every text of a competition', () => {
     /* The written pages carry a table in ten sections, a rule in four and the place of a drawing in

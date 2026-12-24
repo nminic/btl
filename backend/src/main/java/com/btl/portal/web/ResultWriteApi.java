@@ -630,6 +630,18 @@ class ResultWriteApi {
 							+ " where r.id = ? and r.competitor_id = ? for share of ra")
 					.params(id.value(), me).query(Long.class).list();
 
+			/* AND THEN HIS ROW, BEFORE THE RESULT IS READ, as his removal of it holds it ({@link #remove}): read without
+			   it, an approval of an earlier correction that committed in between left the message naming the figures it had
+			   just replaced, and a removal in between left this request writing a correction of a result that was gone,
+			   which the database refused with a 500. THE TURN OF HIS PICTURES COMES BEFORE IT, as a send takes the two
+			   ({@link #write}): taken the other way round, a run and a correction of his sent together with a picture each
+			   waited for the other. */
+			if (carried.picture() != null) {
+				oneSendOfHisPicturesAtATime(me);
+			}
+
+			db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).optional();
+
 			return correct(asking, me, id.value(), typed, carried);
 		});
 
@@ -1104,32 +1116,38 @@ class ResultWriteApi {
 		   messages about a result follows the language of the letter). There is no letter for a
 		   run sent in, and so no address to read the language beside; it is read off the account
 		   whose member this is, which `account_competitor_unique` (V23) makes one row. */
-		Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
-				+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
-				.param(me)
-				.query(ResultWriteApi::aRecipient)
-				.single();
-		Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
-
-		Long made = inOneTransaction.execute(committing -> {
+		return inOneTransaction.execute(committing -> {
 			if (picture != null && !roomForAnotherPicture(me)) {
-				return null;
+				return no(THREE_PICTURES_WAIT);
 			}
 
+			/* A MEMBER DELETED WHILE HIS RUN CAME IN is answered as an account that names no member is, and an event
+			   deleted as a chosen event that is not there is (`described`). Both are asked under a hold, so what is
+			   read below is there until this commits. */
+			if (db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class)
+					.optional().isEmpty()) {
+				return awayAtAnOpenAddress();
+			}
+
+			if (event.chosen() != null && db.sql("select id from btl_event where id = ? for key share")
+					.param(event.chosen()).query(Long.class).optional().isEmpty()) {
+				return no(THE_RACE_IS_NOT_KNOWN);
+			}
+
+			Recipient him = db.sql("select a.email, a.mail_language, c.gender from account a"
+					+ " join competitor c on c.id = a.competitor_id where a.competitor_id = ?")
+					.param(me)
+					.query(ResultWriteApi::aRecipient)
+					.single();
+			Said said = WhatAResultChangeSays.entered(run, him.language(), him.gender());
 			long submission = writeTheSubmission(me, raceId, day, raceName, raceKind, theTownsKey,
 					city, theCountrysKey, event, eventKind, run, typed.link(), typed.comment(), null);
 
 			queue(me, submission, subject, typed.comment(), picture);
 			tell(me, said);
 
-			return submission;
+			return ResponseEntity.status(HttpStatus.CREATED).body(new Made(submission));
 		});
-
-		if (made == null) {
-			return no(THREE_PICTURES_WAIT);
-		}
-
-		return ResponseEntity.status(HttpStatus.CREATED).body(new Made(made));
 	}
 
 	/**
@@ -1146,16 +1164,21 @@ class ResultWriteApi {
 	 * another tab and is not a proof.
 	 */
 	private boolean roomForAnotherPicture(long me) {
-		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
-				.param("proof-picture:" + me)
-				.query(String.class)
-				.single();
+		oneSendOfHisPicturesAtATime(me);
 
 		return db.sql("select count(*) from verification where competitor_id = ? and queue = ?"
 						+ " and state = 'waiting' and photo_id is not null")
 				.params(me, RESULTS)
 				.query(Long.class)
 				.single() < AT_MOST_PICTURES_WAITING;
+	}
+
+	/** The turn of this member's pictures of a proof, held until the transaction ends; taken twice by one it is one. */
+	private void oneSendOfHisPicturesAtATime(long me) {
+		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
+				.param("proof-picture:" + me)
+				.query(String.class)
+				.single();
 	}
 
 	/**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { joinBackward, joinForward } from 'prosemirror-commands'
-import { EditorState, TextSelection, type Command } from 'prosemirror-state'
+import { undo } from 'prosemirror-history'
+import { AllSelection, EditorState, TextSelection, type Command } from 'prosemirror-state'
 import {
   aroundCursor,
   bold,
@@ -21,9 +22,13 @@ import {
   splitItem,
   stateFor,
   wordsAt,
+  wordsHeld,
 } from './commands'
 import { hrefOf, MISLEADING, STAYS_A_LINK } from '../../test/misleadingAddresses'
-import { toMarkdown } from './convert'
+import { at as itemAt } from '../../test/at'
+import { fromMarkdown, toMarkdown } from './convert'
+import { randomText, seeded } from '../../test/randomText'
+import { SLOW } from '../../test/slow'
 import { linkableAddress, schema } from './schema'
 
 /* What the buttons and the keys of the editor do, asked of a state and answered by a state, with
@@ -34,6 +39,15 @@ function at(text: string, from: number, to = from, max: number | undefined = und
   const state = stateFor(text, () => max)
 
   return state.apply(state.tr.setSelection(TextSelection.create(state.doc, from, to)))
+}
+
+const TABLE = '| a | b |\n|---|---|\n| 1 | 2 |'
+
+/** The whole of a text selected, with the blocks a screen asked for. */
+function everything(text: string, can = { tables: false, drawing: false }): EditorState {
+  const state = stateFor(text, () => undefined, can)
+
+  return state.apply(state.tr.setSelection(new AllSelection(state.doc)))
 }
 
 /** What a command leaves the text as, or nothing where it refuses. */
@@ -327,6 +341,322 @@ describe('a link', () => {
       'A [prvi sajt](https://c.example) b [druga](https://b.example) c',
     )
   })
+
+  /* Every place a link stands in, changed by the cursor in it and by its words selected. Of the words written in the box one
+     has as many letters as the old one, one more and one fewer: until 24.12.2026 the first left the old words standing. */
+  describe.each([
+    { where: 'alone in its paragraph', text: '[ovde](/a)', from: 1, now: (words: string) => `[${words}](/b)` },
+    { where: 'at the start of a paragraph', text: '[ovde](/a) piše', from: 1, now: (words: string) => `[${words}](/b) piše` },
+    { where: 'at the end of a paragraph', text: 'Vidi [ovde](/a)', from: 6, now: (words: string) => `Vidi [${words}](/b)` },
+    { where: 'between two words', text: 'Vidi [ovde](/a) sve', from: 6, now: (words: string) => `Vidi [${words}](/b) sve` },
+    { where: 'in an item of a list', text: '- [ovde](/a)\n- dva', from: 3, now: (words: string) => `- [${words}](/b)\n- dva` },
+    { where: 'bold as a whole', text: 'Vidi [**ovde**](/a) sve', from: 6, now: (words: string) => `Vidi [**${words}**](/b) sve` },
+    { where: 'bold at its end', text: 'Vidi [ov**de**](/a) sve', from: 6, now: (words: string) => `Vidi [${words}](/b) sve` },
+    { where: 'bold at its start', text: 'Vidi [**ov**de](/a) sve', from: 6, now: (words: string) => `Vidi [**${words}**](/b) sve` },
+  ])('$where', ({ text, from, now }) => {
+    it.each(['tamo', 'na strani', 'tu'])('takes the words written in the box, „%s"', (words) => {
+      for (const state of [at(text, from, from + 4), at(text, from + 2)]) {
+        expect(wordsAt(state)).toBe('ovde')
+        expect(toMarkdown(state.apply(putLink(state, words, '/b')).doc.content)).toBe(now(words))
+      }
+    })
+
+    it('leads elsewhere with its words and their marks as they were, where the words stay', () => {
+      for (const state of [at(text, from, from + 4), at(text, from + 2)]) {
+        expect(toMarkdown(state.apply(putLink(state, 'ovde', '/b')).doc.content)).toBe(text.replace('/a', '/b'))
+      }
+    })
+  })
+
+  it('takes other words over a line break too, as many letters as the break and the words had', () => {
+    const state = at('a\nb', 1, 4)
+
+    expect(toMarkdown(state.apply(putLink(state, 'c d', '/b')).doc.content)).toBe('[c d](/b)')
+  })
+
+  /* What the box hands back is `wordsAt` where the writer changed no word: it takes the blanks off the ends, so the words it
+     is asked for have none (review of PR 991, V1). */
+  it.each([
+    { what: 'the blank behind, as a double click selects it on Windows', text: 'Prijava je ovde do petka', from: 12, to: 17, now: 'Prijava je [ovde](/b) do petka' },
+    { what: 'the blank before', text: 'Prijava je ovde do petka', from: 11, to: 16, now: 'Prijava je [ovde](/b) do petka' },
+    { what: 'a blank and a tab on both sides', text: 'je \tovde\u00a0 do', from: 3, to: 11, now: 'je \t[ovde](/b)\u00a0 do' },
+    { what: 'the line break behind', text: 'ovde\ndo', from: 1, to: 6, now: '[ovde](/b)\ndo' },
+    { what: 'the line break before', text: 'je\novde', from: 3, to: 8, now: 'je\n[ovde](/b)' },
+    { what: 'the end of the paragraph and the one under it', text: 'ovde\n\ndo', from: 1, to: 7, now: '[ovde](/b)\n\ndo' },
+    { what: 'a blank inside, between two words', text: 'je baš  ovde do', from: 4, to: 14, now: 'je [baš  ovde](/b) do' },
+    { what: 'half of the word bold', text: 'je **ov**de do', from: 4, to: 9, now: 'je [**ov**de](/b) do' },
+    { what: 'a link and the blank behind it', text: '[ovde](/a) do', from: 1, to: 6, now: '[ovde](/b) do' },
+    { what: 'a link written with a blank at its end', text: '[ovde ](/a)sve', from: 1, to: 6, now: '[ovde](/b) sve' },
+    { what: 'the cursor in that one', text: '[ovde ](/a)sve', from: 3, to: 3, now: '[ovde](/b) sve' },
+  ])('leaves the words and the blanks nobody changed as they stood: $what', ({ text, from, to, now }) => {
+    const state = at(text, from, to)
+    const next = state.apply(putLink(state, wordsAt(state), '/b'))
+
+    expect(wordsAt(state)).toBe(wordsAt(state).trim())
+    expect(next.doc.textContent).toBe(state.doc.textContent)
+    expect(toMarkdown(next.doc.content)).toBe(now)
+    expect(fromMarkdown(now).eq(next.doc)).toBe(true)
+  })
+
+  it.each([
+    { what: 'one word of two', words: 'baš tu', now: 'je [**baš** tu](/b) do' },
+    { what: 'the first one, bold', words: 'eto ovde', now: 'je [**eto** ovde](/b) do' },
+    { what: 'one more behind', words: 'baš ovde sada', now: 'je [**baš** ovde sada](/b) do' },
+    { what: 'one more before', words: 'da baš ovde', now: 'je [da **baš** ovde](/b) do' },
+    { what: 'one more between', words: 'baš i ovde', now: 'je [**baš** i ovde](/b) do' },
+    { what: 'the second one gone', words: 'baš', now: 'je [**baš**](/b) do' },
+    { what: 'the first one gone', words: 'ovde', now: 'je [ovde](/b) do' },
+    { what: 'a word that begins as the one that was', words: 'bašta ovde', now: 'je [**bašta** ovde](/b) do' },
+    { what: 'a word that ends as the first one', words: 'dobaš ovde', now: 'je [**dobaš** ovde](/b) do' },
+    { what: 'a word that ends as the one that was', words: 'baš negde', now: 'je [**baš** negde](/b) do' },
+    { what: 'every one', words: 'na strani', now: 'je [**na strani**](/b) do' },
+  ])('changes only the words that were changed in the box: $what', ({ words, now }) => {
+    const state = at('je **baš** ovde do', 4, 13)
+
+    expect(wordsAt(state)).toBe('baš ovde')
+    expect(toMarkdown(state.apply(putLink(state, words, '/b')).doc.content)).toBe(now)
+  })
+
+  it('writes a word whole, in one look, where a part of the old one is left', () => {
+    const state = at('je do**baš** ovde', 4, 14)
+
+    expect(wordsAt(state)).toBe('dobaš ovde')
+    expect(toMarkdown(state.apply(putLink(state, 'baš ovde', '/b')).doc.content)).toBe('je [baš ovde](/b)')
+  })
+
+  it('keeps the line breaks between the words that stayed', () => {
+    const all = everything('prva\ndruga\ntreća')
+
+    expect(wordsAt(all)).toBe('prva druga treća')
+    expect(wordsHeld(all)).toBe(false)
+    expect(toMarkdown(all.apply(putLink(all, 'prva nova treća', '/b')).doc.content)).toBe('[prva](/b)\n[nova](/b)\n[treća](/b)')
+  })
+
+  /* A word added, with every old one left: the ends that stayed the same are counted once and not twice (review of PR 993,
+     N3). Undone, it is what it was. */
+  it('takes back a word that was added, and nothing of the ones beside it', () => {
+    for (const [text, words] of [
+      ['ovde ovde', 'ovde ovde ovde'],
+      ['Pre **Posle**', 'Pre novo Posle'],
+      ['do do do', 'do do do do'],
+      ['a b', 'a b a b'],
+    ] as const) {
+      const all = everything(text)
+      const next = all.apply(putLink(all, words, '/b'))
+      let back = next
+
+      expect(next.doc.textContent).toBe(words)
+      undo(next, (tr) => {
+        back = next.apply(tr)
+      })
+      expect(back.doc.eq(all.doc), text).toBe(true)
+    }
+  })
+
+  /* Review of PR 993, S1 and N2: the words of more than one block are one line in the box, which cannot say which of them
+     belong where. */
+  it.each([
+    { what: 'two paragraphs', text: 'prva\n\ndruga', words: 'prva druga', held: true, now: '[prva](/b)\n\n[druga](/b)' },
+    { what: 'a heading and items', text: '## Naslov\n\n- a\n- b', words: 'Naslov a b', held: true, now: '## [Naslov](/b)\n\n- [a](/b)\n- [b](/b)' },
+    { what: 'words around a table', text: `Pre\n\n${TABLE}\n\nPosle`, words: 'Pre Posle', held: true, now: `[Pre](/b)\n\n${TABLE}\n\n[Posle](/b)` },
+    { what: 'words before a table', text: `Pre\n\n${TABLE}`, words: 'Pre', held: false, now: `[Pre](/b)\n\n${TABLE}` },
+    { what: 'words behind a table', text: `${TABLE}\n\nPosle`, words: 'Posle', held: false, now: `${TABLE}\n\n[Posle](/b)` },
+    { what: 'words before the place of a drawing', text: 'Pre\n\n[[gallery]]', words: 'Pre', held: false, now: '[Pre](/b)\n\n[[gallery]]' },
+    { what: 'words and a line across', text: 'Pre\n\n---\n\nPosle', words: 'Pre Posle', held: true, now: '[Pre](/b)\n\n---\n\n[Posle](/b)' },
+    { what: 'links and blanks that lead elsewhere', text: '[a ](/a)\n\n[ ](/a)b[ c ](/c)d', words: 'a b c d', held: true, now: '[a](/b) \n\n [b c d](/b)' },
+  ])('is put on the words of every block as they are, and only one block can be written over: $what', ({ text, words, held, now }) => {
+    for (const can of [{ tables: false, drawing: false }, { tables: true, drawing: true }]) {
+      const all = everything(text, can)
+      const next = all.apply(putLink(all, words, '/b'))
+
+      expect(wordsAt(all)).toBe(words)
+      expect(wordsHeld(all)).toBe(held)
+      expect(toMarkdown(next.doc.content)).toBe(toMarkdown(fromMarkdown(now, can).content))
+      expect(next.doc.textContent).toBe(all.doc.textContent)
+      /* Asked for again it is no change, with a block that can hold no link among them too (N1). */
+      expect(putLink(next, words, '/b').steps).toEqual([])
+      expect(putLink(next, words, '/c').steps).not.toEqual([])
+    }
+  })
+
+  it('is a change where one block leads there and another does not, whichever comes first', () => {
+    for (const text of ['[a](/b)\n\nc', 'a\n\n[c](/b)']) {
+      const all = everything(text)
+
+      expect(toMarkdown(all.apply(putLink(all, 'a c', '/b')).doc.content)).toBe('[a](/b)\n\n[c](/b)')
+    }
+  })
+
+  it('changes a word beside a table or a drawing, and never the block', () => {
+    for (const block of [TABLE, '[[gallery]]', '---']) {
+      for (const can of [{ tables: false, drawing: false }, { tables: true, drawing: true }]) {
+        const before = everything(`Pre\n\n${block}`, can)
+        const behind = everything(`${block}\n\nPosle`, can)
+
+        expect(toMarkdown(before.apply(putLink(before, 'Pre NOVO', '/b')).doc.content)).toBe(`[Pre NOVO](/b)\n\n${block}`)
+        expect(toMarkdown(behind.apply(putLink(behind, 'NOVO Posle', '/b')).doc.content)).toBe(`${block}\n\n[NOVO Posle](/b)`)
+      }
+    }
+  })
+
+  it('goes into an empty paragraph and never into the table under it, where all that is selected is blank', () => {
+    const doc = schema.nodes.doc.create(null, [schema.nodes.paragraph.create(), schema.nodes.kept.create(null, schema.text(TABLE))])
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 1, 3) })
+
+    expect(linkable(state)).toBe(true)
+    expect(wordsAt(state)).toBe('')
+    expect(wordsHeld(state)).toBe(false)
+    expect(toMarkdown(state.apply(putLink(state, 'x', '/b')).doc.content)).toBe(`[x](/b)\n\n${TABLE}`)
+  })
+
+  it('takes every link of the selection with it, down to the blank one of them ends with', () => {
+    const state = at('[ovde](/a) i [tamo ](/b)do', 1, 13)
+
+    expect(wordsAt(state)).toBe('ovde i tamo')
+    expect(toMarkdown(state.apply(putLink(state, 'ovde i tamo', '/c')).doc.content)).toBe('[ovde i tamo](/c) do')
+  })
+
+  it('is written behind a blank where only that is selected, and in the place of a link of nothing else', () => {
+    const blank = at('a b', 2, 3)
+    const link = at('a[  ](/a)b', 3)
+
+    expect(wordsAt(blank)).toBe('')
+    expect(toMarkdown(blank.apply(putLink(blank, 'x', '/b')).doc.content)).toBe('a [x](/b)b')
+    expect(wordsAt(link)).toBe('')
+    expect(toMarkdown(link.apply(putLink(link, 'x', '/b')).doc.content)).toBe('a  [x](/b)b')
+  })
+
+  it('is no change where neither the words nor the address was changed, and there is nothing to undo', () => {
+    for (const state of [at('Vidi [**ov**de](/a) sve', 8), at('Vidi [ovde](/a) sve', 6, 11), at('Vidi [ovde ](/a)sve', 6, 11)]) {
+      expect(putLink(state, wordsAt(state), '/a').steps).toEqual([])
+      expect(putLink(state, wordsAt(state), '/b').steps).not.toEqual([])
+      expect(state.apply(putLink(state, 'tamo', '/a')).doc.textContent).toBe(state.doc.textContent.replace('ovde', 'tamo'))
+    }
+
+    /* Half of what is selected leads there: that is a change. */
+    for (const half of [at('[ov](/a)de', 1, 5), at('ov[de](/a)', 1, 5)]) {
+      expect(toMarkdown(half.apply(putLink(half, 'ovde', '/a')).doc.content)).toBe('[ovde](/a)')
+    }
+  })
+
+  it('is, of two that stand one against the other, the one the cursor is in', () => {
+    const text = '[ovde](/a)[tamo](/b)'
+
+    for (const [cursor, words, now] of [
+      [3, 'ovde', '[ovde](/c)[tamo](/b)'],
+      [7, 'tamo', '[ovde](/a)[tamo](/c)'],
+    ] as const) {
+      const state = at(text, cursor)
+
+      expect(wordsAt(state)).toBe(words)
+      expect(toMarkdown(state.apply(putLink(state, words, '/c')).doc.content)).toBe(now)
+    }
+  })
+
+  /* Over texts nobody would write and anything selected in them: whatever is outside the words that were changed is, letter
+     for letter, what it was, with its look; and so are the blocks and the line breaks. */
+  it('never changes a letter, a blank or the look of a word outside the words that were changed', () => {
+    const letters = (state: EditorState, blanks: boolean) => {
+      const said: string[] = []
+
+      state.doc.descendants((node) => {
+        const look = node.marks.filter((mark) => mark.type !== schema.marks.link).map((mark) => mark.type.name).join()
+
+        if (!node.isText) {
+          said.push(...(blanks ? [node.type.name] : []))
+          return
+        }
+
+        said.push(...node.textContent.split('').filter((one) => blanks || one.trim() !== '').map((one) => `${one}${look}`))
+      })
+
+      return said
+    }
+    /** The words that lead to the new address, block by block, and never a blank at an end of them or a word nothing can lead from. */
+    const linked = (state: EditorState) => {
+      const said: string[] = []
+
+      state.doc.descendants((block) => {
+        let words = ''
+
+        block.forEach((node) => {
+          words += node.marks.some((mark) => mark.attrs.href === '/nova') ? node.textContent || ' ' : ''
+        })
+        said.push(...(words === '' ? [] : [words]))
+      })
+
+      return said.join(' ')
+    }
+    const undone = (state: EditorState) => {
+      let back = state
+
+      undo(state, (tr) => {
+        back = state.apply(tr)
+      })
+
+      return back
+    }
+    const random = seeded(991)
+    let asked = 0
+    let held = 0
+    let beside = 0
+    let changed = 0
+
+    for (let turn = 0; turn < 4000; turn += 1) {
+      const start = stateFor(randomText(random), () => undefined, { tables: turn % 2 === 0, drawing: turn % 4 < 2 })
+      const place = () => start.doc.resolve(Math.floor(random() * (start.doc.content.size + 1)))
+      const state = start.apply(start.tr.setSelection(TextSelection.between(place(), place())))
+      const words = wordsAt(state)
+
+      if (!linkable(state) || words === '') {
+        continue
+      }
+
+      asked += 1
+
+      const same = state.apply(putLink(state, words, '/nova'))
+
+      expect(letters(same, true), `${toMarkdown(state.doc.content)} | ${words}`).toEqual(letters(state, true))
+      expect(putLink(same, words, '/nova').steps, `${toMarkdown(state.doc.content)} | ${words}`).toEqual([])
+
+      expect(linked(same), `${toMarkdown(state.doc.content)} | ${words}`).toBe(words)
+      expect(undone(same).doc.eq(state.doc), `${toMarkdown(state.doc.content)} | ${words}`).toBe(true)
+
+      /* In more than one block the box does not let a word be changed. */
+      if (wordsHeld(state)) {
+        held += 1
+        continue
+      }
+
+      state.doc.nodesBetween(state.selection.from, state.selection.to, (block) => {
+        beside += [schema.nodes.kept, schema.nodes.table, schema.nodes.drawing].includes(block.type) ? 1 : 0
+      })
+
+      const each = words.split(/(\s+)/)
+      const one = 2 * Math.floor(random() * ((each.length + 1) / 2))
+      const other = state.apply(putLink(state, each.with(one, 'NOVA').join(''), '/nova'))
+      const was = letters(state, false)
+      const now = letters(other, false)
+      const from = now.findIndex((letter, index) => letter !== was[index])
+      const word = itemAt(each, one)
+
+      if (word.startsWith('N') || word.endsWith('A')) {
+        continue
+      }
+
+      changed += 1
+      expect(now.slice(from, from + 4).map((letter) => letter.charAt(0)).join('')).toBe('NOVA')
+      expect(now.toSpliced(from, 4), `${toMarkdown(state.doc.content)} | ${words}`).toEqual(was.toSpliced(from, word.length))
+      expect(other.doc.childCount).toBe(state.doc.childCount)
+      expect(undone(other).doc.eq(state.doc), `${toMarkdown(state.doc.content)} | ${words}`).toBe(true)
+    }
+
+    expect(asked).toBeGreaterThan(2500)
+    expect(held).toBeGreaterThan(1000)
+    /* One block of words that can be changed, with a table, a line across or the place of a drawing in the selection. */
+    expect(beside).toBeGreaterThan(300)
+    expect(changed).toBeGreaterThan(1000)
+  }, SLOW)
 
   it('is found in a selection that begins before it', () => {
     const state = at('A [prva](https://a.example) b', 1, 5)

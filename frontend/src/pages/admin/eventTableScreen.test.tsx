@@ -344,6 +344,8 @@ describe('a result entered in the row', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
     expect(writes(server.asked)).toEqual([])
+    /* A time of nought: the cursor goes to the first box of the clock (review of PR 994, S2 and N4). */
+    expect(hours).toHaveFocus()
     /* What was typed stays, to be put right. */
     expect(hours).toHaveValue('0')
 
@@ -366,6 +368,76 @@ describe('a result entered in the row', () => {
       expect(screen.getByRole('combobox', { name: `Član, ${ITS_RACE.name}` })).toHaveValue('')
     })
     expect(screen.getByRole('combobox', { name: `Član, ${ITS_RACE.name}` })).toHaveFocus()
+    server.stop()
+  }, SLOW)
+
+  it('refuses 75 minutes, naming the box and marking it alone, and sends nothing', async () => {
+    const { server, user, member } = await entering()
+
+    await user.type(member, '000003')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}1{Tab}75{Tab}0{Enter}')
+
+    const said = 'Minuti: Najveća dozvoljena vrednost je 59.'
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAccessibleDescription(said)
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).not.toHaveAccessibleDescription()
+    /* Enter was pressed in the seconds: the cursor goes to the box the sentence is about, and the member, who is not
+       what is wrong, is not described by it (review of PR 994, S2 and N1). */
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveFocus()
+    expect(member).not.toHaveAccessibleDescription()
+    expect(writes(server.asked)).toEqual([])
+
+    /* The same after a press on the button. */
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveFocus()
+
+    /* A NAME TYPED OVER THE MEMBER, AND ENTER: the sentence is the member's and leaves every box of the time, the one
+       that was wrong before among them (review of PR 994, N2). */
+    await user.type(member, 'x')
+    await user.keyboard('{Enter}')
+    const asked = 'Izaberi člana sa spiska.'
+
+    expect(await screen.findByText(asked)).toBeInTheDocument()
+    expect(member).toHaveAccessibleDescription(asked)
+    expect(member).toHaveAttribute('aria-invalid', 'true')
+
+    for (const name of ['Sati', 'Minuti', 'Sekunde']) {
+      expect(screen.getByRole('textbox', { name })).not.toHaveAccessibleDescription()
+      expect(screen.getByRole('textbox', { name })).toHaveAttribute('aria-invalid', 'false')
+    }
+
+    /* And from the button, which is not where the member is chosen: the cursor goes to him. */
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    expect(member).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).not.toHaveAccessibleDescription()
+    expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+
+  /* A refusal of the server is about the whole row, whatever box the screen's own sentence was about before it (review
+     of PR 994, N3). */
+  it('marks the whole row for a refusal of the server that follows a fault of one box', async () => {
+    const { server, user, member } = await entering(() => refused('hisSubmissionWaits', 409))
+
+    await user.type(member, '000003')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}0{Tab}75{Tab}05{Enter}')
+    expect(await screen.findByText('Minuti: Najveća dozvoljena vrednost je 59.')).toBeInTheDocument()
+
+    await user.clear(screen.getByRole('textbox', { name: 'Minuti' }))
+    await user.type(screen.getByRole('textbox', { name: 'Minuti' }), '14{Enter}')
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/prijav/i)
+    })
+
+    for (const name of ['Sati', 'Minuti', 'Sekunde']) {
+      expect(screen.getByRole('textbox', { name })).toHaveAccessibleDescription(/prijav/i)
+      expect(screen.getByRole('textbox', { name })).toHaveAttribute('aria-invalid', 'true')
+    }
+
+    expect(member).toHaveAccessibleDescription(/prijav/i)
     server.stop()
   }, SLOW)
 
@@ -638,13 +710,15 @@ const ownResult = (id: number, raceId: number, memberNumber: string | null, more
   ...more,
 })
 
+const OWN_RACES = [
+  ownRace(OWN.timed, 'Palić 24h', 'time', { limitSeconds: 86400 }),
+  ownRace(OWN.free, 'Palić slobodna', 'free'),
+  ownRace(OWN.length, 'Palić 10K', 'length', { distanceKm: 10, ascentM: 5, descentM: 5 }),
+]
+
 const OWN_ANSWERS: Record<string, unknown> = {
   '/api/events': [OWN_EVENT],
-  '/api/races': [
-    ownRace(OWN.timed, 'Palić 24h', 'time', { limitSeconds: 86400 }),
-    ownRace(OWN.free, 'Palić slobodna', 'free'),
-    ownRace(OWN.length, 'Palić 10K', 'length', { distanceKm: 10, ascentM: 5, descentM: 5 }),
-  ],
+  '/api/races': OWN_RACES,
   '/api/results': [
     ownResult(9201, OWN.timed, '000002', { distanceKm: 168.42, points: 90 }),
     ownResult(9202, OWN.length, null, { points: 20, seconds: 3000 }),
@@ -727,6 +801,22 @@ describe('the kinds of race and the shapes of a result', () => {
     server.stop()
   }, SLOW)
 
+  it('offers a result by the day of the RACE, not of its event, where the two differ (PDL P9)', async () => {
+    const server = serving((path, init) =>
+      (init?.method ?? 'GET') === 'GET' && path === '/api/races'
+        ? json(OWN_RACES.map((one) => (one.id === OWN.length ? { ...one, date: '2026-07-12' } : one)))
+        : path in OWN_ANSWERS
+          ? json(OWN_ANSWERS[path])
+          : null,
+    )
+
+    await ownOpened()
+
+    expect(screen.getByRole('button', { name: '+ Rezultat: Palić 24h' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Rezultat: Palić 10K' })).toBeNull()
+    server.stop()
+  }, SLOW)
+
   it('asks for a member when Enter is pressed in an empty box', async () => {
     const server = ownWorld()
     const user = await ownOpened()
@@ -804,6 +894,71 @@ describe('the kinds of race and the shapes of a result', () => {
     await waitFor(() => {
       expect(answers).toBe(2)
     })
+    server.stop()
+  }, SLOW)
+
+  it('refuses half a second on the row of a result being changed, and sends nothing', async () => {
+    let answers = 0
+    const server = ownWorld(() => {
+      answers += 1
+
+      return did()
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
+
+    const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
+
+    await user.clear(seconds)
+    await user.type(seconds, '20,5')
+    /* Pressed from the minutes, so the cursor has somewhere to go (review of PR 994, S2). */
+    await user.click(screen.getByRole('textbox', { name: 'Minuti' }))
+    await user.keyboard('{Enter}')
+
+    const said = 'Sekunde: Unesi ceo broj.'
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(seconds).toHaveAccessibleDescription(said)
+    expect(seconds).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAttribute('aria-invalid', 'false')
+    expect(seconds).toHaveFocus()
+    expect(answers).toBe(0)
+
+    /* A box that reads as no number lacks its value: the whole row is marked and the cursor goes to that box. */
+    await user.clear(seconds)
+    await user.type(seconds, 'x')
+    await user.click(screen.getByRole('textbox', { name: 'Minuti' }))
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+    expect(seconds).toHaveFocus()
+    server.stop()
+  }, SLOW)
+
+  it('marks the whole row of a changed result for a refusal of the server that follows a fault of one box', async () => {
+    const server = ownWorld(() => refused('theRunIsImpossible'))
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
+
+    const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
+
+    await user.clear(seconds)
+    await user.type(seconds, '75{Enter}')
+    expect(await screen.findByText('Sekunde: Najveća dozvoljena vrednost je 59.')).toBeInTheDocument()
+
+    await user.clear(seconds)
+    await user.type(seconds, '21{Enter}')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByText('Sekunde: Najveća dozvoljena vrednost je 59.')).toBeNull()
+    })
+
+    for (const name of ['Sati', 'Minuti', 'Sekunde']) {
+      expect(screen.getByRole('textbox', { name })).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('textbox', { name })).toHaveAccessibleDescription()
+    }
+
     server.stop()
   }, SLOW)
 
@@ -961,7 +1116,7 @@ describe('the reads that failed, further', () => {
     renderAt(ADDRESS, 'superadmin', null, undefined, TODAY)
     expect(await screen.findByRole('alert')).toHaveTextContent('Događaji nisu učitani.')
     failing = false
-    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
     expect(await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })).toBeInTheDocument()
     server.stop()
   }, SLOW)
@@ -989,7 +1144,7 @@ describe('the reads that failed, further', () => {
     await user.click(screen.getByRole('button', { name: 'Odustani' }))
 
     failing = false
-    await user.click(screen.getByRole('button', { name: 'Ponovi' }))
+    await user.click(screen.getByRole('button', { name: 'Pokušaj ponovo' }))
     await waitFor(() => {
       expect(screen.queryByText('nije učitano')).toBeNull()
     })

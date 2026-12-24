@@ -402,6 +402,7 @@
     "list": "Spisak",
     "link": "Veza",
     "words": "Ispis",
+    "wordsHeld": "Izabran je tekst iz više pasusa, stavki ili naslova, pa ga ovde ne možeš menjati. Veza ide na sve izabrane reči, osim onih u tabeli.",
     "address": "Link",
     "add": "Dodaj",
     "removeLink": "Ukloni vezu",
@@ -2539,7 +2540,15 @@
       "balance": "Balans",
       "send": "Pošalji…",
       "sendTip": "Pošalji pismo",
-      "noLetter": "Trenutno nema nijednog pisma za slanje."
+      "noLetter": "Trenutno nema nijednog pisma za slanje.",
+      "due": "vreme je za slanje",
+      "registration": "Prijava",
+      "address": {
+        "confirmed": "adresa potvrđena",
+        "unconfirmed": "adresa nije potvrđena",
+        "invitation": "pozivnica bez lozinke",
+        "noAccount": "bez naloga"
+      }
     },
     "whatGoes": "Šta odlazi",
     "whatGoesOf": {
@@ -2621,7 +2630,7 @@
     "navLabel": "Događaji",
     "table": "Događaji (administracija)",
     "notRead": "Događaji nisu učitani.",
-    "again": "Ponovi",
+    "again": "Pokušaj ponovo",
     "loading": "Učitava se…",
     "partNotRead": "Deo podataka nije učitan: rezultati, komentari ili spisak članova.",
     "notCounted": "nije učitano",

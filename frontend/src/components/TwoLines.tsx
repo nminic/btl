@@ -86,18 +86,23 @@ export function TwoLinesTable({
                 {column.sort === undefined ? (
                   column.head
                 ) : (
-                  <button
-                    type="button"
-                    className="two-lines__sort"
-                    aria-label={column.sort.label}
-                    title={column.sort.tip}
-                    onClick={column.sort.onSort}
-                  >
-                    {column.head}
-                    <span aria-hidden="true">
-                      {column.sort.order === 'ascending' ? ' ↑' : column.sort.order === 'descending' ? ' ↓' : ''}
-                    </span>
-                  </button>
+                  <>
+                    {/* The word of the head alone, drawn where the head is not: a card clips the head away and takes
+                        its button out, and this is the name the column keeps for a reader (review of PR 994, S1). */}
+                    <span className="two-lines__word">{column.head}</span>
+                    <button
+                      type="button"
+                      className="two-lines__sort"
+                      aria-label={column.sort.label}
+                      title={column.sort.tip}
+                      onClick={column.sort.onSort}
+                    >
+                      {column.head}
+                      <span aria-hidden="true">
+                        {column.sort.order === 'ascending' ? ' ↑' : column.sort.order === 'descending' ? ' ↓' : ''}
+                      </span>
+                    </button>
+                  </>
                 )}
               </th>
             ))}

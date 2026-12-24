@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -119,7 +120,7 @@ class TheLetterAfterTheAddress {
 	 * @param account the account whose address was confirmed by the caller's own statement
 	 */
 	void sendTo(long account) {
-		sendTo(account, Why.THE_MEMBER_CONFIRMED);
+		sendTo(account, Why.THE_MEMBER_CONFIRMED, inOneTransaction);
 	}
 
 	/**
@@ -128,18 +129,24 @@ class TheLetterAfterTheAddress {
 	 * 20.12.2026: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u Balkansku
 	 * trkačku ligu, drago nam je što si sa nama.""; „ostatak pisma ostaje isti").
 	 */
-	void sendAfterAnActivation(long account) {
-		sendTo(account, Why.THE_ACTIVATION_CONFIRMED);
+	void sendAfterAnActivation(long account, TransactionOperations ofItsOwn) {
+		sendTo(account, Why.THE_ACTIVATION_CONFIRMED, ofItsOwn);
 	}
 
-	private void sendTo(long account, Why why) {
-		Written letter = inOneTransaction.execute(writing -> written(account, why));
-
-		if (letter == null) {
-			return;
-		}
-
+	/**
+	 * @param transactions what each of the two writings runs in, the letter and the row of its sending; the send
+	 *                     itself is in neither, so nothing is held while the relay is waited for
+	 */
+	private void sendTo(long account, Why why, TransactionOperations transactions) {
+		/* WHATEVER STOPS IT, NOT ONLY THE POST: it is sent after what confirmed the address has committed, so a fault
+		   here has nothing to undo and would only answer as failed what was done (review of PR 992, N2). */
 		try {
+			Written letter = transactions.execute(writing -> written(account, why));
+
+			if (letter == null) {
+				return;
+			}
+
 			if (letter.slip() == null) {
 				postman.send(letter.said(), letter.to());
 			} else {
@@ -154,11 +161,11 @@ class TheLetterAfterTheAddress {
 			   three that say a season is already his are no reminder of anything, and (l): „Pismo „balans pokriva”
 			   (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok”. */
 			if (letter.asksForMoney()) {
-				letters.wentAfterTheAddress(account);
+				transactions.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
 			}
-		} catch (MailException theRelayDidNotTakeIt) {
+		} catch (RuntimeException theLetterFailed) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
-					+ " same facts stand on his membership page", account, theRelayDidNotTakeIt);
+					+ " same facts stand on his membership page", account, theLetterFailed);
 		}
 	}
 

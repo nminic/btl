@@ -1410,6 +1410,230 @@ for (const { phone, how, write } of HANDS) {
   })
 }
 
+/* The change of the window is one step, whatever the hand does next and however fast (review of PR 977, round 6, S1). */
+test('taken out at once after its window, a table comes back as the window left it, and once more is what was there before the window', async ({ open }) => {
+  const text = `prvi pasus\n\n${TABLE}`
+  const { page, first, draw } = await openEditor(open, { width: 768, text: 100 }, text)
+  const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
+
+  for (const opened of ['Izmeni tabelu', 'Tabela']) {
+    for (const gap of [0, 100, 400, 700]) {
+      const at = `${opened}, ${String(gap)} ms`
+
+      await draw(text)
+      await first.getByRole('button', { name: opened, exact: true }).click()
+      await sheet.getByRole('textbox').first().fill('X')
+      await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+      await tabTo(page, sheet.getByRole('button', { name: 'Upiši u tekst' }))
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(gap)
+      await page.keyboard.press('Backspace')
+      await expect(sheet).toHaveCount(0)
+
+      const gone = await kept(first)
+
+      await page.keyboard.press('Control+z')
+
+      const written = (await kept(first)) ?? ''
+
+      expect(written, at).toContain('| X |')
+      expect(gone, at).not.toContain('X')
+
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => kept(first), at).toBe(text)
+      await page.keyboard.press('Control+y')
+      await expect.poll(() => kept(first), at).toBe(written)
+      await page.keyboard.press('Control+y')
+      await expect.poll(() => kept(first), at).toBe(gone)
+    }
+  }
+})
+
+/* Chrome on Windows selects the blank behind a word with it, by a double click and by Ctrl+Shift+arrow (review of PR 991, V1);
+   on Linux and on a Mac it does not, so where a case is about that blank the letters are selected one by one. */
+test('a link put over what a double click, a triple click or the keys selected changes no letter, no blank and no look', async ({ open }) => {
+  const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+  const sheet = page.getByRole('dialog', { name: 'Veza' })
+  const twice = (word: string) => () => box.getByText(word).last().dblclick()
+  /** By the keys, from behind so many letters of the first paragraph. */
+  const byKeys = (before: number, ...pressed: string[]) => async () => {
+    await box.locator('p').first().click()
+    await page.keyboard.press('Home')
+
+    for (let at = 0; at < before; at += 1) {
+      await page.keyboard.press('ArrowRight')
+    }
+
+    for (const key of pressed) {
+      await page.keyboard.press(key)
+    }
+  }
+  /** So many letters, one by one: the same ones on every system, where a word is not. */
+  const letters = (many: number) => Array.from({ length: many }, () => 'Shift+ArrowRight')
+  /** A double click over the letter at `letter` of the first paragraph. */
+  const twiceAt = (letter: number) => async () => {
+    const at = await box.locator('p').first().evaluate((line, place) => {
+      const words = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      let left = place
+
+      for (let node = words.nextNode(); node !== null; node = words.nextNode()) {
+        const long = node.textContent?.length ?? 0
+
+        if (left < long) {
+          const range = document.createRange()
+
+          range.setStart(node, left)
+          range.setEnd(node, left + 1)
+
+          const { x, y, width, height } = range.getBoundingClientRect()
+
+          return { x: x + width / 2, y: y + height / 2 }
+        }
+
+        left -= long
+      }
+
+      return { x: 0, y: 0 }
+    }, letter)
+
+    await page.mouse.dblclick(at.x, at.y)
+  }
+  const cases: readonly { text: string; choose: () => Promise<void>; words?: string; now: string }[] = [
+    { text: 'Prijava je ovde do petka', choose: twiceAt(12), now: 'Prijava je [ovde](/b) do petka' },
+    { text: 'Prijava je **ov**de do petka', choose: twiceAt(12), now: 'Prijava je [**ov**de](/b) do petka' },
+    { text: 'Prijava je ovde do petka', choose: twiceAt(12), words: 'tamo', now: 'Prijava je [tamo](/b) do petka' },
+    { text: 'je [ovde](/a) do', choose: twice('ovde'), now: 'je [ovde](/b) do' },
+    { text: 'je [ovde ](/a)sve', choose: byKeys(3, ...letters(5)), now: 'je [ovde](/b) sve' },
+    { text: 'je ovde\ndo petka', choose: twiceAt(4), now: 'je [ovde](/b)\ndo petka' },
+    { text: 'ovde do **petka**', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do **petka**](/b)' },
+    { text: 'ovde do\n\npetka', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do](/b)\n\npetka' },
+    { text: 'je ovde do', choose: byKeys(3, 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
+    { text: 'je ovde do', choose: byKeys(2, ...letters(5)), now: 'je [ovde](/b) do' },
+    { text: 'je ovde do', choose: byKeys(8, 'Control+Shift+ArrowLeft'), now: 'je [ovde](/b) do' },
+    { text: 'je ovde do', choose: byKeys(3, 'Shift+End'), words: 'ovde od', now: 'je [ovde od](/b)' },
+  ]
+  let withBlank = 0
+
+  for (const [turn, { text, choose, words, now }] of cases.entries()) {
+    const at = `${String(turn)}: ${text}`
+
+    await draw(text)
+    await choose()
+
+    if (/^\s|\s$/.test(await page.evaluate(() => document.getSelection()?.toString() ?? ''))) {
+      withBlank += 1
+    }
+
+    await first.getByRole('button', { name: 'Veza' }).click()
+
+    const [says, leads] = [sheet.getByRole('textbox').first(), sheet.getByRole('textbox').last()]
+
+    expect(await says.inputValue(), at).toMatch(/^\S(.*\S)?$/)
+
+    if (words !== undefined) {
+      await says.fill(words)
+    }
+
+    await leads.fill('/b')
+    await sheet.getByRole('button', { name: 'Dodaj' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect.poll(() => kept(first), at).toBe(now)
+
+    const shown = await box.innerText()
+
+    /* Opened again it is the same, on the screen and as it is kept. */
+    await draw(now)
+    expect(await kept(first), at).toBe(now)
+    expect(await box.innerText(), at).toBe(shown)
+  }
+
+  /* What a system selects is its own to say; where none of these brought a blank, nothing was asked. */
+  expect(withBlank).toBeGreaterThan(0)
+})
+
+/* Review of PR 993, S1: a word changed over a table took the table apart. */
+test('a link over more than one block shows the words and holds them, at every width, and leaves the table whole', async ({ open }) => {
+  const text = `Pre **jako**\n\n${TABLE}\n\n- Posle\n- dva`
+  const now = `[Pre **jako**](/b)\n\n${TABLE}\n\n- [Posle](/b)\n- [dva](/b)`
+
+  for (const at of [
+    { width: 360, text: 100 },
+    { width: 360, text: 200 },
+    { width: 768, text: 100 },
+    { width: 1280, text: 100 },
+  ] as const) {
+    const said = `${String(at.width)} px, ${String(at.text)} %`
+    const { page, first, box, draw } = await openEditor(open, at, text)
+    const sheet = page.getByRole('dialog', { name: 'Veza' })
+    const [says, leads] = [sheet.getByRole('textbox').first(), sheet.getByRole('textbox').last()]
+    const reason = sheet.getByText('Izabran je tekst iz više pasusa')
+
+    await box.click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('Control+a')
+    await first.getByRole('button', { name: 'Veza' }).click()
+
+    expect(await says.inputValue(), said).toBe('Pre jako Posle dva')
+    await expect(leads, said).toBeFocused()
+    /* With letters twice as large on a telephone the sheet scrolls, and the cursor is in the field under the reason. */
+    await reason.scrollIntoViewIfNeeded()
+    await expect(reason, said).toBeInViewport({ ratio: 1 })
+    expect(await sheet.evaluate((one) => one.scrollWidth - one.clientWidth), said).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), said).toBe(0)
+    /* It looks as a held box of a form does, and not as the one under it. */
+    expect(await says.evaluate((one) => getComputedStyle(one).backgroundColor), said).not.toBe(
+      await leads.evaluate((one) => getComputedStyle(one).backgroundColor),
+    )
+
+    /* The keys reach it, and write nothing. */
+    await page.keyboard.press('Shift+Tab')
+    await expect(says, said).toBeFocused()
+    await page.keyboard.type('NOVO')
+    expect(await says.inputValue(), said).toBe('Pre jako Posle dva')
+
+    await leads.fill('/b')
+    await sheet.getByRole('button', { name: 'Dodaj' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect.poll(() => kept(first), said).toBe(now)
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => kept(first), said).toBe(text)
+    await draw(now)
+    expect(await kept(first), said).toBe(now)
+  }
+})
+
+/* The one case in 973 the review of PR 993 could not explain: the keys and the press reach the browser in one turn, and it says
+   that the selection changed only behind both. */
+test('a button acts on what is selected as it is pressed, however soon after the key', async ({ open }) => {
+  const { page, first, box, draw, chrome } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+  const right = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, modifiers: 8 }
+  /** Nine letters from the beginning selected by the keys, and the button pressed at once. */
+  const nineAnd = async (name: string) => {
+    await draw('Vidi sajt ovde')
+    await box.locator('p').first().click()
+    await page.keyboard.press('Home')
+
+    const place = await first.getByRole('button', { name }).boundingBox()
+    const mouse = { x: (place?.x ?? 0) + 8, y: (place?.y ?? 0) + 8, button: 'left', clickCount: 1 } as const
+
+    await page.mouse.move(mouse.x, mouse.y)
+    await Promise.all([
+      ...Array.from({ length: 9 }, () => [
+        chrome.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...right }),
+        chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', ...right }),
+      ]).flat(),
+      chrome.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse }),
+      chrome.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse }),
+    ])
+  }
+
+  await nineAnd('Veza')
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('Vidi sajt')
+
+  await nineAnd('Podebljano')
+  await expect.poll(() => kept(first)).toBe('**Vidi sajt** ovde')
+})
+
 /** Every section of the written pages with a table in it, in both languages. */
 const WITH_TABLE = [pages, english].flatMap((of, language) =>
   of.flatMap(({ slug, sections }) =>

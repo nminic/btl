@@ -324,7 +324,7 @@ describe('the screen „Takmičari”', () => {
 
     const drawn = await table()
 
-    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.firstChild?.textContent)).toEqual([
       'Takmičar',
       'Datum prijave',
       'Lokacija',
@@ -894,7 +894,7 @@ describe('the screen as each right draws it', () => {
 
     const drawn = await table()
 
-    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.firstChild?.textContent)).toEqual([
       'Takmičar',
       'Datum prijave',
       'Profil',
@@ -943,7 +943,7 @@ describe('the screen as each right draws it', () => {
 
     const drawn = await table()
 
-    expect(within(drawn).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+    expect(within(drawn).getAllByRole('columnheader').map((one) => one.firstChild?.textContent)).toEqual([
       'Takmičar',
       'Datum prijave',
       'Lokacija',

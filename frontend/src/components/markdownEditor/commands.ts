@@ -20,6 +20,7 @@ import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './co
 import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
 import { mailsShown } from './mails'
 import { linkableAddress, schema } from './schema'
+import { asOwnStep, endingOwnSteps, ownStep } from './step'
 import { holdsWhole, meetsWhole, towardsTable } from './table'
 import { asCell } from './tableText'
 
@@ -62,10 +63,11 @@ export function inHeading(state: EditorState): boolean {
 }
 
 /** A heading, or a paragraph again where it already is one. */
-export const heading: Command = (state, dispatch) =>
+export const heading = asOwnStep((state, dispatch) =>
   inHeading(state)
     ? setBlockType(schema.nodes.paragraph)(state, dispatch)
-    : setBlockType(schema.nodes.heading, { hashes: 2 })(state, dispatch)
+    : setBlockType(schema.nodes.heading, { hashes: 2 })(state, dispatch),
+)
 
 /** Whether the cursor stands in an item of a list, of either kind. */
 export function inList(state: EditorState): boolean {
@@ -80,7 +82,7 @@ export function inList(state: EditorState): boolean {
  * A heading becomes an item too: it is made a paragraph first, because an item of a written list is
  * one line of words and not a heading, and both happen in one change, so one undo takes back both.
  */
-export const list: Command = (state, dispatch) => {
+export const list = asOwnStep((state, dispatch) => {
   if (inList(state)) {
     return liftListItem(schema.nodes.list_item)(state, dispatch)
   }
@@ -95,7 +97,7 @@ export const list: Command = (state, dispatch) => {
     wrapped.steps.forEach((step) => tr.step(step))
     dispatch?.(tr.scrollIntoView())
   })
-}
+})
 
 /**
  * Enter in an item of a list: a new item, numbered the way the item before it counts on, and the
@@ -226,43 +228,175 @@ function rangeOf(state: EditorState): { from: number; to: number } | null {
   return existing === undefined ? null : aroundCursor(state, existing)
 }
 
-/** The words of a range as one line, which is what the field Ispis can hold. */
-function textOf(state: EditorState, range: { from: number; to: number }): string {
+type Range = { from: number; to: number }
+
+/** The words of a piece of one block as one line, which is what the field Ispis can hold. */
+function textOf(state: EditorState, range: Range): string {
   return state.doc.textBetween(range.from, range.to, ' ', ' ')
+}
+
+/** Whether the words of a block can lead anywhere: not the ones of a block kept as it was written. */
+const canLead = (block: Node) => block.type.allowsMarkType(schema.marks.link)
+
+/** The words of a range a link can stand on, block by block, each without the blanks, the tabs and the line breaks at its two
+ *  ends; a block that is all blank is not among them. A browser on Windows selects the blank behind a word with the
+ *  word, on a double click and by the keys. */
+function wordsIn(state: EditorState, { from, to }: Range): Range[] {
+  const found: Range[] = []
+
+  state.doc.nodesBetween(from, to, (block, before) => {
+    if (!canLead(block)) {
+      return
+    }
+
+    const words: Range[] = []
+
+    block.forEach((node, offset) => {
+      const at = before + 1 + offset
+      const starts = Math.max(from, at)
+      const text = node.isText ? node.textContent.slice(starts - at, Math.max(0, to - at)) : ''
+
+      if (text.trim() !== '') {
+        words.push({ from: starts + text.length - text.trimStart().length, to: starts + text.trimEnd().length })
+      }
+    })
+
+    if (words.length > 0) {
+      found.push({ from: Math.min(...words.map((piece) => piece.from)), to: Math.max(...words.map((piece) => piece.to)) })
+    }
+  })
+
+  return found
+}
+
+/** Where words typed into an empty Ispis go when what is selected is all blank: behind it, in the last block that can hold
+ *  a link, and so never into the lines of a block kept as it was written. */
+function placeFor(state: EditorState, { from, to }: Range): Range {
+  let place = to
+
+  state.doc.nodesBetween(from, to, (block, before) => {
+    place = canLead(block) ? Math.min(to, before + 1 + block.content.size) : place
+  })
+
+  return { from: place, to: place }
+}
+
+/** The pieces of the text the box for a link is about: the words selected in each block, or the words of the link the
+ *  cursor stands in. */
+function piecesAt(state: EditorState): Range[] {
+  const range = rangeOf(state)
+
+  return range === null ? [] : wordsIn(state, range)
 }
 
 /** What the field Ispis of the box for a link starts with: the words that are selected, or the words
  *  of the link the cursor stands in, or nothing. */
 export function wordsAt(state: EditorState): string {
-  const range = rangeOf(state)
+  return piecesAt(state)
+    .map((piece) => textOf(state, piece))
+    .join(' ')
+}
 
-  return range === null ? '' : textOf(state, range)
+/**
+ * Whether the field Ispis only shows the words and does not change them: where they stand in more than one block. One line
+ * cannot say which of its words belong to which paragraph, item or cell, so a word changed there was written into the
+ * edge of a table and took it apart (review of PR 993, S1). The address is put on the words as they are.
+ */
+export function wordsHeld(state: EditorState): boolean {
+  return piecesAt(state).length > 1
+}
+
+/** Whether a place in a line of words is inside one of them. */
+function insideWord(words: string, at: number): boolean {
+  return at > 0 && /^\S\S/.test(words.slice(at - 1, at + 1))
+}
+
+/** How many letters two lines have the same from their beginning on, in whole words. */
+function sharedBegin(one: string, other: string): number {
+  let shared = 0
+
+  for (let at = 1; at <= Math.min(one.length, other.length) && one[at - 1] === other[at - 1]; at += 1) {
+    shared = insideWord(one, at) || insideWord(other, at) ? shared : at
+  }
+
+  return shared
+}
+
+const backwards = (words: string) => words.split('').reverse().join('')
+
+/**
+ * The words of a range as they were written in the box: only the ones that were changed are taken out and written, and
+ * the ones before and after them keep their look and the line breaks between them. A new word looks as the one it
+ * takes the place of, or as the one before it.
+ */
+function rewrite(state: EditorState, tr: Transaction, range: Range, words: string): void {
+  const old = textOf(state, range)
+  const before = sharedBegin(old, words)
+  const after = sharedBegin(backwards(old.slice(before)), backwards(words.slice(before)))
+  let { from, to } = range
+
+  while (textOf(state, { from: range.from, to: from }).length < before) {
+    from += 1
+  }
+
+  while (textOf(state, { from: to, to: range.to }).length < after) {
+    to -= 1
+  }
+
+  /* Nothing in the place of nothing, where every word stayed. */
+  tr.insertText(words.slice(before, words.length - after), from, to)
+}
+
+/** Whether every word of a range leads to where `mark` does, and nothing would be changed by putting it there. */
+function leadsThere(state: EditorState, { from, to }: Range, mark: Mark): boolean {
+  let all = true
+
+  state.doc.nodesBetween(from, to, (node) => {
+    all = all && (!node.isText || mark.isInSet(node.marks))
+  })
+
+  return all
 }
 
 /**
  * The link the box for a link makes: `words` leading to `href`, over what is selected or over the
  * link the cursor stands in, and at the cursor where there is neither.
  *
- * Words that are the words already there are left as they are, with their bold and their italic,
- * and only the link is put over them. Words that were changed in the box take the place of the old
- * ones, with the marks the old ones began with.
+ * What the writer did not touch in the box stays in the text as it stood, letter for letter and with its look: the words
+ * he left, and the blanks at the ends of what was selected, which are never a part of the link (review of PR 991, V1:
+ * the box takes them off, and a word nobody changed lost the blank behind it and its half in bold). Nothing changed at
+ * all is no change, so nothing to undo.
  */
 export function putLink(state: EditorState, words: string, href: string): Transaction {
   const mark = schema.marks.link.create({ href })
   const range = rangeOf(state)
 
   if (range === null) {
-    return state.tr.replaceSelectionWith(schema.text(words, [mark]), false)
+    return ownStep(state.tr.replaceSelectionWith(schema.text(words, [mark]), false))
   }
 
-  const tr = state.tr
-  const to = textOf(state, range) === words ? range.to : range.from + words.length
+  const pieces = wordsIn(state, range)
+  const only = pieces.length > 1 ? null : (pieces[0] ?? placeFor(state, range))
+  /* Asked by the words and never by how many letters they have: „ovde" and „tamo" have four each. */
+  const asTheyWere = only === null || textOf(state, only) === words
 
-  if (to !== range.to) {
-    tr.insertText(words, range.from, range.to)
+  if (asTheyWere && pieces.every((piece) => leadsThere(state, piece, mark))) {
+    return state.tr
   }
 
-  return tr.removeMark(range.from, to, schema.marks.link).addMark(range.from, to, mark)
+  const tr = state.tr.removeMark(range.from, range.to, schema.marks.link)
+
+  if (only === null) {
+    for (const piece of pieces) {
+      tr.addMark(piece.from, piece.to, mark)
+    }
+
+    return ownStep(tr)
+  }
+
+  rewrite(state, tr, only, words)
+
+  return ownStep(tr.addMark(tr.mapping.map(only.from, -1), tr.mapping.map(only.to), mark))
 }
 
 /** The link the cursor stands in, or every link in the selection, taken off its words. */
@@ -490,6 +624,7 @@ export function stateFor(text: string, max: () => number | undefined, can: Can =
       keeping({ origin, can }),
       mailsShown,
       history(),
+      endingOwnSteps(),
       BESIDE_BLOCKS,
       KEYS,
       keymap(baseKeymap),

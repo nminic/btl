@@ -198,7 +198,10 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 			submitted.add(change);
 			theRace.untilBehind(1, submitted);
 
-			/* What `CommentWriteApi.write` takes, in the order it takes it: his row, then the card. */
+			/* What `CommentWriteApi.write` takes, in the order it takes it: his row, then the card. With a limit on the
+			   wait: a change that holds him before the race stands on the race this case holds, and without the limit
+			   the case waited for his row for ever instead of failing (review of PR 980, round 2, N3). */
+			theRating.db().sql("set local lock_timeout = '20s'").update();
 			theRating.db().sql("select id from competitor where id = ? for update").param(runner)
 					.query(Long.class).single();
 			int ratingPid = theRating.db().sql("select pg_backend_pid()").query(Integer.class).single();
