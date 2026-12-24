@@ -145,6 +145,30 @@ describe('the editor of a written text', () => {
     expect(screen.getByRole('button', { name: 'Posle' })).toHaveFocus()
   })
 
+  /* The timer of an editor that was gone ran after the page was, on the CI of PR 985 (24.12.2026): „document is not defined”. */
+  it('waits once after two focuses in a row, and not at all once it is gone', async () => {
+    const said = vi.fn<(event: Event) => void>()
+    const hear = (event: Event) => event.isTrusted || said(event)
+    const theWait = () => act(() => new Promise<void>((done) => setTimeout(done, 60)))
+
+    document.addEventListener('selectionchange', hear)
+    onTestFinished(() => document.removeEventListener('selectionchange', hear))
+
+    const { unmount } = draw({ value: 'Reči' })
+
+    act(() => box().focus())
+    act(() => box().blur())
+    act(() => box().focus())
+    await theWait()
+    expect(said).toHaveBeenCalledTimes(1)
+
+    act(() => box().blur())
+    act(() => box().focus())
+    unmount()
+    await theWait()
+    expect(said).toHaveBeenCalledTimes(1)
+  })
+
   it('meets every rule axe can ask of it, with the box for a link open', async () => {
     const user = setupUser()
     const { container } = draw({ value: 'Reči' })
