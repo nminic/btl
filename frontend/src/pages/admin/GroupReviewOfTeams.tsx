@@ -8,7 +8,7 @@ import { formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { GroupReviewWindow, type OfItsPicture } from './GroupReview'
 import { approvedOf, saysItIsStale, type NonEmpty, type Sent } from './groupReviewRules'
-import { approvalOfATeamTask, clashesOf, type ScopeOfTeams, type TeamReviewTask } from './groupReviewTeams'
+import { approvalOfATeamTask, clashesOf, sentTwice, type ScopeOfTeams, type TeamReviewTask } from './groupReviewTeams'
 import { NowAndAsked } from './NowAndAsked'
 import { KEY } from './runDecision'
 import { proposed } from './teamProposal'
@@ -41,8 +41,20 @@ export function GroupReviewOfTeams({
 }) {
   const { t } = useI18n()
   const [then] = useState(teams)
-  const subjectOf = ({ kind, item }: { kind: string; item: PendingItem }): string =>
-    kind === 'proposal' ? item.subject : (then.find((one) => String(one.id) === item.subjectId)?.name ?? item.subject)
+  /* The proposals a member sent twice under one name, among everything that waited at the opening. */
+  const [twice] = useState(() => sentTwice([...scope.fit, ...scope.barred.map((one) => one.task), ...outside]))
+  const subjectOf = ({ kind, item }: { kind: string; item: PendingItem }): string => {
+    if (kind !== 'proposal') {
+      return then.find((one) => String(one.id) === item.subjectId)?.name ?? item.subject
+    }
+
+    /* Two such lines read the same, so each says the day it was sent, in the warning and in the outcome (owner,
+       23.12.2026: „Grupni pregled Timova: kad isti član pošalje dva ista predloga, uz oba stoji dan slanja, u upozorenju i
+       u ishodu."). */
+    return twice.has(item.id)
+      ? t('groupReview.subjectSent', { subject: item.subject, day: formatNumericDate(item.date) })
+      : item.subject
+  }
 
   return (
     <GroupReviewWindow

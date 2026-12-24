@@ -1013,10 +1013,13 @@ describe('the windows and the actions, at their edges', () => {
     /* An amount that cannot be read is said beside the field, and the press sends nothing. */
     await user.type(field, 'pet')
     expect(within(sheet).getByText('Iznos unesi samo ciframa, bez tačaka i zareza.')).toBeVisible()
+    expect(field).toHaveAccessibleDescription('Iznos unesi samo ciframa, bez tačaka i zareza.')
     await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))
     expect(server.asked.some((one) => one.init?.method === 'POST')).toBe(false)
+    expect(field).toHaveFocus()
 
     await user.clear(field)
+    expect(field).not.toHaveAccessibleDescription()
     await user.click(within(sheet).getByRole('checkbox'))
     await user.click(within(sheet).getByRole('checkbox'))
     await user.click(within(sheet).getByRole('button', { name: 'Aktiviraj' }))

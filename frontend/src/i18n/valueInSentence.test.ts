@@ -246,12 +246,17 @@ describe('a sentence with a value put into it', () => {
          only values any of them take are the two bounds of the cell, in „Dozvoljene su
          vrednosti od {least} do {most}.": numbers written in figures after „od" and „do", with
          no separator for the thousands, so they have no case to be wrong in. */
+      /* A row of entered results says what a form says of a box of the clock, „Najveća dozvoljena vrednost je {max}.”: a
+         figure after the sentence, with no noun to agree with it (review of PR 941, S3). */
+      '? (EnterResults.tsx)',
       '? (EventRaces.tsx)',
       /* The screen „Događaji” (phase 1, 20.12.2026): a search that found nothing, and where it would find something,
          chosen by the period and by whether a year is chosen (`eventTable.noHit*`, `eventTable.hits*`). The values are
          what was typed, in quotation marks, a year in figures after „za”, and a count in figures after „ima”, so none
          has a case to be wrong in. */
       '? (EventTable.tsx)',
+      /* The same sentences under the row of „Događaji” that enters or changes a result. */
+      '? (EventTableEntry.tsx)',
       /* The screen „Događaji”, phase 2 (21.12.2026): what else goes with a deletion, its key chosen by the deletion
          (`GoesToo`, `eventTable.goes.*`), with a count in figures as its one value; and the title of the window of the
          work list chosen by the kind of the task (`eventTable.work.*Title`), with the name of the race after a colon,
@@ -531,6 +536,8 @@ describe('a sentence with a value put into it', () => {
       'groupReview.skipNamed',
       'groupReview.skipped',
       'groupReview.stepOf',
+      /* „{subject} (poslato {day})”: the name of a team and a date in figures, neither declined by the sentence. */
+      'groupReview.subjectSent <- formatNumericDate',
       'groupReview.title',
       'groupReview.unskipNamed',
       /* „Grupa {at} od {of}: {kind}”: two figures and the name of a kind after a colon. */

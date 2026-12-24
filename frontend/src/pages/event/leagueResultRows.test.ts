@@ -6,6 +6,7 @@ import {
   rowOf,
   runnersToOffer,
   theOnlyRow,
+  faultOf,
   whatIsWrongWith,
   type LeagueRow,
 } from './leagueResultRows'
@@ -46,6 +47,34 @@ describe('what is wrong with a row before it is sent', () => {
     expect(whatIsWrongWith(filled({ distanceKm: '12', ascentM: '300', descentM: '250', hours: '1' }), 'free')).toBeUndefined()
     expect(whatIsWrongWith(filled({ distanceKm: '12', ascentM: '300', descentM: '250' }), 'free')).toBe('figuresMissing')
     expect(whatIsWrongWith(filled({ hours: '1' }), 'free')).toBe('figuresMissing')
+  })
+})
+
+describe('a box of the clock the member’s own form would refuse (review of PR 941, S3)', () => {
+  const INTEGER = { key: 'form.errors.integer' }
+  const atMost = (max: number) => ({ key: 'form.errors.max', params: { max } })
+
+  it.each<[Partial<LeagueRow>, { key: string; params?: Record<string, number> }]>([
+    [{ hours: '1', minutes: '75' }, atMost(59)],
+    [{ hours: '1', seconds: '60' }, atMost(59)],
+    [{ hours: '201' }, atMost(200)],
+    [{ hours: '1', minutes: '-5' }, { key: 'form.errors.min', params: { min: 0 } }],
+    [{ minutes: '30,5' }, INTEGER],
+    [{ minutes: '1e1' }, INTEGER],
+  ])('says what is wrong with %o, at a length race and at a free one', (typed, said) => {
+    expect(faultOf(filled(typed), 'length')).toEqual(said)
+    expect(faultOf(filled({ distanceKm: '12', ascentM: '0', descentM: '0', ...typed }), 'free')).toEqual(said)
+  })
+
+  it('takes the ends of the limits, and reads no clock where the race asks for none', () => {
+    expect(faultOf(filled({ hours: '200', minutes: '59', seconds: '59' }), 'length')).toBeUndefined()
+    expect(faultOf(filled({ distanceKm: '12', ascentM: '0', descentM: '0', minutes: '75' }), 'time')).toBeUndefined()
+  })
+
+  it('asks for the member before it says anything of the clock, and for the values where nothing can be read', () => {
+    expect(faultOf({ ...filled({ minutes: '75' }), memberNumber: '' }, 'length')).toEqual({ key: 'leagueResults.chooseMember' })
+    expect(faultOf(filled({ hours: '3', minutes: 'pola' }), 'length')).toEqual({ key: 'leagueResults.figuresMissing' })
+    expect(faultOf(filled({}), 'length')).toEqual({ key: 'leagueResults.figuresMissing' })
   })
 })
 

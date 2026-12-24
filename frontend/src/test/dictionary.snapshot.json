@@ -3016,6 +3016,7 @@
     "circleNote": "Krug stoji kako ga je član namestio. Ako treba da se pomeri, preskoči fotografiju, pa je odobri u prozoru \"Moderacija profila\".",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "Novi logo: {team}",
+    "subjectSent": "{subject} (poslato {day})",
     "clash": {
       "member": "Isti član je poslao i: {others}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća.",
       "name": "Isti naziv traži i: {others}. Između njih i ove može da prođe samo jedna: prva po redu koju ne preskočiš. Ako je server odbije, na red dolazi sledeća.",
