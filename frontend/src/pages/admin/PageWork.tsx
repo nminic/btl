@@ -7,7 +7,7 @@ import type { PageInBrief } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useHeldRead } from '../member/useHeldRead'
 import { isDraft, isWholeVersion, type Draft, type Language } from './pageAnswers'
-import { LOADS, PageEditing } from './PageEditing'
+import { HEADING, LOADS, PageEditing, PROPOSAL } from './PageEditing'
 import { PagePublish } from './PagePublish'
 import { PageReview, WHAT_IT_IS_READ_AGAINST } from './PageReview'
 import { theDraftOf, theVersion } from './pageWrites'
@@ -65,6 +65,21 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
   const [step, setStep] = useState<'writing' | 'looking' | 'publishing'>(reviewing ? 'looking' : 'writing')
   const [language, setLanguage] = useState(begins)
   const [place, setPlace] = useState(first.sections[0]?.key ?? null)
+  /* A section somebody asked for by a button that is not beside it: the focus goes to where its writing begins. */
+  const [opened, setOpened] = useState<{ key: string } | null>(null)
+
+  useEffect(() => {
+    if (opened !== null) {
+      ;(document.getElementById(PROPOSAL) ?? document.getElementById(HEADING))?.focus()
+    }
+  }, [opened])
+
+  const open = (key: string, where: Language): void => {
+    setLanguage(where)
+    setPlace(key)
+    setStep('writing')
+    setOpened({ key })
+  }
 
   /* THE BUTTON THAT COMPARED LEAVES ONCE THE DRAFT IS COMPARED, and the one that led to publishing may be gone on the way
      back from there: the focus stays in the window, on what the draft is read against. */
@@ -101,6 +116,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
         onLanguage={setLanguage}
         place={place}
         onPlace={setPlace}
+        onOpen={open}
         onReview={() => setStep('looking')}
         onDone={onDone}
         onClose={onClose}
@@ -114,11 +130,7 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
           language={language}
           onLanguage={setLanguage}
           onCompare={() => void work.run.compareWithTheLatest().then((said) => (said === null ? setStep('writing') : undefined))}
-          onOpen={(key, where) => {
-            setLanguage(where)
-            setPlace(key)
-            setStep('writing')
-          }}
+          onOpen={open}
           onNext={() => setStep('publishing')}
           onBack={() => setStep('writing')}
         />

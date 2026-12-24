@@ -122,6 +122,22 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
     expect(saved.status(), `what saving the draft answered: ${await whatItSaid(saved)}`).toBeLessThan(300)
     await untilItStopsTalking(desk)
 
+    /* NOBODY HAS PRESSED THAT HE READ THE ENGLISH (PDL, 24.12.2026), so the look stops the publishing and leads back to it. */
+    await press(writing.getByRole('button', { name: words('pageEditor.review'), exact: true }))
+
+    const stopped = windowOf(page, 'pageReview.title', title)
+
+    await shown(stopped.getByText(words('pageFinding.theEnglishWasNotReviewed'), { exact: false }), 'the look does not say that the English waits to be read')
+    await expect(stopped.getByRole('button', { name: words('pageReview.next'), exact: true }), 'an English nobody has read can be published').toHaveCount(0)
+    await press(stopped.getByRole('button', { name: words('pageFinding.openNamed', { section: en.heading }), exact: true }))
+
+    const read = await sentBy(page, new RegExp(`/api/pages/${SLUG}/draft$`), 'PUT', () =>
+      press(writing.getByRole('button', { name: words('pageEditor.reviewed'), exact: true })),
+    )
+
+    expect(read.status(), `what saving that it is read answered: ${await whatItSaid(read)}`).toBeLessThan(300)
+    await untilItStopsTalking(desk)
+
     /* A DRAFT IS THE ADMINISTRATION'S ALONE. */
     await expect(await seenBy('sr'), 'a visitor reads the draft').not.toContainText(mark)
 

@@ -87,12 +87,11 @@ export type Words = Of<typeof isWords>
 export type Section = Of<typeof isSection>
 
 /**
- * WHAT A SAVE SAYS OF AN ENGLISH, section by section (the contract with PR 982, 24.12.2026). `said`: the writer said that he
- * has read it as it stands here; `written`: he typed in it after the last letter of the Serbian, and says nothing beside
- * that; `no`: nobody has read it for this Serbian, or nothing happened. Whether the section is reviewed is the server's word
- * and is never sent.
+ * WHAT A SAVE SAYS OF AN ENGLISH, section by section (the contract with PR 982; PDL, 24.12.2026). `said`: the writer pressed
+ * that he has read it, over the very Serbian and the very English this save carries; `no`: he did not. Whether the section
+ * is reviewed is the server's word and is never sent.
  */
-export type EnglishRead = 'said' | 'written' | 'no'
+export type EnglishRead = 'said' | 'no'
 
 /** A section as a save carries it. */
 export type SentSection = Omit<Section, 'englishReviewed'> & { englishRead: EnglishRead }

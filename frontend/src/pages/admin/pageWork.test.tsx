@@ -223,7 +223,7 @@ describe('writing a page', () => {
     })
 
     expect(names()).toEqual(['1. Opšte odredbe', '2. Kategorije · izmenjeno · engleski za pregled', '3. Članarina', '4. Nagrade', '5. Završne odredbe · nova'])
-    expect(screen.getByRole('button', { name: 'Engleski · 1 za pregled' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sledeća za pregled (1)' })).toBeVisible()
   })
 
   it('says that the draft cannot be read, asks again, and can be closed', async () => {
@@ -288,7 +288,7 @@ describe('the sections of a page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Dodaj sekciju' }))
 
-    expect(names().at(-1)).toBe('(bez naslova)')
+    expect(names().at(-1)).toBe('(bez naslova) · engleski za pregled')
     expect(heading()).toHaveFocus()
     expect(heading()).toHaveValue('')
 
@@ -572,7 +572,7 @@ describe('what was typed and is not saved', () => {
     await saved()
 
     expect(names()[3]).toBe('4. NagradeX · engleski za pregled')
-    expect(screen.getByRole('button', { name: 'Engleski · 1 za pregled' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sledeća za pregled (1)' })).toBeVisible()
     expect(heading()).toHaveValue('4. NagradeX')
   })
 })
@@ -861,15 +861,15 @@ describe('the English of a section', () => {
   const proposes = (answer: () => Response | Promise<Response>): Pages['answering'] => (path) => (path.endsWith('/translated') ? answer() : null)
   const press = (name: string) => screen.getByRole('button', { name })
 
-  it('says over it that the Serbian went on without it, with that Serbian to be read beside it', async () => {
+  it('says over it that nobody has read it, with its Serbian to be read beside it', async () => {
     const { user } = await english()
 
-    expect(screen.getByText('Srpski tekst ove sekcije je izmenjen, a engleski još nije pregledan.')).toBeVisible()
+    expect(screen.getByText('Engleski ove sekcije još nije pregledan. Kad ga pročitaš uz srpski, pritisni "Pregledano" ispod teksta.')).toBeVisible()
     await user.click(screen.getByText('Srpski tekst ove sekcije'))
     expect(screen.getByText('Nagrade se dodeljuju u februaru.')).toBeVisible()
     /* And over no section whose English is read. */
     await user.click(open('5. Final'))
-    expect(screen.queryByText(/a engleski još nije pregledan/)).toBeNull()
+    expect(screen.queryByText(/još nije pregledan/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Predloži prevod' })).toBeNull()
   })
 
@@ -936,8 +936,6 @@ describe('the English of a section', () => {
       proposes(() => saidBy({ ...PROPOSED, englishOrigin: 'person', changed: [{ line: 1, from: 'version', was: 'Awards are given in January.' }] })),
     )
 
-    /* The server counts English a person wrote as reviewed the moment it is saved. */
-    pages().saysOf = (saved) => ({ ...saved, sections: saved.sections.map((one) => ({ ...one, englishReviewed: true })) })
     await user.click(press('Predloži prevod'))
     expect(await screen.findByText(/^Ovo je predlog engleskog za ovu sekciju/)).toBeVisible()
     await saved()
@@ -994,69 +992,40 @@ describe('the English of a section', () => {
   it('is counted as read at once, before the save says so', async () => {
     const out = held()
     const { user } = await english((_path, init) => (init?.method === 'PUT' ? out.answer : null))
-    const count = () => screen.getByRole('button', { name: /^Engleski/ }).textContent
+    const waits = () => screen.queryByRole('button', { name: /^Sledeća za pregled/ })
 
-    expect(count()).toContain('1')
+    expect(waits()).toBeVisible()
     await user.click(press('Pregledano'))
-    expect(count()).toBe('Engleski')
+    expect(waits()).toBeNull()
+    expect(names()[3]).toBe('4. Awards')
   })
 
-  it('is a machine’s in the save that takes the proposal there, also corrected at once, and a person’s in the ones after it', async () => {
+  it('is a person’s once he corrects the proposal, and still waits for the press that says it is read', async () => {
     const { user } = await english(proposes(() => saidBy(PROPOSED)))
 
     await user.click(press('Predloži prevod'))
     await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in February.'))
-    expect(saves()).toEqual([])
     await typeText(user, ' Yes.')
     await waitFor(() => expect(saves()).toHaveLength(1))
-    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in February. Yes.' }, englishOrigin: 'machine', englishRead: 'written' })
-
+    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in February. Yes.' }, englishOrigin: 'person', englishRead: 'no' })
     await saved()
-    await typeText(user, ' No.')
-    await waitFor(() => expect(saves()).toHaveLength(2))
-    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in February. Yes. No.' }, englishOrigin: 'person', englishRead: 'written' })
-  })
-
-  it('is a machine’s still where the save that landed since did not carry the proposal, and the one that did failed', async () => {
-    const [proposal, save] = [held(), held()]
-    let puts = 0
-    const { user } = await english((path, init) => {
-      if (path.endsWith('/translated')) {
-        return proposal.answer
-      }
-
-      puts += init?.method === 'PUT' ? 1 : 0
-
-      return init?.method !== 'PUT' || puts > 2 ? null : puts === 1 ? save.answer : answeredWith(502)
-    })
-
-    await user.click(press('Predloži prevod'))
-    await user.type(title(), '!')
-    await waitFor(() => expect(saves()).toHaveLength(1))
-    await proposal.letGo(saidBy(PROPOSED))
-    await waitFor(async () => expect(await text()).toHaveTextContent('Awards are given in February.'))
-    /* The revision the sample's server still stands at: this answer is the case's and not its own. */
-    await save.letGo(saidBy(aDraft({ sections: STALE })))
-    await screen.findByText('Nacrt nije sačuvan. Portal pokušava ponovo.')
-    expect(saves()).toHaveLength(2)
-    await typeText(user, ' Yes.')
-    await waitFor(() => expect(saves()).toHaveLength(3))
-    expect(sectionSent('nagrade')).toMatchObject({ en: { body: 'Awards are given in February. Yes.' }, englishOrigin: 'machine' })
+    expect(screen.getByText(/^Ovo je predlog mašinskog prevoda/)).toBeVisible()
+    expect(press('Pregledano')).toBeVisible()
   })
 
   it.each([
-    [false, 'za pregled', 'Engleski · 1 za pregled'],
-    [true, null, 'Engleski'],
-  ])('typed by a person stands as the server answers, whatever was sent (read: %s)', async (englishReviewed, mark, tab) => {
+    [false, 'za pregled'],
+    [true, null],
+  ])('typed by a person stands as the server answers, whatever was sent (read: %s)', async (englishReviewed, mark) => {
     const { user } = await english()
 
     pages().saysOf = (now) => ({ ...now, sections: now.sections.map((one) => (one.key === 'nagrade' ? { ...one, englishReviewed } : one)) })
     await typeText(user, ' Yes.')
     await saved()
-    expect(sectionSent('nagrade')).toMatchObject({ englishOrigin: 'person', englishRead: 'written' })
+    expect(sectionSent('nagrade')).toMatchObject({ englishOrigin: 'person', englishRead: 'no' })
     expect(names()[3]?.includes('za pregled')).toBe(mark !== null)
     expect(screen.queryByRole('button', { name: 'Pregledano' }) !== null).toBe(mark !== null)
-    expect(screen.getByRole('button', { name: /^Engleski/ }).textContent).toBe(tab)
+    expect(screen.queryByRole('button', { name: 'Sledeća za pregled (1)' }) !== null).toBe(mark !== null)
   })
 
   it('is not read any more where the Serbian goes on after „Pregledano”, before that save or after it', async () => {
@@ -1218,9 +1187,10 @@ describe('the English of a section', () => {
   })
 
   it('is offered for a section that has none at all, which nobody can say he has read', async () => {
-    await english(() => null, withOne('nagrade', (was) => ({ ...was, en: { heading: '4. Awards', body: ' ' } })))
+    await english(() => null, withOne('nagrade', (was) => ({ ...was, en: { heading: '4. Awards', body: ' ' }, englishReviewed: false })))
 
     expect(press('Predloži prevod')).toBeVisible()
+    expect(screen.getByText('Engleski ove sekcije još nije pregledan.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Pregledano' })).toBeNull()
   })
 
@@ -1372,55 +1342,81 @@ describe('what the writer said and wrote, whatever comes in between', () => {
     expect(names()[3]).toContain('za pregled')
   })
 
-  it('says „Pregledano” again with the save after the one that takes the Serbian there, and he does not press twice', async () => {
-    const { user } = await write({ drafts: { [RULEBOOK]: aDraft() } })
+  it('says „Pregledano” again in every save while the words stand, so one that did not get through loses nothing of it', async () => {
+    let refuses = true
+    const { user } = await write({
+      drafts: { [RULEBOOK]: aDraft() },
+      answering: (_path, init) => {
+        const now = init?.method === 'PUT' && refuses
+
+        refuses = refuses && !now
+
+        return now ? answeredWith(502) : null
+      },
+    })
 
     await user.click(open('4. Nagrade'))
     await user.type(heading(), '!')
     await user.click(press(/^Engleski/))
     await user.click(press('Pregledano'))
-    expect(names()[3]).not.toContain('za pregled')
-
     await waitFor(() => expect(saves()).toHaveLength(2))
-    expect(saves().map((one) => Reflect.get(Object(Reflect.get(Object(one.sent.sections), '3')), 'englishRead'))).toEqual(['said', 'said'])
     await saved()
+    expect(saves().map((one) => Reflect.get(Object(Reflect.get(Object(one.sent.sections), '3')), 'englishRead'))).toEqual(['said', 'said'])
     expect(kept()).toMatchObject({ sr: { heading: '4. Nagrade!' }, englishReviewed: true })
     expect(names()[3]).not.toContain('za pregled')
-    expect(saves()).toHaveLength(2)
   })
 
-  /** What the server says a machine wrote is said again over a draft that knows nothing of it. */
-  it.each([
-    ['the heading alone, over a draft thrown away', async (user: ReturnType<typeof setupUser>) => user.type(heading(), '!'), () => void delete pages().drafts[RULEBOOK]],
-    ['a row of several, over the draft of another', async (user: ReturnType<typeof setupUser>) => typeText(user, ' Yes.'), () => void (pages().drafts[RULEBOOK] = aDraft({ revision: 20, savedBy: 'Žarko Šarić' }))],
-  ])('keeps a machine’s English a machine’s where he corrected %s', async (_named, corrects, meanwhile) => {
-    const TWO = { ...PROPOSED, en: { heading: '4. Awards', body: 'Awards are given in February.\n\nMedals too.' } }
-    const { user } = await write({
-      drafts: { [RULEBOOK]: aDraft({ sections: STALE }) },
-      answering: (path) => (path.endsWith('/translated') ? saidBy(TWO) : null),
-    })
+  it('takes the word back with the first letter typed in the English after it', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ sections: STALE }) } })
 
     await user.click(open('4. Nagrade'))
     await user.click(press(/^Engleski/))
-    await user.click(press('Predloži prevod'))
-    await waitFor(async () => expect(await text()).toHaveTextContent('Medals too.'))
+    await user.click(press('Pregledano'))
+    await user.type(heading(), '!')
+    expect(names()[3]).toContain('za pregled')
+    expect(press('Pregledano')).toBeVisible()
     await waitFor(() => expect(saves()).toHaveLength(1))
-    await saved()
+    expect(sectionSent('nagrade')).toMatchObject({ en: { heading: '4. Awards!' }, englishRead: 'no' })
+  })
 
-    await corrects(user)
-    await waitFor(() => expect(saves()).toHaveLength(2))
-    await saved()
-    expect(sectionSent('nagrade')).toMatchObject({ englishOrigin: 'person', englishRead: 'written' })
-    expect(names()[3]).toContain('za pregled')
+  it('leads from each English that waits to the next, with one press for each, until there is none', async () => {
+    const waits = STALE.map((one) => (one.key === 'uzrast' ? { ...one, englishReviewed: false } : one))
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ sections: waits }) } })
+    const says = () => screen.getByText(/^Engleski ove sekcije još nije pregledan/)
 
-    meanwhile()
-    await user.type(title(), '?')
-    await user.click(await screen.findByRole('button', { name: 'Sačuvaj moj tekst' }))
-    await waitFor(() => expect(saves()).toHaveLength(4))
-    await saved()
-    expect(sectionSent('nagrade')).toMatchObject({ englishOrigin: 'machine', englishRead: 'no' })
-    expect(kept()).toMatchObject({ englishOrigin: 'machine', englishReviewed: false })
-    expect(names()[3]).toContain('za pregled')
+    /* From the Serbian of a section that waits, its own English is the next. */
+    await user.click(open('4. Nagrade'))
+    await user.click(press('Sledeća za pregled (2)'))
+    expect(heading()).toHaveValue('4. Awards')
+    expect(says()).toHaveFocus()
+
+    /* From its English, the one after it, and past the last of them the first. */
+    await user.click(press('Sledeća za pregled (2)'))
+    expect(heading()).toHaveValue('2. Categories')
+    await user.click(press('Sledeća za pregled (2)'))
+    expect(heading()).toHaveValue('4. Awards')
+
+    await user.click(press('Pregledano'))
+    expect(press('Sledeća za pregled: 2. Categories')).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(heading()).toHaveValue('2. Categories')
+    expect(says()).toHaveFocus()
+
+    await user.click(press('Pregledano'))
+    expect(heading()).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^Sledeća za pregled/ })).toBeNull()
+  })
+
+  it('says of the next one that it has no heading, and stays with the only one that waits', async () => {
+    const waits = SECTIONS.map((one) => (one.key === 'kraj' ? { ...one, en: { ...one.en, heading: '' }, englishReviewed: false } : one))
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ sections: waits }) } })
+
+    await user.click(press(/^Engleski/))
+    await user.click(press('Sledeća za pregled: (bez naslova)'))
+    expect(await text()).toHaveTextContent('The rulebook is in force once published.')
+    await user.click(press('Sledeća za pregled (1)'))
+    expect(await text()).toHaveTextContent('The rulebook is in force once published.')
+    expect(screen.getByText(/^Engleski ove sekcije još nije pregledan/)).toHaveFocus()
   })
 
   it('says of an English typed before its Serbian that nobody has read it, in the very save that carries both', async () => {

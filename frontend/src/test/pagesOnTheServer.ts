@@ -2,7 +2,7 @@ import type { PageInBrief } from '../data/types'
 import { isOneOf, isRecordOf, isText } from '../data/shape'
 import type { Draft, Section, SentSection, Version, WholeVersion } from '../pages/admin/pageAnswers'
 import { must } from './at'
-import { savedByTheServer } from './englishByRows'
+import { savedByTheServer } from './englishOnTheServer'
 import { did, refused, serverThat, type Asked } from './serverAnswers'
 
 /**
@@ -13,7 +13,7 @@ import { did, refused, serverThat, type Asked } from './serverAnswers'
  * <p><b>WHAT THE SERVER WORKS OUT IS WRITTEN BY THE CASE AND NEVER WORKED OUT HERE</b>: which sections changed and what is
  * found in them (`saysOf`). A stub that worked it out by the screen's own rule would agree with the screen whatever the rule
  * said. The one thing worked out is which English waits to be read, by THE SERVER'S rule and not the screen's
- * (`englishByRows.ts`, held to the same examples as the server): without it a window that sent a word nobody said was
+ * (`englishOnTheServer.ts`, held to the same examples as the server): without it a window that sent a word nobody said was
  * believed. A save that does not say what became of every English is refused, as the server refuses it.
  */
 
@@ -136,7 +136,7 @@ export function sentIn(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 const isTitle = isRecordOf({ sr: isText, en: isText })
-const isRead = isOneOf(['said', 'written', 'no'])
+const isRead = isOneOf(['said', 'no'])
 
 /** The sections as they were sent: written by the window from the sections it was given, so they are of that shape. None
  *  where one of them does not say whether its English was read. */
