@@ -38,6 +38,19 @@ function said(text: string): unknown {
 const SECTIONS: string[] = pages.flatMap((page) => page.sections.map((section) => section.body))
 const LEAGUE_TEXTS: string[] = leagues.flatMap((league) => [league.rules, league.prizes])
 
+describe('a value between backticks in the words of a link', () => {
+  it('keeps its look, and gives it up for the link where it holds a closing bracket', () => {
+    const line = (words: string) =>
+      nodes.doc.create(null, nodes.paragraph.create(null, [schema.text(words, [marks.link.create({ href: '/a' }), marks.code.create()])]))
+
+    expect(toMarkdown(line('a[0').content)).toBe('[`a[0`](/a)')
+    expect(fromMarkdown('[`a[0`](/a)').eq(line('a[0'))).toBe(true)
+    expect(toMarkdown(line('a[0]').content)).toBe('[a\\[0\\]](/a)')
+    expect(fromMarkdown('[a\\[0\\]](/a)').textContent).toBe('a[0]')
+    expect(toMarkdown(nodes.doc.create(null, nodes.paragraph.create(null, [schema.text('a[0]', [marks.code.create()])])).content)).toBe('`a[0]`')
+  })
+})
+
 /* A backslash makes the character after it literal, so one that ends the words of a link, or stands before a full stop, took
    the link or itself away when the text was opened again (review of PR 991, N3). */
 describe('a backslash among the words', () => {

@@ -178,7 +178,8 @@ type Run = { text: string; marks: readonly Mark[] } | { text: '\n'; marks: null 
  *
  * A value between backticks is written whole and never split by another mark, so it becomes words
  * of its own here: a run with the code mark is written between backticks at once, unless its words
- * hold a backtick, which a value cannot say, and then it is written as the words it is.
+ * hold a backtick, which a value cannot say, and then it is written as the words it is. So is one with a closing bracket
+ * in the words of a link: that bracket, which cannot be escaped between backticks, would end the link before its address.
  *
  * Bold and italic may not open on a blank or close on one (an italic piece that begins with a blank
  * is not one, `markdownText.ts`), so a blank at either end of a marked run is moved outside the
@@ -197,7 +198,9 @@ function runsOf(block: Node): Run[] {
     const code = schema.marks.code.isInSet(child.marks) !== undefined
     const marks = child.marks.filter((mark) => mark.type !== schema.marks.code)
 
-    if (code && !text.includes('`')) {
+    const sayable = !text.includes('`') && !(text.includes(']') && schema.marks.link.isInSet(marks))
+
+    if (code && sayable) {
       runs.push({ text: `\`${text}\``, marks })
       return
     }
