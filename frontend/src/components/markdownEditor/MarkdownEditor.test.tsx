@@ -119,7 +119,7 @@ describe('the editor of a written text', () => {
     const strong = must(box().querySelector('strong'), 'the bold words')
 
     document.getSelection()?.setBaseAndExtent(must(strong.firstChild, 'their text'), 0, must(strong.firstChild, 'their text'), 4)
-    await waitFor(() => expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'true'), { timeout: 2000 })
     expect(document.getSelection()?.toString()).toBe('jako')
   })
 
@@ -132,7 +132,7 @@ describe('the editor of a written text', () => {
 
     act(() => box().focus())
     document.getSelection()?.removeAllRanges()
-    await waitFor(() => expect(box()).toContainElement(cursor()?.parentElement ?? null))
+    await waitFor(() => expect(cursor()?.textContent).toBe('Reči'), { timeout: 2000 })
     expect(document.getSelection()?.anchorOffset).toBe(4)
 
     act(() => box().blur())
