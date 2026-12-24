@@ -60,6 +60,8 @@
 .prompt__body {
   margin-block-start: var(--space-12);
   color: var(--text);
+  /* As the title above: a name the body says can hold a word wider than the sheet (review of PR 997, N4). */
+  overflow-wrap: break-word;
 }
 
 .prompt__body p {

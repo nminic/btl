@@ -165,17 +165,16 @@ const AFTER_A_FOCUS = 20
  * without that change). Here the page is read first, in the same turn, and the editor's selection is put on it only where the
  * text has none. The library waits only where it is not yet `focused`, so that is said before it asks.
  */
-function focusHeard(into: EditorView): false {
+function focusHeard(into: EditorView): ReturnType<typeof setTimeout> {
   Reflect.set(into, 'focused', true)
-  setTimeout(() => {
+
+  return setTimeout(() => {
     selectionRead()
 
     if (into.hasFocus() && !into.dom.contains(document.getSelection()?.anchorNode ?? null)) {
       into.focus()
     }
   }, AFTER_A_FOCUS)
-
-  return false
 }
 
 /** The toolbar and the box for a link, over a drawn editor. */
@@ -379,6 +378,8 @@ export default function MarkdownEditor(props: EditorProps) {
       made.focus()
       setWriting({ at, source, cell })
     })
+    /* One wait after a focus at a time, and none for an editor that is gone. */
+    let waiting: ReturnType<typeof setTimeout> | undefined
     const made: EditorView = new EditorView(place, {
       state: stateFor(latest.current.value, () => latest.current.maxLength, canOf(latest.current)),
       nodeViews: shown.nodeViews,
@@ -430,7 +431,12 @@ export default function MarkdownEditor(props: EditorProps) {
           return true
         },
         focusin: (into, { target }) => target !== into.dom && nothingSelected(),
-        focus: focusHeard,
+        focus: (into) => {
+          clearTimeout(waiting)
+          waiting = focusHeard(into)
+
+          return false
+        },
         compositionstart: (into) => {
           roomToWrite(into.state, into.dispatch)
 
@@ -498,7 +504,10 @@ export default function MarkdownEditor(props: EditorProps) {
       made.focus()
     }
 
-    return () => made.destroy()
+    return () => {
+      clearTimeout(waiting)
+      made.destroy()
+    }
   }, [])
 
   /* What a screen hands in after the box is drawn: the attributes, every time it draws. */
