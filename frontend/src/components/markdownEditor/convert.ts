@@ -223,15 +223,30 @@ function runsOf(block: Node): Run[] {
   return runs
 }
 
-/** The words of a block, with the marks of every run opened and closed around it. */
+/**
+ * The words of a block, with the marks of every run opened and closed around it.
+ *
+ * A backslash the marked words end with stands behind the marks, as a blank does (`runsOf`): in front of what closes a
+ * mark it would make that literal, and the link or the bold would be gone when the text is opened again. Where the words
+ * are nothing but backslashes there is nothing left to mark.
+ */
 function wordsOf(block: Node): string {
-  const open: Mark[] = []
+  /* Every mark that is open, and where in the text the words inside it begin. */
+  const open: { mark: Mark; at: number }[] = []
   let out = ''
 
   const closeTo = (depth: number) => {
-    for (const mark of open.splice(depth).reverse()) {
-      out += closingOf(mark)
+    const closing = open.splice(depth).reverse()
+    const words = closing.length === 0 ? out : out.replace(/\\+$/, '')
+    const behind = out.slice(words.length)
+
+    out = words
+
+    for (const { mark, at } of closing) {
+      out = out.length > at ? out + closingOf(mark) : out.slice(0, at - opening(mark).length)
     }
+
+    out += behind
   }
 
   for (const run of runsOf(block)) {
@@ -244,17 +259,18 @@ function wordsOf(block: Node): string {
     const wanted = run.marks.toSorted((left, right) => rank(left) - rank(right))
     /* How many of the marks already open this run keeps, counted from the outermost: the first
        one that differs closes, and every mark inside it with it. */
-    const differs = wanted.findIndex((mark, index) => !(open[index]?.eq(mark) ?? false))
+    const differs = wanted.findIndex((mark, index) => !(open[index]?.mark.eq(mark) ?? false))
     const same = differs === -1 ? wanted.length : differs
 
     closeTo(same)
 
     for (const mark of wanted.slice(same)) {
       out += opening(mark)
-      open.push(mark)
+      open.push({ mark, at: out.length })
     }
 
-    out += run.text
+    /* Behind a backslash of the run before, as `escapeWords` does inside one. */
+    out += out.endsWith('\\') ? run.text.replace(/^[#.|-]/, '\\$&') : run.text
   }
 
   closeTo(0)

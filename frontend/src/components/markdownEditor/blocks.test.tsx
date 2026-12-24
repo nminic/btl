@@ -1326,20 +1326,26 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a table written in its window', by: 'Izmeni tabelu', value: TABLE, acts: [written('a'), written('b'), keys('{Backspace}')] },
     { what: 'a table deleted in its window', value: TABLE, acts: [written('a'), deletedInWindow, keys('y')] },
     { what: 'a table deleted in its window, and the words under it joined to the ones above', value: `Pre\n\n${TABLE}\n\nPosle`, acts: [written('a'), deletedInWindow, keys('{Backspace}')] },
-    {
-      what: 'a table deleted with the words around it',
-      value: `Pre\n\n${TABLE}\n\nPosle`,
+    /* An empty paragraph or an item a deletion leaves where it begins or ends in a list is no word that came (PR 991, N1). */
+    ...[
+      { around: 'words', value: `Pre\n\n${TABLE}\n\nPosle` },
+      { around: 'words and a list', value: `Pre\n\n${TABLE}\n\n- Posle\n- dva` },
+      { around: 'a list and words', value: `- nula\n- Pre\n\n${TABLE}\n\nPosle` },
+      { around: 'a heading and a list', value: `## Pre\n\n${TABLE}\n\n1. Posle\n2. dva` },
+    ].map(({ around, value }) => ({
+      what: `${around}, deleted with a table between`,
+      value,
       start: 'Pre',
       acts: [
         keys('x'),
-        (user) => {
+        (user: Hand) => {
           put('Prex', 'Posle')
 
           return user.keyboard('{Backspace}')
         },
         keys('y'),
       ],
-    },
+    })),
     { what: 'a table deleted by Backspace', value: TABLE, acts: [written('a'), keys('{Backspace}'), keys('y')] },
     { what: 'a table deleted by Delete', value: TABLE, acts: [written('a'), keys('{Delete}'), keys('y')] },
     {
