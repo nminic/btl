@@ -164,8 +164,12 @@ export function Prompt({
    * oslobodjenje od clanarine" / „Odobri iz balansa") and the third offers one („Da"). One
    * component for both, so the focus, the escape and the labelling are written once - which is
    * the whole reason this is not three blocks on a screen.
+   *
+   * <p><b>`id` for the one whose label CHANGES while the sheet stands</b> (24.12.2026): a button is told from another by its
+   * label, so one that turned into „Proveri” under the hand was a new button, and the focus went with the old one to the
+   * body, where neither Enter nor Escape reaches the sheet. With an `id` it stays the same button.
    */
-  choices: { label: string; onChoose: () => void }[]
+  choices: { id?: string; label: string; onChoose: () => void }[]
   /** What declining is called: „Ne" where the question is a yes-or-no, „Odustani" where it is a
    *  choice between grounds. */
   decline: string
@@ -432,7 +436,7 @@ export function Prompt({
         <div className="prompt__answers">
           {choices.map((one) => (
             <button
-              key={one.label}
+              key={one.id ?? one.label}
               type="button"
               className="button"
               aria-disabled={busy ? true : undefined}

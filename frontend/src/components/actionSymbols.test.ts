@@ -94,6 +94,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   /* „Pogledaj na naslovnoj” in the column Akcije of the screen „Sponzori” (owner, 21.12.2026, (5), the plan drawing it
      as „◫”): the front page with its strip. */
   ['sponsorTable.frontPage', { symbol: SYMBOL.frontPage, word: 'Pogledaj na naslovnoj' }],
+  /* „Verzije” in the column Akcije of the screen „Statične strane” (the plan of 23.12.2026, accepted whole): a clock face, for
+     what a text was and what it will be. */
+  ['pageTable.versions', { symbol: SYMBOL.versions, word: 'Verzije' }],
   /* „Istorija izmena” in the column Akcije of the screen „Cenovnik” (the plan of 23.12.2026, accepted whole): a clock face, for what the
      price was before. */
   ['priceTable.history', { symbol: SYMBOL.versions, word: 'Istorija izmena' }],
@@ -236,6 +239,27 @@ const STAYS_A_WORD = new Map([
   /* THE SCREEN „LIGE” (the plan of 21.12.2026 accepted whole, owner 21.12.2026). On a telephone the filters stand
      behind a button that names how many are chosen (owner, 18.12.2026: „Filteri (N)”). */
   ['leagueTable.filters', NOT_AN_ACTION],
+  /* THE SCREEN „STATIČNE STRANE” (the plan of 23.12.2026, accepted whole): words in the lines of its table and in its windows,
+     each named in the plan or by the step it takes there. */
+  ['pageText.version', 'the version in force in the column Važeći tekst, which opens „Verzije” (the plan of 23.12.2026)'],
+  ['pageTable.start', 'a word in the column Nacrt that begins a draft (the plan of 23.12.2026, „Napravi izmenu”)'],
+  ['pageTable.goOn', 'the same where there is one (the plan of 23.12.2026, „Nastavi nacrt”)'],
+  ['pageTable.toReview', 'a word in the column Engleski, orange, that opens the writing at the English (the plan of 23.12.2026, „za pregled”)'],
+  ['pageEditor.add', 'the button under the list of the sections (the plan of 23.12.2026, „Dodaj sekciju”)'],
+  ['pageEditor.back', 'a word under the open section (the plan of 23.12.2026, „Vrati sekciju na Verziju N”)'],
+  ['pageEditor.delete', 'the red word under the open section (the plan of 23.12.2026, „Obriši sekciju”)'],
+  ['pageEditor.discard', 'the red word at the end of the window (the plan of 23.12.2026, „Odbaci nacrt”)'],
+  ['pageEditor.overwrite', 'an answer to a draft saved from elsewhere: his words stay'],
+  ['pageEditor.load', 'the other answer: the saved ones do'],
+  ['pageEditor.propose', 'the button over the English of a section (the plan of 23.12.2026, „Predloži prevod”)'],
+  ['pageEditor.keepOld', 'the other answer to a proposal'],
+  ['pageEditor.reviewed', 'the word of the writer that he read the English (the plan of 23.12.2026, „Pregledano”)'],
+  /* „Sledeća za pregled (N)” above the text and the one named under the English: both lead to the next section that waits
+     to be read and do nothing to it, as the two of the pager. */
+  ['pageEditor.nextToReview', NOT_AN_ACTION],
+  ['pageEditor.nextNamed', NOT_AN_ACTION],
+  ['pageReview.compare', 'the button that measures the draft against the latest version'],
+  ['pageReview.openSection', 'the button of a finding that opens the section it is about'],
   ['leagueTable.newLeague', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Nova liga” of the old screen'],
   ['leagueTable.allYears', 'a word under an empty year that chooses every year again (the plan of 21.12.2026, „Prazno za izabranu godinu”, uz vezu „Sve godine”)'],
   ['leagueTable.hitsElsewhere', 'a word under a search that found nothing in the year chosen, which says where it finds something (the plan of 21.12.2026, „istim obrascem kao ekran Događaji”)'],

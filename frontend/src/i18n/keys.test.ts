@@ -164,7 +164,7 @@ describe('the names the portal composes out of a list', () => {
        edited inside its event and is therefore not in ENTITY_FORMS, which is
        exactly how the heading over it came to be uncovered.
 
-       The price list has neither: it is changed in a window of its own and not in a form. */
+       The price list and the written pages have neither: they are changed in windows of their own and not in a form. */
     {
       of: 'admin.form.new',
       each: [...WITH_A_FORM, RACES].map((one) => one.id),

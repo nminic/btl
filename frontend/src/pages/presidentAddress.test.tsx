@@ -163,27 +163,18 @@ describe('the address of the president', () => {
   it('is maintained in administration, where it has no address of its own', async () => {
     renderAt('/sr/administracija/strane', 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Statične strane' })
-    /* The row named by the note below, which is unique - unlike "Reč
-       predsednika", which this page also carries as the heading of its own
-       first section, one column over. */
-    const row = htmlElement(
-      within(table).getByText('Stoji unutar drugih strana').closest('tr'),
-    )
+    /* The row named by the line under its title, which is said of this page alone: where it stands instead of an address. The
+       title is the row's first column, and over the name of the version, which the row says in the next one. */
+    const where = await screen.findAllByText('na naslovnoj, bez svoje adrese')
 
-    /* Read, not a button: since 27.09.2026 the screen only lists what the server
-       serves (ADL.md, resolved 18.09.2026, a written page is never edited
-       through the portal), so a title is a cell rather than a control. The
-       title is the row's first column. */
+    expect(where).toHaveLength(1)
+
+    const row = htmlElement(first(where).closest('tr'))
+
     expect(first(within(row).getAllByRole('cell'))).toHaveTextContent('Reč predsednika')
-    /* And it says so instead of offering an address. Nothing takes the record in
-       through `includes` any more, since "O ligi" was deleted; what says it has
-       no address of its own is the screen that draws it (src/data/pages.ts), and
-       without that this row would offer /rec-predsednika as a link to a page the
-       portal does not serve. */
-    expect(within(table).getAllByText('Stoji unutar drugih strana')).toHaveLength(1)
-    expect(within(table).queryByRole('link', { name: '/rec-predsednika' })).toBeNull()
-    expect(within(table).getByRole('link', { name: '/pravilnik' })).toBeVisible()
+    /* And no address is offered for it: a link to one would lead to a page the portal does not serve. What is offered is
+       where it is read, which is the front page. */
+    expect(within(row).getAllByRole('link').map((one) => one.getAttribute('href'))).toEqual(['/sr'])
   })
 })
 

@@ -259,6 +259,7 @@ const SAYERS = [
   'pages/account/TheSiteIsLocked.tsx',
   'pages/account/serverWords.ts',
   'pages/admin/WhatTheServerSaid.tsx',
+  'pages/admin/WriteSaid.tsx',
   'pages/admin/EventRaces.tsx',
 ]
 
@@ -379,6 +380,21 @@ const OPENING: { file: string; how: How; why: string }[] = [
     file: 'pages/admin/AdminSponsors.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 21.12.2026: a press of a switch and of an arrow says every answer that is not done through `ServerSaid` in the bubble in the corner (owner, 20.12.2026, „Poruka o ishodu”); the windows are `SponsorWindows.tsx`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/PagePublish.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 23.12.2026: publishing keeps every answer that is not done and draws it through `WriteSaid.tsx` in its window, with the note and the day as they were typed; only the refusal over the missing note is said at the note. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/admin/pageDraftRun.ts',
+    how: 'hands on',
+    why: 'MY REASONING, read off the code on 23.12.2026: a save the lock stopped is kept whole in the state of the draft for `PageEditing.tsx` to draw, with every word left in the window, and is tried again by itself; a proposal of English and the throwing away of the draft hand their answers back whole.',
+  },
+  {
+    file: 'pages/admin/useKnownWrite.ts',
+    how: 'hands on',
+    why: 'MY REASONING, read off the code on 23.12.2026: publishing, withdrawing, going back to a version and throwing a draft away keep every answer that is a refusal whole, the lock among them, for `WriteSaid.tsx`, which draws it through `ServerSaid` in the window, with the note and the day as they were typed.',
   },
   {
     file: 'pages/admin/SponsorWindows.tsx',

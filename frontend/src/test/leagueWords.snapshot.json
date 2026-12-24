@@ -245,6 +245,14 @@
     "unnumberedMemberData": {
       "title": "Podaci člana bez članskog broja",
       "description": "Podaci člana koji još nema članski broj, koje vidi samo administracija."
+    },
+    "earlierVersion": {
+      "title": "Verzija pisane strane",
+      "description": "Tekst jedne verzije pravilnika, uslova korišćenja ili politike privatnosti, onako kako je objavljen."
+    },
+    "earlierVersions": {
+      "title": "Ranije verzije",
+      "description": "Važeći tekst, tekst koji tek stupa na snagu i ranije verzije pravilnika, uslova korišćenja i politike privatnosti."
     }
   },
   "pager": {

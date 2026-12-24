@@ -19,7 +19,7 @@ public final class PortalAddresses {
 			"moji-podaci", "moji-rezultati", "moja-clanarina", "poruke", "podesavanja", "pravilnik", "politika-privatnosti",
 			"uslovi-koriscenja", "takmicar/:", "takmicar/:/priznanja", "takmicar/:/podaci", "kalendar/dan/:",
 			"kalendar/:/prijava", "kalendar/:/rezultati", "kalendar/:/ocena", "kalendar/:", "tim/:/izmena", "tim/:",
-			"liga/:", "poruke/:", "registracija/:", "rezultat/novi");
+			"liga/:", "poruke/:", "registracija/:", "rezultat/novi", "ranije-verzije/:", "ranije-verzije/:/:");
 
 	/** The documents served beside the application, {@code frontend/public}. */
 	static final List<String> FILES = List.of("BTL%20Statut.pdf");

@@ -63,6 +63,13 @@ import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profil
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
 import { WHEN_SENDING_A_LETTER } from '../admin/rosterLetter'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
+import {
+  WHEN_PROPOSING,
+  WHEN_PUBLISHING,
+  WHEN_REPLACING_A_DRAFT,
+  WHEN_SAVING_A_DRAFT,
+  WHEN_WITHDRAWING,
+} from '../admin/pageWrites'
 
 /**
  * EVERY REASON THESE TWO ROUTES CAN NAME HAS A SENTENCE ON THE SCREEN THAT MEETS IT.
@@ -122,11 +129,12 @@ function reasonsIn(file: string): string[] {
   return [...java.matchAll(/static final String \w+\s*=\s*"([^"]+)";/g)].map((one) => one[1] ?? '')
 }
 
-/** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal. */
+/** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal, or one of the
+ *  rules of the written pages, whose words the route of the pages answers with (`PageDraftChecks`, 23.12.2026). */
 function declaredBy(owner: string, name: string): string[] {
-  const path = join(WEB, `${owner}.java`)
+  const path = [WEB, join(WEB, '..', 'domain', 'page')].map((where) => join(where, `${owner}.java`)).find((one) => existsSync(one))
 
-  if (!existsSync(path)) {
+  if (path === undefined) {
     return []
   }
 
@@ -384,6 +392,9 @@ const NOT_A_REASON: Record<string, string[]> = {
      on `MePhotoApi`), and `Rezultati`, the name the portal writes a member's inbox line under, the
      same shape as the subject lines `PairWriteApi` declares above. */
   'ResultsByTheLeagueApi.java': ['queue:results', 'Rezultati'],
+  /* What a save says of the English of a section, „said” or „no” (24.12.2026): the screen sends the words, and the server
+     refuses none of them. */
+  'PageWriteApi.java': ['said', 'no'],
 }
 
 /**
@@ -408,6 +419,10 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
      `queue:results` of `ResultsByTheLeagueApi` above. */
   'TeamApi.java': ['entity:teams'],
   'CompetitorApi.java': ['entity:members'],
+  /* WHOSE the English of a section is, a word of the draft that is saved and no refusal of it. */
+  'PageText.java': ['person', 'machine'],
+  /* Where a line of a proposed text comes from, the other half of the same field. */
+  'EnglishOfASection.java': ['translated'],
   /* And `queue:payments`, which the routes of a season and a payment name beside `entity:members` since 19.12.2026
      („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
   'RosterApi.java': ['queue:payments'],
@@ -637,6 +652,12 @@ describe('the reasons the server can name', () => {
        screen answers them in `WHEN_SENDING_A_LOGO`, the same words as `WHEN_SENDING_A_PICTURE` less the
        circle a logo has not got. */
     ['SponsorWriteApi.java', [WHEN_WRITING_A_SPONSOR], 4],
+    /* THE WRITTEN PAGES, added 23.12.2026 with the screen that writes them (`admin/AdminPages.tsx`): fifteen refusals
+       over the four acts of the class, and the two words a save says of an English (`NOT_A_REASON`). */
+    ['PageWriteApi.java', [WHEN_SAVING_A_DRAFT, WHEN_REPLACING_A_DRAFT, WHEN_PUBLISHING, WHEN_WITHDRAWING], 17],
+    /* The proposed English beside them (24.12.2026): five of its own, all refusals, and three it answers in the words of
+       the class above and of the account. */
+    ['PageTranslationApi.java', [WHEN_PROPOSING], 5],
     /* THE LANGUAGE OF AN ACCOUNT'S MAIL, added 17.10.2026 with the panel that meets it
        (`member/MailLanguageChoice.tsx`). One constant, `theFormIsNotComplete`, and it is a refusal: a
        body with no language, or one the portal does not write in. Counted over the file like every

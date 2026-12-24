@@ -355,6 +355,9 @@ export const EXTRA_ADDRESSES: Address[] = [
      address too). */
   { path: 'registracija/:code', seoKey: 'register' },
   { path: 'rezultat/novi', seoKey: 'newResult' },
+  /* The versions of the rulebook, the terms and the privacy policy, and the text of one of them (owner, 23.12.2026). */
+  { path: 'ranije-verzije/:slug', seoKey: 'earlierVersions' },
+  { path: 'ranije-verzije/:slug/:number', seoKey: 'earlierVersion' },
 ]
 
 /** Every address the router has to know about, navigation entry or not. */

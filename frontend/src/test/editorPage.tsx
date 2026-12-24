@@ -4,17 +4,16 @@ import { MemoryRouter } from 'react-router'
 import '../app/stylesheets'
 import { ClockProvider } from '../clock/ClockProvider'
 import { TextEditor } from '../components/TextEditor'
-import { strana } from '../forms/definitions'
-import { limitOf } from '../forms/records'
 import { loadDictionary } from '../i18n/config'
 import { I18nProvider } from '../i18n/I18nProvider'
+import { SECTION_AT_MOST } from '../pages/admin/pageWrites'
 
 /*
  * THE EDITOR WITH TABLES AND WITH THE PLACE OF A DRAWING, ON A PAGE OF ITS OWN, for Chrome
  * (`geometry/textEditorTable.geometry.ts`).
  *
- * No screen of the portal asks for either yet; the first will be the one of the static pages. Until it
- * does, this is what is measured, with the portal's own sheets around it: two editors one under the
+ * The screen that asks for both is the one of the written pages, where a section is written in a window and
+ * one at a time. This is what is measured of the editor itself, with the portal's own sheets around it: two editors one under the
  * other, as a section stands in Serbian and in English, and a button before them and after. The text and
  * the drawing are read off the address (`?text=...&drawing=prices`), and the text of the second where it is another one
  * (`&english=...`). What the first one holds, and how
@@ -38,7 +37,7 @@ function OneEditor({ name, begins }: { name: string; begins: string }) {
         leftId={`${name}-left`}
         label={name}
         value={value}
-        maxLength={limitOf(strana, 'body')}
+        maxLength={SECTION_AT_MOST}
         tables
         drawing={which}
         onChange={setValue}

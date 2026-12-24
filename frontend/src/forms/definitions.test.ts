@@ -112,7 +112,6 @@ describe('every form definition in the portal', () => {
       'admin-dogadjaj.form.json:description',
       'admin-liga.form.json:prizes',
       'admin-liga.form.json:rules',
-      'admin-strana.form.json:body',
     ])
 
     for (const { form } of FORMS) {
@@ -197,21 +196,25 @@ describe('every form definition in the portal', () => {
       'components/markdownEditor/TableDialog.tsx',
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
+      /* The text of a section of a written page (23.12.2026): no form, and the limit is the server's own,
+         held to it by `pageWrites.test.ts`. */
+      'pages/admin/PageEditing.tsx',
       'pages/admin/PendingQueue.tsx',
       /* The note of a deactivation of a membership (owner, 19.12.2026, „Uz svaki napomena po želji”), limited by its
          own definition through `limitOf`, the shape of the note to a member below. */
       'pages/admin/RosterWindows.tsx',
       /* The note to a member, on his profile since 28.11.2026 (it was `event/GoingToEvent.tsx`). */
       'pages/profile/WriteToMember.tsx',
-      /* The page Chrome measures a table and a drawing on, until a screen asks for them (23.12.2026). */
+      /* The page Chrome measures a table and a drawing on (23.12.2026). */
       'test/editorPage.tsx',
     ])
     expect(loose).toEqual([])
 
     /* And each takes the number from a definition rather than typing one: the
-       renderer from the field it draws, the others through `limitOf`. */
+       renderer from the field it draws, the others through `limitOf`, and what no
+       definition holds from the one list of the limits of a draft. */
     for (const { path, code } of drawn) {
-      expect(code, path).toMatch(/maxLength=\{(limitOf\(|maxLength\}|field\.maxLength\})/)
+      expect(code, path).toMatch(/maxLength=\{(limitOf\(|maxLength\}|field\.maxLength\}|SECTION_AT_MOST\})/)
     }
   }, SLOW)
 

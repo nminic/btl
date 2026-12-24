@@ -717,7 +717,7 @@ class PageApiTest {
 	 * sme da preuzme drugu pisanu stranu" is the only decision that asks for the field,
 	 * and the one page it names, the president's address, is
 	 * taken in by the FRONT PAGE component directly rather than by another written
-	 * page's {@code includes} (`frontend/src/data/pages.ts`, {@code DRAWN_BY_A_SCREEN}).
+	 * page's {@code includes} (`frontend/src/data/pages.ts`, {@code PRESIDENT_PAGE}).
 	 * Left untested, {@code includesByPage}'s loop body and a page's own
 	 * {@code getOrDefault} onto an empty section list would never run against seeded
 	 * data - a line JaCoCo counts and a mechanism nothing would have proved.

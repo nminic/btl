@@ -7,6 +7,7 @@ import type { StaticPage } from '../data/types'
 import { useI18n } from '../i18n/useI18n'
 import { useSession } from '../session/useSession'
 import { withIds } from './rulebookToc'
+import { Announced, LastChanged } from './WhenItChanges'
 import './Rulebook.css'
 
 const SLUG = 'pravilnik'
@@ -174,6 +175,7 @@ function RulebookPage({ pages, page }: { pages: StaticPage[]; page: StaticPage }
        of the contents, the headings of the sections, and the text. */
     <article className="rulebook">
       <h1 lang={page.language}>{page.title}</h1>
+      <Announced slug={page.slug} />
 
       <div className="rulebook__layout">
         {/* On a phone the list of sections would push the text off the first
@@ -236,6 +238,7 @@ function RulebookPage({ pages, page }: { pages: StaticPage[]; page: StaticPage }
               <PageSectionBody section={section} language={page.language} />
             </section>
           ))}
+          <LastChanged slug={page.slug} sections={sections} />
         </div>
       </div>
     </article>

@@ -131,6 +131,13 @@ export const PUBLIC: [address: string, asVisitor: string, asMember: string, part
      12.09.2026, answered the same way on the 13th, and still one address. */
   ['/sr/liga/runtrace-2027', 'RunTrace liga 2027', 'RunTrace liga 2027'],
   ['/sr/pravilnik', 'Opšti pravilnik Balkanske trkačke lige za sezonu 2027', 'Opšti pravilnik Balkanske trkačke lige za sezonu 2027'],
+  /* The versions of a written page and the text of one of them (23.12.2026). */
+  [
+    '/sr/ranije-verzije/pravilnik',
+    'Ranije verzije: Opšti pravilnik Balkanske trkačke lige za sezonu 2027',
+    'Ranije verzije: Opšti pravilnik Balkanske trkačke lige za sezonu 2027',
+  ],
+  ['/sr/ranije-verzije/pravilnik/1', 'Opšti pravilnik Balkanske trkačke lige za sezonu 2027', 'Opšti pravilnik Balkanske trkačke lige za sezonu 2027'],
   ['/sr/politika-privatnosti', 'Politika privatnosti', 'Politika privatnosti'],
   ['/sr/uslovi-koriscenja', 'Uslovi korišćenja', 'Uslovi korišćenja'],
   /* The heading here no longer turns over on 15 October: the ban that used to close this
