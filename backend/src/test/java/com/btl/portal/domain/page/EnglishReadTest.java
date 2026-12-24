@@ -183,17 +183,47 @@ class EnglishReadTest {
 				.englishReviewed()).isTrue();
 	}
 
-	/** A line in English alone is written for no Serbian, so none of it can have changed after. */
-	@Test
-	void aLineInEnglishAloneIsBehindNothingOnceItIsTypedLast() {
-		PageText version = page(section("Prvi red.", "The first line.\n\nThe Serbian is the original."));
-		PageDraft behind = PageDraft.begun(version).saved(Says.of(EnglishRead.NO, page(section("Prvi, nov red.", "The first line.\n\nThe Serbian is the original."))), version);
+	private static final String FIRST = "The first line.";
+	private static final String ORIGINAL = "\n\nThe Serbian is the original.";
+	private static final String LEFT = "\n\nThe price is 4,800.";
 
-		assertThat(saved(behind.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi, nov red.", "The first, new line.\n\nThe Serbian text binds."))), version))
-				.englishReviewed()).isTrue();
-		assertThat(saved(behind.saved(Says.of(EnglishRead.NO, page(section("Prvi, nov red.", "The first line.\n\nThe Serbian text binds."))), version)
-				.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi, nov red.", "The first, new line.\n\nThe Serbian text binds."))), version))
-				.englishReviewed()).as("typed, and nobody says when").isFalse();
+	/**
+	 * A line added in both languages whose Serbian went before the save is, for the server, a line typed in English alone.
+	 * Nobody read it against anything, so it neither raises the mark nor lets one stand until he says that he did.
+	 */
+	@Test
+	void whatIsTypedBesideNoSerbianIsReadOnlyWhenHeSaysSo() {
+		PageText version = page(section("Prvi red.", FIRST + ORIGINAL));
+		PageDraft begun = PageDraft.begun(version);
+		PageDraft left = begun.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The very first line." + ORIGINAL + LEFT))), version);
+
+		assertThat(saved(left).englishReviewed()).as("the mark stood, and a line is left").isFalse();
+		assertThat(saved(left.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The first of the lines." + ORIGINAL + LEFT))), version))
+				.englishReviewed()).as("and stays left").isFalse();
+		assertThat(saved(left.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The first of the lines." + ORIGINAL))), version))
+				.englishReviewed()).as("taken out").isTrue();
+
+		PageDraft behind = begun.saved(Says.of(EnglishRead.NO, page(section("Prvi, nov red.", FIRST + ORIGINAL))), version);
+		PageText right = page(section("Prvi, nov red.", "The first, new line." + ORIGINAL + LEFT));
+
+		assertThat(saved(behind.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi, nov red.", "The first, new line." + ORIGINAL))), version))
+				.englishReviewed()).as("what the version says alone is left of nothing").isTrue();
+		assertThat(saved(behind.saved(Says.of(EnglishRead.WRITTEN, right), version)).englishReviewed()).isFalse();
+
+		PageDraft read = left.saved(Says.of(EnglishRead.SAID, left.text()), version);
+
+		assertThat(saved(read).englishReviewed()).isTrue();
+		assertThat(saved(read.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The first of the lines." + ORIGINAL + LEFT))), version))
+				.englishReviewed()).as("read once, it is no longer in doubt").isTrue();
+
+		PageText two = page(three("Cena je 4.800.", FIRST, "The price is 4,800."));
+		PageText cut = page(section("Prvi red.", FIRST + LEFT));
+		PageDraft gone = PageDraft.begun(two).saved(Says.of(EnglishRead.NO, cut), two);
+
+		assertThat(saved(gone).englishReviewed()).as("its Serbian went").isFalse();
+		assertThat(saved(gone.saved(Says.of(EnglishRead.SAID, cut), two)
+				.saved(Says.of(EnglishRead.WRITTEN, page(section("Prvi red.", "The very first line." + LEFT))), two))
+				.englishReviewed()).as("he read it as it stands without").isTrue();
 	}
 
 	@Test

@@ -69,7 +69,8 @@ public record EnglishBeside(Lines heading, Lines body) {
 		/** It could be of no other. */
 		SURELY,
 		/** Its Serbian changed in the same save, or the writer said that nobody read it: it may have been typed for the
-		 *  Serbian that stood before. Known better as soon as he types in it again, after that Serbian. */
+		 *  Serbian that stood before. Known better as soon as he types in it again, after that Serbian. And so is what he
+		 *  typed beside no Serbian at all, which may be left of a line whose Serbian he took out again. */
 		TOGETHER,
 		/** Another Serbian line went, or moved, in the same save: found again when its line comes back, and not a reason to
 		 *  hold the section read. */
@@ -137,6 +138,12 @@ public record EnglishBeside(Lines heading, Lines body) {
 	 */
 	boolean saysWhatTheSerbianSays(Words serbian) {
 		return saysWhatTheSerbianSays(heading, headingOf(serbian.heading())) && saysWhatTheSerbianSays(body, linesOf(serbian.body()));
+	}
+
+	/** Whether nothing was typed beside no Serbian that nobody has said he read. */
+	boolean leavesNothingBehind() {
+		return Stream.of(heading, body).flatMap(text -> text.lines().stream()).filter(line -> line.serbian() == null)
+				.allMatch(line -> line.laid() == Laid.SURELY);
 	}
 
 	private static boolean saysWhatTheSerbianSays(Lines known, List<String> serbian) {
@@ -230,7 +237,7 @@ public record EnglishBeside(Lines heading, Lines body) {
 
 				/* What was once written for just this Serbian says it, whichever of the two came back first. */
 				boolean isKnownToSayIt = (before != null && before.laid() == Laid.SURELY)
-						|| (read == EnglishRead.WRITTEN && !serbianTyped.contains(keyOf(says)));
+						|| (read == EnglishRead.WRITTEN && line.serbian() != null && !serbianTyped.contains(keyOf(says)));
 
 				return new Line(line.english(), line.serbian(), line.writtenFor(), isKnownToSayIt ? Laid.SURELY : Laid.TOGETHER, line.by());
 			}).toList(), now.aside());

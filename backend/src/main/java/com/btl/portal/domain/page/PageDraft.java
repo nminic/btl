@@ -43,8 +43,8 @@ public record PageDraft(PageText text, Map<String, EnglishBeside> beside) {
 	 * <p>And whether it is reviewed is worked out. It is where the writer says so over the two texts that are sent
 	 * ({@link EnglishRead#SAID}); where neither of them changed and it was; and where they say exactly what the published
 	 * ones say and those are. Beyond that a save raises the mark, or leaves it over another English, only where a person
-	 * typed in the English after the Serbian ({@link EnglishRead#WRITTEN}): the mark stood and so does the Serbian, or
-	 * every line of the English is known to have been written for its own. One line put right says nothing of another that
+	 * typed in the English after the Serbian ({@link EnglishRead#WRITTEN}): the mark stood and so does the Serbian, with
+	 * nothing typed beside no Serbian at all, or every line of the English is known to have been written for its own. One line put right says nothing of another that
 	 * is behind, and a proposal that was taken has not been read: the owner accepted one that is „pregledan pre objave”.
 	 *
 	 * @param published the version the draft is written from
@@ -85,7 +85,7 @@ public record PageDraft(PageText text, Map<String, EnglishBeside> beside) {
 		}
 
 		return read == EnglishRead.WRITTEN && !sameEnglish && !PageText.BY_A_MACHINE.equals(whose)
-				&& (stood || knows.saysWhatTheSerbianSays(now.sr()));
+				&& ((stood && knows.leavesNothingBehind()) || knows.saysWhatTheSerbianSays(now.sr()));
 	}
 
 	/** What a translator is asked about this section, which is one of the draft's. */
