@@ -328,6 +328,38 @@ describe('a link', () => {
     )
   })
 
+  /* Every place a link stands in, changed by the cursor in it and by its words selected. Of the words written in the box one
+     has as many letters as the old one, one more and one fewer: until 24.12.2026 the first left the old words standing. */
+  describe.each([
+    { where: 'alone in its paragraph', text: '[ovde](/a)', from: 1, now: (words: string) => `[${words}](/b)` },
+    { where: 'at the start of a paragraph', text: '[ovde](/a) piše', from: 1, now: (words: string) => `[${words}](/b) piše` },
+    { where: 'at the end of a paragraph', text: 'Vidi [ovde](/a)', from: 6, now: (words: string) => `Vidi [${words}](/b)` },
+    { where: 'between two words', text: 'Vidi [ovde](/a) sve', from: 6, now: (words: string) => `Vidi [${words}](/b) sve` },
+    { where: 'in an item of a list', text: '- [ovde](/a)\n- dva', from: 3, now: (words: string) => `- [${words}](/b)\n- dva` },
+    { where: 'bold as a whole', text: 'Vidi [**ovde**](/a) sve', from: 6, now: (words: string) => `Vidi [**${words}**](/b) sve` },
+    { where: 'bold at its end', text: 'Vidi [ov**de**](/a) sve', from: 6, now: (words: string) => `Vidi [${words}](/b) sve` },
+    { where: 'bold at its start', text: 'Vidi [**ov**de](/a) sve', from: 6, now: (words: string) => `Vidi [**${words}**](/b) sve` },
+  ])('$where', ({ text, from, now }) => {
+    it.each(['tamo', 'na strani', 'tu'])('takes the words written in the box, „%s"', (words) => {
+      for (const state of [at(text, from, from + 4), at(text, from + 2)]) {
+        expect(wordsAt(state)).toBe('ovde')
+        expect(toMarkdown(state.apply(putLink(state, words, '/b')).doc.content)).toBe(now(words))
+      }
+    })
+
+    it('leads elsewhere with its words and their marks as they were, where the words stay', () => {
+      for (const state of [at(text, from, from + 4), at(text, from + 2)]) {
+        expect(toMarkdown(state.apply(putLink(state, 'ovde', '/b')).doc.content)).toBe(text.replace('/a', '/b'))
+      }
+    })
+  })
+
+  it('takes other words over a line break too, as many letters as the break and the words had', () => {
+    const state = at('a\nb', 1, 4)
+
+    expect(toMarkdown(state.apply(putLink(state, 'c d', '/b')).doc.content)).toBe('[c d](/b)')
+  })
+
   it('is found in a selection that begins before it', () => {
     const state = at('A [prva](https://a.example) b', 1, 5)
 

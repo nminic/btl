@@ -1,8 +1,8 @@
-import { closeHistory } from 'prosemirror-history'
 import type { Node, ResolvedPos } from 'prosemirror-model'
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { isBlank } from './convert'
 import { schema } from './schema'
+import { ownStep } from './step'
 
 /*
  * WHAT IS DONE TO A TABLE IN THE TEXT, without a screen, as every other command of the editor
@@ -38,8 +38,7 @@ export function selectedTable({ selection }: EditorState): number | null {
  * A table with these lines, in the place of the one that stands `at`, and selected.
  *
  * A new one, with no such place, goes where the paragraph the cursor is in was, if there is no word in
- * it, and after the block the cursor is in if there is: a list is not cut in two by it. Its own step of
- * the history, so one undo takes back the table and not the words written before it.
+ * it, and after the block the cursor is in if there is: a list is not cut in two by it.
  */
 export function putTable(state: EditorState, at: number | null, source: string): Transaction {
   const { $to } = state.selection
@@ -47,14 +46,14 @@ export function putTable(state: EditorState, at: number | null, source: string):
   const after = $to.depth === 0 ? $to.pos : $to.after(1)
   const empty = block.type === schema.nodes.paragraph && isBlank(block)
   const [from, to] = at === null ? [empty ? $to.before(1) : after, after] : [at, at + 1]
-  const tr = closeHistory(state.tr).replaceWith(from, to, schema.nodes.table.create({ source })).setMeta(TABLE_CHANGED, true)
+  const tr = ownStep(state.tr.replaceWith(from, to, schema.nodes.table.create({ source }))).setMeta(TABLE_CHANGED, true)
 
   return tr.setSelection(NodeSelection.create(tr.doc, from)).scrollIntoView()
 }
 
 /** The table taken out. */
 export function takeTable(state: EditorState, at: number): Transaction {
-  const tr = closeHistory(state.tr).delete(at, at + 1).setMeta(TABLE_CHANGED, true)
+  const tr = ownStep(state.tr.delete(at, at + 1)).setMeta(TABLE_CHANGED, true)
 
   return tr.setSelection(Selection.near(tr.doc.resolve(at))).scrollIntoView()
 }
