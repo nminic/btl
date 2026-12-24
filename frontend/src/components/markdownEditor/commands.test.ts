@@ -396,6 +396,7 @@ describe('a link', () => {
     { what: 'the second one gone', words: 'baš', now: 'je [**baš**](/b) do' },
     { what: 'the first one gone', words: 'ovde', now: 'je [ovde](/b) do' },
     { what: 'a word that begins as the one that was', words: 'bašta ovde', now: 'je [**bašta** ovde](/b) do' },
+    { what: 'a word that ends as the first one', words: 'dobaš ovde', now: 'je [**dobaš** ovde](/b) do' },
     { what: 'a word that ends as the one that was', words: 'baš negde', now: 'je [**baš** negde](/b) do' },
     { what: 'every one', words: 'na strani', now: 'je [**na strani**](/b) do' },
   ])('changes only the words that were changed in the box: $what', ({ words, now }) => {
@@ -403,6 +404,13 @@ describe('a link', () => {
 
     expect(wordsAt(state)).toBe('baš ovde')
     expect(toMarkdown(state.apply(putLink(state, words, '/b')).doc.content)).toBe(now)
+  })
+
+  it('writes a word whole, in one look, where a part of the old one is left', () => {
+    const state = at('je do**baš** ovde', 4, 14)
+
+    expect(wordsAt(state)).toBe('dobaš ovde')
+    expect(toMarkdown(state.apply(putLink(state, 'baš ovde', '/b')).doc.content)).toBe('je [baš ovde](/b)')
   })
 
   it('keeps the line breaks and the paragraphs between the words that stayed', () => {
@@ -435,9 +443,9 @@ describe('a link', () => {
     }
 
     /* Half of what is selected leads there: that is a change. */
-    const half = at('[ov](/a)de', 1, 5)
-
-    expect(toMarkdown(half.apply(putLink(half, 'ovde', '/a')).doc.content)).toBe('[ovde](/a)')
+    for (const half of [at('[ov](/a)de', 1, 5), at('ov[de](/a)', 1, 5)]) {
+      expect(toMarkdown(half.apply(putLink(half, 'ovde', '/a')).doc.content)).toBe('[ovde](/a)')
+    }
   })
 
   it('is, of two that stand one against the other, the one the cursor is in', () => {

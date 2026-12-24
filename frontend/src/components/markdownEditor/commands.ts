@@ -298,7 +298,9 @@ function rewrite(state: EditorState, tr: Transaction, range: { from: number; to:
     to -= 1
   }
 
-  tr.insertText(words.slice(before, words.length - after), from, to)
+  if (from < to || before + after < words.length) {
+    tr.insertText(words.slice(before, words.length - after), from, to)
+  }
 }
 
 /** Whether every word of a range leads to where `mark` does, and nothing would be changed by putting it there. */
@@ -331,17 +333,13 @@ export function putLink(state: EditorState, words: string, href: string): Transa
 
   const within = wordsIn(state, range) ?? { from: range.to, to: range.to }
   /* Asked by the words and never by how many letters they have: „ovde" and „tamo" have four each. */
-  const asTheyWere = textOf(state, within) === words
-
-  if (asTheyWere && leadsThere(state, within, mark)) {
+  if (textOf(state, within) === words && leadsThere(state, within, mark)) {
     return state.tr
   }
 
   const tr = state.tr.removeMark(range.from, range.to, schema.marks.link)
 
-  if (!asTheyWere) {
-    rewrite(state, tr, within, words)
-  }
+  rewrite(state, tr, within, words)
 
   return ownStep(tr.addMark(tr.mapping.map(within.from, -1), tr.mapping.map(within.to), mark))
 }
