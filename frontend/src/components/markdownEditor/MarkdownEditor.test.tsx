@@ -1,10 +1,10 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useState } from 'react'
 import axe from 'axe-core'
 import { describe, expect, it, vi } from 'vitest'
-import { at } from '../../test/at'
+import { at, must } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { ruleFor } from '../../test/stylesheet'
 import { setupUser } from '../../test/user'
@@ -104,6 +104,40 @@ describe('the editor of a written text', () => {
     }
 
     expect(tool('Veza')).toHaveAttribute('aria-haspopup', 'dialog')
+  })
+
+  /* A moment after a focus the library writes its selection over the page's (`focusHeard`); the race itself is made to happen in
+     Chrome (`geometry/textEditorTable.geometry.ts`). */
+  it('reads, a moment after it got the focus, what the page has selected and nobody said', async () => {
+    draw({ value: 'Reči **jako**' })
+    box().focus()
+
+    const strong = must(box().querySelector('strong'), 'the bold words')
+
+    document.getSelection()?.setBaseAndExtent(must(strong.firstChild, 'their text'), 0, must(strong.firstChild, 'their text'), 4)
+    await waitFor(() => expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'true'))
+    expect(document.getSelection()?.toString()).toBe('jako')
+  })
+
+  it('gives the page its cursor back where the focus came with none, and leaves the page alone once the focus has gone on', async () => {
+    draw({ value: 'Reči' })
+    after('Reči')
+    act(() => box().blur())
+
+    const cursor = () => document.getSelection()?.anchorNode ?? null
+
+    act(() => box().focus())
+    document.getSelection()?.removeAllRanges()
+    await waitFor(() => expect(box()).toContainElement(cursor()?.parentElement ?? null))
+    expect(document.getSelection()?.anchorOffset).toBe(4)
+
+    act(() => box().blur())
+    act(() => box().focus())
+    act(() => screen.getByRole('button', { name: 'Posle' }).focus())
+    document.getSelection()?.removeAllRanges()
+    await act(() => new Promise<void>((done) => setTimeout(done, 60)))
+    expect(cursor()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Posle' })).toHaveFocus()
   })
 
   it('meets every rule axe can ask of it, with the box for a link open', async () => {
