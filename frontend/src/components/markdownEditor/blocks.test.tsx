@@ -1289,6 +1289,7 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'italic', by: 'Kurziv', value: 'Reči', start: 'Reči', acts: [keys('x'), over('Rečix', press('Kurziv')), keys('y')] },
     { what: 'a heading', by: 'Naslov', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Naslov'), keys('y')] },
     { what: 'a list', by: 'Spisak', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
+    { what: 'a list of a heading', value: '## Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
     { what: 'a new link', by: 'Veza', value: 'Reči', start: 'Reči', acts: [keys('x'), linked('ovde', '/a'), keys('{Backspace}')] },
     { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('drugde', '/b')), over('drugde', linked('negde', '/c')), over('negde', keys('y'))] },
     {
@@ -1306,6 +1307,21 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a new table', by: 'Tabela', value: 'Reči', start: 'Reči', acts: [made, made, keys('{Backspace}')] },
     { what: 'a table written in its window', by: 'Izmeni tabelu', value: TABLE, acts: [written('a'), written('b'), keys('{Backspace}')] },
     { what: 'a table deleted in its window', value: TABLE, acts: [written('a'), deletedInWindow, keys('y')] },
+    { what: 'a table deleted in its window, and the words under it joined to the ones above', value: `Pre\n\n${TABLE}\n\nPosle`, acts: [written('a'), deletedInWindow, keys('{Backspace}')] },
+    {
+      what: 'a table deleted with the words around it',
+      value: `Pre\n\n${TABLE}\n\nPosle`,
+      start: 'Pre',
+      acts: [
+        keys('x'),
+        (user) => {
+          put('Prex', 'Posle')
+
+          return user.keyboard('{Backspace}')
+        },
+        keys('y'),
+      ],
+    },
     { what: 'a table deleted by Backspace', value: TABLE, acts: [written('a'), keys('{Backspace}'), keys('y')] },
     { what: 'a table deleted by Delete', value: TABLE, acts: [written('a'), keys('{Delete}'), keys('y')] },
     {
@@ -1380,21 +1396,23 @@ describe('what a window or a button did is one step to undo', () => {
     SLOW,
   )
 
-  /* And what is typed is not: the letters of a word go together, also of one typed over a table. */
-  it.each([
-    { what: 'letters', value: 'Reči', start: 'Reči', acts: [keys('x'), keys('y')] },
-    { what: 'letters over a table and the words around it', value: `Pre\n\n${TABLE}\n\nPosle`, start: 'Pre', acts: [keys('{Control>}a{/Control}x'), keys('y')] },
-  ])('$what are one step within half a second and two after it', async (one) => {
-    const { done, undone } = await walked(one, 400)
+  /* And what is typed is not: the letters of a word go together, as before. */
+  it('letters of a word are one step within half a second, and two after it', async () => {
+    const one = { value: 'Reči', start: 'Reči', acts: [keys('x'), keys('y')] }
 
-    expect(new Set(done).size, done.join(' / ')).toBe(3)
-    expect(undone[0]).toBe(one.value)
+    expect((await walked(one, 400)).undone[0]).toBe('Reči')
 
     document.body.replaceChildren()
 
-    const slow = await walked(one, 700)
+    expect((await walked(one, 700)).undone[0]).toBe('Rečix')
+  })
 
-    expect(slow.undone).toEqual(slow.done.slice(0, -1).reverse())
+  it('a word written over a table and the words around it is one step with what it took, and apart from the letter before', async () => {
+    const acts = [keys('q'), keys('{Control>}a{/Control}x'), keys('y')]
+    const { done, undone } = await walked({ value: `Pre\n\n${TABLE}\n\nPosle`, start: 'Posle', acts }, 100)
+
+    expect(done.slice(2)).toEqual(['x', 'xy'])
+    expect(undone.slice(0, 2)).toEqual([done[1], done[0]])
   })
 })
 

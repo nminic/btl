@@ -47,8 +47,8 @@ export function fits(tr: Transaction, state: EditorState, max: number | undefine
   return !tr.docChanged || max === undefined || sizeOf(state, tr.doc) <= Math.max(max, sizeOf(state))
 }
 
-export const bold = asOwnStep(toggleMark(schema.marks.strong))
-export const italic = asOwnStep(toggleMark(schema.marks.em))
+export const bold = toggleMark(schema.marks.strong)
+export const italic = toggleMark(schema.marks.em)
 
 /** A line break inside a paragraph, or inside a block that is kept as written. */
 export const lineBreak: Command = chainCommands(newlineInCode, (state, dispatch) => {
@@ -272,7 +272,7 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
   const { empty, from, to } = state.selection
   const range = empty ? aroundCursor(state, existing) : { from, to }
 
-  return ownStep(state.tr.removeMark(range.from, range.to, schema.marks.link))
+  return state.tr.removeMark(range.from, range.to, schema.marks.link)
 }
 
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out
