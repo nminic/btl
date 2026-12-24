@@ -40,14 +40,23 @@ const COUNTED = {
 let server: Prices | null = null
 const theServer = () => must(server, 'a server')
 
-/** Turns the day while a window stands open. */
+/** The clock of the window that stands open, for a day that turns without a press taking the focus. */
+let turnTheDay: (day: string) => void = () => undefined
+
+/** Turns the day while a window stands open, and back again. */
 function Midnight() {
   const { simulate } = useClock()
+  turnTheDay = simulate
 
   return (
-    <button type="button" onClick={() => simulate('2027-01-01')}>
-      ponoć
-    </button>
+    <>
+      <button type="button" onClick={() => simulate('2027-01-01')}>
+        ponoć
+      </button>
+      <button type="button" onClick={() => simulate(THE_DAY)}>
+        vrati dan
+      </button>
+    </>
   )
 }
 
@@ -868,6 +877,78 @@ describe('„Razumem”', () => {
     await user.click(understand(window))
     await type(user, window, RSD, '5000')
     expect(understand(window)).not.toHaveAccessibleDescription()
+  })
+})
+
+describe('a window left open over midnight', () => {
+  it('asks for the understanding again where the day turned and then turned back', async () => {
+    const { user, window } = await open(REGULAR)
+
+    await says(window)
+    await type(user, window, RSD, '5000')
+    await user.click(understand(window))
+    expect(understand(window)).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'ponoć' }))
+    await says(window)
+    await user.click(screen.getByRole('button', { name: 'vrati dan' }))
+    await says(window)
+    expect(understand(window)).not.toBeChecked()
+    await save(user, window)
+    expect(sent()).toEqual([])
+  })
+
+  it('does not save unconfirmed a row that came on sale since it was counted, and offers the box', async () => {
+    const { user, window } = await open(LATE)
+
+    await says(window)
+    await type(user, window, EUR, '55')
+    expect(window.queryByRole('checkbox')).toBeNull()
+    elsewhere('late', { inSaleNow: true })
+    await save(user, window)
+    await waitFor(() => expect(understand(window)).toBeVisible())
+    expect(sent()).toEqual([])
+    await says(window)
+    await user.click(understand(window))
+    await save(user, window)
+    await screen.findByText('Cena je sačuvana.')
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('does not save where the press cannot ask whether the row is in sale', async () => {
+    let failing = false
+    const { user, window } = await open(LATE, {
+      answering: (path) => (failing && path === '/api/pricing/standing' ? answeredWith(500) : null),
+    })
+
+    await says(window)
+    await type(user, window, EUR, '55')
+    failing = true
+    await save(user, window)
+    expect(await window.findByText(/^Portal trenutno ne može da proveri/)).toBeVisible()
+    expect(sent()).toEqual([])
+  })
+
+  it('keeps the focus in the window where the box it stood on leaves with the sale', async () => {
+    const { window } = await open(REGULAR)
+
+    await says(window)
+    act(() => understand(window).focus())
+    elsewhere('regular', { inSaleNow: false })
+    act(() => turnTheDay('2027-01-01'))
+    await waitFor(() => expect(window.queryByRole('checkbox')).toBeNull())
+    expect(account(window)).toHaveFocus()
+  })
+
+  it('takes no tick where the numbers could not be read', async () => {
+    let reads = 0
+    const { user, window } = await open(REGULAR, {
+      answering: (path) => (path === '/api/pricing/standing' && ++reads === 2 ? answeredWith(500) : null),
+    })
+
+    expect(await window.findByText(/^Portal trenutno ne može da proveri/)).toBeVisible()
+    expect(understand(window)).toHaveAttribute('aria-disabled', 'true')
+    await user.click(understand(window))
+    expect(understand(window)).not.toBeChecked()
   })
 })
 

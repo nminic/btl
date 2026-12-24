@@ -129,10 +129,14 @@ describe('the panel „Filteri”', () => {
     await user.click(within(choice()).getByRole('button', { name: 'Ukloni filter Viber' }))
     expect(opened.router.state.location.search).toBe('?prikaz=svi&drzava=RS&drzava=HR')
     expect(namesIn(drawn)).toHaveLength(8)
+    /* The ✕ took itself away: the focus stays in the row, on the last control that stands (review of PR 956). */
+    expect(within(choice()).getByRole('button', { name: 'Poništi filtere' })).toHaveFocus()
     await user.click(within(choice()).getByRole('button', { name: 'Poništi filtere' }))
     expect(opened.router.state.location.search).toBe('?prikaz=svi')
     expect(namesIn(drawn)).toHaveLength(10)
     expect(screen.queryByRole('group', { name: 'Izabrani filteri i redosled' })).toBeNull()
+    /* The whole row went with the press, so the focus is on the button the filters are chosen by. */
+    expect(screen.getByRole('button', { name: 'Filteri' })).toHaveFocus()
 
     server.stop()
   }, SLOW)

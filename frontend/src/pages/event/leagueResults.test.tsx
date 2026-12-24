@@ -818,6 +818,25 @@ describe('what the server said about a row, when a row is taken away', () => {
   }, SLOW)
 })
 
+describe('a time the member’s own form would refuse (review of PR 941, S3)', () => {
+  it('is said under the row with its limit, and nothing is sent', async () => {
+    const user = setupUser()
+    const server = serving()
+    renderAt(`/sr/kalendar/${EVENT}/rezultati?trka=${String(OF_A_LENGTH)}`, 'superadmin')
+
+    await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
+    await choose(user, 0, 'Momčilo', /Relja Momčilović \(000002\)/)
+    await user.type(box('Sati', 0), '1')
+    await user.type(box('Minuti', 0), '75')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+
+    expect(await screen.findByText('Najveća dozvoljena vrednost je 59.')).toBeVisible()
+    expect(box('Sati', 0)).toHaveAccessibleDescription('Najveća dozvoljena vrednost je 59.')
+    expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+})
+
 describe('a press the screen refuses itself', () => {
   /* The precedent is the cursor `forms/FormRenderer.tsx` puts on the first control that is wrong: a
      sentence drawn into a row is heard by nobody whose cursor is still on the button. Every case below

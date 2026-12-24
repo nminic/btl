@@ -43,6 +43,19 @@ export function waitingOutside(all: readonly TeamTask[], inReview: ReadonlySet<s
   return all.filter((task) => !inReview.has(task.item.id))
 }
 
+/** The proposals of which the same member sent another under the same name: their lines cannot be told apart by these two. */
+export function sentTwice(tasks: readonly { kind: TeamTaskKind; item: PendingItem }[]): ReadonlySet<string> {
+  const proposals = tasks.filter((task) => task.kind === 'proposal').map((task) => task.item)
+
+  return new Set(
+    proposals
+      .filter((one) =>
+        proposals.some((other) => other !== one && other.memberNumber === one.memberNumber && other.subject === one.subject),
+      )
+      .map((one) => one.id),
+  )
+}
+
 /**
  * WHAT „ZAHTEVA AKCIJU” SHOWS AT THIS MOMENT, item by item: of the rows the search keeps, the tasks of the kinds chosen and no
  * other. A row stands in the list by one task of a kind chosen and may hold one of a kind that is not.
