@@ -1449,7 +1449,8 @@ test('taken out at once after its window, a table comes back as the window left 
   }
 })
 
-/* Chrome on Windows selects the blank behind a word with it, by a double click and by Ctrl+Shift+arrow (review of PR 991, V1). */
+/* Chrome on Windows selects the blank behind a word with it, by a double click and by Ctrl+Shift+arrow (review of PR 991, V1);
+   on Linux and on a Mac it does not, so where a case is about that blank the letters are selected one by one. */
 test('a link put over what a double click, a triple click or the keys selected changes no letter, no blank and no look', async ({ open }) => {
   const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
   const sheet = page.getByRole('dialog', { name: 'Veza' })
@@ -1467,6 +1468,8 @@ test('a link put over what a double click, a triple click or the keys selected c
       await page.keyboard.press(key)
     }
   }
+  /** So many letters, one by one: the same ones on every system, where a word is not. */
+  const letters = (many: number) => Array.from({ length: many }, () => 'Shift+ArrowRight')
   /** A double click over the letter at `letter` of the first paragraph. */
   const twiceAt = (letter: number) => async () => {
     const at = await box.locator('p').first().evaluate((line, place) => {
@@ -1500,12 +1503,12 @@ test('a link put over what a double click, a triple click or the keys selected c
     { text: 'Prijava je **ov**de do petka', choose: twiceAt(12), now: 'Prijava je [**ov**de](/b) do petka' },
     { text: 'Prijava je ovde do petka', choose: twiceAt(12), words: 'tamo', now: 'Prijava je [tamo](/b) do petka' },
     { text: 'je [ovde](/a) do', choose: twice('ovde'), now: 'je [ovde](/b) do' },
-    { text: 'je [ovde ](/a)sve', choose: twice('ovde'), now: 'je [ovde](/b) sve' },
+    { text: 'je [ovde ](/a)sve', choose: byKeys(3, ...letters(5)), now: 'je [ovde](/b) sve' },
     { text: 'je ovde\ndo petka', choose: twiceAt(4), now: 'je [ovde](/b)\ndo petka' },
     { text: 'ovde do **petka**', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do **petka**](/b)' },
     { text: 'ovde do\n\npetka', choose: () => box.locator('p').first().click({ clickCount: 3 }), now: '[ovde do](/b)\n\npetka' },
     { text: 'je ovde do', choose: byKeys(3, 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
-    { text: 'je ovde do', choose: byKeys(2, 'Control+Shift+ArrowRight', 'Control+Shift+ArrowRight'), now: 'je [ovde](/b) do' },
+    { text: 'je ovde do', choose: byKeys(2, ...letters(5)), now: 'je [ovde](/b) do' },
     { text: 'je ovde do', choose: byKeys(8, 'Control+Shift+ArrowLeft'), now: 'je [ovde](/b) do' },
     { text: 'je ovde do', choose: byKeys(3, 'Shift+End'), words: 'ovde od', now: 'je [ovde od](/b)' },
   ]
