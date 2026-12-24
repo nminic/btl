@@ -207,9 +207,8 @@ class TextsAreTranslated {
 	 * empty: then none is kept, the original stays what everybody is shown, and this version is not sent again.
 	 */
 	private void kept(Waiting one, Translator.Translated translated) {
-		List<String> addresses = TranslatedText.addressesIn(one.text());
 		boolean faithful = translated.into().values().stream()
-				.allMatch(text -> !text.isBlank() && TranslatedText.addressesIn(text).equals(addresses));
+				.allMatch(text -> TranslatedText.keepsTheAddresses(one.text(), text));
 
 		if (!faithful) {
 			LOG.warn("A translation of {} {} was thrown away: it changed an address the text carries, or was empty",

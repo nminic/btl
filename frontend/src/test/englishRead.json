@@ -1,0 +1,72 @@
+[
+{"says": "nothing changed: the mark stands",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "the Serbian, then its English, then „Pregledano”, then nothing",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "the English corrected takes the mark away, and put back as published has it",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nNo refund is given."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "both languages in one save, and read",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "„Ostavi stari engleski”, in the save that brings the Serbian",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "the heading is of the pair too",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina i popusti", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}}
+ ]},
+{"says": "what was read once and left is not read when it comes back, unless it is published",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema. "], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "a proposal of the machine, taken and then read",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "machine", "read": "no", "then": {"reviewed": false, "by": "machine"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nThere is no refund."], "by": "machine", "read": "said", "then": {"reviewed": true, "by": "machine"}}
+ ]},
+{"says": "one line of the machine's two corrected by hand: it is still the machine's, and nobody read it",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": true},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaj je moguć."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nA refund is possible."], "by": "machine", "read": "no", "then": {"reviewed": false, "by": "machine"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaj je moguć."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nA refund can be had."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "machine"}},
+  {"sr": ["3. Članarina", "Članarina je 5.500 dinara.\n\nPovraćaj je moguć."], "en": ["3. The fee", "The fee is 5,500 dinars.\n\nA refund can be had."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "a version nobody read",
+ "version": {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "reviewed": false},
+ "saves": [
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara.\n\nPovraćaja nema."], "en": ["3. The fee", "The fee is 4,800 dinars.\n\nThere is no refund."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}}
+ ]},
+{"says": "a new section, empty at first",
+ "version": null,
+ "saves": [
+  {"sr": ["", ""], "en": ["", ""], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["", ""], "en": ["", ""], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara."], "en": ["", ""], "by": "person", "read": "no", "then": {"reviewed": false, "by": "person"}},
+  {"sr": ["3. Članarina", "Članarina je 4.800 dinara."], "en": ["3. The fee", "The fee is 4,800 dinars."], "by": "person", "read": "said", "then": {"reviewed": true, "by": "person"}}
+ ]}
+]
