@@ -369,6 +369,22 @@ describe('a result entered in the row', () => {
     server.stop()
   }, SLOW)
 
+  it('refuses 75 minutes, naming the box and marking it alone, and sends nothing', async () => {
+    const { server, user, member } = await entering()
+
+    await user.type(member, '000003')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}1{Tab}75{Tab}0{Enter}')
+
+    const said = 'Minuti: Najveća dozvoljena vrednost je 59.'
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAccessibleDescription(said)
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.getByRole('textbox', { name: 'Sati' })).not.toHaveAccessibleDescription()
+    expect(writes(server.asked)).toEqual([])
+  }, SLOW)
+
   it('forgets the member once his name is typed over, so Enter asks for a member again', async () => {
     const { server, user, member } = await entering()
 
@@ -804,6 +820,33 @@ describe('the kinds of race and the shapes of a result', () => {
     await waitFor(() => {
       expect(answers).toBe(2)
     })
+    server.stop()
+  }, SLOW)
+
+  it('refuses half a second on the row of a result being changed, and sends nothing', async () => {
+    let answers = 0
+    const server = ownWorld(() => {
+      answers += 1
+
+      return did()
+    })
+    const user = await ownOpened()
+
+    await user.click(screen.getByRole('button', { name: /^48:20, izmeni rezultat: Anđelija/ }))
+
+    const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
+
+    await user.clear(seconds)
+    await user.type(seconds, '20,5')
+    await user.keyboard('{Enter}')
+
+    const said = 'Sekunde: Unesi ceo broj.'
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(seconds).toHaveAccessibleDescription(said)
+    expect(seconds).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: 'Minuti' })).toHaveAttribute('aria-invalid', 'false')
+    expect(answers).toBe(0)
     server.stop()
   }, SLOW)
 

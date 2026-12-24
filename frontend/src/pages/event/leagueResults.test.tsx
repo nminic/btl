@@ -830,8 +830,15 @@ describe('a time the member’s own form would refuse (review of PR 941, S3)', (
     await user.type(box('Minuti', 0), '75')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
-    expect(await screen.findByText('Najveća dozvoljena vrednost je 59.')).toBeVisible()
-    expect(box('Sati', 0)).toHaveAccessibleDescription('Najveća dozvoljena vrednost je 59.')
+    /* The sentence names the box it is about, that box alone is marked, and the cursor goes to it and not to the
+       member (review of PR 988, N2). */
+    expect(await screen.findByText('Minuti: Najveća dozvoljena vrednost je 59.')).toBeVisible()
+    expect(box('Minuti', 0)).toHaveAccessibleDescription('Minuti: Najveća dozvoljena vrednost je 59.')
+    expect(box('Minuti', 0)).toHaveAttribute('aria-invalid', 'true')
+    expect(box('Sati', 0)).toHaveAttribute('aria-invalid', 'false')
+    expect(box('Sati', 0)).not.toHaveAccessibleDescription()
+    expect(must(screen.getAllByLabelText(/^Član/)[0], 'the member')).toHaveAttribute('aria-invalid', 'false')
+    expect(box('Minuti', 0)).toHaveFocus()
     expect(writes(server.asked)).toEqual([])
     server.stop()
   }, SLOW)

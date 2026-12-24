@@ -289,7 +289,10 @@ function Rows({
     const own = checked[at]
 
     if (own !== undefined) {
-      return t(own.key, own.params)
+      /* The box the sentence is about stands in front of it, as the head of its column names it. */
+      const said = t(own.key, own.params)
+
+      return own.figure === undefined ? said : `${t(`newResult.${own.figure}`)}: ${said}`
     }
 
     const refused = refusedRows.find((one) => one.row === at)
@@ -388,6 +391,8 @@ function Rows({
               <tbody>
                 {rows.map((row, at) => {
                   const words = wordsFor(at)
+                  /* The one box the sentence is about, where it is about one; else the whole row is marked. */
+                  const theBox = checked[at]?.figure
                   const said = words === undefined ? undefined : problemId(at)
                   const which = String(at + 1)
                   const inRow = (field: string) => t('leagueResults.inRow', { field, which })
@@ -413,8 +418,8 @@ function Rows({
                             <MemberChoice
                               id={`league-row-${which}-member`}
                               name={`member-${which}`}
-                              invalid={words !== undefined}
-                              describedBy={said}
+                              invalid={words !== undefined && theBox === undefined}
+                              describedBy={theBox === undefined ? said : undefined}
                               value={row.typed}
                               suggestions={offered}
                               placeholder={t('leagueResults.memberPlaceholder')}
@@ -452,8 +457,8 @@ function Rows({
                               inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
                               value={row[figure]}
                               aria-required={!mayBeLeftOut(figure, scored)}
-                              aria-invalid={words !== undefined}
-                              aria-describedby={said}
+                              aria-invalid={words !== undefined && (theBox ?? figure) === figure}
+                              aria-describedby={(theBox ?? figure) === figure ? said : undefined}
                               onChange={(typed) => change(at, { [figure]: typed.target.value })}
                             />
                           </td>

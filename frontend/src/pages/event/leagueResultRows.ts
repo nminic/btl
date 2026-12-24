@@ -129,7 +129,13 @@ export function whatIsWrongWith(
 }
 
 /** What stands under a row that may not be sent: the key of a sentence, and its number where it has one. */
-export type RowFault = { key: string; params?: Record<string, number> }
+export type RowFault = {
+  key: string
+  params?: Record<string, number>
+  /** The one box the sentence is about, where it is about one: the screen names it in front of the sentence and marks
+   *  that box alone (review of PR 988, N2: „the largest value is 59” under a row told nobody of which box). */
+  figure?: Figure
+}
 
 /**
  * A BOX OF THE CLOCK THAT THE MEMBER'S OWN FORM WOULD REFUSE (review of PR 941, S3): 75 minutes, minus five, half a
@@ -150,15 +156,15 @@ function clockFault(row: LeagueRow, kind: RaceKind): RowFault | undefined {
     }
 
     if (!isWhole(written)) {
-      return { key: 'form.errors.integer' }
+      return { key: 'form.errors.integer', figure }
     }
 
     if (field?.min !== undefined && read < field.min) {
-      return { key: 'form.errors.min', params: { min: field.min } }
+      return { key: 'form.errors.min', params: { min: field.min }, figure }
     }
 
     if (field?.max !== undefined && read > field.max) {
-      return { key: 'form.errors.max', params: { max: field.max } }
+      return { key: 'form.errors.max', params: { max: field.max }, figure }
     }
   }
 

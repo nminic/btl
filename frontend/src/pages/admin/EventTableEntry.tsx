@@ -56,6 +56,13 @@ function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): RowFault | 
   return faultOf(asARow(typed), kind, scored)
 }
 
+/** The sentence under a row, with the box it is about named in front of it, as that box is named over the row. */
+function saidOfARow(wrong: RowFault, t: ReturnType<typeof useI18n>['t']): string {
+  const said = t(wrong.key, wrong.params)
+
+  return wrong.figure === undefined ? said : `${t(`eventTable.figure.${wrong.figure}`)}: ${said}`
+}
+
 /** The four figures the route takes, the ones this kind asks for and nothing for the rest. */
 function figuresOf(typed: Typed, kind: RaceKind): FiguresSent {
   return figuresOfARow(asARow(typed), kind)
@@ -85,6 +92,7 @@ function Figures({
   idOf,
   describedBy,
   invalid,
+  only,
   locked,
   onType,
   firstRef,
@@ -95,6 +103,8 @@ function Figures({
   idOf: (box: Box) => string
   describedBy: string
   invalid: boolean
+  /** The one box what is wrong is about, where it is about one: that box alone is marked and described by it. */
+  only: Box | undefined
   locked: boolean
   onType: (box: Box, value: string) => void
   firstRef: (box: HTMLInputElement | null) => void
@@ -115,8 +125,8 @@ function Figures({
             autoComplete="off"
             placeholder={t(`eventTable.hint.${box}`)}
             aria-required={!mayBeLeftOut(box, scored) && FIGURES.indexOf(box) < 3}
-            aria-invalid={invalid}
-            aria-describedby={describedBy}
+            aria-invalid={invalid && (only ?? box) === box}
+            aria-describedby={(only ?? box) === box ? describedBy : ''}
             readOnly={locked}
             value={typed[box]}
             onChange={(changed) => onType(box, changed.target.value)}
@@ -164,6 +174,8 @@ export function ResultEntry({
   const [typed, setTyped] = useState<Typed>(NOTHING_TYPED)
   const [problem, setProblem] = useState<ReactNode>(null)
   const [sending, setSending] = useState(false)
+  /* The box the sentence under the row is about, set with every sentence the screen says itself. */
+  const [only, setOnly] = useState<Box>()
   const out = useRef(false)
   const first = useRef<HTMLInputElement | null>(null)
   const memberId = `${id}-member`
@@ -180,10 +192,12 @@ export function ResultEntry({
     }
 
     /* A row with no member chosen says so before anything about its figures. */
-    const wrong = memberNumber === '' ? { key: 'leagueResults.chooseMember' } : whatIsWrong(typed, kind, scored)
+    const wrong: RowFault | undefined =
+      memberNumber === '' ? { key: 'leagueResults.chooseMember' } : whatIsWrong(typed, kind, scored)
 
     if (wrong !== undefined) {
-      setProblem(t(wrong.key, wrong.params))
+      setProblem(saidOfARow(wrong, t))
+      setOnly(wrong.figure)
 
       return
     }
@@ -195,6 +209,7 @@ export function ResultEntry({
       const answer = await theLeagueEntered(race.id, [{ memberNumber, ...figuresOf(typed, kind) }])
 
       if (answer.got !== 'done') {
+        setOnly(undefined)
         setProblem(<ServerSaid answer={refusalOfTheRow(answer)} refusals={THE_LEAGUE_ENTERING} announce={false} />)
 
         return
@@ -287,6 +302,7 @@ export function ResultEntry({
             idOf={(box) => `${id}-${box}`}
             describedBy={problem === null ? '' : problemId}
             invalid={problem !== null && memberNumber !== ''}
+            only={only}
             locked={sending}
             onType={(box, value) => setTyped((was) => ({ ...was, [box]: value }))}
             firstRef={(box) => {
@@ -355,6 +371,8 @@ export function ResultEdit({
   const [typed, setTyped] = useState<Typed>(() => typedOf(result))
   const [problem, setProblem] = useState<ReactNode>(null)
   const [sending, setSending] = useState(false)
+  /* The box the sentence under the row is about, set with every sentence the screen says itself. */
+  const [only, setOnly] = useState<Box>()
   const out = useRef(false)
   const first = useRef<HTMLInputElement | null>(null)
   const problemId = `${id}-problem`
@@ -372,7 +390,8 @@ export function ResultEdit({
     const wrong = whatIsWrong(typed, kind, scored)
 
     if (wrong !== undefined) {
-      setProblem(t(wrong.key, wrong.params))
+      setProblem(saidOfARow(wrong, t))
+      setOnly(wrong.figure)
 
       return
     }
@@ -384,6 +403,7 @@ export function ResultEdit({
       const answer = await theLeagueChanged(race.id, result.id, figuresOf(typed, kind))
 
       if (answer.got !== 'done') {
+        setOnly(undefined)
         setProblem(<ServerSaid answer={answer} refusals={THE_LEAGUE_ENTERING} announce={false} />)
 
         return
@@ -421,6 +441,7 @@ export function ResultEdit({
             idOf={(box) => `${id}-${box}`}
             describedBy={problem === null ? '' : problemId}
             invalid={problem !== null}
+            only={only}
             locked={sending}
             onType={(box, value) => setTyped((was) => ({ ...was, [box]: value }))}
             firstRef={(box) => {
