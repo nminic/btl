@@ -468,6 +468,35 @@ describe('what was typed and is not saved', () => {
     expect(lastSave().title).toMatchObject({ sr: 'Pravilnik lige AB' })
   })
 
+  it('stands in its window while the server has no turn for anything, the list behind it and the draft alike (a bare 503)', async () => {
+    let turns: 'free' | 'busy' | 'free again' = 'free'
+    const { user, window } = await write({
+      answering: (path) => {
+        /* The first save gets its turn, and the list that is read again because of it does not, nor anything after it. */
+        if (turns === 'free' && path === '/api/pages/standing' && saves().length === 1) {
+          turns = 'busy'
+        }
+
+        return turns === 'busy' ? answeredWith(503) : null
+      },
+    })
+    const onTheServer = () => pages().drafts[RULEBOOK]?.title.sr
+
+    await user.type(title(), ' A')
+    expect(await screen.findByText('Podaci se ne mogu učitati.', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(onTheServer()).toBe('Pravilnik lige A')
+
+    await user.type(title(), 'B')
+    expect(await screen.findByText('Nacrt nije sačuvan. Portal pokušava ponovo.')).toBeVisible()
+    expect(window).toBeInTheDocument()
+    expect(title()).toHaveValue('Pravilnik lige AB')
+    expect(onTheServer()).toBe('Pravilnik lige A')
+
+    turns = 'free again'
+    await waitFor(() => expect(onTheServer()).toBe('Pravilnik lige AB'), { timeout: 8000 })
+    expect(title()).toHaveValue('Pravilnik lige AB')
+  })
+
   it('is sent again with nobody typing', async () => {
     let answers = 0
     const { user } = await write({ answering: (_path, init) => (init?.method === 'PUT' && (answers += 1) === 1 ? Promise.reject(new TypeError('no network')) : null) })
