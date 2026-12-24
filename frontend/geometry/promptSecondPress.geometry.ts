@@ -509,13 +509,18 @@ const sceneAt = (page: Page, point: { x: number; y: number }): Promise<string> =
 async function pressAt(page: Page, at: At, point: { x: number; y: number }): Promise<string> {
   const scene = await sceneAt(page, point)
 
+  await tapAt(page, at, point)
+
+  return scene
+}
+
+/** The press alone, for one that comes at once after another: nothing is asked of the page before it. */
+async function tapAt(page: Page, at: At, point: { x: number; y: number }): Promise<void> {
   if (at.touch === true) {
     await page.touchscreen.tap(point.x, point.y)
   } else {
     await page.mouse.click(point.x, point.y)
   }
-
-  return scene
 }
 
 /**
@@ -750,9 +755,11 @@ for (const sheet of SHEETS) {
 
           await opened(page, sheet, dialog, await pressAt(page, at, point), point)
 
-          const under = await sheetButtonAt(page, point)
+          /* The press first and the reading of what stands there after it: a press that answers nothing moves nothing, and
+             on a sheet that reads, the half second has the read in it already. */
+          await tapAt(page, at, point)
 
-          await pressAt(page, at, point)
+          const under = await sheetButtonAt(page, point)
 
           /* A read that took the half second makes the second press an answer, and this would ask nothing of it. */
           if (typeof sheet.loaded === 'function' && performance.now() - openedAt >= 450) {
@@ -817,7 +824,7 @@ for (const sheet of SHEETS) {
           const pressed = performance.now()
 
           await opened(page, sheet, dialog, await pressAt(page, at, middle(from)), middle(from))
-          await pressAt(page, at, away)
+          await tapAt(page, at, away)
 
           if (performance.now() - pressed >= 450) {
             throw notMeasured('the press elsewhere came later than half a second after the opening one')
@@ -854,7 +861,7 @@ for (const sheet of SHEETS) {
             const pressed = performance.now()
 
             await opened(page, sheet, dialog, 'Enter on the opener', away)
-            await pressAt(page, at, away)
+            await tapAt(page, at, away)
 
             if (performance.now() - pressed >= 450) {
               throw notMeasured('the press after the words came later than half a second after the sheet opened')
