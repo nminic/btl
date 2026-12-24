@@ -138,6 +138,16 @@ class NoTextHoldsAZeroTest {
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("PageHistoryApi#versionsOf:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageHistoryApi#version:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageHistoryApi#version:number (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("PageHistoryApi#version:lang (parameter)",
+					"matched whole against two or three small letters before anything is asked"),
+			Map.entry("PageTranslationApi#translate:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PageWriteApi#draft:slug (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PageWriteApi#save:slug (path)",

@@ -225,6 +225,17 @@ class PageApi {
 	 * questions answered.
 	 */
 	private List<Page> pagesIn(String language) {
+		return written(PageVersions.IN_FORCE, null, language);
+	}
+
+	/** The words of one version of a page, in force or not, by the same rule: whole in the language asked for, or in the
+	 *  original ({@link PageHistoryApi}, which decides whether that version may be read at all). */
+	Page wordsOf(long version, String language) {
+		return written(":version", version, language).getFirst();
+	}
+
+	/** @param which the version of the page {@code p} that is read, in SQL; of a page without one, nothing is */
+	private List<Page> written(String which, Long version, String language) {
 		List<PageRow> rows = db.sql("select v.id, p.slug, v.title, t.title,"
 						/* WHOLE OR NOT AT ALL: a title in this language, and not one block
 						   of this page left without one. Written as NOT EXISTS over the
@@ -237,11 +248,11 @@ class PageApi {
 						+ "     on st.section_id = s.id and st.language = :language"
 						+ "   where s.version_id = v.id and st.id is null))"
 						+ " from static_page p"
-						+ " join page_version v on v.id = " + PageVersions.IN_FORCE
+						+ " join page_version v on v.page_id = p.id and v.id = " + which
 						+ " left join page_version_translation t"
 						+ "   on t.version_id = v.id and t.language = :language"
 						+ " order by p.id")
-				.param("language", language).param("today", versions.today())
+				.param("language", language).param("today", versions.today()).param("version", version)
 				.query((row, one) -> new PageRow(row.getLong(1), row.getString(2), row.getString(3),
 						row.getString(4), row.getBoolean(5)))
 				.list();

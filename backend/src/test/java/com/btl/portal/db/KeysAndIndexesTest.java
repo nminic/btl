@@ -473,7 +473,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("letter_sent_pk", false,
 					"the key of one sending (V128), which a window sends back so that a newer sending is refused"),
 			new Key("price_change_pk", false,
-					"the number of one change of the price list (V130), which is also the order they were made in"));
+					"the number of one change of the price list (V130), which is also the order they were made in"),
+			new Key("page_translation_request_pk", false,
+					"the key of what one request took (V131), by which it is given back where nothing was counted"));
 
 	/** One index of the schema that no key owns, and what it is for. */
 	record Index(String name, String forWhat) {
@@ -723,7 +725,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Index("price_change_price_row_idx",
 					"the history of one row of the price list (V130), the other end of price_change_price_row_fk"),
 			new Index("price_change_changed_by_idx",
-					"the other end of price_change_changed_by_fk, which a deleted account empties"));
+					"the other end of price_change_changed_by_fk, which a deleted account empties"),
+			new Index("page_translation_request_account_idx",
+					"the other end of page_translation_request_account_fk, which a deleted account empties"));
 
 	/**
 	 * Every primary key and unique key in the schema, with what the catalogue says

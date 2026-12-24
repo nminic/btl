@@ -34,15 +34,18 @@ public record PageText(Pair title, List<Section> sections) {
 	 * @param key             which section this is, through every version: „the section moved” and „the words of this one
 	 *                        changed” cannot be said by a position or by a heading
 	 * @param gallery         the drawing the section carries, {@code ducats} or {@code prices}, or null
-	 * @param englishReviewed whether the English is known to say what the Serbian says: false from the moment the
-	 *                        Serbian changes under an English that did not, until the English changes too or somebody
-	 *                        says that it still holds ({@link #reviewed})
+	 * @param englishReviewed whether somebody read this very English against this very Serbian and said so
+	 *                        ({@link PageDraft#saved})
 	 * @param englishOrigin   {@link #BY_A_PERSON} or {@link #BY_A_MACHINE}
 	 */
 	public record Section(String key, String gallery, Words sr, Words en, boolean englishReviewed, String englishOrigin) {
 
 		public Words in(String language) {
 			return SERBIAN.equals(language) ? sr : en;
+		}
+
+		Section by(String whom) {
+			return new Section(key, gallery, sr, en, englishReviewed, whom);
 		}
 
 		private Section with(String language, Words words) {
@@ -150,6 +153,11 @@ public record PageText(Pair title, List<Section> sections) {
 				.toList();
 	}
 
+	/** The section with this key, or null where there is none. */
+	public Section sectionOf(String key) {
+		return sections.stream().filter(one -> one.key().equals(key)).findFirst().orElse(null);
+	}
+
 	private Map<String, Section> byKey() {
 		Map<String, Section> byKey = new LinkedHashMap<>();
 		sections.forEach(section -> byKey.put(section.key(), section));
@@ -224,48 +232,7 @@ public record PageText(Pair title, List<Section> sections) {
 
 	private List<Section> withoutOrigins() {
 		return sections.stream()
-				.map(one -> new Section(one.key(), one.gallery(), one.sr(), one.en(), one.englishReviewed(), BY_A_PERSON))
+				.map(one -> one.by(BY_A_PERSON))
 				.toList();
-	}
-
-	/**
-	 * This text, with {@link Section#englishReviewed} worked out rather than believed. What was sent is a wish; whether
-	 * it stands depends on what the text was one save ago.
-	 *
-	 * <ul>
-	 * <li>the section says exactly what the published one says: what is known about that one, or the word of the writer;
-	 * <li>the English changed since the last save: somebody has just written it, it is reviewed;
-	 * <li>only the Serbian changed: it is not, unless the writer says so NOW and did not before. A mark that was already
-	 * standing speaks of the Serbian that stood then;
-	 * <li>neither changed: what the writer says.
-	 * </ul>
-	 *
-	 * @param saved     the text as it was last saved, or the version the draft begins from
-	 * @param published the version the draft is based on
-	 */
-	public PageText reviewed(PageText saved, PageText published) {
-		Map<String, Section> before = saved.byKey();
-		Map<String, Section> out = published.byKey();
-
-		return new PageText(title, sections.stream().map(section -> {
-			Section was = before.get(section.key());
-			Section stands = out.get(section.key());
-			boolean known;
-
-			if (stands != null && stands.sr().equals(section.sr()) && stands.en().equals(section.en())) {
-				known = stands.englishReviewed() || section.englishReviewed();
-			}
-			else if (was == null || !was.en().equals(section.en())) {
-				known = true;
-			}
-			else if (!was.sr().equals(section.sr())) {
-				known = section.englishReviewed() && !was.englishReviewed();
-			}
-			else {
-				known = section.englishReviewed();
-			}
-
-			return new Section(section.key(), section.gallery(), section.sr(), section.en(), known, section.englishOrigin());
-		}).toList());
 	}
 }
