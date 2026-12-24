@@ -73,7 +73,7 @@ export type DraftState = {
   lost: readonly Sent[]
   /** The proposals taken that no save has carried yet, whose English is a machine's whatever is typed into it. */
   uncarried: readonly string[]
-  /** The sections that hold a machine's rows nobody has read, as the server said last or a proposal since. It remembers the
+  /** The sections that hold a machine's rows nobody has read, as the server said last. It remembers the
    *  rows, but only as long as the draft is there: over another draft the window has to say it again. */
   machines: readonly string[]
   /** What he did about the English over the Serbian that stands, until the server has answered it. */
@@ -338,7 +338,8 @@ function proposed(was: DraftState, key: string, over: Section | null, proposal: 
       { asking: null, said: null, taken: { old, rows, sr: section.sr, en } },
     ),
     uncarried: [...less(was.uncarried, key), key],
-    machines: englishOrigin === 'machine' ? [...less(was.machines, key), key] : less(was.machines, key),
+    /* What stood there is gone, a machine's too. Whose this one is goes with the save that carries it, and its answer says. */
+    machines: less(was.machines, key),
     read: without(was.read, key),
     strokes: newEnglish(was, key),
   }

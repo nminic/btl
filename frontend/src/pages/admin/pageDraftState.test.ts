@@ -43,6 +43,8 @@ describe('the draft of another', () => {
   })
 })
 
+/** The section with an English of a person's that nobody has read. */
+const UNREAD = must(STALE.find((one) => one.key === 'nagrade'), 'the section')
 const typed = (language: 'sr' | 'en', body: string): DraftEvent => ({ what: 'typed', key: 'nagrade', language, words: { body } })
 /** The section as the next save carries it. */
 const sent = (now: DraftState) => toSend(now).sections.find((one) => one.key === 'nagrade')
@@ -55,7 +57,29 @@ describe('his words over the draft of another', () => {
   it.each(['machine', 'person'] as const)('say whose the English is as the server knew it last: a %s', (englishOrigin) => {
     const corrected = answered(through(...ASKED, COMES, typed('en', 'By hand.')), { englishOrigin })
 
+    const correctedAgain = after(corrected, typed('en', 'By hand!'))
+
     expect(sent(ANOTHER.reduce(after, corrected))).toMatchObject({ en: { body: 'By hand.' }, englishOrigin, englishRead: 'no' })
+    /* And one letter more before the other draft came to light. */
+    expect(sent(ANOTHER.reduce(after, correctedAgain))).toMatchObject({ en: { body: 'By hand!' }, englishOrigin, englishRead: 'no' })
+  })
+
+  it('say a machine’s of what stood in the draft he opened, until he has read it', () => {
+    const opened = begun(aDraft({ sections: STALE.map((one) => (one.key === 'nagrade' ? { ...one, englishOrigin: 'machine' } : one)) }))
+    const over = (...before: DraftEvent[]) => sent([...before, ...ANOTHER, typed('en', 'By hand!')].reduce(after, opened))
+
+    expect(over(typed('en', 'By hand.'))?.englishOrigin).toBe('machine')
+    expect(over({ what: 'reviewed', key: 'nagrade' }, typed('sr', 'U martu.'))?.englishOrigin).toBe('person')
+  })
+
+  it.each<[string, DraftEvent[]]>([
+    ['the version', [{ what: 'takenBack', key: 'nagrade', section: UNREAD }]],
+    ['the old English', [{ what: 'keptTheOld', key: 'nagrade', old: UNREAD }, typed('sr', 'U martu.')]],
+    ['a proposal of what people wrote', [...ASKED, { what: 'proposed', key: 'nagrade', id: 1, proposal: { ...PROPOSAL, englishOrigin: 'person' } }]],
+  ])('say no longer that it is a machine’s where %s took its place', (_named, instead) => {
+    const opened = begun(aDraft({ sections: STALE.map((one) => (one.key === 'nagrade' ? { ...one, englishOrigin: 'machine' } : one)) }))
+
+    expect(sent([...instead, ...ANOTHER].reduce(after, opened))).toMatchObject({ englishOrigin: 'person', englishRead: 'no' })
   })
 
   it('say that an English is read which the server knew as read, and not one he typed since', () => {
@@ -80,12 +104,43 @@ describe('the choice between two drafts', () => {
   })
 })
 
+describe('„Pregledano” that the server did not take', () => {
+  const READ: DraftEvent = { what: 'reviewed', key: 'nagrade' }
+
+  it('goes once more where its Serbian went with it, and no more than that otherwise: the window shows what was answered', () => {
+    const withItsSerbian = answered(through(typed('sr', 'U martu.'), READ), { englishReviewed: false })
+    const byItself = answered(through(READ), { englishReviewed: false })
+
+    expect(withItsSerbian.saving.at).toBe('saving')
+    expect(sent(withItsSerbian)?.englishRead).toBe('said')
+    expect(byItself.saving.at).toBe('saved')
+    expect(byItself.words.sections.find((one) => one.key === 'nagrade')?.englishReviewed).toBe(false)
+  })
+})
+
+describe('the draft of another that is being read for him', () => {
+  it('is not loaded into a draft he is throwing away meanwhile, also where he keeps it after all', () => {
+    const reading = through({ what: 'overtaken' }, { what: 'otherRead', by: null }, { what: 'reading', id: 1 })
+    const kept = ([{ what: 'paused' }, { what: 'resumed' }, { what: 'loaded', id: 1, by: aDraft({ revision: 12, savedBy: 'Žarko Šarić' }) }] satisfies DraftEvent[]).reduce(after, reading)
+
+    expect(kept.words).toBe(reading.words)
+    expect(kept.saving).toMatchObject({ at: 'moved', by: null })
+  })
+})
+
 describe('an English is said to be written for its Serbian', () => {
   const PUT_BACK = [typed('sr', 'Nagrade se dodeljuju u martu.'), typed('en', 'March.'), typed('sr', 'Nagrade se dodeljuju u februaru.'), typed('en', 'March. Two.')]
 
   it('where all of it that the save brings was typed after the last letter of the Serbian', () => {
     expect(sent(through(typed('sr', 'U martu.'), typed('en', 'In March.')))?.englishRead).toBe('written')
     expect(sent(through(...PUT_BACK))?.englishRead).toBe('no')
+  })
+
+  it('of a new section too, and „pregledano” is not taken back by what he puts right after it', () => {
+    const added = through({ what: 'added', key: 'nova' })
+
+    expect(toSend(added).sections.at(-1)).toMatchObject({ key: 'nova', englishRead: 'written' })
+    expect(sent(through({ what: 'reviewed', key: 'nagrade' }, typed('en', 'By hand.')))?.englishRead).toBe('said')
   })
 
   it('and by what the server has: an answer that was lost brought nothing there, and one that came did', () => {
@@ -116,6 +171,10 @@ describe('an English is said to be written for its Serbian', () => {
 describe('a proposal', () => {
   it('takes the place of the very English it was made of', () => {
     expect(english(through(...ASKED, COMES))).toEqual(PROPOSAL.en)
+  })
+
+  it('is read by nobody, whatever was said of the English it takes the place of', () => {
+    expect(sent(through({ what: 'reviewed', key: 'nagrade' }, ...ASKED, COMES))).toMatchObject({ englishOrigin: 'machine', englishRead: 'no' })
   })
 
   it('takes the place of no other English, whoever wrote it meanwhile', () => {
