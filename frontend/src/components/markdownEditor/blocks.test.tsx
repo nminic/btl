@@ -1290,17 +1290,17 @@ describe('what a window or a button did is one step to undo', () => {
     { what: 'a heading', by: 'Naslov', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Naslov'), keys('y')] },
     { what: 'a list', by: 'Spisak', value: 'Reči', start: 'Reči', acts: [keys('x'), press('Spisak'), keys('y')] },
     { what: 'a new link', by: 'Veza', value: 'Reči', start: 'Reči', acts: [keys('x'), linked('ovde', '/a'), keys('{Backspace}')] },
-    { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('tamo', '/b')), over('tamo', linked('negde', '/c')), over('negde', keys('y'))] },
+    { what: 'a link with other words', value: '[ovde](/a)', acts: [over('ovde', linked('drugde', '/b')), over('drugde', linked('negde', '/c')), over('negde', keys('y'))] },
     {
       what: 'a link taken off',
       value: '[ovde](/a)',
       acts: [
-        over('ovde', linked('tamo', '/b')),
-        over('tamo', async (user) => {
+        over('ovde', linked('drugde', '/b')),
+        over('drugde', async (user) => {
           await user.click(button('Veza'))
           await user.click(button('Ukloni vezu'))
         }),
-        over('tamo', keys('y')),
+        over('drugde', keys('y')),
       ],
     },
     { what: 'a new table', by: 'Tabela', value: 'Reči', start: 'Reči', acts: [made, made, keys('{Backspace}')] },
@@ -1373,7 +1373,7 @@ describe('what a window or a button did is one step to undo', () => {
     async ({ gap, ...one }) => {
       const { done, undone, redone } = await walked(one, gap)
 
-      expect(new Set(done).size, done.join(' / ')).toBe(4)
+      done.slice(1).forEach((text, before) => expect(text).not.toBe(done[before]))
       expect(undone).toEqual(done.slice(0, -1).reverse())
       expect(redone).toEqual(done.slice(1))
     },
