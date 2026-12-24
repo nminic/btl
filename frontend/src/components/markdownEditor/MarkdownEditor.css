@@ -111,6 +111,191 @@
   padding-inline-start: var(--space-8);
 }
 
+/* A table of the text, and the button that opens its window under it. Drawn by the page's own sheet
+   (`.markdown__table`) in the page's own box that scrolls when it is wider than the field.
+
+   Nothing in it can be selected letter by letter, nor in the place of a drawing: a stretch of either is no
+   stretch of the text, and a browser that was given one would have the next key delete something else. */
+.md-editor__table,
+.md-editor__drawing {
+  user-select: none;
+}
+
+.md-editor__table {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* The button that opens its window, and the two arrows that move it, as the place of a drawing has. */
+.md-editor__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+/* The empty line where a table or a drawing has no words on that side of it (`withRoom` in `keep.ts`): a place for the
+   cursor, and no gap in the text. As high as the others from the first letter written in it. */
+.md-editor__area.markdown > p:has(> .ProseMirror-trailingBreak:only-child):has(+ :is(.md-editor__table, .md-editor__drawing)) {
+  margin-block-end: calc(-1 * var(--section-rhythm));
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.md-editor__table > .table-scroll {
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+
+/* Selected, alone or with the words around it (`chosenBlocks` in `blocks.ts`): what the next key takes. */
+.md-editor__area :is(.md-editor__table, .md-editor__drawing):is(.ProseMirror-selectednode, .md-editor__chosen) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* A long word makes its column wider and the box scroll. Broken anywhere, as the words of the text are, it
+   would make a column one letter wide. */
+.md-editor__table .table.markdown__table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.md-editor__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin-block-start: var(--space-12);
+}
+
+/* The window of a table. Wider than a question, since a row of a table stands in it, and asked by what the
+   sheet holds, as the window of the group review is (`GroupReview.css`). */
+.prompt__sheet:has(.md-editor__grid) {
+  max-width: 64rem;
+}
+
+/* A long table is many screens of a telephone, and half a screen with its keyboard open, so its two answers stay
+   at the bottom edge of what is seen. A field that takes the focus is scrolled clear of them (WCAG 2.2 SC 2.4.11).
+   Not where the text is so large that they would take half of what is left to write in: there they stand at the end. */
+@media (min-height: 20em) {
+  .prompt:has(.md-editor__grid) {
+    scroll-padding-block-end: 9rem;
+  }
+
+  .prompt__sheet:has(.md-editor__grid) .prompt__answers {
+    position: sticky;
+    /* Past the space the window keeps under its sheet, which would show what is scrolled behind them. */
+    inset-block-end: calc(-1 * var(--space-16));
+    margin-inline: calc(-1 * var(--space-20));
+    margin-block-end: calc(-1 * var(--space-20));
+    padding: var(--space-12) var(--space-20);
+    border-block-start: 1px solid var(--border);
+    border-end-start-radius: var(--radius-8);
+    border-end-end-radius: var(--radius-8);
+    background: var(--surface);
+  }
+}
+
+.md-editor__grid {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: var(--space-12);
+}
+
+/* A row: its fields, and the cross that deletes it at its end. The fields stand beside each other where they
+   fit and one under another where they do not, which on a telephone is every row, so nothing in the window
+   scrolls sideways. A line between two rows says which fields are one. With large text on a telephone the cross
+   goes under its fields, since beside them a field would hold two letters. */
+.md-editor__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+  border-block-start: 1px solid var(--border);
+}
+
+.md-editor__cells {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.md-editor__cell {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* What a cross deletes: a line as wide as the column with the cross in the middle of it, and a bracket as high as the
+   row with the cross beside it. */
+.md-editor__span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.md-editor__span--column::before,
+.md-editor__span--column::after {
+  content: '';
+  flex: 1;
+  block-size: 2px;
+  background: var(--control-border);
+}
+
+.md-editor__span--row::before {
+  content: '';
+  align-self: stretch;
+  inline-size: var(--space-6);
+  border: 2px solid var(--control-border);
+  border-inline-start: 0;
+}
+
+/* As high as its words. */
+.md-editor__field.field__control {
+  min-width: 0;
+  field-sizing: content;
+  resize: vertical;
+}
+
+/* The words of the head are bold on the page too. */
+.md-editor__row:first-child .md-editor__field {
+  font-weight: 600;
+}
+
+/* A tool with a word in place of a symbol: as high as its lines, which at 200% text may be two. */
+.md-editor__act {
+  block-size: auto;
+  min-block-size: 2.25rem;
+  padding: var(--space-4) var(--space-8);
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+/* The place of a drawing: a box with a broken line around it, so it is not read as words of the text,
+   and its two buttons at its end. */
+.md-editor__drawing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  color: var(--text-muted);
+  border: 1px dashed var(--control-border);
+  border-radius: var(--radius-4);
+}
+
+/* Narrow enough that on a telephone the two arrows stay beside each other. */
+.md-editor__drawing-words {
+  flex: 1 1 10rem;
+}
+
 /* A mailbox the page will draw as a link (`mails.ts`), drawn here the way a link of the text is
    (`.markdown a`), so what is seen while writing is what the page shows. */
 .md-editor__area.markdown .md-editor__mail {

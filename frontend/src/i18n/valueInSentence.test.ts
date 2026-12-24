@@ -428,6 +428,14 @@ describe('a sentence with a value put into it', () => {
       'ducats.everySeason',
       'ducats.sentence <- formatNumber',
       'ducats.stepUp <- formatNumber',
+      /* The cross at a row and at a column of the window a table is written in, and the name of each of its fields:
+         a number after the noun it counts, which is a name and has no case (23.12.2026). */
+      'editor.deleteColumn',
+      'editor.deleteRow',
+      /* „Pomereno posle: {words}": the first words of the block a drawing now stands after, quoted after a
+         colon as they are written there, so they have no case to be wrong in (23.12.2026). */
+      'editor.movedAfter',
+      'editor.tableCell',
       'event.enterResultNamed',
       'event.fromEdition',
       /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way

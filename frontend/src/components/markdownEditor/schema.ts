@@ -1,5 +1,6 @@
 import { Schema, type Mark, type Node } from 'prosemirror-model'
 import { addressOf } from '../markdownText'
+import { drawnTable } from './tableText'
 
 /**
  * WHAT THE EDITOR CAN HOLD, which is exactly what a written text can say (`markdownText.ts`) and
@@ -11,6 +12,12 @@ import { addressOf } from '../markdownText'
  * owner's toolbar writes (PDL, 16.10.2026: podebljano, kurziv, naslov, spisak, veza) and what the
  * written pages already carry and the toolbar has no button for: a numbered list, a value written
  * between backticks, and the three blocks the editor keeps exactly as they were written (`kept`).
+ *
+ * **A table and the place of a drawing are blocks of their own since 23.12.2026, and only where a
+ * screen asks for them** (`tables` and `drawing` in `props.ts`). None of their nodes has a rule for
+ * reading HTML, on purpose: a table that comes from a word processor or a web page comes in as text
+ * and is made a table by the editor (`paste` in `commands.ts`), so no attribute, width or colour of
+ * the page it was copied from has a way in.
  */
 export const schema = new Schema({
   nodes: {
@@ -90,6 +97,15 @@ export const schema = new Schema({
       parseDOM: [{ tag: 'pre', preserveWhitespace: 'full' }],
       toDOM: () => ['pre', { class: 'md-editor__kept' }, 0],
     },
+    /**
+     * A table, as the lines it is written in, to the character. A block with nothing inside: it is drawn
+     * as the page draws it (`blocks.ts`), its words are written in the fields of a window
+     * (`TableDialog.tsx`), and no key and no selection has a way into it.
+     */
+    table: { attrs: { source: {} }, group: 'block', atom: true, toDOM: (node) => drawnTable(sourceOf(node)) },
+    /** The place of the drawing a section names (`[[gallery]]`): it is moved, and it is not deleted
+     *  (`keep.ts`). Drawn by `blocks.ts`, which knows its words. */
+    drawing: { group: 'block', atom: true, toDOM: () => ['div'] },
     text: { group: 'inline' },
     /** A line break inside a paragraph, which a written text keeps (an address, a signature). */
     hard_break: {
@@ -184,4 +200,9 @@ export function hashesOf(node: Node): number {
 /** Where a link leads, read the same way. */
 export function hrefOf(mark: Mark): string {
   return String(mark.attrs.href)
+}
+
+/** The lines of a table, read the same way. */
+export function sourceOf(node: Node): string {
+  return String(node.attrs.source)
 }

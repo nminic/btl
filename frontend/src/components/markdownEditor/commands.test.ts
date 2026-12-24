@@ -452,7 +452,7 @@ describe('a paste', () => {
 
 describe('the limit', () => {
   it('is asked of the Markdown, which is what the server counts', () => {
-    expect(sizeOf(at('**jako**', 1).doc)).toBe(8)
+    expect(sizeOf(at('**jako**', 1))).toBe(8)
   })
 
   it('refuses a change that makes the text longer than the field takes', () => {

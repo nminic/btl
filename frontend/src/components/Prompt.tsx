@@ -323,7 +323,8 @@ export function Prompt({
        rather than kept, because what is focusable in here changes with the prompt.
 
        THE FIELDS AND THE BUTTONS, AND THE HEADING IS DELIBERATELY NOT AMONG THEM. The fields since
-       22.10.2026: a sheet that asks for an amount has one, and a ring of buttons only let Tab off
+       22.10.2026, and every kind of field since 23.12.2026 (the window of a table begins with a `textarea`,
+       and Shift+Tab off it walked out of the sheet): a sheet that asks for an amount has one, and a ring of buttons only let Tab off
        the last button skip it and Shift+Tab never reach it (`LinkDialog.tsx` walks `input, button`
        for the same reason). Measured rather than reasoned: the heading carries `tabIndex={-1}`, so
        it can be focused by this component but is NOT in the browser's tab order. Written as „the first thing in the sheet", the backward
@@ -337,7 +338,7 @@ export function Prompt({
        cent threshold is what found that, and it is the one tool that sees a branch nothing
        reaches (`CLAUDE.md`, 25.09.2026). */
     const sheetNow = pressed.currentTarget
-    const ring = Array.from(sheetNow.querySelectorAll<HTMLElement>('input, button'))
+    const ring = Array.from(sheetNow.querySelectorAll<HTMLElement>('input, select, textarea, button'))
 
     const back = pressed.shiftKey
     /* Where the ring ends in the direction of travel, and where it starts again. Written as one
