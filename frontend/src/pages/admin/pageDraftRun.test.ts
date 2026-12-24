@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { aStorm, PUBLISHED, type Hand } from '../../test/pageDraftStorm'
-import type { Draft } from './pageAnswers'
+import { aStorm, HAPPENS, typedInto, type Hand, type Tally } from '../../test/pageDraftStorm'
+import type { Draft, Section } from './pageAnswers'
 import { runTheDraft } from './pageDraftRun'
 
 /** How many storms the module goes through on every pass, and how long each of them is. */
@@ -8,8 +8,8 @@ const STORMS = 1500
 const STEPS = 45
 
 /** The writer over the module alone: every section and both languages in sight at once. */
-function overTheRun(begins: Draft): Promise<Hand> {
-  const run = runTheDraft('pravilnik', begins)
+function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => readonly Section[]): Promise<Hand> {
+  const run = runTheDraft(slug, begins)
   const leave = run.open()
   const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
   let step: 'writing' | 'looking' = 'writing'
@@ -41,11 +41,11 @@ function overTheRun(begins: Draft): Promise<Hand> {
       }
     },
     open: writes,
-    type: (key, language, field, token) => {
+    type: (key, language, field, row, token) => {
       const was = sectionOf(key)?.[language][field]
 
       return does(writes() && was !== undefined && !(language === 'en' && asking(key)), () =>
-        run.does({ what: 'typed', key, language, words: { [field]: `${String(was)}${token}` } }),
+        run.does({ what: 'typed', key, language, words: { [field]: typedInto(String(was), row, token) } }),
       )
     },
     title: (language, token) =>
@@ -58,7 +58,7 @@ function overTheRun(begins: Draft): Promise<Hand> {
       return does(writes() && at > 0, () => run.does({ what: 'movedTo', key, place: at - 1 }))
     },
     takeBack: (key) => {
-      const section = PUBLISHED.find((one) => one.key === key)
+      const section = inVersion(run.now().draft.basedOn).find((one) => one.key === key)
 
       if (section === undefined) {
         return false
@@ -100,7 +100,7 @@ function overTheRun(begins: Draft): Promise<Hand> {
 
       return writes() && saving.at === 'moved' && does(true, () => void run.load(saving.by))
     },
-    close: async () => {
+    close: async (withoutSaving) => {
       if (!writes()) {
         return false
       }
@@ -117,11 +117,15 @@ function overTheRun(begins: Draft): Promise<Hand> {
 
       busy = false
 
-      if (said !== null) {
+      if (said === null && withoutSaving) {
+        run.abandon()
+      }
+
+      if (said !== null || withoutSaving) {
         leave()
       }
 
-      return said !== null
+      return said !== null || withoutSaving
     },
     wait,
     end: async () => {
@@ -137,9 +141,10 @@ afterEach(() => void vi.useRealTimers())
 describe('any order of what can happen while a page is written', () => {
   it('keeps every letter, writes over nobody unasked, calls no English read that nobody read, and says „saved” only of what is', async () => {
     const wrong: string[] = []
+    const tally: Tally = {}
 
     for (let seed = 1; seed <= STORMS && wrong.length === 0; seed += 1) {
-      const said = await aStorm(seed, STEPS, overTheRun)
+      const said = await aStorm(seed, STEPS, overTheRun, tally)
 
       if (said !== null) {
         wrong.push(`storm ${String(seed)}: ${said}`)
@@ -147,5 +152,6 @@ describe('any order of what can happen while a page is written', () => {
     }
 
     expect(wrong).toEqual([])
+    expect(HAPPENS.filter((one) => (tally[one] ?? 0) < 50)).toEqual([])
   }, 60_000)
 })

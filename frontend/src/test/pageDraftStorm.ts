@@ -1,18 +1,21 @@
-import type { Draft, PageWords, Section } from '../pages/admin/pageAnswers'
+import type { Draft, PageWords, Section, Words } from '../pages/admin/pageAnswers'
 import { changesBetween } from '../pages/admin/pageDiff'
-import { withoutItsDay } from '../data/lastChange'
 import { must } from './at'
-import { aDraft, noDraft, reviewedByTheServer, saidBy, SECTIONS, sentIn, TITLE } from './pagesOnTheServer'
+import { besideEachRow, rowsIn, savedByTheServer, type SentSection } from './englishByRows'
+import { aDraft, aSection, aVersion, noDraft, saidBy, sentIn, TITLE } from './pagesOnTheServer'
 import { answeredWith, did, refused, serverThat } from './serverAnswers'
 
 /**
- * ANY ORDER OF WHAT CAN HAPPEN WHILE A PAGE IS WRITTEN (the review of PR 985): typing in either language, another section and
- * another language, a proposal asked for, come, late or failed, a save out, taken, refused or with its answer lost, another
- * person's draft met and chosen over or loaded, a section taken back, the page looked at, the window closed.
+ * ANY ORDER OF WHAT CAN HAPPEN WHILE A PAGE IS WRITTEN (the review of PR 985): typing in either language and in any row,
+ * another section and another language, a proposal asked for, come, late or failed, a save out, taken, refused or with its
+ * answer lost, a section taken back, the page looked at, the window closed and opened again. And everybody else over the same
+ * draft: a second window, a person who saves into it, throws it away or publishes it, all of it also while „Učitaj sačuvano”
+ * is still reading.
  *
  * <p>Nothing here knows how the window keeps its draft. It presses and types through a `Hand`, reads what the window says, and
- * holds what it says to its own account of what the writer did (`Told`): so one storm runs over the module alone, over the
- * windows, and over the shape they had before.
+ * holds what it says to its own account of what each writer did: so one storm runs over the module alone, over the windows,
+ * and over the shapes they had before. In the first round this asked for one window, one other person and proposals of one
+ * row, over a server that knew nothing of rows, and three high faults went through it (second round, S1).
  */
 
 export type Language = 'sr' | 'en'
@@ -36,7 +39,8 @@ export type Hand = {
   see: () => Seen
   /** Brings a section into sight in one of its languages. */
   open: (key: string, language: Language) => boolean
-  type: (key: string, language: Language, field: Field, token: string) => boolean
+  /** Types the token at the end of a row of the text, or of the heading. */
+  type: (key: string, language: Language, field: Field, row: number, token: string) => boolean
   title: (language: Language, token: string) => boolean
   add: () => boolean
   remove: (key: string) => boolean
@@ -50,31 +54,52 @@ export type Hand = {
   compare: () => boolean
   overwrite: () => boolean
   load: () => boolean
-  /** „Zatvori”, and „Nastavi uređivanje” where it asks: whether the window is gone. */
-  close: () => Promise<boolean>
+  /** „Zatvori”; where it asks, „Nastavi uređivanje”, or „Zatvori bez čuvanja”: whether the window is gone. */
+  close: (withoutSaving: boolean) => Promise<boolean>
   /** Lets the time go by, with whatever comes in it. */
   wait: (ms: number) => Promise<void>
   /** Takes the window off the page. */
   end: () => Promise<void>
 }
 
-/** The version a draft is measured against, as a draft goes back to it: without the day at its end. */
-export const PUBLISHED = SECTIONS.map((one) => ({
-  ...one,
-  sr: { ...one.sr, body: withoutItsDay(one.sr.body) },
-  en: { ...one.en, body: withoutItsDay(one.en.body) },
-}))
-const pairOf = ({ sr, en }: { sr: Section['sr']; en: Section['en'] }): string => JSON.stringify([sr.heading, sr.body, en.heading, en.body])
-const wordsIn = ({ title, sections }: PageWords): string =>
-  JSON.stringify([title.sr, title.en, sections.map(({ key, sr, en }) => [key, sr.heading, sr.body, en.heading, en.body])])
+/** Draws a window over the page of that address, which begins with the draft as the server has it; `inVersion` are the sections
+ *  of a version, for a hand with no window that reads them. */
+export type Opens = (slug: string, begins: Draft, inVersion: (number: number) => readonly Section[]) => Promise<Hand>
 
-/** What can happen, and how often in each kind of storm: one writer and the machine, two people over one draft, a draft that is
- *  behind the latest version. Rolled evenly, the storm was all typing and another person, and in three hundred of them the
- *  machine answered twenty three times. */
+/** What happened in the storms, and how often: a storm that never got there proves nothing of it. */
+export type Tally = Record<string, number>
+
+/** THREE SECTIONS OF SEVERAL ROWS, in two versions: a proposal is of rows, and so is what the server knows. */
+const inVersion = (number: number): Section[] =>
+  ['uvod', 'cene', 'kraj'].map((key) =>
+    aSection(
+      key,
+      [`${key} sr`, `${key} prvi red.\n\n${key} drugi red, verzija ${String(number)}.\n\n${key} treći red.`],
+      [`${key} en`, `${key} first row.\n\n${key} second row, version ${String(number)}.\n\n${key} third row.`],
+    ),
+  )
+
+const pairOf = ({ sr, en }: { sr: Words; en: Words }): string => JSON.stringify([sr.heading, sr.body, en.heading, en.body])
+const wordsIn = ({ title, sections }: { title: PageWords['title']; sections: readonly { key: string; sr: Words; en: Words }[] }): string =>
+  JSON.stringify([title.sr, title.en, sections.map((one) => [one.key, pairOf(one)])])
+const sameWords = (one: Words, other: Words): boolean => one.heading === other.heading && one.body === other.body
+
+/** A text with the token at the end of one of its rows that are not blank. */
+export function typedInto(text: string, row: number, token: string): string {
+  const rows = text.split('\n')
+  const written = rows.flatMap((one, at) => (one.trim() === '' ? [] : [at]))
+  const at = written[Math.min(row, written.length - 1)] ?? rows.length - 1
+
+  return rows.map((one, index) => (index === at ? `${one}${token}` : one)).join('\n')
+}
+
+/** What can happen, and how often in each kind of storm: one writer and the machine, two over one draft, a draft that is behind
+ *  the latest version. Rolled evenly, the storm was all typing and another person, and in three hundred of them the machine
+ *  answered twenty three times. */
 const KINDS = [
-  { type: 24, title: 3, add: 1, remove: 1, move: 2, takeBack: 5, ask: 20, read: 8, keepOld: 7, look: 4, back: 6, compare: 1, other: 2, overwrite: 3, load: 3, close: 1, wait: 18 },
-  { type: 22, title: 4, add: 2, remove: 2, move: 2, takeBack: 3, ask: 7, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 7, overwrite: 6, load: 6, close: 1, wait: 22 },
-  { type: 18, title: 3, add: 1, remove: 1, move: 1, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 5, overwrite: 3, load: 3, close: 1, wait: 20 },
+  { type: 26, title: 2, add: 1, remove: 1, move: 2, takeBack: 4, ask: 20, read: 8, keepOld: 6, look: 4, back: 6, compare: 1, other: 2, discards: 2, publishes: 1, overwrite: 6, load: 5, close: 2, wait: 18 },
+  { type: 24, title: 4, add: 2, remove: 2, move: 2, takeBack: 3, ask: 8, read: 5, keepOld: 3, look: 4, back: 6, compare: 2, other: 5, discards: 3, publishes: 1, overwrite: 9, load: 9, close: 2, wait: 20 },
+  { type: 18, title: 3, add: 1, remove: 1, move: 1, takeBack: 3, ask: 6, read: 4, keepOld: 3, look: 14, back: 13, compare: 14, other: 4, discards: 2, publishes: 3, overwrite: 5, load: 5, close: 2, wait: 20 },
 ] as const
 
 /** The same numbers for the same seed, on every machine. */
@@ -90,63 +115,239 @@ export function dice(seed: number) {
 }
 
 /** A proposal the server made: of what, what it gives, and every pair of words that stood in the window since. */
-type Asking = { key: string; sr: Section['sr']; en: Section['en']; gives: Section['en']; stood: Set<string> }
+type Asking = { key: string; sr: Words; en: Words; gives: Words; stood: Set<string> }
 
-/** THE SERVER OF A STORM: one draft behind a revision, the server's own rule of the English, and answers that are late, lost
- *  on the way there or on the way back. */
-function serverOfAStorm({ chance, roll }: ReturnType<typeof dice>, said: (what: string) => void, basedOn: number) {
-  const begins: Draft = chance(70) ? aDraft({ basedOn }) : noDraft({ basedOn })
-  const asking: Asking[] = []
-  const state = {
-    draft: begins,
-    /** Every draft another person saved and the writer has not chosen over or loaded. */
-    others: new Set<number>(),
-    /** The last draft the window was given. */
-    given: begins,
-    asking,
-    calm: false,
-    puts: 0,
-    onSending: (_sent: Draft): void => undefined,
-    onTaken: (): void => undefined,
-    onProposed: (): void => undefined,
+/** One writer at one window: what he did, kept by the storm and by nobody else. */
+type Writer = {
+  slug: string
+  hand: Hand
+  words: PageWords
+  asking: Asking[]
+  before: Map<string, { old: Words; put: Words }>
+  /** The sections whose English he typed after the last letter of the Serbian. */
+  typedLast: Set<string>
+  /** The last draft the window was given. */
+  given: Draft
+  /** The version his draft is measured against. */
+  basedOn: number
+  /** The revisions he may write over: the ones he began from, made, loaded or chose over. */
+  may: Set<number>
+  /** The texts that left the window, for telling his own draft from another's. */
+  sent: Set<string>
+  /** „Učitaj sačuvano” is pressed, and nothing was typed or chosen since. */
+  loading: boolean
+  key: string
+  puts: number
+}
+
+/** What a save carries. */
+type Sending = Pick<Draft, 'revision' | 'basedOn' | 'title'> & { sections: SentSection[] }
+
+/** A text of the page that was published. */
+type Version = { title: PageWords['title']; sections: Section[] }
+
+/** What the storms of a case have to come to, every one of these. */
+export const HAPPENS = [
+  'a proposal taken', 'kept the old', 'another saved', 'another threw it away', 'another published it', 'two windows', 'compared',
+  'chose his own words', 'loaded', 'went on while it was read', 'opened again',
+] as const
+
+/**
+ * One storm: `opens` draws a window over the draft the server begins with, `steps` things happen in the order of the seed, and
+ * then it calms down. What does not hold is answered, with what happened before it; null where everything did.
+ */
+export async function aStorm(seed: number, steps: number, opens: Opens, tally: Tally = {}): Promise<string | null> {
+  const { roll, chance, pick } = dice(seed)
+  const happened: string[] = []
+  const wrong: string[] = []
+  const said = (what: string) => void happened.push(what)
+  const miss = (what: string) => void wrong.push(what)
+  const count = (what: string) => {
+    tally[what] = (tally[what] ?? 0) + 1
   }
-  const withTheChanges = (one: Draft): Draft => ({ ...one, changes: changesBetween({ title: TITLE, sections: PUBLISHED }, one) })
-  const later = () => new Promise<void>((come) => setTimeout(come, state.calm ? 1 : roll(4) === 0 ? 1 + roll(3000) : 1 + roll(300)))
-  const give = (one: Draft): Response => {
-    state.given = one
+  const kind = roll(KINDS.length)
+  const often = Object.entries(must(KINDS[kind], 'a kind')).flatMap(([act, times]) => Array.from({ length: times }, () => act))
+  const writers = new Map<string, Writer>()
+  let letter = 0
+  const next = () => ` ~${String((letter += 1))}`
 
-    return saidBy(one)
+  /* THE SERVER: versions, and one draft behind a revision, whatever window it is written from. */
+  const versions: Version[] = [1, 2].map((number) => ({ title: TITLE, sections: inVersion(number) }))
+  const latest = () => versions.length
+  const version = (number: number): Version => must(versions[number - 1], `version ${String(number)}`)
+  let calm = false
+  let revision = 10
+  let proposals = 0
+  let saved: Draft | null = null
+  const without = (): Draft => noDraft({ basedOn: latest(), latest: latest(), title: version(latest()).title, sections: version(latest()).sections })
+  const stands = (): Draft => (saved === null ? without() : { ...saved, latest: latest() })
+  const keep = (what: { basedOn: number; title: PageWords['title']; sections: readonly SentSection[] }, savedBy: string) => {
+    const made = savedByTheServer(stands().sections, version(what.basedOn).sections, what.sections)
+
+    revision += 1
+    saved = aDraft({
+      revision,
+      basedOn: what.basedOn,
+      latest: latest(),
+      savedBy,
+      title: what.title,
+      sections: made,
+      changes: changesBetween(version(what.basedOn), { title: what.title, sections: made }),
+    })
+
+    /* THE ONE THING A READER COULD PAY FOR: the server lets out what it holds as read, and somebody must have read it. */
+    made.forEach((one) => {
+      if (one.englishReviewed && !read.has(pairOf(one))) {
+        miss(`the server holds the English of ${one.key} as read, and nobody read ${pairOf(one)}${rowsIn(one.en).some((row) => unread.has(row)) ? ' (a machine’s)' : ''}`)
+      }
+    })
+  }
+
+  /** The pairs of Serbian and English somebody has read: said so, or typed the English over that Serbian. */
+  const read = new Set(versions.flatMap((one) => one.sections).map(pairOf))
+  /** The rows a machine wrote that nobody has read. Typing in one makes it his, and says nothing of the others. */
+  const unread = new Set<string>()
+  const wasRead = (one: Section) => {
+    read.add(pairOf(one))
+    rowsIn(one.en).forEach((row) => unread.delete(row))
+  }
+  const wasTyped = (one: Section) => {
+    if (!rowsIn(one.en).some((row) => unread.has(row))) {
+      read.add(pairOf(one))
+    }
+  }
+
+  const later = () => new Promise<void>((come) => setTimeout(come, calm ? 1 : roll(4) === 0 ? 1 + roll(5000) : 1 + roll(300)))
+  const sectionOf = (writer: Writer, key: string) => writer.words.sections.find((one) => one.key === key)
+  /** Which words have stood since each proposal was made: it may take its place only over the ones it was made of, and the
+   *  storm sees that it did only once it looks. */
+  const stood = (writer: Writer) =>
+    writer.asking.forEach((each) => {
+      const one = sectionOf(writer, each.key)
+
+      if (one !== undefined) {
+        each.stood.add(pairOf(one))
+      }
+    })
+  const put = (writer: Writer, key: string, how: (one: Section) => Section) => {
+    writer.words = { ...writer.words, sections: writer.words.sections.map((one) => (one.key === key ? how(one) : one)) }
+    stood(writer)
+  }
+
+  /** The English of a section reads otherwise than he left it: only a proposal of these very words may have done that. */
+  const reads = (writer: Writer, key: string, en: Words, where: string) => {
+    const one = sectionOf(writer, key)
+
+    if (one === undefined || sameWords(one.en, en)) {
+      return
+    }
+
+    const its = writer.asking.find((each) => each.key === key && sameWords(each.gives, en) && each.stood.has(pairOf(each)))
+
+    if (its === undefined) {
+      miss(`${where}: the English of ${key} reads „${en.body}” and he left „${one.en.body}”`)
+    } else {
+      const last = writer.before.get(key)
+
+      count('a proposal taken')
+      writer.before.set(key, { old: last !== undefined && sameWords(last.put, one.en) ? last.old : one.en, put: en })
+      writer.typedLast.delete(key)
+    }
+
+    put(writer, key, (was) => ({ ...was, en }))
+  }
+
+  /** WHAT LEAVES THE WINDOW IS WHAT STANDS IN IT, and says of every English no more than is so. */
+  const sending = (writer: Writer, body: Sending) => {
+    writer.puts += 1
+    writer.sent.add(wordsIn(body))
+    body.sections.forEach((one) => reads(writer, one.key, one.en, 'in a save'))
+
+    if (wordsIn(body) !== wordsIn(writer.words)) {
+      miss(`a save went with ${wordsIn(body)} and he left ${wordsIn(writer.words)}`)
+    }
+
+    if (writer.puts > 300) {
+      miss('it saves without end')
+    }
+
+    body.sections.forEach((one) => {
+      if (one.englishRead === 'said' && !read.has(pairOf(one))) {
+        miss(`a save says that he has read the English of ${one.key}, and he has not: ${pairOf(one)}`)
+      }
+
+      if (one.englishRead === 'written' && !writer.typedLast.has(one.key)) {
+        miss(`a save says that the English of ${one.key} was typed after its Serbian, and it was not`)
+      }
+    })
+  }
+
+  const translated = (section: Section, basedOn: number) => {
+    const id = (proposals += 1)
+    const rows = besideEachRow(section, version(basedOn).sections.find((one) => one.key === section.key)).map(({ serbian, english, by }) => {
+      const row = english ?? `${serbian.startsWith('## ') ? '## ' : ''}M${String(id)}(${serbian.replace('## ', '')})`
+
+      return { row, from: english === null ? ('translated' as const) : by, was: english }
+    })
+
+    rows.filter((one) => one.from === 'translated').forEach((one) => unread.add(one.row))
+
+    const [heading, ...body] = rows
+    const old = rowsIn(section.en)
+
+    return {
+      gives: { heading: must(heading, 'the heading').row.slice(3), body: body.map((one) => one.row).join('\n') },
+      englishOrigin: rows.some((one) => unread.has(one.row)) ? 'machine' : 'person',
+      headingChanged: must(heading, 'the heading').from === 'translated' ? { from: 'translated', was: section.en.heading } : null,
+      changed: body.flatMap((one, at) => (one.row === old[at + 1] ? [] : [{ line: at + 1, from: one.from, was: old[at + 1] ?? null }])),
+      dropped: old.slice(rows.length),
+    }
   }
 
   const server = serverThat((path, init) => {
-    const found = /^\/api\/pages\/pravilnik\/(draft|versions)(?:\/(\w+))?$/.exec(path)
+    if (path === '/api/pages/standing') {
+      return saidBy([])
+    }
+
+    const found = /^\/api\/pages\/([a-z-]+)\/(draft|versions)(?:\/(\w+))?$/.exec(path)
+    const writer = writers.get(String(found?.[1]))
 
     if (found === null) {
-      return path === '/api/pages/standing' ? saidBy([]) : null
+      return null
     }
 
     const method = init?.method ?? 'GET'
 
     /* Read as it leaves the window, and not as it lands. */
-    if (method === 'PUT') {
-      state.onSending(JSON.parse(String(init?.body)))
+    if (method === 'PUT' && writer !== undefined) {
+      sending(writer, asSent(init))
+    }
+
+    const give = (one: Draft): Response => {
+      begins.set(String(found[1]), one)
+
+      if (writer !== undefined) {
+        writer.given = one
+        /* The answer to his own save, or his own draft met after its answer was lost. */
+        writer.basedOn = method === 'PUT' || writer.sent.has(wordsIn(one)) ? one.basedOn : writer.basedOn
+      }
+
+      return saidBy(one)
     }
 
     return (async () => {
-      const lost = !state.calm && chance(12) ? (chance(50) ? 'there' : 'back') : null
+      const lost = !calm && chance(18) ? (chance(50) ? 'there' : 'back') : null
 
       await later()
 
-      if (found[1] === 'versions') {
-        return saidBy({ version: { number: 2, standing: 'inForce', publishedAt: 'x', publishedBy: 'N', validFrom: null, note: null, withdrawnAt: null }, title: TITLE, sections: PUBLISHED })
+      if (found[2] === 'versions') {
+        const number = Number(found[3])
+
+        return saidBy({ version: aVersion(number), ...version(number) })
       }
 
       if (method === 'GET') {
-        if (lost !== null) {
-          return answeredWith(502)
-        }
-
-        return give(state.draft)
+        return lost === null ? give(stands()) : answeredWith(502)
       }
 
       if (lost === 'there') {
@@ -155,58 +356,46 @@ function serverOfAStorm({ chance, roll }: ReturnType<typeof dice>, said: (what: 
         return answeredWith(502)
       }
 
-      const sent = sentIn(init)
+      if (found[3] === 'translated') {
+        const asked = sentIn(init)
+        const section = stands().sections.find((one) => one.key === asked.section)
 
-      if (found[2] === 'translated') {
-        if (sent.revision !== state.draft.revision) {
+        if (saved === null || asked.revision !== saved.revision || section === undefined) {
           return refused('theDraftHasMovedOn', 409)
         }
 
-        const section = must(state.draft.sections.find((one) => one.key === sent.section), 'a section')
-        const gives = { heading: section.en.heading, body: `machine of <${section.sr.heading} ${section.sr.body}>` }
+        const { gives, ...rest } = translated(section, saved.basedOn)
 
         await later()
 
-        if (lost === 'back' || (!state.calm && chance(15))) {
+        if (lost === 'back' || (!calm && chance(10))) {
           return refused('theTranslatorDidNotAnswer', 503)
         }
 
-        state.asking.push({ key: section.key, sr: section.sr, en: section.en, gives, stood: new Set() })
-        state.onProposed()
+        if (writer !== undefined) {
+          writer.asking.push({ key: section.key, sr: section.sr, en: section.en, gives, stood: new Set() })
+          stood(writer)
+        }
 
-        return saidBy({
-          section: section.key,
-          en: gives,
-          englishOrigin: 'machine',
-          headingChanged: null,
-          changed: gives.body === section.en.body ? [] : [{ line: 1, from: 'translated', was: section.en.body }],
-          dropped: [],
-        })
+        return saidBy({ section: section.key, en: gives, ...rest })
       }
 
       if (method !== 'PUT') {
         return did()
       }
 
-      const words: Draft = JSON.parse(String(init?.body))
+      const words = asSent(init)
 
-      if (words.revision !== state.draft.revision) {
+      if (words.revision !== stands().revision) {
         return refused('theDraftHasMovedOn', 409)
       }
 
-      const made = withTheChanges({
-        ...state.draft,
-        revision: state.draft.revision + 1,
-        basedOn: words.basedOn,
-        savedAt: '2027-02-10T08:05:00Z',
-        savedBy: 'Nikola Minić',
-        title: words.title,
-        sections: reviewedByTheServer(state.draft.sections, PUBLISHED, words.sections),
-      })
+      if (writer !== undefined && saved !== null && !writer.may.has(saved.revision) && !writer.sent.has(wordsIn(saved))) {
+        miss('a save went over the draft of another person he never chose over')
+      }
 
-      state.puts += 1
-      state.onTaken()
-      state.draft = made
+      keep(words, 'Nikola Minić')
+      writer?.may.add(revision)
 
       if (lost === 'back') {
         said('lost on the way back')
@@ -214,372 +403,371 @@ function serverOfAStorm({ chance, roll }: ReturnType<typeof dice>, said: (what: 
         return answeredWith(502)
       }
 
-      return give(made)
+      return give(stands())
     })()
   })
+  const begins = new Map<string, Draft>()
 
-  return {
-    state,
-    stop: server.stop,
-    /** Another person writes into the draft as it stands now. */
-    other: (token: string) => {
-      const at = roll(state.draft.sections.length)
+  /** Another person, straight at the server. */
+  const another = {
+    saves: (token: string) => {
+      const { sections, basedOn, title } = stands()
+      const at = roll(Math.max(1, sections.length))
       const language: Language = chance(50) ? 'sr' : 'en'
-      const sections = state.draft.sections.map((one, index) =>
-        index === at ? { ...one, [language]: { ...one[language], body: `${one[language].body}${token}` } } : one,
-      )
+      const row = roll(3)
+      const sent = sections.map((one, index): SentSection => {
+        const { englishReviewed: _mark, ...its } = one
 
-      state.draft = withTheChanges({
-        ...state.draft,
-        revision: state.draft.revision + 1,
-        savedAt: '2027-02-10T08:40:00Z',
-        savedBy: 'Žarko Šarić',
-        sections: reviewedByTheServer(state.draft.sections, PUBLISHED, sections),
+        return index === at
+          ? { ...its, [language]: { ...one[language], body: typedInto(one[language].body, row, token) }, englishOrigin: 'person', englishRead: language === 'en' ? 'written' : 'no' }
+          : { ...its, englishRead: 'no' }
       })
-      state.others.add(state.draft.revision)
-      said(`another person saved ${String(state.draft.revision)}:${token} in ${language} of ${String(state.draft.sections[at]?.key)}, read: ${String(state.draft.sections[at]?.englishReviewed)}`)
+      const changed = sent[at]
+
+      if (changed !== undefined && language === 'en') {
+        wasTyped({ ...changed, englishReviewed: false })
+      }
+
+      keep({ basedOn, title, sections: sent }, 'Žarko Šarić')
+      said(`another person saved ${String(revision)}:${token} in ${language} of ${String(changed?.key)}`)
+      count('another saved')
+    },
+    discards: () => {
+      if (saved !== null) {
+        saved = null
+        said('another person threw the draft away')
+        count('another threw it away')
+      }
+    },
+    publishes: () => {
+      if (saved !== null && saved.sections.every((one) => one.englishOrigin === 'person')) {
+        versions.push({ title: saved.title, sections: saved.sections.map((one) => ({ ...one })) })
+        saved = null
+        said(`another person published Version ${String(latest())}`)
+        count('another published it')
+      }
     },
   }
-}
 
-/**
- * One storm: `opens` draws the window over the draft the server begins with, `steps` things happen in the order of the seed,
- * and then it calms down. What does not hold is answered, with what happened before it; null where everything did.
- */
-export async function aStorm(seed: number, steps: number, opens: (begins: Draft) => Promise<Hand>): Promise<string | null> {
-  const rolled = dice(seed)
-  const { roll, chance, pick } = rolled
-  const happened: string[] = []
-  const wrong: string[] = []
-  const said = (what: string) => void happened.push(what)
-  const kind = roll(KINDS.length)
-  const often = Object.entries(must(KINDS[kind], 'a kind')).flatMap(([act, times]) => Array.from({ length: times }, () => act))
-  const basedOn = kind === 2 || chance(20) ? 1 : 2
-  const server = serverOfAStorm(rolled, said, basedOn)
-  const { state } = server
-  const miss = (what: string) => void wrong.push(what)
+  /** Opens a window over the page, and begins the account of whoever sits at it. */
+  const sits = async (slug: string) => {
+    begins.set(slug, stands())
 
-  /* WHAT THE WRITER DID, kept by the storm and by nobody else. */
-  let words: PageWords = { title: state.draft.title, sections: state.draft.sections }
-  /** The pairs of Serbian and English somebody has read: said so, or typed the English over that Serbian. */
-  const read = new Set([...PUBLISHED, ...state.draft.sections].filter((one) => one.englishReviewed).map(pairOf))
-  const before = new Map<string, { old: Section['en']; put: Section['en'] }>()
-  /** No proposal made so far may take its place any more: the words it was made of were thrown away. */
-  const letGo = (key?: string) => {
-    state.asking = state.asking.filter((one) => key !== undefined && one.key !== key)
-  }
-  let open = true
+    const hand = await opens(slug, stands(), (number) => version(number).sections)
+    const given = must(begins.get(slug), 'the draft it begins with')
 
-  /** Which words have stood since each proposal was made: it may take its place only over the ones it was made of, and the
-   *  storm sees that it did only once it looks. */
-  const stands = () =>
-    state.asking.forEach((each) => {
-      const one = sectionOf(each.key)
-
-      if (one !== undefined) {
-        each.stood.add(pairOf(one))
-      }
-    })
-  const sectionOf = (key: string) => words.sections.find((one) => one.key === key)
-  const put = (key: string, how: (one: Section) => Section) => {
-    words = { ...words, sections: words.sections.map((one) => (one.key === key ? how(one) : one)) }
-    stands()
-  }
-
-  /** The English of a section reads otherwise than he left it: only a proposal of these very words may have done that. */
-  const reads = (key: string, en: Section['en'], where: string) => {
-    const one = sectionOf(key)
-
-    if (one === undefined || (one.en.heading === en.heading && one.en.body === en.body)) {
-      return
-    }
-
-    const its = state.asking.find(
-      (each) => each.key === key && each.gives.heading === en.heading && each.gives.body === en.body && each.stood.has(pairOf(each)),
-    )
-
-    if (its === undefined) {
-      miss(`${where}: the English of ${key} reads „${en.body}” and he left „${one.en.body}”`)
-    } else {
-      const last = before.get(key)
-
-      before.set(key, { old: last !== undefined && last.put.heading === one.en.heading && last.put.body === one.en.body ? last.old : one.en, put: en })
-    }
-
-    put(key, (was) => ({ ...was, en }))
-  }
-
-  /* WHAT LEAVES THE WINDOW IS WHAT STANDS IN IT, and says that an English is read only where somebody has read it. */
-  state.onSending = (sent) => {
-    sent.sections.forEach((one) => reads(one.key, one.en, 'in a save'))
-
-    if (wordsIn(sent) !== wordsIn(words)) {
-      const [went, his] = [sent, words].map((of) => [of.title.sr, of.title.en, ...of.sections.map((one) => `${one.key} ${pairOf(one)}`)])
-
-      miss(`a save went with ${JSON.stringify(went?.filter((one) => his?.includes(one) !== true))} and he left ${JSON.stringify(his?.filter((one) => went?.includes(one) !== true))}`)
-    }
-
-    sent.sections.forEach((one) => {
-      if (one.englishReviewed && !read.has(pairOf(one))) {
-        miss(`a save says that the English of ${one.key} reads ${pairOf(one)} as read, and nobody read it`)
-      }
+    writers.set(slug, {
+      slug,
+      hand,
+      words: { title: given.title, sections: given.sections },
+      asking: [],
+      before: new Map(),
+      typedLast: new Set(),
+      given,
+      basedOn: given.basedOn,
+      may: new Set([given.revision]),
+      sent: new Set(),
+      loading: false,
+      key: '',
+      puts: 0,
     })
   }
-  state.onProposed = stands
-  state.onTaken = () => {
-    if (state.others.has(state.draft.revision)) {
-      miss('a save went over the draft of another person he never chose over')
-    }
-  }
-
-  const hand = await opens(state.draft)
 
   /** What the window says now, against what he did. */
-  const holds = (when: string) => {
-    const seen = hand.see()
+  const holds = (writer: Writer, when: string) => {
+    const seen = writer.hand.see()
+
+    /* What he asked for is there, and nothing he did came between. */
+    if (writer.loading && !seen.moved) {
+      writer.words = { title: writer.given.title, sections: writer.given.sections }
+      writer.may.add(writer.given.revision)
+      writer.basedOn = writer.given.basedOn
+      writer.asking = []
+      writer.before.clear()
+      writer.typedLast.clear()
+      writer.loading = false
+      said(`loaded ${String(writer.given.revision)}`)
+      count('loaded')
+    }
 
     for (const one of seen.words) {
-      const its = sectionOf(one.key)
+      const its = sectionOf(writer, one.key)
 
       if (its === undefined) {
         continue
       }
 
       if (one.language === 'en') {
-        reads(one.key, { heading: one.heading, body: one.body }, when)
-      } else if (its.sr.heading !== one.heading || its.sr.body !== one.body) {
+        reads(writer, one.key, { heading: one.heading, body: one.body }, when)
+      } else if (!sameWords(its.sr, one)) {
         miss(`${when}: the Serbian of ${one.key} reads „${one.heading} ${one.body}” and he left „${its.sr.heading} ${its.sr.body}”`)
       }
     }
 
-    if (seen.title !== null && seen.title.words !== words.title[seen.title.language]) {
-      miss(`${when}: the title reads „${seen.title.words}” and he left „${words.title[seen.title.language]}”`)
+    if (seen.title !== null && seen.title.words !== writer.words.title[seen.title.language]) {
+      miss(`${when}: the title reads „${seen.title.words}” and he left „${writer.words.title[seen.title.language]}”`)
     }
 
     if (seen.toReview !== null) {
-      for (const one of words.sections) {
+      for (const one of writer.words.sections) {
         if (seen.toReview[one.key] === false && !read.has(pairOf(one))) {
-          miss(`${when}: the English of ${one.key} is shown as read, and nobody read it over „${one.sr.heading} ${one.sr.body}”`)
+          miss(`${when}: the English of ${one.key} is shown as read, and nobody read ${pairOf(one)}`)
         }
       }
     }
 
-    if (seen.saved && wordsIn(state.given) !== wordsIn(words)) {
+    if (seen.saved && wordsIn(writer.given) !== wordsIn(writer.words)) {
       miss(`${when}: it says „saved”, and the server never answered with what stands in the window`)
     }
 
     return seen
   }
 
-  const loaded = () => {
-    words = { title: state.given.title, sections: state.given.sections }
-    state.given.sections.filter((one) => one.englishReviewed).forEach((one) => read.add(pairOf(one)))
-    state.others.delete(state.given.revision)
-    letGo()
-    before.clear()
-  }
-
-  const typed = (key: string, language: Language, field: Field, token: string) => {
-    const was = sectionOf(key)
-
-    put(key, (one) => ({ ...one, [language]: { ...one[language], [field]: `${one[language][field]}${token}` } }))
-
-    const now = sectionOf(key)
-
-    /* English typed is read by who types it, over the Serbian that stands. */
-    if (language === 'en' && was !== undefined && now !== undefined) {
-      read.add(pairOf(now))
+  /** He typed or chose something: what „Učitaj sačuvano” still reads is not to come over it. */
+  const goesOn = (writer: Writer) => {
+    if (writer.loading) {
+      writer.loading = false
+      count('went on while it was read')
     }
   }
 
-  let letter = 0
-  /* A writer stays with a section for a while, and goes to another now and then. */
-  let last = ''
-  const next = () => ` ~${String((letter += 1))}`
+  const acts: Record<string, (writer: Writer, key: string) => void | Promise<void>> = {
+    type: (writer, key) => {
+      const [language, field, row, token] = [chance(60) ? ('sr' as const) : ('en' as const), chance(25) ? ('heading' as const) : ('body' as const), roll(3), next()]
 
-  for (let at = 0; at < steps && wrong.length === 0 && open; at += 1) {
-    const keys = words.sections.map((one) => one.key)
-    const what = pick(often)
-    /* What is said of an English is said mostly of one that waits for it. */
-    const waiting = ['ask', 'read', 'keepOld'].includes(what) ? keys.filter((one) => hand.see().toReview?.[one] === true) : []
-    const key =
-      keys.length === 0 ? 'none' : waiting.length > 0 ? pick(waiting) : keys.includes(last) && chance(75) ? last : pick(keys.slice(-3))
+      writer.hand.open(key, language)
+      holds(writer, 'before typing')
 
-    last = key
+      if (writer.hand.type(key, language, field, row, token)) {
+        goesOn(writer)
+        put(writer, key, (one) => ({ ...one, [language]: { ...one[language], [field]: typedInto(one[language][field], row, token) } }))
+        said(`${writer.slug}: typed ${language} ${field} of ${key}${token}`)
 
-    if (what === 'type') {
-      const [language, field, token] = [chance(60) ? ('sr' as const) : ('en' as const), chance(30) ? ('heading' as const) : ('body' as const), next()]
-
-      hand.open(key, language)
-      holds('before typing')
-
-      if (hand.type(key, language, field, token)) {
-        typed(key, language, field, token)
-        said(`typed ${language} ${field} of ${key}${token}`)
+        if (language === 'en') {
+          wasTyped(must(sectionOf(writer, key), key))
+          writer.typedLast.add(key)
+        } else {
+          writer.typedLast.delete(key)
+        }
       }
-    } else if (what === 'title') {
+    },
+    title: (writer) => {
       const [language, token] = [chance(50) ? ('sr' as const) : ('en' as const), next()]
 
-      if (hand.title(language, token)) {
-        words = { ...words, title: { ...words.title, [language]: `${words.title[language]}${token}` } }
-        said(`typed the title ${language}${token}`)
+      if (writer.hand.title(language, token)) {
+        goesOn(writer)
+        writer.words = { ...writer.words, title: { ...writer.words.title, [language]: `${writer.words.title[language]}${token}` } }
+        said(`${writer.slug}: typed the title ${language}${token}`)
       }
-    } else if (what === 'add') {
-      if (words.sections.length < 7 && hand.add()) {
-        said('added a section')
+    },
+    add: (writer) => {
+      if (writer.words.sections.length < 5 && writer.hand.add()) {
+        goesOn(writer)
+
         /* Its key is the window's own, and the storm takes it from there. */
-        const its = must(hand.see().words.at(-1), 'the new section').key
+        const its = must(writer.hand.see().words.at(-1), 'the new section').key
+        const made: Section = { key: its, gallery: null, sr: { heading: '', body: '' }, en: { heading: '', body: '' }, englishReviewed: true, englishOrigin: 'person' }
 
-        words = { ...words, sections: [...words.sections, { key: its, gallery: null, sr: { heading: '', body: '' }, en: { heading: '', body: '' }, englishReviewed: true, englishOrigin: 'person' }] }
-        read.add(pairOf(must(words.sections.at(-1), 'the new section')))
+        writer.words = { ...writer.words, sections: [...writer.words.sections, made] }
+        writer.typedLast.add(its)
+        read.add(pairOf(made))
+        said(`${writer.slug}: added a section`)
       }
-    } else if (what === 'remove') {
-      if (words.sections.length > 3 && hand.remove(key)) {
-        words = { ...words, sections: words.sections.filter((one) => one.key !== key) }
-        said(`removed ${key}`)
+    },
+    remove: (writer, key) => {
+      if (writer.words.sections.length > 1 && writer.hand.remove(key)) {
+        goesOn(writer)
+        writer.words = { ...writer.words, sections: writer.words.sections.filter((one) => one.key !== key) }
+        said(`${writer.slug}: removed ${key}`)
       }
-    } else if (what === 'move') {
-      const place = words.sections.findIndex((one) => one.key === key)
+    },
+    move: (writer, key) => {
+      const place = writer.words.sections.findIndex((one) => one.key === key)
 
-      if (place > 0 && hand.move(key)) {
-        const others = words.sections.filter((one) => one.key !== key)
+      if (place > 0 && writer.hand.move(key)) {
+        goesOn(writer)
 
-        words = { ...words, sections: [...others.slice(0, place - 1), must(sectionOf(key), key), ...others.slice(place - 1)] }
-        said(`moved ${key} up`)
-      }
-    } else if (what === 'takeBack') {
-      if (hand.takeBack(key)) {
-        const its = must(PUBLISHED.find((one) => one.key === key), key)
+        const others = writer.words.sections.filter((one) => one.key !== key)
 
-        put(key, () => its)
-        before.delete(key)
-        letGo(key)
-        said(`took ${key} back to its version`)
+        writer.words = { ...writer.words, sections: [...others.slice(0, place - 1), must(sectionOf(writer, key), key), ...others.slice(place - 1)] }
+        said(`${writer.slug}: moved ${key} up`)
       }
-    } else if (what === 'ask') {
-      if (hand.ask(key)) {
-        said(`asked for the English of ${key}`)
-      }
-    } else if (what === 'read') {
-      hand.open(key, 'en')
-      holds('before „Pregledano”')
+    },
+    takeBack: (writer, key) => {
+      const { basedOn } = writer
 
-      if (hand.read(key)) {
-        read.add(pairOf(must(sectionOf(key), key)))
-        before.delete(key)
-        said(`said that ${key} is read`)
+      if (writer.hand.takeBack(key)) {
+        goesOn(writer)
+        put(writer, key, () => must(version(basedOn).sections.find((one) => one.key === key), key))
+        writer.before.delete(key)
+        writer.typedLast.delete(key)
+        writer.asking = writer.asking.filter((one) => one.key !== key)
+        said(`${writer.slug}: took ${key} back to its version`)
       }
-    } else if (what === 'keepOld') {
-      hand.open(key, 'en')
-      holds('before „Ostavi stari”')
+    },
+    ask: (writer, key) => {
+      if (writer.hand.ask(key)) {
+        said(`${writer.slug}: asked for the English of ${key}`)
+      }
+    },
+    read: (writer, key) => {
+      writer.hand.open(key, 'en')
+      holds(writer, 'before „Pregledano”')
 
-      if (hand.keepOld(key)) {
-        const last = before.get(key)
+      if (writer.hand.read(key)) {
+        goesOn(writer)
+        wasRead(must(sectionOf(writer, key), key))
+        writer.before.delete(key)
+        said(`${writer.slug}: said that ${key} is read`)
+      }
+    },
+    keepOld: (writer, key) => {
+      writer.hand.open(key, 'en')
+      holds(writer, 'before „Ostavi stari”')
+
+      if (writer.hand.keepOld(key)) {
+        const last = writer.before.get(key)
+
+        goesOn(writer)
 
         if (last === undefined) {
           miss(`there was an old English of ${key} to keep, and no proposal took its place`)
         } else {
-          put(key, (one) => ({ ...one, en: last.old }))
-          read.add(pairOf(must(sectionOf(key), key)))
-          before.delete(key)
+          put(writer, key, (one) => ({ ...one, en: last.old }))
+          wasRead(must(sectionOf(writer, key), key))
+          writer.before.delete(key)
+          writer.typedLast.delete(key)
         }
 
-        said(`kept the old English of ${key}`)
+        said(`${writer.slug}: kept the old English of ${key}`)
+        count('kept the old')
       }
-    } else if (what === 'look') {
-      if (hand.look()) {
-        said('went to look at it')
+    },
+    look: (writer) => {
+      if (writer.hand.look()) {
+        said(`${writer.slug}: went to look at it`)
       }
-    } else if (what === 'back') {
-      if (hand.back()) {
-        said('came back to writing')
+    },
+    back: (writer) => {
+      if (writer.hand.back()) {
+        said(`${writer.slug}: came back to writing`)
       }
-    } else if (what === 'compare') {
-      if (hand.compare()) {
-        said('compared it with the latest version')
+    },
+    compare: (writer) => {
+      if (writer.hand.compare()) {
+        said(`${writer.slug}: compared it with the latest version`)
+        count('compared')
       }
-    } else if (what === 'other') {
-      server.other(` ~${String((letter += 1))}other`)
-    } else if (what === 'overwrite') {
-      if (hand.see().moved) {
-        const his = state.given.revision
+    },
+    other: () => another.saves(`${next()}other`),
+    discards: another.discards,
+    publishes: another.publishes,
+    overwrite: (writer) => {
+      if (writer.hand.see().moved) {
+        const { revision: his, basedOn } = writer.given
 
-        if (hand.overwrite()) {
-          state.others.delete(his)
-          said('chose his own words')
+        if (writer.hand.overwrite()) {
+          goesOn(writer)
+          writer.may.add(his)
+          writer.basedOn = basedOn
+          said(`${writer.slug}: chose his own words`)
+          count('chose his own words')
         }
       }
-    } else if (what === 'load') {
-      if (hand.see().moved && hand.load()) {
-        said('loaded what was saved')
-        await hand.wait(3100)
-
-        if (hand.see().moved) {
-          said('which could not be read')
-        } else {
-          loaded()
-          said(`which is ${String(state.given.revision)}`)
-        }
+    },
+    load: (writer) => {
+      if (writer.hand.see().moved && writer.hand.load()) {
+        writer.loading = true
+        said(`${writer.slug}: pressed „Učitaj sačuvano”`)
       }
-    } else if (what === 'close') {
-      said('pressed „Zatvori”')
+    },
+    close: async (writer) => {
+      const withoutSaving = chance(50)
 
-      if (await hand.close()) {
-        open = false
+      said(`${writer.slug}: pressed „Zatvori”`)
+
+      if (await writer.hand.close(withoutSaving)) {
+        writers.delete(writer.slug)
         said('and the window is gone')
 
-        if (wordsIn(state.given) !== wordsIn(words)) {
+        if (!withoutSaving && wordsIn(writer.given) !== wordsIn(writer.words)) {
           miss('the window closed by itself over words that are not saved')
         }
-      }
-    } else {
-      const ms = pick([20, 200, 700, 1600, 1600, 3200, 5200])
 
-      await hand.wait(ms)
+        await sits(writer.slug)
+        count('opened again')
+      }
+    },
+    wait: async (writer) => {
+      const ms = pick([20, 200, 700, 1600, 1600, 3200, 6000])
+
+      await writer.hand.wait(ms)
       said(`${String(ms)} ms`)
-    }
+    },
+  }
+
+  if (chance(70)) {
+    another.saves(`${next()}first`)
+  }
+
+  await sits('pravilnik')
+
+  if (chance(kind === 1 ? 70 : 25)) {
+    await sits('uslovi-koriscenja')
+    count('two windows')
+  }
+
+  if (kind === 2 || chance(20)) {
+    /* Somebody published while the draft was written: it is behind the latest version from its first letter. */
+    versions.push({ title: TITLE, sections: inVersion(3) })
+    version(3).sections.forEach((one) => read.add(pairOf(one)))
+  }
+
+  for (let at = 0; at < steps && wrong.length === 0; at += 1) {
+    const writer = pick([...writers.values()])
+    const keys = writer.words.sections.map((one) => one.key)
+    const what = pick(often)
+    /* What is said of an English is said mostly of one that waits for it, and a writer stays with a section for a while. */
+    const waiting = ['ask', 'read', 'keepOld'].includes(what) ? keys.filter((one) => writer.hand.see().toReview?.[one] === true) : []
+    const key = keys.length === 0 ? 'none' : waiting.length > 0 ? pick(waiting) : keys.includes(writer.key) && chance(75) ? writer.key : pick(keys)
+
+    writer.key = key
+    await must(acts[what], what)(writer, key)
 
     /* No key comes before what the last press started has left. */
-    await hand.wait(0)
-
-    if (open) {
-      holds('after a step')
-    }
+    await writer.hand.wait(0)
+    writers.forEach((one) => holds(one, `${one.slug}, after a step`))
   }
 
   /* THE CALM: everything is answered, and what he typed is on the server or he is told that it is not. */
   if (wrong.length === 0) {
-    state.calm = true
+    calm = true
     said('the calm')
 
-    await hand.wait(20_000)
+    for (const writer of writers.values()) {
+      await writer.hand.wait(20_000)
+      writer.hand.back()
 
-    if (open) {
-      hand.back()
-
-      const seen = holds('in the calm')
+      const seen = holds(writer, `${writer.slug}, in the calm`)
 
       if (!seen.moved && !seen.saved) {
         miss('in the calm it is not saved, and nobody is told why')
       }
 
-      if (seen.saved && state.others.size === 0 && wordsIn(state.draft) !== wordsIn(words)) {
+      if (seen.saved && writer.may.has(stands().revision) && stands().revision > 0 && wordsIn(stands()) !== wordsIn(writer.words)) {
         miss('in the calm the server does not hold what stands in the window')
       }
-
-      if (seen.saved) {
-        for (const one of state.given.sections) {
-          if (one.englishReviewed && !read.has(pairOf(one))) {
-            miss(`in the calm the server holds the English of ${one.key} as read, and nobody read it over „${one.sr.heading} ${one.sr.body}”`)
-          }
-        }
-      }
     }
-
   }
 
-  await hand.end()
+  for (const writer of writers.values()) {
+    await writer.hand.end()
+  }
+
   server.stop()
 
   return wrong.length === 0 ? null : `${String(wrong[0])}\n  ${happened.join('\n  ')}`
 }
+
+/** What a save carries, as the server reads it off the wire. */
+const asSent = (init: RequestInit | undefined): Sending => JSON.parse(String(init?.body))

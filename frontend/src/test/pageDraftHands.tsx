@@ -6,23 +6,23 @@ import { ClockProvider } from '../clock/ClockProvider'
 import { I18nProvider } from '../i18n/I18nProvider'
 import type { WorkProps } from '../pages/admin/PageWork'
 import { must } from './at'
-import type { Hand, Language } from './pageDraftStorm'
-import { aPage, RULEBOOK, THE_DAY } from './pagesOnTheServer'
+import { typedInto, type Hand, type Language } from './pageDraftStorm'
+import { aPage, THE_DAY } from './pagesOnTheServer'
 
 /**
  * THE HANDS OF A STORM OVER THE WINDOWS THEMSELVES (`pageDraftStorm.ts`): every press is a press of a button a writer can
  * see, and every word is read out of the box it stands in. The editor of the text is a plain box here, put there by the case
  * that draws it, since its own typing is held by its own cases.
  */
-export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
-  return async () => {
+export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Promise<Hand> {
+  return async (slug) => {
     let gone = false
     const router = createMemoryRouter([
       {
         path: '/',
         element: (
           <Work
-            page={{ ...aPage(RULEBOOK), draft: null }}
+            page={{ ...aPage(slug), draft: null }}
             language="sr"
             reviewing={false}
             onDone={() => undefined}
@@ -41,7 +41,8 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
       </ClockProvider>,
     )
     const wait = async (ms: number) => void (await act(() => vi.advanceTimersByTimeAsync(ms)))
-    const sheets = () => [...drawn.container.ownerDocument.querySelectorAll<HTMLElement>('[role="dialog"]')]
+    /* Its own, since there may be two windows on the page. */
+    const sheets = () => [...drawn.container.querySelectorAll<HTMLElement>('[role="dialog"]')]
     const top = () => must(sheets().at(-1), 'a window')
     const buttons = (where: HTMLElement) => [...where.querySelectorAll('button')]
     const named = (words: RegExp, where = top()) =>
@@ -58,7 +59,7 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
     const writes = () => sheets().length === 1 && named(/^Zatvori$/) !== undefined
     const chosen = () => top().querySelector<HTMLSelectElement>('.page-editor__pick select')
     const language = (): Language => (must(sheets()[0], 'the writing').querySelector('[aria-pressed="true"]')?.textContent.startsWith('Srpski') === true ? 'sr' : 'en')
-    const box = (id: string) => drawn.container.ownerDocument.getElementById(id)
+    const box = (id: string) => drawn.container.querySelector<HTMLElement>(`#${id}`)
     const valueOf = (id: string) => String(Reflect.get(Object(box(id)), 'value'))
 
     /** Opens a section in a language; false where it is not there. */
@@ -79,14 +80,14 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
 
       return true
     }
-    const type = (id: string, token: string): boolean => {
+    const type = (id: string, token: string, row = 0): boolean => {
       const field = must(box(id) ?? undefined, id)
 
       if (field.hasAttribute('readonly')) {
         return false
       }
 
-      fireEvent.change(field, { target: { value: `${valueOf(id)}${token}` } })
+      fireEvent.change(field, { target: { value: typedInto(valueOf(id), row, token) } })
 
       return true
     }
@@ -114,7 +115,7 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
         }
       },
       open,
-      type: (key, where, field, token) => open(key, where) && type(field === 'heading' ? 'page-heading' : 'page-text', token),
+      type: (key, where, field, row, token) => open(key, where) && type(field === 'heading' ? 'page-heading' : 'page-text', token, row),
       title: (where, token) => {
         if (!writes()) {
           return false
@@ -154,7 +155,7 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
       compare: () => sheets().length === 2 && press(/^Uporedi sa/),
       overwrite: () => writes() && press(/^Sačuvaj moj tekst$/),
       load: () => writes() && press(/^Učitaj sačuvano$/),
-      close: async () => {
+      close: async (withoutSaving) => {
         if (!writes()) {
           return false
         }
@@ -166,15 +167,15 @@ export function handsOver(Work: ComponentType<WorkProps>): () => Promise<Hand> {
           await wait(100)
         }
 
-        if (gone) {
-          drawn.unmount()
-
-          return true
+        if (!gone) {
+          press(withoutSaving ? /^Zatvori bez čuvanja$/ : /^Nastavi/)
         }
 
-        press(/^Nastavi/)
+        if (gone) {
+          drawn.unmount()
+        }
 
-        return false
+        return gone
       },
       wait,
       end: async () => {
