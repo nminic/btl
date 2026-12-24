@@ -27,6 +27,7 @@ import {
   sizeOf,
   stateFor,
   wordsAt,
+  wordsHeld,
 } from './commands'
 import { hrefOf, schema, sourceOf } from './schema'
 import { DRAWING_STAYED, guarded, writtenOf } from './keep'
@@ -123,8 +124,8 @@ const DRAWN = { prices: 'editor.pricesHere', ducats: 'editor.ducatsHere' } as co
  *  its lines, and the cell that was pressed. */
 type Writing = { at: number | null; source: string; cell: CellAt | null }
 
-/** What the box for a link is opened with: its two fields, and the link the cursor stood in. */
-type Linking = { words: string; address: string; existing: Mark | undefined }
+/** What the box for a link is opened with: its two fields, whether the first is held, and the link the cursor stood in. */
+type Linking = { words: string; held: boolean; address: string; existing: Mark | undefined }
 
 /**
  * While a button of a block has the focus, or one of the toolbar with a block selected, the page has nothing selected.
@@ -227,14 +228,18 @@ function Controls({
           aria-disabled={linkRefused ? true : undefined}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            if (linkRefused) {
+            /* What is selected now: a press can come between a key that selects one more letter and the drawing after it. */
+            const now = view.state
+
+            if (locked || !linkable(now)) {
               return
             }
 
-            const existing = linkIn(state)
+            const existing = linkIn(now)
 
             setLinking({
-              words: wordsAt(state),
+              words: wordsAt(now),
+              held: wordsHeld(now),
               address: existing === undefined ? '' : hrefOf(existing),
               existing,
             })
@@ -267,6 +272,7 @@ function Controls({
         <LinkDialog
           id={id}
           words={linking.words}
+          held={linking.held}
           address={linking.address}
           onKeep={(words, href) => {
             view.dispatch(putLink(view.state, words, href))

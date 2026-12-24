@@ -319,6 +319,59 @@ describe('a link, from the box for a link', () => {
     expect(box()).toHaveFocus()
   })
 
+  /* Review of PR 993, S1: held as a form holds a box, with the reason under it, and the words stay as they are. */
+  it('holds Ispis where the words stand in more than one block, says why, and puts the address on them', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: 'Pre\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nPosle' })
+
+    act(() => box().focus())
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(tool('Veza'))
+
+    expect(words()).toHaveValue('Pre Posle')
+    expect(words()).toHaveAttribute('readonly')
+    expect(words()).toHaveAttribute('aria-disabled', 'true')
+    expect(words()).toHaveClass('field__control--held')
+    expect(words()).toHaveAccessibleDescription(
+      'Izabran je tekst iz više pasusa, stavki ili naslova, pa ga ovde ne možeš menjati. Veza ide na sve izabrane reči, osim onih u tabeli.',
+    )
+    expect(address()).toHaveFocus()
+
+    await user.type(words(), 'NOVO')
+    await user.type(address(), '/a{Enter}')
+
+    expect(last(onChange)).toBe('[Pre](/a)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n[Posle](/a)')
+
+    /* Opened again the address is there, and the cursor in it and not in the box that is held. */
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(tool('Veza'))
+    expect(address()).toHaveValue('/a')
+    expect(address()).toHaveFocus()
+    await user.click(press('Otkaži'))
+
+    select('Posle', 0, 5)
+    await user.click(tool('Veza'))
+    expect(words()).not.toHaveAttribute('readonly')
+    expect(words()).not.toHaveAttribute('aria-disabled')
+    expect(words()).not.toHaveClass('field__control--held')
+    expect(words()).not.toHaveAccessibleDescription()
+  })
+
+  it('starts with what is selected as the button is pressed, and not with what was when the buttons were last drawn', () => {
+    draw({ value: 'Vidi sajt' })
+    select('sajt', 0, 3)
+
+    act(() => {
+      const { focusNode, focusOffset } = document.getSelection() ?? {}
+
+      document.getSelection()?.extend(at([focusNode ?? null], 0) ?? box(), Number(focusOffset) + 1)
+      document.dispatchEvent(new Event('selectionchange'))
+      tool('Veza').click()
+    })
+
+    expect(words()).toHaveValue('sajt')
+  })
+
   it('takes the words typed into Ispis, and the cursor starts there when nothing is selected', async () => {
     const user = setupUser()
     const { onChange } = draw({ value: 'Pišite' })

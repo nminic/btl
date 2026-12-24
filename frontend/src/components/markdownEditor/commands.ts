@@ -228,37 +228,82 @@ function rangeOf(state: EditorState): { from: number; to: number } | null {
   return existing === undefined ? null : aroundCursor(state, existing)
 }
 
-/** The words of a range as one line, which is what the field Ispis can hold. */
-function textOf(state: EditorState, range: { from: number; to: number }): string {
+type Range = { from: number; to: number }
+
+/** The words of a piece of one block as one line, which is what the field Ispis can hold. */
+function textOf(state: EditorState, range: Range): string {
   return state.doc.textBetween(range.from, range.to, ' ', ' ')
 }
 
-/** The words of a range without the blanks, the tabs and the line breaks at its two ends, or nothing where it is all blank.
- *  A browser on Windows selects the blank behind a word with the word, on a double click and by the keys. */
-function wordsIn(state: EditorState, { from, to }: { from: number; to: number }): { from: number; to: number } | null {
-  let found: { from: number; to: number } | null = null
+/** Whether the words of a block can lead anywhere: not the ones of a block kept as it was written. */
+const canLead = (block: Node) => block.type.allowsMarkType(schema.marks.link)
 
-  state.doc.nodesBetween(from, to, (node, at) => {
-    const starts = Math.max(from, at)
-    const text = node.isText ? node.textContent.slice(starts - at, to - at) : ''
+/** The words of a range a link can stand on, block by block, each without the blanks, the tabs and the line breaks at its two
+ *  ends; a block that is all blank is not among them. A browser on Windows selects the blank behind a word with the
+ *  word, on a double click and by the keys. */
+function wordsIn(state: EditorState, { from, to }: Range): Range[] {
+  const found: Range[] = []
 
-    if (text.trim() !== '') {
-      const begins = starts + text.length - text.trimStart().length
+  state.doc.nodesBetween(from, to, (block, before) => {
+    if (!canLead(block)) {
+      return
+    }
 
-      found = { from: found === null ? begins : found.from, to: starts + text.trimEnd().length }
+    const words: Range[] = []
+
+    block.forEach((node, offset) => {
+      const at = before + 1 + offset
+      const starts = Math.max(from, at)
+      const text = node.isText ? node.textContent.slice(starts - at, Math.max(0, to - at)) : ''
+
+      if (text.trim() !== '') {
+        words.push({ from: starts + text.length - text.trimStart().length, to: starts + text.trimEnd().length })
+      }
+    })
+
+    if (words.length > 0) {
+      found.push({ from: Math.min(...words.map((piece) => piece.from)), to: Math.max(...words.map((piece) => piece.to)) })
     }
   })
 
   return found
 }
 
+/** Where words typed into an empty Ispis go when what is selected is all blank: behind it, in the last block that can hold
+ *  a link, and so never into the lines of a block kept as it was written. */
+function placeFor(state: EditorState, { from, to }: Range): Range {
+  let place = to
+
+  state.doc.nodesBetween(from, to, (block, before) => {
+    place = canLead(block) ? Math.min(to, before + 1 + block.content.size) : place
+  })
+
+  return { from: place, to: place }
+}
+
+/** The pieces of the text the box for a link is about: the words selected in each block, or the words of the link the
+ *  cursor stands in. */
+function piecesAt(state: EditorState): Range[] {
+  const range = rangeOf(state)
+
+  return range === null ? [] : wordsIn(state, range)
+}
+
 /** What the field Ispis of the box for a link starts with: the words that are selected, or the words
  *  of the link the cursor stands in, or nothing. */
 export function wordsAt(state: EditorState): string {
-  const range = rangeOf(state)
-  const within = range === null ? null : wordsIn(state, range)
+  return piecesAt(state)
+    .map((piece) => textOf(state, piece))
+    .join(' ')
+}
 
-  return within === null ? '' : textOf(state, within)
+/**
+ * Whether the field Ispis only shows the words and does not change them: where they stand in more than one block. One line
+ * cannot say which of its words belong to which paragraph, item or cell, so a word changed there was written into the
+ * edge of a table and took it apart (review of PR 993, S1). The address is put on the words as they are.
+ */
+export function wordsHeld(state: EditorState): boolean {
+  return piecesAt(state).length > 1
 }
 
 /** Whether a place in a line of words is inside one of them. */
@@ -284,7 +329,7 @@ const backwards = (words: string) => words.split('').reverse().join('')
  * the ones before and after them keep their look and the line breaks between them. A new word looks as the one it
  * takes the place of, or as the one before it.
  */
-function rewrite(state: EditorState, tr: Transaction, range: { from: number; to: number }, words: string): void {
+function rewrite(state: EditorState, tr: Transaction, range: Range, words: string): void {
   const old = textOf(state, range)
   const before = sharedBegin(old, words)
   const after = sharedBegin(backwards(old.slice(before)), backwards(words.slice(before)))
@@ -303,7 +348,7 @@ function rewrite(state: EditorState, tr: Transaction, range: { from: number; to:
 }
 
 /** Whether every word of a range leads to where `mark` does, and nothing would be changed by putting it there. */
-function leadsThere(state: EditorState, { from, to }: { from: number; to: number }, mark: Mark): boolean {
+function leadsThere(state: EditorState, { from, to }: Range, mark: Mark): boolean {
   let all = true
 
   state.doc.nodesBetween(from, to, (node) => {
@@ -330,17 +375,28 @@ export function putLink(state: EditorState, words: string, href: string): Transa
     return ownStep(state.tr.replaceSelectionWith(schema.text(words, [mark]), false))
   }
 
-  const within = wordsIn(state, range) ?? { from: range.to, to: range.to }
+  const pieces = wordsIn(state, range)
+  const only = pieces.length > 1 ? null : (pieces[0] ?? placeFor(state, range))
   /* Asked by the words and never by how many letters they have: „ovde" and „tamo" have four each. */
-  if (textOf(state, within) === words && leadsThere(state, within, mark)) {
+  const asTheyWere = only === null || textOf(state, only) === words
+
+  if (asTheyWere && pieces.every((piece) => leadsThere(state, piece, mark))) {
     return state.tr
   }
 
   const tr = state.tr.removeMark(range.from, range.to, schema.marks.link)
 
-  rewrite(state, tr, within, words)
+  if (only === null) {
+    for (const piece of pieces) {
+      tr.addMark(piece.from, piece.to, mark)
+    }
 
-  return ownStep(tr.addMark(tr.mapping.map(within.from, -1), tr.mapping.map(within.to), mark))
+    return ownStep(tr)
+  }
+
+  rewrite(state, tr, only, words)
+
+  return ownStep(tr.addMark(tr.mapping.map(only.from, -1), tr.mapping.map(only.to), mark))
 }
 
 /** The link the cursor stands in, or every link in the selection, taken off its words. */

@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { heldControl } from '../../forms/held'
 import { useI18n } from '../../i18n/useI18n'
 import { hrefFor } from './commands'
 import '../Prompt.css'
@@ -9,6 +10,8 @@ export type LinkDialogProps = {
   id: string
   /** What the field Ispis starts with: the selected words, or the words of the link being changed. */
   words: string
+  /** Whether Ispis only shows the words: they stand in more than one block (`wordsHeld`). */
+  held: boolean
   /** What the field Link starts with: where the link being changed leads, or nothing. */
   address: string
   /** The words and where they lead, once the address is one a link may lead to. */
@@ -49,6 +52,7 @@ export type LinkDialogProps = {
 export function LinkDialog({
   id,
   words: wordsAtFirst,
+  held,
   address: addressAtFirst,
   onKeep,
   onRemove,
@@ -61,8 +65,9 @@ export function LinkDialog({
   const addressField = useRef<HTMLInputElement>(null)
   const title = `${id}-link-title`
   const faultId = `${id}-link-fault`
-  /* The first field that is empty, or the first field where neither is. */
-  const toAddress = wordsAtFirst !== '' && addressAtFirst === ''
+  const heldId = `${id}-link-held`
+  /* The first field that is empty, or the first field where neither is, and never one that is held. */
+  const toAddress = held || (wordsAtFirst !== '' && addressAtFirst === '')
 
   const keep = () => {
     const typed = address.trim()
@@ -133,13 +138,18 @@ export function LinkDialog({
             </label>
             <input
               id={`${id}-link-words`}
-              className="field__control"
+              className={heldControl(held)}
               type="text"
               autoFocus={!toAddress}
+              /* Held as the renderer of the forms holds a box (`FormRenderer.tsx`): reachable, read out, not typed into. */
+              aria-disabled={held ? true : undefined}
+              readOnly={held ? true : undefined}
+              aria-describedby={held ? heldId : undefined}
               value={words}
               onChange={(event) => setWords(event.target.value)}
               onKeyDown={onFieldKey}
             />
+            {held && <p id={heldId}>{t('editor.wordsHeld')}</p>}
           </div>
 
           <div className="field">

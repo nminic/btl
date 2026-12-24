@@ -1551,6 +1551,75 @@ test('a link put over what a double click, a triple click or the keys selected c
   expect(withBlank).toBeGreaterThan(0)
 })
 
+/* Review of PR 993, S1: a word changed over a table took the table apart. */
+test('a link over more than one block shows the words and holds them, at every width, and leaves the table whole', async ({ open }) => {
+  const text = `Pre **jako**\n\n${TABLE}\n\n- Posle\n- dva`
+  const now = `[Pre **jako**](/b)\n\n${TABLE}\n\n- [Posle](/b)\n- [dva](/b)`
+
+  for (const at of [
+    { width: 360, text: 100 },
+    { width: 360, text: 200 },
+    { width: 768, text: 100 },
+    { width: 1280, text: 100 },
+  ] as const) {
+    const said = `${String(at.width)} px, ${String(at.text)} %`
+    const { page, first, box, draw } = await openEditor(open, at, text)
+    const sheet = page.getByRole('dialog', { name: 'Veza' })
+    const [says, leads] = [sheet.getByRole('textbox').first(), sheet.getByRole('textbox').last()]
+    const reason = sheet.getByText('Izabran je tekst iz više pasusa')
+
+    await box.click({ position: { x: 5, y: 5 } })
+    await page.keyboard.press('Control+a')
+    await first.getByRole('button', { name: 'Veza' }).click()
+
+    expect(await says.inputValue(), said).toBe('Pre jako Posle dva')
+    await expect(leads, said).toBeFocused()
+    await expect(reason, said).toBeInViewport({ ratio: 1 })
+    expect(await sheet.evaluate((one) => one.scrollWidth - one.clientWidth), said).toBe(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), said).toBe(0)
+    /* It looks as a held box of a form does, and not as the one under it. */
+    expect(await says.evaluate((one) => getComputedStyle(one).backgroundColor), said).not.toBe(
+      await leads.evaluate((one) => getComputedStyle(one).backgroundColor),
+    )
+
+    /* The keys reach it, and write nothing. */
+    await page.keyboard.press('Shift+Tab')
+    await expect(says, said).toBeFocused()
+    await page.keyboard.type('NOVO')
+    expect(await says.inputValue(), said).toBe('Pre jako Posle dva')
+
+    await leads.fill('/b')
+    await sheet.getByRole('button', { name: 'Dodaj' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect.poll(() => kept(first), said).toBe(now)
+
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => kept(first), said).toBe(text)
+    await draw(now)
+    expect(await kept(first), said).toBe(now)
+  }
+})
+
+test('the box for a link starts with what is selected as it is opened, however soon after the key', async ({ open }) => {
+  const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+
+  await draw('Vidi sajt')
+  await box.locator('p').first().click()
+  await page.keyboard.press('End')
+
+  for (let letter = 0; letter < 3; letter += 1) {
+    await page.keyboard.press('Shift+ArrowLeft')
+  }
+
+  /* The press comes right behind the browser saying that one more letter is selected, before anything is drawn. */
+  await first.getByRole('button', { name: 'Veza' }).evaluate((button) => {
+    document.addEventListener('selectionchange', () => button instanceof HTMLElement && button.click(), { once: true })
+  })
+  await page.keyboard.press('Shift+ArrowLeft')
+
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('sajt')
+})
+
 /** Every section of the written pages with a table in it, in both languages. */
 const WITH_TABLE = [pages, english].flatMap((of, language) =>
   of.flatMap(({ slug, sections }) =>

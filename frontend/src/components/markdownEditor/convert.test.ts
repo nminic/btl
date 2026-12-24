@@ -87,6 +87,15 @@ describe('a backslash among the words', () => {
     }
   })
 
+  it('keeps itself where the look changes behind it and a character it would make literal comes next', () => {
+    for (const next of ['.b', '#b', '|b', '-b']) {
+      const doc = line(schema.text('a\\', [strong]), schema.text(next))
+
+      expect(toMarkdown(doc.content)).toBe(`**a**\\\\${next}`)
+      expect(fromMarkdown(toMarkdown(doc.content)).textContent).toBe(`a\\${next}`)
+    }
+  })
+
   it('is a letter with no mark where there is nothing else to mark, and stays in a link that goes on behind it', () => {
     expect(toMarkdown(line(schema.text('a '), schema.text('\\', [link, strong]), schema.text(' b')).content)).toBe('a \\ b')
     expect(toMarkdown(line(schema.text('ab\\', [link, strong]), schema.text('cd', [link])).content)).toBe('[**ab**\\cd](/a)')

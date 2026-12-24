@@ -394,6 +394,7 @@
     "list": "List",
     "link": "Link",
     "words": "Text",
+    "wordsHeld": "The selected text spans several paragraphs, list items or headings, so you cannot change it here. The link is added to all the selected words, except any in a table.",
     "address": "Link",
     "add": "Add",
     "removeLink": "Remove link",

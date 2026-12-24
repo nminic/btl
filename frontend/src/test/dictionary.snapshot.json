@@ -394,6 +394,7 @@
     "list": "Spisak",
     "link": "Veza",
     "words": "Ispis",
+    "wordsHeld": "Izabran je tekst iz više pasusa, stavki ili naslova, pa ga ovde ne možeš menjati. Veza ide na sve izabrane reči, osim onih u tabeli.",
     "address": "Link",
     "add": "Dodaj",
     "removeLink": "Ukloni vezu",
