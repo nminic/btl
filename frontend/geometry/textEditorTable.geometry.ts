@@ -1635,28 +1635,44 @@ test('a button acts on what is selected as it is pressed, however soon after the
 })
 
 /* The race behind an empty box of a link, made to happen: the keys select right after the click that brought the focus, the
-   browser has not said so yet, and the time the library waits after a focus runs out (CI of PR 985, 24.12.2026). */
-test('what the keys selected stands when the library compares the selections after a focus, however late the browser says it', async ({ open }) => {
+   browser has not said so yet, and what waits for a moment after a focus has its turn (CI of PR 985, 24.12.2026). A letter is
+   selected before every one of the turns, so none of them may put an older selection back. */
+test('what the keys selected stands through everything that waits after a focus, however late the browser says it', async ({ open }) => {
   const { page, first, box } = await openEditor(open, { width: 768, text: 100 }, `Vidi sajt ovde\n\n${TABLE}`)
   const selected = () => page.evaluate(() => document.getSelection()?.toString())
+  const words = 'Vidi sajt'
 
   await page.evaluate(() => {
+    const waiting: (() => void)[] = []
+    const later = window.setTimeout
+
     window.addEventListener('selectionchange', (event) => event.isTrusted && event.stopImmediatePropagation(), true)
+    /* Held: whatever is put off for no longer than a moment. */
+    Reflect.set(window, 'setTimeout', (run: () => void, wait = 0) => (wait > 0 && wait <= 50 ? waiting.push(run) : later(run, wait)))
+    Reflect.set(window, 'nextTurn', () => {
+      const one = waiting.shift()
+
+      one?.()
+
+      return one !== undefined
+    })
   })
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000))
   await box.locator('p').first().click()
   await page.keyboard.press('Home')
 
-  for (let letter = 0; letter < 9; letter += 1) {
+  const oneTurn = () => page.evaluate(() => Number(Reflect.apply(Reflect.get(window, 'nextTurn'), window, [])))
+  let turns = 0
+
+  for (let letter = 1; letter <= words.length; letter += 1) {
     await page.keyboard.press('Shift+ArrowRight')
+    turns += await oneTurn()
+    expect(await selected(), `after ${String(letter)}`).toBe(words.slice(0, letter))
   }
 
-  expect(await selected()).toBe('Vidi sajt')
-  await page.clock.runFor(100)
-  expect(await selected()).toBe('Vidi sajt')
-
+  expect(turns, 'nothing waited after the focus').toBeGreaterThan(0)
+  expect(turns, 'more waited than there are letters').toBeLessThan(words.length)
   await first.getByRole('button', { name: 'Veza' }).click()
-  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('Vidi sajt')
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue(words)
 })
 
 /** Every section of the written pages with a table in it, in both languages. */

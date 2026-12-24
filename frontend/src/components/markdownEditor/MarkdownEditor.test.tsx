@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useState } from 'react'
 import axe from 'axe-core'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { at, must } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { ruleFor } from '../../test/stylesheet'
@@ -109,6 +109,10 @@ describe('the editor of a written text', () => {
   /* A moment after a focus the library writes its selection over the page's (`focusHeard`); the race itself is made to happen in
      Chrome (`geometry/textEditorTable.geometry.ts`). */
   it('reads, a moment after it got the focus, what the page has selected and nobody said', async () => {
+    const late = (event: Event) => event.isTrusted && event.stopImmediatePropagation()
+
+    window.addEventListener('selectionchange', late, true)
+    onTestFinished(() => window.removeEventListener('selectionchange', late, true))
     draw({ value: 'Reči **jako**' })
     box().focus()
 
