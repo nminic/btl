@@ -2733,7 +2733,7 @@ class VerificationWriteApi {
 		   kad je ime trke otkucano, a trka istog imena, istog dana i iste mere postoji u izdanju,
 		   rezultat ide na nju (isti ključ kao PR 637)”). Asked of the event as it stands once it is
 		   HELD, so an approval that waited for another approval meets the race that one made. The
-		   key is {@link TheRaceAnEventAlreadyHas}, the one the save of results asks. The measure
+		   key is {@link TheRaceAnEventAlreadyHas}. The measure
 		   asked is the one THIS approval would write, the four figures it counts at: the length of a
 		   race of a length, the time of a race to a limit (which is the limit it would be made with,
 		   {@link #theRace}). A race found is counted at as a race chosen by its key is

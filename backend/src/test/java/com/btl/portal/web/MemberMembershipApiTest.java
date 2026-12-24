@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -122,6 +124,10 @@ class MemberMembershipApiTest {
 	/** Watched and never stubbed: the decision is „bez mejla". */
 	@MockitoSpyBean
 	private Postman postman;
+
+	/** Watched, since the ducats are followed after the commit, which a case that rolls back cannot read. */
+	@MockitoSpyBean
+	private DucatsFollowTheResults ducats;
 
 	private final Map<String, String> cookies = new HashMap<>();
 
@@ -1610,6 +1616,12 @@ class MemberMembershipApiTest {
 		lineIn(dinars, "300.00", "RSD", "overpayment", 2028);
 		assertThat(balanceOf(dinars)).isEqualByComparingTo("1000.00");
 
+		/* The window splits the payment the season stands on now, and not the earlier one of the same season. */
+		JsonNode window = body(paymentOf("000015", "2028", OVER_THE_MEMBERS));
+
+		assertThat(window.path("received").decimalValue()).isEqualByComparingTo("5100.00");
+		assertThat(window.path("credit").decimalValue()).isEqualByComparingTo("300.00");
+
 		MockHttpServletResponse answer = "cancelled".equals(door)
 				? deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS)
 				: changed("000015", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", OVER_THE_MEMBERS);
@@ -1617,6 +1629,48 @@ class MemberMembershipApiTest {
 		assertThat(answer.getStatus()).isEqualTo(200);
 		assertThat(bookOf(dinars)).as("what the second act took back").endsWith("reversal -300.00 2028");
 		assertThat(balanceOf(dinars)).isEqualByComparingTo("700.00");
+	}
+
+	/**
+	 * AND THE LAST OF SEVERAL IS THE ONE THAT COUNTS: two cancellations of one season each left a surplus, and the third
+	 * takes back only what its own pass credited. Read from the earlier key, it took the second surplus too.
+	 */
+	@Test
+	void theSurplusesOfTwoEarlierCancellationsBothStay() throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		for (int pass = 0; pass < 2; pass++) {
+			assertThat(deactivated("000015", 2028, "payment", "paymentReversed", null, OVER_THE_MEMBERS).getStatus())
+					.isEqualTo(200);
+			paidAgain(dinars, "5100.00");
+			lineIn(dinars, "300.00", "RSD", "overpayment", 2028);
+		}
+
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("1300.00");
+		assertThat(deactivated("000015", 2028, "payment", "recordingError", null, OVER_THE_MEMBERS).getStatus())
+				.isEqualTo(200);
+		assertThat(bookOf(dinars)).endsWith("reversal -300.00 2028");
+		assertThat(balanceOf(dinars)).isEqualByComparingTo("1000.00");
+	}
+
+	/**
+	 * THE DUCATS FOLLOW A CANCELLATION THAT LEAVES THE PAYMENT AND THE REACTIVATION AFTER IT: he is no member of the
+	 * season and then one again.
+	 */
+	@ParameterizedTest
+	@CsvSource({"withdrawal, -", "other, zato"})
+	void theDucatsFollowACancellationThatLeavesThePaymentAndTheReactivation(String reason, String note)
+			throws Exception {
+		long dinars = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+
+		assertThat(deactivated("000015", 2028, "payment", reason, "-".equals(note) ? null : note,
+				"other".equals(reason) ? Boolean.FALSE : null, OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		verify(ducats).follow(dinars);
+
+		clearInvocations(ducats);
+
+		assertThat(grantedFor("000015", 2028, "payment", OVER_THE_MEMBERS).getStatus()).isEqualTo(201);
+		verify(ducats).follow(dinars);
 	}
 
 	/**
