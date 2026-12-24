@@ -4,6 +4,7 @@ import { isDraft, isProposal, type Draft } from './pageAnswers'
 import {
   after,
   begun,
+  isReading,
   isUnsaved,
   maySend,
   toSend,
@@ -50,7 +51,8 @@ export function runTheDraft(slug: string, first: Draft) {
   /** One save; whether the loop below may go on. */
   async function put(basedOn: number): Promise<boolean> {
     const sent = toSend(state)
-    const { title, sections } = sent.words
+    const { sections } = sent
+    const { title } = sent.words
 
     tell({ what: 'sending' })
 
@@ -174,18 +176,19 @@ export function runTheDraft(slug: string, first: Draft) {
       tell({ what: 'overwritten' })
       void flush()
     },
-    /** The draft somebody else saved over his words, read once more where nobody could read it; false where nobody can now
-     *  either, and then his words stay. */
-    load: async (said: Draft | null | undefined): Promise<boolean> => {
+    /** The draft somebody else saved over his words, read once more where nobody could read it. False where nobody can now
+     *  either, and null where he went on meanwhile or chose the other: in both his words stay. */
+    load: async (said: Draft | null | undefined): Promise<boolean | null> => {
+      const id = (asked += 1)
+
+      tell({ what: 'reading', id })
+
       const by = said ?? (await readAs(theDraftOf(slug), isDraft))
+      const stands = isReading(state, id)
 
-      if (by === null) {
-        return false
-      }
+      tell(by === null ? { what: 'notLoaded', id } : { what: 'loaded', id, by })
 
-      tell({ what: 'loaded', by })
-
-      return true
+      return stands ? by !== null : null
     },
 
     /** Asks for the English of a section, made of the saved draft; what stops the saving is said by the saving. */

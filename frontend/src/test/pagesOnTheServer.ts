@@ -1,7 +1,8 @@
 import type { PageInBrief } from '../data/types'
-import { isRecordOf, isText } from '../data/shape'
-import type { Draft, Section, Version, WholeVersion } from '../pages/admin/pageAnswers'
+import { isOneOf, isRecordOf, isText } from '../data/shape'
+import type { Draft, Section, SentSection, Version, WholeVersion } from '../pages/admin/pageAnswers'
 import { must } from './at'
+import { savedByTheServer } from './englishByRows'
 import { did, refused, serverThat, type Asked } from './serverAnswers'
 
 /**
@@ -12,7 +13,8 @@ import { did, refused, serverThat, type Asked } from './serverAnswers'
  * <p><b>WHAT THE SERVER WORKS OUT IS WRITTEN BY THE CASE AND NEVER WORKED OUT HERE</b>: which sections changed and what is
  * found in them (`saysOf`). A stub that worked it out by the screen's own rule would agree with the screen whatever the rule
  * said. The one thing worked out is which English waits to be read, by THE SERVER'S rule and not the screen's
- * (`reviewedByTheServer`): without it a window that sent a word nobody said was believed.
+ * (`englishByRows.ts`, held to the same examples as the server): without it a window that sent a word nobody said was
+ * believed. A save that does not say what became of every English is refused, as the server refuses it.
  */
 
 /** The day the cases read the portal on: after the text in force began and before the one that is announced. */
@@ -52,29 +54,6 @@ export const TITLE = { sr: 'Pravilnik lige', en: 'The rulebook' }
 /** The sections with one of them changed. */
 export const withOne = (key: string, how: (was: Section) => Section): Section[] =>
   SECTIONS.map((one) => (one.key === key ? how(one) : one))
-
-/**
- * WHICH ENGLISH IS REVIEWED, as `PageText.reviewed` works it out, line by line (PR 982): over the text saved before and the
- * version the draft is based on. No word about the English is taken in the save that changes the Serbian under it.
- */
-export function reviewedByTheServer(saved: readonly Section[], published: readonly Section[], now: readonly Section[]): Section[] {
-  const same = (one: Section['sr'], other: Section['sr']) => one.heading === other.heading && one.body === other.body
-
-  return now.map((section) => {
-    const was = saved.find((one) => one.key === section.key)
-    const out = published.find((one) => one.key === section.key)
-    const saysItNow = section.englishReviewed && was?.englishReviewed !== true
-    const englishReviewed =
-      out !== undefined && same(out.sr, section.sr) && same(out.en, section.en)
-        ? out.englishReviewed || section.englishReviewed
-        : was === undefined || !same(was.en, section.en)
-          ? section.englishOrigin !== 'machine' || saysItNow
-          : same(was.sr, section.sr)
-            && section.englishReviewed
-
-    return { ...section, englishReviewed }
-  })
-}
 
 export function aDraft(more: Partial<Draft> = {}): Draft {
   return {
@@ -157,28 +136,32 @@ export function sentIn(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 const isTitle = isRecordOf({ sr: isText, en: isText })
+const isRead = isOneOf(['said', 'written', 'no'])
 
-/** The sections as they were sent: written by the window from the sections it was given, so they are of that shape. */
-function sectionsIn(sent: unknown): Section[] {
+/** The sections as they were sent: written by the window from the sections it was given, so they are of that shape. None
+ *  where one of them does not say whether its English was read. */
+function sectionsIn(sent: unknown): SentSection[] | null {
   const list: unknown[] = Array.isArray(sent) ? sent : []
-
-  return list.map((one) => {
+  const sections = list.flatMap((one): SentSection[] => {
     const field = (name: string): unknown => Reflect.get(Object(one), name)
     const words = (language: 'sr' | 'en') => ({
       heading: String(Reflect.get(Object(field(language)), 'heading')),
       body: String(Reflect.get(Object(field(language)), 'body')),
     })
     const gallery = field('gallery')
+    const englishRead = field('englishRead')
 
-    return {
+    return !isRead(englishRead) ? [] : [{
       key: String(field('key')),
       gallery: gallery === 'prices' || gallery === 'ducats' ? gallery : null,
       sr: words('sr'),
       en: words('en'),
-      englishReviewed: field('englishReviewed') === true,
       englishOrigin: field('englishOrigin') === 'machine' ? 'machine' : 'person',
-    }
+      englishRead,
+    }]
   })
+
+  return sections.length === list.length ? sections : null
 }
 
 export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
@@ -286,6 +269,12 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       return json(made)
     }
 
+    const sections = sectionsIn(sent.sections)
+
+    if (sections === null) {
+      return refused('theFormIsNotComplete')
+    }
+
     const saved = kept.saysOf({
       ...draft,
       revision: draft.revision + 1,
@@ -293,7 +282,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       savedAt: '2027-02-10T08:05:00Z',
       savedBy: 'Nikola Minić',
       title: isTitle(sent.title) ? sent.title : draft.title,
-      sections: reviewedByTheServer(draft.sections, textOf(Number(sent.basedOn)), sectionsIn(sent.sections)),
+      sections: savedByTheServer(draft.sections, textOf(Number(sent.basedOn)), sections),
     })
 
     kept.drafts[slug] = saved

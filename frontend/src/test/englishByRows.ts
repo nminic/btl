@@ -1,4 +1,4 @@
-import type { Section, Words } from '../pages/admin/pageAnswers'
+import type { Section, SentSection, Words } from '../pages/admin/pageAnswers'
 
 /**
  * WHAT THE SERVER KNOWS OF THE ENGLISH OF A DRAFT, ROW BY ROW (`EnglishBeside.java` and `PageText.java`, PR 982): which
@@ -17,10 +17,6 @@ import type { Section, Words } from '../pages/admin/pageAnswers'
  * (`englishRead.json`), as they are about the links of a text (`writtenLinks.json`). One thing is simpler here on purpose:
  * a row is found by its words and then by its place, and the server also follows one that was moved and reworded at once.
  */
-export type EnglishRead = 'said' | 'written' | 'no'
-
-/** A section as a save carries it. */
-export type SentSection = Omit<Section, 'englishReviewed'> & { englishRead: EnglishRead }
 
 type Row = {
   english: string

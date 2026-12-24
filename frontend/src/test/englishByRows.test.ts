@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Section } from '../pages/admin/pageAnswers'
-import { savedByTheServer, type EnglishRead } from './englishByRows'
+import type { EnglishRead, Section } from '../pages/admin/pageAnswers'
+import { savedByTheServer } from './englishByRows'
 import examples from './englishRead.json'
 
 type Pair = readonly [string, string]

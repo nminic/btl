@@ -1,7 +1,7 @@
-import type { Draft, PageWords, Section, Words } from '../pages/admin/pageAnswers'
+import type { Draft, PageWords, Section, SentSection, Words } from '../pages/admin/pageAnswers'
 import { changesBetween } from '../pages/admin/pageDiff'
 import { must } from './at'
-import { besideEachRow, rowsIn, savedByTheServer, type SentSection } from './englishByRows'
+import { besideEachRow, rowsIn, savedByTheServer } from './englishByRows'
 import { aDraft, aSection, aVersion, noDraft, saidBy, sentIn, TITLE } from './pagesOnTheServer'
 import { answeredWith, did, refused, serverThat } from './serverAnswers'
 

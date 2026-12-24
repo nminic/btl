@@ -3253,7 +3253,8 @@
     "reviewed": "Pregledano",
     "away": "Više nemaš pravo na pisane strane, pa poslednje izmene nisu sačuvane. Prekopiraj tekst pre nego što zatvoriš prozor.",
     "proposalLate": "U međuvremenu je promenjena sekcija, učitan drugi nacrt ili otvoren pregled, pa predlog prevoda nije upisan. Ako ti i dalje treba, zatraži ga ponovo.",
-    "movedUnread": "Nacrt je u međuvremenu promenjen sa drugog mesta, a portal trenutno ne može da pročita šta u njemu stoji. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan."
+    "movedUnread": "Nacrt je u međuvremenu promenjen sa drugog mesta, a portal trenutno ne može da pročita šta u njemu stoji. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.",
+    "movedReading": "Čita se sačuvani nacrt. Ako nastaviš da pišeš ili pritisneš drugo dugme, ostaje tvoj tekst."
   },
   "pageReview": {
     "title": "Pregled i razlike: {page}",

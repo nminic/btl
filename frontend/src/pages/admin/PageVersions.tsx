@@ -416,7 +416,7 @@ function WithdrawAVersion({
   return (
     <Prompt
       title={t('pageVersions.withdrawTitle', { number })}
-      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageVersions.withdraw'), onChoose: press }]}
+      choices={[{ id: 'press', label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageVersions.withdraw'), onChoose: press }]}
       decline={t('admin.form.keep')}
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
@@ -468,6 +468,7 @@ function RestoreAVersion({
       title={t('pageVersions.restoreTitle', { number })}
       choices={[
         {
+          id: 'press',
           label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageVersions.restoreYes', { number }),
           onChoose: press,
         },

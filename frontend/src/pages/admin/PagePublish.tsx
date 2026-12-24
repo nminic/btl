@@ -162,7 +162,7 @@ export function PagePublish({
   return (
     <Prompt
       title={number === null ? t('pagePublish.titleAlone', { page: title }) : t('pagePublish.title', { number, page: title })}
-      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pagePublish.yes'), onChoose: publish }]}
+      choices={[{ id: 'press', label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pagePublish.yes'), onChoose: publish }]}
       decline={t('groupReview.back')}
       onDecline={onBack}
       working={working ? t('pagePublish.working') : undefined}

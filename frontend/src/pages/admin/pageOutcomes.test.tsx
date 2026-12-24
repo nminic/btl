@@ -294,6 +294,26 @@ describe('an answer that was lost', () => {
     expect(writesOf(pages().asked, 'POST')).toHaveLength(1)
   })
 
+  it('is told by the number and the day the server gave it, and not by the ones of the form', async () => {
+    const { press } = await publishing({
+      answering: (_path, init) => {
+        if (init?.method !== 'POST') {
+          return null
+        }
+
+        /* Past midnight, and after two that were withdrawn meanwhile. */
+        published()
+        pages().versions[RULEBOOK] = [aVersion(5, { standing: 'scheduled', validFrom: '2027-02-11' }), VERSION_2, VERSION_1]
+        pages().texts[5] = CHANGED.sections
+
+        return lost()
+      },
+    })
+
+    await press()
+    expect(await screen.findByText(`${TITLE.sr}: od 11. 2. 2027. važi Verzija 5.`)).toBeVisible()
+  })
+
   it('is asked about once more where the second press is refused: the first may have come late', async () => {
     let presses = 0
     const { asks, press } = await publishing({
@@ -345,6 +365,30 @@ describe('an answer that was lost', () => {
     await user.click(await screen.findByRole('button', { name: 'Povuci' }))
     expect(await screen.findByText(done ? `${TITLE.sr}: Verzija 3 je povučena.` : NOT_DONE)).toBeVisible()
     expect(screen.queryByText(done ? NOT_DONE : /je povučena\.$/)).toBeNull()
+  })
+
+  it.each([
+    ['another one was withdrawn before', [aVersion(4, { standing: 'withdrawn', validFrom: '2027-03-01', withdrawnAt: '2027-02-01T10:00:00Z' }), ...COMING[RULEBOOK]]],
+    ['it came into force meanwhile', [aVersion(3, { standing: 'inForce', validFrom: '2027-02-11' }), { ...VERSION_2, standing: 'past' as const }, VERSION_1]],
+  ])('of a withdrawal is not told as done where %s', async (_named, stand) => {
+    const user = open({
+      versions: COMING,
+      answering: (_path, init) => {
+        if (init?.method !== 'DELETE') {
+          return null
+        }
+
+        pages().versions[RULEBOOK] = stand
+
+        return lost()
+      },
+    })
+    const window = await toTheVersions(user)
+
+    await user.click(await within(window).findByRole('button', { name: 'Povuci Verziju 3' }))
+    await user.click(await screen.findByRole('button', { name: 'Povuci' }))
+    expect(await screen.findByText(NOT_DONE)).toBeVisible()
+    expect(screen.queryByText(/je povučena\.$/)).toBeNull()
   })
 
   it('of a withdrawal is not known where the versions cannot be read', async () => {
@@ -422,6 +466,21 @@ describe('an answer that was lost', () => {
     expect(await screen.findByText(NOT_DONE)).toBeVisible()
   })
 
+  it('of a restoring is not told as made by a draft that said the same before', async () => {
+    const user = open({
+      pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
+      /* Its draft reads as the first version does already, and nothing became of the press. */
+      texts: { 1: CHANGED.sections },
+      answering: (path) => (path.endsWith('/restored') ? lost() : null),
+    })
+    const window = await toTheVersions(user)
+
+    await user.click(await within(window).findByRole('button', { name: 'Vrati Verziju 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Napravi nacrt od Verzije 1' }))
+    expect(await screen.findByText(NOT_DONE)).toBeVisible()
+    expect(screen.queryByRole('dialog', { name: /^Pregled i razlike/ })).toBeNull()
+  })
+
   it('of a restoring is not known where the draft cannot be read', async () => {
     let off = false
     const user = open({
@@ -496,6 +555,67 @@ describe('an answer that was lost', () => {
     await user.click(within(asks).getByRole('button', { name: 'Proveri' }))
     expect(await within(asks).findByText(NOT_DONE)).toBeVisible()
     expect(writesOf(pages().asked, 'DELETE')).toHaveLength(1)
+  })
+})
+
+describe('where nobody can say what became of it', () => {
+  const OFF = { off: false }
+  const unread: Pages['answering'] = (_path, init) => {
+    OFF.off ||= init?.method === 'POST' || init?.method === 'DELETE'
+
+    return OFF.off ? answeredWith(502) : null
+  }
+
+  beforeEach(() => void (OFF.off = false))
+
+  /** The press is a hand's and the rest is the keyboard's: Enter asks again, and Escape leaves. */
+  async function byTheKeyboard(user: ReturnType<typeof setupUser>, asks: HTMLElement): Promise<void> {
+    await within(asks).findByText(NOT_KNOWN)
+
+    const check = within(asks).getByRole('button', { name: 'Proveri' })
+    const asked = pages().asked.length
+
+    expect(check).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(pages().asked.length).toBeGreaterThan(asked))
+    await within(asks).findByText(NOT_KNOWN)
+    expect(within(asks).getByRole('button', { name: 'Proveri' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(asks).not.toBeInTheDocument())
+  }
+
+  it('the publication can be asked about and left by the keyboard', async () => {
+    const { user, asks, press } = await publishing({ answering: unread })
+
+    await press()
+    await byTheKeyboard(user, asks)
+  })
+
+  it.each([
+    ['a withdrawal', 'Povuci Verziju 3', 'Povuci'],
+    ['a restoring', 'Vrati Verziju 1', 'Napravi nacrt od Verzije 1'],
+  ])('%s can be asked about and left by the keyboard', async (_named, of, yes) => {
+    const user = open({ versions: COMING, answering: unread })
+    const window = await toTheVersions(user)
+
+    await user.click(await within(window).findByRole('button', { name: of }))
+
+    const asks = await screen.findByRole('dialog', { name: `${of}?` })
+
+    await user.click(within(asks).getByRole('button', { name: yes }))
+    await byTheKeyboard(user, asks)
+  })
+
+  it('throwing the draft away can be asked about and left by the keyboard', async () => {
+    const user = open({ pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })], answering: unread })
+
+    await user.click(await screen.findByRole('button', { name: TITLE.sr }))
+    await user.click(await screen.findByRole('button', { name: 'Odbaci nacrt' }))
+
+    const asks = await screen.findByRole('dialog', { name: /^Odbaci/ })
+
+    await user.click(within(asks).getByRole('button', { name: /^Odbaci/ }))
+    await byTheKeyboard(user, asks)
   })
 })
 
@@ -614,6 +734,24 @@ describe('the number of the version that is being published', () => {
     await user.click(within(asks).getByRole('checkbox'))
     await user.click(within(asks).getByRole('button', { name: 'Objavi' }))
     expect(await screen.findByText(`${TITLE.sr}: Verzija 5 je objavljena.`)).toBeVisible()
+  })
+
+  it('is asked for again after a publication that did not go through, since another may have come meanwhile', async () => {
+    const { asks, press } = await publishing({
+      answering: (_path, init) => {
+        if (init?.method !== 'POST') {
+          return null
+        }
+
+        pages().versions[RULEBOOK] = [aVersion(3, { standing: 'withdrawn', validFrom: '2027-03-01', withdrawnAt: '2027-02-10T08:00:00Z' }), VERSION_2, VERSION_1]
+
+        return refused('aLaterVersionIsScheduled', 409)
+      },
+    })
+
+    expect(asks).toHaveAccessibleName(`Objavi Verziju 3: ${TITLE.sr}`)
+    await press()
+    await waitFor(() => expect(asks).toHaveAccessibleName(`Objavi Verziju 4: ${TITLE.sr}`))
   })
 
   it('is left out where it is not known, and is there once it is', async () => {

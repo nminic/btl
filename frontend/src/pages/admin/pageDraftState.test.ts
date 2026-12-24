@@ -33,9 +33,10 @@ describe('the draft of another', () => {
     const now = through(
       { what: 'overtaken' },
       { what: 'otherRead', by: null },
-      { what: 'loaded', by: his },
+      { what: 'reading', id: 1 },
+      { what: 'loaded', id: 1, by: his },
       { what: 'typed', key: 'nagrade', language: 'en', words: { body: 'By hand.' } },
-      { what: 'loaded', by: his },
+      { what: 'loaded', id: 1, by: his },
     )
 
     expect(english(now).body).toBe('By hand.')
@@ -59,7 +60,8 @@ describe('a proposal', () => {
       ...ASKED,
       { what: 'overtaken' },
       { what: 'otherRead', by: aDraft({ revision: 12, sections: STALE }) },
-      { what: 'loaded', by: aDraft({ revision: 12, sections: STALE }) },
+      { what: 'reading', id: 1 },
+      { what: 'loaded', id: 1, by: aDraft({ revision: 12, sections: STALE }) },
       COMES,
     )
 

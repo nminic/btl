@@ -3253,7 +3253,8 @@
     "reviewed": "Reviewed",
     "away": "You no longer have the right to the written pages, so the latest changes are not saved. Copy the text before you close the window.",
     "proposalLate": "In the meantime this section was changed, another draft was loaded or the preview was opened, so the suggested translation was not put in. Ask for it again if you still need it.",
-    "movedUnread": "In the meantime the draft was changed from elsewhere, and the portal cannot read what it says now. Your text is still in this window, but it is not saved."
+    "movedUnread": "In the meantime the draft was changed from elsewhere, and the portal cannot read what it says now. Your text is still in this window, but it is not saved.",
+    "movedReading": "Reading the saved draft. If you keep typing or press the other button, your text stays."
   },
   "pageReview": {
     "title": "Preview and differences: {page}",

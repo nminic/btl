@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { setupUser } from '../test/user'
 import { Prompt } from './Prompt'
 
@@ -40,6 +40,23 @@ describe('the question sheet', () => {
 
     return answers
   }
+
+  it('keeps the focus on a button that is named otherwise while the sheet stands, where it says that it is the same one', () => {
+    const asked = (label: string, id?: string) => (
+      <Prompt title="Objavi?" choices={[{ id, label, onChoose: () => undefined }]} decline="Ne" onDecline={() => undefined}>
+        <p>Sta se pita.</p>
+      </Prompt>
+    )
+    const { rerender } = render(asked('Objavi', 'press'))
+
+    act(() => screen.getByRole('button', { name: 'Objavi' }).focus())
+    rerender(asked('Proveri', 'press'))
+    expect(screen.getByRole('button', { name: 'Proveri' })).toHaveFocus()
+
+    /* Another answer takes no focus over: without a word that it is the same one it is not. */
+    rerender(asked('Obriši'))
+    expect(screen.getByRole('button', { name: 'Obriši' })).not.toHaveFocus()
+  })
 
   describe('with nothing out with the server', () => {
     it('answers each way of saying yes with its own handler and nothing else', async () => {

@@ -95,34 +95,34 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
     load: () => {
       const { saving } = run.now()
 
-      return writes() && saving.at === 'moved' && does(true, () => void run.load(saving.by))
+      return writes() && saving.at === 'moved' && saving.reading === undefined && does(true, () => void run.load(saving.by))
     },
     close: async (withoutSaving) => {
       if (!writes()) {
         return false
       }
 
-      let said: Draft | null | undefined
+      let gone: boolean | undefined
       busy = true
-      void run.flush().then((one) => {
-        said = one
+      /* In the breath the answer comes in, as the window does it: nothing comes between the two. */
+      void run.flush().then((said) => {
+        busy = false
+        gone = said !== null || withoutSaving
+
+        if (said === null && withoutSaving) {
+          run.abandon()
+        }
+
+        if (gone) {
+          leave()
+        }
       })
 
-      while (said === undefined) {
+      while (gone === undefined) {
         await wait(100)
       }
 
-      busy = false
-
-      if (said === null && withoutSaving) {
-        run.abandon()
-      }
-
-      if (said !== null || withoutSaving) {
-        leave()
-      }
-
-      return said !== null || withoutSaving
+      return gone
     },
     wait,
     end: async () => {

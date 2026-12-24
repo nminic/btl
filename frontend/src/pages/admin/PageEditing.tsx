@@ -217,7 +217,14 @@ export function PageEditing({
               run.overwrite()
               setAim({ at: TITLE })
             }}
-            onLoad={(by) => void run.load(by).then((loaded) => setAim({ at: loaded ? TITLE : SAID }))}
+            onLoad={(by) =>
+              void run.load(by).then((loaded) => {
+                /* Where he went on writing meanwhile, nothing takes the box from under him. */
+                if (loaded !== null) {
+                  setAim({ at: loaded ? TITLE : SAID })
+                }
+              })
+            }
           />
 
           <div className="field">
@@ -443,6 +450,7 @@ function Standing({ page, work }: { page: PageInBrief; work: PageDraft }) {
 function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite: () => void; onLoad: (by: Draft | null | undefined) => void }) {
   const { t } = useI18n()
   const { saving } = work
+  const reading = saving.at === 'moved' && saving.reading !== undefined
 
   return (
     <div id={SAID} tabIndex={-1} role="alert" className={saving.at === 'saved' || saving.at === 'saving' ? undefined : 'page-window__notice'}>
@@ -454,7 +462,7 @@ function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite:
         <>
           <p>
             {saving.by === null
-              ? t('pageEditor.movedUnread')
+              ? t(reading ? 'pageEditor.movedReading' : 'pageEditor.movedUnread')
               : saving.by.savedAt === null
                 ? t('pageEditor.movedAway')
                 : t('pageEditor.movedOn', { name: String(saving.by.savedBy), when: formatMoment(saving.by.savedAt) })}
@@ -464,7 +472,16 @@ function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite:
             <button type="button" className="button" onClick={onOverwrite}>
               {t('pageEditor.overwrite')}
             </button>
-            <button type="button" className="button button--secondary" onClick={() => onLoad(saving.by)}>
+            <button
+              type="button"
+              className="button button--secondary"
+              aria-disabled={reading}
+              onClick={() => {
+                if (!reading) {
+                  onLoad(saving.by)
+                }
+              }}
+            >
               {t('pageEditor.load')}
             </button>
           </div>
@@ -671,7 +688,7 @@ function Discard({ work, onDone, onClose }: { work: PageDraft; onDone: () => voi
   return (
     <Prompt
       title={t('pageEditor.discardTitle')}
-      choices={[{ label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageEditor.discard'), onChoose: press }]}
+      choices={[{ id: 'press', label: told?.at === 'unknown' ? t('pageOutcome.check') : t('pageEditor.discard'), onChoose: press }]}
       decline={t('admin.form.keep')}
       onDecline={onClose}
       working={working ? t('results.sending') : undefined}
