@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
+import { Unreadable } from '../../components/Unreadable'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
 import type { FormDef } from '../../forms/types'
@@ -193,6 +194,7 @@ export function RosterActivation({
   const [asking, setAsking] = useState<Question | null>(null)
   const { working, refused, send } = useOneAtATime()
   const fieldId = useId()
+  const wrongId = useId()
   const whose = whoseOf(due)
   const currency = due.currency
   const inHisCurrency = (amount: number): string => `${money(amount, locale)} ${currency}`
@@ -250,6 +252,9 @@ export function RosterActivation({
               activate(press.sending)
             } else if (press.press !== 'nothing') {
               setAsking(press)
+            } else {
+              /* The field is what is wrong, and standing on it reads out why (review of PR 966, N2). */
+              document.getElementById(fieldId)?.focus()
             }
           },
         },
@@ -280,6 +285,7 @@ export function RosterActivation({
             inputMode="numeric"
             autoComplete="off"
             value={typed}
+            aria-describedby={read.got === 'refused' ? wrongId : undefined}
             aria-invalid={read.got === 'refused' ? true : undefined}
             onChange={(event) => setTyped(event.target.value)}
           />
@@ -288,7 +294,11 @@ export function RosterActivation({
           </span>
         </span>
       </div>
-      {read.got === 'refused' ? <p className="activate__wrong">{t('verification.amountNotRead')}</p> : null}
+      {read.got === 'refused' ? (
+        <p className="activate__wrong" id={wrongId}>
+          {t('verification.amountNotRead')}
+        </p>
+      ) : null}
       <label className="activate__balance">
         <input
           type="checkbox"
@@ -1204,6 +1214,9 @@ export function RosterStatement({
 }) {
   const { locale, t } = useI18n()
   const [lines, setLines] = useState<StatementLine[] | null>(null)
+  /* The lines that wait could not be read, which is not the same as none waiting (review of PR 966, N3). */
+  const [unread, setUnread] = useState(false)
+  const [reading, setReading] = useState(false)
   const [said, setSaid] = useState('')
   const [correcting, setCorrecting] = useState<number | null>(null)
   const [term, setTerm] = useState('')
@@ -1228,7 +1241,10 @@ export function RosterStatement({
   }
 
   function read(then?: () => void) {
+    setReading(true)
     void whatWaits().then((waiting) => {
+      setReading(false)
+      setUnread(waiting === null)
       setLines(waiting)
       then?.()
     })
@@ -1368,7 +1384,14 @@ export function RosterStatement({
         {said}
       </p>
       <Said refused={refused} />
-      {lines === null ? null : lines.length === 0 ? (
+      {unread ? (
+        <Unreadable
+          said={t('data.error')}
+          reading={reading}
+          onRetry={() => read()}
+          onLeaveWithFocus={() => status.current?.focus()}
+        />
+      ) : lines === null ? null : lines.length === 0 ? (
         <p className="profile__empty">{t('rosterScreen.linesNone')}</p>
       ) : (
         <>

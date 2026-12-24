@@ -3016,6 +3016,7 @@
     "circleNote": "The circle is where the member set it. If it needs to move, skip the photo and approve it in the \"Profile moderation\" window.",
     "itemName": "{kind}: {who}, {subject}",
     "newLogo": "New logo: {team}",
+    "subjectSent": "{subject} (sent {day})",
     "clash": {
       "member": "The same member also sent: {others}. Between those and this one, only one can pass: the first in order that you do not skip. If the server refuses it, the next one gets its turn.",
       "name": "The same name is also asked for by: {others}. Between those and this one, only one can pass: the first in order that you do not skip. If the server refuses it, the next one gets its turn.",

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { clearResourceCache } from '../../data/client'
+import { theInboxHasChanged } from '../../data/useResource'
 import type {
   MembershipBasis,
   MembershipDue,
@@ -94,6 +95,9 @@ export function afterARosterAction() {
   dropWhatActiveMoves()
   clearResourceCache('roster')
   clearResourceCache('verification')
+  /* His own envelope as well: a payment that reaches the price sends a message, and an administrator who books it for
+     himself would not see it until the page was loaded again (review of PR 966, N1). */
+  theInboxHasChanged()
 }
 
 /** The letter the column Akcije offers him, if any: an invitation is the members' route, so only to a man with a number. */

@@ -234,8 +234,8 @@ afterEach(() => {
   }
 })
 
-async function opened(path = ADDRESS) {
-  const drawn = renderAt(path, 'superadmin', null, undefined, TODAY)
+async function opened(path = ADDRESS, today = TODAY) {
+  const drawn = renderAt(path, 'superadmin', null, undefined, today)
 
   await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
 
@@ -598,6 +598,22 @@ describe('the window of the comments, past the first comment decided', () => {
     expect(button).toHaveTextContent(/^1 čeka$/)
     expect(button).not.toHaveTextContent('Komentari')
     expect(button).not.toHaveTextContent('0')
+  }, SLOW)
+
+  /* The window of every comment, opened from the screen „Događaji”, holds the one that waits though none is published
+     (review of PR 954, S1). It reads nothing left only where nothing waits either. */
+  it('keeps the window of every comment open where one waits and none is published', async () => {
+    const user = setupUser()
+    const ZERO = must(servedEvents.find((one) => one.id === 3), 'an event with no published comment')
+    const OWN = { ...D, id: '530', date: '2026-07-04', subjectId: String(ZERO.id), subject: ZERO.name, body: 'Jedini komentar koji čeka.' }
+
+    theServer([OWN])
+    await opened(`${ADDRESS}?prikaz=dogadjaji&godina=${ZERO.date.slice(0, 4)}`)
+    await user.click(screen.getByRole('button', { name: new RegExp(`1 čeka.*${ZERO.name}|${ZERO.name}.*1 čeka`) }))
+
+    const window = await screen.findByRole('dialog')
+
+    expect(await within(window).findByText(OWN.body)).toBeVisible()
   }, SLOW)
 })
 
@@ -1563,16 +1579,33 @@ describe('the season of a row being entered, and of a result deleted', () => {
   const race2027 = must(servedRaces.find((race) => race.date.startsWith('2027')), 'a race of 2027')
   const event2027 = must(servedEvents.find((one) => one.id === race2027.eventId), 'its event')
 
+  /* Read on the day of the race, since a row is entered only under a race that has been run. */
   it('says above the row of a frozen season that the table does not move, and nothing where it is not frozen', async () => {
     const user = setupUser()
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([{ season: 2027 }]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=prosli&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 
     expect(await screen.findByText(/Sezona 2027 je zamrznuta: rezultat ide na profil/)).toBeInTheDocument()
+  }, SLOW)
+
+  const DAY_BEFORE = new Date(Date.parse(race2027.date) - 86_400_000).toISOString().slice(0, 10)
+
+  it.each([
+    ['the day before the race', DAY_BEFORE, 0],
+    ['the day of the race', race2027.date, 1],
+  ])('offers a row under a race only from the day it is run, read on %s (review of PR 941, S4)', async (_when, today, offered) => {
+    const user = setupUser()
+
+    theServer([])
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=${offered === 0 ? 'predstojeci' : 'prosli'}&godina=2027`, today)
+    await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
+    /* The event and its race bear one name, so the unfolded race is the second of the two. */
+    expect(screen.getAllByText(race2027.name).length).toBeGreaterThan(1)
+    expect(screen.queryAllByRole('button', { name: `+ Rezultat: ${race2027.name}` })).toHaveLength(offered)
   }, SLOW)
 
   it('says nothing above the row where the season is not frozen', async () => {
@@ -1580,7 +1613,7 @@ describe('the season of a row being entered, and of a result deleted', () => {
 
     theServer([])
     serving((path) => (path === '/api/frozen-seasons' ? json([]) : null))
-    await opened(`${ADDRESS}?prikaz=dogadjaji&period=predstojeci&godina=2027`)
+    await opened(`${ADDRESS}?prikaz=dogadjaji&period=prosli&godina=2027`, race2027.date)
     await user.click(screen.getByRole('button', { name: `Raširi: ${event2027.name}` }))
     await user.click(screen.getByRole('button', { name: `+ Rezultat: ${race2027.name}` }))
 
