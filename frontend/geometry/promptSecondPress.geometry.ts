@@ -163,6 +163,12 @@ type Sheet = {
    *  of a team, phase 3 of „Timovi”): no scroll of the page moves it, and the press at once somewhere else on the sheet (3 below) is what that
    *  row asks. */
   reaches?: At
+  /** The words of the buttons that press must land on, where they are not the way out alone: a second decision of a
+   *  sheet that nothing reached was measured by nobody (review of PR 990, N1 and N2). */
+  lands?: string[]
+  /** What holds on the sheet where no press answered it, for a button whose answer neither shuts the sheet nor sends
+   *  anything, so that „one sheet, nothing sent" could not tell a swallowed press from an answered one. */
+  untouched?: (dialog: Locator) => Promise<void>
 }
 
 const NOTHING_IT_DRAWS = 'the read changes nothing the window draws'
@@ -257,6 +263,15 @@ const SHEETS: Sheet[] = [
        holds only the word that shuts it and the link „Istorija balansa” (N10: a word, a link to another window), so the
        press at once is measured on those two. The sample answers the two readings the window makes. */
     draws: 'pages/admin/RosterBookWindows.tsx',
+    /* On a telephone the link stands under the number that opened the window (review of PR 990, N2). Where it ends and
+       whether it wraps depend on the widths of the letters of the machine that draws it (measured 24.12.2026: 16px of the
+       number on Windows, none on the Linux of CI), so this row alone draws the link across its whole line: what is
+       measured is the half second, which no font changes. */
+    reaches: { width: 360, text: 100 },
+    lands: ['Zatvori', 'Istorija balansa'],
+    before: async (page) => {
+      await page.addStyleTag({ content: '.roster-book__window p .roster__action { display: block; width: 100%; }' })
+    },
     path: '/sr/administracija/takmicari?prikaz=svi',
     ready: 'table.two-lines__table tbody tr, .two-lines__card',
     answers: {
@@ -279,6 +294,9 @@ const SHEETS: Sheet[] = [
   },
   {
     draws: 'pages/admin/TeamMembers.tsx',
+    /* „Ne” of the question stands across from „Izbaci” of a member further down the window (measured 24.12.2026); from
+       the first member's none of its buttons could be reached at any width (review of PR 990, N1). */
+    reaches: { width: 768, text: 100 },
     path: '/sr/administracija/timovi?prikaz=svi',
     ready: '.team-table table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
@@ -292,7 +310,7 @@ const SHEETS: Sheet[] = [
       await page.getByRole('dialog', { name: /^Članovi tima/ }).waitFor({ state: 'visible', timeout: OPENS_WITHIN })
       await page.waitForTimeout(700)
     },
-    opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).first(),
+    opener: (page) => page.getByRole('button', { name: /^Izbaci/ }).filter({ visible: true }).nth(1),
   },
   {
     /* The screen „Događaji” (phase 1, 20.12.2026): the question „Obriši događaj?” of an event, opened from the symbol of
@@ -326,11 +344,17 @@ const SHEETS: Sheet[] = [
   {
     /* The group review of „Događaji” (PR 963, 22.12.2026): one window, opened by „Odobri sve” of the bar of „Zahteva akciju”,
        over two of the reports of the row above: with all thirty the head of the window names thirty steps and every button stands
-       below the screen, so no press would have anything to land on (measured 22.12.2026). No `reaches`: the opener stands at
-       the top of a page that cannot scroll up, above the way out of the window on every screen, so no scroll puts „Zatvori”
-       under it. What is asked is the press at once on „Zatvori” elsewhere (3 below), at 768 and 1280, and the two presses on
-       the spot, which at 360px land on „Preskoči”. */
+       below the screen, so no press would have anything to land on (measured 22.12.2026). The opener stands at the top of a
+       page that cannot scroll up, above the way out of the window on every screen, so no scroll puts „Zatvori” under it:
+       what is asked of „Zatvori” is the press at once elsewhere (3 below), at 768 and 1280, and of the spot the two presses
+       on „Preskoči”, at 360px. */
     draws: 'pages/admin/GroupReview.tsx',
+    /* „Preskoči” of the first card, which shuts nothing and sends nothing: the card says it was skipped (review of PR 990, N1). */
+    reaches: { width: 360, text: 100 },
+    lands: ['Preskoči'],
+    untouched: async (dialog) => {
+      await expect(dialog.getByRole('button', { name: /^Vrati/ }), 'a card was skipped by the second press').toHaveCount(0)
+    },
     path: '/sr/administracija/dogadjaji?prikaz=akcija',
     ready: '.event-table__table tbody tr',
     answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [], '/api/verification': REPORTS.slice(0, 2) },
@@ -759,7 +783,12 @@ for (const sheet of SHEETS) {
 
           const from = await boxOf(opener)
           const aim = middle(target)
-          const across = middle(from).x >= target.left + 2 && middle(from).x <= target.right - 2
+          /* Across, at the point of the opener nearest its middle that stands under the button as well: the middle where
+             it does, else an end of the opener, which a hand presses as well as the middle. */
+          const left = Math.max(from.left, target.left) + 2
+          const right = Math.min(from.right, target.right) - 2
+          const across = left <= right
+          const x = across ? Math.min(Math.max(middle(from).x, left), right) : middle(from).x
 
           if (across) {
             await scrollUnder(page, sheet, opener, middle(from).y - aim.y)
@@ -767,7 +796,7 @@ for (const sheet of SHEETS) {
 
           await standStill(opener, 'the opener')
 
-          const point = middle(await boxOf(opener))
+          const point = { x, y: middle(await boxOf(opener)).y }
 
           /* Where the scroll put the opener under something that stands fixed over the page (the head of the page on
              a telephone), a press there is not a press on the opener, so this button cannot be reached from it. */
@@ -795,6 +824,7 @@ for (const sheet of SHEETS) {
 
           await expect(dialog, `a second press on „${String(under)}" put the sheet away`).toHaveCount(1)
           expect(writes, `a second press on „${String(under)}" sent something`).toEqual([])
+          await sheet.untouched?.(dialog)
 
           await page.keyboard.press('Escape')
           await expect(dialog).toHaveCount(0)
@@ -902,10 +932,11 @@ for (const sheet of SHEETS) {
         test.info().annotations.push({ type: 'reached', description: reached.join(', ') || 'none' })
 
         if (sheet.reaches !== undefined && label(base) === label(sheet.reaches) && base.height === sheet.reaches.height) {
-          /* The way out among them, so the press made later (2) was asked on this screen as well. */
-          expect(reached, 'no press of this screen landed on the way out of the sheet, so it measured nothing').toContain(
-            out.text,
-          )
+          /* The way out among them unless the row names others, so the press made later (2) was asked on this screen
+             as well. */
+          for (const words of sheet.lands ?? [out.text]) {
+            expect(reached, `no press of this screen landed on „${words}", so it measured nothing`).toContain(words)
+          }
         }
         expect(writes).toEqual([])
       })

@@ -141,7 +141,7 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
     expect(within(membership).getByText('4.800 RSD')).toBeVisible()
     expect(within(membership).getByRole('button', { name: 'Sve sezone' })).toBeVisible()
     expect(within(membership).getByRole('button', { name: '2 preporuke, Preporuke: Vladan Đurišić' })).toBeVisible()
-    expect(within(membership).getByText(/^Datum prijave$/)).toBeVisible()
+    expect(within(membership).getByText(/^Prijava$/)).toBeVisible()
     expect(within(letters).getByText('Reset lozinke')).toBeVisible()
     expect(within(letters).getByRole('button', { name: 'Pošalji…' })).toHaveAccessibleDescription('Reset lozinke')
 
@@ -274,14 +274,18 @@ describe('the windows of the row, opened from the page (C2, Master 5.4)', () => 
 
     const letters = await block(sr.rosterScreen.page.lettersTitle)
 
-    expect(within(letters).getByText('Podsetnik za uplatu')).toHaveClass('roster__attention')
+    /* Said in words and not only by the colour (review of PR 959, S2), and read with the button of the letter. */
+    expect(within(letters).getByText('Podsetnik za uplatu · vreme je za slanje')).toHaveClass('roster__attention')
+    expect(must(within(letters).getAllByRole('button', { name: 'Pošalji…' })[0], 'the first „Pošalji…”')).toHaveAccessibleDescription(
+      'Podsetnik za uplatu · vreme je za slanje',
+    )
     await user.click(must(within(letters).getAllByRole('button', { name: 'Pošalji…' })[0], 'the first „Pošalji…”'))
 
     const window = await screen.findByRole('dialog', { name: 'Podsetnik za uplatu' })
 
     await user.click(within(window).getByRole('button', { name: 'Pošalji' }))
     expect(await screen.findByText('Pismo je poslato na sara@primer.rs.')).toBeVisible()
-    await waitFor(() => expect(within(letters).queryByText('Podsetnik za uplatu')).toBeNull())
+    await waitFor(() => expect(within(letters).queryByText(/Podsetnik za uplatu/)).toBeNull())
 
     await router.navigate(ROSTER)
     await screen.findByRole('table', { name: 'Takmičari (administracija)' })
@@ -405,7 +409,7 @@ describe('the deletion from the page (N6, N7, C1, C5)', () => {
     expect(within(letters).getByText(sr.rosterScreen.page.noLetter)).toBeVisible()
     expect(within(membership).queryByText(sr.rosterScreen.columns.referrals)).toBeNull()
     expect(within(membership).queryByText(sr.rosterScreen.page.balance)).toBeNull()
-    expect(within(membership).queryByText(/potvrđena|nepotvrđena|bez naloga/)).toBeNull()
+    expect(within(membership).queryByText(/adresa|bez naloga/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^Obriši/ })).toBeNull()
 
     server.stop()
@@ -424,7 +428,10 @@ describe('the deletion from the page (N6, N7, C1, C5)', () => {
     const membership = await block(sr.rosterScreen.page.membershipTitle)
     const letters = await block(sr.rosterScreen.page.lettersTitle)
 
-    expect(within(membership).getByText(/· nepotvrđena$/)).toBeVisible()
+    /* What is confirmed is named (review of PR 959, S4): „Datum prijave … · potvrđena” read as a confirmed date. */
+    expect(within(membership).getByText(/· adresa nije potvrđena$/)).toBeVisible()
+    expect(within(membership).getByText('Prijava')).toBeVisible()
+    expect(within(membership).queryByText('Datum prijave')).toBeNull()
     expect(within(letters).getByText(/^Poslednje slanje: 10\.12\.2026/)).toBeVisible()
 
     server.stop()

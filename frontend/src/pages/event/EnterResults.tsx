@@ -11,6 +11,7 @@ import { useEveryResult } from '../../data/unscoredResults'
 import type { RaceKind, Result, Runner } from '../../data/types'
 import { RequiredMark } from '../../forms/AskedLabel'
 import { heldControl } from '../../forms/held'
+import { useCursorOnTheFault } from '../../forms/cursorOnTheFault'
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer, RowRefused } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -224,12 +225,10 @@ function Rows({
   const outstanding = useRef(false)
   const offered = runnersToOffer(runners)
   /** The form itself, so the cursor can be put on a control inside it without asking the whole
-   *  document for an address (`forms/FormRenderer.tsx` keeps the same ref). */
-  const sheet = useRef<HTMLFormElement>(null)
-  /** Whether the last press was refused by this screen's own check, and the cursor is therefore owed
-   *  to the first control that is wrong. Set on the press and spent by the effect below, so a redraw
-   *  for any other reason (typing, a row taken away, the server's refusal) never moves the cursor. */
-  const owed = useRef(false)
+   *  document for an address (`forms/FormRenderer.tsx` keeps the same ref), and the call that owes the
+   *  cursor to what is wrong after a press this screen refused itself (`forms/cursorOnTheFault.ts`).
+   *  The block above the rows stands first in the document, so it is the first thing that is wrong. */
+  const [sheet, oweTheCursor] = useCursorOnTheFault<HTMLFormElement>()
   /** How many rows there are once the row of a press of „+ Dodaj člana" is drawn, while the cursor is still owed
    *  to the box of its member. Set by the press, by a mouse or by Enter alike, and spent by the effect below. */
   const added = useRef<number | null>(null)
@@ -255,33 +254,6 @@ function Rows({
     sheet.current?.querySelector<HTMLElement>(`#league-row-${String(rows.length)}-member`)?.focus()
   })
 
-  /**
-   * THE CURSOR GOES TO THE FIRST CONTROL THAT IS WRONG, AFTER A PRESS THIS SCREEN REFUSED ITSELF.
-   *
-   * <p>The precedent is `forms/FormRenderer.tsx` (`owed`, and the effect that spends it). The list of
-   * errors above its forms was taken away on 28.09.2026 and the cursor took over its job: the sentences
-   * of the fields are announced by the cursor being put on the first of them, and `role="alert"` is
-   * kept only for a sentence with no field to stand beside. A sentence drawn into a row says nothing
-   * to a keyboard or a screen reader by itself: the press that was refused otherwise leaves the
-   * cursor on the button, as if it had done something.
-   *
-   * <p>Every control of a wrong row, and every box of a wrong block, already carries
-   * `aria-invalid="true"` and is described by its sentence, and the document holds them in the order
-   * the screen draws them (the block first, then the rows). So the first one found is the first
-   * thing that is wrong, and the document is asked rather than a row index worked out again here. No
-   * dependency list, on purpose: it must run after the draw that carries the new sentences, whichever
-   * draw that is, and `owed` decides whether it does anything. The server's refusal never sets it,
-   * because that one is announced as an alert under the form (`ServerSaid`).
-   */
-  useEffect(() => {
-    if (!owed.current) {
-      return
-    }
-
-    owed.current = false
-    sheet.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-  })
-
   /* The server's word for each row it refused, by the row's place in what was sent. */
   const refusedRows: RowRefused[] = refusal !== null && refusal.got === 'refused' ? (refusal.rows ?? []) : []
 
@@ -289,7 +261,10 @@ function Rows({
     const own = checked[at]
 
     if (own !== undefined) {
-      return t(own.key, own.params)
+      /* The box the sentence is about stands in front of it, as the head of its column names it. */
+      const said = t(own.key, own.params)
+
+      return own.figure === undefined ? said : `${t(`newResult.${own.figure}`)}: ${said}`
     }
 
     const refused = refusedRows.find((one) => one.row === at)
@@ -315,9 +290,12 @@ function Rows({
 
     const refused = blockWrong || wrong.some((one) => one !== undefined)
 
-    owed.current = refused
-
     if (refused) {
+      const at = wrong.findIndex((one) => one !== undefined)
+      const missing = wrong[at]?.missing
+
+      oweTheCursor(blockWrong || missing === undefined ? undefined : `#league-row-${String(at + 1)}-${missing}`)
+
       return
     }
 
@@ -388,6 +366,8 @@ function Rows({
               <tbody>
                 {rows.map((row, at) => {
                   const words = wordsFor(at)
+                  /* The one box the sentence is about, where it is about one; else the whole row is marked. */
+                  const theBox = checked[at]?.figure
                   const said = words === undefined ? undefined : problemId(at)
                   const which = String(at + 1)
                   const inRow = (field: string) => t('leagueResults.inRow', { field, which })
@@ -413,8 +393,8 @@ function Rows({
                             <MemberChoice
                               id={`league-row-${which}-member`}
                               name={`member-${which}`}
-                              invalid={words !== undefined}
-                              describedBy={said}
+                              invalid={words !== undefined && theBox === undefined}
+                              describedBy={theBox === undefined ? said : undefined}
                               value={row.typed}
                               suggestions={offered}
                               placeholder={t('leagueResults.memberPlaceholder')}
@@ -452,8 +432,8 @@ function Rows({
                               inputMode={figure === 'distanceKm' ? 'decimal' : 'numeric'}
                               value={row[figure]}
                               aria-required={!mayBeLeftOut(figure, scored)}
-                              aria-invalid={words !== undefined}
-                              aria-describedby={said}
+                              aria-invalid={words !== undefined && (theBox ?? figure) === figure}
+                              aria-describedby={(theBox ?? figure) === figure ? said : undefined}
                               onChange={(typed) => change(at, { [figure]: typed.target.value })}
                             />
                           </td>

@@ -209,7 +209,7 @@ function useDrawnSection(): Drawn | null {
     /* „TAKMIČARI” FIRST, TO THE SUPERADMIN ALONE while its phases are built (owner, 19.12.2026), with the
        number of competitors its work list holds, and with no number at all while it holds none: „Stavka
        navigacije bez ičega na čekanju se vidi, ali bez broja; broj se pokazuje samo od 1 naviše” (owner,
-       19.12.2026). The other items keep their nought until that decision is carried out for them. */
+       19.12.2026). */
     ...(rosterCount === undefined
       ? []
       : [

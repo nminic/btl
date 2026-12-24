@@ -163,10 +163,10 @@ function TheBlocks({
         <section className="member__panel roster-page" aria-labelledby={membershipTitle}>
           <h2 id={membershipTitle}>{t('rosterScreen.page.membershipTitle')}</h2>
           <dl className="roster-letter roster-page__list">
-            <dt>{t('rosterScreen.columns.registered')}</dt>
+            <dt>{t('rosterScreen.page.registration')}</dt>
             <dd>
               {row.registeredOn === undefined ? <span aria-hidden="true">–</span> : formatNumericDate(row.registeredOn)}
-              {address !== undefined && ` · ${t(`rosterScreen.panel.value.address.${address}`)}`}
+              {address !== undefined && ` · ${t(`rosterScreen.page.address.${address}`)}`}
             </dd>
             {/* THE SEASON ON SALE, the one a membership is bought for, as „Preporuke” opened from here reads it (the
                 draft of phase 5, accepted 21.12.2026: „a sa stranice u sezoni u prodaji”). */}
@@ -229,8 +229,11 @@ function TheLetter({ row, kind, onOpen }: { row: RosterRow; kind: RosterLetterKi
 
   return (
     <li className="roster-page__letter">
+      {/* DUE IS SAID AS WELL AS COLOURED (WCAG 2.2, 1.4.1; review of PR 959, S2): orange alone told it to nobody who
+          does not see the colour. */}
       <span id={named} className={due ? 'roster__attention' : undefined}>
         {t(`rosterScreen.letter.${kind}`)}
+        {due && ` · ${t('rosterScreen.page.due')}`}
       </span>
       <span className="roster-page__last">
         {last === undefined ? `${t('rosterScreen.lastSent')}: ${t('rosterScreen.never')}` : t('rosterScreen.lastSentAt', { moment: formatMoment(last.at) })}

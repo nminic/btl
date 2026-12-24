@@ -444,7 +444,17 @@ export function Roster() {
                 filtered ? (
                   <p className="roster__empty">
                     {t('rosterScreen.panel.empty')}{' '}
-                    <button type="button" className="roster__action" onClick={() => onFilters(NO_FILTERS)}>
+                    <button
+                      type="button"
+                      className="roster__action"
+                      onClick={() => {
+                        /* This button goes with the empty list, and the focus would go with it to the `body`; it is put
+                           on „Filteri”, where the row of the choice leaves it when its last control goes (review of PR
+                           994, N5). */
+                        document.querySelector<HTMLElement>('.roster-panel__button')?.focus()
+                        onFilters(NO_FILTERS)
+                      }}
+                    >
                       {t('rosterScreen.panel.clear')}
                     </button>
                   </p>

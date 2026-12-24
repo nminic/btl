@@ -129,7 +129,32 @@ export function whatIsWrongWith(
 }
 
 /** What stands under a row that may not be sent: the key of a sentence, and its number where it has one. */
-export type RowFault = { key: string; params?: Record<string, number> }
+export type RowFault = {
+  key: string
+  params?: Record<string, number>
+  /** The one box the sentence is about, where it is about one: the screen names it in front of the sentence and marks
+   *  that box alone (review of PR 988, N2: „the largest value is 59” under a row told nobody of which box). */
+  figure?: Figure
+  /** Where boxes lack what is asked of them and the sentence is about the whole row: the first of them, which is where
+   *  the cursor goes (review of PR 994, N4). */
+  missing?: Figure
+}
+
+/**
+ * THE FIRST BOX THAT DOES NOT HOLD WHAT IS ASKED OF IT, in the order the row draws them: a figure of the course that is
+ * asked for and reads as no number, or a box of the clock that holds something unreadable; and where every box of the
+ * clock reads and the whole is nought, the first of the clock.
+ */
+function firstMissing(row: LeagueRow, kind: RaceKind, scored: boolean): Figure | undefined {
+  const asked = figuresAskedOn(kind)
+  const unreadable = (figure: Figure) => row[figure].trim() !== '' && numberIn(row[figure]) === null
+  const course = THE_COURSE.filter((figure) => asked.includes(figure) && !mayBeLeftOut(figure, scored)).find(
+    (figure) => numberIn(row[figure]) === null,
+  )
+  const clock = THE_CLOCK.filter((figure) => asked.includes(figure))
+
+  return course ?? clock.find(unreadable) ?? clock[0]
+}
 
 /**
  * A BOX OF THE CLOCK THAT THE MEMBER'S OWN FORM WOULD REFUSE (review of PR 941, S3): 75 minutes, minus five, half a
@@ -150,15 +175,15 @@ function clockFault(row: LeagueRow, kind: RaceKind): RowFault | undefined {
     }
 
     if (!isWhole(written)) {
-      return { key: 'form.errors.integer' }
+      return { key: 'form.errors.integer', figure }
     }
 
     if (field?.min !== undefined && read < field.min) {
-      return { key: 'form.errors.min', params: { min: field.min } }
+      return { key: 'form.errors.min', params: { min: field.min }, figure }
     }
 
     if (field?.max !== undefined && read > field.max) {
-      return { key: 'form.errors.max', params: { max: field.max } }
+      return { key: 'form.errors.max', params: { max: field.max }, figure }
     }
   }
 
@@ -173,7 +198,10 @@ export function faultOf(row: LeagueRow, kind: RaceKind, scored = true): RowFault
     return { key: 'leagueResults.chooseMember' }
   }
 
-  return clockFault(row, kind) ?? (wrong === undefined ? undefined : { key: 'leagueResults.figuresMissing' })
+  return (
+    clockFault(row, kind) ??
+    (wrong === undefined ? undefined : { key: 'leagueResults.figuresMissing', missing: firstMissing(row, kind, scored) })
+  )
 }
 
 /** The four figures the server takes, and only the ones this kind asks for; the rest go as nothing. */

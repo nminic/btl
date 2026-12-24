@@ -394,6 +394,7 @@
     "list": "List",
     "link": "Link",
     "words": "Text",
+    "wordsHeld": "The selected text spans several paragraphs, list items or headings, so you cannot change it here. The link is added to all the selected words, except any in a table.",
     "address": "Link",
     "add": "Add",
     "removeLink": "Remove link",
@@ -2539,7 +2540,15 @@
       "balance": "Balance",
       "send": "Send…",
       "sendTip": "Send a letter",
-      "noLetter": "There is no letter to send right now."
+      "noLetter": "There is no letter to send right now.",
+      "due": "due now",
+      "registration": "Registration",
+      "address": {
+        "confirmed": "address confirmed",
+        "unconfirmed": "address not confirmed",
+        "invitation": "invitation without a password",
+        "noAccount": "no account"
+      }
     },
     "whatGoes": "What will be sent",
     "whatGoesOf": {
