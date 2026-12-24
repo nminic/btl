@@ -3308,7 +3308,7 @@
     "theDirectionOfTheTextIsTurned": "The text holds an invisible character ({detail}) that turns the direction of writing. Type that place again.",
     "theDateIsTypedInTheText": "The date of the change is typed in the text ({detail}), and the portal adds it by itself.",
     "theEnglishWasNotReviewed": "The English has not been reviewed. Read it alongside the Serbian, then press \"Reviewed\".",
-    "theEnglishTitleWasNotReviewed": "The Serbian page title has changed, and the English one has not.",
+    "theEnglishTitleWasNotChanged": "The Serbian page title has changed, and the English one has not.",
     "theArticlesAreNotNumberedInOrder": "The article numbers are not in order: {detail}.",
     "theArticleReferredToDoesNotExist": "The text refers to an article that does not exist: {detail}.",
     "thePortalComputesThisArticle": "Article \"{detail}\": the portal works this rule out by itself. Changing the text does not change that.",

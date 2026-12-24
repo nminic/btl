@@ -189,7 +189,7 @@ describe('the look at a draft', () => {
         finding('theDrawingIsThereTwice', { detail: 'ducats' }),
         finding('theDrawingIsNotOfThisPage', { section: 'kraj', detail: '[[gallery]]' }),
         finding('theEnglishWasNotReviewed', { section: 'uzrast', language: 'en' }),
-        finding('theEnglishWasNotReviewed'),
+        finding('theEnglishTitleWasNotChanged', { language: 'en' }),
       ],
       refusalsInAll: 9,
       warnings: [finding('thePortalComputesThisArticle', { section: 'uzrast', language: 'sr', detail: 'Član 12' })],
@@ -224,7 +224,7 @@ describe('the look at a draft', () => {
     const all = [
       'theTitleIsEmpty', 'thePageHasNoSections', 'theSectionIsEmpty', 'theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage',
       'theLinkIsNotAllowed', 'thePortalHasNoSuchAddress', 'theTextCarriesHtml', 'theDirectionOfTheTextIsTurned', 'theDateIsTypedInTheText',
-      'theEnglishWasNotReviewed', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
+      'theEnglishWasNotReviewed', 'theEnglishTitleWasNotChanged', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
     ]
     const { window } = await look({ ...CHANGED, refusals: all.map((one) => finding(one, { detail: 'X9' })), refusalsInAll: all.length })
 

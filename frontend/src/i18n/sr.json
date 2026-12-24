@@ -3308,7 +3308,7 @@
     "theDirectionOfTheTextIsTurned": "U tekstu je nevidljiv znak ({detail}) koji okreće smer pisanja. Otkucaj to mesto ponovo.",
     "theDateIsTypedInTheText": "U tekstu je otkucan datum izmene ({detail}), a portal ga dodaje sam.",
     "theEnglishWasNotReviewed": "Engleski nije pregledan. Pročitaj ga uz srpski, pa pritisni \"Pregledano\".",
-    "theEnglishTitleWasNotReviewed": "Srpski naslov strane je izmenjen, a engleski nije.",
+    "theEnglishTitleWasNotChanged": "Srpski naslov strane je izmenjen, a engleski nije.",
     "theArticlesAreNotNumberedInOrder": "Brojevi članova ne idu redom: {detail}.",
     "theArticleReferredToDoesNotExist": "Tekst poziva na član koga nema: {detail}.",
     "thePortalComputesThisArticle": "Član \"{detail}\": portal ovo pravilo računa sam. Izmena teksta ne menja računanje.",
