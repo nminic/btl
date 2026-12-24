@@ -198,7 +198,7 @@ export function guarded(state: EditorState, tr: Transaction): Transaction {
  * A change read off the screen says a block again that is still there, so a table is gone where there is no
  * other with its lines in the place of it.
  *
- * One that goes begins a step of the history, and ends it where no word came in its place: a word typed over it goes on.
+ * One that goes begins a step of the history, and ends it where nothing came in its place: a word typed over it goes on.
  */
 function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const { from, to } = state.selection
@@ -206,7 +206,7 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
   const taken = tablesOf(state.doc).filter(({ at }) => tr.mapping.mapResult(at).deletedAfter)
   const stayed = tablesOf(state.doc).filter(({ at }) => !tr.mapping.mapResult(at).deletedAfter)
   const said = tablesOf(tr.doc).map(({ block }) => block)
-  const writes = tr.steps.some((step) => step instanceof ReplaceStep && textOf(step.slice.content) !== '')
+  const writes = tr.steps.some((step) => step instanceof ReplaceStep && step.slice.size > 0)
 
   for (const { block, at } of [...stayed, ...taken]) {
     const again = said.findIndex((one) => one.eq(block))
@@ -225,9 +225,6 @@ function keepingTables(state: EditorState, tr: Transaction): Transaction {
 
   return tr
 }
-
-/** The words of a piece of a text. */
-const textOf = (piece: Fragment): string => piece.textBetween(0, piece.size)
 
 function tablesOf(doc: Node): { block: Node; at: number }[] {
   const found: { block: Node; at: number }[] = []
