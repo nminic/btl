@@ -224,11 +224,12 @@ function saved(was: DraftState, sent: Sent, said: Draft): DraftState {
       return one
     }
 
-    const known = sectionOf(was.kept, key)
+    /* Nobody has a new section until its first save. */
+    const known = sectionOf(was.kept, key) ?? { sr: EMPTY, en: EMPTY }
 
     /* „PREGLEDANO” GOES TWICE where the Serbian under it went with it: the server takes no word about an English in the save
        that changes only the Serbian (PR 982), and takes the same word in the next. The writer does not press again. */
-    if (read[key] === 'said' && !now.englishReviewed && known !== undefined && !sameWords(known.sr, one.sr) && sameWords(known.en, one.en)) {
+    if (read[key] === 'said' && !now.englishReviewed && !sameWords(known.sr, one.sr) && sameWords(known.en, one.en)) {
       owed = true
 
       return one

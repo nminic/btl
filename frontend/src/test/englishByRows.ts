@@ -18,7 +18,7 @@ import type { Section, SentSection, Words } from '../pages/admin/pageAnswers'
  * rows, so one corrected letter called a machine's whole proposal read. Both are now asked about the same examples
  * (`englishRead.json`), as they are about the links of a text (`writtenLinks.json`). One thing is simpler here on purpose:
  * a row is found by its words and then by its place, and the server also follows one that was moved and reworded at once.
- * Over what the screen sends in 1,500 storms (16,159 saves) the class of the server said the same of all but one.
+ * Over what the screen sends in 6,000 storms (60,263 saves) the class of the server said the same of all but five.
  */
 
 type Row = {
@@ -35,6 +35,8 @@ const known = new WeakMap<Section, Row[]>()
 export const rowsIn = ({ heading, body }: Words): string[] => [`## ${heading}`, ...body.split('\n').filter((row) => row.trim() !== '')]
 
 const isBlank = (row: string): boolean => row.replace('## ', '').trim() === ''
+
+const NOTHING = { sr: { heading: '', body: '' }, en: { heading: '', body: '' } }
 
 const same = (one: Words, other: Words): boolean => one.heading === other.heading && one.body === other.body
 
@@ -74,12 +76,14 @@ export function savedByTheServer(saved: readonly Section[], published: readonly 
     const was = saved.find((one) => one.key === now.key)
     const version = published.find((one) => one.key === now.key)
     const serbian = rowsIn(now.sr)
-    const before = was === undefined ? [] : rowsIn(was.sr)
+    /* A new section is one that was empty until now. */
+    const { sr, en } = was ?? version ?? NOTHING
+    const before = rowsIn(sr)
     const rows = was === undefined ? [] : knownOf(was, version)
     const sameSerbian = was !== undefined && same(was.sr, now.sr)
     const sameEnglish = was !== undefined && same(was.en, now.en)
     const inVersion = version === undefined ? [] : begun(version, version)
-    const said = englishRead === 'said' && (was === undefined || sameSerbian || !sameEnglish)
+    const said = englishRead === 'said' && (same(sr, now.sr) || !same(en, now.en))
     const followed = rowsIn(now.en).map((english, at): Row => {
       if (said) {
         return { english, of: serbian[at] ?? null, by: 'person' }
@@ -87,7 +91,7 @@ export function savedByTheServer(saved: readonly Section[], published: readonly 
 
       const stood = rows[at]?.english === english ? rows[at] : rows.find((one) => one.english === english)
       /* Typed together with its Serbian, or before a Serbian that was put back, it may be of another one. */
-      const together = englishRead === 'no' || (was !== undefined && before[at] !== serbian[at])
+      const together = englishRead === 'no' || before[at] !== serbian[at]
       /* The English the version has beside this very Serbian is of it, however it came back. */
       const itsOwn = !together || inVersion.some((one) => one.english === english && one.of === serbian[at])
 

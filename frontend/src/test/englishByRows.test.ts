@@ -45,6 +45,8 @@ describe('which English is read, save by save', () => {
   it.each<[string, readonly [Pair, Pair] | null, readonly [Pair, Pair, EnglishRead][], boolean[]]>([
     ['typed in the English of a new section that has no Serbian yet: for review', null, [[['', ''], ['', ''], 'written'], [['', ''], ['Fees', ''], 'written']], [true, false]],
     ['a new section saved empty by another hand, then its Serbian and then its English: read', null, [[['', ''], ['', ''], 'no'], [['', 'Prvi red.'], ['', ''], 'no'], [['', 'Prvi red.'], ['', 'The first line.'], 'written']], [false, false, true]],
+    ['a new section with its Serbian and its English in the save that brings it: for review', null, [[['Cena', ''], ['Price', ''], 'written']], [false]],
+    ['read, over a new Serbian and no English: taken when it is said again', null, [[['Cena', ''], ['', ''], 'said'], [['Cena', ''], ['', ''], 'said']], [false, true]],
     [
       'a line of the version typed back in: it says what it said there',
       [['3. Članarina', 'Prvi red.'], ['3. The fee', 'The first line.']],

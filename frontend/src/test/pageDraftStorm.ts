@@ -138,6 +138,10 @@ type Writer = {
   typedLast: Set<string>
   /** The last draft the window was given. */
   given: Draft
+  /** Every one it was given since a save of his was taken. */
+  heard: Draft[]
+  /** The one its words come from: of his last save, or loaded. */
+  holds: Draft
   /** The revisions he may write over: the ones he began from, made, loaded or chose over. */
   may: Set<number>
   /** The texts that left the window, for telling his own draft from another's. */
@@ -352,6 +356,13 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
       if (writer !== undefined) {
         writer.given = one
+
+        if (method === 'PUT') {
+          writer.heard = [one]
+          writer.holds = one
+        } else {
+          writer.heard.push(one)
+        }
       }
 
       return saidBy(one)
@@ -487,6 +498,8 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       before: new Map(),
       typedLast: new Set(),
       given,
+      heard: [given],
+      holds: given,
       may: new Set([given.revision]),
       sent: new Set(),
       loading: false,
@@ -501,13 +514,20 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
 
     /* What he asked for is there, and nothing he did came between. */
     if (writer.loading && !seen.moved) {
-      writer.words = { title: writer.given.title, sections: writer.given.sections }
-      writer.may.add(writer.given.revision)
+      /* Two readings may be out, the one he went on over and the one he pressed after it, and either may come last. */
+      const its =
+        writer.heard.findLast((said) =>
+          seen.words.every((one) => said.sections.some((other) => other.key === one.key && sameWords(other[one.language], one))),
+        ) ?? writer.given
+
+      writer.holds = its
+      writer.words = { title: its.title, sections: its.sections }
+      writer.may.add(its.revision)
       writer.asking = []
       writer.before.clear()
       writer.typedLast.clear()
       writer.loading = false
-      said(`loaded ${String(writer.given.revision)}`)
+      said(`loaded ${String(its.revision)}`)
       count('loaded')
     }
 
@@ -538,7 +558,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       }
     }
 
-    if (seen.saved && wordsIn(writer.given) !== wordsIn(writer.words)) {
+    if (seen.saved && ![writer.given, writer.holds].some((said) => wordsIn(said) === wordsIn(writer.words))) {
       miss(`${when}: it says „saved”, and the server never answered with what stands in the window`)
     }
 
@@ -736,7 +756,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
         writers.delete(writer.slug)
         said('and the window is gone')
 
-        if (!withoutSaving && wordsIn(writer.given) !== wordsIn(writer.words)) {
+        if (!withoutSaving && ![writer.given, writer.holds].some((said) => wordsIn(said) === wordsIn(writer.words))) {
           miss('the window closed by itself over words that are not saved')
         }
 

@@ -132,6 +132,13 @@ describe('„Pregledano” that the server did not take', () => {
     expect(withItsSerbian.saving.at).toBe('saving')
     expect(sent(withItsSerbian)?.englishRead).toBe('said')
     expect(byItself.saving.at).toBe('saved')
+
+    /* A section that was not there before went with its Serbian too. */
+    const added = through({ what: 'added', key: 'nova' }, { what: 'typed', key: 'nova', language: 'sr', words: { body: 'Nova.' } }, { what: 'reviewed', key: 'nova' })
+    const save = toSend(added)
+    const said = aDraft({ revision: 8, sections: added.words.sections.map((one) => (one.key === 'nova' ? { ...one, englishReviewed: false } : one)) })
+
+    expect(after(added, { what: 'saved', sent: save, said }).saving.at).toBe('saving')
     expect(byItself.words.sections.find((one) => one.key === 'nagrade')?.englishReviewed).toBe(false)
   })
 })
