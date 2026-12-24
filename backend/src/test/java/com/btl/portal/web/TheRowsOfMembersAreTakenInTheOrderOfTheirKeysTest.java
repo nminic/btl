@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.statement.ASyntheticStatement;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -17,11 +18,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mail.MailException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -2232,6 +2235,165 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 					? new Came(door == Writes.THE_SAVE ? "HTTP 201" : "HTTP 200", "HTTP 204")
 					: new Came("HTTP 204", behindTheDeletion));
 			assertThat(resultsOf(he)).as("a result stands on a race that is gone").isEmpty();
+		}
+	}
+
+	/**
+	 * HE CORRECTS A RESULT WHILE AN EARLIER CORRECTION OF IT IS BEING APPROVED: the message of the second names the figures
+	 * the approval left, and not the ones it replaced (review of PR 989, N2).
+	 */
+	@Test
+	void anApprovalOfHisCorrectionFirstAndAnotherCorrectionOfItBehindIt() throws Exception {
+		long he = member("Ispravlja", "Dvaput", "M", true);
+		holds2027(he);
+		account("ispravlja-dvaput@primer.rs", he, "competitor", NOW);
+		long race = aRaceOf2027("red-kljuceva-ispravlja-dvaput");
+		long result = aResult(race, he, 3600, 6.01);
+		long card = aRunFromTheCalendarWaits(race, he, 3400, result);
+		String session = sessionOf("ispravlja-dvaput@primer.rs");
+
+		Came came = overlapped(holdingTheTable("verification_lock"), () -> approved(card),
+				() -> sent(aCorrectionOfHis(result, session, 3300)));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 200"));
+		assertThat(db.sql("select body from message where to_id = ? order by id desc limit 1").param(he)
+				.query(String.class).single()).contains("55:00", "56:40").doesNotContain("1:00:00");
+	}
+
+	/**
+	 * HE CORRECTS A RESULT HE IS TAKING AWAY AT THIS INSTANT: the correction is answered as for a result that is not there,
+	 * and was a 500 out of the key it names the result by (review of PR 989, N3).
+	 */
+	@Test
+	void hisTakingAResultAwayFirstAndACorrectionOfItBehindIt() throws Exception {
+		long he = member("Skida", "Pa Ispravlja", "M", true);
+		holds2027(he);
+		account("skida-pa-ispravlja@primer.rs", he, "competitor", NOW);
+		long race = aRaceOf2027("red-kljuceva-skida-pa-ispravlja");
+		long result = aResult(race, he, 3600, 6.01);
+		String session = sessionOf("skida-pa-ispravlja@primer.rs");
+
+		Came came = overlapped(holdingTheTable("message"),
+				() -> sent(delete("/api/results/" + result).with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))),
+				() -> sent(aCorrectionOfHis(result, session, 3300)));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 404"));
+	}
+
+	/**
+	 * A RUN AND A CORRECTION OF HIS SENT TOGETHER, EACH WITH A PICTURE: the two take the turn of his pictures and his row
+	 * in one order, so neither is left holding what the other waits for.
+	 */
+	@Test
+	void aRunAndACorrectionOfHisEachWithAPictureBothGoThrough() throws Exception {
+		long he = member("Dve", "Slike", "M", true);
+		holds2027(he);
+		account("dve-slike@primer.rs", he, "competitor", NOW);
+		long race = aRaceOf2027("red-kljuceva-dve-slike");
+		long result = aResult(race, he, 3600, 6.01);
+		long another = aRaceOf2027("red-kljuceva-dve-slike-druga");
+		String session = sessionOf("dve-slike@primer.rs");
+		byte[] picture = aPicture();
+
+		Came came = overlapped(
+				holding -> holding.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
+						.param("proof-picture:" + he).query(String.class).single(),
+				() -> sent(multipart("/api/results")
+						.part(new MockPart("run", ("{\"raceId\": " + another + ", \"seconds\": 3500, \"link\": \"\", \"comment\": \"Sat\"}")
+								.getBytes(StandardCharsets.UTF_8)))
+						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, session))),
+				() -> sent(multipart(HttpMethod.PUT, "/api/results/" + result)
+						.part(new MockPart("run", "{\"seconds\": 3300, \"link\": \"\", \"comment\": \"Sat\"}".getBytes(StandardCharsets.UTF_8)))
+						.file(new MockMultipartFile("picture", "sat.jpg", "image/jpeg", picture)).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, session))));
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(new Came("HTTP 201", "HTTP 200"));
+	}
+
+	private RequestBuilder aCorrectionOfHis(long result, String session, int seconds) {
+		return put("/api/results/" + result).with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"seconds\": " + seconds + ", \"link\": \"https://primer.rs/ispravka\"}");
+	}
+
+	/**
+	 * THE RACE BEFORE THE MEMBER, AT THE EDIT AND AT THE DOORS THAT WRITE A RUN, FOR A MEMBER WHO ALREADY RAN IT (review of
+	 * PR 980, round 2, N3: each of the three could be turned round with every case green). The case holds the race: held
+	 * {@code for update}, the edit and then the door stand on it, and a door that took him first closes the circle when the
+	 * edit is let go; held {@code for share}, the door goes past the waiting edit, and an edit that took him before the
+	 * race closes it.
+	 */
+	@ParameterizedTest
+	@CsvSource({"THE_SAVE,update", "THE_SAVE,share", "AN_APPROVAL_OF_A_CORRECTION,update",
+			"AN_APPROVAL_OF_A_CORRECTION,share"})
+	void theRaceIsTakenBeforeTheMemberWhoRanIt(Writes door, String held) throws Exception {
+		long he = member("Vec", "Na Trci", "M", true);
+		holds2027(he);
+		long race = aRaceOf2027("red-kljuceva-vec-na-trci");
+		long result = aResult(race, he, 3600, 6.01);
+		long card = door == Writes.THE_SAVE ? 0 : aRunFromTheCalendarWaits(race, he, 3400, result);
+
+		Came came = overlapped(holding -> holding.sql("select id from race where id = ? for " + held).param(race)
+						.query(Long.class).single(),
+				() -> theRaceBecomes(race, "12.00", 50, 50),
+				() -> door == Writes.THE_SAVE ? saved(race, he, 3400) : approved(card));
+
+		came.assertNoDeadlock();
+		assertThat(came.first()).isEqualTo("HTTP 200");
+		assertThat(came.second()).startsWith("HTTP ").doesNotStartWith("HTTP 5");
+	}
+
+	/**
+	 * A RUN HE DESCRIBED APPROVED ONTO AN EVENT THAT IS THERE, A PAYMENT OF HIS AND AN EDIT OF A RACE OF THAT EVENT HE RAN:
+	 * the approval holds the event before him, as the edit does. Held after him and after the card, the edit held the
+	 * event and waited for his row behind the payment, the payment behind the approval, and the approval for the event
+	 * (review of PR 980, round 2, N1: 500).
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void anApprovalOfADescribedRunOntoAnEventAPaymentAndAnEditOfItsRaceAllGoThrough(boolean byItsName)
+			throws Exception {
+		long he = member("Tri", "Zahteva", "M", true);
+		holds2027(he);
+		long race = aRace("red-kljuceva-tri-zahteva");
+		long event = db.sql("select event_id from race where id = ?").param(race).query(Long.class).single();
+		db.sql("update btl_event set slug = ? where id = ?").params(EventAddress.of("Trka reda kljuceva",
+				LocalDate.of(2026, 5, 1)), event).update();
+		events.add(EventAddress.of("Trka reda kljuceva", LocalDate.of(2026, 5, 1)));
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m, descent_m, seconds, points)"
+				+ " values (?, ?, date '2026-05-01', 10.00, 50, 50, 3600, 6.01)").params(he, race).update();
+		long card = waits(Card.A_RUN, he, race);
+		ExecutorService three = Executors.newFixedThreadPool(3);
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holding.db().sql("select id from verification where id = ? for update").param(card).query(Long.class).single();
+			/* AND ANOTHER WRITE OF HIS, as hard as a save holds him: the payment waits behind it, and the edit behind
+			   the payment. */
+			holding.db().sql("select id from competitor where id = ? for no key update").param(he).query(Long.class)
+					.single();
+			Future<String> approval = three.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"approved\": true, \"newRace\": {" + (byItsName
+							? "\"eventName\": \"Trka reda kljuceva\"" : "\"eventId\": " + event)
+							+ ", \"raceName\": \"Opisana\", \"raceKind\": \"length\"}}")));
+			stoppedOrAnswered(holding, 1, approval);
+			Future<String> payment = three.submit(() -> paid(he));
+			stoppedOrAnswered(holding, 2, payment);
+			Future<String> edit = three.submit(() -> sent(put("/api/races/" + race).with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false, \"date\": \"2026-05-01\","
+							+ " \"kind\": \"length\", \"distanceKm\": 12.00, \"ascentM\": 50, \"descentM\": 50}")));
+			stoppedOrAnswered(holding, 3, edit);
+			holding.commit();
+
+			assertThat(List.of(approval.get(60, TimeUnit.SECONDS), payment.get(60, TimeUnit.SECONDS),
+					edit.get(60, TimeUnit.SECONDS))).containsExactly("HTTP 200", "HTTP 201", "HTTP 200");
+		} finally {
+			three.shutdownNow();
 		}
 	}
 
