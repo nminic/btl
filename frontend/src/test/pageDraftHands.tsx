@@ -59,7 +59,8 @@ export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Pro
     const writes = () => sheets().length === 1 && named(/^Zatvori$/) !== undefined
     const chosen = () => top().querySelector<HTMLSelectElement>('.page-editor__pick select')
     const language = (): Language => (must(sheets()[0], 'the writing').querySelector('[aria-pressed="true"]')?.textContent.startsWith('Srpski') === true ? 'sr' : 'en')
-    const box = (id: string) => drawn.container.querySelector<HTMLElement>(`#${id}`)
+    /* By the attribute: two windows have every id twice, and `#` finds the first of the document or nothing. */
+    const box = (id: string) => drawn.container.querySelector<HTMLElement>(`[id="${id}"]`)
     const valueOf = (id: string) => String(Reflect.get(Object(box(id)), 'value'))
 
     /** Opens a section in a language; false where it is not there. */
