@@ -679,6 +679,17 @@ describe('a table in the editor', () => {
     expect(last(onChange)).toBe(value.replace('Izmedju', 'Q\n\nIzmedju'))
   })
 
+  it('gives the focus to the text when the window of a new one is closed, opened from the toolbar by a key', async () => {
+    const user = setupUser()
+
+    draw({ value: 'Pre' })
+    act(() => button('Tabela').focus())
+    await user.keyboard('{Enter}')
+    await user.click(button('Otkaži'))
+    noSheet()
+    expect(box()).toHaveFocus()
+  })
+
   it('and words that are selected stay in sight as selected on a button of the toolbar, which acts on them', () => {
     draw({ value: `Pre\n\n${TABLE}` })
     put('Pre', 'Pre')
