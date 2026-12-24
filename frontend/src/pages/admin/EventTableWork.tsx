@@ -566,7 +566,15 @@ export function CommentsWindow({
         }}
         working={working ? t('results.sending') : undefined}
       >
-        <p>{[goes.comment.who, name, formatShortDate(goes.comment.date, locale)].join(' · ')}</p>
+        {/* A comment carried from an earlier edition says which, as its card does. */}
+        <p>
+          {[
+            goes.comment.who,
+            name,
+            ...(goes.from === null ? [] : [t('event.fromEdition', { year: goes.from })]),
+            formatShortDate(goes.comment.date, locale),
+          ].join(' · ')}
+        </p>
         <p>
           {t('eventTable.commentGoes')} {t('eventTable.cannotBeUndone')}
         </p>

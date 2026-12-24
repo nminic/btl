@@ -105,6 +105,8 @@ export function TeamTable() {
   const [firstView, setFirstView] = useState<Operational | null>(null)
 
   const ready = state.status === 'ready' ? state.data : null
+  /* The key of a team just deleted, until the list read again no longer holds it. */
+  const [deleted, setDeleted] = useState<number | null>(null)
   const lines = ready === null ? [] : linesOf(ready[0], ready[1], waitingIn(ready[2], decisions, 'teams'))
   const counts = countsOf(lines)
   const waitingIds = lines.flatMap((line) => line.tasks.map((task) => task.item.id))
@@ -142,6 +144,25 @@ export function TeamTable() {
       rememberTeamTableChoice({ operational: now.operational, kinds: now.kinds })
     }
   }, [paramsText])
+
+  /* THE ROW GOES WITH ITS TEAM, AND THE FOCUS GOES WITH THE ROW to the `body`: the window had put it back on the button
+     it was opened with, which stands until the list is read again. It is put on the view in force, as after a group
+     review whose button is gone (WCAG 2.2, 2.4.3). A focus the reader has moved since is left where it is. */
+  const views = t('teamTable.views')
+
+  useEffect(() => {
+    if (deleted === null || ready === null || ready[0].some((one) => one.id === deleted)) {
+      return
+    }
+
+    setDeleted(null)
+
+    if (document.activeElement === document.body) {
+      const group = [...document.querySelectorAll('[role="group"]')].find((one) => one.getAttribute('aria-label') === views)
+
+      group?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+    }
+  }, [deleted, ready, views])
 
   /* AFTER A DECISION THE WINDOW GOES ON TO THE NEXT ITEM OF THE WORK LIST (the plan: „Posle odluke prozor sam prelazi
      na sledeću stavku radne liste”), chosen by its identity in the order the window was opened with, so a row that
@@ -244,6 +265,7 @@ export function TeamTable() {
             team={opened.team}
             members={opened.members}
             onDone={() => {
+              setDeleted(opened.team.id)
               readAgain()
               close()
               tell(t('admin.teamGone'))
@@ -829,7 +851,7 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
       <Prompt title={title} choices={[]} decline={t('teamTable.close')} onDecline={() => (unsent.current ? setAsking(true) : onClose())}>
         <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
         {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
-        <div {...letters}>
+        <div {...letters} className="team-moderation">
           <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
         </div>
       </Prompt>

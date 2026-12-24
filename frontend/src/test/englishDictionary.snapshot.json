@@ -1564,7 +1564,7 @@
       "theAddressIsNotShaped": "An address may have only lower-case letters and digits, with a single hyphen between them. It must neither begin nor end with a hyphen.",
       "theAddressIsTaken": "There is already a competition at that address.",
       "theSeasonIsNotThisOneOrTheNext": "A competition is made for the current or the next season only.",
-      "theSeasonIsFrozen": "The season of this competition is frozen. The competition can only be deleted.",
+      "theSeasonIsFrozen": "The season of this competition is frozen. The competition can be deleted, and races can only be dropped from it.",
       "theSeasonCannotMoveWhileRacesCount": "The season cannot be moved while the competition counts even one race. Drop the races first, then change the season."
     },
     "eventSaveRefused": {

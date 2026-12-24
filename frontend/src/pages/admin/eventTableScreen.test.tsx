@@ -371,6 +371,23 @@ describe('a result entered in the row', () => {
     server.stop()
   }, SLOW)
 
+  /* Where the whole row is marked, the cursor goes to the box that lacks its value and not to the first marked one
+     (review of PR 994, second round). */
+  it('puts the cursor on the box of the time that reads as no number', async () => {
+    const { server, user, member } = await entering()
+
+    await user.type(member, '000003')
+    await user.keyboard('{ArrowDown}{Enter}{Enter}1{Tab}0{Tab}abc')
+    await user.click(screen.getByRole('textbox', { name: 'Sati' }))
+    await user.keyboard('{Enter}')
+
+    expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Sati' })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('textbox', { name: 'Sekunde' })).toHaveFocus()
+    expect(writes(server.asked)).toEqual([])
+    server.stop()
+  }, SLOW)
+
   it('refuses 75 minutes, naming the box and marking it alone, and sends nothing', async () => {
     const { server, user, member } = await entering()
 
@@ -780,6 +797,15 @@ describe('the kinds of race and the shapes of a result', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByText('Upiši sve tražene vrednosti.')).toBeInTheDocument()
     await user.type(screen.getByRole('textbox', { name: 'Pređeno (km)' }), '142,05')
+    /* A climb with a fraction would be cut to another by the server: it is refused, named. */
+    await user.type(screen.getByRole('textbox', { name: 'Uspon (m)' }), '1.9')
+    await user.type(screen.getByRole('textbox', { name: 'Spust (m)' }), '12')
+    await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
+    expect(await screen.findByText('Uspon (m): Unesi ceo broj.')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Uspon (m)' })).toHaveFocus()
+    expect(writes(server.asked)).toEqual([])
+    await user.clear(screen.getByRole('textbox', { name: 'Spust (m)' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Uspon (m)' }))
     await user.type(screen.getByRole('textbox', { name: 'Uspon (m)' }), '10')
     await user.type(screen.getByRole('textbox', { name: 'Spust (m)' }), '12')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))

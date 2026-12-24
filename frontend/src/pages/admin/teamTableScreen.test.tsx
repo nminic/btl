@@ -1,4 +1,4 @@
-import { configure, screen, within } from '@testing-library/react'
+import { configure, screen, within, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
@@ -359,6 +359,81 @@ describe('the screen „Timovi”', () => {
 
     expect(await screen.findByText('Tim je obrisan.')).toBeInTheDocument()
     expect(deleted).toEqual(['/api/teams/2'])
+
+    server.stop()
+  }, SLOW)
+
+  /* The row goes with its team once the list is read again, and the focus would go with it to the `body`. */
+  it('puts the focus on the view in force once the deleted team has left the list', async () => {
+    const served = teams()
+    serving(
+      [],
+      (_path, init) => {
+        if (init?.method !== 'DELETE') {
+          return null
+        }
+
+        served.splice(served.findIndex((one) => one.id === 2), 1)
+
+        return did()
+      },
+      served,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+
+    await waitFor(() => {
+      expect(namesIn(screen.getByRole('table', { name: 'Timovi (administracija)' }))).not.toContain('Nišavski maraton klub')
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Svi timovi/ })).toHaveFocus()
+    })
+  }, SLOW)
+
+  it('leaves the focus where the reader has put it while the list was still being read', async () => {
+    clearResourceCache()
+
+    const served = teams()
+    let gone = false
+    let arrive = () => {}
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    const server = serverThat((path, init) => {
+      if (init?.method === 'DELETE') {
+        served.splice(served.findIndex((one) => one.id === 2), 1)
+        gone = true
+
+        return did()
+      }
+
+      if (path === '/api/teams') {
+        return gone ? held.then(() => json(served)) : json(served)
+      }
+
+      return path === '/api/competitors' ? json(competitorsServed) : path === '/api/verification' ? json([]) : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+    await screen.findByText('Tim je obrisan.')
+
+    const search = screen.getByRole('searchbox', { name: 'Naziv tima, mesto ili organizator' })
+
+    await user.click(search)
+    arrive()
+
+    await waitFor(() => {
+      expect(namesIn(screen.getByRole('table', { name: 'Timovi (administracija)' }))).not.toContain('Nišavski maraton klub')
+    })
+    expect(screen.getByRole('searchbox', { name: 'Naziv tima, mesto ili organizator' })).toHaveFocus()
 
     server.stop()
   }, SLOW)
