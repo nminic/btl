@@ -839,7 +839,7 @@ describe('the kinds of race and the shapes of a result', () => {
       }
 
       return path === '/api/events'
-        ? json((OWN_ANSWERS[path] as BtlEvent[]).map((one) => ({ ...one, kind })))
+        ? json([{ ...OWN_EVENT, kind }])
         : path in OWN_ANSWERS
           ? json(OWN_ANSWERS[path])
           : null
