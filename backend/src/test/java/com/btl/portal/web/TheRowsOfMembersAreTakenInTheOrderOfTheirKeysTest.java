@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
@@ -2495,7 +2496,14 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
 			holding.db().sql("lock table price_row in access exclusive mode").update();
-			Future<?> letter = one.submit(() -> letters.remind(account));
+			/* No relay listens in this class, so the send itself fails, after everything this case asks about. */
+			Future<?> letter = one.submit(() -> {
+				try {
+					letters.remind(account);
+				} catch (MailException noRelayInThisCase) {
+					return;
+				}
+			});
 			holding.untilBehind(1, List.of(letter));
 
 			assertThat(db.sql("select id from account where id = ? for update skip locked").param(account)

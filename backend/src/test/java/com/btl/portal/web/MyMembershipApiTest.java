@@ -504,7 +504,8 @@ class MyMembershipApiTest {
 
 		book.promise(db.sql("select id from competitor where member_number = ?").param(BROUGHT_IN_SIX)
 				.query(Long.class).single(), THE_SEASON_ON_SALE,
-				new Balance.Money(new java.math.BigDecimal("5.00"), com.btl.portal.domain.pricing.Currency.EUR));
+				new com.btl.portal.domain.balance.Balance.Money(new java.math.BigDecimal("5.00"),
+						com.btl.portal.domain.pricing.Currency.EUR));
 
 		assertThat(standing).endsWith("RSD");
 		assertThat(promiseTo(BROUGHT_IN_SIX)).isEqualTo(standing);
