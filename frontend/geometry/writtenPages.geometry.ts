@@ -318,6 +318,37 @@ for (const at of EVERY) {
     await sheet.locator('.page-diff__added, .page-diff__removed').first().waitFor()
     await stands(sheet, 'the look at a draft')
     await picture(page, `pregled-${named}`)
+
+    /* Unfolded, a section grows above its button: the button stays where it was, with the focus, and nothing runs out. */
+    const button = sheet.getByRole('button', { name: /^Prikaži (celu sekciju|samo izmene): / }).first()
+    const itStands = async () => {
+      await page.waitForFunction(() => document.getAnimations().length === 0)
+
+      return button.evaluate((one) => ({ top: one.getBoundingClientRect().top, scrolled: one.closest('.prompt')?.scrollTop ?? 0 }))
+    }
+
+    await button.evaluate((one) => {
+      const window = one.closest('.prompt')
+
+      window?.scrollBy(0, one.getBoundingClientRect().top - 300)
+    })
+    await button.focus()
+
+    const folded = await itStands()
+
+    await page.keyboard.press('Enter')
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(button).toBeFocused()
+
+    const unfolded = await itStands()
+
+    expect(unfolded.scrolled - folded.scrolled, 'the section did not grow, so nothing is measured').toBeGreaterThan(200)
+    expect(Math.abs(unfolded.top - folded.top), 'the button went from where it was pressed').toBeLessThan(2)
+    await stands(sheet, 'the look at a draft with a section unfolded')
+    await picture(page, `pregled-cela-${named}`)
+    await page.keyboard.press('Enter')
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(Math.abs((await itStands()).top - folded.top), 'the button went away when the section was folded').toBeLessThan(2)
     await answer(sheet.getByRole('button', { name: 'Kako će izgledati' }))
     await stands(sheet, 'the page as it will be read')
     await picture(page, `pregled-strana-${named}`)

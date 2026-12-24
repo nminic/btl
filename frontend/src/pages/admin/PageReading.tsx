@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { PageSectionBody } from '../../components/PageSectionBody'
 import { Segmented } from '../../components/Segmented'
 import { withoutItsDay } from '../../data/lastChange'
@@ -85,8 +86,7 @@ function ComparedLines({ lines, language }: { lines: Line[]; language: Language 
   const { t } = useI18n()
 
   return lines.map((line, at) => (
-    <span key={at} className={line.heading ? 'page-diff__line-heading' : line.item !== '' ? 'page-diff__item' : undefined}>
-      {line.item}
+    <span key={at} className={line.heading ? 'page-diff__line-heading' : line.item ? 'page-diff__item' : undefined}>
       {line.marks.map((mark) => {
         /* Its rank only where the rank is what changed: the editor writes headings of one rank. */
         const words = `${line.marks.length === 1 ? t('pageReview.heading') : t('pageReview.headingOfRank', { level: mark.level })} `
@@ -113,30 +113,48 @@ function ComparedLines({ lines, language }: { lines: Line[]; language: Language 
 function ChangedText({ pieces, language, section }: { pieces: Piece[]; language: Language; section: string }) {
   const { t } = useI18n()
   const [whole, setWhole] = useState(false)
+  const id = useId()
   const lines = linesOfPieces(pieces)
   const stretches = stretchesOf(lines)
 
   return (
     <>
-      {whole ? (
-        <ComparedLines lines={lines} language={language} />
-      ) : (
-        stretches.map((one, at) =>
-          one.folded ? (
-            <span key={at} className="page-diff__calm">
-              {t('pageReview.calm', { count: paragraphsIn(one.lines) })}
-            </span>
-          ) : (
-            <ComparedLines key={at} lines={one.lines} language={language} />
-          ),
-        )
-      )}
+      <span id={id}>
+        {whole ? (
+          <ComparedLines lines={lines} language={language} />
+        ) : (
+          stretches.map((one, at) =>
+            one.folded ? (
+              <span key={at} className="page-diff__calm">
+                {/* Rows of a table are no paragraphs, and „0” over thirty of them would say that nothing was left out. */}
+                {paragraphsIn(one.lines) === 0 ? '…' : t('pageReview.calm', { count: paragraphsIn(one.lines) })}
+              </span>
+            ) : (
+              <ComparedLines key={at} lines={one.lines} language={language} />
+            ),
+          )
+        )}
+      </span>
       {stretches.some((one) => one.folded) && (
         <button
           type="button"
           className="page-table__action page-diff__whole"
           aria-label={t(whole ? 'pageReview.onlyChangedNamed' : 'pageReview.wholeNamed', { section })}
-          onClick={() => setWhole(!whole)}
+          aria-controls={id}
+          aria-expanded={whole}
+          onClick={({ currentTarget: button }) => {
+            const stood = button.getBoundingClientRect().top
+
+            flushSync(() => setWhole(!whole))
+
+            /* The text grows above the button, so the window goes after it: the button and what stands over it stay where
+               they were being looked at (the review of PR 1002, N2). */
+            const sheet = button.closest('.prompt')
+
+            if (sheet !== null) {
+              sheet.scrollTop += button.getBoundingClientRect().top - stood
+            }
+          }}
         >
           {t(whole ? 'pageReview.onlyChanged' : 'pageReview.whole')}
         </button>
