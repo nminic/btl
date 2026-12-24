@@ -139,6 +139,20 @@ const timesLeft = (editor: Locator) => editor.getAttribute('data-left')
 const focused = (page: Page) =>
   page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '')
 
+/** Tab, pressed until it comes to `to`, as a writer with no pointer gets there. No case puts the focus anywhere itself: one
+ *  that did, after the window of a table, hid that the focus was left on a button inside the text (review of PR 977). */
+async function tabTo(page: Page, to: Locator, key = 'Tab'): Promise<void> {
+  for (let pressed = 0; pressed < 60; pressed += 1) {
+    await page.keyboard.press(key)
+
+    if (await to.evaluate((element) => element === document.activeElement)) {
+      return
+    }
+  }
+
+  throw notMeasured(`${key} never came to it`)
+}
+
 /** The words of the drawing's place, each line of them inside its box and inside the window. */
 async function wholeIn(editor: Locator, sentence: string): Promise<void> {
   const words = editor.locator('.md-editor__drawing-words')
@@ -343,7 +357,7 @@ for (const at of SCREENS) {
     }
 
     /* From the other end too: the first field, reached by scrolling, with the answers where they were. */
-    await sheet.getByRole('textbox', { name: 'Red 1, kolona 1' }).focus()
+    await tabTo(page, sheet.getByRole('textbox', { name: 'Red 1, kolona 1' }))
 
     const top = await seen()
 
@@ -435,7 +449,7 @@ for (const at of SCREENS) {
     const up = first.locator('.md-editor__drawing').getByRole('button', { name: 'Pomeri gore' })
     const down = first.locator('.md-editor__drawing').getByRole('button', { name: 'Pomeri dole' })
 
-    await up.focus()
+    await tabTo(page, up)
     await page.keyboard.press('Enter')
 
     expect(await kept(first)).toMatch(/^Uvod\n\n\[\[gallery\]\]\n\nDrugi/)
@@ -447,7 +461,7 @@ for (const at of SCREENS) {
     await expect(up).toBeFocused()
     await expect(up).toHaveAttribute('aria-disabled', 'true')
 
-    await down.focus()
+    await tabTo(page, down)
 
     for (const _ of [1, 2, 3, 4]) {
       await page.keyboard.press('Enter')
@@ -505,7 +519,10 @@ const WRITES: Record<string, (hand: Hand) => Promise<void>> = {
 }
 
 /** What a browser holds as selected, from one place of the words of the text to another, told the way a finger or a mouse
- *  leaves it: to the page, and not to the editor. The places are counted among the words that are shown. */
+ *  leaves it: to the page, and not to the editor. The places are counted among the words that are shown.
+ *
+ *  The one place of these cases that gives the focus itself: a hand cannot select all that a browser can hold (a table from
+ *  its first cell to its last), and what is held has the focus with it. */
 async function hold(page: Page, from: readonly [string, number], to: readonly [string, number] = from): Promise<void> {
   await page.evaluate(
     ([one, other]) => {
@@ -543,7 +560,7 @@ test('a table or a drawing beside the cursor or selected: no key and no telephon
   const start = async (text: string) => {
     await page.goto(`${base}?drawing=prices&text=${encodeURIComponent(text)}`)
     await settle(page, '[data-editor="Engleski"] .ProseMirror')
-    await first.locator('.ProseMirror').focus()
+    await tabTo(page, first.locator('.ProseMirror'))
     /* The editor takes a cursor at the very start, in its first moments, for one the browser put there itself. */
     await page.waitForTimeout(220)
   }
@@ -662,7 +679,7 @@ test('anything a hand or a telephone does over anything a browser holds changes 
     blocks.push(word())
     await page.goto(`${base}?drawing=prices&text=${encodeURIComponent(blocks.join('\n\n'))}`)
     await settle(page, '[data-editor="Engleski"] .ProseMirror')
-    await first.locator('.ProseMirror').focus()
+    await tabTo(page, first.locator('.ProseMirror'))
     await page.waitForTimeout(220)
 
     const story = [blocks.join('\n\n')]
@@ -890,7 +907,6 @@ for (const [name, text] of Object.entries(PRESSED)) {
 
       for (const from of ['the left edge', 'between two', 'the right edge', 'the first letter']) {
         if (before === 'with everything selected') {
-          await box.focus()
           await page.keyboard.press('Control+a')
           await expect(first.locator('.md-editor__chosen').first()).toBeVisible()
         }
@@ -947,7 +963,7 @@ test('what is selected with a table or a drawing is not dragged, and words alone
   const second = page.locator('[data-editor="Engleski"]')
   const target = second.locator('.ProseMirror p', { hasText: 'Kraj' })
 
-  await box.focus()
+  await tabTo(page, box)
 
   for (const grab of [box.locator('p', { hasText: 'Uvod' }), box.locator('td').first(), box.locator('.md-editor__drawing-words')]) {
     await page.keyboard.press('Control+a')
@@ -959,7 +975,7 @@ test('what is selected with a table or a drawing is not dragged, and words alone
       await page.keyboard.press('Escape')
     }
 
-    await box.focus()
+    await expect(box).toBeFocused()
     expect([await kept(first), await kept(second)]).toEqual([text, text])
   }
 
@@ -1008,8 +1024,7 @@ for (const { phone, how, write } of HANDS) {
         const text = `${block}\n\n${rest}`.trim()
 
         await draw(text)
-        await first.locator('.md-editor__tools button').last().focus()
-        await page.keyboard.press('Tab')
+        await tabTo(page, box)
         await expect(box).toBeFocused()
         await page.waitForTimeout(60)
         await write({ page, chrome })
@@ -1086,22 +1101,15 @@ for (const { phone, how, write } of HANDS) {
       ...Object.fromEntries(
         PLACES.map((place) => [place, async (_: Locator, box: Locator) => press({ page, chrome }, phone, (await placesIn(box))[place])]),
       ),
-      Tab: async (editor) => {
-        await editor.locator('.md-editor__tools button').last().focus()
-        await page.keyboard.press('Tab')
-      },
-      'Shift+Tab': async (editor) => {
-        await editor.locator(':is(.md-editor__table, .md-editor__drawing) button').first().focus()
-        await page.keyboard.press('Shift+Tab')
-      },
+      Tab: async (_, box) => tabTo(page, box),
+      'Shift+Tab': async (_, box) => tabTo(page, box, 'Shift+Tab'),
       'a button of the toolbar': async (editor) => {
         await tools(editor).click()
         await tools(editor).click()
       },
-      'the window of a table': async (editor, box) => {
+      'the window of a table': async (editor) => {
         await editor.getByRole('button', { name: 'Izmeni tabelu' }).last().click()
         await closeWindow(page)
-        await box.focus()
       },
     }
     let turn = 0
@@ -1121,10 +1129,7 @@ for (const { phone, how, write } of HANDS) {
         /* A finger beside a table may be taken for one on it, and then its window opens: nothing is written there. */
         await page.waitForTimeout(phone ? 350 : 60)
 
-        if (await closeWindow(page)) {
-          await box.focus()
-        }
-
+        await closeWindow(page)
         await expect(box, `${way}: ${here.name}`).toBeFocused()
         expect(await selectionIn(page), `${way}: the cursor`).toBe(here.name)
 
@@ -1160,9 +1165,9 @@ for (const { phone, how, write } of HANDS) {
           if (from === 'the words') {
             await press({ page, chrome }, phone, start)
           } else if (from === 'the block') {
-            await box.locator('.ProseMirror-selectednode, :is(.md-editor__table, .md-editor__drawing)').first().locator('button').last().focus()
+            await tabTo(page, box.locator('.ProseMirror-selectednode, :is(.md-editor__table, .md-editor__drawing)').first().locator('button').last())
           } else if (from === 'nowhere') {
-            await page.getByRole('button', { name: 'Pre', exact: true }).focus()
+            await page.getByRole('button', { name: 'Pre', exact: true }).click()
           }
 
           /* Two presses in one place within half a second are one double press. */
@@ -1209,6 +1214,272 @@ for (const { phone, how, write } of HANDS) {
   }
 }
 
+/**
+ * Everything of an editor that takes the focus, found by going through it with Tab, against everything that can be asked
+ * of a browser there.
+ *
+ * A browser writes where its selection is and not where the focus is, and a button of a block stands inside the text:
+ * with its block selected, a letter pressed on the button put the paragraph under a table into the list above it (review
+ * of PR 977). So with the focus on any button nothing but the press of the button may change the text.
+ */
+for (const { name, words, key, from, many } of [
+  { name: 'a table', words: 'prvi pasus', key: 'Tab', from: 0, many: 6 },
+  { name: 'a table', words: 'prvi pasus', key: 'Shift+Tab', from: 1, many: 6 },
+  { name: 'a drawing', words: 'drugi pasus', key: 'Tab', from: 1, many: 5 },
+  { name: 'a drawing', words: 'drugi pasus', key: 'Shift+Tab', from: 1, many: 6 },
+]) {
+  test(`with ${name} selected, nothing asked of the browser on a button of the editor changes the text, but the press of it, by ${key}`, async ({ open }) => {
+    test.setTimeout(90_000)
+
+    const start = `- jedan\n- dva\n\n${TABLE}\n\nprvi pasus\n\n[[gallery]]\n\ndrugi pasus`
+    /* One letter more, so there is something to undo. */
+    const text = `${start}q`
+    const { page, first, box, chrome, draw } = await openEditor(open, { width: 1000, text: 100 }, start)
+    const hand = { page, chrome }
+    const after = (key: string, act: () => Promise<void>) => async () => {
+      await page.keyboard.press(key)
+      await act()
+    }
+    const letter = () => page.keyboard.press('R')
+    const ASKED: Record<string, () => Promise<void>> = {
+      letter,
+      ...Object.fromEntries(Object.entries(WRITES).map(([how, write]) => [how, () => write(hand)])),
+      ...Object.fromEntries(Object.entries(DELETES).map(([how, { act }]) => [how, () => act(hand)])),
+      'Control+v': () => page.keyboard.press('Control+v'),
+      'Control+x': () => page.keyboard.press('Control+x'),
+      'everything selected, a letter': after('Control+a', letter),
+      'everything selected, Backspace': after('Control+a', () => page.keyboard.press('Backspace')),
+      'everything selected, a word put together': after('Control+a', () => WRITES['a word put together']?.(hand) ?? Promise.reject(notMeasured('no way to put a word together'))),
+      'a line more selected, a letter': after('Shift+ArrowDown', letter),
+      'words let go from outside': async () => {
+        const at = await page.evaluate(() => {
+          const { x, y, width, height } = document.activeElement?.getBoundingClientRect() ?? new DOMRect()
+
+          return { x: x + width / 2, y: y + height / 2 }
+        })
+        const data = { items: [{ mimeType: 'text/plain', data: 'spolja' }], dragOperationsMask: 1 }
+
+        for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+          await chrome.send('Input.dispatchDragEvent', { type, ...at, data })
+        }
+      },
+    }
+    /* And two that change nothing over a block that is selected, not even asked in the text. */
+    const ASKED_OF_A_BUTTON = {
+      ...ASKED,
+      'bold with no key': () => pressedAs229('bold')(hand),
+      'a paragraph with no key': () => pressedAs229('insertParagraph')(hand),
+    }
+    /* The block above `words` selected, with the arrow, as a writer with no pointer selects it. */
+    const select = async () => {
+      await draw(start)
+      await box.getByText('drugi pasus').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type('q')
+      /* A browser tells of a press a moment after it, later still with other pages open, and an arrow pressed before that
+         goes from where the cursor was. */
+      await expect(async () => {
+        await box.getByText(words).click({ position: { x: 1, y: 8 } })
+        await page.keyboard.press('Home')
+        await page.waitForTimeout(60)
+        await page.keyboard.press('ArrowUp')
+        await expect(first.locator(`.ProseMirror-selectednode${name === 'a table' ? '.md-editor__table' : '.md-editor__drawing'}`)).toHaveCount(1, { timeout: 100 })
+      }).toPass({ timeout: 5000 })
+    }
+    const goTo = async (times: number) => {
+      await select()
+
+      for (let pressed = 0; pressed < times; pressed += 1) {
+        await page.keyboard.press(key)
+      }
+    }
+    /** What has the focus: where it stands in the whole editor, and its name. */
+    const here = () =>
+      first.evaluate((editor) => {
+        const at = document.activeElement
+
+        return at === null || !editor.contains(at)
+          ? null
+          : { inText: at.matches('.ProseMirror'), inBlock: at.closest('.md-editor__table, .md-editor__drawing') !== null, name: `${at.getAttribute('aria-label') ?? ''}${at.textContent ?? ''}`.slice(0, 20) }
+      })
+
+    /* What is pasted, copied from the text by its own key. */
+    await box.getByText('prvi pasus').dblclick({ position: { x: 5, y: 8 } })
+    await page.keyboard.press('Control+c')
+
+    const found: string[] = []
+    const stops: string[] = []
+    const all = await first.locator('button, input, textarea, select, a[href], [tabindex], .ProseMirror').count()
+
+    /* From the text through the buttons of the blocks, or back through the toolbar over it, until the focus is out of the
+       editor. */
+    for (let times = from; ; times += 1) {
+      await goTo(times)
+
+      const focus = await here()
+
+      if (focus === null) {
+        break
+      }
+
+      stops.push(focus.name)
+
+      /* Asked in the text itself each of them changes it, so each does reach the browser. A drawing is not deleted, so this
+         is seen on the table alone. A telephone's keyboard says what it deletes a moment later. */
+      if (focus.inText) {
+        for (const [asked, act] of Object.entries(ASKED)) {
+          await act()
+          await expect.poll(() => kept(first), `${asked}, in the text`).not.toBe(text)
+          await goTo(times)
+        }
+
+        continue
+      }
+
+      for (const [asked, act] of Object.entries(ASKED_OF_A_BUTTON)) {
+        await act()
+        await page.waitForTimeout(25)
+
+        const now = await kept(first)
+
+        if (now !== text) {
+          found.push(`${asked} on ${focus.name}: ${JSON.stringify(now)}`)
+          await goTo(times)
+        } else {
+          expect(await here(), `${asked} took the focus from ${focus.name}`).toEqual(focus)
+        }
+      }
+
+      /* Undoing is the editor's own from wherever it is asked. */
+      await page.keyboard.press('Control+z')
+      await expect.poll(() => kept(first), `undone on ${focus.name}`).toBe(start)
+
+      /* And a key that presses a button does what a mouse does on it. */
+      if (focus.inBlock) {
+        const outcomes: string[] = []
+
+        for (const how of ['Enter', 'Space', 'a mouse']) {
+          await goTo(times)
+          await (how === 'a mouse' ? page.locator(':focus').click({ force: true }) : page.keyboard.press(how))
+          await page.waitForTimeout(40)
+          outcomes.push(`${String(await page.getByRole('dialog').count())} ${String(await kept(first))}`)
+        }
+
+        expect(new Set(outcomes).size, `the press of ${focus.name}: ${outcomes.join('\n')}`).toBe(1)
+        expect(outcomes[0], `the press of ${focus.name} does nothing`).not.toBe(`0 ${text}`)
+      }
+    }
+
+    expect(found, 'a browser changed the text by itself').toEqual([])
+    /* The text, three buttons of the table and two of the drawing, or the six of the toolbar: all there is to come to. */
+    expect(stops, stops.join(', ')).toHaveLength(many)
+    expect(all).toBe(12)
+  })
+}
+
+for (const { phone, how, write } of HANDS) {
+  test(`written at once after the window of a table, however it was left, a word is whole and where that table is, ${how}, ${phone ? 'a telephone' : 'a desktop'}`, async ({ open }) => {
+    const [above, under] = ['- jedan\n- dva', 'prvi pasus']
+    const text = `${above}\n\n${TABLE}\n\n${under}`
+    const another = '| X | |\n|---|---|\n| | |\n| | |'
+    const { page, first, box, chrome, draw } = await openEditor(open, { width: 768, text: 100 }, text, { phone })
+    const edit = first.getByRole('button', { name: 'Izmeni tabelu' })
+
+    for (const [answers, opened, expected] of [
+      [['Upiši u tekst'], edit, `${above}\n\n${TABLE.replace('Ime', 'X')}\n\nnov\n\n${under}`],
+      [['Otkaži', 'Odbaci'], edit, `${above}\n\n${TABLE}\n\nnov\n\n${under}`],
+      [['Obriši tabelu', 'Obriši tabelu'], edit, `${above}\n\nnov${under}`],
+      [['Upiši u tekst'], first.getByRole('button', { name: 'Tabela', exact: true }), `${text}\n\n${another}\n\nnov`],
+    ] as const) {
+      await draw(text)
+      await box.getByText(under).click()
+      await page.waitForTimeout(60)
+      await opened.click()
+      await page.getByRole('textbox', { name: 'Red 1, kolona 1' }).fill('X')
+
+      for (const answer of answers) {
+        await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+        await page.getByRole('dialog').last().getByRole('button', { name: answer, exact: true }).click()
+      }
+
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await write({ page, chrome })
+      await expect.poll(() => kept(first), answers.join(', ')).toBe(expected)
+      await expect(box).toBeFocused()
+    }
+  })
+}
+
+/** Every section of the written pages with a table in it, in both languages. */
+const WITH_TABLE = [pages, english].flatMap((of, language) =>
+  of.flatMap(({ slug, sections }) =>
+    sections.flatMap(({ body }, at) => (/^\|/m.test(body) ? [{ name: `${language === 0 ? 'sr' : 'en'} ${slug} ${String(at + 1)}`, body }] : [])),
+  ),
+)
+/** The lines of the first table of a text, and where they end. */
+const tableOf = (text: string) => {
+  const lines = text.split('\n')
+  const from = lines.findIndex((line) => line.startsWith('|'))
+  const length = lines.slice(from).findIndex((line) => !line.startsWith('|'))
+
+  return { from, to: length === -1 ? lines.length : from + length }
+}
+const writtenAfter = (text: string, word: string) => text.split('\n').toSpliced(tableOf(text).to, 0, '', word).join('\n')
+
+for (const keeps of [true, false]) {
+  for (const language of ['sr', 'en']) {
+    test(`written at once after the window of a table is ${keeps ? 'kept' : 'put away'}, a word goes after that table and moves nothing, ${language}`, async ({ open }) => {
+      test.setTimeout(90_000)
+
+      const { page, first, box, draw } = await openEditor(open, { width: 1000, text: 100 }, TABLE)
+      const asked = WITH_TABLE.filter(({ name }) => name.startsWith(language))
+      const sheet = page.getByRole('dialog', { name: 'Tabela u tekstu' })
+      const edit = first.getByRole('button', { name: 'Izmeni tabelu' }).first()
+
+      expect(asked.length).toBeGreaterThan(7)
+
+      for (const [turn, { name, body }] of asked.entries()) {
+        await draw(body)
+
+        /* By a mouse and by the keys, in turn. */
+        if (turn % 2 === 0) {
+          await edit.click()
+        } else {
+          await tabTo(page, edit)
+          await page.keyboard.press('Enter')
+        }
+
+        await sheet.getByRole('textbox').first().click()
+        await page.keyboard.press('End')
+        await page.keyboard.type(keeps ? 'N' : '')
+        await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+
+        if (turn % 2 === 0) {
+          await sheet.getByRole('button', { name: keeps ? 'Upiši u tekst' : 'Otkaži' }).click()
+        } else {
+          await tabTo(page, sheet.getByRole('button', { name: keeps ? 'Upiši u tekst' : 'Otkaži' }), 'Shift+Tab')
+          await page.keyboard.press('Enter')
+        }
+
+        await expect(sheet).toHaveCount(0)
+
+        const now = (await kept(first)) ?? ''
+
+        expect(now === body, name).toBe(!keeps)
+        await page.keyboard.type('nov')
+        await expect.poll(() => kept(first), name).toBe(writtenAfter(now, 'nov'))
+        await expect(box).toBeFocused()
+
+        for (const _ of [1, 2, 3]) {
+          await page.keyboard.press('Backspace')
+        }
+
+        await expect.poll(() => kept(first), name).toBe(now)
+      }
+    })
+  }
+}
+
 test('a new paragraph and a new line asked with no key over a table or a drawing that is selected change no paragraph', async ({ open }) => {
   const { page, first, box, chrome, draw } = await openEditor(open, { width: 360, text: 100 }, TABLE, { phone: true })
 
@@ -1229,7 +1500,6 @@ test('a new paragraph and a new line asked with no key over a table or a drawing
       }
 
       await expect(first.locator('.ProseMirror-selectednode')).toHaveCount(1)
-      await box.focus()
       await pressedAs229(command)({ page, chrome })
       await page.waitForTimeout(150)
       expect(await kept(first), `${command} over ${block}`).toBe(text)
