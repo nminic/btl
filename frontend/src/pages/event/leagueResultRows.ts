@@ -1,8 +1,9 @@
 import type { RaceKind, Runner } from '../../data/types'
 import { unosRezultata } from '../../forms/definitions'
 import { fromBoxes, inBoxes } from '../../forms/clock'
-import { isWhole, parseNumber } from '../../forms/numberField'
+import { parseNumber } from '../../forms/numberField'
 import type { Suggestion } from '../../forms/types'
+import { validateField } from '../../forms/validate'
 
 /**
  * THE ROWS A MODERATOR WHO CHECKS RESULTS FILLS IN ON THE EVENT PAGE, ONE MEMBER EACH.
@@ -14,8 +15,10 @@ import type { Suggestion } from '../../forms/types'
  *
  * <p>Everything a row holds is TEXT, as the boxes hold it, and is read into numbers only on the way
  * out ({@link bodyOf}). The server is the one that decides whether a run is whole
- * (`ResultsByTheLeagueApi`, `WhatARaceCarries.figuresOf`); what is checked here is only that every
- * box the kind asks for has a number in it, so the press is not spent on a row with an empty box.
+ * (`ResultsByTheLeagueApi`, `WhatARaceCarries.figuresOf`). What is checked here is that every box the
+ * kind asks for holds what the member's own form takes, so that nothing is sent which the server
+ * would count as something other than what was typed: an unreadable climb went out as nothing, which
+ * is nought at an unscored race, and a climb of „1.9” was cut to one.
  */
 export type LeagueRow = {
   /** The member chosen from the list, or empty while what is in the box is only typed. */
@@ -99,6 +102,12 @@ function numberIn(box: string): number | null {
   return box.trim() === '' ? null : parseNumber(box)
 }
 
+/** Whether a box of the course holds what is asked of it: a number, or nothing where it may be left out. Something
+ *  that reads as no number is asked for in either case, as a box that must be filled is. */
+function holds(row: LeagueRow, figure: Figure, scored: boolean): boolean {
+  return numberIn(row[figure]) !== null || (row[figure].trim() === '' && mayBeLeftOut(figure, scored))
+}
+
 /**
  * WHAT IS WRONG WITH A ROW BEFORE IT IS SENT, or nothing: the member, then the boxes.
  *
@@ -117,9 +126,9 @@ export function whatIsWrongWith(
   }
 
   const asked = figuresAskedOn(kind)
-  const course = THE_COURSE.filter((figure) => asked.includes(figure) && !mayBeLeftOut(figure, scored))
+  const course = THE_COURSE.filter((figure) => asked.includes(figure))
   const clock = THE_CLOCK.filter((figure) => asked.includes(figure))
-  const aCourse = course.every((figure) => numberIn(row[figure]) !== null)
+  const aCourse = course.every((figure) => holds(row, figure, scored))
   const aClock =
     clock.length === 0 ||
     (clock.every((figure) => row[figure].trim() === '' || numberIn(row[figure]) !== null) &&
@@ -131,7 +140,7 @@ export function whatIsWrongWith(
 /** What stands under a row that may not be sent: the key of a sentence, and its number where it has one. */
 export type RowFault = {
   key: string
-  params?: Record<string, number>
+  params?: Record<string, string | number>
   /** The one box the sentence is about, where it is about one: the screen names it in front of the sentence and marks
    *  that box alone (review of PR 988, N2: „the largest value is 59” under a row told nobody of which box). */
   figure?: Figure
@@ -141,56 +150,42 @@ export type RowFault = {
 }
 
 /**
- * THE FIRST BOX THAT DOES NOT HOLD WHAT IS ASKED OF IT, in the order the row draws them: a figure of the course that is
- * asked for and reads as no number, or a box of the clock that holds something unreadable; and where every box of the
- * clock reads and the whole is nought, the first of the clock.
+ * THE FIRST BOX THAT DOES NOT HOLD WHAT IS ASKED OF IT, in the order the row draws them: a figure of the course that
+ * does not hold what is asked ({@link holds}), or a box of the clock that holds something unreadable; and where every
+ * box of the clock reads and the whole is nought, the first of the clock.
  */
 function firstMissing(row: LeagueRow, kind: RaceKind, scored: boolean): Figure | undefined {
   const asked = figuresAskedOn(kind)
   const unreadable = (figure: Figure) => row[figure].trim() !== '' && numberIn(row[figure]) === null
-  const course = THE_COURSE.filter((figure) => asked.includes(figure) && !mayBeLeftOut(figure, scored)).find(
-    (figure) => numberIn(row[figure]) === null,
-  )
+  const course = THE_COURSE.filter((figure) => asked.includes(figure)).find((figure) => !holds(row, figure, scored))
   const clock = THE_CLOCK.filter((figure) => asked.includes(figure))
 
   return course ?? clock.find(unreadable) ?? clock[0]
 }
 
 /**
- * A BOX OF THE CLOCK THAT THE MEMBER'S OWN FORM WOULD REFUSE (review of PR 941, S3): 75 minutes, minus five, half a
- * second and `1e1` went out as some other time than the one typed. The limits are those of the form a result is
- * reported on (`unos-rezultata.form.json`) and the sentences are the ones every form says, so the two cannot part.
- * A box holding no number at all is left to `figuresMissing`, and an empty one is nought, as before.
+ * A BOX HOLDING A NUMBER THAT THE MEMBER'S OWN FORM WOULD REFUSE (review of PR 941, S3): 75 minutes, minus five, half a
+ * second and `1e1` went out as some other time than the one typed, and „1.9” metres of climb was counted as one. Each
+ * box is asked what the form a result is reported on asks of it (`unos-rezultata.form.json`, `forms/validate.ts`), so
+ * the limits and the sentences are the ones every form has and the two cannot part. A box holding no number at all is
+ * left to `figuresMissing`, and so is an empty one.
  */
-function clockFault(row: LeagueRow, kind: RaceKind): RowFault | undefined {
-  const asked = figuresAskedOn(kind)
+function boxFault(row: LeagueRow, kind: RaceKind): RowFault | undefined {
+  for (const figure of figuresAskedOn(kind).filter((one) => numberIn(row[one]) !== null)) {
+    for (const field of unosRezultata.fields.filter((one) => one.name === figure)) {
+      const wrong = validateField(field, row[figure])
 
-  for (const figure of THE_CLOCK.filter((one) => asked.includes(one))) {
-    const written = row[figure]
-    const read = numberIn(written)
-    const field = unosRezultata.fields.find((one) => one.name === figure)
-
-    if (read === null) {
-      continue
-    }
-
-    if (!isWhole(written)) {
-      return { key: 'form.errors.integer', figure }
-    }
-
-    if (field?.min !== undefined && read < field.min) {
-      return { key: 'form.errors.min', params: { min: field.min }, figure }
-    }
-
-    if (field?.max !== undefined && read > field.max) {
-      return { key: 'form.errors.max', params: { max: field.max }, figure }
+      if (wrong !== null) {
+        return { ...wrong, figure }
+      }
     }
   }
 
   return undefined
 }
 
-/** Everything that stops a row, as the sentence under it: the member first, then the clock, then an empty box. */
+/** Everything that stops a row, as the sentence under it: the member first, then a number the form refuses, then a box
+ *  that lacks what is asked of it. */
 export function faultOf(row: LeagueRow, kind: RaceKind, scored = true): RowFault | undefined {
   const wrong = whatIsWrongWith(row, kind, scored)
 
@@ -199,7 +194,7 @@ export function faultOf(row: LeagueRow, kind: RaceKind, scored = true): RowFault
   }
 
   return (
-    clockFault(row, kind) ??
+    boxFault(row, kind) ??
     (wrong === undefined ? undefined : { key: 'leagueResults.figuresMissing', missing: firstMissing(row, kind, scored) })
   )
 }
