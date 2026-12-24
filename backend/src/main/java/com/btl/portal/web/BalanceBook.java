@@ -84,10 +84,13 @@ class BalanceBook {
 
 	private final PriceRows priceRows;
 
-	BalanceBook(JdbcClient db, Clock clock, PriceRows priceRows) {
+	private final CurrencyOfMember currencyOfMember;
+
+	BalanceBook(JdbcClient db, Clock clock, PriceRows priceRows, CurrencyOfMember currencyOfMember) {
 		this.db = db;
 		this.clock = clock;
 		this.priceRows = priceRows;
+		this.currencyOfMember = currencyOfMember;
 	}
 
 	/**
@@ -356,9 +359,12 @@ class BalanceBook {
 						+ " values (?, ?, ?, ?, ?)"
 						+ " on conflict (competitor_id, season) do update set amount = excluded.amount,"
 						+ " currency = excluded.currency, promised_at = excluded.promised_at"
-						+ " where balance_promise.currency <> excluded.currency")
+						/* AND ONLY BY A PROMISE IN THE MONEY HE IS BILLED IN NOW: a look that read his money before a
+						   change of country and writes after a look of the new one wrote its own would otherwise put
+						   the old money back over the promise that is right. */
+						+ " where balance_promise.currency <> excluded.currency and excluded.currency = ?")
 				.params(competitorId, season, amount.amount(), amount.currency().name(),
-						Timestamp.from(clock.instant()))
+						Timestamp.from(clock.instant()), currencyOfMember.of(competitorId).name())
 				.update();
 	}
 

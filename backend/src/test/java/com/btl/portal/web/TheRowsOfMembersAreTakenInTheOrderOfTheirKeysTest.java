@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
@@ -152,6 +153,9 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	private int issued;
 
 	private String cookie;
+
+	@Autowired
+	private TheLetterAfterTheAddress letters;
 
 	@BeforeEach
 	void aCashierOverTheMembers() {
@@ -2416,6 +2420,100 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 200", "HTTP 204"));
 		assertThat(resultsOf(he)).isEmpty();
+
+		/* The message of the removal names the figures as the approval left them, and not the ones it replaced. */
+		assertThat(db.sql("select body from message where to_id = ? order by id desc limit 1").param(he)
+				.query(String.class).single()).contains("56:40").doesNotContain("1:00:00");
+	}
+
+	/**
+	 * A RUN SENT IN FROM THE CALENDAR, AND A CORRECTION OF A RESULT, WHILE THE DAY OF THE RACE IS BEING MOVED: in both
+	 * orders both go through, and what waits names the race on its new day. Read before the race was held, the run was
+	 * written with the old day and the database refused it, which was a 500.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void aRunSentWhileTheDayOfItsRaceIsMovedIsWrittenOnTheRaceAsMoved(boolean aCorrection) throws Exception {
+		for (boolean theRunFirst : new boolean[] {true, false}) {
+			long he = member("Dan", "Trke", "M", true);
+			holds2027(he);
+			String email = "dan-trke-" + aCorrection + "-" + theRunFirst + "@primer.rs";
+			account(email, he, "competitor", NOW);
+			String session = sessionOf(email);
+			long race = aRaceOf2027("red-kljuceva-dan-" + aCorrection + "-" + theRunFirst);
+			long before = aResult(race, member("Vec", "Trcao", "M", true), 3000, 5);
+			long result = aCorrection ? aResult(race, he, 3600, 6.01) : 0;
+			Callable<String> sends = () -> sent((aCorrection ? put("/api/results/" + result) : post("/api/results"))
+					.with(csrf()).cookie(new Cookie(SessionCookie.NAME, session)).contentType(MediaType.APPLICATION_JSON)
+					.content("{" + (aCorrection ? "" : "\"raceId\": " + race + ", ")
+							+ "\"seconds\": 3400, \"link\": \"https://primer.rs/dan\"}"));
+			Callable<String> moves = () -> sent(put("/api/races/" + race).with(csrf())
+					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false, \"date\": \"2027-04-30\","
+							+ " \"kind\": \"length\", \"distanceKm\": 10.00, \"ascentM\": 50, \"descentM\": 50}"));
+			Consumer<JdbcClient> stop = theRunFirst ? holdingTheTable("result_submission")
+					: holding -> holding.sql("select id from result where id = ? for update").param(before)
+							.query(Long.class).single();
+
+			Came came = overlapped(stop, theRunFirst ? sends : moves, theRunFirst ? moves : sends);
+
+			came.assertNoDeadlock();
+			String sentIn = aCorrection ? "HTTP 200" : "HTTP 201";
+			assertThat(came).as("the run first: " + theRunFirst)
+					.isEqualTo(theRunFirst ? new Came(sentIn, "HTTP 200") : new Came("HTTP 200", sentIn));
+			assertThat(db.sql("select race_date::text from result_submission where competitor_id = ?").param(he)
+					.query(String.class).single()).isEqualTo("2027-04-30");
+		}
+	}
+
+	/**
+	 * AN ACCOUNT DELETED AFTER THE LETTER OF THE COLUMN AKCIJE FOUND IT AND BEFORE IT IS HELD: the row offers no letter,
+	 * and that is what is answered.
+	 */
+	@Test
+	void aLetterWhoseAccountGoesWhileItIsBeingSentIsRefusedAndNotAServerError() throws Exception {
+		long he = member("Pismo", "Bez Naloga", "M", true);
+		account("pismo-bez-naloga@primer.rs", he, "competitor", NOW);
+
+		Came came = overlapped(holding -> holding.sql("delete from account where email = 'pismo-bez-naloga@primer.rs'")
+						.update(),
+				() -> sent(post("/api/roster/" + he + "/letter").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"kind\": \"reminder\", \"lastSent\": null}")),
+				() -> "nothing else");
+
+		assertThat(came.first()).isEqualTo("HTTP 409");
+	}
+
+	/** AND WHILE THE LETTER IS BEING WRITTEN OUT THE ACCOUNT IS HELD, so it does not go in the middle of it. */
+	@Test
+	void theAccountIsHeldWhileItsLetterIsWrittenOut() throws Exception {
+		long he = member("Pismo", "Drzi Nalog", "M", true);
+		account("pismo-drzi-nalog@primer.rs", he, "competitor", NOW);
+		long account = db.sql("select id from account where email = 'pismo-drzi-nalog@primer.rs'").query(Long.class)
+				.single();
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holding.db().sql("lock table price_row in access exclusive mode").update();
+			/* No relay listens in this class, so the send itself fails, after everything this case asks about. */
+			Future<?> letter = one.submit(() -> {
+				try {
+					letters.remind(account);
+				} catch (MailException noRelayInThisCase) {
+					return;
+				}
+			});
+			holding.untilBehind(1, List.of(letter));
+
+			assertThat(db.sql("select id from account where id = ? for update skip locked").param(account)
+					.query(Long.class).list()).as("the account is free to be deleted").isEmpty();
+
+			holding.commit();
+			assertThatCode(() -> letter.get(30, TimeUnit.SECONDS)).doesNotThrowAnyException();
+		} finally {
+			one.shutdownNow();
+		}
 	}
 
 	/**

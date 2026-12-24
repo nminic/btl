@@ -512,7 +512,7 @@ class PostmanTest {
 	private static final String CID = "ips-qr@btl.mail";
 
 	private static Postman.Slip aSlip(String html, Postman.Drawn drawn) {
-		return new Postman.Slip(html, CID, "uplatnica-2027.png", "IPS QR kod", drawn);
+		return new Postman.Slip(html, "sr", CID, "uplatnica-2027.png", "IPS QR kod", drawn);
 	}
 
 	/** One leaf of what arrived, with the type of the multipart it sits in. */
@@ -617,7 +617,7 @@ class PostmanTest {
 	@Test
 	void theLinesOfAParagraphAreBrokenInTheHtmlAndTheAltOfThePictureIsEscaped() {
 		String html = Postman.htmlOf(new Postman.Slip("Primalac: A\nRačun: B\nIznos: C\n\n"
-				+ com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE, CID, "uplatnica-2027.png", "al\"t<x>&", () -> new byte[]{1}));
+				+ com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE, "sr", CID, "uplatnica-2027.png", "al\"t<x>&", () -> new byte[]{1}));
 
 		assertThat(html).contains("<p>Primalac: A<br>Račun: B<br>Iznos: C</p>")
 				.contains("alt=\"al&quot;t&lt;x&gt;&amp;\"").doesNotContain("alt=\"al\"t");
@@ -628,7 +628,7 @@ class PostmanTest {
 	void aContentIdThatIsNotLowerCaseAsciiInTheShapeOfAnAddressIsRefused() {
 		for (String bad : new String[] {null, "", "ips-qr", "IPS-QR@btl.mail", "ips qr@btl.mail", "ips-qr@", "@btl.mail",
 				"šifra@btl.mail"}) {
-			assertThatThrownBy(() -> new Postman.Slip("x", bad, "a.png", "alt", () -> new byte[0]))
+			assertThatThrownBy(() -> new Postman.Slip("x", "sr", bad, "a.png", "alt", () -> new byte[0]))
 					.as("%s", bad).isInstanceOf(IllegalArgumentException.class);
 		}
 	}

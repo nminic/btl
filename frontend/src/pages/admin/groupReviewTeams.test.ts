@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Competitor, PendingItem, Team } from '../../data/types'
 import { must } from '../../test/at'
 import { aCompetitor } from '../../test/theAnswer'
-import { approvalOfATeamTask, clashesOf, scopeOfTeams, tasksInView, waitingOutside, type TeamReviewTask } from './groupReviewTeams'
+import { approvalOfATeamTask, clashesOf, scopeOfTeams, sentTwice, tasksInView, waitingOutside, type TeamReviewTask } from './groupReviewTeams'
 import type { TeamLine, TeamTask, TeamTaskKind } from './teamTableList'
 
 /**
@@ -264,5 +264,19 @@ describe('the approval an item sends', () => {
 
     expect(approvalOfATeamTask(must(asked, 'the change'))).toEqual({ approved: true, reason: '', team, seenTeam: team })
     expect(approvalOfATeamTask(must(picture, 'the logo'))).toEqual({ approved: true, reason: '', seenPhotoId: 23, seenCrop: crop })
+  })
+})
+
+describe('the proposals a member sent twice under one name', () => {
+  it('are those two and nobody else’s: not another of his names, not another member’s same name, not a change', () => {
+    const tasks: TeamTask[] = [
+      { kind: 'proposal', item: item('1', '2026-12-01', { subject: 'Timočani' }) },
+      { kind: 'proposal', item: item('2', '2026-12-02', { subject: 'Moravci' }) },
+      { kind: 'proposal', item: item('3', '2026-12-03', { subject: 'Timočani', memberNumber: '000008' }) },
+      { kind: 'edit', item: item('4', '2026-12-04', { subject: 'Moravci' }) },
+      { kind: 'proposal', item: item('5', '2026-12-05', { subject: 'Timočani' }) },
+    ]
+
+    expect([...sentTwice(tasks)].sort()).toEqual(['1', '5'])
   })
 })

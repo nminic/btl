@@ -2511,6 +2511,20 @@ class MemberMembershipApiTest {
 						+ " and season = 2028").param(member).query(Long.class).single());
 	}
 
+	/** A reactivation asks the rule of the season as an exemption does: the running season is not offered. */
+	@Test
+	void theRunningSeasonIsNotActivatedAgainBeforeItHasFrozen() throws Exception {
+		HeldOn.season(db, member, 2028, "payment");
+		/* The row is gone and its payment stands, which is all a reactivation asks of the season itself. */
+		db.sql("delete from membership where competitor_id = ? and season = 2027").param(member).update();
+
+		MockHttpServletResponse answer = grantedFor("000005", 2027, "payment", OVER_THE_MEMBERS);
+
+		assertThat(answer.getStatus()).isEqualTo(409);
+		assertThat(body(answer).path("reason").asString()).isEqualTo("theSeasonIsNotOffered");
+		assertThat(seasonsOf(member)).containsExactly("2028 payment 2028");
+	}
+
 	/** Nothing stands to reactivate on after a payment was cancelled: the refusal a payment always met here. */
 	@Test
 	void aCancelledPaymentIsNoGroundForAReactivation() throws Exception {

@@ -14,7 +14,8 @@ import {
   figuresOf as figuresOfARow,
   mayBeLeftOut,
   newLeagueRow,
-  whatIsWrongWith,
+  faultOf,
+  type RowFault,
   type Figure,
   type FiguresSent,
 } from '../event/leagueResultRows'
@@ -51,8 +52,8 @@ const NOTHING_TYPED: Typed = { distanceKm: '', ascentM: '', descentM: '', hours:
 const asARow = (typed: Typed) => ({ ...newLeagueRow(), memberNumber: 'chosen', ...typed })
 
 /** Why the figures of a row may not be sent yet, or nothing. */
-function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): 'figures' | null {
-  return whatIsWrongWith(asARow(typed), kind, scored) === undefined ? null : 'figures'
+function whatIsWrong(typed: Typed, kind: RaceKind, scored: boolean): RowFault | undefined {
+  return faultOf(asARow(typed), kind, scored)
 }
 
 /** The four figures the route takes, the ones this kind asks for and nothing for the rest. */
@@ -74,12 +75,6 @@ function offered(runners: readonly Runner[]): Suggestion[] {
 
     return { id: runner.memberNumber, value: said, said, fills: {} }
   })
-}
-
-/** The words of one wrong state, for the line under the row. */
-const WRONG: Record<'chooseMember' | 'figures', string> = {
-  chooseMember: 'leagueResults.chooseMember',
-  figures: 'leagueResults.figuresMissing',
 }
 
 /** The boxes of the figures, shared by the row that enters and the row that changes. */
@@ -184,10 +179,11 @@ export function ResultEntry({
       return
     }
 
-    const wrong = memberNumber === '' ? 'chooseMember' : whatIsWrong(typed, kind, scored)
+    /* A row with no member chosen says so before anything about its figures. */
+    const wrong = memberNumber === '' ? { key: 'leagueResults.chooseMember' } : whatIsWrong(typed, kind, scored)
 
-    if (wrong !== null) {
-      setProblem(t(WRONG[wrong]))
+    if (wrong !== undefined) {
+      setProblem(t(wrong.key, wrong.params))
 
       return
     }
@@ -243,7 +239,7 @@ export function ResultEntry({
 
     if (pressed.target instanceof HTMLElement && pressed.target.id === memberId) {
       if (memberNumber === '') {
-        setProblem(t(WRONG.chooseMember))
+        setProblem(t('leagueResults.chooseMember'))
 
         return
       }
@@ -375,8 +371,8 @@ export function ResultEdit({
 
     const wrong = whatIsWrong(typed, kind, scored)
 
-    if (wrong !== null) {
-      setProblem(t(WRONG[wrong]))
+    if (wrong !== undefined) {
+      setProblem(t(wrong.key, wrong.params))
 
       return
     }

@@ -225,6 +225,8 @@ public class Postman {
 	 * @param html      the words of the HTML version, written as the plain ones are: paragraphs are told apart by an empty
 	 *                  line, and the paragraph that is exactly {@link WhatTheWelcomeSays#THE_PICTURE} is where the
 	 *                  picture goes. Escaped here, so nothing in it is ever read as markup
+	 * @param language  the language the words are in, as the page names it ({@code sr}, {@code en}), written on the
+	 *                  {@code html} element so that a reader that speaks the letter aloud speaks it in that language
 	 * @param contentId the name the HTML refers to the picture by, lower-case ASCII in the shape {@code local@domain}
 	 *                  (RFC 2392 names a Content-ID as an address), so it is written into the header and into
 	 *                  the {@code cid:} link without any encoding; the {@code src} is built from this one value
@@ -234,12 +236,13 @@ public class Postman {
 	 *                  reaches whoever sent the letter as the relay's own kind of failure
 	 *                  ({@code MailPreparationException}), and is answered where the relay's are
 	 */
-	public record Slip(String html, String contentId, String name, String alt, Drawn drawn) {
+	public record Slip(String html, String language, String contentId, String name, String alt, Drawn drawn) {
 
 		private static final Pattern CONTENT_ID = Pattern.compile("[a-z0-9][a-z0-9.-]*@[a-z0-9][a-z0-9.-]*");
 
 		public Slip {
 			Objects.requireNonNull(html, "html");
+			Objects.requireNonNull(language, "language");
 			Objects.requireNonNull(name, "name");
 			Objects.requireNonNull(alt, "alt");
 			Objects.requireNonNull(drawn, "drawn");
@@ -296,7 +299,8 @@ public class Postman {
 	 * (owner, 21.12.2026, a: „bez logoa i boja").
 	 */
 	static String htmlOf(Slip slip) {
-		StringBuilder html = new StringBuilder("<!DOCTYPE html><html><body>");
+		StringBuilder html = new StringBuilder("<!DOCTYPE html><html lang=\"").append(escaped(slip.language()))
+				.append("\"><body>");
 
 		for (String paragraph : slip.html().split("\n{2,}")) {
 			if (paragraph.strip().equals(WhatTheWelcomeSays.THE_PICTURE)) {
