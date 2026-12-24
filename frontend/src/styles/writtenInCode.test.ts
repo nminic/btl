@@ -307,7 +307,6 @@ describe('what a screen says in its own voice', () => {
       'cy',
       'd',
       'decoding',
-      'describedBy',
       /* A DIRECTION, 03.10.2026, and it is machinery rather than speech. It carries the word
          "ltr", which a reader never meets: what he meets is an address drawn in the order it was
          typed. The portal's first one, written on the link drawn for an address in the terms or
@@ -322,8 +321,8 @@ describe('what a screen says in its own voice', () => {
          names, read out as the description of each box he does not change (PDL 24.10.2026). Written by
          `pages/member/PersonalData.tsx`, the only form that hands one to `forms/FormRenderer.tsx`.
          Since then that panel is the registration's form and writes no `aria-disabled` of its own:
-         the renderer writes it, from a variable, so the name went off this list. Same kind of name as
-         `describedBy` above. */
+         the renderer writes it, from a variable, so the name went off this list. And so did `describedBy`,
+         the same kind of name, with the old screen of the prices on 23.12.2026. */
       'fixedSaidBy',
       'focusable',
       'gender',
@@ -347,6 +346,10 @@ describe('what a screen says in its own voice', () => {
          `components/Segmented.tsx` that becomes `aria-labelledby`, which is already above. It carries the id
          „rankings-categories", which nobody hears; what is heard is the word it points at. */
       'labelledBy',
+      /* THE LANGUAGE OF THE WORDS INSIDE, 23.12.2026: the screen „Cenovnik” writes „sr" over the name of a price, which is
+         Serbian whatever the language of the administration is. It tells a screen reader how to pronounce and is never read
+         out, so machinery, as `aria-modal` is. */
+      'lang',
       'leftId',
       'look',
       'name',

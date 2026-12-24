@@ -1,6 +1,6 @@
 {
   "id": "admin-cena",
-  "titleKey": "admin.form.edit.pricing",
+  "titleKey": "admin.pricing",
   "submitKey": "form.submit",
   "fields": [
     {

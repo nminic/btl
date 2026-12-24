@@ -77,7 +77,7 @@ export function pricedInBoth(rows: Price[]): PricedInBoth[] {
  * Every row of one kind, as a list.
  *
  * <p><b>A list even where exactly one row is expected, which is the portal's own idiom
- * for this</b> (`admin/AdminPricing.tsx`, on the referral: „a list of one rather than one
+ * for this</b> (the screen of the prices until 23.12.2026, on the referral: „a list of one rather than one
  * row, because a row found is a row that might not be, and neither `!` nor `as` is
  * written on this portal. Walked as a list, the case where it is missing is the empty list
  * and needs no guard at all."). An answer that carries no referral draws no referral
