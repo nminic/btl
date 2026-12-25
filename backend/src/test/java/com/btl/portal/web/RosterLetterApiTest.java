@@ -228,7 +228,7 @@ class RosterLetterApiTest {
 		assertThat(letter.getValue().body())
 				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
 				.doesNotContain("Thank you for confirming")
-				.contains("because you do not have a member number yet")
+				.contains("The payment for your first season has no reference number")
 				.as("the plain text has no picture and says where the code is")
 				.contains("scanning the QR code in the HTML version of this letter")
 				.doesNotContain(WhatTheWelcomeSays.THE_PICTURE);
@@ -238,7 +238,7 @@ class RosterLetterApiTest {
 				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
 				.doesNotContain("Thank you for confirming")
 				.contains("scanning the QR code below with your banking app")
-				.contains("once the payment is recorded.\n\n" + WhatTheWelcomeSays.THE_PICTURE
+				.contains("after the payment is recorded.\n\n" + WhatTheWelcomeSays.THE_PICTURE
 						+ "\n\nThe same details are always on the My membership page");
 		assertThat(remembered(ids.get("saraAccount"))).containsExactly("reminder " + TODAY);
 		assertThat(remembered(ids.get("taraAccount"))).as("the other new registration").isEmpty();
@@ -274,7 +274,7 @@ class RosterLetterApiTest {
 				.startsWith("Podsećamo te da članarina za 2028. godinu još nije uplaćena.\n\n")
 				.contains("Poziv na broj je 2028000004: čine ga godina i tvoj članski broj")
 				.contains("Primalac: ").contains("Račun: ").contains("Iznos: ")
-				.doesNotContain("članski broj još nemaš").doesNotContain("Članski broj dobijaš")
+				.doesNotContain("Uplata za prvu sezonu").doesNotContain("članski broj dobijaš")
 				.doesNotContain(THE_SENDERS_NUMBER);
 		assertThat(new String(ReadingTheCode.in(picture.getValue().drawn().bytes()).bytes(), StandardCharsets.UTF_8))
 				.as("the code he scans carries the same reference as the sentence").endsWith("|RO:2028000004")
@@ -295,7 +295,7 @@ class RosterLetterApiTest {
 		assertThat(payPal.getValue().body())
 				.startsWith("A reminder that your membership fee for 2028 has not been paid yet.\n\n")
 				.contains("Put 2028000011 in the note of the payment")
-				.doesNotContain("you do not have a member number yet").doesNotContain(THE_SENDERS_NUMBER);
+				.doesNotContain("We will recognise the payment by your name").doesNotContain(THE_SENDERS_NUMBER);
 		verify(postman, never()).sendWith(any(Said.class), eq("hana-pisma@primer.rs"), any());
 	}
 
