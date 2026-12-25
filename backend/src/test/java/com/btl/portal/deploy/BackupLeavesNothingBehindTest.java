@@ -305,7 +305,7 @@ class BackupLeavesNothingBehindTest {
 			assertThat(sh("cat /tmp/bkp-docker.calls").getStdout())
 					.as("the containers of the run are looked up by its label and removed, after %s", way[0])
 					.containsPattern("(?m)^docker ps -q --filter label=btl-backup-run=\\d+$")
-					.contains("docker rm -f bkp-left-1\n");
+					.contains("docker rm -f -v bkp-left-1\n");
 
 			assertThat(exists(work)).as("the work folder after %s", way[0]).isEqualTo("no");
 			assertThat(exists(spool)).as("the folder of the encrypted copy after %s", way[0]).isEqualTo("no");

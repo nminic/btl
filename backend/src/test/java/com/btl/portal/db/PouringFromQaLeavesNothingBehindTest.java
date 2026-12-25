@@ -318,7 +318,7 @@ class PouringFromQaLeavesNothingBehindTest extends DatabaseTest {
 					.isFalse();
 			assertThat(dockerCalls())
 					.as("the reference container was not removed after %s", way[0])
-					.contains("docker rm -f the-reference-database");
+					.contains("docker rm -f -v the-reference-database");
 		}
 	}
 
@@ -384,8 +384,8 @@ class PouringFromQaLeavesNothingBehindTest extends DatabaseTest {
 			assertThat(dockerCalls())
 					.as("the containers of the run are looked up by its label and removed, after %s", way[0])
 					.containsPattern("(?m)^docker ps -q --filter label=btl-pour-run=\\d+$")
-					.contains("docker rm -f pour-left-1 DONE")
-					.contains("docker rm -f the-reference-database DONE");
+					.contains("docker rm -f -v pour-left-1 DONE")
+					.contains("docker rm -f -v the-reference-database DONE");
 
 			assertThat(result.getStderr().split("STOPPED: the pour was ended by ", -1))
 					.as("the terminal is told once which signal ended the pour, after %s", way[0])
@@ -465,7 +465,7 @@ class PouringFromQaLeavesNothingBehindTest extends DatabaseTest {
 					.isEqualTo(143);
 			assertThat(dockerCalls())
 					.as("the reference container is asked to go and does, after a TERM and then a %s", second)
-					.contains("docker rm -f the-reference-database DONE");
+					.contains("docker rm -f -v the-reference-database DONE");
 			assertThat(result.getStderr().split("STOPPED: the pour was ended by ", -1))
 					.as("the terminal is told once, not once per signal, after a TERM and then a %s", second)
 					.hasSize(2);
@@ -488,7 +488,7 @@ class PouringFromQaLeavesNothingBehindTest extends DatabaseTest {
 
 		assertThat(numberOf("RC", result)).as("the refusal's status, not the signal's").isEqualTo(1);
 		assertThat(exists(work)).as("the work directory %s after a refusal and then a TERM", work).isFalse();
-		assertThat(dockerCalls()).contains("docker rm -f the-reference-database DONE");
+		assertThat(dockerCalls()).contains("docker rm -f -v the-reference-database DONE");
 		assertThat(result.getStderr()).doesNotContain("STOPPED:");
 	}
 
