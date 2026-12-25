@@ -163,7 +163,7 @@ stop_the_step() {
   fi
   leftovers=$(docker ps -q --filter "label=$STEP_LABEL" 2>/dev/null) || leftovers=''
   for one in $leftovers; do
-    docker rm -f "$one" >/dev/null 2>&1 || true
+    docker rm -f -v "$one" >/dev/null 2>&1 || true
   done
 }
 

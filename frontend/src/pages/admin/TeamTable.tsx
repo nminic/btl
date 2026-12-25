@@ -164,6 +164,20 @@ export function TeamTable() {
     }
   }, [deleted, ready, views])
 
+  /* A TEAM THAT GOES WITH ITS LAST MEMBER TAKES THE WINDOW „ČLANOVI TIMA” WITH IT, and ends as a deletion does: said in
+     the same words, and the focus, which the window can only hand back to a row that went too, on the view in force
+     (review of PR 938, N-k2-1). */
+  const emptied =
+    opened?.act === 'members' && ready !== null && !ready[0].some((one) => one.id === opened.team.id) ? opened.team.id : null
+
+  useEffect(() => {
+    if (emptied !== null) {
+      setOpened(null)
+      setDeleted(emptied)
+      setOutcome(t('admin.teamGone'))
+    }
+  }, [emptied, t])
+
   /* AFTER A DECISION THE WINDOW GOES ON TO THE NEXT ITEM OF THE WORK LIST (the plan: „Posle odluke prozor sam prelazi
      na sledeću stavku radne liste”), chosen by its identity in the order the window was opened with, so a row that
      moved does not skip a task („Sledeća stavka se bira po stabilnom identifikatoru zadatka”). */

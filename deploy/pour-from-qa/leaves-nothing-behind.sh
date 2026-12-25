@@ -128,7 +128,7 @@ cleanup() {
   # The way out cannot be ended by a signal: see "WHY A SECOND SIGNAL DURING THE WAY OUT IS IGNORED".
   trap '' HUP INT TERM
   stop_the_step
-  docker rm -f "$REFERENCE" >/dev/null 2>&1 || true
+  docker rm -f -v "$REFERENCE" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 
@@ -183,7 +183,7 @@ stop_the_step() {
   fi
   leftovers=$(docker ps -q --filter "label=$STEP_LABEL" 2>/dev/null) || leftovers=''
   for one in $leftovers; do
-    docker rm -f "$one" >/dev/null 2>&1 || true
+    docker rm -f -v "$one" >/dev/null 2>&1 || true
   done
 }
 

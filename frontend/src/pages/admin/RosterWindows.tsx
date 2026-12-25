@@ -1254,9 +1254,15 @@ export function RosterStatement({
 
   useEffect(() => {
     if (handOn !== null) {
+      const at = document.activeElement
+
       /* Only where the focus went with what left, which is the body by then. */
-      if (document.activeElement === document.body) {
+      if (at === document.body) {
         ;(lineElements.current.get(handOn.to ?? -1) ?? status.current)?.focus()
+      } else if (at?.matches('button:disabled')) {
+        /* The line stayed and its „Potvrdi”, still under the focus, is now greyed: the browser is about to drop the focus
+           out of the window, where Escape no longer closes it (review of PR 966, K2-N1). It goes on the line. */
+        at.closest('li')?.focus()
       }
 
       setHandOn(null)
