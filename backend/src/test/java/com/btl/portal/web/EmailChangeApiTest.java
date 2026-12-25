@@ -16,12 +16,15 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -72,6 +75,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <p>Not {@code @Transactional}: the taken address is met by the index when the transaction of the route is over, and the
  * cases about two requests at once run on connections of their own.
  */
+@ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -111,6 +115,9 @@ class EmailChangeApiTest {
 	@MockitoSpyBean
 	private Postman postman;
 
+	@Autowired
+	private EmailChangeRequestsExpire expiring;
+
 	private int issued;
 
 	private String asksFrom;
@@ -137,7 +144,9 @@ class EmailChangeApiTest {
 			}
 		}
 
-		assertThat(ask(anotherMansSession, "drugi-novi@promena.rs", PASSWORD).getStatus()).isEqualTo(204);
+		MockHttpServletResponse his = ask(anotherMansSession, "drugi-novi@promena.rs", PASSWORD);
+		assertThat(his.getStatus()).isEqualTo(204);
+		anotherMansSession = newSecretOf(his);
 		clearInvocations(postman);
 	}
 
@@ -223,9 +232,17 @@ class EmailChangeApiTest {
 		return found.group(1);
 	}
 
-	/** He asks for {@link #NEW} from {@link #asksFrom}, and this is the secret of the letter that went out. */
+	/** The secret the answer to an asking put in the cookie, which is the one the session goes by from then on. */
+	private static String newSecretOf(MockHttpServletResponse answer) {
+		return answer.getCookie(SessionCookie.NAME).getValue();
+	}
+
+	/** He asks for {@link #NEW} from {@link #asksFrom}, which goes by its new secret after it, and this is the secret of the
+	 *  letter that went out. */
 	private String asked() throws Exception {
-		assertThat(ask(asksFrom, NEW, PASSWORD).getStatus()).isEqualTo(204);
+		MockHttpServletResponse answer = ask(asksFrom, NEW, PASSWORD);
+		assertThat(answer.getStatus()).isEqualTo(204);
+		asksFrom = newSecretOf(answer);
 
 		return secretIn(letters().getLast().said());
 	}
@@ -259,7 +276,8 @@ class EmailChangeApiTest {
 
 	@Test
 	void askingSendsTheLinkToTheNewAddressAloneAndMovesNothing() throws Exception {
-		assertThat(ask(asksFrom, "  NoVi@Promena.rs ", PASSWORD).getStatus()).isEqualTo(204);
+		MockHttpServletResponse answer = ask(asksFrom, "  NoVi@Promena.rs ", PASSWORD);
+		assertThat(answer.getStatus()).isEqualTo(204);
 
 		assertThat(lettersWentTo()).containsExactly(NEW);
 		String secret = secretIn(letters().getFirst().said());
@@ -267,10 +285,17 @@ class EmailChangeApiTest {
 				MailLanguage.SERBIAN, new Portal("https://probni-portal.primer.rs"), secret));
 
 		assertNothingMoved();
+		/* THE COOKIE IT CAME ON IS DEAD AND THE ONE IT WAS ANSWERED WITH IS THE SESSION (ADL, owner, 30.10.2026, the shape of
+		   a change of password): a copy made before the asking opens nothing. */
+		String renewed = newSecretOf(answer);
+		assertThat(renewed).isNotEqualTo(asksFrom);
+		assertThat(isOpen(asksFrom)).as("the secret that asked").isFalse();
+		assertThat(isOpen(renewed)).as("the one handed back").isTrue();
+		assertThat(sent(put("/api/me/email"), asksFrom, "{}").getStatus()).isEqualTo(401);
 		assertThat(db.sql("select new_email || ' ' || token_hash || ' ' || session_hash || ' ' || (expires_at - created_at)"
 						+ " from email_change_token where account_id = ?").param(accountOf(HE)).query(String.class).single())
 				.as("the hash and never the secret, the session that asked, and one hour")
-				.isEqualTo(NEW + " " + SecretToken.hashOf(secret) + " " + SecretToken.hashOf(asksFrom) + " 01:00:00");
+				.isEqualTo(NEW + " " + SecretToken.hashOf(secret) + " " + SecretToken.hashOf(renewed) + " 01:00:00");
 		assertThat(waiting(OTHER)).isEqualTo("drugi-novi@promena.rs");
 	}
 
@@ -340,12 +365,13 @@ class EmailChangeApiTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"nobody", "asked", "another"})
 	void andKeepsItOtherwise(String who) throws Exception {
+		String secret = asked();
 		String cookie = switch (who) {
 			case "asked" -> asksFrom;
 			case "another" -> anotherMansSession;
 			default -> null;
 		};
-		MockHttpServletResponse answer = open(cookie, asked());
+		MockHttpServletResponse answer = open(cookie, secret);
 
 		assertThat(answer.getStatus()).isEqualTo(204);
 		assertThat(answer.getHeaders(HttpHeaders.SET_COOKIE)).noneMatch(SessionCookie::isOne);
@@ -577,13 +603,21 @@ class EmailChangeApiTest {
 		assertThat(accountOf(which.equals("old") ? THE_NAMED_ONE : HE)).isPositive();
 	}
 
+	/** And the log says which account and what kind of failure, never the address the library quoted in its words. */
 	@Test
-	void aRelayThatDoesNotTakeALetterStopsNeitherStep() throws Exception {
-		doThrow(new MailSendException("no")).when(postman).send(any(Said.class), anyString());
+	void aRelayThatDoesNotTakeALetterStopsNeitherStep(CapturedOutput output) throws Exception {
+		doThrow(new MailSendException("Illegal address " + NEW + " after " + HE,
+				new IllegalStateException("cannot send to " + NEW + " or " + HE)))
+				.when(postman).send(any(Said.class), anyString());
+		long his = accountOf(HE);
 
 		assertThat(ask(asksFrom, NEW, PASSWORD).getStatus()).isEqualTo(204);
 		assertThat(open(null, secretIn(letters().getLast().said())).getStatus()).isEqualTo(204);
 		assertThat(accountOf(NEW)).isPositive();
+
+		assertThat(output.getOut()).contains("account " + his + " confirms its new address did not go out",
+						"notice to the old address of account " + his, "(MailSendException after IllegalStateException)")
+				.doesNotContain(NEW, HE);
 	}
 
 	/** The requests stopped behind his account as this class holds it, in this order, and what each was answered. */
@@ -625,8 +659,31 @@ class EmailChangeApiTest {
 		Map<String, String> secrets = Map.of(letters().get(0).to(), secretIn(letters().get(0).said()), letters().get(1).to(),
 				secretIn(letters().get(1).said()));
 		assertThat(waiting(HE)).isEqualTo("druga@promena.rs");
+		/* THE SECOND CAME ON A COOKIE THE FIRST HAD ALREADY REPLACED, and the request still names the session the first
+		   one renewed, so opening the link does not sign that device out. */
+		String renewed = db.sql("select s.token_hash from account_session s join email_change_token t"
+						+ " on t.account_id = s.account_id and t.session_hash = s.token_hash where s.account_id = ?")
+				.param(accountOf(HE)).query(String.class).single();
 		assertRefused(open(null, secrets.get("prva@promena.rs")), 400, EmailChangeApi.THE_LINK_IS_NOT_VALID);
 		assertThat(open(null, secrets.get("druga@promena.rs")).getStatus()).isEqualTo(204);
+		assertThat(db.sql("select token_hash from account_session where account_id = ?").param(accountOf("druga@promena.rs"))
+				.query(String.class).list()).containsExactly(renewed);
+	}
+
+	/** A request whose link has run out goes at the next pass, with the address it held; one with a minute left stays. */
+	@Test
+	void aRequestThatRanOutIsDeletedAndOneThatHasNotStays() throws Exception {
+		asked();
+		ends(clock.instant().plusSeconds(60));
+		expiring.expire();
+		assertThat(waiting(HE)).isEqualTo(NEW);
+
+		ends(clock.instant().minusSeconds(1));
+		expiring.expire();
+
+		assertThat(waiting(HE)).isNull();
+		assertThat(waiting(OTHER)).isEqualTo("drugi-novi@promena.rs");
+		assertThat(howMany("password_reset_token", HE)).as("only the request goes").isOne();
 	}
 
 	@Test

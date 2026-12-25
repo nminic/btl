@@ -50,6 +50,8 @@ class EmailChangeAttemptsTest {
 
 	private static final String PASSWORD = "trcim.kroz.sumu.2027";
 
+	private static final String PER_ADDRESS = "btl.attempts.confirmation-letters-per-hour";
+
 	@DynamicPropertySource
 	static void theNumberThePortalShipsWith(DynamicPropertyRegistry settings) throws IOException {
 		Properties shipped = new Properties();
@@ -60,6 +62,7 @@ class EmailChangeAttemptsTest {
 
 		assertThat(shipped.getProperty(SETTING)).isNotNull();
 		settings.add(SETTING, () -> shipped.getProperty(SETTING));
+		settings.add(PER_ADDRESS, () -> shipped.getProperty(PER_ADDRESS));
 	}
 
 	@Autowired
@@ -120,5 +123,31 @@ class EmailChangeAttemptsTest {
 		verify(postman, times(3)).send(any(Said.class), anyString());
 
 		assertThat(ask(another, "nova@pokusaji.rs", PASSWORD).getStatus()).isEqualTo(204);
+	}
+
+	/**
+	 * AND THE ADDRESS THE LETTERS GO TO IS COUNTED TOO, over every account that names it, at the number of the other doors
+	 * (finding S2 of the security review of PR 1015): three, however many accounts ask and however it is written. The
+	 * fourth is told what the sixth of one account is told, and another address is not shut.
+	 */
+	@Test
+	void theFourthRequestForOneAddressInAnHourIsRefusedWhoeverAsksAndAnotherAddressIsNot() throws Exception {
+		doNothing().when(postman).send(any(Said.class), anyString());
+		String first = sessionOf("prvi@pokusaji.rs", "7d00000000000003");
+		String second = sessionOf("drugi@pokusaji.rs", "7d00000000000004");
+
+		assertThat(ask(first, "meta@pokusaji.rs", PASSWORD).getStatus()).isEqualTo(204);
+		assertThat(ask(second, "META@pokusaji.rs ", PASSWORD).getStatus()).isEqualTo(204);
+		String firstAgain = ASessionOfACase.openFor(db, "prvi@pokusaji.rs", clock.instant()).secret();
+		assertThat(ask(firstAgain, "Meta@Pokusaji.rs", PASSWORD).getStatus()).isEqualTo(204);
+
+		MockHttpServletResponse fourth = ask(sessionOf("treci@pokusaji.rs", "7d00000000000005"), "meta@pokusaji.rs",
+				PASSWORD);
+		assertThat(fourth.getStatus() + fourth.getContentAsString()).isEqualTo("429{\"reason\":\"tooManyAttempts\"}");
+		assertThat(Integer.parseInt(fourth.getHeader(HttpHeaders.RETRY_AFTER))).isBetween(3000, 3600);
+		verify(postman, times(3)).send(any(Said.class), anyString());
+
+		assertThat(ask(sessionOf("cetvrti@pokusaji.rs", "7d00000000000006"), "druga-meta@pokusaji.rs", PASSWORD)
+				.getStatus()).isEqualTo(204);
 	}
 }

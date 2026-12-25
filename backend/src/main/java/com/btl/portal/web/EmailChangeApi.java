@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.account.SignIn;
 import com.btl.portal.domain.account.WhatAnAddressLooksLike;
 import com.btl.portal.domain.mail.MailLanguage;
@@ -48,6 +49,11 @@ import java.util.Optional;
  * <p><b>The account row is held first and its links are touched after</b>, the one order every route that touches an
  * address keeps ({@link EmailConfirmationApi}, {@link PasswordResetApi}, {@link MemberDataWriteApi}), so two of them in the
  * same instant stand one behind the other.
+ *
+ * <p><b>The session that asked gets a new secret, in the answer to the asking</b>, as {@link MePasswordApi} gives one at a
+ * change of password (ADL, owner, 30.10.2026), so a copy of its cookie made before opens nothing afterwards. It happens
+ * when the password is proven and not when the link is opened, because the link is often opened in another browser, and
+ * that browser cannot be handed this one's cookie.
  *
  * <p><b>Setting a password, by either road, and the administration's correction of the address take a waiting request
  * away</b> ({@link #forget}): whoever asked with the old password may be the one the new password is there to keep out.
@@ -148,7 +154,8 @@ class EmailChangeApi {
 
 		/* BEFORE THE PASSWORD IS HASHED, and every request that is filled in counts, whatever it is answered: a taken
 		   address is said to be taken, so without this an account could ask the portal about one address after another. */
-		Optional<ResponseEntity<Refused>> tooMany = door.aChangeOfAddress(asking.account(), new Refused(TOO_MANY_ATTEMPTS));
+		Optional<ResponseEntity<Refused>> tooMany = door.aChangeOfAddress(asking.account(), new Refused(TOO_MANY_ATTEMPTS))
+				.or(() -> door.aLetterToANewAddress(address, new Refused(TOO_MANY_ATTEMPTS)));
 
 		if (tooMany.isPresent()) {
 			return tooMany.orElseThrow();
@@ -165,13 +172,27 @@ class EmailChangeApi {
 			postman.send(WhatTheMessageSays.about(Message.CONFIRM_THE_NEW_ADDRESS, done.language(), portal, done.link()), address);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the link by which account {} confirms its new address did not go out; the address has not moved and"
-					+ " asking again sends another", asking.account(), theRelayDidNotTakeIt);
+					+ " asking again sends another ({})", asking.account(), whatKind(theRelayDidNotTakeIt));
 		}
 
-		return ResponseEntity.noContent().build();
+		ResponseEntity.HeadersBuilder<?> sentIt = ResponseEntity.noContent();
+
+		if (done.newSecret() != null) {
+			sentIt.header(HttpHeaders.SET_COOKIE, SessionCookie.carrying(done.newSecret()).toString());
+		}
+
+		return sentIt.build();
 	}
 
-	private record Written(ResponseEntity<Refused> refusal, MailLanguage language, String link) {
+	/**
+	 * THE KIND OF A FAILURE TO SEND AND NOTHING IT SAYS: the message of the mail library quotes the address it could not
+	 * take, which is somebody's, possibly a stranger's mistyped one (finding N4 of the security review of PR 1015).
+	 */
+	private static String whatKind(MailException failed) {
+		return failed.getClass().getSimpleName() + " after " + failed.getMostSpecificCause().getClass().getSimpleName();
+	}
+
+	private record Written(ResponseEntity<Refused> refusal, MailLanguage language, String link, String newSecret) {
 	}
 
 	private record Held(String hash, String address, int misses, Instant lockedUntil, Instant confirmedAt,
@@ -219,17 +240,28 @@ class EmailChangeApi {
 			return refusal(taken());
 		}
 
+		/* THE SESSION THAT ASKED GETS A NEW SECRET (see the head of this class), in the statement `MePasswordApi` does it
+		   with and for its reasons. It is not found where the same cookie asked a second time in the same instant, or was
+		   signed out meanwhile; no cookie is handed out then, and a waiting request keeps naming the session it named. */
+		SecretToken session = SecretToken.fresh();
+		boolean rotated = db.sql("update account_session set token_hash = ?, last_used_at = ?, expires_at = ?"
+						+ " where account_id = ? and token_hash = ?")
+				.params(session.hash(), Timestamp.from(now), Timestamp.from(SessionLife.renewedUntil(now)), account,
+						SecretToken.hashOf(carried))
+				.update() == 1;
+
 		SecretToken link = SecretToken.fresh();
 
 		db.sql("insert into email_change_token (account_id, new_email, token_hash, session_hash, created_at, expires_at)"
 						+ " values (?, ?, ?, ?, ?, ?) on conflict (account_id) do update set new_email = excluded.new_email,"
-						+ " token_hash = excluded.token_hash, session_hash = excluded.session_hash,"
+						+ " token_hash = excluded.token_hash, session_hash = case when cast(? as boolean)"
+						+ " then excluded.session_hash else email_change_token.session_hash end,"
 						+ " created_at = excluded.created_at, expires_at = excluded.expires_at")
-				.params(account, address, link.hash(), SecretToken.hashOf(carried), Timestamp.from(now),
-						Timestamp.from(now.plus(Message.CONFIRM_THE_NEW_ADDRESS.lasts())))
+				.params(account, address, link.hash(), rotated ? session.hash() : SecretToken.hashOf(carried), Timestamp.from(now),
+						Timestamp.from(now.plus(Message.CONFIRM_THE_NEW_ADDRESS.lasts())), rotated)
 				.update();
 
-		return new Written(null, stored.language(), link.secret());
+		return new Written(null, stored.language(), link.secret(), rotated ? session.secret() : null);
 	}
 
 	/**
@@ -266,7 +298,7 @@ class EmailChangeApi {
 					WhatANoticeSays.moment(moved.at(), moved.language())), moved.oldAddress());
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the notice to the old address of account {} did not go out; the address HAS moved and every other"
-					+ " session IS ended", moved.account(), theRelayDidNotTakeIt);
+					+ " session IS ended ({})", moved.account(), whatKind(theRelayDidNotTakeIt));
 		}
 
 		ResponseEntity.HeadersBuilder<?> done = ResponseEntity.noContent();
@@ -330,7 +362,7 @@ class EmailChangeApi {
 	}
 
 	private static Written refusal(ResponseEntity<Refused> answer) {
-		return new Written(answer, null, null);
+		return new Written(answer, null, null, null);
 	}
 
 	private static ResponseEntity<Refused> no(String reason) {
