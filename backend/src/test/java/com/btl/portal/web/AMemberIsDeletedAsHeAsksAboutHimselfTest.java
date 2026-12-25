@@ -13,8 +13,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -30,6 +33,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -57,6 +62,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p>Committed rows and a second transaction, so not {@code @Transactional}; everything the fixture writes is taken away
  * after each case.
+ *
+ * <p>The day is the case's own and not the machine's: the choice of a category for 2027 shuts on 1 January 2027 at 10:00,
+ * and from then on {@code PUT /api/me/category} is rightly refused.
  */
 @SpringBootTest(properties = "btl.report-testers=" + AMemberIsDeletedAsHeAsksAboutHimselfTest.HIS_NUMBER)
 @AutoConfigureMockMvc
@@ -66,6 +74,19 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 	static final String HIS_NUMBER = "009913";
 
 	private static final String HIS = "brisanje-dok-pita@primer.rs";
+
+	/** 2027 is being paid for and the choice of its category is open. */
+	private static final Instant WHILE_THE_CHOICE_IS_OPEN = Instant.parse("2026-12-01T12:00:00Z");
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class TheDayTheseCasesAreOn {
+
+		@Bean
+		@Primary
+		Clock aDayWhileTheChoiceIsOpen() {
+			return Clock.fixed(WHILE_THE_CHOICE_IS_OPEN, ZoneOffset.UTC);
+		}
+	}
 
 	private static final Path PHOTOS = aFolderOfThisRunsOwn();
 
