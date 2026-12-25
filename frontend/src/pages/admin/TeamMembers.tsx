@@ -124,7 +124,7 @@ export function TeamMembers({
   useEffect(() => {
     const gone = takenOut.current
 
-    if (gone === null || asking !== null || members.some((one) => one.memberNumber === gone.number)) {
+    if (gone === null || members.some((one) => one.memberNumber === gone.number)) {
       return
     }
 
