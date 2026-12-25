@@ -8,11 +8,13 @@ import type { Answers, At } from './support/harness.ts'
 /**
  * THE ROW OF TOOLS OVER THE TABLE „TAKMIČARI”, ASKED OF CHROME (the owner, 19.12.2026, on production: „Treba li izgled
  * filtera da bude ovako odvratan? Nisi ga tako crtao”; the draft `predlozi/takmicari/feedback.html`: the search,
- * „Sezona 2027 ▾” and „Import izvoda” in one row, one height, in the style of the fields of the portal).
+ * the season and „Import izvoda” in one row, one height, in the style of the fields of the portal; since 25.12.2026 the
+ * word of the season stands before its box).
  *
  * 1. **The search, the season, „Filteri”, „Odobri sve” and the import are one height**, 36px, and the ones that share a row stand on one line (one middle).
  * 2. **Each is drawn as a field of the portal**: a border of a control and the surface, never the browser's own grey.
  * 3. **The words in them keep 4.5:1** against the ground they stand on, and the season shows its ring of focus.
+ *    **The word „Sezona” stands outside the box of the year.**
  * 4. **The page never scrolls sideways**, at 1280, 768 and 360.
  *
  * A picture of every width is kept beside the report (`BTL_ROSTER_PICTURES`), and only when that folder is named.
@@ -83,7 +85,7 @@ async function readTheTools(page: Page) {
 
     const tools = [
       { name: 'the search', at: document.querySelector('.roster__search input') },
-      { name: 'the season', at: document.querySelector('.roster__season') },
+      { name: 'the season', at: document.querySelector('.roster__season select') },
       /* The button „Filteri” of phase 5a, between the season and the import (the draft of phase 5: „Dugme „Filteri” stoji
          gde je i danas, između izbora sezone i „Import izvoda””). */
       { name: 'the filters', at: document.querySelector('.roster-panel__button') },
@@ -146,14 +148,31 @@ for (const at of WIDTHS) {
 
       /* The season's own select is opaque: the open list of a see-through select is painted by Chrome on its own light ground
          (review of PR 931, N4), and the options carry the light words of the portal. */
-      const seasonSelect = await page.evaluate(() => {
-        const at = document.querySelector('.roster__season select')
+      expect(season?.ground, 'the select of the season is see-through').not.toBe('rgba(0, 0, 0, 0)')
 
-        return at === null ? '' : getComputedStyle(at).backgroundColor
+      /* THE WORD OF THE SEASON STANDS BEFORE ITS BOX, NOT IN IT (owner, 25.12.2026: „Sezona u filteru desno treba da izadje
+         van dropdown-a”): its right edge is left of the box's left edge, on the same line, and nothing around the two draws a
+         border of its own. */
+      const word = await page.evaluate(() => {
+        const label = document.querySelector('.roster__season')
+        const text = label?.querySelector('span')?.getBoundingClientRect()
+        const box = label?.querySelector('select')?.getBoundingClientRect()
+
+        if (label === null || text === undefined || box === undefined) {
+          return null
+        }
+
+        return {
+          gap: box.left - text.right,
+          middles: Math.abs(box.top + box.height / 2 - (text.top + text.height / 2)),
+          border: parseFloat(getComputedStyle(label).borderTopWidth),
+        }
       })
 
-      expect(seasonSelect, 'the select of the season is see-through').not.toBe('rgba(0, 0, 0, 0)')
-      expect(seasonSelect, 'the select of the season is not on the surface of its box').toBe(season?.ground)
+      expect(word, 'the word or the box of the season is not drawn').not.toBeNull()
+      expect(word?.gap, 'the word of the season stands inside its box').toBeGreaterThanOrEqual(4)
+      expect(word?.middles, 'the word of the season is not on the line of its box').toBeLessThanOrEqual(1)
+      expect(word?.border, 'a box is drawn around the word of the season').toBe(0)
 
       /* The tools that share a row stand on one middle. A row is every tool whose box overlaps the box of the row by more
          than half a pixel: keyed on the top, a tool pushed down would start a row of its own and be compared with nothing. */
@@ -188,13 +207,13 @@ for (const at of WIDTHS) {
         expect(Math.abs(filters - (search?.middle ?? 0)), 'the operational filters stand on another line').toBeLessThanOrEqual(0.5)
       }
 
-      /* THE RING OF FOCUS IS DRAWN AROUND THE SEASON'S BOX when the keyboard reaches its select. */
+      /* THE RING OF FOCUS IS DRAWN AROUND THE BOX OF THE SEASON when the keyboard reaches it. */
       await page.locator('.roster__season select').focus()
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Tab')
 
       const ring = await page.evaluate(() => {
-        const box = document.querySelector('.roster__season')
+        const box = document.querySelector('.roster__season select')
 
         return box === null ? '' : `${getComputedStyle(box).outlineStyle} ${getComputedStyle(box).outlineWidth}`
       })
