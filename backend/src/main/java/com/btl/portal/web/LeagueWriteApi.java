@@ -296,7 +296,12 @@ class LeagueWriteApi {
 	@RightIsNeeded("entity:leagues")
 	ResponseEntity<?> change(@PathVariable long id, @RequestBody Upsert typed) {
 		return inOneTransaction.execute(committing -> {
-			Optional<Standing> before = theLeague(id);
+			/* HELD WHOLE, AGAINST A RACE ENTERING IT AS WELL: `league_race_league_fk` points at the season too, so a
+			   race that was entering while the count below still read nought met the new season as a 500 (review of
+			   PR 1003, S1). `for update` and nothing weaker, because it has to wait for the `for key share` of
+			   {@link #countRaces}. The league is the only row this holds; that one holds the league and then the
+			   event, and nobody holds an event and then asks for a league. */
+			Optional<Standing> before = theLeague(id, " for update");
 
 			/* THE SAME ANSWER SOMEBODY WITHOUT THE RIGHT GETS, which is ADL A8 applied to
 			   a row rather than to a route. */
@@ -360,14 +365,8 @@ class LeagueWriteApi {
 					.update();
 
 			/* Nothing written means the address belongs to somebody else, which is what the
-			   clause above refuses and the only thing this route can do anything about.
-
-			   THE ONE OTHER WAY TO REACH NOUGHT ROWS IS NAMED RATHER THAN CLAIMED AWAY: a
-			   concurrent transaction deleting this league between the read at the top and
-			   this statement is visible under READ COMMITTED, and the caller would then be
-			   told the address is taken when it is the league that is gone. Both answers
-			   refuse, neither writes, and telling them apart would mean asking a second
-			   question about a row that no longer exists. */
+			   clause above refuses and the only thing this route can do anything about. The
+			   league itself is held since the top, so it cannot be the row that is gone. */
 			if (written == 0) {
 				return no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN);
 			}
@@ -454,7 +453,11 @@ class LeagueWriteApi {
 		}
 
 		return inOneTransaction.execute(committing -> {
-			Optional<Standing> league = theLeague(id);
+			/* WHAT THE ROW WILL POINT AT IS HELD BEFORE ANYTHING IS ASKED ABOUT IT: the league, and below the event of
+			   the races. `league_race` names both by a foreign key, so a league or a race deleted between the questions
+			   and the row met the row as a 500 (`league_race_race_fk`; review of PR 998). Held, whichever comes second
+			   waits, and then finds what is left: a league or a race that is gone, answered as one that never was. */
+			Optional<Standing> league = theLeagueHeldForThisWrite(id);
 
 			if (league.isEmpty()) {
 				return no(HttpStatus.NOT_FOUND, null);
@@ -463,6 +466,8 @@ class LeagueWriteApi {
 			if (SeasonClock.isFrozen(league.get().season(), now())) {
 				return no(HttpStatus.CONFLICT, THE_SEASON_IS_FROZEN);
 			}
+
+			holdTheEventOf(asked);
 
 			long named = oneRace ? countOf("select count(*) from race where id = ?",
 					asked.raceId()) : countOf("select count(*) from race where event_id = ?",
@@ -501,7 +506,8 @@ class LeagueWriteApi {
 			   moved into another year between the count and this insert, the join would
 			   write NOTHING and this route would answer 204 for a write that did not happen.
 			   Without it, `league_race_race_fk` refuses the row and the caller meets a fault
-			   - which is loud, and a competition that silently counts nothing is not.
+			   - which is loud, and a competition that silently counts nothing is not. Since
+			   the event is held (`holdTheEventOf`) no race moves between the two at all.
 
 			   The season written is still the LEAGUE'S, which is what V19 requires and what
 			   `l.season` says here. */
@@ -646,10 +652,34 @@ class LeagueWriteApi {
 				? THE_EVENT_IS_NOT_KNOWN : THE_EVENT_HOLDS_NO_RACES;
 	}
 
-	private Optional<Standing> theLeague(long id) {
-		return db.sql("select id, season from league where id = ?").param(id)
+	/**
+	 * The league, held against its deletion and against a change of its season until the row naming it is committed:
+	 * {@code for key share}, the hold the foreign key takes anyway, so two administrators still add races to one league
+	 * at once.
+	 */
+	private Optional<Standing> theLeagueHeldForThisWrite(long id) {
+		return theLeague(id, " for key share");
+	}
+
+	private Optional<Standing> theLeague(long id, String held) {
+		return db.sql("select id, season from league where id = ?" + held).param(id)
 				.query((row, one) -> new Standing(row.getLong(1), row.getInt(2)))
 				.optional();
+	}
+
+	/**
+	 * THE EVENT THE NAMED RACES STAND UNDER, HELD UNTIL THIS COMMITS, and held first, as every write of an event or of a
+	 * race under it holds it ({@link TheDayOfAnEvent#theEventHeldForThisWrite}): the event, then its races, then the
+	 * members, so while this waits it holds nothing they want. Its deletion, the deletion of one of its
+	 * races, a race moved into another season and a change of its kind are each either done before the questions
+	 * below are asked, or wait for the row to be written and then find the race counted.
+	 *
+	 * <p>A key that names nothing holds nothing, and the questions answer it as they did.
+	 */
+	private void holdTheEventOf(Counting asked) {
+		Optional.ofNullable(asked.eventId())
+				.or(() -> TheDayOfAnEvent.theEventOfTheRace(db, asked.raceId()).map(TheDayOfAnEvent.Standing::id))
+				.ifPresent(event -> TheDayOfAnEvent.theEventHeldForThisWrite(db, event));
 	}
 
 	/* `addressIsTakenBySomebodyElse` STOOD HERE AND IS GONE (review, 24.09.2026). It asked

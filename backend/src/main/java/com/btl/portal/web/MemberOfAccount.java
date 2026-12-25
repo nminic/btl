@@ -1,7 +1,9 @@
 package com.btl.portal.web;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * THE MEMBER A SIGNED IN ACCOUNT BELONGS TO, IF IT BELONGS TO ONE AT ALL.
@@ -83,11 +85,23 @@ class MemberOfAccount {
 	 * @return first and last name with one space between them. Never blank, which
 	 *         {@code account_first_name_not_blank} and {@code account_last_name_not_blank} (V6, and
 	 *         the columns B56 made NOT NULL) are what guarantee rather than anything here.
+	 *
+	 *         <p><b>An account that is GONE has no name to write, and unlike {@link #competitorId} there is
+	 *         no answer for it</b>: every caller writes the name beside the account's key, most of the columns
+	 *         refuse an empty one, and the key would point at nobody. So the request is taken back whole and
+	 *         answered 404, by {@code sendError} as {@link RightsAtTheDoor} answers a right that is missing: a
+	 *         deleted account holds none any more (ADL A8). Until then it was a 500.
+	 *
+	 *         <p>{@code for key share} is the hold the foreign key of that row asks for a moment later. Taken
+	 *         here, a deletion that comes between the name and the row waits for the write instead of leaving
+	 *         it a key that points at nobody.
+	 * @throws ResponseStatusException 404, when the account was deleted while it was being answered
 	 */
 	String nameOf(long account) {
-		return db.sql("select first_name || ' ' || last_name from account where id = ?")
+		return db.sql("select first_name || ' ' || last_name from account where id = ? for key share")
 				.param(account)
 				.query(String.class)
-				.single();
+				.optional()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 }

@@ -3272,6 +3272,11 @@
     "movedReading": "Čita se sačuvani nacrt. Ako nastaviš da pišeš ili pritisneš drugo dugme, ostaje tvoj tekst."
   },
   "pageReview": {
+    "calm": "Pasusa bez izmene: {count}",
+    "whole": "Prikaži celu sekciju",
+    "wholeNamed": "Prikaži celu sekciju: {section}",
+    "onlyChanged": "Prikaži samo izmene",
+    "onlyChangedNamed": "Prikaži samo izmene: {section}",
     "title": "Pregled i razlike: {page}",
     "view": "Prikaz",
     "look": "Kako će izgledati",

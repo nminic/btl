@@ -3,11 +3,13 @@ package com.btl.portal.web;
 import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * AN ACTIVATED MEMBERSHIP CONFIRMS THE MEMBER'S ADDRESS, AND THE LETTER OF A FIRST CONFIRMATION GOES WITH IT.
@@ -49,16 +51,19 @@ import org.springframework.transaction.support.TransactionTemplate;
  * change of basis that writes the season again in the same transaction, and a link to confirm spent after the
  * activation all find the column written and send nothing.
  *
- * <p><b>AFTER THE ACTIVATION HAS COMMITTED, AND IN A TRANSACTION OF ITS OWN</b>, the shape
+ * <p><b>THE LETTER GOES ONCE THE ACTIVATION'S TRANSACTION IS OVER, COMMITTED AND GIVEN BACK</b>, the shape
  * {@link TheLetterAfterTheAddress} asks of its callers („the confirmation is the member's and does not wait on
- * this, nor fail with it”): the letter is written in one new transaction and the row of its sending, where it has one, in
- * another, and the send stands between them, so no row of his is held while the relay is waited for (review of PR 989, N4: sent inside one,
- * it kept the member's sign-in waiting for the post). <b>A connection to the database is held, though</b>: the
- * committed transaction's own stays bound to the request until the send returns (review of PR 992, N3). An
- * activation refused or rolled back sends nothing, and a letter that fails costs the activation nothing. The callers are several and deep inside a route's transaction, so the
- * letter is put after that transaction's commit ({@link TransactionSynchronization#afterCommit}, the shape
- * {@code WhatFacebookHasRead} uses), and its own readings are new transactions, because at that point the committed
- * one is still bound to the thread.
+ * this, nor fail with it”): the letter is written in one transaction and the row of its sending, where it has one, in
+ * another, and the send stands between them, so while the relay is waited for no row of his is held (review of PR 989,
+ * N4: sent inside one, it kept the member's sign-in waiting for the post) and no connection to the database either
+ * (review of PR 992, N3). An activation refused or rolled back sends nothing, and a letter that fails costs the
+ * activation nothing.
+ *
+ * <p><b>Two halves, because the callers are several and deep inside a route's transaction.</b> {@link #of} remembers
+ * whose address it confirmed, once that is committed; {@link #withItsLetters}, which the route opens its transaction
+ * through, sends the letters when the transaction has returned. Not from {@link TransactionSynchronization#afterCommit}
+ * itself: there the committed transaction still has its connection, the letter's own took a second one beside it, and
+ * the send waited with the first in hand.
  */
 @Component
 class AnActivationConfirmsTheAddress {
@@ -67,24 +72,54 @@ class AnActivationConfirmsTheAddress {
 
 	private final TheLetterAfterTheAddress welcome;
 
-	private final TransactionTemplate ofItsOwn;
-
 	private final TheNamedSuperadmin superadmin;
 
-	AnActivationConfirmsTheAddress(JdbcClient db, TheLetterAfterTheAddress welcome,
-			PlatformTransactionManager transactions, TheNamedSuperadmin superadmin) {
+	/** Whose address the transaction this thread has open confirmed, or nothing where {@link #withItsLetters} is not. */
+	private final ThreadLocal<List<Long>> confirmedHere = new ThreadLocal<>();
+
+	AnActivationConfirmsTheAddress(JdbcClient db, TheLetterAfterTheAddress welcome, TheNamedSuperadmin superadmin) {
 		this.superadmin = superadmin;
 		this.db = db;
 		this.welcome = welcome;
-		this.ofItsOwn = new TransactionTemplate(transactions);
-		this.ofItsOwn.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+	}
+
+	/**
+	 * THE TRANSACTION OF A ROUTE THAT ACTIVATES, AND THE LETTERS OF THE ADDRESSES IT CONFIRMED AFTER IT. Every route
+	 * that reaches {@link #of} opens its transaction here.
+	 *
+	 * @param transaction what the activation runs in
+	 * @param activation  the activation
+	 * @return what the activation answered
+	 * @throws IllegalStateException out of the commit of a wider transaction, where one was open already and an address
+	 *                               was confirmed in it: this had returned long before, so the letter would be lost
+	 */
+	<T> T withItsLetters(TransactionOperations transaction, TransactionCallback<T> activation) {
+		List<Long> confirmed = new ArrayList<>();
+
+		confirmedHere.set(confirmed);
+
+		try {
+			return transaction.execute(activation);
+		} finally {
+			confirmedHere.remove();
+			/* In the `finally`, because what is on the list is committed whatever came after the commit. */
+			confirmed.forEach(welcome::sendAfterAnActivation);
+		}
 	}
 
 	/**
 	 * @param competitor {@code competitor.id} of the member whose season was just written, in the caller's
 	 *                   transaction
+	 * @throws IllegalStateException where the transaction was not opened by {@link #withItsLetters}: the address would
+	 *                               be confirmed and its letter never sent, with nothing to say so
 	 */
 	void of(long competitor) {
+		List<Long> confirmed = confirmedHere.get();
+
+		if (confirmed == null) {
+			throw new IllegalStateException("an activation outside withItsLetters, whose letter nobody would send");
+		}
+
 		/* The column is read first, under the hold, and written only when the address is not a named one: the
 		   settings are not in the database, so the question cannot be put to the statement. The account is held
 		   already, before the member's row, by every door that activates
@@ -100,7 +135,11 @@ class AnActivationConfirmsTheAddress {
 
 						@Override
 						public void afterCommit() {
-							welcome.sendAfterAnActivation(account.id(), ofItsOwn);
+							if (confirmedHere.get() != confirmed) {
+								throw new IllegalStateException("withItsLetters inside a wider transaction, whose letter nobody would send");
+							}
+
+							confirmed.add(account.id());
 						}
 					});
 				});
