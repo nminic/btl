@@ -253,6 +253,11 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		assertThat(numberOf(toldTo)).isGreaterThan(number);
 		assertThat(AnotherReader.said(keptBy, "STATUS")).isEqualTo("CONFIRMED");
 		assertThat(AnotherReader.said(keptBy, "DTSTART")).isEqualTo("20270606");
+
+		/* AND NOTHING WAS LEFT BEHIND FOR HIM: the living entry would hide it until he says he is not going. */
+		saysHeIsNotGoing(THE_OTHER, secondMorning);
+
+		assertThat(eventsAt(anothers)).as("the event stands, and he is going to none of it").doesNotContainKey(twoDays);
 	}
 
 	/** One UID stands once: told of a deleted race and going to another of the same event, he has the living one. */
