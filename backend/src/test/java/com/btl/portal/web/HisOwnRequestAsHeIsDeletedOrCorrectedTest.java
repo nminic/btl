@@ -87,11 +87,16 @@ class HisOwnRequestAsHeIsDeletedOrCorrectedTest {
 		db.sql("delete from competitor where id = ?").param(him).update();
 	}
 
-	private String sent(MockHttpServletRequestBuilder request, String body) throws Exception {
-		MockHttpServletResponse answer = http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
-				.content(body).cookie(new Cookie(SessionCookie.NAME, hisSession))).andReturn().getResponse();
+	/** The answer, or what was thrown out of the route, which over HTTP is a 500. */
+	private String sent(MockHttpServletRequestBuilder request, String body) {
+		try {
+			MockHttpServletResponse answer = http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+					.content(body).cookie(new Cookie(SessionCookie.NAME, hisSession))).andReturn().getResponse();
 
-		return "HTTP " + answer.getStatus() + (answer.getStatus() == 200 ? "" : " " + answer.getContentAsString());
+			return "HTTP " + answer.getStatus() + (answer.getStatus() == 200 ? "" : " " + answer.getContentAsString());
+		} catch (Exception thrown) {
+			return "THROWN " + thrown.getMessage();
+		}
 	}
 
 	/** What he is answered when his request stops behind a change of him that is then confirmed, or given up. */

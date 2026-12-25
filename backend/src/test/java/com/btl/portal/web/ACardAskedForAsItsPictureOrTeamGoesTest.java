@@ -103,7 +103,9 @@ class ACardAskedForAsItsPictureOrTeamGoesTest {
 				changing.commit();
 			}
 
-			return asked.get(30, TimeUnit.SECONDS);
+			assertThat(asked).as("the card, which was a 500").succeedsWithin(30, TimeUnit.SECONDS);
+
+			return asked.get();
 		} finally {
 			asking.shutdownNow();
 		}
