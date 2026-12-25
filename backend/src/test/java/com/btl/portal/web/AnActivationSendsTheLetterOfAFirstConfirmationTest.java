@@ -384,6 +384,19 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 				.query(Boolean.class).single()).isTrue();
 	}
 
+	/** Inside a wider transaction the commit comes when the sending is over, so it says so instead of losing the letter. */
+	@Test
+	void anActivationInsideAWiderTransactionIsNotSilentAboutItsLetter() {
+		TransactionTemplate wider = new TransactionTemplate(transactions);
+
+		assertThatThrownBy(() -> wider.executeWithoutResult(outer -> confirming.withItsLetters(wider, activation -> {
+			confirming.of(unnumbered);
+
+			return null;
+		}))).isInstanceOf(IllegalStateException.class).hasMessageContaining("wider transaction");
+		assertThat(mockingDetails(postman).getInvocations()).isEmpty();
+	}
+
 	/** What fails after the commit does not take the letter of what is committed with it. */
 	@Test
 	void aFaultAfterTheCommitDoesNotKeepTheLetterBack() {

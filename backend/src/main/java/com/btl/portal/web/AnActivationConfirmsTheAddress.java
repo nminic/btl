@@ -90,6 +90,8 @@ class AnActivationConfirmsTheAddress {
 	 * @param transaction what the activation runs in
 	 * @param activation  the activation
 	 * @return what the activation answered
+	 * @throws IllegalStateException out of the commit of a wider transaction, where one was open already and an address
+	 *                               was confirmed in it: this had returned long before, so the letter would be lost
 	 */
 	<T> T withItsLetters(TransactionOperations transaction, TransactionCallback<T> activation) {
 		List<Long> confirmed = new ArrayList<>();
@@ -133,6 +135,10 @@ class AnActivationConfirmsTheAddress {
 
 						@Override
 						public void afterCommit() {
+							if (confirmedHere.get() != confirmed) {
+								throw new IllegalStateException("withItsLetters inside a wider transaction, whose letter nobody would send");
+							}
+
 							confirmed.add(account.id());
 						}
 					});
