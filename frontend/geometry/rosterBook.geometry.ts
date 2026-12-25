@@ -225,10 +225,15 @@ const LARGE: Answers = {
  *  stand against the card: the ends of the named cell and of the amount, the starts of the day and the balance after. */
 async function read(page: Page) {
   return page.evaluate(() => {
-    const book = document.querySelector('[role="dialog"] .roster-book') as HTMLElement
+    const book = document.querySelector<HTMLElement>('[role="dialog"] .roster-book')
+
+    if (book === null) {
+      throw new Error('NOT MEASURED: no book is drawn')
+    }
+
     const card = book.getBoundingClientRect()
     const broken: string[] = []
-    const walker = document.createTreeWalker(book.querySelector('tbody') as HTMLElement, NodeFilter.SHOW_TEXT)
+    const walker = document.createTreeWalker(book.querySelector('tbody') ?? book, NodeFilter.SHOW_TEXT)
 
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
       for (const word of (node.textContent ?? '').matchAll(/[\p{L}\p{N}]+/gu)) {
