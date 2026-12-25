@@ -410,8 +410,8 @@ class TheLetterAfterTheAddressTest {
 
 		assertThat(new String(ReadingTheCode.in(none.file()).bytes(), StandardCharsets.UTF_8)).doesNotContain("RO:");
 		assertThat(new String(ReadingTheCode.in(one.file()).bytes(), StandardCharsets.UTF_8)).endsWith("|RO:2027009901");
-		assertThat(none.html()).contains("jer članski broj još nemaš").doesNotContain("2027009901");
-		assertThat(one.html()).contains("Poziv na broj je 2027009901").doesNotContain("članski broj još nemaš")
+		assertThat(none.html()).contains("Uplata za prvu sezonu nema poziv na broj").doesNotContain("2027009901");
+		assertThat(one.html()).contains("Poziv na broj je 2027009901").doesNotContain("Uplata za prvu sezonu")
 				.startsWith("<!DOCTYPE html><html lang=\"sr\"><body><p>Podsećamo te da članarina za 2027. godinu još nije uplaćena.</p>");
 		assertThat(one.text()).startsWith("Podsećamo te da članarina za 2027. godinu još nije uplaćena.\n\n")
 				.contains("Poziv na broj je 2027009901");

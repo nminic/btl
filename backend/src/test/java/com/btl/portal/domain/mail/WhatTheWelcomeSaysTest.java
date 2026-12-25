@@ -128,7 +128,7 @@ class WhatTheWelcomeSaysTest {
 				"Iznos: 3.600,00 RSD",
 				"Svrha uplate: Članarina za 2027. godinu",
 				"",
-				"Uplata nema poziv na broj, jer članski broj još nemaš. Članski broj dobijaš kad uplata"
+				"Uplata za prvu sezonu nema poziv na broj, jer članski broj dobijaš tek nakon što uplata"
 						+ " bude evidentirana.",
 				"",
 				"Iste podatke uvek možeš naći i na strani Moja članarina:"
@@ -319,8 +319,11 @@ class WhatTheWelcomeSaysTest {
 			Said payPalHis = WhatTheWelcomeSays.withPayPal(in, Gender.MAN, 2027, "P", "1,00 EUR", "U", PORTAL,
 					"2028000004");
 
-			assertThat(slipOf.body()).contains(serbian ? "Uplata nema poziv na broj, jer članski broj još nemaš."
-					: "The payment has no reference number, because you do not have a member number yet.");
+			assertThat(slipOf.body()).contains(serbian
+					? "Uplata za prvu sezonu nema poziv na broj, jer članski broj dobijaš tek nakon što uplata bude"
+							+ " evidentirana."
+					: "The payment for your first season has no reference number, because you get your member number only"
+							+ " after the payment is recorded.");
 			assertThat(payPalOf.body()).contains(serbian ? "Uplatu ćemo prepoznati po tvom imenu."
 					: "We will recognise the payment by your name.");
 			assertThat(slipHis.body()).contains(serbian
@@ -332,7 +335,7 @@ class WhatTheWelcomeSaysTest {
 							+ " uplatu."
 					: "Put 2028000004 in the note of the payment: it is the year followed by your member number, and we"
 							+ " recognise your payment by it.");
-			assertThat(slipHis.body()).doesNotContain(serbian ? "članski broj još nemaš" : "you do not have a member number");
+			assertThat(slipHis.body()).doesNotContain(serbian ? "Uplata za prvu sezonu" : "The payment for your first season");
 			assertThat(payPalHis.body()).doesNotContain(serbian ? "Članski broj dobijaš" : "You get your member number");
 			assertThat(slipHis.subject()).isEqualTo(slipOf.subject());
 			assertThat(payPalHis.subject()).isEqualTo(payPalOf.subject());
