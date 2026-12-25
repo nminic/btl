@@ -351,7 +351,9 @@ class MyCalendarApiTest extends ACalendarOfACase {
 	@Test
 	void aDeletedRaceToldBeforeTheWholeCalendarIsNotToldAgainAfterIt() throws Exception {
 		going(firstMorning, ASKER);
+		going(firstMorning, SOMEBODY_ELSE);
 		String his = addressOf(THE_ASKER, "mine");
+		String anothers = addressOf(THE_OTHER, "mine");
 		db.sql("delete from race where id = ?").param(firstMorning).update();
 		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
 		chooses(THE_ASKER, "mine");
@@ -362,6 +364,8 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		chooses(THE_ASKER, "mine");
 
 		assertThat(eventsAt(his)).containsOnlyKeys(hisEvent);
+		assertThat(AnotherReader.said(eventsAt(anothers).get(twoDays), "STATUS")).as("another member's")
+				.isEqualTo("CANCELLED");
 	}
 
 	/** An event put back under its key, as from a copy, is deleted through the route a second time. */
