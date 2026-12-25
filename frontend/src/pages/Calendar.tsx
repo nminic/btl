@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { PHONE_CALENDAR_ADDRESS } from '../app/routes'
 import { useToday } from '../clock/useClock'
 import { DeletionSaid } from './admin/DeletionSaid'
 import { EVENTS } from './admin/entityForms'
@@ -25,6 +26,8 @@ import './Calendar.css'
 import { MembersGoing } from './calendar/MembersGoing'
 import { useFilterParams } from '../app/useFilterParams'
 import { eventWasDeleted } from './eventDeleted'
+import { isActiveMember } from '../roles/activeMemberOrAdministration'
+import { useSession } from '../session/useSession'
 
 /* How many events a day shows before the rest go to the day's own page (owner,
  * 31.07.2026). Five: a day with six is rare enough that sending it to a page of
@@ -190,8 +193,37 @@ function Chevron({ back = false }: { back?: boolean }) {
   )
 }
 
+/** The way to the page a member subscribes his phone from, drawn to a member whose fee stands and to nobody else (owner,
+ *  25.12.2026: „Dugme na strani Kalendar i posebna strana"). */
+function IntoThePhone() {
+  const { locale, t } = useI18n()
+
+  return (
+    <p className="calendar__phone">
+      <Link className="button button--secondary button--compact" to={`/${locale}/${PHONE_CALENDAR_ADDRESS}`}>
+        <svg
+          viewBox="0 0 24 24"
+          width="17"
+          height="17"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="3" y="5" width="18" height="16" rx="2" />
+          <path d="M8 3v4M16 3v4M3 10h18M12 13v5M9.5 15.5h5" />
+        </svg>
+        <span>{t('phoneCalendar.title')}</span>
+      </Link>
+    </p>
+  )
+}
+
 export function Calendar() {
   const { locale, t } = useI18n()
+  const { signedIn } = useSession()
   const [params, setParams] = useFilterParams()
   const state = combinePair(useEvents(), useRaces())
   const today = useToday()
@@ -270,6 +302,8 @@ export function Calendar() {
                   the grid down a line every time somebody stepped past a quiet
                   month. The widget on the front page keeps its own, because
                   there the alternative is a card with nothing in it at all. */}
+
+              {isActiveMember(signedIn) && <IntoThePhone />}
 
               <div className="calendar__grid">
                 {WEEKDAYS.map((weekday) => (

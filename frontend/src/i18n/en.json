@@ -210,6 +210,10 @@
     "earlierVersion": {
       "title": "A version of a written page",
       "description": "The text of one version of the rulebook, the terms of use or the privacy policy, as it was published."
+    },
+    "phoneCalendar": {
+      "title": "BTL calendar on your phone",
+      "description": "A subscription to the BTL calendar: the races come to the calendar of your phone by themselves, on an iPhone, an Android and a computer."
     }
   },
   "shell": {
@@ -3504,5 +3508,70 @@
     "name": "Name: \"{before}\" → \"{after}\"",
     "none": "There are no recorded changes of this row yet. The history is kept from the day it was introduced, so earlier changes are not in it.",
     "note": "A name change is recorded too. The history is read-only; to bring back an old price, make a new change."
+  },
+  "phoneCalendar": {
+    "title": "Calendar on your phone",
+    "intro": "Add the BTL calendar to your phone and the races will come to you by themselves. When one is moved or called off, it changes for you too, usually within a day or two. Before you travel, still have a look at the page of the race.",
+    "noApp": "This is a calendar subscription, with no app at all: the calendar already on your phone is enough.",
+    "contents": "What goes in",
+    "contentsChoice": "What goes into the calendar",
+    "choice": {
+      "mine": "Races I am going to",
+      "whole": "The whole BTL calendar"
+    },
+    "choiceNote": {
+      "mine": "The races you marked \"I am going\" on the portal. Add one or change your mind, and the calendar follows.",
+      "whole": "Everything in the BTL calendar: races, training sessions and gatherings."
+    },
+    "make": "Make my calendar",
+    "add": "Add it",
+    "device": "What you are adding the calendar to",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Computer"
+    },
+    "iphone": {
+      "open": "Open this page on your iPhone and press the button.",
+      "add": "Add to iPhone",
+      "confirm": "Confirm that you want to add the calendar.",
+      "account": "When it asks for an account, choose iCloud. That way the calendar will be on your iPad and your Mac too.",
+      "notOpening": "The button does not open the calendar?",
+      "byHand": "Copy the address. In the Calendar app open \"Calendars\", then \"Add Calendar\", then \"Add Subscription Calendar\", and paste it."
+    },
+    "android": {
+      "why": "Google Calendar on a phone cannot add a calendar like this by itself, so you need a computer once. After that the races come to your phone too.",
+      "copy": "Open this page on a computer and copy your address.",
+      "open": "Press \"Open Google Calendar\". Sign in with the same account you use on your phone.",
+      "paste": "Paste the address and press \"Add calendar\".",
+      "notSeen": "No races on your phone? In the menu of the Google Calendar app tick \"BTL calendar\"."
+    },
+    "computer": {
+      "copy": "Copy your address, then paste it into the calendar you use.",
+      "google": "Google Calendar",
+      "googleHow": "{open}, paste the address and press \"Add calendar\".",
+      "mac": "Calendar on a Mac",
+      "macHow": "\"File\", then \"New Calendar Subscription\". Paste the address and press \"Subscribe\".",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", then \"Subscribe from web\". Paste the address and press \"Import\"."
+    },
+    "openGoogle": "Open Google Calendar",
+    "copy": "Copy the calendar address",
+    "copied": "Address copied.",
+    "notCopied": "Copying failed. Copy the address by hand.",
+    "address": "Your address",
+    "addressNote": "Whoever has your address can see which races you are going to, so do not share it. If it has reached somebody after all, make a new one.",
+    "newAddress": "Make a new address",
+    "newAddressAsk": "Shall we make a new address?",
+    "newAddressStops": "The old address stops working at once. So add the calendar again on every device of yours afterwards.",
+    "newAddressYes": "Make a new one",
+    "newAddressNo": "Cancel",
+    "newAddressMade": "The new address is made. Add the calendar again on every device of yours.",
+    "notShown": "The calendar already on your phone still works, but we can no longer show its address. If you need it for another device, make a new one.",
+    "notShownNow": "The calendar already on your phone still works, but we cannot show its address right now. Try a little later.",
+    "cannotBeMade": "The address for your calendar cannot be made right now. Try a little later.",
+    "notChosen": "Choose what goes into the calendar.",
+    "withTheFee": "The calendar on your phone comes with a membership fee that is in force.",
+    "emptied": "The calendar on your phone is empty until you renew your fee. As soon as you renew it, the races come back by themselves."
   }
 }

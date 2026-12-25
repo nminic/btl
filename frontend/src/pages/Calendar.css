@@ -57,6 +57,15 @@
   block-size: 1.15rem;
 }
 
+/* The way into the phone, between the month and its days (`kalendar-telefon-v1.html`). */
+.calendar__phone {
+  margin: 0 0 var(--space-12);
+}
+
+.calendar__phone .button {
+  gap: var(--space-8);
+}
+
 /* On a phone the month grid is unreadable, so the days stack. The grid appears
    from tablet width up. */
 .calendar__grid {

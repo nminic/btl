@@ -139,6 +139,7 @@ export const THE_VISITOR_OPENS = [
 /** Screens outside the administration and the account menu that ask who is reading. */
 export const THE_BEHIND_A_DOOR = [
   'novi-tim',
+  'kalendar-u-telefonu',
   'rezultat/novi',
   'poruke/:id',
   'kalendar/:slug/prijava',

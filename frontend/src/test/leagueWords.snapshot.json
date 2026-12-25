@@ -253,6 +253,10 @@
     "earlierVersions": {
       "title": "Ranije verzije",
       "description": "Važeći tekst, tekst koji tek stupa na snagu i ranije verzije pravilnika, uslova korišćenja i politike privatnosti."
+    },
+    "phoneCalendar": {
+      "title": "BTL kalendar u telefonu",
+      "description": "Pretplata na BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "pager": {

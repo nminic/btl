@@ -1,0 +1,79 @@
+/* The page a member subscribes the calendar of his phone from (`PhoneCalendar.tsx`), drawn as
+   `kalendar-telefon-v1.html` (owner, 25.12.2026). The panels and the pair are the member pages' own
+   (`Member.css`); what is here is the reading of the steps. */
+
+/* What is chosen and what the address is stand one under the other on the left, and the way to add it beside
+   both, at the width every pair of the member pages goes to two columns (`.member__pair`). */
+@media (min-width: 51.25em) {
+  .phone__pair {
+    grid-template-rows: auto 1fr;
+  }
+
+  .phone__how-panel {
+    grid-row: span 2;
+  }
+}
+
+.phone__act {
+  margin: 0;
+}
+
+/* No line of its own while there is nothing to say: the gap of the panel would stand twice. */
+.phone__said:empty {
+  position: absolute;
+}
+
+.phone__how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.phone__how p {
+  margin: 0;
+}
+
+.phone__steps {
+  margin: 0;
+  padding-inline-start: var(--space-24);
+  display: grid;
+  gap: var(--space-8);
+}
+
+.phone__steps li::marker {
+  color: var(--gold-text);
+  font-weight: 700;
+}
+
+.phone__more {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.phone__more summary {
+  cursor: pointer;
+  min-block-size: 1.5rem;
+  color: var(--accent);
+}
+
+.phone__more > * + * {
+  margin-block-start: var(--space-8);
+}
+
+.phone__where {
+  margin: 0;
+}
+
+.phone__where dt {
+  font-weight: 600;
+}
+
+.phone__where dd {
+  margin: 0 0 var(--space-8);
+  color: var(--text-muted);
+}
+
+.phone__where a {
+  display: inline-block;
+  padding-block: var(--space-2);
+}

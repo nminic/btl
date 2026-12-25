@@ -36,6 +36,7 @@ import { useMyCategory } from './useMyCategory'
 import { theServerWasToldILeft } from './teamExit'
 import { MyRacingPairs } from './MyRacingPairs'
 import { MyBalanceLine } from './MyBalanceLine'
+import { LapsedCalendar } from './LapsedCalendar'
 import { LeaveThePortal } from './LeaveThePortal'
 import { WhatHeSends } from './WhatHeSends'
 import { WHEN_LETTING_MYSELF_IN } from './fromTheBalance'
@@ -753,6 +754,7 @@ export function Membership() {
                     })}
                   </p>
                 ))}
+              {who.standing === 'lapsed' && <LapsedCalendar reader={who.memberNumber} />}
             </section>
 
             {/* THE CHOICE OF CATEGORY IS A SECTION OF ITS OWN, AND NOT PART OF RENEWING.

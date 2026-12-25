@@ -311,6 +311,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/teamJoinOnTheServer.test.tsx` („says so when what he waits on cannot be read, and asks again" and „lets go and says so when the list read after the press cannot be read"): what a member waits on, read off `/api/me/applications` for „Prijavi se u tim" and „Povuci prijavu" on a team\'s page, says `data.error` under the row of controls through `Unreadable`, with the button that asks again, and draws neither button over it, because with nothing known the first could send a second application and the second has no key to send (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `useTeamQueue.ts`\'s answer to the same question. Written 10.10.2026 with T5.',
   },
   {
+    file: 'pages/member/LapsedCalendar.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/member/phoneCalendarScreen.test.tsx` („the sentence on Moja članarina"): one sentence about the calendar in his phone, on a page about his fee. Where that read failed nothing is claimed, and the page itself is what it was; the screen of the calendar says a failed read in its own place, with the button that asks again.',
+  },
+  {
     file: 'pages/Leagues.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/resourceScope.test.tsx`: two cells of a row (the days that count and the number placed) say „nepoznato" when the file failed and nothing while it is on its way, three states and not two. Numbers and not lists.',

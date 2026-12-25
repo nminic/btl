@@ -374,7 +374,10 @@ describe('which fields the portal serves', () => {
     /* **Twenty-eight since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
        (`PageApi`, `PageWriteApi`). A page is about nobody: its address, its title, two counts, and the number, the days and the
        publisher of its versions, whose days are days of the text and not of a person. Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(28)
+    /* **Twenty-nine since „Kalendar u telefonu” (26.12.2026): `me/calendar.json`** (`MeCalendarApi`), which the route answers to the
+       member alone: what goes into his calendar, whether his fee stands, and the secret address of it, a made up one in the
+       file. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(29)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
