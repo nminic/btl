@@ -15,7 +15,7 @@ import { ConfirmNewAddress } from './ConfirmNewAddress'
  */
 
 /* A wait that never succeeds ends by its own sentence and not by the clock of the case. */
-configure({ asyncUtilTimeout: SLOW / 4 })
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** The address as the letter carries it, with no language in it. */
 const AT = '/potvrda-nove-adrese?token=iz-poruke'

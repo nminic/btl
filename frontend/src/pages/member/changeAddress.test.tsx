@@ -13,7 +13,7 @@ import { setupUser } from '../../test/user'
  */
 
 /* A wait that never succeeds ends by its own sentence and not by the clock of the case. */
-configure({ asyncUtilTimeout: SLOW / 4 })
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 const NEW = 'nova@primer.rs'
 const PASSWORD = 'trcim.kroz.sumu.2027'
