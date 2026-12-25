@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class EmailChangeTokenConstraintsTest extends DatabaseTest {
 
+	/** The table this class answers for, read by {@code ConstraintsTest}. */
+	static final List<String> TABLES = List.of("email_change_token");
+
 	record Violation(String constraint, String evidence, String values) {
 	}
 

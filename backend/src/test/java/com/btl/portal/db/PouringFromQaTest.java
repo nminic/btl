@@ -652,6 +652,11 @@ class PouringFromQaTest extends DatabaseTest {
 				.as("no table carries a hash column at all, so this case measures nothing")
 				.isNotEmpty();
 
+		/* THE ONE COLUMN DECIDED ABOUT OUT LOUD (V132, 25.12.2026): which session asked to move an address. Nobody is
+		   let in by it - it says which session is spared when the others end - and the table is listed all the same,
+		   for the token beside it. Named with its table, and it has to be there to be left out. */
+		assertThat(carryingAHash.replace("email_change_token", "token_hash")).isEqualTo("session_hash,token_hash");
+
 		// The comparison is over table AND column, and that is wider than it was: a further hash
 		// column on a table the list already names changes no table and used to pass, and the
 		// report's sentence about which rows can be emptied is built on the column.
