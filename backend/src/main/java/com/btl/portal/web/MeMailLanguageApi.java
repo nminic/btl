@@ -98,13 +98,16 @@ class MeMailLanguageApi {
 		}
 
 		/* THE ACCOUNT OF THE SESSION AND NO OTHER. */
-		String stands = db.sql("update account set mail_language = ? where id = ?"
+		Optional<String> stands = db.sql("update account set mail_language = ? where id = ?"
 						+ " returning mail_language")
 				.params(language.get().code(), asking.account())
 				.query(String.class)
-				.single();
+				.optional();
 
-		return ResponseEntity.ok(new Stands(stands));
+		/* No row is an account deleted while this waited for it (ADL A8). */
+		return stands.isPresent()
+				? ResponseEntity.ok(new Stands(stands.get()))
+				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 	}
 
 }

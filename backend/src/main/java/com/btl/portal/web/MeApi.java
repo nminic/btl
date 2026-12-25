@@ -4,6 +4,7 @@ import com.btl.portal.domain.category.Category;
 import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.util.List;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * WHO THE PORTAL THINKS IS ASKING, AND WHAT IT HAS ON HIM, said back to whoever
@@ -557,16 +559,19 @@ class MeApi {
 		   seasons open for a report are three answers about one moment. */
 		ZonedDateTime now = ZonedDateTime.now(clock);
 
+		/* ASKED BEFORE HIS RECORD IS READ: a member deleted before this question is no tester, and the record
+		   below then finds no row. */
+		boolean tester = me != null && testers.is(me);
+
 		return new WhoIAm(member.role(), member.account(), me == null ? null : recordOf(me, now),
-				mailLanguage, SeasonClock.seasonsOpenForAReport(now, me != null && testers.is(me)),
+				mailLanguage, SeasonClock.seasonsOpenForAReport(now, tester),
 				me != null && leaving.may(me), mayHe.givenOneByOne(member));
 	}
 
 	/**
-	 * <p><b>One row, and it is his.</b> {@code account.competitor_id} is ON DELETE
-	 * RESTRICT (V23) - „the member cannot be deleted while this column still names
-	 * him" - so a value that is not null names a row that is there, and there is no
-	 * case here for none.
+	 * <p><b>One row, and it is his, or none.</b> Nothing is held between the question which member the account
+	 * names and this read, so a deletion of both can be confirmed in between; that is answered 404, as at an
+	 * address that is not there (ADL A8).
 	 */
 	private MyOwnRecord recordOf(long me, ZonedDateTime now) {
 		/* `now` IS THE MOMENT HIS CATEGORY IS WORKED OUT FOR, read once for the whole answer, as
@@ -760,6 +765,7 @@ class MeApi {
 							row.getString(27), row.getString(28), row.getString(29), row.getString(25),
 							row.getBoolean(30));
 				})
-				.single();
+				.optional()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 }

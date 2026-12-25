@@ -4,7 +4,9 @@ import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.payment.IpsSlip;
 import com.btl.portal.domain.season.SeasonClock;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -63,11 +65,14 @@ import java.math.BigDecimal;
 @RestController
 class MyMembershipApi {
 
+	private final JdbcClient db;
+
 	private final MemberOfAccount memberOfAccount;
 
 	private final MembershipInvoice invoice;
 
-	MyMembershipApi(MemberOfAccount memberOfAccount, MembershipInvoice invoice) {
+	MyMembershipApi(JdbcClient db, MemberOfAccount memberOfAccount, MembershipInvoice invoice) {
+		this.db = db;
 		this.memberOfAccount = memberOfAccount;
 		this.invoice = invoice;
 	}
@@ -117,10 +122,19 @@ class MyMembershipApi {
 	}
 
 	@GetMapping("/api/me/membership")
+	@Transactional
 	ResponseEntity<?> mine(@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		Long me = memberOfAccount.competitorId(asking.account());
 
 		if (me == null) {
+			return ResponseEntity.notFound().build();
+		}
+
+		/* HELD AGAINST HIS DELETION until this answer is made: the first look writes a promise that names him, and
+		   everything the invoice reads is his. No row is a member deleted meanwhile, answered as an address that is
+		   not there (ADL A8). Only his key is held, so what writes his row does not wait. */
+		if (db.sql("select id from competitor where id = ? for key share").param(me).query(Long.class)
+				.optional().isEmpty()) {
 			return ResponseEntity.notFound().build();
 		}
 
