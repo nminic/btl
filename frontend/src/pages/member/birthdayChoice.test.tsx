@@ -228,6 +228,10 @@ describe('the choice of what a profile shows of a birthday', () => {
         button.click()
       })
 
+      /* The request leaves a tick later, once the token is read; both presses have had theirs by then. */
+      await waitFor(() => {
+        expect(writes(asked)).not.toEqual([])
+      })
       expect(writes(asked)).toEqual([{ birthdayShown: 'year' }])
       expect(button).toHaveAttribute('aria-disabled', 'true')
       /* Told off and not switched off, so it keeps the focus of whoever pressed it. */
