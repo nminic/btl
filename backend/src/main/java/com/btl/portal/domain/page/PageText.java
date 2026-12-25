@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -174,14 +175,19 @@ public record PageText(Pair title, List<Section> sections) {
 	 * ({@link #undated}): every draft begins without it, and that is not something its writer did.
 	 */
 	public List<Change> changesFrom(PageText other) {
-		return undated().text().differencesFrom(other.undated().text());
-	}
-
-	private List<Change> differencesFrom(PageText before) {
+		PageText before = other.undated().text();
 		Map<String, Section> then = before.byKey();
 		Map<String, Section> now = byKey();
 		List<String> orderThen = then.keySet().stream().filter(now::containsKey).toList();
 		List<String> orderNow = now.keySet().stream().filter(then::containsKey).toList();
+
+		return undated().text().differencesFrom(before, key -> orderNow.indexOf(key) != orderThen.indexOf(key));
+	}
+
+	/** @param moved whether the section of this key, which both have, stands elsewhere */
+	List<Change> differencesFrom(PageText before, Predicate<String> moved) {
+		Map<String, Section> then = before.byKey();
+		Map<String, Section> now = byKey();
 		List<Change> changes = new ArrayList<>();
 		List<String> titles = LANGUAGES.stream().filter(language -> !title.in(language).equals(before.title().in(language))).toList();
 
@@ -204,7 +210,7 @@ public record PageText(Pair title, List<Section> sections) {
 			if (!languages.isEmpty()) {
 				changes.add(new Change(section.key(), section.sr().heading(), CHANGED, languages));
 			}
-			else if (orderNow.indexOf(section.key()) != orderThen.indexOf(section.key())) {
+			else if (moved.test(section.key())) {
 				changes.add(new Change(section.key(), section.sr().heading(), MOVED, List.of()));
 			}
 
