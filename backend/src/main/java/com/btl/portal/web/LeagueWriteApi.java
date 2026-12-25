@@ -296,7 +296,12 @@ class LeagueWriteApi {
 	@RightIsNeeded("entity:leagues")
 	ResponseEntity<?> change(@PathVariable long id, @RequestBody Upsert typed) {
 		return inOneTransaction.execute(committing -> {
-			Optional<Standing> before = theLeague(id);
+			/* HELD WHOLE, AGAINST A RACE ENTERING IT AS WELL: `league_race_league_fk` points at the season too, so a
+			   race that was entering while the count below still read nought met the new season as a 500 (review of
+			   PR 1003, S1). `for update` and nothing weaker, because it has to wait for the `for key share` of
+			   {@link #countRaces}. The league is the only row this holds; that one holds the league and then the
+			   event, and nobody holds an event and then asks for a league. */
+			Optional<Standing> before = theLeague(id, " for update");
 
 			/* THE SAME ANSWER SOMEBODY WITHOUT THE RIGHT GETS, which is ADL A8 applied to
 			   a row rather than to a route. */
@@ -360,14 +365,8 @@ class LeagueWriteApi {
 					.update();
 
 			/* Nothing written means the address belongs to somebody else, which is what the
-			   clause above refuses and the only thing this route can do anything about.
-
-			   THE ONE OTHER WAY TO REACH NOUGHT ROWS IS NAMED RATHER THAN CLAIMED AWAY: a
-			   concurrent transaction deleting this league between the read at the top and
-			   this statement is visible under READ COMMITTED, and the caller would then be
-			   told the address is taken when it is the league that is gone. Both answers
-			   refuse, neither writes, and telling them apart would mean asking a second
-			   question about a row that no longer exists. */
+			   clause above refuses and the only thing this route can do anything about. The
+			   league itself is held since the top, so it cannot be the row that is gone. */
 			if (written == 0) {
 				return no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN);
 			}
@@ -651,10 +650,6 @@ class LeagueWriteApi {
 	private String theEventIsThereAtAll(long eventId) {
 		return countOf("select count(*) from btl_event where id = ?", eventId) == 0
 				? THE_EVENT_IS_NOT_KNOWN : THE_EVENT_HOLDS_NO_RACES;
-	}
-
-	private Optional<Standing> theLeague(long id) {
-		return theLeague(id, "");
 	}
 
 	/**
