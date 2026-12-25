@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { PageSectionBody } from '../../components/PageSectionBody'
 import { Segmented } from '../../components/Segmented'
 import { withoutItsDay } from '../../data/lastChange'
 import { useI18n } from '../../i18n/useI18n'
 import type { Change, Language, PageWords, Section } from './pageAnswers'
-import { differences, linesOfPieces, type Piece } from './pageDiff'
+import { differences, linesOfPieces, paragraphsIn, stretchesOf, type Line, type Piece } from './pageDiff'
 
 /** The two languages of a page, one of them being looked at. The words of the two may be the caller's own. */
 export function LanguageSwitch({
@@ -78,10 +79,14 @@ export function Compared({ pieces, language }: { pieces: Piece[]; language: Lang
 /** The same, line by line, for a text with headings in it: a heading is drawn as one and its marks are not shown, except
  *  where the mark itself is what changed, and then it is said in words. */
 export function ComparedText({ pieces, language }: { pieces: Piece[]; language: Language }) {
+  return <ComparedLines lines={linesOfPieces(pieces)} language={language} />
+}
+
+function ComparedLines({ lines, language }: { lines: Line[]; language: Language }) {
   const { t } = useI18n()
 
-  return linesOfPieces(pieces).map((line, at) => (
-    <span key={at} className={line.heading ? 'page-diff__line-heading' : undefined}>
+  return lines.map((line, at) => (
+    <span key={at} className={line.heading ? 'page-diff__line-heading' : line.item ? 'page-diff__item' : undefined}>
       {line.marks.map((mark) => {
         /* Its rank only where the rank is what changed: the editor writes headings of one rank. */
         const words = `${line.marks.length === 1 ? t('pageReview.heading') : t('pageReview.headingOfRank', { level: mark.level })} `
@@ -102,6 +107,60 @@ export function ComparedText({ pieces, language }: { pieces: Piece[]; language: 
       <Compared pieces={line.pieces} language={language} />
     </span>
   ))
+}
+
+/** The text of a section with what changed in it, and what did not folded where it is long, until the whole is asked for. */
+function ChangedText({ pieces, language, section }: { pieces: Piece[]; language: Language; section: string }) {
+  const { t } = useI18n()
+  const [whole, setWhole] = useState(false)
+  const id = useId()
+  const lines = linesOfPieces(pieces)
+  const stretches = stretchesOf(lines)
+
+  return (
+    <>
+      <span id={id}>
+        {whole ? (
+          <ComparedLines lines={lines} language={language} />
+        ) : (
+          stretches.map((one, at) =>
+            one.folded ? (
+              <span key={at} className="page-diff__calm">
+                {/* Rows of a table are no paragraphs, and „0” over thirty of them would say that nothing was left out. */}
+                {paragraphsIn(one.lines) === 0 ? '…' : t('pageReview.calm', { count: paragraphsIn(one.lines) })}
+              </span>
+            ) : (
+              <ComparedLines key={at} lines={one.lines} language={language} />
+            ),
+          )
+        )}
+      </span>
+      {stretches.some((one) => one.folded) && (
+        <button
+          type="button"
+          className="page-table__action page-diff__whole"
+          aria-label={t(whole ? 'pageReview.onlyChangedNamed' : 'pageReview.wholeNamed', { section })}
+          aria-controls={id}
+          aria-expanded={whole}
+          onClick={({ currentTarget: button }) => {
+            const stood = button.getBoundingClientRect().top
+
+            flushSync(() => setWhole(!whole))
+
+            /* The text grows above the button, so the window goes after it: the button and what stands over it stay where
+               they were being looked at (the review of PR 1002, N2). */
+            const sheet = button.closest('.prompt')
+
+            if (sheet !== null) {
+              sheet.scrollTop += button.getBoundingClientRect().top - stood
+            }
+          }}
+        >
+          {t(whole ? 'pageReview.onlyChanged' : 'pageReview.whole')}
+        </button>
+      )}
+    </>
+  )
 }
 
 /** What a row says of a section beside its heading; a section whose words changed says it by showing them. */
@@ -155,7 +214,12 @@ export function PageDifferences({
                   <p className="page-diff__title">
                     <Compared pieces={differences(was.heading, now.heading)} language={language} />
                   </p>
-                  <ComparedText pieces={differences(withoutItsDay(was.body), withoutItsDay(now.body))} language={language} />
+                  <ChangedText
+                    key={language}
+                    pieces={differences(withoutItsDay(was.body), withoutItsDay(now.body))}
+                    language={language}
+                    section={change.heading === '' ? t('pageEditor.noHeading') : change.heading}
+                  />
                 </div>
               ) : (
                 <p className="page-window__quiet">{t('pageReview.otherLanguage')}</p>
