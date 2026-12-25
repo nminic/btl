@@ -333,19 +333,9 @@ class MePasswordApi {
 		   whether to spend it: two requests racing this one must not both read the old hash
 		   and both write over it, which would leave the loser's password stored and the
 		   winner told 204 about one that is not there. */
-		/* `.single()` AND NOT `.optional()`, AND THE DIFFERENCE IS A DEAD BRANCH RATHER THAN
-		   A PREFERENCE. The row is the account of whoever got this far, already resolved once
-		   by `WhoIsAsking` out of the session, so there is no request that reaches this line
-		   and finds no row. An `.optional()` here left `isEmpty()` unreachable - measured, it
-		   was the one branch the coverage gate named on an otherwise green run - and a branch
-		   nothing can reach is a branch nothing can measure ({@code SignOutApi} says the same
-		   of its own).
-
-		   IT IS ALSO SAFE IN THE WAY `MemberOfAccount` WARNS ABOUT. That class reads a column
-		   through `.list().get(0)` because `.single()` refuses a null RESULT, „Result value is
-		   null but no null value expected", and the column it reads is nullable. Here the
-		   result is a `Held`, which the mapper always builds; the nullable thing is a FIELD on
-		   it, and that is what the line below asks about. */
+		/* NO ROW MEANS THE ACCOUNT WAS DELETED AFTER `WhoIsAsking` RESOLVED IT OUT OF THE SESSION, and
+		   he is answered as at an address that is not there, the road a lapsed member is turned away
+		   down. Nothing has been written. */
 		Held stored = db.sql("select password_hash, email, failed_sign_ins, locked_until,"
 						+ " email_confirmed_at, mail_language from account where id = ? for update")
 				.param(account)
@@ -353,7 +343,8 @@ class MePasswordApi {
 						row.getTimestamp(4) == null ? null : row.getTimestamp(4).toInstant(),
 						row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(),
 						MailLanguage.ofTheColumn(row.getString(6))))
-				.single();
+				.optional()
+				.orElseThrow(MePasswordApi::nothingIsHere);
 
 		/* AN ACCOUNT WITH NO PASSWORD AT ALL, which V18 makes a real state and the head of
 		   this class says how one could be holding a session. `.optional()` answers empty

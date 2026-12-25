@@ -52,6 +52,7 @@ import java.util.Optional;
  * <ul>
  * <li>the right over the members ({@link CompetitorApi#OVER_THE_MEMBERS}), asked at the door, so a
  * moderator without it is answered 404 like an address that is not there (ADL A8);</li>
+ * <li>a member deleted while the request is being carried out is 404 too, like a number nobody has;</li>
  * <li>a number nobody has is 404, and so is a moderator about the member his own account names (PDL, M7:
  * „moderator ne ispravlja svoj zapis"): his own picture and words go through {@code /api/me/photo} and
  * {@code PUT /api/me}, into the queue, like every member's. The superadmin may, as on the data;</li>
@@ -142,6 +143,10 @@ class MemberPictureAndWordsApi {
 		Optional<String> standing = onlyTheCircle ? theDigestStandingOn(member) : Optional.empty();
 
 		if (onlyTheCircle && standing.isEmpty()) {
+			if (isGone(member)) {
+				return away(response);
+			}
+
 			return no(MePhotoApi.THE_FORM_IS_NOT_COMPLETE);
 		}
 
@@ -174,6 +179,11 @@ class MemberPictureAndWordsApi {
 			standing = theDigestStandingOnUnderALock(member);
 
 			if (!standing.map(digest -> over.equals(A_PICTURE_IS_NAMED_BY + digest)).orElse(false)) {
+				/* Nothing to move the circle on may also mean that he was deleted while this waited for his row. */
+				if (isGone(member)) {
+					return away(response);
+				}
+
 				return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(MePhotoApi.THE_PICTURE_HAS_CHANGED));
 			}
 
@@ -207,7 +217,10 @@ class MemberPictureAndWordsApi {
 
 		/* HIS TURN, the one his own sends take, so this and a send of his are one after the other. */
 		MePhotoApi.oneSendOfAMemberAtATime(db, member);
-		theMemberIsHeldBeforeWhatOfHisWaits(member);
+
+		if (!theMemberIsHeldBeforeWhatOfHisWaits(member)) {
+			return away(response);
+		}
 
 		String digest = WhatAPictureIs.digestOf(bytes);
 		long photo = db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y,"
@@ -258,7 +271,10 @@ class MemberPictureAndWordsApi {
 		}
 
 		MePhotoApi.oneSendOfAMemberAtATime(db, member);
-		theMemberIsHeldBeforeWhatOfHisWaits(member);
+
+		if (!theMemberIsHeldBeforeWhatOfHisWaits(member)) {
+			return away(response);
+		}
 
 		int waited = db.sql("delete from verification where id in " + THE_ROW_OF_HIS_THAT_WAITS_UNDER_LOCK)
 				.param("me", member)
@@ -311,7 +327,9 @@ class MemberPictureAndWordsApi {
 			return no(MeWriteApi.THE_TEXT_IS_TOO_LONG);
 		}
 
-		theMemberIsHeldBeforeWhatOfHisWaits(member);
+		if (!theMemberIsHeldBeforeWhatOfHisWaits(member)) {
+			return away(response);
+		}
 
 		String standing = db.sql("select coalesce(bio, '') from competitor where id = ?")
 				.param(member)
@@ -343,9 +361,21 @@ class MemberPictureAndWordsApi {
 	 * the card, and the decision was answered 500 (finding 1 of the review of PR 980, measured as {@code deadlock
 	 * detected} at each of the three doors, for an approval and for a refusal). At the strength his own row is written at,
 	 * so whoever only names him goes through.
+	 *
+	 * @return false where there is no row to hold: the administration deleted him while this waited for it, and the
+	 *         request is answered as for a number nobody has
 	 */
-	private void theMemberIsHeldBeforeWhatOfHisWaits(long member) {
-		db.sql("select id from competitor where id = ? for no key update").param(member).query(Long.class).optional();
+	private boolean theMemberIsHeldBeforeWhatOfHisWaits(long member) {
+		return db.sql("select id from competitor where id = ? for no key update")
+				.param(member)
+				.query(Long.class)
+				.optional()
+				.isPresent();
+	}
+
+	/** Whether the row the number named a moment ago is no longer there. */
+	private boolean isGone(long member) {
+		return db.sql("select id from competitor where id = ?").param(member).query(Long.class).optional().isEmpty();
 	}
 
 	/** What the words route answers: the words that now stand on his profile. */
