@@ -140,6 +140,10 @@ class ApiSecurity {
 			   anybody with his number on them, so anybody's on the terms the ducats above are. */
 			"/api/competitors/{memberNumber}/results",
 			"/api/competitors/{memberNumber}/unscored-results",
+			/* His places month by month and his personal records (CompetitorStandingApi says what it is
+			   worked out from): both follow from the runs above and from the tables of a season, which are
+			   anybody's, so this is too. */
+			"/api/competitors/{memberNumber}/standing",
 			/* The card a profile is shared with, named by the member number and a digest of what it
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
