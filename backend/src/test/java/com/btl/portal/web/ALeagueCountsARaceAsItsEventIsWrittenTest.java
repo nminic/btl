@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import javax.sql.DataSource;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -278,13 +279,17 @@ class ALeagueCountsARaceAsItsEventIsWrittenTest {
 		assertThat(counted()).isEqualTo(stillThere);
 	}
 
-	/** Two leagues' administrators at once: neither the league nor a race of it is held against the other. */
+	/** Two administrators of one league at once: it is not held against the other. */
 	@Test
 	void twoRacesAreCountedInOneLeagueAtOnce() throws Exception {
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
 		try (AHeldTransaction other = new AHeldTransaction(pool)) {
 			other.db().sql("select id from league where id = ? for key share").param(league).query(Long.class).single();
 
-			assertThat(counting(true)).isEqualTo("204");
+			assertThat(requests.submit(() -> counting(true))).succeedsWithin(Duration.ofSeconds(15)).isEqualTo("204");
+		} finally {
+			requests.shutdownNow();
 		}
 
 		assertThat(counted()).containsExactly(marathon);
