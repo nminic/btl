@@ -34,11 +34,18 @@ describe('two texts laid over each other', () => {
     ['a b c a b', 'b c a'],
     ['a\nb\nc\nd', 'd\nc\nb\na'],
     ['jedan dva\ntri  četiri\n\n', '\njedan tri\n četiri pet\n'],
+    /* The end of a line kept beside a changed word (PR 1008, N3): a blank added, and blanks that are not a part of one another. */
+    ['a b\n### H', 'a x\n\n### H'],
+    ['a b \n\n### H', 'a x\n### H'],
   ])('hold both texts whole: %j and %j', (one, other) => {
     const pieces = differences(one, other)
 
     expect(before(pieces)).toBe(one)
     expect(after(pieces)).toBe(other)
+  })
+
+  it('keep the end of a line as theirs only where both texts have one', () => {
+    expect(said(differences('a f\n', 'a x'))).toEqual(['a ', '-f\n', '+x'])
   })
 
   it('of two too long to be laid over, one is replaced whole by the other, and at once', () => {

@@ -159,7 +159,7 @@ export function differences(before: string, after: string): Piece[] {
         /* The line after this changed part is the next of each text, once its new lines are counted too. */
         const after = are + count(next.words)
 
-        return then[were] === now[after] && then[were] !== 'goes on' ? withTheLineEndKept(words) : words
+        return then[were] === now[after] ? withTheLineEndKept(words) : words
       }
 
       return piece.what === 'added' && last?.what === 'removed' ? [] : [piece]

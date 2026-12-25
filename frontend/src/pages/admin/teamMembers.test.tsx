@@ -471,6 +471,83 @@ describe('members of a team moved by the administration', () => {
     server.stop()
   }, SLOW)
 
+  /* The server leaves him in the list of members with no team, which is what „gone” is read off; and two can be gone
+     from one reading of it, where the focus goes to the one who took the place of the LAST one taken out. Four in the
+     team, the third taken out first and the first after it. */
+  it('puts the focus where the last one taken out stood, once the list is read without either', async () => {
+    const four = MEMBERS.map((one) => ({ ...one, teamId: one.teamId === 12 || one.teamId === null ? ACTED : one.teamId }))
+      .filter((one) => one.memberNumber !== '000008')
+    const releases: (() => void)[] = []
+
+    clearResourceCache()
+    let read = 0
+    const server = serverThat((path, init) => {
+      const how = init?.method ?? 'GET'
+
+      if (how === 'GET' && path === '/api/teams') {
+        return listOf(TEAMS)
+      }
+
+      if (how === 'GET' && path === '/api/verification') {
+        return listOf([])
+      }
+
+      if (how === 'GET' && path === '/api/competitors') {
+        read += 1
+
+        return read === 1
+          ? listOf(four)
+          : new Promise<Response>((done) => {
+              releases.push(() => done(listOf(four.map((one) => (['000002', '000003'].includes(one.memberNumber) ? { ...one, teamId: null } : one)))))
+            })
+      }
+
+      return how === 'GET' ? null : did()
+    })
+    const user = setupUser()
+    renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, IN_WINDOW)
+
+    await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: '4 člana' }))
+
+    const panel = await screen.findByRole('dialog', { name: `Članovi tima ${ITS_NAME} (4)` })
+
+    /* Served as 000002, 000007, 000003, 000005: the third goes first, then the first. */
+    await takeOut(user, panel, 'Izbaci iz tima: Anđelija Vukotić (000003)')
+    await takeOut(user, panel, OUT_RELJA)
+    releases.forEach((release) => release())
+
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: OUT_STRAHINJA })).toHaveFocus()
+    })
+
+    server.stop()
+  }, SLOW)
+
+  /* A reader who has moved keeps his place when the list cannot be read. */
+  it('leaves a focus that did not fall where it is when the list cannot be read', async () => {
+    let fail: () => void = () => undefined
+    const server = servingThen(() => new Promise<Response>((done) => {
+      fail = () => done(new Response('', { status: 500 }))
+    }))
+    const user = setupUser()
+    renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, IN_WINDOW)
+
+    const panel = await openTheTeam(user)
+
+    await takeOut(user, panel, OUT_STRAHINJA)
+
+    const elsewhere = must(document.querySelector<HTMLElement>('header a'), 'a link of the header')
+
+    act(() => elsewhere.focus())
+    fail()
+
+    await screen.findByRole('button', { name: 'Pokušaj ponovo' })
+
+    expect(elsewhere).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
   /* PR 1008, Z2: the list that cannot be read takes the table and the window with it, and the focus fell to the body. */
   it('puts the focus on „Pokušaj ponovo” when the list cannot be read after a member is taken out', async () => {
     const server = servingThen(() => new Response('', { status: 500 }))
