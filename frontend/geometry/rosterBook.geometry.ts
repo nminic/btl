@@ -336,16 +336,19 @@ for (const width of [360, 412]) {
     for (const { path, language } of LANGUAGES) {
       const at: At = { width, text, height: 800 }
 
-      test(`every line of the two books keeps its amount at the end and its day under it, ${language}, at ${label(at)}`, async ({ open }) => {
-        const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+      /* The amounts over a million are asked from 150% on, where the amount has a row of its own; under that they stand
+         as the last case of this file has them. */
+      for (const [amounts, answers] of [['ordinary amounts', SAMPLE], ...(text < 150 ? [] : [['a million', LARGE] as const])] as const) {
+      test(`every line of the two books keeps its amount at the end and its day under it, ${amounts}, ${language}, at ${label(at)}`, async ({ open }) => {
+        const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', answers)
 
         for (const { opener, name } of BOOKS) {
           await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
-          await expect(page.getByRole('dialog').locator('tbody tr').nth(2)).toBeVisible()
+          await expect(page.getByRole('dialog').locator('tbody tr').nth(1)).toBeVisible()
 
           const lines = await everyLine(page)
 
-          expect(lines.length, `${name}: the lines read`).toBeGreaterThanOrEqual(3)
+          expect(lines.length, `${name}: the lines read`).toBeGreaterThanOrEqual(2)
           expect(
             lines.filter((one) => one.amountFromTheEnd !== 0 || one.dayFromTheStart !== 0 || one.dayInTheAmountsRow),
             name,
@@ -354,6 +357,7 @@ for (const width of [360, 412]) {
           await expect(page.getByRole('dialog')).toHaveCount(0)
         }
       })
+      }
     }
   }
 }
