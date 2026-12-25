@@ -21,7 +21,7 @@ opt=(-i key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLe
 in_vm() { ssh "${opt[@]}" -p 2222 probe@127.0.0.1 "$@"; }
 for _ in $(seq 60); do in_vm true && break; sleep 5; done
 in_vm 'sudo cloud-init status --wait || true; sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 docker-buildx openjdk-21-jdk-headless > /dev/null && sudo usermod -aG docker probe; java -version; docker compose version'
-docker save postgres:18 | in_vm 'sudo docker load'
+docker save postgres:18 eclipse-temurin:21-jre nginx:1.29-alpine | in_vm 'sudo docker load'
 tar -C "$HOME" -cf - .m2 | in_vm 'tar -xf -'
 tar -C "$GITHUB_WORKSPACE" --exclude=node_modules -cf - . | in_vm 'mkdir -p w && tar -C w -xf -'
 in_vm 'sudo tee /usr/local/bin/node > /dev/null && sudo chmod +x /usr/local/bin/node' < "$(command -v node)"

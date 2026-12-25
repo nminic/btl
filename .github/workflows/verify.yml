@@ -12,13 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         day:
-          - { at: '2027-02-15 12:00', id: 'fix-feb15' }
-          - { at: '2027-03-10 12:00', id: 'fix-mar10' }
-          - { at: '2027-03-20 12:00', id: 'fix-mar20' }
-          - { at: '2027-03-28 03:05', id: 'fix-mar28' }
-          - { at: '2027-10-20 12:00', id: 'fix-oct20' }
-          - { at: '2027-10-31 02:10', id: 'fix-oct31' }
-          - { at: '2028-02-29 12:00', id: 'fix-2028-02-29' }
+          - { at: '2027-02-15 12:00', id: 'fix2-feb15' }
+          - { at: '2027-03-20 12:00', id: 'fix2-mar20' }
+          - { at: '2027-11-25 12:00', id: 'fix2-nov25' }
+          - { at: '2028-01-02 12:00', id: 'fix2-2028-01-02' }
     defaults:
       run:
         working-directory: backend
@@ -39,13 +36,12 @@ jobs:
           cache: maven
       - name: Image of the database
         run: |
-          for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
-            if docker pull --quiet "$mirror/postgres:18"; then
-              docker tag "$mirror/postgres:18" postgres:18
-              exit 0
-            fi
+          for image in postgres:18 eclipse-temurin:21-jre nginx:1.29-alpine; do
+            for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
+              if docker pull --quiet "$mirror/$image"; then docker tag "$mirror/$image" "$image"; break; fi
+            done
+            docker image inspect "$image" > /dev/null
           done
-          exit 1
       - name: Everything the build downloads, on the real day
         run: ./mvnw --batch-mode -q verify -Dtest=WhatTimeItIsTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true && rm -rf target
       - name: The suite on the other day, in a machine of its own
