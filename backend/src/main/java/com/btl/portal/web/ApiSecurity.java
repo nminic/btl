@@ -315,6 +315,11 @@ class ApiSecurity {
 						.requestMatchers("/api/email-confirmation/resend").permitAll()
 						.requestMatchers("/api/password-reset").permitAll()
 						.requestMatchers("/api/password-reset/request").permitAll()
+						/* THE LINK A MEMBER OPENS TO CONFIRM THE ADDRESS HE IS MOVING TO, open for the reason the
+						   first of the four above is: it may be opened on a telephone nobody is signed in on, and
+						   the secret in it is what lets him in. Asking for that link is `/api/me/email`, which is
+						   not opened. */
+						.requestMatchers("/api/email-change").permitAll()
 						/* AND NOTHING ELSE UNDER /api ANSWERS `OPTIONS`. Measured on a running
 						   server on 13.09.2026, and it was a hole rather than an untidiness.
 
