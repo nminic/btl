@@ -105,7 +105,9 @@
    the password from 51.25em and under it on a telephone, by the rule above. The gap between the two is the
    gap of the page (`.member`), so the mail is as far under the privacy as one box of the page is under the
    next. The last box takes what is left of the column, so its bottom is the bottom of the password beside
-   it, which is what the two boxes of a row of the settings have done since 23.10.2026 (`.member__row`). */
+   it, which is what the two boxes of a row of the settings have done since 23.10.2026 (`.member__row`).
+   THE LEFT COLUMN IS THE SAME ONE for a member who may move his address, since 25.12.2026 (PDL P28b): the password
+   and the address he signs in with under it, so what is said of the last box holds of both columns. */
 .member__column {
   display: flex;
   flex-direction: column;

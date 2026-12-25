@@ -251,6 +251,22 @@ for (const [columns, widths] of [
         await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail under the privacy')
       }
 
+      /* THE THREE RADIOS OF WHAT HIS PROFILE SHOWS OF HIS BIRTHDAY ARE MARKS AND NOT BOXES (`forms/controlHeight.test.tsx`
+         sends whoever writes a field by hand here): square, and the size of the radios of the mail, which were measured
+         before them. */
+      const marks = (panel: string) =>
+        page.locator(`${panel} input[type="radio"]`).evaluateAll((all) =>
+          all.map((one) => {
+            const { width, height } = one.getBoundingClientRect()
+
+            return [Math.round(width), Math.round(height)]
+          }),
+        )
+      const [mark] = await marks(PANELS.mail)
+
+      expect(mark?.[0], 'a radio of the mail is square').toBe(mark?.[1])
+      expect(await marks(PANELS.privacy), 'each of the three is that size').toEqual([mark, mark, mark])
+
       /* AND NOT THE THEME, which left the portal on 24.11.2026, NOR THE PICTURE OR THE WORDS, which stand on the
          card „Podaci" since 06.11.2026. Asked once the privacy is drawn, which comes off the same list the two
          were drawn from. */

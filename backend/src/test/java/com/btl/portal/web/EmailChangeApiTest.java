@@ -473,7 +473,7 @@ class EmailChangeApiTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"{}", "{\"token\": \" \"}", "{\"token\": \"nema-ga\"}"})
+	@ValueSource(strings = {"null", "nije json","{}", "{\"token\": \" \"}", "{\"token\": \"nema-ga\"}"})
 	void aLinkThatIsNotOneOpensNothing(String body) throws Exception {
 		assertRefused(sent(post("/api/email-change"), null, body), 400, EmailChangeApi.THE_LINK_IS_NOT_VALID);
 	}

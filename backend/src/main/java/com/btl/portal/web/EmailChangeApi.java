@@ -26,7 +26,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -239,10 +238,12 @@ class EmailChangeApi {
 	 * <p>A link that ran out, was used, was replaced by a newer one or never existed is one answer. An address somebody took
 	 * while the link waited is another, because only that one is mended by choosing a different address.
 	 */
-	@PostMapping("/api/email-change")
+	@PostMapping(path = "/api/email-change", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<Refused> open(@CookieValue(name = SessionCookie.NAME, required = false) String carried,
-			@RequestBody Opened typed) {
-		if (isNothing(typed.token())) {
+			WhatWasSent<Opened> sent) throws IOException {
+		Opened typed = sent.read();
+
+		if (typed == null || isNothing(typed.token())) {
 			return no(THE_LINK_IS_NOT_VALID);
 		}
 
