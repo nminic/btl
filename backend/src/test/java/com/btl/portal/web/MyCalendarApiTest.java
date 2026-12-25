@@ -260,6 +260,22 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		assertThat(eventsAt(anothers)).as("the event stands, and he is going to none of it").doesNotContainKey(twoDays);
 	}
 
+	/** Deleted before he took the whole calendar, and HIS then: it goes on being cancelled and does not vanish. */
+	@Test
+	void whatWasHisIsStillToldWhenHeTakesTheWholeCalendar() throws Exception {
+		going(firstMorning, ASKER);
+		String his = addressOf(THE_ASKER, "mine");
+		String anothers = addressOf(THE_OTHER, "mine");
+		db.sql("delete from btl_event where id = ?").param(twoDays).update();
+		aDayPasses();
+
+		chooses(THE_ASKER, "whole");
+		chooses(THE_OTHER, "whole");
+
+		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
+		assertThat(eventsAt(anothers)).as("it was never in his").doesNotContainKey(twoDays);
+	}
+
 	/** One UID stands once: told of a deleted race and going to another of the same event, he has the living one. */
 	@Test
 	void theLivingOneStandsWhereHeWasToldOfADeletedOne() throws Exception {
