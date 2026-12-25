@@ -116,14 +116,14 @@ class WhatTheMessageSaysTest {
 
 		assertThat(WhatTheMessageSays.about(Message.SET_A_NEW_PASSWORD, MailLanguage.SERBIAN, PORTAL,
 				TOKEN).body()).isEqualTo(String.join("\n",
-				"Stigao nam je zahtev da postavite novu lozinku za svoj nalog.",
+				"Stigao nam je zahtev da postaviš novu lozinku za svoj nalog.",
 				"",
-				"Otvorite ovaj link i upišite je:",
+				"Otvori ovaj link i upiši je:",
 				linkOf(Message.SET_A_NEW_PASSWORD, MailLanguage.SERBIAN),
 				"",
 				"Link važi 1 sat i može da se upotrebi jednom.",
 				"",
-				"Ako niste tražili novu lozinku, zanemarite ovu poruku.",
+				"Ako zahtev nije stigao od tebe, zanemari ovu poruku.",
 				"",
 				tail));
 
@@ -752,7 +752,7 @@ class WhatTheMessageSaysTest {
 	 * the words.
 	 */
 	@Test
-	void anAccountThatNamesNoMemberIsWrittenTheNewPasswordLinkOnTiAndAMemberTheOldOne() {
+	void anAccountThatNamesNoMemberAndAMemberAreWrittenTheSameNewPasswordLinkOnTi() {
 		String tail = WhatTheMessageSays.about(Message.SET_A_NEW_PASSWORD, MailLanguage.SERBIAN, PORTAL, TOKEN)
 				.body().lines().reduce((first, last) -> last).orElseThrow();
 		Said none = WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.SET_A_NEW_PASSWORD,
@@ -771,8 +771,7 @@ class WhatTheMessageSaysTest {
 				"Ako zahtev nije stigao od tebe, zanemari ovu poruku.",
 				"",
 				tail));
-		assertThat(member.body()).contains("postavite novu lozinku").contains("niste tražili")
-				.isNotEqualTo(none.body());
+		assertThat(member.body()).isEqualTo(none.body());
 		assertThat(WhatTheMessageSays.aboutToAnAccountThatNamesNoMember(Message.SET_A_NEW_PASSWORD,
 				MailLanguage.ENGLISH, PORTAL, TOKEN))
 				.isEqualTo(WhatTheMessageSays.about(Message.SET_A_NEW_PASSWORD, MailLanguage.ENGLISH, PORTAL, TOKEN));

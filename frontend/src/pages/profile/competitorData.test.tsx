@@ -530,7 +530,7 @@ describe('the box for Viber on the card', () => {
     expect(optional).not.toHaveAttribute('aria-required')
   }, SLOW)
 
-  it('says „upišite broj" for a box ticked now over a member served not ticked, with the telephone emptied', async () => {
+  it('says „upiši broj" for a box ticked now over a member served not ticked, with the telephone emptied', async () => {
     const user = setupUser()
     const asked = theRouteThatHoldsThePhone(false)
 
@@ -539,7 +539,7 @@ describe('the box for Viber on the card', () => {
     await user.click(await theBox())
     await user.click(screen.getByRole('button', { name: sr.account.save }))
 
-    expect(await screen.findByText('Za Viber zajednicu upišite broj telefona.')).toBeVisible()
+    expect(await screen.findByText('Za Viber zajednicu upiši broj telefona.')).toBeVisible()
     expect(screen.queryByText(sr.memberData.theViberCommunityHoldsThePhone)).toBeNull()
     expect(corrections(asked)).toEqual([])
   }, SLOW)

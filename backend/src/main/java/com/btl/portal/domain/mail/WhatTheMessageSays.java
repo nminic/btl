@@ -484,7 +484,8 @@ public final class WhatTheMessageSays {
 	 * THE LINK TO SET A NEW PASSWORD, FOR AN ACCOUNT THAT NAMES NO MEMBER. Owner, 21.11.2026: „Samo nalozi
 	 * bez profila. Neka za članove ostane kako jeste": this account is written {@code mail/sr-no-member},
 	 * on „ti" with no verb that has a sex, and a member is asked for with
-	 * {@link #about(Message, MailLanguage, Portal, String)} and gets the words he always had.
+	 * {@link #about(Message, MailLanguage, Portal, String)} and gets, since 25.12.2026, the same words (owner:
+	 * „ti" for members too).
 	 */
 	public static Said aboutToAnAccountThatNamesNoMember(Message message, MailLanguage reader, Portal portal,
 			String token) {

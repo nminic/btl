@@ -492,7 +492,7 @@
     "idNumber": "Broj ličnog dokumenta",
     "idNumberHint": "Potrebno za pristup udruženju po zakonu.",
     "phone": "Telefon",
-    "phoneForViber": "Za Viber zajednicu upišite broj telefona.",
+    "phoneForViber": "Za Viber zajednicu upiši broj telefona.",
     "viberCommunity": "Želim u BTL zajednicu na Viberu (obaveštenja, novosti)"
   },
   "shirt": {
@@ -1424,7 +1424,7 @@
     "pricing": "Cenovnik",
     "yes": "Da",
     "no": "Ne",
-    "eventTaken": "Događaj sa tim nazivom već postoji te godine. Promenite naziv ili godinu: adresa se pravi od naziva i godine.",
+    "eventTaken": "Događaj sa tim nazivom već postoji te godine. Promeni naziv ili godinu: adresa se pravi od naziva i godine.",
     "racesOf": "Trke na događaju {event}",
     "noRaces": "Ovaj događaj još nema nijednu trku.",
     "race": {

@@ -49,19 +49,12 @@ class NoMessageAddressesAMemberAsViTest {
 					+ "|sačuvajte|nastavite|pokušajte|kontaktirajte|obnovite|platite|popunite)(?![\\p{L}\\p{N}])");
 
 	/**
-	 * THE TEXTS THAT STILL WAIT, the ones a MEMBER reads and the ones the owner has not yet moved to „ti".
-	 *
-	 * <p>The link to set a new password and the notice that a password has changed, when they go to a
-	 * MEMBER. Owner, 21.11.2026, asked whether the text with no sex also goes to members: „Samo nalozi bez
-	 * profila. Neka za članove ostane kako jeste". So a member is written the words he always had
-	 * ({@code mail/sr.properties}, {@code notices/sr.properties}), which wait on „vi" like every text a
-	 * member reads that the owner has not moved; the account that names no member has its own words in
-	 * {@code sr-no-member}, below.
+	 * THE TEXTS THAT STILL WAIT: none. The last two, the link to set a new password and the notice that a
+	 * password has changed as a member reads them, waited because the owner said on 21.11.2026 „Samo nalozi bez
+	 * profila. Neka za članove ostane kako jeste". On 25.12.2026 he chose to move them to „ti" too, and they say
+	 * the words he had approved for {@code sr-no-member}. A text with a „vi" form therefore fails here.
 	 */
-	private static final List<String> WAITING = List.of(
-			"mail/sr.properties#setANewPassword.body",
-			"notices/sr.properties#thePasswordHasChanged.subject",
-			"notices/sr.properties#thePasswordHasChanged.body");
+	private static final List<String> WAITING = List.of();
 
 	/**
 	 * THE LETTERS AS AN ACCOUNT WITHOUT A MEMBER PROFILE READS THEM, and so as a reader whose sex the
