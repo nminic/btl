@@ -33,7 +33,7 @@
 .filter-row__kind {
   min-height: var(--row-control);
   padding: 0 var(--space-10);
-  border: 1px solid var(--border);
+  border: var(--line-pill) solid var(--border);
   border-radius: var(--radius-round);
   background: transparent;
   color: var(--text-muted);
