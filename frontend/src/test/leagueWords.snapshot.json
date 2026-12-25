@@ -236,7 +236,7 @@
     },
     "rateEvent": {
       "title": "Ocena događaja",
-      "description": "Oceni organizaciju, vrednost za novac i ambijent događaja."
+      "description": "Oceni organizaciju, vrednost za novac i stazu događaja."
     },
     "competitorData": {
       "title": "Podaci takmičara",
