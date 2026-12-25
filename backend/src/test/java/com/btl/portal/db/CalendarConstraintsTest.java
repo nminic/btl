@@ -157,7 +157,11 @@ class CalendarConstraintsTest extends DatabaseTest {
 	void aDeletedMemberTakesHisCalendarAndWhatItWasTold() {
 		db.sql("delete from competitor where member_number = '001341'").update();
 
-		assertThat(db.sql("select count(*) from calendar_address").query(Long.class).single()).isZero();
-		assertThat(db.sql("select id from calendar_cancelled").query(Long.class).list()).containsExactly(134002L);
+		/* THIS CASE'S OWN ROWS: other classes delete events of theirs and commit, and each leaves what the whole
+		   calendar is told. */
+		assertThat(db.sql("select count(*) from calendar_address where token_hash = '" + "2".repeat(64) + "'")
+				.query(Long.class).single()).isZero();
+		assertThat(db.sql("select id from calendar_cancelled where id in (134001, 134002)").query(Long.class).list())
+				.containsExactly(134002L);
 	}
 }
