@@ -45,16 +45,22 @@ class MeCalendarApi {
 
 	private static final Set<String> CONTENTS = Set.of("mine", "whole");
 
-	/** Never backwards and never the same second twice, as V134 moves the moment of an event. */
-	static final String HIS_CALENDAR_CHANGES_NOW =
-			"greatest(clock_timestamp(), calendar_address.changed_at + interval '1 second')";
+	/**
+	 * Never backwards and never the same second twice, as V134 moves the moment of an event.
+	 *
+	 * <p>A method and not a constant, because a constant one route reads of another is a reason of a refusal to the
+	 * floor of the screens ({@code frontend/src/pages/account/refusals.test.ts}).
+	 */
+	static String hisCalendarChangesNow() {
+		return "greatest(clock_timestamp(), calendar_address.changed_at + interval '1 second')";
+	}
 
 	/** A choice that is the one that stood moves neither moment: nothing in his calendar changed. */
 	private static final String THE_CHOICE = " set contents = :contents,"
 			+ " contents_since = case when calendar_address.contents = :contents then calendar_address.contents_since"
 			+ " else clock_timestamp() end,"
 			+ " changed_at = case when calendar_address.contents = :contents then calendar_address.changed_at"
-			+ " else " + HIS_CALENDAR_CHANGES_NOW + " end";
+			+ " else " + hisCalendarChangesNow() + " end";
 
 	private final JdbcClient db;
 

@@ -95,7 +95,7 @@ class AttendanceWriteApi {
 	 * the rows of the calendars in an order nobody chose.
 	 */
 	private static final String HIS_CALENDAR_CHANGES = " update calendar_address set changed_at = "
-			+ MeCalendarApi.HIS_CALENDAR_CHANGES_NOW + " where competitor_id in (select competitor_id from said)";
+			+ MeCalendarApi.hisCalendarChangesNow() + " where competitor_id in (select competitor_id from said)";
 
 	private final JdbcClient db;
 
