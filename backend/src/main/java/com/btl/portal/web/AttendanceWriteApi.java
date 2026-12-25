@@ -87,6 +87,16 @@ class AttendanceWriteApi {
 	 */
 	static final String THE_EVENT_HAS_BEEN_RUN = "theEventHasBeenRun";
 
+	/**
+	 * AND THE CALENDAR IN HIS PHONE HAS CHANGED, where he has one: the number of a change of every race in it is
+	 * worked out of this moment too (V134). Only when a row was really written or taken away, so saying the same twice
+	 * changes nothing; and in the statement that writes it, because this class is the one road an announcement has. A
+	 * trigger on {@code attending} would run for the cascades of a deleted race and a deleted member as well, and take
+	 * the rows of the calendars in an order nobody chose.
+	 */
+	private static final String HIS_CALENDAR_CHANGES = " update calendar_address set changed_at = "
+			+ MeCalendarApi.HIS_CALENDAR_CHANGES_NOW + " where competitor_id in (select competitor_id from said)";
+
 	private final JdbcClient db;
 
 	private final Clock clock;
@@ -111,8 +121,9 @@ class AttendanceWriteApi {
 	 */
 	@PutMapping("/api/attendance/{id}")
 	ResponseEntity<?> going(@PathVariable AKey id, @AuthenticationPrincipal WhoIsAsking.Member asking) {
-		return said(id, asking, (race, member) -> db.sql("insert into attending (race_id, competitor_id)"
-						+ " values (?, ?) on conflict (race_id, competitor_id) do nothing")
+		return said(id, asking, (race, member) -> db.sql("with said as (insert into attending (race_id, competitor_id)"
+						+ " values (?, ?) on conflict (race_id, competitor_id) do nothing"
+						+ " returning competitor_id)" + HIS_CALENDAR_CHANGES)
 				.params(race, member)
 				.update());
 	}
@@ -126,8 +137,9 @@ class AttendanceWriteApi {
 	@DeleteMapping("/api/attendance/{id}")
 	ResponseEntity<?> notGoing(@PathVariable AKey id,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
-		return said(id, asking, (race, member) -> db.sql("delete from attending"
-						+ " where race_id = ? and competitor_id = ?")
+		return said(id, asking, (race, member) -> db.sql("with said as (delete from attending"
+						+ " where race_id = ? and competitor_id = ? returning competitor_id)"
+						+ HIS_CALENDAR_CHANGES)
 				.params(race, member)
 				.update());
 	}

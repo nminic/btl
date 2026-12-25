@@ -136,6 +136,13 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("btl_event_pk", false,
 					"a surrogate key nothing outside the portal sees, and the race and the comment point at it"),
 			new Key("btl_event_slug_unique", false, "an event is looked up by its address, which is the mark O7 makes"),
+			/* V134, the calendar in a phone. */
+			new Key("calendar_address_pk", false, "one member has one calendar, and the row is his"),
+			new Key("calendar_address_token_hash_unique", false,
+					"an address is looked up by the digest it hashes to, and one digest may open one calendar"),
+			new Key("calendar_cancelled_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
+			new Key("calendar_cancelled_once", false,
+					"one calendar is told of one deleted event once, and a second race of it deleted later rewrites that row"),
 			new Key("race_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("race_day_unique", false,
 					"it exists only to be pointed at: result_race_fk names (id, date) so a race that moves carries "

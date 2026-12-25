@@ -1101,7 +1101,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   of PR 982, S3). A table of its own and nothing read of what stands; run over accounts that stood before it
 			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752));
+			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752),
+			/* V134. The calendar a member carries in his phone (owner, 25.12.2026). V132 and V133 are of two branches that
+			   go in before it. Run over events, races and announcements that stood before it
+			   (TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest). Pinned LAST, when the file was final (CLAUDE.md,
+			   section 9). */
+			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

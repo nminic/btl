@@ -499,6 +499,10 @@ class AxisConstraintsTest extends DatabaseTest {
 				Violation.notNull("btl_event_date_not_null", "date",
 						"insert into btl_event (" + EVENT_COLUMNS + ") values ('treca-proba-2027', 'Treca proba',"
 								+ " null, " + A_TOWN + ", null, null, 'race', false, '', '', null)"),
+				Violation.notNull("btl_event_changed_at_not_null", "changed_at",
+						"insert into btl_event (" + EVENT_COLUMNS + ", changed_at) values ('treca-proba-2027',"
+								+ " 'Treca proba', date '2027-05-05', " + A_TOWN + ", null, null, 'race', false, '', '',"
+								+ " null, null)"),
 				Violation.notNull("btl_event_kind_not_null", "kind",
 						"insert into btl_event (" + EVENT_COLUMNS + ") values ('treca-proba-2027', 'Treca proba',"
 								+ " date '2027-05-05', " + A_TOWN + ", null, null, null, false, '', '', null)"),
