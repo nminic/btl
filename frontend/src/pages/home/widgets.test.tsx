@@ -64,6 +64,7 @@ const competitor = (memberNumber: string): Competitor => ({
   teamSince: null,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

@@ -984,6 +984,7 @@ describe('who administers a team, on the answer a member is given', () => {
     teamSince,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     photo: null,
     smallPhoto: null,
     crop: null,

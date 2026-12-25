@@ -26,7 +26,8 @@ import java.util.Map;
  * The policy now says, in the same section, „ne prikazujemo ga <b>drugima</b> ni u punom ni u skraćenom
  * obliku, osim ako sami izaberete da se na vašem profilu vidi ceo datum ili samo godina": V57 added the
  * choice, and V73 of 24.10.2026 added the word „drugima", because a member sees his own date on his own
- * card (see {@link MeApi}). The list below answers nothing of it either way.) The year IS the shortened form. The
+ * card (see {@link MeApi}). Since 25.12.2026 the list below answers exactly what that sentence allows and
+ * nothing beside it: {@code birthday}, which is null unless the member chose otherwise.) The year IS the shortened form. The
  * portal served {@code birthYear} for all thirty two members until 13.09.2026,
  * when B52 removed it from {@code public/mock/competitors.json} and put the age
  * band there instead; that was the thing that had to stop before the policy takes
@@ -498,8 +499,21 @@ class CompetitorApi {
 	 * @param teamSince      the season that membership began in, null exactly when
 	 *                       {@code teamId} is, for both of its reasons: the two halves of the
 	 *                       link leave together or neither does
-	 * @param birthdayShown  what the member chose about their birthday, which the
-	 *                       portal needs in order to draw the card at all
+	 * @param birthdayShown  what the member chose about their birthday, out of {@code none},
+	 *                       {@code year} and {@code full}. It is the choice and not the date
+	 * @param birthday       WHAT THAT CHOICE LETS THE READER SEE, and nothing when it lets him see
+	 *                       nothing: the whole date as {@code yyyy-MM-dd} where he chose the whole
+	 *                       date, the four digits of the year where he chose the year, and NULL where
+	 *                       he chose neither (PDL, 06.09.2026, confirmed 03.10.2026: „Član sam bira
+	 *                       da li se na njegovom profilu vidi ceo datum rođenja, samo godina ili
+	 *                       ništa"). Null as well for a member who hides his profile when the reader
+	 *                       may not read it, whatever he chose: hiding is the wider of the two (PDL
+	 *                       P23, 03.10.2026, „Skrivanje deluje prema svakome ko nije aktivan član ni
+	 *                       administracija"). Null and never an absent key, the shape the portrait
+	 *                       already has for a fact that is withheld. The choice is made in the
+	 *                       statement, so a date nobody may read never leaves the database, and
+	 *                       {@code TheBirthdayIsAnsweredOnlyAsHeChoseTest} asks every public route
+	 *                       for it
 	 * @param category       THE CATEGORY ON HIS CARD AND IN THE HEAD OF HIS PROFILE, the places that
 	 *                       are not tied to a season, or NULL. PDL, owner, 30.10.2026: „dok traje
 	 *                       trenutna sezona, prikazuje se kategorija u trenutnoj sezoni. Ukoliko
@@ -547,7 +561,7 @@ class CompetitorApi {
 	record Competitor(String memberNumber, String firstName, String lastName, String gender,
 			String city, String country, CategoryOfASeason.OfASeason category,
 			List<CategoryOfASeason.OfASeason> categories, int firstSeason, String bio, Long teamId, Integer teamSince, boolean profileHidden,
-			String birthdayShown, String photo, Crop crop, String smallPhoto,
+			String birthdayShown, String birthday, String photo, Crop crop, String smallPhoto,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String membershipBasis,
 			@JsonInclude(JsonInclude.Include.NON_NULL) Integer membershipSeason,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown bioShown) {
@@ -751,11 +765,13 @@ class CompetitorApi {
 						   PostgreSQL refuses the statement rather than guessing. */
 						+ " case when cast(:administration as boolean)"
 						+ "  then held.basis end as membership_basis,"
-						/* AND THE YEAR, WHICH IS READ HERE AND LEAVES NOWHERE. It is the
-						   input the band is worked out from and it is the one field on this
+						/* AND THE YEAR, WHICH IS READ HERE AND LEAVES NOWHERE FROM HERE. It is
+						   the input the band is worked out from and it is the one field on this
 						   table the privacy policy is written about, so it is taken LAST and
-						   turned into a band before anything is built out of the row: it
-						   reaches a local and never a component of `Competitor`.
+						   turned into a band before anything is built out of the row: this
+						   column reaches a local and never a component of `Competitor`. What a
+						   member CHOSE to show is the column before it, which is a different
+						   question and is null for everybody who did not.
 
 						   THE YEAR AND NOT THE DATE, although the table holds the date since
 						   V8 and `birth_year` is generated off it. `Category` takes a year on
@@ -784,6 +800,15 @@ class CompetitorApi {
 						   THEY STAND BEFORE THE YEAR rather than after it, so that the sentence
 						   below stays true: the year is still the LAST column read. */
 						+ " mine.digest, mine.crop_x, mine.crop_y, mine.crop_diameter,"
+						/* WHAT HE CHOSE TO SHOW OF HIS BIRTHDAY, and it is HIS choice in HIS row
+						   that decides, under the condition the biography and the team stand on.
+						   No `else`: a choice that is `none`, or a word this statement does not
+						   know, answers null, so the day a fourth value is added it shows nothing
+						   until somebody writes here what it shows. */
+						+ " case when " + THE_PROFILE_IS_OPEN_TO_THE_CALLER
+						+ "  then case c.birthday_shown"
+						+ "   when 'full' then to_char(c.birth_date, 'YYYY-MM-DD')"
+						+ "   when 'year' then to_char(c.birth_date, 'YYYY') end end as birthday,"
 						+ " c.birth_year"
 						/* AFTER THE YEAR, and only in an answer asked for in a language: the year of birth is still
 						   the last column the card reads, and the three below are the translation of the biography. */
@@ -866,13 +891,13 @@ class CompetitorApi {
 						   the category of a season is worked out, for every reader, from the band
 						   (`Category`), the wish of that season and the right. The member is `c.id`
 						   and the year of birth is the last column, read here and leaving nowhere. */
-						book.onTheCard(row.getLong(7), row.getInt(19), now),
-						book.standing(row.getLong(7), row.getInt(19)),
+						book.onTheCard(row.getLong(7), row.getInt(20), now),
+						book.standing(row.getLong(7), row.getInt(20)),
 						row.getInt(8),
 						row.getString(9),
 						row.getObject(10) == null ? null : row.getLong(10),
 						row.getObject(11) == null ? null : row.getInt(11),
-						row.getBoolean(12), row.getString(13),
+						row.getBoolean(12), row.getString(13), row.getString(19),
 						/* The digest and never the key, and never the empty path for a member
 						   who has no portrait: an empty path is an address a browser would ask
 						   for. */
@@ -885,7 +910,7 @@ class CompetitorApi {
 						/* The season of the basis is the season the join was pinned to, present
 						   exactly when the basis is, so it is withheld by the same `case`. */
 						basis, basis == null ? null : sold,
-						TranslatedText.read(row, 20, row.getString(9), lang));
+						TranslatedText.read(row, 21, row.getString(9), lang));
 				})
 				.list());
 	}

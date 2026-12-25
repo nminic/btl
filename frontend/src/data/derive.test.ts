@@ -75,6 +75,7 @@ const competitor = (memberNumber: string, extra: Partial<Competitor> = {}): Comp
   teamSince: null,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

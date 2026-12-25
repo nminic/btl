@@ -14,6 +14,8 @@
  * import and saves a merge.
  */
 
+import { BIRTHDAY_SHOWN, type BirthdayShown } from '../../data/types'
+
 /**
  * THE ONE ADDRESS ALL THREE PANELS OF THIS SCREEN WRITE TO.
  *
@@ -50,6 +52,21 @@ export function hiddenIn(body: unknown): boolean | null {
   const hidden: unknown = Reflect.get(body, 'profileHidden')
 
   return typeof hidden === 'boolean' ? hidden : null
+}
+
+/**
+ * WHAT THE PROFILE SHOWS OF HIS BIRTHDAY, AS THE ROW NOW HOLDS IT, or nothing where the answer did not
+ * say, or said a word the portal does not know. Read off the answer for the reason {@link hiddenIn}
+ * gives, and looked for among the three rather than believed.
+ */
+export function birthdayShownIn(body: unknown): BirthdayShown | null {
+  if (typeof body !== 'object' || body === null) {
+    return null
+  }
+
+  const said: unknown = Reflect.get(body, 'birthdayShown')
+
+  return BIRTHDAY_SHOWN.find((one) => one === said) ?? null
 }
 
 /**

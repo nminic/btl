@@ -349,12 +349,16 @@ describe('the settings of a member whose fee stands', () => {
     /* Nothing to be told: his fee stands, so nothing is waiting on a renewal. */
     expectNoSentenceAboutRenewal()
     /* And no choice of a theme, for him or anybody (PDL „Portal ima samo tamnu temu; svetla se izbacuje",
-       24.11.2026): the box is gone and so is every radio of it. The one group of radios left is the mail. */
+       24.11.2026): the box is gone and so is every radio of it. The two groups of radios are what
+       his profile shows of his birthday (25.12.2026), under the box that hides it, and the mail. */
     expect(screen.queryByRole('heading', { name: PANELS.appearance })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Tema' })).not.toBeInTheDocument()
     expect(
       screen.getAllByRole('radio').map((one) => one.closest('fieldset')?.querySelector('legend')?.textContent),
-    ).toEqual(['Jezik pošte', 'Jezik pošte'])
+    ).toEqual([
+      ...Array(3).fill('Datum rođenja na mom profilu'),
+      ...Array(2).fill('Jezik pošte'),
+    ])
   }, SLOW)
 
   /* IN THE OWNER'S ORDER: the password, who sees the profile, and the language of the mail right under it

@@ -62,6 +62,7 @@ const listed = (memberNumber: string, over: Partial<Competitor> = {}): Competito
   teamSince: null,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

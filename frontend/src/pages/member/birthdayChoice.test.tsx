@@ -1,0 +1,228 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import { clearResourceCache } from '../../data/client'
+import type { BirthdayShown } from '../../data/types'
+import { must } from '../../test/at'
+import { renderAt } from '../../test/render'
+import { answeredWith, refused, serverThat, type Asked } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { aCompetitor } from '../../test/theAnswer'
+import { setupUser } from '../../test/user'
+import sr from '../../i18n/sr.json'
+
+/**
+ * WHAT A MEMBER CHOOSES TO SHOW OF HIS BIRTHDAY, MEASURED ON THE GROUP THAT OFFERS THE CHOICE.
+ *
+ * <p>The errand and not the consequence, as `profileVisibility.test.tsx` is for the box above it: that
+ * the choice leaves the browser as one field, that the group shows what the SERVER said the row holds,
+ * and what each way of being told no looks like. What the profile then draws is `profile.test.tsx`'s,
+ * and what the server lets out at all is `TheBirthdayIsAnsweredOnlyAsHeChoseTest`'s.
+ */
+
+/** Neither the first row of the list nor its only one, and the first shows something else than he does. */
+const ME = '000009'
+const HIM = { ...aCompetitor, memberNumber: ME, firstName: 'Strahinja', lastName: 'Vukićević' }
+const SOMEBODY_ELSE = {
+  ...aCompetitor,
+  memberNumber: '000002',
+  firstName: 'Relja',
+  birthdayShown: 'full',
+  birthday: '1970-01-02',
+}
+
+/** What the server would let a reader see of him under each choice. */
+const SHOWN: Record<BirthdayShown, string | null> = { none: null, year: '1983', full: '1983-11-24' }
+
+const WORDS: Record<BirthdayShown, string> = { full: 'Ceo datum', year: 'Samo godina', none: 'Ništa' }
+
+const saying = (body: unknown): Response =>
+  new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+
+/**
+ * The list, which answers him as the row stands, and then whatever a case wants said about the write.
+ *
+ * @param starts  what the row holds before anything is pressed
+ * @param answers what a `PUT` is answered with, handed the word that was sent; a case that moves the row
+ *                gives the word it now holds through `row`
+ */
+function theServer(
+  starts: BirthdayShown,
+  answers: (row: { holds: BirthdayShown }) => Response | Promise<Response>,
+): { asked: Asked[]; stop: () => void } {
+  clearResourceCache()
+
+  const row = { holds: starts }
+
+  return serverThat((path, init) => {
+    if (path === '/api/competitors') {
+      return saying([SOMEBODY_ELSE, { ...HIM, birthdayShown: row.holds, birthday: SHOWN[row.holds] }])
+    }
+
+    return path === '/api/me' && init?.method === 'PUT' ? answers(row) : null
+  })
+}
+
+const writes = (asked: Asked[]): unknown[] =>
+  asked
+    .filter((one) => one.path === '/api/me' && one.init?.method === 'PUT')
+    .map((one) => JSON.parse(String(one.init?.body)))
+
+const group = async () =>
+  within(
+    await within(await screen.findByRole('region', { name: 'Privatnost' })).findByRole('group', {
+      name: 'Datum rođenja na mom profilu',
+    }),
+  )
+
+const chosen = async () =>
+  (await group())
+    .getAllByRole('radio')
+    .filter((one) => one instanceof HTMLInputElement && one.checked)
+    .map((one) => one.getAttribute('value'))
+
+const press = async (wanted: BirthdayShown) => {
+  await setupUser().click((await group()).getByRole('radio', { name: WORDS[wanted] }))
+}
+
+const inThePanel = async () => within(await screen.findByRole('region', { name: 'Privatnost' }))
+
+describe('the choice of what a profile shows of a birthday', () => {
+  afterEach(() => {
+    clearResourceCache()
+  })
+
+  it.each<BirthdayShown>(['none', 'year', 'full'])(
+    'offers the three in the order the owner says them and opens on what his row holds: %s',
+    async (holds) => {
+      const { asked, stop } = theServer(holds, () => answeredWith(500))
+
+      try {
+        renderAt('/sr/podesavanja', 'competitor', ME)
+
+        expect((await group()).getAllByRole('radio').map((one) => one.closest('div')?.textContent)).toEqual([
+          'Ceo datum',
+          'Samo godina',
+          'Ništa',
+        ])
+        expect(await chosen()).toEqual([holds])
+        expect(writes(asked)).toEqual([])
+      } finally {
+        stop()
+      }
+    },
+    SLOW,
+  )
+
+  it.each<[BirthdayShown, BirthdayShown]>([
+    ['none', 'full'],
+    ['none', 'year'],
+    ['full', 'none'],
+  ])(
+    'goes from %s to %s as that one field, says so, and his profile draws what the server now answers',
+    async (from, to) => {
+      const { asked, stop } = theServer(from, (row) => {
+        row.holds = to
+
+        return saying({ birthdayShown: to, profileHidden: false, bio: null, waiting: null })
+      })
+
+      try {
+        const { router } = renderAt('/sr/podesavanja', 'competitor', ME)
+
+        await press(to)
+
+        const saved = await (await inThePanel()).findByText(sr.account.saved)
+
+        await waitFor(() => {
+          expect(saved).toHaveFocus()
+        })
+        expect(writes(asked)).toEqual([{ birthdayShown: to }])
+        expect(await chosen()).toEqual([to])
+
+        await router.navigate(`/sr/takmicar/${ME}`)
+
+        await screen.findByRole('heading', { level: 1, name: 'Strahinja Vukićević' })
+
+        const line = must(document.querySelector('.profile__meta'), 'the line under his name').textContent
+
+        expect(line?.includes('24/11/1983'), 'the whole date').toBe(to === 'full')
+        expect(line?.includes('Godina rođenja: 1983'), 'the year alone').toBe(to === 'year')
+        expect(line?.includes('1983'), 'anything of it').toBe(to !== 'none')
+      } finally {
+        stop()
+      }
+    },
+    SLOW,
+  )
+
+  it('shows what the row now holds, and not what was pressed', async () => {
+    const { stop } = theServer('none', () => saying({ birthdayShown: 'year' }))
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('full')
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      expect(await chosen()).toEqual(['year'])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it.each<[string, () => Response, string | RegExp]>([
+    ['the server refused', () => refused('onlyAnAdministratorChangesThese'), sr.account.notYoursToChange],
+    ['the server broke', () => answeredWith(500), /greška 500/],
+    ['the answer names no choice', () => saying({ profileHidden: true }), /greška 200/],
+    ['the answer names a choice the portal does not know', () => saying({ birthdayShown: 'month' }), /greška 200/],
+    ['the answer is not a record', () => saying('full'), /greška 200/],
+    ['the answer is nothing', () => saying(null), /greška 200/],
+  ])('stays where it was and says why when %s', async (_, answer, why) => {
+    const { stop } = theServer('year', answer)
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('full')
+
+      expect(await (await inThePanel()).findByText(why)).toBeVisible()
+      expect(await chosen()).toEqual(['year'])
+      expect((await inThePanel()).queryByText(sr.account.saved)).not.toBeInTheDocument()
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('cannot be pressed again while the request is out, and takes back what it said of the last one', async () => {
+    const waiting: ((answer: Response) => void)[] = []
+    const { asked, stop } = theServer(
+      'none',
+      () =>
+        new Promise<Response>((answer) => {
+          waiting.push(answer)
+        }),
+    )
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('year')
+
+      for (const one of (await group()).getAllByRole('radio')) {
+        expect(one).toBeDisabled()
+      }
+      /* The box above it is another question with another answer, and stays open. */
+      expect((await inThePanel()).getByRole('checkbox')).toBeEnabled()
+      expect(await chosen(), 'the choice moved before the server said anything').toEqual(['none'])
+
+      must(waiting[0], 'the first request')(saying({ birthdayShown: 'year' }))
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      await press('full')
+
+      expect((await inThePanel()).queryByText(sr.account.saved)).not.toBeInTheDocument()
+      expect(writes(asked)).toEqual([{ birthdayShown: 'year' }, { birthdayShown: 'full' }])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+})

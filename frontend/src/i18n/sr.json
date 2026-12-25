@@ -889,7 +889,9 @@
       "few": "To je sve, {count} rezultata",
       "other": "To je sve, {count} rezultata"
     },
-    "memberNumberLabel": "Članski broj {number}"
+    "memberNumberLabel": "Članski broj {number}",
+    "dateOfBirth": "Datum rođenja",
+    "yearOfBirth": "Godina rođenja"
   },
   "teams": {
     "myTeam": "tvoj tim",
@@ -1790,6 +1792,12 @@
     "privacy": "Privatnost",
     "hideProfile": "Sakrij moj profil od svakoga ko nije aktivan član ni administracija",
     "hideProfileNote": "Ime ostaje u tabelama i na rang listama. Profilna strana se skriva od neprijavljenih posetilaca i od naloga bez aktivne članarine.",
+    "birthdayLegend": "Datum rođenja na mom profilu",
+    "birthdayShown": {
+      "full": "Ceo datum",
+      "year": "Samo godina",
+      "none": "Ništa"
+    },
     "opensWhenTheFeeIsRenewed": "Podaci i lozinka otvaraju se kad tvoja članarina bude obnovljena. Obnovi je ovde: {renewal}.",
     "mail": "Pošta",
     "mailLanguageLegend": "Jezik pošte",

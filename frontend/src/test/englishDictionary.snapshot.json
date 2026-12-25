@@ -889,7 +889,9 @@
       "few": "That is all, {count} results",
       "other": "That is all, {count} results"
     },
-    "memberNumberLabel": "Member number {number}"
+    "memberNumberLabel": "Member number {number}",
+    "dateOfBirth": "Date of birth",
+    "yearOfBirth": "Year of birth"
   },
   "teams": {
     "myTeam": "your team",
@@ -1790,6 +1792,12 @@
     "privacy": "Privacy",
     "hideProfile": "Hide my profile from anyone who is neither an active member nor the administration",
     "hideProfileNote": "The name stays in the tables and on the boards. The profile page is hidden from visitors who are not signed in and from accounts without an active membership.",
+    "birthdayLegend": "Date of birth on my profile",
+    "birthdayShown": {
+      "full": "Full date",
+      "year": "Year only",
+      "none": "Nothing"
+    },
     "opensWhenTheFeeIsRenewed": "Your data and your password open once your fee has been renewed. Renew it here: {renewal}.",
     "mail": "Mail",
     "mailLanguageLegend": "Language of the mail",
