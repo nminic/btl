@@ -682,7 +682,7 @@ class CompetitorApi {
 
 						   THE SAME CONDITION AS THE PORTRAIT'S JOIN, and since 02.10.2026 the
 						   same TEXT: `THE_PROFILE_IS_OPEN_TO_THE_CALLER`, one sentence of the
-						   owner's asked of three things. Written as `:administration` instead -
+						   owner's asked of four things. Written as `:administration` instead -
 						   the mistake `membership_basis` two names below makes on purpose for a
 						   different question - an active member would stop seeing a hiding
 						   colleague's biography although PDL P23, 03.10.2026 requires that he
