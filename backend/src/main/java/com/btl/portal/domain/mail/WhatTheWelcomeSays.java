@@ -263,7 +263,8 @@ public final class WhatTheWelcomeSays {
 
 	/**
 	 * THE SENTENCE ABOUT THE REFERENCE, one of the two the letters that ask for money carry (B in {@code {6}}, C in
-	 * {@code {5}}): for a man with no member number the sentence they always had, „članski broj još nemaš", and for a
+	 * {@code {5}}): for a man with no member number the one that says why there is none (the slip's in the owner's words, 25.12.2026,
+	 * „Uplata za prvu sezonu nema poziv na broj, jer članski broj dobijaš tek nakon što uplata bude evidentirana."), and for a
 	 * member who has one his own, with his reference in it (owner, 21.12.2026, Takmičari faza 4, tačka g; „isto
 	 * pismo, ali član sa brojem dobija svoju rečenicu o pozivu na broj (svoj članski broj) umesto „članski broj još
 	 * nemaš"; ostatak pisma isti").

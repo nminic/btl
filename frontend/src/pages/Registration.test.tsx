@@ -1224,7 +1224,7 @@ describe('the telephone', () => {
 
     /* Asked at once, before the wait: what the form says about the telephone is on the screen when the press
        returns, so a form that asked for it fails here with these words and not by the clock of the case. */
-    expect(phone).not.toHaveAccessibleDescription(/Za Viber zajednicu upišite broj telefona\./)
+    expect(phone).not.toHaveAccessibleDescription(/Za Viber zajednicu upiši broj telefona\./)
     expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
   }, SLOW)
 })
@@ -1290,7 +1290,7 @@ describe('the box for the community on Viber', () => {
 
     const phone = screen.getByLabelText(/^Telefon/)
 
-    expect(phone).toHaveAccessibleDescription(/Za Viber zajednicu upišite broj telefona\./)
+    expect(phone).toHaveAccessibleDescription(/Za Viber zajednicu upiši broj telefona\./)
     expect(phone).toHaveFocus()
     expect(screen.queryByText('Obavezno polje')).toBeNull()
     expect(whatWasSent()).toHaveLength(0)
@@ -1330,7 +1330,7 @@ describe('the box for the community on Viber', () => {
 
     /* At once, as in the walk above: the refusal of a form that wants the number is on the screen when the press
        returns, and is told by its own words and not by the clock of the case. */
-    expect(phone).not.toHaveAccessibleDescription(/Za Viber zajednicu upišite broj telefona\./)
+    expect(phone).not.toHaveAccessibleDescription(/Za Viber zajednicu upiši broj telefona\./)
 
     await waitFor(() => {
       expect(whatWasSent()).toHaveLength(1)

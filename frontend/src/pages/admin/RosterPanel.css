@@ -136,7 +136,7 @@
 .roster-panel__order {
   min-block-size: var(--row-control);
   padding: 0 var(--space-10);
-  border: 1px solid var(--border);
+  border: var(--line-pill) solid var(--border);
   border-radius: var(--radius-round);
   background: transparent;
   color: var(--text-muted);
@@ -233,7 +233,7 @@
   align-items: center;
   gap: var(--space-4);
   padding: 0 var(--space-4) 0 var(--space-10);
-  border: 1px solid var(--border);
+  border: var(--line-pill) solid var(--border);
   border-radius: var(--radius-round);
 }
 
@@ -339,7 +339,7 @@
   gap: var(--space-2);
   max-inline-size: 100%;
   padding-inline: var(--space-10) var(--space-2);
-  border: 1px solid var(--attention);
+  border: var(--line-pill) solid var(--attention);
   border-radius: var(--radius-round);
   color: var(--text);
 }
