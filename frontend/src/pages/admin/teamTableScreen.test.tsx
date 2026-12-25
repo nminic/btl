@@ -539,6 +539,68 @@ describe('the screen „Timovi”', () => {
     server.stop()
   }, SLOW)
 
+  it.each([
+    ['one in the middle', 1, 1, false],
+    ['the last one', 4, 3, false],
+    ['one in the middle, where the reader has moved on', 1, 1, true],
+  ])('keeps the focus in the window after %s was taken out', async (_what, gone, to, moved) => {
+    let competitors: unknown[] = structuredClone(competitorsServed)
+    let after: unknown[] = competitors
+    let release = (): void => {}
+    let held: Promise<Response> | null = null
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        competitors = competitorsServed.filter((one) => one.memberNumber !== must(path.split('/').at(-1), 'who goes'))
+        after = competitors
+        held = new Promise((done) => {
+          release = () => done(json(after))
+        })
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? json(teams())
+        : path === '/api/competitors'
+          ? (held ?? json(competitors))
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: '5 članova' }))
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (5)' })
+    const outs = () => within(window).getAllByRole('button', { name: /^Izbaci/ })
+    const names = outs().map((one) => one.getAttribute('aria-label') ?? one.textContent)
+
+    await user.click(must(outs()[gone], 'the one who goes'))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Izbaci/ })).toBeNull())
+    const close = within(window).getByRole('button', { name: 'Zatvori' })
+
+    if (moved) {
+      close.focus()
+    }
+
+    release()
+    await waitFor(() => expect(outs()).toHaveLength(4))
+
+    if (moved) {
+      expect(close).toHaveFocus()
+    } else {
+      const kept = names.filter((_name, at) => at !== gone)
+
+      await waitFor(() => expect(must(outs()[to], 'who takes the place')).toHaveFocus())
+      expect(document.activeElement).toHaveAccessibleName(must(kept[to], 'his name'))
+    }
+
+    server.stop()
+  }, SLOW)
+
   it('says nothing of a successor where nobody would lead after him, and that a team goes with its last member', async () => {
     const alone = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
     const served = teams().map((one) =>
