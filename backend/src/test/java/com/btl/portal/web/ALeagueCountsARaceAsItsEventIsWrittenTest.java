@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * A LEAGUE TAKES A RACE WHILE THE EVENT OF THAT RACE IS BEING DELETED OR CHANGED (review of PR 998: the row met a race
@@ -46,7 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p><b>The axes, each with both states:</b> the race named by itself and by its event; the other writer first and the
  * league first; the event deleted whole, one of its two races deleted, the race moved into another season, the event
- * made an unscored one; the league itself deleted. And an event that is a copy of another one, whose deletion holds
+ * made an unscored one; the league itself deleted, or moved into another season. And an event that is a copy of another one, whose deletion holds
  * both.
  *
  * <p>The other writer that comes first is a transaction of the case's own ({@link AHeldTransaction}), which holds what
@@ -60,6 +61,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class ALeagueCountsARaceAsItsEventIsWrittenTest {
 
 	private static final String THE_MODERATOR = "liga-i-brisanje-moderator@primer.rs";
+
+	private static final String THE_NEW_ADDRESS = "liga-i-brisanje-nova-adresa";
 
 	@TestConfiguration(proxyBeanMethods = false)
 	static class TheClockTheseCasesUse {
@@ -277,6 +280,97 @@ class ALeagueCountsARaceAsItsEventIsWrittenTest {
 		List<Long> stillThere = theOriginalIsDeleted ? oneRace ? List.of(marathon) : List.of(marathon, half) : List.of();
 
 		assertThat(counted()).isEqualTo(stillThere);
+	}
+
+	private String movingTheLeagueInto(int season) {
+		return answered(put("/api/leagues/" + league).content("{\"slug\": \"" + THE_NEW_ADDRESS
+				+ "\", \"name\": \"Liga i brisanje\", \"season\": " + season + ", \"rules\": \"\", \"prizes\": \"\"}"));
+	}
+
+	private String theLeagueStandsAs() {
+		return db.sql("select season || ' ' || slug from league where id = ?").param(league).query(String.class).single();
+	}
+
+	/**
+	 * THE RACE FIRST, AND THE LEAGUE IS THEN MOVED INTO ANOTHER SEASON (review of PR 1003, S1: a 500). The league that
+	 * takes the race waits for the event of it, and the change waits for the league, so it counts the race that by then
+	 * stands in it.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void aSeasonDoesNotMoveUnderTheRaceThatCameFirst(boolean oneRace) throws Exception {
+		ExecutorService requests = Executors.newFixedThreadPool(2);
+
+		try (AHeldTransaction other = new AHeldTransaction(pool)) {
+			List<Future<String>> sent = new ArrayList<>();
+
+			holdingTheEvent(other.db());
+			sent.add(requests.submit(() -> counting(oneRace)));
+			other.untilBehind(1, sent);
+			sent.add(requests.submit(() -> movingTheLeagueInto(2028)));
+			other.untilBehind(2, sent);
+			other.commit();
+
+			assertThat(sent.get(0).get(30, TimeUnit.SECONDS)).isEqualTo("204");
+			assertThat(sent.get(1).get(30, TimeUnit.SECONDS))
+					.isEqualTo("409 {\"reason\":\"theSeasonCannotMoveWhileRacesCount\"}");
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(theLeagueStandsAs()).isEqualTo("2027 liga-i-brisanje-2027");
+		assertThat(counted()).isEqualTo(oneRace ? List.of(marathon) : List.of(marathon, half));
+	}
+
+	/**
+	 * THE SEASON FIRST, AND THE RACE OF THE OLD ONE IS THEN NOT OF THE LEAGUE'S. The change is stopped at its write, by
+	 * another league that is being given the same address and then is not.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void aRaceIsNotOfTheSeasonThatCameFirst(boolean oneRace) throws Exception {
+		ExecutorService requests = Executors.newFixedThreadPool(2);
+		List<Future<String>> sent = new ArrayList<>();
+
+		try (AHeldTransaction sameAddress = new AHeldTransaction(pool)) {
+			sameAddress.db().sql("insert into league (slug, name, season, rules, prizes) values (?, 'Druga', 2027, '', '')")
+					.param(THE_NEW_ADDRESS).update();
+
+			sent.add(requests.submit(() -> movingTheLeagueInto(2028)));
+			sameAddress.untilBehind(1, sent);
+			sent.add(requests.submit(() -> counting(oneRace)));
+			sameAddress.untilBehind(2, sent);
+		}
+
+		try {
+			assertThat(sent.get(0).get(30, TimeUnit.SECONDS)).startsWith("200");
+			assertThat(sent.get(1).get(30, TimeUnit.SECONDS))
+					.isEqualTo("409 {\"reason\":\"theRaceIsNotOfTheLeaguesSeason\"}");
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(theLeagueStandsAs()).isEqualTo("2028 " + THE_NEW_ADDRESS);
+		assertThat(counted()).isEmpty();
+	}
+
+	/** Deleted first, the league is not there to be changed, and nobody is told that its address is taken. */
+	@Test
+	void aLeagueDeletedFirstIsNotThereToBeChanged() throws Exception {
+		ExecutorService requests = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction other = new AHeldTransaction(pool)) {
+			other.db().sql("delete from league where id = ?").param(league).update();
+
+			List<Future<String>> sent = List.of(requests.submit(() -> movingTheLeagueInto(2027)));
+
+			other.untilBehind(1, sent);
+			other.commit();
+
+			assertThat(sent.get(0).get(30, TimeUnit.SECONDS)).isEqualTo("404");
+		} finally {
+			requests.shutdownNow();
+		}
 	}
 
 	/** Two administrators of one league at once: it is not held against the other. */
