@@ -1,7 +1,7 @@
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HisStanding, MonthsPlaces, SeasonStanding } from '../../data/hisStanding'
 import { clearResourceCache, loadResource } from '../../data/client'
 import type { Competitor, Result } from '../../data/types'
@@ -32,8 +32,11 @@ import { setupUser } from '../../test/user'
    - the reader: the member himself, another member and a visitor;
    - the read: ready, failed, and failed then ready. */
 
-/* Half of a case's clock for every wait (`btl/CLAUDE.md`, section 25). */
-configure({ asyncUtilTimeout: SLOW / 2 })
+/* Every case draws a whole profile, so each has the longer clock, and every wait a quarter of it: a wait that finds
+   nothing ends in its own words and not in the clock of the case, after another wait before it as well
+   (`btl/CLAUDE.md`, section 25). */
+vi.setConfig({ testTimeout: SLOW })
+configure({ asyncUtilTimeout: SLOW / 4 })
 
 const HE = '000002'
 const ADDRESS = `/sr/takmicar/${HE}`
