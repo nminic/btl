@@ -91,6 +91,10 @@
       "title": "Nova lozinka",
       "description": "Postavljanje nove lozinke preko veze koju je portal poslao na adresu elektronske pošte."
     },
+    "confirmNewAddress": {
+      "title": "Potvrda nove adrese",
+      "description": "Potvrda nove adrese elektronske pošte preko veze iz poruke koju portal pošalje kad član zatraži promenu."
+    },
     "confirmAddress": {
       "title": "Potvrda adrese",
       "description": "Potvrda adrese elektronske pošte preko veze iz poruke koju portal pošalje po registraciji."
@@ -258,6 +262,7 @@
     "register": "Registracija",
     "newPassword": "Nova lozinka",
     "confirmAddress": "Potvrda adrese",
+    "confirmNewAddress": "Potvrda nove adrese",
     "forgottenPassword": "Zaboravljena lozinka",
     "myProfile": "Moj profil",
     "myData": "Moji podaci",
@@ -1095,6 +1100,14 @@
     "sending": "Šalje se",
     "needsAddress": "Upiši adresu elektronske pošte.",
     "done": "Ako na toj adresi postoji nalog, šaljemo poruku sa vezom. Pogledaj sanduče, pa i neželjenu poštu ako je nema. Ako ne stigne za nekoliko minuta, javi nam se na info@balkanskatrkackaliga.net."
+  },
+  "confirmNewAddress": {
+    "title": "Potvrda nove adrese",
+    "working": "Potvrđujemo novu adresu, samo trenutak.",
+    "done": "Nova adresa važi od sada. Prijavljuješ se njom, a lozinka je ostala ista.",
+    "noToken": "Otvori vezu iz poruke koju ti je portal poslao.",
+    "linkIsNotValid": "Veza je istekla ili je već iskorišćena. Prijavi se i zatraži novu u Podešavanjima.",
+    "addressIsTaken": "Ova adresa je u međuvremenu registrovana na drugom nalogu, pa tvoja nije promenjena. Upiši drugu u Podešavanjima."
   },
   "confirmAddress": {
     "title": "Potvrda adrese",
@@ -2172,7 +2185,19 @@
     "passwordDone": "Lozinka je promenjena. Ostali uređaji su odjavljeni.",
     "passwordFormIsNotComplete": "Sva tri polja moraju da budu popunjena, a dve nove iste i duge najmanje {count} znakova.",
     "oldPasswordIsWrong": "Trenutna lozinka nije tačna. Pokušaj ponovo.",
-    "passwordHasLeaked": "Ova lozinka se pojavila u javno objavljenim provalama podataka. Izaberi drugu."
+    "passwordHasLeaked": "Ova lozinka se pojavila u javno objavljenim provalama podataka. Izaberi drugu.",
+    "emailTitle": "Adresa elektronske pošte",
+    "emailNew": "Nova adresa",
+    "emailPassword": "Tvoja lozinka",
+    "emailUntilConfirmed": "Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne otvoriš, prijavljuješ se starom adresom. Kad je otvoriš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.",
+    "emailSubmit": "Promeni adresu",
+    "emailSent": "Na {email} šaljemo poruku za potvrdu. Nova adresa važi tek kad otvoriš vezu iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.",
+    "emailAnother": "Upiši drugu adresu",
+    "emailFormIsNotComplete": "Nova adresa i lozinka moraju da budu popunjene.",
+    "emailIsNotOne": "Nova adresa nije ispravna adresa elektronske pošte.",
+    "emailPasswordIsWrong": "Lozinka nije tačna. Pokušaj ponovo.",
+    "emailIsAlreadyYours": "Ovo je već adresa tvog naloga.",
+    "emailIsTaken": "Ova adresa je već registrovana na drugom nalogu. Upiši drugu."
   },
   "leagueResults": {
     "title": "Unos rezultata: {race}",

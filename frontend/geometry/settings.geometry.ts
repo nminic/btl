@@ -105,6 +105,7 @@ const A_LAPSED_MEMBER: Answers = {
 
 const PANELS = {
   password: 'section[aria-labelledby="account-password"]',
+  address: 'section[aria-labelledby="account-address"]',
   privacy: 'section[aria-labelledby="settings-privacy"]',
   mail: 'section[aria-labelledby="settings-mail"]',
   picture: 'section[aria-labelledby="settings-picture"]',
@@ -241,9 +242,12 @@ for (const [columns, widths] of [
       if (columns === 2) {
         await expectBeside(page, PANELS.password, PANELS.privacy, 'the password and the privacy')
         await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail right under the privacy')
-        await expectSameBottom(page, PANELS.password, PANELS.mail, 'the password and the column of the privacy and the mail')
+        /* Under the password the address he signs in with, since 25.12.2026 (PDL P28b). */
+        await expectUnder(page, PANELS.password, PANELS.address, 'the address right under the password')
+        await expectSameBottom(page, PANELS.address, PANELS.mail, 'the column of the password and the address, and the column of the privacy and the mail')
       } else {
-        await expectUnder(page, PANELS.password, PANELS.privacy, 'the privacy under the password')
+        await expectUnder(page, PANELS.password, PANELS.address, 'the address under the password')
+        await expectUnder(page, PANELS.address, PANELS.privacy, 'the privacy under the address')
         await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail under the privacy')
       }
 
@@ -265,6 +269,7 @@ for (const [columns, widths] of [
 
       expect(await pairsAreTwoColumns(page), 'the width reads the arrangement it was chosen for').toBe(columns)
       expect(await page.locator(PANELS.privacy).count(), 'an account with no member has no profile to hide').toBe(0)
+      expect(await page.locator(PANELS.address).count(), 'and moves no address').toBe(0)
 
       if (columns === 2) {
         await expectBeside(page, PANELS.password, PANELS.mail, 'the password and the mail')

@@ -3,10 +3,12 @@ import { MEMBERSHIP_ADDRESS } from '../../app/routes'
 import { Resource } from '../../components/Resource'
 import type { Competitor } from '../../data/types'
 import { useCompetitors, type ResourceState } from '../../data/useResource'
+import { useRole } from '../../roles/useRole'
 import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
 import { MEMBERS, recordsOf } from '../admin/entityForms'
 import { useOverlay } from '../admin/overlay'
+import { ChangeAddress } from './ChangeAddress'
 import { ChangePassword } from './ChangePassword'
 import { MailLanguageChoice } from './MailLanguageChoice'
 import { ProfileVisibility } from './ProfileVisibility'
@@ -86,6 +88,7 @@ import './Member.css'
 export function Settings() {
   const { t } = useI18n()
   const who = useScreenForEveryAccount()
+  const { role } = useRole()
   /* Above the early return, because a hook is: called after it, the order of
      hooks changes between a signed in reader and a signed out one. */
   const competitors = useCompetitors()
@@ -133,6 +136,10 @@ export function Settings() {
           is not among them since 23.10.2026: he is not on this screen at all (`memberScreen.tsx`). The
           switch that hides the profile is a member's whose fee stands and nobody else's: hiding a
           profile is one of the three things somebody who has not paid may not do (PDL P8, 10.10.2026).
+          **AND UNDER THE PASSWORD THE ADDRESS HE SIGNS IN WITH, since 25.12.2026** (PDL P28b, owner, 24.09.2026:
+          „adresu elektronske pošte član menja sam, ali mora da potvrdi novu"; 10.10.2026: „ne važi za nalog bez
+          člana, a superadmin ne menja adresu kroz portal"). So it is a member's whose fee stands and not the
+          superadmin's, who is answered 404 by `PUT /api/me/email` as the other two are.
           The mail is drawn in every shape: the language of the mail is an account's setting and not a
           competitor's right (PDL, the answers of 17.10.2026). */}
 
@@ -147,7 +154,13 @@ export function Settings() {
       {who.standing === 'lapsed' && <WhatOpensWhenTheFeeIsRenewed />}
 
       <div className="member__pair member__row">
-        {(who.standing === 'standing' || who.standing === 'account') && <ChangePassword />}
+        {who.standing === 'account' && <ChangePassword />}
+        {who.standing === 'standing' && (
+          <div className="member__column">
+            <ChangePassword />
+            {role !== 'superadmin' && <ChangeAddress />}
+          </div>
+        )}
         <div className="member__column">
           {who.standing === 'standing' && <HisPrivacy competitors={competitors} memberNumber={memberNumber} />}
           <MailLanguageChoice reader={reader} />

@@ -143,7 +143,7 @@ class EmailChangeApiTest {
 
 	@AfterEach
 	void nothingIsLeft() {
-		db.sql("delete from account where email like '%@promena.rs'").update();
+		db.sql("delete from account where email ilike '%@promena.rs'").update();
 		db.sql("delete from competitor where father_name = 'Promena'").update();
 	}
 
@@ -333,8 +333,8 @@ class EmailChangeApiTest {
 	/** A browser is told its session is over only where opening the link ended the very one it carries. */
 	@Test
 	void theBrowserThatOpensItLosesItsCookieOnlyWhenItsOwnSessionEnded() throws Exception {
-		assertThat(open(hisOtherSession, asked()).getHeader(HttpHeaders.SET_COOKIE))
-				.isEqualTo(SessionCookie.gone().toString());
+		assertThat(open(hisOtherSession, asked()).getHeaders(HttpHeaders.SET_COOKIE).stream().filter(SessionCookie::isOne))
+				.singleElement().asString().startsWith(SessionCookie.NAME + "=;").contains("Max-Age=0");
 	}
 
 	@ParameterizedTest

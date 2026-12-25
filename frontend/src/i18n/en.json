@@ -91,6 +91,10 @@
       "title": "A new password",
       "description": "Setting a new password through the link the portal sent to the email address."
     },
+    "confirmNewAddress": {
+      "title": "Confirming the new address",
+      "description": "Confirming a new email address through the link in the message the portal sends when a member asks to change it."
+    },
     "confirmAddress": {
       "title": "Confirming the address",
       "description": "Confirming the email address through the link in the message the portal sends after registration."
@@ -258,6 +262,7 @@
     "register": "Register",
     "newPassword": "New password",
     "confirmAddress": "Address confirmation",
+    "confirmNewAddress": "Confirming the new address",
     "forgottenPassword": "A forgotten password",
     "myProfile": "My profile",
     "myData": "My details",
@@ -1095,6 +1100,14 @@
     "sending": "Sending",
     "needsAddress": "Enter an email address.",
     "done": "If there is an account at that address, we are sending the message with the link. Look in your mailbox, and in the junk mail if it is not there. If it does not arrive within a few minutes, write to us at info@balkanskatrkackaliga.net."
+  },
+  "confirmNewAddress": {
+    "title": "Confirming the new address",
+    "working": "We are confirming the new address, just a moment.",
+    "done": "The new address applies from now on. You sign in with it, and your password has stayed the same.",
+    "noToken": "Open the link in the message the portal sent you.",
+    "linkIsNotValid": "The link has expired or has already been used. Sign in and ask for a new one in Settings.",
+    "addressIsTaken": "This address has been registered to another account in the meantime, so yours has not changed. Enter another in Settings."
   },
   "confirmAddress": {
     "title": "Address confirmation",
@@ -2172,7 +2185,19 @@
     "passwordDone": "The password has been changed. The other devices have been signed out.",
     "passwordFormIsNotComplete": "All three fields must be filled in, and the two new ones the same and at least {count} characters long.",
     "oldPasswordIsWrong": "The current password is not right. Try again.",
-    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another."
+    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another.",
+    "emailTitle": "Email address",
+    "emailNew": "New address",
+    "emailPassword": "Your password",
+    "emailUntilConfirmed": "A message with a confirmation link goes to the new address. Until you open it, you sign in with your old address. When you open it, every device except this one is signed out and the old address is notified.",
+    "emailSubmit": "Change the address",
+    "emailSent": "We are sending a confirmation message to {email}. The new address applies only once you open the link in it. If it does not arrive within a few minutes, look in your spam folder too.",
+    "emailAnother": "Enter another address",
+    "emailFormIsNotComplete": "The new address and the password must be filled in.",
+    "emailIsNotOne": "The new address is not a valid email address.",
+    "emailPasswordIsWrong": "The password is not right. Try again.",
+    "emailIsAlreadyYours": "This is already the address of your account.",
+    "emailIsTaken": "This address is already registered to another account. Enter another."
   },
   "leagueResults": {
     "title": "Entering results: {race}",
