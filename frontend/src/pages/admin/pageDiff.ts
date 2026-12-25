@@ -195,6 +195,134 @@ function reader(pieces: readonly Piece[], without: Piece['what']): (piece: Piece
   }
 }
 
+/** A line as it is shown, and the first and the last line of the compared ones it was made of. */
+type Shown = { pieces: Piece[]; from: number; to: number }
+
+/** The lines as they are shown, where the ones named in `again` are said as the lines that were and the lines that are. */
+function shownAs(lines: readonly Piece[][], again: ReadonlySet<number>, idle: ReadonlySet<Piece>): Shown[] {
+  return lines.flatMap((line, at): Shown[] => {
+    if (!again.has(at)) {
+      const pieces = line.flatMap((one): Piece[] => (!idle.has(one) ? [one] : one.what === 'added' ? [{ ...one, what: 'same' }] : []))
+
+      return [{ pieces, from: at, to: at }]
+    }
+
+    if (again.has(at - 1)) {
+      return []
+    }
+
+    let to = at
+
+    while (again.has(to + 1)) {
+      to += 1
+    }
+
+    const pieces = lines.slice(at, to + 1).flat()
+    const whole = (what: 'removed' | 'added', other: 'removed' | 'added', end: string): Shown[] => {
+      const words = pieces.flatMap((one) => (one.what === other ? [] : [one.words])).join('')
+
+      return linesOf(words.endsWith('\n') ? words : words + end).map((one) => ({ pieces: [{ what, words: one }], from: at, to }))
+    }
+
+    return [...whole('removed', 'added', '\n'), ...whole('added', 'removed', '')]
+  })
+}
+
+/** Of every word of a text, how the line it stands in is read there. */
+function wordsRead(text: string): string[] {
+  const reading = readingOf(text)
+
+  return text
+    .split('\n')
+    .filter((one) => !isEmpty(one))
+    .flatMap((one, line) => Array.from(one.matchAll(/\S+/g), (_, at) => (at === 0 ? String(reading[line]) : 'the same line')))
+}
+
+/**
+ * WHAT IS LEFT OF THE SHOWN LINES TO SOMEBODY WHO READS ONE OF THE TWO TEXTS OFF THEM. A line whose every word is of the
+ * other text is passed over, and so is a blank one of it that stands between two such. Any other break of a line is read,
+ * whosoever it is: one struck out or added looks like every other.
+ */
+function seenIn(shown: readonly Shown[], other: Piece['what']): { text: string; owners: Shown[] } {
+  const ofTheOther = shown.map(({ pieces }) => {
+    const words = pieces.filter((one) => !isEmpty(one.words))
+
+    return words.length === 0 ? undefined : words.every((one) => one.what === other)
+  })
+  /* For every line, whether the nearest line with words above it, and below it, is wholly of the other text. */
+  const near = (order: readonly (boolean | undefined)[]) => {
+    let last = false
+
+    return order.map((one) => (last = one ?? last))
+  }
+  const above = near(ofTheOther)
+  const below = near(ofTheOther.toReversed()).toReversed()
+  /* The line each word of what is read stands in, one for every word. */
+  const owners: Shown[] = []
+  let text = ''
+
+  shown.forEach((line, at) => {
+    const passed =
+      ofTheOther[at] ?? (above[at] === true && below[at] === true && line.pieces.every((one) => one.what === other))
+
+    if (!passed) {
+      const left = line.pieces.map((one) => (one.what !== other ? one.words : one.words.endsWith('\n') ? '\n' : '')).join('')
+
+      owners.push(...Array.from(left.matchAll(/\S+/g), () => line))
+      text += left
+    }
+  })
+
+  return { text, owners }
+}
+
+/** A text as a visitor is shown it, the runs of blanks inside a line being one. */
+const drawn = (text: string): string => JSON.stringify(blocksOf(text.replace(/(?<=\S)[^\S\n]+/g, ' ')))
+
+/**
+ * AND BESIDE WORDS THAT DID CHANGE (the review of PR 1002, second round): the step above asks only of blanks between two
+ * words that stayed, so a join next to a new or a gone word was not seen. Each of the two texts is therefore read off the
+ * lines as they are shown, and where one is not drawn as the text itself is, the lines from the word before the one read
+ * otherwise are said as the lines that were and the lines that are, until both read true.
+ */
+function readTrue(lines: readonly Piece[][], again: Set<number>, idle: ReadonlySet<Piece>): Piece[][] {
+  const pieces = lines.flat()
+  const texts = (['added', 'removed'] as const).map((other) => ({
+    other,
+    text: pieces.flatMap((one) => (one.what === other ? [] : [one.words])).join(''),
+  }))
+
+  for (;;) {
+    const shown = shownAs(lines, again, idle)
+    const known = again.size
+
+    for (const { other, text } of texts) {
+      const { text: seenText, owners } = seenIn(shown, other)
+
+      if (drawn(seenText) === drawn(text)) {
+        continue
+      }
+
+      const read = wordsRead(text)
+      const seen = wordsRead(seenText)
+
+      owners.forEach((here, at) => {
+        const before = owners[at - 1]
+
+        if (before !== undefined && seen[at] !== read[at]) {
+          for (let one = before.from; one <= here.to; one += 1) {
+            again.add(one)
+          }
+        }
+      })
+    }
+
+    if (again.size === known) {
+      return shown.map((one) => one.pieces)
+    }
+  }
+}
+
 /**
  * WHERE ONLY THE BLANKS BETWEEN TWO LINES CHANGED: two paragraphs made one, or one made two, is another text for a visitor
  * and has no word in it that is new or gone (the review of PR 1002, Z1). Said as the lines that were and the lines that are.
@@ -244,25 +372,7 @@ function withBlanksSaid(lines: readonly Piece[][]): Piece[][] {
     }
   })
 
-  return lines.flatMap((line, at) => {
-    if (!again.has(at)) {
-      return [line.flatMap((one): Piece[] => (!idle.has(one) ? [one] : one.what === 'added' ? [{ ...one, what: 'same' }] : []))]
-    }
-
-    if (again.has(at - 1)) {
-      return []
-    }
-
-    const past = lines.findIndex((_, one) => one > at && !again.has(one))
-    const pieces = lines.slice(at, past === -1 ? undefined : past).flat()
-    const whole = (what: 'removed' | 'added', other: 'removed' | 'added', end: string): Piece[][] => {
-      const words = pieces.flatMap((one) => (one.what === other ? [] : [one.words])).join('')
-
-      return linesOf(words.endsWith('\n') ? words : words + end).map((one) => [{ what, words: one }])
-    }
-
-    return [...whole('removed', 'added', '\n'), ...whole('added', 'removed', '')]
-  })
+  return readTrue(lines, again, idle)
 }
 
 /** The pieces of a text line by line, each line with its end. */
