@@ -354,6 +354,9 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		String his = addressOf(THE_ASKER, "mine");
 		db.sql("delete from race where id = ?").param(firstMorning).update();
 		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
+		chooses(THE_ASKER, "mine");
+		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "STATUS")).as("the choice that stood, again")
+				.isEqualTo("CANCELLED");
 
 		chooses(THE_ASKER, "whole");
 		chooses(THE_ASKER, "mine");
