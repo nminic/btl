@@ -4,7 +4,7 @@ import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.season.SeasonClock;
 import jakarta.servlet.http.Cookie;
 import org.mockito.stubbing.Answer;
-import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.DataAccessException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -272,8 +272,9 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 					.single();
 
 			return "takes his row";
-		} catch (PessimisticLockingFailureException refused) {
-			return "waits";
+		} catch (DataAccessException refused) {
+			/* 55P03: the lock was not given within the timeout. */
+			return refused.getMessage().contains("55P03") ? "waits" : refused.getMessage();
 		}
 	}
 
