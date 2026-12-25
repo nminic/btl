@@ -1,3 +1,4 @@
+import { blocksOf, ROW } from '../../components/markdownText'
 import { withoutItsDay } from '../../data/lastChange'
 import { LANGUAGES, type Change, type Language, type PageWords, type Section } from './pageAnswers'
 
@@ -126,9 +127,15 @@ export type Line = {
   heading: boolean
   /** The mark, where the line became a heading, stopped being one or changed its rank; its words may be the same. */
   marks: { what: Piece['what']; level: number }[]
+  /** Whether it is an item of a list. Its words begin with a point or its number, as they are read; one whose own mark is
+   *  what changed keeps the mark it is written by. */
+  item: boolean
+  /** Whether anything in it is another than it was, a blank too. */
+  changed: boolean
 }
 
 const MARK = /^(#{1,6})(?:\s+|$)/
+const ITEM = /^(?:[-*]|(\d{1,9}\.))[^\S\n]+(?=\S|$)/
 
 /** Takes the marks of a heading off the front of a line: off what it began with, off what it begins with, or off both. */
 function withoutMarks(line: Piece[]): Line {
@@ -142,12 +149,120 @@ function withoutMarks(line: Piece[]): Line {
   /* A line that is new or gone as a whole says so by its words, and its mark went with them. */
   const whole = line.every((one) => one.what === line[0]?.what)
   const kept = marked.length === 2 && levels[0] === levels[1]
+  const pieces = joined([...begins, ...line.slice(heads.length)].filter((one) => one.words !== ''))
+  const [first, ...rest] = pieces
+  const item = first !== undefined && (whole || first.what === 'same') ? ITEM.exec(first.words) : null
 
   return {
-    pieces: joined([...begins, ...line.slice(heads.length)].filter((one) => one.words !== '')),
+    pieces: first === undefined || item === null ? pieces : [{ ...first, words: `${item[1] ?? '•'} ${first.words.slice(item[0].length)}` }, ...rest],
     heading: marked.some((one) => whole || one.what !== 'removed'),
     marks: whole || kept ? [] : marked.filter((one) => one.what !== 'same'),
+    item: item !== null,
+    changed: line.some((one) => one.what !== 'same'),
   }
+}
+
+const isEmpty = (words: string): boolean => words.trim() === ''
+
+/** Of every line with words in it, whether it begins a part of the text (a paragraph, a list, a table) or goes on in one. */
+const readingOf = (text: string): string[] =>
+  blocksOf(text).flatMap((block) => {
+    const lines = 'lines' in block ? block.lines : 'items' in block ? block.items : 'rows' in block ? block.source : [block]
+
+    return lines.map((_, at) => (at === 0 ? 'begins' : 'goes on'))
+  })
+
+/** Goes through one of the two texts piece by piece, and says of each piece how the line it stands in is read there. */
+function reader(pieces: readonly Piece[], without: Piece['what']): (piece: Piece) => string | undefined {
+  const reading = readingOf(pieces.flatMap((one) => (one.what === without ? [] : [one.words])).join(''))
+  let line = -1
+  let within = false
+
+  return ({ what, words }) => {
+    if (what === without) {
+      return undefined
+    }
+
+    const how = within ? 'the same line' : reading[line + 1]
+
+    if (!within && !isEmpty(words)) {
+      line += 1
+    }
+
+    within = !words.endsWith('\n') && (within || !isEmpty(words))
+
+    return how
+  }
+}
+
+/**
+ * WHERE ONLY THE BLANKS BETWEEN TWO LINES CHANGED: two paragraphs made one, or one made two, is another text for a visitor
+ * and has no word in it that is new or gone (the review of PR 1002, Z1). Said as the lines that were and the lines that are.
+ * A blank line that changes nothing of what is read, as the one under a heading, is no change.
+ */
+function withBlanksSaid(lines: readonly Piece[][]): Piece[][] {
+  const then = reader(lines.flat(), 'added')
+  const now = reader(lines.flat(), 'removed')
+  const again = new Set<number>()
+  const idle = new Set<Piece>()
+  let last: { what: Piece['what']; at: number } = { what: 'added', at: 0 }
+  let between: Piece[] = []
+
+  lines.forEach((line, at) => {
+    for (const piece of line) {
+      const was = then(piece)
+      const is = now(piece)
+
+      if (isEmpty(piece.words)) {
+        between.push(piece)
+        continue
+      }
+
+      const changed = between.filter((one) => one.what !== 'same')
+
+      if (piece.what === 'same' && last.what === 'same' && changed.some((one) => one.words.includes('\n'))) {
+        changed.forEach((one) => idle.add(one))
+
+        for (let one = last.at; one <= at && was !== is; one += 1) {
+          again.add(one)
+        }
+      }
+
+      last = { what: piece.what, at }
+      between = []
+    }
+  })
+
+  /* A line that was broken in two ends where its last part does. */
+  let open = false
+
+  lines.forEach((line, at) => {
+    open = line.reduce((was, { what, words }) => (what === 'added' ? was : !words.endsWith('\n')), open)
+
+    if (open && again.has(at)) {
+      again.add(at + 1)
+    }
+  })
+
+  return lines.flatMap((line, at) => {
+    if (!again.has(at)) {
+      return [line.flatMap((one): Piece[] => (!idle.has(one) ? [one] : one.what === 'added' ? [{ ...one, what: 'same' }] : []))]
+    }
+
+    if (again.has(at - 1)) {
+      return []
+    }
+
+    const past = lines.findIndex((_, one) => one > at && !again.has(one))
+    const pieces = lines.slice(at, past === -1 ? undefined : past).flat()
+    const whole = (what: 'removed' | 'added', other: 'removed' | 'added', end: string): Piece[][] => {
+      const words = pieces.flatMap((one) => (one.what === other ? [] : [one.words])).join('')
+
+      return linesOf(words.endsWith('\n') ? words : words + end).map((one) => [{ what, words: one }])
+    }
+
+    return [...whole('removed', 'added', '\n'), ...whole('added', 'removed', '')]
+  })
 }
 
 /** The pieces of a text line by line, each line with its end. */
@@ -164,7 +279,62 @@ export function linesOfPieces(pieces: readonly Piece[]): Line[] {
     }
   }
 
-  return lines.filter((one) => one.length > 0).map(withoutMarks)
+  return withBlanksSaid(lines)
+    .filter((one) => one.length > 0)
+    .map(withoutMarks)
+}
+
+/** Lines that stand together: read, or folded because nothing in them changed. */
+export type Stretch = { folded: boolean; lines: Line[] }
+
+/** So many lines without a change, one after another, are folded. */
+const LONG = 2
+
+const wordsIn = (line: Line): string => line.pieces.map((one) => one.words).join('').trim()
+const isRow = (line: Line | undefined): boolean => line !== undefined && ROW.test(wordsIn(line))
+
+/** How many of the lines are paragraphs or items of a list: not a heading, a row of a table or the place of a drawing. */
+export const paragraphsIn = (lines: readonly Line[]): number =>
+  lines.filter((one) => !one.heading && blocksOf(wordsIn(one)).some(({ kind }) => kind === 'paragraph' || kind === 'list')).length
+
+/**
+ * WHERE THE CHANGES OF A TEXT BEGIN AND END: a section of the rulebook is five articles long, and the two paragraphs that
+ * changed stood at the bottom of all of it (the review of PR 985, N2). What did not change is folded where it is long, but
+ * for the heading a change stands under and the head of the table it stands in. A line with a change in it is never folded.
+ */
+export function stretchesOf(lines: readonly Line[]): Stretch[] {
+  const calm = (some: readonly Line[]): Stretch[] => (some.length === 0 ? [] : [{ folded: some.filter((one) => wordsIn(one) !== '').length >= LONG, lines: [...some] }])
+  const out: Stretch[] = []
+  let from = 0
+
+  const settle = (to: number, change: boolean) => {
+    const run = lines.slice(from, to)
+    /* The first row of the table that the change stands in, where that row is in this run and not above an earlier change. */
+    const row = run.findLastIndex((one) => !isRow(one)) + 1
+    const heads = change ? [run.findLastIndex((one) => one.heading), isRow(lines[to]) && !(row === 0 && isRow(lines[from - 1])) ? row : -1] : []
+    let at = 0
+
+    for (const [head, one] of run.entries()) {
+      if (heads.includes(head)) {
+        out.push(...calm(run.slice(at, head)), { folded: false, lines: [one] })
+        at = head + 1
+      }
+    }
+
+    out.push(...calm(run.slice(at)))
+    from = to
+  }
+
+  lines.forEach((line, at) => {
+    if (line.changed) {
+      settle(at, true)
+      out.push({ folded: false, lines: [line] })
+      from = at + 1
+    }
+  })
+  settle(lines.length, false)
+
+  return out
 }
 
 const same = (one: Section['sr'], other: Section['sr']): boolean =>

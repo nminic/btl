@@ -1,5 +1,7 @@
+import { blocksOf } from '../../components/markdownText'
 import { aSection } from '../../test/pagesOnTheServer'
-import { changesBetween, differences, linesOfPieces, type Piece } from './pageDiff'
+import { at } from '../../test/at'
+import { changesBetween, differences, linesOfPieces, paragraphsIn, stretchesOf, type Piece } from './pageDiff'
 
 const said = (pieces: Piece[]) => pieces.map(({ what, words }) => `${{ same: '', added: '+', removed: '-' }[what]}${words}`)
 const before = (pieces: Piece[]) => pieces.filter((one) => one.what !== 'added').map((one) => one.words).join('')
@@ -86,6 +88,116 @@ describe('the lines of a compared text', () => {
   it('leave alone what only looks like a mark', () => {
     expect(lines('#oznaka i # znak', '#oznaka i # znak')).toEqual([{ says: ['#oznaka i # znak'], heading: false, marks: [] }])
     expect(lines('##', '##')).toEqual([{ says: [], heading: true, marks: [] }])
+  })
+})
+
+describe('what is folded of a compared text', () => {
+  const shown = (was: string, now: string) =>
+    stretchesOf(linesOfPieces(differences(was, now))).map((one) => (one.folded ? paragraphsIn(one.lines) : said(one.lines.flatMap((line) => line.pieces)).join('').trim()))
+
+  it('is what did not change where it is long, but for the heading the change stands under', () => {
+    expect(shown('### A\n\nPrvi.\n\nDrugi.\n\n### B\n\nTreći.\n\nStaro.\n\nPeti.\n\nŠesti.', '### A\n\nPrvi.\n\nDrugi.\n\n### B\n\nTreći.\n\nNovo.\n\nPeti.\n\nŠesti.')).toEqual([2, 'B', 'Treći.', '-Staro.+Novo.', 2])
+  })
+
+  it('is nothing of a short one, and the whole of one where nothing changed', () => {
+    expect(shown('Prvi.\nStaro.\nTreći.', 'Prvi.\nNovo.\nTreći.')).toEqual(['Prvi.', '-Staro.+Novo.', 'Treći.'])
+    expect(shown('Prvi.\nDrugi.', 'Prvi.\nDrugi.')).toEqual([2])
+    /* No heading stands over a change that is not there. */
+    expect(shown('Staro.\n### B\nDrugi.', 'Novo.\n### B\nDrugi.')).toEqual(['-Staro.+Novo.', 1])
+  })
+
+  it('leaves the head of the table over the row that changed, once, and counts neither rows nor headings nor drawings', () => {
+    const table = (first: string, last: string) => `Uvod.\n\n| Podatak | Rok |\n|---|---|\n| Ime | ${first} |\n| Adresa | 2 |\n| Broj | 3 |\n| Slika | ${last} |\n\n### B\n\n[[gallery]]`
+
+    expect(shown(table('1', '30'), table('1', '60'))).toEqual(['Uvod.', '| Podatak | Rok |', 0, '| Slika | -30+60 |', 0])
+    /* The second row stands in the table whose head is there already. */
+    expect(shown(table('1', '30'), table('9', '60'))).toEqual(['Uvod.', '| Podatak | Rok |', '|---|---|', '| Ime | -1+9 |', 0, '| Slika | -30+60 |', 0])
+    expect(shown('- a\n- b\n3. c\nStaro.', '- a\n- b\n3. c\nNovo.')).toEqual([3, '-Staro.+Novo.'])
+    /* A change under a table is not in it. */
+    expect(shown('| A |\n|---|\n| 1 |\nStaro.', '| A |\n|---|\n| 1 |\nNovo.')).toEqual([0, '-Staro.+Novo.'])
+  })
+
+  /* THE GUARD OF THE WHOLE COMPARISON (the review of PR 1002): the texts of the reviewer's own series, with paragraphs joined
+     and divided among the changes. What a visitor reads is asked of the reader that draws the page, `blocksOf`. */
+  it('is never anything that changed, and no paragraph is lost, whatever was typed, joined, divided or moved', () => {
+    const LINES = ['### Glava', '## Glava', 'Glava', 'Prvi pasus. Drugi deo.', 'Drugi pasus.', '- stavka', '* stavka', '1. stavka', '2027. godina', '', '', ' ', '| a | b |', '|---|---|', '[[gallery]]']
+    let seed = 7
+    const next = (under: number) => (seed = (seed * 48271) % 2147483647) % under
+    const some = () => Array.from({ length: next(14) }, () => at(LINES, next(LINES.length)))
+    const other = (line: string): string[] => at([[], [line, line], [at(LINES, next(LINES.length)), line], ['', line], line.split(/(?<=\.) /), [line.replace('pasus', 'red')], [`- ${line}`]], next(7))
+    const blanks = (line: string): string[] => (line.trim() === '' ? [] : next(3) === 0 ? ['', line] : [line])
+    const drawn = (text: string) => JSON.stringify(blocksOf(text))
+    /* The lines with words of one of the two texts, without the marks of headings, and every point of a list written alike. */
+    const read = (text: string) => text.split('\n').map((one) => one.trim().replace(/^#+ /, '').replace(/(?<=^|\s)[-*•](?=\s|$)/g, '•')).filter((one) => one !== '')
+    const count = { folded: 0, blanksOnly: 0 }
+
+    for (let time = 0; time < 1500; time += 1) {
+      const was = some()
+      const kind = next(5)
+      const now = kind === 0 ? some() : was.flatMap((one) => (kind === 1 ? blanks(one) : next(5) > 0 ? [one] : other(one)))
+      const [before, after] = [was.join('\n'), now.join('\n')]
+      const lines = linesOfPieces(differences(before, after))
+      const stretches = stretchesOf(lines)
+      const hidden = stretches.filter((one) => one.folded).flatMap((one) => one.lines)
+      const seen = stretches.filter((one) => !one.folded).flatMap((one) => one.lines)
+      const textOf = (gone: Piece['what']) => read(lines.flatMap((one) => one.pieces).filter((one) => one.what !== gone).map((one) => one.words).join(''))
+      const pair = `${JSON.stringify(before)} and ${JSON.stringify(after)}`
+
+      expect(stretches.flatMap((one) => one.lines), pair).toEqual(lines)
+      expect(hidden.filter((one) => one.changed || one.marks.length > 0 || one.pieces.some((piece) => piece.what !== 'same')), pair).toEqual([])
+      expect([textOf('added'), textOf('removed')], pair).toEqual([read(before), read(after)])
+      expect(seen.some((one) => one.marks.length > 0 || one.pieces.some((piece) => piece.what !== 'same' && piece.words.trim() !== '')) || drawn(before) === drawn(after), pair).toBe(true)
+
+      count.folded += hidden.length
+      count.blanksOnly += drawn(before) !== drawn(after) && was.join('') === now.join('') ? 1 : 0
+    }
+
+    expect(count.folded).toBeGreaterThan(500)
+    expect(count.blanksOnly).toBeGreaterThan(30)
+  })
+})
+
+describe('blanks that changed and no word with them', () => {
+  const lines = (was: string, now: string) => linesOfPieces(differences(was, now)).map(({ pieces }) => said(pieces).join('').replace('\n', '¶'))
+
+  it('are said as the paragraphs that were and the ones that are, where two were made one or one two', () => {
+    expect(lines('Uvod.\n\nPrvi.\n\nDrugi.\n\nKraj.', 'Uvod.\n\nPrvi.\nDrugi.\n\nKraj.')).toEqual(['Uvod.¶', '¶', '-Prvi.¶', '-¶', '-Drugi.¶', '+Prvi.¶', '+Drugi.¶', '¶', 'Kraj.'])
+    expect(lines('Prvi.\nDrugi.', 'Prvi.\n\nDrugi.')).toEqual(['-Prvi.¶', '-Drugi.¶', '+Prvi.¶', '+¶', '+Drugi.'])
+    /* A line broken in its middle, with words after the break, and three made one. */
+    expect(lines('Prvi. Drugi  deo.\nKraj.', 'Prvi.\nDrugi deo.\nKraj.')).toEqual(['-Prvi. Drugi  deo.¶', '+Prvi.¶', '+Drugi deo.¶', 'Kraj.'])
+    expect(lines('A.\n\nB.\n\nC.', 'A.\nB.\nC.')).toEqual(['-A.¶', '-¶', '-B.¶', '-¶', '-C.¶', '+A.¶', '+B.¶', '+C.'])
+    /* The line that was ends where its last word does, though something was put before that word. */
+    expect(lines('Prvi. Drugi kraj.', 'Prvi.\nDrugi\nUmetak\nkraj.')).toEqual(['-Prvi. Drugi kraj.¶', '+Prvi.¶', '+Drugi¶', '+Umetak¶', '+kraj.'])
+  })
+
+  it('are left as they are beside a word that is new or gone, and inside of a line', () => {
+    expect(lines('Prvi.\nX.\n\nDrugi.', 'Prvi.\nDrugi.')).toEqual(['Prvi.¶', '-X.¶', '-¶', 'Drugi.'])
+    expect(lines('Prvi  pasus.', 'Prvi pasus.')).toEqual(['Prvi-  + pasus.'])
+  })
+
+  it('are no change where the page is drawn the same with them and without them', () => {
+    expect(lines('### A\nPrvi.\n\n\nDrugi.', '### A\n\nPrvi.\n\n\nDrugi.')).toEqual(['A¶', '¶', 'Prvi.¶', '¶', '¶', 'Drugi.'])
+    expect(lines('### A\n\nPrvi.\n\n\nDrugi.', '### A\nPrvi.\n\nDrugi.')).toEqual(['A¶', 'Prvi.¶', '¶', 'Drugi.'])
+    expect(linesOfPieces(differences('Prvi.\n\n\nDrugi.', 'Prvi.\n\nDrugi.')).some((one) => one.changed)).toBe(false)
+  })
+})
+
+describe('an item of a list in a compared text', () => {
+  const items = (was: string, now: string) => linesOfPieces(differences(was, now)).map(({ item, pieces }) => [item, ...said(pieces)])
+
+  it('is read with a point or its number and not with the mark it is written by', () => {
+    expect(items('- Staro ime\n* Drugo\n3. Treće', '- Novo ime\n* Drugo\n3. Treće')).toEqual([[true, '• ', '-Staro', '+Novo', ' ime\n'], [true, '• Drugo\n'], [true, '3. Treće']])
+    expect(items('A', 'A\n- Dodata')).toEqual([[false, 'A', '+\n'], [true, '+• Dodata']])
+    /* A date begins a paragraph in the same way, and one without a word is still an item that is new or gone. */
+    expect(items('A\n31. decembra.', 'A')).toEqual([[false, 'A', '-\n'], [true, '-31. decembra.']])
+    expect(items('A\n', 'A\n- ')).toEqual([[false, 'A\n'], [true, '+• ']])
+  })
+
+  it('keeps the mark among its words where the mark is what changed, and is none where it only looks like one', () => {
+    expect(items('1. Stavka', '2. Stavka')).toEqual([[false, '-1.', '+2.', ' Stavka']])
+    expect(items('Stavka', '- Stavka')).toEqual([[false, '+- ', 'Stavka']])
+    expect(items('-5 stepeni', '-5 stepeni')).toEqual([[false, '-5 stepeni']])
+    expect(items('2027. godina\n**Važno**', '2027. godina\n**Važno**')).toEqual([[true, '2027. godina\n'], [false, '**Važno**']])
   })
 })
 

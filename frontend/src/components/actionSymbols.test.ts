@@ -259,6 +259,9 @@ const STAYS_A_WORD = new Map([
   ['pageEditor.nextToReview', NOT_AN_ACTION],
   ['pageEditor.nextNamed', NOT_AN_ACTION],
   ['pageReview.compare', 'the button that measures the draft against the latest version'],
+  /* What did not change in a section, shown whole or folded again: the reader's own view, as the text of a verification. */
+  ['pageReview.whole', NOT_AN_ACTION],
+  ['pageReview.onlyChanged', NOT_AN_ACTION],
   ['pageReview.openSection', 'the button of a finding that opens the section it is about'],
   ['leagueTable.newLeague', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Nova liga” of the old screen'],
   ['leagueTable.allYears', 'a word under an empty year that chooses every year again (the plan of 21.12.2026, „Prazno za izabranu godinu”, uz vezu „Sve godine”)'],
