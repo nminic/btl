@@ -1870,6 +1870,12 @@ for (const width of [360, 1280]) {
 
   test(`the cursor is in sight as soon as a key brings the focus back to the text, however far it is, ${String(width)}px`, async ({ open }) => {
     const { page, first, box, draw } = await openEditor(open, { width, text: 100 }, TABLE)
+    const cursor = () =>
+      page.evaluate(() => {
+        const { top, bottom } = document.getSelection()?.getRangeAt(0).getBoundingClientRect() ?? { top: 0, bottom: 0 }
+
+        return { stands: bottom > top, inSight: top >= 0 && bottom <= innerHeight }
+      })
 
     for (const [name, block] of [['a table', LONG], ['a drawing', '[[gallery]]']] as const) {
       for (const [where, written] of [['above', 0], ['below', 2 * LINES.length - 1]] as const) {
@@ -1885,7 +1891,8 @@ for (const width of [360, 1280]) {
         await expect(line, `${said}: the button Tab went to is far from it`).not.toBeInViewport()
         await page.keyboard.press('Shift+Tab')
         await expect(box).toBeFocused()
-        await expect(line, said).toBeInViewport({ ratio: 1 })
+        /* The cursor itself and not its line, whose blank above and under the letters may end past the window. */
+        await expect.poll(cursor, said).toEqual({ stands: true, inSight: true })
         await page.keyboard.type('X')
         text[written === 0 ? 0 : written + 1] = `X${LINES[written % LINES.length] ?? ''}`
         await expect.poll(() => kept(first), said).toBe(text.join('\n\n'))
