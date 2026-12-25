@@ -1,7 +1,10 @@
 package com.btl.portal.web;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * A CATEGORY CHOSEN FOR A MEMBER, BY WHOEVER CHOOSES IT: THE ONE HOME OF THE WRITE.
@@ -44,7 +47,16 @@ class ACategoryIsChosen {
 	 * @return the choice as it stands after the write, or null where the choice is shut, which each route
 	 *         answers as {@link MeCategoryWriteApi#THE_CHOICE_IS_SHUT}
 	 */
+	@Transactional
 	MeCategoryApi.Choice choose(long member, boolean firstSeason) {
+		/* HELD AGAINST HIS DELETION until the wish is written, which names him (`category_wish`). No row is a member
+		   deleted meanwhile, answered as an address that is not there (ADL A8). Only his key is held. */
+		db.sql("select id from competitor where id = ? for key share")
+				.param(member)
+				.query(Long.class)
+				.optional()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
 		MeCategoryApi.Choice before = theChoice.of(member);
 
 		if (!before.open()) {
