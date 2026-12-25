@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
@@ -105,9 +106,8 @@ class MeMailLanguageApi {
 				.optional();
 
 		/* No row is an account deleted while this waited for it (ADL A8). */
-		return stands.isPresent()
-				? ResponseEntity.ok(new Stands(stands.get()))
-				: ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+		return ResponseEntity.ok(new Stands(stands.orElseThrow(
+				() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
 	}
 
 }

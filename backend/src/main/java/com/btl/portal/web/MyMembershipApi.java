@@ -3,12 +3,14 @@ package com.btl.portal.web;
 import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.payment.IpsSlip;
 import com.btl.portal.domain.season.SeasonClock;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 
@@ -135,7 +137,7 @@ class MyMembershipApi {
 		   not there (ADL A8). Only his key is held, so what writes his row does not wait. */
 		if (db.sql("select id from competitor where id = ? for key share").param(me).query(Long.class)
 				.optional().isEmpty()) {
-			return ResponseEntity.notFound().build();
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 
 		MembershipInvoice.Invoice owed = invoice.forMember(me);
