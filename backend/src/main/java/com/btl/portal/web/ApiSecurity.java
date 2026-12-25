@@ -144,6 +144,10 @@ class ApiSecurity {
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
 			CompetitorCards.ASKED_AT,
+			/* The calendar in a member's phone, named by a secret only he was given (MyCalendarApi, PDL,
+			   25.12.2026). Anybody who has the address, because the application that reads it cannot sign
+			   in; an address nobody was given is a 404. */
+			MyCalendarApi.AN_ADDRESS_OF_A_CALENDAR,
 			/* What a network shows for the address of a profile, named by the member number and the
 			   language (CompetitorPreviewApi). Anybody, because nginx asks it for whoever opens the
 			   profile, and it says what a visitor is answered and the address of the card above. */

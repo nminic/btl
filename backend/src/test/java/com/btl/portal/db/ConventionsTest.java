@@ -126,7 +126,8 @@ class ConventionsTest extends DatabaseTest {
 	void theSchemaHoldsOnlyTheTablesTheseMigrationsCreate() {
 		assertThat(tablesInTheSchema()).containsExactly("account", "account_admin_right", "account_session",
 				"admin_right", "attending", "balance_entry", "balance_promise", "bank_statement",
-				"bank_statement_line", "bank_statement_line_man_gone", "bank_statement_line_unbound", "btl_event", "category_wish",
+				"bank_statement_line", "bank_statement_line_man_gone", "bank_statement_line_unbound", "btl_event",
+				"calendar_address", "calendar_cancelled", "category_wish",
 				"comment_submission",
 				"competitor", "competitor_document", "country", "ducat", "ducat_award", "ducat_kind", "email_verification_token", "event_comment", "league", "league_race", "letter_sent", "membership", "membership_change", "message",
 				"message_read", "page_draft", "page_translation_request", "page_version", "page_version_section", "page_version_section_translation",

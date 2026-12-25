@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Seventeen names, and no value of any of them belongs in this repository or in any
+Eighteen names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -254,6 +254,17 @@ message:
 | `PROD_FACEBOOK_APP_SECRET` | that application's secret; written by the owner's `facebook/upisi-facebook-aplikaciju.cmd` | not to START; without it nothing is sent to Facebook |
 | `PROD_TRANSLATOR_KEY` | key of the Azure Translator resource, which translates the text a visitor reads (PDL P18, 25.11.2026); **written only once the privacy policy that names Microsoft is on production** | not to START; without it nothing is sent to Microsoft and every text is shown as written |
 | `PROD_TRANSLATOR_REGION` | the region that resource was made in, a European one | not to START; without it the translator is off |
+| `PROD_CALENDAR_SECRET` | what the addresses of the members' calendars are made of (PDL, 25.12.2026), at least 32 characters, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; without it no calendar address can be made or shown |
+
+**The secret of the calendars is written once and not changed.** Each member's address is worked out
+of it and of his own row, and only a hash of the address is kept. With another value, or with none,
+every calendar already in a phone goes on being read, but no member can be shown the address he has
+and is offered a new one, which he then has to add to his phone again. Change it only if it leaked,
+and then the old addresses have to be ended as well, because they do not end by themselves:
+`delete from calendar_address`. The address is a secret worth as much as a password to what it opens,
+so it is in no log of this portal: `frontend/nginx.conf` writes nothing at all for
+`/api/my-calendar/`. The edge proxy in front of it is outside this repository and **its access log has
+to leave that path out too**.
 
 **The two mail variables are the pair that fails quietly.** They are empty by default ON PURPOSE:
 a missing relay key must never keep the public site down, so the stack starts without them. What it
@@ -687,10 +698,11 @@ for either of them.
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the nine `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other two are
+deploy command runs from, and that is `deploy/`. Copy the ten `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other three are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
-empty (QA then shows every text as it was written):
+empty (QA then shows every text as it was written), and `QA_CALENDAR_SECRET`, a value of QA's own
+as long as production's (without it no calendar address can be made on QA):
 
 ```bash
 cd /opt/btl-qa/deploy
