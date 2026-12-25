@@ -1083,6 +1083,12 @@ const selectionIn = (page: Page) =>
     return element?.closest('.ProseMirror')?.closest('[data-editor]')?.getAttribute('data-editor') ?? 'out of every editor'
   })
 const times = (text: string | null, word: string) => (text ?? '').split(word).length - 1
+/** Whether a text is what it was with „nov" whole in one place of it, among its words or in a paragraph of its own. Asked where
+ *  the cursor comes back into letters of the word before, which a count takes for the word („Serno|ver"). */
+const withTheWord = (before: string | null, after: string | null) =>
+  ['nov', 'nov\n\n', '\n\nnov'].some((word) =>
+    Array.from({ length: (before ?? '').length + 1 }, (_, at) => at).some((at) => `${before?.slice(0, at)}${word}${before?.slice(at)}` === after),
+  )
 
 for (const { phone, how, write } of HANDS) {
   const hand = `${how}, ${phone ? 'a telephone' : 'a desktop'}`
@@ -1135,7 +1141,7 @@ for (const { phone, how, write } of HANDS) {
 
         await write({ page, chrome })
         await page.waitForTimeout(80)
-        expect(times(await kept(here.editor), 'nov'), `${way}: ${here.name}`).toBe(times(before[0], 'nov') + 1)
+        expect(withTheWord(before[0], await kept(here.editor)), `${way}: ${here.name}, the word is whole and nothing else changed`).toBe(true)
         expect(await kept(other.editor), `${way}: ${other.name}`).toBe(before[1])
 
         const written = ((await kept(here.editor)) ?? '').length
@@ -1673,6 +1679,242 @@ test('what the keys selected stands through everything that waits after a focus,
   expect(turns, 'more waited than there are letters').toBeLessThan(words.length)
   await first.getByRole('button', { name: 'Veza' }).click()
   await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue(words)
+})
+
+/* Shift+Tab out of a table or a drawing: Chrome puts a cursor of its own at the start of the text and says so later, and until
+   24.12.2026 the first letter went there wherever it came before the word (7 of 16 on a slow machine). Here the word never
+   comes, so nothing but the focus itself can put the cursor back. */
+test('the first letter goes where the writer was, once the focus is back from a button of a table or a drawing', async ({ open }) => {
+  const lines = Array.from({ length: 60 }, (_, line) => `Red ${String(line)}`).join('\n\n')
+  const { page, first, box, draw } = await openEditor(open, { width: 768, text: 100 }, `a\n\n${TABLE}`)
+  const saysNothing = () => page.evaluate(() => window.addEventListener('selectionchange', (event) => event.isTrusted && event.stopImmediatePropagation(), true))
+  const words = box.locator('p', { hasText: 'Drugi pasus reci' })
+  /** The place in the words before letter `n`, in the window. */
+  const before = (n: number) =>
+    words.evaluate((paragraph, letter) => {
+      const range = document.createRange()
+
+      range.setStart(paragraph.firstChild ?? paragraph, letter)
+      range.setEnd(paragraph.firstChild ?? paragraph, letter)
+
+      const { x, y, height } = range.getBoundingClientRect()
+
+      return [x, y + height / 2] as const
+    }, n)
+
+  for (const block of [TABLE, '[[gallery]]']) {
+    for (const [top, selected, written] of [
+      ['Prvi pasus', 0, 'Drugi Xpasus reci'],
+      ['Prvi pasus', 5, 'Drugi X reci'],
+      [block, 0, 'Drugi Xpasus reci'],
+      [lines, 5, 'Drugi X reci'],
+    ] as const) {
+      const text = `${top}\n\nDrugi pasus reci\n\n${block}`
+
+      await draw(text)
+      await words.scrollIntoViewIfNeeded()
+      await page.mouse.click(...(await before(6)))
+
+      for (let letter = 0; letter < selected; letter += 1) {
+        await page.keyboard.press('Shift+ArrowRight')
+      }
+
+      await saysNothing()
+      await page.keyboard.press('Tab')
+      expect(await box.evaluate((area) => area !== document.activeElement && area.contains(document.activeElement)), 'the focus is on a button in the text').toBe(true)
+      await page.keyboard.press('Shift+Tab')
+      await expect(box).toBeFocused()
+      await expect(words, 'the words the cursor is in are in sight').toBeInViewport()
+      await page.keyboard.type('X')
+      await expect.poll(() => kept(first)).toBe(text.replace('Drugi pasus reci', written))
+    }
+  }
+
+  /* A table that is selected stays selected, whether a button of its own or one of the toolbar had the focus. */
+  for (const [away, back] of [['Tab', 'Shift+Tab'], ['Shift+Tab', 'Tab']] as const) {
+    await draw(`Prvi pasus\n\nDrugi pasus reci\n\n${TABLE}\n\nKraj`)
+    await page.mouse.click(...(await before(6)))
+    await page.keyboard.press('End')
+    await page.waitForTimeout(60)
+    await page.keyboard.press('ArrowRight')
+    await expect(box.locator('.ProseMirror-selectednode')).toHaveCount(1)
+    await saysNothing()
+    await page.keyboard.press(away)
+    await expect(box).not.toBeFocused()
+    await page.keyboard.press(back)
+    await expect(box).toBeFocused()
+    /* Past the wait after the focus, where the editor reads what the page holds: a letter before it goes by the editor alone. */
+    await page.waitForTimeout(60)
+    await page.keyboard.type('X')
+    await expect.poll(() => kept(first), away).toBe(`Prvi pasus\n\nDrugi pasus reci\n\n${TABLE}\n\nX\n\nKraj`)
+  }
+
+  /* And a mouse says itself where the cursor goes: over words that were selected it selects others, and drags none. */
+  await draw(`Drugi pasus reci\n\n${TABLE}`)
+  await page.mouse.click(...(await before(6)))
+
+  for (let letter = 0; letter < 5; letter += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
+
+  await page.keyboard.press('Tab')
+  await page.mouse.move(...(await before(8)))
+  await page.mouse.down()
+  await page.mouse.move(...(await before(14)), { steps: 5 })
+  await page.mouse.up()
+  await page.keyboard.type('X')
+  await expect.poll(() => kept(first)).toBe(`Drugi paXci\n\n${TABLE}`)
+})
+
+/** Enough lines that nothing a case asks of the middle of them is near an end of the page. */
+const LINES = Array.from({ length: 40 }, (_, line) => `Red ${String(line)}`)
+
+/* The page went to the top of a tall table under whoever pressed a button at its end (review of PR 1001, 25.12.2026: 651px on
+   a telephone for „Izmeni tabelu", and an arrow away from under the mouse), because the editor takes the focus to the text on
+   the way to its window and back to its arrow, and showed the cursor each time as to a writer who came back with a key. */
+for (const width of [360, 1280]) {
+  for (const by of ['a mouse', 'a finger', 'a key'] as const) {
+    test(`the page stands under whoever presses a button of a table or of a drawing, by ${by}, ${String(width)}px`, async ({ open }) => {
+      const { page, first, box, chrome, draw } = await openEditor(open, { width, text: 100 }, TABLE, { phone: by === 'a finger' })
+      const scrolled = () => page.evaluate(() => Math.round(scrollY))
+      const top = async (of: Locator) => Math.round((await of.boundingBox())?.y ?? Number.NaN)
+      const press = async (button: Locator) => {
+        if (by === 'a key') {
+          return page.keyboard.press('Enter')
+        }
+
+        const at = (await button.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+        const middle = [at.x + at.width / 2, at.y + at.height / 2] as const
+
+        return by === 'a finger' ? drawFinger(chrome, middle) : page.mouse.click(...middle)
+      }
+      const place = async () => ((await kept(first)) ?? '').split('\n\n').findIndex((one) => /^(\||\[\[)/.test(one))
+
+      for (const [name, block] of [['a table', LONG], ['a drawing', '[[gallery]]']] as const) {
+        for (const what of name === 'a table' ? ['edit', 'delete', 'up', 'down'] : ['up', 'down']) {
+          /* Where the writer was: far from the block, or nowhere, as on a page just opened. Tab starts from the text. */
+          for (const writes of by === 'a key' ? [true] : [true, false]) {
+            const said = `${what} of ${name}, ${writes ? 'the cursor in a line above' : 'no cursor'}`
+
+            await draw([...LINES, block, ...LINES].join('\n\n'))
+
+            const at = box.locator(':scope > :is(.md-editor__table, .md-editor__drawing)')
+            const button = at.locator(what === 'up' || what === 'down' ? `[data-way="${what}"]` : '.md-editor__act')
+
+            if (writes) {
+              await box.locator('p').first().click()
+            }
+
+            if (by === 'a key') {
+              await tabTo(page, button)
+            }
+
+            /* Near the top of the window, so that all of a tall table is above it and out of sight. */
+            await button.evaluate((element) => {
+              scrollBy(0, element.getBoundingClientRect().top - 180)
+            })
+
+            const [was, stood, from] = [await scrolled(), await top(button), await place()]
+
+            if (from !== LINES.length || Math.abs(stood - 180) > 2) {
+              throw notMeasured(`${said}: the block is in place ${String(from)} and its button at ${String(stood)}`)
+            }
+
+            if (what === 'up' || what === 'down') {
+              const way = what === 'up' ? -1 : 1
+
+              for (let pressed = 1; pressed <= 4; pressed += 1) {
+                const before = await top(button)
+
+                await press(button)
+                await expect.poll(place, said).toBe(from + pressed * way)
+                await page.waitForTimeout(60)
+
+                /* The browser itself holds the line a tall table goes under, and then shows the arrow in the middle: it is
+                   only asked to be in sight. */
+                if (what === 'down' && name === 'a table') {
+                  await expect(button, said).toBeInViewport({ ratio: 1 })
+                } else {
+                  /* No more than the line it went over: 37px. */
+                  expect(Math.abs((await top(button)) - before), `${said}, pressed ${String(pressed)} times`).toBeLessThan(40)
+                }
+              }
+
+              continue
+            }
+
+            await press(button)
+            await expect(page.getByRole('dialog')).toHaveCount(1)
+            await page.waitForTimeout(60)
+            expect([await scrolled(), await top(button)], `${said}, with the window open`).toEqual([was, stood])
+
+            if (what === 'edit') {
+              await closeWindow(page)
+              await page.waitForTimeout(60)
+              expect([await scrolled(), await top(button)], `${said}, with the window closed`).toEqual([was, stood])
+              continue
+            }
+
+            /* Past the time a second press answers nothing in. */
+            await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
+            await page.getByRole('button', { name: 'Obriši tabelu' }).click()
+            await page.getByRole('dialog').last().getByRole('button', { name: 'Obriši tabelu' }).last().click()
+            await expect(at).toHaveCount(0)
+            await expect(page.getByRole('dialog')).toHaveCount(0)
+            await expect(box.locator('p').nth(LINES.length), `${said}: the line that came to its place`).toBeInViewport()
+          }
+        }
+      }
+    })
+  }
+
+  test(`the cursor is in sight as soon as a key brings the focus back to the text, however far it is, ${String(width)}px`, async ({ open }) => {
+    const { page, first, box, draw } = await openEditor(open, { width, text: 100 }, TABLE)
+    const cursor = () =>
+      page.evaluate(() => {
+        const { top, bottom } = document.getSelection()?.getRangeAt(0).getBoundingClientRect() ?? { top: 0, bottom: 0 }
+
+        return { stands: bottom > top, inSight: top >= 0 && bottom <= innerHeight }
+      })
+
+    for (const [name, block] of [['a table', LONG], ['a drawing', '[[gallery]]']] as const) {
+      for (const [where, written] of [['above', 0], ['below', 2 * LINES.length - 1]] as const) {
+        const said = `the cursor far ${where} ${name}`
+        const text = [...LINES, block, ...LINES]
+
+        await draw(text.join('\n\n'))
+
+        const line = box.locator(':scope > p').nth(written)
+
+        await line.click({ position: { x: 1, y: 10 } })
+        await page.keyboard.press('Tab')
+        await expect(line, `${said}: the button Tab went to is far from it`).not.toBeInViewport()
+        await page.keyboard.press('Shift+Tab')
+        await expect(box).toBeFocused()
+        /* The cursor itself and not its line, whose blank above and under the letters may end past the window. */
+        await expect.poll(cursor, said).toEqual({ stands: true, inSight: true })
+        await page.keyboard.type('X')
+        text[written === 0 ? 0 : written + 1] = `X${LINES[written % LINES.length] ?? ''}`
+        await expect.poll(() => kept(first), said).toBe(text.join('\n\n'))
+      }
+    }
+  })
+}
+
+test('what the keys selected is still selected on a button Tab went to, however late the browser says it', async ({ open }) => {
+  const { page, box } = await openEditor(open, { width: 768, text: 100 }, `Vidi sajt ovde\n\n${TABLE}`)
+
+  await box.locator('p').first().click()
+  await page.keyboard.press('Home')
+  await page.evaluate(() => window.addEventListener('selectionchange', (event) => event.isTrusted && event.stopImmediatePropagation(), true))
+
+  for (let letter = 0; letter < 'Vidi sajt'.length; letter += 1) {
+    await page.keyboard.press('Shift+ArrowRight')
+  }
+
+  await tabTo(page, page.locator('[data-editor="Srpski"]').getByRole('button', { name: 'Veza' }), 'Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Veza' }).getByRole('textbox').first()).toHaveValue('Vidi sajt')
 })
 
 /** Every section of the written pages with a table in it, in both languages. */

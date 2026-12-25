@@ -124,6 +124,23 @@ describe('the editor of a written text', () => {
     expect(document.getSelection()?.toString()).toBe('jako')
   })
 
+  it('reads what the page has selected and nobody said before Tab takes the focus away, and before no other key', () => {
+    const late = (event: Event) => event.isTrusted && event.stopImmediatePropagation()
+
+    window.addEventListener('selectionchange', late, true)
+    onTestFinished(() => window.removeEventListener('selectionchange', late, true))
+    draw({ value: 'Reči **jako**' })
+    after('Reči')
+
+    const bold = must(box().querySelector('strong')?.firstChild, 'the bold words')
+
+    document.getSelection()?.setBaseAndExtent(bold, 0, bold, 4)
+    fireEvent.keyDown(box(), { key: 'Shift', keyCode: 16 })
+    expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.keyDown(box(), { key: 'Tab', keyCode: 9 })
+    expect(tool('Podebljano')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('gives the page its cursor back where the focus came with none, and leaves the page alone once the focus has gone on', async () => {
     draw({ value: 'Reči' })
     after('Reči')
