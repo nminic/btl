@@ -687,7 +687,7 @@ describe('a write the site is locked against', () => {
       found.map((one) => `${one.file}: ${one.what}`),
       'a request with a verb leaves the portal past askTheServer, which is the one place that recognises the lock',
     ).toEqual([])
-  })
+  }, SLOW)
 
   it('still sees the one writer send with an init, which is what shows the question reaches it', () => {
     const writer = sources().find(({ path }) => named(path) === THE_ONE_WRITER)

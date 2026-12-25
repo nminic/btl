@@ -197,6 +197,11 @@ class ActiveMemberOrAdministration {
 	/**
 	 * {@link #hasLapsed(WhoIsAsking.Member)} at the moment the caller has already read the clock at.
 	 *
+	 * <p><b>And a member who is GONE by the time his row is asked about is answered yes.</b> Nothing is held
+	 * here, so a deletion can be confirmed between the question which member the account names and this one.
+	 * Both callers turn a yes away down the road of an address that is not there, which is the answer for a
+	 * write about somebody who was deleted meanwhile (ADL A8). Until then it was a 500.
+	 *
 	 * @param asking read off the session, never off anything the caller sent
 	 * @param at     the moment the request read the clock at
 	 */
@@ -207,7 +212,8 @@ class ActiveMemberOrAdministration {
 						+ AMemberIsActive.of("competitor.id", at) + " from competitor where id = ?")
 				.param(his)
 				.query(Boolean.class)
-				.single();
+				.optional()
+				.orElse(true);
 	}
 
 	/**

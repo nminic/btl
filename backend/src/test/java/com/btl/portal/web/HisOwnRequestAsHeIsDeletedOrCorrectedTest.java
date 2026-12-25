@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.account.StoredPassword;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -151,6 +152,81 @@ class HisOwnRequestAsHeIsDeletedOrCorrectedTest {
 				.startsWith("HTTP 404");
 	}
 
+	/**
+	 * THE QUESTION WHETHER HIS FEE HAS LAPSED IS ASKED BEFORE ANYTHING IS HELD, so the deletion can be confirmed between
+	 * the question which member his account names and that one. The case stops the request exactly there, at the table of
+	 * memberships, which only the second question reads.
+	 */
+	private String stoppedAtTheFeeQuestion(boolean confirmed, MockHttpServletRequestBuilder request, String body)
+			throws Exception {
+		ExecutorService pressing = Executors.newSingleThreadExecutor();
+
+		try {
+			Future<String> pressed;
+
+			try (AHeldTransaction changing = new AHeldTransaction(pool)) {
+				changing.db().sql("lock table membership in access exclusive mode").update();
+				pressed = pressing.submit(() -> sent(request, body));
+				changing.untilBehind(1, List.of(pressed));
+				deleted(changing.db());
+
+				if (confirmed) {
+					changing.commit();
+				}
+			}
+
+			return pressed.get(30, TimeUnit.SECONDS);
+		} finally {
+			pressing.shutdownNow();
+		}
+	}
+
+	private static final String A_NEW_PASSWORD = "{\"oldPassword\": \"staraLozinka-1234\","
+			+ " \"password\": \"novaLozinka-5678-xq\", \"passwordRepeat\": \"novaLozinka-5678-xq\"}";
+
+	private void hisPasswordIsTheOldOne() {
+		db.sql("update account set password_hash = ? where email = ?")
+				.params(new StoredPassword().of("staraLozinka-1234"), HIS).update();
+	}
+
+	@Test
+	void theChangeOfHisDataStoppedAtTheFeeQuestionBehindHisDeletionIsAnAddressThatIsNotThere() throws Exception {
+		assertThat(stoppedAtTheFeeQuestion(true, put("/api/me"), "{\"address\": \"Ulica 2\"}")).isEqualTo("HTTP 404 ");
+	}
+
+	@Test
+	void theChangeOfHisDataStoppedAtTheFeeQuestionBehindADeletionThatIsGivenUpIsWritten() throws Exception {
+		assertThat(stoppedAtTheFeeQuestion(false, put("/api/me"), "{\"address\": \"Ulica 2\"}")).isEqualTo("HTTP 200");
+	}
+
+	/** A body nobody can read, so the answer is the one given before the body is looked at. */
+	@Test
+	void theChangeOfHisPasswordStoppedAtTheFeeQuestionBehindHisDeletionIsAnAddressThatIsNotThere() throws Exception {
+		assertThat(stoppedAtTheFeeQuestion(true, put("/api/me/password"), "{")).isEqualTo("HTTP 404 ");
+	}
+
+	@Test
+	void theChangeOfHisPasswordStoppedAtTheFeeQuestionBehindADeletionThatIsGivenUpIsMade() throws Exception {
+		hisPasswordIsTheOldOne();
+
+		assertThat(stoppedAtTheFeeQuestion(false, put("/api/me/password"), A_NEW_PASSWORD)).isEqualTo("HTTP 204 ");
+	}
+
+	/** And past that question, at the hold of his own account: the account is gone when the hold is given. */
+	@Test
+	void theChangeOfHisPasswordBehindHisDeletionIsAnAddressThatIsNotThere() throws Exception {
+		hisPasswordIsTheOldOne();
+
+		assertThat(behind(this::deleted, true, put("/api/me/password"), A_NEW_PASSWORD)).isEqualTo("HTTP 404 ");
+	}
+
+	@Test
+	void theChangeOfHisPasswordBehindADeletionThatIsGivenUpIsMade() throws Exception {
+		hisPasswordIsTheOldOne();
+
+		assertThat(behind(this::deleted, false, put("/api/me/password"), A_NEW_PASSWORD)).isEqualTo("HTTP 204 ");
+	}
+
 	/** And a deletion that is given up leaves him the answer of his own book, which holds nothing. */
 	@Test
 	void hisActivationBehindADeletionThatIsGivenUpIsJudgedByHisBook() throws Exception {
@@ -166,7 +242,8 @@ class HisOwnRequestAsHeIsDeletedOrCorrectedTest {
 	@Test
 	void hisWishForViberBehindTheTakingOutOfHisTelephoneSaysWhatIsMissing() throws Exception {
 		assertThat(behind(this::leftWithNoTelephone, true, put("/api/me"), "{\"viberCommunity\": true}"))
-				.startsWith("HTTP 400").contains(MeWriteApi.THE_VIBER_COMMUNITY_NEEDS_A_TELEPHONE).contains("phone");
+				.startsWith("HTTP 400").contains(MeWriteApi.THE_VIBER_COMMUNITY_NEEDS_A_TELEPHONE)
+				.contains("\"fields\":[\"phone\"]");
 		assertThat(asksForViber()).isFalse();
 	}
 
