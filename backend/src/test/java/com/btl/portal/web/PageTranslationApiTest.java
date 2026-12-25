@@ -261,6 +261,26 @@ class PageTranslationApiTest {
 		assertThat(lost.getStatus()).isNotEqualTo(200);
 		assertThat(lost.getContentAsString()).contains("reason");
 
+		/* Its English thrown away: what the version said of the same words is put back, and only the new sentence is sent. */
+		SERVICE.changing = text -> text;
+		SERVICE.asked.clear();
+		ObjectNode emptied = mapper.createObjectNode();
+		List.of("revision", "basedOn", "title", "boxes").forEach(name -> emptied.set(name, kept.path(name)));
+
+		for (JsonNode box : emptied.path("boxes")) {
+			((ObjectNode) box).put("englishRead", "no");
+
+			if (box.path("key").asString().equals("clan-12")) {
+				((ObjectNode) box.path("en")).put("body", "");
+			}
+		}
+
+		JsonNode without = mapper.readTree(send(HttpMethod.PUT, address, emptied, AN_EDITOR).getContentAsString());
+		asked = Map.of("revision", without.path("revision").asLong(), "section", "clan-12");
+		proposed = mapper.readTree(send(HttpMethod.POST, "pravilnik/draft/translated?as=boxes", asked, AN_EDITOR).getContentAsString());
+		assertThat(SERVICE.textsAsked()).containsExactly("Vidi član [[#clan-58]].");
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(english + "\n\nEN: Vidi član [[#clan-58]].");
+
 		/* The screen of today asks about a whole section of the same draft, by its key, and there is no box to it. */
 		SERVICE.changing = text -> text;
 		SERVICE.asked.clear();

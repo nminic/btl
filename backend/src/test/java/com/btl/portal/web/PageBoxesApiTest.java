@@ -358,6 +358,9 @@ class PageBoxesApiTest {
 		assertThat(typed.path("sections")).isNotEqualTo(form(begun).path("sections"));
 
 		JsonNode saved = answer(200, HttpMethod.PUT, RULEBOOK + "/draft", typed);
+		JsonNode opened = draft(RULEBOOK + "/draft" + BOXES);
+		assertThat(the(opened, "clan-68").path("number").asInt()).as("the draft knows them by the version it is from").isEqualTo(69);
+		assertThat(texts(opened.path("boxes"), "key")).doesNotContain("clan-69");
 		answer(200, HttpMethod.POST, RULEBOOK + "/versions", publication(saved));
 		assertThat(draft(RULEBOOK + "/versions/2").path("sections")).isEqualTo(saved.path("sections"));
 
