@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { addressOf, ONE_MEMBERS_DOORS, RESOURCE_NAMES } from '../data/client'
+import { addressOf, ONE_EVENTS_DOOR, ONE_MEMBERS_DOORS, RESOURCE_NAMES } from '../data/client'
 import { aCompetitor, asAnswered, myOwnRow } from './theAnswer'
 
 /**
@@ -44,8 +44,11 @@ export function isResource(path: string): boolean {
      nothing to draw. Built by `addressOf` itself, so the two cannot spell the address differently. */
   const asked = withoutTheQuery(path)
   const his = /^\/api\/competitors\/([^/]+)\//.exec(asked)
+  /* And the one answer of an event (`ONE_EVENTS_DOOR`), for the same reason. */
+  const itsEditions = /^\/api\/events\/([^/]+)\//.exec(asked)
 
   return (
+    (itsEditions !== null && asked === addressOf(ONE_EVENTS_DOOR, undefined, decodeURIComponent(itsEditions[1] ?? ''))) ||
     RESOURCE_NAMES.some((name) => asked === `/api/${name}`) ||
     (his !== null && ONE_MEMBERS_DOORS.some((door) => asked === addressOf(door, undefined, decodeURIComponent(his[1] ?? ''))))
   )

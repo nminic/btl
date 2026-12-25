@@ -7,6 +7,7 @@ import { beforeEach, expect, vi } from 'vitest'
 import { clearResourceCache } from '../data/client'
 import { asAnswered, myOwnRecordFromMe, whoIAm } from './theAnswer'
 import { hisRunsFrom } from './serverAnswers'
+import { editionsFrom } from './editionsFrom'
 import { SLOW } from './slow'
 import { measureNothing } from './proseMirrorInJsdom'
 import { eventSlug } from '../pages/admin/entityForms'
@@ -663,6 +664,19 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       status: 200,
       headers: { 'content-type': 'application/json' },
     })
+  }
+
+  /* EVERY RUNNING OF ONE RACE (`GET /api/events/{slug}/editions`), put together out of the four files the other doors
+     are answered from. A case that answers those doors itself answers this one too (`test/serverAnswers.ts`). */
+  const editions = /^\/api\/events\/([^/]+)\/editions$/.exec(asked)
+
+  if (editions !== null) {
+    const [events, races, results, unscored] = ['events', 'races', 'results', 'unscored-results'].map((name) =>
+      JSON.parse(readFileSync(join(PUBLIC_DIR, `/mock/${name}.json`), 'utf-8')),
+    )
+    const answer = editionsFrom(decodeURIComponent(editions[1] ?? ''), events, races, results, unscored)
+
+    return answer === null ? new Response(null, { status: 404 }) : wrote(answer, 200)
   }
 
   /* `GET /api/me/photo` (`MePhotoApi.mine`), READ ONLY: the same address takes the picture itself as a

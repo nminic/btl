@@ -11,6 +11,7 @@ import {
   loadResource,
   timesDropped,
   watchTheDrops,
+  type ReadableName,
   type ResourceName,
 } from './client'
 import { useI18n } from '../i18n/useI18n'
@@ -185,6 +186,8 @@ export type HowToRead = {
    * effect through the one `addressOf`.
    */
   member?: string
+  /** The one event whose answer is asked for, by its address (`client.ts`, `ONE_EVENTS_DOOR`; `useEditions`). */
+  event?: string
   /**
    * Whether this reader asks the server at all, true when absent. **False is for a reader that knows
    * the server would answer it 404**: a moderator who holds no right to the resource (ADL A8), whose
@@ -278,8 +281,8 @@ function tellEveryoneItArrived(address: string): void {
   }
 }
 
-export function useResource<T>(name: ResourceName, how: HowToRead = {}): ResourceState<T> {
-  const { owner, revision, language, member, asked = true } = how
+export function useResource<T>(name: ReadableName, how: HowToRead = {}): ResourceState<T> {
+  const { owner, revision, language, event, member = event, asked = true } = how
 
   /* THE ADDRESS, WHICH IS WHAT THIS HOOK IS REALLY ABOUT, and the effect's dependency
      instead of `name`. For the fourteen names that pass no language it IS the name, one for
@@ -451,7 +454,7 @@ export function useHowManyTimesDropped(name: ResourceName): number {
 }
 
 /** What this visit already holds for a resource, as a state a screen can draw. */
-function atHand<T>(name: ResourceName, language?: string, member?: string): ResourceState<T> {
+function atHand<T>(name: ReadableName, language?: string, member?: string): ResourceState<T> {
   const known = arrivedResource<T>(name, language, member)
 
   return known === undefined ? { status: 'loading' } : { status: 'ready', data: known }
