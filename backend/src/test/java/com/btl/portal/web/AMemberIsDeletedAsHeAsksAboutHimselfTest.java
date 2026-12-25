@@ -3,6 +3,9 @@ package com.btl.portal.web;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.season.SeasonClock;
 import jakarta.servlet.http.Cookie;
+import org.mockito.stubbing.Answer;
+import org.springframework.dao.PessimisticLockingFailureException;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -123,6 +126,12 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 	@MockitoSpyBean
 	private ReportTesters testers;
 
+	@MockitoSpyBean
+	private TheChoiceAsItStands theChoice;
+
+	@MockitoSpyBean
+	private MembershipInvoice invoice;
+
 	private long him;
 
 	private long account;
@@ -230,6 +239,42 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 		String answered = sent(get("/api/me"));
 
 		assertThat(answered).isEqualTo("HTTP 404 ");
+	}
+
+	/**
+	 * A deletion that begins after he has been held waits for the whole of what is written about him, not only for
+	 * the statement that asked for his row.
+	 */
+	@ParameterizedTest
+	@EnumSource(names = {"HIS_CATEGORY", "HIS_FIRST_LOOK_AT_HIS_FEE"})
+	void aDeletionThatBeginsBehindTheHoldWaitsForTheWholeWrite(Write write) throws Exception {
+		AtomicReference<String> deletion = new AtomicReference<>();
+		Answer<Object> meanwhile = asked -> {
+			if (deletion.get() == null) {
+				deletion.set(takingHisRow());
+			}
+
+			return asked.callRealMethod();
+		};
+		doAnswer(meanwhile).when(theChoice).of(anyLong());
+		doAnswer(meanwhile).when(invoice).forMember(anyLong());
+
+		String answered = sent(through(write));
+
+		assertThat(deletion.get()).isEqualTo("waits");
+		assertThat(answered).isEqualTo("HTTP 200 ");
+	}
+
+	private String takingHisRow() throws Exception {
+		try (AHeldTransaction deleting = new AHeldTransaction(pool)) {
+			deleting.db().sql("set local lock_timeout = '200ms'").update();
+			deleting.db().sql("select id from competitor where id = ? for update").param(him).query(Long.class)
+					.single();
+
+			return "takes his row";
+		} catch (PessimisticLockingFailureException refused) {
+			return "waits";
+		}
 	}
 
 	private AbstractMockHttpServletRequestBuilder<?> through(Write write) {
