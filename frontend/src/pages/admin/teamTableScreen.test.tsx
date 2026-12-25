@@ -497,6 +497,48 @@ describe('the screen „Timovi”', () => {
     server.stop()
   }, SLOW)
 
+  it('closes the window of a team that goes with its last member, says it, and gives the focus to the view in force', async () => {
+    let served = teams()
+    /* Dunavski trkači (team 1) with Vladan Đurišić alone in it. */
+    let competitors = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        served = served.filter((one) => one.id !== 1)
+        competitors = competitors.filter((one) => one.memberNumber !== '000001')
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? json(served)
+        : path === '/api/competitors'
+          ? json(competitors)
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Dunavski trkači')).getByRole('button', { name: '1 član' }))
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Dunavski trkači (1)' })
+    await user.click(within(window).getByRole('button', { name: /Vladan Đurišić/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('Tim je obrisan.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dunavski trkači' })).toBeNull()
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('group', { name: 'Prikaz timova' })).getByRole('button', { pressed: true }),
+      ).toHaveFocus(),
+    )
+
+    server.stop()
+  }, SLOW)
+
   it('says nothing of a successor where nobody would lead after him, and that a team goes with its last member', async () => {
     const alone = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
     const served = teams().map((one) =>
