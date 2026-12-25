@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FormRenderer } from '../../forms/FormRenderer'
 import { dogadjaj, liga } from '../../forms/definitions'
-import { at } from '../../test/at'
+import { at, must } from '../../test/at'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
 import serbianPages from '../../test/mock/pages.json'
@@ -689,6 +689,48 @@ describe('a table in the editor', () => {
     expect(box()).toHaveFocus()
     fireEvent.keyPress(box(), { key: 'Q', charCode: 81 })
     expect(last(onChange)).toBe(value.replace('Izmedju', 'Q\n\nIzmedju'))
+  })
+
+  /* In the same turn as the focus: a browser puts a cursor of its own at the start of the text first, and a letter may come
+     before it says so (`textEditorTable.geometry.ts` holds the letter). */
+  it('gives the page what was selected back with the focus, once, to the text it was taken from, and never under a mouse', () => {
+    const value = `Pre\n\n${TABLE}\n\nPosle`
+    const none = { ranges: 0, words: '' }
+    const words = { ranges: 1, words: 'Posle' }
+
+    draw({ value })
+    draw({ value, label: 'Drugi', id: 'drugi', leftId: 'drugi-left' })
+
+    const [edit, other] = screen.getAllByRole('button', { name: 'Izmeni tabelu' })
+    const press = must(edit, 'the button of the first table')
+    const elsewhere = at(screen.getAllByRole('button', { name: 'Posle' }), 0)
+
+    put('Posle', 'Posle')
+    expect(selectedOn(press)).toEqual(none)
+    expect(selectedOn(must(other, 'the button of the second table'))).toEqual(none)
+    expect(selectedOn(box())).toEqual(words)
+
+    /* Once: what the page lets go of by itself later is not put back. */
+    act(() => elsewhere.focus())
+    document.getSelection()?.removeAllRanges()
+    expect(selectedOn(box())).toEqual(none)
+
+    /* Taken from one editor by a button of the other. */
+    put('Posle', 'Posle', box('Drugi'))
+    expect(selectedOn(press)).toEqual(none)
+    expect(selectedOn(box('Drugi'))).toEqual(words)
+
+    /* A table that is selected, let go by a button of the toolbar. */
+    put('Pre')
+    fireEvent.keyDown(box(), { key: 'ArrowDown', keyCode: 40 })
+    expect(selectedOn(at(screen.getAllByRole('button', { name: 'Podebljano' }), 0))).toEqual(none)
+    expect(selectedOn(box()).ranges).toBe(1)
+    expect(box().querySelector('.ProseMirror-selectednode')).not.toBeNull()
+
+    put('Posle', 'Posle')
+    act(() => press.focus())
+    fireEvent.mouseDown(within(box()).getByText('Posle'))
+    expect(selectedOn(box())).toEqual(none)
   })
 
   it('gives the focus to the text when the window of a new one is closed, opened from the toolbar by a key', async () => {
