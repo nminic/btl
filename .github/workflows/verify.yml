@@ -5,17 +5,15 @@ on:
 
 jobs:
   backend:
-    name: Proba ${{ matrix.day.id }} ${{ matrix.day.at }}
+    name: Proba backend ${{ matrix.day.at }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         day:
-          - { at: '2027-02-15 12:00', id: 'fix2-feb15' }
-          - { at: '2027-03-20 12:00', id: 'fix2-mar20' }
-          - { at: '2027-11-25 12:00', id: 'fix2-nov25' }
-          - { at: '2028-01-02 12:00', id: 'fix2-2028-01-02' }
+          - { how: system, at: '2027-01-01 10:30', id: 'now-jan01' }
+          - { how: system, at: '2027-01-05 12:00', id: 'now-jan05' }
     defaults:
       run:
         working-directory: backend
@@ -36,19 +34,68 @@ jobs:
           cache: maven
       - name: Image of the database
         run: |
-          for image in postgres:18 eclipse-temurin:21-jre nginx:1.29-alpine; do
-            for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
-              if docker pull --quiet "$mirror/$image"; then docker tag "$mirror/$image" "$image"; break; fi
-            done
-            docker image inspect "$image" > /dev/null
+          for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
+            if docker pull --quiet "$mirror/postgres:18"; then
+              docker tag "$mirror/postgres:18" postgres:18
+              exit 0
+            fi
           done
+          exit 1
+      - run: sudo apt-get install -y -qq libfaketime
       - name: Everything the build downloads, on the real day
         run: ./mvnw --batch-mode -q verify -Dtest=WhatTimeItIsTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true && rm -rf target
-      - name: The suite on the other day, in a machine of its own
-        run: bash ../.github/probe/vm.sh "${{ matrix.day.at }}"
+      - name: The suite on the other day
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
+        run: bash ../.github/probe/clock.sh ${{ matrix.day.how }} "${{ matrix.day.at }}" ./mvnw --batch-mode -o verify -Dmaven.test.failure.ignore=true
+      - name: Reports
+        if: always()
+        run: mkdir -p ../probe-out && cp -r target/surefire-reports ../probe-out/ || true
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: backend-${{ matrix.day.id }}
           path: probe-out
 
+  vitest:
+    name: Proba vitest ${{ matrix.pass.id }} ${{ matrix.day.at }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        day:
+          - { how: system, at: '2027-01-01 10:30', id: 'now-jan01' }
+          - { how: preload, at: '2027-03-28 03:05', id: 'now-mar28' }
+          - { how: preload, at: '2027-11-25 12:00', id: 'now-nov25' }
+          - { how: preload, at: '2028-01-02 12:00', id: 'now-2028-01-02' }
+          - { how: preload, at: '2028-02-29 12:00', id: 'now-2028-02-29' }
+        pass:
+          - { id: 'coverage', args: '--coverage' }
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: The branch with the fix, with the probe beside it
+        run: |
+          cp -r ../.github/probe /tmp/probe
+          git checkout -q origin/b-testovi-od-januara
+          git log -1 --format='%H %s'
+          cp -r /tmp/probe ../.github/
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: sudo apt-get install -y -qq libfaketime
+      - name: The suite on the other day
+        run: bash ../.github/probe/clock.sh ${{ matrix.day.how }} "${{ matrix.day.at }}" npx vitest run ${{ matrix.pass.args }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: vitest-${{ matrix.pass.id }}-${{ matrix.day.id }}
+          path: probe-out
