@@ -169,8 +169,7 @@ class MyMembershipWriteApi {
 		Long me = memberOfAccount.competitorId(asking.account());
 
 		if (me == null) {
-			/* Thrown and not built, so the answer is the one an address that maps nothing gives, body and all (ADL A8). */
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+			throw noMemberStandsBehindIt();
 		}
 
 		/* AFTER THE QUESTION ABOVE AND NOT AS AN ARGUMENT ({@link WhatWasSent}). A body that cannot be read says nothing
@@ -226,8 +225,9 @@ class MyMembershipWriteApi {
 	 * activations of one season at one instant the second now waits, finds the membership and is
 	 * answered {@link Outcome#ALREADY_A_MEMBER}, not the 500 {@code membership_one_a_season} used to give it.
 	 *
-	 * <p>The account names the member, so the row is there; the answer is not looked at and nothing here
-	 * decides anything.
+	 * <p>The account named the member before this waited, and a deletion of him may be what it waited for: then he is
+	 * answered as an account that names no member is, the way the question at the top of the route answers it. Not looked
+	 * at, the invoice was asked of a man who is not there, which was a 500.
 	 */
 	private void lockHim(long me) {
 		/* AND BEFORE HIM HIS ACCOUNT, WHICH THE LINES OF HIS BOOK NAME, AND HIS REFERRER WHERE THE REFERRER'S KEY IS THE
@@ -237,7 +237,13 @@ class MyMembershipWriteApi {
 		db.sql("select id from competitor where id = ? for update")
 				.param(me)
 				.query(Long.class)
-				.optional();
+				.optional()
+				.orElseThrow(MyMembershipWriteApi::noMemberStandsBehindIt);
+	}
+
+	/** Thrown and not built, so the answer is the one an address that maps nothing gives, body and all (ADL A8). */
+	private static ResponseStatusException noMemberStandsBehindIt() {
+		return new ResponseStatusException(HttpStatus.NOT_FOUND);
 	}
 
 	private ResponseEntity<?> letHimIn(long me, WhoIsAsking.Member asking, MembershipInvoice.Invoice owed,
