@@ -262,11 +262,12 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 						.query(Long.class).single();
 				deleting.db().sql("select id from competitor where id = ? for update").param(him)
 						.query(Long.class).single();
-				/* And what of his waits, which the deletion takes with him. */
-				deleting.db().sql("select id from verification where competitor_id = ? for update").param(him)
-						.query(Long.class).list();
 				pressed = pressing.submit(() -> sent(through(write)));
 				deleting.untilBehind(1, List.of(pressed));
+				/* And what of his waits, which the deletion takes after him: a request that had taken it before it
+				   asked for him would close a circle here. */
+				deleting.db().sql("select id from verification where competitor_id = ? for update").param(him)
+						.query(Long.class).list();
 				deleted(deleting.db());
 
 				if (confirmed) {
