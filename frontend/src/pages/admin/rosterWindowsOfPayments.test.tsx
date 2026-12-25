@@ -592,6 +592,31 @@ describe('the keys and the focus over the lines (owner, 04.12.2026)', () => {
     server.stop()
   }, SLOW)
 
+  it('leaves the focus on „Potvrdi” where the line stayed and the button can still be pressed', async () => {
+    let reads = 0
+    const server = serving(
+      sample(),
+      () => json([{ line: 1, outcome: 'refused', reason: null }]),
+      () => {
+        reads += 1
+
+        return json([aLine({ id: 1, payer: 'PRVA' }), aLine({ id: 2, payer: 'DRUGA', candidates: [] })])
+      },
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theStatement(user)
+    const confirm = () => within(lineOf(sheet, 'PRVA')).getByRole('button', { name: 'Potvrdi' })
+
+    await user.click(confirm())
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(within(sheet).getByText(/Proknjiženo: 0/)).toBeInTheDocument())
+    expect(confirm()).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
   it('keeps the focus in the window when the last line leaves, so Escape closes it', async () => {
     let waiting = [aLine()]
     const server = serving(
