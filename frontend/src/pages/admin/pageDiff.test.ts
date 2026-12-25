@@ -170,8 +170,33 @@ describe('blanks that changed and no word with them', () => {
     expect(lines('Prvi. Drugi kraj.', 'Prvi.\nDrugi\nUmetak\nkraj.')).toEqual(['-Prvi. Drugi kraj.¶', '+Prvi.¶', '+Drugi¶', '+Umetak¶', '+kraj.'])
   })
 
-  it('are left as they are beside a word that is new or gone, and inside of a line', () => {
-    expect(lines('Prvi.\nX.\n\nDrugi.', 'Prvi.\nDrugi.')).toEqual(['Prvi.¶', '-X.¶', '-¶', 'Drugi.'])
+  /* The review of PR 1002, second round: the join was not seen where a word next to it had changed. */
+  it('are said so beside a word that is new or gone as well', () => {
+    expect(lines('Prvi kraj.\n\nDrugi.', 'Prvi svrsetak.\nDrugi.')).toEqual(['-Prvi kraj.¶', '-¶', '+Prvi svrsetak.¶', 'Drugi.'])
+    expect(lines('Prvi.\n\nStaro pocinje.', 'Prvi.\nNovo pocinje.')).toEqual(['-Prvi.¶', '-¶', '-Staro pocinje.¶', '+Prvi.¶', '+Novo pocinje.'])
+    expect(lines('Prvi.\nX.\n\nDrugi.', 'Prvi.\nDrugi.')).toEqual(['-Prvi.¶', '-X.¶', '-¶', '-Drugi.¶', '+Prvi.¶', '+Drugi.'])
+    /* And one divided beside a new word. */
+    expect(lines('Prvi. Drugi kraj.', 'Prvi.\n\nNovi Drugi kraj.')).toEqual(['-Prvi. Drugi kraj.¶', '+Prvi.¶', '+¶', '+Novi Drugi kraj.'])
+  })
+
+  /* The blank line between two struck lines goes with them, so what stands before the lines said again is not struck too. */
+  it('leave the line before the ones said again as it is', () => {
+    expect(lines('Uvod.\nStaro jedan.\n\nStaro dva.', 'Uvod.\nNovo jedan.\nNovo dva.')).toEqual([
+      'Uvod.¶',
+      '-Staro jedan.¶',
+      '-¶',
+      '-Staro dva.¶',
+      '+Novo jedan.¶',
+      '+Novo dva.',
+    ])
+  })
+
+  /* A paragraph that came or went as a whole, between others, takes its blank lines with it and nothing else is said. */
+  it('are left as they are beside a whole paragraph that is new or gone, and inside of a line', () => {
+    expect(lines('A.\n\nX.\n\nB.', 'A.\n\nB.')).toEqual(['A.¶', '¶', '-X.¶', '-¶', 'B.'])
+    expect(lines('A.\n\nB.', 'A.\n\nX.\n\nB.')).toEqual(['A.¶', '¶', '+X.¶', '+¶', 'B.'])
+    expect(lines('A.\n\nX.\n\nY.\n\nB.', 'A.\n\nB.')).toEqual(['A.¶', '¶', '-X.¶', '-¶', '-Y.¶', '-¶', 'B.'])
+    expect(lines('A.\nX.\nB.', 'A.\nB.')).toEqual(['A.¶', '-X.¶', 'B.'])
     expect(lines('Prvi  pasus.', 'Prvi pasus.')).toEqual(['Prvi-  + pasus.'])
   })
 
@@ -179,6 +204,97 @@ describe('blanks that changed and no word with them', () => {
     expect(lines('### A\nPrvi.\n\n\nDrugi.', '### A\n\nPrvi.\n\n\nDrugi.')).toEqual(['A¶', '¶', 'Prvi.¶', '¶', '¶', 'Drugi.'])
     expect(lines('### A\n\nPrvi.\n\n\nDrugi.', '### A\nPrvi.\n\nDrugi.')).toEqual(['A¶', 'Prvi.¶', '¶', 'Drugi.'])
     expect(linesOfPieces(differences('Prvi.\n\n\nDrugi.', 'Prvi.\n\nDrugi.')).some((one) => one.changed)).toBe(false)
+  })
+})
+
+/* THE GUARD OF WHAT IS SEEN (the review of PR 1002, second round): whatever was done to the paragraphs, both texts have to
+   be read off the lines as they are shown, their words and where every line and every paragraph of them ends. A reader
+   passes over a line that is wholly of the other text, with the blank lines that stand between two such, and reads every
+   other break, because a break struck out or added looks like any other. */
+describe('what is read off a compared text', () => {
+  const paragraphs = (text: string) =>
+    text
+      .split(/\n[^\S\n]*(?:\n[^\S\n]*)+/)
+      .map((paragraph) => paragraph.split('\n').map((line) => line.split(/\s+/).filter((one) => one !== '')).filter((line) => line.length > 0))
+      .filter((paragraph) => paragraph.length > 0)
+
+  function readOff(was: string, now: string, other: Piece['what']) {
+    const lines = linesOfPieces(differences(was, now))
+    const gone = lines.map(({ pieces }) => {
+      const words = pieces.filter((one) => one.words.trim() !== '')
+
+      return words.length === 0 ? undefined : words.every((one) => one.what === other)
+    })
+
+    return lines
+      .flatMap(({ pieces }, at) => {
+        const passed =
+          gone[at] ??
+          (gone.slice(0, at).findLast((one) => one !== undefined) === true &&
+            gone.slice(at + 1).find((one) => one !== undefined) === true &&
+            pieces.every((one) => one.what === other))
+
+        return passed ? [] : pieces.map((one) => (one.what !== other ? one.words : one.words.endsWith('\n') ? '\n' : ''))
+      })
+      .join('')
+  }
+
+  /* What is folded is read as it stands in both texts, so no folded line may begin a paragraph in the one and go on in
+     one in the other: the preview is what an administrator reads before publishing. */
+  it('folds no line that was joined to the one before it, or divided from it', () => {
+    const tail = '\n\nTreći ostaje.\n\nČetvrti ostaje.'
+    const shown = (was: string, now: string) =>
+      stretchesOf(linesOfPieces(differences(was + tail, now + tail)))
+        .filter((one) => !one.folded)
+        .flatMap((one) => one.lines.map((line) => said(line.pieces).join('').trim()))
+
+    expect(shown('Prvi do kraja meseca.\n\nDrugi ostaje.', 'Prvi do petka.\nDrugi ostaje.')).toContain('Drugi ostaje.')
+    expect(shown('Prvi do petka.\nDrugi ostaje.', 'Prvi do kraja meseca.\n\nDrugi ostaje.')).toContain('+Drugi ostaje.')
+    /* And where neither happened the line is folded with the rest. */
+    expect(shown('Prvi stari.\n\nDrugi ostaje.', 'Prvi novi.\n\nDrugi ostaje.')).not.toContain('Drugi ostaje.')
+  })
+
+  it('is both texts with their lines and paragraphs, whatever was joined, divided, changed, added or taken out', () => {
+    const WORDS = ['Prvi', 'drugi', 'kraj.', 'rok.', '30', '60', 'dana']
+    let seed = 11
+    const next = (under: number) => (seed = (seed * 48271) % 2147483647) % under
+    const line = () => Array.from({ length: 1 + next(4) }, () => at(WORDS, next(WORDS.length))).join(' ')
+    const some = () => Array.from({ length: 1 + next(8) }, () => (next(3) === 0 ? '' : line()))
+    const changed = (one: string): string[] => {
+      const words = one.split(' ')
+      const where = at([0, words.length - 1, next(words.length)], next(3))
+
+      return at(
+        [
+          [words.toSpliced(where, 1, 'novo').join(' ')],
+          [words.toSpliced(where, 0, 'novo').join(' ')],
+          [words.toSpliced(where, 1).join(' ')],
+          [words.slice(0, where).join(' '), words.slice(where).join(' ')],
+          [words.slice(0, where).join(' '), '', words.slice(where).join(' ')],
+          [],
+          [one, line()],
+          [one, '', line(), ''],
+        ],
+        next(8),
+      )
+    }
+    let joined = 0
+
+    for (let time = 0; time < 3000; time += 1) {
+      const was = some()
+      /* Some breaks of lines are lost, and some lines beside them changed. */
+      const now = was
+        .flatMap((one) => (one === '' ? (next(2) === 0 ? [] : [one]) : next(4) > 0 ? [one] : changed(one)))
+        .join('\n')
+      const before = was.join('\n')
+      const pair = `${JSON.stringify(before)} and ${JSON.stringify(now)}`
+
+      expect(paragraphs(readOff(before, now, 'added')), pair).toEqual(paragraphs(before))
+      expect(paragraphs(readOff(before, now, 'removed')), pair).toEqual(paragraphs(now))
+      joined += paragraphs(now).length < paragraphs(before).length && now !== before ? 1 : 0
+    }
+
+    expect(joined).toBeGreaterThan(300)
   })
 })
 

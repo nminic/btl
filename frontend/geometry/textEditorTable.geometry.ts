@@ -1868,6 +1868,35 @@ for (const width of [360, 1280]) {
     })
   }
 
+  /* Each editor shows its own cursor or not: asked of the second of the two as well, where a guard that read the first
+     editor of the page would let the page jump under the writer of the English text (review of PR 1001, round 2). */
+  test(`the page stands under whoever presses „Izmeni tabelu” in the second editor of a page, ${String(width)}px`, async ({ open }) => {
+    const { page, draw } = await openEditor(open, { width, text: 100 }, TABLE)
+    const second = page.locator('[data-editor="Engleski"]')
+    const button = second.locator('.ProseMirror > .md-editor__table .md-editor__act')
+    const stands = async () => [await page.evaluate(() => Math.round(scrollY)), Math.round((await button.boundingBox())?.y ?? Number.NaN)]
+
+    await draw([...LINES, LONG, ...LINES].join('\n\n'))
+    await second.locator('.ProseMirror p').first().click()
+    await button.evaluate((element) => {
+      scrollBy(0, element.getBoundingClientRect().top - 180)
+    })
+
+    const was = await stands()
+
+    if (Math.abs((was[1] ?? 0) - 180) > 2) {
+      throw notMeasured(`the button of the second editor is at ${String(was[1])}`)
+    }
+
+    await button.click()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await page.waitForTimeout(60)
+    expect(await stands(), 'with the window open').toEqual(was)
+    await closeWindow(page)
+    await page.waitForTimeout(60)
+    expect(await stands(), 'with the window closed').toEqual(was)
+  })
+
   test(`the cursor is in sight as soon as a key brings the focus back to the text, however far it is, ${String(width)}px`, async ({ open }) => {
     const { page, first, box, draw } = await openEditor(open, { width, text: 100 }, TABLE)
     const cursor = () =>
