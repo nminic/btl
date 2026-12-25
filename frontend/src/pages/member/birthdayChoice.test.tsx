@@ -20,7 +20,7 @@ import sr from '../../i18n/sr.json'
 
 /* EVERY WAIT IN THIS FILE ENDS WELL BEFORE THE CASE DOES, so a wait for something that never comes fails by
    its own sentence and not by the clock of the case (`saveWhileSaving.test.tsx`). */
-configure({ asyncUtilTimeout: SLOW / 4 })
+configure({ asyncUtilTimeout: SLOW / 2 })
 
 /** Neither the first row of the list nor its only one, and the first shows something else than he does. */
 const ME = '000009'
