@@ -156,7 +156,7 @@ class PageBoxesChecksTest {
 
 	@Test
 	void theTwoLanguagesReferringToDifferentBoxesIsSaidOfTheBox() {
-		assertThat(warnings(rulebook(S1, C1, C7, S2, C58, box("a", "Nov", "Vidi [[#clan-1]] i [[#s2]].", "See [[#s2]] and [[#clan-1]]."),
+		assertThat(warnings(rulebook(S1, C1, C7, S2, C58, box("a", "Nov", "Vidi [[#s2]], [[#clan-1]] i [[#clan-7]].", "See [[#clan-7]], [[#s2]] and [[#clan-1]]."),
 				box("b", "Nov", "Vidi [[#clan-1]].", "See [[#clan-7]]."))))
 				.containsExactly(new Finding("theLanguagesReferToDifferentBoxes", "b", null, null));
 	}

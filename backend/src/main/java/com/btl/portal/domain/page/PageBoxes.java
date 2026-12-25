@@ -98,6 +98,11 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		return SIGNED.contains(slug);
 	}
 
+	/** Whether a section of this page may hold articles, which only one of the pages is written in. */
+	public static boolean mayHaveArticles(String slug) {
+		return PageDraftChecks.THE_RULEBOOK.equals(slug);
+	}
+
 	public boolean isAnArticle(String key) {
 		return articles.contains(key);
 	}

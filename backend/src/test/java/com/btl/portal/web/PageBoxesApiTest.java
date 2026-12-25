@@ -505,6 +505,21 @@ class PageBoxesApiTest {
 		}
 	}
 
+	/** What it changes is said against the version it was written from, though another was published since. */
+	@Test
+	void aDraftFromAnOlderVersionIsMeasuredAgainstThatOne() throws Exception {
+		ObjectNode fromTheFirst = form(draft(RULEBOOK + "/draft" + BOXES));
+		answer(200, HttpMethod.POST, RULEBOOK + "/versions" + BOXES, publication(answer(200, HttpMethod.PUT, RULEBOOK + "/draft" + BOXES, withOneAfterTheEleventh())));
+		((ObjectNode) the(fromTheFirst, "clan-20").path("sr")).put("body", "Drugi tekst.");
+		JsonNode saved = answer(200, HttpMethod.PUT, RULEBOOK + "/draft" + BOXES, fromTheFirst);
+
+		assertThat(saved.path("basedOn").asInt()).isEqualTo(1);
+		assertThat(saved.path("latest").asInt()).isEqualTo(2);
+		assertThat(texts(saved.path("changes"), "section")).containsExactly("clan-20");
+		assertThat(saved.path("renumbered").path("boxes")).isEmpty();
+		assertThat(answer(409, HttpMethod.POST, RULEBOOK + "/versions" + BOXES, publication(saved)).path("reason").asString()).isNotEmpty();
+	}
+
 	/** As of a draft without sections: unfinished is what a draft is. */
 	@Test
 	void aDraftWithoutABoxIsKept() throws Exception {

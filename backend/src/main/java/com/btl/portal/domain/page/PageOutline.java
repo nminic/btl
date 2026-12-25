@@ -122,7 +122,7 @@ public record PageOutline(List<Article> articles, List<Reference> sr, List<Refer
 	 */
 	public static List<PageOutline> of(String slug, PageText text, PageBoxes.Published before) {
 		List<List<Typed>> articles = new ArrayList<>();
-		text.sections().forEach(section -> articles.add(PageDraftChecks.THE_RULEBOOK.equals(slug) ? articlesOf(section) : List.of()));
+		text.sections().forEach(section -> articles.add(PageBoxes.mayHaveArticles(slug) ? articlesOf(section) : List.of()));
 		name(articles.stream().flatMap(List::stream).toList(), text, before);
 
 		List<Map<String, List<Reference>>> references = new ArrayList<>();
@@ -273,7 +273,7 @@ public record PageOutline(List<Article> articles, List<Reference> sr, List<Refer
 	static List<String> typedIn(String slug, String body) {
 		List<String> typed = new ArrayList<>();
 
-		for (Pattern pattern : PageDraftChecks.THE_RULEBOOK.equals(slug) ? List.of(TO_AN_ARTICLE, TO_A_SECTION) : List.of(TO_A_SECTION)) {
+		for (Pattern pattern : PageBoxes.mayHaveArticles(slug) ? List.of(TO_AN_ARTICLE, TO_A_SECTION) : List.of(TO_A_SECTION)) {
 			pattern.matcher(body).results().forEach(one -> typed.add(one.group().replaceAll("\\s+", " ")));
 		}
 

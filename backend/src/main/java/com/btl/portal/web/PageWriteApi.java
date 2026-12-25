@@ -490,7 +490,7 @@ class PageWriteApi {
 		Set<String> articles = typed.articles();
 		Set<String> unknown = new HashSet<>();
 
-		if (!articles.isEmpty() && !PageDraftChecks.THE_RULEBOOK.equals(slug)) {
+		if (!articles.isEmpty() && !PageBoxes.mayHaveArticles(slug)) {
 			return false;
 		}
 
