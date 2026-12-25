@@ -265,6 +265,18 @@ class PageBoxesTest {
 		assertThat(PageBoxes.of(RULEBOOK, composed.text(), composed.outlines(), null).boxes()).isEqualTo(apart.boxes());
 	}
 
+	/** An article nobody has written yet stands in both languages, and one with a text and no title is not an empty one. */
+	@Test
+	void anUnfinishedArticleIsPutInAsItIs() {
+		PageBoxes.Composed composed = page(RULEBOOK, Set.of("clan-1", "clan-2"), box("s1", "Prva", "", ""),
+				new Section("clan-1", null, new Words("", ""), new Words(" ", ""), false, "person"),
+				new Section("clan-2", null, new Words("Dva", "B."), new Words("", "B."), false, "person")).composed();
+
+		assertThat(composed.outlines().getFirst().articles()).extracting(PageOutline.Article::only).containsExactly(null, null);
+		assertThat(composed.text().sections().getFirst().sr().body()).startsWith("### Član 1.\n\n### Član 2. Dva\n\nB.");
+		assertThat(composed.text().sections().getFirst().en().body()).startsWith("### Article 1.\n\n### Article 2.\n\nB.");
+	}
+
 	/** Which one it is: its number and its title, its title, its number in the same section, and otherwise a new one. */
 	@Test
 	void anArticleTypedWholeIsTheOneItWasInTheVersionBefore() {

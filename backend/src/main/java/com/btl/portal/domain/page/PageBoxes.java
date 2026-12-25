@@ -350,7 +350,8 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		int from = 0;
 		String title = "";
 
-		for (; left > 0 && heading.find(); left--) {
+		for (; left > 0; left--) {
+			heading.find();
 			pieces.add(new Piece(number, title, withKeys(body, from, heading.start(), outline.in(language))));
 			number = Integer.parseInt(heading.group(1));
 			title = heading.group(2).strip();

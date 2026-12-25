@@ -425,10 +425,11 @@ class PageBoxesApiTest {
 		assertThat(texts(draft(RULEBOOK + "/draft" + BOXES + "&validFrom=2028-01-01").path("warnings"), "what")).doesNotContain("theRulebookChangesDuringItsSeason");
 	}
 
-	/** As {@link PageWriteApiTest} asks it of sections: the longest text there may be, of what takes the most to read here. */
+	/** As {@link PageWriteApiTest} asks it of sections: the longest text there may be, of what takes the most to read here.
+	 *  A machine that runs other tests beside it takes two seconds for the slowest; what grows with the square takes minutes. */
 	@ParameterizedTest
 	@ValueSource(strings = { " ", "\n", "\n * ", "[[#clan-1]] ", "[[#nema]] ", "članu 5 ", "\n### Član 5. a", "Sportsko udruženje BTL\n", "\n### ", "[[#" })
-	void theLargestDraftIsAnsweredInBothFormsInUnderTwoSeconds(String mark) throws Exception {
+	void theLargestDraftIsAnsweredInBothFormsInSeconds(String mark) throws Exception {
 		String body = "a" + mark.repeat(19_980 / mark.length()) + "b";
 		ObjectNode inSections = form(draft(RULEBOOK + "/draft"));
 		ObjectNode form = form(draft(RULEBOOK + "/draft" + BOXES));
@@ -454,7 +455,7 @@ class PageBoxesApiTest {
 		Duration took = Duration.ofNanos(System.nanoTime() - from);
 
 		assertThat(answered.getStatus()).isEqualTo(200);
-		assertThat(took).as(method + asked).isLessThan(Duration.ofSeconds(2));
+		assertThat(took).as(method + asked).isLessThan(Duration.ofSeconds(5));
 
 		return mapper.readTree(answered.getContentAsString());
 	}
@@ -502,6 +503,18 @@ class PageBoxesApiTest {
 		for (int one = 0; one < many; one++) {
 			boxes(form).add(box(level + "-" + one, level, "Naslov " + one, "a", "b"));
 		}
+	}
+
+	/** As of a draft without sections: unfinished is what a draft is. */
+	@Test
+	void aDraftWithoutABoxIsKept() throws Exception {
+		ObjectNode form = form(draft(TERMS + "/draft" + BOXES));
+		form.putArray("boxes");
+		JsonNode saved = answer(200, HttpMethod.PUT, TERMS + "/draft" + BOXES, form);
+
+		assertThat(saved.path("boxes")).isEmpty();
+		assertThat(saved.path("sections")).isEmpty();
+		assertThat(texts(saved.path("changes"), "what")).hasSize(11).containsOnly("deleted");
 	}
 
 	/** An article taken out in the last version is put back under its key, because an older version has it. */
