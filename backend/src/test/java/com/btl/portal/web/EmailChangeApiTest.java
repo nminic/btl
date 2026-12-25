@@ -486,13 +486,14 @@ class EmailChangeApiTest {
 				+ " expires_at = expires_at - interval '50 minutes' where account_id = ?").param(accountOf(HE)).update();
 		String again = session(HE);
 
-		assertThat(ask(again, "treci@promena.rs", PASSWORD).getStatus()).isEqualTo(204);
+		MockHttpServletResponse answer = ask(again, "treci@promena.rs", PASSWORD);
+		assertThat(answer.getStatus()).isEqualTo(204);
 		String second = secretIn(letters().getLast().said());
 
 		assertThat(db.sql("select session_hash || ' ' || (expires_at - created_at) || ' '"
 						+ " || (created_at > now() - interval '10 minutes') from email_change_token where account_id = ?")
 				.param(accountOf(HE)).query(String.class).single())
-				.as("the whole request is the new one").isEqualTo(SecretToken.hashOf(again) + " 01:00:00 true");
+				.as("the whole request is the new one").isEqualTo(SecretToken.hashOf(newSecretOf(answer)) + " 01:00:00 true");
 		assertRefused(open(null, first), 400, EmailChangeApi.THE_LINK_IS_NOT_VALID);
 		assertThat(open(null, second).getStatus()).isEqualTo(204);
 		assertThat(accountOf("treci@promena.rs")).isPositive();

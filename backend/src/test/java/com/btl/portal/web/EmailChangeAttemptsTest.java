@@ -113,8 +113,11 @@ class EmailChangeAttemptsTest {
 		assertThat(ask(his, "retko@pokusaji.rs", PASSWORD).getStatus()).isEqualTo(409);
 		assertThat(ask(his, "nova@pokusaji.rs", "pogresna-lozinka").getStatus()).isEqualTo(400);
 
+		/* Each request that goes through hands back the cookie the next one is sent with. */
 		for (int i = 0; i < 3; i++) {
-			assertThat(ask(his, "nova-" + i + "@pokusaji.rs", PASSWORD).getStatus()).isEqualTo(204);
+			MockHttpServletResponse sent = ask(his, "nova-" + i + "@pokusaji.rs", PASSWORD);
+			assertThat(sent.getStatus()).isEqualTo(204);
+			his = sent.getCookie(SessionCookie.NAME).getValue();
 		}
 
 		MockHttpServletResponse sixth = ask(his, "nova@pokusaji.rs", PASSWORD);

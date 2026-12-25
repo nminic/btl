@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import type { BirthdayShown } from '../../data/types'
 import { must } from '../../test/at'
@@ -141,7 +141,7 @@ describe('the choice of what a profile shows of a birthday', () => {
         await screen.findByRole('heading', { level: 1, name: 'Strahinja Vukićević' })
         expect(underHisName().includes('1983')).toBe(from !== 'none')
 
-        await router.navigate('/sr/podesavanja')
+        await act(() => router.navigate('/sr/podesavanja'))
         await press(to)
 
         const saved = await (await inThePanel()).findByText(sr.account.saved)
