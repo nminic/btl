@@ -172,15 +172,31 @@ describe('the choice of a member’s category on his card', () => {
     expect(within(box).getByText(/član se takmiči u kategoriji/)).not.toHaveTextContent(sr.category.rookieMale)
   }, SLOW)
 
-  it('holds both once the deadline has passed', async () => {
-    theServer({ ...AGE_BAND, open: false })
+  it.each([true, false])(
+    'holds both once the deadline has passed and says so, the right held %s',
+    async (firstSeasonAllowed) => {
+      theServer({ ...AGE_BAND, firstSeasonAllowed, open: false })
+
+      asTheAdministration()
+
+      const box = await theBox()
+
+      expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
+      expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
+      expect(within(box).getByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeVisible()
+      expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12'))).toBeNull()
+    },
+    SLOW,
+  )
+
+  it('says nothing of the deadline while it is open', async () => {
+    theServer(AGE_BAND)
 
     asTheAdministration()
 
     const box = await theBox()
 
-    expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
-    expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
+    expect(within(box).queryByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeNull()
   }, SLOW)
 
   it('says the deadline when the server refuses for it, and the error of the server when it fails', async () => {

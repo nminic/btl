@@ -80,9 +80,14 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
           </div>
         </div>
 
-        {/* WHY THE BEGINNERS' OPTION IS HELD, the member's own sentence said about him (`firstSeasonClosed`). */}
-        {!standing.firstSeasonAllowed && (
-          <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>
+        {/* WHY AN OPTION IS HELD: the deadline over both where it has passed (the member's own sentence), and
+            otherwise why the beginners' one is, said about him (`firstSeasonClosed`). */}
+        {!standing.open ? (
+          <p className="member__note">{t('membership.choiceRefused')}</p>
+        ) : (
+          !standing.firstSeasonAllowed && (
+            <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>
+          )
         )}
 
         {/* WHAT HE ACTUALLY RUNS IN, the wish AND the right (`category`), as on his own page. */}

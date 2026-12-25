@@ -821,7 +821,8 @@ export function Membership() {
                       left the beginners' category for good (PDL P7, „izlazak je nepovratan"),
                       or his deadline has passed. Kept as one condition because a disabled
                       control says only „not now" either way, and the sentence underneath is
-                      what says which. */}
+                      what says which: the deadline over both options where it has passed, and
+                      otherwise whether the beginners' category is his. */}
                   <div className="field field--checkbox">
                     <div className="field__confirm">
                       <input
@@ -840,9 +841,11 @@ export function Membership() {
                   </div>
 
                   <p className="member__note">
-                    {standing.firstSeasonAllowed
-                      ? t('membership.firstSeasonOpen', { points: FIRST_SEASON_POINTS })
-                      : t('membership.firstSeasonClosed', { points: FIRST_SEASON_POINTS })}
+                    {!standing.open
+                      ? t('membership.choiceRefused')
+                      : standing.firstSeasonAllowed
+                        ? t('membership.firstSeasonOpen', { points: FIRST_SEASON_POINTS })
+                        : t('membership.firstSeasonClosed', { points: FIRST_SEASON_POINTS })}
                   </p>
 
                   {/* WHAT HE ACTUALLY RUNS IN, AND NOT WHAT HE TICKED (PDL P7, owner, 18.10.2026,

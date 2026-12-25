@@ -23,9 +23,18 @@ import { THE_ACCOUNT_GOES_TO, WHEN_CHANGING_MY_DATA, birthdayShownIn } from './m
  * and an answer of its own: pressing one does not lock the other, and „Sačuvano." stands under what
  * was saved.
  *
- * <p><b>Everything about the order is `ProfileVisibility.tsx`'s</b>, which writes out why: the request
- * goes first, the choice on the screen moves only by what the ANSWER says the row holds, the group is
- * `disabled` while the request is out, and the confirmation takes the focus the disabled radio lost.
+ * <p><b>NOTHING IS SENT UNTIL „SAČUVAJ" IS PRESSED</b> (owner, 26.12.2026, asked whether the choice should
+ * only take effect after a button: „Dodaj „Sačuvaj”"). An arrow key on a radio group marks as it moves, so
+ * a keyboard reader going from „Ništa" published the whole date on the way. Marking sends nothing; the
+ * button sends what is marked. After a refusal the unsaved mark stays where he put it, and the sentence
+ * stands under the button until he marks something else or presses again.
+ *
+ * <p><b>Everything else about the order is `ProfileVisibility.tsx`'s</b>, which writes out why: the request
+ * goes first, and what the row holds is what the ANSWER says. The group is `disabled` while the request is
+ * out, and the confirmation takes the focus (WCAG 2.2 SC 4.1.3). The button is told off with
+ * `aria-disabled` and not switched off, so it keeps the focus of the one who pressed it
+ * (`ChangeAddress.tsx`), and a second press while one is out is turned away by a ref, which a second click
+ * of the same tick can see (`Membership.tsx`, leaving the team).
  * What the overlay is given is the choice alone. The date is never worked out here: the list is asked
  * for again, and what the profile draws is what the server answers for the new choice (`birthday`).
  */
@@ -33,6 +42,10 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
   const { t } = useI18n()
   const { editRecord } = useSession()
   const [saving, setSaving] = useState(false)
+  const outstanding = useRef(false)
+  /* What he has marked and the row does not yet hold; null while he has marked nothing. */
+  const [marked, setMarked] = useState<BirthdayShown | null>(null)
+  const chosen = marked ?? me.birthdayShown
   const [answer, setAnswer] = useState<Answer | null>(null)
   const said = useRef<HTMLParagraphElement>(null)
 
@@ -45,12 +58,14 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
     }
   }, [saved])
 
-  async function choose(wanted: BirthdayShown): Promise<void> {
+  async function save(): Promise<void> {
+    outstanding.current = true
     setSaving(true)
     setAnswer(null)
 
-    const answered = await askTheServer(THE_ACCOUNT_GOES_TO, { birthdayShown: wanted }, 'PUT')
+    const answered = await askTheServer(THE_ACCOUNT_GOES_TO, { birthdayShown: chosen }, 'PUT')
 
+    outstanding.current = false
     setSaving(false)
 
     if (answered.got !== 'done') {
@@ -70,11 +85,21 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
 
     editRecord(recordKey(MEMBERS.id, me.memberNumber), { birthdayShown: confirmed })
     clearResourceCache('competitors')
+    setMarked(null)
     setAnswer(answered)
   }
 
   return (
-    <>
+    <form
+      className="member__form"
+      onSubmit={(event) => {
+        event.preventDefault()
+
+        if (!outstanding.current) {
+          void save()
+        }
+      }}
+    >
       <fieldset className="field field--radio">
         <legend className="field__label">{t('settings.birthdayLegend')}</legend>
         {WIDEST_FIRST.map((one) => (
@@ -85,10 +110,12 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
               name="birthday-shown"
               id={`birthday-shown-${one}`}
               value={one}
-              checked={me.birthdayShown === one}
+              checked={chosen === one}
               disabled={saving}
               onChange={() => {
-                void choose(one)
+                /* What was said about the last press goes with the mark it was about. */
+                setAnswer(null)
+                setMarked(one)
               }}
             />
             <label className="field__label" htmlFor={`birthday-shown-${one}`}>
@@ -98,6 +125,12 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
         ))}
       </fieldset>
 
+      <p className="member__actions">
+        <button type="submit" className="button button--primary" aria-disabled={saving}>
+          {t('account.save')}
+        </button>
+      </p>
+
       {saved && (
         <p className="member__note" ref={said} tabIndex={-1} role="status">
           {t('account.saved')}
@@ -105,7 +138,7 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
       )}
 
       {refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_CHANGING_MY_DATA} />}
-    </>
+    </form>
   )
 }
 
