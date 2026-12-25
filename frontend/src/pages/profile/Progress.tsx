@@ -5,7 +5,7 @@ import { ALL_SEASONS } from '../../components/season'
 import { Segmented } from '../../components/Segmented'
 import { Unreadable } from '../../components/Unreadable'
 import { categoryLabel } from '../../data/categories'
-import { categoryIn, seasonsWithResults, standsIn } from '../../data/derive'
+import { categoryIn, seasonsWithResults } from '../../data/derive'
 import type { HisStanding, SeasonStanding } from '../../data/hisStanding'
 import { FIRST_SEASON, seasonShown } from '../../data/season'
 import type { Competitor, Result } from '../../data/types'
@@ -68,15 +68,16 @@ export function Progress({
   const ofSeason = all ? shown : Number(season)
   const answered = standing.status === 'ready' ? standing.data : { records: [], seasons: [] }
   const his = answered.seasons.find((one) => one.season === ofSeason)
-  const waits = standing.status === 'ready' && ofSeason === shown && standsIn(competitor, ofSeason)
+  /* The category he waits in for his first run of the season the tables show, or none where he does not stand in it. */
+  const waitsIn = standing.status === 'ready' && ofSeason === shown ? categoryIn(competitor, ofSeason) : null
   const chart = <Bars runs={runs} years={years} season={season} seasons={answered.seasons} />
   const place =
     his !== undefined ? (
       <Card title={t(his.frozen ? 'profile.progress.finalStanding' : 'profile.progress.standing', { season: ofSeason })} legend={<Legend season={his} category={his.category} />}>
         <LinesOfPlaces season={his} />
       </Card>
-    ) : waits ? (
-      <Card title={t('profile.progress.standing', { season: ofSeason })} legend={<Legend category={categoryIn(competitor, ofSeason) ?? ''} />}>
+    ) : waitsIn !== null ? (
+      <Card title={t('profile.progress.standing', { season: ofSeason })} legend={<Legend category={waitsIn} />}>
         <NoLinesYet season={ofSeason} />
       </Card>
     ) : null
@@ -269,7 +270,7 @@ function LinesOfPlaces({ season }: { season: SeasonStanding }) {
             </span>
           ))}
         </div>
-        <MonthsUnderTheLines reached={season.months.at(-1)?.month ?? 0} />
+        <MonthsUnderTheLines reached={Math.max(...season.months.map((one) => one.month))} />
       </div>
       {season.frozen && <p className="progress__hint">{t('profile.progress.onlyTheEnd')}</p>}
       <div className="progress__heard">
@@ -353,7 +354,7 @@ function Bars({
     place === undefined ? '–' : t('profile.progress.rank', { place })
   const said = (place: number | undefined) =>
     place === undefined ? t('profile.progress.none') : t('profile.progress.rank', { place })
-  const nameOf = (bar: Bar) => (byYear ? String(bar.of) : (months[bar.of - 1] ?? ''))
+  const nameOf = (bar: Bar) => (byYear ? String(bar.of) : months[bar.of - 1])
   const hint = places
     ? placed(running) === undefined
       ? t('profile.progress.placesSince', { season: FIRST_SEASON })

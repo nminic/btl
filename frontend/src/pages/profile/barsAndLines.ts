@@ -55,15 +55,13 @@ export function linesOf(season: SeasonStanding): Lines {
   const bottom = Math.max(LEAST_BOTTOM, ...months.map((one) => Math.max(one.overall, one.category)))
   const x = (month: number) => ((month - 0.5) / MONTHS_IN_A_YEAR) * 100
   const y = (place: number) => ((place - 1) / (bottom - 1)) * 100
-  /* About four lines across the box, whatever the lowest place is. */
+  /* About four lines across the box, whatever the lowest place is, so the second is always far enough under the first
+     for the two numbers not to meet. */
   const step = STEPS.find((one) => bottom / one <= 4) ?? 1000
   const ticks = [1]
 
   for (let place = step; place <= bottom; place += step) {
-    /* A line too near the first would write its number over the first one's. */
-    if (y(place) > 14) {
-      ticks.push(place)
-    }
+    ticks.push(place)
   }
 
   const placesOf = (line: Dot['line']) => months.map((one) => one[line])
@@ -74,10 +72,10 @@ export function linesOf(season: SeasonStanding): Lines {
 
   /* The number of the general standing stands under its dot and that of the category over it, so a line that
      leaves the dot towards the number on one side pushes the number to the other. */
-  const aside = (line: Dot['line'], at: number): number => {
+  const aside = (line: Dot['line'], at: number, place: number): number => {
     const places = placesOf(line)
     const towardsTheNumber = (neighbour: number | undefined): boolean =>
-      neighbour !== undefined && (y(neighbour) - y(places[at] ?? 1)) * (line === 'overall' ? 1 : -1) > 6
+      neighbour !== undefined && (y(neighbour) - y(place)) * (line === 'overall' ? 1 : -1) > 6
     const before = towardsTheNumber(places[at - 1])
     const after = towardsTheNumber(places[at + 1])
     const away = before === after ? 0 : before ? 5 : -5
@@ -93,7 +91,7 @@ export function linesOf(season: SeasonStanding): Lines {
       place: one[line],
       x: x(one.month),
       y: y(one[line]),
-      aside: aside(line, at),
+      aside: aside(line, at, one[line]),
       shared: one.overall === one.category,
       last: at === months.length - 1,
       other: (months.length - 1 - at) % 2 === 1,

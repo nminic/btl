@@ -434,6 +434,13 @@ describe('the bars', () => {
     expect([...bars.querySelectorAll('.bars__value')].map((one) => one.textContent)).toEqual(['150', '–', '56,8'])
     expect(bars.querySelectorAll('.bars__place')).toHaveLength(0)
     expect(bars.querySelector('.progress__hint')).toBeNull()
+
+    await setupUser().click(within(bars).getByRole('button', { name: 'Kilometri' }))
+    expect(heard('Kilometri po godinama')).toEqual([
+      ['2025', '5,0', '1'],
+      ['2026', '0,0', '0'],
+      ['2027', '51,1', '4'],
+    ])
   })
 
   it('carry his places under the years once a season he stood in has ended', async () => {
