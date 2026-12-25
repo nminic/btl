@@ -37,7 +37,7 @@ import java.util.Optional;
  *
  * <p><b>The pair is called a TRKACKI PAR and not a PAR</b> (owner, 03.08.2026, „Par svuda
  * promeniti u Trkacki par"), which this file honours the way the rest of the codebase does:
- * the English word is „racing pair" and the short form is never used on a screen.
+ * the English word on a screen is „racing couple" (owner, 25.12.2026) and the short form is never used on a screen.
  *
  * <p><b>IT IS WRITTEN BY A MEMBER, SO IT CARRIES NO {@link RightIsNeeded}.</b> That
  * annotation names a box the superadmin ticks for a moderator, and there is no box anybody

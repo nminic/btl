@@ -127,7 +127,7 @@ java_declared=$(mktemp)
 # else, so a run that ended between the writing and the removing left them in /tmp (PENDING, review
 # of PR 923, N1; only the schema is in them, but the schema is what this tool is about).
 # shellcheck disable=SC2064
-trap "docker rm -f '$REFERENCE' >/dev/null 2>&1 || true; rm -f '$live' '$expected' '$live_raw' '$expected_raw' '$java_found' '$java_declared' '$java_found.raw' '$live_raw.round' '$expected_raw.round' '$live_raw.marked' '$expected_raw.marked'" EXIT
+trap "docker rm -f -v '$REFERENCE' >/dev/null 2>&1 || true; rm -f '$live' '$expected' '$live_raw' '$expected_raw' '$java_found' '$java_declared' '$java_found.raw' '$live_raw.round' '$expected_raw.round' '$live_raw.marked' '$expected_raw.marked'" EXIT
 
 say '--- 1. kontejneri ---'
 docker compose -f compose.qa.yml ps --format '{{.Name}}\t{{.State}}\t{{.Status}}'
@@ -245,7 +245,7 @@ say '--- 4. sema je ono sto migracije opisuju, red za red ---'
 # digest, and a digest that resolves to nothing exits 125 rather than pulling something else.
 image=$(docker inspect -f '{{.Image}}' qa-postgres)
 
-docker rm -f "$REFERENCE" >/dev/null 2>&1 || true
+docker rm -f -v "$REFERENCE" >/dev/null 2>&1 || true
 docker run -d --name "$REFERENCE" -e POSTGRES_PASSWORD=referentna -e POSTGRES_DB=ref "$image" >/dev/null
 
 waited=0

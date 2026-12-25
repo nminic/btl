@@ -974,11 +974,6 @@ class MeWriteApi {
 			return no(HttpStatus.BAD_REQUEST, town.orElseThrow().refused());
 		}
 
-		if (aWishIsLeftWithNoTelephone(me, typed)) {
-			return ResponseEntity.badRequest()
-					.body(new NotAllowed(THE_VIBER_COMMUNITY_NEEDS_A_TELEPHONE, List.of("phone")));
-		}
-
 		ResponseEntity<?> written = inOneTransaction.execute(
 				committing -> write(me, asking.account(), typed, town.orElse(null), committing));
 
@@ -1227,6 +1222,14 @@ class MeWriteApi {
 				.query(Long.class).list().isEmpty()) {
 
 			return null;
+		}
+
+		/* THE WISH AND THE TELEPHONE ARE READ UNDER THAT HOLD, which the administration's correction of him takes too
+		   (`MemberDataWriteApi.write`). Read before it, a telephone the administration was just taking out still stood,
+		   and `competitor_viber_community_needs_a_phone` (V106) refused the row with a 500. Nothing is written yet. */
+		if (aWishIsLeftWithNoTelephone(me, typed)) {
+			return ResponseEntity.badRequest()
+					.body(new NotAllowed(THE_VIBER_COMMUNITY_NEEDS_A_TELEPHONE, List.of("phone")));
 		}
 
 		boolean removing = typed.bio() != null && typed.bio().isBlank();
