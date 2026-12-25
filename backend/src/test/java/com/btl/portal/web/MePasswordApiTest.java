@@ -1048,8 +1048,8 @@ class MePasswordApiTest {
 		/** Registered and never paid: no number (V16), not active, and no row of membership. */
 		NEVER_PAID,
 
-		/** A number, not active, a row of membership for 2028 given free of the fee (a season that does
-		 *  not count today). */
+		/** A number, not active, a row of membership for the season after the last that counts today,
+		 *  given free of the fee. */
 		LAPSED_WITH_A_ROW,
 
 		/**
@@ -1089,9 +1089,9 @@ class MePasswordApiTest {
 
 		if (kind == Behind.LAPSED_WITH_A_ROW) {
 			db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
-							+ " values (?, 2028, 'feeExempt', 'Probni Probic',"
+							+ " values (?, ?, 'feeExempt', 'Probni Probic',"
 							+ " timestamptz '2026-10-20 10:00:00+00')")
-					.param(id).update();
+					.params(id, HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now())).update();
 		}
 
 		db.sql("update account set competitor_id = ? where email = ?").params(id, email).update();
