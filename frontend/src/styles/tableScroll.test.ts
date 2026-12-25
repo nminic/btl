@@ -249,7 +249,13 @@ describe('every table the portal draws', () => {
        table from 191 to 192 and turns the suite red over an edit that changed
        nothing here. The line is worth having in the failure above, where it
        says which table has no box, and worth nothing here. */
-    expect(excused).toEqual(['components/CategoryDonut.tsx'])
+    expect(excused).toEqual([
+      'components/CategoryDonut.tsx',
+      /* The lines of the standing and the bars of a profile, each beside a table that says the same (owner,
+         25.12.2026); each stands in a box of its own that clips (`styles/hiddenTableIsHeld.test.ts`). */
+      'pages/profile/Progress.tsx',
+      'pages/profile/Progress.tsx',
+    ])
   })
 })
 

@@ -2,6 +2,7 @@ import { CardMarkInTheAddress } from './profile/CardMarkInTheAddress'
 import { HisOwnRecord } from './profile/HisOwnRecord'
 import { InvitesToHim } from './profile/InvitesToHim'
 import { PlannedRaces } from './profile/PlannedRaces'
+import { Progress } from './profile/Progress'
 import { memberNumberIn, redirectTo } from './profileAddress'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
@@ -31,10 +32,13 @@ import type { Competitor, Gender, RaceCategory, RacingPair, Result, ShownText, T
 import {
   combineFour,
   combinePair,
+  settled,
   useCompetitorsInTheReadersLanguage,
   usePairs,
   useTeams,
+  type Settled,
 } from '../data/useResource'
+import { useHisStanding, type HisStanding } from '../data/hisStanding'
 import { useHisResults, useHisUnscoredResults } from '../data/hisResults'
 import { formatDuration, formatNumber, formatPoints, formatShortDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
@@ -149,6 +153,8 @@ function ProfileBody({
   competitors,
   results,
   unscoredResults,
+  standing,
+  own,
   team,
   teams,
   pairs,
@@ -161,6 +167,10 @@ function ProfileBody({
   /** His runs of the races the league does not score, likewise (`/api/competitors/{broj}/unscored-results`).
    *  Drawn in the list and in the ring and counted in no figure (`data/unscoredResults.ts`). */
   unscoredResults: Result[]
+  /** His places by month and which of his runs are his records, or the read that did not bring them. */
+  standing: Settled<HisStanding>
+  /** The reader is the member himself. */
+  own: boolean
   team: Team | undefined
   teams: Team[]
   /** The pairs that hold now, the file and this visit together (`data/derive.ts`, `pairsNow`). */
@@ -253,6 +263,11 @@ function ProfileBody({
     more,
   } = useGrowing(shown.length, AT_FIRST, params.toString())
 
+  /* The runs that carry „lični rekord": the ones in the card of the records, whatever season and length are
+     chosen, so the mark says what the card says. */
+  const isRecord = ({ result, unscored }: Line): boolean =>
+    !unscored && standing.status === 'ready' && standing.data.records.some((one) => one.result === result.id)
+
   function changeLength(value: RaceCategory | null) {
     const merged = new URLSearchParams(params)
 
@@ -300,6 +315,17 @@ function ProfileBody({
 
         <Counters totals={totals} races={false} />
       </div>
+
+      {/* His records, his standing and his bars, in that order (owner, 25.12.2026: „stavi lične rekorde između
+          gornja tri i nova dva widgeta"). */}
+      <Progress
+        competitor={competitor}
+        runs={mine}
+        season={season}
+        standing={standing}
+        own={own}
+        neverRan={mine.length + unscoredMine.length === 0}
+      />
 
       {/* THE RACES HE SAID HE IS GOING TO, in a table of their own above the results (owner, 28.11.2026: „Da, ali
           onda je mozda pametnije ipak ih izdvojiti u posebnu tabelicu"), because the season and the length chosen
@@ -363,7 +389,15 @@ function ProfileBody({
               <tbody>
                 {shown.slice(0, grown).map(({ result, unscored }) => (
                   <tr key={`${unscored ? 'unscored' : 'scored'}-${result.id}`}>
-                    <td>{formatShortDate(result.date, locale)}</td>
+                    {/* „lični rekord" stands under the day on a telephone, where the name of the race is cut to
+                        what is left of the row, and beside the name everywhere else. Hidden by `display`, so a
+                        reader who hears the row hears it once. */}
+                    <td>
+                      {formatShortDate(result.date, locale)}
+                      {isRecord({ result, unscored }) && (
+                        <span className="table__phone-only record-mark">{t('profile.progress.record')}</span>
+                      )}
+                    </td>
                     {/* The event, not just its name (owner, 31.07.2026). Somebody
                         reading a result wants the race it came out of, and until
                         now the only way there was to guess the date in the
@@ -373,6 +407,12 @@ function ProfileBody({
                           the race has no page of its own and the event does
                           (owner, 23.08.2026). */}
                       <Link to={`/${locale}/kalendar/${result.eventSlug}`}>{result.raceName}</Link>
+                      {isRecord({ result, unscored }) && (
+                        <>
+                          {' '}
+                          <span className="table__hide-phone record-mark">{t('profile.progress.record')}</span>
+                        </>
+                      )}
                     </td>
                     <td className="table__points">
                       {/* The dot carries the length, and its name goes with it,
@@ -531,13 +571,16 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
      the scored ones alone so that nothing which counts can ever meet an unscored result
      (`data/unscoredResults.ts`), and his own two addresses keep the same split. */
   const state = combinePair(
-    combineFour(useCompetitorsInTheReadersLanguage(), useHisResults(memberNumber), useTeams(), usePairs()),
-    useHisUnscoredResults(memberNumber),
+    combinePair(
+      combineFour(useCompetitorsInTheReadersLanguage(), useHisResults(memberNumber), useTeams(), usePairs()),
+      useHisUnscoredResults(memberNumber),
+    ),
+    settled(useHisStanding(memberNumber)),
   )
 
   return (
     <Resource state={state}>
-      {([[everybody, results, allTeams, fromFile], unscoredResults]) => {
+      {([[[everybody, results, allTeams, fromFile], unscoredResults], standing]) => {
         /* Through the overlay, so a choice made in Podešavanja this visit is answered by this
            screen at once rather than only after the data is loaded again.
 
@@ -648,6 +691,8 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
                 competitors={competitors}
                 results={results}
                 unscoredResults={unscoredResults}
+                standing={standing}
+                own={readerNumber === competitor.memberNumber}
                 team={teams.find((one) => one.id === competitor.teamId)}
                 teams={teams}
                 pairs={pairsNow(fromFile, pairsMade, pairsBroken)}

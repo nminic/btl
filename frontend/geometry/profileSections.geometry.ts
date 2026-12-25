@@ -26,6 +26,11 @@ import type { Answers, At } from './support/harness.ts'
  * opens it</b>: the button's reach is the finger's, 2.75rem, laid over the words and not made of room.
  * </ol>
  *
+ * <p><b>Since 25.12.2026 three cards stand between that row and the two blocks</b> (the records, the standing and the
+ * bars, `pages/profile/Progress.tsx`; owner: „stavi lične rekorde između gornja tri i nova dva widgeta"), so „the row"
+ * the next block is asked against is the last of them, and the distances above and between the cards are asked to be
+ * the one between the cards of the first row.
+ *
  * <p><b>Relations, never pixels</b>, as in `settings.geometry.ts`: every distance is read from the page and
  * compared with the one distance the owner named.
  */
@@ -88,8 +93,12 @@ type Seen = {
   parts: number
   /** The top of the box of the words. */
   words: number
-  /** The foot of the last box of that row, the one the next block stands under. */
+  /** The foot of what the next block stands under: the last card of the standing and the bars. */
   row: number
+  /** The distances between the row of the words, the records, and the standing with the bars. */
+  between: number[]
+  /** The distance between two cards of the first row. */
+  cards: number
   planned: { top: number; bottom: number; height: number; foot: number; count: { width: number; left: number } | null } | null
   results: { top: number; height: number }
 }
@@ -115,7 +124,12 @@ const measure = (page: Page): Promise<Seen> =>
     return {
       parts: Math.max(...tabs),
       words: edge('.profile__bio').top,
-      row: edge('.profile__row--bio').bottom,
+      row: edge('.progress').bottom,
+      cards: Number.parseFloat(getComputedStyle(document.querySelector('.profile__row--bio') ?? document.body).rowGap),
+      between: [
+        edge('.progress__card').top - edge('.profile__row--bio').bottom,
+        edge('.progress').top - edge('.progress__card').bottom,
+      ],
       planned:
         heading === null
           ? null
@@ -157,6 +171,10 @@ for (const at of WIDTHS) {
       const owed = folded.words - folded.parts
 
       expect(owed, 'the box of the words does not stand under the parts').toBeGreaterThan(0)
+
+      for (const one of folded.between) {
+        expect(Math.abs(one - folded.cards), 'the cards of the records and of the standing are not as far apart as the cards of the first row').toBeLessThanOrEqual(SLACK)
+      }
 
       if (!plans) {
         expect(folded.planned, 'a member who plans nothing is drawn a block of planned races').toBeNull()
