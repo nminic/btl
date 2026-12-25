@@ -112,6 +112,7 @@ describe('what is folded of a compared text', () => {
     expect(shown(table('1', '30'), table('1', '60'))).toEqual(['Uvod.', '| Podatak | Rok |', 0, '| Slika | -30+60 |', 0])
     /* The second row stands in the table whose head is there already. */
     expect(shown(table('1', '30'), table('9', '60'))).toEqual(['Uvod.', '| Podatak | Rok |', '|---|---|', '| Ime | -1+9 |', 0, '| Slika | -30+60 |', 0])
+    expect(shown('- a\n- b\n3. c\nStaro.', '- a\n- b\n3. c\nNovo.')).toEqual([3, '-Staro.+Novo.'])
     /* A change under a table is not in it. */
     expect(shown('| A |\n|---|\n| 1 |\nStaro.', '| A |\n|---|\n| 1 |\nNovo.')).toEqual([0, '-Staro.+Novo.'])
   })
@@ -165,6 +166,13 @@ describe('blanks that changed and no word with them', () => {
     /* A line broken in its middle, with words after the break, and three made one. */
     expect(lines('Prvi. Drugi  deo.\nKraj.', 'Prvi.\nDrugi deo.\nKraj.')).toEqual(['-Prvi. Drugi  deo.¶', '+Prvi.¶', '+Drugi deo.¶', 'Kraj.'])
     expect(lines('A.\n\nB.\n\nC.', 'A.\nB.\nC.')).toEqual(['-A.¶', '-¶', '-B.¶', '-¶', '-C.¶', '+A.¶', '+B.¶', '+C.'])
+    /* The line that was ends where its last word does, though something was put before that word. */
+    expect(lines('Prvi. Drugi kraj.', 'Prvi.\nDrugi\nUmetak\nkraj.')).toEqual(['-Prvi. Drugi kraj.¶', '+Prvi.¶', '+Drugi¶', '+Umetak¶', '+kraj.'])
+  })
+
+  it('are left as they are beside a word that is new or gone, and inside of a line', () => {
+    expect(lines('Prvi.\nX.\n\nDrugi.', 'Prvi.\nDrugi.')).toEqual(['Prvi.¶', '-X.¶', '-¶', 'Drugi.'])
+    expect(lines('Prvi  pasus.', 'Prvi pasus.')).toEqual(['Prvi-  + pasus.'])
   })
 
   it('are no change where the page is drawn the same with them and without them', () => {

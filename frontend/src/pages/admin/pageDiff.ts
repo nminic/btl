@@ -164,12 +164,12 @@ function withoutMarks(line: Piece[]): Line {
 
 const isEmpty = (words: string): boolean => words.trim() === ''
 
-/** How every line with words in it is read: what it is a part of, and whether it begins that or goes on in it. */
+/** Of every line with words in it, whether it begins a part of the text (a paragraph, a list, a table) or goes on in one. */
 const readingOf = (text: string): string[] =>
   blocksOf(text).flatMap((block) => {
     const lines = block.kind === 'paragraph' ? block.lines : block.kind === 'list' ? block.items : block.kind === 'table' ? block.source : [block]
 
-    return lines.map((_, at) => `${block.kind} ${at === 0 ? 'begins' : 'goes on'}`)
+    return lines.map((_, at) => (at === 0 ? 'begins' : 'goes on'))
   })
 
 /** Goes through one of the two texts piece by piece, and says of each piece how the line it stands in is read there. */
