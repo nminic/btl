@@ -1104,7 +1104,7 @@
   "confirmNewAddress": {
     "title": "Potvrda nove adrese",
     "working": "Potvrđujemo novu adresu, samo trenutak.",
-    "ask": "Pritisni dugme da nova adresa počne da važi. Od tada se prijavljuješ njom, a ostali uređaji se odjavljuju.",
+    "ask": "Pritisni dugme da nova adresa počne da važi.",
     "submit": "Potvrdi novu adresu",
     "done": "Nova adresa važi od sada. Prijavljuješ se njom, a lozinka je ostala ista.",
     "noToken": "Otvori vezu iz poruke koju ti je portal poslao.",

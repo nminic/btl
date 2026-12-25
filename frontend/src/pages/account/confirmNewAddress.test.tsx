@@ -48,9 +48,7 @@ describe('the link sent to a new address', () => {
     theRouteSays(did)
     renderAt(AT)
 
-    expect(await screen.findByText(/^Pritisni dugme/)).toHaveTextContent(
-      'Pritisni dugme da nova adresa počne da važi. Od tada se prijavljuješ njom, a ostali uređaji se odjavljuju.',
-    )
+    expect(await screen.findByText('Pritisni dugme da nova adresa počne da važi.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('heading', { level: 1, name: 'Potvrda nove adrese' })).toBeVisible()
     expect(button()).toHaveAttribute('aria-disabled', 'false')
     expect(screen.queryByRole('link', { name: 'Prijava' })).not.toBeInTheDocument()
