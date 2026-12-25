@@ -189,7 +189,7 @@
     },
     "rateEvent": {
       "title": "Rating an event",
-      "description": "Rate the organisation, the value for money and the atmosphere of the event."
+      "description": "Rate the organisation, the value for money and the course of the event."
     },
     "competitorData": {
       "title": "A competitor's details",
@@ -674,13 +674,13 @@
   "event": {
     "raceDay": "Day",
     "place": "Town",
-    "addComment": "Add a comment",
+    "addComment": "Rate the event",
     "commentTitle": "Rating and comment",
     "commentIntro": "A rating shows at once, and a comment appears later.",
     "rating": {
       "organisation": "Organisation",
       "value": "Value for money",
-      "ambience": "Atmosphere",
+      "ambience": "Course",
       "overall": "Overall rating",
       "stars": "{count} of {of}",
       "unrated": "Not rated"

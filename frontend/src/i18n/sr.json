@@ -189,7 +189,7 @@
     },
     "rateEvent": {
       "title": "Ocena događaja",
-      "description": "Oceni organizaciju, vrednost za novac i ambijent događaja."
+      "description": "Oceni organizaciju, vrednost za novac i stazu događaja."
     },
     "competitorData": {
       "title": "Podaci takmičara",
@@ -674,13 +674,13 @@
   "event": {
     "raceDay": "Dan",
     "place": "Mesto",
-    "addComment": "Dodaj komentar",
+    "addComment": "Oceni događaj",
     "commentTitle": "Ocena i komentar",
     "commentIntro": "Ocena se vidi odmah, a komentar se pojavljuje naknadno.",
     "rating": {
       "organisation": "Organizacija",
       "value": "Vrednost za novac",
-      "ambience": "Ambijent",
+      "ambience": "Staza",
       "overall": "Ukupna ocena",
       "stars": "{count} od {of}",
       "unrated": "Bez ocene"

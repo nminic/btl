@@ -4,6 +4,7 @@ import com.btl.portal.domain.season.SeasonClock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -109,9 +110,29 @@ class ASeasonFreezes {
 				continue;
 			}
 
-			if (Boolean.TRUE.equals(inOneTransaction.execute(writing -> freeze(frozen, now)))) {
+			if (freezeOrOnceMore(frozen, now)) {
 				LOG.info("season {} is frozen: its points and every table of it are written down", frozen);
 			}
+		}
+	}
+
+	/**
+	 * ONE SEASON IN ONE TRANSACTION, AND ONCE MORE IN ANOTHER WHERE THE DATABASE REFUSED THE FIRST FOR WHAT WAS
+	 * WRITTEN BESIDE IT. The transaction reads one picture (REPEATABLE READ), so a row it names that was written
+	 * since that picture was taken refuses it whole: a change of a league holds the whole row, and the freeze names
+	 * the league when it writes its table. Nothing of the refused one is left, and the second reads a new picture,
+	 * which is what the next hour's run would do. Refused twice, it is thrown and left to that run.
+	 *
+	 * @return whether this run froze it
+	 */
+	private boolean freezeOrOnceMore(int season, ZonedDateTime now) {
+		try {
+			return Boolean.TRUE.equals(inOneTransaction.execute(writing -> freeze(season, now)));
+		}
+		catch (ConcurrencyFailureException refused) {
+			LOG.warn("freezing season {} met a change made beside it, and is run once more", season, refused);
+
+			return Boolean.TRUE.equals(inOneTransaction.execute(writing -> freeze(season, now)));
 		}
 	}
 

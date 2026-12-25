@@ -343,6 +343,14 @@
   --radius-12: 12px;
   --radius-14: 14px;
   --radius-round: 999px;
+
+  /* THE LINE OF AN OUTLINED PILL (owner, 25.12.2026, on a chip of a chosen filter: „Ovo se graficki raspada, provali
+     razliku u debljini okvira”). A `1px` border is snapped by Chrome to ONE device pixel at 100%, 125% and 150% of the
+     screen, and one device pixel on a curve is smeared over two at half strength, so the round ends of a pill read thinner
+     and dimmer than its straight sides (measured at 150%: the straight line peaks at full strength, the diagonal of the
+     end at 0,6). At `1.5px` the line is two device pixels at 150% and three at 200%, and the ends read as heavy as the
+     sides. At 100% and 125% it is still one device pixel, the same as `1px`. `styles/pillLine.test.ts` holds it. */
+  --line-pill: 1.5px;
   /* Widths at which the portal changes shape.
    *
    * NOT tokens, and they cannot be: a custom property is not allowed in a media
