@@ -485,10 +485,13 @@ class PaymentApi {
 	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
 	private final BalanceBook book;
 
+	private final AnActivationConfirmsTheAddress confirming;
+
 	PaymentApi(BookingAPayment booking, TransactionTemplate inOneTransaction, JdbcClient db, Clock clock,
 			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe,
-			BalanceBook book) {
+			BalanceBook book, AnActivationConfirmsTheAddress confirming) {
 		this.booking = booking;
+		this.confirming = confirming;
 		this.book = book;
 		this.mayHe = mayHe;
 		this.inOneTransaction = inOneTransaction;
@@ -627,7 +630,7 @@ class PaymentApi {
 			return no(HttpStatus.BAD_REQUEST, THE_REFERENCE_IS_NOT_SHAPED);
 		}
 
-		return inOneTransaction.execute(committing -> booked(typed, reference, asking));
+		return confirming.withItsLetters(inOneTransaction, committing -> booked(typed, reference, asking));
 	}
 
 	/**

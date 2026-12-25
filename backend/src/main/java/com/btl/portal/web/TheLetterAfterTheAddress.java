@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -111,7 +110,7 @@ class TheLetterAfterTheAddress {
 	}
 
 	/** The account, as much of it as the letter needs. */
-	private record Reader(String address, MailLanguage language, Long member, Gender gender) {
+	private record Reader(String address, MailLanguage language, Long member, Gender gender, boolean confirmed) {
 	}
 
 	/**
@@ -120,7 +119,7 @@ class TheLetterAfterTheAddress {
 	 * @param account the account whose address was confirmed by the caller's own statement
 	 */
 	void sendTo(long account) {
-		sendTo(account, Why.THE_MEMBER_CONFIRMED, inOneTransaction);
+		sendTo(account, Why.THE_MEMBER_CONFIRMED);
 	}
 
 	/**
@@ -128,20 +127,23 @@ class TheLetterAfterTheAddress {
 	 * with the first sentence of a welcome, because the member has not thanked anybody for confirming anything (owner,
 	 * 20.12.2026: „Kad aktiviranje potvrdi adresu, prva rečenica pisma dobrodošlice glasi „Dobrodošao u Balkansku
 	 * trkačku ligu, drago nam je što si sa nama.""; „ostatak pisma ostaje isti").
+	 *
+	 * <p>Nothing goes to an address that is not confirmed after all: a booking refused at its last step is taken back to
+	 * a savepoint ({@code PaymentApi.booked}), the confirmation with it, and the refusal is then committed.
 	 */
-	void sendAfterAnActivation(long account, TransactionOperations ofItsOwn) {
-		sendTo(account, Why.THE_ACTIVATION_CONFIRMED, ofItsOwn);
+	void sendAfterAnActivation(long account) {
+		sendTo(account, Why.THE_ACTIVATION_CONFIRMED);
 	}
 
 	/**
-	 * @param transactions what each of the two writings runs in, the letter and the row of its sending; the send
-	 *                     itself is in neither, so nothing is held while the relay is waited for
+	 * The letter is written in one transaction and the row of its sending in another; the send itself is in neither, so
+	 * nothing is held while the relay is waited for.
 	 */
-	private void sendTo(long account, Why why, TransactionOperations transactions) {
+	private void sendTo(long account, Why why) {
 		/* WHATEVER STOPS IT, NOT ONLY THE POST: it is sent after what confirmed the address has committed, so a fault
 		   here has nothing to undo and would only answer as failed what was done (review of PR 992, N2). */
 		try {
-			Written letter = transactions.execute(writing -> written(account, why));
+			Written letter = inOneTransaction.execute(writing -> written(account, why));
 
 			if (letter == null) {
 				return;
@@ -161,7 +163,7 @@ class TheLetterAfterTheAddress {
 			   three that say a season is already his are no reminder of anything, and (l): „Pismo „balans pokriva”
 			   (bez podataka za uplatu) se ne računa kao slanje podsetnika, ni za prozor ni za rok”. */
 			if (letter.asksForMoney()) {
-				transactions.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
+				inOneTransaction.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
 			}
 		} catch (RuntimeException theLetterFailed) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
@@ -203,11 +205,12 @@ class TheLetterAfterTheAddress {
 	 * that is gone by now.
 	 */
 	private Optional<Reader> readerOf(long account) {
-		return db.sql("select a.email, a.mail_language, a.competitor_id, c.gender from account a"
+		return db.sql("select a.email, a.mail_language, a.competitor_id, c.gender, a.email_confirmed_at is not null from account a"
 				+ " left join competitor c on c.id = a.competitor_id where a.id = ? for key share of a")
 				.param(account)
 				.query((row, i) -> new Reader(row.getString(1), MailLanguage.ofTheColumn(row.getString(2)),
-						row.getObject(3, Long.class), row.getString(4) == null ? null : Gender.ofTheColumn(row.getString(4))))
+						row.getObject(3, Long.class), row.getString(4) == null ? null : Gender.ofTheColumn(row.getString(4)),
+						row.getBoolean(5)))
 				.optional();
 	}
 
@@ -224,7 +227,7 @@ class TheLetterAfterTheAddress {
 		/* AN ACCOUNT THAT NAMES NO MEMBER HAS NO MEMBERSHIP TO BE TOLD ABOUT: a moderator who does
 		   not race, invited and taking his account over through the same link. `GET
 		   /api/me/membership` answers him 404 for the same sentence. */
-		if (reader.member() == null) {
+		if (reader.member() == null || why == Why.THE_ACTIVATION_CONFIRMED && !reader.confirmed()) {
 			return null;
 		}
 

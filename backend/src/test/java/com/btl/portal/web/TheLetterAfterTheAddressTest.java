@@ -27,7 +27,6 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -118,9 +117,6 @@ class TheLetterAfterTheAddressTest {
 	private TheLetterAfterTheAddress welcome;
 
 	/** What the letter of an activation is written in here: the case's own transaction, which holds what it wrote. */
-	@Autowired
-	private TransactionTemplate inOneTransaction;
-
 	@MockitoSpyBean
 	private com.btl.portal.mail.Postman postman;
 
@@ -424,6 +420,10 @@ class TheLetterAfterTheAddressTest {
 		assertThat(one.disposition()).isEqualTo(Part.INLINE);
 	}
 
+	private void confirmedByAnActivation(long account) {
+		db.sql("update account set email_confirmed_at = now() where id = ?").param(account).update();
+	}
+
 	/**
 	 * THE LETTER AN ACTIVATION SENDS HAS THE WELCOME FOR ITS FIRST SENTENCE IN BOTH VERSIONS, even where it is the one with
 	 * the code (owner, 20.12.2026: „ostatak pisma ostaje isti"). An activation writes a membership first, so the road
@@ -435,7 +435,8 @@ class TheLetterAfterTheAddressTest {
 	void theLetterThatAsksForMoneyBeginsWithTheWelcomeInTheTextAndInTheHtmlWhenAnActivationSendsIt() throws Exception {
 		long account = aMember("aktiviranje-uplatnica@primer.rs", A_TOWN_IN_SERBIA, "1990-01-01", true);
 
-		welcome.sendAfterAnActivation(account, inOneTransaction);
+		confirmedByAnActivation(account);
+		welcome.sendAfterAnActivation(account);
 
 		Opened letter = opened(theOnlyLetterTo("aktiviranje-uplatnica@primer.rs"));
 		String welcomed = "Dobrodošao u Balkansku trkačku ligu, drago nam je što si sa nama.";
@@ -461,8 +462,10 @@ class TheLetterAfterTheAddressTest {
 		db.sql("update competitor set gender = 'F' where id = ?").param(memberOf(woman)).update();
 		db.sql("update account set mail_language = 'en' where id = ?").param(english).update();
 
-		welcome.sendAfterAnActivation(woman, inOneTransaction);
-		welcome.sendAfterAnActivation(english, inOneTransaction);
+		confirmedByAnActivation(woman);
+		confirmedByAnActivation(english);
+		welcome.sendAfterAnActivation(woman);
+		welcome.sendAfterAnActivation(english);
 
 		Opened feminine = opened(theOnlyLetterTo("aktiviranje-zena@primer.rs"));
 		String welcomedAWoman = "Dobrodošla u Balkansku trkačku ligu, drago nam je što si sa nama.";

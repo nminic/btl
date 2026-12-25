@@ -139,9 +139,13 @@ class StatementApi {
 
 	private final MemberOfAccount memberOfAccount;
 
+	private final AnActivationConfirmsTheAddress confirming;
+
 	StatementApi(JdbcClient db, Clock clock, TransactionTemplate inOneTransaction, PaymentApi payments,
-			BalanceBook book, CurrencyOfMember currencyOf, PriceRows priceRows, MemberOfAccount memberOfAccount) {
+			BalanceBook book, CurrencyOfMember currencyOf, PriceRows priceRows, MemberOfAccount memberOfAccount,
+			AnActivationConfirmsTheAddress confirming) {
 		this.db = db;
+		this.confirming = confirming;
 		this.clock = clock;
 		this.inOneTransaction = inOneTransaction;
 		this.payments = payments;
@@ -387,7 +391,7 @@ class StatementApi {
 		List<Outcome> outcomes = new ArrayList<>();
 
 		for (long line : new java.util.LinkedHashSet<>(typed.lines())) {
-			outcomes.add(inOneTransaction.execute(committing -> confirmedOne(line, asking)));
+			outcomes.add(confirming.withItsLetters(inOneTransaction, committing -> confirmedOne(line, asking)));
 		}
 
 		return ResponseEntity.ok(outcomes);
