@@ -21,11 +21,12 @@ import {
   writesOf,
   type Pages,
 } from '../../test/pagesOnTheServer'
-import { renderAt } from '../../test/render'
+import { renderAt, renderWithI18n } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import type { Draft, Finding, Section } from './pageAnswers'
+import { PageDifferences } from './PageReading'
 
 /**
  * WHAT IS READ BEFORE A PAGE IS PUBLISHED, AND PUBLISHING IT (owner, 23.12.2026: „Prihvatam sve” over the plan: the rulebook
@@ -121,6 +122,73 @@ describe('the look at a draft', () => {
     expect(within(row).getByText('Reči su izmenjene samo na drugom jeziku.')).toBeVisible()
   })
 
+  it('begins with what changed, says how much did not, and shows the whole section where that is asked for', async () => {
+    const saying = (one: string) => (was: Section): Section => ({
+      ...was,
+      sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.\n\nMiran četiri.\n\nMiran pet.` },
+      en: { ...was.en, body: `Calm one.\n\nCalm two.\n\n${one}` },
+    })
+    const { user, window } = await look(
+      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
+      { texts: { 2: withOne('nagrade', saying('Stara')) } },
+    )
+    const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
+    const words = () => must(row.querySelector('.page-diff__words'), 'the words')
+
+    await waitFor(() => expect(row.querySelector('ins')).not.toBeNull())
+    expect(words()).toHaveTextContent(/^4\. Nagrade ?Pasusa bez izmene: 2 ?Drugi član • obrisano: Staradodato: Nova stavka ?Pasusa bez izmene: 3 ?Prikaži celu sekciju$/)
+
+    expect(must(row.querySelector('ins'), 'the new word').parentElement).toHaveClass('page-diff__item')
+
+    const unfold = within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade', expanded: false })
+
+    expect(document.getElementById(must(unfold.getAttribute('aria-controls'), 'what it unfolds'))).toHaveTextContent('Drugi član')
+    await user.click(unfold)
+    expect(words()).toHaveTextContent(/^4\. Nagrade ?Prvi član Miran jedan\. Miran dva\. Drugi član • obrisano: Staradodato: Nova stavka Miran tri\. Miran četiri\. Miran pet\. ?Prikaži samo izmene$/)
+    const back = within(row).getByRole('button', { name: 'Prikaži samo izmene: 4. Nagrade', expanded: true })
+
+    expect(back).toHaveFocus()
+    await user.click(back)
+    expect(words()).not.toHaveTextContent('Miran jedan')
+
+    /* What was unfolded is unfolded in the language it was read in. */
+    await user.click(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' }))
+    await user.click(within(window).getByRole('button', { name: 'Engleski' }))
+    expect(words()).toHaveTextContent(/Pasusa bez izmene: 2 ?obrisano: Staradodato: Nova ?Prikaži celu sekciju$/)
+    /* The section is named as over it, in Serbian, whatever language is read. */
+    expect(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' })).toBeVisible()
+  })
+
+  it('keeps the button that unfolds a section where it was on the screen, with what stood over it', async () => {
+    const saying = (one: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body: `Miran jedan.\n\nMiran dva.\n\n${one}` } })
+    const { user, window } = await look(
+      aDraft({ sections: withOne('nagrade', saying('Nova.')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }] }),
+      { texts: { 2: withOne('nagrade', saying('Stara.')) } },
+    )
+    const button = await within(window).findByRole('button', { name: /^Prikaži celu sekciju/ })
+    const sheet = must(button.closest('.prompt'), 'what scrolls')
+
+    /* jsdom lays nothing out: 300 px down the screen while it is folded, 900 once it is not (`geometry/writtenPages`). */
+    vi.spyOn(button, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, button.getAttribute('aria-expanded') === 'true' ? 900 : 300, 10, 10))
+    sheet.scrollTop = 50
+    await user.click(button)
+    expect(sheet.scrollTop).toBe(650)
+    await user.click(button)
+    expect(sheet.scrollTop).toBe(50)
+  })
+
+  it('says that rows of a table were left out where no paragraph was, and unfolds them outside of a window too', async () => {
+    const page = (last: string) => ({ title: { sr: '', en: '' }, sections: [{ ...at(SECTIONS, 0), sr: { heading: '', body: `| Podatak | Rok |\n|---|---|\n| Ime | 1 |\n| Slika | ${last} |` } }] })
+    const { container } = renderWithI18n(
+      <PageDifferences before={page('30')} after={page('60')} changes={[{ section: at(SECTIONS, 0).key, heading: '', what: 'changed', languages: ['sr'] }]} language="sr" />,
+    )
+    const words = must(container.querySelector('.page-diff__words'), 'the words')
+
+    expect(words).toHaveTextContent(/^\| Podatak \| Rok \| ?… ?\| Slika \| obrisano: 30dodato: 60 \| ?Prikaži celu sekciju$/)
+    await setupUser().click(screen.getByRole('button', { name: 'Prikaži celu sekciju: (bez naslova)' }))
+    expect(words).toHaveTextContent('| Ime | 1 |')
+  })
+
   it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
     const saying = (body: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body } })
     const { window } = await look(
@@ -134,7 +202,7 @@ describe('the look at a draft', () => {
 
     await waitFor(() => expect(row.querySelector('del')).not.toBeNull())
     expect(
-      [...must(row.querySelector('.page-diff__line-heading')?.parentElement, 'the text').children].slice(1).map((one) => `${one.matches('.page-diff__line-heading') ? 'H ' : ''}${one.textContent.trim()}`),
+      [...must(row.querySelector('.page-diff__line-heading')?.parentElement, 'the text').children].map((one) => `${one.matches('.page-diff__line-heading') ? 'H ' : ''}${one.textContent.trim()}`),
     ).toEqual([
       'H Isti',
       'H dodato: Naslov: Postao',
@@ -142,6 +210,8 @@ describe('the look at a draft', () => {
       'H obrisano: Naslov 3. nivoa: dodato: Naslov 2. nivoa: Drugi',
       'H dodato: Nov red',
     ])
+    /* Nothing of it is folded, so there is nothing to unfold. */
+    expect(within(row).queryByRole('button')).toBeNull()
   })
 
   it('shows the page as it will be read, with the prices drawn where they stand, in either language', async () => {
