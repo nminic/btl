@@ -166,13 +166,18 @@ export function TeamTable() {
 
   /* A TEAM THAT GOES WITH ITS LAST MEMBER TAKES THE WINDOW „ČLANOVI TIMA” WITH IT, and ends as a deletion does: said in
      the same words, and the focus, which the window can only hand back to a row that went too, on the view in force
-     (review of PR 938, N-k2-1). */
+     (review of PR 938, N-k2-1). The team last written from that window is asked about too, because the window may be put
+     away before the list without the team arrives (review of PR 1004, N2). */
+  const [written, setWritten] = useState<number | null>(null)
   const emptied =
-    opened?.act === 'members' && ready !== null && !ready[0].some((one) => one.id === opened.team.id) ? opened.team.id : null
+    [opened?.act === 'members' ? opened.team.id : null, written].find(
+      (id) => id !== null && ready !== null && !ready[0].some((one) => one.id === id),
+    ) ?? null
 
   useEffect(() => {
     if (emptied !== null) {
-      setOpened(null)
+      setOpened((now) => (now?.act === 'members' && now.team.id === emptied ? null : now))
+      setWritten(null)
       setDeleted(emptied)
       setOutcome(t('admin.teamGone'))
     }
@@ -262,7 +267,10 @@ export function TeamTable() {
                 members={competitors.filter((one) => one.teamId === team.id)}
                 free={competitors.filter((one) => one.teamId === null)}
                 season={seasonATeamIsEnteredFor(today)}
-                onWritten={readAgain}
+                onWritten={() => {
+                  setWritten(team.id)
+                  readAgain()
+                }}
                 afterHim={(one) => afterHim(team, competitors, one, t)}
               />
             </Prompt>

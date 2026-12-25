@@ -539,6 +539,150 @@ describe('the screen „Timovi”', () => {
     server.stop()
   }, SLOW)
 
+  /* The window put away while the list of the team that went is still being read (review of PR 1004, N2): the row and the
+     focus on it go when the list arrives, and the end of the team is said as it is with the window standing. */
+  it.each([
+    ['nothing else is opened', false],
+    ['the window of another team is opened meanwhile, which stays', true],
+  ])('says a team is gone though its window was closed before the list arrived, where %s', async (_what, another) => {
+    /* The team that goes stands last in the served list, so that „the first of the list” is another one. */
+    let served = teams().toReversed()
+    let competitors = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
+    const waits: (() => void)[] = []
+    let slow = false
+    const answered = (body: unknown): Response | Promise<Response> =>
+      slow ? new Promise((done) => waits.push(() => done(json(body)))) : json(body)
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        served = served.filter((one) => one.id !== 1)
+        competitors = competitors.filter((one) => one.memberNumber !== '000001')
+        slow = true
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? answered(served)
+        : path === '/api/competitors'
+          ? answered(competitors)
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Dunavski trkači')).getByRole('button', { name: '1 član' }))
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Dunavski trkači (1)' })
+    await user.click(within(window).getByRole('button', { name: /Vladan Đurišić/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Izbaci/ })).toBeNull())
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    expect(screen.queryByText('Tim je obrisan.')).toBeNull()
+
+    if (another) {
+      await user.click(must(within(rowOf('Vardarski krug')).getAllByRole('button', { name: /član/ })[0], 'its members'))
+    }
+
+    waits.forEach((answer) => answer())
+    expect(await screen.findByText('Tim je obrisan.')).toBeInTheDocument()
+
+    if (another) {
+      expect(screen.getByRole('dialog', { name: /Članovi tima Vardarski krug/ })).toContainElement(
+        must(document.activeElement instanceof HTMLElement ? document.activeElement : null, 'the focus'),
+      )
+    } else {
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('group', { name: 'Prikaz timova' })).getByRole('button', { pressed: true }),
+        ).toHaveFocus(),
+      )
+    }
+
+    server.stop()
+  }, SLOW)
+
+  /* A member added keeps the team, and a window opened after it is not closed by the list read again. */
+  it('says nothing of a team that stands after a write from its window', async () => {
+    const server = serving([], (_path, init) => (init?.method === 'POST' ? did() : null))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(must(within(rowOf('Vardarski krug')).getAllByRole('button', { name: /član/ })[0], 'its members'))
+    const window = await screen.findByRole('dialog', { name: /Članovi tima Vardarski krug/ })
+    await user.type(within(window).getByRole('combobox', { name: 'Član koga dodaješ' }), 'Ognjen')
+    await user.click(screen.getByRole('option', { name: 'Ognjen Perišić (000008)' }))
+    await user.click(within(window).getByRole('button', { name: 'Dodaj člana' }))
+    await within(window).findByText('Član je dodat u tim.')
+
+    expect(screen.queryByText('Tim je obrisan.')).toBeNull()
+    expect(screen.getByRole('dialog', { name: /Članovi tima Vardarski krug/ })).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
+  /* „Izbaci” of the one just taken out stands until the list is read again, and the question gave it the focus back; a
+     second press there asked about a member who is not in the team any more (review of PR 1004, N3). */
+  it('asks nothing of a member just taken out while the list is being read, and the window still closes on Escape', async () => {
+    let competitors: unknown[] = structuredClone(competitorsServed)
+    let release = (): void => {}
+    let held: Promise<Response> | null = null
+    let deletes = 0
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        deletes += 1
+        competitors = competitorsServed.filter((one) => one.memberNumber !== must(path.split('/').at(-1), 'who goes'))
+        const after = competitors
+        held = new Promise((done) => {
+          release = () => done(json(after))
+        })
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? json(teams())
+        : path === '/api/competitors'
+          ? (held ?? json(competitors))
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: '5 članova' }))
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Nišavski maraton klub (5)' })
+    const outs = () => within(window).getAllByRole('button', { name: /^Izbaci/ })
+    const gone = must(outs()[1], 'the one who goes')
+
+    await user.click(gone)
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+    await waitFor(() => expect(gone).toHaveFocus())
+    await user.keyboard('{Enter}')
+
+    expect(screen.queryByRole('dialog', { name: /Izbaci/ })).toBeNull()
+    /* Another member of the same team is asked about as ever. */
+    await user.click(must(outs()[0], 'another'))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Ne' }))
+
+    gone.focus()
+    release()
+    await waitFor(() => expect(outs()).toHaveLength(4))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(deletes).toBe(1)
+
+    server.stop()
+  }, SLOW)
+
   it.each([
     ['one in the middle', 1, 1, false],
     ['the last one', 4, 3, false],

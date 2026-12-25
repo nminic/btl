@@ -208,7 +208,13 @@ export function TeamMembers({
                 word={t('admin.teamMemberOut')}
                 className="button button--secondary"
                 name={t('admin.teamMemberOutNamed', { member: labelOf(one) })}
-                onClick={() => setAsking(one)}
+                /* Nothing is asked of the one just taken out, who stands until the list is read again (review of PR
+                   1004, N3). */
+                onClick={() => {
+                  if (takenOut.current?.number !== one.memberNumber) {
+                    setAsking(one)
+                  }
+                }}
               />
             </li>
           ))}
