@@ -337,7 +337,7 @@ class PasswordResetApiTest {
 	 * mutation: a route that wrote everybody the same text fails one of them.
 	 */
 	@Test
-	void aMemberIsWrittenTheOldWordsAndAnAccountThatNamesNoMemberTheOnesWithNoSex() throws Exception {
+	void aMemberAndAnAccountThatNamesNoMemberAreWrittenOnTiWithNoSex() throws Exception {
 		String none = aFreshAddress();
 
 		anAccount(none);
@@ -368,10 +368,10 @@ class PasswordResetApiTest {
 		assertThat(request(member).getStatus()).isEqualTo(204);
 
 		assertThat(waitForOne().getContent().toString())
-				.startsWith("Stigao nam je zahtev da postavite novu lozinku")
-				.contains("Otvorite ovaj link i upišite je:")
-				.contains("Ako niste tražili novu lozinku, zanemarite ovu poruku.")
-				.doesNotContain("Ako zahtev nije stigao");
+				.startsWith("Stigao nam je zahtev da postaviš novu lozinku")
+				.contains("Otvori ovaj link i upiši je:")
+				.contains("Ako zahtev nije stigao od tebe, zanemari ovu poruku.")
+				.doesNotContain("Ako niste tražili");
 	}
 
 	@Test

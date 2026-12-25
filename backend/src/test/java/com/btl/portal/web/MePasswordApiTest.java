@@ -947,11 +947,11 @@ class MePasswordApiTest {
 
 		MimeMessage mine = waitForOne();
 
-		assertThat(mine.getSubject()).isEqualTo("Lozinka na vašem nalogu je promenjena");
+		assertThat(mine.getSubject()).isEqualTo("Lozinka na tvom nalogu je promenjena");
 		assertThat(mine.getContent().toString())
-				.contains("Odjavljeni ste sa svih ostalih uređaja.")
-				.contains("Ako ovo niste uradili vi")
-				.doesNotContain("Nalog je odjavljen");
+				.contains("Nalog je odjavljen sa svih ostalih uređaja.")
+				.contains("Ako ovo nije tvoja promena")
+				.doesNotContain("Odjavljeni ste");
 	}
 
 	@Test
