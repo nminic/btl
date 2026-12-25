@@ -99,6 +99,12 @@
   align-items: stretch;
 }
 
+/* A SENTENCE THAT CARRIES AN ADDRESS SOMEBODY TYPED (`ChangeAddress.tsx`): up to 320 characters with no space in
+   them, broken where the line ends instead of widening the page. */
+.member__note--address {
+  overflow-wrap: anywhere;
+}
+
 /* THE RIGHT COLUMN OF THE SETTINGS: THE PRIVACY, AND THE MAIL RIGHT UNDER IT (owner, 24.11.2026, PDL „Portal
    ima samo tamnu temu; svetla se izbacuje": „boks iz priloga prebaci odmah ispod sekcije Privatnosti (a desno
    od promene šifre)"). One cell of the pair, so the row still holds two boxes and the column stands beside

@@ -60,13 +60,13 @@ export function ChangeAddress() {
         <h2 className="profile__section" id="account-address">
           {t('account.emailTitle')}
         </h2>
-        <p className="member__note" ref={said} tabIndex={-1} role="status">
+        <p className="member__note member__note--address" ref={said} tabIndex={-1} role="status">
           {t('account.emailSent', { email: email.trim() })}
         </p>
         <p className="member__actions">
           <button
             type="button"
-            className="button"
+            className="button button--secondary"
             onClick={() => {
               setEmail('')
               setAnswer(null)

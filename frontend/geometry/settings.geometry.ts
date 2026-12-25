@@ -21,6 +21,8 @@ import type { Answers, At } from './support/harness.ts'
  * password, the privacy, the mail</b> (the UI standard of the repository, `CLAUDE.md`). Beside is asked as the
  * same top and the first's right edge not past the second's left; under as the same left edge and the second's
  * top not above the first's bottom; as tall as each other as the same bottom.
+ * <li><b>And under the password the address he signs in with, since 25.12.2026</b> (PDL P28b), for a member whose
+ * fee stands and who is not the superadmin.
  * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (the
  * three boxes); an administration account with no member (no privacy, so the mail stands beside the password);
  * and a member whose fee has lapsed (no password either, so the mail is alone and takes the whole row).
@@ -226,6 +228,28 @@ const open = async (
   at: At,
   answers: Answers,
 ) => opener(at, '/sr/podesavanja', READY, answers)
+
+/* THE SENTENCE THAT THE LINK WENT OUT NAMES THE ADDRESS, and an address has no space to break at. */
+for (const at of [...UNDER, ...BESIDE]) {
+  test(`the sentence that the link went out to a long address stays in its column, ${label(at)}`, async ({ open: opener }) => {
+    const { page } = await open(opener, at, A_MEMBER)
+    const address = page.locator(PANELS.address)
+
+    await page.route('**/api/me/email', (route) => route.fulfill({ status: 204 }))
+    await address.locator('input[type="email"]').fill(`${'a'.repeat(64)}@${'b'.repeat(60)}.rs`)
+    await address.locator('input[type="password"]').fill('trcim.kroz.sumu.2027')
+    await address.locator('button').click()
+
+    const said = address.locator('[role="status"]')
+
+    await said.waitFor({ state: 'visible' })
+    expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sentence runs out of its box').toBeLessThanOrEqual(0)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      'the page scrolls sideways',
+    ).toBeLessThanOrEqual(0)
+  })
+}
 
 for (const [columns, widths] of [
   [2, BESIDE],

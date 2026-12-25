@@ -290,6 +290,10 @@ class NoTextHoldsAZeroTest {
 			Map.entry("DucatApi#ducats:lang (parameter)",
 					"matched against the shape of a language tag (TranslatedText.isMalformed), which has no room for a"
 							+ " zero, as CalendarApi's is"),
+			Map.entry("EmailChangeApi#ask:" + SessionCookie.NAME + " (cookie)",
+					"hashed before it is written as the session that asked"),
+			Map.entry("EmailChangeApi#open:" + SessionCookie.NAME + " (cookie)",
+					"hashed before it is compared with the sessions the change deletes"),
 			Map.entry("MePasswordApi#change:" + SessionCookie.NAME + " (cookie)",
 					"hashed before it is used"),
 			Map.entry("PasswordResetApi#reset:" + SessionCookie.NAME + " (cookie)",
