@@ -61,7 +61,7 @@ export function ChangeAddress() {
           {t('account.emailTitle')}
         </h2>
         <p className="member__note member__note--address" ref={said} tabIndex={-1} role="status">
-          {t('account.emailSent', { email: email.trim() })}
+          {t('account.emailSent', { email })}
         </p>
         <p className="member__actions">
           <button
@@ -97,7 +97,8 @@ export function ChangeAddress() {
 
           const empty: string[] = []
 
-          if (email.trim() === '') empty.push('account-new-email')
+          /* A box of this type gives back no spaces around what was typed, so all spaces is nothing. */
+          if (email === '') empty.push('account-new-email')
           if (password === '') empty.push('account-email-password')
 
           const [first] = empty

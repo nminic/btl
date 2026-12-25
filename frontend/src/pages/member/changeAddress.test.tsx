@@ -81,7 +81,7 @@ describe('asking to move the address one signs in with', () => {
     expect(said).toHaveTextContent(SENT)
     await waitFor(() => expect(said).toHaveFocus())
     expect(sent().map((one) => [one.path, JSON.parse(String(one.init?.body))])).toEqual([
-      ['/api/me/email', { email: ` ${NEW} `.trim(), password: PASSWORD }],
+      ['/api/me/email', { email: NEW, password: PASSWORD }],
     ])
     expect((await panel()).queryByLabelText(/^Tvoja lozinka/)).not.toBeInTheDocument()
   }, SLOW)
