@@ -352,3 +352,26 @@ describe('what one version changed in another', () => {
     expect(changesBetween(words([{ ...a, gallery: 'prices' }]), words([{ ...a, gallery: null }])).map((one) => one.what)).toEqual(['drawing'])
   })
 })
+
+/* PR 1008, the review's Z1 and N3. */
+describe('an item that reads otherwise, and a blank line that went beside a changed word', () => {
+  const shown = (was: string, now: string) => linesOfPieces(differences(was, now))
+  const read = (was: string, now: string) => shown(was, now).map((line) => `${line.changed ? '*' : ' '}${said(line.pieces).join('|').replaceAll('\n', '')}`)
+
+  it('folds no item that is drawn as words of a paragraph, because the item above it lost its mark', () => {
+    const lines = shown('1. a\n2. b\n3. c\n4. d', '1. a\n20 b\n3. c\n4. d')
+
+    expect(lines.map((one) => one.changed)).toEqual([false, true, true, true])
+    expect(stretchesOf(lines).filter((one) => one.folded)).toEqual([])
+    /* And the other way round, where the words become items again. */
+    expect(shown('1. a\n20 b\n3. c\n4. d', '1. a\n2. b\n3. c\n4. d').map((one) => one.changed)).toEqual([false, true, true, true])
+  })
+
+  it.each([
+    ['1. a b\n2. c d\n3. e f\n\n### H', '1. a b\n2. c d\n3. e x\n### H', ['1. a b', '2. c d']],
+    ['a b\nc d\ne f\n\n### H', 'a b\nc d\ne x\n### H', ['a b', 'c d']],
+    ['a b\nc d\ne f\n### H', 'a b\nc d\ne x\n\n### H', ['a b', 'c d']],
+  ])('says nothing gone and come of what nobody touched: %j to %j', (was, now, untouched) => {
+    expect(read(was, now).slice(0, 2)).toEqual(untouched.map((one) => ` ${one}`))
+  })
+})

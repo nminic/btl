@@ -56,6 +56,7 @@ export function TeamMembers({
   team,
   members,
   free,
+  list,
   season,
   onWritten,
   afterHim,
@@ -65,6 +66,8 @@ export function TeamMembers({
   members: readonly Competitor[]
   /** Who is in no team, which is what the box offers. */
   free: readonly Competitor[]
+  /** The list of members both of those were made of: another one is another reading of it. */
+  list: readonly Competitor[]
   /** The season a change of team takes effect in, which `theSeasonIsNotPaid` names. */
   season: number
   onWritten: () => void
@@ -89,8 +92,8 @@ export function TeamMembers({
   /** Whether a „Dodaj člana” is out: one at a time, held by a ref because two presses of one event see one render. */
   const adding = useRef(false)
   const [addingNow, setAddingNow] = useState(false)
-  /** Where the member who was just taken out stood in the list, until his row is gone. */
-  const takenOut = useRef<{ number: string; at: number } | null>(null)
+  /** Every member taken out since the list was last read, with where he stood in it: he stands there until it is read again. */
+  const takenOut = useRef(new Map<string, number>())
   const boxId = `team-${String(team.id)}-member`
   const notChosenId = `${boxId}-not-chosen`
   const offered: Suggestion[] = free.map((one) => ({
@@ -120,22 +123,25 @@ export function TeamMembers({
 
   /* HIS „IZBACI” LEAVES WITH HIS ROW, and the focus the question handed back to it with it, out of a window that still
      stands (review of PR 1004, Z1). Once the list is read without him, the focus that fell goes to the „Izbaci” of the
-     one who took his place, or of the last one where he was the last; a reader who has moved keeps his place. */
-  useEffect(() => {
-    const gone = takenOut.current
+     one who took his place, or of the last one where he was the last; a reader who has moved keeps his place.
 
-    if (gone === null || members.some((one) => one.memberNumber === gone.number)) {
+     THE LIST READ AGAIN IS WHO IS IN THE TEAM, so what was remembered is forgotten with it: one it still holds was put
+     back by somebody else and can be taken out again (review of PR 1008, N2). */
+  useEffect(() => {
+    const last = [...takenOut.current].at(-1)
+
+    takenOut.current.clear()
+
+    if (last === undefined || list.some((one) => one.memberNumber === last[0] && one.teamId === team.id)) {
       return
     }
-
-    takenOut.current = null
 
     if (document.activeElement === document.body) {
       const left = [...document.querySelectorAll<HTMLElement>(`[data-team-members="${String(team.id)}"] li button`)]
 
-      left.slice(0, gone.at + 1).slice(-1).forEach((button) => button.focus())
+      left.slice(0, last[1] + 1).slice(-1).forEach((button) => button.focus())
     }
-  })
+  }, [list, team.id])
 
   /** „Da”: the member goes, once, and the question closes with the answer. */
   async function takeOut(one: Competitor): Promise<void> {
@@ -149,7 +155,7 @@ export function TeamMembers({
           t('admin.teamMemberTakenOut'),
         )
       ) {
-        takenOut.current = { number: one.memberNumber, at }
+        takenOut.current.set(one.memberNumber, at)
       }
     } finally {
       setAsking(null)
@@ -211,7 +217,7 @@ export function TeamMembers({
                 /* Nothing is asked of the one just taken out, who stands until the list is read again (review of PR
                    1004, N3). */
                 onClick={() => {
-                  if (takenOut.current?.number !== one.memberNumber) {
+                  if (!takenOut.current.has(one.memberNumber)) {
                     setAsking(one)
                   }
                 }}
