@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { Prompt } from '../../components/Prompt'
@@ -89,6 +89,8 @@ export function TeamMembers({
   /** Whether a „Dodaj člana” is out: one at a time, held by a ref because two presses of one event see one render. */
   const adding = useRef(false)
   const [addingNow, setAddingNow] = useState(false)
+  /** Where the member who was just taken out stood in the list, until his row is gone. */
+  const takenOut = useRef<{ number: string; at: number } | null>(null)
   const boxId = `team-${String(team.id)}-member`
   const notChosenId = `${boxId}-not-chosen`
   const offered: Suggestion[] = free.map((one) => ({
@@ -116,15 +118,39 @@ export function TeamMembers({
     return true
   }
 
+  /* HIS „IZBACI” LEAVES WITH HIS ROW, and the focus the question handed back to it with it, out of a window that still
+     stands (review of PR 1004, Z1). Once the list is read without him, the focus that fell goes to the „Izbaci” of the
+     one who took his place, or of the last one where he was the last; a reader who has moved keeps his place. */
+  useEffect(() => {
+    const gone = takenOut.current
+
+    if (gone === null || members.some((one) => one.memberNumber === gone.number)) {
+      return
+    }
+
+    takenOut.current = null
+
+    if (document.activeElement === document.body) {
+      const left = [...document.querySelectorAll<HTMLElement>(`[data-team-members="${String(team.id)}"] li button`)]
+
+      left.slice(0, gone.at + 1).slice(-1).forEach((button) => button.focus())
+    }
+  })
+
   /** „Da”: the member goes, once, and the question closes with the answer. */
   async function takeOut(one: Competitor): Promise<void> {
     setWorking(true)
+    const at = members.indexOf(one)
 
     try {
-      await answered(
-        askTheServer(memberOfTheTeam(team.id, one.memberNumber), {}, 'DELETE'),
-        t('admin.teamMemberTakenOut'),
-      )
+      if (
+        await answered(
+          askTheServer(memberOfTheTeam(team.id, one.memberNumber), {}, 'DELETE'),
+          t('admin.teamMemberTakenOut'),
+        )
+      ) {
+        takenOut.current = { number: one.memberNumber, at }
+      }
     } finally {
       setAsking(null)
       setWorking(false)
@@ -165,7 +191,11 @@ export function TeamMembers({
   const saidAfter = asking === null || afterHim === undefined ? null : afterHim(asking)
 
   return (
-    <section className="team-members--in-the-frame" aria-label={t('admin.teamMembersOf', { team: team.name })}>
+    <section
+      className="team-members--in-the-frame"
+      data-team-members={team.id}
+      aria-label={t('admin.teamMembersOf', { team: team.name })}
+    >
       {members.length === 0 ? (
         <p className="profile__empty">{t('admin.teamNoMembers')}</p>
       ) : (

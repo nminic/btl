@@ -565,6 +565,58 @@ describe('the keys and the focus over the lines (owner, 04.12.2026)', () => {
     server.stop()
   }, SLOW)
 
+  it('leaves the focus on the line whose „Potvrdi” went out and came back greyed, so Escape closes the window', async () => {
+    /* The line was reliable when read; by the time it was confirmed two men answer to it, so nothing is booked and it
+       stays, naming both, with „Potvrdi” switched off under the focus (review of PR 966, K2-N1). */
+    let waiting = [aLine({ id: 1, payer: 'PRVA' }), aLine({ id: 2, payer: 'DRUGA', candidates: [] })]
+    const server = serving(
+      sample(),
+      () => {
+        waiting = [aLine({ id: 1, payer: 'PRVA', candidates: [MILICA, NAMESAKE], waitsBecause: 'severalNamed' }), waiting[1] ?? {}]
+
+        return json([{ line: 1, outcome: 'notReliable', reason: null }])
+      },
+      () => json(waiting),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theStatement(user)
+
+    await user.click(within(lineOf(sheet, 'PRVA')).getByRole('button', { name: 'Potvrdi' }))
+    await waitFor(() => expect(within(lineOf(sheet, 'PRVA')).getByRole('button', { name: 'Potvrdi' })).toBeDisabled())
+    await waitFor(() => expect(lineOf(sheet, 'PRVA')).toHaveFocus())
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  it('leaves the focus on „Potvrdi” where the line stayed and the button can still be pressed', async () => {
+    let reads = 0
+    const server = serving(
+      sample(),
+      () => json([{ line: 1, outcome: 'refused', reason: null }]),
+      () => {
+        reads += 1
+
+        return json([aLine({ id: 1, payer: 'PRVA' }), aLine({ id: 2, payer: 'DRUGA', candidates: [] })])
+      },
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theStatement(user)
+    const confirm = () => within(lineOf(sheet, 'PRVA')).getByRole('button', { name: 'Potvrdi' })
+
+    await user.click(confirm())
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(within(sheet).getByText(/Proknjiženo: 0/)).toBeInTheDocument())
+    expect(confirm()).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
   it('keeps the focus in the window when the last line leaves, so Escape closes it', async () => {
     let waiting = [aLine()]
     const server = serving(

@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -425,10 +426,16 @@ class ResultsByTheLeagueApi {
 		Map<String, Long> members = keysOf(rows);
 
 		/* LOCKED BEFORE ANYTHING IS JUDGED, in the order of the key so two saves cannot hold
-		   each other's members (see the class note). */
+		   each other's members (see the class note).
+
+		   AND ONLY WHOM THE HOLD FOUND IS A MEMBER HERE. The keys were read before it, and a deletion that had begun is
+		   waited for: whoever it took away is a number nobody has, the reason such a row always gets. Kept by the key
+		   read before, his result was written for a member who is not there, and `result_competitor_fk` refused the whole
+		   save with a 500. */
 		if (!members.isEmpty()) {
-			db.sql("select id from competitor where id in (:ids) order by id for no key update")
-					.param("ids", members.values()).query(Long.class).list();
+			members.values().retainAll(new HashSet<>(
+					db.sql("select id from competitor where id in (:ids) order by id for no key update")
+							.param("ids", members.values()).query(Long.class).list()));
 		}
 
 		Map<Long, Integer> times = new HashMap<>();

@@ -576,6 +576,58 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		}
 	}
 
+	/**
+	 * S1 WITH THE SAVE ITSELF AND NOT A WRITER LIKE IT, IN BOTH ORDERS AND WITH EITHER KEY THE SMALLER: the
+	 * administration deletes the half of a pair, and the league saves the results of the two at a race. The deletion
+	 * first, and the save finds that one of its rows names nobody: a row the portal has a reason for, and nothing of the
+	 * save is written. The save read his key before it held him and wrote his result by it, which was a 500 on
+	 * {@code result_competitor_fk}. The save first, and both go through: he goes with his result, and hers stands.
+	 */
+	@ParameterizedTest
+	@CsvSource({"true,THE_ONE_WHO_GOES", "true,THE_OTHER", "false,THE_ONE_WHO_GOES", "false,THE_OTHER"})
+	void theDeletionOfHalfOfAPairAndTheSaveOfTheResultsOfBoth(boolean theDeletionFirst, TheOlder older) throws Exception {
+		long[] two = twoHalves(older, "M");
+		paired(two[0], two[1]);
+		String goes = numberOf(two[0]);
+		String stays = numberOf(two[1]);
+		long race = aRace("red-kljuceva-brisanje-i-upis-" + theDeletionFirst + "-" + older.ordinal());
+		Callable<String> deletes = () -> deletedByTheAdministration(two[0]);
+		Callable<String> saves = () -> {
+			try {
+				MockHttpServletResponse answer = http.perform(post("/api/races/" + race + "/results").with(csrf())
+								.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
+								.content("{\"rows\": [{\"memberNumber\": \"" + stays + "\", \"seconds\": 3600},"
+										+ " {\"memberNumber\": \"" + goes + "\", \"seconds\": 3700}]}"))
+						.andReturn().getResponse();
+
+				return "HTTP " + answer.getStatus() + " " + mapper.readTree(answer.getContentAsString()).path("rows");
+			} catch (Exception thrown) {
+				return named(thrown);
+			}
+		};
+
+		Came came = raced(holdingTheTable("message"), theDeletionFirst ? deletes : saves,
+				theDeletionFirst ? saves : deletes);
+
+		came.assertNoDeadlock();
+		assertThat(stands(two[0])).isFalse();
+		assertThat(db.sql("select count(*) from result where race_id = ? and competitor_id is distinct from ?")
+				.params(race, two[1]).query(Long.class).single()).as("a result of nobody was left").isZero();
+
+		if (theDeletionFirst) {
+			assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 400 [{\"row\":1,\"reason\":\""
+					+ ResultsByTheLeagueApi.THE_MEMBER_IS_NOT_KNOWN + "\"}]"));
+			assertThat(resultsOf(two[1])).as("half of a refused save was left").isEmpty();
+			assertThat(told(two[1])).containsExactly(PairWriteApi.THE_PAIR_IS_BROKEN);
+		} else {
+			assertThat(came.first()).startsWith("HTTP 201");
+			assertThat(came.second()).isEqualTo("HTTP 204");
+			assertThat(resultsOf(two[1])).hasSize(1);
+			assertThat(told(two[1])).as("of her result, and then of her pair").hasSize(2)
+					.endsWith(PairWriteApi.THE_PAIR_IS_BROKEN);
+		}
+	}
+
 	/** Every road that deletes a member, and how a case makes the man it deletes. */
 	enum Road {
 		THE_ADMINISTRATION, HIMSELF, A_REGISTRATION_DELETED, TWELVE_MONTHS_ON
@@ -655,6 +707,44 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		came.assertNoDeadlock();
 		assertThat(came).isEqualTo(new Came("HTTP 204", "HTTP 201"));
 		assertThat(rewarded(brought)).as("the referrer was gone before the payment, so nobody is rewarded").isFalse();
+	}
+
+	/**
+	 * S2 IN BOTH ORDERS AND WITH EITHER KEY THE SMALLER, AND WHAT IS LEFT OF THE BOOK. The deletion of the referrer first:
+	 * the payment behind it goes through and nobody is rewarded. The payment first: the reward is written, the deletion
+	 * behind it goes through, and the line stays in the book with its amount and its reason and names no member any more.
+	 * Either way the member he brought in has his season and his payment, and no longer names who brought him in.
+	 */
+	@ParameterizedTest
+	@CsvSource({"true,true", "true,false", "false,true", "false,false"})
+	void theDeletionOfAReferrerAndAPaymentForHisMemberAndTheBookTheyLeave(boolean theDeletionFirst,
+			boolean theReferrerIsTheOlder) throws Exception {
+		long one = member("Preporuka", "Starija", "M", true);
+		long other = member("Preporuka", "Mladja", "M", true);
+		long referrer = theReferrerIsTheOlder ? one : other;
+		long brought = theReferrerIsTheOlder ? other : one;
+		broughtIn(brought, referrer);
+		String email = "redosled-kljuceva-knjiga@primer.rs";
+		account(email, referrer, "competitor", NOW);
+		sessionOf(email);
+		Consumer<JdbcClient> stop = theDeletionFirst ? holdingTheSessionOf(referrer)
+				: theReferrerIsTheOlder ? holdingTheTable("membership") : holdingTheRowOf(referrer);
+		Callable<String> deletes = () -> deletedByTheAdministration(referrer);
+		Callable<String> pays = () -> paid(brought);
+
+		Came came = raced(stop, theDeletionFirst ? deletes : pays, theDeletionFirst ? pays : deletes);
+
+		came.assertNoDeadlock();
+		assertThat(came).isEqualTo(theDeletionFirst ? new Came("HTTP 204", "HTTP 201")
+				: new Came("HTTP 201", "HTTP 204"));
+		assertThat(stands(referrer)).isFalse();
+		assertThat(db.sql("select concat_ws(' ', competitor_id, amount, currency, reason) from balance_entry"
+						+ " where referred_competitor_id = ?").param(brought).query(String.class).list())
+				.as("the reward").isEqualTo(theDeletionFirst ? List.of() : List.of("600.00 RSD referral"));
+		assertThat(db.sql("select concat_ws(' ', m.season, m.basis, p.amount, p.currency, c.referred_by) from membership m"
+						+ " join payment p on p.id = m.payment_id join competitor c on c.id = m.competitor_id"
+						+ " where m.competitor_id = ?").param(brought).query(String.class).list())
+				.as("his season and his payment").containsExactly("2028 payment 4200.00 RSD");
 	}
 
 	/** Every door that activates a member and may write his referrer's reward. */
