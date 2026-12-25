@@ -56,7 +56,9 @@
 
   /* TWO ROWS: what and how much on the first, the day, the balance after and who on the second. The change takes the
      whole width but the amount's (at most 7rem, „−12.750,00 EUR”), so the day never fits beside them and starts the
-     second row, and a change of many words wraps in the width of the sheet and not in a column. */
+     second row, and a change of many words wraps in the width of the sheet and not in a column. NEVER NARROWER THAN EIGHT
+     LETTERS OF ITS SIZE: at 200% text on a telephone 7rem is more than the sheet is wide, so without that floor the change
+     got what the amount left (55px at 360px, its words cut in pieces); now it takes the row and the amount goes under it. */
   .roster-book__line {
     display: flex;
     flex-wrap: wrap;
@@ -73,13 +75,16 @@
   }
 
   .roster-book__what {
-    flex: 1 1 calc(100% - 7rem - var(--space-8));
+    flex: 1 1 max(8em, calc(100% - 7rem - var(--space-8)));
     min-width: 0;
   }
 
+  /* One longer than the whole sheet wraps at its space. */
   .roster-book__table .roster-book__money {
     flex: 0 0 auto;
+    max-inline-size: 100%;
     text-align: end;
+    white-space: normal;
   }
 
   .roster-book__on,
@@ -104,6 +109,25 @@
     flex: 1 0 100%;
     order: 1;
     color: var(--text-muted);
+  }
+}
+
+/* WHERE THE FLOOR OF EIGHT LETTERS DECIDES (large text: the sheet narrower than the floor, the gap and 7rem) the amount
+   can go under the change. There it stays at the end, and an empty line after it keeps the day off its row, so the day
+   starts where the card starts at every size in between (review of PR 1004, S1). Wider than that nothing of this holds:
+   an amount longer than 7rem stands as it did, under the change with the day beside it (N1). */
+@container (width < 14.5em) {
+  .roster-book__line::after {
+    content: '';
+    flex: 0 0 100%;
+  }
+
+  .roster-book__table .roster-book__money {
+    margin-inline-start: auto;
+  }
+
+  .roster-book__table .roster-book__after {
+    margin-inline-start: 0;
   }
 }
 
