@@ -7,21 +7,28 @@ jobs:
   backend:
     name: Proba ${{ matrix.day.id }} ${{ matrix.day.at }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         day:
-          - { at: '2027-02-15 12:00', id: 'vm-feb15' }
-          - { at: '2027-04-02 12:00', id: 'vm-apr02' }
-          - { at: '2027-11-05 12:00', id: 'vm-nov05' }
-          - { at: '2027-11-25 12:00', id: 'vm-nov25' }
-          - { at: '2028-01-02 12:00', id: 'vm-2028-01-02' }
+          - { how: system, at: '2027-01-05 12:00', id: 'branch-nalazi-13-after', ref: 'b-nalazi-13-server' }
+          - { how: system, at: '2027-01-05 12:00', id: 'branch-profil-plasman', ref: 'b-profil-plasman' }
+          - { how: system, at: '2027-01-05 12:00', id: 'branch-clanovi-server-2', ref: 'b-clanovi-server' }
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: The other branch, with the probe beside it
+        run: |
+          cp -r ../.github/probe /tmp/probe
+          git fetch -q origin 'refs/heads/*:refs/remotes/origin/*'
+          git checkout -q "$(git rev-parse -q --verify "origin/${{ matrix.day.ref }}^{commit}" || git rev-parse "${{ matrix.day.ref }}^{commit}")"
+          git log -1 --format='%H %s'
+          mkdir -p ../.github && cp -r /tmp/probe ../.github/
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -36,10 +43,16 @@ jobs:
             fi
           done
           exit 1
+      - run: sudo apt-get install -y -qq libfaketime
       - name: Everything the build downloads, on the real day
         run: ./mvnw --batch-mode -q verify -Dtest=WhatTimeItIsTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true && rm -rf target
-      - name: The suite on the other day, in a machine of its own
-        run: bash ../.github/probe/vm.sh "${{ matrix.day.at }}"
+      - name: The suite on the other day
+        env:
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
+        run: bash ../.github/probe/clock.sh ${{ matrix.day.how }} "${{ matrix.day.at }}" ./mvnw --batch-mode -o verify -Dmaven.test.failure.ignore=true
+      - name: Reports
+        if: always()
+        run: mkdir -p ../probe-out && cp -r target/surefire-reports ../probe-out/ || true
       - uses: actions/upload-artifact@v6
         if: always()
         with:
