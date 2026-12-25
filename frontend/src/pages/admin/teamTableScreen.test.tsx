@@ -545,7 +545,8 @@ describe('the screen „Timovi”', () => {
     ['nothing else is opened', false],
     ['the window of another team is opened meanwhile, which stays', true],
   ])('says a team is gone though its window was closed before the list arrived, where %s', async (_what, another) => {
-    let served = teams()
+    /* The team that goes stands last in the served list, so that „the first of the list” is another one. */
+    let served = teams().toReversed()
     let competitors = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
     const waits: (() => void)[] = []
     let slow = false
