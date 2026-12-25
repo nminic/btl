@@ -24,6 +24,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** What the phone finds at the address: which races, on which days, under which number, and what it is refused. */
@@ -299,6 +300,183 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		assertThat(AnotherReader.said(goneToo, "STATUS")).isEqualTo("CANCELLED");
 		assertThat(AnotherReader.said(goneToo, "DTSTART")).as("the day he had last").isEqualTo("20270606");
 		assertThat(numberOf(goneToo)).isGreaterThan(numberOf(again));
+	}
+
+	// ------------------------------------------------------- what stands is never told as cancelled
+
+	/**
+	 * He said another race of the event and took it back: the event is run, and he left it himself. What another member
+	 * was told of the same event, and what this one was told of another, stay.
+	 */
+	@Test
+	void anEventHeCameBackToAndThenLeftHimselfIsNotCancelled() throws Exception {
+		going(firstMorning, ASKER);
+		going(firstMorning, SOMEBODY_ELSE);
+		String his = addressOf(THE_ASKER, "mine");
+		String anothers = addressOf(THE_OTHER, "mine");
+		db.sql("delete from race where id = ?").param(firstMorning).update();
+		race(hisEvent, "Ostaje", "2027-03-03");
+		db.sql("delete from race where id = ?").param(hisRace).update();
+
+		saysHeIsGoing(THE_ASKER, secondMorning);
+		saysHeIsNotGoing(THE_ASKER, secondMorning);
+
+		Map<Long, VEvent> events = eventsAt(his);
+
+		assertThat(events).containsOnlyKeys(hisEvent);
+		assertThat(AnotherReader.said(events.get(hisEvent), "STATUS")).isEqualTo("CANCELLED");
+		assertThat(AnotherReader.said(eventsAt(anothers).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
+	}
+
+	/** In the whole calendar the event stood, so going back to his own races takes it out without a cancellation. */
+	@Test
+	void anEventThatStoodInTheWholeCalendarLeavesHisOwnWithoutACancellation() throws Exception {
+		going(firstMorning, ASKER);
+		going(firstMorning, SOMEBODY_ELSE);
+		String his = addressOf(THE_ASKER, "whole");
+		String anothers = addressOf(THE_OTHER, "mine");
+		db.sql("delete from race where id = ?").param(firstMorning).update();
+		db.sql("delete from btl_event where id = ?").param(hisEvent).update();
+
+		chooses(THE_ASKER, "mine");
+
+		Map<Long, VEvent> events = eventsAt(his);
+
+		assertThat(events).as("the deleted event is still told, the standing one is not").containsOnlyKeys(hisEvent);
+		assertThat(AnotherReader.said(eventsAt(anothers).get(twoDays), "STATUS")).as("another member's")
+				.isEqualTo("CANCELLED");
+	}
+
+	/** And the same where he was told first and took the whole calendar after. */
+	@Test
+	void aDeletedRaceToldBeforeTheWholeCalendarIsNotToldAgainAfterIt() throws Exception {
+		going(firstMorning, ASKER);
+		String his = addressOf(THE_ASKER, "mine");
+		db.sql("delete from race where id = ?").param(firstMorning).update();
+		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
+
+		chooses(THE_ASKER, "whole");
+		chooses(THE_ASKER, "mine");
+
+		assertThat(eventsAt(his)).containsOnlyKeys(hisEvent);
+	}
+
+	/** An event put back under its key, as from a copy, is deleted through the route a second time. */
+	@Test
+	void anEventPutBackByHandIsDeletedAgain() throws Exception {
+		db.sql("insert into account_admin_right (account_id, right_code) values ((select id from account where email = ?),"
+				+ " 'entity:events')").param(A_MODERATOR).update();
+		String mine = addressOf(THE_ASKER, "mine");
+		String whole = addressOf(THE_OTHER, "whole");
+		db.sql("create temp table saved_event on commit drop as select * from btl_event where id = ?").param(hisEvent)
+				.update();
+		db.sql("create temp table saved_race on commit drop as select * from race where event_id = ?").param(hisEvent)
+				.update();
+
+		assertThat(as(A_MODERATOR, delete("/api/events/" + hisEvent)).getStatus()).isEqualTo(204);
+
+		db.sql("insert into btl_event select * from saved_event").update();
+		db.sql("insert into race (id, event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m) select id, event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m from saved_race").update();
+		going(hisRace, ASKER);
+		db.sql("update btl_event set name = 'Vraćena' where id = ?").param(hisEvent).update();
+		aDayPasses();
+
+		assertThat(as(A_MODERATOR, delete("/api/events/" + hisEvent)).getStatus()).isEqualTo(204);
+
+		for (String address : List.of(mine, whole)) {
+			VEvent gone = eventsAt(address).get(hisEvent);
+
+			assertThat(AnotherReader.said(gone, "STATUS")).isEqualTo("CANCELLED");
+			assertThat(AnotherReader.said(gone, "SUMMARY")).as("the newer deletion").isEqualTo("Vraćena");
+		}
+	}
+
+	// ------------------------------------------------------------------ the days and the numbers
+
+	@Test
+	void theDayOfASecondRaceAndTheLimitOfATimedOneMoveTheNumber() throws Exception {
+		long timed = db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+						+ " descent_m) values (?, 'Sat', false, date '2027-06-06', 'time', 3600, 0, 0, 0) returning id")
+				.param(twoDays).query(Long.class).single();
+		String whole = addressOf(THE_ASKER, "whole");
+		int number = numberOf(eventsAt(whole).get(twoDays));
+
+		db.sql("update race set date = date '2027-06-07' where id = ?").param(secondMorning).update();
+		int moved = numberOf(eventsAt(whole).get(twoDays));
+		assertThat(moved).isGreaterThan(number);
+
+		db.sql("update race set limit_seconds = 7200 where id = ?").param(timed).update();
+		assertThat(numberOf(eventsAt(whole).get(twoDays))).isGreaterThan(moved);
+	}
+
+	/** What he says he is going to does not decide what the whole calendar was told of. */
+	@Test
+	void anAnnouncementAfterADeletionKeepsItToldInTheWholeCalendar() throws Exception {
+		String whole = addressOf(THE_ASKER, "whole");
+		aDayPasses();
+		db.sql("delete from btl_event where id = ?").param(twoDays).update();
+		aDayPasses();
+
+		saysHeIsGoing(THE_ASKER, race(othersEvent, "Još jedna", "2027-02-02"));
+
+		assertThat(AnotherReader.said(eventsAt(whole).get(twoDays), "STATUS")).isEqualTo("CANCELLED");
+	}
+
+	@Test
+	void aDeletedRaceOfTheSecondDayIsCancelledOnItsOwnDay() throws Exception {
+		going(secondMorning, ASKER);
+		String his = addressOf(THE_ASKER, "mine");
+
+		db.sql("delete from race where id = ?").param(secondMorning).update();
+
+		assertThat(AnotherReader.said(eventsAt(his).get(twoDays), "DTSTART")).isEqualTo("20270606");
+	}
+
+	/** The whole calendar showed both days, whatever of them he was going to. */
+	@Test
+	void theWholeCalendarIsToldOfADeletedEventOnAllItsDays() throws Exception {
+		going(secondMorning, ASKER);
+		String whole = addressOf(THE_ASKER, "whole");
+
+		db.sql("delete from btl_event where id = ?").param(twoDays).update();
+
+		VEvent gone = eventsAt(whole).get(twoDays);
+
+		assertThat(AnotherReader.said(gone, "DTSTART")).isEqualTo("20270605");
+		assertThat(AnotherReader.said(gone, "DTEND")).isEqualTo("20270607");
+	}
+
+	/** Nothing of the whole calendar depends on what he says, so no number in it moves and the file is the same. */
+	@Test
+	void anAnnouncementMovesNoNumberInTheWholeCalendar() throws Exception {
+		String whole = addressOf(THE_ASKER, "whole");
+		db.sql("delete from btl_event where id = ?").param(othersEvent).update();
+		aDayPasses();
+		byte[] before = reads(whole).getContentAsByteArray();
+
+		saysHeIsGoing(THE_ASKER, secondMorning);
+
+		assertThat(reads(whole).getContentAsByteArray()).isEqualTo(before);
+	}
+
+	/** Another choice is a change of every event in it, also where his own moment stands ahead of the clock. */
+	@Test
+	void theWholeCalendarTakenAfterHisOwnCarriesAHigherNumber() throws Exception {
+		String his = addressOf(THE_ASKER, "mine");
+		db.sql("update calendar_address set changed_at = clock_timestamp() + interval '1 hour'").update();
+		int own = numberOf(eventsAt(his).get(hisEvent));
+
+		chooses(THE_ASKER, "whole");
+
+		assertThat(numberOf(eventsAt(his).get(hisEvent))).isGreaterThan(own);
+	}
+
+	@Test
+	void theFileHasANameOfItsOwn() throws Exception {
+		assertThat(reads(addressOf(THE_ASKER, "mine")).getHeaderValues("Content-Disposition"))
+				.containsExactly("inline; filename=\"btl.ics\"");
 	}
 
 	/** Told of for sixty days after the later of its last day and the day it was deleted, and no longer. */

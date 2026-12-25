@@ -55,12 +55,27 @@ class MeCalendarApi {
 		return "greatest(clock_timestamp(), calendar_address.changed_at + interval '1 second')";
 	}
 
-	/** A choice that is the one that stood moves neither moment: nothing in his calendar changed. */
+	/**
+	 * A choice that is the one that stood moves neither moment: nothing in his calendar changed. A choice that is another
+	 * one moves both to the same moment, never behind the one that stood, because the number of the whole calendar is
+	 * made of {@code contents_since}.
+	 */
 	private static final String THE_CHOICE = " set contents = :contents,"
 			+ " contents_since = case when calendar_address.contents = :contents then calendar_address.contents_since"
-			+ " else clock_timestamp() end,"
+			+ " else " + hisCalendarChangesNow() + " end,"
 			+ " changed_at = case when calendar_address.contents = :contents then calendar_address.changed_at"
 			+ " else " + hisCalendarChangesNow() + " end";
+
+	/**
+	 * ANOTHER CHOICE FORGETS WHAT HE WAS TOLD OF DELETED RACES OF EVENTS THAT STAND. Such a race was told of because
+	 * nothing of its event was left for him. In the whole calendar the event stands, and when he goes back to his own
+	 * races it leaves by his choice, which is not a cancellation. What was told of a deleted EVENT stays.
+	 *
+	 * <p>Asked of the choice as it stood, which the same statement has not yet changed.
+	 */
+	private static final String WHAT_STANDS_IS_FORGOTTEN = "with forgotten as (delete from calendar_cancelled g"
+			+ " using calendar_address m where g.competitor_id = :member and m.competitor_id = g.competitor_id"
+			+ " and m.contents <> :contents and exists (select 1 from btl_event e where e.id = g.event_id)) ";
 
 	private final JdbcClient db;
 
@@ -134,7 +149,8 @@ class MeCalendarApi {
 			return ResponseEntity.badRequest().body(new NotComplete(THE_FORM_IS_NOT_COMPLETE, List.of("contents")));
 		}
 
-		Optional<Calendar> changed = db.sql("update calendar_address" + THE_CHOICE + " where competitor_id = :member"
+		Optional<Calendar> changed = db.sql(WHAT_STANDS_IS_FORGOTTEN + "update calendar_address" + THE_CHOICE
+						+ " where competitor_id = :member"
 						+ " returning contents, salt, token_hash")
 				.param("contents", typed.contents())
 				.param("member", member)

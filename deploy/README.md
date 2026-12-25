@@ -263,8 +263,24 @@ and is offered a new one, which he then has to add to his phone again. Change it
 and then the old addresses have to be ended as well, because they do not end by themselves:
 `delete from calendar_address`. The address is a secret worth as much as a password to what it opens,
 so it is in no log of this portal: `frontend/nginx.conf` writes nothing at all for
-`/api/my-calendar/`. The edge proxy in front of it is outside this repository and **its access log has
-to leave that path out too**.
+`/api/my-calendar/`. The edge proxy in front of it is outside this repository and **neither its access
+log nor its error log may carry that path**. Leaving the path out of the access log (`log_skip`) is not
+enough: while `frontend` is being recreated by a deploy, Caddy answers 502 and writes the whole address
+into its error log, with or without an access log. What closes both is a filter on the default log,
+among the global options at the top of its Caddyfile (measured on Caddy 2.11.9 on 26.12.2026):
+
+```
+{
+	log default {
+		format filter {
+			request>uri regexp (?i)/api/my-calendar/[^?]* /api/my-calendar/-
+		}
+	}
+}
+```
+
+It covers a site that says a bare `log`, whose lines go through the default log. A site whose `log`
+names an output of its own needs the same `format filter` there.
 
 **The two mail variables are the pair that fails quietly.** They are empty by default ON PURPOSE:
 a missing relay key must never keep the public site down, so the stack starts without them. What it
@@ -693,6 +709,19 @@ Only `frontend` publishes a host port, and only on loopback. The backend and
 the database are reachable **inside the `qa_default` network and nowhere else**,
 which is also how the frontend reaches them, so the edge proxy needs no change
 for either of them.
+
+### A copy of the production database on QA
+
+The addresses of members' mail are replaced in such a copy, and **in the same step the calendars are
+taken out of it**:
+
+```sql
+delete from calendar_address;
+```
+
+A calendar is looked up by the hash of its address alone, so another `QA_CALENDAR_SECRET` does not
+keep a production address from opening on QA. A member who replaced an address that leaked would
+still have it open there, on the races of the day of the copy.
 
 ### Secrets
 
