@@ -202,3 +202,180 @@ for (const at of WIDTHS.filter((one) => !one.table || one.at.width === 1280)) {
     })
   }
 }
+
+/**
+ * AT 200% TEXT ON A TELEPHONE THE BOOK IS STILL READ (finding of 24.12.2026): the amount kept its own width beside the
+ * change, so at 360px the change and the name of a member brought in got 55px and 77px and their words were cut in
+ * pieces. They take the row of the card, no word of the book is drawn on two lines, the amount stands at the end of the
+ * row under them, the day and the balance after start where the card starts, and an amount wider than the sheet wraps
+ * instead of pushing the book sideways (the last line below is that long).
+ */
+const LARGE: Answers = {
+  ...SAMPLE,
+  '/api/roster/105/balance': {
+    lines: [
+      { on: '2026-12-14', reason: 'reversal', season: 2027, amount: -1200, currency: 'RSD', after: 1800, recordedBy: 'Milena Savić' },
+      { on: '2026-12-01', reason: 'conversion', amount: 1128750.5, currency: 'RSD', after: 1128750.5, recordedBy: 'Milena Savić' },
+    ],
+    balance: { amount: 1800, currency: 'RSD' },
+  },
+}
+
+/** The words of the book drawn on more than one line, the book's sideways overflow, and where the cells of its first line
+ *  stand against the card: the ends of the named cell and of the amount, the starts of the day and the balance after. */
+async function read(page: Page) {
+  return page.evaluate(() => {
+    const book = document.querySelector<HTMLElement>('[role="dialog"] .roster-book')
+
+    if (book === null) {
+      throw new Error('NOT MEASURED: no book is drawn')
+    }
+
+    const card = book.getBoundingClientRect()
+    const broken: string[] = []
+    const walker = document.createTreeWalker(book.querySelector('tbody') ?? book, NodeFilter.SHOW_TEXT)
+
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      for (const word of (node.textContent ?? '').matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange()
+
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+
+        if (new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size > 1) {
+          broken.push(word[0])
+        }
+      }
+    }
+
+    const at = (cell: string) => book.querySelector(`tbody .roster-book__${cell}`)?.getBoundingClientRect()
+
+    return {
+      broken,
+      sideways: book.scrollWidth - book.clientWidth,
+      what: Math.round(card.width - (at('what')?.width ?? 0)),
+      amount: Math.round(card.right - (book.querySelector('tbody tr td.roster-book__money')?.getBoundingClientRect().right ?? 0)),
+      on: at('on') === undefined ? null : Math.round((at('on')?.left ?? 0) - card.left),
+      after: at('after') === undefined ? null : Math.round((at('after')?.left ?? 0) - card.left),
+    }
+  })
+}
+
+for (const width of [360, 412]) {
+  for (const { path, language } of LANGUAGES) {
+    const at: At = { width, text: 200, height: 800 }
+
+    test(`the book of „Preporuke” and „Istorija balansa” is read, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', LARGE)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      for (const { opener, count, name, file } of [
+        { opener: /(Preporuke|Referrals): Petar Lazić$/, count: 3, name: '„Preporuke”', file: 'preporuke' },
+        { opener: /(Istorija balansa|Balance history): Petar Lazić$/, count: 2, name: '„Istorija balansa”', file: 'istorija-balansa' },
+      ]) {
+        await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
+        await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(count)
+        await standsInside(page, name)
+
+        const found = await read(page)
+        const history = file === 'istorija-balansa'
+
+        expect(found, name).toEqual({
+          broken: [],
+          sideways: 0,
+          what: 0,
+          amount: 0,
+          on: history ? 0 : null,
+          after: history ? 0 : null,
+        })
+        await page.locator('[role="dialog"] .roster-book').evaluate((one) => one.scrollIntoView())
+        await picture(page, `${file}-${language}-${width}-200.png`)
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+    })
+  }
+}
+
+/** Every line of the book drawn: how far its amount stands from the end of the card, and, in the history, how far its day
+ *  stands from the start of the card and how far it reaches up into the amount's row. */
+async function everyLine(page: Page) {
+  return page.evaluate(() => {
+    const book = document.querySelector('[role="dialog"] .roster-book')
+
+    if (book === null) {
+      throw new Error('NOT MEASURED: no book is drawn')
+    }
+
+    const card = book.getBoundingClientRect()
+
+    return [...book.querySelectorAll('tbody tr')].map((line) => {
+      const amount = line.querySelector('td.roster-book__money')?.getBoundingClientRect()
+      const on = line.querySelector('.roster-book__on')?.getBoundingClientRect()
+
+      return {
+        amountFromTheEnd: Math.round(card.right - (amount?.right ?? 0)),
+        amountFromTheStart: Math.round((amount?.left ?? 0) - card.left),
+        dayFromTheStart: on === undefined ? 0 : Math.round(on.left - card.left),
+        dayInTheAmountsRow: on === undefined || amount === undefined ? false : on.top < amount.bottom - 2,
+      }
+    })
+  })
+}
+
+const BOOKS = [
+  { opener: /(Preporuke|Referrals): Petar Lazić$/, name: '„Preporuke”', of: '/api/roster/105/referrals' },
+  { opener: /(Istorija balansa|Balance history): Petar Lazić$/, name: '„Istorija balansa”', of: '/api/roster/105/balance' },
+] as const
+
+/* EVERY LINE, AT EVERY SIZE IN BETWEEN AS WELL (review of PR 1004, S1): at 150 and 175% the amount went under the change and
+   the day stood beside it, the amount in the middle of the card. */
+for (const width of [360, 412]) {
+  for (const text of [100, 125, 150, 175, 200] as const) {
+    for (const { path, language } of LANGUAGES) {
+      const at: At = { width, text, height: 800 }
+
+      /* The amounts over a million are asked from 150% on, where the amount has a row of its own; under that they stand
+         as the last case of this file has them. */
+      for (const [amounts, answers] of [['ordinary amounts', SAMPLE], ...(text < 150 ? [] : [['a million', LARGE] as const])] as const) {
+      test(`every line of the two books keeps its amount at the end and its day under it, ${amounts}, ${language}, at ${label(at)}`, async ({ open }) => {
+        const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', answers)
+
+        for (const { opener, name } of BOOKS) {
+          await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
+          await expect(page.getByRole('dialog').locator('tbody tr').nth(1)).toBeVisible()
+
+          const lines = await everyLine(page)
+
+          expect(lines.length, `${name}: the lines read`).toBeGreaterThanOrEqual(2)
+          expect(
+            lines.filter((one) => one.amountFromTheEnd !== 0 || one.dayFromTheStart !== 0 || one.dayInTheAmountsRow),
+            name,
+          ).toEqual([])
+          await page.keyboard.press('Escape')
+          await expect(page.getByRole('dialog')).toHaveCount(0)
+        }
+      })
+      }
+    }
+  }
+}
+
+/* AN AMOUNT WIDER THAN 7rem AT ORDINARY TEXT STANDS AS IT DID (review of PR 1004, N1): under the change at the start of the
+   card, with the day beside it. */
+for (const width of [360, 412]) {
+  const at: At = { width, text: 100, height: 800 }
+
+  test(`an amount over a million stands under its change with the day beside it, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, LANGUAGES[0].path, 'table.two-lines__table tbody tr, .two-lines__card', LARGE)
+
+    await page.getByRole('button', { name: BOOKS[1].opener }).filter({ visible: true }).first().click()
+    await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(2)
+
+    const million = (await everyLine(page))[1]
+
+    expect(million?.amountFromTheStart).toBe(0)
+    expect(million?.dayInTheAmountsRow).toBe(true)
+  })
+}
