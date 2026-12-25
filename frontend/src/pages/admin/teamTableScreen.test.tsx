@@ -541,7 +541,10 @@ describe('the screen „Timovi”', () => {
 
   /* The window put away while the list of the team that went is still being read (review of PR 1004, N2): the row and the
      focus on it go when the list arrives, and the end of the team is said as it is with the window standing. */
-  it('says a team is gone and keeps the focus on the screen, though its window was closed before the list arrived', async () => {
+  it.each([
+    ['nothing else is opened', false],
+    ['the window of another team is opened meanwhile, which stays', true],
+  ])('says a team is gone though its window was closed before the list arrived, where %s', async (_what, another) => {
     let served = teams()
     let competitors = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
     const waits: (() => void)[] = []
@@ -579,13 +582,25 @@ describe('the screen „Timovi”', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
 
     expect(screen.queryByText('Tim je obrisan.')).toBeNull()
+
+    if (another) {
+      await user.click(must(within(rowOf('Vardarski krug')).getAllByRole('button', { name: /član/ })[0], 'its members'))
+    }
+
     waits.forEach((answer) => answer())
     expect(await screen.findByText('Tim je obrisan.')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole('group', { name: 'Prikaz timova' })).getByRole('button', { pressed: true }),
-      ).toHaveFocus(),
-    )
+
+    if (another) {
+      expect(screen.getByRole('dialog', { name: /Članovi tima Vardarski krug/ })).toContainElement(
+        must(document.activeElement instanceof HTMLElement ? document.activeElement : null, 'the focus'),
+      )
+    } else {
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('group', { name: 'Prikaz timova' })).getByRole('button', { pressed: true }),
+        ).toHaveFocus(),
+      )
+    }
 
     server.stop()
   }, SLOW)
