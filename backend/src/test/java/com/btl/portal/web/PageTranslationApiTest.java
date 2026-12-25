@@ -261,21 +261,30 @@ class PageTranslationApiTest {
 		assertThat(lost.getStatus()).isNotEqualTo(200);
 		assertThat(lost.getContentAsString()).contains("reason");
 
-		/* Its English thrown away: what the version said of the same words is put back, and only the new sentence is sent. */
+		/* A machine's words put over the English of the version and then thrown away: what the version said of the same
+		   Serbian is put back, not the machine's, and only the new sentence is sent. */
 		SERVICE.changing = text -> text;
 		SERVICE.asked.clear();
-		ObjectNode emptied = mapper.createObjectNode();
-		List.of("revision", "basedOn", "title", "boxes").forEach(name -> emptied.set(name, kept.path(name)));
+		JsonNode without = kept;
 
-		for (JsonNode box : emptied.path("boxes")) {
-			((ObjectNode) box).put("englishRead", "no");
+		for (String words : List.of(english.replaceAll("(?m)^(?=.)", "M: "), "")) {
+			ObjectNode next = mapper.createObjectNode();
+			JsonNode last = without;
+			List.of("revision", "basedOn", "title", "boxes").forEach(name -> next.set(name, last.path(name)));
 
-			if (box.path("key").asString().equals("clan-12")) {
-				((ObjectNode) box.path("en")).put("body", "");
+			for (JsonNode box : next.path("boxes")) {
+				((ObjectNode) box).put("englishRead", "no");
+
+				if (box.path("key").asString().equals("clan-12")) {
+					((ObjectNode) box.path("en")).put("body", words);
+					((ObjectNode) box).put("englishOrigin", PageText.BY_A_MACHINE);
+				}
 			}
+
+			without = mapper.readTree(send(HttpMethod.PUT, address, next, AN_EDITOR).getContentAsString());
+			assertThat(without.path("revision").asLong()).isGreaterThan(last.path("revision").asLong());
 		}
 
-		JsonNode without = mapper.readTree(send(HttpMethod.PUT, address, emptied, AN_EDITOR).getContentAsString());
 		asked = Map.of("revision", without.path("revision").asLong(), "section", "clan-12");
 		proposed = mapper.readTree(send(HttpMethod.POST, "pravilnik/draft/translated?as=boxes", asked, AN_EDITOR).getContentAsString());
 		assertThat(SERVICE.textsAsked()).containsExactly("Vidi član [[#clan-58]].");
