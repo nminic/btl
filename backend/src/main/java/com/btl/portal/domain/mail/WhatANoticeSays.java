@@ -217,7 +217,8 @@ public final class WhatANoticeSays {
 	 *
 	 * <p>Owner, 21.11.2026: „Samo nalozi bez profila. Neka za članove ostane kako jeste". Such an account has
 	 * no sex in any table of the portal, so its Serbian words are the ones in {@code notices/sr-no-member},
-	 * on „ti" with no verb that has a sex; a member is written {@link #about} as before. English has no
+	 * on „ti" with no verb that has a sex; a member is written {@link #about}, which
+	 * since 25.12.2026 says the same words (owner: „ti" for members too). English has no
 	 * participle and is the same for everybody.
 	 */
 	public static Said aboutToAnAccountThatNamesNoMember(Notice notice, MailLanguage in, String... facts) {

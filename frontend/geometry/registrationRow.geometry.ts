@@ -107,7 +107,7 @@ test('and stays in line when the telephone is told it is needed, 1280px, text 10
 
   await page.locator('input[name="viberCommunity"]').check()
   await page.getByRole('button', { name: 'Pošalji prijavu' }).click()
-  await expect(page.getByText('Za Viber zajednicu upišite broj telefona.')).toBeVisible()
+  await expect(page.getByText('Za Viber zajednicu upiši broj telefona.')).toBeVisible()
 
   expectInLineWithTheTelephone(landed(await landedOf(page), `${label(at)}, told`), `${label(at)}, told`)
 })

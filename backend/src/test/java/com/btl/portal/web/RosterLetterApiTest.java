@@ -563,7 +563,7 @@ class RosterLetterApiTest {
 		ArgumentCaptor<Said> letter = ArgumentCaptor.forClass(Said.class);
 
 		verify(postman, times(1)).send(letter.capture(), eq("rade-pisma@primer.rs"));
-		assertThat(letter.getValue().body()).startsWith("Stigao nam je zahtev da postavite novu lozinku");
+		assertThat(letter.getValue().body()).startsWith("Stigao nam je zahtev da postaviš novu lozinku");
 		assertThat(db.sql("select expires_at from password_reset_token where account_id = ?")
 				.param(ids.get("radeAccount")).query(Timestamp.class).single().toInstant())
 				.isEqualTo(TODAY.plus(Duration.ofHours(1)));

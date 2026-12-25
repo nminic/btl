@@ -272,13 +272,13 @@ class WhatANoticeSaysTest {
 		assertThat(WhatANoticeSays.about(Notice.THE_PASSWORD_HAS_CHANGED, MailLanguage.SERBIAN,
 				"24.09.2026. 16:35").body())
 				.isEqualTo(String.join("\n",
-						"Lozinka na vašem nalogu u Balkanskoj trkačkoj ligi promenjena je"
+						"Lozinka na tvom nalogu u Balkanskoj trkačkoj ligi promenjena je"
 								+ " 24.09.2026. 16:35.",
 						"",
-						"Odjavljeni ste sa svih ostalih uređaja.",
+						"Nalog je odjavljen sa svih ostalih uređaja.",
 						"",
-						"Ako ovo niste uradili vi, neko drugi zna vašu staru lozinku. Odmah zatražite novu lozinku sa"
-								+ " strane za prijavu i javite nam se na info@balkanskatrkackaliga.net.",
+						"Ako ovo nije tvoja promena, neko drugi zna tvoju staru lozinku. Odmah zatraži novu lozinku sa"
+								+ " strane za prijavu i javi nam se na info@balkanskatrkackaliga.net.",
 						""));
 
 		assertThat(WhatANoticeSays.about(Notice.THE_PASSWORD_HAS_CHANGED, MailLanguage.ENGLISH,
@@ -297,11 +297,11 @@ class WhatANoticeSaysTest {
 	/**
 	 * THE PASSWORD NOTICE FOR AN ACCOUNT THAT NAMES NO MEMBER. Owner, 21.11.2026: „Samo nalozi bez profila.
 	 * Neka za članove ostane kako jeste", and the sentence about the other devices: „Nalog je odjavljen sa svih
-	 * ostalih uređaja." A member is held word for word to the old text by the snapshot above; this account is
-	 * held to the new one, on „ti" and with no verb that has a sex. English has no participle and is the same.
+	 * ostalih uređaja." A member is held word for word by the snapshot above, and since
+	 * 25.12.2026 to the same words; this account is held to them here, on „ti" and with no verb that has a sex. English has no participle and is the same.
 	 */
 	@Test
-	void theNoticeOfAnAccountThatNamesNoMemberIsOnTiWithNoSexAndAMemberKeepsHisOwn() {
+	void theNoticeOfAnAccountThatNamesNoMemberIsOnTiWithNoSexAndAMemberIsWrittenTheSame() {
 		assertThat(WhatANoticeSays.aboutToAnAccountThatNamesNoMember(Notice.THE_PASSWORD_HAS_CHANGED,
 				MailLanguage.SERBIAN, "24.09.2026. 16:35"))
 				.isEqualTo(new Said("Lozinka na tvom nalogu je promenjena", String.join("\n",
@@ -313,7 +313,7 @@ class WhatANoticeSaysTest {
 								+ " strane za prijavu i javi nam se na info@balkanskatrkackaliga.net.",
 						"")));
 		assertThat(WhatANoticeSays.about(Notice.THE_PASSWORD_HAS_CHANGED, MailLanguage.SERBIAN,
-				"24.09.2026. 16:35").subject()).isEqualTo("Lozinka na vašem nalogu je promenjena");
+				"24.09.2026. 16:35").subject()).isEqualTo("Lozinka na tvom nalogu je promenjena");
 		assertThat(WhatANoticeSays.aboutToAnAccountThatNamesNoMember(Notice.THE_PASSWORD_HAS_CHANGED,
 				MailLanguage.ENGLISH, "24 September 2026 at 16:35"))
 				.isEqualTo(WhatANoticeSays.about(Notice.THE_PASSWORD_HAS_CHANGED, MailLanguage.ENGLISH,
