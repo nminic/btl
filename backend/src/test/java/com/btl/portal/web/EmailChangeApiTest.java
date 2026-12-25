@@ -234,7 +234,10 @@ class EmailChangeApiTest {
 
 	/** The secret the answer to an asking put in the cookie, which is the one the session goes by from then on. */
 	private static String newSecretOf(MockHttpServletResponse answer) {
-		return answer.getCookie(SessionCookie.NAME).getValue();
+		Cookie handedBack = answer.getCookie(SessionCookie.NAME);
+		assertThat(handedBack).as("the answer to an asking carries the new cookie").isNotNull();
+
+		return handedBack.getValue();
 	}
 
 	/** He asks for {@link #NEW} from {@link #asksFrom}, which goes by its new secret after it, and this is the secret of the
@@ -662,9 +665,11 @@ class EmailChangeApiTest {
 		assertThat(waiting(HE)).isEqualTo("druga@promena.rs");
 		/* THE SECOND CAME ON A COOKIE THE FIRST HAD ALREADY REPLACED, and the request still names the session the first
 		   one renewed, so opening the link does not sign that device out. */
-		String renewed = db.sql("select s.token_hash from account_session s join email_change_token t"
+		List<String> named = db.sql("select s.token_hash from account_session s join email_change_token t"
 						+ " on t.account_id = s.account_id and t.session_hash = s.token_hash where s.account_id = ?")
-				.param(accountOf(HE)).query(String.class).single();
+				.param(accountOf(HE)).query(String.class).list();
+		assertThat(named).as("the waiting request names a session that is open").hasSize(1);
+		String renewed = named.getFirst();
 		assertRefused(open(null, secrets.get("prva@promena.rs")), 400, EmailChangeApi.THE_LINK_IS_NOT_VALID);
 		assertThat(open(null, secrets.get("druga@promena.rs")).getStatus()).isEqualTo(204);
 		assertThat(db.sql("select token_hash from account_session where account_id = ?").param(accountOf("druga@promena.rs"))
