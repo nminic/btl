@@ -167,7 +167,7 @@ const isEmpty = (words: string): boolean => words.trim() === ''
 /** Of every line with words in it, whether it begins a part of the text (a paragraph, a list, a table) or goes on in one. */
 const readingOf = (text: string): string[] =>
   blocksOf(text).flatMap((block) => {
-    const lines = block.kind === 'paragraph' ? block.lines : block.kind === 'list' ? block.items : block.kind === 'table' ? block.source : [block]
+    const lines = 'lines' in block ? block.lines : 'items' in block ? block.items : 'rows' in block ? block.source : [block]
 
     return lines.map((_, at) => (at === 0 ? 'begins' : 'goes on'))
   })
