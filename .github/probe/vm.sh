@@ -5,7 +5,8 @@
 set -eux
 at="$1"
 sudo chmod 666 /dev/kvm
-sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+sudo apt-get update -qq
+sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils seabios ipxe-qemu > /dev/null
 work=$(mktemp -d); cd "$work"
 curl -fsSL -o disk.img https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
 qemu-img resize disk.img 30G
