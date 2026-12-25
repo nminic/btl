@@ -202,3 +202,93 @@ for (const at of WIDTHS.filter((one) => !one.table || one.at.width === 1280)) {
     })
   }
 }
+
+/**
+ * AT 200% TEXT ON A TELEPHONE THE BOOK IS STILL READ (finding of 24.12.2026): the amount kept its own width beside the
+ * change, so at 360px the change and the name of a member brought in got 55px and 77px and their words were cut in
+ * pieces. They take the row of the card, no word of the book is drawn on two lines, the amount stands at the end of the
+ * row under them, the day and the balance after start where the card starts, and an amount wider than the sheet wraps
+ * instead of pushing the book sideways (the last line below is that long).
+ */
+const LARGE: Answers = {
+  ...SAMPLE,
+  '/api/roster/105/balance': {
+    lines: [
+      { on: '2026-12-14', reason: 'reversal', season: 2027, amount: -1200, currency: 'RSD', after: 1800, recordedBy: 'Milena Savić' },
+      { on: '2026-12-01', reason: 'conversion', amount: 1128750, currency: 'RSD', after: 1128750, recordedBy: 'Milena Savić' },
+    ],
+    balance: { amount: 1800, currency: 'RSD' },
+  },
+}
+
+/** The words of the book drawn on more than one line, the book's sideways overflow, and where the cells of its first line
+ *  stand against the card: the ends of the named cell and of the amount, the starts of the day and the balance after. */
+async function read(page: Page) {
+  return page.evaluate(() => {
+    const book = document.querySelector('[role="dialog"] .roster-book') as HTMLElement
+    const card = book.getBoundingClientRect()
+    const broken: string[] = []
+    const walker = document.createTreeWalker(book.querySelector('tbody') as HTMLElement, NodeFilter.SHOW_TEXT)
+
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      for (const word of (node.textContent ?? '').matchAll(/[\p{L}\p{N}]+/gu)) {
+        const range = document.createRange()
+
+        range.setStart(node, word.index)
+        range.setEnd(node, word.index + word[0].length)
+
+        if (new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size > 1) {
+          broken.push(word[0])
+        }
+      }
+    }
+
+    const at = (cell: string) => book.querySelector(`tbody .roster-book__${cell}`)?.getBoundingClientRect()
+
+    return {
+      broken,
+      sideways: book.scrollWidth - book.clientWidth,
+      what: Math.round(card.width - (at('what')?.width ?? 0)),
+      amount: Math.round(card.right - (book.querySelector('tbody tr td.roster-book__money')?.getBoundingClientRect().right ?? 0)),
+      on: at('on') === undefined ? null : Math.round((at('on')?.left ?? 0) - card.left),
+      after: at('after') === undefined ? null : Math.round((at('after')?.left ?? 0) - card.left),
+    }
+  })
+}
+
+for (const width of [360, 412]) {
+  for (const { path, language } of LANGUAGES) {
+    const at: At = { width, text: 200, height: 800 }
+
+    test(`the book of „Preporuke” and „Istorija balansa” is read, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', LARGE)
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      for (const { opener, count, name, file } of [
+        { opener: /(Preporuke|Referrals): Petar Lazić$/, count: 3, name: '„Preporuke”', file: 'preporuke' },
+        { opener: /(Istorija balansa|Balance history): Petar Lazić$/, count: 2, name: '„Istorija balansa”', file: 'istorija-balansa' },
+      ]) {
+        await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
+        await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(count)
+        await standsInside(page, name)
+
+        const found = await read(page)
+        const history = file === 'istorija-balansa'
+
+        expect(found, name).toEqual({
+          broken: [],
+          sideways: 0,
+          what: 0,
+          amount: 0,
+          on: history ? 0 : null,
+          after: history ? 0 : null,
+        })
+        await page.locator('[role="dialog"] .roster-book').evaluate((one) => one.scrollIntoView())
+        await picture(page, `${file}-${language}-${width}-200.png`)
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+    })
+  }
+}

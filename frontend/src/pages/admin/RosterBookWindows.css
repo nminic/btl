@@ -56,7 +56,9 @@
 
   /* TWO ROWS: what and how much on the first, the day, the balance after and who on the second. The change takes the
      whole width but the amount's (at most 7rem, „−12.750,00 EUR”), so the day never fits beside them and starts the
-     second row, and a change of many words wraps in the width of the sheet and not in a column. */
+     second row, and a change of many words wraps in the width of the sheet and not in a column. NEVER NARROWER THAN EIGHT
+     LETTERS OF ITS SIZE: at 200% text on a telephone 7rem is more than the sheet is wide, so without that floor the change
+     got what the amount left (55px at 360px, its words cut in pieces); now it takes the row and the amount goes under it. */
   .roster-book__line {
     display: flex;
     flex-wrap: wrap;
@@ -73,13 +75,17 @@
   }
 
   .roster-book__what {
-    flex: 1 1 calc(100% - 7rem - var(--space-8));
+    flex: 1 1 max(8em, calc(100% - 7rem - var(--space-8)));
     min-width: 0;
   }
 
+  /* On a row of its own (large text) the amount stays at the end; one longer than the whole sheet wraps at its space. */
   .roster-book__table .roster-book__money {
     flex: 0 0 auto;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
     text-align: end;
+    white-space: normal;
   }
 
   .roster-book__on,
@@ -87,6 +93,7 @@
   .roster-book__who {
     color: var(--text-muted);
     text-align: start;
+    margin-inline-start: 0;
     /* After what and how much, whatever the order of the cells. */
     order: 1;
   }
