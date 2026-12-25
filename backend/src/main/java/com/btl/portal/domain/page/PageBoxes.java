@@ -175,10 +175,16 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		return text.append(words.substring(from)).toString();
 	}
 
-	private static final Pattern BLANK_ENDS = Pattern.compile("\\A(?:[ \\t]*\\n)+|\\s+\\z");
-
+	/** Without the blank lines before the first line and all that is blank behind the last, in one going over: the same said
+	 *  as a pattern takes the square of the length of a run of blanks, and the stack where the run is of lines. */
 	private static String withoutBlankEnds(String words) {
-		return BLANK_ENDS.matcher(words).replaceAll("");
+		int from = 0;
+
+		for (int at = 0; at < words.length() && " \t\n".indexOf(words.charAt(at)) >= 0; at++) {
+			from = words.charAt(at) == '\n' ? at + 1 : from;
+		}
+
+		return words.substring(from).stripTrailing();
 	}
 
 	/**

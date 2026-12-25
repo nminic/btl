@@ -86,13 +86,15 @@ public final class PageBoxesChecks {
 
 		PageDraftChecks.addRefusals(found, boxes.slug(), read, articlesIn.keySet());
 
+		Map<String, Section> asRead = read.sections().stream().collect(Collectors.toMap(Section::key, one -> one));
+
 		for (Section box : boxes.text().sections()) {
 			for (String language : PageText.LANGUAGES) {
 				PageBoxes.referencesIn(box.in(language).body()).stream().filter(key -> !numbers.containsKey(key))
 						.forEach(key -> found.add(THE_REFERENCE_LEADS_NOWHERE, box.key(), language, key));
 				PageBoxes.referencesIn(box.in(language).heading())
 						.forEach(key -> found.add(THE_REFERENCE_LEADS_NOWHERE, box.key(), language, key));
-				A_TYPED_ARTICLE.matcher(read.sectionOf(box.key()).in(language).body()).results()
+				A_TYPED_ARTICLE.matcher(asRead.get(box.key()).in(language).body()).results()
 						.forEach(typed -> found.add(AN_ARTICLE_IS_TYPED_IN_THE_TEXT, box.key(), language, typed.group().strip()));
 			}
 		}

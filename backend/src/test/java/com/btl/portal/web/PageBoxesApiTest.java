@@ -425,6 +425,40 @@ class PageBoxesApiTest {
 		assertThat(texts(draft(RULEBOOK + "/draft" + BOXES + "&validFrom=2028-01-01").path("warnings"), "what")).doesNotContain("theRulebookChangesDuringItsSeason");
 	}
 
+	/** As {@link PageWriteApiTest} asks it of sections: the longest text there may be, of what takes the most to read here. */
+	@ParameterizedTest
+	@ValueSource(strings = { " ", "\n", "\n * ", "[[#clan-1]] ", "[[#nema]] ", "članu 5 ", "\n### Član 5. a", "Sportsko udruženje BTL\n", "\n### ", "[[#" })
+	void theLargestDraftIsAnsweredInBothFormsInUnderTwoSeconds(String mark) throws Exception {
+		String body = "a" + mark.repeat(19_980 / mark.length()) + "b";
+		ObjectNode inSections = form(draft(RULEBOOK + "/draft"));
+		ObjectNode form = form(draft(RULEBOOK + "/draft" + BOXES));
+
+		for (ObjectNode one : List.of(form, inSections)) {
+			ArrayNode all = one.putArray(one.has("boxes") ? "boxes" : "sections");
+
+			for (int at = 0; at < 9; at++) {
+				all.add(box("s" + (at + 1), "section", "Naslov", body, "Text."));
+			}
+		}
+
+		isAnsweredInTime(HttpMethod.PUT, BOXES, form);
+		isAnsweredInTime(HttpMethod.GET, BOXES, null);
+		inSections.set("revision", isAnsweredInTime(HttpMethod.GET, "", null).path("revision"));
+		isAnsweredInTime(HttpMethod.PUT, "", inSections);
+		isAnsweredInTime(HttpMethod.GET, BOXES, null);
+	}
+
+	private JsonNode isAnsweredInTime(HttpMethod method, String asked, Object body) throws Exception {
+		long from = System.nanoTime();
+		MockHttpServletResponse answered = send(method, "/" + RULEBOOK + "/draft" + asked, body, editor);
+		Duration took = Duration.ofNanos(System.nanoTime() - from);
+
+		assertThat(answered.getStatus()).isEqualTo(200);
+		assertThat(took).as(method + asked).isLessThan(Duration.ofSeconds(2));
+
+		return mapper.readTree(answered.getContentAsString());
+	}
+
 	private void refused(String slug, String reason, Consumer<ObjectNode> broken) throws Exception {
 		ObjectNode form = form(draft(slug + "/draft" + BOXES));
 		broken.accept(form);
