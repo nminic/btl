@@ -223,7 +223,7 @@ cat "$WORK/sql.versions" "$WORK/java.versions" > "$WORK/all.versions.raw"
 sort -n "$WORK/all.versions.raw" > "$WORK/all.versions" || fail 'the versions cannot be sorted'
 all_versions=$(tr '\n' ' ' < "$WORK/all.versions" | sed 's/ *$//')
 
-docker rm -f "$REFERENCE" >/dev/null 2>&1 || true
+docker rm -f -v "$REFERENCE" >/dev/null 2>&1 || true
 # Reachable only from inside its own container - it has NO NETWORK, so not even another container
 # on this host can reach it, and the trap in leaves-nothing-behind.sh removes it on every way out
 # a shell can catch - so it is told to trust the local socket rather than being given a password

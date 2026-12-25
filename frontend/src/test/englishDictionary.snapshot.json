@@ -31,7 +31,7 @@
     },
     "topBoards": {
       "title": "BTL top boards",
-      "description": "The ten boards from the Rulebook: kilometres, time on course, best race, best progress, racing pairs and races by distance."
+      "description": "The ten boards from the Rulebook: kilometres, time on course, best race, best progress, racing couples and races by distance."
     },
     "leagues": {
       "title": "BTL competitions",
@@ -562,33 +562,33 @@
     }
   },
   "pair": {
-    "invite": "Invite into a racing pair",
-    "asked": "The invitation into a racing pair has been sent and is waiting for an answer.",
-    "inviteSubject": "An invitation into a racing pair",
-    "inviteBody": "{who} invites you into a racing pair for the next season.",
+    "invite": "Invite into a racing couple",
+    "asked": "The invitation into a racing couple has been sent and is waiting for an answer.",
+    "inviteSubject": "An invitation into a racing couple",
+    "inviteBody": "{who} invites you into a racing couple for the next season.",
     "accept": "Accept",
     "refuse": "Decline",
     "inviteClosed": "This invitation is no longer open.",
-    "brokenSubject": "The racing pair has been broken up",
-    "brokenBody": "Your racing pair for season {season} has been broken up. {who} is in another pair from that season.",
+    "brokenSubject": "The racing couple has been broken up",
+    "brokenBody": "Your racing couple for season {season} has been broken up. {who} is in another couple from that season.",
     "sent": "Invitation sent: {who}.",
     "received": "Invitation received: {who}.",
-    "endedBody": "{who} has broken up your racing pair for season {season}.",
-    "endedBodyFemale": "{who} has broken up your racing pair for season {season}.",
-    "mine": "Racing pair",
-    "breakUp": "Break up the racing pair",
+    "endedBody": "{who} has broken up your racing couple for season {season}.",
+    "endedBodyFemale": "{who} has broken up your racing couple for season {season}.",
+    "mine": "Racing couple",
+    "breakUp": "Break up the racing couple",
     "forSeason": "For season {season}.",
     "answerRefused": {
-      "theFormIsNotComplete": "The racing pair was not made. Refresh the page and try again.",
-      "thePairWouldNotBeMixed": "A racing pair is one man and one woman."
+      "theFormIsNotComplete": "The racing couple was not made. Refresh the page and try again.",
+      "thePairWouldNotBeMixed": "A racing couple is one man and one woman."
     },
     "breakRefused": {
-      "notHeld": "This racing pair has already ended or no longer holds."
+      "notHeld": "This racing couple has already ended or no longer holds."
     },
     "inviteRefused": {
       "theFormIsNotComplete": "The invitation was not sent. Refresh the page and try again.",
-      "thePairWouldNotBeMixed": "A racing pair is one man and one woman.",
-      "aPairAlreadyHolds": "One of you already has a racing pair for the next season.",
+      "thePairWouldNotBeMixed": "A racing couple is one man and one woman.",
+      "aPairAlreadyHolds": "One of you already has a racing couple for the next season.",
       "notThere": "The invitation was not sent. Refresh the page."
     }
   },
@@ -601,9 +601,9 @@
       "marathon": "Most marathons",
       "ultra": "Most ultramarathons"
     },
-    "pairs": "Best racing pairs",
-    "pairsNone": "No racing pair has a race in common yet this season.",
-    "warmUpPairs": "No racing pair has a race in common in the warm-up.",
+    "pairs": "Best racing couples",
+    "pairsNone": "No racing couple has a race in common yet this season.",
+    "warmUpPairs": "No racing couple has a race in common in the warm-up.",
     "sharedRaces": {
       "one": "{count} race in common",
       "few": "{count} races in common",
@@ -777,7 +777,7 @@
   "profile": {
     "memberSince": "In the League since {season}.",
     "inTeam": "In team {team} since {season}.",
-    "racingPair": "Racing pair: {partner}",
+    "racingPair": "Racing couple: {partner}",
     "feeExempt": "Exempt from the fee",
     "noTeam": "No team",
     "allTime": "All",
@@ -1957,7 +1957,7 @@
     "noneInSeason": "No BTL trophy was won in the season chosen.",
     "noDucats": "No ducat yet.",
     "team": "Team standing, {team}",
-    "pair": "Racing pair"
+    "pair": "Racing couple"
   },
   "report": {
     "title": "Reporting a result",
@@ -2203,7 +2203,7 @@
     "nothingChanged": "No detail was changed.",
     "formNotComplete": "A field is not filled in the way the form asks. Check it and save again.",
     "notTakenHere": "The server does not take one of the fields that were sent. Refresh the page and save again.",
-    "aPairHoldsTheGender": "The gender of a member who was in a racing pair is not changed.",
+    "aPairHoldsTheGender": "The gender of a member who was in a racing couple is not changed.",
     "aMinorNeedsAConsent": "With this date of birth the member would be younger than 16, and there is no consent of a parent for him, so the date is not written.",
     "theAddressIsConfirmed": "The member has already confirmed this email address, so only he can change it.",
     "thereIsNoAccount": "The member has no account on the portal, and no email address.",
@@ -2533,7 +2533,7 @@
     "deleteProfile": "Delete profile",
     "deleteProfileAsk": "Delete profile?",
     "deleteProfileSays": "The member's profile, account, results and photo are deleted, and this cannot be undone.",
-    "deleteProfileOthers": "If the member has a racing pair, the pair is broken up and the other person in it is told. If the member was the last one in a team, the team goes too, and the payments stay recorded without a name.",
+    "deleteProfileOthers": "If the member has a racing couple, the couple is broken up and the other person in it is told. If the member was the last one in a team, the team goes too, and the payments stay recorded without a name.",
     "page": {
       "membershipTitle": "Membership and referrals",
       "lettersTitle": "Letters and account",
