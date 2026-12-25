@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
@@ -98,13 +99,15 @@ class MeMailLanguageApi {
 		}
 
 		/* THE ACCOUNT OF THE SESSION AND NO OTHER. */
-		String stands = db.sql("update account set mail_language = ? where id = ?"
+		Optional<String> stands = db.sql("update account set mail_language = ? where id = ?"
 						+ " returning mail_language")
 				.params(language.get().code(), asking.account())
 				.query(String.class)
-				.single();
+				.optional();
 
-		return ResponseEntity.ok(new Stands(stands));
+		/* No row is an account deleted while this waited for it (ADL A8). */
+		return ResponseEntity.ok(new Stands(stands.orElseThrow(
+				() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
 	}
 
 }
