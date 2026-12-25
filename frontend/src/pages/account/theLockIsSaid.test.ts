@@ -512,6 +512,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: opens the answer only to drop caches, and hands it back whole to `AskingThisTeam.tsx`, `useTeamQueue.ts` and `profile/InviteToTeam.tsx`.',
   },
   {
+    file: 'pages/member/BirthdayChoice.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 25.12.2026: the choice of what a profile shows of a birthday keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/member/ChangePassword.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: changing the password keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
