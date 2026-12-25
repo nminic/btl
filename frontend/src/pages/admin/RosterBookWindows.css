@@ -79,11 +79,10 @@
     min-width: 0;
   }
 
-  /* On a row of its own (large text) the amount stays at the end; one longer than the whole sheet wraps at its space. */
+  /* One longer than the whole sheet wraps at its space. */
   .roster-book__table .roster-book__money {
     flex: 0 0 auto;
     max-inline-size: 100%;
-    margin-inline-start: auto;
     text-align: end;
     white-space: normal;
   }
@@ -93,7 +92,6 @@
   .roster-book__who {
     color: var(--text-muted);
     text-align: start;
-    margin-inline-start: 0;
     /* After what and how much, whatever the order of the cells. */
     order: 1;
   }
@@ -111,6 +109,25 @@
     flex: 1 0 100%;
     order: 1;
     color: var(--text-muted);
+  }
+}
+
+/* WHERE THE FLOOR OF EIGHT LETTERS DECIDES (large text: the sheet narrower than the floor, the gap and 7rem) the amount
+   can go under the change. There it stays at the end, and an empty line after it keeps the day off its row, so the day
+   starts where the card starts at every size in between (review of PR 1004, S1). Wider than that nothing of this holds:
+   an amount longer than 7rem stands as it did, under the change with the day beside it (N1). */
+@container (width < 14.5em) {
+  .roster-book__line::after {
+    content: '';
+    flex: 0 0 100%;
+  }
+
+  .roster-book__table .roster-book__money {
+    margin-inline-start: auto;
+  }
+
+  .roster-book__table .roster-book__after {
+    margin-inline-start: 0;
   }
 }
 

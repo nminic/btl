@@ -215,7 +215,7 @@ const LARGE: Answers = {
   '/api/roster/105/balance': {
     lines: [
       { on: '2026-12-14', reason: 'reversal', season: 2027, amount: -1200, currency: 'RSD', after: 1800, recordedBy: 'Milena Savić' },
-      { on: '2026-12-01', reason: 'conversion', amount: 1128750, currency: 'RSD', after: 1128750, recordedBy: 'Milena Savić' },
+      { on: '2026-12-01', reason: 'conversion', amount: 1128750.5, currency: 'RSD', after: 1128750.5, recordedBy: 'Milena Savić' },
     ],
     balance: { amount: 1800, currency: 'RSD' },
   },
@@ -296,4 +296,82 @@ for (const width of [360, 412]) {
       }
     })
   }
+}
+
+/** Every line of the book drawn: how far its amount stands from the end of the card, and, in the history, how far its day
+ *  stands from the start of the card and how far it reaches up into the amount's row. */
+async function everyLine(page: Page) {
+  return page.evaluate(() => {
+    const book = document.querySelector('[role="dialog"] .roster-book')
+
+    if (book === null) {
+      throw new Error('NOT MEASURED: no book is drawn')
+    }
+
+    const card = book.getBoundingClientRect()
+
+    return [...book.querySelectorAll('tbody tr')].map((line) => {
+      const amount = line.querySelector('td.roster-book__money')?.getBoundingClientRect()
+      const on = line.querySelector('.roster-book__on')?.getBoundingClientRect()
+
+      return {
+        amountFromTheEnd: Math.round(card.right - (amount?.right ?? 0)),
+        amountFromTheStart: Math.round((amount?.left ?? 0) - card.left),
+        dayFromTheStart: on === undefined ? 0 : Math.round(on.left - card.left),
+        dayInTheAmountsRow: on === undefined || amount === undefined ? false : on.top < amount.bottom - 2,
+      }
+    })
+  })
+}
+
+const BOOKS = [
+  { opener: /(Preporuke|Referrals): Petar Lazić$/, name: '„Preporuke”', of: '/api/roster/105/referrals' },
+  { opener: /(Istorija balansa|Balance history): Petar Lazić$/, name: '„Istorija balansa”', of: '/api/roster/105/balance' },
+] as const
+
+/* EVERY LINE, AT EVERY SIZE IN BETWEEN AS WELL (review of PR 1004, S1): at 150 and 175% the amount went under the change and
+   the day stood beside it, the amount in the middle of the card. */
+for (const width of [360, 412]) {
+  for (const text of [100, 125, 150, 175, 200] as const) {
+    for (const { path, language } of LANGUAGES) {
+      const at: At = { width, text, height: 800 }
+
+      test(`every line of the two books keeps its amount at the end and its day under it, ${language}, at ${label(at)}`, async ({ open }) => {
+        const { page } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+
+        for (const { opener, name } of BOOKS) {
+          await page.getByRole('button', { name: opener }).filter({ visible: true }).first().click()
+          await expect(page.getByRole('dialog').locator('tbody tr').nth(2)).toBeVisible()
+
+          const lines = await everyLine(page)
+
+          expect(lines.length, `${name}: the lines read`).toBeGreaterThanOrEqual(3)
+          expect(
+            lines.filter((one) => one.amountFromTheEnd !== 0 || one.dayFromTheStart !== 0 || one.dayInTheAmountsRow),
+            name,
+          ).toEqual([])
+          await page.keyboard.press('Escape')
+          await expect(page.getByRole('dialog')).toHaveCount(0)
+        }
+      })
+    }
+  }
+}
+
+/* AN AMOUNT WIDER THAN 7rem AT ORDINARY TEXT STANDS AS IT DID (review of PR 1004, N1): under the change at the start of the
+   card, with the day beside it. */
+for (const width of [360, 412]) {
+  const at: At = { width, text: 100, height: 800 }
+
+  test(`an amount over a million stands under its change with the day beside it, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, LANGUAGES[0].path, 'table.two-lines__table tbody tr, .two-lines__card', LARGE)
+
+    await page.getByRole('button', { name: BOOKS[1].opener }).filter({ visible: true }).first().click()
+    await expect(page.getByRole('dialog').locator('tbody tr')).toHaveCount(2)
+
+    const million = (await everyLine(page))[1]
+
+    expect(million?.amountFromTheStart).toBe(0)
+    expect(million?.dayInTheAmountsRow).toBe(true)
+  })
 }
