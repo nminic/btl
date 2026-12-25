@@ -276,14 +276,11 @@ function seenIn(shown: readonly Shown[], other: Piece['what']): { text: string; 
   return { text, owners }
 }
 
-/** A text as a visitor is shown it, the runs of blanks inside a line being one. */
-const drawn = (text: string): string => JSON.stringify(blocksOf(text.replace(/(?<=\S)[^\S\n]+/g, ' ')))
-
 /**
  * AND BESIDE WORDS THAT DID CHANGE (the review of PR 1002, second round): the step above asks only of blanks between two
  * words that stayed, so a join next to a new or a gone word was not seen. Each of the two texts is therefore read off the
- * lines as they are shown, and where one is not drawn as the text itself is, the lines from the word before the one read
- * otherwise are said as the lines that were and the lines that are, until both read true.
+ * lines as they are shown, and where a word is read there otherwise than in the text itself (where its line begins a
+ * paragraph, goes on in one, or is the line of the word before), the lines from that word before it are said as the lines that were and the lines that are, until both read true.
  */
 function readTrue(lines: readonly Piece[][], again: Set<number>, idle: ReadonlySet<Piece>): Piece[][] {
   const pieces = lines.flat()
@@ -298,10 +295,6 @@ function readTrue(lines: readonly Piece[][], again: Set<number>, idle: ReadonlyS
 
     for (const { other, text } of texts) {
       const { text: seenText, owners } = seenIn(shown, other)
-
-      if (drawn(seenText) === drawn(text)) {
-        continue
-      }
 
       const read = wordsRead(text)
       const seen = wordsRead(seenText)

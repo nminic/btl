@@ -179,6 +179,18 @@ describe('blanks that changed and no word with them', () => {
     expect(lines('Prvi. Drugi kraj.', 'Prvi.\n\nNovi Drugi kraj.')).toEqual(['-Prvi. Drugi kraj.¶', '+Prvi.¶', '+¶', '+Novi Drugi kraj.'])
   })
 
+  /* The blank line between two struck lines goes with them, so what stands before the lines said again is not struck too. */
+  it('leave the line before the ones said again as it is', () => {
+    expect(lines('Uvod.\nStaro jedan.\n\nStaro dva.', 'Uvod.\nNovo jedan.\nNovo dva.')).toEqual([
+      'Uvod.¶',
+      '-Staro jedan.¶',
+      '-¶',
+      '-Staro dva.¶',
+      '+Novo jedan.¶',
+      '+Novo dva.',
+    ])
+  })
+
   /* A paragraph that came or went as a whole, between others, takes its blank lines with it and nothing else is said. */
   it('are left as they are beside a whole paragraph that is new or gone, and inside of a line', () => {
     expect(lines('A.\n\nX.\n\nB.', 'A.\n\nB.')).toEqual(['A.¶', '¶', '-X.¶', '-¶', 'B.'])
