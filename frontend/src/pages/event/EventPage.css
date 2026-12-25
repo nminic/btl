@@ -1,0 +1,274 @@
+/* THE PAGE OF AN EVENT (owner, 26.12.2026, „Kreni sa izradom strane događaja", from the approved draft): the measures its
+   boxes share, the stack they stand in, and its head. Every selector here is its own (`event-page`, `event-head`,
+   `event-count`, `event-leaf`) but two about what the head is handed, which name the head as well and win on weight. */
+
+/* ONE LINE FOR EVERY NAME ON THE PAGE (owner, 25.12.2026: „alignment mora da bude pod konac"). The name of the event
+   begins past the leaf and the space beside it; a name in a box under the head begins on that same line, past whatever
+   face or leaf stands before it. A box starts one hairline and one padding in from the page, so what is left for its
+   first column is the leaf less that padding, and for the space beside it the space of the head less that hairline.
+
+   A box that puts a face before a name lays its row out as `var(--face-column) minmax(0, 1fr)` with a gap of
+   `var(--face-gap)`, and draws no ring around that face: a ring would stand out of the left edge of the box. These are
+   `--lik` and `--raz` of the draft. */
+.event-page {
+  --leaf: 5.6rem;
+  --head-gap: 1.25rem;
+  --face-column: calc(var(--leaf) - var(--space-16));
+  --face-gap: calc(var(--head-gap) - 1px);
+}
+
+@media (max-width: 34.99875em) {
+  .event-page {
+    --leaf: 4.4rem;
+    --head-gap: 0.875rem;
+  }
+}
+
+/* Every box one under the other, one distance between them. The results and the comments stand under it and keep the
+   headings and the distances they have on every other page. */
+.event-page__stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+/* Two boxes in a row where there is room for two, and the last of an odd number over the whole row. */
+.event-page__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+
+@media (min-width: 35em) {
+  .event-page__stack {
+    gap: var(--space-20);
+  }
+}
+
+@media (min-width: 51.25em) {
+  .event-page__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .event-page__pair > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The heading of a box and what stands at its end (a choice, a legend), on one line while the line holds both. */
+.event-page__box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6) var(--space-16);
+  min-block-size: 1.9rem;
+}
+
+.event-page__box-head .profile__card-title {
+  line-height: 1.5;
+}
+
+.event-page__box-head .seg {
+  margin: 0;
+}
+
+/* THE LEAF OF THE CALENDAR. White on both ends of its blue band is measured in `event/eventPageStyle.test.ts`. */
+.event-leaf {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  inline-size: var(--leaf);
+  block-size: var(--leaf);
+  border-radius: var(--radius-14);
+  overflow: hidden;
+  background: #f4f7fc;
+  color: #0b1c38;
+  text-align: center;
+  box-shadow: 0 0 0 1px #ffffff26;
+}
+
+.event-leaf b {
+  background: linear-gradient(#2272c6, #1666bd);
+  color: var(--white);
+  font-size: 0.8rem;
+  line-height: 1.55rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.event-leaf > span {
+  align-self: center;
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.event-leaf--several > span {
+  font-size: 1.6rem;
+}
+
+/* The same leaf inside a box, where it stands in the column of the faces. */
+.event-leaf--small {
+  inline-size: var(--face-column);
+  block-size: var(--face-column);
+}
+
+.event-leaf--small b {
+  font-size: 0.68rem;
+  line-height: 1.3rem;
+  letter-spacing: 0.03em;
+}
+
+.event-leaf--small > span {
+  font-size: 1.7rem;
+}
+
+.event-leaf--small.event-leaf--several > span {
+  font-size: 1.3rem;
+}
+
+@media (max-width: 34.99875em) {
+  .event-leaf b {
+    font-size: 0.7rem;
+    line-height: 1.3rem;
+    letter-spacing: 0.03em;
+  }
+
+  .event-leaf > span {
+    font-size: 1.7rem;
+  }
+
+  .event-leaf--several > span {
+    font-size: 1.22rem;
+  }
+
+  .event-leaf--small b {
+    font-size: 0.6rem;
+    line-height: 1.1rem;
+    letter-spacing: 0;
+  }
+
+  .event-leaf--small > span {
+    font-size: 1.35rem;
+  }
+
+  .event-leaf--small.event-leaf--several > span {
+    font-size: 1rem;
+  }
+}
+
+/* THE HEAD: the leaf, the name with the line under it, and the figure of the moment at the end of the row. */
+.event-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8) var(--head-gap);
+  align-items: center;
+}
+
+.event-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-14);
+}
+
+.event-head__title > h1 {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: clamp(1.6rem, 3.6vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* What the head is handed carries the distance it keeps in a head of the older shape; here the row has a gap. */
+.event-head .comments__mark,
+.event-head .event__actions {
+  margin: 0;
+}
+
+.event-head__meta {
+  margin: var(--space-6) 0 0;
+  color: var(--text-muted);
+}
+
+.event-head__meta b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The dot before the way to the organiser's page stands only where the two share a line: drawn by the sheet and said to
+   nobody, so a telephone, which gives that link a line of its own, has nothing to take away. */
+@media (min-width: 35em) {
+  .event-head__link::before {
+    content: ' · ' / '';
+    display: inline-block;
+    white-space: pre;
+    color: var(--text-muted);
+  }
+}
+
+.event-count {
+  margin: 0;
+  text-align: end;
+  line-height: 1;
+}
+
+.event-count > b {
+  display: block;
+  font-size: 3.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-count > .event-count__word {
+  font-size: 2rem;
+}
+
+.event-count > span {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 34.99875em) {
+  .event-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-10);
+  }
+
+  /* The way to the organiser's page is a line of its own, with nothing before it. */
+  .event-head__link {
+    display: block;
+    inline-size: fit-content;
+  }
+
+  .event-count {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-8);
+    text-align: start;
+  }
+
+  .event-count > b {
+    font-size: 2.1rem;
+  }
+
+  .event-count > .event-count__word {
+    font-size: 1.5rem;
+  }
+
+  .event-count > span {
+    margin: 0;
+    font-size: 1rem;
+  }
+}

@@ -667,6 +667,43 @@
     }
   },
   "event": {
+    "head": {
+      "twoDays": "{first} and {last}",
+      "moreDays": "from {first} to {last}",
+      "twoWeekdays": "{first} and {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "day to the start",
+        "few": "days to the start",
+        "other": "days to the start"
+      },
+      "daysToTraining": {
+        "one": "day to the training",
+        "few": "days to the training",
+        "other": "days to the training"
+      },
+      "daysToGathering": {
+        "one": "day to the gathering",
+        "few": "days to the gathering",
+        "other": "days to the gathering"
+      },
+      "today": "Today",
+      "raceDay": "is race day",
+      "firstDay": "first day",
+      "secondDay": "second day",
+      "nthDay": "day {day}",
+      "lastDay": "last day",
+      "ran": {
+        "one": "of our members ran",
+        "few": "of our members ran",
+        "other": "of our members ran"
+      },
+      "tookPart": {
+        "one": "of our members took part",
+        "few": "of our members took part",
+        "other": "of our members took part"
+      }
+    },
     "raceDay": "Day",
     "place": "Town",
     "addComment": "Add a comment",
