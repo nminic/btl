@@ -292,8 +292,9 @@ class CompetitorCards {
 		}
 
 		if (his.teamId() != null) {
-			parts.add(db.sql("select name from team where id = ?").param(his.teamId())
-					.query(String.class).single());
+			/* A team gone since the public answer named it is no team ({@link #portraitIn}). */
+			db.sql("select name from team where id = ?").param(his.teamId())
+					.query(String.class).optional().ifPresent(parts::add);
 		}
 
 		return String.join(" · ", parts);
@@ -330,6 +331,10 @@ class CompetitorCards {
 	 * THE ROW OF THE PORTRAIT THE PUBLIC ANSWER NAMED, or none. The answer gives the digest and the
 	 * square; the row is asked by that digest AND by being his approved portrait, so nothing but
 	 * the picture the visitor was answered can be read here.
+	 *
+	 * <p><b>None as well when that picture is his no more</b>: the public answer is a statement before this one, and a
+	 * picture approved or taken down between the two leaves the digest it gave naming nothing. This card is then drawn
+	 * with his initials, the next one names what stands, and neither is a 500.
 	 */
 	private Portrait portraitIn(CompetitorApi.Competitor his) {
 		if (his.photo() == null) {
@@ -342,7 +347,8 @@ class CompetitorCards {
 						+ " where c.member_number = ? and p.digest = ?")
 				.params(his.memberNumber(), digest)
 				.query((row, one) -> new Portrait(row.getLong(1), row.getString(2), his.crop()))
-				.single();
+				.optional()
+				.orElse(null);
 	}
 
 	/**
