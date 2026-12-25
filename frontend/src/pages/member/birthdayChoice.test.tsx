@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { configure, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import type { BirthdayShown } from '../../data/types'
 import { must } from '../../test/at'
@@ -17,6 +17,10 @@ import sr from '../../i18n/sr.json'
  * and what each way of being told no looks like. What the profile then draws is `profile.test.tsx`'s,
  * and what the server lets out at all is `TheBirthdayIsAnsweredOnlyAsHeChoseTest`'s.
  */
+
+/* EVERY WAIT IN THIS FILE ENDS WELL BEFORE THE CASE DOES, so a wait for something that never comes fails by
+   its own sentence and not by the clock of the case (`saveWhileSaving.test.tsx`). */
+configure({ asyncUtilTimeout: SLOW / 4 })
 
 /** Neither the first row of the list nor its only one, and the first shows something else than he does. */
 const ME = '000009'
@@ -83,6 +87,9 @@ const press = async (wanted: BirthdayShown) => {
   await setupUser().click((await group()).getByRole('radio', { name: WORDS[wanted] }))
 }
 
+const underHisName = (): string =>
+  must(document.querySelector('.profile__meta'), 'the line under his name').textContent ?? ''
+
 const inThePanel = async () => within(await screen.findByRole('region', { name: 'Privatnost' }))
 
 describe('the choice of what a profile shows of a birthday', () => {
@@ -126,8 +133,15 @@ describe('the choice of what a profile shows of a birthday', () => {
       })
 
       try {
-        const { router } = renderAt('/sr/podesavanja', 'competitor', ME)
+        /* HIS PROFILE IS OPENED FIRST, and that is what makes the second look worth anything: the page of
+           one member keeps an answer of its own (`useCompetitorsInTheReadersLanguage`), so a visit that
+           had not been on it would ask for the list afresh whatever this panel did with what it held. */
+        const { router } = renderAt(`/sr/takmicar/${ME}`, 'competitor', ME)
 
+        await screen.findByRole('heading', { level: 1, name: 'Strahinja Vukićević' })
+        expect(underHisName().includes('1983')).toBe(from !== 'none')
+
+        await router.navigate('/sr/podesavanja')
         await press(to)
 
         const saved = await (await inThePanel()).findByText(sr.account.saved)
@@ -142,11 +156,14 @@ describe('the choice of what a profile shows of a birthday', () => {
 
         await screen.findByRole('heading', { level: 1, name: 'Strahinja Vukićević' })
 
-        const line = must(document.querySelector('.profile__meta'), 'the line under his name').textContent
-
-        expect(line?.includes('24/11/1983'), 'the whole date').toBe(to === 'full')
-        expect(line?.includes('Godina rođenja: 1983'), 'the year alone').toBe(to === 'year')
-        expect(line?.includes('1983'), 'anything of it').toBe(to !== 'none')
+        /* The list is asked for again as this screen opens, so what is drawn first may be the old answer. */
+        await waitFor(() => {
+          expect(underHisName().includes('24/11/1983'), 'the whole date').toBe(to === 'full')
+        })
+        await waitFor(() => {
+          expect(underHisName().includes('Godina rođenja: 1983'), 'the year alone').toBe(to === 'year')
+        })
+        expect(underHisName().includes('1983'), 'anything of it').toBe(to !== 'none')
       } finally {
         stop()
       }
