@@ -382,9 +382,19 @@ export function linesOfPieces(pieces: readonly Piece[]): Line[] {
     }
   }
 
-  return withBlanksSaid(lines)
-    .filter((one) => one.length > 0)
-    .map(withoutMarks)
+  const shown = withBlanksSaid(lines).filter((one) => one.length > 0)
+  const then = reader(shown.flat(), 'added')
+  const now = reader(shown.flat(), 'removed')
+
+  return shown.map((line) => {
+    /* A word that stayed and begins a paragraph in one text and goes on in one in the other: its line stands beside a
+       join or a division, so it is not folded away (the review of PR 1002, second round). Every piece is read, as both
+       readers count the lines they pass. */
+    const apart = line.map((piece) => then(piece) !== now(piece) && piece.what === 'same' && !isEmpty(piece.words))
+    const drawn = withoutMarks(line)
+
+    return { ...drawn, changed: drawn.changed || apart.includes(true) }
+  })
 }
 
 /** Lines that stand together: read, or folded because nothing in them changed. */

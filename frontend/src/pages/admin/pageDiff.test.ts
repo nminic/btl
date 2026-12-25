@@ -239,6 +239,21 @@ describe('what is read off a compared text', () => {
       .join('')
   }
 
+  /* What is folded is read as it stands in both texts, so no folded line may begin a paragraph in the one and go on in
+     one in the other: the preview is what an administrator reads before publishing. */
+  it('folds no line that was joined to the one before it, or divided from it', () => {
+    const tail = '\n\nTreći ostaje.\n\nČetvrti ostaje.'
+    const shown = (was: string, now: string) =>
+      stretchesOf(linesOfPieces(differences(was + tail, now + tail)))
+        .filter((one) => !one.folded)
+        .flatMap((one) => one.lines.map((line) => said(line.pieces).join('').trim()))
+
+    expect(shown('Prvi do kraja meseca.\n\nDrugi ostaje.', 'Prvi do petka.\nDrugi ostaje.')).toContain('Drugi ostaje.')
+    expect(shown('Prvi do petka.\nDrugi ostaje.', 'Prvi do kraja meseca.\n\nDrugi ostaje.')).toContain('+Drugi ostaje.')
+    /* And where neither happened the line is folded with the rest. */
+    expect(shown('Prvi stari.\n\nDrugi ostaje.', 'Prvi novi.\n\nDrugi ostaje.')).not.toContain('Drugi ostaje.')
+  })
+
   it('is both texts with their lines and paragraphs, whatever was joined, divided, changed, added or taken out', () => {
     const WORDS = ['Prvi', 'drugi', 'kraj.', 'rok.', '30', '60', 'dana']
     let seed = 11
