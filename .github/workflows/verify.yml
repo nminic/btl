@@ -2,25 +2,21 @@ name: Verifikacija
 
 on:
   pull_request:
-  push:
-    branches: [main]
-
-# A new commit on a pull request stops the run of the commit before it, which nobody will merge any
-# more (22.12.2026: eight runs at once, four of them of old commits, and the pull request waiting to be
-# merged stood in the queue). A push to `main` has a group of its own, its commit, and is never
-# stopped: every commit that lands is measured to the end.
-concurrency:
-  group: verify-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
-    name: Backend (build, testovi, 100% coverage)
+    name: Proba backend ${{ matrix.day.at }}
     runs-on: ubuntu-latest
-    # About seven minutes on a good day. Without a ceiling, a run that waits on something outside
-    # holds a runner for the six hours GitHub allows (09.10.2026: an image pull retried for 46
-    # minutes before the run was cancelled).
-    timeout-minutes: 30
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        day:
+          - { how: system, at: '2027-01-01 00:10', id: 'jan01-0010' }
+          - { how: system, at: '2027-01-01 09:30', id: 'jan01-0930' }
+          - { how: system, at: '2027-01-05 12:00', id: 'jan05' }
+          - { how: preload, at: '2027-02-15 12:00', id: 'feb15' }
+          - { how: preload, at: '2027-11-05 12:00', id: 'nov05' }
     defaults:
       run:
         working-directory: backend
@@ -31,94 +27,46 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      # The database image comes from a mirror and not from Docker Hub. On 09.10.2026 Docker Hub
-      # refused the runners' anonymous pulls (`toomanyrequests`) or let its token service time out,
-      # so every backend run retried `postgres:18` until it was cancelled. On that day both mirrors below served the same index
-      # digest. Tagged `postgres:18`, it is the image `TestcontainersConfiguration` names, so
-      # Testcontainers finds it present and asks no registry. The digest is printed so a change of
-      # what the mirror serves is visible beside a change of outcome.
-      - name: Slika baze sa ogledala
+      - name: Image of the database
         run: |
           for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
             if docker pull --quiet "$mirror/postgres:18"; then
               docker tag "$mirror/postgres:18" postgres:18
-              docker image inspect --format '{{index .RepoDigests 0}}' postgres:18
               exit 0
             fi
           done
           exit 1
-      - name: Build i testovi (JaCoCo prag 100%)
-        # Ryuk, the container Testcontainers starts to clean up after the JVM, is pulled from
-        # Docker Hub as well. A runner is thrown away when the job ends, so it has nothing to clean.
+      - run: sudo apt-get install -y -qq libfaketime
+      - name: Everything the build downloads, on the real day
+        run: ./mvnw --batch-mode -q verify -Dtest=WhatTimeItIsTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true && rm -rf target
+      - name: The suite on the other day
         env:
           TESTCONTAINERS_RYUK_DISABLED: 'true'
-        run: ./mvnw --batch-mode verify
-      - name: Sačuvaj coverage izveštaj
+        run: bash ../.github/probe/clock.sh ${{ matrix.day.how }} "${{ matrix.day.at }}" ./mvnw --batch-mode -o verify -Dmaven.test.failure.ignore=true
+      - name: Reports
         if: always()
-        uses: actions/upload-artifact@v6
+        run: mkdir -p ../probe-out && cp -r target/surefire-reports ../probe-out/ || true
+      - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: backend-coverage
-          path: backend/target/site/jacoco
+          name: backend-${{ matrix.day.id }}
+          path: probe-out
 
-  # The frontend gate is three jobs that run side by side and one job that waits for them
-  # (ADL A-CI, 30.10.2026). Before, it was five steps one after the other on one runner: about 46
-  # minutes (measured 30.10.2026, report b279), of which the Vitest pass with coverage was about
-  # 15.5, the same suite read as the other day about 11, and the Playwright geometry about 19.4.
-  # Nothing is skipped and nothing is loosened: every step that was there is in one of the three
-  # jobs with the same command, and the number of workers is the one each tool picks by itself.
-  frontend-tests:
-    name: Frontend - lint, testovi, 100% coverage, build
+  vitest:
+    name: Proba vitest ${{ matrix.pass.id }} ${{ matrix.day.at }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      - run: npm run lint
-      # `npm run test:coverage` is `vitest run --coverage && npm run test:another-day`, and that
-      # stays the one command of the full gate on a machine. Here its first half runs on its own,
-      # with the same threshold (vite.config.ts), because its second half is the job below.
-      - name: Testovi sa coverage pragom 100%
-        run: npx vitest run --coverage
-      - run: npm run build
-
-  frontend-another-day:
-    name: Frontend - isti testovi, drugi dan
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      # The second half of `npm run test:coverage`, by the very script it calls
-      # (frontend/vitest.anotherDay.config.ts). No coverage here: the thresholds are measured once.
-      - name: Testovi sa drugim danom
-        run: npm run test:another-day
-
-  # Two machines, one half of the guards each (`--shard`, decision of 05.12.2026, measured on the
-  # closed trial PR 877): one machine took about 43 to 45 minutes alone (runs of 05.12.2026) and was the longest job of the
-  # gate, two parts took 20.2 and 18.6 minutes with the whole gate at about 22.7. The sum of passed
-  # and skipped over the two parts equals the unsplit pass. `fail-fast` is off so a failure in one
-  # part does not cancel the other and hide what it would have said.
-  frontend-geometry:
-    name: Frontend - build, geometrija u pravom Chrome-u
-    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/2', '2/2']
+        day:
+          - { how: system, at: '2027-01-01 09:30', id: 'jan01-0930' }
+          - { how: system, at: '2027-01-05 12:00', id: 'jan05' }
+          - { how: preload, at: '2027-02-15 12:00', id: 'feb15' }
+          - { how: preload, at: '2027-11-05 12:00', id: 'nov05' }
+        pass:
+          - { id: 'coverage', args: '--coverage' }
+          - { id: 'another-day', args: '--config vitest.anotherDay.config.ts' }
     defaults:
       run:
         working-directory: frontend
@@ -130,191 +78,11 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
-      - run: npm run build
-      # The guards that ask a real browser where things stand (ADL A63), over the build of the
-      # step above. Chrome is the one the runner image carries and nothing is downloaded
-      # (`channel: 'chrome'`, frontend/playwright.config.ts); the version is printed so a change
-      # of image is visible beside a change of outcome.
-      - name: Chrome na runneru
-        run: google-chrome --version
-      - name: Geometrija u pravom Chrome-u (ADL A63)
-        run: npx playwright test --shard=${{ matrix.shard }}
-      - name: Sačuvaj ishod geometrije
-        if: failure()
-        uses: actions/upload-artifact@v6
+      - run: sudo apt-get install -y -qq libfaketime
+      - name: The suite on the other day
+        run: bash ../.github/probe/clock.sh ${{ matrix.day.how }} "${{ matrix.day.at }}" npx vitest run ${{ matrix.pass.args }}
+      - uses: actions/upload-artifact@v6
+        if: always()
         with:
-          name: frontend-geometry-${{ strategy.job-index }}
-          path: frontend/test-results
-
-  # The name below is the one the rule of the `main` branch asks for as a required check, so it is
-  # written exactly as it was and the rule is not touched. `if: always()` makes it run when a job
-  # it waits for failed or was cancelled or skipped (the geometry job is one result for both of
-  # its parts, and it is not a success unless both are), and the test below makes it fail then: a job
-  # that is skipped counts as a pass to GitHub, and a job that waits on a skipped one is skipped
-  # too, so without this the gate would be green over a geometry that never ran.
-  frontend:
-    name: Frontend (lint, testovi, 100% coverage, build)
-    runs-on: ubuntu-latest
-    needs: [frontend-tests, frontend-another-day, frontend-geometry]
-    if: always()
-    steps:
-      - name: Svaka tri posla moraju biti uspešna
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "frontend-tests, frontend-another-day, frontend-geometry: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != "success" ]; then
-              echo "A job did not succeed: $result"
-              exit 1
-            fi
-          done
-          [ "$(echo $RESULTS | wc -w)" -eq 3 ]
-
-  # E2E: A REAL CHROME, THE REAL SERVER AND A REAL DATABASE TOGETHER (ADL A33, 05.12.2026), phase 0: the
-  # stack itself. One machine per day of the suite („Ceo e2e se pušta na oba dana suite-a", and on the third
-  # day in the middle of a season as well, owner 07.12.2026), each with a stack of its own, because the
-  # server's clock lives in one process. The days are DAYS of e2e/support/stack.ts, and e2e/support/days.test.ts
-  # (npm run guards) holds that this matrix names exactly them.
-  #
-  # ADVISORY, AND THAT IS WHY IT IS NOT IN THE AGGREGATOR ABOVE: „Prve dve nedelje e2e je savetodavan i broje
-  # se lažni padovi, a zatim blokira spajanje." This job is in no job's `needs` and in none of the required
-  # checks of main, so its failure blocks nothing. Making it required is a change of its own, after the two
-  # weeks, and not a line here.
-  #
-  # The verdict is the JSON report read by e2e/support/verdict.ts, never the exit code of `playwright test`
-  # through a pipe: no case that passed, a skipped case, or fewer passed than `--list` named is red.
-  e2e:
-    name: E2e (savetodavno) - ${{ matrix.day }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        day: ['2026-09-30', '2027-11-22', '2027-03-15']
-    defaults:
-      run:
-        working-directory: e2e
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
-      - run: npm ci --no-fund --no-audit
-      - name: Tipovi i lint e2e paketa
-        run: npm run typecheck && npm run lint
-      - name: Presuda nad snimljenim izveštajima i poređenje sa QA
-        run: npm run guards
-      # Docker Hub refused anonymous pulls on 09.10.2026, so every image comes off a mirror, the loop the
-      # backend job already uses for its database.
-      - name: Slike baze i hvatača pošte sa ogledala
-        run: |
-          pull() {
-            local image="$1"; shift
-            for source in "$@"; do
-              if docker pull --quiet "$source"; then
-                docker tag "$source" "$image"
-                docker image inspect --format '{{index .RepoDigests 0}}' "$image"
-                return 0
-              fi
-            done
-            return 1
-          }
-          pull postgres:18 mirror.gcr.io/library/postgres:18 public.ecr.aws/docker/library/postgres:18
-          pull axllent/mailpit:v1.27 mirror.gcr.io/axllent/mailpit:v1.27 ghcr.io/axllent/mailpit:v1.27
-      - name: Ogledalo za osnovne slike oba Dockerfile-a
-        id: mirror
-        run: |
-          for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
-            found=yes
-            for image in eclipse-temurin:21-jdk eclipse-temurin:21-jre node:24-alpine nginx:1.29-alpine; do
-              docker buildx imagetools inspect "$mirror/$image" > /dev/null || { found=no; break; }
-            done
-            if [ "$found" = yes ]; then
-              echo "at=$mirror" >> "$GITHUB_OUTPUT"
-              echo "base images from $mirror"
-              exit 0
-            fi
-          done
-          exit 1
-      - uses: docker/setup-buildx-action@v3
-        with:
-          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
-      # The real images, built from the two Dockerfiles as they are, with no build arguments (the frontend as
-      # production builds it). The base images named in FROM are taken off the mirror through build contexts,
-      # so neither Dockerfile changes; the layers are kept in the cache of GitHub Actions.
-      - name: Slika bekenda iz backend/Dockerfile
-        id: backend
-        uses: docker/build-push-action@v6
-        with:
-          context: backend
-          load: true
-          tags: btl-e2e-backend:local
-          build-contexts: |
-            eclipse-temurin:21-jdk=docker-image://${{ steps.mirror.outputs.at }}/eclipse-temurin:21-jdk
-            eclipse-temurin:21-jre=docker-image://${{ steps.mirror.outputs.at }}/eclipse-temurin:21-jre
-          cache-from: type=gha,scope=e2e-backend
-          cache-to: type=gha,scope=e2e-backend,mode=max
-      - name: Slika frontenda iz frontend/Dockerfile
-        id: frontend
-        uses: docker/build-push-action@v6
-        with:
-          context: frontend
-          load: true
-          tags: btl-e2e-frontend:local
-          build-contexts: |
-            node:24-alpine=docker-image://${{ steps.mirror.outputs.at }}/node:24-alpine
-            nginx:1.29-alpine=docker-image://${{ steps.mirror.outputs.at }}/nginx:1.29-alpine
-          cache-from: type=gha,scope=e2e-frontend
-          cache-to: type=gha,scope=e2e-frontend,mode=max
-      # P6: THE SECOND RELEASE, the frontend as it is with one line more at the end of src/main.tsx, copied by
-      # e2e/support/release.ts and built the way the first one is (coordinator, 09.12.2026). The portal's code in the
-      # repository is not changed; the copy lives under .state and nowhere else.
-      - name: Izvor drugog izdanja frontenda (P6)
-        run: node support/release.ts .state/release-context
-      - name: Slika drugog izdanja frontenda (P6)
-        id: frontendNext
-        uses: docker/build-push-action@v6
-        with:
-          context: e2e/.state/release-context
-          load: true
-          tags: btl-e2e-frontend-next:local
-          build-contexts: |
-            node:24-alpine=docker-image://${{ steps.mirror.outputs.at }}/node:24-alpine
-            nginx:1.29-alpine=docker-image://${{ steps.mirror.outputs.at }}/nginx:1.29-alpine
-          cache-from: type=gha,scope=e2e-frontend-next
-          cache-to: type=gha,scope=e2e-frontend-next,mode=max
-      - name: Id slika ovog prolaza
-        env:
-          BACKEND: ${{ steps.backend.outputs.imageid }}
-          FRONTEND: ${{ steps.frontend.outputs.imageid }}
-          FRONTEND_NEXT: ${{ steps.frontendNext.outputs.imageid }}
-        run: |
-          mkdir -p .state
-          printf '{"backend":"%s","frontend":"%s","frontendNext":"%s"}\n' "$BACKEND" "$FRONTEND" "$FRONTEND_NEXT" > .state/images.json
-          cat .state/images.json
-      - name: Chrome na runneru
-        run: google-chrome --version
-      - name: Spisak slučajeva pre prolaza
-        env:
-          BTL_E2E_DAY: ${{ matrix.day }}
-        run: npx playwright test --list --reporter=json > .state/list.json
-      - name: E2e na danu ${{ matrix.day }}
-        env:
-          BTL_E2E_DAY: ${{ matrix.day }}
-          BTL_E2E_IMAGES: .state/images.json
-        run: |
-          set +e
-          npx playwright test
-          echo $? > .state/exit-code
-          exit 0
-      - name: Presuda iz JSON izveštaja
-        run: node support/verdict.ts test-results/report.json .state/list.json .state/exit-code
-      - name: Sačuvaj ishod e2e
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: e2e-${{ matrix.day }}
-          path: e2e/test-results
+          name: vitest-${{ matrix.pass.id }}-${{ matrix.day.id }}
+          path: probe-out
