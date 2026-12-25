@@ -25,6 +25,9 @@ import { setupUser } from '../../test/user'
      name another run;
    - the season asked for against the one that is running: 2027 and 2028 are answered with other places, and the
      page is read on days of 2027, 2028 and 2029;
+   - the key of the run against the key of its race: the race of each run carries the key of the run before it, so a
+     mark given by the race would fall on another run;
+   - the category of the season against the one he holds now: 2027 is answered as another category than 2028;
    - the scored list against the unscored: an unscored run carries the id of a record (each list has its own ids);
    - the reader: the member himself, another member and a visitor;
    - the read: ready, failed, and failed then ready. */
@@ -46,7 +49,7 @@ afterEach(() => {
 const run = (id: number, date: string, raceName: string, distanceKm: number, seconds: number, points: number): Result => ({
   id,
   memberNumber: HE,
-  raceId: id,
+  raceId: id + 1,
   raceName,
   eventName: `Događaj ${raceName}`,
   eventSlug: `slug-${String(id)}`,
@@ -252,12 +255,12 @@ describe('the standing', () => {
 
     /* Seen: „Generalno" and „M 40-54" and nothing else (owner). Heard: where he stands as well. */
     const legend = must(places.querySelector('.progress__key'), 'the legend')
-    const seen = [...legend.querySelectorAll('dt')].map((one) => {
-      const copy = one.cloneNode(true) as unknown as HTMLElement
-
-      copy.querySelectorAll('.visually-hidden').forEach((hidden) => hidden.remove())
-      return copy.textContent
-    })
+    const seen = [...legend.querySelectorAll('dt')].map((one) =>
+      [...one.childNodes]
+        .filter((part) => !(part instanceof HTMLElement && part.classList.contains('visually-hidden')))
+        .map((part) => part.textContent)
+        .join(''),
+    )
 
     expect(seen).toEqual(['Generalno', 'M 40-54'])
     expect([...legend.querySelectorAll('dd')].map((one) => [one.className, one.textContent])).toEqual([
@@ -321,7 +324,7 @@ describe('the standing', () => {
     const members = await standingIn(2027, 2028)
     const both: HisStanding = {
       records: [],
-      seasons: [season(2027, [{ month: 12, overall: 40, category: 9 }], true), season(2028, [{ month: 1, overall: 8, category: 2 }])],
+      seasons: [{ ...season(2027, [{ month: 12, overall: 40, category: 9 }], true), category: 'M25-39' }, season(2028, [{ month: 1, overall: 8, category: 2 }])],
     }
 
     served({ runs: [run(20, '2028-01-08', 'Zimska', 7, 2000, 9), ...RUNS], standing: () => json(both), members })
@@ -334,8 +337,29 @@ describe('the standing', () => {
     const final = await card('Konačan plasman 2027.')
 
     expect(final.querySelector('.places__dot--overall b')?.textContent).toBe('40.')
+    expect(final.querySelector('.progress__key')).toHaveTextContent('M 25-39')
     expect(final).toHaveTextContent('Za završenu sezonu ostaje samo konačno mesto.')
     expect(heard('Mesto na kraju svakog meseca, sezona 2027')).toEqual([['dec', '40.', '9.']])
+  })
+
+  it('is of the first season before it has begun, as the tables are', async () => {
+    served({ runs: [EARLIER], standing: () => json({ records: [], seasons: [] }), members: await standingIn(2027) })
+    draw(ADDRESS, null, '2026-12-25')
+
+    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+  })
+
+  it('has no card in a season behind, held without a scored run: no line will start in it any more', async () => {
+    served({
+      runs: [EARLIER],
+      unscored: [run(9, '2027-06-01', 'Plivanje', 1.9, 2000, 0)],
+      standing: () => json({ records: [], seasons: [] }),
+      members: await standingIn(2027, 2028),
+    })
+    draw(`${ADDRESS}?sezona=2027`, null, '2028-02-20')
+
+    await card('Po mesecima, 2027.')
+    expect(headings().some((one) => one.startsWith('Plasman'))).toBe(false)
   })
 
   it('has no card in a year before the first season, and the bars say why', async () => {
