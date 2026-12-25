@@ -221,7 +221,7 @@ export type ResourceName = (typeof RESOURCE_NAMES)[number]
 
 /** What the visit's cache can be asked for: a name above, or a door of one member that is no name of its own
  *  (`standing`, see {@link ONE_MEMBERS_DOORS}). */
-export type ReadableName = ResourceName | OneMembersDoor
+export type ReadableName = ResourceName | OneMembersDoor | OneEventsDoor
 
 /**
  * What the server calls the parameter, held once so the address and every case that reads it
@@ -268,7 +268,7 @@ const THE_LANGUAGE_ASKED_FOR = 'lang'
  */
 export function addressOf(name: ReadableName, language?: string, member?: string): string {
   if (member !== undefined) {
-    return `${BASE}/competitors/${encodeURIComponent(member)}/${name}`
+    return `${BASE}/${name === ONE_EVENTS_DOOR ? 'events' : 'competitors'}/${encodeURIComponent(member)}/${name}`
   }
 
   return language === undefined
@@ -296,6 +296,17 @@ export const ONE_MEMBERS_DOORS = ['results', 'unscored-results', 'standing'] as 
 
 /** One of {@link ONE_MEMBERS_DOORS}: the only names a member number may be handed with. */
 export type OneMembersDoor = (typeof ONE_MEMBERS_DOORS)[number]
+
+/**
+ * THE ONE NAME ASKED OF AN EVENT, at `GET /api/events/{slug}/editions` (`data/servedEditions.ts`): the running it
+ * names and every other running of the same race, each with its races and the runs of our members. It has no
+ * answer for the whole league, the way `standing` has none, and what stands in the place of the member number is
+ * the address of the event. Dropped with the events, the races and the results it is put together out of
+ * ({@link GO_WITH}).
+ */
+export const ONE_EVENTS_DOOR = 'editions'
+
+export type OneEventsDoor = typeof ONE_EVENTS_DOOR
 
 async function request<T>(name: ReadableName, language?: string, member?: string): Promise<T> {
   const response = await fetch(addressOf(name, language, member))
@@ -547,9 +558,14 @@ function everyLanguageOf(name: ReadableName): string[] {
  *
  * <p>**And what one member's places and records are worked out from is the scored results**, so his `standing` goes
  * with them as well; the unscored ones enter neither.
+ *
+ * <p>**The editions of an event are the events, the races and the results put together**, so they go with any of the
+ * three.
  */
 const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
-  results: ['unscored-results', 'standing'],
+  results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
+  events: [ONE_EVENTS_DOOR],
+  races: [ONE_EVENTS_DOOR],
 }
 
 /**

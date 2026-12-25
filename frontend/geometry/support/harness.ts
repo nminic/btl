@@ -56,6 +56,7 @@ import { fileURLToPath } from 'node:url'
 import { test as base } from '@playwright/test'
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { THE_DAY_THE_SUITE_IS_READ_AS } from '../../src/test/theDay.ts'
+import { editionsFrom } from '../../src/test/editionsFrom.ts'
 
 /** Where `npm run build` puts the portal, which is what is measured. */
 export const DIST = fileURLToPath(new URL('../../dist/', import.meta.url))
@@ -271,6 +272,26 @@ export const test = base.extend<Geometry, Worker>({
            answered as the server answers of a member who has neither. */
         if (/^\/api\/competitors\/[^/]+\/standing$/.test(asked) && !Object.hasOwn(answers, asked)) {
           return route.fulfill({ status: 200, json: { records: [], seasons: [] } })
+        }
+
+        /* EVERY RUNNING OF ONE RACE, put together out of the doors the case answers, as the suite does it. */
+        const editions = /^\/api\/events\/([^/]+)\/editions$/.exec(asked)
+
+        if (editions !== null && !Object.hasOwn(answers, asked)) {
+          const list = (door: string) => {
+            const known = answers[door]
+
+            return Array.isArray(known) ? known : []
+          }
+          const answer = editionsFrom(
+            decodeURIComponent(editions[1] ?? ''),
+            list('/api/events'),
+            list('/api/races'),
+            list('/api/results'),
+            list('/api/unscored-results'),
+          )
+
+          return route.fulfill(answer === null ? { status: 404, json: {} } : { status: 200, json: answer })
         }
 
         return Object.hasOwn(answers, asked)
