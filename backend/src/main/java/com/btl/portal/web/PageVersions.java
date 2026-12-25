@@ -185,7 +185,7 @@ class PageVersions {
 	 */
 	List<PageOutline> outlinesOf(long version) {
 		List<PageOutline> outlines = db.sql("select outline::text from page_version_section where version_id = ? order by position")
-				.param(version).query((row, at) -> row.getString(1)).stream()
+				.param(version).query((row, at) -> row.getString(1)).list().stream()
 				.filter(Objects::nonNull).map(outline -> json.readValue(outline, PageOutline.class)).toList();
 
 		return outlines.isEmpty() ? null : outlines;

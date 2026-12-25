@@ -70,6 +70,21 @@ class EnglishOfASectionTest {
 
 	private static final PageText.Pair NO_TITLE = new PageText.Pair("", "");
 
+	/** A reference to another box goes out as it stands and has to come back, wherever in the sentence. */
+	@ParameterizedTest
+	@CsvSource(delimiter = ';', value = {
+			"Under Article [[#clan-58]] and section [[#s14]].; true",
+			"Under section [[#s14]] and Article [[#clan-58]].; true",
+			"Under Article 58 and section [[#s14]].; false",
+			"Under Article [[#clan-5]] and section [[#s14]].; false",
+			"Under Article [[#clan-58]], [[#clan-58]] and section [[#s14]].; false" })
+	void aTranslationThatLostAReferenceIsNotAProposal(String answered, boolean used) {
+		EnglishOfASection asked = asked(null, section("Cene", "Po članu [[#clan-58]] i sekciji [[#s14]].", "", "", false));
+
+		assertThat(asked.texts()).containsExactly("Cene", "Po članu [[#clan-58]] i sekciji [[#s14]].");
+		assertThat(asked.with(List.of("Prices", answered)).isPresent()).isEqualTo(used);
+	}
+
 	/** What a proposal says it changes, the heading first and what it leaves out last. */
 	private static List<String> named(Proposal proposal) {
 		List<String> named = new ArrayList<>();

@@ -231,6 +231,53 @@ class PageTranslationApiTest {
 		return Map.of("revision", revision, "section", section);
 	}
 
+	/** Asked box by box it is one article and no more, its reference as a key, and one that comes back without it is none. */
+	@Test
+	void ofABoxOnlyTheBoxIsSentAndItsReferenceHasToComeBack() throws Exception {
+		String address = "pravilnik/draft?as=boxes";
+		JsonNode begun = mapper.readTree(send(HttpMethod.GET, address, "", AN_EDITOR).getContentAsString());
+		ObjectNode draft = mapper.createObjectNode();
+		List.of("revision", "basedOn", "title", "boxes").forEach(name -> draft.set(name, begun.path(name)));
+		String english = null;
+
+		for (JsonNode box : draft.path("boxes")) {
+			((ObjectNode) box).put("englishRead", "no");
+
+			if (box.path("key").asString().equals("clan-12")) {
+				english = box.path("en").path("body").asString();
+				((ObjectNode) box.path("sr")).put("body", box.path("sr").path("body").asString() + "\n\nVidi član [[#clan-58]].");
+			}
+		}
+
+		JsonNode kept = mapper.readTree(send(HttpMethod.PUT, address, draft, AN_EDITOR).getContentAsString());
+		Map<String, Object> asked = Map.of("revision", kept.path("revision").asLong(), "section", "clan-12");
+		JsonNode proposed = mapper.readTree(send(HttpMethod.POST, "pravilnik/draft/translated?as=boxes", asked, AN_EDITOR).getContentAsString());
+
+		assertThat(SERVICE.textsAsked()).containsExactly("Vidi član [[#clan-58]].");
+		assertThat(proposed.path("en").path("body").asString()).isEqualTo(english + "\n\nEN: Vidi član [[#clan-58]].");
+
+		SERVICE.changing = text -> text.replace("[[#clan-58]]", "58");
+		MockHttpServletResponse lost = send(HttpMethod.POST, "pravilnik/draft/translated?as=boxes", asked, AN_EDITOR);
+		assertThat(lost.getStatus()).isNotEqualTo(200);
+		assertThat(lost.getContentAsString()).contains("reason");
+
+		/* The screen of today asks about a whole section of the same draft, by its key, and there is no box to it. */
+		SERVICE.changing = text -> text;
+		SERVICE.asked.clear();
+		assertThat(send(HttpMethod.POST, "pravilnik/draft/translated", asked, AN_EDITOR).getStatus()).isEqualTo(400);
+		assertThat(SERVICE.asked).isEmpty();
+
+		/* What is remembered of a version is read and the connection given back: with ten of them the portal would stop after
+		   ten openings of a draft. A pass on a schedule may hold one for a moment, so it is asked until none is held. */
+		Instant until = Instant.now().plusSeconds(5);
+
+		while (pool.getHikariPoolMXBean().getActiveConnections() > 0 && Instant.now().isBefore(until)) {
+			Thread.sleep(20);
+		}
+
+		assertThat(pool.getHikariPoolMXBean().getActiveConnections()).isZero();
+	}
+
 	@Test
 	void theSectionAskedAboutIsSentAloneAndItsEnglishIsProposedAndNotKept() throws Exception {
 		String before = db.sql("select content::text from page_draft").query(String.class).single();

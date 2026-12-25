@@ -1101,7 +1101,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   of PR 982, S3). A table of its own and nothing read of what stands; run over accounts that stood before it
 			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752));
+			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752),
+			/* Which article is which in a version: a column beside the words, null for the versions that stood before it. 132 is
+			   the member moving his own address, on a branch of its own. */
+			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", 0));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
