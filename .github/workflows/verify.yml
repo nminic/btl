@@ -20,7 +20,7 @@ jobs:
     # About seven minutes on a good day. Without a ceiling, a run that waits on something outside
     # holds a runner for the six hours GitHub allows (09.10.2026: an image pull retried for 46
     # minutes before the run was cancelled).
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: backend
