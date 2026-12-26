@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -200,10 +201,14 @@ final class TheEditionsOfAName {
 	}
 
 	private static void putWhereItsDayBelongs(JdbcClient db, Edition it, List<Edition> line) {
+		/* WHAT FOLLOWED IT FOLLOWS WHAT IT FOLLOWED. Where it was the oldest and a copy forked the line at it, they follow the
+		   oldest of themselves, or each of them would be the first of a line of its own. */
+		Edition eldest = whatFollows(it, line).stream().min(Comparator.comparing(Edition::date)).orElse(it);
+		Long handedTo = it.copiedFrom == null ? Long.valueOf(eldest.id) : it.copiedFrom;
 		List<Edition> without = downFromTheOldest(line.stream()
 				.filter(edition -> edition.id != it.id)
 				.map(edition -> Long.valueOf(it.id).equals(edition.copiedFrom)
-						? edition.following(it.copiedFrom) : edition)
+						? edition.following(handedTo.equals(edition.id) ? null : handedTo) : edition)
 				.toList());
 
 		if (without.size() < line.size() - 1 || without.stream().anyMatch(edition -> without.stream()
@@ -217,7 +222,8 @@ final class TheEditionsOfAName {
 				.reduce((latest, next) -> next.date.isBefore(latest.date) ? latest : next)
 				.map(Edition::id).orElse(null);
 
-		whatFollows(it, line).forEach(follower -> follows(db, follower.id, it.copiedFrom));
+		without.stream().filter(edition -> !line.contains(edition))
+				.forEach(edition -> follows(db, edition.id, edition.copiedFrom));
 		without.stream().filter(edition -> Objects.equals(edition.copiedFrom, before))
 				.forEach(edition -> follows(db, edition.id, it.id));
 		follows(db, it.id, before);

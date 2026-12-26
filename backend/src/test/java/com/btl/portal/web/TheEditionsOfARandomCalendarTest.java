@@ -4,7 +4,8 @@ import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.event.EventAddress;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -55,7 +56,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 class TheEditionsOfARandomCalendarTest {
 
-	private static final int CALENDARS = 20;
+	/** To a case, since one transaction holds them all and each begins by taking out the one before. */
+	private static final int CALENDARS = 10;
 
 	private static final int STEPS = 30;
 
@@ -92,16 +94,18 @@ class TheEditionsOfARandomCalendarTest {
 		session = ASessionOfACase.openFor(db, MODERATOR, Instant.now()).secret();
 	}
 
-	@Test
-	void aCalendarNobodyCopiedInHoldsOnlyLines() throws Exception {
-		for (int seed = 0; seed < CALENDARS; seed++) {
+	@ParameterizedTest
+	@ValueSource(ints = {0, 10, 20, 30})
+	void aCalendarNobodyCopiedInHoldsOnlyLines(int from) throws Exception {
+		for (int seed = from; seed < from + CALENDARS; seed++) {
 			assertThat(faultsOf(seed, false)).as("the calendar of seed " + seed).isEmpty();
 		}
 	}
 
-	@Test
-	void andOneWithCopiesHasOnlyTheForksTheyMake() throws Exception {
-		for (int seed = 0; seed < CALENDARS; seed++) {
+	@ParameterizedTest
+	@ValueSource(ints = {0, 10, 20, 30})
+	void andOneWithCopiesHasOnlyTheForksTheyMake(int from) throws Exception {
+		for (int seed = from; seed < from + CALENDARS; seed++) {
 			assertThat(faultsOf(seed, true).keySet()).as("the calendar of seed " + seed)
 					.allMatch("forks, copied"::equals);
 		}

@@ -1990,6 +1990,20 @@ class EventWriteApiTest {
 		assertThat(copiedFromOf(first)).isNull();
 	}
 
+	/** And where the line forks at the event moved, and it is the oldest, the two do not become two lines. */
+	@Test
+	void theOldestOfALineForkedAtItLeavesOneLineBehindIt() throws Exception {
+		long mistaken = edition("2024-04-18", null);
+		long later = edition("Druga grana", "2027-04-01", 1, "race", mistaken);
+		long earlier = edition("Prva grana", "2026-04-01", 1, "race", mistaken);
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(earlier)).isNull();
+		assertThat(copiedFromOf(later)).isEqualTo(earlier);
+		assertThat(copiedFromOf(mistaken)).isEqualTo(later);
+	}
+
 	/** Where the rest of the line is out of order or closed into a circle no place is the right one, and no link moves. */
 	@ParameterizedTest
 	@ValueSource(strings = {"out of order", "a circle"})
