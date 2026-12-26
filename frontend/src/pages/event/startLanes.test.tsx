@@ -152,8 +152,8 @@ describe('the faces on a lane', () => {
       event: EVENT,
       races: RACES,
       going: [
-        { memberNumber: '000001', raceId: 1 },
-        { memberNumber: MEMBER, raceId: 1 },
+        { memberNumber: '000001', raceId: 1, resultEntered: false },
+        { memberNumber: MEMBER, raceId: 1, resultEntered: false },
       ],
       competitors: [listed('000001'), listed(MEMBER)],
       as: 'competitor',

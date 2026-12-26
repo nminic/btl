@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
 import { SessionProvider } from '../../session/SessionProvider'
 import { RacesAhead } from './RacesAhead'
+import type { Going } from './GoingToEvent'
 
 /**
  * „STAZA" AND „KOLIKO BI TI DONELA?" (owner, 25.12.2026, the approved draft), which speak of one course chosen in the
@@ -257,6 +258,12 @@ describe('what it would bring', () => {
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
+    /* What an answer that comes late brings: the reader is going to the five kilometres, which the page would open on. */
+    const onTheFive: Going = {
+      state: { status: 'ready', data: [[{ memberNumber: MEMBER, raceId: 1, resultEntered: false }], []] },
+      changed: () => undefined,
+    }
+
     function Changing() {
       const [on, setOn] = useState(false)
 
@@ -269,7 +276,7 @@ describe('what it would bring', () => {
             event={anEvent()}
             races={RACES}
             today={BEFORE}
-            going={on ? { list: [{ memberNumber: MEMBER, raceId: 1 }] } as never : null}
+            going={on ? onTheFive : null}
           >
             <p />
           </RacesAhead>
