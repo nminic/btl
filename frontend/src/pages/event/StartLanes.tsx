@@ -147,8 +147,10 @@ function Lane({
      races himself; his own run is one of the rows he may fill in. */
   const forOthers = useMay()(ENTERS_RESULTS)
   /* His own way in, only for a race of a season the server names open for his report (PDL P9, 19.10. and
-     24.11.2026, `member/reportingOpen.ts`). The moderator's way in above is not asked this: he enters results
-     for others, of any year (21.10.2026). */
+     24.11.2026, `member/reportingOpen.ts`) and only while his fee stands, which the server asks first of all
+     (`ResultWriteApi`, `activeMember`; owner, 10.10.2026: what somebody who has not paid may not do, „rezultate”
+     among it). The moderator's way in above is asked neither: he enters results for others, of any year
+     (21.10.2026). */
   const seasons = useOpenSeasons(memberNumber)
   const label = raceLabel(race, among, locale)
   const goingSwitch = useGoingSwitch({ raceId: race.id, label, going, me: memberNumber })
@@ -161,7 +163,7 @@ function Lane({
   /* The way into the form, one per race, for whoever is signed in (owner, 23.08.2026). PDL P9 refuses a result dated in
      the future, and a race carries its own day, so on the Saturday of a weekend the two Saturday races can be reported
      and the Sunday one cannot. */
-  const canEnter = (forOthers || mayBeReported(race, seasons)) && race.date <= today
+  const canEnter = (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
   const saysGoing = ahead && isActiveMember(signedIn)
   /* A race of an earlier day of the weekend, while the event still runs. */
   const over = moment === 'during' && !ahead

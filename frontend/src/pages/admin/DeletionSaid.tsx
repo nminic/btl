@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import './Entity.css'
 
 /**
@@ -23,16 +23,28 @@ import './Entity.css'
  * the list: the form of a record replaces the list while it is open, and a sentence left standing would
  * come back with the list, over a screen it is no longer about. The list is where this is drawn, so its
  * going is what puts the words away. The next deletion replaces them in the screen's own function.
+ *
+ * <p><b>BROUGHT INTO SIGHT WHERE THE SCREEN ASKS FOR IT</b> (`inView`, the page of an event): there the run that was
+ * deleted stood far down the page, and at a narrow width with larger text the place the words are said at is above the
+ * screen once the row is gone. `nearest`, so a reader who already sees the place is not moved.
  */
-export function DeletionSaid({ said, clear }: {
+export function DeletionSaid({ said, clear, inView = false }: {
   said: string
   /** Puts the words away; the screen's own setter, which does not change between renders. */
   clear: (words: string) => void
+  inView?: boolean
 }) {
+  const place = useRef<HTMLParagraphElement>(null)
+
   useEffect(() => () => clear(''), [clear])
+  useEffect(() => {
+    if (inView && said !== '') {
+      place.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [inView, said])
 
   return (
-    <p role="status" className="entity-gone">
+    <p ref={place} role="status" className="entity-gone">
       {said}
     </p>
   )

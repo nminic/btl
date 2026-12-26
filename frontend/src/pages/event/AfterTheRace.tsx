@@ -22,6 +22,7 @@ import { useSession } from '../../session/useSession'
 import { DeletionSaid } from '../admin/DeletionSaid'
 import { Counters } from '../home/Counters'
 import { mayBeReported, useOpenSeasons } from '../member/reportingOpen'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { PastCards, PastUnreadable, type Place } from './EarlierRunnings'
 import { EntryBox, EntryWay } from './EntryBox'
 import { FinishCard } from './FinishCard'
@@ -62,10 +63,12 @@ export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): Resourc
 
 /** The runs of the event and whoever reads them, worked out once for the boxes and for the table under them. */
 function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read) {
-  const { memberNumber: me } = useSession()
+  const { memberNumber: me, signedIn } = useSession()
   const today = useToday()
   const league = useEntersForOthers()
   const seasons = useOpenSeasons(me)
+  /* The server takes a result, a change and a new one, only from a member whose fee stands (`ResultWriteApi`). */
+  const active = isActiveMember(signedIn)
 
   return useMemo(() => {
     const counts = event.kind !== 'unscored'
@@ -78,7 +81,7 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
     const mine = me === null ? [] : results.filter((one) => one.memberNumber === me)
     const run = own.filter((race) => race.date <= today)
     /* The ones he may report his own run on: those of a season that is open for it. */
-    const open = run.filter((race) => mayBeReported(race, seasons))
+    const open = active ? run.filter((race) => mayBeReported(race, seasons)) : []
     const readers: Readers = { people: new Map(competitors.map((one) => [one.memberNumber, one])), me }
 
     return {
@@ -95,7 +98,7 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
       /* The races he has no result on, for a member who has one on another of the same event. */
       left: league || mine.length === 0 ? [] : open.filter((race) => mine.every((one) => one.raceId !== race.id)),
     }
-  }, [event, scored, unscored, competitors, races, me, today, league, seasons])
+  }, [event, scored, unscored, competitors, races, me, today, league, seasons, active])
 }
 
 /**
@@ -222,7 +225,7 @@ function TheDay({
     <>
       {/* Where the only run stood: deleting it takes its box away, and what is said of that stands in its place, in
           front of whoever pressed (PDL, 24.10.2026). Always on the page, as a live region is (`DeletionSaid.tsx`). */}
-      <DeletionSaid said={deletion.saidAt === 'box' ? deletion.said : ''} clear={deletion.setSaid} />
+      <DeletionSaid inView said={deletion.saidAt === 'box' ? deletion.said : ''} clear={deletion.setSaid} />
       {theOnly !== undefined && (
         <OnlyRun
           run={theOnly.run}
@@ -342,7 +345,7 @@ function TheRows({
       {/* First and in one place whatever stands under it: the one that said it is the one that takes it back when it goes
           (`DeletionSaid.tsx`), and the last run of the event takes the table with it. What was deleted from the box of
           the only run is said where that box stood, above. */}
-      <DeletionSaid said={deletion.saidAt === 'rows' ? deletion.said : ''} clear={deletion.setSaid} />
+      <DeletionSaid inView said={deletion.saidAt === 'rows' ? deletion.said : ''} clear={deletion.setSaid} />
       {results.length > (after ? 1 : 0) ? (
         <ResultsTable
           results={results}
