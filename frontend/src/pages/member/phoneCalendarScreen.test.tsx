@@ -273,6 +273,24 @@ describe('a member who has one', () => {
     expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Sačuvano.')).not.toBeInTheDocument()
   }, SLOW)
+
+  it('changes it again after a refusal, and once more after a yes', async () => {
+    const user = setupUser()
+    const answers = [answeredWith(500), json({ ...HIS, contents: 'whole' }), json(HIS)]
+    const asked = theServer('standing', () => json(HIS), { put: () => answers.shift() ?? answeredWith(500) })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Ceo BTL kalendar'))
+    await screen.findByRole('alert')
+    await user.click(await choice('Ceo BTL kalendar'))
+    await screen.findByText('Sačuvano.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.click(await choice('Trke na koje idem'))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Trke na koje idem' })).toHaveAttribute('aria-pressed', 'true')
+    })
+    expect(written(asked).map((one) => one[2])).toEqual([{ contents: 'whole' }, { contents: 'whole' }, { contents: 'mine' }])
+  }, SLOW)
 })
 
 describe('a new address', () => {
@@ -429,6 +447,7 @@ describe('everybody else at the address', () => {
     renderAt(AT, 'visitor', null)
 
     expect(await screen.findByText('Podaci se ne mogu učitati.')).toBeVisible()
+    expect(await theTitle()).toBeVisible()
     failing = false
     await user.click(await screen.findByRole('button', { name: /^Pokušaj ponovo/ }))
     expect(await screen.findByRole('link', { name: 'Dodaj u iPhone' })).toBeVisible()
@@ -500,6 +519,8 @@ describe('the sentence on „Moja članarina"', () => {
     renderAt('/sr/moja-clanarina', 'visitor', null)
 
     await screen.findByRole('heading', { level: 1, name: 'Moja članarina' })
+    /* A moment for the sentence to arrive in, had it been asked for: it comes after the page does. */
+    await new Promise((resolve) => setTimeout(resolve, 50))
     expect(asked.filter((one) => one.path === MY_CALENDAR)).toEqual([])
     expect(theSentence()).not.toBeInTheDocument()
   }, SLOW)

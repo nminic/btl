@@ -1,0 +1,125 @@
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { SLACK, label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * WHERE THE PANELS OF „KALENDAR U TELEFONU" STAND, ASKED OF CHROME, and that the secret address, which is one word of
+ * over a hundred letters, breaks inside its own box instead of pushing the page sideways (PDL, 25.12.2026, „kalendar u
+ * telefonu"; the drawing `kalendar-telefon-v1.html`; the UI standard of the repository, `CLAUDE.md`).
+ *
+ * <ol>
+ * <li>From `51.25em` what goes in stands over the address, and the way to add the calendar stands beside both; under
+ * that width the three stand one under the other, the way to add it before the address.
+ * <li>On every device, in both languages, no box that holds the address runs past the panel it stands in, and the page
+ * does not move sideways.
+ * </ol>
+ *
+ * <p>The address is as long as the longest one the server makes and has no place to break at: a run of one letter is what
+ * a browser breaks worst. Relations and never pixels, for the reason `settings.geometry.ts` gives.
+ */
+
+const MEMBER = {
+  memberNumber: '000001',
+  country: 'RS',
+  firstSeason: 2014,
+  membershipBasis: 'payment',
+  active: true,
+  referralCode: '7f07b38ff7ee7543',
+  referredCount: 4,
+  firstName: 'Vladan',
+  lastName: 'Đurišić',
+  gender: 'M',
+  city: 'Beograd',
+  ageBand: '40-54',
+  beginner: false,
+  categorySeason: 2027,
+  categories: [{ season: 2027, ageBand: '40-54', beginner: false }],
+  bio: '',
+  profileHidden: false,
+  birthdayShown: 'none',
+  address: 'Bulevar Pupina 10',
+  phone: '+381 60 123 456',
+  shirtSize: 'L',
+}
+
+const ANSWERS: Answers = {
+  '/api/me': { role: 'competitor', account: 1, member: MEMBER, mailLanguage: 'sr' },
+  '/api/me/calendar': {
+    active: true,
+    contents: 'mine',
+    address: `https://www.balkanskatrkackaliga.com/api/my-calendar/${'W'.repeat(96)}.ics`,
+    canMakeAnAddress: true,
+  },
+}
+
+const CONTENTS = 'section[aria-labelledby="phone-contents"]'
+const HOW = 'section[aria-labelledby="phone-how"]'
+const ADDRESS = 'section[aria-labelledby="phone-address"]'
+
+const WIDTHS: (At & { columns: 1 | 2 })[] = [
+  { width: 360, text: 100, columns: 1 },
+  { width: 768, text: 100, columns: 1 },
+  { width: 819, text: 100, columns: 1 },
+  { width: 820, text: 100, columns: 2 },
+  { width: 1280, text: 100, height: 500, columns: 2 },
+  { width: 1280, text: 200, height: 500, columns: 1 },
+]
+
+const LANGUAGES = {
+  sr: ['iPhone', 'Android', 'Računar'],
+  en: ['iPhone', 'Android', 'Computer'],
+}
+
+const boxOf = async (page: Page, panel: string) => {
+  const box = await page.locator(panel).boundingBox()
+
+  if (box === null) {
+    throw notMeasured(`the page did not draw ${panel}`)
+  }
+
+  return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height }
+}
+
+for (const [language, devices] of Object.entries(LANGUAGES)) {
+  for (const { columns, ...at } of WIDTHS) {
+    test(`the calendar on a telephone, ${language}, ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, `/${language}/kalendar-u-telefonu`, HOW, ANSWERS)
+      const [contents, how, address] = [await boxOf(page, CONTENTS), await boxOf(page, HOW), await boxOf(page, ADDRESS)]
+
+      expect(probe.widened, 'the page was widened by something running off its right edge').toBe(0)
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      if (columns === 2) {
+        expect(Math.abs(contents.top - how.top), 'the way to add it stands beside what goes in').toBeLessThanOrEqual(SLACK)
+        expect(contents.right, 'and to the right of it').toBeLessThanOrEqual(how.left + SLACK)
+        expect(Math.abs(address.left - contents.left), 'the address stands on the left').toBeLessThanOrEqual(SLACK)
+        expect(address.top, 'under what goes in').toBeGreaterThanOrEqual(contents.bottom - SLACK)
+        expect(Math.abs(address.bottom - how.bottom), 'the two columns are as tall as each other').toBeLessThanOrEqual(SLACK)
+      } else {
+        expect(how.top, 'the way to add it stands under what goes in').toBeGreaterThanOrEqual(contents.bottom - SLACK)
+        expect(address.top, 'the address stands under the way to add it').toBeGreaterThanOrEqual(how.bottom - SLACK)
+      }
+
+      for (const device of devices) {
+        await page.getByRole('button', { name: device, exact: true }).click()
+
+        if (device === 'iPhone') {
+          await page.locator(`${HOW} summary`).click()
+        }
+
+        const panel = await boxOf(page, HOW)
+        const written = await boxOf(page, `${HOW} .pay__payload`)
+        const seen = await page.evaluate(() => ({
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          past: [...document.querySelectorAll('main .member *')].filter((one) => one.scrollWidth > one.clientWidth + 1 && one.clientWidth > 0 && getComputedStyle(one).display !== 'inline').map((one) => one.className),
+        }))
+
+        expect(written.left, `${device}: the address starts inside its panel`).toBeGreaterThanOrEqual(panel.left)
+        expect(written.right, `${device}: the address ends inside its panel`).toBeLessThanOrEqual(panel.right)
+        expect(seen.past, `${device}: nothing holds more than its own width`).toEqual([])
+        expect(seen.sideways, `${device}: the page scrolls sideways`).toBeLessThanOrEqual(0)
+      }
+    })
+  }
+}

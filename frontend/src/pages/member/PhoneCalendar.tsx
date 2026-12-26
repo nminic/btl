@@ -46,18 +46,19 @@ function HisCalendar({ reader }: { reader: string }) {
   const heard = useHeldRead(whatTheServerSaysOfMyCalendar, reader, 'His calendar could not be read')
 
   return (
-    <Resource state={heard} label={t('phoneCalendar.title')}>
-      {({ calendar }) => (
-        <div className="member">
-          <h1>{t('phoneCalendar.title')}</h1>
-          {calendar?.active === true ? (
+    <div className="member">
+      {/* Outside the Resource, so the page says what it is while it waits and when the read fails, as the calendar does. */}
+      <h1>{t('phoneCalendar.title')}</h1>
+      <Resource state={heard} label={t('phoneCalendar.title')}>
+        {({ calendar }) =>
+          calendar?.active === true ? (
             <Standing found={calendar} />
           ) : (
             <WithoutTheFee said={t(calendar === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')} />
-          )}
-        </div>
-      )}
-    </Resource>
+          )
+        }
+      </Resource>
+    </div>
   )
 }
 
