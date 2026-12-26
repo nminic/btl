@@ -425,9 +425,9 @@
 }
 
 /* The button is wider than what is drawn in it, so it reaches out by as much and the drawing stands on the edge the other
-   controls of the box stand on. */
+   controls of the box stand on. In pixels, because the button and the drawing are: neither grows with the text. */
 :is(.page-editor__acts, .page-section__acts) > .page-editor__arrows:first-child {
-  margin-inline-start: calc(-1 * var(--space-8));
+  margin-inline-start: -8px;
 }
 
 .page-editor__acts,
