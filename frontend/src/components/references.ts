@@ -55,7 +55,13 @@ export type InFields = {
   kept: (written: string) => { source: string } | { unknown: string }
 }
 
-const IN_A_FIELD = /\{\s*([\p{L}]+\s+)?(\?|[0-9]{1,4})([0-9]{0,2})\s*\}/giu
+/* The words a box is called by in a text, in all their cases, in both languages: what `pageBoxes.ts` reads as typed by
+   hand, and what a field of a table does not let stand in brackets. */
+export const ARTICLE_WORDS = 'član(?:a|u|om|ovi|ova|ove|ovima)?|articles?'
+export const SECTION_WORDS = 'sekcij(?:a|e|i|u|o|om|ama)|odelj(?:ak|ka|ku|kom|ci|ke|aka|cima)|sections?'
+const NAMES_A_BOX = new RegExp(`^(?:${ARTICLE_WORDS}|${SECTION_WORDS})$`, 'iu')
+
+const IN_A_FIELD = /\{\s*([\p{L}]+\s*)?(\?|[0-9]{1,4})([0-9]{0,2})\s*\}/giu
 
 export function inFields(references: References, section: string, source: string): InFields {
   const gone = [...new Set(referencesOf(source).map(({ to }) => to))].filter((to) => targetOf(references, to) === undefined)
@@ -78,6 +84,9 @@ export function inFields(references: References, section: string, source: string
         const named = word?.trim().toLocaleLowerCase()
 
         if (named !== undefined && named !== section) {
+          /* „{član 5}” leads nowhere and a visitor would read the brackets, so it is refused; „{iznos 5}” is words. */
+          unknown ??= NAMES_A_BOX.test(named) ? said : undefined
+
           return said
         }
 

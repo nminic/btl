@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { PageSectionBody } from '../../components/PageSectionBody'
 import { Segmented } from '../../components/Segmented'
+import { withReferences } from '../../components/references'
 import { useI18n } from '../../i18n/useI18n'
 import '../../styles/table.css'
 import { LANGUAGES, type Box, type Change, type Language, type PageRead, type PageWords, type Renumbered } from './pageAnswers'
@@ -14,7 +15,6 @@ import {
   numbersOf,
   referencesIn,
   runsBetween,
-  withNumbers,
   type Consequence,
   type Numbers,
 } from './pageBoxes'
@@ -349,9 +349,27 @@ export function RenumberedCard({
 }
 
 /**
+ * WHICH OF THE BOXES A TEXT REFERS TO HAVE TO BE SAID BY NAME, or the comparison of the two texts would take one for another:
+ * a reference turned to another box is printed with the same number where the one it led to is gone, or is a section and the
+ * other an article. Nothing is named where the two refer to the same boxes in the same order.
+ */
+function toldApart(was: string, now: string, numbers: Numbers): Set<string> {
+  const [first, second] = [referencesIn(was), referencesIn(now)]
+
+  if (first.join() === second.join()) {
+    return new Set()
+  }
+
+  const all = [...new Set([...first, ...second])]
+
+  return new Set(all.filter((key) => all.some((other) => other !== key && numbers.get(other) === numbers.get(key))))
+}
+
+/**
  * WHAT IS DIFFERENT BETWEEN TWO TEXTS, box by box, in one language. Which boxes and why is the caller's list
  * (the server's own for a draft, `pageDiff.ts` for two versions); the words are compared here. What either of them refers to
- * is said by the number it has now, so that a number the portal moved by itself is not shown as a word somebody changed.
+ * is said by the number it has now, so that a number the portal moved by itself is not shown as a word somebody changed,
+ * and by its heading as well where that number alone would hide that it is another box (`toldApart`).
  */
 export function PageDifferences({
   slug,
@@ -372,10 +390,17 @@ export function PageDifferences({
   const are = numbersOf(slug, after.boxes)
   /* One that is only in the first is said by the number it had there. */
   const known = new Map([...were, ...are])
-  const wordsIn = (from: PageWords, key: string | null, numbers: Numbers) => {
+  const wordsIn = (from: PageWords, key: string | null, numbers: Numbers, named: Set<string>) => {
     const box = from.boxes.find((one) => one.key === key)
+    const said = (to: string) => {
+      const target = named.has(to) ? from.boxes.find((one) => one.key === to) : undefined
+      const number = String(numbers.get(to) ?? '?')
 
-    return box === undefined ? { heading: '', body: '' } : { heading: box[language].heading, body: withNumbers(box[language].body, numbers) }
+      /* The heading is put among words that are read as Markdown, so its own marks are not. */
+      return target === undefined ? number : `${number} (${headingOf(target, language, numbers, empty).replace(/[*_`|[\]]/g, '\\$&')})`
+    }
+
+    return box === undefined ? { heading: '', body: '' } : { heading: box[language].heading, body: withReferences(box[language].body, said) }
   }
 
   return (
@@ -386,8 +411,11 @@ export function PageDifferences({
         const says = SAYS[change.what]?.[box?.level === 'article' ? 'article' : 'section']
         const place =
           change.section === null ? '' : placeInPage((stays ? after : before).boxes, change.section, 'sr', stays ? are : were, empty)
-        const was = change.section === null ? { heading: before.title[language], body: '' } : wordsIn(before, change.section, known)
-        const now = change.section === null ? { heading: after.title[language], body: '' } : wordsIn(after, change.section, are)
+        const bodyIn = (from: PageWords) => from.boxes.find((one) => one.key === change.section)?.[language].body
+        const [first, second] = [bodyIn(before), bodyIn(after)]
+        const named = first === undefined || second === undefined ? new Set<string>() : toldApart(first, second, known)
+        const was = change.section === null ? { heading: before.title[language], body: '' } : wordsIn(before, change.section, known, named)
+        const now = change.section === null ? { heading: after.title[language], body: '' } : wordsIn(after, change.section, are, named)
 
         return (
           <li key={`${String(change.section)} ${change.what}`} className="page-diff__row">

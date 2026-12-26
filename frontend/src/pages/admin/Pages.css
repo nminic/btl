@@ -374,8 +374,14 @@
   background: var(--surface-hover);
 }
 
+/* The name of an article begins where the name of its section does: after the row's own edge, the mark that says a section
+   is open and the blank behind it. The mark has a width of its own, so the sum does not hang on the font. */
+.page-editor__turn {
+  inline-size: var(--space-12);
+}
+
 .page-editor__articles .page-editor__one {
-  padding-inline-start: var(--space-32);
+  padding-inline-start: calc(var(--space-10) + var(--space-12) + var(--space-8));
 }
 
 .page-editor__name {
@@ -416,6 +422,12 @@
 .page-editor__arrow {
   min-inline-size: 24px;
   min-block-size: 24px;
+}
+
+/* The button is wider than what is drawn in it, so it reaches out by as much and the drawing stands on the edge the other
+   controls of the box stand on. */
+:is(.page-editor__acts, .page-section__acts) > .page-editor__arrows:first-child {
+  margin-inline-start: calc(-1 * var(--space-8));
 }
 
 .page-editor__acts,
@@ -617,6 +629,15 @@
 
 .page-numbers__table :is(th, td) {
   overflow-wrap: break-word;
+}
+
+/* The table begins and ends where the title and the sentence over it do. */
+.table.page-numbers__table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.table.page-numbers__table :is(th, td):last-child {
+  padding-inline-end: 0;
 }
 
 /* Three columns do not fit a telephone: a row is then one under the other, the box, the two numbers and what they lead to. */

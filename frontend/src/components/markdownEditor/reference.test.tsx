@@ -385,6 +385,42 @@ describe('the window that chooses it', () => {
   })
 })
 
+describe('a reference in a box that is full', () => {
+  const FULL = 'Rok je po članu'
+
+  it('is not put in, and the window stays and says why', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: FULL, maxLength: FULL.length + 6 })
+    const said = () => within(sheet()).getByRole('alert')
+
+    put(FULL)
+    await user.click(button('Pozovi se na član'))
+    expect(said()).toHaveTextContent('')
+    await user.click(within(sheet()).getByRole('button', { name: /Povraćaj/ }))
+
+    expect(said()).toHaveTextContent(`Dosta je, granica je ${FULL.length + 6} znak.`)
+    expect(onChange).not.toHaveBeenCalled()
+
+    /* Asked for again, it says nothing until something is chosen. */
+    await user.click(within(sheet()).getByRole('button', { name: 'Otkaži' }))
+    await user.click(button('Pozovi se na član'))
+    expect(said()).toHaveTextContent('')
+  })
+
+  it('takes one that fits to the letter', async () => {
+    const user = setupUser()
+    const kept = `${FULL} [[#c2]]`
+    const { onChange } = draw({ value: FULL, maxLength: kept.length })
+
+    put(FULL)
+    await user.click(button('Pozovi se na član'))
+    await user.click(within(sheet()).getByRole('button', { name: /Povraćaj/ }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(last(onChange)).toBe(kept)
+  })
+})
+
 describe('a reference in a table', () => {
   const TABLE = '| Rok | Gde |\n|---|---|\n| kraj | član [[#c7]] |'
   const cell = (row: number, column: number) => screen.getByRole('textbox', { name: `Red ${row}, kolona ${column}` })
@@ -395,7 +431,7 @@ describe('a reference in a table', () => {
 
     await user.click(button('Izmeni tabelu'))
     expect(cell(2, 2)).toHaveValue('član {11}')
-    expect(screen.getByText(/^Za podebljano/)).toHaveTextContent('Broj člana u vitičastim zagradama, na primer {5}, prati taj član kad mu se broj promeni. Za sekciju piši {sekcija 5}.')
+    expect(screen.getByText(/^Za podebljano/)).toHaveTextContent('Broj člana u vitičastim zagradama, na primer {5}, prati taj član kad mu se broj promeni. Za broj sekcije piši {sekcija 5}.')
     await user.type(cell(2, 1), ' po {{12} i {{sekcija 4}')
     await user.click(button('Upiši u tekst'))
     expect(last(onChange)).toBe('| Rok | Gde |\n|---|---|\n| kraj po [[#c2]] i [[#s9]] | član [[#c7]] |')

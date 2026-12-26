@@ -130,7 +130,7 @@ describe('the page in its boxes', () => {
 
     expect(names()).toEqual(['1. Opšte odredbe', '1. Liga', '2. Sezona', '2. Članarina', '3. Završne odredbe'])
     expect(inTheList('2. Članarina')).toHaveTextContent('Članovi: 3–5')
-    expect(inTheList('3. Završne')).toHaveTextContent('Članovi: 6')
+    expect(inTheList('3. Završne')).toHaveTextContent('Član: 6')
     expect(inTheList('1. Opšte')).toHaveAttribute('aria-expanded', 'true')
     expect(inTheList('2. Članarina')).toHaveAttribute('aria-expanded', 'false')
     expect(closed()).toEqual(['Član 1. Liga', 'Član 2. Sezona'])
@@ -296,6 +296,24 @@ describe('an article that is added', () => {
     expect(heading('Član 3. Naslov člana')).toHaveValue('')
   })
 
+  it('is asked about before it is taken back, once the text refers to it', async () => {
+    const { user } = await write()
+
+    await user.click(inTheList('2. Članarina'))
+    await user.click(button('Dodaj član ovde, na početak'))
+    await user.click(inTheList('4. Cena'))
+    await user.click(button('Pozovi se na član'))
+    await user.click(within(screen.getByRole('dialog', { name: 'Pozovi se na član' })).getByRole('button', { name: /^3\./ }))
+    await user.click(inTheList('3. \\(bez'))
+    await user.click(button('Poništi'))
+
+    const question = await asks(/^Obriši: Član 3\./)
+
+    expect(question).toHaveTextContent('Na ovaj član se tekst poziva na 1 mestu')
+    await user.click(within(question).getByRole('button', { name: 'Odustani' }))
+    expect(names()).toContain('3. (bez naslova) · nov · engleski za pregled')
+  })
+
   it('goes away again by one press while it is empty, and what was open is open again', async () => {
     const { user } = await write()
 
@@ -325,7 +343,7 @@ describe('an article that is added', () => {
       { level: 'section', sr: { heading: 'Prilozi' } },
       { level: 'article', sr: { heading: 'Obrasci' } },
     ])
-    expect(inTheList('4. Prilozi')).toHaveTextContent('Članovi: 7')
+    expect(inTheList('4. Prilozi')).toHaveTextContent('Član: 7')
   })
 })
 
@@ -721,6 +739,82 @@ describe('two who write the same page', () => {
     await user.click(button('Pomeri gore: Član 2. Sezona'))
     expect(await screen.findByText('Strana može da ima najviše 60 sekcija, odnosno 300 zajedno sa članovima.')).toBeVisible()
     expect(names().slice(1, 3)).toEqual(['1. Sezona', '2. Liga'])
+  })
+})
+
+describe('a reference turned to another box', () => {
+  const TABLE = (to: string) => `| Šta |\n|---|\n| po članu [[#${to}]] |`
+  const withBody = (boxes: readonly Box[], key: string, sr: string, en = sr) =>
+    boxes.map((one): Box => (one.key === key ? { ...one, sr: { ...one.sr, body: sr }, en: { ...one.en, body: en } } : one))
+  /* c2 is gone, so c3 has the number it had: what led to it and is turned to c3 is printed as before. */
+  const was = withBody(
+    withBody(withBody(ARTICLES, 'c3', 'Rok je po Članu [[#c2]].', 'The deadline is in Article [[#c2]].'), 'c4', TABLE('c2')),
+    'c6',
+    'Vidi sekciju [[#clanarina]].',
+  )
+  const now = withBody(
+    withBody(withBody(was, 'c3', 'Rok je po Članu [[#c3]].', 'The deadline is in Article [[#c3]].'), 'c4', TABLE('c3')),
+    'c6',
+    'Vidi sekciju [[#c3]].',
+  ).filter((one) => one.key !== 'c2')
+  const changes = (['c3', 'c4', 'c6'] as const).map((section) => ({ section, heading: '', what: 'changed' as const, languages: ['sr', 'en'] as const }))
+
+  async function look(boxes: readonly Box[], texts: readonly Box[]) {
+    const { user } = await write({
+      texts: { 2: [...texts] },
+      drafts: { [RULEBOOK]: aDraft({ boxes: [...boxes], changes: changes.map((one) => ({ ...one, languages: [...one.languages] })) }) },
+    })
+
+    await user.click(button('Pregledaj i objavi'))
+
+    const window = await asks(`Pregled i razlike: ${TITLE.sr}`)
+
+    await within(window).findAllByRole('heading', { level: 3 })
+
+    return { user, window }
+  }
+
+  const rowOf = async (name: string) => must((await screen.findByRole('heading', { name: spaced(name) })).closest('li'), 'the row')
+  const marked = (row: HTMLElement) => [...row.querySelectorAll('del, ins')].map((one) => one.textContent.trim()).join(' ')
+
+  it('is said by the heading of the box it led to and of the one it leads to, though the number is the same', async () => {
+    const { user, window } = await look(now, was)
+    const row = await rowOf('2. Članarina · Član 2. Cena i rokovi')
+
+    expect(marked(row)).toContain('Sezona')
+    expect(marked(row)).toContain('Cena i rokovi')
+    expect(row).toHaveTextContent('Članu 2 (Član 2.')
+    /* In a cell of a table as well. */
+    expect(marked(await rowOf('2. Članarina · Član 3. Povraćaj'))).toContain('Sezona')
+    /* A section and an article of one number. */
+    const other = await rowOf('3. Završne odredbe · Član 5. Tumačenje')
+
+    expect(marked(other)).toContain('Članarina')
+    expect(marked(other)).toContain('Cena i rokovi')
+
+    await user.click(within(window).getByRole('button', { name: 'Engleski' }))
+    const english = await rowOf('2. Članarina · Član 2. Cena i rokovi')
+
+    expect(marked(english)).toContain('season')
+    expect(marked(english)).toContain('and deadlines')
+    expect(marked(english)).not.toContain('Sezona')
+  })
+
+  it.each([
+    ['another box of another number', 'Po Članu [[#c1]] i [[#c4]].'],
+    ['the same box, whose number moved by itself', 'Sada po Članu [[#c2]] i [[#c4]].'],
+  ])('is told by its number alone where that says it: %s', async (_, body) => {
+    const before = withBody(ARTICLES, 'c5', 'Po Članu [[#c2]] i [[#c4]].')
+    /* c3 is gone, so c4 has another number than it had. */
+    const after = withBody(before, 'c5', body).filter((one) => one.key !== 'c3')
+    const { user } = await write({ texts: { 2: [...before] }, drafts: { [RULEBOOK]: aDraft({ boxes: after, changes: [{ section: 'c5', heading: '', what: 'changed', languages: ['sr'] }] }) } })
+
+    await user.click(button('Pregledaj i objavi'))
+
+    const row = await rowOf('2. Članarina · Član 4. Šta članstvo donosi')
+
+    expect(row).toHaveTextContent('Članu')
+    expect(row).not.toHaveTextContent('(Član')
   })
 })
 
