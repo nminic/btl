@@ -50,10 +50,10 @@ import java.util.stream.Stream;
  * <p><b>NOTHING HERE TELLS A READER WHAT ANOTHER ADDRESS DOES NOT.</b> The runs are asked under
  * {@link ResultApi#aRunIsServed}, so the running season of a member whose fee has lapsed gives him neither a
  * place nor a record; the places follow from {@code /api/results} and {@code /api/frozen-tables}, which are
- * anybody's, and the months of a frozen season are what this address said of it while it ran. No caller is taken, a member who hides his profile is answered as he is on those two (the
- * screen decides who reaches the page, {@code pages/profile/visible.ts}), and a number nobody holds, a
- * deleted member and a member with no run are one answer, never a 404, for the reason
- * {@link ResultApi#resultsOf} gives.
+ * anybody's, and the months of a frozen season are what this address said of it while it ran. No caller is
+ * taken, a member who hides his profile is answered as he is on those two (the screen decides who reaches
+ * the page, {@code pages/profile/visible.ts}), and a number nobody holds, a deleted member and a member with
+ * no run are one answer, never a 404, for the reason {@link ResultApi#resultsOf} gives.
  */
 @RestController
 class CompetitorStandingApi {
