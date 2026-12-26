@@ -423,8 +423,9 @@ class GoogleCalendarsAreKept {
 	 *
 	 * @param calendar the calendar his row names, which until it is looked at may be one from before
 	 * @param seen     whether the permission he has now has reached it
+	 * @param sealed   the permission he has now, or null where he has none
 	 */
-	private record Now(String calendar, boolean seen, boolean broken) {
+	private record Now(String calendar, boolean seen, boolean broken, String sealed) {
 
 		/** The calendar the permission he has now is known to reach, or null. */
 		String reached() {
@@ -437,7 +438,7 @@ class GoogleCalendarsAreKept {
 		}
 	}
 
-	private static final Now NOTHING = new Now(null, false, true);
+	private static final Now NOTHING = new Now(null, false, true, null);
 
 	/**
 	 * One permission that is over: its calendar deleted, and then the permission itself given back.
@@ -446,6 +447,9 @@ class GoogleCalendarsAreKept {
 	 * permission is of the portal does not know and does not ask to know. What it can ask is whether the old permission reaches
 	 * the calendar the new one holds: Google answers 404 about a calendar of another account („Handle API errors"). Where it
 	 * does reach it, the account is one, and the old permission goes with the new one the day he takes that off.
+	 *
+	 * <p><b>AND ANOTHER MEMBER MAY KEEP HIS CALENDAR ON THAT ACCOUNT</b> (a household with one account), so before any
+	 * permission is given back it is asked whether it reaches the calendar of anybody else ({@link #isGivenBack}).
 	 */
 	private boolean isTold(Left one) {
 		Optional<String> grant = settings.key().open(one.sealed(), one.member());
@@ -465,15 +469,16 @@ class GoogleCalendarsAreKept {
 			return false;
 		}
 
-		Now now = db.sql("select calendar_id, checked_at is not null, state = 'broken' from google_calendar"
+		Now now = db.sql("select calendar_id, checked_at is not null, state = 'broken', sealed_grant from google_calendar"
 						+ " where competitor_id = ?").param(one.member())
-				.query((row, at) -> new Now(row.getString(1), row.getBoolean(2), row.getBoolean(3))).optional()
+				.query((row, at) -> new Now(row.getString(1), row.getBoolean(2), row.getBoolean(3), row.getString(4)))
+				.optional()
 				.orElse(NOTHING);
 
 		if (one.calendar() != null) {
 			/* THE CALENDAR HE HAS NOW IS NOT DELETED. This permission may still be of another account, where nothing was made. */
 			if (one.calendar().equals(now.reached())) {
-				return isGivenBack(grant.get(), access.said("access_token"), now.reached());
+				return isGivenBack(grant.get(), access.said("access_token"), one.member(), now);
 			}
 
 			if (one.calendar().equals(now.calendar()) && now.isNotKnownYet()
@@ -483,7 +488,7 @@ class GoogleCalendarsAreKept {
 		}
 
 		return !now.isNotKnownYet() && !anotherOfHisIsStillToBeDeleted(one.member())
-				&& isGivenBack(grant.get(), access.said("access_token"), now.reached());
+				&& isGivenBack(grant.get(), access.said("access_token"), one.member(), now);
 	}
 
 	private boolean isDeleted(String access, Left one) {
@@ -504,19 +509,58 @@ class GoogleCalendarsAreKept {
 				.param(member).query(Boolean.class).single();
 	}
 
-	/** @param reached the calendar his permission of now holds, or null where he has none */
-	private boolean isGivenBack(String grant, String access, String reached) {
-		if (reached != null) {
-			Answer there = google.calendar(access, reached);
+	/**
+	 * GIVES THE PERMISSION BACK, UNLESS A CALENDAR THAT LIVES WOULD GO WITH IT: his own of now, or another member's.
+	 *
+	 * <p>Whatever Google does not say for certain leaves the permission waiting, to be asked about again.
+	 *
+	 * @return whether this permission is done with: given back, or left to the calendar that lives on its account
+	 */
+	private boolean isGivenBack(String grant, String access, long member, Now now) {
+		if (now.reached() != null) {
+			Answer there = google.calendar(access, now.reached());
 
 			if (!there.is(How.GONE)) {
 				return there.is(How.DONE);
 			}
+
+			/* Of another account, or deleted by hand so that no permission finds it. */
+			if (!isOfAnotherAccount(member, now)) {
+				return false;
+			}
+		}
+
+		boolean nobodyElses = true;
+
+		for (String calendar : db.sql("select calendar_id from google_calendar where competitor_id <> ?"
+						+ " and state <> 'broken' and calendar_id is not null order by competitor_id")
+				.param(member).query(String.class).list()) {
+			Answer there = google.calendar(access, calendar);
+
+			if (there.is(How.DONE)) {
+				return true;
+			}
+
+			nobodyElses &= there.is(How.GONE);
+		}
+
+		if (!nobodyElses) {
+			return false;
 		}
 
 		Answer answer = google.giveBack(grant);
 
 		return answer.is(How.DONE) || answer.is(How.NOT_TAKEN);
+	}
+
+	/** Said by the permission he has now: it finds the calendar the old one did not, or it is over and has nothing to lose. */
+	private boolean isOfAnotherAccount(long member, Now now) {
+		return settings.key().open(now.sealed(), member).map(grant -> {
+			Answer hour = google.anHourOf(grant);
+
+			return hour.is(How.TAKEN_BACK)
+					|| hour.is(How.DONE) && google.calendar(hour.said("access_token"), now.reached()).is(How.DONE);
+		}).orElse(false);
 	}
 
 	private static Timestamp at(Instant moment) {

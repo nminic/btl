@@ -13,7 +13,12 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -659,6 +664,239 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(GOOGLE.calendarsOf("prvi")).isEmpty();
 	}
 
+	/** Back on the first account after a second one that another member of the house keeps his calendar on. */
+	@Test
+	void thePermissionOnAnAccountAnotherMemberKeepsHisCalendarOnIsNotGivenBack() {
+		String again = "permission-given-again";
+		String second = "permission-on-the-shared";
+		GOOGLE.permissions.put(FROM_BEFORE, "prvi");
+		GOOGLE.permissions.put(second, "tudji");
+		GOOGLE.on.put(CALENDAR_FROM_BEFORE, "prvi");
+		GOOGLE.entries.put(CALENDAR_FROM_BEFORE, new ConcurrentHashMap<>());
+		stands(ASKER, "mine", FROM_BEFORE, CALENDAR_FROM_BEFORE);
+		gives(second);
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "")
+				: "POST".equals(one.verb()) && "access-of-tudji".equals(one.bearer()) ? new Reply(200, " ".repeat(1_000_001)) : null;
+		run();
+		GOOGLE.permissions.put(again, "prvi");
+		gives(again);
+		anHourLater();
+		/* what that account holds of the other cannot be told: nothing is taken back */
+		GOOGLE.instead = one -> "GET".equals(one.verb()) && one.path().endsWith(OTHERS_CALENDAR)
+				? Reply.refusing(503, "backendError") : null;
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsKeys(OTHERS_PERMISSION, second);
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.permissions).containsKeys(OTHERS_PERMISSION, second, again);
+		assertThat(GOOGLE.permissions).as("nothing was revoked").containsKey(FROM_BEFORE);
+		assertThat(leaving()).isEmpty();
+		assertThat(column("state", SOMEBODY_ELSE)).isEqualTo("on");
+	}
+
+	/** Nobody's calendar but a broken one: that one keeps no permission standing. */
+	@Test
+	void aBrokenCalendarOfAnotherKeepsNoPermission() {
+		GOOGLE.permissions.put(HIS_PERMISSION, "tudji");
+		connectingWith(HIS_PERMISSION);
+		heLeaves();
+		db.sql("update google_calendar set state = 'broken' where competitor_id = ?").param(idOf(SOMEBODY_ELSE)).update();
+
+		run();
+
+		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(leaving()).isEmpty();
+	}
+
+	private void connectingWith(String permission) {
+		db.sql("insert into google_calendar (competitor_id, contents, sealed_grant) values (?, 'mine', ?)")
+				.params(idOf(ASKER), settings.key().seal(permission, idOf(ASKER))).update();
+	}
+
+	/**
+	 * He connects the same account again, the old permission gets no answer, and then he deletes the calendar by hand:
+	 * that the old one does not find it says nothing about the account, so the new one is asked too.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"its calendar is gone", "no answer to the hour", "no answer to the look"})
+	void aCalendarDeletedByHandIsNotTakenForAnotherAccount(String how) {
+		isPermittedAnew(HIS_ACCOUNT);
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+		run();
+		anHourLater();
+
+		if (how.equals("its calendar is gone")) {
+			GOOGLE.on.remove(CALENDAR_FROM_BEFORE);
+		}
+		else {
+			/* the calendar stands, and only the old permission is told it is not there */
+			AtomicInteger looks = new AtomicInteger();
+			GOOGLE.instead = one -> {
+				if (how.equals("no answer to the hour") && HIS_PERMISSION.equals(one.form().get("refresh_token"))) {
+					return new Reply(503, "");
+				}
+
+				return "GET".equals(one.verb()) && one.path().contains("pre")
+						? (looks.getAndIncrement() == 0 ? Reply.refusing(404, "notFound")
+								: Reply.refusing(503, "backendError")) : null;
+			};
+		}
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsKeys(FROM_BEFORE, HIS_PERMISSION);
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+	}
+
+	/** The new permission is taken back at Google after it reached the calendar: the old one of another account still goes. */
+	@Test
+	void besideAPermissionThatIsOverTheOldOneOfAnotherAccountGoes() {
+		isPermittedAnew("prvi");
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+		run();
+		anHourLater();
+		GOOGLE.permissions.remove(HIS_PERMISSION);
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(leaving()).isEmpty();
+	}
+
+	/**
+	 * TWO MEMBERS, TWO ACCOUNTS, IN ANY ORDER: connecting, taking off, deleting by hand, and Google answering, not answering
+	 * or not saying whether a calendar was made. After every run a calendar that lived before it lives still, and after both
+	 * have left and Google answers again no permission stands. Fixed seeds, so what fails once fails again.
+	 */
+	@Test
+	void noRunTakesACalendarThatLivesAndNoPermissionOutlivesTheLast() {
+		List<String> broken = new ArrayList<>();
+		List<String> left = new ArrayList<>();
+
+		for (int seed = 0; seed < 300; seed++) {
+			Random random = new Random(seed);
+			startOver();
+
+			for (int step = 0; step < 9; step++) {
+				String member = random.nextBoolean() ? ASKER : SOMEBODY_ELSE;
+				int act = random.nextInt(8);
+
+				if (act < 4) {
+					connects(member, random.nextBoolean() ? "prvi" : "drugi", "permission-" + step);
+				}
+				else if (act == 4) {
+					db.sql("delete from google_calendar where competitor_id = ?").param(idOf(member)).update();
+				}
+				else if (act == 5) {
+					calendarOf(member).ifPresent(GOOGLE.on::remove);
+				}
+
+				List<Living> before = living();
+				somethingMayNotAnswer(random);
+				again(random.nextBoolean());
+
+				for (Living one : before) {
+					if (!GOOGLE.permissions.containsKey(one.permission())) {
+						broken.add("seed " + seed + " step " + step);
+					}
+				}
+			}
+
+			GOOGLE.instead = one -> null;
+			db.sql("delete from google_calendar where competitor_id in (?, ?)").params(idOf(ASKER), idOf(SOMEBODY_ELSE)).update();
+			again(true);
+			again(true);
+
+			if (!GOOGLE.permissions.isEmpty() || !leaving().isEmpty()) {
+				left.add("seed " + seed);
+			}
+		}
+
+		assertThat(broken).as("runs that took a living calendar").isEmpty();
+		assertThat(left).as("orders that left a permission behind").isEmpty();
+	}
+
+	private record Living(String permission) {
+	}
+
+	private final Map<Long, String> given = new HashMap<>();
+
+	private void startOver() {
+		db.sql("delete from google_calendar where competitor_id in (?, ?)").params(idOf(ASKER), idOf(SOMEBODY_ELSE)).update();
+		db.sql("delete from google_calendar_leaving").update();
+		GOOGLE.forget();
+		given.clear();
+	}
+
+	/** As the way back from Google does it: only where he has none, or one that is broken. */
+	private void connects(String member, String account, String permission) {
+		long id = idOf(member);
+		GOOGLE.permissions.put(permission, account);
+
+		if (db.sql("insert into google_calendar (competitor_id, contents, sealed_grant) values (?, 'mine', ?)"
+						+ " on conflict (competitor_id) do update set sealed_grant = excluded.sealed_grant,"
+						+ " state = 'connecting', failures = 0, retry_at = null, checked_at = null"
+						+ " where google_calendar.state = 'broken'")
+				.params(id, settings.key().seal(permission, id)).update() == 0) {
+			GOOGLE.permissions.remove(permission);
+		}
+		else {
+			given.put(id, permission);
+		}
+	}
+
+	private Optional<String> calendarOf(String member) {
+		return db.sql("select calendar_id from google_calendar where competitor_id = ? and calendar_id is not null")
+				.param(idOf(member)).query(String.class).optional();
+	}
+
+	/** The permission of each member whose calendar stands on the account that permission is of. */
+	private List<Living> living() {
+		List<Living> living = new ArrayList<>();
+
+		for (String member : List.of(ASKER, SOMEBODY_ELSE)) {
+			String permission = given.get(idOf(member));
+			String account = permission == null ? null : GOOGLE.permissions.get(permission);
+
+			calendarOf(member).filter(calendar -> account != null && account.equals(GOOGLE.on.get(calendar)))
+					.ifPresent(calendar -> living.add(new Living(permission)));
+		}
+
+		return living;
+	}
+
+	private void somethingMayNotAnswer(Random random) {
+		int what = random.nextInt(6);
+		List<String> permissions = GOOGLE.permissions.keySet().stream().sorted().toList();
+		String mute = permissions.isEmpty() ? "" : permissions.get(random.nextInt(permissions.size()));
+		String account = random.nextBoolean() ? "access-of-prvi" : "access-of-drugi";
+
+		GOOGLE.instead = switch (what) {
+			case 0 -> one -> mute.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+			case 1 -> one -> "GET".equals(one.verb()) && account.equals(one.bearer()) ? new Reply(503, "") : null;
+			case 2 -> one -> "POST".equals(one.verb()) && one.path().equals(A_CALENDAR)
+					? new Reply(200, " ".repeat(1_000_001)) : null;
+			default -> one -> null;
+		};
+	}
+
+	/** One run with nothing waiting for later, and a look at every calendar where one is due. */
+	private void again(boolean look) {
+		db.sql("update google_calendar_leaving set retry_at = null").update();
+		db.sql("update google_calendar set retry_at = null").update();
+
+		if (look) {
+			db.sql("update google_calendar set checked_at = timestamptz '2020-01-01' where checked_at is not null").update();
+		}
+
+		run();
+	}
+
 	/** The new permission is over before it reached anything: he has to give a third one whatever happens to the first. */
 	@Test
 	void besideAnotherThatIsBrokenTheOldOneGoesWhole() {
@@ -737,7 +975,8 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 
 		run();
 
-		assertThat(askedForHim()).extracting(Asked::line).containsExactly("POST /token");
+		assertThat(askedForHim()).extracting(Asked::line).containsExactly("POST /token",
+				"GET /calendar/v3/calendars/" + OTHERS_CALENDAR);
 		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
 		assertThat(leaving()).isEmpty();
 	}
