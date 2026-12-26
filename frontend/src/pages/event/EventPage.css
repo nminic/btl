@@ -584,8 +584,43 @@
   --half: calc(1.25rem + 5px);
 
   position: relative;
-  block-size: 5.4rem;
+  /* The circle and its figures, and over them a row for every line of those who ran it before. */
+  block-size: calc(5.4rem + var(--rows) * 3.125rem);
   margin: auto var(--half) 0;
+}
+
+.event-plan__others {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Where somebody's time stopped: his circle with his name under it, and a line down to the place. */
+.event-plan__other {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: calc(5.5rem + var(--row) * 3.125rem);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.event-plan__other::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 100%;
+  block-size: calc(0.75rem + var(--row) * 3.125rem);
+  border-inline-start: 1px dashed var(--control-border);
+}
+
+.event-plan__other .portrait {
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  font-size: 0.68rem;
+  background: #24405f;
 }
 
 .event-plan__line {

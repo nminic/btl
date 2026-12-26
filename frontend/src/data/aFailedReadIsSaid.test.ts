@@ -432,6 +432,15 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING: the list of members is read here for one circle and for nothing else, the reader\'s own face on the slider of „Koliko bi ti donela?”. While it is on its way, where it failed, and for somebody the portal does not know the circle is a person with no face; what the box is for, the time and the points, needs no read at all. Not a list. Held by `pages/event/racesAhead.test.tsx`.',
   },
   {
+    file: 'pages/event/RacesAhead.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: the earlier runnings and the list of members are read here for the pale circles over the line of „Koliko bi ti donela?” and for where the two boxes open. The course, its climb, the time and the points need neither, so where one of them is on its way or failed the boxes stand without the circles and without the sentence about them, and nothing says that nobody ran it. Held by `pages/event/earlierRunners.test.tsx`.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(useEditions(event.slug), [])' },
+      { shape: 'dataOr', call: 'dataOr(useCompetitors(), [])' },
+    ],
+  },
+  {
     file: 'pages/event/OverallMark.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN: a single figure in the head of the page, silent because a box that resolves into nothing moves the name of the race under the reader\'s eye, and an alert about a mark is noise about a figure nobody asked for. Not a list.',

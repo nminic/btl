@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import type { Attending, BtlEvent, Competitor, Race, Result } from '../data/types'
 import type { Role } from '../roles/context'
+import { editionsFrom } from './editionsFrom'
 import { renderAt } from './render'
 import { serverThat } from './serverAnswers'
 
@@ -42,6 +43,7 @@ export async function openEvent({
   results = [],
   unscoredResults = [],
   competitors,
+  editions,
   as = 'visitor',
   member = null,
   today,
@@ -55,18 +57,21 @@ export async function openEvent({
   results?: Result[]
   unscoredResults?: Result[]
   competitors?: Competitor[]
+  /** How the route of the runnings answers instead, where a case is about that and not about what it says. */
+  editions?: () => Response
   as?: Role
   member?: string | null
   today: string
   locale?: 'sr' | 'en'
 }): Promise<HTMLElement> {
+  const theEvents = [
+    anEvent({ id: 8, slug: 'druga-trka-2026', name: 'Druga trka', date: '2026-02-01', city: 'Niš' }),
+    event,
+    ...events,
+    anEvent({ id: 9, slug: 'treca-trka-2028', name: 'Treća trka', date: '2028-02-01', city: 'Novi Sad' }),
+  ]
   const answers: Record<string, unknown> = {
-    '/api/events': [
-      anEvent({ id: 8, slug: 'druga-trka-2026', name: 'Druga trka', date: '2026-02-01', city: 'Niš' }),
-      event,
-      ...events,
-      anEvent({ id: 9, slug: 'treca-trka-2028', name: 'Treća trka', date: '2028-02-01', city: 'Novi Sad' }),
-    ],
+    '/api/events': theEvents,
     '/api/races': races,
     '/api/attendance': going,
     '/api/results': results,
@@ -78,6 +83,15 @@ export async function openEvent({
     serverThat((path, init) => {
       /* The page asks for the events in the language it is read in. */
       const name = path.replace(/\?lang=[a-z]+$/, '')
+
+      if (name === `/api/events/${event.slug}/editions`) {
+        return (
+          editions?.() ??
+          Response.json(
+            editionsFrom(event.slug, theEvents, races, results, unscoredResults),
+          )
+        )
+      }
 
       return Object.hasOwn(answers, name) && (init?.method ?? 'GET') === 'GET'
         ? new Response(JSON.stringify(answers[name]), { status: 200, headers: { 'content-type': 'application/json' } })

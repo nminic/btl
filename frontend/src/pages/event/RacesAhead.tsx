@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/Segmented'
+import { useEditions } from '../../data/servedEditions'
 import type { BtlEvent, Race } from '../../data/types'
+import { dataOr, useCompetitors } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { CourseCard } from './CourseCard'
 import { coursesAhead, openingCourse } from './courseChoice'
+import { earlierRunnersOf } from './earlierRunners'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
 
@@ -13,7 +16,7 @@ import { PlanCard } from './PlanCard'
  * follows it (the approved draft, 26.12.2026).
  *
  * The reader's own choice wins over the one the page opens on, which can still move under him until he has made one: who is
- * going is read after the races are. An event the league does not score has no points to plan, and a course with no race
+ * going, and who ran it before, are read after the races are. An event the league does not score has no points to plan, and a course with no race
  * ahead of it draws neither box.
  */
 export function RacesAhead({
@@ -34,6 +37,11 @@ export function RacesAhead({
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
   const [picked, setPicked] = useState<string | null>(null)
+  /* Who ran it before is an addition to the two boxes, so neither waits for it nor says that it could not be read: the pale
+     circles and the note about them are simply not there. */
+  const editions = dataOr(useEditions(event.slug), [])
+  const members = dataOr(useCompetitors(), [])
+  const before = (race: Race) => earlierRunnersOf(editions, event, race, members)
   const courses = coursesAhead(
     races.filter((race) => race.eventId === event.id),
     today,
@@ -41,7 +49,11 @@ export function RacesAhead({
   )
   const course =
     courses.find((one) => one.key === picked) ??
-    openingCourse(courses, (race) => going !== null && isGoing(going, race.id, memberNumber))
+    openingCourse(
+      courses,
+      (race) => going !== null && isGoing(going, race.id, memberNumber),
+      (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
+    )
   const scored = event.kind !== 'unscored'
 
   if (course === undefined) {
@@ -70,7 +82,7 @@ export function RacesAhead({
     <div className="event-page__pair">
       <CourseCard course={course} all={races} compared={scored} choice={choice} />
       {/* A plan is about its course, so another course is another plan and begins where that one opens. */}
-      {scored && <PlanCard key={course.key} course={course} several={courses.length > 1} />}
+      {scored && <PlanCard key={course.key} course={course} several={courses.length > 1} before={before(course.race)} />}
       {children}
     </div>
   )

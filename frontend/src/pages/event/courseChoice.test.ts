@@ -66,12 +66,16 @@ describe('the course the page opens on', () => {
   ])
 
   it('is the one the reader is going to, whichever race of it that is', () => {
-    expect(openingCourse(all, (race) => race.id === 4)?.measure).toBe('5 km')
+    expect(openingCourse(all, (race) => race.id === 4, (race) => race.distanceKm > 30)?.measure).toBe('5 km')
   })
 
-  it('is the half marathon where he is going nowhere, and the first where there is no half marathon', () => {
-    expect(openingCourse(all, () => false)?.measure).toBe('21,1 km')
-    expect(openingCourse(all.filter((one) => one.measure !== '21,1 km'), () => false)?.measure).toBe('42,2 km')
-    expect(openingCourse([], () => true)).toBeUndefined()
+  it('is one he ran before where he is going nowhere', () => {
+    expect(openingCourse(all, () => false, (race) => race.distanceKm > 30)?.measure).toBe('42,2 km')
+  })
+
+  it('is the half marathon where he is going nowhere and ran nothing, and the first where there is no half marathon', () => {
+    expect(openingCourse(all, () => false, () => false)?.measure).toBe('21,1 km')
+    expect(openingCourse(all.filter((one) => one.measure !== '21,1 km'), () => false, () => false)?.measure).toBe('42,2 km')
+    expect(openingCourse([], () => true, () => true)).toBeUndefined()
   })
 })

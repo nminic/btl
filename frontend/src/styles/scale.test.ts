@@ -88,6 +88,10 @@ const ALLOWED = new Map([
     'pages/event/EventPage.css | inset-block-end | 3.35rem',
     'not a step: the line of the plan, on the middle of the circle that is dragged along it, over the figures under it',
   ],
+  [
+    'pages/event/EventPage.css | inset-block-end | calc(5.5rem + var(--row) * 3.125rem)',
+    'not a step: the row somebody who ran it before stands in, over the circle that is dragged, each row as high as a circle with a name under it',
+  ],
   ['pages/event/EventPage.css | inset-block-end | 2.35rem', 'the slider over that line, on the same middle'],
   ['pages/event/EventPage.css | inset-block-end | 2.4rem', 'the circle on that line, on the same middle'],
   ['index.css | margin | -1px', 'a hairline pulled back over its own border'],

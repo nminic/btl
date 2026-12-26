@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { PersonIcon } from '../../app/icons'
 import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
@@ -8,8 +8,10 @@ import { formatDistance, formatDuration, formatNumber, formatPoints } from '../.
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
+import { onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
 import { facing } from './GoingToEvent'
-import { openingPlan, pointsOfPlan, reachOf, toStep } from './planned'
+import { pointsOfPlan, reachOf, toStep } from './planned'
+import { useWidthInLetters } from './widthInLetters'
 
 /** Five figures under the line, from one end to the other. */
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
@@ -24,8 +26,12 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1]
  *
  * His circle is the one he has everywhere else, his picture or his initials (owner, 26.12.2026: „Nemoj da piše Ti, nego isti
  * šablon kao za ostale učesnike"), and somebody the portal does not know is a person with no name.
+ *
+ * Over the line stand our members who ran this course before, each where his time or his kilometres stopped (the same
+ * draft). The circle opens on the reader's own last run of it, or on the mean of theirs, and follows them until he moves
+ * it, since they are read after the page is drawn.
  */
-export function PlanCard({ course, several }: { course: Course; several: boolean }) {
+export function PlanCard({ course, several, before }: { course: Course; several: boolean; before: EarlierRunner[] }) {
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
   const competitors = useCompetitors()
@@ -34,18 +40,24 @@ export function PlanCard({ course, several }: { course: Course; several: boolean
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
   const reach = reachOf(race)
-  const [plan, setPlan] = useState(() => openingPlan(reach))
+  const axis = useRef<HTMLDivElement>(null)
+  const line = useWidthInLetters(axis)
+  const [moved, setMoved] = useState<number | null>(null)
+  const plan = moved ?? planAfter(before, memberNumber, reach)
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 
   /* The slider runs from the left end to the right one whatever it measures, and on a length the better run is the shorter
      time, so there it is read from the other end. Its own opposite: the same sum turns the one into the other. */
   const turned = (value: number) => (timed ? value : reach.low + reach.high - value)
-  const place = (value: number) => `${(((turned(value) - reach.low) / (reach.high - reach.low)) * 100).toFixed(2)}%`
+  const along = (value: number) => (turned(value) - reach.low) / (reach.high - reach.low)
+  const percent = (part: number) => `${(part * 100).toFixed(2)}%`
+  const place = (value: number) => percent(along(value))
+  const inWords = (value: number) => (timed ? formatDistance(value, locale, reach.step < 1 ? 1 : 0) : formatDuration(value))
+  const others = placedOver(onTheLine(before, reach), along, line)
+  const rows = Math.max(0, ...others.map((one) => one.row + 1))
 
-  const said = timed
-    ? formatDistance(plan, locale, reach.step < 1 ? 1 : 0)
-    : formatDuration(plan)
+  const said = inWords(plan)
   const points = formatPoints(pointsOfPlan(race, plan), locale)
 
   return (
@@ -65,10 +77,29 @@ export function PlanCard({ course, several }: { course: Course; several: boolean
       </p>
 
       <div
+        ref={axis}
         className="event-plan__axis"
-        style={{ '--lane': colourOf(race), '--at': place(plan) }}
+        style={{ '--lane': colourOf(race), '--at': place(plan), '--rows': rows }}
       >
         <span className="event-plan__line" />
+        {others.length > 0 && (
+          <ul className="event-plan__others" aria-label={t('event.plan.before')}>
+            {others.map(({ runner, at, row }) => (
+              <li key={runner.memberNumber} className="event-plan__other" style={{ '--at': percent(at), '--row': row }}>
+                {runner.member === undefined ? (
+                  <span className="face-circle portrait" aria-hidden="true">
+                    {runner.firstName.slice(0, 1)}
+                    {runner.lastName.slice(0, 1)}
+                  </span>
+                ) : (
+                  <Portrait competitor={facing(runner.member)} />
+                )}
+                <span>{`${runner.firstName} ${runner.lastName.slice(0, 1)}.`}</span>
+                <span className="visually-hidden">{` ${inWords(runner.value)}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <input
           type="range"
           min={reach.low}
@@ -78,7 +109,7 @@ export function PlanCard({ course, several }: { course: Course; several: boolean
           aria-label={t(timed ? 'event.plan.kilometresOn' : 'event.plan.timeOn', { race: course.label })}
           aria-valuetext={t('event.plan.value', { plan: said, points })}
           aria-describedby={hint}
-          onChange={(event) => setPlan(toStep(turned(Number(event.target.value)), reach.step))}
+          onChange={(event) => setMoved(toStep(turned(Number(event.target.value)), reach.step))}
         />
         <span className="event-plan__me event-face event-face--me" aria-hidden="true">
           {me === undefined ? (
@@ -99,6 +130,10 @@ export function PlanCard({ course, several }: { course: Course; several: boolean
           )
         })}
       </div>
+
+      {others.length > 0 && (
+        <p className="event-page__note">{t(timed ? 'event.plan.paleKilometres' : 'event.plan.paleTime')}</p>
+      )}
 
       <p id={hint} className="visually-hidden">
         {t(timed ? 'event.plan.hintKilometres' : 'event.plan.hintTime')}
