@@ -59,8 +59,6 @@ export type InFields = {
    hand, and what a field of a table does not let stand in brackets. */
 export const ARTICLE_WORDS = 'član(?:a|u|om|ovi|ova|ove|ovima)?|articles?'
 export const SECTION_WORDS = 'sekcij(?:a|e|i|u|o|om|ama)|odelj(?:ak|ka|ku|kom|ci|ke|aka|cima)|sections?'
-const NAMES_A_BOX = new RegExp(`^(?:${ARTICLE_WORDS}|${SECTION_WORDS})$`, 'iu')
-
 const BRACED = /\{[^{}]*\}/g
 const IN_A_FIELD = /^\{\s*([\p{L}]+\s*)?(\?|[0-9]{1,4})([0-9]{0,2})\s*\}$/iu
 
@@ -68,7 +66,7 @@ const IN_A_FIELD = /^\{\s*([\p{L}]+\s*)?(\?|[0-9]{1,4})([0-9]{0,2})\s*\}$/iu
    word for a box without its marks or cut short, a „br.” after it, a full stop after the number, and two numbers in one
    pair of brackets (review of PR 1042). */
 const MEANT_WORDS = `${ARTICLE_WORDS}|${SECTION_WORDS}|clan(?:a|u|om|ovi|ova|ove|ovima)?|[cč]lanak|[cč]lane|[cč]l|art`
-const A_NUMBER = '(?:\\?|[0-9]{1,6})\\.?'
+const A_NUMBER = '(?:\\?[0-9]{0,2}|[0-9]{1,6})\\.?'
 const MEANS_A_BOX = new RegExp(
   `^\\{\\s*(?:(?:${MEANT_WORDS})\\s*[.:]?\\s*(?:(?:br\\.?|broj)\\s*)?)?${A_NUMBER}(?:\\s*(?:,|-|–|i|and)\\s*${A_NUMBER})*\\s*\\}$`,
   'iu',
@@ -97,7 +95,7 @@ export function inFields(references: References, section: string, source: string
 
         if (first === undefined || rest === undefined || (named !== undefined && named !== section)) {
           /* „{član 5}” leads nowhere and a visitor would read the brackets, so it is refused; „{iznos 5}” is words. */
-          unknown ??= MEANS_A_BOX.test(said) || (named !== undefined && NAMES_A_BOX.test(named)) ? said : undefined
+          unknown ??= MEANS_A_BOX.test(said) ? said : undefined
 
           return said
         }

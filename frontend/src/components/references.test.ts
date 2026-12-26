@@ -111,7 +111,7 @@ describe('a box meant and not written as a field keeps it', () => {
   it.each([
     '{clan 11}', '{clanu 11}', '{čl. 11}', '{čl 11}', '{cl. 11}', '{art. 11}', '{članak 11}', '{člane 11}', '{član: 11}',
     '{član br. 11}', '{član broj 11}', '{član 11.}', '{11.}', '{sekcija 4.}', '{sekcija br. 4}', '{član 11 i 12}', '{11, 12}',
-    '{11-12}', '{11–12}', '{ Čl.  11 }',
+    '{11-12}', '{11–12}', '{ Čl.  11 }', '{član ?}', '{član ?2}',
   ])('refuses %s', (typed) => {
     for (const fields of both) {
       expect(fields.kept(`po ${typed} kraj`)).toEqual({ unknown: typed })
