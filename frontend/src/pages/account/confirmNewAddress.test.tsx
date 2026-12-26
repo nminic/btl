@@ -7,11 +7,12 @@ import { I18nProvider } from '../../i18n/I18nProvider'
 import { renderAt } from '../../test/render'
 import { answeredWith, did, isResource, refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
 import { ConfirmNewAddress } from './ConfirmNewAddress'
 
 /**
- * THE SCREEN THE LINK SENT TO A NEW ADDRESS OPENS (`EmailChangeApi`, PDL P28b). Nothing is typed and nothing is
- * pressed, so every case is about what it asked for on the way in and what it said about the answer.
+ * THE SCREEN THE LINK SENT TO A NEW ADDRESS OPENS (`EmailChangeApi`, PDL P28b). Opening it sends nothing: the
+ * address moves only when the button is pressed, because a mail scanner opens links too.
  */
 
 /* A wait that never succeeds ends by its own sentence and not by the clock of the case. */
@@ -40,20 +41,21 @@ function theRouteSays(answer: () => Response | Promise<Response>): void {
 
 const sent = () => (server?.asked ?? []).filter((one) => one.init?.method !== undefined)
 
+const button = () => screen.getByRole('button', { name: 'Potvrdi novu adresu' })
+
 describe('the link sent to a new address', () => {
-  it('is spent once on the way in, on the route of a new address and on no other', async () => {
+  it('sends nothing on the way in, and says what the button will do', async () => {
     theRouteSays(did)
     renderAt(AT)
 
-    expect(await screen.findByText(/^Nova adresa važi od sada\. Prijavljuješ se njom/)).toBeVisible()
+    expect(await screen.findByText('Pritisni dugme da nova adresa počne da važi.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('heading', { level: 1, name: 'Potvrda nove adrese' })).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Prijava' })).toHaveAttribute('href', '/sr/prijava')
-    expect(sent().map((one) => [one.path, one.init?.method, one.init?.body])).toEqual([
-      ['/api/email-change', 'POST', JSON.stringify({ token: 'iz-poruke' })],
-    ])
+    expect(button()).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.queryByRole('link', { name: 'Prijava' })).not.toBeInTheDocument()
+    expect(sent()).toEqual([])
   }, SLOW)
 
-  it('is asked about once under StrictMode', async () => {
+  it('sends nothing on the way in under StrictMode either, and one request on a press', async () => {
     theRouteSays(did)
     render(
       <StrictMode>
@@ -67,11 +69,15 @@ describe('the link sent to a new address', () => {
       </StrictMode>,
     )
 
+    await screen.findByRole('button', { name: 'Potvrdi novu adresu' })
+    expect(sent()).toEqual([])
+
+    await setupUser().click(button())
     await screen.findByText(/^Nova adresa važi od sada/)
-    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()).toHaveLength(1)
   }, SLOW)
 
-  it('says only that it is working until the answer is in', async () => {
+  it('spends the link on a press, on the route of a new address and once for two presses', async () => {
     let letGo = (): void => undefined
     theRouteSays(
       () =>
@@ -81,12 +87,21 @@ describe('the link sent to a new address', () => {
     )
     renderAt(AT)
 
-    expect(await screen.findByText('Potvrđujemo novu adresu, samo trenutak.')).toBeVisible()
+    await setupUser().click(await screen.findByRole('button', { name: 'Potvrdi novu adresu' }))
+    await waitFor(() => expect(button()).toHaveAttribute('aria-disabled', 'true'))
+    await setupUser().click(button())
+    expect(screen.getByText('Potvrđujemo novu adresu, samo trenutak.')).toHaveAttribute('role', 'status')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Prijava' })).not.toBeInTheDocument()
 
     letGo()
-    expect(await screen.findByText(/^Nova adresa važi od sada/)).toBeVisible()
+    const said = await screen.findByText(/^Nova adresa važi od sada\. Prijavljuješ se njom/)
+
+    await waitFor(() => expect(said).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'Potvrdi novu adresu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Prijava' })).toHaveAttribute('href', '/sr/prijava')
+    expect(sent().map((one) => [one.path, one.init?.method, one.init?.body])).toEqual([
+      ['/api/email-change', 'POST', JSON.stringify({ token: 'iz-poruke' })],
+    ])
   }, SLOW)
 
   it.each([
@@ -99,8 +114,13 @@ describe('the link sent to a new address', () => {
   ])('says what is wrong when it is refused: %s', async (reason, status, words) => {
     theRouteSays(() => refused(reason, status))
     renderAt(AT)
+    await setupUser().click(await screen.findByRole('button', { name: 'Potvrdi novu adresu' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    const alert = await screen.findByRole('alert')
+
+    expect(alert).toHaveTextContent(words)
+    await waitFor(() => expect(alert.parentElement).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'Potvrdi novu adresu' })).not.toBeInTheDocument()
     expect(screen.queryByText(/^Nova adresa važi od sada/)).not.toBeInTheDocument()
   }, SLOW)
 

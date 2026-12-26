@@ -84,7 +84,7 @@ class TheSameReadersReadAHiddenProfileOnEveryDoorTest {
 	/** The member who hides his profile, signed in as himself: the reader who is the subject. */
 	private static final String THE_ONE_WHO_HIDES = "skriveni@primer.rs";
 
-	/** A member whose fee has lapsed, holding a row of {@code membership} for 2027. */
+	/** A member whose fee has lapsed, holding a row of {@code membership} for a season that does not count. */
 	private static final String LAPSED = "istekla-clanarina@primer.rs";
 
 	/** Somebody who registered and has never paid: a record with no number, never active. */
@@ -204,11 +204,11 @@ class TheSameReadersReadAHiddenProfileOnEveryDoorTest {
 		account(THE_ONE_WHO_HIDES, "competitor");
 		belongsTo(THE_ONE_WHO_HIDES, THE_HIDING_ONE);
 
-		/* A ROW OF ANOTHER SEASON IS NOT THE FACT BEING ASKED: this reader holds a row of 2028, which does
-		   not count today, and is not active, so reading „has he a membership row" answers him the wrong
+		/* A ROW OF ANOTHER SEASON IS NOT THE FACT BEING ASKED: this reader holds a row of a season that
+		   does not count today, and is not active, so reading „has he a membership row" answers him the wrong
 		   way round. */
 		member("000111", "Istekao", "Clan", false, false, "", null);
-		exemptFor("000111", 2028);
+		exemptFor("000111", HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now()));
 		account(LAPSED, "competitor");
 		belongsTo(LAPSED, "000111");
 
@@ -274,15 +274,15 @@ class TheSameReadersReadAHiddenProfileOnEveryDoorTest {
 		assertThat(facts("select (select string_agg(m.season::text, ',') from membership m"
 				+ " where m.competitor_id = c.id)"
 				+ " from account a join competitor c on c.id = a.competitor_id where a.email = ?", LAPSED))
-				.as("the lapsed reader does not hold a row of 2028 alone, so a row of another season cannot"
+				.as("the lapsed reader does not hold a row of the season after alone, so a row of another season cannot"
 						+ " be told from the season that counts by him")
-				.isEqualTo("2028");
+				.isEqualTo(String.valueOf(HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now())));
 		assertThat(facts("select (select string_agg(m.season::text, ',') from membership m"
 				+ " where m.competitor_id = c.id)"
 				+ " from account a join competitor c on c.id = a.competitor_id where a.email = ?", ACTIVE))
 				.as("the active reader does not hold the season that counts alone, so the"
 						+ " lapsed reader's season is not the only difference between the two")
-				.isEqualTo("2027");
+				.isEqualTo(String.valueOf(HeldOn.theSeasonThatCountsAt(ZonedDateTime.now())));
 		assertThat(facts("select c.member_number is null, exists(select 1 from membership m where m.competitor_id = c.id)"
 				+ " from account a join competitor c on c.id = a.competitor_id where a.email = ?", NEVER_PAID))
 				.as("the registrant has a number or is active")
@@ -311,7 +311,7 @@ class TheSameReadersReadAHiddenProfileOnEveryDoorTest {
 				.as("the hiding member's account is not his own")
 				.isEqualTo("true");
 		assertThat(facts("select c.profile_hidden, exists(select 1 from membership held_now"
-				+ " where held_now.competitor_id = c.id and held_now.season = 2027),"
+				+ " where held_now.competitor_id = c.id and held_now.season = " + HeldOn.theSeasonThatCountsAt(ZonedDateTime.now()) + "),"
 				+ " c.photo_id is not null, c.bio <> ''"
 				+ ", (select count(*) from team_membership m where m.competitor_id = c.id"
 				+ " and m.season_to is null) from competitor c where c.member_number = ?", THE_HIDING_ONE))
@@ -418,7 +418,8 @@ class TheSameReadersReadAHiddenProfileOnEveryDoorTest {
 		List<String> standing = db.sql("select c.member_number || ' ' || t.slug || ' ' || m.season_from"
 						+ " from team_membership m join competitor c on c.id = m.competitor_id"
 						+ " join team t on t.id = m.team_id where m.season_to is null and exists(select 1"
-						+ " from membership held_now where held_now.competitor_id = c.id and held_now.season = 2027)")
+						+ " from membership held_now where held_now.competitor_id = c.id and held_now.season = "
+						+ HeldOn.theSeasonThatCountsAt(ZonedDateTime.now()) + ")")
 				.query(String.class).list();
 
 		assertThat(standing)

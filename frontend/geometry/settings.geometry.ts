@@ -23,6 +23,8 @@ import type { Answers, At } from './support/harness.ts'
  * top not above the first's bottom; as tall as each other as the same bottom.
  * <li><b>And under the password the address he signs in with, since 25.12.2026</b> (PDL P28b), for a member whose
  * fee stands and who is not the superadmin.
+ * <li><b>The group of the birthday is as wide as the group of the mail under it, edge for edge</b>: the button
+ * it got on 26.12.2026 first stood in a form that drew the group only as wide as its words.
  * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (the
  * three boxes); an administration account with no member (no privacy, so the mail stands beside the password);
  * and a member whose fee has lapsed (no password either, so the mail is alone and takes the whole row).
@@ -290,6 +292,16 @@ for (const [columns, widths] of [
 
       expect(mark?.[0], 'a radio of the mail is square').toBe(mark?.[1])
       expect(await marks(PANELS.privacy), 'each of the three is that size').toEqual([mark, mark, mark])
+
+      const [birthday, mail] = await twoBoxes(
+        page,
+        `${PANELS.privacy} fieldset`,
+        `${PANELS.mail} fieldset`,
+        'the group of the birthday and the group of the mail',
+      )
+
+      expect(Math.abs(birthday.left - mail.left), 'the group of the birthday starts where that of the mail does').toBeLessThanOrEqual(SLACK)
+      expect(Math.abs(birthday.right - mail.right), 'the group of the birthday ends where that of the mail does').toBeLessThanOrEqual(SLACK)
 
       /* AND NOT THE THEME, which left the portal on 24.11.2026, NOR THE PICTURE OR THE WORDS, which stand on the
          card „Podaci" since 06.11.2026. Asked once the privacy is drawn, which comes off the same list the two
