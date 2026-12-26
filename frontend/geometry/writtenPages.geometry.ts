@@ -376,7 +376,13 @@ for (const at of EVERY) {
     await answer(sheet.getByRole('button', { name: /^Dodaj član ovde, posle: Član 58\./ }))
     await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toBeFocused()
     await expect(sheet.locator('.page-moved')).toContainText('Dodat je Član 59.')
-    await expect(sheet.locator('.page-moved')).toBeInViewport()
+    await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toBeInViewport()
+
+    /* At twice the text the two are taller than the screen, and the one with the focus is the one that is seen. */
+    if (at.text === 100) {
+      await expect(sheet.locator('.page-moved')).toBeInViewport()
+    }
+
     await stands(sheet, 'an article that was added')
     await picture(page, `dodat-clan-${named}`)
   })
