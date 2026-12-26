@@ -97,6 +97,26 @@ describe('the circle before a team name', () => {
     expect(drawn).toHaveAttribute('loading', 'lazy')
   })
 
+  it('draws the original cut to the square where the head of a page asks for it whole', () => {
+    /* The head of a team's page draws the logo as large as a member's face, and takes the original as
+       that does (`Portrait.tsx`), so the square is applied here. */
+    const { container } = renderWithI18n(
+      <TeamMark
+        whole
+        team={aTeam({
+          logo: '/mock/logo/dunav.svg',
+          smallLogo: '/mock/logo/dunav.small.svg',
+          crop: { x: 0.25, y: 1, size: 0.5 },
+        })}
+      />,
+    )
+
+    const drawn = must(container.querySelector('img'), 'the logo')
+
+    expect(drawn).toHaveAttribute('src', '/mock/logo/dunav.svg')
+    expect(drawn).toHaveStyle({ objectPosition: '25% 100%', transform: 'scale(2)' })
+  })
+
   it('falls back to the original cut to the square when the small mark will not load', () => {
     const { container } = renderWithI18n(
       <TeamMark

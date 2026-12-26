@@ -358,8 +358,8 @@ export function TeamDetail() {
                           31.07.2026, „Tim ima svoju stranu sa logom”; drawn since the day a team can set one,
                           PDL 25.11.2026). Hidden from a reader, as in the table of teams: the name beside it
                           is the thing to read. */}
-                      <h1 className="profile__name">
-                        <TeamMark team={team} />
+                      <h1 className="profile__name profile__name--team">
+                        <TeamMark team={team} whole />
                         {team.name}
                       </h1>
                       <div className="rankings__head-tool">

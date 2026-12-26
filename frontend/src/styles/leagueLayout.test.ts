@@ -237,7 +237,9 @@ const REACHED_FROM = [
      before. SIZE, COLOUR and RING. */
   'pages/event/EventPage.css: portrait x6',
   'pages/Home.css: portrait x6',
-  'pages/Profile.css: portrait x2',
+  /* Three since 26.12.2026: the size of the face in the head of a profile stands in a rule it shares with the logo
+     of a team, and its type in a rule of its own. */
+  'pages/Profile.css: portrait x3',
   'pages/Rankings.css: plate__faces x1',
 ]
 
