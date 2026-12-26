@@ -482,7 +482,7 @@ class TwoWritesOfOneEventAtOnceTest {
 	/**
 	 * AN EDITION PUT ON ITS RIGHT DAY WHILE A RACE OF ANOTHER ONE MOVES THAT ONE'S DAY goes to its place among the days that
 	 * stand once both are written. A write of a race does not write links and takes no turn of theirs, so the whole line is
-	 * held before a day of it is read, the event's own line too, whatever it is called.
+	 * held before a day of it is read, the event's own line too, which no event of the name typed is in.
 	 */
 	@Test
 	void anEditionPutOnItsDayWhileAnotherOnesDayIsMovedReadsTheDayItIsMovedTo() throws Exception {
@@ -490,7 +490,8 @@ class TwoWritesOfOneEventAtOnceTest {
 		long mistaken = anEdition(db, A_NEW_SERIES, "2024-05-02", oldest);
 		long other = anEdition(db, A_NEW_SERIES, "2026-05-02", mistaken);
 
-		db.sql("update btl_event set name = 'Stara staza' where id in (?, ?)").params(oldest, other).update();
+		db.sql("update btl_event set name = 'Stara staza' where id in (?, ?, ?)")
+				.params(oldest, mistaken, other).update();
 		int answer = answerBehind(by -> by.sql("update btl_event set date = date '2029-05-02' where id = ?").param(other)
 				.update(), () -> eventDated(mistaken, LocalDate.parse("2028-05-07")));
 		db.sql("update btl_event set name = ? where id in (?, ?)").params(A_NEW_SERIES, oldest, other).update();
