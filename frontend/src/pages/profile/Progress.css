@@ -102,11 +102,6 @@
   white-space: nowrap;
 }
 
-.record-mark.table__phone-only {
-  inline-size: fit-content;
-  margin-block-start: var(--space-4);
-}
-
 /* THE RECORDS: a length to a row, and never more than one line of it (owner: „slozi u jedan red... nema razloga
    da prelazi u dva"). The name of the race is what gives way. */
 .records {
@@ -143,10 +138,23 @@
 }
 
 .records__race {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
   font-size: 0.95rem;
+}
+
+/* The link cuts its own name, and not the box round it: a box that hides what leaves it hides the ring of focus of
+   the link as well (WCAG 2.4.7, review of PR 1020), and a ring is never cut by the element that wears it. */
+.records__race a,
+.records__race--none {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.records__race a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .records__race--none {

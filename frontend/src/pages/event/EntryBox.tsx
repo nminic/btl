@@ -72,29 +72,33 @@ export function EntryWay({
 }
 
 /** „Trčao si ovde?", for a member who has no result here and whose season is open for one, and „Rezultati članova" for
- *  whoever enters them for others (PDL P9, 18.10. and 24.11.2026). */
+ *  whoever enters them for others (PDL P9, 18.10. and 24.11.2026). A woman is asked „Trčala si ovde?" (owner,
+ *  26.12.2026), and a reader whose gender the list does not say is asked as before. */
 export function EntryBox({
   event,
   races,
   league,
   nobody,
+  woman,
 }: {
   event: BtlEvent
   races: readonly Race[]
   league: boolean
   /** Whether no member has a result here yet. */
   nobody: boolean
+  /** Whether the reader is a woman. */
+  woman: boolean
 }) {
   const { t } = useI18n()
   const said = league
     ? [nobody && t('event.noResults'), t('event.after.entry.others')]
     : [
-        t(nobody ? 'event.after.entry.first' : 'event.after.entry.join'),
+        t(nobody ? (woman ? 'event.after.entry.firstFemale' : 'event.after.entry.first') : 'event.after.entry.join'),
         event.kind !== 'unscored' && t('event.after.entry.scored'),
       ]
 
   return (
-    <EventCard title={league ? t('event.results') : t('event.after.entry.ask')}>
+    <EventCard title={t(league ? 'event.results' : woman ? 'event.after.entry.askFemale' : 'event.after.entry.ask')}>
       <p className="event-words">{said.filter(Boolean).join(' ')}</p>
       <div className="event-acts">
         <EntryWay event={event} races={races} league={league} />

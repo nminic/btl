@@ -214,6 +214,10 @@
     "earlierVersion": {
       "title": "Verzija pisane strane",
       "description": "Tekst jedne verzije pravilnika, uslova korišćenja ili politike privatnosti, onako kako je objavljen."
+    },
+    "phoneCalendar": {
+      "title": "BTL kalendar u telefonu",
+      "description": "BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "shell": {
@@ -451,7 +455,8 @@
     "sectionInAField": "sekcija",
     "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za broj sekcije piši {section}.",
     "tableHintSection": "Broj sekcije u vitičastim zagradama, na primer {example}, prati tu sekciju kad joj se broj promeni.",
-    "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade."
+    "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade.",
+    "tableMiswritten": "{said} ne može tako da se upiše. Upiši samo broj, na primer {example}."
   },
   "registration": {
     "title": "Registracija",
@@ -719,7 +724,8 @@
       }
     },
     "plan": {
-      "title": "Koliko bi ti donela?",
+      "title": "Koliko bodova očekuješ?",
+      "choose": "Dužina za bodove",
       "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
       "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
       "brings": "donosi",
@@ -881,7 +887,8 @@
         },
         "marathonHere": "Prvi maraton ovde.",
         "halfHere": "Prvi polumaraton ovde.",
-        "lengthHere": "Prvi put na ovoj dužini ovde."
+        "lengthHere": "Prvi put na ovoj dužini ovde.",
+        "timeHere": "Prvi put na {limit} ovde."
       },
       "club": {
         "title": "Klub lojalnosti",
@@ -906,8 +913,10 @@
       },
       "entry": {
         "ask": "Trčao si ovde?",
+        "askFemale": "Trčala si ovde?",
         "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
         "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "firstFemale": "Još niko nije upisao rezultat, pa možeš da budeš prva.",
         "scored": "Bodovi se računaju sami.",
         "others": "Upiši rezultat u ime člana koji ga još nije poslao."
       },
@@ -972,7 +981,8 @@
       "category": "Distanca",
       "length": "Dužina (km)",
       "ascent": "Uspon (m)",
-      "descent": "Spust (m)"
+      "descent": "Spust (m)",
+      "lengthAndTime": "Km / vreme"
     },
     "notFound": "Ovog profila nema.",
     "byCategory": "Trke po distanci",
@@ -1076,8 +1086,7 @@
       "place": "{place}. mesto, članova sa trkom: {total}",
       "noPlace": "još nema mesta",
       "rank": "{place}.",
-      "linesStart": "Linije kreću posle prve trke u sezoni {season}.",
-      "onlyTheEnd": "Za završenu sezonu ostaje samo konačno mesto.",
+      "linesStart": "Trend je vidljiv nakon prve trke u sezoni {season}.",
       "placesByMonth": "Mesto na kraju svakog meseca, sezona {season}",
       "month": "Mesec",
       "year": "Godina",
@@ -3899,5 +3908,69 @@
     "name": "Naziv: \"{before}\" → \"{after}\"",
     "none": "Za ovaj red još nema zabeleženih izmena. Istorija se beleži od svog uvođenja, pa ranijih izmena u njoj nema.",
     "note": "Upisuje se i promena naziva. Istorija se samo čita; stara cena se vraća novom izmenom."
+  },
+  "phoneCalendar": {
+    "title": "Kalendar u telefonu",
+    "intro": "Dodaj BTL kalendar u svoj telefon i prati promene i novosti.",
+    "contents": "Šta ulazi",
+    "contentsChoice": "Šta ulazi u kalendar",
+    "choice": {
+      "mine": "Trke na koje idem",
+      "whole": "Ceo BTL kalendar"
+    },
+    "choiceNote": {
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\".",
+      "whole": "Sve trke, treninzi i skupovi iz BTL kalendara."
+    },
+    "make": "Napravi moj kalendar",
+    "add": "Dodaj ga",
+    "device": "Na šta dodaješ kalendar",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Računar"
+    },
+    "iphone": {
+      "open": "Otvori ovu stranu na svom iPhone-u i pritisni dugme.",
+      "add": "Dodaj u iPhone",
+      "confirm": "Potvrdi da želiš da dodaš kalendar.",
+      "account": "Kad te pita za nalog, izaberi iCloud. Tako će ti kalendar biti i na iPadu i na Macu.",
+      "notOpening": "Dugme ne otvara kalendar?",
+      "byHand": "Kopiraj adresu. U aplikaciji Kalendar otvori \"Calendars\", pa \"Add Calendar\", pa \"Add Subscription Calendar\", i nalepi je. Zatim pritisni \"Find\" (na starijem iPhone-u \"Subscribe\"), izaberi iCloud i potvrdi kvačicom (na starijem \"Add\")."
+    },
+    "android": {
+      "why": "Google Kalendar na telefonu ne ume sam da doda ovakav kalendar, pa ti jednom treba računar. Posle toga trke stižu i u telefon.",
+      "copy": "Otvori ovu stranu na računaru i kopiraj svoju adresu.",
+      "open": "Pritisni \"Otvori Google Kalendar\". Prijavi se istim nalogom koji koristiš na telefonu.",
+      "paste": "Nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "notSeen": "Ne vidiš trke u telefonu? U meniju aplikacije Google Kalendar označi \"{name}\"."
+    },
+    "computer": {
+      "copy": "Kopiraj svoju adresu, pa je nalepi u kalendar koji koristiš.",
+      "google": "Google Kalendar",
+      "googleHow": "{open}, nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "mac": "Kalendar na Macu",
+      "macHow": "\"File\", pa \"New Calendar Subscription\". Nalepi adresu i pritisni \"Subscribe\". Zatim kod \"Location\" izaberi iCloud i pritisni \"OK\", inače kalendar ostaje samo na tom računaru.",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", pa \"Subscribe from web\". Nalepi adresu i pritisni \"Import\". Na nalogu sa posla ili iz škole pritisni još \"Save\"."
+    },
+    "openGoogle": "Otvori Google Kalendar",
+    "copy": "Kopiraj adresu kalendara",
+    "copied": "Adresa je kopirana.",
+    "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
+    "address": "Tvoja adresa",
+    "addressNote": "Ko ima tvoju adresu, vidi sve što i ti u tom kalendaru, a uz \"Trke na koje idem\" i na koje trke ideš. Zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
+    "newAddress": "Napravi novu adresu",
+    "newAddressAsk": "Da napravimo novu adresu?",
+    "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",
+    "newAddressYes": "Napravi novu",
+    "newAddressNo": "Odustani",
+    "newAddressMade": "Nova adresa je napravljena. Stari kalendar prvo ukloni iz telefona, pa dodaj nov. Tako uradi na svakom svom uređaju.",
+    "notShown": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu više ne možemo da prikažemo. Ako ti treba za još jedan uređaj, napravi novu.",
+    "notShownNow": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu trenutno ne možemo da prikažemo. Probaj malo kasnije.",
+    "cannotBeMade": "Adresa za tvoj kalendar trenutno ne može da se napravi. Probaj malo kasnije.",
+    "notChosen": "Izaberi šta ulazi u kalendar.",
+    "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
+    "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Kad je obnoviš, trke se vraćaju same, obično za dan ili dva."
   }
 }

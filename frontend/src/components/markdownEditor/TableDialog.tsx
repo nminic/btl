@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } fro
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { useI18n } from '../../i18n/useI18n'
-import { inFields, type References } from '../references'
+import { EXAMPLE_IN_A_FIELD, inFields, type References } from '../references'
 import { Prompt } from '../Prompt'
 import {
   addColumn,
@@ -63,10 +63,12 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
   /* THE NUMBERS AS THEY WERE WHEN THE WINDOW OPENED, and nothing can move a box while it is open. */
   const [fields] = useState(() => (references === undefined ? undefined : inFields(references, t('editor.sectionInAField'), kept)))
   const source = fields === undefined ? kept : fields.shown(kept)
-  const [unknown, setUnknown] = useState('')
+  const [unknown, setUnknown] = useState({ said: '', example: '' })
   const [grid, setGrid] = useState(() => gridIn(source))
   const [asking, setAsking] = useState<Question | null>(null)
-  const [fault, setFault] = useState<'editor.tableEmpty' | 'editor.tableTooLong' | 'editor.tableUnknown' | null>(null)
+  const [fault, setFault] = useState<
+    'editor.tableEmpty' | 'editor.tableTooLong' | 'editor.tableUnknown' | 'editor.tableMiswritten' | null
+  >(null)
   /* Where the cursor was last, and where the focus goes once what was asked for is drawn. */
   const last = useRef(cell)
   const next = useRef(cell === null ? null : fieldOf(id, cell))
@@ -120,8 +122,8 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
     } else if (isEmpty(grid)) {
       setFault('editor.tableEmpty')
     } else if ('unknown' in said) {
-      setUnknown(said.unknown)
-      setFault('editor.tableUnknown')
+      setUnknown({ said: said.unknown, example: said.instead ?? '' })
+      setFault(said.instead === undefined ? 'editor.tableUnknown' : 'editor.tableMiswritten')
     } else if (!onKeep(said.source)) {
       setFault('editor.tableTooLong')
     }
@@ -152,7 +154,7 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
         <p>
           {t('editor.tableHint')}
           {references !== undefined && ` ${t(references.kind === 'article' ? 'editor.tableHintArticle' : 'editor.tableHintSection', {
-              example: '{5}',
+              example: EXAMPLE_IN_A_FIELD,
               section: `{${t('editor.sectionInAField')} 5}`,
             })}`}
         </p>
@@ -210,7 +212,7 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
 
         {/* On the sheet from the start and empty until there is something to say, so it is heard when there is. */}
         <p className="field__error" role="alert">
-          {fault !== null && t(fault, { said: unknown })}
+          {fault !== null && t(fault, unknown)}
         </p>
 
         <div className="md-editor__strip">

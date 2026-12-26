@@ -195,9 +195,9 @@ describe('the races the league does not score, in „Moji rezultati"', () => {
 })
 
 /* WHAT HE MAY DO THERE IS THE SERVER'S TO GIVE, to a member whose fee stands and to nobody else (`ResultWriteApi`,
-   `activeMember`; PDL, 11.10.2026): the lists stay his to read, and nothing to add, send again, change or delete is drawn
-   on them once the fee has lapsed. */
-describe('what „Moji rezultati” offers, by the fee of the member', () => {
+   `activeMember`), and nobody else is drawn the screen: a member whose fee has lapsed is sent to the page he renews on
+   (PDL, 26.12.2026). So everything is offered to whoever reads it. */
+describe('what „Moji rezultati” offers a member whose fee stands', () => {
   const run = {
     id: 91,
     state: 'rejected',
@@ -220,15 +220,12 @@ describe('what „Moji rezultati” offers, by the fee of the member', () => {
     eventKind: 'race',
   }
 
-  it.each([
-    ['stands', true],
-    ['has lapsed', false],
-  ])('where his fee %s', async (_fee, active) => {
+  it('offers him to add, to send again, to change and to delete', async () => {
     const json = (body: unknown) =>
       new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
     const server = serverThat((path) =>
       path === '/api/me'
-        ? json({ role: 'competitor', account: 1, member: { memberNumber: MEMBER, active }, seasonsOpenForAReport: [2026] })
+        ? json({ role: 'competitor', account: 1, member: { memberNumber: MEMBER, active: true }, seasonsOpenForAReport: [2026] })
         : path === '/api/me/result-submissions'
           ? json([run])
           : null,
@@ -259,7 +256,7 @@ describe('what „Moji rezultati” offers, by the fee of the member', () => {
         screen.queryAllByRole('button', { name: /^Obriši/ }).length > 0,
         within(counted).queryByRole('columnheader', { name: sr.myResults.own }) !== null,
         within(unscored).queryByRole('columnheader', { name: sr.myResults.own }) !== null,
-      ]).toEqual(Array.from({ length: 6 }, () => active))
+      ]).toEqual(Array.from({ length: 6 }, () => true))
       /* And every row keeps as many cells as its table has headings. */
       for (const table of [counted, unscored]) {
         const [head, ...body] = within(table).getAllByRole('row')

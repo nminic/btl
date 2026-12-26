@@ -26,6 +26,9 @@ import type { Answers, At } from './support/harness.ts'
  * Between 700 and 780px the figures keep their own floors and may differ (the length needs more than the
  * points); that is written in `Profile.css` and is not asked here, except that the heads are one line.
  *
+ * <p><b>A telephone draws three columns</b> (owner, 26.12.2026): the race, the distance with the time under it
+ * under „Km / vreme" in one line, and the points; every name of a race is one line, cut where it is longer.
+ *
  * <p><b>Relations, never pixels</b>, but for the 12,5% and the date column, which are the rule itself.
  */
 
@@ -93,6 +96,31 @@ for (const at of WIDTHS) {
         rows: table.querySelectorAll('tbody tr').length,
         /* The widths of the cells of a column, which a fixed table gives every row alike. */
         cellWidths: [1, 2, 3, 4, 5, 6, 7].map((column) => cells(column).map((cell) => cell.getBoundingClientRect().width)),
+        /* What a telephone draws: the heads that have a box, how many lines the head of the distance takes,
+           how tall the tallest link of a race is in lines of its own text, and how many times are drawn under
+           a distance. */
+        drawnHeads: [...table.querySelectorAll('thead th')].filter((th) => th.getClientRects().length > 0).length,
+        lengthHeadLines: (() => {
+          const range = document.createRange()
+          const word = table.querySelector('thead th:nth-child(3) .table__phone-only')
+
+          range.selectNodeContents(word ?? table)
+
+          return new Set([...range.getClientRects()].map((one) => Math.round(one.top))).size
+        })(),
+        nameLines: Math.max(
+          ...[...table.querySelectorAll('tbody td:nth-child(2) a')].map((link) =>
+            Math.round(
+              (Math.max(...[...link.getClientRects()].map((one) => one.top)) -
+                Math.min(...[...link.getClientRects()].map((one) => one.top))) /
+                Number.parseFloat(getComputedStyle(link).fontSize),
+            ),
+          ),
+        ),
+        cutNames: cells(2).filter((cell) => cell.scrollWidth > cell.clientWidth).length,
+        times: [...table.querySelectorAll('tbody td:nth-child(3) .table__phone-only')].filter(
+          (one) => one.getClientRects().length > 0,
+        ).length,
         raceOverflow: Math.max(...cells(2).map((cell) => cell.scrollWidth - cell.clientWidth)),
       }
     })
@@ -109,6 +137,17 @@ for (const at of WIDTHS) {
     expect(seen.heads, 'seven heads').toHaveLength(7)
 
     const figures = seen.heads.slice(2)
+
+    if (at.width < 700) {
+      expect(seen.drawnHeads, 'a telephone draws three columns').toBe(3)
+      expect(seen.times, 'a time under every distance').toBe(seen.rows)
+      expect(seen.nameLines, 'a name of a race takes a second line').toBe(0)
+      /* The set-up holds names longer than their column, or one line would be no news. */
+      if (at.text === 100) {
+        expect(seen.cutNames, 'no name is longer than its column').toBeGreaterThan(0)
+        expect(seen.lengthHeadLines, '„Km / vreme" breaks into lines').toBe(1)
+      }
+    }
 
     if (at.text === 100) {
       expect(seen.boxOverflow, 'the box of the table scrolls at the browser\'s own text').toBeLessThanOrEqual(SLACK)

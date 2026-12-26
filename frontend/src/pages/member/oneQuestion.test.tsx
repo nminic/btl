@@ -173,6 +173,7 @@ const WALKED: { screen: string; at: string }[] = [
   { screen: 'pages/member/MyProfile.tsx', at: '/sr/moj-profil' },
   { screen: 'pages/member/MyResults.tsx', at: '/sr/moji-rezultati' },
   { screen: 'pages/member/NewResult.tsx', at: '/sr/rezultat/novi' },
+  { screen: 'pages/member/PhoneCalendar.tsx', at: '/sr/kalendar-u-telefonu' },
   { screen: 'pages/member/ProposeTeam.tsx', at: '/sr/novi-tim' },
   { screen: 'pages/member/Settings.tsx', at: '/sr/podesavanja' },
 ]
@@ -500,12 +501,12 @@ const REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD = WALKED.filter(
 )
 
 describe('every screen of the member area, to somebody the server has signed in', () => {
-  it('refuses eleven of the twelve to an account with no record, and draws the twelfth', () => {
+  it('refuses all but one of them to an account with no record, and draws that one', () => {
     /* The floor under the walk below: the exception is one screen, it is a row of the list, and the
-       other ten are what is walked. A second screen dropped from the walk would move both. */
+       others are what is walked. A second screen dropped from the walk would move both. */
     expect(WALKED.map((one) => one.screen)).toContain(THE_SCREEN_AN_ACCOUNT_WITH_NO_RECORD_IS_DRAWN)
     expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(WALKED.length - 1)
-    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(11)
+    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(12)
   })
 
   it.each(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD)('does not send $at back to the sign in', async ({ at }) => {
@@ -744,14 +745,14 @@ describe('every screen of the member area, to somebody who has registered and ha
     return his === undefined ? [] : [{ ...one, heading: his.heading }]
   })
 
-  const THE_OTHER_TEN = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
+  const THE_OTHER_ELEVEN = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
 
-  it('walks the two that are drawn for him and the ten that are not, and nothing else', () => {
+  it('walks the two that are drawn for him and the eleven that are not, and nothing else', () => {
     expect(THE_TWO.map((one) => one.screen).toSorted()).toEqual(
       HIS_OWN.map((own) => own.screen).toSorted(),
     )
-    expect(THE_OTHER_TEN).toHaveLength(WALKED.length - HIS_OWN.length)
-    expect(THE_OTHER_TEN).toHaveLength(10)
+    expect(THE_OTHER_ELEVEN).toHaveLength(WALKED.length - HIS_OWN.length)
+    expect(THE_OTHER_ELEVEN).toHaveLength(11)
   })
 
   it('ends a wait that never succeeds in an assertion and not in its own clock', () => {
@@ -772,7 +773,7 @@ describe('every screen of the member area, to somebody who has registered and ha
     SLOW,
   )
 
-  it.each(THE_OTHER_TEN)(
+  it.each(THE_OTHER_ELEVEN)(
     'sends him from $at to the page he pays on, and says nothing of the page he was sent from',
     async ({ at }) => {
       aServerAnswering({ role: 'competitor', account: 107, member: aNeverPaidRecord })
@@ -818,7 +819,9 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
   /**
    * THE SCREENS THAT SEND HIM ON, written by hand and held on both sides like the two of somebody who has not paid: his
    * data (PDL 07.11.2026), and the screens of what the server takes from a member whose fee stands alone - a result, a
-   * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine").
+   * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine"), and the list of his results (PDL
+   * 26.12.2026, „Zatvori i nju"). THE CALENDAR IN HIS TELEPHONE IS NOT ONE OF THEM: the page stays his and tells him the
+   * calendar is empty until he renews, with the way to „Moja članarina" (the drawing approved on 25.12.2026).
    */
   const SENT_ON = [
     'pages/event/RateEvent.tsx',
@@ -828,6 +831,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     'pages/member/Messages.tsx',
     'pages/member/ProposeTeam.tsx',
     'pages/member/MyData.tsx',
+    'pages/member/MyResults.tsx',
     'pages/member/NewResult.tsx',
   ]
   const lapsed = () =>
@@ -838,7 +842,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
       seasonsOpenForAReport: [2027],
     })
 
-  it('walks the eight that send him on and the rest that do not', () => {
+  it('walks the nine that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
     expect(WALKED.length - SENT_ON.length).toBe(4)
   })
@@ -879,8 +883,8 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     ['moderator', 'sr'],
     ['superadmin', 'sr'],
     ['competitor', 'en'],
-  ])('sends a lapsed %s on from the inbox and the team forms, in %s', async (role, locale) => {
-    for (const at of ['poruke', 'poruke/41', 'novi-tim', 'tim/dunavski-trkaci/izmena']) {
+  ])('sends a lapsed %s on from the inbox, the team forms and his results, in %s', async (role, locale) => {
+    for (const at of ['poruke', 'poruke/41', 'novi-tim', 'tim/dunavski-trkaci/izmena', 'moji-rezultati']) {
       aServerAnswering({ role, account: 107, rights: [], member: { memberNumber: '000032', active: false } })
       const { router, unmount } = renderAt(`/${locale}/${at}`, 'visitor', null)
 

@@ -552,6 +552,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'Owner, 25.10.2026 (PDL, „Izbor kategorije kaže svaki neuspeh, kao ostali ekrani”), and held by `member/categoryLocked.test.tsx`: the choice of category draws every failure that is not a refusal through `ServerSaid` beside the box, and leaving a team draws its answer through `ServerSaid` beside the button.',
   },
   {
+    file: 'pages/member/PhoneCalendar.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 26.12.2026: the calendar in his phone keeps every answer that is not done and draws it through `ServerSaid`, under the choice, the button or the address it answers; the question about a new address closes on any answer, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/member/MyRacingPairs.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: breaking a pair keeps the answer beside the pair and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

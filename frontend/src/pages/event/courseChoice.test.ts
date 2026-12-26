@@ -78,6 +78,26 @@ describe('the course the page opens on', () => {
     expect(openingCourse(all, (race) => race.id === 4, (race) => race.distanceKm > 30)?.measure).toBe('5 km')
   })
 
+  it('is, of several he is going to, the one of the earliest day, and the longest among those of one day', () => {
+    const over = courses([
+      aRace({ id: 1, distanceKm: 5, category: 'short', date: '2027-04-19' }),
+      aRace({ id: 2, distanceKm: 42.2, category: 'marathon', date: '2027-04-20' }),
+      aRace({ id: 3, distanceKm: 10, category: 'short', date: '2027-04-19' }),
+      aRace({ id: 4, kind: 'time', distanceKm: 0, limitSeconds: 24 * 3600, date: '2027-04-19' }),
+      /* The half marathon is run twice, and he is going to the earlier of the two days. */
+      aRace({ id: 5, date: '2027-04-21' }),
+      aRace({ id: 6, date: TODAY }),
+    ])
+    const openedOn = (...ids: number[]) =>
+      openingCourse(over, (race) => ids.includes(race.id), () => false)?.measure
+
+    expect(openedOn(2, 1)).toBe('5 km')
+    expect(openedOn(1, 3, 4)).toBe('10 km')
+    expect(openedOn(4, 2)).toBe('24 h')
+    expect(openedOn(5, 2)).toBe('42,2 km')
+    expect(openedOn(5, 6, 1)).toBe('21,1 km')
+  })
+
   it('is one he ran before where he is going nowhere', () => {
     expect(openingCourse(all, () => false, (race) => race.distanceKm > 30)?.measure).toBe('42,2 km')
   })
