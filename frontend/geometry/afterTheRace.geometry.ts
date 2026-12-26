@@ -487,3 +487,31 @@ test.describe('what is said of a deletion', () => {
     }
   }
 })
+
+/* A member whose fee has lapsed has nothing to press beside his run, and the box keeps no room for it: under its last
+   words stands its own padding and nothing more. */
+test.describe('his day with nothing to press', () => {
+  for (const at of WIDTHS.filter((one) => one.text === 100)) {
+    test(`keeps no room for buttons, ${label(at)}`, async ({ open }) => {
+      const served = answers(9, '000001')
+      const me = served['/api/me'] as { member: object }
+      const { page } = await open(at, PATH, '.my-day', { ...served, '/api/me': { ...me, member: { ...me.member, active: false } } })
+
+      await expect(page.locator('.my-day .button--cta')).toHaveCount(0)
+
+      const under = await page.locator('.my-day').evaluate((card) => {
+        const style = getComputedStyle(card)
+        const lowest = Math.max(
+          ...[...card.children].filter((one) => one.checkVisibility() && one.childElementCount + (one.textContent ?? '').length > 0).map((one) => one.getBoundingClientRect().bottom),
+        )
+
+        return {
+          room: Math.round(card.getBoundingClientRect().bottom - lowest),
+          own: Math.round(parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)),
+        }
+      })
+
+      expect(under.room).toBe(under.own)
+    })
+  }
+})
