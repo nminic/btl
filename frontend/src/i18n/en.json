@@ -667,6 +667,50 @@
     }
   },
   "event": {
+    "lanes": {
+      "atTheStart": "At the start",
+      "atTheStartToday": "At the start today",
+      "free": "free",
+      "today": "today",
+      "over": "finished",
+      "climb": "ascent {ascent} m, descent {descent} m"
+    },
+    "course": {
+      "title": "Course",
+      "choose": "Race",
+      "climb": {
+        "one": "The ascent is {ascent}, like {floors} floor up the stairs.",
+        "few": "The ascent is {ascent}, like {floors} floors up the stairs.",
+        "other": "The ascent is {ascent}, like {floors} floors up the stairs."
+      },
+      "scale": "On a scale from flatter to hillier: {percent} percent",
+      "flatter": "flatter",
+      "hillier": "hillier",
+      "laps": {
+        "one": "That is like {laps} lap of an athletics track.",
+        "few": "That is like {laps} laps of an athletics track.",
+        "other": "That is like {laps} laps of an athletics track."
+      },
+      "limit": "You run as far as you can in {limit}, and the kilometres are counted.",
+      "hours": {
+        "one": "{count} hour",
+        "few": "{count} hours",
+        "other": "{count} hours"
+      }
+    },
+    "plan": {
+      "title": "What would it bring you?",
+      "dragTime": "Drag your circle to the time you plan.",
+      "dragKilometres": "Drag your circle to the kilometres you plan.",
+      "brings": "brings",
+      "points": "points",
+      "timeOn": "Time in the race {race}",
+      "kilometresOn": "Kilometres in the race {race}",
+      "value": "{plan}, {points} points",
+      "hintTime": "Right arrow: a faster time and more points.",
+      "hintKilometres": "Right arrow: more kilometres and more points."
+    },
+    "nextDates": "Next dates",
     "head": {
       "twoDays": "{first} and {last}",
       "moreDays": "from {first} to {last}",
@@ -689,6 +733,8 @@
       },
       "today": "Today",
       "raceDay": "is race day",
+      "trainingDay": "is training day",
+      "gatheringDay": "is the gathering",
       "firstDay": "first day",
       "secondDay": "second day",
       "nthDay": "day {day}",

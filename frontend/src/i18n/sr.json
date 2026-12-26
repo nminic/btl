@@ -667,6 +667,50 @@
     }
   },
   "event": {
+    "lanes": {
+      "atTheStart": "Na startu",
+      "atTheStartToday": "Danas na startu",
+      "free": "slobodno",
+      "today": "danas",
+      "over": "održana",
+      "climb": "uspon {ascent} m, spust {descent} m"
+    },
+    "course": {
+      "title": "Staza",
+      "choose": "Trka",
+      "climb": {
+        "one": "Uspon je {ascent}, kao {floors} sprat uz stepenice.",
+        "few": "Uspon je {ascent}, kao {floors} sprata uz stepenice.",
+        "other": "Uspon je {ascent}, kao {floors} spratova uz stepenice."
+      },
+      "scale": "Na skali od ravnije do brdovitije: {percent} odsto",
+      "flatter": "ravnije",
+      "hillier": "brdovitije",
+      "laps": {
+        "one": "To je kao {laps} krug na atletskoj stazi.",
+        "few": "To je kao {laps} kruga na atletskoj stazi.",
+        "other": "To je kao {laps} krugova na atletskoj stazi."
+      },
+      "limit": "Trčiš koliko možeš za {limit}, a broje se kilometri.",
+      "hours": {
+        "one": "{count} sat",
+        "few": "{count} sata",
+        "other": "{count} sati"
+      }
+    },
+    "plan": {
+      "title": "Koliko bi ti donela?",
+      "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
+      "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
+      "brings": "donosi",
+      "points": "bodova",
+      "timeOn": "Vreme na trci {race}",
+      "kilometresOn": "Kilometri na trci {race}",
+      "value": "{plan}, {points} bodova",
+      "hintTime": "Strelica desno: brže vreme i više bodova.",
+      "hintKilometres": "Strelica desno: više kilometara i više bodova."
+    },
+    "nextDates": "Sledeći termini",
     "head": {
       "twoDays": "{first} i {last}",
       "moreDays": "od {first} do {last}",
@@ -689,6 +733,8 @@
       },
       "today": "Danas",
       "raceDay": "je dan trke",
+      "trainingDay": "je trening",
+      "gatheringDay": "je skup",
       "firstDay": "prvi dan",
       "secondDay": "drugi dan",
       "nthDay": "{day}. dan",
