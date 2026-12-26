@@ -56,6 +56,7 @@ function event(id: number, name: string, date: string, kind: BtlEvent['kind'] = 
     highlighted: false,
     description: '',
     link: '',
+    startTime: '',
     copiedFrom: null,
   }
 }
@@ -68,6 +69,9 @@ function race(id: number, eventId: number, date: string, distanceKm: number): Ra
     renamed: false,
     date,
     kind: 'length',
+    startTime: '',
+    cutoffSeconds: 0,
+    endsAt: '',
     limitSeconds: 0,
     distanceKm,
     ascentM: 0,

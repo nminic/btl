@@ -19,6 +19,7 @@ export function anEvent(over: Partial<BtlEvent> = {}): BtlEvent {
     description: '',
     link: '',
     copiedFrom: null,
+    startTime: '',
     featured: false,
     highlighted: false,
     ...over,
@@ -45,6 +46,7 @@ export async function openEvent({
   competitors,
   editions,
   failing,
+  held,
   as = 'visitor',
   member = null,
   today,
@@ -62,6 +64,9 @@ export async function openEvent({
   editions?: () => Response
   /** The one address the server cannot answer, where a case is about that. */
   failing?: string
+  /** The one address whose answer waits until `until` is kept, where a case is about what the page is meanwhile. The page
+   *  is then handed back as it stands, with no heading waited for. */
+  held?: { path: string; until: Promise<void> }
   as?: Role
   member?: string | null
   today: string
@@ -100,12 +105,17 @@ export async function openEvent({
         )
       }
 
-      return Object.hasOwn(answers, name) && (init?.method ?? 'GET') === 'GET'
-        ? new Response(JSON.stringify(answers[name]), { status: 200, headers: { 'content-type': 'application/json' } })
-        : null
+      if (!Object.hasOwn(answers, name) || (init?.method ?? 'GET') !== 'GET') {
+        return null
+      }
+
+      const answer = () =>
+        new Response(JSON.stringify(answers[name]), { status: 200, headers: { 'content-type': 'application/json' } })
+
+      return name === held?.path ? held.until.then(answer) : answer()
     }).stop,
   )
   renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
 
-  return screen.findByRole('heading', { level: 1, name: event.name })
+  return held === undefined ? screen.findByRole('heading', { level: 1, name: event.name }) : document.body
 }

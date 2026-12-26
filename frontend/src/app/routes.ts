@@ -1,5 +1,6 @@
 import { isStaff, type Role } from '../roles/context'
 import { NAV_SYMBOL, type NavSymbol } from './navSymbol'
+import { PHONE_CALENDAR_ON } from './phoneCalendarSwitch'
 
 export type Address = {
   /** Path relative to the locale segment, so "kalendar" becomes /sr/kalendar. */
@@ -298,8 +299,11 @@ const UNLISTED_ROUTES: RouteDef[] = [
      navigation: proposing a team is something a member does once, if ever. */
   { path: 'novi-tim', labelKey: 'teams.propose', seoKey: 'proposeTeam' },
   /* Reached from the calendar, by a member whose fee stands (owner, 25.12.2026: „Dugme na strani Kalendar i posebna
-     strana"). One word at the top and not under `kalendar/`, where the next word is the address of an event. */
-  { path: PHONE_CALENDAR_ADDRESS, labelKey: 'phoneCalendar.title', seoKey: 'phoneCalendar' },
+     strana"). One word at the top and not under `kalendar/`, where the next word is the address of an event.
+     Declared only while it can be reached (`phoneCalendarSwitch.ts`); otherwise the router does not have it. */
+  ...(PHONE_CALENDAR_ON
+    ? [{ path: PHONE_CALENDAR_ADDRESS, labelKey: 'phoneCalendar.title', seoKey: 'phoneCalendar' }]
+    : []),
   { path: 'administracija/cenovnik', labelKey: 'admin.pricing', seoKey: 'adminPricing' },
   /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
      phases are being built (`needs.ts`). */

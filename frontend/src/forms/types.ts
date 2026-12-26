@@ -12,6 +12,8 @@ export type FieldType =
   | 'password'
   | 'date'
   | 'number'
+  /** An hour of a day, typed as „9.00" and kept as „09:00" (`clockField.ts`). */
+  | 'clock'
   | 'select'
   /** The whole world, with the region the league runs in on top. Its own type
    *  because a list of 252 countries has no business being copied into a form
@@ -247,6 +249,9 @@ export type FieldDef = {
    * Named rather than general, for the reason the rule above gives.
    */
   showWhenEmpty?: string
+  /** Shown only while the value named is one of these. The case is the start of an event: a training and a gathering have
+   *  one hour of their own, and an event of races has an hour per race (owner, 26.12.2026). */
+  showWhenOneOf?: { field: string; values: string[] }
   /**
    * Asked of everybody, and required of everybody except somebody younger than
    * `years`, who may leave it empty.

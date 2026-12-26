@@ -3,7 +3,10 @@ package com.btl.portal.web;
 import com.btl.portal.domain.calendar.CalendarEntry;
 import com.btl.portal.domain.calendar.CalendarFile;
 import com.btl.portal.domain.calendar.CalendarWords;
+import com.btl.portal.domain.calendar.HoursOfAnEntry;
 import com.btl.portal.domain.calendar.WhatARaceSays;
+import com.btl.portal.domain.event.WhatAnEventCarries;
+import com.btl.portal.domain.event.ZoneOfACountry;
 import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
@@ -28,6 +31,8 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -151,9 +156,13 @@ class MyCalendarApi {
 		return entries;
 	}
 
-	/** The races of an event as they arrive, a row a race, gathered under it. */
-	private record AnEvent(long id, String slug, String name, Instant changed, String place, List<WhatARaceSays> races,
-			LocalDate first, LocalDate last) {
+	/**
+	 * The races of an event as they arrive, a row a race, gathered under it.
+	 *
+	 * @param start of a training or a gathering, and null on an event whose races have their own
+	 */
+	private record AnEvent(long id, String slug, String name, Instant changed, String place, ZoneId zone, LocalTime start,
+			List<WhatARaceSays> races, LocalDate first, LocalDate last) {
 	}
 
 	/**
@@ -174,7 +183,8 @@ class MyCalendarApi {
 						+ " select e.id, e.slug, e.name, e.changed_at, coalesce(p.name, e.city) as town,"
 						+ " coalesce(p.english_name, p.name, e.city) as english_town, c.name as country,"
 						+ " c.code as country_code, d.first_day, d.last_day, r.name as race, r.date as race_day,"
-						+ " r.distance_km, r.ascent_m, r.limit_seconds"
+						+ " r.distance_km, r.ascent_m, r.limit_seconds, r.start_time as race_start, r.cutoff_seconds,"
+						+ " e.kind, e.start_time"
 						+ " from days d join btl_event e on e.id = d.event_id"
 						+ " left join place p on p.id = e.place_id"
 						+ " join country c on c.id = coalesce(p.country_id, e.country_id)"
@@ -193,7 +203,8 @@ class MyCalendarApi {
 
 					if (row.getString("race") != null) {
 						event.races().add(new WhatARaceSays(row.getString("race"), row.getDate("race_day").toLocalDate(),
-								row.getBigDecimal("distance_km"), row.getInt("ascent_m"), row.getInt("limit_seconds")));
+								row.getObject("race_start", LocalTime.class), row.getBigDecimal("distance_km"),
+								row.getInt("ascent_m"), row.getInt("limit_seconds"), row.getInt("cutoff_seconds")));
 					}
 
 					return event;
@@ -205,7 +216,10 @@ class MyCalendarApi {
 
 	private static AnEvent eventOf(ResultSet row, MailLanguage language) throws SQLException {
 		return new AnEvent(row.getLong("id"), row.getString("slug"), row.getString("name"),
-				row.getTimestamp("changed_at").toInstant(), placeOf(row, language), new ArrayList<>(),
+				row.getTimestamp("changed_at").toInstant(), placeOf(row, language),
+				ZoneOfACountry.of(row.getString("country_code")),
+				WhatAnEventCarries.holdsRaces(row.getString("kind")) ? null : row.getObject("start_time", LocalTime.class),
+				new ArrayList<>(),
 				row.getDate("first_day").toLocalDate(), row.getDate("last_day").toLocalDate());
 	}
 
@@ -220,6 +234,7 @@ class MyCalendarApi {
 		String page = portal + "/" + his.language().code() + "/kalendar/" + event.slug();
 
 		return new CalendarEntry(event.id(), event.name(), event.first(), event.last(),
+				HoursOfAnEntry.of(event.races(), event.first(), event.last(), event.start(), event.zone()),
 				later(event.changed(), his.changed()), false, event.place(),
 				WhatARaceSays.all(event.races(), page, new CalendarWords(his.language())), page);
 	}

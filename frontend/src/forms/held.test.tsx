@@ -127,11 +127,12 @@ const FIXED = ['trka', 'broj', 'prica', 'izbor', 'drzava', 'slika', 'pristanak',
  */
 const KINDS: Record<FieldType, true | string> = {
   text: true,
-  /* One `<input {...shared} {...boxFor(field)}>` draws all four of these, and
+  /* One `<input {...shared} {...boxFor(field)}>` draws all five of these, and
      `number` is the one held above. A field per kind on one branch measures one
      thing four times. */
   email: 'drawn by the branch that draws `number`, which is held above',
   password: 'the same branch again',
+  clock: 'the same branch again',
   date: true,
   number: true,
   select: true,
@@ -456,7 +457,7 @@ describe('what a held control wears', () => {
       <EventRaces
         eventName="Probna trka"
         eventDate="19/04/2027"
-        rows={[newRaceRow('Probna trka', '19/04/2027')]}
+        rows={[newRaceRow('Probna trka', '19/04/2027', [])]}
         onRows={() => undefined}
         refused={false}
         hasRaces
@@ -468,10 +469,10 @@ describe('what a held control wears', () => {
       const cells = [...document.querySelectorAll<HTMLElement>('.entity-races .field__control')]
 
       /* The floor, and it says what was measured: the name, the day and the kind of the first line
-         of the one race, and the length, the climb and the fall of the second (a new race is a race
+         of the one race, and the length, the climb, the fall, the start and the limit of the second (a new race is a race
          of a length, 16.10.2026; a timed one draws its duration in their place). A race that draws
          fewer is a race this case is no longer asking about. */
-      expect(cells.length, 'the race draws fewer fields than a race of a length has').toBe(6)
+      expect(cells.length, 'the race draws fewer fields than a race of a length has').toBe(8)
 
       for (const cell of cells) {
         const seen = getComputedStyle(cell)

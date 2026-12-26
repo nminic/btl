@@ -842,7 +842,7 @@ class DucatsFollowTheResultsTest {
 
 	private static String aFreeRace(long event, String name, String date) {
 		return "{\"eventId\":" + event + ",\"name\":\"" + name + "\",\"renamed\":false,\"date\":\"" + date
-				+ "\",\"kind\":\"free\",\"ascentM\":0,\"descentM\":0}";
+				+ "\",\"kind\":\"free\",\"ascentM\":0,\"descentM\":0,\"startTime\":\"\",\"cutoffSeconds\":0}";
 	}
 
 	/** His ducats as „code season/month”, „code season” or „code always”, by code and period. */

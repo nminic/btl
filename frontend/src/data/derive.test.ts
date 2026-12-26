@@ -365,15 +365,15 @@ describe('categoriesOf', () => {
 describe('calendar helpers', () => {
   const sixthOfMarch: BtlEvent = {
     id: 1, slug: 'a', name: 'A', date: '2027-03-06', city: 'Beograd', country: 'RS',
-    kind: 'race', description: '', link: '', copiedFrom: null, featured: false, highlighted: false,
+    kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
   }
   const secondOfMarch: BtlEvent = {
     id: 2, slug: 'b', name: 'B', date: '2027-03-02', city: 'Niš', country: 'RS',
-    kind: 'race', description: '', link: '', copiedFrom: null, featured: false, highlighted: false,
+    kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
   }
   const tenthOfApril: BtlEvent = {
     id: 3, slug: 'c', name: 'C', date: '2027-04-10', city: 'Niš', country: 'RS',
-    kind: 'gathering', description: '', link: '', copiedFrom: null, featured: false, highlighted: false,
+    kind: 'gathering', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
   }
 
   const events: BtlEvent[] = [sixthOfMarch, secondOfMarch, tenthOfApril]
@@ -396,8 +396,8 @@ describe('calendar helpers', () => {
 
 describe('defaultMonth', () => {
   const events: BtlEvent[] = [
-    { id: 1, slug: 'a', name: 'A', date: '2026-03-06', city: 'x', country: 'RS', kind: 'race', description: '', link: '', copiedFrom: null, featured: false, highlighted: false },
-    { id: 2, slug: 'b', name: 'B', date: '2027-05-02', city: 'x', country: 'RS', kind: 'race', description: '', link: '', copiedFrom: null, featured: false, highlighted: false },
+    { id: 1, slug: 'a', name: 'A', date: '2026-03-06', city: 'x', country: 'RS', kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false },
+    { id: 2, slug: 'b', name: 'B', date: '2027-05-02', city: 'x', country: 'RS', kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false },
   ]
 
   it('opens on the first month from today onwards that holds something', () => {
@@ -1561,7 +1561,7 @@ describe('dotsAt', () => {
     date: '2027-05-08',
     city: 'Niš',
     country: 'RS',
-    kind: 'race', description: '', link: '', copiedFrom: null, featured: false, highlighted: false,
+    kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
   })
 
   const race = (id: number, eventId: number, category: RaceCategory): Race => ({
@@ -1570,6 +1570,9 @@ describe('dotsAt', () => {
     name: 'Trka',
     renamed: false,
     kind: 'length',
+    startTime: '',
+    cutoffSeconds: 0,
+    endsAt: '',
     limitSeconds: 0,
     date: '2027-04-03',
     distanceKm: 10,
@@ -2154,6 +2157,7 @@ describe('the span of an event', () => {
     kind: 'race',
     description: '',
     link: '',
+    startTime: '',
     copiedFrom: null,
     featured: false,
     highlighted: false,
@@ -2165,6 +2169,9 @@ describe('the span of an event', () => {
     name: 'Trka',
     renamed: false,
     kind: 'length',
+    startTime: '',
+    cutoffSeconds: 0,
+    endsAt: '',
     limitSeconds: 0,
     date,
     distanceKm: 10,
@@ -2509,6 +2516,7 @@ describe('upcomingSeries by a length', () => {
     kind: 'race',
     description: '',
     link: '',
+    startTime: '',
     copiedFrom: null,
     featured: false,
     highlighted: false,

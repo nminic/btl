@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path'
 import { isValidElement } from 'react'
 import { matchRoutes } from 'react-router'
 import ts from 'typescript'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { routeObjects } from '../../app/routeObjects'
 import { clearResourceCache } from '../../data/client'
 import { renderAt } from '../../test/render'
@@ -18,6 +18,10 @@ import { aNeverPaidRecord } from '../../test/neverPaid'
 import { SLOW } from '../../test/slow'
 import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
 import { sources, WHOLE_PORTAL } from '../../test/sources'
+
+/* The page of the calendar in the telephone is measured as though it were on the portal, which since 26.12.2026
+ * it is not (`app/phoneCalendarSwitch.ts`); the shut portal is measured by `phoneCalendarShut.test.tsx`. */
+vi.mock('../../app/phoneCalendarSwitch', () => ({ PHONE_CALENDAR_ON: true }))
 
 /**
  * THE MEMBER AREA ASKS THE QUESTION THE HEADER ASKS, AND THERE IS ONE DOOR TO THE ANSWER.

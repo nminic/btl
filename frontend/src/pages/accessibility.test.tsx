@@ -9,6 +9,10 @@ import { playTheHistoryAsLeagueSeasons } from '../test/leagueSeasons'
 import { renderAt } from '../test/render'
 import { SLOW } from '../test/slow'
 
+/* The page of the calendar in the telephone is measured as though it were on the portal, which since 26.12.2026
+ * it is not (`app/phoneCalendarSwitch.ts`); the shut portal is measured by `member/phoneCalendarShut.test.tsx`. */
+vi.mock('../app/phoneCalendarSwitch', () => ({ PHONE_CALENDAR_ON: true }))
+
 /**
  * EVERY SCREEN OF THE PORTAL IS HANDED TO AXE, AND WHAT AXE FINDS FAILS THE GATE.
  *

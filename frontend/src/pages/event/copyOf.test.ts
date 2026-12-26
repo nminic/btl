@@ -13,6 +13,7 @@ const EVENT: BtlEvent = {
   highlighted: true,
   description: 'Trka kroz gradsko jezgro, sa dva kruga.',
   link: 'https://organizator.example/trka',
+  startTime: '',
   copiedFrom: null,
 }
 
@@ -37,6 +38,11 @@ describe('what a copy of an event holds', () => {
     /* The three the form of a copy does not even ask for (owner, 23.08.2026), so
        they have to come from here or they come from nowhere. */
     expect(copyOf(EVENT)).toMatchObject({ city: 'Beograd', country: 'RS', kind: 'race' })
+  })
+
+  it('takes the hour of a training or a gathering along', () => {
+    /* Owner, 26.12.2026: „prenosi se kad kopiraš događaj za sledeću godinu". */
+    expect(copyOf({ ...EVENT, kind: 'training', startTime: '18:30' }).startTime).toBe('18:30')
   })
 
   it('opens on the same place in next year calendar', () => {

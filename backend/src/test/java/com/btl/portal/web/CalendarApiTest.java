@@ -98,6 +98,11 @@ class CalendarApiTest {
 		db.sql("update btl_event set description = 'Kroz grad i nazad',"
 				+ " link = 'https://btl.rs/prvi' where slug = 'prvi'").update();
 		db.sql("update race set ascent_m = 350, descent_m = 410 where distance_km = 42.20").update();
+
+		/* And when they start, for the same reason: the marathon with a limit, and one training or gathering. */
+		db.sql("update race set start_time = time '09:00', cutoff_seconds = 21600 where distance_km = 42.20").update();
+		db.sql("update btl_event set start_time = time '18:30' where slug = (select slug from btl_event"
+				+ " where kind in ('training', 'gathering') order by slug limit 1)").update();
 	}
 
 	private void event(String slug, String day, String place, String city, String country,

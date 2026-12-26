@@ -332,33 +332,34 @@ class RaceWriteApiTest {
 	 * sitting in the class a reader opens to learn what a race carries.
 	 */
 	private record Form(Long eventId, String name, Boolean renamed, LocalDate date, String kind,
-			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM,
+			String startTime, Integer cutoffSeconds) {
 
 		Form under(Long event) {
 			return new Form(event, name, renamed, date, kind, limitSeconds, distanceKm, ascentM,
-					descentM);
+					descentM, startTime, cutoffSeconds);
 		}
 
 		Form called(String what, Boolean byHand) {
 			return new Form(eventId, what, byHand, date, kind, limitSeconds, distanceKm, ascentM,
-					descentM);
+					descentM, startTime, cutoffSeconds);
 		}
 
 		Form on(LocalDate day) {
 			return new Form(eventId, name, renamed, day, kind, limitSeconds, distanceKm, ascentM,
-					descentM);
+					descentM, startTime, cutoffSeconds);
 		}
 
 		/** The kind and the two measures together, because which one belongs is the kind's
 		 *  to say: set apart, every case would have to unset the other by hand. */
 		Form ofKind(String asked, Integer seconds, String km) {
 			return new Form(eventId, name, renamed, date, asked, seconds,
-					km == null ? null : new BigDecimal(km), ascentM, descentM);
+					km == null ? null : new BigDecimal(km), ascentM, descentM, startTime, cutoffSeconds);
 		}
 
 		Form withProfile(Integer climb, Integer fall) {
 			return new Form(eventId, name, renamed, date, kind, limitSeconds, distanceKm, climb,
-					fall);
+					fall, startTime, cutoffSeconds);
 		}
 
 		/**
@@ -385,17 +386,21 @@ class RaceWriteApiTest {
 		Form without(String field) {
 			return switch (field) {
 				case "name" -> new Form(eventId, null, renamed, date, kind, limitSeconds,
-						distanceKm, ascentM, descentM);
+						distanceKm, ascentM, descentM, startTime, cutoffSeconds);
 				case "renamed" -> new Form(eventId, name, null, date, kind, limitSeconds,
-						distanceKm, ascentM, descentM);
+						distanceKm, ascentM, descentM, startTime, cutoffSeconds);
 				case "date" -> new Form(eventId, name, renamed, null, kind, limitSeconds,
-						distanceKm, ascentM, descentM);
+						distanceKm, ascentM, descentM, startTime, cutoffSeconds);
 				case "kind" -> new Form(eventId, name, renamed, date, null, limitSeconds,
-						distanceKm, ascentM, descentM);
+						distanceKm, ascentM, descentM, startTime, cutoffSeconds);
 				case "ascentM" -> new Form(eventId, name, renamed, date, kind, limitSeconds,
-						distanceKm, null, descentM);
+						distanceKm, null, descentM, startTime, cutoffSeconds);
 				case "descentM" -> new Form(eventId, name, renamed, date, kind, limitSeconds,
-						distanceKm, ascentM, null);
+						distanceKm, ascentM, null, startTime, cutoffSeconds);
+				case "startTime" -> new Form(eventId, name, renamed, date, kind, limitSeconds,
+						distanceKm, ascentM, descentM, null, cutoffSeconds);
+				case "cutoffSeconds" -> new Form(eventId, name, renamed, date, kind, limitSeconds,
+						distanceKm, ascentM, descentM, startTime, null);
 				default -> throw new IllegalArgumentException(
 						"the form has a field this case cannot leave out: " + field);
 			};
@@ -404,7 +409,8 @@ class RaceWriteApiTest {
 
 	/** A race of a length under the event every case acts on, which each case then spoils. */
 	private Form aForm() {
-		return new Form(acted, null, null, null, null, null, new BigDecimal("10.00"), null, null);
+		return new Form(acted, null, null, null, null, null, new BigDecimal("10.00"), null, null, null,
+				null);
 	}
 
 	/**
@@ -425,7 +431,7 @@ class RaceWriteApiTest {
 	 */
 	private Form anEdit() {
 		return new Form(acted, A_NAME_OF_ITS_OWN, true, THE_MIDDLE_DAY,
-				WhatARaceCarries.OF_A_LENGTH, null, new BigDecimal("10.00"), 0, 0);
+				WhatARaceCarries.OF_A_LENGTH, null, new BigDecimal("10.00"), 0, 0, "", 0);
 	}
 
 	private String slugOf(long event) {

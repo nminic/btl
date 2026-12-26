@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { PHONE_CALENDAR_ON } from '../app/phoneCalendarSwitch'
 import { PHONE_CALENDAR_ADDRESS } from '../app/routes'
 import { useToday } from '../clock/useClock'
 import { DeletionSaid } from './admin/DeletionSaid'
@@ -303,7 +304,7 @@ export function Calendar() {
                   month. The widget on the front page keeps its own, because
                   there the alternative is a card with nothing in it at all. */}
 
-              {isActiveMember(signedIn) && <IntoThePhone />}
+              {PHONE_CALENDAR_ON && isActiveMember(signedIn) && <IntoThePhone />}
 
               <div className="calendar__grid">
                 {WEEKDAYS.map((weekday) => (

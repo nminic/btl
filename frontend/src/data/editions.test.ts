@@ -23,6 +23,7 @@ function edition(id: number, copiedFrom: number | null = null): BtlEvent {
     kind: 'race',
     featured: false,
     highlighted: false,
+    startTime: '',
     copiedFrom,
   }
 }

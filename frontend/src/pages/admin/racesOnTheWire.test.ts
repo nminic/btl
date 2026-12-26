@@ -45,7 +45,8 @@ import onTheWire from './racesOnTheWire.json'
 const UNDER = '713'
 
 const ROWS: Record<RaceKind, RaceRow> = {
-  /* What „Nova trka" opens and the owner fills in: a length with a comma, nothing else. */
+  /* What „Nova trka" opens and the owner fills in: a length with a comma, and since 26.12.2026 when it starts and how
+     long its course is open. */
   length: {
     place: 'entered-1',
     id: '',
@@ -57,6 +58,8 @@ const ROWS: Record<RaceKind, RaceRow> = {
     distanceKm: '21,1',
     ascentM: '',
     descentM: '',
+    start: '9',
+    cutoffHours: '3,5',
     copied: false,
   },
   time: {
@@ -70,6 +73,8 @@ const ROWS: Record<RaceKind, RaceRow> = {
     distanceKm: '',
     ascentM: '',
     descentM: '',
+    start: '10:30',
+    cutoffHours: '',
     copied: false,
   },
   /* On the second morning. A free race draws no measure since 17.10.2026 (owner: „Zapravo za
@@ -87,6 +92,8 @@ const ROWS: Record<RaceKind, RaceRow> = {
     distanceKm: '',
     ascentM: '',
     descentM: '',
+    start: '',
+    cutoffHours: '',
     copied: false,
   },
 }
@@ -204,6 +211,7 @@ describe('what the screen sends when it saves the table of mornings', () => {
           ['Trajanje (h)', row.limitHours],
           ['Uspon (m)', row.ascentM],
           ['Spust (m)', row.descentM],
+          ['Limit (h)', row.cutoffHours],
         ]
 
         await user.click(screen.getByRole('button', { name: 'Nova trka' }))
@@ -218,6 +226,13 @@ describe('what the screen sends when it saves the table of mornings', () => {
 
         await user.clear(box('Datum'))
         await user.type(box('Datum'), digitsOf(row.date))
+
+        /* A row opens at the hour the first race of its day starts at, so the hour is taken out before another is typed. */
+        await user.clear(box('Start'))
+
+        if (row.start !== '') {
+          await user.type(box('Start'), row.start)
+        }
 
         for (const [cell, said] of measures) {
           if (said !== '') {

@@ -42,6 +42,7 @@ const event = (id: number, date: string, kind: BtlEvent['kind'] = 'race'): BtlEv
   highlighted: false,
   description: '',
   link: '',
+  startTime: '',
   copiedFrom: null,
 })
 
@@ -52,6 +53,9 @@ const race = (id: number, eventId: number): Race => ({
   renamed: false,
   date: '2026-01-01',
   kind: 'length',
+  startTime: '',
+  cutoffSeconds: 0,
+  endsAt: '',
   limitSeconds: 0,
   distanceKm: 10,
   ascentM: 0,
