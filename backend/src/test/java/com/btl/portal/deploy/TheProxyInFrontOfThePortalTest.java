@@ -1,8 +1,11 @@
 package com.btl.portal.deploy;
 
+import com.btl.portal.domain.attempts.TheNetworkAsking;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -73,11 +76,21 @@ class TheProxyInFrontOfThePortalTest {
 			    location /api/previews/ {
 			        return 404;
 			    }
+			    location ~ ^/api/my-calendar/unanswered- {
+			        return 444;
+			    }
+			    location /api/unanswered/ {
+			        return 444;
+			    }
+			    location /api/my-calendar/ {
+			        default_type "text/calendar;charset=utf-8";
+			        return 200 "BEGIN:VCALENDAR $http_x_btl_client_address %s";
+			    }
 			    location ~ ^/api/previews/competitor/000001-(sr|en)$ {
 			        return 200 "<title>PROFILE-PREVIEW $uri</title>";
 			    }
 			}
-			""";
+			""".formatted("one line of a calendar ".repeat(80));
 
 	private static Network network;
 
@@ -226,6 +239,166 @@ class TheProxyInFrontOfThePortalTest {
 		assertThat(ask("POST", "/api/registration", fromTheEdge(CLOUDFLARE, first)).statusCode()).isEqualTo(429);
 		assertThat(ask("POST", "/api/registration", fromTheEdge(CLOUDFLARE, aFreshVisitor())).statusCode())
 				.as("another visitor through the same Cloudflare machine").isEqualTo(200);
+	}
+
+	// --------------------------------------------------------- what one caller is, on IPv6 and IPv4
+
+	/**
+	 * FOUR REGISTRATIONS FROM ONE WAY OF WRITING AN ADDRESS, which is all the limit lets through at once, and one from
+	 * another: refused where the two are one caller and let through where they are two. The backend's own rule is asked
+	 * the same, so the two cannot come to count differently.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+			"2001:db8:a1:1::1, 2001:db8:a1:1:ffff:ffff:ffff:ffff, true",
+			"2001:db8:a2:1::1, 2001:0db8:00a2:0001:0000:0000:0000:0002, true",
+			"2001:db8:a3:1::1, 2001:db8:a3:2::1, false",
+			"2001:db8:a4:0:1:2:3:4, 2001:db8:a4::1, true",
+			"2001:db8:a5::1, 2001:db8:a5:1::1, false",
+			"2a00:a6::1, 2a00:a6:0:0:5:6:7:8, true",
+			"2a00:a7::5:1:2:3:4, 2a00:a7:0:5::9, true",
+			"2a00:a8::6:1:2:3:4, 2a00:a8::1, false",
+			"2a01::1, 2a01:0:0:0:1:2:3:4, true",
+			"2a02::7:1:2:3:4, 2a02:0:0:7::1, true",
+			"2a03::7:1:2:3:4:5, 2a03:0:7:1::9, true",
+			"2a04::1, 2a04:0:0:1::1, false",
+			"::ffff:203.0.113.50, 203.0.113.50, true",
+			"0:0:0:0:0:ffff:203.0.113.51, ::FFFF:203.0.113.51, true",
+			"::ffff:203.0.113.52, ::ffff:203.0.113.53, false",
+			"203.0.113.54, 203.0.113.55, false"
+	})
+	void anIpv6AddressIsCountedByItsNetworkAndAnIpv4ByItself(String first, String second, boolean oneCaller) {
+		for (int one = 1; one <= 4; one++) {
+			assertThat(ask("POST", "/api/registration", fromTheEdge(CLOUDFLARE, first)).statusCode())
+					.as("attempt %d", one).isEqualTo(200);
+		}
+
+		assertThat(ask("POST", "/api/registration", fromTheEdge(CLOUDFLARE, second)).statusCode())
+				.isEqualTo(oneCaller ? 429 : 200);
+		assertThat(TheNetworkAsking.of(first).equals(TheNetworkAsking.of(second))).isEqualTo(oneCaller);
+	}
+
+	/** Every limit counted by the caller, each asked by a new address of one network every time. */
+	@ParameterizedTest
+	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
+			"/api/my-calendar/x, b5"})
+	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
+		int refused = 0;
+
+		for (int one = 1; one <= 130; one++) {
+			/* A calendar is counted by its own address as well, so each is another one. */
+			refused += ask("GET", path + (path.startsWith("/api/my-") ? one : ""),
+					fromTheEdge(CLOUDFLARE, "2001:db8:" + network + ":1::" + Integer.toHexString(one))).statusCode() == 429
+					? 1 : 0;
+		}
+
+		assertThat(refused).isPositive();
+		assertThat(ask("GET", path, fromTheEdge(CLOUDFLARE, "2001:db8:" + network + ":2::1")).statusCode())
+				.as("the next network").isEqualTo(200);
+	}
+
+	/** And where the address is the one nginx saw itself, without Cloudflare. */
+	@Test
+	void anIpv6CallerWithoutCloudflareIsCountedByItsNetworkToo() {
+		for (int one = 1; one <= 4; one++) {
+			assertThat(ask("POST", "/api/registration", fromTheEdge("2001:db8:c1:1::" + one, null)).statusCode())
+					.isEqualTo(200);
+		}
+
+		assertThat(ask("POST", "/api/registration", fromTheEdge("2001:db8:c1:1:9:9:9:9", null)).statusCode())
+				.isEqualTo(429);
+	}
+
+	/** The floor under the cases above: no limit of the file is keyed on the whole address. */
+	@Test
+	void everyLimitIsKeyedOnWhatOneCallerIsOrOnTheAddressAsked() throws IOException {
+		assertThat(Pattern.compile("(?m)^limit_req_zone\\s+(\\S+)")
+				.matcher(Files.readString(FRONTEND.resolve("nginx.conf"), StandardCharsets.UTF_8))
+				.results().map(one -> one.group(1)).distinct())
+				.containsExactlyInAnyOrder("$btl_counted_as", "$uri");
+	}
+
+	// ---------------------------------------------------- the calendar, whose address is its secret
+
+	/**
+	 * THE ADDRESS OF A CALENDAR IS IN NO LOG OF THE PROXY, whatever becomes of the request: answered, refused by the
+	 * limit (which nginx writes to the error log with the whole request in it), and not answered by the backend
+	 * (likewise). Beside each stands an address of another route through the same three, which IS there, so the case
+	 * cannot pass because the logs were read wrongly.
+	 */
+	@Test
+	void theAddressOfACalendarIsInNoLogWhateverBecomesOfTheRequest() {
+		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		assertThat(ask("GET", "/api/my-calendar/answered-SECRET.ics", caller).statusCode()).isEqualTo(200);
+		assertThat(ask("GET", "/api/my-calendar/unanswered-SECRET.ics", caller).statusCode()).isEqualTo(502);
+
+		int refused = 0;
+
+		for (int one = 0; one < 10; one++) {
+			refused += ask("GET", "/api/my-calendar/refused-SECRET.ics?from=SECRET", caller).statusCode() == 429 ? 1 : 0;
+		}
+
+		assertThat(refused).as("the limit of one address").isPositive();
+
+		assertThat(ask("GET", "/api/places?LOGGED-answered", caller).statusCode()).isEqualTo(200);
+		assertThat(ask("GET", "/api/unanswered/LOGGED-unanswered", caller).statusCode()).isEqualTo(502);
+
+		for (int one = 0; one < 25; one++) {
+			ask("GET", "/api/cards/LOGGED-refused", caller);
+		}
+
+		assertThat(portal.getLogs())
+				.contains("LOGGED-answered")
+				.containsPattern("upstream prematurely closed.*LOGGED-unanswered")
+				.containsPattern("limiting requests.*LOGGED-refused")
+				.doesNotContain("SECRET")
+				.doesNotContain("my-calendar");
+	}
+
+	@Test
+	void oneAddressIsCountedByItselfWhoeverAsks() {
+		/* Twelve a minute with a burst of five: six at once, and the seventh is refused, each time from another
+		   caller. The other address, asked by the last of them, is let through. */
+		for (int one = 1; one <= 6; one++) {
+			assertThat(ask("GET", "/api/my-calendar/counted.ics", fromTheEdge(CLOUDFLARE, aFreshVisitor())).statusCode())
+					.as("attempt %d", one).isEqualTo(200);
+		}
+
+		Map<String, String> last = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		assertThat(ask("GET", "/api/my-calendar/counted.ics", last).statusCode()).isEqualTo(429);
+		assertThat(ask("GET", "/api/my-calendar/another.ics", last).statusCode()).isEqualTo(200);
+	}
+
+	@Test
+	void oneCallerReadsManyCalendarsButNotWithoutEnd() {
+		/* Google reads the calendars of many members from one address of its own, so sixty at once go through; a loop
+		   over invented addresses is stopped. */
+		Map<String, String> google = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		for (int one = 1; one <= 60; one++) {
+			assertThat(ask("GET", "/api/my-calendar/member-" + one + ".ics", google).statusCode())
+					.as("calendar %d", one).isEqualTo(200);
+		}
+
+		int refused = 0;
+
+		for (int one = 1; one <= 60; one++) {
+			refused += ask("GET", "/api/my-calendar/invented-" + one + ".ics", google).statusCode() == 429 ? 1 : 0;
+		}
+
+		assertThat(refused).isPositive();
+	}
+
+	@Test
+	void aCalendarTravelsCompressed() {
+		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		caller.put("Accept-Encoding", "gzip");
+
+		assertThat(ask("GET", "/api/my-calendar/compressed.ics", caller).headers().allValues("Content-Encoding"))
+				.containsExactly("gzip");
 	}
 
 	// ------------------------------------------------------- what a shared link shows, in which language

@@ -238,6 +238,12 @@
     "teamProposals.name",
     "teamProposals.teamId"
   ],
+  "me/calendar.json": [
+    "active",
+    "address",
+    "canMakeAnAddress",
+    "contents"
+  ],
   "me/result-submissions.json": [
     "amendsResultId",
     "ascentM",
