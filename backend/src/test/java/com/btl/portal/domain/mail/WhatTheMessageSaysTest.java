@@ -131,7 +131,7 @@ class WhatTheMessageSaysTest {
 				TOKEN).body()).isEqualTo(String.join("\n",
 				"Stigao nam je zahtev da ovo bude nova adresa tvog naloga u Balkanskoj trkačkoj ligi.",
 				"",
-				"Da je potvrdiš, otvori ovaj link i pritisni „Potvrdi novu adresu”:",
+				"Da je potvrdiš, otvori ovaj link i pritisni \"Potvrdi novu adresu\":",
 				linkOf(Message.CONFIRM_THE_NEW_ADDRESS, MailLanguage.SERBIAN),
 				"",
 				"Link važi 1 sat i može da se upotrebi jednom. Dok je ne potvrdiš, za prijavu važi stara adresa.",
