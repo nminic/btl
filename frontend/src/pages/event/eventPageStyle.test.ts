@@ -124,3 +124,23 @@ describe('the names the screens write and the sheet answers', () => {
     expect([...answered].filter((name) => !written.has(name)).toSorted()).toEqual([])
   })
 })
+
+describe('the columns of the years', () => {
+  const AFTER = at('src/pages/event/AfterRace.css')
+
+  it('take their width from the room of their year, and are never walls', () => {
+    const width = ruleFor(AFTER, '.visits__column', 'AfterRace.css').getPropertyValue('inline-size')
+
+    expect(width).toBe('clamp(min(100%, 24px), 45%, 5rem)')
+  })
+
+  it('go darker under a pointer in their own colour, and only where there is one', () => {
+    const lit = '.visits__year:hover .visits__column i'
+    const [under] = rulesInMedia(AFTER, '(hover: hover)', 'AfterRace.css').filter((one) => one.selectorText === lit)
+
+    expect(must(under, lit).style.getPropertyValue('background')).toBe(
+      'color-mix(in srgb, var(--tone) 65%, black)',
+    )
+    expect(unconditionalRules(AFTER, 'AfterRace.css').map((one) => one.selectorText)).not.toContain(lit)
+  })
+})
