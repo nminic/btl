@@ -575,6 +575,7 @@
 /* The two questions of the window that moves an article. */
 .page-move {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-12);
 }
 

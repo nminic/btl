@@ -136,16 +136,16 @@ const past = (sheet: Locator): Promise<string[]> =>
 /** Two controls that lie over each other, named. */
 const met = (sheet: Locator): Promise<string[]> =>
   sheet.evaluate((dialog) => {
-    /* A row of the list that is scrolled out of its own box is drawn nowhere, whatever stands there. */
-    const inItsList = (one: HTMLElement): boolean => {
+    /* A row of the list is drawn only as far as the list goes: the rest of it is in the list's own scroll. */
+    const drawn = (one: HTMLElement): { left: number; right: number; top: number; bottom: number } => {
       const list = one.closest('.page-editor__list')?.getBoundingClientRect()
-      const { top, bottom } = one.getBoundingClientRect()
+      const { left, right, top, bottom } = one.getBoundingClientRect()
 
-      return list === undefined || (bottom > list.top + 1 && top < list.bottom - 1)
+      return list === undefined ? { left, right, top, bottom } : { left, right, top: Math.max(top, list.top), bottom: Math.min(bottom, list.bottom) }
     }
     const boxes = [...dialog.querySelectorAll<HTMLElement>('button, input, textarea, a')]
-      .filter((one) => one.checkVisibility({ visibilityProperty: true }) && one.closest('.md-editor') === null && inItsList(one))
-      .map((one) => ({ box: one.getBoundingClientRect(), words: `${one.getAttribute('aria-label') ?? ''}${one.textContent ?? ''}`.trim(), one }))
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }) && one.closest('.md-editor') === null)
+      .map((one) => ({ box: drawn(one), words: `${one.getAttribute('aria-label') ?? ''}${one.textContent ?? ''}`.trim(), one }))
 
     return boxes.flatMap((one, at) =>
       boxes.slice(at + 1).flatMap((other) => {
