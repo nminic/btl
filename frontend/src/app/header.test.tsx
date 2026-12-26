@@ -663,9 +663,10 @@ describe('who has an envelope in the header', () => {
     )
 
     try {
-      renderAt('/sr/timovi', 'visitor', null)
+      /* A page with little on it, because every question of a role walks the whole document. */
+      renderAt('/sr/nema-ove-strane', 'visitor', null)
 
-      await screen.findByRole('button', { name: 'Otvori moj meni' })
+      await screen.findByRole('button', { name: 'Otvori nalog' }, { timeout: SLOW / 2 })
       await waitFor(() => expect(screen.queryByRole('button', { name: /^Otvori poruke/ }) !== null).toBe(drawn))
       await new Promise((later) => {
         setTimeout(later, 50)
