@@ -216,8 +216,16 @@ describe('the way to enter a result, at the end of a lane', () => {
     const after = aRace({ id: 2, name: 'Nova godina', distanceKm: 10, category: 'short', date: '2028-01-01' })
 
     theSeasonsOpenAre(seasons)
+    const server = serverThat(() => null)
+    onTestFinished(server.stop)
+
     await openLanes({ event: night, races: [before, after], as: 'competitor', member: MEMBER, today: '2028-01-01' })
-    await screen.findByRole('link', { name: /^Unesi rezultat/ })
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
 
     expect(waysIn().map(([name]) => name)).toEqual(names)
   }, SLOW)

@@ -668,7 +668,10 @@ describe('the runnings before', () => {
 })
 
 describe('a run taken away', () => {
-  it('brings what is said of it into sight, and nothing before it is said', async () => {
+  it.each([
+    ['from the rows of the table', RUNS],
+    ['from the box of the only run', RUNS.filter((run) => run.memberNumber === '000002').slice(0, 1)],
+  ])('brings what is said of it into sight, and nothing before it is said: %s', async (_from, runs) => {
     const user = setupUser()
     const seen: [string, unknown][] = []
     const before = Element.prototype.scrollIntoView
@@ -678,7 +681,7 @@ describe('a run taken away', () => {
     }
 
     try {
-      await afterTheRace({ ...competitor, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+      await afterTheRace({ ...competitor, runs, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
       await findBox('Tvoj dan')
       expect(seen.filter(([words]) => words === '' || words === sr.results.deleted)).toEqual([])
       await press(user, 'Ime000002 Petrović')
