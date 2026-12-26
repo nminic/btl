@@ -286,6 +286,22 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 				.isEqualTo("/en/google-kalendar?google=failed");
 		assertThat(column("contents || state", ASKER)).isEqualTo("allon");
 		assertThat(settings.key().open(column("sealed_grant", ASKER), idOf(ASKER))).contains(HIS_PERMISSION);
+
+		assertThat(leftBehind()).as("what he has just permitted is used by nobody, and Google is told so")
+				.containsExactly("permission-of-another-account null");
+
+		GOOGLE.permissions.put(HIS_PERMISSION, HIS_ACCOUNT);
+		GOOGLE.on.put("njegov@group", HIS_ACCOUNT);
+		kept.tellGoogleWhoLeft();
+
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION, HIS_PERMISSION);
+	}
+
+	/** The permissions Google is to be told are over, opened, and the calendar of each. */
+	private List<String> leftBehind() {
+		return db.sql("select sealed_grant, calendar_id from google_calendar_leaving where member = ? order by id")
+				.param(idOf(ASKER)).query((row, one) -> settings.key().open(row.getString(1), idOf(ASKER)).orElseThrow() + " "
+						+ row.getString(2)).list();
 	}
 
 	@Test
@@ -301,6 +317,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		assertThat(column("concat_ws(' ', state, contents, calendar_id, failures, retry_at, checked_at)", ASKER))
 				.isEqualTo("connecting mine njegov@group 0");
 		assertThat(settings.key().open(column("sealed_grant", ASKER), idOf(ASKER))).contains(HIS_PERMISSION);
+		assertThat(leftBehind()).as("the permission it had, and where it was").containsExactly("old njegov@group");
 	}
 
 	@Test

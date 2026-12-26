@@ -174,13 +174,17 @@ final class AGoogleOfItsOwn implements AutoCloseable {
 		return URLDecoder.decode(encoded, StandardCharsets.UTF_8);
 	}
 
-	private synchronized Reply asGoogleWould(Asked one) {
+	/** Also for a case that needs something to have been done at Google before it goes on. */
+	synchronized Reply asGoogleWould(Asked one) {
 		if (one.path().equals("/token")) {
 			return one.form().get("grant_type").equals("refresh_token") ? renewed(one.form()) : exchanged(one.form());
 		}
 
 		if (one.path().equals("/revoke")) {
-			return permissions.remove(one.form().get("token")) == null
+			String of = permissions.get(one.form().get("token"));
+
+			/* everything this portal was permitted on that account, at once */
+			return of == null || !permissions.values().removeIf(of::equals)
 					? new Reply(400, "{\"error\":\"invalid_token\"}") : new Reply(200, "{}");
 		}
 

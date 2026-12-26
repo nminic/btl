@@ -13,6 +13,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -131,6 +132,11 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(standingInHis().get(day(twoDays, 2)).get("start"))
 				.isEqualTo(Map.of("dateTime", "2027-06-06T01:30:00Z", "timeZone", "Asia/Shanghai"));
 		assertThat(column("last_written_at = '2026-09-14T22:30:00Z'", ASKER)).isEqualTo("true");
+
+		GOOGLE.asked.clear();
+		run();
+
+		assertThat(askedForHim()).as("what was changed is known to have been sent").isEmpty();
 	}
 
 	@Test
@@ -510,6 +516,171 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).isEmpty();
 		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
 		assertThat(leaving()).isEmpty();
+	}
+
+	private static final String FROM_BEFORE = "permission-from-before";
+
+	private static final String CALENDAR_FROM_BEFORE = "pre@group.calendar.google.com";
+
+	/** He had a calendar on this account that no longer worked, and has just given another permission. */
+	private void isPermittedAnew(String accountFromBefore) {
+		GOOGLE.permissions.put(FROM_BEFORE, accountFromBefore);
+		GOOGLE.permissions.put(HIS_PERMISSION, HIS_ACCOUNT);
+		GOOGLE.on.put(CALENDAR_FROM_BEFORE, accountFromBefore);
+		GOOGLE.entries.put(CALENDAR_FROM_BEFORE, new ConcurrentHashMap<>());
+		stands(ASKER, "mine", FROM_BEFORE, CALENDAR_FROM_BEFORE);
+		db.sql("update google_calendar set state = 'connecting', checked_at = null, sealed_grant = ? where competitor_id = ?")
+				.params(settings.key().seal(HIS_PERMISSION, idOf(ASKER)), idOf(ASKER)).update();
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+	}
+
+	private void anHourLater() {
+		db.sql("update google_calendar_leaving set retry_at = null").update();
+		db.sql("update google_calendar set retry_at = null").update();
+		GOOGLE.instead = one -> null;
+		GOOGLE.asked.clear();
+	}
+
+	@Test
+	void onAnotherAccountTheOldCalendarAndTheOldPermissionAreGone() {
+		isPermittedAnew("prvi");
+
+		run();
+
+		assertThat(GOOGLE.calendarsOf("prvi")).isEmpty();
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION, HIS_PERMISSION);
+		assertThat(standingInHis()).containsOnlyKeys(race(hisRace));
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** Given back, the old one would take the new one with it. */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void onTheSameAccountTheNewPermissionStandsAndSoDoesTheCalendarThatIsStillThere(boolean isThere) {
+		isPermittedAnew(HIS_ACCOUNT);
+
+		if (!isThere) {
+			GOOGLE.on.remove(CALENDAR_FROM_BEFORE);
+		}
+
+		run();
+
+		assertThat(hisOnGoogle().equals(CALENDAR_FROM_BEFORE)).isEqualTo(isThere);
+		assertThat(standingInHis()).containsOnlyKeys(race(hisRace));
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(leaving()).isEmpty();
+
+		heLeaves();
+		run();
+
+		assertThat(GOOGLE.permissions).as("both go the day he takes it off").containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).isEmpty();
+	}
+
+	/** Until the new permission has reached a calendar nobody knows whose account it is, so nothing of his is touched. */
+	@ParameterizedTest
+	@ValueSource(strings = {"prvi", HIS_ACCOUNT})
+	void whileNobodyKnowsWhichAccountItIsTheOldOneWaits(String before) {
+		isPermittedAnew(before);
+		GOOGLE.instead = one -> HIS_PERMISSION.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+
+		run();
+
+		assertThat(GOOGLE.calendarsOf(before)).containsExactly(CALENDAR_FROM_BEFORE);
+		assertThat(GOOGLE.permissions).containsKeys(FROM_BEFORE, HIS_PERMISSION);
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(GOOGLE.permissions.containsKey(FROM_BEFORE)).isEqualTo(before.equals(HIS_ACCOUNT));
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** He took it off while Google did not answer, and has connected another account since. */
+	@Test
+	void whoeverIsBackOnAnotherAccountLeavesNothingOnTheFirst() {
+		GOOGLE.permissions.put(FROM_BEFORE, "prvi");
+		GOOGLE.on.put(CALENDAR_FROM_BEFORE, "prvi");
+		stands(ASKER, "mine", FROM_BEFORE, CALENDAR_FROM_BEFORE);
+		heLeaves();
+		connecting("mine");
+		GOOGLE.instead = one -> HIS_PERMISSION.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+
+		run();
+
+		assertThat(GOOGLE.calendarsOf("prvi")).as("the calendar is nobody's now").isEmpty();
+		assertThat(GOOGLE.permissions).as("the permission is not known to be of another account").containsKey(FROM_BEFORE);
+
+		anHourLater();
+		GOOGLE.instead = one -> one.bearer().equals("access-of-prvi") ? Reply.refusing(503, "backendError") : null;
+		run();
+
+		assertThat(GOOGLE.permissions).as("and an answer that is none does not say so").containsKey(FROM_BEFORE);
+
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION, HIS_PERMISSION);
+		assertThat(standingInHis()).containsOnlyKeys(race(hisRace));
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** The new permission is over before it reached anything: he has to give a third one whatever happens to the first. */
+	@Test
+	void besideAnotherThatIsBrokenTheOldOneGoesWhole() {
+		isPermittedAnew("prvi");
+		GOOGLE.permissions.remove(HIS_PERMISSION);
+
+		run();
+
+		assertThat(column("state", ASKER)).isEqualTo("broken");
+		assertThat(GOOGLE.calendarsOf("prvi")).isEmpty();
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** Two permissions of one account: the first given back takes the second with it, and the calendar would stay. */
+	@Test
+	void noPermissionIsGivenBackWhileACalendarOfHisIsStillToBeDeleted() {
+		hisIsWritten("mine");
+		heLeaves();
+		db.sql("insert into google_calendar_leaving (member, sealed_grant) values (?, ?)")
+				.params(idOf(ASKER), settings.key().seal(HIS_PERMISSION, idOf(ASKER))).update();
+		GOOGLE.instead = one -> onlyFor(one, "DELETE", A_CALENDAR, Reply.refusing(503, "backendError"));
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(leaving()).hasSize(2);
+
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).isEmpty();
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** An hour of access that cannot stand in a header, as above: the words of that exception carry it. */
+	@Test
+	void whatNobodyForesawOfOneWhoLeftSaysNothingOfHisAndTheNextIsTold(CapturedOutput printed) {
+		hisIsWritten("mine");
+		heLeaves();
+		long other = idOf(SOMEBODY_ELSE);
+		db.sql("delete from google_calendar where competitor_id = ?").param(other).update();
+		GOOGLE.instead = one -> HIS_PERMISSION.equals(one.form().get("refresh_token"))
+				? new Reply(200, "{\"access_token\":\"tajni\\npristup\"}") : null;
+
+		run();
+
+		assertThat(leaving()).as("the one after him is told").containsExactly(idOf(ASKER));
+		assertThat(GOOGLE.permissions).containsOnlyKeys(HIS_PERMISSION);
+		assertThat(db.sql("select retry_at = '2026-09-14T23:30:00Z' from google_calendar_leaving").query(Boolean.class)
+				.single()).isTrue();
+		assertThat(printed.getAll()).contains("Google was not told of a calendar that is left: IllegalArgumentException")
+				.doesNotContain("tajni").doesNotContain("pristup");
 	}
 
 	/** Google takes back everything of this portal on an account at once, so the old one goes with the calendar alone. */

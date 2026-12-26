@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** THE FOUR TABLES OF V138, a row that breaks each of their constraints, and what is left behind by whoever goes. */
+/** THE FOUR TABLES OF V139, a row that breaks each of their constraints, and what is left behind by whoever goes. */
 class GoogleCalendarConstraintsTest extends DatabaseTest {
 
 	record Violation(String constraint, String evidence, String sql) {
@@ -198,5 +198,32 @@ class GoogleCalendarConstraintsTest extends DatabaseTest {
 				.query(Long.class).single()).isZero();
 		assertThat(db.sql("select sealed_grant || ' ' || calendar_id from google_calendar_leaving where member = ?")
 				.param(member).query(String.class).list()).containsExactly("v1.Az09_- a-calendar");
+	}
+
+	private String leftBy(String what) {
+		db.sql(what).update();
+
+		return db.sql("select coalesce(string_agg(concat_ws(' ', sealed_grant, calendar_id, retry_at = '2027-01-01T10:00:00Z'),"
+				+ " ', '), 'nothing') from google_calendar_leaving where member = " + HAS_ONE).query(String.class).single();
+	}
+
+	/** Another permission in its place is the end of the one that was there; anything else about the row is not. */
+	@Test
+	void aPermissionAnotherOneTakesThePlaceOfIsLeftAndNoOtherChangeIs() {
+		assertThat(leftBy("update google_calendar set contents = 'mine', sealed_grant = " + SEALED)).isEqualTo("nothing");
+		assertThat(leftBy("update google_calendar set sealed_grant = 'v1.another'")).isEqualTo("v1.Az09_- a-calendar");
+	}
+
+	/** While a calendar may be being made under it, Google is told only when that is over; one already seen is told at once. */
+	@Test
+	void whatIsLeftWhileItsCalendarIsBeingMadeWaitsForTheRunThatMakesIt() {
+		String held = "held_by = gen_random_uuid(), held_until = '2027-01-01T10:00:00Z'";
+		db.sql("update google_calendar set checked_at = now(), " + held).update();
+		assertThat(leftBy("delete from google_calendar")).isEqualTo("v1.Az09_- a-calendar");
+
+		db.sql("delete from google_calendar_leaving").update();
+		db.sql(calendar(HAS_ONE, "'all'", "'connecting'", SEALED, "null", "0", "gen_random_uuid()", "'2027-01-01T10:00:00Z'"))
+				.update();
+		assertThat(leftBy("delete from google_calendar")).isEqualTo("v1.Az09_- t");
 	}
 }

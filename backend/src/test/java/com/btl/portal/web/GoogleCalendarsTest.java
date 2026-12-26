@@ -110,6 +110,17 @@ class GoogleCalendarsTest {
 				.doesNotContain("a sentence");
 	}
 
+	/** What Google gives is what opens a member's calendar, so an answer that is printed by mistake does not say it. */
+	@Test
+	void anAnswerThatIsPrintedSaysNothingOfWhatIsInIt() {
+		itself.instead = one -> new Reply(200, "{\"refresh_token\":\"the-permission\",\"access_token\":\"the-access\"}");
+
+		Answer given = google.permissionFor("a-code", "the-verifier");
+
+		assertThat(given.said("refresh_token")).isEqualTo("the-permission");
+		assertThat(given).hasToString("Answer[how=DONE]");
+	}
+
 	@Test
 	void whoeverDoesNotAnswerInTimeLeavesItUnknownAndWhoeverIsNotThereWasNotAsked(CapturedOutput printed) {
 		itself.meanwhile = one -> {

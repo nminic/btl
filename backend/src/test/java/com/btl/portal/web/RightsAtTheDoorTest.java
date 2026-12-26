@@ -606,7 +606,7 @@ class RightsAtTheDoorTest {
 					   member whose fee stands is refused 404 by the controller, and `MeCalendarApiTest` holds that
 					   half. The feed itself is open by name (ApiSecurity) and so is not on this list. */
 					"GET /api/me/calendar", "PUT /api/me/calendar", "POST /api/me/calendar/address",
-					/* THE SAME CALENDAR ON HIS OWN GOOGLE ACCOUNT, ADDED 26.12.2026 WITH V138, on the same terms and
+					/* THE SAME CALENDAR ON HIS OWN GOOGLE ACCOUNT, ADDED 26.12.2026 WITH V139, on the same terms and
 					   for the same reason; `GoogleCalendarApiTest` holds the 404. Where Google sends him back to is
 					   open by name (ApiSecurity) and so is not on this list. */
 					"GET /api/me/google-calendar", "PUT /api/me/google-calendar", "DELETE /api/me/google-calendar",

@@ -640,7 +640,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				// the comment outlives its author and keeps his name as text
 				"event_comment.event_comment_competitor_fk set null",
 				"event_comment.event_comment_event_fk cascade",
-				/* V138. The calendar on a member's Google account, what stands in it and a start he has not come back
+				/* V139. The calendar on a member's Google account, what stands in it and a start he has not come back
 				   from are his alone and go with him; what Google is still to be told of it names nobody by a key. */
 				"google_calendar.google_calendar_competitor_fk cascade",
 				"google_calendar_entry.google_calendar_entry_calendar_fk cascade",

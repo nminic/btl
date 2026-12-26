@@ -127,6 +127,12 @@ class GoogleCalendars {
 		String said(String field) {
 			return body.path(field).asString("");
 		}
+
+		/** Never what Google answered, whatever is printed: a permission and an hour of access are in it. */
+		@Override
+		public String toString() {
+			return "Answer[how=" + how + "]";
+		}
 	}
 
 	/**

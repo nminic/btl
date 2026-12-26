@@ -112,9 +112,10 @@ export async function askForGoogle(what: WhatGoesIn, language: string): Promise<
   return address === null ? { got: 'wrong', status: 200 } : { address }
 }
 
-/** The reason the server names, and what the member is told. */
+/** The reasons the server names, and what the member is told. */
 export const WHEN_ADDING_TO_GOOGLE: Record<string, string> = {
   theFormIsNotComplete: 'googleCalendar.notChosen',
+  tooManyAttempts: 'server.tooManyAttempts',
 }
 
 /** The fee ended while the page was open, which is the only way a member who was drawn it is answered 404. */

@@ -33,7 +33,7 @@ const SAVED = 'Sačuvano. U aplikaciji će se videti za minut-dva.'
 const ON_AN_IPHONE =
   'Na iPhone-u ga vidiš u aplikaciji Google kalendar, a u Apple kalendaru ako je tvoj Google nalog dodat u telefon.'
 const WITH_THE_FEE = 'BTL kalendar u Google kalendaru ide uz važeću članarinu.'
-const DELETE_IT_YOURSELF = 'Kalendar u svom Google-u obriši ručno, jer nam više nije dozvoljeno da ga menjamo.'
+const DELETE_IT_YOURSELF = 'Ako BTL kalendar posle toga ostane u tvom Google-u, obriši ga tamo ručno.'
 const REMOVED_HERE = `BTL kalendar je uklonjen sa portala. ${DELETE_IT_YOURSELF}`
 
 const NONE: GoogleCalendar = { available: true, state: 'none', what: 'all', lastWritten: null }
@@ -218,6 +218,7 @@ describe('a member whose Google account has no BTL calendar', () => {
   it.each([
     ['no page of Google', () => json({ address: 'https://example.com/' }), /./],
     ['a reason it named', () => refused('theFormIsNotComplete'), /^Izaberi šta želiš da vidiš\.$/],
+    ['that he has tried too often', () => refused('tooManyAttempts', 429), /^Previše pokušaja\. Pokušaj ponovo za sat vremena\.$/],
     ['that his fee has ended', () => answeredWith(404), new RegExp(`^${WITH_THE_FEE}$`)],
   ])('is told when the server answers %s, and can press again', async (_, start, sentence) => {
     const user = setupUser()
@@ -403,14 +404,18 @@ describe('a member whose Google account carries the BTL calendar', () => {
     expect(said()).toEqual([])
   }, SLOW)
 
-  it('is told what the server named, and the calendar is not asked about again', async () => {
+  it.each([
+    ['theFormIsNotComplete', 400, 'Izaberi šta želiš da vidiš.'],
+    ['tooManyAttempts', 429, 'Previše pokušaja. Pokušaj ponovo za sat vremena.'],
+  ])('is told what the server named (%s), and the calendar is not asked about again', async (reason, status, sentence) => {
     const user = setupUser()
-    const asked = theServer(() => json(ON), { put: () => refused('theFormIsNotComplete') })
+    const asked = theServer(() => json(ON), { put: () => refused(reason, status) })
     renderAt(AT, 'visitor', null)
 
     await user.click(await all())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Izaberi šta želiš da vidiš.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(await mine()).toBeChecked()
     expect(reads(asked)).toBe(1)
   }, SLOW)
 })

@@ -17,8 +17,9 @@
                               stays here as it stays in his calendar.
      google_calendar_leaving  until Google has been told: the calendar is to be deleted from his account and the
                               permission given back. Written by the trigger below, so switching it off and deleting the
-                              member are one road. It names no member by a key, because he may be gone; his number is
-                              kept because the permission is sealed to it.
+                              member are one road; and a permission another one takes the place of is a third, because
+                              the calendar it was given for may be on another account. It names no member by a key,
+                              because he may be gone; his number is kept because the permission is sealed to it.
 
    `held_by` and `held_until` are the hold of the one run that is writing this calendar now. Two runs at once would make
    two calendars on his account, and the table is what both of them ask.
@@ -97,8 +98,11 @@ create function google_is_told_a_calendar_is_left() returns trigger
 as
 $$
 begin
-    insert into google_calendar_leaving (member, sealed_grant, calendar_id)
-    values (old.competitor_id, old.sealed_grant, old.calendar_id);
+    /* While a run may be making the calendar (nothing has been seen under this permission yet, and the row is held), Google
+       is not told: the permission given back first would leave that calendar on his account for good. */
+    insert into google_calendar_leaving (member, sealed_grant, calendar_id, retry_at)
+    values (old.competitor_id, old.sealed_grant, old.calendar_id,
+            case when old.checked_at is null then old.held_until end);
 
     return null;
 end;
@@ -108,6 +112,13 @@ create trigger google_calendar_is_left
     after delete
     on google_calendar
     for each row
+execute function google_is_told_a_calendar_is_left();
+
+create trigger google_calendar_is_permitted_anew
+    after update of sealed_grant
+    on google_calendar
+    for each row
+    when (old.sealed_grant <> new.sealed_grant)
 execute function google_is_told_a_calendar_is_left();
 
 comment on table google_calendar_start is 'A member sent to Google who has not come back yet. Ten minutes.';

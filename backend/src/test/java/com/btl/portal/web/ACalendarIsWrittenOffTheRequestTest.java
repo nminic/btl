@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.web.AGoogleOfItsOwn.Reply;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -186,7 +187,57 @@ class ACalendarIsWrittenOffTheRequestTest {
 		assertThatThrownBy(stopping::someoneHasLeft).isInstanceOf(RejectedExecutionException.class);
 	}
 
-	/** Nobody else will ever know of that calendar, so the run that made it takes it away. */
+	/**
+	 * The request of the member who leaves starts a run of its own, and it comes to Google while the calendar is there and the
+	 * run that made it has not heard so: it gives nothing back, or nobody could delete that calendar afterwards.
+	 */
+	@Test
+	void whoeverIsToldOfAsLeftWhileItIsBeingMadeHasNone() {
+		GOOGLE.instead = one -> {
+			if (!one.path().equals("/calendar/v3/calendars")) {
+				return null;
+			}
+
+			Reply made = GOOGLE.asGoogleWould(one);
+			db.sql("delete from google_calendar where competitor_id = ?").param(member).update();
+			kept.tellGoogleWhoLeft();
+			assertThat(GOOGLE.calendarsOf(ACCOUNT)).hasSize(1);
+
+			return made;
+		};
+
+		kept.everything();
+
+		assertThat(made()).isOne();
+		assertThat(GOOGLE.calendarsOf(ACCOUNT)).isEmpty();
+		assertThat(GOOGLE.permissions).isEmpty();
+	}
+
+	/** And where Google does not hear of it at once, it is told again, as of any other. */
+	@Test
+	void aCalendarMadeForWhoeverLeftIsWrittenDownUntilGoogleHasDeletedIt() {
+		GOOGLE.instead = one -> one.verb().equals("DELETE") ? Reply.refusing(503, "backendError") : null;
+		GOOGLE.meanwhile = one -> {
+			if (one.path().equals("/calendar/v3/calendars")) {
+				db.sql("delete from google_calendar where competitor_id = ?").param(member).update();
+			}
+		};
+
+		kept.everything();
+
+		assertThat(GOOGLE.calendarsOf(ACCOUNT)).hasSize(1);
+		assertThat(GOOGLE.permissions).containsKey(PERMISSION);
+
+		GOOGLE.instead = one -> null;
+		db.sql("update google_calendar_leaving set retry_at = null where member = ?").param(member).update();
+		kept.everything();
+
+		assertThat(GOOGLE.calendarsOf(ACCOUNT)).isEmpty();
+		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(isLeaving()).isFalse();
+	}
+
+	/** Nobody else will ever know of that calendar, so the run that made it writes it down to be deleted. */
 	@Test
 	void whoeverLeavesWhileItIsBeingMadeHasNone() {
 		GOOGLE.meanwhile = one -> {

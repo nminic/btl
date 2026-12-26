@@ -4010,7 +4010,7 @@
       "refused": "The BTL calendar is not added, because it has no permission from you. You can try again.",
       "failed": "It did not work. Try again.",
       "removed": "The BTL calendar is removed. It will soon be gone from your phone too.",
-      "removedHere": "The BTL calendar is removed from the portal. Delete the calendar in your Google Calendar yourself, because we are no longer allowed to change it."
+      "removedHere": "The BTL calendar is removed from the portal. If the BTL calendar is still in your Google Calendar after that, delete it there yourself."
     },
     "stands": "The BTL calendar is on your Google account",
     "firstWriting": "The races are being written in for the first time.",
@@ -4021,7 +4021,7 @@
     "remove": "Remove the BTL calendar",
     "removeAsk": "Shall we remove the BTL calendar?",
     "removeMeans": "The calendar disappears from your Google account, and from your phone too. You can add it again whenever you want.",
-    "deleteItYourself": "Delete the calendar in your Google Calendar yourself, because we are no longer allowed to change it.",
+    "deleteItYourself": "If the BTL calendar is still in your Google Calendar after that, delete it there yourself.",
     "removeYes": "Remove",
     "removeNo": "Cancel",
     "broken": "BTL can no longer write into your Google Calendar, so changes do not arrive. Connect it again.",

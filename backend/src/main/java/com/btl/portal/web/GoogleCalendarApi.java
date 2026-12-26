@@ -39,6 +39,9 @@ import java.util.Set;
  * portal makes on his account with a permission that reaches that calendar alone. What is written into it is
  * {@link GoogleCalendarsAreKept}'s, and no request here waits for that.
  *
+ * <p><b>SO MANY TIMES AN HOUR FOR ONE MEMBER</b> ({@link AttemptsAtTheDoor#aCalendarOnGoogle}): every start and every change of
+ * what goes in is some hundreds of requests to Google, which counts them for the whole portal together.
+ *
  * <p><b>WHO MAY: A MEMBER WHOSE FEE STANDS</b>, as with the calendar in a phone ({@link MeCalendarApi}); everybody else who is
  * signed in is told the address is not there (ADL A8).
  *
@@ -82,15 +85,18 @@ class GoogleCalendarApi {
 
 	private final GoogleCalendarsAreKept kept;
 
+	private final AttemptsAtTheDoor door;
+
 	private final Clock clock;
 
 	GoogleCalendarApi(JdbcClient db, ActiveMemberOrAdministration readers, GoogleSettings settings, GoogleCalendars google,
-			GoogleCalendarsAreKept kept, Clock clock) {
+			GoogleCalendarsAreKept kept, AttemptsAtTheDoor door, Clock clock) {
 		this.db = db;
 		this.readers = readers;
 		this.settings = settings;
 		this.google = google;
 		this.kept = kept;
+		this.door = door;
 		this.clock = clock;
 	}
 
@@ -114,6 +120,9 @@ class GoogleCalendarApi {
 	}
 
 	record NotComplete(String reason, List<String> missing) {
+	}
+
+	record Refused(String reason) {
 	}
 
 	@GetMapping("/api/me/google-calendar")
@@ -148,6 +157,12 @@ class GoogleCalendarApi {
 
 		if (!settings.areSet()) {
 			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+		}
+
+		Optional<ResponseEntity<Refused>> tooMany = tooOften(member);
+
+		if (tooMany.isPresent()) {
+			return tooMany.get();
 		}
 
 		SecretToken state = SecretToken.fresh();
@@ -220,14 +235,21 @@ class GoogleCalendarApi {
 			return "refused";
 		}
 
-		/* A calendar that is broken is taken up again; one that stands is not touched, whoever opened this. */
+		String sealed = settings.key().seal(grant, who.member());
+
+		/* A calendar that is broken is taken up again, and the permission it had is given back (V139); one that stands is not
+		   touched, whoever opened this. */
 		if (db.sql("insert into google_calendar (competitor_id, contents, sealed_grant) select id, :what, :sealed"
 						+ " from competitor where id = :member for key share"
 						+ " on conflict (competitor_id) do update set contents = excluded.contents,"
 						+ " sealed_grant = excluded.sealed_grant, state = 'connecting', failures = 0, retry_at = null,"
 						+ " checked_at = null where google_calendar.state = 'broken'")
-				.param("what", who.what()).param("sealed", settings.key().seal(grant, who.member()))
+				.param("what", who.what()).param("sealed", sealed)
 				.param("member", who.member()).update() == 0) {
+			/* and this permission is one nobody is going to use */
+			db.sql("insert into google_calendar_leaving (member, sealed_grant) values (?, ?)").params(who.member(), sealed)
+					.update();
+
 			return "failed";
 		}
 
@@ -256,6 +278,12 @@ class GoogleCalendarApi {
 			return ResponseEntity.badRequest().body(new NotComplete(THE_FORM_IS_NOT_COMPLETE, List.of("what")));
 		}
 
+		Optional<ResponseEntity<Refused>> tooMany = tooOften(member);
+
+		if (tooMany.isPresent()) {
+			return tooMany.get();
+		}
+
 		if (db.sql("update google_calendar set contents = ? where competitor_id = ?").params(typed.what(), member)
 				.update() == 0) {
 			throw nothingIsHere();
@@ -280,6 +308,10 @@ class GoogleCalendarApi {
 		kept.someoneHasLeft();
 
 		return ResponseEntity.noContent().build();
+	}
+
+	private Optional<ResponseEntity<Refused>> tooOften(long member) {
+		return door.aCalendarOnGoogle(member, new Refused(EmailConfirmationApi.TOO_MANY_ATTEMPTS));
 	}
 
 	private Optional<OnGoogle> of(long member) {

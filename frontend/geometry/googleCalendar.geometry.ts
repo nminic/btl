@@ -12,6 +12,7 @@ import type { Answers, At } from './support/harness.ts'
  * does not move sideways.
  * <li>On a telephone at the reader's own text the button that adds the calendar is on the first screen, as wide as the
  * page.
+ * <li>Each of the two choices is a circle of the size of every other mark, with 24 pixels to press (WCAG 2.5.8).
  * </ol>
  */
 const MEMBER = {
@@ -73,6 +74,37 @@ for (const language of ['sr', 'en']) {
           ),
           'nothing holds more than its own width',
         ).toEqual([])
+
+        const marks = await page.locator('.google__what .field__confirm').evaluateAll((all) =>
+          all.map((one) => {
+            const mark = one.querySelector('input')?.getBoundingClientRect()
+            const words = one.querySelector('label')?.getBoundingClientRect()
+
+            return mark === undefined || words === undefined
+              ? null
+              : {
+                  size: [Math.round(mark.width), Math.round(mark.height)],
+                  middle: mark.top + mark.height / 2,
+                  words: words.height,
+                }
+          }),
+        )
+        const [all, mine] = marks
+
+        if (marks.length !== 2 || !all || !mine) {
+          throw notMeasured('the page did not draw the two choices')
+        }
+
+        /* The circle is the 18 of every mark of the portal (owner, 02.10.2026), so what is held to the 24 of WCAG 2.5.8 is
+           what a finger has: the words beside it, which press the same thing, and the room between the two circles. */
+        const mark = (18 * at.text) / 100
+
+        expect([all.size, mine.size], 'each circle is a square of the size of every other mark').toEqual([
+          [mark, mark],
+          [mark, mark],
+        ])
+        expect(Math.min(all.words, mine.words), 'the words that press it are 24 tall').toBeGreaterThanOrEqual(24)
+        expect(mine.middle - all.middle, 'the circles are 24 apart').toBeGreaterThanOrEqual(24)
 
         if (at.width === 360 && at.text === 100 && state === 'none') {
           const button = await page.locator('.google__add').boundingBox()

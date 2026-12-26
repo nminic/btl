@@ -69,7 +69,7 @@ function HisCalendar({ reader }: { reader: string }) {
   )
 }
 
-/** What is said after removing: with a permission Google still honours the calendar goes from his account too. */
+/** What is said after removing: a calendar that was broken may stay on his account. */
 type Removed = 'removed' | 'removedHere'
 
 /** Which of the three acts is out, or which one was answered last. */
@@ -99,7 +99,8 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
   const connected = isConnected(calendar)
   const wanted = chosen ?? what
   const removed = news === 'removed' || news === 'removedHere'
-  /* Google no longer lets the portal in, so what stands in his Google account is his to delete. */
+  /* Whether his calendar can still be deleted there depends on what broke it, which the server does not say: so he is told
+     what to do if it stays. */
   const broken = state === 'broken'
 
   /* Put into the line after the line is there, because a reader's program announces what is put into a live region and not

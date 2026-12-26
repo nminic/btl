@@ -143,7 +143,7 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("calendar_cancelled_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("calendar_cancelled_once", false,
 					"one calendar is told of one deleted event once, and a second race of it deleted later rewrites that row"),
-			/* V138, the calendar on a member's Google account. */
+			/* V139, the calendar on a member's Google account. */
 			new Key("google_calendar_pk", false, "one member has one calendar there, and the row is his"),
 			new Key("google_calendar_entry_pk", false,
 					"an entry stands once in a calendar, and what was sent is looked up by its name"),
