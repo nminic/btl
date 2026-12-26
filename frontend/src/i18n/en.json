@@ -881,7 +881,8 @@
         },
         "marathonHere": "First marathon here.",
         "halfHere": "First half marathon here.",
-        "lengthHere": "First time over this distance here."
+        "lengthHere": "First time over this distance here.",
+        "timeHere": "First time over {limit} here."
       },
       "club": {
         "title": "Loyalty club",
@@ -906,8 +907,10 @@
       },
       "entry": {
         "ask": "Did you run here?",
+        "askFemale": "Did you run here?",
         "join": "Enter your time and join the others on this page.",
         "first": "Nobody has entered a result yet, so you can be the first.",
+        "firstFemale": "Nobody has entered a result yet, so you can be the first.",
         "scored": "The points are worked out for you.",
         "others": "Enter a result for a member who has not sent it in yet."
       },

@@ -8,6 +8,9 @@ export type Reach = { low: number; high: number; step: number }
 
 const HOUR = 3600
 
+/** How far past the slowest run of ours the line goes, so that his circle does not stand on the very end of it. */
+const A_LITTLE_PAST = 0.05
+
 /**
  * BETWEEN WHAT AND WHAT THE CIRCLE CAN BE DRAGGED (the approved draft, 26.12.2026). On a length: from a little over the
  * reference time of the league to a pace of 8:30 to 8:45 a kilometre, with two seconds more for every metre of climb, by
@@ -15,22 +18,39 @@ const HOUR = 3600
  * run, by a whole kilometre and by a tenth of one where the race lasts no more than three hours.
  *
  * Both ends stand on the step, so every stop between them is a round figure and the slider can be read from either end.
+ * **The slower end gives way to our own runs** (owner, 26.12.2026, one of the offered outcomes): the line reaches the
+ * slowest run of this course in an earlier year and a little past it, which on an ordinary race changes next to nothing.
+ * That is the high end on a length, and the low end on a limit, where the slower run is the shorter one. It only ever
+ * moves towards the slower.
+ *
  * The better end of a length is never nought, which a children's race of a hundred metres would round to: a time of
- * nought would bring points without end.
+ * time of nought would bring points without end.
+ *
+ * @param slowest the slowest run of this course in an earlier year (`slowestBefore`), or nothing where there is none
  */
-export function reachOf(race: Race): Reach {
+export function reachOf(race: Race, slowest: number | null = null): Reach {
   if (raceKind(race.kind) === 'time') {
     const hours = race.limitSeconds / HOUR
 
-    return { low: Math.round(4 * hours ** 0.8), high: Math.round(17 * hours ** 0.86), step: hours > 3 ? 1 : 0.1 }
+    const tenthsOrWhole = hours > 3 ? 1 : 0.1
+    const walk = Math.round(4 * hours ** 0.8)
+    const past =
+      slowest === null ? walk : toStep(Math.floor((slowest * (1 - A_LITTLE_PAST)) / tenthsOrWhole) * tenthsOrWhole, tenthsOrWhole)
+
+    return {
+      low: Math.max(tenthsOrWhole, Math.min(walk, past)),
+      high: Math.round(17 * hours ** 0.86),
+      step: tenthsOrWhole,
+    }
   }
 
   const step = race.distanceKm > 15 ? 30 : 10
   const onStep = (seconds: number) => Math.round(seconds / step) * step
   const best = referenceSeconds(effectiveLengthKm(race.distanceKm, race.ascentM, race.descentM)) * 1.15
-  const slowest = race.distanceKm * (race.distanceKm > 30 ? 525 : 510) + race.ascentM * 2
+  const paced = onStep(race.distanceKm * (race.distanceKm > 30 ? 525 : 510) + race.ascentM * 2)
+  const past = slowest === null ? paced : Math.ceil((slowest * (1 + A_LITTLE_PAST)) / step) * step
 
-  return { low: Math.max(step, onStep(best)), high: onStep(slowest), step }
+  return { low: Math.max(step, onStep(best)), high: Math.max(paced, past), step }
 }
 
 /** Where the circle stands before anybody has touched it: a little past the middle on the better side. */

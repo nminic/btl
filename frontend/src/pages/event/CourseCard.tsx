@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from 'react'
 import { raceKind } from '../../data/raceKind'
 import type { Race } from '../../data/types'
-import { formatElevation, formatLimit, formatNumber } from '../../i18n/format'
+import { formatElevation, formatNumber } from '../../i18n/format'
 import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
 import type { Course } from './courseChoice'
+import { limitInWords } from './limitInWords'
 import { floorsOf, hasAClimb, hillinessOf, lapsOf, stairsOf } from './courseFigures'
 
 /**
@@ -90,7 +91,6 @@ const LANES = [0, 1, 2, 3, 4]
 
 function Track({ race }: { race: Race }) {
   const { locale, t } = useI18n()
-  const hours = race.limitSeconds / 3600
   const laps = lapsOf(race)
 
   return (
@@ -113,7 +113,7 @@ function Track({ race }: { race: Race }) {
       <p className="event-course__words">
         {raceKind(race.kind) === 'time' ? (
           <Sentence text={t('event.course.limit')} slot="limit">
-            <b>{Number.isInteger(hours) ? t('event.course.hours', { count: hours }) : formatLimit(race.limitSeconds)}</b>
+            <b>{limitInWords(race.limitSeconds, t)}</b>
           </Sentence>
         ) : (
           <Sentence text={t('event.course.laps', { count: laps })} slot="laps">

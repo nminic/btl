@@ -30,23 +30,51 @@ export function earlierRunnersOf(
   members: readonly Competitor[],
 ): EarlierRunner[] {
   const seen = new Map<string, EarlierRunner>()
-  const earlier = editions
-    .filter((one) => one.date < event.date)
-    .toSorted((left, right) => right.date.localeCompare(left.date))
 
-  for (const edition of earlier) {
-    const same = new Set(edition.races.filter((one) => sameCourse(one, race)).map((one) => one.id))
+  for (const result of runsBefore(editions, event, race)) {
+    const runner = asRunner(result, race, members)
 
-    for (const result of edition.results.filter((one) => same.has(one.raceId))) {
-      const runner = asRunner(result, race, members)
-
-      if (runner !== null && !seen.has(runner.memberNumber)) {
-        seen.set(runner.memberNumber, runner)
-      }
+    if (runner !== null && !seen.has(runner.memberNumber)) {
+      seen.set(runner.memberNumber, runner)
     }
   }
 
   return [...seen.values()]
+}
+
+/** Every run of this course in the years before this one, the newest year first. */
+function runsBefore(editions: readonly Edition[], event: Pick<BtlEvent, 'date'>, race: Race): Result[] {
+  return editions
+    .filter((one) => one.date < event.date)
+    .toSorted((left, right) => right.date.localeCompare(left.date))
+    .flatMap((edition) => {
+      const same = new Set(edition.races.filter((one) => sameCourse(one, race)).map((one) => one.id))
+
+      return edition.results.filter((one) => same.has(one.raceId))
+    })
+}
+
+/**
+ * THE SLOWEST RUN OF THIS COURSE IN AN EARLIER YEAR, the most seconds on a length and the fewest kilometres on a limit,
+ * which is how far the line of the plan has to reach (`planned.ts`); nothing where nobody ran it.
+ *
+ * Every run of every one of them, not the latest of each as the circles have it, and one that carries no name as well:
+ * a time somebody of ours ran is on the course whether or not he can be drawn.
+ */
+export function slowestBefore(editions: readonly Edition[], event: Pick<BtlEvent, 'date'>, race: Race): number | null {
+  const timed = raceKind(race.kind) === 'time'
+  const all = runsBefore(editions, event, race).map((one) => figureOf(one, race))
+
+  if (all.length === 0) {
+    return null
+  }
+
+  return all.reduce((slowest, one) => (timed ? Math.min(slowest, one) : Math.max(slowest, one)))
+}
+
+/** What a run is on the line: seconds on a length, kilometres on a limit. */
+function figureOf(result: Result, race: Race): number {
+  return raceKind(race.kind) === 'time' ? result.distanceKm : result.seconds
 }
 
 function sameCourse(one: Race, race: Race): boolean {
@@ -70,7 +98,7 @@ function asRunner(result: Result, race: Race, members: readonly Competitor[]): E
     firstName: who.firstName,
     lastName: who.lastName,
     member,
-    value: raceKind(race.kind) === 'time' ? result.distanceKm : result.seconds,
+    value: figureOf(result, race),
   }
 }
 

@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { CourseCard } from './CourseCard'
 import { coursesAhead, openingCourse } from './courseChoice'
-import { earlierRunnersOf } from './earlierRunners'
+import { earlierRunnersOf, slowestBefore } from './earlierRunners'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
 
@@ -89,6 +89,7 @@ export function RacesAhead({
           course={course}
           several={courses.length > 1}
           before={before(course.race)}
+          slowest={slowestBefore(editions, event, course.race)}
           onMove={() => setPicked(course.key)}
         />
       )}

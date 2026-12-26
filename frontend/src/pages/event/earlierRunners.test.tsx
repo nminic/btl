@@ -6,7 +6,14 @@ import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { aCompetitor, aCompetitorWithNoPortrait } from '../../test/theAnswer'
-import { earlierRunnersOf, onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
+import {
+  earlierRunnersOf,
+  onTheLine,
+  placedOver,
+  planAfter,
+  slowestBefore,
+  type EarlierRunner,
+} from './earlierRunners'
 
 /* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
    clock of the case (btl/CLAUDE.md, section 25). */
@@ -112,6 +119,45 @@ describe('who ran the course before', () => {
   })
 })
 
+describe('the slowest run of the course before', () => {
+  /* The slowest of each course is an older run of a member who ran it again faster, so it is nobody's latest; every
+     other course, this year and the next one have slower ones still. */
+  const SLOWER = [
+    running(
+      2024,
+      [
+        scored({ id: 241, distanceKm: 21.1 }),
+        scored({ id: 242, distanceKm: 5 }),
+        scored({ id: 243, kind: 'time', limitSeconds: 21600, distanceKm: 0 }),
+        scored({ id: 244, kind: 'time', limitSeconds: 43200, distanceKm: 0 }),
+      ],
+      [
+        ran('000001', 241, 9000),
+        ran('000001', 242, 30000),
+        ran('000005', 243, 21600, { distanceKm: 20 }),
+        ran('000006', 244, 43200, { distanceKm: 3 }),
+      ],
+    ),
+    ...EDITIONS,
+    running(2029, [scored({ id: 291 })], [ran('000002', 291, 20000)]),
+  ]
+  const timed = aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 })
+
+  it('is the most seconds on its length and the fewest kilometres on its limit, over every run of the earlier years', () => {
+    expect(slowestBefore(SLOWER, THIS_YEAR, aRace({ id: 271 }))).toBe(9000)
+    expect(slowestBefore(SLOWER, THIS_YEAR, timed)).toBe(20)
+    expect(earlierRunnersOf(SLOWER, THIS_YEAR, aRace({ id: 271 }), []).map((one) => one.value)).not.toContain(9000)
+  })
+
+  it('counts a run that carries no name, and is nothing where nobody ran the course', () => {
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ id: 271 }))).toBe(7100)
+    expect(
+      slowestBefore([running(2026, [scored({ id: 261 })], [ran(null, 261, 8000)])], THIS_YEAR, aRace({ id: 271 })),
+    ).toBe(8000)
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ distanceKm: 10 }))).toBeNull()
+  })
+})
+
 const REACH = { low: 1000, high: 2000, step: 10 }
 const aRunner = (memberNumber: string, value: number): EarlierRunner => ({
   memberNumber,
@@ -208,8 +254,9 @@ describe('the page of an event run before', () => {
     expect(time()).not.toBe('1:48:30')
   }, SLOW)
 
+  /* Off the line is a run better than its faster end: a slower one the line reaches. */
   it('draws nobody whose time is off the line', async () => {
-    await openEvent({ ...all, results: [...RESULTS, ran('000404', 52, 90_000)], races: RACES.filter((one) => one.distanceKm === 5 || one.eventId === 5) })
+    await openEvent({ ...all, results: [...RESULTS, ran('000404', 52, 100)], races: RACES.filter((one) => one.distanceKm === 5 || one.eventId === 5) })
     await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
 
     expect(them()).toEqual(['SVStrahinja V. 26:40'])
@@ -223,6 +270,39 @@ describe('the page of an event run before', () => {
 
     expect(his).toHaveTextContent('Vladan Đ.')
     expect(his.querySelector('img')).toBeNull()
+  }, SLOW)
+
+  it('reaches the slowest run of an earlier year, so that it is drawn and the reader opens on his own', async () => {
+    /* 11 000 s is past 10 770, where the line of this course ends by itself, and a twentieth more is 11 550. The run of
+       50 000 s is on another course and moves nothing. */
+    const results = [ran('000001', 51, 11_000), ...RESULTS.slice(1), ran('000404', 52, 50_000)]
+
+    await openEvent({ ...all, results, races: RACES.filter((one) => one.id !== 2 && one.id !== 3), as: 'competitor', member: '000001' })
+    await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
+
+    const slider = within(plan()).getByRole<HTMLInputElement>('slider')
+
+    await waitFor(() => expect(time()).toBe('3:03:30'))
+    expect(them()).toEqual(['Vladan Đ. 3:03:20', 'ĐŽĐorđe Ž. 1:56:40'])
+    expect(Number(slider.max) - Number(slider.min)).toBe(11_550 - 3960)
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^3:03:30, /))
+    expect([...plan().querySelectorAll('.event-plan__tick')].at(-1)).toHaveTextContent('3:12')
+
+    fireEvent.change(slider, { target: { value: slider.min } })
+    expect(time()).toBe('3:12:30')
+  }, SLOW)
+
+  it('reaches down to the fewest kilometres anybody covered in that limit', async () => {
+    await openEvent({
+      ...all,
+      results: [...RESULTS.slice(0, 3), ran('000001', 53, 21600, { distanceKm: 10 })],
+      races: RACES.filter((one) => one.id === 3 || one.id === 53),
+    })
+    await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
+
+    expect(them()).toEqual(['Vladan Đ. 10 km'])
+    expect(time()).toBe('10 km')
+    expect(within(plan()).getByRole('slider')).toHaveAttribute('min', '9')
   }, SLOW)
 
   it('says kilometres of a limit', async () => {

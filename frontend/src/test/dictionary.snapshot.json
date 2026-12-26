@@ -881,7 +881,8 @@
         },
         "marathonHere": "Prvi maraton ovde.",
         "halfHere": "Prvi polumaraton ovde.",
-        "lengthHere": "Prvi put na ovoj dužini ovde."
+        "lengthHere": "Prvi put na ovoj dužini ovde.",
+        "timeHere": "Prvi put na {limit} ovde."
       },
       "club": {
         "title": "Klub lojalnosti",
@@ -906,8 +907,10 @@
       },
       "entry": {
         "ask": "Trčao si ovde?",
+        "askFemale": "Trčala si ovde?",
         "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
         "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "firstFemale": "Još niko nije upisao rezultat, pa možeš da budeš prva.",
         "scored": "Bodovi se računaju sami.",
         "others": "Upiši rezultat u ime člana koji ga još nije poslao."
       },

@@ -7,6 +7,7 @@ import { must } from '../../test/at'
 import { onA } from '../../test/band'
 import { sayYes } from '../../test/deleteSheet'
 import { aRace, aResult, anEvent } from '../../test/raceHistory'
+import { listed } from '../../test/renderBox'
 import { moderatorWith } from '../../test/render'
 import { answeredWith, did, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -240,6 +241,35 @@ describe('the reader’s own day', () => {
     expect(within(day).getAllByRole('listitem').map((one) => said(one.children[1]))).toContain('5 km')
   })
 
+  it.each([
+    [1, 'sr', 'Prvi put na 1 sat ovde.'],
+    [2, 'sr', 'Prvi put na 2 sata ovde.'],
+    [6, 'sr', 'Prvi put na 6 sati ovde.'],
+    [12, 'sr', 'Prvi put na 12 sati ovde.'],
+    [24, 'sr', 'Prvi put na 24 sata ovde.'],
+    [48, 'sr', 'Prvi put na 48 sati ovde.'],
+    [1.5, 'sr', "Prvi put na 1 h 30' ovde."],
+    [24, 'en', 'First time over 24 hours here.'],
+  ] as const)('says of a race to a limit of %s hours that it is the first of that length (%s)', async (hours, locale, words) => {
+    const race = aRace(7, EVENT, { kind: 'time', distanceKm: 0, limitSeconds: hours * 3600, name: 'Na vreme' })
+    const before = aRace(8, LAST_YEAR, { kind: 'time', distanceKm: 0, limitSeconds: 180_000, name: 'Na vreme' })
+
+    await afterTheRace({
+      ...competitor,
+      locale,
+      races: [race, before],
+      runs: [aResult(1, race, EVENT, '000002', { points: 1, distanceKm: 5 }), aResult(2, race, EVENT, '000001')],
+      earlier: [
+        aResult(3, before, LAST_YEAR, '000002', { distanceKm: 200 }),
+        ...EARLIER.filter((one) => one.eventSlug === 'trka-12'),
+      ],
+    })
+
+    const day = await findBox(locale === 'sr' ? sr.event.after.day.title : en.event.after.day.title)
+
+    expect(said(day.querySelector('.my-day__said'))).toBe(words)
+  })
+
   it('says a record and not the first half here, where it is both', async () => {
     await afterTheRace({
       as: 'competitor',
@@ -384,6 +414,33 @@ describe('the way to report a result', () => {
     expect(noBox('Zbir svih naših članova')).toBe(true)
     expect(screen.queryByText(sr.event.noResults)).toBeNull()
     expect(screen.queryByRole('table', { name: 'Rezultati članova' })).toBeNull()
+  })
+
+  it.each([
+    ['a woman', 'F', 'M', 'Trčala si ovde?', 'pa možeš da budeš prva.'],
+    ['a man', 'M', 'F', 'Trčao si ovde?', 'pa možeš da budeš prvi.'],
+  ] as const)('asks %s in the words for him or her, whatever the others on the list are', async (_, hers, others, title, first) => {
+    await afterTheRace({
+      ...reader,
+      runs: [],
+      people: [listed('000001', { gender: others }), listed('000002', { gender: others }), listed('000003', { gender: hers })],
+    })
+
+    const ask = await findBox(title)
+
+    expect(ask).toHaveTextContent(`Još niko nije upisao rezultat, ${first}`)
+  })
+
+  it('asks a reader the list does not carry as it asked everybody', async () => {
+    await afterTheRace({ ...reader, runs: [], people: [listed('000001', { gender: 'F' }), listed('000002', { gender: 'F' })] })
+
+    expect(await findBox('Trčao si ovde?')).toHaveTextContent('pa možeš da budeš prvi.')
+  })
+
+  it('asks a woman in English as it asks anybody', async () => {
+    await afterTheRace({ ...reader, locale: 'en', runs: [], people: [listed('000003', { gender: 'F' })] })
+
+    expect(await findBox(en.event.after.entry.ask)).toHaveTextContent(en.event.after.entry.first)
   })
 
   it('promises no points for an event the league does not score', async () => {

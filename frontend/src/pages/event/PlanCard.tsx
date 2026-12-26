@@ -38,11 +38,14 @@ export function PlanCard({
   course,
   several,
   before,
+  slowest,
   onMove,
 }: {
   course: Course
   several: boolean
   before: EarlierRunner[]
+  /** The slowest run of this course in an earlier year, which the line reaches (`slowestBefore`). */
+  slowest: number | null
   /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
   onMove: () => void
 }) {
@@ -53,7 +56,7 @@ export function PlanCard({
   const hint = useId()
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
-  const reach = reachOf(race)
+  const reach = reachOf(race, slowest)
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)

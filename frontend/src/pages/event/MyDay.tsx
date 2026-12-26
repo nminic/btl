@@ -5,6 +5,7 @@ import { raceMeasure } from '../../data/raceLabel'
 import { formatPoints, formatYear } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EventCard } from './EventCard'
+import { limitInWords } from './limitInWords'
 import type { Milestone } from './milestones'
 import { figureOfRun } from './runFigure'
 import { nameOf, RunnerFace, RunnerName, type Readers } from './RunnerFace'
@@ -13,7 +14,8 @@ import { sayMilestone } from './said'
 
 /**
  * WHAT IS SAID UNDER THE FIGURE OF A RUN. A record is a record; otherwise somebody who has been here before and never on
- * this length is told that first („Prvi polumaraton ovde."), and everybody else his milestone.
+ * this length is told that first („Prvi polumaraton ovde.", and on a race to a limit „Prvi put na 24 sata ovde.",
+ * owner, 26.12.2026), and everybody else his milestone.
  *
  * @param here every run of his on this race, over all its runnings
  */
@@ -24,6 +26,10 @@ export function useSaidOfARun(run: Run, here: readonly Run[], milestone: Milesto
 
   if (milestone?.what !== 'record' && beenHere && !again && raceKind(run.race.kind) !== 'free') {
     const group = groupOf(run.race)
+
+    if (group === 'timed') {
+      return t('event.after.worth.timeHere', { limit: limitInWords(run.race.limitSeconds, t) })
+    }
 
     return t(
       `event.after.worth.${group === 'marathon' ? 'marathonHere' : group === 'half' ? 'halfHere' : 'lengthHere'}`,
