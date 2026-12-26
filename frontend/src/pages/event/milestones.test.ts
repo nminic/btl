@@ -59,6 +59,14 @@ describe('what is worth remembering of a run', () => {
     ).toEqual({ what: 'record', faster: 400 })
   })
 
+  it('is no record where the time only equals the best one he had', () => {
+    expect(
+      said(run(300, 'now', '000002', { seconds: 5600, points: 5 }), [
+        run(1, 'elsewhere', '000002', { seconds: 5600, points: 10 }),
+      ]),
+    ).toEqual({ what: 'visit', nth: 1 })
+  })
+
   it('is no record on a length records are not kept for, nor on a race against the clock', () => {
     const before = run(1, 'elsewhere', '000002', { distanceKm: 30, seconds: 9999, points: 99, category: 'long' })
 

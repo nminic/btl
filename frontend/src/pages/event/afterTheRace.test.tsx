@@ -210,6 +210,16 @@ describe('the reader’s own day', () => {
     expect(within(day).getAllByRole('listitem').map((one) => said(one.children[1]))).toContain('5 km')
   })
 
+  it('says a record and not the first half here, where it is both', async () => {
+    await afterTheRace({
+      as: 'competitor',
+      me: '000001',
+      runs: [aResult(21, HALF, EVENT, '000001', { seconds: 4800, points: 18.5 }), ...RUNS.slice(1)],
+    })
+
+    expect(said((await findBox('Tvoj dan')).querySelector('.my-day__said'))).toBe('Lični rekord, 1:40 brži od prethodnog')
+  })
+
   it('compares no time with a time of another length, and says a free race by its word', async () => {
     const free = aRace(7, EVENT, { kind: 'free', distanceKm: 0, category: undefined, name: 'Slobodna' })
     const before = aRace(8, LAST_YEAR, { kind: 'free', distanceKm: 0, name: 'Slobodna' })
@@ -386,6 +396,7 @@ describe('the only run of the day', () => {
     const day = await findBox('Tvoj dan')
 
     expect(day).toHaveClass('only-run')
+    expect(noBox('Trčao si ovde?')).toBe(true)
     expect(day.querySelector('.ran-face--me')).not.toBeNull()
     expect(within(day).getByRole('link', { name: sr.event.addComment })).toHaveAttribute('href', '/sr/kalendar/trka-10/ocena')
     expect(await within(day).findByRole('link', { name: 'Izmeni rezultat: Ime000002 Petrović' })).toHaveAttribute(
@@ -504,6 +515,8 @@ describe('the runnings before', () => {
     expect(noBox('Vidimo se opet')).toBe(true)
     /* Nothing that would need them is said, and his other years are not made up. */
     expect(within(box('Tvoj dan')).queryByRole('list')).toBeNull()
+    expect(box('Tvoj dan').querySelector('.my-day__said')).toBeNull()
+    expect(screen.queryByText(/put ovde/)).toBeNull()
 
     broken = false
     await user.click(screen.getByRole('button', { name: new RegExp(sr.event.after.visits.title) }))
@@ -622,9 +635,10 @@ describe('a run taken away', () => {
     })
     await press(user, 'Ime000003 Petrović')
 
-    const words = await screen.findByText(sr.leagueResults.refused.hisSubmissionWaits)
+    const words = await screen.findAllByText(sr.leagueResults.refused.hisSubmissionWaits)
 
-    expect(words.closest('tr')).toHaveTextContent('Ime000003 Petrović')
+    expect(words.map((one) => said(one.closest('tr'))).join()).toMatch(/^[^,]*Ime000003 Petrović/)
+    expect(words).toHaveLength(1)
     expect(screen.queryByText(sr.results.deleted)).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Obriši: Ime000003 Petrović' }))

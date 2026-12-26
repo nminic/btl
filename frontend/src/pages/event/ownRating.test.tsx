@@ -128,6 +128,19 @@ function cardOf(control: HTMLElement): HTMLElement {
   return must(control.closest('li'), 'the card the control stands in')
 }
 
+describe('the list and the sentence over it', () => {
+  it('are two children React can tell apart when both are drawn', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    server = holding(served())
+    renderAt(`/sr/kalendar/${EVENT}`, 'competitor', ME)
+    await theList()
+
+    expect(logged.mock.calls.filter(([words]) => String(words).includes('the same key'))).toEqual([])
+    logged.mockRestore()
+  })
+})
+
 describe('the pencil and the x', () => {
   it('stand beside each of his ratings of the event and beside nobody else\'s', async () => {
     server = holding(served())
