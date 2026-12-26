@@ -69,6 +69,9 @@ function HisCalendar({ reader }: { reader: string }) {
   )
 }
 
+/** What is said after removing: with a permission Google still honours the calendar goes from his account too. */
+type Removed = 'removed' | 'removedHere'
+
 /** Which of the three acts is out, or which one was answered last. */
 type Act = 'start' | 'what' | 'remove'
 
@@ -82,7 +85,7 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
   const [calendar, setCalendar] = useState(found)
   /* What he chose before adding it; until he chooses, what the server holds. */
   const [chosen, setChosen] = useState<WhatGoesIn | null>(null)
-  const [news, setNews] = useState<Returned | 'removed' | null>(null)
+  const [news, setNews] = useState<Returned | Removed | null>(null)
   const [out, setOut] = useState<Act | null>(null)
   const [refused, setRefused] = useState<{ of: Act; answer: NotDone } | null>(null)
   const [saved, setSaved] = useState(false)
@@ -95,7 +98,9 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
   const { state, what, lastWritten } = calendar
   const connected = isConnected(calendar)
   const wanted = chosen ?? what
-  const removed = news === 'removed'
+  const removed = news === 'removed' || news === 'removedHere'
+  /* Google no longer lets the portal in, so what stands in his Google account is his to delete. */
+  const broken = state === 'broken'
 
   /* Put into the line after the line is there, because a reader's program announces what is put into a live region and not
      a region that arrives with its words. */
@@ -240,7 +245,7 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
       }
 
       setCalendar({ ...calendar, state: 'none', lastWritten: null })
-      setNews('removed')
+      setNews(broken ? 'removedHere' : 'removed')
 
       return 'done'
     })
@@ -252,6 +257,23 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
     refused?.of === of && (
       <ServerSaid answer={refused.answer} refusals={WHEN_ADDING_TO_GOOGLE} numbers={WHEN_GOOGLE_IS_NOT_HIS} />
     )
+
+  const removeButton = (
+    <p className="google__act">
+      <button
+        type="button"
+        className="button button--secondary"
+        aria-disabled={out === null ? undefined : true}
+        onClick={() => {
+          if (!waiting.current) {
+            setAsking(true)
+          }
+        }}
+      >
+        {t('googleCalendar.remove')}
+      </button>
+    </p>
+  )
 
   return (
     <>
@@ -288,26 +310,13 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
             {refusal('what')}
           </div>
           <div className="member__panel">
-            <p className="google__act">
-              <button
-                type="button"
-                className="button button--secondary"
-                aria-disabled={out === null ? undefined : true}
-                onClick={() => {
-                  if (!waiting.current) {
-                    setAsking(true)
-                  }
-                }}
-              >
-                {t('googleCalendar.remove')}
-              </button>
-            </p>
+            {removeButton}
             {refusal('remove')}
           </div>
         </>
       ) : (
         <div className="member__panel">
-          {state === 'broken' ? (
+          {broken ? (
             <p className="field__error">{t('googleCalendar.broken')}</p>
           ) : (
             <p className="member__note">{t('googleCalendar.intro')}</p>
@@ -326,7 +335,7 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
                     void start()
                   }}
                 >
-                  {t(state === 'broken' ? 'googleCalendar.reconnect' : 'googleCalendar.add')}
+                  {t(broken ? 'googleCalendar.reconnect' : 'googleCalendar.add')}
                 </button>
               </p>
               <p className="member__note google__quiet" role="status">
@@ -337,6 +346,13 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
               <p className="member__note">{t('googleCalendar.onAnIphone')}</p>
             </>
           )}
+        </div>
+      )}
+      {broken && (
+        <div className="member__panel">
+          <p className="member__note">{t('googleCalendar.deleteItYourself')}</p>
+          {removeButton}
+          {refusal('remove')}
         </div>
       )}
       {asking && (
@@ -356,7 +372,7 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
           }}
           working={out === null ? undefined : t('results.sending')}
         >
-          <p>{t('googleCalendar.removeMeans')}</p>
+          <p>{t(broken ? 'googleCalendar.deleteItYourself' : 'googleCalendar.removeMeans')}</p>
         </Prompt>
       )}
     </>

@@ -33,6 +33,8 @@ const SAVED = 'Sačuvano. U aplikaciji će se videti za minut-dva.'
 const ON_AN_IPHONE =
   'Na iPhone-u ga vidiš u aplikaciji Google kalendar, a u Apple kalendaru ako je tvoj Google nalog dodat u telefon.'
 const WITH_THE_FEE = 'BTL kalendar u Google kalendaru ide uz važeću članarinu.'
+const DELETE_IT_YOURSELF = 'Kalendar u svom Google-u obriši sam, jer nam više nije dozvoljeno da ga menjamo.'
+const REMOVED_HERE = `BTL kalendar je uklonjen sa portala. ${DELETE_IT_YOURSELF}`
 
 const NONE: GoogleCalendar = { available: true, state: 'none', what: 'all', lastWritten: null }
 const CONNECTING: GoogleCalendar = { ...NONE, state: 'connecting' }
@@ -433,6 +435,7 @@ describe('removing it', () => {
         'Kalendar nestaje sa tvog Google naloga, pa i iz telefona. Možeš ponovo da ga dodaš kad hoćeš.',
       ),
     ).toBeVisible()
+    expect(screen.queryByText(DELETE_IT_YOURSELF)).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Odustani' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(written(asked)).toEqual([])
@@ -520,6 +523,120 @@ describe('a calendar Google no longer lets the portal into', () => {
       expect(leaveForGoogle).toHaveBeenCalledWith(PAGE)
     })
     expect(written(asked)).toEqual([['POST', START_WITH_GOOGLE, { what: 'mine', language: 'sr' }]])
+  }, SLOW)
+})
+
+describe('removing a calendar Google no longer lets the portal into', () => {
+  const asks = async () => {
+    const user = setupUser()
+
+    await user.click(await button('Ukloni BTL kalendar'))
+
+    return { user, sheet: await screen.findByRole('dialog', { name: 'Da uklonimo BTL kalendar?' }) }
+  }
+
+  it('stands under „Poveži ponovo" with the sentence, and asks first without promising the calendar goes', async () => {
+    const asked = theServer(() => json(BROKEN))
+    renderAt(AT, 'visitor', null)
+
+    await button('Poveži ponovo')
+    expect(inThePage().getAllByRole('button').map((one) => one.textContent)).toEqual([
+      'Poveži ponovo',
+      'Ukloni BTL kalendar',
+    ])
+    expect(screen.getByRole('button', { name: 'Poveži ponovo' })).toHaveClass('button--primary')
+    expect(screen.getByRole('button', { name: 'Ukloni BTL kalendar' })).toHaveClass('button--secondary')
+    expect(screen.getByText(DELETE_IT_YOURSELF)).toBeVisible()
+
+    const { user, sheet } = await asks()
+
+    expect(within(sheet).getByText(DELETE_IT_YOURSELF)).toBeVisible()
+    expect(within(sheet).queryByText(/nestaje/)).not.toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Odustani' }))
+    expect(written(asked)).toEqual([])
+  }, SLOW)
+
+  it('sends one request for two presses in one frame, and leaves him on the sentence over an unconnected page', async () => {
+    const { answer, letGo } = heldBack()
+    const asked = theServer(() => json(BROKEN), { remove: answer })
+    renderAt(AT, 'visitor', null)
+
+    const { sheet } = await asks()
+    const yes = within(sheet).getByRole('button', { name: 'Ukloni' })
+
+    await act(async () => {
+      fireEvent.click(yes)
+      fireEvent.click(yes)
+      await Promise.resolve()
+    })
+    expect(written(asked)).toEqual([['DELETE', MY_GOOGLE_CALENDAR, {}]])
+
+    await act(async () => {
+      letGo(new Response(null, { status: 204 }))
+      await Promise.resolve()
+    })
+    expect(await button('Dodaj u Google kalendar')).toBeVisible()
+    await waitFor(() => {
+      expect(screen.getByText(REMOVED_HERE)).toHaveFocus()
+    })
+    expect(said()).toEqual([REMOVED_HERE])
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ukloni|Poveži/ })).not.toBeInTheDocument()
+    expect(written(asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('holds where the answer was lost and the calendar is gone', async () => {
+    theServer(thenAnswers(BROKEN, () => json(NONE)), { remove: () => answeredWith(500) })
+    renderAt(AT, 'visitor', null)
+
+    const { user, sheet } = await asks()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Ukloni' }))
+    await waitFor(() => {
+      expect(said()).toEqual([REMOVED_HERE])
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  }, SLOW)
+
+  it.each<[string, Answers, RegExp]>([
+    ['the server is not set up', () => answeredWith(503), /./],
+    ['the network is down', () => Promise.reject(new TypeError('offline')), /./],
+    ['the fee has ended', () => answeredWith(404), new RegExp(`^${WITH_THE_FEE}$`)],
+  ])('is told where %s, and both buttons still stand', async (_, remove, sentence) => {
+    theServer(() => json(BROKEN), { remove })
+    renderAt(AT, 'visitor', null)
+
+    const { user, sheet } = await asks()
+
+    await user.click(within(sheet).getByRole('button', { name: 'Ukloni' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await button('Poveži ponovo')).not.toHaveAttribute('aria-disabled')
+    expect(await button('Ukloni BTL kalendar')).not.toHaveAttribute('aria-disabled')
+    expect(said()).toEqual([])
+  }, SLOW)
+
+  it('is not offered while the page of Google is being asked for', async () => {
+    const user = setupUser()
+    theServer(() => json(BROKEN), { start: heldBack().answer })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await button('Poveži ponovo'))
+    const remove = await button('Ukloni BTL kalendar')
+
+    expect(remove).toHaveAttribute('aria-disabled', 'true')
+    await user.click(remove)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  }, SLOW)
+
+  it('is offered inside another application too, where connecting again is not', async () => {
+    readIn('Mozilla/5.0 (Linux; Android 13; wv) Viber/24.7')
+    theServer(() => json(BROKEN))
+    renderAt(AT, 'visitor', null)
+
+    expect(await button('Ukloni BTL kalendar')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Poveži ponovo' })).not.toBeInTheDocument()
   }, SLOW)
 })
 
