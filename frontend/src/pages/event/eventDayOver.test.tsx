@@ -251,10 +251,11 @@ describe('a weekend whose first day is today, with a result of that day in', () 
         { path: '/api/results', until: results.until },
       ],
     })
-    /* Only the name of it stands, and nothing of either page. */
+    /* Only the head of it stands, and nothing of either page. */
     const onlyTheName = () => {
       expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
-      expect(document.querySelector('.event-head')).toBeNull()
+      expect(document.querySelector('.event-count')).toBeNull()
+      expect(document.querySelector('.event-page__stack .event-page__pair')).toBeNull()
       expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
       /* Not under the sheet that covers a page, which would blur the name. */
       expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
@@ -295,7 +296,8 @@ describe('a weekend whose first day is today, with a result of that day in', () 
       results.release()
       await new Promise((done) => setTimeout(done, 50))
     })
-    expect(document.querySelector('.event-head')).toBeNull()
+    /* The head and no figure: the runs cannot yet say whether today is over. */
+    expect(document.querySelector('.event-count')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
     expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
 
@@ -305,6 +307,41 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     })
     await club()
     expect(figure()).toBe('2 naša člana su trčala')
+  }, SLOW)
+
+  /* The leaf has its place from the start, so the name is not moved when the page comes, and what is written of the event
+     does not wait for a read of the races that may hang. */
+  it('draws the head of an earlier day at once, keeps its name where it is, and the words once the results are in', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      today: '2026-12-28',
+      event: { ...today, description: 'Trka uz reku.' },
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+    const name = await screen.findByRole('heading', { level: 1, name: today.name })
+
+    expect(document.querySelector('.event-head .event-leaf')).not.toBeNull()
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
+
+    await act(async () => {
+      results.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBe(name)
+    expect(screen.getAllByText('Trka uz reku.')).toHaveLength(1)
   }, SLOW)
 
   /* On the day itself the races are what say there is a second one. */

@@ -18,15 +18,20 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1]
 
 /**
  * Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`.
- * The figures of a limit are kilometres with a tenth, wider than a time, so on a line under 5.75 `rem` three of those
- * would stand on one another as well, and only the two ends are written.
+ * The figures of a limit are kilometres with a tenth, and a time with its hours and its seconds („1:27:40") is wider
+ * still than the „3:00" of a long course, so on a line under 5.75 `rem` three of either would stand on one another as
+ * well, and only the two ends are written.
+ *
+ * @param written what is written at a place of the line
  */
-const ticksOn = (line: number, timed: boolean) => {
+const ticksOn = (line: number, timed: boolean, written: (at: number) => string) => {
   if (line === 0 || line >= 12) {
     return TICKS
   }
 
-  return timed && line < 5.75 ? [0, 1] : TICKS.filter((_, at) => at % 2 === 0)
+  const three = TICKS.filter((_, at) => at % 2 === 0)
+
+  return line < 5.75 && (timed || three.some((at) => written(at).length > 5)) ? [0, 1] : three
 }
 
 /**
@@ -97,6 +102,9 @@ export function PlanCard({
   const rows = Math.max(0, ...others.map((one) => one.row + 1))
 
   const said = inWords(plan)
+  /* A limit is written under the line as it is over it, so an end says what the circle on it says. */
+  const valueAt = (at: number) => reach.low + (reach.high - reach.low) * at
+  const written = (at: number) => (timed ? inWords(valueAt(at)) : tickOf(race, valueAt(at)))
   const points = formatPoints(pointsOfPlan(race, plan), locale)
 
   return (
@@ -162,16 +170,11 @@ export function PlanCard({
             <Portrait competitor={facing(me)} />
           )}
         </span>
-        {ticksOn(line, timed).map((at) => {
-          const value = reach.low + (reach.high - reach.low) * at
-
-          return (
-            <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(value) }}>
-              {/* A limit is written under the line as it is over it, so an end says what the circle on it says. */}
-              {timed ? inWords(value) : tickOf(race, value)}
-            </span>
-          )
-        })}
+        {ticksOn(line, timed, written).map((at) => (
+          <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(valueAt(at)) }}>
+            {written(at)}
+          </span>
+        ))}
       </div>
 
       {others.length > 0 && (
