@@ -19,3 +19,6 @@
 *.woff binary
 *.woff2 binary
 *.pdf binary
+
+# Run by a shell, on the server and by PagesOnOrderTest: a carriage return is part of a command to it.
+deploy/pages.sh text eol=lf
