@@ -33,7 +33,7 @@ describe('CalendarExtract', () => {
     date,
     city: 'Beograd',
     country: 'RS',
-    kind, description: '', link: '', copiedFrom: null, featured: false, highlighted: false,
+    kind, description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
   })
 
   const races: Race[] = [
@@ -43,6 +43,9 @@ describe('CalendarExtract', () => {
       name: 'Trka',
       renamed: false,
       kind: 'length' as const,
+      startTime: '',
+      cutoffSeconds: 0,
+      endsAt: '',
       limitSeconds: 0,
       date: '2027-04-03',
       distanceKm: 42.2, ascentM: 0, descentM: 0, category: 'marathon', dots: ['marathon'],
@@ -53,6 +56,9 @@ describe('CalendarExtract', () => {
       name: 'Trka',
       renamed: false,
       kind: 'length' as const,
+      startTime: '',
+      cutoffSeconds: 0,
+      endsAt: '',
       limitSeconds: 0,
       date: '2027-04-03',
       distanceKm: 100, ascentM: 0, descentM: 0, category: 'ultra', dots: ['ultra'],
@@ -63,6 +69,9 @@ describe('CalendarExtract', () => {
       name: 'Trka',
       renamed: false,
       kind: 'length' as const,
+      startTime: '',
+      cutoffSeconds: 0,
+      endsAt: '',
       limitSeconds: 0,
       date: '2027-04-03',
       distanceKm: 42.2, ascentM: 0, descentM: 0, category: 'marathon', dots: ['marathon'],

@@ -37,6 +37,7 @@ import { TheDeadlineSaid } from './TheDeadlineSaid'
 import { theServerWasToldILeft } from './teamExit'
 import { MyRacingPairs } from './MyRacingPairs'
 import { MyBalanceLine } from './MyBalanceLine'
+import { PHONE_CALENDAR_ON } from '../../app/phoneCalendarSwitch'
 import { LapsedCalendar } from './LapsedCalendar'
 import { LeaveThePortal } from './LeaveThePortal'
 import { WhatHeSends } from './WhatHeSends'
@@ -755,7 +756,7 @@ export function Membership() {
                     })}
                   </p>
                 ))}
-              {who.standing === 'lapsed' && <LapsedCalendar reader={who.memberNumber} />}
+              {PHONE_CALENDAR_ON && who.standing === 'lapsed' && <LapsedCalendar reader={who.memberNumber} />}
             </section>
 
             {/* THE CHOICE OF CATEGORY IS A SECTION OF ITS OWN, AND NOT PART OF RENEWING.

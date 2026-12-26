@@ -1566,7 +1566,14 @@ class ARaceCorrectedRecountsItsRunsTest {
 
 	/** What the event screen sends for one race, every field of it (ADL A54). */
 	private record Form(Long eventId, String name, Boolean renamed, LocalDate date, String kind,
-			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM, String startTime,
+			Integer cutoffSeconds) {
+
+		/** A race whose hour and limit nobody wrote, which none of these cases is about. */
+		Form(Long eventId, String name, Boolean renamed, LocalDate date, String kind, Integer limitSeconds,
+				BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			this(eventId, name, renamed, date, kind, limitSeconds, distanceKm, ascentM, descentM, "", 0);
+		}
 	}
 
 	private static Form ofALength(String name, LocalDate day, String km, int ascent, int descent) {

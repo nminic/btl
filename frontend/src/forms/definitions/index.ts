@@ -40,6 +40,7 @@ const FIELD_TYPES: Record<FieldType, true> = {
   password: true,
   date: true,
   number: true,
+  clock: true,
   select: true,
   country: true,
   place: true,

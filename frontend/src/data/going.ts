@@ -9,9 +9,12 @@ import type { Attending, Race } from './types'
  * is about an event is asked through the races and never through a field of the row.
  */
 
-/** Who is going to this race, by member number, in the order the server answered. */
+/**
+ * Who is going to this race, by member number, in the order the server answered. A member whose result on it is in is not:
+ * he has run it (owner, 26.12.2026: „Čim mi je uneto vreme to znači da se događaj završio!").
+ */
 export function goingTo(attendance: readonly Attending[], raceId: number): string[] {
-  return attendance.filter((one) => one.raceId === raceId).map((one) => one.memberNumber)
+  return attendance.filter((one) => one.raceId === raceId && !one.resultEntered).map((one) => one.memberNumber)
 }
 
 /**

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Race } from '../../data/types'
+import { beforeAnyRunIsIn } from '../../test/itsOwnDay'
 import { must } from '../../test/at'
 import { everyLane, findTheLanes, measureOf } from '../../test/lanes'
 import { renderAt } from '../../test/render'
@@ -81,6 +82,7 @@ describe('the races of one event on its page', () => {
     expect(OWN, 'the event this case is written around has four races').toHaveLength(4)
 
     globalThis.fetch = servingRaces(real)
+    beforeAnyRunIsIn()
     renderAt(`/sr/kalendar/${EVENT}`, 'visitor', null, undefined, '2015-03-14')
 
     /* What each lane is measured by, which is the one thing that tells the four apart: they share the event's name and

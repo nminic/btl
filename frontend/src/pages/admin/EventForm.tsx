@@ -12,7 +12,7 @@ import {
   useRaces,
 } from '../../data/useResource'
 import { useEveryResult } from '../../data/unscoredResults'
-import { formatShortDate } from '../../i18n/format'
+import { formatClock, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -123,6 +123,8 @@ function racesUnder(all: Record<string, unknown>[], event: string): RaceOfRow[] 
       distanceKm: Number(one.distanceKm),
       ascentM: Number(one.ascentM),
       descentM: Number(one.descentM),
+      startTime: String(one.startTime),
+      cutoffSeconds: Number(one.cutoffSeconds),
       category: categoryOf(Number(one.distanceKm)),
     }))
 }
@@ -388,7 +390,8 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
           const asCopied = (source: BtlEvent): FormValues => {
             const held = copyOf(source)
 
-            return { ...held, date: fieldDate(held.date) }
+            /* And the hour with it, for the same reason. */
+            return { ...held, date: fieldDate(held.date), startTime: formatClock(source.startTime) }
           }
           /* A copy the address asks for, then a change it asks for, and otherwise a new event (`?nov=`). The copy is asked
              before the change so that an address which meant something before `?izmena=` existed goes on meaning it, and a
@@ -839,6 +842,8 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
               country: sent.country,
               kind: sent.kind,
               ...text,
+              /* And the hour as it was sent: a field that is not on the screen is not among the values at all. */
+              startTime: sent.startTime,
               slug: made.slug,
             }
 

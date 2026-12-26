@@ -491,6 +491,7 @@ describe('a sentence with a value put into it', () => {
          every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
       'event.goingOnRace',
       'event.goingTo',
+      'event.head.at',
       'event.head.daysToGathering',
       'event.head.daysToStart',
       'event.head.daysToTraining',
@@ -501,6 +502,10 @@ describe('a sentence with a value put into it', () => {
       'event.head.twoDays <- formatDayInSentence',
       'event.head.twoWeekdays <- formatWeekday',
       'event.lanes.climb',
+      'event.lanes.limit',
+      'event.lanes.start',
+      'event.lanes.startLimit',
+      'event.lanes.startUntil',
       'event.plan.kilometresOn',
       'event.plan.timeOn',
       'event.plan.value',

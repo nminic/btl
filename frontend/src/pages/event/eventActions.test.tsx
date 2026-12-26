@@ -4,6 +4,7 @@ import { at, first, inputElement, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
 import { theSeasonsOpenAre } from '../../test/setup'
 import { setupUser } from '../../test/user'
+import { beforeAnyRunIsIn, withASecondDay } from '../../test/itsOwnDay'
 import { everyLane, findTheLanes, theLanes } from '../../test/lanes'
 import { touchEveryRace } from '../../test/touchEveryRace'
 import { loadResource } from '../../data/client'
@@ -90,6 +91,7 @@ async function openEvent(
 
 describe('who is offered what on an event', () => {
   it('offers a visitor nothing at all, and no box to put it in', async () => {
+    beforeAnyRunIsIn()
     await openEvent('visitor')
     await findTheLanes()
 
@@ -106,6 +108,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('names each race on its lane, not only the category it falls in', async () => {
+    beforeAnyRunIsIn()
     /* Owner, 23.08.2026: „u opisu događaja gde su izlistane trke nedostaje naziv trke
        u prvoj koloni." A race carries a name since isporuka 121, and this table was
        the one place that still read a race by the category it falls in. The lanes that took its place on 25.12.2026
@@ -130,6 +133,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('offers a moderator without the events neither of them', async () => {
+    beforeAnyRunIsIn()
     /* Rights are granular and this is the whole point of them: somebody trusted
        to judge results is not thereby trusted to delete a race weekend
        (rights.ts, PDL P21). */
@@ -140,6 +144,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('offers a signed-in member the way in, once per race, on its lane', async () => {
+    beforeAnyRunIsIn()
     /* It stood over the table until 23.08.2026 and asked which race afterwards.
        The owner had it moved into the rows, where the race is already decided,
        and the button over the table went with the question.
@@ -164,6 +169,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('draws no control box at all where there is nothing to press', async () => {
+    beforeAnyRunIsIn()
     /* Being signed in stopped being enough on 23.08.2026, when the report moved
        into the rows of the table. What the row beside the name can still hold is
        the administrator's pair and the rating, and the rating asks for a result of
@@ -209,6 +215,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('offers an administrator who is also a member all three', async () => {
+    beforeAnyRunIsIn()
     /* An administrator runs too, so the two sets do not exclude one another. */
     await openEvent('superadmin', '000007')
 
@@ -223,6 +230,7 @@ describe('who is offered what on an event', () => {
 
 describe('reporting a result from the event', () => {
   it('names every way into the form for a different race', async () => {
+    beforeAnyRunIsIn()
     /* Twelve links reading „Unesi rezultat" and leading twelve places is one entry
        said twelve times in a screen reader's list of links, so each is named by its
        race (`pages/EventDetail.tsx`, WCAG 2.2 SC 2.4.4). That the naming really
@@ -246,6 +254,7 @@ describe('reporting a result from the event', () => {
   })
 
   it('carries the race into the form, so it asks neither which event nor which race', async () => {
+    beforeAnyRunIsIn()
     const user = setupUser()
     theSeasonsOpenAre([2015])
     const { router } = await openEvent('competitor', '000007')
@@ -278,6 +287,9 @@ describe('a race carried into a copy of its event', () => {
     renamed: true,
     date: '2026-09-19',
     kind: 'time',
+    startTime: '',
+    cutoffSeconds: 0,
+    endsAt: '',
     limitSeconds: 86_400,
     distanceKm: 0,
     ascentM: 0,
@@ -291,6 +303,14 @@ describe('a race carried into a copy of its event', () => {
 
     expect(copy.kind).toBe('time')
     expect(copy.limitSeconds).toBe('86400')
+  })
+
+  it('starts at the hour it started at, and is open as long as it was', () => {
+    /* Owner, 26.12.2026: „prenosi se kad kopiraš događaj za sledeću godinu". */
+    expect(copiedRace({ ...timed, startTime: '10:30', cutoffSeconds: 7200 }, 'e2', 365)).toMatchObject({
+      startTime: '10:30',
+      cutoffSeconds: '7200',
+    })
   })
 
   it('names every field a race record has, so none is dropped on the way', () => {
@@ -308,10 +328,11 @@ describe('a race carried into a copy of its event', () => {
 
        And except the dots, which no writer of a race record writes: they are the
        server's answer about the results a race has (`CalendarApi.DOTS`, 16.10.2026),
-       and a copy is a race nobody has run yet. */
+       and a copy is a race nobody has run yet. Nor the end, which the server works out of
+       the start and the limit (26.12.2026), and both of those are carried. */
     expect(Object.keys(copy).sort()).toEqual(
       Object.keys(timed)
-        .filter((one) => one !== 'id' && one !== 'dots')
+        .filter((one) => one !== 'id' && one !== 'dots' && one !== 'endsAt')
         .sort(),
     )
   })
@@ -379,6 +400,7 @@ describe('deleting an event', () => {
   }, SEVERAL_SCREENS)
 
   it('asks the route once, for the event alone, and leaves for the month it was in, saying that it is gone', async () => {
+    beforeAnyRunIsIn()
     /**
      * ONE REQUEST AND NOT ONE PER RACE, WHICH IS THE WHOLE OF WHAT THE CASCADE BUYS.
      *
@@ -624,6 +646,7 @@ describe('copying an event', () => {
   }, SEVERAL_SCREENS)
 
   it('keeps the structure: every race copied, and every copy on the copied event', async () => {
+    beforeAnyRunIsIn()
     /* What copying is for (owner, 03.08.2026): the races come across and hang
        off the copy, so next season's weekend is last season's weekend with the
        date moved rather than five races typed again.
@@ -797,6 +820,7 @@ describe('copying an event', () => {
   }, SEVERAL_SCREENS)
 
   it('takes the races with it, and gives the copy an address of its own', async () => {
+    beforeAnyRunIsIn()
     /* Entering an event and its five races again by hand is the work this exists
        to remove, so a copy without the races is a button that saves nothing.
 
@@ -1124,6 +1148,7 @@ describe('changing an event', () => {
   }, SEVERAL_SCREENS)
 
   it('offers all three, in this order, to whoever has the events', async () => {
+    await withASecondDay(EVENT.slice(EVENT.lastIndexOf('/') + 1))
     /* The order is the implementation's choice and not the owner's: his decision says the
        button stands beside the other two, and the three are pinned here so that moving one
        is a decision somebody takes and not a thing that happens. Whatever else the row holds
@@ -1167,6 +1192,7 @@ describe('changing an event', () => {
   }, SEVERAL_SCREENS)
 
   it('offers it to nobody else, whatever else they are', async () => {
+    await withASecondDay(EVENT.slice(EVENT.lastIndexOf('/') + 1))
     /* Four kinds of somebody who is not offered it, each holding something that could be
        mistaken for the right: a right over ANOTHER entity, a right over a queue, a member
        who ran this very event, and nobody at all. Three of them are members of this event, so
@@ -1206,6 +1232,7 @@ describe('changing an event', () => {
   }, SEVERAL_SCREENS)
 
   it('draws the three buttons and the link of the rating in one box, which is what gives them one size', async () => {
+    await withASecondDay(EVENT.slice(EVENT.lastIndexOf('/') + 1))
     /* Owner, 16.10.2026: „Dodaj komentar dugme gore levo je bezrazložno veliko. Treba da se
        alignuje sa ostalim dugmićima i naslovom". Three of the four are `<button>` and the
        fourth is a link, and the browser sizes the two differently unless the row says

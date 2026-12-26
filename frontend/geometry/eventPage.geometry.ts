@@ -30,6 +30,7 @@ const event = (over: Record<string, unknown>) => ({
   description: '',
   link: 'https://primer.rs',
   copiedFrom: 5,
+  startTime: '',
   featured: false,
   highlighted: false,
   ...over,
@@ -42,6 +43,10 @@ const race = (id: number, eventId: number, date: string) => ({
   date,
   kind: 'length',
   limitSeconds: 0,
+  /* The longest line a lane says of its hours: a limit that ends on another day. */
+  startTime: '18:00',
+  cutoffSeconds: 86400,
+  endsAt: '2027-04-19T18:00',
   distanceKm: 21.1,
   ascentM: 14,
   descentM: 14,

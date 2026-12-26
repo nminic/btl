@@ -7,7 +7,9 @@ import { raceLabel, raceMeasure } from '../../data/raceLabel'
 import { inEventOrder } from '../../data/raceOrder'
 import type { BtlEvent, Race } from '../../data/types'
 import { useRaces } from '../../data/useResource'
-import { formatNumber, formatWeekdayAndDay } from '../../i18n/format'
+import { formatClock, formatNumber, formatWeekdayAndDay } from '../../i18n/format'
+import type { Locale } from '../../i18n/config'
+import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { useSession } from '../../session/useSession'
@@ -15,6 +17,7 @@ import { QUEUE } from '../admin/queues'
 import { queueRight, useMay } from '../admin/rights'
 import { mayBeReported, useOpenSeasons } from '../member/reportingOpen'
 import { colourOf } from './courseChoice'
+import { limitInWords } from './limitInWords'
 import { GoingFaces, goingToTheRace, useGoingSwitch, type Going } from './GoingToEvent'
 
 /**
@@ -176,7 +179,7 @@ function Lane({
     >
       <div className="event-lane__name">
         <b>{race.name}</b>
-        <About race={race} severalDays={severalDays} today={today} />
+        <About race={race} severalDays={severalDays} today={today} hour={ahead ? startInWords(race, t, locale) : ''} />
       </div>
 
       <div className="event-lane__way">
@@ -215,13 +218,51 @@ function Lane({
   )
 }
 
-/** The line under the name: the day, where the event has more than one (owner, 10.08.2026), and the climb and the fall,
+/**
+ * WHEN A RACE STARTS AND UNTIL WHEN ITS COURSE IS OPEN, in the words the owner read before he chose them: „Start 9.00,
+ * limit 6 sati, do 15.00", and „Kad limita nema, piše samo start." (26.12.2026). The end is the server's, worked out by
+ * the clock of the place, and carries its day where that is another one. A timed race lasts what its lane already says,
+ * so only its start and its end are here.
+ *
+ * What a phone guesses for the length of an entry is never here: it is not a limit anybody set.
+ */
+function startInWords(race: Race, t: Translate, locale: Locale): string {
+  const at = formatClock(race.startTime)
+  const limit = race.cutoffSeconds === 0 ? '' : limitInWords(race.cutoffSeconds, t)
+
+  if (at === '') {
+    return limit === '' ? '' : t('event.lanes.limit', { limit })
+  }
+
+  if (race.endsAt === '') {
+    return t('event.lanes.start', { at })
+  }
+
+  const day = race.endsAt.slice(0, 10)
+  const hour = formatClock(race.endsAt.slice(11, 16))
+  const end = day === race.date ? hour : `${hour}, ${formatWeekdayAndDay(day, locale)}`
+
+  return limit === '' ? t('event.lanes.startUntil', { at, end }) : t('event.lanes.startLimit', { at, limit, end })
+}
+
+/** The line under the name: the day, where the event has more than one (owner, 10.08.2026), its hour while the race is
+ *  ahead (owner, 26.12.2026: „Kad trka prođe, start i limit se sklanjaju"), and the climb and the fall,
  *  where either was entered: a pair of noughts would say that somebody measured the course and found it flat. */
-function About({ race, severalDays, today }: { race: Race; severalDays: boolean; today: string }) {
+function About({
+  race,
+  severalDays,
+  today,
+  hour,
+}: {
+  race: Race
+  severalDays: boolean
+  today: string
+  hour: string
+}) {
   const { locale, t } = useI18n()
   const climbs = race.ascentM > 0 || race.descentM > 0
 
-  if (!severalDays && !climbs) {
+  if (!severalDays && !climbs && hour === '') {
     return null
   }
 
@@ -231,7 +272,9 @@ function About({ race, severalDays, today }: { race: Race; severalDays: boolean;
   return (
     <small>
       {severalDays && (race.date === today ? t('event.lanes.today') : formatWeekdayAndDay(race.date, locale))}
-      {severalDays && climbs && ' · '}
+      {severalDays && (hour !== '' || climbs) && ' · '}
+      {hour}
+      {hour !== '' && climbs && ' · '}
       {climbs && (
         <>
           <span aria-hidden="true">{`+${ascent} / −${descent} m`}</span>

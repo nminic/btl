@@ -33,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -1071,6 +1072,136 @@ class VerificationDecisionConcurrencyTest {
 	}
 
 	/** The approval the two cases about a taken address send, held up behind this connection. */
+	/**
+	 * TWO APPROVALS OF TWO YEARS OF ONE RACE AT ONE INSTANT make one line of editions (PDL, 26.12.2026): the second
+	 * waits for the first and finds its event. Without turns each makes its event where the other cannot see it, and
+	 * the two are left apart. This connection holds both submissions, which an approval writes last.
+	 */
+	@Test
+	void twoApprovalsOfTwoYearsOfOneRaceAtOneInstantTieTheSecondToTheFirst() throws Exception {
+		another = anotherMember();
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+		aSecondRunOf("2025-09-12");
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
+
+		try {
+			holdingTheRow.execute(heldOpen -> {
+				db.sql("select 1 from result_submission where id in (?, ?) for update").params(theRun, theOtherRun)
+						.query(Integer.class).list();
+
+				submitted.add(pool.submit(() -> answerWith(ONE_MODERATOR, runItem, makingTheRace(ONE_NAME))));
+				submitted.add(pool.submit(() -> answerWith(THE_OTHER_MODERATOR, theOtherItem,
+						makingTheRace(ONE_NAME))));
+
+				try {
+					BlockedBehindThisHold.untilBothArrive(db, submitted);
+				} catch (InterruptedException e) {
+					throw new RuntimeException(e);
+				}
+
+				return null;
+			});
+
+			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS).getStatus(),
+					submitted.get(1).get(30, TimeUnit.SECONDS).getStatus())).containsExactly(200, 200);
+
+			assertThat(db.sql("select count(*) from btl_event later join btl_event earlier"
+							+ " on earlier.id = later.copied_from where later.slug = ? and earlier.slug = ?")
+					.params(ONE_ADDRESS, ONE_ADDRESS.replace("2026", "2025")).query(Integer.class).single())
+					.isEqualTo(1);
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
+	/**
+	 * THE EDITIONS IT COULD JOIN ARE HELD BEFORE ANYTHING IS WRITTEN. The new event goes between two here, and the
+	 * earlier of them is being deleted: the deletion holds both, as {@code EventWriteApi} takes them. An approval that
+	 * had already named the earlier one and then came for the later would wait for the deletion while the deletion
+	 * waited for it.
+	 */
+	@Test
+	void anApprovalWaitsForTheDeletionOfAnEditionItWouldFollowAndThenTiesToWhatStands() throws Exception {
+		long earlier = anEditionOf("2025");
+		long later = anEditionOf("2027");
+
+		db.sql("update btl_event set copied_from = ? where id = ?").params(earlier, later).update();
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+
+		try {
+			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
+				db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+						.params(earlier, earlier).query(Long.class).list();
+
+				Future<MockHttpServletResponse> submitted = pool.submit(() -> answerWith(ONE_MODERATOR, runItem,
+						makingTheRace(ONE_NAME)));
+
+				theOneStoppedBehindThisHold();
+				db.sql("delete from btl_event where id = ?").param(earlier).update();
+
+				return submitted;
+			});
+
+			assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+			assertThat(db.sql("select copied_from from btl_event where id = ?").param(later).query(Long.class)
+					.single()).isEqualTo(eventAt(ONE_ADDRESS).orElseThrow());
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
+	/**
+	 * AND A NEIGHBOUR OF ANOTHER NAME IS HELD WITH THEM. The new event goes between two editions that were renamed, and
+	 * the earlier of the two is being deleted. An approval that held the events of its own name alone would have named
+	 * the earlier and come for the later while the deletion held both.
+	 */
+	@Test
+	void anApprovalWaitsForTheDeletionOfARenamedNeighbourBeforeItNamesIt() throws Exception {
+		long named = anEditionOf("2024");
+		long earlier = anEditionOf("2025");
+		long later = anEditionOf("2029");
+
+		db.sql("update btl_event set name = 'Nova staza' where id in (?, ?)").params(earlier, later).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(named, earlier).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(earlier, later).update();
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+
+		try {
+			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
+				db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+						.params(earlier, earlier).query(Long.class).list();
+
+				Future<MockHttpServletResponse> submitted = pool.submit(() -> answerWith(ONE_MODERATOR, runItem,
+						makingTheRace(ONE_NAME)));
+
+				theOneStoppedBehindThisHold();
+				db.sql("delete from btl_event where id = ?").param(earlier).update();
+
+				return submitted;
+			});
+
+			/* A deadlock reaches the request as an exception, so the answer is asked for inside the assertion. */
+			assertThatNoException().isThrownBy(() ->
+					assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200));
+			assertThat(db.sql("select copied_from from btl_event where id = ?").param(eventAt(ONE_ADDRESS)
+					.orElseThrow()).query(Long.class).single()).isEqualTo(named);
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
+	private long anEditionOf(String year) {
+		return db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, ?, cast(? as date), " + A_TOWN + ", 'race', false, '', '') returning id")
+				.params(ONE_ADDRESS.replace("2026", year), ONE_NAME, year + "-09-12").query(Long.class).single();
+	}
+
 	private Future<MockHttpServletResponse> theApprovalHeldUp;
 
 	/**
@@ -1458,6 +1589,26 @@ class VerificationDecisionConcurrencyTest {
 		runItem = db.sql("insert into verification (queue, competitor_id, subject, body,"
 						+ " result_submission_id) values ('results', ?, ?, '', ?) returning id")
 				.params(founder, THE_NAME_HE_TYPED, theRun).query(Long.class).single();
+	}
+
+	private long anotherMember() {
+		return db.sql("insert into competitor (" + COMPETITOR_COLUMNS + ") values (?, 'Drugi', 'Clan', 'F',"
+						+ " date '1990-01-01', " + A_TOWN + ", null, null, 2027, '0011223344558a43', null, '', false,"
+						+ " 'none', 'Otac', 'Ulica 1', 'M', timestamptz '2026-09-01 10:00:00+00') returning id")
+				.param(THE_OTHER_MEMBER).query(Long.class).single();
+	}
+
+	/** The other member's run of the same race on that day, waiting. */
+	private void aSecondRunOf(String day) {
+		theOtherRun = db.sql("insert into result_submission (competitor_id, race_id, race_date, race_name,"
+						+ " race_kind, event_kind, place_id, distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " values (?, null, cast(? as date), ?, 'length', 'race', " + A_TOWN
+						+ ", 12.0000, 90, 70, 3400, 'https://primer.rs/rezultati', '') returning id")
+				.params(another, day, THE_NAME_HE_TYPED).query(Long.class).single();
+
+		theOtherItem = db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+						+ " values ('results', ?, ?, '', ?) returning id")
+				.params(another, THE_NAME_HE_TYPED, theOtherRun).query(Long.class).single();
 	}
 
 	/** An approval that makes the event and its race of a length under one name, as JSON. */

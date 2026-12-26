@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Race, Result } from '../../data/types'
+import { beforeAnyRunIsIn } from '../../test/itsOwnDay'
 import { must } from '../../test/at'
 import { findTheLanes } from '../../test/lanes'
 import { sayYes } from '../../test/deleteSheet'
@@ -168,6 +169,7 @@ describe('the ways in, on the page of an event', () => {
   const ON_THE_DAY = '2015-03-14'
 
   it('lead a moderator who checks results to the entry of several members, from every race', async () => {
+    beforeAnyRunIsIn()
     renderAt(`/sr/kalendar/${EVENT}`, 'moderator', null, CHECKS_RESULTS, ON_THE_DAY)
 
     const table = await findTheLanes()
@@ -185,6 +187,7 @@ describe('the ways in, on the page of an event', () => {
     ['a moderator who is a member too', 'moderator' as const, CHECKS_RESULTS],
     ['the superadmin who is a member too', 'superadmin' as const, undefined],
   ])('lead %s to the entry of several members and not to his own report', async (_, role, moderator) => {
+    beforeAnyRunIsIn()
     renderAt(`/sr/kalendar/${EVENT}`, role, '000001', moderator, ON_THE_DAY)
 
     const table = await findTheLanes()

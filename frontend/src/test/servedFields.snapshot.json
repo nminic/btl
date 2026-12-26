@@ -87,7 +87,8 @@
     "kind",
     "link",
     "name",
-    "slug"
+    "slug",
+    "startTime"
   ],
   "frozen-seasons.json": [
     "season"
@@ -350,16 +351,19 @@
   "races.json": [
     "ascentM",
     "category",
+    "cutoffSeconds",
     "date",
     "descentM",
     "distanceKm",
     "dots",
+    "endsAt",
     "eventId",
     "id",
     "kind",
     "limitSeconds",
     "name",
-    "renamed"
+    "renamed",
+    "startTime"
   ],
   "results.json": [
     "ascentM",
