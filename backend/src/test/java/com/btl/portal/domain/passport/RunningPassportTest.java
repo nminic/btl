@@ -233,6 +233,25 @@ class RunningPassportTest {
 				.as("points of the solid band").isGreaterThan(900);
 	}
 
+	/** Its heading is what is left of the paper in the band, and every stamp has a frame. */
+	@Test
+	void theHeadingOfTheProminentStampIsPaperAndItsFrameIsInk() throws IOException {
+		BufferedImage picture = drawn(page(NIKOLA, Format.FEED, WhatAPassportSays.SERBIAN), null);
+		Color red = StampComposer.INKS.get("ultra");
+		long paper = 0;
+
+		for (int y = 110; y < 150; y++) {
+			for (int x = 200; x < 340; x++) {
+				paper += new Color(picture.getRGB(x, y)).getGreen() > 180 ? 1 : 0;
+			}
+		}
+
+		assertThat(paper).as("points of the letters").isGreaterThan(900);
+		assertThat(ink(picture, new Rectangle(200, 110, 140, 40), red)).as("points of the band").isGreaterThan(1500);
+		/* The left side of the frame, which leans three degrees, below the band and above the stamp under it. */
+		assertThat(ink(picture, new Rectangle(50, 185, 20, 60), red)).as("points of the frame").isGreaterThan(120);
+	}
+
 	private static long ink(BufferedImage picture, Rectangle in, Color ink) {
 		long inked = 0;
 
@@ -281,6 +300,10 @@ class RunningPassportTest {
 		assertThat(RunningPassport.name(List.of("Ana", "Ilić"), 287, 260))
 				.isEqualTo(new Lettering.Lines(List.of("Ana", "Ilić"), 104));
 
+		/* Small for want of height, which no break mends. */
+		assertThat(RunningPassport.name(List.of("Ana", "Ilić"), 287, 80))
+				.isEqualTo(new Lettering.Lines(List.of("Ana", "Ilić"), 44));
+
 		Lettering.Lines hyphened = RunningPassport.name(List.of("Konstantinela", "Hadžistojanović-Petrovska"), 287, 175);
 		assertThat(hyphened.texts()).containsExactly("Konstantinela", "Hadžistojanović-", "Petrovska");
 		assertThat(HEADING.widest(hyphened)).isLessThanOrEqualTo(287);
@@ -321,6 +344,10 @@ class RunningPassportTest {
 		assertThat(two.high(45)).isEqualTo(77);
 		assertThat(VALUE.width(two.value().texts().getFirst(), two.value().size(), 0)).isLessThanOrEqualTo(beside);
 		assertThat(VALUE.width(two.value().texts().getLast(), two.value().size(), 0)).isLessThanOrEqualTo(287);
+
+		/* Of the breaks, the one that keeps the letters largest and not the last that fits. */
+		assertThat(RunningPassport.written(new Row("Tim", "Homoljski Maratonci Brzi Vuk"), 287).value())
+				.isEqualTo(new Lettering.Lines(List.of("Homoljski", "Maratonci Brzi Vuk"), 34));
 
 		Written cut = RunningPassport.written(
 				new Row("Tim", "Udruženje ljubitelja planinskog trčanja Homoljskih planina i okoline"), 287);

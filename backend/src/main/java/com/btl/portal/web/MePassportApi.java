@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.passport.PassportPage.Format;
 import com.btl.portal.domain.passport.WhatAPassportSays;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -12,7 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.context.request.ServletWebRequest;
 
 import java.io.IOException;
 import java.util.Map;
@@ -47,7 +48,7 @@ class MePassportApi {
 
 	@GetMapping("/api/me/passport/{format}/{language}.jpg")
 	ResponseEntity<byte[]> passport(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String format,
-			@PathVariable String language, WebRequest request, HttpServletResponse response) throws IOException {
+			@PathVariable String language, HttpServletRequest request, HttpServletResponse response) throws IOException {
 		Optional<MyPassport.Shown> his = Optional.ofNullable(FORMATS.get(format))
 				.flatMap(measure -> WhatAPassportSays.of(language)
 						.flatMap(says -> Optional.ofNullable(members.competitorId(asking.account()))
@@ -61,7 +62,7 @@ class MePassportApi {
 		String tag = "\"" + his.get().page().digest() + "\"";
 
 		/* Before anything is drawn, which is what the tag is for. */
-		if (request.checkNotModified(tag)) {
+		if (new ServletWebRequest(request, response).checkNotModified(tag)) {
 			response.setHeader(HttpHeaders.CACHE_CONTROL, askedAgain.getHeaderValue());
 			return null;
 		}

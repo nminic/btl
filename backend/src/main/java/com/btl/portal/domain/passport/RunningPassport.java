@@ -263,7 +263,7 @@ public final class RunningPassport {
 	static Lettering.Lines name(List<String> names, double wide, double high) {
 		Lettering.Lines best = new Lettering.Lines(names, largest(names, wide, high));
 
-		for (double size = 60; size >= 30 && best.size() < 52 && size > best.size(); size -= 0.5) {
+		for (double size = best.size() < 52 ? 60 : 0; size > Math.max(29.5, best.size()); size -= 0.5) {
 			List<String> lines = new ArrayList<>();
 
 			for (String one : names) {
@@ -424,7 +424,7 @@ public final class RunningPassport {
 		double third = at.wide() / 3.0;
 		double size = 88;
 
-		while (size > 40 && widest(figures, size) > third - 34) {
+		while (widest(figures, size) > third - 34) {
 			size--;
 		}
 

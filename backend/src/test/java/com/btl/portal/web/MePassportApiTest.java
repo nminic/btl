@@ -35,7 +35,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.ServletWebRequest;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -254,6 +253,16 @@ class MePassportApiTest {
 				.contains(native_.toUpperCase(java.util.Locale.ROOT), "SRBIJA");
 	}
 
+	/** Activated after 31 March he has no category in the running season (PDL, 28.10.2026), so no line says one. */
+	@Test
+	void aMemberWithNoCategoryNowHasNoLineForIt() {
+		db.sql("update membership set decided_at = timestamptz '2028-06-01 10:00:00+00'"
+				+ " where competitor_id = (select id from competitor where member_number = ?)").param(ASKED).update();
+
+		assertThat(page(ASKED, Format.FEED, WhatAPassportSays.SERBIAN).rows()).extracting(Row::label)
+				.containsExactly("Prva trka", "Tim");
+	}
+
 	/** Whoever asks is answered his own, at one address, and naming somebody else in the address changes nothing. */
 	@Test
 	void everyMemberIsAnsweredHisOwnAndTheRequestCannotNameAnother() throws Exception {
@@ -391,7 +400,7 @@ class MePassportApiTest {
 			long account = db.sql("select id from account where email = ?").param(ASKED + "@primer.rs")
 					.query(Long.class).single();
 			assertThat(new MePassportApi(members, held).passport(new WhoIsAsking.Member(account, "competitor", 0), "feed", "sr",
-					new ServletWebRequest(new MockHttpServletRequest("GET", FEED), answered), answered)).isNull();
+					new MockHttpServletRequest("GET", FEED), answered)).isNull();
 			assertThat(answered.getStatus()).isEqualTo(503);
 		} finally {
 			letGo.countDown();
