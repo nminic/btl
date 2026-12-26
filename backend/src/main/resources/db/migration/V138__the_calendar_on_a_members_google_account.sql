@@ -74,8 +74,9 @@ create table google_calendar_entry (
     constraint google_calendar_entry_pk primary key (competitor_id, google_id),
     constraint google_calendar_entry_calendar_fk foreign key (competitor_id) references google_calendar (competitor_id)
         on delete cascade,
-    /* What Google takes as the name of an entry: the digits and a to v, and no other letter. */
-    constraint google_calendar_entry_id_shape check (google_id ~ '^[0-9a-v]{5,1024}$'),
+    /* What Google takes as the name of an entry: the digits and a to v, and no other letter. Google's own limit is 1024,
+       and 255 is the longest a pattern of PostgreSQL counts to; the names this portal gives are far below both. */
+    constraint google_calendar_entry_id_shape check (google_id ~ '^[0-9a-v]{5,255}$'),
     constraint google_calendar_entry_sent_is_a_sha256 check (sent_sha256 ~ '^[0-9a-f]{64}$')
 );
 

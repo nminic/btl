@@ -220,6 +220,10 @@ class WhatEachStackRequiresTest {
 				/* THE SECRET OF THE CALENDARS (PDL, 25.12.2026), deploying without a value for the same reason: a
 				   server raised before the secret is written there must come up (CalendarSecret). */
 				Map.entry("PROD_CALENDAR_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				/* THE THREE OF THE CALENDAR ON GOOGLE (PDL, 26.12.2026), for the same reason (GoogleSettings). */
+				Map.entry("PROD_GOOGLE_CLIENT_ID", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("PROD_GOOGLE_CLIENT_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("PROD_GOOGLE_TOKEN_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("PROD_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		table.put("compose.qa.yml", Map.ofEntries(
@@ -240,6 +244,9 @@ class WhatEachStackRequiresTest {
 				Map.entry("QA_TRANSLATOR_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				/* And the calendars' own secret of this stack, for the reason the production one gives. */
 				Map.entry("QA_CALENDAR_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("QA_GOOGLE_CLIENT_ID", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("QA_GOOGLE_CLIENT_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("QA_GOOGLE_TOKEN_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("QA_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		/* The development stack in the repository root, which CLAUDE.md tells a developer
@@ -860,11 +867,11 @@ class WhatEachStackRequiresTest {
 	 */
 	private static final List<String> NUMBER_WORDS = List.of("zero", "one", "two", "three",
 			"four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
-			"fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty");
+			"fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one");
 
 	private static String numberWord(int count) {
 		assertThat(count)
-				.as("this case only knows how to spell counts up to twenty in words; %d is"
+				.as("this case only knows how to spell counts up to twenty-one in words; %d is"
 						+ " outside that range, so extend NUMBER_WORDS rather than trust a"
 						+ " mismatch it cannot report", count)
 				.isLessThan(NUMBER_WORDS.size());

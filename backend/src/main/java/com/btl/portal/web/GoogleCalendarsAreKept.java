@@ -108,7 +108,8 @@ class GoogleCalendarsAreKept {
 		whoeverWaits.shutdownNow();
 	}
 
-	@Scheduled(fixedDelay = 2, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
+	/** The first of them is set apart only so that a case may keep a server of its own from joining another's. */
+	@Scheduled(fixedDelay = 2, initialDelayString = "${btl.google.first-run-in-minutes:1}", timeUnit = TimeUnit.MINUTES)
 	void pass() {
 		forget();
 
@@ -368,7 +369,8 @@ class GoogleCalendarsAreKept {
 	private void putOff(Held his, boolean forGood) {
 		db.sql("update google_calendar set state = case when :over or failures >= :tries then 'broken' else state end,"
 						+ " failures = failures + 1,"
-						+ " retry_at = :now + least(power(2, failures + 1), :longest) * interval '1 minute' where held_by = :by")
+						+ " retry_at = cast(:now as timestamptz) + least(power(2, failures + 1), :longest)"
+						+ " * interval '1 minute' where held_by = :by")
 				.param("over", forGood).param("tries", TRIES).param("now", at(clock.instant()))
 				.param("longest", LONGEST_WAIT_IN_MINUTES).param("by", his.by()).update();
 	}

@@ -640,6 +640,11 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				// the comment outlives its author and keeps his name as text
 				"event_comment.event_comment_competitor_fk set null",
 				"event_comment.event_comment_event_fk cascade",
+				/* V138. The calendar on a member's Google account, what stands in it and a start he has not come back
+				   from are his alone and go with him; what Google is still to be told of it names nobody by a key. */
+				"google_calendar.google_calendar_competitor_fk cascade",
+				"google_calendar_entry.google_calendar_entry_calendar_fk cascade",
+				"google_calendar_start.google_calendar_start_competitor_fk cascade",
 				/* V13. Sanduce ide sa onim kome je pisano i sa pitanjem o kom pita, a ime
 				   posiljaoca se PRAZNI: poruka prezivi svog posiljaoca isto kao komentar (V7) i
 				   odluka (V9), jer clan sme da trazi brisanje naloga a tudji sanducici se time ne

@@ -204,6 +204,13 @@ class ApiSecurity {
 		return new TheNamedSuperadmin(namedSuperadmins);
 	}
 
+	/**
+	 * WHERE GOOGLE SENDS A MEMBER BACK TO, and nothing else. A list of its own because it is the one {@code GET} of this
+	 * portal that spends what it is asked with: a {@code HEAD}, which Spring serves off the same handler, would spend it
+	 * without anybody arriving, so {@code GET} is opened and no other verb.
+	 */
+	static final List<String> SPENT_BY_WHOEVER_COMES_BACK = List.of(GoogleCalendarApi.HE_COMES_BACK_TO);
+
 	@Bean
 	SecurityFilterChain api(HttpSecurity http, JdbcClient db, TheNamedSuperadmin namedSuperadmin, Clock clock)
 			throws Exception {
@@ -336,7 +343,7 @@ class ApiSecurity {
 						   SameSite=Strict), so it is open for reading and for nothing else; who he is, is said by a
 						   secret that went through Google and another that stayed in his browser, both together
 						   (GoogleCalendarApi). */
-						.requestMatchers(HttpMethod.GET, GoogleCalendarApi.HE_COMES_BACK_TO).permitAll()
+						.requestMatchers(HttpMethod.GET, SPENT_BY_WHOEVER_COMES_BACK.toArray(String[]::new)).permitAll()
 						/* AND NOTHING ELSE UNDER /api ANSWERS `OPTIONS`. Measured on a running
 						   server on 13.09.2026, and it was a hole rather than an untidiness.
 

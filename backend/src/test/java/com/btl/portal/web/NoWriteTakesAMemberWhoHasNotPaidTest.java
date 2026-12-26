@@ -272,6 +272,17 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 				f.ownCalendar(owner);
 				return post("/api/me/calendar/address");
 			}),
+			/* and the one on his own Google account, under the same sentence (owner, 26.12.2026) */
+			entry("POST /api/me/google-calendar/start", (f, owner) -> json(post("/api/me/google-calendar/start"),
+					"{\"what\":\"mine\",\"language\":\"sr\"}")),
+			entry("PUT /api/me/google-calendar", (f, owner) -> {
+				f.ownGoogleCalendar(owner);
+				return json(put("/api/me/google-calendar"), "{\"what\":\"mine\"}");
+			}),
+			entry("DELETE /api/me/google-calendar", (f, owner) -> {
+				f.ownGoogleCalendar(owner);
+				return delete("/api/me/google-calendar");
+			}),
 			/* a message names its sender to the member who reads it, and PDL P8 of 19.09.2026 calls
 			   this exact road „kvar a ne rupa u odluci" */
 			entry("POST /api/inbox", (f, owner) -> json(post("/api/inbox"),
@@ -385,6 +396,7 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 	@DynamicPropertySource
 	static void thePortalKeepsItsPicturesHere(DynamicPropertyRegistry registry) {
 		registry.add("btl.photos.folder", PHOTOS::toString);
+		AGoogleOfItsOwn.isSpokenTo(registry, () -> AGoogleOfItsOwn.NOBODY);
 	}
 
 	@Autowired
@@ -1149,6 +1161,11 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 		db.sql("insert into calendar_address (competitor_id, contents, salt, token_hash) values (?, 'mine', ?, ?)"
 						+ " on conflict do nothing")
 				.params(memberOf.get(owner), SecretToken.fresh().secret(), SecretToken.fresh().hash()).update();
+	}
+
+	void ownGoogleCalendar(String owner) {
+		db.sql("insert into google_calendar (competitor_id, contents, sealed_grant) values (?, 'all', 'v1.x')"
+				+ " on conflict do nothing").param(memberOf.get(owner)).update();
 	}
 
 	long ownPhoto(String owner) {
