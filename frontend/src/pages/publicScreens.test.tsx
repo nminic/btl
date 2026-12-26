@@ -2822,11 +2822,14 @@ describe('Teams', () => {
     expect(settingAHue()).toEqual([])
   })
 
-  it('draws the logo in the head of a team from the original, and the one in the table from the small mark', async () => {
+  it('draws the logo in the head of a team from the same small mark as the table of teams', async () => {
+    /* The circle in the head is 80px at its largest, which the small mark of 240px covers on a screen
+       three times as dense; the original may weigh five megabytes. */
     renderAt('/sr/timovi')
     await standing()
 
     const inTheTable = must(document.querySelector('img[src$="dunav.small.svg"]'), 'the small mark in the table')
+    const asked = inTheTable.getAttribute('src')
 
     expect(inTheTable.closest('.team-mark')).not.toBeNull()
     cleanup()
@@ -2834,9 +2837,7 @@ describe('Teams', () => {
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Dunavski trkači' })
 
-    expect(must(heading.querySelector('.team-mark img'), 'the logo in the head').getAttribute('src')).toBe(
-      '/mock/logo/dunav.svg',
-    )
+    expect(must(heading.querySelector('.team-mark img'), 'the logo in the head').getAttribute('src')).toBe(asked)
   })
 
   /* The drawer is gone (owner, 31.07.2026). Who is in a team and what each of

@@ -359,7 +359,7 @@ export function TeamDetail() {
                           PDL 25.11.2026). Hidden from a reader, as in the table of teams: the name beside it
                           is the thing to read. */}
                       <h1 className="profile__name profile__name--team">
-                        <TeamMark team={team} whole />
+                        <TeamMark team={team} />
                         {team.name}
                       </h1>
                       <div className="rankings__head-tool">

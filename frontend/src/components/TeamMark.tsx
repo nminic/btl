@@ -32,18 +32,16 @@ import './TeamMark.css'
  * out as a file name it is worse than nothing. A picture that adds nothing to
  * the sentence beside it is decoration, and decoration is `aria-hidden`.
  */
-export function TeamMark({ team, whole = false }: { team: Team; whole?: boolean }) {
+export function TeamMark({ team }: { team: Team }) {
   if (team.logo !== null) {
     /* The small mark, already cut on the server, or the original cut here: `CutPicture` decides
-       which and cuts it, the one way every circle on the portal is cut (components/CutPicture.tsx). The
-       head of a team's page asks for the original (`whole`), as the head of a member's profile does
-       (`Portrait.tsx`; PDL 23.10.2026, „original ostaje za profil"). */
+       which and cuts it, the one way every circle on the portal is cut (components/CutPicture.tsx). */
     return (
       <CutPicture
         className="face-circle team-mark team-mark--logo"
         original={team.logo}
         crop={team.crop}
-        small={whole ? null : team.smallLogo}
+        small={team.smallLogo}
         lazy
       />
     )
