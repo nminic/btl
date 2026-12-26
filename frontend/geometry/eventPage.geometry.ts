@@ -454,6 +454,8 @@ for (const at of WIDTHS) {
         })
       const waiting = await where()
 
+      expect(await page.locator('.event-leaf > span').first().isVisible(), 'the number on the leaf').toBe(read === 'results')
+      expect(await page.locator('.event__actions button:visible').count(), 'buttons of what is not read yet').toBe(0)
       expect(await page.locator('.event-count').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
       expect(waiting.over).toBeLessThanOrEqual(0)
 
