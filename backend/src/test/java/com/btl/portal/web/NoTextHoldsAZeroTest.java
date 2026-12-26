@@ -138,6 +138,10 @@ class NoTextHoldsAZeroTest {
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("GoogleCalendarApi#back:__Secure-btl-google (cookie)", "hashed, and only the hash is compared"),
+			Map.entry("GoogleCalendarApi#back:state (parameter)", "hashed, and only the hash is asked for"),
+			Map.entry("GoogleCalendarApi#back:code (parameter)", "handed to Google and to nobody else, written %00"),
+			Map.entry("GoogleCalendarApi#back:error (parameter)", "compared with one word and kept nowhere"),
 			Map.entry("MyCalendarApi#calendar:address (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PageTranslationApi#translate:as (parameter)",

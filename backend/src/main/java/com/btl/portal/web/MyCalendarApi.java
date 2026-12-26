@@ -202,9 +202,7 @@ class MyCalendarApi {
 					}
 
 					if (row.getString("race") != null) {
-						event.races().add(new WhatARaceSays(row.getString("race"), row.getDate("race_day").toLocalDate(),
-								row.getObject("race_start", LocalTime.class), row.getBigDecimal("distance_km"),
-								row.getInt("ascent_m"), row.getInt("limit_seconds"), row.getInt("cutoff_seconds")));
+						event.races().add(raceOf(row));
 					}
 
 					return event;
@@ -223,7 +221,17 @@ class MyCalendarApi {
 				row.getDate("first_day").toLocalDate(), row.getDate("last_day").toLocalDate());
 	}
 
-	private static String placeOf(ResultSet row, MailLanguage language) throws SQLException {
+	static WhatARaceSays raceOf(ResultSet row) throws SQLException {
+		return new WhatARaceSays(row.getString("race"), row.getDate("race_day").toLocalDate(),
+				row.getObject("race_start", LocalTime.class), row.getBigDecimal("distance_km"),
+				row.getInt("ascent_m"), row.getInt("limit_seconds"), row.getInt("cutoff_seconds"));
+	}
+
+	static String pageOf(String portal, MailLanguage language, String slug) {
+		return portal + "/" + language.code() + "/kalendar/" + slug;
+	}
+
+	static String placeOf(ResultSet row, MailLanguage language) throws SQLException {
 		return language == MailLanguage.ENGLISH
 				? row.getString("english_town") + ", "
 						+ Locale.of("", row.getString("country_code")).getDisplayCountry(Locale.ENGLISH)
@@ -231,7 +239,7 @@ class MyCalendarApi {
 	}
 
 	private CalendarEntry entryOf(AnEvent event, His his) {
-		String page = portal + "/" + his.language().code() + "/kalendar/" + event.slug();
+		String page = pageOf(portal, his.language(), event.slug());
 
 		return new CalendarEntry(event.id(), event.name(), event.first(), event.last(),
 				HoursOfAnEntry.of(event.races(), event.first(), event.last(), event.start(), event.zone()),

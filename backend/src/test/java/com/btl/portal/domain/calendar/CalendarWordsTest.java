@@ -19,12 +19,13 @@ class CalendarWordsTest {
 		ResourceBundle words = ResourceBundle.getBundle("calendar/" + language.code(), Locale.ROOT);
 
 		assertThat(words.keySet()).containsExactlyInAnyOrder(CalendarWords.NAME, CalendarWords.ASCENT, CalendarWords.START,
-				CalendarWords.LIMIT);
+				CalendarWords.LIMIT, CalendarWords.DAY);
 
-		for (String withAPlace : List.of(CalendarWords.ASCENT, CalendarWords.START, CalendarWords.LIMIT)) {
+		for (String withAPlace : List.of(CalendarWords.ASCENT, CalendarWords.START, CalendarWords.LIMIT, CalendarWords.DAY)) {
 			assertThat(words.getString(withAPlace)).containsOnlyOnce("{0}");
 		}
 
+		assertThat(words.getString(CalendarWords.DAY)).containsOnlyOnce("{1}");
 		assertThat(words.getString(CalendarWords.NAME)).isNotBlank().doesNotContain("{");
 	}
 }

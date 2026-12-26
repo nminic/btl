@@ -1,0 +1,452 @@
+package com.btl.portal.web;
+
+import com.btl.portal.domain.calendar.CalendarWords;
+import com.btl.portal.domain.mail.MailLanguage;
+import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.web.GoogleCalendars.Answer;
+import com.btl.portal.web.GoogleCalendars.How;
+import com.btl.portal.web.RacesForGoogle.ToStand;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * EVERY TWO MINUTES, WHAT STANDS IN EACH MEMBER'S GOOGLE CALENDAR IS COMPARED WITH WHAT IS TO STAND THERE, AND ONLY THE
+ * DIFFERENCE IS SENT.
+ *
+ * <p><b>A COMPARISON ON A CLOCK AND NOT A CALL FROM EVERY ROAD THAT CHANGES A RACE</b>, for the reason
+ * {@link FacebookIsAskedToReadAChangedCard} gives: an event, a race, a start, a limit, a town, an announcement and a language
+ * change by a dozen roads, and one is no road at all (a fee that lapses, a day that passes). So no request of the
+ * administration waits for Google or is slower for it, and a road somebody adds tomorrow is covered. A member who has just
+ * given his permission, or changed what goes in, is not kept waiting for the clock ({@link #now}).
+ *
+ * <p><b>OFF THE CLOCK'S OWN THREAD.</b> The portal has one thread for everything it does on a clock, and Google may take its
+ * time; so this works on threads of its own, one run at a time, and a run still going when the next is due is left to finish.
+ *
+ * <p><b>ONE HAND ON ONE CALENDAR.</b> Whoever writes into it holds its row ({@code held_by}, V138) and says so again before
+ * every request, so two runs never make two calendars; and a member who has switched it off, or whose member was deleted,
+ * is written to no more from that request on, because the row is gone.
+ *
+ * <p><b>A FEE THAT HAS LAPSED TAKES OUT WHAT IS STILL TO COME</b>, and the calendar stays with what has passed. PDL: „Izvoz
+ * kalendara je benefit samo za članove. Neregistrovani i neplaćeni ga nemaju", and the calendar in a phone goes empty the
+ * same way ({@link MyCalendarApi}). It fills again by itself with the season he pays for.
+ *
+ * <p><b>WHAT ENDS IT.</b> A permission taken back, or a calendar he deleted, is {@code broken} and is asked nothing more: the
+ * screen offers him to connect it again. Too many requests or trouble at Google's end is tried again, each time after twice as
+ * long, and after {@link #TRIES} times it is {@code broken} as well, so nothing is tried for ever.
+ */
+@Component
+class GoogleCalendarsAreKept {
+
+	private static final Logger LOG = LoggerFactory.getLogger(GoogleCalendarsAreKept.class);
+
+	/** Longer than the few requests between two moments it is said again, each of which has its term. */
+	private static final Duration A_HOLD = Duration.ofMinutes(3);
+
+	/** A calendar nothing changes in is looked at once a day, or a permission taken back would show only months later. */
+	private static final Duration A_LOOK_EVERY = Duration.ofDays(1);
+
+	/** With the waits below, about four days. */
+	static final int TRIES = 24;
+
+	private static final int LONGEST_WAIT_IN_MINUTES = 6 * 60;
+
+	/** How long Google is told that a member has left, before his permission is forgotten untold. */
+	private static final Duration TOLD_FOR = Duration.ofDays(3);
+
+	private final JdbcClient db;
+
+	private final GoogleCalendars google;
+
+	private final GoogleSettings settings;
+
+	private final RacesForGoogle races;
+
+	private final Clock clock;
+
+	/** One run at a time; one more that is due while it goes is let go. */
+	private final ExecutorService byTheClock = new ThreadPoolExecutor(0, 1, 1, TimeUnit.MINUTES, new SynchronousQueue<>(),
+			new ThreadPoolExecutor.DiscardPolicy());
+
+	private final ExecutorService whoeverWaits = Executors.newFixedThreadPool(2);
+
+	GoogleCalendarsAreKept(JdbcClient db, GoogleCalendars google, GoogleSettings settings, RacesForGoogle races,
+			Clock clock) {
+		this.db = db;
+		this.google = google;
+		this.settings = settings;
+		this.races = races;
+		this.clock = clock;
+	}
+
+	@PreDestroy
+	void stop() {
+		byTheClock.shutdownNow();
+		whoeverWaits.shutdownNow();
+	}
+
+	/** The first of them is set apart only so that a case may keep a server of its own from joining another's. */
+	@Scheduled(fixedDelay = 2, initialDelayString = "${btl.google.first-run-in-minutes:1}", timeUnit = TimeUnit.MINUTES)
+	void pass() {
+		forget();
+
+		if (settings.areSet()) {
+			byTheClock.execute(this::everything);
+		}
+	}
+
+	/** This member's calendar, without waiting for the clock and without the request waiting for Google. */
+	void now(long member) {
+		whoeverWaits.execute(() -> keep(member, races::whole));
+	}
+
+	/** Google is told of whoever has just left, on the same terms. */
+	void someoneHasLeft() {
+		whoeverWaits.execute(this::tellGoogleWhoLeft);
+	}
+
+	/** Who was sent to Google and did not come back, and who left so long ago that Google is not going to hear it. */
+	private void forget() {
+		db.sql("delete from google_calendar_start where expires_at <= ?").param(at(clock.instant())).update();
+		db.sql("delete from google_calendar_leaving where left_at <= ?").param(at(clock.instant().minus(TOLD_FOR))).update();
+	}
+
+	/** One run: every calendar that is not {@code broken} and is not waiting, and then whoever left. */
+	void everything() {
+		Map<MailLanguage, List<ToStand>> whole = new EnumMap<>(MailLanguage.class);
+
+		db.sql("select competitor_id from google_calendar where state <> 'broken'"
+						+ " and (retry_at is null or retry_at <= ?) order by state, competitor_id")
+				.param(at(clock.instant())).query(Long.class).list()
+				.forEach(member -> keep(member, language -> whole.computeIfAbsent(language, races::whole)));
+
+		tellGoogleWhoLeft();
+	}
+
+	/**
+	 * His calendar as this run took it.
+	 *
+	 * @param by   the hold of this run, which every statement below asks for
+	 * @param look whether it is time to look at the calendar itself, changed or not
+	 */
+	private record Held(long member, UUID by, boolean whole, boolean on, String sealed, String calendar, boolean look,
+			boolean active, MailLanguage language) {
+	}
+
+	/** This run is over for this calendar: for good, or until later. Carries nothing, because it is never told to anybody. */
+	private static final class Stopped extends RuntimeException {
+
+		private final boolean forGood;
+
+		Stopped(boolean forGood) {
+			super(null, null, false, false);
+			this.forGood = forGood;
+		}
+	}
+
+	private static final boolean FOR_GOOD = true;
+
+	private static final boolean UNTIL_LATER = false;
+
+	/**
+	 * Brings his calendar to what is to stand in it.
+	 *
+	 * @param whole gives the whole calendar in a language; a run over everybody works it out once
+	 */
+	void keep(long member, Function<MailLanguage, List<ToStand>> whole) {
+		taken(member).ifPresent(his -> {
+			try {
+				write(his, whole);
+			}
+			catch (Stopped stopped) {
+				putOff(his, stopped.forGood);
+			}
+			catch (RuntimeException unforeseen) {
+				/* its name and not its words, which may quote what was being sent */
+				LOG.warn("A Google calendar was not written: {}", unforeseen.getClass().getSimpleName());
+				putOff(his, UNTIL_LATER);
+			}
+			finally {
+				db.sql("update google_calendar set held_by = null, held_until = null where held_by = ?").param(his.by())
+						.update();
+			}
+		});
+	}
+
+	private Optional<Held> taken(long member) {
+		UUID by = UUID.randomUUID();
+		Instant now = clock.instant();
+
+		return db.sql("update google_calendar g set held_by = :by, held_until = :until from account a"
+						+ " where a.competitor_id = g.competitor_id and g.competitor_id = :member and g.state <> 'broken'"
+						+ " and (g.held_until is null or g.held_until <= :now)"
+						+ " and (g.retry_at is null or g.retry_at <= :now)"
+						+ " returning g.contents = 'all', g.state = 'on', g.sealed_grant, g.calendar_id,"
+						+ " g.checked_at is null or g.checked_at <= :looked, "
+						+ AMemberIsActive.of("g.competitor_id", now.atZone(SeasonClock.ZONE)) + ", a.mail_language")
+				.param("by", by).param("until", at(now.plus(A_HOLD))).param("member", member).param("now", at(now))
+				.param("looked", at(now.minus(A_LOOK_EVERY)))
+				.query((row, one) -> new Held(member, by, row.getBoolean(1), row.getBoolean(2), row.getString(3),
+						row.getString(4), row.getBoolean(5), row.getBoolean(6), MailLanguage.ofTheColumn(row.getString(7))))
+				.optional();
+	}
+
+	private void write(Held his, Function<MailLanguage, List<ToStand>> whole) {
+		List<ToStand> toStand = his.active() ? his.whole() ? whole.apply(his.language())
+				: races.hisOwn(his.member(), his.language()) : List.of();
+		Map<String, String> standing = new HashMap<>();
+		List<String> toTakeOut = new ArrayList<>();
+		Set<String> wanted = toStand.stream().map(one -> one.entry().id()).collect(Collectors.toSet());
+
+		db.sql("select google_id, sent_sha256, day >= ? from google_calendar_entry where competitor_id = ? order by day")
+				.params(AttendanceApi.today(clock), his.member())
+				.query(row -> {
+					standing.put(row.getString(1), row.getString(2));
+
+					/* WHAT HAS PASSED STAYS, whatever is wanted now: it is where he was */
+					if (row.getBoolean(3) && !wanted.contains(row.getString(1))) {
+						toTakeOut.add(row.getString(1));
+					}
+				});
+
+		List<ToStand> toSend = toStand.stream()
+				.filter(one -> !one.sha256().equals(standing.get(one.entry().id()))).toList();
+		boolean changes = !toSend.isEmpty() || !toTakeOut.isEmpty() || !his.on();
+
+		if (!changes && !his.look()) {
+			return;
+		}
+
+		String access = accessOf(his);
+		String calendar = calendarOf(his, access);
+
+		if (calendar.equals(his.calendar())) {
+			toSend.forEach(one -> send(his, access, calendar, one, standing.containsKey(one.entry().id())));
+			toTakeOut.forEach(id -> takeOut(his, access, calendar, id));
+		}
+		else {
+			/* NOTHING STANDS IN A NEW ONE, whatever was sent into the one before it */
+			toStand.forEach(one -> send(his, access, calendar, one, false));
+		}
+
+		db.sql("update google_calendar set state = 'on', failures = 0, retry_at = null,"
+						+ " last_written_at = case when :changes then :now else last_written_at end where held_by = :by")
+				.param("changes", changes).param("now", at(clock.instant())).param("by", his.by()).update();
+	}
+
+	private String accessOf(Held his) {
+		String grant = settings.key().open(his.sealed(), his.member()).orElseThrow(() -> new Stopped(FOR_GOOD));
+
+		return done(google.anHourOf(grant)).said("access_token");
+	}
+
+	/**
+	 * The calendar that is written into, made now where there is none.
+	 *
+	 * <p>A member who connects again brings the calendar he had, if the account he chose still has it: it is looked at, and a
+	 * new one is made only where it is gone. From a calendar that stands already, gone is the end: he deleted it.
+	 */
+	private String calendarOf(Held his, String access) {
+		if (his.calendar() != null) {
+			if (!his.look()) {
+				return his.calendar();
+			}
+
+			Answer there = google.calendar(access, his.calendar());
+
+			if (his.on() || !there.is(How.GONE)) {
+				done(there);
+				db.sql("update google_calendar set checked_at = ? where held_by = ?").params(at(clock.instant()), his.by())
+						.update();
+
+				return his.calendar();
+			}
+
+			db.sql("delete from google_calendar_entry where competitor_id = ?").param(his.member()).update();
+		}
+
+		return aNewOne(his, access);
+	}
+
+	private String aNewOne(Held his, String access) {
+		stillHeld(his);
+
+		Answer made = google.makeACalendar(access, new CalendarWords(his.language()).name(), SeasonClock.ZONE.getId());
+
+		/* NOBODY CAN SAY WHETHER IT WAS MADE, and asking again could make a second one on his account. */
+		if (made.is(How.NOBODY_KNOWS)) {
+			throw new Stopped(FOR_GOOD);
+		}
+
+		String calendar = done(made).said("id");
+
+		if (db.sql("update google_calendar set calendar_id = ?, checked_at = ? where held_by = ?")
+				.params(calendar, at(clock.instant()), his.by()).update() == 0) {
+			/* he left while it was being made, so nobody else knows of it */
+			google.deleteTheCalendar(access, calendar);
+			throw new Stopped(UNTIL_LATER);
+		}
+
+		return calendar;
+	}
+
+	private void send(Held his, String access, String calendar, ToStand one, boolean stands) {
+		stillHeld(his);
+
+		String id = one.entry().id();
+		Answer answer = stands ? google.change(access, calendar, id, one.entry().body())
+				: google.add(access, calendar, one.entry().body());
+
+		/* Taken out by hand and forgotten by Google since, or there under its name and not known here: the other verb. */
+		if (stands && answer.is(How.GONE)) {
+			answer = google.add(access, calendar, one.entry().body());
+		}
+
+		if (answer.is(How.THERE_ALREADY)) {
+			answer = google.change(access, calendar, id, one.entry().body());
+		}
+
+		/* An entry Google will never take is remembered as sent, or it would be sent again every two minutes; the reason
+		   is in the log, and the others go on. */
+		if (!answer.is(How.NOT_TAKEN)) {
+			done(answer);
+		}
+
+		db.sql("insert into google_calendar_entry (competitor_id, google_id, day, sent_sha256) values (?, ?, ?, ?)"
+						+ " on conflict (competitor_id, google_id) do update set day = excluded.day,"
+						+ " sent_sha256 = excluded.sent_sha256")
+				.params(his.member(), id, one.entry().day(), one.sha256()).update();
+	}
+
+	private void takeOut(Held his, String access, String calendar, String id) {
+		stillHeld(his);
+
+		Answer answer = google.remove(access, calendar, id);
+
+		if (!answer.is(How.GONE)) {
+			done(answer);
+		}
+
+		db.sql("delete from google_calendar_entry where competitor_id = ? and google_id = ?").params(his.member(), id)
+				.update();
+	}
+
+	/** Said again before every request that writes, so a run whose row is gone, or taken by another, writes no more. */
+	private void stillHeld(Held his) {
+		if (db.sql("update google_calendar set held_until = ? where held_by = ?")
+				.params(at(clock.instant().plus(A_HOLD)), his.by()).update() == 0) {
+			throw new Stopped(UNTIL_LATER);
+		}
+	}
+
+	private static Answer done(Answer answer) {
+		if (!answer.is(How.DONE)) {
+			throw new Stopped(answer.is(How.TAKEN_BACK) || answer.is(How.GONE));
+		}
+
+		return answer;
+	}
+
+	/** Two minutes, four, eight, and at most six hours; after the last of them it is over. */
+	private void putOff(Held his, boolean forGood) {
+		db.sql("update google_calendar set state = case when :over or failures >= :tries then 'broken' else state end,"
+						+ " failures = failures + 1,"
+						+ " retry_at = cast(:now as timestamptz) + least(power(2, failures + 1), :longest)"
+						+ " * interval '1 minute' where held_by = :by")
+				.param("over", forGood).param("tries", TRIES).param("now", at(clock.instant()))
+				.param("longest", LONGEST_WAIT_IN_MINUTES).param("by", his.by()).update();
+	}
+
+	private record Left(long id, long member, String sealed, String calendar) {
+	}
+
+	/**
+	 * THE CALENDAR GOES FROM HIS ACCOUNT AND HIS PERMISSION IS GIVEN BACK, and then nothing of it is here. Until Google has
+	 * said so, it is told again every hour.
+	 */
+	void tellGoogleWhoLeft() {
+		db.sql("select id, member, sealed_grant, calendar_id from google_calendar_leaving"
+						+ " where retry_at is null or retry_at <= ? order by id")
+				.param(at(clock.instant()))
+				.query((row, one) -> new Left(row.getLong(1), row.getLong(2), row.getString(3), row.getString(4)))
+				.list()
+				.forEach(one -> {
+					if (isTold(one)) {
+						db.sql("delete from google_calendar_leaving where id = ?").param(one.id()).update();
+					}
+					else {
+						db.sql("update google_calendar_leaving set retry_at = ? where id = ?")
+								.params(at(clock.instant().plus(Duration.ofHours(1))), one.id()).update();
+					}
+				});
+	}
+
+	private boolean isTold(Left one) {
+		Optional<String> grant = settings.key().open(one.sealed(), one.member());
+
+		/* sealed under a key this server no longer has: there is nothing to tell Google with */
+		if (grant.isEmpty()) {
+			return true;
+		}
+
+		Answer access = google.anHourOf(grant.get());
+
+		if (access.is(How.TAKEN_BACK)) {
+			return true;
+		}
+
+		return access.is(How.DONE) && isDeleted(access.said("access_token"), one.calendar()) && isGivenBack(grant.get(), one);
+	}
+
+	private boolean isDeleted(String access, String calendar) {
+		if (calendar == null) {
+			return true;
+		}
+
+		Answer answer = google.deleteTheCalendar(access, calendar);
+
+		return answer.is(How.DONE) || answer.is(How.GONE);
+	}
+
+	/**
+	 * Not where he has connected again since: Google takes back everything this portal was permitted on an account at once,
+	 * the new permission with the old one.
+	 */
+	private boolean isGivenBack(String grant, Left one) {
+		if (db.sql("select exists (select 1 from google_calendar where competitor_id = ?)").param(one.member())
+				.query(Boolean.class).single()) {
+			return true;
+		}
+
+		Answer answer = google.giveBack(grant);
+
+		return answer.is(How.DONE) || answer.is(How.NOT_TAKEN);
+	}
+
+	private static Timestamp at(Instant moment) {
+		return Timestamp.from(moment);
+	}
+}

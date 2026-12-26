@@ -16,7 +16,7 @@ public final class PortalAddresses {
 
 	static final List<String> PAGES = List.of("", "takmicari", "tabela", "top-liste", "lige", "kalendar", "timovi",
 			"registracija", "prijava", "nova-lozinka", "potvrda-adrese", "potvrda-nove-adrese", "zaboravljena-lozinka", "novi-tim",
-			"kalendar-u-telefonu", "moj-profil",
+			"kalendar-u-telefonu", "google-kalendar", "moj-profil",
 			"moji-podaci", "moji-rezultati", "moja-clanarina", "poruke", "podesavanja", "pravilnik", "politika-privatnosti",
 			"uslovi-koriscenja", "takmicar/:", "takmicar/:/priznanja", "takmicar/:/podaci", "kalendar/dan/:",
 			"kalendar/:/prijava", "kalendar/:/rezultati", "kalendar/:/ocena", "kalendar/:", "tim/:/izmena", "tim/:",

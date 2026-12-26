@@ -29,6 +29,8 @@ public record CalendarWords(MailLanguage language) {
 
 	static final String LIMIT = "limit";
 
+	static final String DAY = "day";
+
 	/** What the calendar is called in the list of calendars on the phone. */
 	public String name() {
 		return said(NAME);
@@ -47,6 +49,11 @@ public record CalendarWords(MailLanguage language) {
 	/** „limit 6 h". */
 	String limit(String howLong) {
 		return said(LIMIT).replace("{0}", howLong);
+	}
+
+	/** „Beogradski maraton - 1. dan". The name goes in last, so nothing written in a name is read as a place for a number. */
+	String day(String event, int which) {
+		return said(DAY).replace("{1}", String.valueOf(which)).replace("{0}", event);
 	}
 
 	private String said(String key) {
