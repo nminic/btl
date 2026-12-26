@@ -1,9 +1,10 @@
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
+import { Loader } from '../components/Loader'
 import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
-import { daysOf, momentOf } from '../data/eventDays'
+import { daysOf, momentOf, ranOnTheLastDay } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
 import type { BtlEvent, Race, Result, ShownText } from '../data/types'
 import { useEveryResult } from '../data/unscoredResults'
@@ -81,7 +82,8 @@ export function EventDetail() {
 
 /**
  * THE PAGE OF ONE EVENT, which is one of three by the day it is read on (owner, 26.12.2026, the approved draft): what is
- * worth knowing before it, on its day, and once it has been run. Both orders are written out below, one under the
+ * worth knowing before it, on its day, and once it has been run, which is already on its last day once a run of that day is
+ * in (owner, 26.12.2026). Both orders are written out below, one under the
  * other, so what stands where is read here and nowhere else.
  *
  * What every page has is the head over everything and, under the boxes, the results and the comments; what stands
@@ -101,11 +103,20 @@ function EventPage({
   const { signedIn } = useSession()
   const { role } = useRole()
   const deletion = useRunDeletion(event.kind === 'unscored')
-  const days = daysOf(event, races.status === 'ready' ? races.data : [])
-  const moment = momentOf(days, today)
+  const entered = races.status === 'ready' ? races.data : []
+  const days = daysOf(event, entered)
+  const ran = results.status === 'ready' && ranOnTheLastDay(event, days, entered, results.data)
+  const moment = momentOf(days, today, ran)
   /* Nothing of races at all for a gathering or a training (owner, 23.08.2026: such an event „i dalje stoji u kalendaru,
      može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
   const hasRaces = kindHasRaces(event.kind)
+
+  /* On the last day of the event the runs say which page this is, so it is not drawn until they are in: drawn before them
+     it would be one page and then the other. On every other day the day alone says it and nothing waits. A read that
+     failed waits for nothing either: the page of the day is drawn and the results say that they could not be read. */
+  if (hasRaces && today === days.last && (races.status === 'loading' || results.status === 'loading')) {
+    return <Loader inline={false} />
+  }
 
   return (
     <div className="profile event-page">

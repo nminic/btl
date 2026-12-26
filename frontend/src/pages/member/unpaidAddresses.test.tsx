@@ -1,9 +1,13 @@
 import { act, configure, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BEHIND, BEHIND_DAY, DAY, PUBLIC } from '../../test/addresses'
 import { neverPaidAsServed } from '../../test/neverPaid'
 import { renderAt } from '../../test/render'
 import { SLOW } from '../../test/slow'
+
+/* The page of the calendar in the telephone is measured as though it were on the portal, which since 26.12.2026
+ * it is not (`app/phoneCalendarSwitch.ts`); the shut portal is measured by `phoneCalendarShut.test.tsx`. */
+vi.mock('../../app/phoneCalendarSwitch', () => ({ PHONE_CALENDAR_ON: true }))
 
 /**
  * EVERY ADDRESS THE PORTAL ANSWERS, READ AS SOMEBODY WHO REGISTERED AND HAS NOT PAID: the ones he may

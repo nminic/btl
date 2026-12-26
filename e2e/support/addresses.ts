@@ -19,12 +19,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { PHONE_CALENDAR_ON } from '../../frontend/src/app/phoneCalendarSwitch.ts'
 import { E2E } from './stack.ts'
 
 const ROUTES_FILE = join(E2E, '..', 'frontend', 'src', 'app', 'routes.ts')
 
 /** The two things `routes.ts` imports, and nothing else may be. */
-const IMPORTS_STOOD_IN_FOR = ['../roles/context', './navSymbol']
+const IMPORTS_STOOD_IN_FOR = ['../roles/context', './navSymbol', './phoneCalendarSwitch']
 
 type Address = { path: string }
 
@@ -59,6 +60,11 @@ export function readTheRouter(): TheRouter {
 
     if (name === './navSymbol') {
       return { NAV_SYMBOL: new Proxy({}, { get: (_target, key) => String(key) }) }
+    }
+
+    /* Not a stand-in: the file itself, which imports nothing, so the walks see the addresses the portal has. */
+    if (name === './phoneCalendarSwitch') {
+      return { PHONE_CALENDAR_ON }
     }
 
     throw new Error(`routes.ts asked for ${name}`)
@@ -140,7 +146,8 @@ export const THE_VISITOR_OPENS = [
 /** Screens outside the administration and the account menu that ask who is reading. */
 export const THE_BEHIND_A_DOOR = [
   'novi-tim',
-  'kalendar-u-telefonu',
+  /* Served only while it can be reached (`frontend/src/app/phoneCalendarSwitch.ts`). */
+  ...(PHONE_CALENDAR_ON ? ['kalendar-u-telefonu'] : []),
   'rezultat/novi',
   'poruke/:id',
   'kalendar/:slug/prijava',

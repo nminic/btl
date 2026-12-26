@@ -1656,11 +1656,18 @@ class VerificationWriteApi {
 
 		db.sql("select race_date from result_submission where id = ? and race_id is null")
 				.param(item.resultSubmissionId()).query(LocalDate.class).optional()
-				.flatMap(day -> asked.eventId() != null ? Optional.of(asked.eventId())
-						: isNothing(asked.eventName()) ? Optional.<Long>empty()
-								: TheDayOfAnEvent.theEventAt(db, EventAddress.of(asked.eventName().strip(), day))
-										.map(TheDayOfAnEvent.Standing::id))
-				.ifPresent(event -> TheDayOfAnEvent.theEventHeldForThisWrite(db, event));
+				.ifPresent(day -> {
+					if (asked.eventId() != null) {
+						TheDayOfAnEvent.theEventHeldForThisWrite(db, asked.eventId());
+					} else if (!isNothing(asked.eventName())) {
+						String name = asked.eventName().strip();
+
+						TheEditionsOfAName.oneApprovalOfANameAtATime(db, name);
+						TheDayOfAnEvent.theEventAt(db, EventAddress.of(name, day)).ifPresentOrElse(
+								there -> TheDayOfAnEvent.theEventHeldForThisWrite(db, there.id()),
+								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name));
+					}
+				});
 	}
 
 	/**
@@ -2673,7 +2680,9 @@ class VerificationWriteApi {
 	 * 15.11.2026: „Vrsta je onakva kakvu je član izabrao"; until that day the kind {@code race} was
 	 * written here as a literal), not featured, and an empty description and link - the event's
 	 * link is the organiser's page (V7), and the address the member sent is proof of his run, not
-	 * that. Its day is its one race's, which is V29's rule as well, asked on commit.
+	 * that. Its day is its one race's, which is V29's rule as well, asked on commit. It is tied to the
+	 * other editions of its race where their name and town are the same ({@link TheEditionsOfAName};
+	 * PDL, 26.12.2026).
 	 *
 	 * <p><b>THE RACE.</b> The moderator's name for it, given by hand ({@code renamed}, V7: „says the
 	 * name was given by hand"), the day the member ran, and the kind the moderator decided. <b>What it
@@ -2708,6 +2717,8 @@ class VerificationWriteApi {
 					.optional();
 
 			if (made.isPresent()) {
+				TheEditionsOfAName.tie(db, made.get());
+
 				return new Placed(theRace(made.get(), on, counted), on, counted);
 			}
 

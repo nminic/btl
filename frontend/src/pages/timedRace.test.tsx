@@ -1,4 +1,5 @@
 import { cleanup, screen, within } from '@testing-library/react'
+import { beforeAnyRunIsIn } from '../test/itsOwnDay'
 import { everyLane, findTheLanes, measureOf } from '../test/lanes'
 import { SLOW } from '../test/slow'
 import { clearResourceCache, loadResource } from '../data/client'
@@ -102,6 +103,7 @@ describe('a race that fixes no length', () => {
 
        All three walked, because the finish has one branch per kind. None of what is asked can be true of the file as it
        really is, so none of it can pass on a screen the stub never reached. */
+    beforeAnyRunIsIn()
     const real = globalThis.fetch
 
     async function finishes(shaped: (one: Race) => Record<string, unknown>) {
@@ -493,7 +495,8 @@ describe('a race that fixes no length', () => {
        The served length is changed all the same, and it is the only thing here that
        cannot be true of the real file, so the case cannot pass on a screen the stub
        never reached. */
-    globalThis.fetch = servingRaces(real, (one) => ({ ...one, kind: 'ludilo', distanceKm: 33.3 }))
+    beforeAnyRunIsIn()
+    globalThis.fetch = servingRaces(globalThis.fetch, (one) => ({ ...one, kind: 'ludilo', distanceKm: 33.3 }))
 
     try {
       theSeasonsOpenAre([2017])

@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { SLACK, label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { PHONE_CALENDAR_ON } from '../src/app/phoneCalendarSwitch.ts'
 
 /**
  * WHERE THE PANELS OF „KALENDAR U TELEFONU" STAND, ASKED OF CHROME, and that the secret address, which is one word of
@@ -71,6 +72,10 @@ const LANGUAGES = {
   sr: ['iPhone', 'Android', 'Računar'],
   en: ['iPhone', 'Android', 'Computer'],
 }
+
+/* The page cannot be opened while it is taken off the portal (`src/app/phoneCalendarSwitch.ts`), so nothing here is
+ * measured then; the cases are kept and run again the day it is back. */
+test.skip(!PHONE_CALENDAR_ON, 'the calendar in the telephone is taken off the portal')
 
 const boxOf = async (page: Page, panel: string) => {
   const box = await page.locator(panel).boundingBox()
