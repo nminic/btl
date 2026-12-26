@@ -49,6 +49,20 @@ describe('the head of an event', () => {
     expect(within(head()).queryByRole('link', { name: sr.event.organiserPage })).toBeNull()
   }, SLOW)
 
+  it('stands on the day of the event itself while its races cannot be read, which their own box says', async () => {
+    await openEvent({
+      event: anEvent({ date: '2027-04-18' }),
+      races: on('2027-04-17', '2027-04-18'),
+      failing: '/api/races',
+      today: '2027-01-01',
+    })
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(leaf()).toEqual(['apr 2027', '18'])
+    expect(figure()).toBe('107 dana do starta')
+    expect(screen.queryByRole('region', { name: 'Staza' })).toBeNull()
+  }, SLOW)
+
   it("leads to the organiser's page in a window of its own, in his words and not his address", async () => {
     await openEvent({
       event: anEvent({ link: 'https://primer.rs/trka' }),

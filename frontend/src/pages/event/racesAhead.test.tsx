@@ -1,11 +1,15 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { formatPoints } from '../../i18n/format'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
+import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
 import { pointsOf } from '../../data/scoring'
+import { SessionProvider } from '../../session/SessionProvider'
+import { RacesAhead } from './RacesAhead'
 
 /**
  * „STAZA" AND „KOLIKO BI TI DONELA?" (owner, 25.12.2026, the approved draft), which speak of one course chosen in the
@@ -33,6 +37,26 @@ const plan = () => screen.getByRole('region', { name: 'Koliko bi ti donela?' })
 const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
 const words = () => course().querySelector('.event-course__words')?.textContent
 const choose = (name: string) => within(course()).getByRole('button', { name: new RegExp(name) })
+
+describe('what stands beside the two boxes', () => {
+  it.each([
+    ['with them', RACES],
+    ['without them, where no race has a course to speak of', RACES.filter((one) => one.kind === 'free')],
+  ])('is drawn %s', (_, races) => {
+    renderWithI18n(
+      <SessionProvider>
+        <MemoryRouter>
+          <RacesAhead event={anEvent()} races={races} today={BEFORE} going={null}>
+            <p>Ranija izdanja</p>
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+
+    expect(screen.getByText('Ranija izdanja').parentElement).toHaveClass('event-page__pair')
+    expect(screen.queryAllByRole('region', { name: 'Staza' })).toHaveLength(races === RACES ? 1 : 0)
+  }, SLOW)
+})
 
 describe('the course', () => {
   it('opens on the half marathon, and both boxes follow another length when it is chosen', async () => {

@@ -44,6 +44,7 @@ export async function openEvent({
   unscoredResults = [],
   competitors,
   editions,
+  failing,
   as = 'visitor',
   member = null,
   today,
@@ -59,6 +60,8 @@ export async function openEvent({
   competitors?: Competitor[]
   /** How the route of the runnings answers instead, where a case is about that and not about what it says. */
   editions?: () => Response
+  /** The one address the server cannot answer, where a case is about that. */
+  failing?: string
   as?: Role
   member?: string | null
   today: string
@@ -83,6 +86,10 @@ export async function openEvent({
     serverThat((path, init) => {
       /* The page asks for the events in the language it is read in. */
       const name = path.replace(/\?lang=[a-z]+$/, '')
+
+      if (name === failing) {
+        return new Response(null, { status: 500 })
+      }
 
       if (name === `/api/events/${event.slug}/editions`) {
         return (
