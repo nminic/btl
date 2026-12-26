@@ -225,11 +225,12 @@ describe('the records', () => {
     ])
 
     for (const row of marked) {
-      /* Two in the document and one on the screen: under the day on a telephone, beside the name elsewhere. */
-      expect(within(row).getAllByText('lični rekord').map((one) => one.className)).toEqual([
-        'table__phone-only record-mark',
-        'table__hide-phone record-mark',
-      ])
+      /* Two in the document and one on the screen: beside the day under the name on a telephone, beside the
+         name elsewhere. */
+      const marks = within(row).getAllByText('lični rekord')
+
+      expect(marks.map((one) => one.className)).toEqual(['record-mark', 'table__hide-phone record-mark'])
+      expect(marks[0]?.parentElement).toHaveClass('table__phone-only')
     }
   })
 
@@ -311,7 +312,7 @@ describe('the standing', () => {
 
     const places = await card('Plasman, sezona 2027.')
 
-    expect(places).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(places).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
     expect(within(places).getAllByText('još nema mesta')).toHaveLength(2)
     expect(places.querySelectorAll('.places__dot')).toHaveLength(0)
   })
@@ -362,7 +363,7 @@ describe('the standing', () => {
     served({ runs: [EARLIER], standing: () => json({ records: [], seasons: [] }), members: await standingIn(2027) })
     draw(ADDRESS, null, '2026-12-25')
 
-    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
   })
 
   it('has no card in a season behind, held without a scored run: no line will start in it any more', async () => {

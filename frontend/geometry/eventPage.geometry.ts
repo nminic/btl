@@ -239,7 +239,7 @@ for (const at of WIDTHS) {
   })
 }
 
-/* An event of fourteen lengths, which breaks the choice of „Staza" into rows. */
+/* An event of fourteen lengths, which breaks the choice of „Staza" and that of the plan into rows. */
 const MANY: Answers = {
   ...ANSWERS,
   '/api/races': [134.3, 100, 84.4, 66.2, 55, 42.2, 33.1, 25, 21.1, 15, 12, 10, 7, 5].map((distanceKm, at) => ({
@@ -251,28 +251,32 @@ const MANY: Answers = {
 for (const at of WIDTHS) {
   test(`no length of a long choice stands out of its round corners, ${label(at)}`, async ({ open }) => {
     const { page, probe } = await open(at, PATH, '.event-course .seg', MANY)
-    const out = await page.locator('.event-course .seg').evaluate((group) => {
-      const around = group.getBoundingClientRect()
-      const corner = Math.min(Number.parseFloat(getComputedStyle(group).borderTopLeftRadius), around.height / 2)
 
-      return [...group.querySelectorAll('button')].map((button) => {
-        const box = button.getBoundingClientRect()
-        /* A button is round at its ends, so what may stand out is the circle of its end against that of the corner. */
-        const own = Math.min(box.height, box.width) / 2
-        const left = box.left - around.left < around.right - box.right
-        const top = box.top - around.top < around.bottom - box.bottom
-        const x = left ? around.left + corner - (box.left + own) : box.right - own - (around.right - corner)
-        const y = top ? around.top + corner - (box.top + own) : box.bottom - own - (around.bottom - corner)
+    for (const choice of ['.event-course .seg', '.event-plan .seg']) {
+      const out = await page.locator(choice).evaluate((group) => {
+        const around = group.getBoundingClientRect()
+        const corner = Math.min(Number.parseFloat(getComputedStyle(group).borderTopLeftRadius), around.height / 2)
 
-        return x <= 0 || y <= 0 ? 0 : Math.hypot(x, y) + own - corner
+        return [...group.querySelectorAll('button')].map((button) => {
+          const box = button.getBoundingClientRect()
+          /* A button is round at its ends, so what may stand out is the circle of its end against that of the corner. */
+          const own = Math.min(box.height, box.width) / 2
+          const left = box.left - around.left < around.right - box.right
+          const top = box.top - around.top < around.bottom - box.bottom
+          const x = left ? around.left + corner - (box.left + own) : box.right - own - (around.right - corner)
+          const y = top ? around.top + corner - (box.top + own) : box.bottom - own - (around.bottom - corner)
+
+          return x <= 0 || y <= 0 ? 0 : Math.hypot(x, y) + own - corner
+        })
       })
-    })
 
-    if (out.length < 14) {
-      throw notMeasured('the choice does not hold the fourteen lengths')
+      if (out.length < 14) {
+        throw notMeasured(`${choice} does not hold the fourteen lengths`)
+      }
+
+      expect(Math.max(...out), `a length stands out of the corner of ${choice}`).toBeLessThanOrEqual(SLACK)
     }
 
-    expect(Math.max(...out), 'a length stands out of the corner').toBeLessThanOrEqual(SLACK)
     expect(probe.sideways).toBe(0)
   })
 }

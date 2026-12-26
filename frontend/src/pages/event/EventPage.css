@@ -73,11 +73,19 @@
   margin: 0;
 }
 
-/* An event of many lengths breaks the choice of „Staza" into rows, and the round ends of a pill would cut the buttons in
+/* An event of many lengths breaks a choice of course into rows, and the round ends of a pill would cut the buttons in
    its corners. The corner is about that of a button and the room round it, and still a half of the height of a single row,
    which stays the pill it was. */
-.event-course .seg {
+.event-course .seg,
+.event-plan .seg {
   border-radius: var(--space-20);
+}
+
+/* The two boxes of the courses keep their place while who is going is on its way (`RacesAhead.tsx`), and are neither seen
+   nor heard: what they would open on is not known yet. */
+.event-page__pair--waiting > .event-course,
+.event-page__pair--waiting > .event-plan {
+  visibility: hidden;
 }
 
 /* What a deletion says stands among the boxes (`AfterTheRace.tsx`); while it says nothing it takes no place in the stack,
@@ -605,7 +613,7 @@
   stroke-width: 2.5;
 }
 
-/* „KOLIKO BI TI DONELA?". */
+/* „KOLIKO BODOVA OČEKUJEŠ?". */
 .event-plan__out {
   display: flex;
   flex-wrap: wrap;

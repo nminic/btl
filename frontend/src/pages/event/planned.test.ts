@@ -36,6 +36,32 @@ describe('between what and what the circle is dragged', () => {
   })
 })
 
+describe('how far the line goes for a slow run of ours', () => {
+  it('reaches a little past it on a length, on the step, and never comes nearer for a faster one', () => {
+    /* 10 770 is where the line of a flat half marathon ends by itself, and 18 000 and a twentieth is 18 900. */
+    expect(reachOf(aRace(), 18000)).toEqual({ ...reachOf(aRace()), high: 18900 })
+    /* 17 601 and a twentieth is 18 481.05, which the next stop after it holds and the nearest one does not. */
+    expect(reachOf(aRace(), 17601).high).toBe(18510)
+    expect(reachOf(aRace(), 10500).high).toBe(11040)
+    expect(reachOf(aRace(), 9000)).toEqual(reachOf(aRace()))
+    expect(reachOf(aRace(), null)).toEqual(reachOf(aRace()))
+  })
+
+  it('is past the slowest even where the nearest stop to a twentieth more would be that run itself', () => {
+    const race = aRace({ distanceKm: 0.1 })
+
+    expect(reachOf(race, 90).high).toBe(100)
+  })
+
+  it('reaches down to fewer kilometres on a limit, where the slower run is the shorter one, and leaves the other end', () => {
+    expect(reachOf(SIX_HOURS, 10)).toEqual({ low: 9, high: 79, step: 1 })
+    expect(reachOf(SIX_HOURS, 60)).toEqual(reachOf(SIX_HOURS))
+    expect(reachOf({ ...SIX_HOURS, limitSeconds: 3600 }, 3)).toEqual({ low: 2.8, high: 17, step: 0.1 })
+    /* Nought kilometres is no stop of the line. */
+    expect(reachOf(SIX_HOURS, 0.5).low).toBe(1)
+  })
+})
+
 describe('the plan the page opens on', () => {
   it('stands on a stop, nearer the low end', () => {
     expect(openingPlan({ low: 4020, high: 10770, step: 30 })).toBe(6870)

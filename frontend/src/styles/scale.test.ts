@@ -741,11 +741,11 @@ describe('the columns of the results table on a profile', () => {
           : columns.map((column): [string, number] => [column[1] ?? '', Number(width[1])])
       })
 
-    /* The wide layout pins six columns; a telephone hides three of them and pins
-       the length again, narrower. */
+    /* The wide layout pins six columns; a telephone hides four of them (the day and the time are said under
+       the race and the distance since 26.12.2026) and pins the length again, narrower. */
     const wideColumns = new Map(pinnedIn(wide))
     const phoneColumns = new Map([...wideColumns, ...pinnedIn(onPhone)])
-    const hidden = ['4', '5', '6']
+    const hidden = ['1', '4', '5', '6']
 
     /* Which six, by name. A column that drops out of the reading falls out of
        the sum as well, and a sum that is quietly short is a floor that passes
@@ -765,8 +765,8 @@ describe('the columns of the results table on a profile', () => {
       .filter(([column]) => !hidden.includes(column))
       .reduce((all, [, one]) => all + one, 0)
 
-    /* Eight rem for the event where the table is wide, and 4,25 on a telephone,
-       which is what is left over there once the three columns it keeps have
+    /* Eight rem for the event where the table is wide, and at least 4,25 on a telephone,
+       which is what is left over there once the two pinned columns it keeps have
        taken theirs.
      *
        The telephone floor is bounded on both sides, and the upper bound is the
