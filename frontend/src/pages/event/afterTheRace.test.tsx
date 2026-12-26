@@ -751,6 +751,29 @@ describe('a run taken away', () => {
     expect(await saidAtTheTop()).toBe(false)
   }, SLOW)
 
+  /* The second deletion is said in the words of the first, and is brought into sight as that one was (review of PR
+     1043). */
+  it('brings what is said of the next deletion into sight as well', async () => {
+    const user = setupUser()
+    const seen: string[] = []
+    const before = Element.prototype.scrollIntoView
+
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent ?? '')
+    }
+
+    try {
+      await afterTheRace({ as: 'superadmin', answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+      await press(user, 'Ime000003 Petrović')
+      await screen.findByText(sr.results.deleted)
+      await waitFor(() => expect(seen.filter((words) => words === sr.results.deleted)).toHaveLength(1))
+      await press(user, 'Ime000002 Petrović')
+      await waitFor(() => expect(seen.filter((words) => words === sr.results.deleted)).toHaveLength(2))
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
+  }, SLOW)
+
   it('by its member leaves the page, the total and the club, and he may report again', async () => {
     const user = setupUser()
     const sent: string[] = []
@@ -922,6 +945,71 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     clearResourceCache()
     expect(await waysInDay(false)).toBe(0)
   })
+
+  /* „IZMENI” AND „OBRIŠI” ON A RUN OF HIS OWN, by the same fact and from the same source: the server takes neither from a
+     member whose fee has lapsed (`ResultWriteApi`, `change` and `remove`), and both stay with whoever checks results. */
+  it.each([
+    ['a member whose fee stands', 'competitor', true, [], 'his'],
+    ['a member whose fee has lapsed', 'competitor', false, [], 'none'],
+    ['a moderator with no right to results, his fee standing', 'moderator', true, [], 'his'],
+    ['a moderator with no right to results, his fee lapsed', 'moderator', false, [], 'none'],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], 'all'],
+    ['the superadmin, his fee lapsed', 'superadmin', false, [], 'all'],
+  ] as const)('who may change and delete a run here: %s', async (_who, as, active, rights, offered) => {
+    onA('desk')
+    const server = await afterTheRace({
+      ...competitor,
+      me: '000003',
+      as,
+      moderator: as === 'moderator' ? moderatorWith([...rights]) : undefined,
+      answers: feeOf(as, active, rights),
+    })
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    const table = within(screen.getByRole('table', { name: 'Rezultati članova' }))
+    const deletes = table.queryAllByRole('button', { name: /^Obriši: / }).map((one) => one.getAttribute('aria-label') ?? one.textContent)
+    const changes = [...table.queryAllByRole('link', { name: /^Izmeni/ }), ...table.queryAllByRole('button', { name: /^Izmeni/ })]
+    const rows = table.getAllByRole('row').length - 1
+    const count = offered === 'all' ? rows : offered === 'his' ? 1 : 0
+
+    expect(rows).toBeGreaterThan(1)
+    expect([deletes.length, changes.length]).toEqual([count, count])
+    if (offered === 'his') {
+      expect(deletes.join()).toContain('Ime000003')
+    }
+    expect(table.queryByRole('columnheader', { name: sr.event.options }) === null).toBe(offered === 'none')
+  }, SLOW)
+
+  it.each([
+    ['stands', true, 1],
+    ['has lapsed', false, 0],
+  ])('draws in the box of the only run what a member may do with it, where his fee %s', async (_fee, active, count) => {
+    const server = await afterTheRace({
+      ...competitor,
+      me: '000003',
+      runs: RUNS.filter((run) => run.memberNumber === '000003').slice(0, 1),
+      answers: feeOf('competitor', active),
+    })
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect([
+      within(day).queryAllByRole('button', { name: /^Obriši: / }).length,
+      within(day).queryAllByRole('link', { name: /^Izmeni/ }).length,
+    ]).toEqual([count, count])
+  }, SLOW)
 
   it('says that there are no results to whoever checks them, of an event nobody has entered a race for', async () => {
     await afterTheRace({ as: 'superadmin', me: null, runs: [], races: RACES.filter((one) => one.eventId !== EVENT.id) })

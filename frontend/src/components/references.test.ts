@@ -102,3 +102,28 @@ describe('a reference in the field of a table', () => {
     expect(policy.kept('| {sekcija 5} |')).toEqual({ source: '| [[#s9]] |' })
   })
 })
+
+/* What clearly means a box and is written otherwise than the field reads it is refused, in a field of either language, and
+   never read as a reference; words that mean something else stay words (review of PR 1042). */
+describe('a box meant and not written as a field keeps it', () => {
+  const both = [inFields(RULEBOOK, 'sekcija', ''), inFields(RULEBOOK, 'section', '')]
+
+  it.each([
+    '{clan 11}', '{clanu 11}', '{čl. 11}', '{čl 11}', '{cl. 11}', '{art. 11}', '{članak 11}', '{člane 11}', '{član: 11}',
+    '{član br. 11}', '{član broj 11}', '{član 11.}', '{11.}', '{sekcija 4.}', '{sekcija br. 4}', '{član 11 i 12}', '{11, 12}',
+    '{11-12}', '{11–12}', '{ Čl.  11 }',
+  ])('refuses %s', (typed) => {
+    for (const fields of both) {
+      expect(fields.kept(`po ${typed} kraj`)).toEqual({ unknown: typed })
+    }
+  })
+
+  it.each(['{iznos 5}', '{stav 2}', '{tačka 2}', '{a}', '{}', '{2 dana}', '{cena 2.}', '{stav 2 i 3}', '{claim 2}'])(
+    'leaves %s as it is',
+    (typed) => {
+      for (const fields of both) {
+        expect(fields.kept(`po ${typed} kraj`)).toEqual({ source: `po ${typed} kraj` })
+      }
+    },
+  )
+})
