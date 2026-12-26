@@ -16,10 +16,11 @@
   margin: 0;
 }
 
-/* That it is on his account, with a green mark before the words; the words say it, the mark says nothing of its own. */
+/* That it is on his account, with a green mark before the words, in the middle of their first line; the words say it, the
+   mark says nothing of its own. */
 .google__stands {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-8);
   margin: 0;
   font-weight: 600;
@@ -30,6 +31,7 @@
   flex: none;
   inline-size: 0.5625rem;
   block-size: 0.5625rem;
+  margin-block-start: calc((1lh - 0.5625rem) / 2);
   border-radius: 50%;
   background: var(--up);
 }
