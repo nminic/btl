@@ -37,6 +37,8 @@ const MEMBER = '000007'
 const course = () => screen.getByRole('region', { name: 'Staza' })
 const plan = () => screen.getByRole('region', { name: 'Koliko bodova očekuješ?' })
 const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
+/* The switches of „Idem" are drawn from the answer the two boxes open by, in the same render. */
+const told = () => screen.findAllByRole('button', { name: /^Idem na trku/ })
 const words = () => course().querySelector('.event-course__words')?.textContent
 const choose = (name: string) => within(course()).getByRole('button', { name: new RegExp(name) })
 const planned = (name: string) => within(plan()).getByRole('button', { name: new RegExp(name) })
@@ -113,7 +115,8 @@ describe('the course', () => {
       today: BEFORE,
     })
 
-    await waitFor(() => expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true'))
+    await told()
+    expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true')
     expect(planned('Pet')).toHaveAttribute('aria-pressed', 'true')
   }, SLOW)
 
@@ -123,9 +126,8 @@ describe('the course', () => {
     ['his race has no course to speak of', [{ raceId: 5, memberNumber: MEMBER, resultEntered: false }]],
   ])('opens on the half marathon where %s', async (_, going) => {
     await openEvent({ races: RACES, going, as: 'competitor', member: MEMBER, today: BEFORE })
-    await screen.findByRole('region', { name: 'Staza' })
+    await told()
 
-    await waitFor(() => expect(document.querySelector('.event-page__pair--waiting')).toBeNull())
     expect(chosenOf(course)).toBe('21,1')
     expect(chosenOf(plan)).toBe('21,1')
   }, SLOW)
