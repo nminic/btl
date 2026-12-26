@@ -456,7 +456,8 @@
     "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za broj sekcije piši {section}.",
     "tableHintSection": "Broj sekcije u vitičastim zagradama, na primer {example}, prati tu sekciju kad joj se broj promeni.",
     "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade.",
-    "tableMiswritten": "{said} ne može tako da se upiše. Upiši samo broj, na primer {example}."
+    "tableMiswritten": "{said} ne može tako da se upiše. Upiši samo broj, na primer {example}.",
+    "tableMiswrittenSection": "{said} ne može tako da se upiše. Za sekciju upiši reč i broj, na primer {example}."
   },
   "registration": {
     "title": "Registracija",

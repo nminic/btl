@@ -121,6 +121,27 @@ for (const at of WIDTHS) {
         times: [...table.querySelectorAll('tbody td:nth-child(3) .table__phone-only')].filter(
           (one) => one.getClientRects().length > 0,
         ).length,
+        /* How far the letters of the distance and of the time under it end from the right edge a cell leaves them. */
+        fromTheRight: cells(3).flatMap((cell) => {
+          const edge = cell.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(cell).paddingRight)
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+          const gaps: number[] = []
+
+          for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+            const range = document.createRange()
+
+            range.selectNodeContents(node)
+
+            const boxes = [...range.getClientRects()]
+
+            /* The words for a reader are clipped to a pixel, and no line of figures is that narrow. */
+            if (node.parentElement?.closest('.visually-hidden') === null && boxes.length > 0) {
+              gaps.push(edge - Math.max(...boxes.map((one) => one.right)))
+            }
+          }
+
+          return gaps
+        }),
         raceOverflow: Math.max(...cells(2).map((cell) => cell.scrollWidth - cell.clientWidth)),
       }
     })
@@ -141,6 +162,10 @@ for (const at of WIDTHS) {
     if (at.width < 700) {
       expect(seen.drawnHeads, 'a telephone draws three columns').toBe(3)
       expect(seen.times, 'a time under every distance').toBe(seen.rows)
+      if (at.text === 100) {
+        expect(seen.fromTheRight.length, 'a distance and a time in every row').toBeGreaterThanOrEqual(2 * seen.rows)
+        expect(Math.max(...seen.fromTheRight.map(Math.abs)), 'a distance or a time does not end at the right').toBeLessThanOrEqual(1)
+      }
       expect(seen.nameLines, 'a name of a race takes a second line').toBe(0)
       /* The set-up holds names longer than their column, or one line would be no news. */
       if (at.text === 100) {

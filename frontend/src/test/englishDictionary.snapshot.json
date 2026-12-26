@@ -456,7 +456,8 @@
     "tableHintArticle": "The number of an article in curly brackets, for example {example}, follows that article when its number changes. For the number of a section, type {section}.",
     "tableHintSection": "The number of a section in curly brackets, for example {example}, follows that section when its number changes.",
     "tableUnknown": "{said} leads nowhere, because there is no such number. Correct it, or delete the brackets.",
-    "tableMiswritten": "{said} cannot be typed like that. Type the number alone, for example {example}."
+    "tableMiswritten": "{said} cannot be typed like that. Type the number alone, for example {example}.",
+    "tableMiswrittenSection": "{said} cannot be typed like that. For a section, type the word and the number, for example {example}."
   },
   "registration": {
     "title": "Registration",
