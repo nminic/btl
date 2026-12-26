@@ -1390,6 +1390,14 @@ class VerificationWriteApi {
 		if (answer.yes() && RESULTS.equals(item.queue())) {
 			theEventOfADescribedRunIsHeld(item, typed);
 			theRaceOfTheRunIsHeld(item, typed);
+
+			/* WHOEVER WAITED THERE MAY HAVE WAITED FOR THE ONE WHO ANSWERED THIS CARD: every approval that names an event by
+			   words takes the one turn of the links. The run is then on a race already, and what this answer names for it would
+			   be refused as a form filled wrong, where the truth is that somebody was first. */
+			if (!db.sql("select exists(select 1 from verification where id = ? and state = 'waiting')")
+					.param(item.id()).query(Boolean.class).single()) {
+				return new Carried(no(HttpStatus.CONFLICT, SOMEBODY_ANSWERED_IT_ALREADY), null, null);
+			}
 		}
 
 		/* AND THE EVENT A RATING IS WRITTEN ONTO, for the same reason: before the man who sent it and before the card. */
@@ -1662,10 +1670,10 @@ class VerificationWriteApi {
 					} else if (!isNothing(asked.eventName())) {
 						String name = asked.eventName().strip();
 
-						TheEditionsOfAName.oneEventOfANameAtATime(db, name);
+						TheEditionsOfAName.oneWriterOfTheLinksAtATime(db);
 						TheDayOfAnEvent.theEventAt(db, EventAddress.of(name, day)).ifPresentOrElse(
 								there -> TheDayOfAnEvent.theEventHeldForThisWrite(db, there.id()),
-								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name));
+								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name, null));
 					}
 				});
 	}
