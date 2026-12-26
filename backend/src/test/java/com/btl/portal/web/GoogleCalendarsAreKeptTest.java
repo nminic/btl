@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -289,9 +290,11 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(column("state", ASKER)).isEqualTo("on");
 	}
 
-	@Test
-	void connectedAgainOnAnAccountThatHasItNotHeIsGivenANewOneWithEverythingInIt() {
-		hisIsWritten("all");
+	/** Whether he chose the same as before, so nothing he is to have has changed, or something else. */
+	@ParameterizedTest
+	@ValueSource(strings = { "mine", "all" })
+	void connectedAgainOnAnAccountThatHasItNotHeIsGivenANewOneWithEverythingInIt(String before) {
+		hisIsWritten(before);
 		String old = hisOnGoogle();
 		GOOGLE.on.put(old, "his-other-account");
 		set("state = 'connecting', checked_at = null, contents = 'mine'");
@@ -300,6 +303,7 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 
 		assertThat(hisOnGoogle()).isNotEqualTo(old);
 		assertThat(standingInHis()).containsOnlyKeys(race(hisRace));
+		assertThat(writtenForHim()).as("nothing is changed or taken out where nothing stands").containsExactly("POST ");
 		assertThat(column("concat_ws(' ', state, calendar_id)", ASKER)).isEqualTo("on " + hisOnGoogle());
 		assertThat(db.sql("select google_id from google_calendar_entry where competitor_id = ?").param(idOf(ASKER))
 				.query(String.class).list()).containsExactly(race(hisRace));

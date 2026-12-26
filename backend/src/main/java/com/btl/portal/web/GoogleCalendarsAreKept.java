@@ -241,10 +241,16 @@ class GoogleCalendarsAreKept {
 		}
 
 		String access = accessOf(his);
-		String calendar = calendarOf(his, access, standing);
+		String calendar = calendarOf(his, access);
 
-		toSend.forEach(one -> send(his, access, calendar, one, standing.containsKey(one.entry().id())));
-		toTakeOut.forEach(id -> takeOut(his, access, calendar, id));
+		if (calendar.equals(his.calendar())) {
+			toSend.forEach(one -> send(his, access, calendar, one, standing.containsKey(one.entry().id())));
+			toTakeOut.forEach(id -> takeOut(his, access, calendar, id));
+		}
+		else {
+			/* NOTHING STANDS IN A NEW ONE, whatever was sent into the one before it */
+			toStand.forEach(one -> send(his, access, calendar, one, false));
+		}
 
 		db.sql("update google_calendar set state = 'on', failures = 0, retry_at = null,"
 						+ " last_written_at = case when :changes then :now else last_written_at end where held_by = :by")
@@ -263,7 +269,7 @@ class GoogleCalendarsAreKept {
 	 * <p>A member who connects again brings the calendar he had, if the account he chose still has it: it is looked at, and a
 	 * new one is made only where it is gone. From a calendar that stands already, gone is the end: he deleted it.
 	 */
-	private String calendarOf(Held his, String access, Map<String, String> standing) {
+	private String calendarOf(Held his, String access) {
 		if (his.calendar() != null) {
 			if (!his.look()) {
 				return his.calendar();
@@ -280,7 +286,6 @@ class GoogleCalendarsAreKept {
 			}
 
 			db.sql("delete from google_calendar_entry where competitor_id = ?").param(his.member()).update();
-			standing.clear();
 		}
 
 		return aNewOne(his, access);
