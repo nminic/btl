@@ -8,12 +8,16 @@ import com.btl.portal.domain.passport.StampPlace.Form;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Shape;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.DoubleStream;
@@ -28,6 +32,10 @@ import static com.btl.portal.domain.passport.Lettering.VALUE;
  * <p>Nothing in a stamp is smaller than {@value #SMALLEST} pixels, which is what a telephone still shows, so a text
  * too long for its frame is first made smaller, then broken into two lines (three in a circle), and only then cut.
  * {@link #cost} says how badly one stamp reads in one place, and that is what the places are given out by.
+ *
+ * <p><b>The heading of a circle comes down its sides, over where the race stands.</b> A circle is first set by the
+ * widths of the accepted drawing; where the letters of that really touch those of the heading, the race is set again in
+ * the room the drawn heading leaves at the height of each line ({@link #clearOfItsHeading}).
  */
 final class StampComposer {
 
@@ -46,7 +54,7 @@ final class StampComposer {
 	private static final double DAY_SPACED = 0.5;
 
 	/** One text on its baseline. */
-	private record Text(Lettering letters, String text, double size, double spacing, double y) {
+	record Text(Lettering letters, String text, double size, double spacing, double y) {
 
 		Shape drawn() {
 			return letters.drawn(text, size, spacing, 0, y, Anchor.MIDDLE);
@@ -54,7 +62,7 @@ final class StampComposer {
 	}
 
 	/** What a stamp of any form is made of, and how badly it reads. */
-	private record Set(Text heading, List<Text> texts, double band, double cost) {
+	record Set(Text heading, List<Text> texts, double band, double cost) {
 	}
 
 	private StampComposer() {
@@ -66,14 +74,14 @@ final class StampComposer {
 	}
 
 	static StampedInk composed(Stamp stamp, StampPlace place) {
-		Set set = set(stamp, place);
+		Set set = laid(stamp, place);
 		List<Shape> filled = new ArrayList<>(set.texts().stream().map(Text::drawn).toList());
 		List<Shape> cut = new ArrayList<>();
 		Text heading = set.heading();
 
 		switch (place.form()) {
 			case CIRCLE -> {
-				filled.add(HEADING.drawnAlongACircle(heading.text(), heading.size(), heading.spacing(), -heading.y()));
+				filled.add(alongTheCircle(heading));
 
 				if (set.texts().size() < 4) {
 					filled.addAll(stars(place));
@@ -87,6 +95,11 @@ final class StampComposer {
 		}
 
 		return new StampedInk(frame(place), filled, cut, INKS.get(stamp.kind()));
+	}
+
+	/** What is written on this stamp in this place, and at what sizes. */
+	static Set laid(Stamp stamp, StampPlace place) {
+		return place.form() == Form.CIRCLE ? clearOfItsHeading(stamp, place, set(stamp, place)) : set(stamp, place);
 	}
 
 	private static Set set(Stamp stamp, StampPlace place) {
@@ -119,24 +132,329 @@ final class StampComposer {
 			}
 		}
 
-		double heading = (race.texts().size() > 2 ? 34 : 40) * k;
+		double size = (race.texts().size() > 2 ? 34 : 40) * k;
 
-		while (heading > SMALLEST && HEADING.width(stamp.heading(), heading, 2 * k) > alongTheTop(place, heading)) {
-			heading -= 0.5;
+		while (size > SMALLEST && HEADING.width(stamp.heading(), size, 2 * k) > alongTheTop(place, size)) {
+			size -= 0.5;
 		}
 
-		String shown = HEADING.cut(stamp.heading(), heading, alongTheTop(place, heading), 2 * k);
+		Text heading = curved(stamp, place, size);
+		cost += (heading.text().equals(stamp.heading()) ? 0 : 100) + (race.cut() ? 60 : 0);
+
+		return new Set(heading, ofACircle(stamp, place, race, 0), 0, cost);
+	}
+
+	/** The heading at a size, on its circle. */
+	private static Text curved(Stamp stamp, StampPlace place, double size) {
+		double k = place.scale();
+
+		return new Text(HEADING, HEADING.cut(stamp.heading(), size, alongTheTop(place, size), 2 * k), size, 2 * k,
+				-(place.width() / 2 - 19 * k - size * 0.7));
+	}
+
+	/** The same heading with nothing between its letters but what the letters themselves leave. */
+	private static Text closed(Text heading) {
+		return new Text(heading.letters(), heading.text(), heading.size(), 0, heading.y());
+	}
+
+	private static Shape alongTheCircle(Text heading) {
+		return HEADING.drawnAlongACircle(heading.text(), heading.size(), heading.spacing(), -heading.y());
+	}
+
+	/** The race and the day under a heading, the whole of them {@code down} from where the drawing has them. */
+	private static List<Text> ofACircle(Stamp stamp, StampPlace place, Lines race, double down) {
+		double k = place.scale();
 		double line = race.size() * 1.02;
 		int lines = race.texts().size();
-		double first = race.size() * (lines > 2 ? -0.42 : lines > 1 ? -0.12 : 0.22);
+		double first = down + race.size() * (lines > 2 ? -0.42 : lines > 1 ? -0.12 : 0.22);
 		double day = Math.max(SMALLEST, 30 * k);
 		List<Text> texts = new ArrayList<>(under(race, first, line));
 
 		texts.add(new Text(VALUE, stamp.day(), day, DAY_SPACED,
 				first + (lines - 1) * line + day * 1.1 + (lines > 1 ? 0 : 4 * k)));
-		cost += (shown.equals(stamp.heading()) ? 0 : 100) + (race.cut() ? 60 : 0);
+		return texts;
+	}
 
-		return new Set(new Text(HEADING, shown, heading, 2 * k, -(radius - 19 * k - heading * 0.7)), texts, 0, cost);
+	/**
+	 * Between the letters of a circle that is set again and its heading: first clear of it, and only for a name that
+	 * has no room so, as near as may be. They stay inside the inner line either way.
+	 */
+	private static final int[] APART = {3, 1};
+
+	/**
+	 * THE CIRCLE AS IT WAS SET, or, where letters of it run into one another, set again. The heading keeps its size for
+	 * as long as the race can give way: a smaller letter first, a third line, and lower in the circle. Only then is the
+	 * heading made smaller, and only for a race no circle of that size holds whole is a line cut.
+	 */
+	private static Set clearOfItsHeading(Stamp stamp, StampPlace place, Set set) {
+		if (!overTheRace(alongTheCircle(set.heading()), set.texts())) {
+			return set;
+		}
+
+		/* A word ends at its space, and one of two joined by a hyphen at the hyphen; a dash that stands alone stays with
+		   the word before it, so that no line begins with one. */
+		List<String> words = Arrays.asList(stamp.race().split("(?<= )(?![-–] )|(?<=-)(?! )"));
+		double most = set.texts().getFirst().size();
+		List<String> held = thatThreeLinesCouldHold(words, 3 * place.width());
+
+		if (held.size() < words.size()) {
+			return cutToTheRoom(stamp, place, set, held, curved(stamp, place, SMALLEST));
+		}
+
+		Ways ways = new Ways(words);
+
+		for (int apart : APART) {
+			for (double size = set.heading().size(); size >= SMALLEST; size -= 0.5) {
+				Text heading = curved(stamp, place, size);
+				List<Text> texts = fitted(stamp, place, heading, ways, most, apart);
+
+				if (texts != null) {
+					return new Set(heading, texts, 0, set.cost());
+				}
+			}
+		}
+
+		/* The last give of the heading before a letter of the race is lost: its own letters stand closer. */
+		Text close = closed(curved(stamp, place, SMALLEST));
+		List<Text> texts = fitted(stamp, place, close, ways, SMALLEST, APART[APART.length - 1]);
+
+		return texts == null ? cutToTheRoom(stamp, place, set, words, close) : new Set(close, texts, 0, set.cost());
+	}
+
+	/**
+	 * The words of a name as far as three lines of the smallest letter could ever hold them, and one more where there
+	 * are more: a name of any length costs no more to set than one that just fails.
+	 */
+	private static List<String> thatThreeLinesCouldHold(List<String> words, double wide) {
+		int count = 1;
+
+		while (count < words.size() && PLAIN.width(joined(words.subList(0, count)), SMALLEST, 0) <= wide) {
+			count++;
+		}
+
+		return words.subList(0, count);
+	}
+
+	/** Where the block of the race and the day is tried: where the drawing has it, then lower, then higher. */
+	private static final double[] DOWN_THEN_UP =
+			DoubleStream.concat(DoubleStream.iterate(0, down -> down <= 60, down -> down + 4),
+					DoubleStream.iterate(-4, up -> up >= -16, up -> up - 4)).toArray();
+
+	/** The race whole under this heading, in the largest letters and the fewest lines, or null where it has no room. */
+	private static List<Text> fitted(Stamp stamp, StampPlace place, Text heading, Ways ways, double most, int apart) {
+		Shape drawn = alongTheCircle(heading);
+		Room room = new Room(place, drawn, apart);
+
+		for (double size = most; size >= SMALLEST; size -= 0.5) {
+			for (int way = 0; way < ways.widest.length; way++) {
+				if (ways.widest[way] * size > room.across()) {
+					continue;
+				}
+
+				Lines race = new Lines(ways.lines.get(way), size);
+
+				for (double down : DOWN_THEN_UP) {
+					List<Text> texts = ofACircle(stamp, place, race, down);
+
+					if (room.holds(texts)) {
+						return texts;
+					}
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/** Every way of breaking a name, and how wide the widest line of each is at size one. */
+	private static final class Ways {
+
+		private final List<List<String>> lines;
+		/* So that a way no circle holds is passed over at once. */
+		private final double[] widest;
+
+		Ways(List<String> words) {
+			lines = breaks(words);
+			widest = lines.stream().mapToDouble(one -> PLAIN.widest(new Lines(one, 1))).toArray();
+		}
+	}
+
+	/** The words on one line, on two and on three, every way of it. */
+	private static List<List<String>> breaks(List<String> words) {
+		int count = words.size();
+		List<List<String>> ways = new ArrayList<>();
+
+		ways.add(List.of(joined(words)));
+
+		for (int first = 1; first < count; first++) {
+			ways.add(List.of(joined(words.subList(0, first)), joined(words.subList(first, count))));
+		}
+
+		for (int first = 1; first < count; first++) {
+			for (int second = first + 1; second < count; second++) {
+				ways.add(List.of(joined(words.subList(0, first)), joined(words.subList(first, second)),
+						joined(words.subList(second, count))));
+			}
+		}
+
+		return ways;
+	}
+
+	/** A word that ends in a hyphen takes the next one without a space. */
+	private static String joined(List<String> words) {
+		return String.join("", words).strip();
+	}
+
+	/**
+	 * A name no circle of this size holds whole: at the smallest size, the words filled into as many as three lines at
+	 * every height, each as wide as the room there, and the height that keeps the most of it. What does not fit a line
+	 * is cut.
+	 */
+	private static Set cutToTheRoom(Stamp stamp, StampPlace place, Set set, List<String> words, Text heading) {
+		Room room = new Room(place, alongTheCircle(heading), APART[APART.length - 1]);
+		int count = Math.min(3, words.size());
+		List<Text> best = null;
+		int kept = -1;
+
+		for (double down : DOWN_THEN_UP) {
+			/* Letters that stand as high and hang as low as any, to ask the room of each line by. */
+			List<Text> probe = ofACircle(stamp, place, new Lines(Collections.nCopies(count, "Ćj"), SMALLEST), down);
+			List<String> lines = new ArrayList<>();
+			int next = 0;
+
+			for (int line = 0; line < count; line++) {
+				double wide = 2 * room.halfAt(probe.get(line));
+				int last = words.size() - (count - 1 - line);
+				int end = line == count - 1 ? last : next + 1;
+
+				while (end < last && PLAIN.width(joined(words.subList(next, end + 1)), SMALLEST, 0) <= wide) {
+					end++;
+				}
+
+				lines.add(PLAIN.cut(joined(words.subList(next, end)), SMALLEST, wide, 0));
+				next = end;
+			}
+
+			List<Text> texts = ofACircle(stamp, place, new Lines(lines, SMALLEST), down);
+			int letters = lines.stream().mapToInt(one -> one.replace("…", "").length()).sum();
+
+			if (letters > kept && room.holds(texts)) {
+				best = texts;
+				kept = letters;
+			}
+		}
+
+		return new Set(heading, best, 0, set.cost());
+	}
+
+	/** Whether any letter of the heading lies over a letter of the race or of the day. */
+	private static boolean overTheRace(Shape heading, List<Text> texts) {
+		return texts.stream().map(Text::drawn).anyMatch(one -> {
+			if (!heading.getBounds2D().intersects(one.getBounds2D())) {
+				return false;
+			}
+
+			Area both = new Area(heading);
+			both.intersect(new Area(one));
+			return !both.isEmpty();
+		});
+	}
+
+	/**
+	 * THE ROOM A CIRCLE HAS AT EACH HEIGHT: from its middle to the inner line or to the nearest letter of the drawn
+	 * heading, whichever is nearer, and the three stars at its foot.
+	 */
+	private static final class Room {
+
+		private final double inner;
+		private final double[] half;
+		private final List<Shape> stars;
+		/** The letters of each text at size one, which every other size and place is made of. */
+		private final Map<String, Rectangle2D> letters = new HashMap<>();
+
+		private final int apart;
+
+		Room(StampPlace place, Shape heading, int apart) {
+			inner = place.width() / 2 - 13 * place.scale();
+			this.apart = apart;
+			/* A row for every height a letter could stand at, and none left in the ones outside the circle. */
+			half = new double[(int) place.width() * 2];
+			stars = stars(place);
+
+			for (int row = 0; row < half.length; row++) {
+				double far = Math.max(Math.abs(row - half.length / 2.0), Math.abs(row + 1 - half.length / 2.0));
+				half[row] = Math.sqrt(Math.max(0, inner * inner - far * far));
+			}
+
+			double[] point = new double[6];
+			double x = 0;
+			double y = 0;
+			double fromX = 0;
+			double fromY = 0;
+
+			for (PathIterator at = heading.getPathIterator(null, 0.5); !at.isDone(); at.next()) {
+				int kind = at.currentSegment(point);
+				double toX = kind == PathIterator.SEG_CLOSE ? fromX : point[0];
+				double toY = kind == PathIterator.SEG_CLOSE ? fromY : point[1];
+
+				if (kind == PathIterator.SEG_MOVETO) {
+					fromX = toX;
+					fromY = toY;
+				} else {
+					taken(x, y, toX, toY);
+				}
+
+				x = toX;
+				y = toY;
+			}
+		}
+
+		/** A piece of the outline of the heading takes its place from every row it passes. */
+		private void taken(double x, double y, double toX, double toY) {
+			int steps = (int) Math.max(1, Math.hypot(toX - x, toY - y));
+
+			for (int step = 0; step <= steps; step++) {
+				double across = Math.abs(x + (toX - x) * step / steps) - apart;
+				int row = (int) Math.floor(y + (toY - y) * step / steps + half.length / 2.0);
+
+				for (int near = row - apart; near <= row + apart; near++) {
+					half[near] = Math.min(half[near], Math.max(0, across));
+				}
+			}
+		}
+
+		/** The widest any line could be. */
+		double across() {
+			return 2 * inner;
+		}
+
+		/** Where the letters of a text stand, with its spacing left as it was measured at the first size asked. */
+		private Rectangle2D boundsOf(Text text) {
+			Rectangle2D one = letters.computeIfAbsent(text.text(), asked -> new Text(text.letters(), asked, 100,
+					text.spacing() * 100 / text.size(), 0).drawn().getBounds2D());
+			double scale = text.size() / 100;
+
+			return new Rectangle2D.Double(one.getX() * scale, one.getY() * scale + text.y(), one.getWidth() * scale,
+					one.getHeight() * scale);
+		}
+
+		/** How far from the middle a line may reach over the whole of its height. */
+		double halfAt(Text text) {
+			Rectangle2D letters = boundsOf(text);
+			int from = (int) Math.floor(letters.getMinY() + half.length / 2.0);
+			int to = (int) Math.ceil(letters.getMaxY() + half.length / 2.0);
+
+			return Arrays.stream(half, from, to).min().orElse(0);
+		}
+
+		boolean holds(List<Text> texts) {
+			return texts.stream().allMatch(one -> {
+				Rectangle2D letters = boundsOf(one);
+
+				return Math.max(-letters.getMinX(), letters.getMaxX()) <= halfAt(one)
+						&& (texts.size() > 3 || stars.stream().noneMatch(star -> star.intersects(letters)));
+			});
+		}
 	}
 
 	/** How much of the circle its heading may take. */

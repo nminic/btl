@@ -4,7 +4,7 @@ import type { Locale } from '../../i18n/config'
  * THE PICTURE OF THE RUNNING PASSPORT AS THE SERVER DRAWS IT: `GET /api/me/passport/{format}/{lang}.jpg`.
  *
  * <p>The member is never named in the request: the route answers whoever the session names, with his own passport and
- * nobody else's. Two shapes of one picture, `feed` (1080 by 1350) for Facebook and Instagram and `story` (1080 by 1920)
+ * nobody else's. Two shapes of one picture, `feed` (1080 by 1350) for Facebook / Instagram and `story` (1080 by 1920)
  * for TikTok and the stories.
  */
 export const PASSPORT_SHAPES = ['feed', 'story'] as const
@@ -33,9 +33,9 @@ const BUSY = [429, 503]
 export const passportFile = (bytes: BlobPart[], name: string): File => new File(bytes, name, { type: JPEG })
 
 /** Asks for the picture and answers a file or a reason; it never throws. */
-export async function readPassport(address: string, name: string, signal: AbortSignal): Promise<PassportRead> {
+export async function readPassport(address: string, name: string): Promise<PassportRead> {
   try {
-    const answer = await fetch(address, { signal })
+    const answer = await fetch(address)
 
     if (!answer.ok) {
       return { why: BUSY.includes(answer.status) ? 'busy' : 'failed' }

@@ -55,8 +55,18 @@
 /* THE WINDOW. The picture is as wide as the sheet lets it and never taller than the screen leaves it beside the choice and the
    buttons, so on a telephone all of it is seen at once; its place is the shape of the taller choice's frame, 4 by 5, for both, so
    nothing moves when the other is chosen, and the narrow one stands in the middle of it. */
+/* No title is drawn, so the question is the first line of the sheet: level with the cross and clear of it, and the choice
+   under it starts below the cross. */
+.prompt__body:has(> .passport__picture) {
+  margin-block-start: 0;
+}
+
 .passport__which > .passport__ask {
-  margin: 0 0 var(--space-6);
+  display: flex;
+  align-items: center;
+  min-block-size: var(--row-control);
+  margin-block: calc(var(--space-16) - var(--space-20)) var(--space-6);
+  margin-inline-end: calc(var(--row-control) + var(--space-8));
   color: var(--text-muted);
   font-size: 0.875rem;
 }
@@ -150,19 +160,14 @@
   .prompt__sheet:has(.passport__picture) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
     column-gap: var(--space-24);
     max-width: 46rem;
   }
 
-  .prompt__sheet:has(.passport__picture) > .prompt__title,
   .passport__which,
   .passport__acts {
     grid-column: 2;
-  }
-
-  .prompt__sheet:has(.passport__picture) > .prompt__title {
-    grid-row: 1;
   }
 
   .prompt__body:has(> .passport__picture) {
@@ -170,20 +175,19 @@
   }
 
   .passport__which {
-    grid-row: 2;
-    margin-block-start: var(--space-20);
+    grid-row: 1;
   }
 
   .passport__picture {
     --passport-room: calc(100dvh - 8rem);
     grid-column: 1;
-    grid-row: 1 / 4;
+    grid-row: 1 / 3;
     inline-size: clamp(12rem, var(--passport-room) * 0.8, 25rem);
     margin: 0;
   }
 
   .passport__acts {
-    grid-row: 3;
+    grid-row: 2;
     align-self: end;
   }
 

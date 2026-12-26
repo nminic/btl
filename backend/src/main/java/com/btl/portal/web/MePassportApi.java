@@ -82,23 +82,14 @@ class MePassportApi {
 
 	/**
 	 * The response as the question „has it changed" is given it. Spring writes the tag on it whatever the answer is, and
-	 * the answer may still be a refusal, which must not carry the tag of a picture it did not send; so the tag is kept
-	 * off here and written by the two answers that have one.
+	 * the answer may still be a refusal, which must not carry the tag of a picture it did not send. The tag is the one
+	 * header that question writes, so it writes none here, and the two answers that have a tag write their own.
 	 */
 	private static HttpServletResponse withoutATag(HttpServletResponse response) {
 		return new HttpServletResponseWrapper(response) {
 			@Override
 			public void setHeader(String name, String value) {
-				if (!HttpHeaders.ETAG.equalsIgnoreCase(name)) {
-					super.setHeader(name, value);
-				}
-			}
-
-			@Override
-			public void addHeader(String name, String value) {
-				if (!HttpHeaders.ETAG.equalsIgnoreCase(name)) {
-					super.addHeader(name, value);
-				}
+				/* Kept off: see above. */
 			}
 		};
 	}
