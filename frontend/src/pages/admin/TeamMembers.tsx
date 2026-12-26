@@ -140,7 +140,7 @@ export function TeamMembers({
 
     if (document.activeElement === document.body) {
       const left = [...document.querySelectorAll<HTMLElement>(`[data-team-members="${String(team.id)}"] li`)]
-      const took = left.find((row) => last[1].includes(row.dataset.member ?? '')) ?? left.at(-1)
+      const took = left.find((row) => last[1].some((number) => row.dataset.member === number)) ?? left.at(-1)
 
       took?.querySelector('button')?.focus()
     }
