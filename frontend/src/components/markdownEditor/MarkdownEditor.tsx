@@ -424,6 +424,8 @@ export default function MarkdownEditor(props: EditorProps) {
   const [writing, setWriting] = useState<Writing | null>(null)
   /* Whether the window that chooses what the text refers to is open. */
   const [referring, setReferring] = useState(false)
+  /* Whether what was chosen there did not fit under the limit of the text. */
+  const [noRoom, setNoRoom] = useState(false)
   /* What happened to a drawing or to a table that was moved, said to whoever cannot see it. Numbered, so the same sentence said
      twice is said twice. */
   const [said, setSaid] = useState({ words: '', times: 0 })
@@ -650,6 +652,7 @@ export default function MarkdownEditor(props: EditorProps) {
   /* Closed by any road, the cursor goes back to the text. */
   const closeReference = () => {
     setReferring(false)
+    setNoRoom(false)
     view?.focus()
   }
 
@@ -690,9 +693,19 @@ export default function MarkdownEditor(props: EditorProps) {
           references={references}
           chosen={leads}
           onChoose={(key) => {
-            view.dispatch(putReference(view.state, key))
+            const tr = putReference(view.state, key)
+
+            /* The window stays where the text has no room for the reference, and says so. */
+            if (!fits(tr, view.state, props.maxLength)) {
+              setNoRoom(true)
+
+              return
+            }
+
+            view.dispatch(tr)
             closeReference()
           }}
+          full={noRoom ? t('registration.bioFull', { count: Number(props.maxLength) }) : null}
           onClose={closeReference}
         />
       )}

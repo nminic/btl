@@ -1,4 +1,4 @@
-import { referencesOf, referenceTo, withReferences } from '../../components/references'
+import { ARTICLE_WORDS, referencesOf, referenceTo, SECTION_WORDS, withReferences } from '../../components/references'
 import type { Box, Language } from './pageAnswers'
 import { THE_RULEBOOK } from './pageWrites'
 
@@ -191,6 +191,10 @@ export const leadNowhere = (boxes: readonly Box[]): Box[] => {
   return boxes.filter(({ sr, en }) => [...referencesIn(sr.body), ...referencesIn(en.body)].some((to) => !keys.has(to)))
 }
 
+/** Whether any box refers to this one, in either language. */
+export const isReferredTo = (boxes: readonly Box[], key: string): boolean =>
+  boxes.some(({ sr, en }) => [...referencesIn(sr.body), ...referencesIn(en.body)].includes(key))
+
 /* ------------------------------------------------ what another order does */
 
 /** Boxes in a row that all moved by as much: from which number to which, and what those are now. */
@@ -245,8 +249,8 @@ export function consequenceOf(slug: string, before: readonly Box[], after: reado
 /** What a number typed by hand looks like, as the server reads it (`PageOutline.TO_AN_ARTICLE`, `TO_A_SECTION`). */
 const A_NUMBER = '\\s+([0-9]{1,4})(?![\\p{L}\\p{N}]|\\.[0-9])'
 const TYPED: Record<Level, RegExp> = {
-  article: new RegExp(`(?<![\\p{L}\\p{N}_])(?:član(?:a|u|om|ovi|ova|ove|ovima)?|articles?)${A_NUMBER}`, 'giu'),
-  section: new RegExp(`(?<![\\p{L}\\p{N}_])(?:sekcij(?:a|e|i|u|o|om|ama)|odelj(?:ak|ka|ku|kom|ci|ke|aka|cima)|sections?)${A_NUMBER}`, 'giu'),
+  article: new RegExp(`(?<![\\p{L}\\p{N}_])(?:${ARTICLE_WORDS})${A_NUMBER}`, 'giu'),
+  section: new RegExp(`(?<![\\p{L}\\p{N}_])(?:${SECTION_WORDS})${A_NUMBER}`, 'giu'),
 }
 
 /** A number typed in a text: what it says, where its digits stand, and the box that has that number. */
@@ -268,8 +272,18 @@ export function typedIn(slug: string, body: string, boxes: readonly Box[], numbe
     .sort((one, other) => one.from - other.from)
 }
 
-/** The same text with that typed number made to follow its box. */
-export const tied = (body: string, { from, to, box }: Typed): string => `${body.slice(0, from)}${referenceTo(box)}${body.slice(to)}`
+/**
+ * The same text with that typed number made to follow its box. Where the word and the number stand alone in brackets, as
+ * somebody writes them in a field of a table, the brackets go with it: a visitor would otherwise read them.
+ */
+export function tied(body: string, { from, to, box }: Typed): string {
+  const open = /\{\s*(\p{L}+\s+)$/u.exec(body.slice(0, from))
+  const close = /^\s*\}/u.exec(body.slice(to))
+
+  return open === null || close === null
+    ? `${body.slice(0, from)}${referenceTo(box)}${body.slice(to)}`
+    : `${body.slice(0, open.index)}${String(open[1])}${referenceTo(box)}${body.slice(to + close[0].length)}`
+}
 
 /** Whether that number stood typed in the version already: what is published there refers to a document of its own. */
 export const wasTyped = ({ said }: Typed, before: string): boolean => new RegExp(`${said}(?![0-9])`).test(before.replace(/\s+/g, ' '))

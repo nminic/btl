@@ -25,12 +25,15 @@ function found(targets: readonly Target[], typed: string): Target[] {
 export function ReferenceDialog({
   references,
   chosen,
+  full,
   onChoose,
   onClose,
 }: {
   references: References
   /** The box the reference being changed is to. */
   chosen: string | undefined
+  /** Why the chosen one was not put in the text, or nothing. */
+  full: string | null
   onChoose: (key: string) => void
   onClose: () => void
 }) {
@@ -131,6 +134,10 @@ export function ReferenceDialog({
           </ul>
           <p role="status" className="md-editor__none">
             {targets.length === 0 && t('editor.referNone')}
+          </p>
+          {/* On the sheet from the start and empty until there is something to say, so it is heard when there is. */}
+          <p role="alert" className="field__error">
+            {full}
           </p>
 
           {other && (
