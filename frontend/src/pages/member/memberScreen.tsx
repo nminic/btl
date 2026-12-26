@@ -341,7 +341,8 @@ export function useMemberScreen(): MemberScreen {
 
 /**
  * THE QUESTION ASKED BY THE SCREENS OF WHAT THE SERVER TAKES FROM A MEMBER WHOSE FEE STANDS AND FROM NOBODY ELSE: a result,
- * a rating, a message read or answered, a team proposed or changed (`activeMember` in each of their routes). An address of
+ * a rating, a message read or answered, a team proposed or changed (`activeMember` in each of their routes). And the list of
+ * his results, which the server would still read to him and the owner closed (PDL, 26.12.2026, „Zatvori i nju"). An address of
  * theirs a member whose fee has lapsed kept leads him to the page he renews on, as „Moji podaci" does (PDL, 19.09.2026,
  * „samo strani za obnovu clanarine"; 07.11.2026). A member who has paid the season to come inside the transfer window
  * counts as one whose fee stands (`AMemberIsActive`). Entering results for others is another screen and asks nothing of
