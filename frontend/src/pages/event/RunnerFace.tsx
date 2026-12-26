@@ -10,8 +10,8 @@ export type Readers = { people: Map<string, Competitor>; me: string | null }
 /**
  * THE FACE OF WHOEVER RAN: his picture where the list of competitors gives this reader one, and his initials otherwise,
  * which is also what a member whose fee has run out has, who is on no list but is named by his result (PDL P11,
- * 03.10.2026), and what a hidden profile has for every reader (`facing`). The reader's own is gold and is said nothing else about (owner, 26.12.2026: „Nemoj da piše Ti, nego isti
- * šablon kao za ostale učesnike").
+ * 03.10.2026), and what a hidden profile has for every reader (`facing`). The reader's own is gold and is said nothing
+ * else about (owner, 26.12.2026: „Nemoj da piše Ti, nego isti šablon kao za ostale učesnike").
  */
 export function RunnerFace({
   runner,
