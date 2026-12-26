@@ -104,8 +104,8 @@ class AModeratorWorksTheQueuesOfHisSectionTest {
 
 	/**
 	 * THE DECISION IS SENT EMPTY, so whoever may decide is told the form is not complete and the row goes on waiting for
-	 * the next one asked; whoever may not is told what somebody asking for nothing is. The payments are answered on the
-	 * bank statement and not here, so whoever may see such a row is told that, and not that it is not there.
+	 * the next one asked; whoever may not is told what somebody asking for nothing is. A payment is taken on the
+	 * bank statement and not here, so whoever may see such a row is told that (409), and not that it is not there.
 	 */
 	@Test
 	void eachTakesAndDecidesTheRowsOfHisSectionAndNoOther() throws Exception {
@@ -120,7 +120,7 @@ class AModeratorWorksTheQueuesOfHisSectionTest {
 				assertThat(asked(right, post(item + "/hold")).getStatus()).as("holds: " + who)
 						.isEqualTo(!his ? 404 : here ? 200 : 409);
 				assertThat(asked(right, post(item + "/decision").contentType(MediaType.APPLICATION_JSON).content("{}"))
-						.getStatus()).as("decides: " + who).isEqualTo(!his ? 404 : here ? 400 : 409);
+						.getStatus()).as("decides: " + who).isEqualTo(his ? 400 : 404);
 				assertThat(asked(right, delete(item + "/hold")).getStatus()).as("lets go: " + who)
 						.isEqualTo(his ? 204 : 404);
 			}

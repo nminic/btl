@@ -4700,16 +4700,16 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * A MODERATOR OF ANOTHER TAB IS TOLD THE ADDRESS IS NOT THERE, ON THIS TAB TOO.
+	 * A MODERATOR OF ANOTHER SECTION IS TOLD THE ADDRESS IS NOT THERE, ON THIS TAB TOO.
 	 *
 	 * <p>The axis the whole file is built around, asked once more about the tab this increment
-	 * added: the comments moderator genuinely holds a queue, so a route asking „does he hold
+	 * added: the teams moderator genuinely holds a queue, so a route asking „does he hold
 	 * any" rather than „may he moderate THIS one" lets him decide somebody's running. The
 	 * numbers are 401 and 404 and never 403 (ADL A8).
 	 */
 	@Test
 	void aModeratorOfAnotherTabIsToldTheResultsAddressIsNotThere() throws Exception {
-		assertThat(answer(COMMENTS_MODERATOR, anasMarathon, true, null)).isEqualTo(404);
+		assertThat(answer(TEAMS_MODERATOR, anasMarathon, true, null)).isEqualTo(404);
 		assertThat(answer(A_COMPETITOR, anasMarathon, true, null)).isEqualTo(404);
 		assertThat(answer(null, anasMarathon, true, null)).isEqualTo(401);
 

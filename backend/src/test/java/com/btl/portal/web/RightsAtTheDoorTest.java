@@ -1270,47 +1270,62 @@ class RightsAtTheDoorTest {
 	 * da je potrebno da imaju ukupno 7 kolona sa pravima”).
 	 *
 	 * <p>Both lists are derived: the sections off {@code admin_right}, the routes off the dispatcher, and which section a
-	 * route belongs to off what it declares. „Passes" is what the superadmin is told by the same request, so a door that
-	 * opened to everybody and one that opened to nobody are both caught; a route of no section, which is the moderators'
-	 * own, is shut to all seven.
+	 * route belongs to off what it declares. A route of no section, which is the moderators' own, is shut to all seven.
+	 *
+	 * <p>That he is let through is asked of the door itself, because behind it a route may say 404 on its own account (an
+	 * upload sent without its form); that he is refused is asked over HTTP as well. Which section a route DECLARES is
+	 * held by the cases of that route and not here.
 	 */
 	@Test
 	void aModeratorOfOneSectionPassesEveryDoorOfItAndNoDoorOfAnother() throws Exception {
 		List<String> sections = db.sql("select code from admin_right order by code").query(String.class).list();
-		Map<Route, String> doors = new java.util.TreeMap<>(Route.BY_ADDRESS);
-
+		Map<HandlerMethod, RequestMappingInfo> doors = new LinkedHashMap<>();
 		mappings.getHandlerMethods().forEach((info, method) -> {
 			if (theDoorDecides(method)) {
-				String section = rightOf(method) == null ? NO_SECTION : rightOf(method).value();
-				methodsOf(info).forEach(how -> pathsOf(info)
-						.forEach(pattern -> doors.put(new Route(how, theSweepsAddress(pattern)), section)));
+				doors.put(method, info);
 			}
 		});
 
 		assertThat(sections).hasSize(7);
-		assertThat(Set.copyOf(doors.values())).as("a section with no door of its own is asked about nothing")
-				.containsAll(sections).contains(NO_SECTION);
+		assertThat(rightsRoutesAskFor()).as("a section with no door of its own is asked about nothing")
+				.containsExactlyElementsOf(sections);
 
 		for (String section : sections) {
 			String moderator = "samo-" + section.replace(':', '-') + "@primer.rs";
 			account(moderator, "moderator");
 			ticked(moderator, section);
 
-			for (Map.Entry<Route, String> door : doors.entrySet()) {
-				int answered = statusOf(door.getKey(), moderator);
+			long id = db.sql("select id from account where email = ?").param(moderator).query(Long.class).single();
 
-				if (door.getValue().equals(section)) {
-					assertThat(answered).as("%s, asked by the moderator of its own section", door)
-							.isEqualTo(statusOf(door.getKey(), EVERYTHING)).isNotEqualTo(404);
-				} else {
-					assertThat(answered).as("%s, asked by the moderator of %s", door, section).isEqualTo(404);
+			for (Map.Entry<HandlerMethod, RequestMappingInfo> one : doors.entrySet()) {
+				RightIsNeeded declared = rightOf(one.getKey());
+				boolean his = declared != null && declared.value().equals(section);
+
+				assertThat(theDoorLets(id, one.getKey())).as("%s, asked by the moderator of %s", one, section)
+						.isEqualTo(his);
+
+				if (!his) {
+					for (HttpMethod how : methodsOf(one.getValue()).toList()) {
+						for (String pattern : pathsOf(one.getValue()).toList()) {
+							assertThat(statusOf(new Route(how, theSweepsAddress(pattern)), moderator))
+									.as("%s %s, asked by the moderator of %s", how, pattern, section).isEqualTo(404);
+						}
+					}
 				}
 			}
 		}
 	}
 
-	/** What a door no right opens is filed under: the superadmin's own. */
-	private static final String NO_SECTION = "nobody's section";
+	private boolean theDoorLets(long moderator, HandlerMethod through) throws Exception {
+		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+				new WhoIsAsking.Member(moderator, "moderator", 0), null, List.of()));
+
+		try {
+			return door.preHandle(new MockHttpServletRequest(), new MockHttpServletResponse(), through);
+		} finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
 
 	/**
 	 * NO ROUTE THE DOOR DECIDES HAS A SHAPE THE SWEEPS ABOVE CANNOT ASK ABOUT.
