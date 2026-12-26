@@ -574,6 +574,25 @@ describe('members of a team moved by the administration', () => {
 
   const OUT_ANDJELIJA = 'Izbaci iz tima: Anđelija Vukotić (000003)'
 
+  const OUT_CASLAV = 'Izbaci iz tima: Časlav Radenković (000005)'
+
+  /* The one who took the place is neither the first nor the last: the second goes, and the third comes up to it. */
+  it.each([
+    ['the second of four', OUT_STRAHINJA, '000007', OUT_ANDJELIJA],
+    ['the last of four', OUT_CASLAV, '000005', OUT_ANDJELIJA],
+  ])('puts the focus on who took the place of %s', async (_, out, number, took) => {
+    const { server, releases } = holdingFour()
+    const user = setupUser()
+    const panel = await openTheFour(user)
+
+    await takeOut(user, panel, out)
+    releases.forEach((release) => release(without(number)))
+
+    await waitFor(() => expect(within(panel).getByRole('button', { name: took })).toHaveFocus())
+
+    server.stop()
+  }, SLOW)
+
   /* PR 1011, ZAT2: the first two go before the list is read again, and the focus passed over the one who took the place. */
   it('puts the focus on the one who took the place when those above him are gone too', async () => {
     const { server, releases } = holdingFour()

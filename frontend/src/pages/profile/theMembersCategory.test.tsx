@@ -61,7 +61,7 @@ const data = {
  * The administration's server for one member: his data, and his category as given. A write is answered
  * with what is then held, the way `MemberCategoryApi` answers, unless `written` says otherwise.
  */
-function theServer(standing: CategoryAnswered, written?: () => Response): Asked[] {
+function theServer(standing: CategoryAnswered, written?: () => Response | Promise<Response>): Asked[] {
   let held = standing
   const { asked, stop } = serverThat((path, init) => {
     if (path === `/api/members/${SOMEBODY}/data`) {
@@ -106,7 +106,7 @@ function theServer(standing: CategoryAnswered, written?: () => Response): Asked[
 }
 
 const asTheAdministration = () =>
-  renderAt(`/sr/takmicar/${SOMEBODY}/podaci`, 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
+  renderAt(`/sr/takmicar/${SOMEBODY}-vladan-durisic/podaci`, 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
 
 const theBox = async () =>
   screen.findByRole('group', { name: sr.memberData.categoryFor.replace('{season}', '2027') })
@@ -258,13 +258,30 @@ describe('the choice of a member’s category on his card', () => {
     await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
     await within(box).findByText(sr.membership.choiceRefused)
 
-    await act(() => router.navigate(`/sr/takmicar/${ANOTHER}/podaci`))
+    await act(() => router.navigate(`/sr/takmicar/${ANOTHER}-relja-momcilovic/podaci`))
 
     await waitFor(() => expect(asked.some((one) => one.path === `/api/members/${ANOTHER}/category`)).toBe(true))
     await waitFor(() => {
       expect(screen.queryByText(sr.membership.choiceRefused)).toBeNull()
       expect(screen.getByRole('radio', { name: sr.registration.categoryByAge })).toBeEnabled()
     })
+  }, SLOW)
+
+  /* While the request is out the box is only marked, so the focus stays on the radio. */
+  it('keeps the focus while the request is out', async () => {
+    theServer(AGE_BAND, () => new Promise<Response>(() => undefined))
+    const user = setupUser()
+
+    asTheAdministration()
+
+    const box = await theBox()
+    const beginners = within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })
+
+    await user.click(beginners)
+
+    expect(beginners).toHaveAttribute('aria-disabled', 'true')
+    expect(beginners).toBeEnabled()
+    expect(beginners).toHaveFocus()
   }, SLOW)
 
   it('says the error of the server when the press fails, and leaves the box open', async () => {
