@@ -1,0 +1,97 @@
+import { raceKind } from '../../data/raceKind'
+import { raceLabel, raceMeasure } from '../../data/raceLabel'
+import { inEventOrder } from '../../data/raceOrder'
+import type { Race, RaceCategory } from '../../data/types'
+import { formatNumber } from '../../i18n/format'
+
+/**
+ * ONE COURSE OF AN EVENT THAT A READER CAN CHOOSE: a length with its climb, or a limit.
+ *
+ * Two races of one length and one climb are one course here, since what is said about it, and what a time on it would
+ * bring, is the same for both: a half marathon beside the same half marathon in pairs and in a trio would be three
+ * buttons reading „21,1" (`fut-a-ring-2027`). The races themselves stand apart in the lanes.
+ */
+export type Course = {
+  /** What it is told from the others by, which is the first of its races. */
+  key: string
+  race: Race
+  /** Every race run over it. */
+  races: Race[]
+  /** Its measure: „42,2 km" or „24 h". */
+  measure: string
+  /** What its button says: the figure alone for a length, and the climb after it where two lengths are the same. */
+  short: string
+  /** What it is called: the one race run over it, and nothing where there is more than one. */
+  name: string
+  /** What it is called out loud, told from every other. */
+  label: string
+}
+
+/** The courses somebody still has ahead of him, in the order of the races. A race with no measure has nothing to say about
+ *  its course and nothing to plan, so it is not one of them. */
+export function coursesAhead(races: readonly Race[], today: string, locale: string): Course[] {
+  const ahead = inEventOrder(races.filter((race) => raceKind(race.kind) !== 'free' && race.date >= today))
+  const groups = new Map<string, Race[]>()
+
+  for (const race of ahead) {
+    const same = [raceKind(race.kind), extentOf(race), race.ascentM, race.descentM].join('|')
+
+    groups.set(same, [...(groups.get(same) ?? []), race])
+  }
+
+  const measureOf = (race: Race) => raceMeasure(race, locale, 2, 0)
+  const first = [...groups.values()].flatMap((of) => of.slice(0, 1))
+
+  return [...groups.values()].flatMap((of) =>
+    of.slice(0, 1).map((race) => {
+      const measure = measureOf(race)
+      const alone = first.filter((one) => measureOf(one) === measure).length === 1
+      const figure = measure.replace(/ km$/, '')
+
+      return {
+        key: String(race.id),
+        race,
+        races: of,
+        measure,
+        short: alone ? figure : `${figure} · +${formatNumber(race.ascentM, locale)}/−${formatNumber(race.descentM, locale)} m`,
+        name: of.length === 1 ? race.name : '',
+        label: of.length === 1 ? raceLabel(race, ahead, locale) : measure,
+      }
+    }),
+  )
+}
+
+/** The colour of a race on this page: of its length, as everywhere on the portal (`styles/tokens.css`), and of the
+ *  unmeasured where no length is fixed. */
+const COLOURS: Record<RaceCategory, string> = {
+  short: 'var(--length-short)',
+  half: 'var(--length-half)',
+  long: 'var(--length-long)',
+  marathon: 'var(--length-marathon)',
+  ultra: 'var(--length-ultra)',
+}
+
+export function colourOf(race: Race): string {
+  return raceKind(race.kind) === 'length' ? COLOURS[race.category] : 'var(--length-unmeasured)'
+}
+
+function extentOf(race: Race): number {
+  return raceKind(race.kind) === 'time' ? race.limitSeconds : race.distanceKm
+}
+
+/**
+ * THE COURSE THE PAGE OPENS ON: the one this reader said he is going to, or one he ran at an earlier running, or the half
+ * marathon, or the first (the approved draft, 26.12.2026).
+ */
+export function openingCourse(
+  courses: readonly Course[],
+  goingTo: (race: Race) => boolean,
+  ranBefore: (race: Race) => boolean,
+): Course | undefined {
+  return (
+    courses.find((one) => one.races.some(goingTo)) ??
+    courses.find((one) => ranBefore(one.race)) ??
+    courses.find((one) => raceKind(one.race.kind) === 'length' && one.race.category === 'half') ??
+    courses[0]
+  )
+}

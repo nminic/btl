@@ -1,6 +1,6 @@
 import type { PageInBrief } from '../data/types'
 import { isOneOf, isRecordOf, isText } from '../data/shape'
-import type { Draft, Section, SentSection, Version, WholeVersion } from '../pages/admin/pageAnswers'
+import type { Box, Draft, SentBox, Version, WholeVersion, Words } from '../pages/admin/pageAnswers'
 import { must } from './at'
 import { savedByTheServer } from './englishOnTheServer'
 import { did, refused, serverThat, type Asked } from './serverAnswers'
@@ -25,9 +25,13 @@ export const POLICY = 'politika-privatnosti'
 export const TERMS = 'uslovi-koriscenja'
 export const PRESIDENT = 'rec-predsednika'
 
-export function aSection(key: string, sr: [string, string], en: [string, string], more: Partial<Section> = {}): Section {
+/** A box at the level of a section, which is all that the pages without articles have. Its number is not written in its words:
+ *  the portal writes it (owner, 25.12.2026). */
+export function aBox(key: string, sr: [string, string], en: [string, string], more: Partial<Box> = {}): Box {
   return {
     key,
+    level: 'section',
+    number: null,
     gallery: null,
     sr: { heading: sr[0], body: sr[1] },
     en: { heading: en[0], body: en[1] },
@@ -41,22 +45,45 @@ export function aSection(key: string, sr: [string, string], en: [string, string]
  * FIVE SECTIONS, and what a case is about is never the first of them: the prices are drawn in the third, and every heading
  * and every text is another one in each language, so a window that read the wrong section or the wrong language says so.
  */
-export const SECTIONS: readonly Section[] = [
-  aSection('uvod', ['1. Opšte odredbe', 'Pravilnik uređuje takmičenje.'], ['1. General', 'The rulebook governs the competition.']),
-  aSection('uzrast', ['2. Kategorije', 'Član bira jednu kategoriju.'], ['2. Categories', 'A member picks one category.']),
-  aSection('cene', ['3. Članarina', 'Cene su ovde.\n\n[[gallery]]'], ['3. The fee', 'The prices are here.\n\n[[gallery]]'], { gallery: 'prices' }),
-  aSection('nagrade', ['4. Nagrade', 'Nagrade se dodeljuju u januaru.'], ['4. Awards', 'Awards are given in January.']),
-  aSection('kraj', ['5. Završne odredbe', 'Pravilnik važi od objave.'], ['5. Final', 'The rulebook is in force once published.']),
+export const SECTIONS: readonly Box[] = [
+  aBox('uvod', ['Opšte odredbe', 'Pravilnik uređuje takmičenje.'], ['General', 'The rulebook governs the competition.']),
+  aBox('uzrast', ['Kategorije', 'Član bira jednu kategoriju.'], ['Categories', 'A member picks one category.']),
+  aBox('cene', ['Članarina', 'Cene su ovde.\n\n[[gallery]]'], ['The fee', 'The prices are here.\n\n[[gallery]]'], { gallery: 'prices' }),
+  aBox('nagrade', ['Nagrade', 'Nagrade se dodeljuju u januaru.'], ['Awards', 'Awards are given in January.']),
+  aBox('kraj', ['Završne odredbe', 'Pravilnik važi od objave.'], ['Final', 'The rulebook is in force once published.']),
 ]
 
 export const TITLE = { sr: 'Pravilnik lige', en: 'The rulebook' }
 
+/**
+ * THE SAME PAGE WITH ARTICLES, as only the rulebook has them: a section that says something before its articles, one whose
+ * second article is referred to from another section in both languages and from a third in English alone, and a last one with
+ * a single article. A reference is the key of a box and never its number.
+ */
+export const anArticle = (key: string, sr: [string, string], en: [string, string], more: Partial<Box> = {}): Box =>
+  aBox(key, sr, en, { level: 'article', ...more })
+
+export const ARTICLES: readonly Box[] = [
+  aBox('uvod', ['Opšte odredbe', 'Pravilnik uređuje takmičenje.'], ['General', 'The rulebook governs the competition.']),
+  anArticle('c1', ['Liga', 'Liga je takmičenje.'], ['The league', 'The league is a competition.']),
+  anArticle('c2', ['Sezona', 'Sezona traje godinu dana.'], ['The season', 'A season lasts a year.']),
+  aBox('clanarina', ['Članarina', ''], ['The fee', '']),
+  anArticle('c3', ['Cena i rokovi', 'Cena je ovde.\n\n[[gallery]]\n\nRok je po Članu [[#c2]].'], ['Price and deadlines', 'The price is here.\n\n[[gallery]]\n\nThe deadline is in Article [[#c2]].'], {
+    gallery: 'prices',
+  }),
+  anArticle('c4', ['Povraćaj', 'Članarina se ne vraća.'], ['Refunds', 'The fee is not refunded.']),
+  anArticle('c5', ['Šta članstvo donosi', 'Pravo rangiranja po Članu [[#c2]] i majica.'], ['What it brings', 'Ranking under Article [[#c2]], and Article [[#c4]].']),
+  aBox('kraj', ['Završne odredbe', ''], ['Final', '']),
+  anArticle('c6', ['Tumačenje', 'Pravilnik tumači Upravni odbor, vidi sekciju [[#clanarina]].'], ['Reading', 'The board reads it, see section [[#clanarina]].']),
+]
+
 /** The sections with one of them changed. */
-export const withOne = (key: string, how: (was: Section) => Section): Section[] =>
+export const withOne = (key: string, how: (was: Box) => Box): Box[] =>
   SECTIONS.map((one) => (one.key === key ? how(one) : one))
 
 export function aDraft(more: Partial<Draft> = {}): Draft {
   return {
+    slug: RULEBOOK,
     revision: 7,
     basedOn: 2,
     latest: 2,
@@ -64,7 +91,9 @@ export function aDraft(more: Partial<Draft> = {}): Draft {
     savedAt: '2027-02-09T18:30:00Z',
     savedBy: 'Mila Petrović',
     title: TITLE,
-    sections: [...SECTIONS],
+    boxes: [...SECTIONS],
+    sections: [],
+    renumbered: { boxes: [], references: [] },
     changes: [],
     refusals: [],
     refusalsInAll: 0,
@@ -112,7 +141,7 @@ type Kept = {
   drafts: Record<string, Draft>
   versions: Record<string, Version[]>
   /** The texts of the versions that are not `SECTIONS`, by number, and their titles that are not `TITLE`. */
-  texts: Record<number, Section[]>
+  texts: Record<number, Box[]>
   titles: Record<number, typeof TITLE>
 }
 
@@ -138,11 +167,11 @@ export function sentIn(init: RequestInit | undefined): Record<string, unknown> {
 const isTitle = isRecordOf({ sr: isText, en: isText })
 const isRead = isOneOf(['said', 'no'])
 
-/** The sections as they were sent: written by the window from the sections it was given, so they are of that shape. None
+/** The boxes as they were sent: written by the window from the ones it was given, so they are of that shape. None
  *  where one of them does not say whether its English was read. */
-function sectionsIn(sent: unknown): SentSection[] | null {
+function boxesIn(sent: unknown): SentBox[] | null {
   const list: unknown[] = Array.isArray(sent) ? sent : []
-  const sections = list.flatMap((one): SentSection[] => {
+  const boxes = list.flatMap((one): SentBox[] => {
     const field = (name: string): unknown => Reflect.get(Object(one), name)
     const words = (language: 'sr' | 'en') => ({
       heading: String(Reflect.get(Object(field(language)), 'heading')),
@@ -153,6 +182,7 @@ function sectionsIn(sent: unknown): SentSection[] | null {
 
     return !isRead(englishRead) ? [] : [{
       key: String(field('key')),
+      level: field('level') === 'article' ? 'article' : 'section',
       gallery: gallery === 'prices' || gallery === 'ducats' ? gallery : null,
       sr: words('sr'),
       en: words('en'),
@@ -161,7 +191,38 @@ function sectionsIn(sent: unknown): SentSection[] | null {
     }]
   })
 
-  return sections.length === list.length ? sections : null
+  return boxes.length === list.length ? boxes : null
+}
+
+/** A text as it is published: the portal has put the numbers in, and an article is a heading in the text of its section. */
+function published(boxes: readonly Box[]) {
+  const reached = { section: 0, article: 0 }
+  const numbers = new Map(boxes.map(({ key, level }) => [key, (reached[level] += 1)]))
+  const said = (body: string) => body.replace(/\[\[#([\w-]+)\]\]/g, (_, key: string) => String(numbers.get(key)))
+  const sections: { key: string; gallery: Box['gallery']; sr: Words; en: Words }[] = []
+
+  for (const { key, level, gallery, sr, en } of boxes) {
+    const last = sections.at(-1)
+
+    if (level === 'section' || last === undefined) {
+      const heading = (one: Words) => ({ heading: `${numbers.get(key)}. ${one.heading}`, body: said(one.body) })
+
+      sections.push({ key, gallery, sr: heading(sr), en: heading(en) })
+    } else {
+      last.gallery ??= gallery
+      last.sr.body += `\n\n### Član ${numbers.get(key)}. ${sr.heading}\n\n${said(sr.body)}`
+      last.en.body += `\n\n### Article ${numbers.get(key)}. ${en.heading}\n\n${said(en.body)}`
+    }
+  }
+
+  return sections
+}
+
+/** A draft as the server answers with it: its boxes numbered, and beside them the page as a visitor will read it. */
+const answered = (draft: Draft): Draft => {
+  const reached = { section: 0, article: 0 }
+
+  return { ...draft, boxes: draft.boxes.map((one) => ({ ...one, number: (reached[one.level] += 1) })), sections: published(draft.boxes) }
 }
 
 export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
@@ -183,7 +244,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
   const without = (slug: string): Draft => {
     const latest = must(versionsOf(slug).find((one) => one.standing !== 'withdrawn'), 'a version').number
 
-    return noDraft({ basedOn: latest, latest, title: kept.titles[latest] ?? TITLE, sections: textOf(latest) })
+    return noDraft({ basedOn: latest, latest, title: kept.titles[latest] ?? TITLE, boxes: textOf(latest), slug })
   }
 
   const answer = (path: string, init: RequestInit | undefined): Response | null => {
@@ -202,6 +263,13 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
     const slug = must(found[1], 'a page')
     const last = found[3]
     const draft = kept.drafts[slug] ?? without(slug)
+    const inBoxes = /[?&]as=boxes(?:&|$)/.test(path)
+
+    /* EVERY WAY TO A DRAFT IS THE ONE OF THE BOXES, but the two that carry no text: one left on the old form would read a
+       rulebook whose articles are not there. */
+    if (!inBoxes && (found[2] === 'draft' ? method !== 'DELETE' : method === 'POST')) {
+      throw new Error(`asked in the old form: ${method} ${path}`)
+    }
 
     if (found[2] === 'versions') {
       const versions = versionsOf(slug)
@@ -215,7 +283,7 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
           aVersion(number, { standing: now ? 'inForce' : 'scheduled', validFrom }),
           ...versions.map((one): Version => (now && one.standing === 'inForce' ? { ...one, standing: 'past' } : one)),
         ]
-        kept.texts[number] = draft.sections
+        kept.texts[number] = draft.boxes
         kept.titles[number] = draft.title
         delete kept.drafts[slug]
 
@@ -235,13 +303,20 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       }
 
       const version = must(versions.find((one) => String(one.number) === last), 'a version')
-      const whole: WholeVersion = { version, title: kept.titles[version.number] ?? TITLE, sections: textOf(version.number) }
+      const title = kept.titles[version.number] ?? TITLE
+
+      /* To be looked at it is asked for as it was published; to be compared, in its boxes. */
+      if (!inBoxes) {
+        return json({ version, title, sections: published(textOf(version.number)) })
+      }
+
+      const whole: WholeVersion = { version, title, boxes: textOf(version.number) }
 
       return json(whole)
     }
 
     if (method === 'GET') {
-      return json(draft)
+      return json(answered(draft))
     }
 
     const sent = sentIn(init)
@@ -262,16 +337,16 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
 
     if (last === 'restored') {
       const from = Number(sent.number)
-      const made = { ...draft, revision: draft.revision + 1, title: kept.titles[from] ?? TITLE, sections: textOf(from) }
+      const made = { ...draft, revision: draft.revision + 1, title: kept.titles[from] ?? TITLE, boxes: textOf(from) }
 
       kept.drafts[slug] = made
 
-      return json(made)
+      return json(answered(made))
     }
 
-    const sections = sectionsIn(sent.sections)
+    const boxes = boxesIn(sent.boxes)
 
-    if (sections === null) {
+    if (boxes === null) {
       return refused('theFormIsNotComplete')
     }
 
@@ -282,12 +357,12 @@ export function pagesOnTheServer(more: Partial<Kept> = {}): Pages {
       savedAt: '2027-02-10T08:05:00Z',
       savedBy: 'Nikola Minić',
       title: isTitle(sent.title) ? sent.title : draft.title,
-      sections: savedByTheServer(draft.sections, textOf(Number(sent.basedOn)), sections),
+      boxes: savedByTheServer(draft.boxes, textOf(Number(sent.basedOn)), boxes),
     })
 
     kept.drafts[slug] = saved
 
-    return json(saved)
+    return json(answered(saved))
   }
 
   const server = serverThat((path, init) => kept.answering(path, init) ?? answer(path, init))

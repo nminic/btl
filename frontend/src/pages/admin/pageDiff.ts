@@ -1,6 +1,5 @@
 import { blocksOf, ROW } from '../../components/markdownText'
-import { withoutItsDay } from '../../data/lastChange'
-import { LANGUAGES, type Change, type Language, type PageWords, type Section } from './pageAnswers'
+import { LANGUAGES, type Box, type Change, type Language, type PageWords, type Words } from './pageAnswers'
 
 /**
  * WHAT IS DIFFERENT BETWEEN TWO TEXTS, word by word.
@@ -511,48 +510,113 @@ export function stretchesOf(lines: readonly Line[]): Stretch[] {
   return out
 }
 
-const same = (one: Section['sr'], other: Section['sr']): boolean =>
-  one.heading === other.heading && withoutItsDay(one.body) === withoutItsDay(other.body)
+const same = (one: Words, other: Words): boolean =>
+  one.heading === other.heading && one.body === other.body
+
+/**
+ * THE BOXES SOMEBODY MOVED, as the server says it of a draft (`PageBoxesChecks.movedFrom`): one in another section, or one
+ * outside of the longest row of its neighbours that still stand in the order they did. An article put in before the others
+ * moves none of them; only their numbers are others, which is said by itself.
+ */
+export function movedBetween(before: readonly Box[], after: readonly Box[]): Set<string> {
+  const then = sectionOfEach(before)
+  const places = new Map([...then.keys()].map((key, at) => [key, at]))
+  const stayed = new Map<string, string[]>()
+  const moved = new Set<string>()
+
+  for (const [key, section] of sectionOfEach(after)) {
+    if (!then.has(key)) {
+      continue
+    }
+
+    if (section === then.get(key)) {
+      stayed.set(section, [...(stayed.get(section) ?? []), key])
+    } else {
+      moved.add(key)
+    }
+  }
+
+  for (const keys of stayed.values()) {
+    const stay = longestInOrder(keys.map((key) => Number(places.get(key))))
+
+    keys.forEach((key, at) => {
+      if (!stay.has(at)) {
+        moved.add(key)
+      }
+    })
+  }
+
+  return moved
+}
+
+/** The section each article is in; a section is in the page, which is said with no words. */
+function sectionOfEach(boxes: readonly Box[]): Map<string, string> {
+  let section = ''
+
+  return new Map(
+    boxes.map(({ key, level }) => {
+      section = level === 'section' ? key : section
+
+      return [key, level === 'section' ? '' : section]
+    }),
+  )
+}
+
+/** Which of these stand in the longest row that only grows; of two as long, the one that begins first. */
+function longestInOrder(all: readonly number[]): Set<number> {
+  const rows: number[][] = []
+
+  for (let at = all.length - 1; at >= 0; at -= 1) {
+    const best = all.reduce<number[]>((so, one, next) => {
+      const row = rows[next]
+
+      return next > at && row !== undefined && one > Number(all[at]) && row.length > so.length ? row : so
+    }, [])
+
+    rows[at] = [at, ...best]
+  }
+
+  return new Set(rows.reduce<number[]>((so, row) => (row.length > so.length ? row : so), []))
+}
 
 /**
  * WHAT ONE VERSION CHANGED IN ANOTHER, row by row as the server says it of a draft (`PageText.changesFrom`): the title
- * first, then the sections in the order of the new text, then the ones that are gone. A section moved when its place among
- * the sections both texts have is another one, which is the server's own question.
+ * first, then the boxes in the order of the new text, then the ones that are gone. What a text refers to is compared as the
+ * box it means, so a number the portal writes otherwise by itself is no change of anything (`renumberedBetween`).
  */
 export function changesBetween(before: PageWords, after: PageWords): Change[] {
-  const was = new Map(before.sections.map((one) => [one.key, one]))
-  const now = new Set(after.sections.map((one) => one.key))
-  const orderThen = before.sections.map((one) => one.key).filter((key) => now.has(key))
-  const orderNow = after.sections.map((one) => one.key).filter((key) => was.has(key))
+  const was = new Map(before.boxes.map((one) => [one.key, one]))
+  const now = new Set(after.boxes.map((one) => one.key))
+  const moved = movedBetween(before.boxes, after.boxes)
   const where = (differs: (language: Language) => boolean): Language[] => LANGUAGES.filter(differs)
   const titles = where((language) => before.title[language] !== after.title[language])
   const rows: Change[] = titles.length === 0 ? [] : [{ section: null, heading: after.title.sr, what: 'title', languages: titles }]
 
-  for (const section of after.sections) {
-    const old = was.get(section.key)
-    const row = { section: section.key, heading: section.sr.heading }
+  for (const box of after.boxes) {
+    const old = was.get(box.key)
+    const row = { section: box.key, heading: box.sr.heading }
 
     if (old === undefined) {
       rows.push({ ...row, what: 'new', languages: [...LANGUAGES] })
       continue
     }
 
-    const languages = where((language) => !same(old[language], section[language]))
+    const languages = where((language) => !same(old[language], box[language]))
 
     if (languages.length > 0) {
       rows.push({ ...row, what: 'changed', languages })
-    } else if (orderNow.indexOf(section.key) !== orderThen.indexOf(section.key)) {
+    } else if (moved.has(box.key)) {
       rows.push({ ...row, what: 'moved', languages: [] })
     }
 
-    if (old.gallery !== section.gallery) {
+    if (old.gallery !== box.gallery) {
       rows.push({ ...row, what: 'drawing', languages: [] })
     }
   }
 
   return [
     ...rows,
-    ...before.sections
+    ...before.boxes
       .filter((one) => !now.has(one.key))
       .map((one): Change => ({ section: one.key, heading: one.sr.heading, what: 'deleted', languages: [...LANGUAGES] })),
   ]

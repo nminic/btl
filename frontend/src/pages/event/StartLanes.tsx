@@ -1,0 +1,241 @@
+import { useId } from 'react'
+import { Link } from 'react-router'
+import { Resource } from '../../components/Resource'
+import type { EventDays, EventMoment } from '../../data/eventDays'
+import { raceKind } from '../../data/raceKind'
+import { raceLabel, raceMeasure } from '../../data/raceLabel'
+import { inEventOrder } from '../../data/raceOrder'
+import type { BtlEvent, Race } from '../../data/types'
+import { useRaces } from '../../data/useResource'
+import { formatNumber, formatWeekdayAndDay } from '../../i18n/format'
+import { useI18n } from '../../i18n/useI18n'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
+import { useSession } from '../../session/useSession'
+import { QUEUE } from '../admin/queues'
+import { queueRight, useMay } from '../admin/rights'
+import { useAReportIsOpen } from '../member/reportingOpen'
+import { colourOf } from './courseChoice'
+import { GoingFaces, goingToTheRace, useGoingSwitch, type Going } from './GoingToEvent'
+
+/**
+ * THE RIGHT THAT CHECKS RESULTS, WHICH ALSO ENTERS, CHANGES AND DELETES THEM FROM THIS PAGE (PDL P9,
+ * 18.10.2026, „[izabrao uz moju preporuku] Unos rezultata sa strane događaja otvara pravo provere
+ * rezultata"). Asked of the one list of rights rather than spelt here.
+ */
+export const ENTERS_RESULTS = queueRight(QUEUE.results).key
+
+const TITLE: Record<EventMoment, string> = {
+  before: 'event.lanes.atTheStart',
+  during: 'event.lanes.atTheStartToday',
+  after: 'event.races',
+}
+
+/**
+ * THE RACES OF AN EVENT AS LANES FROM THE START TO THE FINISH, with the members who are going standing on the start
+ * (owner, 25.12.2026, the direction „Start i cilj", and 26.12.2026, the approved draft). They take the place of the table
+ * of races: a lane says what a row of it said, the name, the day where the event has more than one, the length or the
+ * limit, and the climb and the fall.
+ *
+ * A lane is as long as its race is, against the longest one of the event: lengths against lengths and limits against
+ * limits, and a race with no measure is half of it. The shortest keeps a length that can still be seen, and room for the
+ * faces on it.
+ *
+ * In the owner's order (PDL P6, 18.10.2026, `data/raceOrder.ts`). Nothing at all where no race is entered.
+ */
+export function StartLanes({
+  event,
+  days,
+  moment,
+  today,
+  going,
+}: {
+  event: BtlEvent
+  days: EventDays
+  moment: EventMoment
+  today: string
+  /** Who is going, for a reader who is shown it, and `null` for everybody else (`GoingToEvent.tsx`). */
+  going: Going | null
+}) {
+  const { t } = useI18n()
+  const races = useRaces()
+  const title = useId()
+
+  return (
+    <Resource state={races} inline label={t('event.races')}>
+      {(all) => {
+        const mine = inEventOrder(all.filter((race) => race.eventId === event.id))
+
+        if (mine.length === 0) {
+          return null
+        }
+
+        const longest = (kind: 'length' | 'time') =>
+          Math.max(...mine.filter((race) => raceKind(race.kind) === kind).map(extentOf), 0.001)
+        const share = (race: Race) => {
+          const kind = raceKind(race.kind)
+
+          return kind === 'free' ? 0.5 : Math.max(0.14, extentOf(race) / longest(kind))
+        }
+
+        return (
+          <section className="profile__card" aria-labelledby={title}>
+            <div className="event-page__box-head">
+              <h2 className="profile__card-title" id={title}>
+                {t(TITLE[moment])}
+              </h2>
+            </div>
+
+            <ol className="event-lanes">
+              {mine.map((race) => (
+                <Lane
+                  key={race.id}
+                  event={event}
+                  race={race}
+                  among={mine}
+                  share={share(race)}
+                  severalDays={days.first !== days.last}
+                  moment={moment}
+                  today={today}
+                  going={going}
+                />
+              ))}
+            </ol>
+
+            {/* Said once for every lane: that who is going is being read, or that it cannot be, with the way to ask
+                again. The lanes themselves stand all the same. */}
+            {going !== null && (
+              <Resource state={going.state} inline label={t('event.going')}>
+                {() => null}
+              </Resource>
+            )}
+          </section>
+        )
+      }}
+    </Resource>
+  )
+}
+
+/** How long a race is or lasts, in the unit of its own kind. */
+function extentOf(race: Race): number {
+  return raceKind(race.kind) === 'time' ? race.limitSeconds : race.distanceKm
+}
+
+function Lane({
+  event,
+  race,
+  among,
+  share,
+  severalDays,
+  moment,
+  today,
+  going,
+}: {
+  event: BtlEvent
+  race: Race
+  among: Race[]
+  share: number
+  severalDays: boolean
+  moment: EventMoment
+  today: string
+  going: Going | null
+}) {
+  const { locale, t } = useI18n()
+  const { memberNumber, signedIn } = useSession()
+  /* A moderator who checks results enters them for others from this lane (PDL P9, 18.10.2026, the
+     owner: „UKOLIKO SAM ULOGOVAN KAO MODERATOR / ADMINISTRATOR ... Klikom na unesi rezultat,
+     očekivano je da unosim rezultate za takmičare koje potvrđujem automatski"), whether or not he
+     races himself; his own run is one of the rows he may fill in. */
+  const forOthers = useMay()(ENTERS_RESULTS)
+  /* His own way in, only while the server names a season open for his report (PDL P9, 24.11.2026,
+     `member/reportingOpen.tsx`). The moderator's way in above is not asked this: he enters results
+     for others as before. */
+  const reports = useAReportIsOpen(memberNumber)
+  const label = raceLabel(race, among, locale)
+  const goingSwitch = useGoingSwitch({ raceId: race.id, label, going, me: memberNumber })
+
+  /* Still ahead by Belgrade's day, a race run today included (owner, 07.11.2026). A race that has been run has no
+     switch, for „ne može se prijaviti na trke u prošlosti" (owner, 28.11.2026), and nobody going to it any more
+     (PDL P6, „nestaje kad datum trke prođe"). */
+  const ahead = race.date >= today
+  const people = ahead ? goingToTheRace(going, race.id, locale) : []
+  /* The way into the form, one per race, for whoever is signed in (owner, 23.08.2026). PDL P9 refuses a result dated in
+     the future, and a race carries its own day, so on the Saturday of a weekend the two Saturday races can be reported
+     and the Sunday one cannot. */
+  const canEnter = (forOthers || (memberNumber !== null && reports)) && race.date <= today
+  const saysGoing = ahead && isActiveMember(signedIn)
+  /* A race of an earlier day of the weekend, while the event still runs. */
+  const over = moment === 'during' && !ahead
+  const measure = raceMeasure(race, locale, 2, 0)
+
+  return (
+    <li
+      className={over ? 'event-lane event-lane--over' : 'event-lane'}
+      style={{ '--lane': colourOf(race), '--share': share.toFixed(3), '--crowd': Math.min(6, people.length) }}
+    >
+      <div className="event-lane__name">
+        <b>{race.name}</b>
+        <About race={race} severalDays={severalDays} today={today} />
+      </div>
+
+      <div className="event-lane__way">
+        <div className="event-lane__track">
+          <GoingFaces people={people} label={label} me={memberNumber} />
+        </div>
+        <span className="event-lane__end">{measure === '' ? t('event.lanes.free') : measure}</span>
+      </div>
+
+      {(canEnter || saysGoing || over) && (
+        <div className="event-lane__act">
+          {saysGoing && goingSwitch.button}
+          {canEnter && (
+            /* A link and not a button, like everything else on the portal that leads somewhere. The race rides in the
+               address, which is what lets the form stop asking which one it was. Named by the race it leads to, because
+               several of these stand on one page and „Unesi rezultat" three times over is one entry said three times
+               in a screen reader's list of links (WCAG 2.2 SC 2.4.4). */
+            <Link
+              className="button button--secondary button--compact"
+              aria-label={t('event.enterResultNamed', { race: label })}
+              to={
+                forOthers
+                  ? `/${locale}/kalendar/${event.slug}/rezultati?trka=${race.id}`
+                  : `/${locale}/kalendar/${event.slug}/prijava?trka=${race.id}`
+              }
+            >
+              {t('event.enterResult')}
+            </Link>
+          )}
+          {over && !canEnter && <span className="event-lane__over">{t('event.lanes.over')}</span>}
+        </div>
+      )}
+
+      {saysGoing && goingSwitch.said}
+    </li>
+  )
+}
+
+/** The line under the name: the day, where the event has more than one (owner, 10.08.2026), and the climb and the fall,
+ *  where either was entered: a pair of noughts would say that somebody measured the course and found it flat. */
+function About({ race, severalDays, today }: { race: Race; severalDays: boolean; today: string }) {
+  const { locale, t } = useI18n()
+  const climbs = race.ascentM > 0 || race.descentM > 0
+
+  if (!severalDays && !climbs) {
+    return null
+  }
+
+  const ascent = formatNumber(race.ascentM, locale)
+  const descent = formatNumber(race.descentM, locale)
+
+  return (
+    <small>
+      {severalDays && (race.date === today ? t('event.lanes.today') : formatWeekdayAndDay(race.date, locale))}
+      {severalDays && climbs && ' · '}
+      {climbs && (
+        <>
+          <span aria-hidden="true">{`+${ascent} / −${descent} m`}</span>
+          <span className="visually-hidden">{t('event.lanes.climb', { ascent, descent })}</span>
+        </>
+      )}
+    </small>
+  )
+}

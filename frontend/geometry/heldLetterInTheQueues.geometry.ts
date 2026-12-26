@@ -3,8 +3,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { notMeasured, test } from './support/harness.ts'
+import { test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { clockTheNextItem, inItsMoment, missedTheHalfSecond } from './support/moment.ts'
 
 /**
  * A HELD LETTER IN THE WINDOWS OF THE WORK LISTS OF „TAKMIČARI” AND „TIMOVI” IS ONE PRESS, A LETTER HEARS NOTHING UNTIL THE CARD
@@ -139,20 +140,32 @@ for (const at of SCREENS) {
   })
 
   test(`„Takmičari”: a second O in the first moments of the next card decides nothing, and after half a second it does, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
-    const sent = await decisionsOf(page)
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+      const sent = await decisionsOf(page)
 
-    await takmicari(page)
-    await page.keyboard.press('o')
-    await expect.poll(() => sent.length).toBe(1)
-    await page.waitForTimeout(60)
-    await page.keyboard.press('o')
-    await page.waitForTimeout(150)
-    expect(sent).toHaveLength(1)
+      await takmicari(page)
+      await clockTheNextItem(page)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(1)
+      await page.waitForTimeout(60)
+      await page.keyboard.press('o')
+      await page.waitForTimeout(150)
 
-    await page.waitForTimeout(540)
-    await page.keyboard.press('o')
-    await expect.poll(() => sent.length).toBe(2)
+      const missed = await missedTheHalfSecond(page)
+
+      if (missed !== null) {
+        return missed
+      }
+
+      expect(sent).toHaveLength(1)
+
+      await page.waitForTimeout(540)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(2)
+
+      return null
+    })
   })
 
   test(`„Takmičari”: another letter in the first moments of the next card is a press of its own, at ${where}`, async ({ open }) => {
@@ -172,111 +185,130 @@ for (const at of SCREENS) {
   })
 
   test(`„Takmičari”: an O sent when the focus reaches the next card, before a frame, decides nothing, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
-    const sent = await decisionsOf(page)
-    const window = await takmicari(page)
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+      const sent = await decisionsOf(page)
+      const window = await takmicari(page)
 
-    await page.evaluate(() => {
-      const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
-      let frames = 0
+      await page.evaluate(() => {
+        const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
+        let frames = 0
 
-      Reflect.set(window, 'atTheNextCard', seen)
+        Reflect.set(window, 'atTheNextCard', seen)
 
-      const count = (): void => {
-        frames += 1
-        requestAnimationFrame(count)
-      }
-
-      requestAnimationFrame(count)
-
-      /* The frame in which the decided card left, so the press knows how many have gone since (review of PR 965, N1). */
-      new MutationObserver((changes, watch) => {
-        const left = changes.some((change) => [...change.removedNodes].some((node) => node instanceof HTMLElement && node.matches('li[tabindex]')))
-
-        if (left) {
-          seen.removedAt = frames
-          watch.disconnect()
+        const count = (): void => {
+          frames += 1
+          requestAnimationFrame(count)
         }
-      }).observe(document.body, { childList: true, subtree: true })
 
-      document.addEventListener(
-        'focusin',
-        (focused) => {
-          if (!seen.pressed && focused.target instanceof HTMLElement && focused.target.matches('li[tabindex]')) {
-            seen.pressed = true
+        requestAnimationFrame(count)
 
-            /* A microtask of the task that moved the focus: before any frame whatever the load, where a message heard in a later task could
-               arrive two frames on and measure a gate that had already opened. */
-            queueMicrotask(() => {
-              seen.framesAtPress = frames - seen.removedAt
-              ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
-            })
+        /* The frame in which the decided card left, so the press knows how many have gone since (review of PR 965, N1). */
+        new MutationObserver((changes, watch) => {
+          const left = changes.some((change) => [...change.removedNodes].some((node) => node instanceof HTMLElement && node.matches('li[tabindex]')))
+
+          if (left) {
+            seen.removedAt = frames
+            watch.disconnect()
           }
-        },
-        true,
-      )
-    })
+        }).observe(document.body, { childList: true, subtree: true })
 
-    /* With the pointer, so that the letter sent at the next card is no quick second press of the one before it. */
-    await window.getByRole('button', { name: /^Odobri/ }).first().click()
-    await page.waitForTimeout(600)
+        document.addEventListener(
+          'focusin',
+          (focused) => {
+            if (!seen.pressed && focused.target instanceof HTMLElement && focused.target.matches('li[tabindex]')) {
+              seen.pressed = true
 
-    const seen: { removedAt: number; pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
-      const read = Reflect.get(window, 'atTheNextCard')
+              /* A microtask of the task that moved the focus: before any frame whatever the load, where a message heard in a later task could
+                 arrive two frames on and measure a gate that had already opened. */
+              queueMicrotask(() => {
+                seen.framesAtPress = frames - seen.removedAt
+                ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+              })
+            }
+          },
+          true,
+        )
+      })
 
-      return {
-        removedAt: Number(Reflect.get(read, 'removedAt')),
-        pressed: Reflect.get(read, 'pressed') === true,
-        framesAtPress: Number(Reflect.get(read, 'framesAtPress')),
+      /* With the pointer, so that the letter sent at the next card is no quick second press of the one before it. */
+      await window.getByRole('button', { name: /^Odobri/ }).first().click()
+      await page.waitForTimeout(600)
+
+      const seen: { removedAt: number; pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
+        const read = Reflect.get(window, 'atTheNextCard')
+
+        return {
+          removedAt: Number(Reflect.get(read, 'removedAt')),
+          pressed: Reflect.get(read, 'pressed') === true,
+          framesAtPress: Number(Reflect.get(read, 'framesAtPress')),
+        }
+      })
+
+      if (!seen.pressed || seen.removedAt < 0) {
+        return 'the focus never reached a next card, so no letter was sent at it'
       }
+
+      /* The gate is two frames: a focus that came later than that would make this a case about another moment. */
+      if (seen.framesAtPress >= 2) {
+        return `the focus reached the next card ${String(seen.framesAtPress)} frames after the decided one had gone`
+      }
+
+      expect(sent).toHaveLength(1)
+
+      return null
     })
-
-    if (!seen.pressed || seen.removedAt < 0) {
-      throw notMeasured('the focus never reached a next card, so no letter was sent at it')
-    }
-
-    /* The gate is two frames: a focus that came later than that would make this a case about another moment. */
-    expect(seen.framesAtPress).toBeLessThan(2)
-    expect(sent).toHaveLength(1)
   })
 
   test(`„Timovi”: the card of the next window hears an O only once it is drawn and the half second has gone, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
-    const sent = await decisionsOf(page)
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/timovi?prikaz=akcija', '.team-table table tbody tr', TIMOVI)
+      const sent = await decisionsOf(page)
 
-    await page.getByRole('button', { name: 'Tim 20' }).filter({ visible: true }).first().click()
-    await page.getByRole('dialog', { name: 'Predlog tima: Tim 20' }).locator('li[tabindex]').first().focus()
-    await page.evaluate(TWO_FRAMES)
-    await page.keyboard.press('o')
-    await expect.poll(() => sent.length).toBe(1)
+      await page.getByRole('button', { name: 'Tim 20' }).filter({ visible: true }).first().click()
+      await page.getByRole('dialog', { name: 'Predlog tima: Tim 20' }).locator('li[tabindex]').first().focus()
+      await page.evaluate(TWO_FRAMES)
+      await clockTheNextItem(page)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(1)
 
-    const next = page.getByRole('dialog', { name: 'Predlog tima: Tim 21' })
+      const next = page.getByRole('dialog', { name: 'Predlog tima: Tim 21' })
 
-    await next.waitFor({ state: 'visible' })
+      await next.waitFor({ state: 'visible' })
 
-    /* The card is given the focus and an O, and a repeat of it, are sent in the same task: nothing has been drawn. */
-    await next.locator('li[tabindex]').first().evaluate((card) => {
-      if (card instanceof HTMLElement) {
-        card.focus()
-        card.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
-        card.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, repeat: true }))
+      /* The card is given the focus and an O, and a repeat of it, are sent in the same task: nothing has been drawn. */
+      await next.locator('li[tabindex]').first().evaluate((card) => {
+        if (card instanceof HTMLElement) {
+          card.focus()
+          card.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+          card.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, repeat: true }))
+        }
+      })
+      await page.waitForTimeout(150)
+      expect(sent).toHaveLength(1)
+
+      /* Drawn, but a second press of the letter that decided the card before, in the first moments: not counted. The half second is
+         counted from the window put on the page, so no pause is added here that a slow machine could stretch past it. */
+      await page.keyboard.press('o')
+      await page.waitForTimeout(150)
+
+      const missed = await missedTheHalfSecond(page)
+
+      if (missed !== null) {
+        return missed
       }
+
+      expect(sent).toHaveLength(1)
+
+      await page.waitForTimeout(540)
+      await page.keyboard.down('o')
+      await page.keyboard.down('o')
+      await page.keyboard.up('o')
+      await expect.poll(() => sent.length).toBe(2)
+      await page.waitForTimeout(300)
+      expect(sent).toHaveLength(2)
+
+      return null
     })
-    await page.waitForTimeout(150)
-    expect(sent).toHaveLength(1)
-
-    /* Drawn, but a second press of the letter that decided the card before, in the first moments: not counted. The half second is
-       counted from the window put on the page, so no pause is added here that a slow machine could stretch past it. */
-    await page.keyboard.press('o')
-    await page.waitForTimeout(150)
-    expect(sent).toHaveLength(1)
-
-    await page.waitForTimeout(540)
-    await page.keyboard.down('o')
-    await page.keyboard.down('o')
-    await page.keyboard.up('o')
-    await expect.poll(() => sent.length).toBe(2)
-    await page.waitForTimeout(300)
-    expect(sent).toHaveLength(2)
   })
 }

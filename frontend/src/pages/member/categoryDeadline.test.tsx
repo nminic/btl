@@ -1,4 +1,4 @@
-import { cleanup, configure, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { neverPaidAsServed } from '../../test/neverPaid'
@@ -70,7 +70,7 @@ const theBox = async () => {
 }
 
 /** A box drawn while the deadline stood open, whose press the server answers with `answer`. */
-function serverAnswersThePress(said: CategoryAnswered, answer: () => Response) {
+function serverAnswersThePress(said: CategoryAnswered, answer: () => Response | Promise<Response>) {
   clearResourceCache()
   stops.push(
     serverThat((path, init) => {
@@ -116,6 +116,9 @@ describe('the sentence under the choice of category', () => {
         expect(within(box).queryByText(other)).not.toBeInTheDocument()
       }
 
+      /* A sentence read off the server answers no press, so it is no status. */
+      expect(within(box).queryByRole('status')).not.toBeInTheDocument()
+
       const [age, beginners] = within(box).getAllByRole('radio')
 
       expect(age).toHaveProperty('disabled', !open)
@@ -149,9 +152,10 @@ describe('the sentence under the choice of category', () => {
       expect(await box.findByText(PASSED)).toHaveAttribute('role', 'status')
       expect(box.queryByText(AVAILABLE)).not.toBeInTheDocument()
 
-      if (!firstSeasonAllowed) {
-        expect(box.getByText(LOST)).toBeVisible()
-      }
+      /* The deadline takes no right away: only who has none is told why. */
+      expect(box.queryByText(LOST) !== null).toBe(!firstSeasonAllowed)
+      /* The radio pressed is disabled by the answer, so the focus goes to the sentence. */
+      expect(box.getByText(PASSED)).toHaveFocus()
 
       for (const radio of box.getAllByRole('radio')) {
         expect(radio).toBeDisabled()
@@ -160,18 +164,83 @@ describe('the sentence under the choice of category', () => {
     SLOW,
   )
 
-  it('keeps the box open after a refusal that is not about the deadline', async () => {
-    serverAnswersThePress(OPEN_STILL, () => refused('theFormIsNotComplete'))
+  /* A refusal the screen has no sentence for and an error of the server: neither is a passed deadline. */
+  it.each([
+    ['another refusal', () => refused('theFormIsNotComplete'), 'Zahtev nije prihvaćen (theFormIsNotComplete).'],
+    ['an error of the server', () => new Response(null, { status: 500 }), /greška 500/],
+  ])('keeps the box open and the focus on it after %s', async (_, answer, sentence) => {
+    serverAnswersThePress(OPEN_STILL, answer)
 
     const box = await theBox()
+    const beginners = box.getByRole('radio', { name: 'U početničkoj kategoriji' })
 
-    await setupUser().click(box.getByRole('radio', { name: 'U početničkoj kategoriji' }))
+    await setupUser().click(beginners)
 
-    await waitFor(() => expect(box.getByRole('status')).toBeVisible())
+    expect(await box.findByRole('alert')).toHaveTextContent(sentence)
+    expect(box.queryByText(PASSED)).not.toBeInTheDocument()
     expect(box.getByText(AVAILABLE)).toBeVisible()
+    expect(beginners).toHaveFocus()
 
     for (const radio of box.getAllByRole('radio')) {
       expect(radio).toBeEnabled()
     }
+  }, SLOW)
+
+  /* While the request is out the box is only marked, so the focus stays on it, and a second press sends nothing. */
+  it('keeps the focus and sends one write while the first is out', async () => {
+    clearResourceCache()
+    let release: () => void = () => undefined
+    const server = serverThat((path, init) => {
+      if (path !== '/api/me/category') {
+        return null
+      }
+
+      return init?.method === 'PUT'
+        ? new Promise<Response>((done) => {
+            release = () => done(refused('theChoiceIsShut', 409))
+          })
+        : answeringCategory(OPEN_STILL)
+    })
+    stops.push(server.stop)
+
+    const box = await theBox()
+    const user = setupUser()
+    const beginners = box.getByRole('radio', { name: 'U početničkoj kategoriji' })
+
+    await user.click(beginners)
+
+    expect(beginners).toHaveFocus()
+    expect(beginners).toHaveAttribute('aria-disabled', 'true')
+    expect(beginners).toBeEnabled()
+
+    await user.click(beginners)
+
+    expect(server.asked.filter((one) => one.init?.method === 'PUT')).toHaveLength(1)
+
+    /* He has moved on by the time the answer comes, and keeps his place. */
+    const elsewhere = document.querySelector<HTMLElement>('header a')
+
+    act(() => elsewhere?.focus())
+    act(() => release())
+
+    expect(await box.findByText(PASSED)).not.toHaveFocus()
+    expect(elsewhere).toHaveFocus()
+  }, SLOW)
+
+  /* The focus that fell to the body while the request was out goes to the sentence too. */
+  it('takes a focus that is on nothing to the sentence of the deadline', async () => {
+    let release: () => void = () => undefined
+    serverAnswersThePress(OPEN_STILL, () => new Promise<Response>((done) => {
+      release = () => done(refused('theChoiceIsShut', 409))
+    }))
+
+    const box = await theBox()
+    const beginners = box.getByRole('radio', { name: 'U početničkoj kategoriji' })
+
+    await setupUser().click(beginners)
+    act(() => beginners.blur())
+    act(() => release())
+
+    expect(await box.findByText(PASSED)).toHaveFocus()
   }, SLOW)
 })

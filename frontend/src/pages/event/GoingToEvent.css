@@ -1,34 +1,49 @@
-/* Who is going to one race, in the row under it (owner, 28.11.2026): the switch, then the circles of
-   everybody going, wrapping onto as many lines as they need („stoje svi kružići, prelamaju se u više
-   redova"). A row of things that wraps, so nothing in it can push the page sideways at any width. */
-.going {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-}
-
+/* Who is going to one race, on the start of its lane, and the switch at its end (`StartLanes.tsx`, `EventPage.css`).
+   All of them stand, wrapping onto as many lines as they need (owner, 28.11.2026: „stoje svi kružići, prelamaju se u više
+   redova"), so nothing here can push the page sideways at any width. */
 .going__faces {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
-  /* The circles take what the switch leaves and wrap inside it, so they never stretch the row. */
-  flex: 1 1 12rem;
   min-inline-size: 0;
 }
 
-/* A circle that is a link: round, so the portal's own focus outline (`index.css`) follows the face. The
-   size is the shared circle's (`components/Portrait.css`), well over the 24px a target owes (WCAG 2.2 SC
-   2.5.8). */
+/* A circle that is a link: round, so the portal's own focus outline (`index.css`) follows the face. The size is
+   `.event-face`'s, well over the 24px a target owes (WCAG 2.2 SC 2.5.8). */
 .going__face {
   display: inline-flex;
   border-radius: 50%;
 }
 
-.going__note {
-  margin: 0;
+/* As wide with its tick as without it, so a press moves nothing beside it. */
+.going__switch {
+  min-inline-size: 5.6rem;
+}
+
+/* Gold is what the page draws the reader's own things in: his circle, his plan and that he is going. The tick is drawn
+   by the sheet and said to nobody, since `aria-pressed` says it. */
+.going__switch[aria-pressed='true'] {
+  background: var(--gold-button);
+  border-color: var(--gold-button);
+  color: var(--gold-button-ink);
+}
+
+.going__switch[aria-pressed='true']:hover {
+  background: var(--gold-button-hover);
+}
+
+.going__switch[aria-pressed='true']::before {
+  content: '✓' / '';
+  margin-inline-end: var(--space-6);
+}
+
+.going__said {
   color: var(--text-muted);
+}
+
+.going__said > p {
+  margin: 0;
 }

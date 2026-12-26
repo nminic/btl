@@ -407,8 +407,9 @@ public final class EnglishOfASection {
 		return whole && kindOf(was.toString()).equals(kindOf(is.toString())) ? Optional.of(is.toString()) : Optional.empty();
 	}
 
-	/** What stands inside the words and has to come back: the addresses are those the page would draw a link to. */
-	private record Marks(int bold, int slanted, List<String> values, List<String> links) {
+	/** What stands inside the words and has to come back: the addresses are those the page would draw a link to, and the
+	 *  references those of a box ({@link PageBoxes#A_REFERENCE}), in whatever order a sentence says them. */
+	private record Marks(int bold, int slanted, List<String> values, List<String> links, List<String> references) {
 	}
 
 	private static Marks marksIn(String text) {
@@ -445,7 +446,7 @@ public final class EnglishOfASection {
 		values.sort(null);
 		links.sort(null);
 
-		return new Marks(bold, slanted, values, links);
+		return new Marks(bold, slanted, values, links, PageBoxes.referencesIn(text).stream().sorted().toList());
 	}
 
 	/** What a line is, without its words: its mark, a row of so many cells, a line that says only what it is, or words. */

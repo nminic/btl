@@ -10,6 +10,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -399,8 +400,8 @@ class EmailConfirmationApi {
 			letters.went(made.account(), TheLettersSent.Kind.CONFIRMATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a resent confirmation message for account {} did not go out; the token is"
-					+ " written and asking again is what gets him out of it",
-					made.account(), theRelayDidNotTakeIt);
+					+ " written and asking again is what gets him out of it ({})",
+					made.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

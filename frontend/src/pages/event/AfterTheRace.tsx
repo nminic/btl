@@ -1,0 +1,357 @@
+import { useMemo, type ReactNode } from 'react'
+import { useToday } from '../../clock/useClock'
+import { Resource } from '../../components/Resource'
+import { totalsOf } from '../../data/derive'
+import type { EventDays, EventMoment } from '../../data/eventDays'
+import { inEventOrder } from '../../data/raceOrder'
+import { useEditions, type Edition } from '../../data/servedEditions'
+import type { BtlEvent, Competitor, Race, Result } from '../../data/types'
+import { useUnscoredResults } from '../../data/unscoredResults'
+import {
+  combineFour,
+  combinePair,
+  settled,
+  useCompetitors,
+  useRaces,
+  useResults,
+  type ResourceState,
+  type Settled,
+} from '../../data/useResource'
+import { useI18n } from '../../i18n/useI18n'
+import { useSession } from '../../session/useSession'
+import { DeletionSaid } from '../admin/DeletionSaid'
+import { Counters } from '../home/Counters'
+import { useAReportIsOpen } from '../member/reportingOpen'
+import { PastCards, PastUnreadable, type Place } from './EarlierRunnings'
+import { EntryBox, EntryWay } from './EntryBox'
+import { FinishCard } from './FinishCard'
+import { milestoneOf } from './milestones'
+import { MyDay, OnlyRun, RateIt } from './MyDay'
+import { NextEdition, nextOf } from './NextEdition'
+import { inTheOrderOfThePage } from './pageOrder'
+import { ResultsTable } from './ResultsTable'
+import type { Readers } from './RunnerFace'
+import type { RunDeletion } from './runDeletion'
+import { useEntersForOthers, RunTools } from './RunTools'
+import { runningsOf, runsOf, runsOfMember } from './runs'
+import { useBand } from './useBand'
+import { theRarest, WorthRemembering } from './WorthRemembering'
+
+type Read = [
+  /** Every scored run of the league. */
+  scored: Result[],
+  /** Every run the league does not score. */
+  unscored: Result[],
+  competitors: Competitor[],
+  races: Race[],
+]
+
+/** What the page after the race is drawn from, in one read, so that nothing on it moves once it has been drawn. The other
+ *  runnings are waited for and not depended on: a page without them is a page without two boxes. */
+export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<[Read, Settled<Edition[]>]> {
+  return combinePair(
+    combineFour(
+      useResults(deletion.revision),
+      useUnscoredResults(deletion.revision),
+      useCompetitors(),
+      useRaces(),
+    ),
+    settled(useEditions(event.slug)),
+  )
+}
+
+/** The runs of the event and whoever reads them, worked out once for the boxes and for the table under them. */
+function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read) {
+  const { memberNumber: me } = useSession()
+  const today = useToday()
+  const league = useEntersForOthers()
+  const open = useAReportIsOpen(me)
+
+  return useMemo(() => {
+    const counts = event.kind !== 'unscored'
+    const own = inEventOrder(races.filter((race) => race.eventId === event.id))
+    const results = inTheOrderOfThePage(
+      (counts ? scored : unscored).filter((one) => one.eventSlug === event.slug),
+      counts,
+      own,
+    )
+    const mine = me === null ? [] : results.filter((one) => one.memberNumber === me)
+    const run = own.filter((race) => race.date <= today)
+    const readers: Readers = { people: new Map(competitors.map((one) => [one.memberNumber, one])), me }
+
+    return {
+      counts,
+      own,
+      results,
+      mine,
+      readers,
+      run,
+      /* Whoever enters results for others is offered that and not his own form, as on the lanes before the race. */
+      enters: league ? ('league' as const) : me !== null && open && mine.length === 0 ? ('himself' as const) : null,
+      /* The races he has no result on, for a member who has one on another of the same event. */
+      left:
+        league || !open || mine.length === 0 ? [] : run.filter((race) => mine.every((one) => one.raceId !== race.id)),
+    }
+  }, [event, scored, unscored, competitors, races, me, today, league, open])
+}
+
+/**
+ * THE PAGE OF AN EVENT ONCE IT HAS BEEN RUN (owner, 25. and 26.12.2026, the approved draft): the total of the day, who came
+ * in when, what of it is worth remembering, the reader's own day, everybody who ever came, and the next time.
+ *
+ * What stands beside what depends on how much there is, so that no box is left half empty: a long list of what is worth
+ * remembering has the reader's day and the next running beside it one over the other, a short one the day alone. A page
+ * with one run has no list and no table, because that run has a box of its own.
+ *
+ * @param lanes what is drawn where nobody of ours ran: the races themselves
+ */
+export function AfterTheRace({
+  event,
+  days,
+  lanes,
+  deletion,
+}: {
+  event: BtlEvent
+  days: EventDays
+  lanes: ReactNode
+  deletion: RunDeletion
+}) {
+  const { t } = useI18n()
+  const state = useAfterTheRace(event, deletion)
+
+  return (
+    <Resource state={state} inline label={t('event.results')}>
+      {([read, editions]) => (
+        <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
+      )}
+    </Resource>
+  )
+}
+
+function TheDay({
+  event,
+  days,
+  lanes,
+  deletion,
+  read,
+  editions,
+}: {
+  event: BtlEvent
+  days: EventDays
+  lanes: ReactNode
+  deletion: RunDeletion
+  read: Read
+  editions: Settled<Edition[]>
+}) {
+  const { t } = useI18n()
+  const band = useBand()
+  const today = useToday()
+  const [scored, , , races] = read
+  const { counts, own, results, mine, readers, run, enters, left } = useTheDay(event, read)
+  const known = editions.status === 'ready'
+  const runnings = useMemo(
+    () => runningsOf(known ? editions.data : [], event, races, results),
+    [known, editions, event, races, results],
+  )
+  const milestones = useMemo(() => {
+    const byId = new Map(races.map((race) => [race.id, race]))
+
+    return runnings
+      .filter((one) => one.id === event.id)
+      .flatMap(runsOf)
+      .map((one) => ({ run: one, milestone: milestoneOf(one, known ? runnings : null, scored, byId) }))
+  }, [races, runnings, event, known, scored])
+
+  const only = results.length === 1
+  const total = (
+    <Counters totals={totalsOf(results)} races={false} row said={t('event.after.total')} scored={counts} />
+  )
+  const itsMilestone = (result: Result | undefined) => milestones.find((one) => one.run.result.id === result?.id)
+  const his = (memberNumber: string | null) => runsOfMember(runnings, memberNumber)
+  const theOnly = only ? itsMilestone(results[0]) : undefined
+  const myDay = only ? undefined : itsMilestone(mine[0])
+
+  /* Whose run has a box of its own is not told a second time beside it. */
+  const elsewhere = only ? results : myDay === undefined ? [] : mine
+  const remembered = theRarest(
+    milestones.flatMap(({ run: ran, milestone }) =>
+      milestone === null || elsewhere.includes(ran.result) ? [] : [{ run: ran, milestone }],
+    ),
+  )
+  const worth = (first: number) => <WorthRemembering remembered={remembered} first={first} readers={readers} />
+
+  const next = nextOf(runnings, event, today)
+  const again = next === undefined ? null : <NextEdition edition={next} />
+  /* What he can do beside his own run, in either of the two boxes it may have. */
+  const hisWays = (
+    <>
+      <RateIt slug={event.slug} />
+      {left.length > 0 && <EntryWay event={event} races={left} league={false} besides={own} />}
+    </>
+  )
+  const box =
+    myDay !== undefined ? (
+      <MyDay
+        run={myDay.run}
+        here={his(readers.me)}
+        milestone={myDay.milestone}
+        scored={counts}
+        action={hisWays}
+      />
+    ) : enters !== null && run.length > 0 ? (
+      <EntryBox event={event} races={run} league={enters === 'league'} nobody={results.length === 0} />
+    ) : null
+
+  const past = (place: Place) =>
+    editions.status === 'error' ? (
+      place === 'pair' && <PastUnreadable failed={editions} />
+    ) : (
+      <PastCards place={place} runnings={runnings} here={event.id} readers={readers} band={band} />
+    )
+  /* With a long list the day and the next running share the column beside it. */
+  const long = myDay !== undefined && remembered.length > 4
+
+  return (
+    <>
+      {theOnly !== undefined && (
+        <OnlyRun
+          run={theOnly.run}
+          here={his(theOnly.run.result.memberNumber)}
+          milestone={theOnly.milestone}
+          readers={readers}
+          action={mine.length === 1 && hisWays}
+          tools={<RunTools result={theOnly.run.result} slug={event.slug} me={readers.me} deletion={deletion} />}
+        >
+          {total}
+        </OnlyRun>
+      )}
+      {results.length > 1 && total}
+      {results.length === 0 ? (
+        lanes
+      ) : (
+        <FinishCard
+          races={own}
+          results={results}
+          readers={readers}
+          band={band}
+          several={days.first !== days.last}
+        />
+      )}
+
+      {long ? (
+        <div className="event-page__pair">
+          {worth(band === 'desk' ? 7 : 6)}
+          {again === null ? (
+            box
+          ) : (
+            <div className="event-page__column">
+              {box}
+              {again}
+            </div>
+          )}
+          {past('pair')}
+        </div>
+      ) : (
+        <>
+          {myDay !== undefined ? (
+            <>
+              <div className="event-page__pair">
+                {worth(4)}
+                {box}
+              </div>
+              {again}
+            </>
+          ) : (
+            <>
+              {worth(8)}
+              <div className="event-page__pair">
+                {box}
+                {again}
+              </div>
+            </>
+          )}
+          <div className="event-page__pair">{past('pair')}</div>
+        </>
+      )}
+      {past('under')}
+    </>
+  )
+}
+
+/**
+ * „REZULTATI ČLANOVA" UNDER THE BOXES, on the days of the event as well as after it (PDL P9: the day of the race itself
+ * counts). Nothing of it before the race: for the whole of next season's calendar the sentence would mean only „not
+ * yet". After it, an event of one run has no table, since the run has a box of its own, and one of none says so to a
+ * reader whom no box above has told it.
+ *
+ * What a deletion said stands here whatever is left of the table, because the last run deleted takes the table with it.
+ */
+export function EventResults({
+  event,
+  moment,
+  deletion,
+}: {
+  event: BtlEvent
+  moment: EventMoment
+  deletion: RunDeletion
+}) {
+  const { t } = useI18n()
+  const state = useAfterTheRace(event, deletion)
+
+  /* After the race the boxes above are drawn from the same read, so it is they who say that it is on its way or did not
+     arrive: said here too, one failure would be two alerts and one wait two lines that are read out alike. */
+  if (moment === 'before' || (moment === 'after' && state.status !== 'ready')) {
+    return null
+  }
+
+  return (
+    <Resource state={state} inline label={t('event.results')}>
+      {([read]) => <TheRows event={event} after={moment === 'after'} deletion={deletion} read={read} />}
+    </Resource>
+  )
+}
+
+function TheRows({
+  event,
+  after,
+  deletion,
+  read,
+}: {
+  event: BtlEvent
+  after: boolean
+  deletion: RunDeletion
+  read: Read
+}) {
+  const { t } = useI18n()
+  const band = useBand()
+  const { counts, own, results, mine, readers, run, enters } = useTheDay(event, read)
+  const told = after && (results.length === 1 || (enters !== null && run.length > 0))
+
+  return (
+    <>
+      {/* First and in one place whatever stands under it: the one that said it is the one that takes it back when it goes
+          (`DeletionSaid.tsx`), and the last run of the event takes the table with it. */}
+      <DeletionSaid said={deletion.said} clear={deletion.setSaid} />
+      {results.length > (after ? 1 : 0) ? (
+        <ResultsTable
+          results={results}
+          races={own}
+          slug={event.slug}
+          scored={counts}
+          readers={readers}
+          band={band}
+          deletion={deletion}
+          /* His own day took the place of the box, so whoever enters results and ran here himself finds the way in here. */
+          entry={after && enters === 'league' && mine.length > 0 && <EntryWay event={event} races={run} league />}
+        />
+      ) : (
+        !told && (
+          <>
+            <h2 className="profile__section">{t('event.results')}</h2>
+            <p className="profile__empty">{t('event.noResults')}</p>
+          </>
+        )
+      )}
+    </>
+  )
+}

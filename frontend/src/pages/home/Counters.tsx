@@ -132,7 +132,7 @@ function Row({
   icon: ReactNode
   label: string
   value: number
-  text?: string
+  text?: ReactNode
   unit?: string
   /** Key of a counted phrase, for the one row whose unit declines: trka, trke. */
   counted?: string
@@ -159,7 +159,7 @@ function Row({
      untouched. */
   const shown = decimals === 0 ? Math.round(running) : running
 
-  function reading(): string {
+  function reading(): ReactNode {
     if (text !== undefined) {
       return text
     }
@@ -208,6 +208,9 @@ export function Counters({
   totals,
   title,
   races = true,
+  row = false,
+  said,
+  scored = true,
   members,
   cities,
   countMs,
@@ -247,6 +250,13 @@ export function Counters({
    * two decisions that only happen to be made together on one screen.
    */
   races?: boolean
+  /** All of them in one line, on the page of an event (owner, 26.12.2026, the approved draft), where a tile has room for
+   *  the whole „BTL poena" at every width. */
+  row?: boolean
+  /** What the widget is called out loud, where it is not the totals of one season. */
+  said?: string
+  /** Whether the league scored these runs. Where it did not, the points are „–" and never 0,00 (PDL, 14.11.2026). */
+  scored?: boolean
   /** How long the numbers take to unroll. Only a test sets it, to nought;
    *  nothing in the application passes it, the same arrangement the turning
    *  chart on this page has. */
@@ -256,9 +266,9 @@ export function Counters({
 
   return (
     <section
-      className="scoreboard"
+      className={row ? 'scoreboard scoreboard--row' : 'scoreboard'}
       aria-labelledby={title === undefined ? undefined : 'counters-heading'}
-      aria-label={title === undefined ? t('profile.stats') : undefined}
+      aria-label={title === undefined ? (said ?? t('profile.stats')) : undefined}
     >
       {title !== undefined && (
         <h2 className="scoreboard__title" id="counters-heading">
@@ -332,8 +342,16 @@ export function Counters({
         icon={<Star />}
         label={t('home.points')}
         value={totals.points}
+        text={
+          scored ? undefined : (
+            <>
+              <span aria-hidden="true">–</span>
+              <span className="visually-hidden">{t('profile.noPoints')}</span>
+            </>
+          )
+        }
         unit={t('home.pointsUnit')}
-        shortUnit={t('home.pointsUnitShort')}
+        shortUnit={row ? undefined : t('home.pointsUnitShort')}
         decimals={2}
       />
     </section>

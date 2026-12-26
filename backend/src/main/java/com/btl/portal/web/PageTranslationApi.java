@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -74,8 +75,11 @@ class PageTranslationApi {
 
 	private final OneDraftAtATime drafting;
 
+	private final PagesInBoxes inBoxes;
+
 	PageTranslationApi(JdbcClient db, PageDrafts drafts, PageVersions versions, Translator translator,
-			PageTranslationAllowance allowance, AttemptsAtTheDoor door, OneDraftAtATime drafting) {
+			PageTranslationAllowance allowance, AttemptsAtTheDoor door, OneDraftAtATime drafting, PagesInBoxes inBoxes) {
+		this.inBoxes = inBoxes;
 		this.drafting = drafting;
 		this.allowance = allowance;
 		this.door = door;
@@ -85,7 +89,10 @@ class PageTranslationApi {
 		this.translator = translator;
 	}
 
-	/** @param revision the draft the writer has in front of him, saved: what is translated is what is kept there */
+	/**
+	 * @param revision the draft the writer has in front of him, saved: what is translated is what is kept there
+	 * @param section  the key of the section, or of the box where the draft is asked for in boxes
+	 */
 	record ToTranslate(Long revision, String section) {
 	}
 
@@ -119,7 +126,9 @@ class PageTranslationApi {
 	@PostMapping("/api/pages/{slug}/draft/translated")
 	@RightIsNeeded("entity:pages")
 	ResponseEntity<?> translate(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
-			WhatWasSent<ToTranslate> sent, HttpServletResponse response) throws IOException {
+			@RequestParam(required = false) String as, WhatWasSent<ToTranslate> sent, HttpServletResponse response)
+			throws IOException {
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 		Optional<Long> page = db.sql("select id from static_page where slug = ?").param(slug).query(Long.class).optional();
 
 		if (page.isEmpty()) {
@@ -133,7 +142,7 @@ class PageTranslationApi {
 		}
 
 		Found found = drafting.inTurn(turn -> drafts.of(page.get(), turn)
-				.map(draft -> new Found(draft.revision(), englishOf(asked.section(), draft))).orElse(new Found(0, null)));
+				.map(draft -> new Found(draft.revision(), englishOf(slug, asked.section(), inBoxes.as(boxes, slug, draft)))).orElse(new Found(0, null)));
 
 		if (found.revision() == 0 || found.revision() != asked.revision()) {
 			return refused(HttpStatus.CONFLICT, PageWriteApi.THE_DRAFT_HAS_MOVED_ON, found.revision());
@@ -184,11 +193,12 @@ class PageTranslationApi {
 	private record Found(long revision, EnglishOfASection english) {
 	}
 
-	private EnglishOfASection englishOf(String key, PageDrafts.Saved draft) {
+	private EnglishOfASection englishOf(String slug, String key, PageDrafts.Saved draft) {
 		Section section = draft.text().sectionOf(key);
 
 		return section == null || (section.sr().heading().isBlank() && section.sr().body().isBlank()) ? null
-				: draft.draft().englishOf(key, versions.textOf(draft.basedOn().id()).undated().text());
+				: draft.draft().englishOf(key, draft.articles() == null ? versions.textOf(draft.basedOn().id()).undated().text()
+						: inBoxes.of(slug, draft.basedOn()).boxes().text());
 	}
 
 	private Translator.InEnglish inEnglish(long account, List<String> texts) {

@@ -42,8 +42,12 @@ class PageDrafts {
 		this.clock = clock;
 	}
 
-	/** @param basedOn the version it was written from, which may not be the last one any more */
-	record Saved(long revision, PageVersions.Version basedOn, PageDraft draft, Instant savedAt, String savedBy) {
+	/**
+	 * @param basedOn  the version it was written from, which may not be the last one any more
+	 * @param articles which of its keys are articles, where it is kept in boxes ({@link PagesInBoxes}); null where it is
+	 *                 kept section by section with its numbers typed
+	 */
+	record Saved(long revision, PageVersions.Version basedOn, PageDraft draft, Set<String> articles, Instant savedAt, String savedBy) {
 
 		PageText text() {
 			return draft.text();
@@ -51,7 +55,8 @@ class PageDrafts {
 	}
 
 	/** What is kept of a draft: its words, and beside them what is known of its English, which no answer carries. */
-	private record Content(PageText.Pair title, List<PageText.Section> sections, Map<String, EnglishBeside> beside) {
+	private record Content(PageText.Pair title, List<PageText.Section> sections, Map<String, EnglishBeside> beside,
+			Set<String> articles) {
 	}
 
 	private record Row(long revision, int basedOn, String content, Instant savedAt, String savedBy) {
@@ -65,8 +70,12 @@ class PageDrafts {
 				.query((row, at) -> new Row(row.getLong(1), row.getInt(2), row.getString(3),
 						row.getTimestamp(4).toInstant(), row.getString(5)))
 				.optional()
-				.map(row -> new Saved(row.revision(), versions.numbered(page, row.basedOn()).orElseThrow(),
-						draftOf(row.content(), versions.numbered(page, row.basedOn()).orElseThrow()), row.savedAt(), row.savedBy()));
+				.map(row -> {
+					PageVersions.Version from = versions.numbered(page, row.basedOn()).orElseThrow();
+					Content content = json.readValue(row.content(), Content.class);
+
+					return new Saved(row.revision(), from, draftOf(content, from), content.articles(), row.savedAt(), row.savedBy());
+				});
 	}
 
 	/** Where the draft stands, 0 where there is none: all that a write asks while it holds the row of the page. */
@@ -76,8 +85,7 @@ class PageDrafts {
 
 	/** A draft that was kept before this was known of it is read as one saved once, from the version it was written from:
 	 *  its words are as they are, and what it says of a review is what is asked now. */
-	private PageDraft draftOf(String content, PageVersions.Version from) {
-		Content kept = json.readValue(content, Content.class);
+	private PageDraft draftOf(Content kept, PageVersions.Version from) {
 		PageText text = new PageText(kept.title(), kept.sections());
 
 		if (kept.beside() == null) {
@@ -90,7 +98,7 @@ class PageDrafts {
 	}
 
 	/** Writes the draft whole over the one that stands, under a revision no draft ever had, and says how it is kept. */
-	Saved keep(long page, PageVersions.Version from, PageDraft draft, long by) {
+	Saved keep(long page, PageVersions.Version from, PageDraft draft, Set<String> articles, long by) {
 		String name = memberOfAccount.nameOf(by);
 
 		return db.sql("insert into page_draft (page_id, based_on, content, saved_at, saved_by, saved_by_name)"
@@ -98,9 +106,9 @@ class PageDrafts {
 						+ " based_on = excluded.based_on, content = excluded.content, saved_at = excluded.saved_at,"
 						+ " saved_by = excluded.saved_by, saved_by_name = excluded.saved_by_name returning revision, saved_at")
 				.params(page, from.id(),
-						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside())),
+						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside(), articles)),
 						Timestamp.from(clock.instant()), by, name)
-				.query((row, at) -> new Saved(row.getLong(1), from, draft, row.getTimestamp(2).toInstant(), name))
+				.query((row, at) -> new Saved(row.getLong(1), from, draft, articles, row.getTimestamp(2).toInstant(), name))
 				.single();
 	}
 

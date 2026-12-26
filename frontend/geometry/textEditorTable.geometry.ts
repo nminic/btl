@@ -768,7 +768,12 @@ test('anything a hand or a telephone does over anything a browser holds changes 
   expect(done, 'nothing was done').toBeGreaterThan(80)
 })
 
-/** A finger put down, drawn to another place where one is asked, and lifted. */
+/**
+ * A finger put down, drawn to another place where one is asked, and lifted. **A drawn finger rests before it is lifted**,
+ * so the browser flicks nothing: a finger lifted while it still moves leaves the page going on for a second and more, and
+ * a tap that comes meanwhile only stops it and is no click. Seen on 26.12.2026 in CI, where the last tap of the case
+ * below opened no field.
+ */
 async function drawFinger(chrome: CDPSession, from: readonly [number, number], to = from): Promise<void> {
   const at = (part: number) => [{ x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part }]
 
@@ -776,6 +781,13 @@ async function drawFinger(chrome: CDPSession, from: readonly [number, number], t
 
   for (const part of to === from ? [] : [0.1, 0.2, 0.4, 0.6, 0.8, 1]) {
     await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(part) })
+  }
+
+  if (to !== from) {
+    /* Longer than the 40 ms after which Chrome takes a finger for stopped; a slow machine only makes it longer, and the
+       finger has moved, so no press is made of its resting. */
+    await new Promise((done) => setTimeout(done, 100))
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1) })
   }
 
   await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })

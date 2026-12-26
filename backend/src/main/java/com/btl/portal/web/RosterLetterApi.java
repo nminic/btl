@@ -5,6 +5,7 @@ import com.btl.portal.domain.mail.MailLanguage;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -162,8 +163,8 @@ class RosterLetterApi {
 			}
 		} catch (MailException theRelayDidNotTakeIt) {
 			/* An account and never an address in the log: an address is a personal datum (ADL A12). */
-			LOG.warn("a letter ({}) to account {} from the column Akcije did not go out; nothing of it is kept",
-					kind.get().column(), decided.account(), theRelayDidNotTakeIt);
+			LOG.warn("a letter ({}) to account {} from the column Akcije did not go out; nothing of it is kept ({})",
+					kind.get().column(), decided.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 			letters.forget(decided.claim());
 			takeBackTheLink(kind.get(), decided.linkHash());
 

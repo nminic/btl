@@ -11,6 +11,8 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -284,7 +286,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/results")
 	List<Result> results() {
-		return served("scored_race", true, null);
+		return served("scored_race", true, "", List.of());
 	}
 
 	/**
@@ -299,7 +301,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/unscored-results")
 	List<Result> unscoredResults() {
-		return served("unscored_race", false, null);
+		return served("unscored_race", false, "", List.of());
 	}
 
 	/**
@@ -323,7 +325,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/competitors/{memberNumber}/results")
 	List<Result> resultsOf(@PathVariable String memberNumber) {
-		return served("scored_race", true, memberNumber);
+		return served("scored_race", true, OF_ONE_MEMBER, List.of(memberNumber));
 	}
 
 	/**
@@ -334,16 +336,38 @@ class ResultApi {
 	 */
 	@GetMapping("/api/competitors/{memberNumber}/unscored-results")
 	List<Result> unscoredResultsOf(@PathVariable String memberNumber) {
-		return served("unscored_race", false, memberNumber);
+		return served("unscored_race", false, OF_ONE_MEMBER, List.of(memberNumber));
 	}
+
+	/**
+	 * EVERY RUN AT THESE EVENTS, SCORED AND UNSCORED: the rows {@link #results} and {@link #unscoredResults}
+	 * serve with one of these events behind them, and nothing else, because it is those two questions with one
+	 * condition more. {@link EditionsOfAnEventApi} asks it, so the screen of an event reads the runs of its
+	 * earlier editions without the whole league and by no second copy of who is served.
+	 */
+	List<Result> resultsAt(List<Long> events) {
+		List<?> asked = Collections.singletonList(events.toArray(new Long[0]));
+		List<Result> all = new ArrayList<>(served("scored_race", true, AT_THESE_EVENTS, asked));
+
+		all.addAll(served("unscored_race", false, AT_THESE_EVENTS, asked));
+
+		return all;
+	}
+
+	/** One member and nobody else: a condition more on the same query, by his number compared as text. */
+	private static final String OF_ONE_MEMBER = " and c.member_number = ?";
+
+	/** The races of these events and of no other: likewise. */
+	private static final String AT_THESE_EVENTS = " and ra.event_id = any(?)";
 
 	/**
 	 * @param races        the view of races the runs are joined to: {@code scored_race} or
 	 *                     {@code unscored_race}, written by this class and never by a caller
 	 * @param counted      whether a season may count these runs at all
-	 * @param onlyOf       the number of the one member whose runs are asked for, or null for everybody's
+	 * @param narrowed     one of the conditions above, or nothing for every run there is
+	 * @param asked        what that condition compares with, and nothing where there is none
 	 */
-	private List<Result> served(String races, boolean counted, String onlyOf) {
+	private List<Result> served(String races, boolean counted, String narrowed, List<?> asked) {
 		/* THE CLOCK, read once for the whole answer: the year withheld and whose fee stands are one
 		   moment. */
 		ZonedDateTime now = ZonedDateTime.now(clock);
@@ -361,7 +385,7 @@ class ResultApi {
 					activations.put(new Held(row.getLong(1), row.getInt(2)), row.getTimestamp(3));
 				});
 
-		JdbcClient.StatementSpec asked = db.sql("select r.id, c.member_number, r.race_id, ra.name as race_name,"
+		return db.sql("select r.id, c.member_number, r.race_id, ra.name as race_name,"
 						+ " e.name as event_name, e.slug as event_slug, r.race_date,"
 						+ " r.distance_km, r.ascent_m, r.descent_m, r.seconds, r.points, r.category,"
 						/* WHO RAN IT, off the member's own record and from nowhere else: not the
@@ -411,13 +435,13 @@ class ResultApi {
 						   only to a year of 2027 or later is the coordinator's derivation from that
 						   sentence, not the owner's words. */
 						+ " where " + aRunIsServed("c.id", "r.race_date", now)
-						/* ONE MEMBER, when one is asked for (`resultsOf`): a condition more on the same
-						   query and nothing else, so his answer is the league's rows with his number on
-						   them and cannot be served by a rule of its own. */
-						+ (onlyOf == null ? "" : " and c.member_number = ?")
-						+ " order by r.race_date, r.id");
-
-		return (onlyOf == null ? asked : asked.param(onlyOf))
+						/* ONE MEMBER (`resultsOf`) OR SOME EVENTS (`resultsAt`), when one of them is asked
+						   for: a condition more on the same query and nothing else, so the answer is the
+						   league's rows with his number, or those events, on them and cannot be served by
+						   a rule of its own. */
+						+ narrowed
+						+ " order by r.race_date, r.id")
+				.params(asked)
 				.query((row, one) -> {
 					String memberNumber = row.getString(2);
 					LocalDate day = row.getDate(7).toLocalDate();

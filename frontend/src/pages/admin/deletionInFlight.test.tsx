@@ -114,7 +114,7 @@ const SCREENS: Screen[] = [
     name: 'a result on the page of its event',
     asks: sr.results.deleteAsk,
     gone: sr.results.deleted,
-    source: 'EventDetail.tsx',
+    source: 'event/RunTools.tsx',
     at: '/sr/kalendar/mrazijada-2020',
     role: 'superadmin',
     ask: async () => {

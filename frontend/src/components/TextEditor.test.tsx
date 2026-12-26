@@ -11,8 +11,9 @@ describe('the editor of a written text, as the portal loads it', () => {
     const { container } = renderWithI18n(
       <TextEditor
         id="opis"
-        value="**Reči** i [obrazac](https://example.org/prijava)"
+        value="**Reči** po članu [[#c7]] i članu [[#gone]] i [obrazac](https://example.org/prijava)"
         maxLength={100}
+        references={{ kind: 'article', targets: [{ key: 'c7', number: 11, kind: 'article', title: 'Rok', within: '' }] }}
         leftId="opis-left"
         label="Opis"
         onChange={() => undefined}
@@ -29,6 +30,9 @@ describe('the editor of a written text, as the portal loads it', () => {
     expect(screen.queryByRole('textbox', { hidden: true })).toBeNull()
     expect(screen.queryByRole('button', { hidden: true })).toBeNull()
     expect(container.firstElementChild).toContainElement(screen.getByRole('link', { hidden: true, name: 'obrazac' }))
+
+    /* What the text refers to is a number there already, and never the key. */
+    expect(container.firstElementChild).toHaveTextContent('Reči po članu 11 i članu ? i obrazac')
 
     /* And then the editor, with the text it was handed. */
     const box = await screen.findByRole('textbox', { name: 'Opis' })

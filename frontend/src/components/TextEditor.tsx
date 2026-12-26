@@ -3,6 +3,7 @@ import { Room } from '../forms/LongBox'
 import { heldControl } from '../forms/held'
 import { Markdown } from './Markdown'
 import type { EditorProps } from './markdownEditor/props'
+import { targetOf } from './references'
 
 /* Loaded the first time it is drawn, and never by a screen that does not draw it. The editor and
    the library under it are a third of the size of the whole portal (measured 17.10.2026, PR
@@ -14,6 +15,10 @@ const MarkdownEditor = lazy(() => import('./markdownEditor/MarkdownEditor'))
  *  (`markdownEditor/MarkdownEditor.tsx`). The place drawn while it loads holds as many squares, so the
  *  row wraps where the editor's will; `TextEditor.test.tsx` counts the editor's buttons against it. */
 export const TOOLS_IN_THE_ROW = 5
+
+/** What stands where the text refers to a box, while the editor that draws it is on its way. */
+const numbered = (references: EditorProps['references']) =>
+  references === undefined ? undefined : (key: string) => targetOf(references, key)?.number ?? '?'
 
 /**
  * The editor of a written text, „vidiš šta dobijaš" (`markdownEditor/MarkdownEditor.tsx`).
@@ -46,7 +51,7 @@ export function TextEditor(props: EditorProps) {
             ))}
           </div>
           <div className={`md-editor__area markdown ${heldControl(props.locked === true)}`}>
-            <Markdown text={props.value} />
+            <Markdown text={props.value} reference={numbered(props.references)} />
           </div>
           <Room length={props.value.length} maxLength={props.maxLength} leftId={`${props.leftId}-waiting`} dropped={0} />
         </div>

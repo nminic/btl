@@ -440,7 +440,22 @@
     "ducatsHere": "The portal shows the ducats here.",
     "drawingStays": "You can move this part, but you cannot delete it.",
     "movedToStart": "Moved to the start of the text.",
-    "movedAfter": "Moved after: {words}"
+    "movedAfter": "Moved after: {words}",
+    "refer": "Refer to an article",
+    "referToSection": "Refer to a section",
+    "referSearch": "Search by number or heading",
+    "referNone": "There is none with that number or those words.",
+    "referSectionInstead": "A section instead of an article",
+    "referArticleInstead": "An article instead of a section",
+    "referAgain": "Click to choose another one.",
+    "leadsToArticle": "Leads to Article {number}. {title}",
+    "leadsToSection": "Leads to section {number}. {title}",
+    "goneArticle": "deleted article",
+    "goneSection": "deleted section",
+    "sectionInAField": "section",
+    "tableHintArticle": "The number of an article in curly brackets, for example {example}, follows that article when its number changes. For a section, type {section}.",
+    "tableHintSection": "The number of a section in curly brackets, for example {example}, follows that section when its number changes.",
+    "tableUnknown": "{said} leads nowhere, because there is no such number. Correct it, or delete the brackets."
   },
   "registration": {
     "title": "Registration",
@@ -676,7 +691,92 @@
     }
   },
   "event": {
-    "raceDay": "Day",
+    "lanes": {
+      "atTheStart": "At the start",
+      "atTheStartToday": "At the start today",
+      "free": "free",
+      "today": "today",
+      "over": "finished",
+      "climb": "ascent {ascent} m, descent {descent} m"
+    },
+    "course": {
+      "title": "Course",
+      "choose": "Race",
+      "climb": {
+        "one": "The ascent is {ascent}, like {floors} floor up the stairs.",
+        "few": "The ascent is {ascent}, like {floors} floors up the stairs.",
+        "other": "The ascent is {ascent}, like {floors} floors up the stairs."
+      },
+      "scale": "On a scale from flatter to hillier: {percent} percent",
+      "flatter": "flatter",
+      "hillier": "hillier",
+      "laps": {
+        "one": "That is like {laps} lap of an athletics track.",
+        "few": "That is like {laps} laps of an athletics track.",
+        "other": "That is like {laps} laps of an athletics track."
+      },
+      "limit": "You run as far as you can in {limit}, and the kilometres are counted.",
+      "hours": {
+        "one": "{count} hour",
+        "few": "{count} hours",
+        "other": "{count} hours"
+      }
+    },
+    "plan": {
+      "title": "What would it bring you?",
+      "dragTime": "Drag your circle to the time you plan.",
+      "dragKilometres": "Drag your circle to the kilometres you plan.",
+      "brings": "brings",
+      "points": "points",
+      "timeOn": "Time in the race {race}",
+      "kilometresOn": "Kilometres in the race {race}",
+      "value": "{plan}, {points} points",
+      "hintTime": "Right arrow: a faster time and more points.",
+      "hintKilometres": "Right arrow: more kilometres and more points.",
+      "before": "Our members at earlier editions",
+      "paleTime": "The pale circles are our members from earlier editions, where their time stopped.",
+      "paleKilometres": "The pale circles are our members from earlier editions, where their kilometres stopped."
+    },
+    "nextDates": "Next dates",
+    "head": {
+      "twoDays": "{first} and {last}",
+      "moreDays": "from {first} to {last}",
+      "twoWeekdays": "{first} and {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "day to the start",
+        "few": "days to the start",
+        "other": "days to the start"
+      },
+      "daysToTraining": {
+        "one": "day to the training",
+        "few": "days to the training",
+        "other": "days to the training"
+      },
+      "daysToGathering": {
+        "one": "day to the gathering",
+        "few": "days to the gathering",
+        "other": "days to the gathering"
+      },
+      "today": "Today",
+      "raceDay": "is race day",
+      "trainingDay": "is training day",
+      "gatheringDay": "is the gathering",
+      "firstDay": "first day",
+      "secondDay": "second day",
+      "nthDay": "day {day}",
+      "lastDay": "last day",
+      "ran": {
+        "one": "of our members ran",
+        "few": "of our members ran",
+        "other": "of our members ran"
+      },
+      "tookPart": {
+        "one": "of our members took part",
+        "few": "of our members took part",
+        "other": "of our members took part"
+      }
+    },
     "place": "Town",
     "addComment": "Rate the event",
     "commentTitle": "Rating and comment",
@@ -701,15 +801,9 @@
     "organiserPage": "The organiser's page",
     "races": "Races",
     "competitor": "Competitor",
-    "distance": "Length",
-    "duration": "Duration",
-    "distanceOrDuration": "Length / duration",
     "raceKind": "Kind",
     "raceLimit": "Limit (h)",
-    "ascent": "Ascent",
-    "descent": "Descent",
     "category": "Category",
-    "raceName": "Race",
     "raceCategory": "Race category",
     "options": "Options",
     "enterResult": "Enter a result",
@@ -756,7 +850,79 @@
     "commentsForMembers": "Comments are seen by members whose fee is current.",
     "writeNeedsWords": "Write a message.",
     "writeFormIncomplete": "The message was not sent. Refresh the page and try again.",
-    "writeMemberUnknown": "This member is no longer on the portal."
+    "writeMemberUnknown": "This member is no longer on the portal.",
+    "after": {
+      "total": "The total of all our members",
+      "showAll": "Show all {count}",
+      "showLess": "Show fewer",
+      "timed": "Against the clock",
+      "free": "free",
+      "finish": {
+        "title": "Crossing the line",
+        "nobody": "No results of ours so far: {races}.",
+        "climb": "{ascent} m up, {descent} m down"
+      },
+      "worth": {
+        "title": "Worth remembering",
+        "record": "Personal best, {faster} faster than the one before",
+        "firstMarathon": "First marathon in the league",
+        "firstHalf": "First half marathon in the league",
+        "mostPoints": "The most points up to that day",
+        "mostPointsOfYear": "The most points in {year}",
+        "fasterHere": "{faster} faster than here in {year}",
+        "fartherHere": "{farther} farther than here in {year}",
+        "visit": {
+          "first": "First time here",
+          "second": "Second time here",
+          "third": "Third time here",
+          "fourth": "Fourth time here",
+          "fifth": "Fifth time here",
+          "sixth": "Sixth time here",
+          "seventh": "Seventh time here",
+          "eighth": "Eighth time here",
+          "ninth": "Ninth time here",
+          "later": "Time number {number} here"
+        },
+        "marathonHere": "First marathon here.",
+        "halfHere": "First half marathon here.",
+        "lengthHere": "First time over this distance here."
+      },
+      "club": {
+        "title": "Loyalty club",
+        "member": "Member",
+        "earlier": "Before",
+        "times": {
+          "one": "{count} time",
+          "few": "{count} times",
+          "other": "{count} times"
+        },
+        "going": "Going",
+        "goes": "going"
+      },
+      "visits": {
+        "title": "Turnout over the years",
+        "heard": "Results of our members by edition: {years}"
+      },
+      "day": {
+        "title": "Your day",
+        "points": "points",
+        "years": "You at this race over the years"
+      },
+      "entry": {
+        "ask": "Did you run here?",
+        "join": "Enter your time and join the others on this page.",
+        "first": "Nobody has entered a result yet, so you can be the first.",
+        "scored": "The points are worked out for you.",
+        "others": "Enter a result for a member who has not sent it in yet."
+      },
+      "again": {
+        "title": "See you again"
+      },
+      "all": "All",
+      "pointsShort": "pts",
+      "figures": "Time and points",
+      "unreadable": "The earlier editions cannot be read."
+    }
   },
   "category": {
     "rookieMale": "M Rookies",
@@ -911,7 +1077,7 @@
       "finalStanding": "Final standing, {season}",
       "overall": "Overall",
       "category": "Category",
-      "place": "place {place} of {total}",
+      "place": "place {place}, members with a race: {total}",
       "noPlace": "no place yet",
       "rank": "{place}",
       "linesStart": "The lines start after the first race of the {season} season.",
@@ -3222,9 +3388,9 @@
     "behind": "based on another version",
     "agrees": "up to date",
     "toReview": {
-      "one": "{count} section to review",
-      "few": "{count} sections to review",
-      "other": "{count} sections to review"
+      "one": "{count} to review",
+      "few": "{count} to review",
+      "other": "{count} to review"
     },
     "toReviewNamed": "English to review: {page}",
     "inTheDraft": "in the draft",
@@ -3286,9 +3452,9 @@
     "whoSees": "Only the administration sees it.",
     "saving": "Saving the draft…",
     "notSaved": "The draft is not saved. The portal is trying again.",
-    "sections": "Sections",
+    "listOfSections": "Sections",
     "heading": "Section heading",
-    "headingHint": "Changing the heading also changes the direct link to this section.",
+    "headingHint": "The direct link to a section carries its number and heading. So the link changes when you change the heading, and also when you add, delete or move another section before it.",
     "text": "Section text",
     "changed": "changed",
     "new": "new",
@@ -3296,19 +3462,20 @@
     "noHeading": "(no heading)",
     "up": "Move up: {section}",
     "down": "Move down: {section}",
-    "moved": "The section \"{section}\" is now number {place}.",
     "add": "Add a section",
     "open": "Open section",
     "previous": "Previous section",
     "next": "Next section",
-    "move": "Move",
     "delete": "Delete the section",
-    "deleteTitle": "Delete the section?",
-    "deleteSays": "The section \"{section}\" is deleted from the draft, in both languages. The text in force does not change until you publish.",
-    "deleteDrawing": "This section holds a part that the portal shows by itself. Without it the draft cannot be published.",
-    "back": "Revert the section to Version {number}",
-    "backTitle": "Revert the section to Version {number}?",
-    "backSays": "The changes in the section \"{section}\" are lost, in both languages.",
+    "back": {
+      "article": "Revert the article to Version {number}",
+      "section": "Revert the section to Version {number}"
+    },
+    "backTitle": {
+      "article": "Revert the article to Version {number}?",
+      "section": "Revert the section to Version {number}?"
+    },
+    "backSays": "Your changes are lost, in both languages: {section}",
     "backYes": "Revert",
     "discard": "Discard the draft",
     "discardTitle": "Discard the draft?",
@@ -3326,13 +3493,19 @@
     "overwriteSays": "\"Save my text\" replaces the saved draft with yours. \"Load the saved text\" throws away your latest changes.",
     "overwriteNone": "\"Save my text\" makes a new draft from your text. \"Load the saved text\" throws away your latest changes and opens the text of Version {number}.",
     "load": "Load the saved text",
-    "unread": "The English of this section has not been reviewed yet.",
+    "unread": {
+      "article": "The English of this article has not been reviewed yet.",
+      "section": "The English of this section has not been reviewed yet."
+    },
     "readIt": "Once you have read it alongside the Serbian, press \"Reviewed\" under the text.",
-    "serbianText": "The Serbian text of this section",
+    "serbianText": {
+      "article": "The Serbian text of this article",
+      "section": "The Serbian text of this section"
+    },
     "propose": "Suggest a translation",
     "proposing": "Waiting for the suggested translation…",
     "proposed": "This is a suggested machine translation of the changed paragraphs only. The other English paragraphs were not touched. Read it, correct it if needed, then press \"Reviewed\" under the text.",
-    "proposedOfMore": "This is a suggested English text for this section. In the list, each row says where it comes from. Read it, correct it if needed, then press \"Reviewed\" under the text.",
+    "proposedOfMore": "This is a suggested English text for this place. In the list, each row says where it comes from. Read it, correct it if needed, then press \"Reviewed\" under the text.",
     "proposedRows": "What changes in the English ({count})",
     "from": {
       "translated": "machine translation",
@@ -3346,14 +3519,140 @@
     "keepOld": "Keep the old English",
     "reviewed": "Reviewed",
     "away": "You no longer have the right to the written pages, so the latest changes are not saved. Copy the text before you close the window.",
-    "proposalLate": "In the meantime this section was changed, another draft was loaded or the preview was opened, so the suggested translation was not put in. Ask for it again if you still need it.",
+    "proposalLate": "In the meantime this text was changed, another draft was loaded or the preview was opened, so the suggested translation was not put in. Ask for it again if you still need it.",
     "movedUnread": "In the meantime the draft was changed from elsewhere, and the portal cannot read what it says now. Your text is still in this window, but it is not saved.",
-    "movedReading": "Reading the saved draft. If you keep typing or press another button, your text stays."
+    "movedReading": "Reading the saved draft. If you keep typing or press another button, your text stays.",
+    "sectionsAndArticles": "Sections and articles",
+    "articleHeading": "Article heading",
+    "articleText": "Article text",
+    "introText": "Opening text of the section",
+    "newArticle": "new",
+    "leadsNowhere": "refers to something deleted",
+    "edit": "Edit",
+    "editNamed": "Edit: {name}",
+    "addIntro": "Add an opening text to the section",
+    "addArticleHere": "Add an article here",
+    "addSectionHere": "Add a section here",
+    "addAtStart": "{add}, at the start",
+    "addAfter": "{add}, after: {name}",
+    "rangeSays": "Articles:",
+    "rangeHint": "The numbers on the right are the articles in the section.",
+    "signatureSays": "The portal adds the signature, in both languages.",
+    "moveElsewhere": "Move to another section",
+    "deleteArticle": "Delete the article",
+    "typedByHand": "\"{said}\" is typed by hand and will not follow the numbers when they change.",
+    "tie": "Link it to {name}",
+    "leaveAsText": "Leave it as text"
+  },
+  "pageNumbers": {
+    "title": "Numbers",
+    "article": {
+      "one": {
+        "are": "Article {from} is now Article {nowFrom}.",
+        "will": "Article {from} becomes Article {nowFrom}."
+      },
+      "many": {
+        "are": "Articles {from} to {to} are now {nowFrom} to {nowTo}.",
+        "will": "Articles {from} to {to} become {nowFrom} to {nowTo}."
+      }
+    },
+    "section": {
+      "one": {
+        "are": "Section {from} is now section {nowFrom}.",
+        "will": "Section {from} becomes section {nowFrom}."
+      },
+      "many": {
+        "are": "Sections {from} to {to} are now {nowFrom} to {nowTo}.",
+        "will": "Sections {from} to {to} become {nowFrom} to {nowTo}."
+      }
+    },
+    "references": "References with a new number: {sr} in Serbian and {en} in English.",
+    "referencesAlike": "References with a new number: {sr}, and as many in English.",
+    "added": {
+      "article": "Article {number} is added.",
+      "section": "Section {number} is added.",
+      "plain": "A new section is added."
+    },
+    "moved": {
+      "article": "Article {number}. {title} is moved.",
+      "section": "Section {number}. {title} is moved.",
+      "plain": "The section {title} is moved."
+    },
+    "removed": {
+      "article": "Article {number}. {title} is deleted.",
+      "section": "Section {number}. {title} is deleted.",
+      "plain": "The section {title} is deleted."
+    },
+    "takeBack": "Undo",
+    "takenBack": "Undone.",
+    "noChange": "A number that only moved is no change of the article, so it is not shown here and the English is not read again because of it.",
+    "noChangeSections": "A number that only moved is no change of the section, so it is not shown here and the English is not read again because of it.",
+    "show": "Show them",
+    "hide": "Hide them",
+    "rows": "References that got a new number",
+    "where": "Where it stands",
+    "reference": "Reference",
+    "leadsTo": "Leads to",
+    "change": "it was {was}, now {is}"
+  },
+  "pageMove": {
+    "title": "Move: {name}",
+    "yes": "Move",
+    "section": "Section",
+    "place": "Place",
+    "atTheStart": "at the start of the section",
+    "after": "after Article {number}. {title}",
+    "willBe": "It will be Article {number}.",
+    "stays": "The article is already there."
+  },
+  "pageDelete": {
+    "title": "Delete: {name}?",
+    "yes": {
+      "article": "Delete the article",
+      "section": "Delete the section"
+    },
+    "withArticles": {
+      "one": "The {count} article in the section is deleted with it.",
+      "few": "The {count} articles in the section are deleted with it.",
+      "other": "The {count} articles in the section are deleted with it."
+    },
+    "refer": {
+      "article": {
+        "one": "The text refers to this article in {count} place:",
+        "few": "The text refers to this article in {count} places:",
+        "other": "The text refers to this article in {count} places:"
+      },
+      "section": {
+        "one": "The text refers to this section in {count} place:",
+        "few": "The text refers to this section in {count} places:",
+        "other": "The text refers to this section in {count} places:"
+      },
+      "within": {
+        "one": "The rest of the text refers to the section and its articles in {count} place:",
+        "few": "The rest of the text refers to the section and its articles in {count} places:",
+        "other": "The rest of the text refers to the section and its articles in {count} places:"
+      }
+    },
+    "sameInEnglish": "In English these are the same places.",
+    "referEnglish": {
+      "one": "In English it is {count} place:",
+      "few": "In English it is {count} places:",
+      "other": "In English it is {count} places:"
+    },
+    "referOnlyEnglish": {
+      "one": "Only the English text refers to it, in {count} place:",
+      "few": "Only the English text refers to it, in {count} places:",
+      "other": "Only the English text refers to it, in {count} places:"
+    },
+    "place": "{name}: \"{quote}\"",
+    "stopsPublishing": "After the deletion those places stay marked in red, and the draft cannot be published until you correct them.",
+    "drawing": "This holds a part that the portal shows by itself. Without it the draft cannot be published.",
+    "inForce": "The text in force does not change until you publish."
   },
   "pageReview": {
     "calm": "Unchanged paragraphs: {count}",
-    "whole": "Show the whole section",
-    "wholeNamed": "Show the whole section: {section}",
+    "whole": "Show the whole text",
+    "wholeNamed": "Show the whole text: {section}",
     "onlyChanged": "Show only the changes",
     "onlyChangedNamed": "Show only the changes: {section}",
     "title": "Preview and differences: {page}",
@@ -3386,15 +3685,27 @@
     "inEnglish": "English",
     "toEditing": "Back to editing",
     "next": "Next: publishing",
-    "openSection": "Open the section"
+    "openSection": "Open the section",
+    "newArticle": "new article",
+    "movedArticle": "moved article",
+    "deletedArticle": "deleted article",
+    "unchangedArticles": {
+      "one": "Unchanged articles: {count}.",
+      "few": "Unchanged articles: {count}.",
+      "other": "Unchanged articles: {count}."
+    },
+    "everyReference": "Every reference leads to an article or a section that exists.",
+    "everyReferenceSection": "Every reference leads to a section that exists.",
+    "drawingsOnce": "The price list and the ducats each stand exactly once.",
+    "openArticle": "Open the article"
   },
   "pageFinding": {
     "theTitleIsEmpty": "The page title is empty.",
     "thePageHasNoSections": "The page has no sections.",
-    "theSectionIsEmpty": "The section heading or text is missing.",
+    "theSectionIsEmpty": "The heading or the text is missing.",
     "theDrawingIsMissing": "The place for {drawing} is missing.",
     "theDrawingIsThereTwice": "The page may have {drawing} only once.",
-    "theDrawingIsNotOfThisPage": "This section may not have {drawing}.",
+    "theDrawingIsNotOfThisPage": "There may be no {drawing} here.",
     "theLinkIsNotAllowed": "The link {detail} is not valid.",
     "thePortalHasNoSuchAddress": "The link {detail} leads nowhere.",
     "theTextCarriesHtml": "The text holds the HTML tag {detail}, and the portal does not accept HTML.",
@@ -3409,7 +3720,15 @@
     "prices": "the price list",
     "ducats": "the ducats",
     "anyDrawing": "a place for the price list or the ducats",
-    "openNamed": "Open the section {section}"
+    "openNamed": "Open the section {section}",
+    "theReferenceLeadsNowhere": "The text refers to an article or a section that is no longer there. Choose another one, or delete that part of the sentence.",
+    "anArticleIsTypedInTheText": "The heading of an article is typed in the text ({detail}). Every article has its own box, so add it with \"Add an article here\".",
+    "theSectionHasTwoDrawings": "This section holds two parts that the portal shows by itself, and a section may hold only one. Move one of those two articles to another section.",
+    "theReferenceRunsIntoANumber": "A reference stands right beside another number. Put a space, a comma or \"and\" between them.",
+    "theNumberIsTyped": "\"{detail}\" is typed by hand, so it will not follow the numbers when they change. If you mean a place in this text, choose it with the button among the tools.",
+    "theSignatureIsTyped": "The signature \"{detail}\" is typed in the text, and the portal adds it by itself.",
+    "theLanguagesReferToDifferentBoxes": "The Serbian and the English do not refer to the same places here.",
+    "openArticleNamed": "Open: {section}"
   },
   "pagePublish": {
     "title": "Publish Version {number}: {page}",
@@ -3437,8 +3756,8 @@
   "pageRefused": {
     "theFormIsNotComplete": "The portal did not accept what was sent, so nothing was written. If you have unsaved text, copy it, then refresh the page.",
     "theHeadingIsTooLong": "The heading is too long. It can have at most 150 characters.",
-    "theSectionIsTooLong": "The section text is too long. Split it into two sections.",
-    "thereAreTooManySections": "A page can have at most 60 sections.",
+    "theSectionIsTooLong": "The text is too long. Split it into two parts.",
+    "thereAreTooManySections": "A page can have at most 60 sections, or 300 together with the articles.",
     "thePageIsTooLong": "The page is too long. Shorten the text.",
     "theNoteIsTooLong": "The note is too long. It can have at most 300 characters.",
     "theDirectionOfTheTextIsTurned": "The note holds an invisible character that turns the direction of writing. Type the note again.",
@@ -3451,8 +3770,8 @@
     "aLaterVersionIsScheduled": "A version is already scheduled for a later day. Choose that day or one after it, or first withdraw it in the window \"Versions\".",
     "anotherVersionStandsAfterIt": "Another version was published after this one. Withdraw that one first.",
     "theVersionIsInForce": "This version has already come into force, so it cannot be withdrawn.",
-    "thereIsNothingToTranslate": "The Serbian text of this section is empty, so there is nothing to translate.",
-    "thereIsTooMuchToTranslate": "The section is too large for a suggested translation. Type the English by hand.",
+    "thereIsNothingToTranslate": "The Serbian text is empty, so there is nothing to translate.",
+    "thereIsTooMuchToTranslate": "The text is too long for a suggested translation. Type the English by hand.",
     "theTranslatorDidNotAnswer": "The suggested translation did not arrive. Try again or type the English by hand.",
     "theTranslationQuotaIsSpent": "There are no suggested translations for now. Type the English by hand.",
     "tooManyProposals": "Too many suggestions in a short time. Try again in an hour or type the English by hand.",

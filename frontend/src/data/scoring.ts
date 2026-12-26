@@ -41,7 +41,7 @@ const BELOW_FIVE_BEND = -0.14
  * at or above 5 km, and below it the curve that leaves 5 km along the same tangent and bends
  * away. The same as `BtlScoreCalculator.referenceSeconds`.
  */
-function referenceSeconds(le: number): number {
+export function referenceSeconds(le: number): number {
   const x = Math.log(le)
 
   if (x >= X_AT_FIVE) {

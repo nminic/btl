@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { getNodeText, screen, within } from '@testing-library/react'
 import type { Race } from '../../data/types'
 import { must } from '../../test/at'
+import { everyLane, findTheLanes, measureOf } from '../../test/lanes'
 import { renderAt } from '../../test/render'
 import { SLOW } from '../../test/slow'
 
@@ -81,24 +81,12 @@ describe('the races of one event on its page', () => {
     expect(OWN, 'the event this case is written around has four races').toHaveLength(4)
 
     globalThis.fetch = servingRaces(real)
-    renderAt(`/sr/kalendar/${EVENT}`, 'visitor', null)
+    renderAt(`/sr/kalendar/${EVENT}`, 'visitor', null, undefined, '2015-03-14')
 
-    const table = await screen.findByRole('table', { name: /^Trke/ })
-    const heads = within(table)
-      .getAllByRole('columnheader')
-      .map((one) => one.textContent)
-    const measure = heads.indexOf('Dužina / trajanje')
+    /* What each lane is measured by, which is the one thing that tells the four apart: they share the event's name and
+       its morning. */
+    const said = everyLane(await findTheLanes()).map(measureOf)
 
-    expect(measure, 'the table of an event of more than one kind has no column of measures').toBeGreaterThan(-1)
-
-    /* What each row is measured by, which is the one thing that tells the four apart: they share
-       the event's name and its morning. The figure is the cell's own text; the word over it is
-       for a telephone (`pages/EventDetail.tsx`). */
-    const said = within(table)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => getNodeText(must(within(row).getAllByRole('cell')[measure], 'a measure')))
-
-    expect(said).toEqual(['84,00 km', '24 h', '6 h', ''])
+    expect(said).toEqual(['84 km', '24 h', '6 h', 'slobodno'])
   }, SLOW)
 })

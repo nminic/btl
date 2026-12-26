@@ -1,28 +1,57 @@
-import { useEffect, useState } from 'react'
-import { SYMBOL } from '../../app/actionSymbol'
-import { ActionSymbolIcon } from '../../app/icons'
-import { Markdown } from '../../components/Markdown'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
-import { TextEditor } from '../../components/TextEditor'
-import { withoutItsDay } from '../../data/lastChange'
+import type { References } from '../../components/references'
 import { readAs } from '../../data/shape'
 import type { PageInBrief } from '../../data/types'
 import { formatMoment, formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { ServerSaid } from '../account/ServerSaid'
 import { BlocksLeaving } from './BlocksLeaving'
-import { isDraft, type Draft, type Language, type Section, type WholeVersion, type Words } from './pageAnswers'
-import { differences } from './pageDiff'
-import type { Row } from './pageDraftState'
-import { ComparedText, LanguageSwitch } from './PageReading'
+import { isDraft, type Box, type Draft, type Language, type WholeVersion } from './pageAnswers'
+import {
+  consequenceOf,
+  groupOf,
+  groupsOf,
+  hasArticles,
+  isEmpty,
+  isNumbered,
+  isWithin,
+  leadNowhere,
+  leftWithout,
+  movedTo,
+  newBox,
+  numbersOf,
+  placeOf,
+  putIn,
+  stepsOf,
+  type Consequence,
+  type Level,
+} from './pageBoxes'
+import { BoxFields, HeadingField, NEXT } from './PageBoxFields'
+import {
+  Adder,
+  arrowAt,
+  Arrows,
+  ClosedBox,
+  entryOf,
+  HEADING,
+  nameIn,
+  OPEN_BOX,
+  outlineOf,
+  PageList,
+  PagePicker,
+  PROPOSAL,
+  Signature,
+  TEXT_LABEL,
+  type Way,
+} from './PageBoxParts'
+import { DeleteABox, MoveABox } from './PageBoxWindows'
+import type { DraftEvent } from './pageDraftState'
+import { LanguageSwitch, NumbersMoved } from './PageReading'
 import {
   HEADING_AT_MOST,
-  SECTION_AT_MOST,
   theDraftOf,
   theDraftsHaveChanged,
-  THE_RULEBOOK,
-  WHEN_IT_IS_GONE,
-  WHEN_PROPOSING,
   WHEN_REPLACING_A_DRAFT,
   WHEN_SAVING_A_DRAFT,
   WHEN_THE_RIGHT_IS_GONE,
@@ -31,20 +60,30 @@ import type { PageDraft } from './usePageDraft'
 import { useKnownWrite } from './useKnownWrite'
 import { WriteSaid } from './WriteSaid'
 
-/** Where the writing of an opened section begins: what is said of its English, or its heading where nothing is. */
-export const PROPOSAL = 'page-proposal'
-export const HEADING = 'page-heading'
 const SAID = 'page-said'
 const TITLE = 'page-title'
-const NEXT = 'page-next-to-review'
+const SECTION_HEADING = 'page-section-heading'
+const ADD = 'page-add'
 /** „Učitaj sačuvano”, the one button that does not take back what it began. */
 export const LOADS = 'page-load'
-const arrowAt = (way: 'up' | 'down'): string => `page-section-${way}`
+
+/** What he did last to the order of the boxes, said beside the box it is about until he does something else to it. */
+type Done = {
+  words: string
+  consequence: Consequence
+  /** The box it is said over, and `undefined` in words where the page has none left. */
+  over: string
+  /** What takes it back, and which box is open then. */
+  back: { does: DraftEvent; opens: string }
+  /** Only while nothing is written in what he added: what takes that back is „Obriši”, which asks. */
+  whileEmpty: string | null
+}
 
 /**
- * „UREĐIVANJE” (the plan of 23.12.2026): the title and the sections of a page in both of its languages, one section open
- * at a time, saved by itself. On a telephone the list of the sections is one row that chooses among them, as the groups of the
- * group review are one line there.
+ * „UREĐIVANJE” (the plan of 23.12.2026, and of 25.12.2026 for the boxes): the title of a page and its boxes in both of its
+ * languages, one box open at a time, saved by itself. On the rulebook a box is an article and the articles of one section are
+ * seen together; on the other pages it is a numbered section and all of them are. No number is typed anywhere: it follows from
+ * where a box stands (owner, 25.12.2026), and what each act does to the numbers is said where it was done.
  */
 export function PageEditing({
   page,
@@ -65,11 +104,11 @@ export function PageEditing({
   base: WholeVersion | null
   language: Language
   onLanguage: (language: Language) => void
-  /** The key of the open section, or null where the page has none. */
+  /** The key of the open box, or null where the page has none. */
   place: string | null
   onPlace: (place: string | null) => void
-  /** Opens a section in that language, with the focus where its writing begins. */
-  onOpen: (section: string, language: Language) => void
+  /** Opens a box in that language, with the focus where its writing begins. */
+  onOpen: (box: string, language: Language) => void
   onReview: () => void
   onDone: (words: string) => void
   onClose: () => void
@@ -77,16 +116,65 @@ export function PageEditing({
   const { t } = useI18n()
   const { slug, title } = page
   const { draft, words, run } = work
-  const [asking, setAsking] = useState<'delete' | 'back' | 'discard' | 'close' | null>(null)
+  const { boxes } = words
+  const [asking, setAsking] = useState<'back' | 'discard' | 'close' | { act: 'delete' | 'move'; key: string } | null>(null)
   const [waiting, setWaiting] = useState(false)
-  const [moved, setMoved] = useState('')
+  const [done, setDone] = useState<Done | null>(null)
+  /* What a reader who sees nothing is told of it. */
+  const [told, setTold] = useState('')
+  const [asText, setAsText] = useState<readonly string[]>([])
+  /* The section he said he wants to write something in before its articles. */
+  const [intro, setIntro] = useState<string | null>(null)
+  const empty = t('pageEditor.noHeading')
+
+  /* THE NAMES AND NUMBERS ARE MADE AGAIN ONLY WHEN ONE OF THEM IS ANOTHER ONE: every closed box is drawn from them. */
+  const shape = JSON.stringify(boxes.map((one) => [one.key, one.level, one.sr.heading, one.en.heading]))
+  const [sr, en] = useMemo(() => {
+    const read = boxes
+    const numbers = numbersOf(slug, read)
+    const groups = groupsOf(read)
+
+    return [outlineOf(slug, read, groups, numbers, 'sr', empty), outlineOf(slug, read, groups, numbers, 'en', empty)]
+    /* `shape` is everything of the boxes that is read here. */
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [slug, shape, empty])
+  const outline = language === 'sr' ? sr : en
+  const references = useMemo<References | undefined>(
+    () => (isNumbered(slug) ? { kind: hasArticles(slug) ? 'article' : 'section', targets: outline.targets } : undefined),
+    [slug, outline],
+  )
+  const groups = groupsOf(boxes)
   /* The first one where the open one is there no more: the draft of another person need not have it. */
-  const at = Math.max(0, words.sections.findIndex((one) => one.key === place))
-  const section = words.sections[at]
+  const group = groupOf(groups, place) ?? groups[0]
+  const open = boxes.find((one) => one.key === place) ?? (group === undefined ? undefined : boxes.find((one) => one.key === entryOf(group)))
+  const at = open === undefined ? 0 : placeOf(boxes, open.key)
+
+  /* A section whose words before its articles are taken out keeps the box they were in while it is open. */
+  if (open !== undefined && open.level === 'section' && intro !== open.key && (open.sr.body.trim() !== '' || open.en.body.trim() !== '')) {
+    setIntro(open.key)
+  }
+
   /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
   /* State and not a ref: it is drawn together with what it points at, and an effect left over from the drawing before
      could take a ref for its own and look for what is not there yet. */
   const [aim, setAim] = useState<{ at: string } | null>(null)
+
+  /* THE BOX THAT OPENS COMES INTO SIGHT, and its row in the list with it: the one that closed over it was as long as its text.
+     Before the focus, which is then where the eye already is. A window that has just come up at the first of them stays at its
+     top, where its title and the two languages are. */
+  const opened = open?.key
+  const first = groups[0]
+  const seen = useRef(first === undefined ? undefined : entryOf(first))
+
+  useEffect(() => {
+    if (seen.current === opened) {
+      return
+    }
+
+    seen.current = opened
+    document.querySelector('.page-editor__sections [aria-current]')?.scrollIntoView?.({ block: 'nearest' })
+    document.getElementById(OPEN_BOX)?.scrollIntoView?.({ block: 'nearest' })
+  }, [opened])
 
   useEffect(() => {
     if (aim !== null) {
@@ -96,7 +184,7 @@ export function PageEditing({
 
   /* THE BUTTON THAT ASKED FOR A PROPOSAL LEAVES WHEN IT COMES, and the focus with it. It goes to what is said of the
      proposal and not to the button that stands there now, which throws it away: a second Enter would. */
-  const proposal = section === undefined ? undefined : work.proposing[section.key]?.taken
+  const proposal = open === undefined ? undefined : work.proposing[open.key]?.taken
 
   useEffect(() => {
     if (document.activeElement === document.body) {
@@ -107,26 +195,39 @@ export function PageEditing({
   /* THE ENGLISH THAT WAITS TO BE READ, beginning after the one that is open: publishing refuses the page while there is any
      (PDL, 24.12.2026), so one press goes from each to the next. */
   const from = language === 'en' ? at + 1 : at
-  const toReview = [...words.sections.slice(from), ...words.sections.slice(0, from)].filter((one) => !one.englishReviewed)
+  const toReview = [...boxes.slice(from), ...boxes.slice(0, from)].filter((one) => !one.englishReviewed)
   const [next] = toReview
   const changed = new Set(draft.changes.filter((one) => one.what === 'changed').map((one) => one.section))
-  const added = new Set(draft.changes.filter((one) => one.what === 'new').map((one) => one.section))
-  const nameOf = (one: Section) => one[language].heading || t('pageEditor.noHeading')
+  const added = new Set([
+    ...draft.changes.filter((one) => one.what === 'new').map((one) => one.section),
+    ...(base === null ? [] : boxes.filter((one) => !base.boxes.some(({ key }) => key === one.key)).map((one) => one.key)),
+  ])
+  const astray = new Set(isNumbered(slug) ? leadNowhere(boxes).map((one) => one.key) : [])
 
-  /** What the list says of a section beside its name. */
-  const marksOf = (one: Section): string[] => [
-    ...(added.has(one.key) ? [t('pageEditor.new')] : changed.has(one.key) ? [t('pageEditor.changed')] : []),
-    ...(one.englishReviewed ? [] : [t('pageEditor.toReview')]),
-  ]
+  /** What the list says of these beside their name: of one box by itself, or of a whole section that is closed. */
+  const marksOf = (these: readonly Box[]): string[] => {
+    const [one, more] = these
+    const waits = these.filter((box) => !box.englishReviewed).length
 
-  /** To the section before or after the open one, from the one row a telephone has; at an end the button does nothing. */
-  function step(by: number): void {
-    const next = words.sections[at + by]
-
-    if (next !== undefined) {
-      onPlace(next.key)
-    }
+    return [
+      ...(more === undefined && one !== undefined && added.has(one.key)
+        ? [t(one.level === 'article' ? 'pageEditor.newArticle' : 'pageEditor.new')]
+        : these.some(({ key }) => added.has(key) || changed.has(key))
+          ? [t('pageEditor.changed')]
+          : []),
+      ...(waits === 0 ? [] : [more === undefined ? t('pageEditor.toReview') : t('pageTable.toReview', { count: waits })]),
+      ...(these.some(({ key }) => astray.has(key)) ? [t('pageEditor.leadsNowhere')] : []),
+    ]
   }
+
+  /** Opens a box from another one, with the focus where its writing begins. */
+  const go = useCallback(
+    (key: string): void => {
+      onPlace(key)
+      setAim({ at: HEADING })
+    },
+    [onPlace],
+  )
 
   /** Saves what is left to save and goes on; what stops it is said at the top of the window, where the focus goes. */
   async function saved(): Promise<boolean> {
@@ -161,46 +262,264 @@ export function PageEditing({
     }
   }
 
-  function move(way: 'up' | 'down'): void {
-    const to = way === 'up' ? at - 1 : at + 1
+  /** Another order of the boxes, with what it does to the numbers said beside the box, and what takes it back. */
+  function arrange(
+    does: DraftEvent,
+    after: readonly Box[],
+    { said, over, back, whileEmpty = null }: { said: string; over: string; back: Done['back']; whileEmpty?: string | null },
+  ): void {
+    const consequence = consequenceOf(slug, boxes, after)
 
-    if (section === undefined || to < 0 || to >= words.sections.length) {
-      return
+    run.does(does)
+    setAsking(null)
+    setTold(said)
+    setDone({ words: said, consequence, over, back, whileEmpty })
+  }
+
+  /** „Član 9. Povraćaj”, by the number it has once the boxes stand so. */
+  const named = (sentence: string, key: string, after: readonly Box[]): string => {
+    const box = after.find((one) => one.key === key)
+    const number = numbersOf(slug, after).get(key)
+    const heading = box?.[language].heading.trim() || empty
+
+    return t(`pageNumbers.${sentence}.${number === undefined ? 'plain' : box?.level === 'article' ? 'article' : 'section'}`, { number: number ?? 0, title: heading })
+  }
+
+  function move(key: string, to: number): void {
+    const after = movedTo(boxes, key, to)
+
+    arrange({ what: 'movedTo', key, place: to }, after, {
+      said: named('moved', key, after),
+      over: key,
+      back: { does: { what: 'movedTo', key, place: placeOf(boxes, key) }, opens: String(opened) },
+    })
+  }
+
+  function step(of: 'section' | 'box', key: string, way: Way, to: number): void {
+    setAim({ at: arrowAt(of, way) })
+    move(key, to)
+  }
+
+  function add(level: Level, to: number): void {
+    const key = crypto.randomUUID()
+    const after = putIn(boxes, [newBox(key, level)], to)
+
+    arrange({ what: 'added', key, level, place: to }, after, {
+      said: named('added', key, after),
+      over: key,
+      back: { does: { what: 'removed', key }, opens: String(opened) },
+      whileEmpty: key,
+    })
+    go(key)
+  }
+
+  function remove(gone: Box): void {
+    const goes = isWithin(boxes, gone.key)
+    const its = boxes.filter(goes)
+    const after = leftWithout(boxes, gone.key)
+    const to = placeOf(boxes, gone.key)
+    /* The one after it of its own kind, else the one before it, which for the only article of a section is the section. */
+    const beside = after[to]?.level === gone.level ? after[to] : after[to - 1]
+    const group = groupOf(groupsOf(after), beside?.key ?? null)
+    const opens = beside === undefined || group === undefined ? undefined : gone.level === 'article' ? beside.key : entryOf(group)
+
+    arrange({ what: 'removed', key: gone.key }, after, {
+      said: named('removed', gone.key, boxes),
+      over: String(opens),
+      back: { does: { what: 'putBack', boxes: its, place: to }, opens: gone.level === 'article' ? gone.key : String(opened) },
+    })
+    onPlace(opens ?? null)
+    setAim({ at: opens === undefined ? ADD : HEADING })
+  }
+
+  function takeBack({ does, opens }: Done['back']): void {
+    run.does(does)
+    setDone(null)
+    setTold(t('pageNumbers.takenBack'))
+    go(opens)
+  }
+
+  const before = open === undefined ? undefined : base?.boxes.find((one) => one.key === open.key)
+  const asked = typeof asking === 'object' && asking !== null ? asking : null
+  const about = asked === null ? undefined : boxes.find((one) => one.key === asked.key)
+  const articles = hasArticles(slug)
+  const nameOf = (key: string): string => nameIn(outline, key)
+
+  /** What he did last, over the box it is about. */
+  const said = (key: string) => {
+    if (done === null || done.over !== key) {
+      return null
     }
 
-    setAim({ at: arrowAt(way) })
-    run.does({ what: 'movedTo', key: section.key, place: to })
-    setMoved(t('pageEditor.moved', { section: nameOf(section), place: to + 1 }))
+    const added = done.whileEmpty === null ? undefined : boxes.find((one) => one.key === done.whileEmpty)
+    const goesBack = done.whileEmpty === null || (added !== undefined && isEmpty(added))
+
+    return (
+      <div className="page-window__notice page-moved">
+        <p>
+          <strong>{done.words}</strong> <NumbersMoved {...done.consequence} />{' '}
+          {goesBack && (
+            <button type="button" className="page-table__action" onClick={() => takeBack(done.back)}>
+              {t('pageNumbers.takeBack')}
+            </button>
+          )}
+        </p>
+      </div>
+    )
   }
 
-  function add(): void {
-    const key = crypto.randomUUID()
+  /** The box that is open, with everything that can be done to it. */
+  const drawnOpen = (box: Box) => {
+    const isSection = box.level === 'section'
+    const headed = !(articles && isSection)
+    const says = !isSection || !articles || intro === box.key || box.gallery !== null || box.sr.body.trim() !== '' || box.en.body.trim() !== ''
+    const canGoBack = changed.has(box.key) && before !== undefined
+    const isNew = added.has(box.key)
 
-    run.does({ what: 'added', key })
-    setAim({ at: HEADING })
-    onPlace(key)
+    /* A section that says nothing before its articles has no box of its own, only the way to one. */
+    return (
+      <div key={box.key} id={OPEN_BOX} className={`page-box page-box--open${isNew ? ' page-box--new' : ''}`}>
+        {headed && isNew && <p className="page-editor__mark page-box__new">{t(isSection ? 'pageEditor.new' : 'pageEditor.newArticle')}</p>}
+        <BoxFields
+          key={`${box.key} ${language}`}
+          box={box}
+          boxes={boxes}
+          outline={outline}
+          references={references}
+          work={work}
+          before={before}
+          next={next}
+          headed={headed}
+          written={says}
+          asText={asText.filter((one) => one.startsWith(`${box.key} `)).map((one) => one.slice(box.key.length + 1))}
+          onAsText={(typed) => setAsText([...asText, `${box.key} ${typed}`])}
+          onOpen={onOpen}
+          onRead={() => {
+            setAim({ at: next === undefined || next === box ? HEADING : NEXT })
+          }}
+        />
+        {!says && (
+          <button
+            type="button"
+            className="page-table__action"
+            onClick={() => {
+              setIntro(box.key)
+              setAim({ at: TEXT_LABEL })
+            }}
+          >
+            {t('pageEditor.addIntro')}
+          </button>
+        )}
+        {(headed || canGoBack) && (
+          <div className="page-editor__acts">
+            {headed && (
+              <Arrows
+                of="box"
+                name={nameOf(box.key)}
+                steps={stepsOf(boxes, box.key)}
+                onMove={(way, to) => step('box', box.key, way, to)}
+              />
+            )}
+            {!isSection && (
+              <button type="button" className="page-table__action" onClick={() => setAsking({ act: 'move', key: box.key })}>
+                {t('pageEditor.moveElsewhere')}
+              </button>
+            )}
+            {canGoBack && (
+              <button type="button" className="page-table__action" onClick={() => setAsking('back')}>
+                {t(`pageEditor.back.${box.level}`, { number: draft.basedOn })}
+              </button>
+            )}
+            {headed && (
+              <button
+                type="button"
+                className="page-table__action page-table__action--danger"
+                onClick={() => setAsking({ act: 'delete', key: box.key })}
+              >
+                {t(isSection ? 'pageEditor.delete' : 'pageEditor.deleteArticle')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
   }
 
-  function remove(gone: Section): void {
-    const next = words.sections[at + 1] ?? words.sections[at - 1]
+  const drawn = (box: Box) =>
+    box === open ? (
+      drawnOpen(box)
+    ) : (
+      <ClosedBox key={box.key} box={box} title={nameOf(box.key)} marks={marksOf([box]).join(' · ')} outline={outline} onOpen={go} />
+    )
 
-    run.does({ what: 'removed', key: gone.key })
-    setAsking(null)
-    setAim({ at: next === undefined ? 'page-add' : HEADING })
-    onPlace(next?.key ?? null)
+  /** One section of the rulebook: its heading, what it says before its articles, and them. */
+  const drawnGroup = ({ section, articles: its }: NonNullable<typeof group>) => {
+    const isOpen = section === open
+    const says = section.gallery !== null || section[language].body.trim() !== '' || (language === 'en' && !section.englishReviewed)
+
+    return (
+      <>
+        <div className="page-section">
+          <HeadingField
+            id={isOpen ? HEADING : SECTION_HEADING}
+            box={section}
+            language={language}
+            outline={outline}
+            held={language === 'en' && (work.proposing[section.key]?.asking ?? null) !== null}
+            onType={(heading) => run.does({ what: 'typed', key: section.key, language, words: { heading } })}
+          />
+          <div className="page-section__acts">
+            <Arrows
+              of="section"
+              name={nameOf(section.key)}
+              steps={stepsOf(boxes, section.key)}
+              onMove={(way, to) => step('section', section.key, way, to)}
+            />
+            <button
+              type="button"
+              className="page-table__action page-table__action--danger"
+              onClick={() => setAsking({ act: 'delete', key: section.key })}
+            >
+              {t('pageEditor.delete')}
+            </button>
+          </div>
+        </div>
+        {said(section.key)}
+        {isOpen ? (
+          drawnOpen(section)
+        ) : says ? (
+          <ClosedBox
+            box={section}
+            title={t(section[language].body.trim() === '' && section.gallery === null ? 'pageEditor.heading' : 'pageEditor.introText')}
+            marks={marksOf([section]).join(' · ')}
+            outline={outline}
+            onOpen={go}
+          />
+        ) : (
+          <button
+            type="button"
+            className="page-table__action"
+            onClick={() => {
+              setIntro(section.key)
+              onPlace(section.key)
+              setAim({ at: TEXT_LABEL })
+            }}
+          >
+            {t('pageEditor.addIntro')}
+          </button>
+        )}
+        <Adder level="article" after={null} onAdd={() => add('article', placeOf(boxes, section.key) + 1)} />
+        {its.map((one) => (
+          <div key={one.key} className="page-editor__item">
+            {said(one.key)}
+            {drawn(one)}
+            <Adder level="article" after={nameOf(one.key)} onAdd={() => add('article', placeOf(boxes, one.key) + 1)} />
+          </div>
+        ))}
+        {section === groups.at(-1)?.section && <Signature slug={slug} language={language} />}
+      </>
+    )
   }
-
-  /* The day at the end of a text from before there were versions is no part of what a draft goes back to: the server takes
-     it out of every draft, and the portal writes it. */
-  const stood = section === undefined ? undefined : base?.sections.find((one) => one.key === section.key)
-  const before =
-    stood === undefined
-      ? undefined
-      : {
-          ...stood,
-          sr: { ...stood.sr, body: withoutItsDay(stood.sr.body) },
-          en: { ...stood.en, body: withoutItsDay(stood.en.body) },
-        }
 
   return (
     <>
@@ -235,6 +554,11 @@ export function PageEditing({
                 if (loaded !== null) {
                   setAim({ at: loaded ? TITLE : SAID })
                 }
+
+                /* What he did to the order of the text that is gone is not said over the one that came. */
+                if (loaded === true) {
+                  setDone(null)
+                }
               })
             }
           />
@@ -253,109 +577,43 @@ export function PageEditing({
             />
           </div>
 
+          <p className="visually-hidden" role="status">
+            {told}
+          </p>
+
           <div className="page-editor">
-            {section !== undefined && (
-              <div className="page-editor__pick">
-                <button type="button" className="page-editor__step" aria-label={t('pageEditor.previous')} aria-disabled={at === 0} onClick={() => step(-1)}>
-                  <ActionSymbolIcon of={SYMBOL.up} className="page-table__symbol page-editor__side" />
-                </button>
-                <select
-                  className="field__control"
-                  aria-label={t('pageEditor.open')}
-                  lang={language}
-                  value={section.key}
-                  onChange={(chosen) => onPlace(chosen.target.value)}
-                >
-                  {words.sections.map((one) => (
-                    <option key={one.key} value={one.key}>
-                      {[nameOf(one), ...marksOf(one)].join(' · ')}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="page-editor__step"
-                  aria-label={t('pageEditor.next')}
-                  aria-disabled={at === words.sections.length - 1}
-                  onClick={() => step(1)}
-                >
-                  <ActionSymbolIcon of={SYMBOL.down} className="page-table__symbol page-editor__side" />
-                </button>
-              </div>
+            {group !== undefined && open !== undefined && (
+              <PagePicker groups={groups} outline={outline} group={group} marksOf={marksOf} onOpen={onPlace} />
             )}
-            {/* The choice above says them too, and is cut on a narrow telephone. */}
-            {section !== undefined && marksOf(section).length > 0 && (
-              <p className="page-editor__mark page-editor__marks" aria-hidden="true">
-                {marksOf(section).join(' · ')}
-              </p>
-            )}
-            <section className="page-editor__list" aria-label={t('pageEditor.sections')}>
-              <ol className="page-editor__sections">
-                {words.sections.map((one, index) => (
-                  <li key={one.key} className={one === section ? 'page-editor__one page-editor__one--open' : 'page-editor__one'}>
-                    <button
-                      type="button"
-                      className="page-editor__open"
-                      aria-current={one === section}
-                      onClick={() => onPlace(one.key)}
-                    >
-                      <span lang={language}>{nameOf(one)}</span>
-                      {marksOf(one).map((mark) => (
-                        <span key={mark} className="page-editor__mark">
-                          {' '}
-                          · {mark}
-                        </span>
-                      ))}
-                    </button>
-                    {one === section && (
-                      <span className="page-editor__arrows">
-                        <span className="page-editor__move" aria-hidden="true">
-                          {t('pageEditor.move')}
-                        </span>
-                        <Arrow way="up" name={t('pageEditor.up', { section: nameOf(one) })} held={index === 0} onMove={move} />
-                        <Arrow
-                          way="down"
-                          name={t('pageEditor.down', { section: nameOf(one) })}
-                          held={index === words.sections.length - 1}
-                          onMove={move}
-                        />
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              <p className="visually-hidden" role="status">
-                {moved}
-              </p>
-              <button type="button" id="page-add" className="page-table__action" onClick={add}>
+            <div className="page-editor__contents">
+              {group !== undefined && open !== undefined && (
+                <PageList groups={groups} outline={outline} group={group} open={open.key} marksOf={marksOf} onOpen={onPlace} />
+              )}
+              <button type="button" id={ADD} className="page-table__action page-editor__add" onClick={() => add('section', boxes.length)}>
                 {t('pageEditor.add')}
               </button>
-            </section>
+            </div>
 
-            {section !== undefined && (
+            {/* The last one is gone, and there is no box to say it over. */}
+            {open === undefined && said(String(open))}
+
+            {group !== undefined && (
               <div className="page-editor__section">
-                <SectionFields
-                  key={`${section.key} ${language}`}
-                  slug={slug}
-                  section={section}
-                  language={language}
-                  work={work}
-                  next={next}
-                  onOpen={onOpen}
-                  onRead={() => {
-                    setAim({ at: next === undefined || next === section ? HEADING : NEXT })
-                  }}
-                />
-                <div className="page-editor__acts">
-                  {changed.has(section.key) && before !== undefined && (
-                    <button type="button" className="page-table__action" onClick={() => setAsking('back')}>
-                      {t('pageEditor.back', { number: draft.basedOn })}
-                    </button>
-                  )}
-                  <button type="button" className="page-table__action page-table__action--danger" onClick={() => setAsking('delete')}>
-                    {t('pageEditor.delete')}
-                  </button>
-                </div>
+                {articles ? (
+                  drawnGroup(group)
+                ) : (
+                  <>
+                    <Adder level="section" after={null} onAdd={() => add('section', 0)} />
+                    {boxes.map((one) => (
+                      <div key={one.key} className="page-editor__item">
+                        {said(one.key)}
+                        {drawn(one)}
+                        <Adder level="section" after={nameOf(one.key)} onAdd={() => add('section', placeOf(boxes, one.key) + 1)} />
+                      </div>
+                    ))}
+                    <Signature slug={slug} language={language} />
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -370,26 +628,31 @@ export function PageEditing({
         </div>
       </Prompt>
 
-      {asking === 'delete' && section !== undefined && (
-        <Prompt
-          title={t('pageEditor.deleteTitle')}
-          choices={[{ label: t('admin.form.delete'), onChoose: () => remove(section) }]}
-          decline={t('admin.form.keep')}
-          onDecline={() => setAsking(null)}
-        >
-          <p>{t('pageEditor.deleteSays', { section: nameOf(section) })}</p>
-          {section.gallery !== null && <p>{t('pageEditor.deleteDrawing')}</p>}
-        </Prompt>
+      {asked?.act === 'move' && about !== undefined && (
+        <MoveABox
+          box={about}
+          boxes={boxes}
+          outline={outline}
+          onMove={(to) => {
+            setAim({ at: HEADING })
+            move(about.key, to)
+          }}
+          onClose={() => setAsking(null)}
+        />
       )}
 
-      {asking === 'back' && section !== undefined && before !== undefined && (
+      {asked?.act === 'delete' && about !== undefined && (
+        <DeleteABox box={about} boxes={boxes} outline={outline} sr={sr} en={en} onDelete={() => remove(about)} onClose={() => setAsking(null)} />
+      )}
+
+      {asking === 'back' && open !== undefined && before !== undefined && (
         <Prompt
-          title={t('pageEditor.backTitle', { number: draft.basedOn })}
+          title={t(`pageEditor.backTitle.${open.level}`, { number: draft.basedOn })}
           choices={[
             {
               label: t('pageEditor.backYes'),
               onChoose: () => {
-                run.does({ what: 'takenBack', key: section.key, section: before })
+                run.does({ what: 'takenBack', key: open.key, box: before })
                 setAim({ at: HEADING })
                 setAsking(null)
               },
@@ -398,7 +661,7 @@ export function PageEditing({
           decline={t('admin.form.keep')}
           onDecline={() => setAsking(null)}
         >
-          <p>{t('pageEditor.backSays', { section: nameOf(section) })}</p>
+          <p>{t('pageEditor.backSays', { section: nameOf(open.key) })}</p>
         </Prompt>
       )}
 
@@ -425,14 +688,6 @@ export function PageEditing({
         </Prompt>
       )}
     </>
-  )
-}
-
-function Arrow({ way, name, held, onMove }: { way: 'up' | 'down'; name: string; held: boolean; onMove: (way: 'up' | 'down') => void }) {
-  return (
-    <button type="button" id={arrowAt(way)} className="page-table__icon page-editor__arrow" aria-label={name} aria-disabled={held} onClick={() => onMove(way)}>
-      <ActionSymbolIcon of={way === 'up' ? SYMBOL.up : SYMBOL.down} className="page-table__symbol" />
-    </button>
   )
 }
 
@@ -509,198 +764,6 @@ function NotTaken({ work, onOverwrite, onLoad }: { work: PageDraft; onOverwrite:
         </>
       )}
     </div>
-  )
-}
-
-/** Where a changed row comes from, which says what there is to check in it. */
-const FROM: Record<Row['from'], string> = {
-  translated: 'pageEditor.from.translated',
-  person: 'pageEditor.from.person',
-  version: 'pageEditor.from.version',
-  machine: 'pageEditor.from.machine',
-  serbian: 'pageEditor.from.serbian',
-  dropped: 'pageEditor.from.dropped',
-}
-
-/**
- * THE HEADING AND THE TEXT OF THE OPEN SECTION, in the language being written, and over the English what it is behind
- * and the proposal of a translation (owner, 23.12.2026, „Prihvatam sve”: the machine proposes, a person reads it before
- * both languages come out together). It holds nothing: what it draws is the draft's, so it is there after a look at the
- * Serbian and not there after the words were replaced.
- */
-function SectionFields({
-  slug,
-  section,
-  language,
-  work,
-  next,
-  onOpen,
-  onRead,
-}: {
-  slug: string
-  section: Section
-  language: Language
-  work: PageDraft
-  /** The next one whose English waits to be read, where there is one. */
-  next: Section | undefined
-  onOpen: (section: string, language: Language) => void
-  onRead: () => void
-}) {
-  const { t } = useI18n()
-  const { key } = section
-  const { run } = work
-  const { asking = null, said = null, taken = null } = work.proposing[key] ?? {}
-  const words = section[language]
-  const english = language === 'en'
-  const proposing = asking !== null
-  const type = (typed: Partial<Words>) => run.does({ what: 'typed', key, language, words: typed })
-  /* The Serbian went on after the proposal was made: another may be asked for beside the way back to the old English. */
-  const behind = taken === null || taken.sr.heading !== section.sr.heading || taken.sr.body !== section.sr.body
-  const ofMore = taken?.rows.some((row) => row.from !== 'translated') === true
-  const asks = english && !section.englishReviewed
-  const canBeRead = section.en.body.trim() !== ''
-
-  return (
-    <>
-      {asks && (
-        <div className="page-window__notice">
-          <p id={PROPOSAL} tabIndex={-1}>
-            {behind ? t('pageEditor.unread') : t(ofMore ? 'pageEditor.proposedOfMore' : 'pageEditor.proposed')}
-            {behind && canBeRead && ` ${t('pageEditor.readIt')}`}
-          </p>
-          <div className="page-window__bar">
-            {behind && (
-              <button
-                key="propose"
-                type="button"
-                className="button button--secondary"
-                aria-disabled={proposing}
-                onClick={proposing ? undefined : () => void run.propose(key)}
-              >
-                {t('pageEditor.propose')}
-              </button>
-            )}
-            {taken !== null && (
-              <button
-                key="keepOld"
-                type="button"
-                className="button button--secondary"
-                aria-disabled={proposing}
-                onClick={
-                  proposing
-                    ? undefined
-                    : () => {
-                        run.does({ what: 'keptTheOld', key, old: taken.old })
-                        onRead()
-                      }
-                }
-              >
-                {t('pageEditor.keepOld')}
-              </button>
-            )}
-          </div>
-          {taken !== null && (
-            <details open className="page-editor__beside">
-              <summary>{t('pageEditor.proposedRows', { count: taken.rows.length })}</summary>
-              <ul className="page-findings__list">
-                {taken.rows.map((row, at) => (
-                  <li key={at}>
-                    <ComparedText pieces={differences(row.was, row.now)} language={language} /> <span className="page-diff__what">· {t(FROM[row.from])}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <details className="page-editor__beside">
-            <summary>{t('pageEditor.serbianText')}</summary>
-            <p lang="sr">
-              <strong>{section.sr.heading}</strong>
-            </p>
-            <Markdown text={section.sr.body} lang="sr" />
-          </details>
-        </div>
-      )}
-
-      {/* Beside the notice and not in it: a proposal may come to nothing over a section that has nothing to be read. */}
-      {english && (
-        <div role="status">
-          {proposing && <p>{t('pageEditor.proposing')}</p>}
-          {said?.at === 'nothing' && <p>{t('pageEditor.nothingProposed')}</p>}
-          {said?.at === 'late' && <p>{t('pageEditor.proposalLate')}</p>}
-          {said?.at === 'refused' && <ServerSaid answer={said.answer} refusals={WHEN_PROPOSING} numbers={WHEN_IT_IS_GONE} announce={false} />}
-        </div>
-      )}
-
-      <div className="field">
-        <label className="field__label" htmlFor={HEADING}>
-          {t('pageEditor.heading')}
-        </label>
-        <input
-          id={HEADING}
-          className="field__control"
-          lang={language}
-          value={words.heading}
-          maxLength={HEADING_AT_MOST}
-          readOnly={english && proposing}
-          aria-describedby={slug === THE_RULEBOOK ? 'page-heading-hint' : undefined}
-          onChange={(typed) => type({ heading: typed.target.value })}
-        />
-        {slug === THE_RULEBOOK && (
-          <p id="page-heading-hint" className="page-window__quiet">
-            {t('pageEditor.headingHint')}
-          </p>
-        )}
-      </div>
-
-      <div className="field">
-        <span className="field__label" id="page-text-label">
-          {t('pageEditor.text')}
-        </span>
-        <TextEditor
-          id="page-text"
-          value={words.body}
-          maxLength={SECTION_AT_MOST}
-          leftId="page-text-left"
-          labelledBy="page-text-label"
-          describedBy="page-text-left"
-          tables
-          drawing={section.gallery ?? undefined}
-          locked={english && proposing}
-          onChange={(body) => type({ body })}
-          onLeave={() => undefined}
-        />
-      </div>
-
-      {/* UNDER THE ENGLISH, where the reading of it ends, and in its place the way on to the next one. */}
-      {english && (asks ? canBeRead : next !== undefined) && (
-        <div className="page-window__bar">
-          {asks ? (
-            <button
-              key="reviewed"
-              type="button"
-              className="button button--secondary"
-              aria-disabled={proposing}
-              onClick={
-                proposing
-                  ? undefined
-                  : () => {
-                      run.does({ what: 'reviewed', key })
-                      onRead()
-                    }
-              }
-            >
-              {t('pageEditor.reviewed')}
-            </button>
-          ) : (
-            next !== undefined && (
-              <button key="next" type="button" id={NEXT} className="button button--secondary" onClick={() => onOpen(next.key, 'en')}>
-                {t('pageEditor.nextNamed', { section: next.en.heading || t('pageEditor.noHeading') })}
-              </button>
-            )
-          )}
-        </div>
-      )}
-    </>
   )
 }
 
