@@ -7,7 +7,6 @@ import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
-import { theCookieNames } from '../../test/setup'
 import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
 import { SessionProvider } from '../../session/SessionProvider'
@@ -269,7 +268,7 @@ describe('what it would bring', () => {
 
       return (
         <>
-          <button type="button" onClick={() => setOn(true)}>
+          <button type="button" onClick={() => setOn(!on)}>
             later
           </button>
           <RacesAhead
@@ -286,15 +285,20 @@ describe('what it would bring', () => {
 
     const user = setupUser()
 
-    theCookieNames({ role: 'competitor', memberNumber: MEMBER })
     renderWithI18n(
-      <SessionProvider>
+      <SessionProvider initialMemberNumber={MEMBER}>
         <MemoryRouter>
           <Changing />
         </MemoryRouter>
       </SessionProvider>,
     )
     await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+
+    /* The control: with nothing dragged and nothing chosen the answer does move the page to the five kilometres. */
+    await user.click(screen.getByRole('button', { name: 'later' }))
+    expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'later' }))
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.change(slider(), { target: { value: slider().max } })
