@@ -4010,7 +4010,7 @@
       "refused": "BTL kalendar nije dodat, jer nema tvoje dozvole. Možeš da probaš ponovo.",
       "failed": "Nije uspelo. Probaj ponovo.",
       "removed": "BTL kalendar je uklonjen. Uskoro nestaje i iz telefona.",
-      "removedHere": "BTL kalendar je uklonjen sa portala. Kalendar u svom Google-u obriši sam, jer nam više nije dozvoljeno da ga menjamo."
+      "removedHere": "BTL kalendar je uklonjen sa portala. Kalendar u svom Google-u obriši ručno, jer nam više nije dozvoljeno da ga menjamo."
     },
     "stands": "BTL kalendar je na tvom Google nalogu",
     "firstWriting": "Prvi upis je u toku.",
@@ -4021,7 +4021,7 @@
     "remove": "Ukloni BTL kalendar",
     "removeAsk": "Da uklonimo BTL kalendar?",
     "removeMeans": "Kalendar nestaje sa tvog Google naloga, pa i iz telefona. Možeš ponovo da ga dodaš kad hoćeš.",
-    "deleteItYourself": "Kalendar u svom Google-u obriši sam, jer nam više nije dozvoljeno da ga menjamo.",
+    "deleteItYourself": "Kalendar u svom Google-u obriši ručno, jer nam više nije dozvoljeno da ga menjamo.",
     "removeYes": "Ukloni",
     "removeNo": "Odustani",
     "broken": "BTL više ne može da upisuje u tvoj Google kalendar, pa promene ne stižu. Poveži ga ponovo.",

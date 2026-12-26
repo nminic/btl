@@ -33,7 +33,7 @@ const SAVED = 'Sačuvano. U aplikaciji će se videti za minut-dva.'
 const ON_AN_IPHONE =
   'Na iPhone-u ga vidiš u aplikaciji Google kalendar, a u Apple kalendaru ako je tvoj Google nalog dodat u telefon.'
 const WITH_THE_FEE = 'BTL kalendar u Google kalendaru ide uz važeću članarinu.'
-const DELETE_IT_YOURSELF = 'Kalendar u svom Google-u obriši sam, jer nam više nije dozvoljeno da ga menjamo.'
+const DELETE_IT_YOURSELF = 'Kalendar u svom Google-u obriši ručno, jer nam više nije dozvoljeno da ga menjamo.'
 const REMOVED_HERE = `BTL kalendar je uklonjen sa portala. ${DELETE_IT_YOURSELF}`
 
 const NONE: GoogleCalendar = { available: true, state: 'none', what: 'all', lastWritten: null }
