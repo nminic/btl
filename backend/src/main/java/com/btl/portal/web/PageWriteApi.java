@@ -751,8 +751,13 @@ class PageWriteApi {
 
 	/** A note in which nothing is seen is none: neither a space of any width nor a mark that is not drawn is a reason. */
 	private static String noteOf(ToPublish typed) {
-		return typed.note() == null || typed.note().codePoints().allMatch(one -> Character.isWhitespace(one)
-				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : typed.note().strip();
+		return noteOf(typed.note());
+	}
+
+	/** A note as it is kept beside a version. */
+	static String noteOf(String note) {
+		return note == null || note.codePoints().allMatch(one -> Character.isWhitespace(one)
+				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : note.strip();
 	}
 
 	/** Every version of a page, the last one first, the withdrawn ones among them. */
