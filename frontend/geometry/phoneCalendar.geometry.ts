@@ -95,7 +95,6 @@ for (const [language, devices] of Object.entries(LANGUAGES)) {
         expect(contents.right, 'and to the right of it').toBeLessThanOrEqual(how.left + SLACK)
         expect(Math.abs(address.left - contents.left), 'the address stands on the left').toBeLessThanOrEqual(SLACK)
         expect(address.top, 'under what goes in').toBeGreaterThanOrEqual(contents.bottom - SLACK)
-        expect(Math.abs(address.bottom - how.bottom), 'the two columns are as tall as each other').toBeLessThanOrEqual(SLACK)
       } else {
         expect(how.top, 'the way to add it stands under what goes in').toBeGreaterThanOrEqual(contents.bottom - SLACK)
         expect(address.top, 'the address stands under the way to add it').toBeGreaterThanOrEqual(how.bottom - SLACK)
@@ -112,8 +111,18 @@ for (const [language, devices] of Object.entries(LANGUAGES)) {
         const written = await boxOf(page, `${HOW} .pay__payload`)
         const seen = await page.evaluate(() => ({
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          past: [...document.querySelectorAll('main .member *')].filter((one) => one.scrollWidth > one.clientWidth + 1 && one.clientWidth > 0 && getComputedStyle(one).display !== 'inline').map((one) => one.className),
+          /* A sentence only a screen reader is given is one pixel wide on purpose. */
+          past: [...document.querySelectorAll('main .member *:not(.visually-hidden)')]
+            .filter((one) => getComputedStyle(one).display !== 'inline' && one.scrollWidth > one.clientWidth + 1)
+            .map((one) => `${one.tagName} ${one.className}`),
         }))
+
+        if (columns === 2) {
+          const now = await boxOf(page, ADDRESS)
+
+          /* The taller way to add it must not push the address away from what goes in: the row that grows is the second. */
+          expect(Math.abs(now.top - address.top), `${device}: the address stays where it was`).toBeLessThanOrEqual(SLACK)
+        }
 
         expect(written.left, `${device}: the address starts inside its panel`).toBeGreaterThanOrEqual(panel.left)
         expect(written.right, `${device}: the address ends inside its panel`).toBeLessThanOrEqual(panel.right)
