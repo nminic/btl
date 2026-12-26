@@ -1071,6 +1071,89 @@ class VerificationDecisionConcurrencyTest {
 	}
 
 	/** The approval the two cases about a taken address send, held up behind this connection. */
+	/**
+	 * TWO APPROVALS OF TWO YEARS OF ONE RACE AT ONE INSTANT make one line of editions (PDL, 26.12.2026): the second
+	 * waits for the first and finds its event. Without turns each makes its event where the other cannot see it, and
+	 * the two are left apart. This connection holds both submissions, which an approval writes last.
+	 */
+	@Test
+	void twoApprovalsOfTwoYearsOfOneRaceAtOneInstantTieTheSecondToTheFirst() throws Exception {
+		another = anotherMember();
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+		aSecondRunOf("2025-09-12");
+
+		ExecutorService pool = Executors.newFixedThreadPool(2);
+		List<Future<MockHttpServletResponse>> submitted = new ArrayList<>();
+
+		try {
+			holdingTheRow.execute(heldOpen -> {
+				db.sql("select 1 from result_submission where id in (?, ?) for update").params(theRun, theOtherRun)
+						.query(Integer.class).list();
+
+				submitted.add(pool.submit(() -> answerWith(ONE_MODERATOR, runItem, makingTheRace(ONE_NAME))));
+				submitted.add(pool.submit(() -> answerWith(THE_OTHER_MODERATOR, theOtherItem,
+						makingTheRace(ONE_NAME))));
+
+				try {
+					BlockedBehindThisHold.untilBothArrive(db, submitted);
+				} catch (InterruptedException e) {
+					throw new RuntimeException(e);
+				}
+
+				return null;
+			});
+
+			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS).getStatus(),
+					submitted.get(1).get(30, TimeUnit.SECONDS).getStatus())).containsExactly(200, 200);
+
+			assertThat(db.sql("select count(*) from btl_event later join btl_event earlier"
+							+ " on earlier.id = later.copied_from where later.slug = ? and earlier.slug = ?")
+					.params(ONE_ADDRESS, ONE_ADDRESS.replace("2026", "2025")).query(Integer.class).single())
+					.isEqualTo(1);
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
+	/**
+	 * THE EDITIONS IT COULD JOIN ARE HELD BEFORE THE MEMBER, the order an edit of a race keeps: an approval that waits
+	 * for one of them holds nothing of the member, so the two cannot wait for each other.
+	 */
+	@Test
+	void anApprovalThatWaitsForAnEarlierEditionDoesNotHoldTheMember() throws Exception {
+		long earlier = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, ?, date '2025-09-12', " + A_TOWN + ", 'race', false, '', '') returning id")
+				.params(ONE_ADDRESS.replace("2026", "2025"), ONE_NAME).query(Long.class).single();
+
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+
+		try {
+			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
+				db.sql("select 1 from btl_event where id = ? for no key update").param(earlier)
+						.query(Integer.class).single();
+
+				Future<MockHttpServletResponse> submitted = pool.submit(() -> answerWith(ONE_MODERATOR, runItem,
+						makingTheRace(ONE_NAME)));
+
+				theOneStoppedBehindThisHold();
+
+				assertThat(db.sql("select 1 from competitor where id = ? for update skip locked").param(founder)
+						.query(Integer.class).list())
+						.as("the approval holds the member while it waits for an event").hasSize(1);
+
+				return submitted;
+			});
+
+			assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+			assertThat(db.sql("select copied_from from btl_event where slug = ?").param(ONE_ADDRESS)
+					.query(Long.class).single()).isEqualTo(earlier);
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
 	private Future<MockHttpServletResponse> theApprovalHeldUp;
 
 	/**
@@ -1458,6 +1541,26 @@ class VerificationDecisionConcurrencyTest {
 		runItem = db.sql("insert into verification (queue, competitor_id, subject, body,"
 						+ " result_submission_id) values ('results', ?, ?, '', ?) returning id")
 				.params(founder, THE_NAME_HE_TYPED, theRun).query(Long.class).single();
+	}
+
+	private long anotherMember() {
+		return db.sql("insert into competitor (" + COMPETITOR_COLUMNS + ") values (?, 'Drugi', 'Clan', 'F',"
+						+ " date '1990-01-01', " + A_TOWN + ", null, null, 2027, '0011223344558a43', null, '', false,"
+						+ " 'none', 'Otac', 'Ulica 1', 'M', timestamptz '2026-09-01 10:00:00+00') returning id")
+				.param(THE_OTHER_MEMBER).query(Long.class).single();
+	}
+
+	/** The other member's run of the same race on that day, waiting. */
+	private void aSecondRunOf(String day) {
+		theOtherRun = db.sql("insert into result_submission (competitor_id, race_id, race_date, race_name,"
+						+ " race_kind, event_kind, place_id, distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " values (?, null, cast(? as date), ?, 'length', 'race', " + A_TOWN
+						+ ", 12.0000, 90, 70, 3400, 'https://primer.rs/rezultati', '') returning id")
+				.params(another, day, THE_NAME_HE_TYPED).query(Long.class).single();
+
+		theOtherItem = db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+						+ " values ('results', ?, ?, '', ?) returning id")
+				.params(another, THE_NAME_HE_TYPED, theOtherRun).query(Long.class).single();
 	}
 
 	/** An approval that makes the event and its race of a length under one name, as JSON. */
