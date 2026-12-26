@@ -3567,7 +3567,7 @@
     "theReferenceLeadsNowhere": "Tekst se poziva na član ili sekciju kojih više nema. Izaberi drugi ili izbriši taj deo rečenice.",
     "anArticleIsTypedInTheText": "U tekstu je otkucan naslov člana ({detail}). Svaki član ima svoj boks, pa ga dodaj na \"Dodaj član ovde\".",
     "theSectionHasTwoDrawings": "U ovoj sekciji su dva dela koja portal prikazuje sam, a sekcija sme da ima samo jedan. Premesti jedan od ta dva člana u drugu sekciju.",
-    "theReferenceRunsIntoANumber": "Pozivanje stoji tik uz cifru ili uz drugo pozivanje, pa bi se u tekstu pročitali kao jedan broj. Stavi između njih razmak ili reč.",
+    "theReferenceRunsIntoANumber": "Pozivanje stoji tik uz drugi broj. Stavi razmak, zarez ili \"i\" između.",
     "theNumberIsTyped": "\"{detail}\" je otkucano, pa neće pratiti promene brojeva. Ako misliš na mesto u ovom tekstu, izaberi ga dugmetom u alatima.",
     "theSignatureIsTyped": "Potpis \"{detail}\" je otkucan u tekstu, a portal ga dodaje sam.",
     "theLanguagesReferToDifferentBoxes": "Srpski i engleski se ovde ne pozivaju na ista mesta.",
