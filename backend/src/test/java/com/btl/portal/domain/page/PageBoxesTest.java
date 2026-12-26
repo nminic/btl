@@ -187,6 +187,17 @@ class PageBoxesTest {
 		}
 	}
 
+	/** What was typed whole may be numbered as somebody left it: from three on, and otherwise in the other language. */
+	@Test
+	void aReferenceIsFoundByTheNumberItsOwnLanguageSays() {
+		PageText text = text(new Section("a", null, new Words("3. Prva", "Vidi sekcija 7 i sekcija 3."), new Words("4. One", "See Section 12 and Section 4."), true, PageText.BY_A_PERSON),
+				new Section("b", null, new Words("7. Druga", "Tekst."), new Words("12. Two", "Text."), true, PageText.BY_A_PERSON));
+		Section first = PageBoxes.of(TERMS, text, null, null).boxes().text().sectionOf("a");
+
+		assertThat(first.sr().body()).isEqualTo("Vidi sekcija [[#b]] i sekcija [[#a]].");
+		assertThat(first.en().body()).isEqualTo("See Section [[#b]] and Section [[#a]].");
+	}
+
 	/** Nobody can change what is remembered of a version, so what of it is not so is a number that stays typed. */
 	@Test
 	void aPlaceThatIsNotOfItsNumberIsLeftAsItIsTyped() {
