@@ -333,6 +333,17 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		stands(hisAt(addressOf(THE_ASKER, "mine")), "20270327T220000Z", "20270328T040000Z");
 	}
 
+	/** The same night in Türkiye, whose clocks do not move: the end is worked out by the clock of the race and not by ours. */
+	@Test
+	void aRaceOverThatNightWhereTheClocksStandStillEndsAnHourEarlierByItsClock() throws Exception {
+		db.sql("update btl_event set place_id = null, city = 'Mesto', country_id = (select id from country where code = 'TR')"
+				+ " where id = ?").param(hisEvent).update();
+		db.sql("update race set date = date '2027-03-27', start_time = '23:00', cutoff_seconds = 21600 where id = ?")
+				.param(hisRace).update();
+
+		readsBeside(hisRace, "23:00", 21600, "2027-03-28T05:00");
+	}
+
 	@Test
 	void aTrainingStandsAtItsHour() throws Exception {
 		String address = addressOf(THE_ASKER, "whole");
