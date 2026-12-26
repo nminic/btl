@@ -332,6 +332,11 @@ class ApiSecurity {
 						   the secret in it is what lets him in. Asking for that link is `/api/me/email`, which is
 						   not opened. */
 						.requestMatchers("/api/email-change").permitAll()
+						/* WHERE GOOGLE SENDS A MEMBER BACK TO. His session is not with him there (its cookie is
+						   SameSite=Strict), so it is open for reading and for nothing else; who he is, is said by a
+						   secret that went through Google and another that stayed in his browser, both together
+						   (GoogleCalendarApi). */
+						.requestMatchers(HttpMethod.GET, GoogleCalendarApi.HE_COMES_BACK_TO).permitAll()
 						/* AND NOTHING ELSE UNDER /api ANSWERS `OPTIONS`. Measured on a running
 						   server on 13.09.2026, and it was a hole rather than an untidiness.
 
