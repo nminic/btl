@@ -866,6 +866,12 @@
   font-size: 1rem;
 }
 
+/* The buttons end their cell with a square, so the line that begins it is no taller than its letters: the room a line
+   keeps over them would put the cell under the centre of its row, the more the smaller the letters of the font are. */
+.ran-table--phone .ran-table__time:has(~ .run-tools) {
+  line-height: normal;
+}
+
 .ran-table--phone .run-tools {
   margin-block-start: var(--space-6);
 }
