@@ -165,6 +165,8 @@ const STAYS_A_WORD = new Map([
   ['account.emailSubmit', FORM],
   ['account.emailAnother', FORM],
   ['confirmNewAddress.submit', FORM],
+  /* What a member's profile shows of his birthday (owner, 26.12.2026): the choice holds once this is pressed. */
+  ['account.save', FORM],
   ['admin.addRace', FORM],
   /* „Dodaj člana” under a team in the administration (PDL P13, 23.11.2026): the button of the box that asks for the
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */
