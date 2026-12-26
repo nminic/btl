@@ -116,6 +116,7 @@ function inputs(season: Fixture) {
     teamSince: teamOf.has(one.id) ? season.season : null,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     photo: null,
     smallPhoto: null,
     crop: null,

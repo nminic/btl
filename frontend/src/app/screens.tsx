@@ -59,6 +59,7 @@ export const SCREENS: Record<string, Load> = {
   prijava: of(() => import('../pages/member/SignIn'), (m) => <m.SignIn />),
   'nova-lozinka': of(() => import('../pages/account/NewPassword'), (m) => <m.NewPassword />),
   'potvrda-adrese': of(() => import('../pages/account/ConfirmAddress'), (m) => <m.ConfirmAddress />),
+  'potvrda-nove-adrese': of(() => import('../pages/account/ConfirmNewAddress'), (m) => <m.ConfirmNewAddress />),
   'zaboravljena-lozinka': of(() => import('../pages/account/ForgottenPassword'), (m) => <m.ForgottenPassword />),
   'moj-profil': of(() => import('../pages/member/MyProfile'), (m) => <m.MyProfile />),
   'moji-podaci': of(() => import('../pages/member/MyData'), (m) => <m.MyData />),

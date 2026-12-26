@@ -86,8 +86,14 @@ class TheTablesOfASeason {
 	private record TheTeams(List<Placed<TeamStanding>> standings, Map<Long, List<Placed<Standing>>> pages) {
 	}
 
-	/** Everybody who holds {@code season} with the right to rank, with the category of that season. */
-	private List<Member> members(int season) {
+	/**
+	 * Everybody who holds {@code season} with the right to rank, with the category of that season.
+	 *
+	 * <p>Read by the freeze and by {@link CompetitorStandingApi}, which draws the place of one member through
+	 * a season not frozen yet: one home for who stands, so a profile and the table frozen after it cannot
+	 * place different people.
+	 */
+	List<Member> members(int season) {
 		CategoryOfASeason.Book book = categories.everybody();
 
 		return db.sql("select c.id, c.member_number, c.first_name, c.last_name, c.gender, c.birth_year, "
@@ -115,7 +121,7 @@ class TheTablesOfASeason {
 	}
 
 	/** The runs of {@code season} the standings count: those of the members above, in the order served. */
-	private List<Run> runs(int season, List<Member> members) {
+	List<Run> runs(int season, List<Member> members) {
 		Set<Long> standing = new HashSet<>();
 
 		members.forEach(member -> standing.add(member.id()));

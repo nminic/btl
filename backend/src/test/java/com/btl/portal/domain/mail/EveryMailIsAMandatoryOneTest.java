@@ -85,6 +85,12 @@ class EveryMailIsAMandatoryOneTest {
 			Map.entry("confirmTheAddress", "creating an account and confirming the address"),
 			Map.entry("invitedAsAMember", "creating an account: the administration opens it and he takes it over"),
 			Map.entry("invitedAsAModerator", "creating an account: the same road, for somebody who moderates"),
+			/* THE TWO OF A MEMBER MOVING HIS OWN ADDRESS (owner, 24.09.2026 and 10.10.2026, PDL P28b): the first is
+			   „potvrda mejla" once more, for the address he is moving to, and the second is „stara adresa dobija
+			   obaveštenje". Neither can be switched off: without the first the address cannot move, and the second
+			   is what tells him that somebody else moved it. */
+			Map.entry("confirmTheNewAddress", "confirming the address: the new one, before it takes the place of the old"),
+			Map.entry("theAddressHasChanged", "the address of the account moved, telling the old one"),
 			Map.entry("setANewPassword", "changing the password, from the screen that says it is forgotten"),
 			Map.entry("thePasswordHasChanged", "changing the password, telling him it happened"),
 			/* WORDS, AND SINCE 09.10.2026 NO LETTER. A run sent in is told in the member's inbox and

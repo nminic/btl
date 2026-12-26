@@ -131,6 +131,13 @@
      stopped, and the legend draws the same dot on a third. */
   --length-unmeasured: #b98ae0;
 
+  /* The two lines of a member's standing on his profile, overall and in his category, and the bars beside them
+     (owner, 25.12.2026, the approved drawing). On `--surface` they stand at 4,77, 5,66 and 3,98 to 1, over the 3 to 1
+     a graphic needs (WCAG 2.2 SC 1.4.11), and none of them is a colour of words. */
+  --standing-overall: #3987e5;
+  --standing-category: #c98500;
+  --standing-bar: #1f7ad6;
+
   /* How wide a dot is drawn, in one place, because the calendar's ceiling on a
      row of them is written from it: a row may be as wide as five dots and the
      four gaps between them and no wider, which is what a day was measured to

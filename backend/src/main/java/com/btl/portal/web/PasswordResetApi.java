@@ -516,6 +516,8 @@ class PasswordResetApi {
 		List<String> ended = db.sql("delete from account_session where account_id = ? returning token_hash")
 				.param(account).query(String.class).list();
 
+		EmailChangeApi.forget(db, account);
+
 		/* AND THE BROWSER THAT ASKED IS TOLD ITS OWN SESSION IS OVER, IF IT WAS ONE OF THEM. The
 		   reset may be asked from a browser signed in as this member, or as somebody else entirely,
 		   or as nobody; only in the first case did this statement just end the session it carries,

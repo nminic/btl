@@ -207,7 +207,7 @@ describe('the form the pencil opens', () => {
     server = holding(served())
     renderAt(`/sr/kalendar/${EVENT}/ocena`, 'competitor', ME)
 
-    for (const [name, mark] of [['Organizacija', 2], ['Vrednost za novac', 3], ['Ambijent', 4]] as const) {
+    for (const [name, mark] of [['Organizacija', 2], ['Vrednost za novac', 3], ['Staza', 4]] as const) {
       const group = await screen.findByRole('radiogroup', { name })
 
       expect(at(within(group).getAllByRole('radio'), mark - 1), `${name} is not his mark`).toBeChecked()

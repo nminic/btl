@@ -75,6 +75,7 @@ const person = (memberNumber: string, gender: 'M' | 'F'): Competitor => ({
   teamSince: null,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

@@ -978,6 +978,7 @@ function profileIn(mine: object | null): Competitor | null {
   const bio = textIn(mine, 'bio')
   const profileHidden = flagIn(mine, 'profileHidden')
   const birthdayShown = birthdayShownIn(mine)
+  const birthDate = dateIn(mine, 'birthDate')
   const categories = categoriesIn(mine)
 
   if (
@@ -1015,6 +1016,16 @@ function profileIn(mine: object | null): Competitor | null {
     categories,
     profileHidden,
     birthdayShown,
+    /* What the public list answers under this name (`CompetitorApi.Competitor.birthday`), made of the
+       two facts `/api/me` answers him instead: his page is drawn as everybody else would be shown it,
+       so a date he did not choose to show is not on it. Null where the date cannot be read, and the
+       page is drawn all the same: it is one word of a line and not a reason to refuse the page. */
+    birthday:
+      birthDate === null || birthdayShown === 'none'
+        ? null
+        : birthdayShown === 'year'
+          ? birthDate.slice(0, 4)
+          : birthDate,
     teamId: wholeIn(mine, 'teamId'),
     teamSince: wholeIn(mine, 'teamSince'),
     bio,
