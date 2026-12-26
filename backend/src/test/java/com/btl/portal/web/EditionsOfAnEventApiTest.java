@@ -188,6 +188,24 @@ class EditionsOfAnEventApiTest {
 		assertThat(numbersAt(editions, THE_BRANCH)).isEmpty();
 	}
 
+	/**
+	 * AND A RUN OF AN UNSCORED RACE COUNTS IN NO SEASON, whoever ran it: this year's edition turned into an unscored
+	 * race, whose runners hold the season, so the two flags are false by the race and not for want of a membership.
+	 */
+	@Test
+	void theRunsOfAnUnscoredEditionOfTheRunningSeasonAreTheUnscoredListsOwn() throws Exception {
+		assertThat(each(theOneAt(editionsOf(THIS_YEARS), THIS_YEARS).path("results")))
+				.allMatch(run -> run.path("inItsSeason").asBoolean() && run.path("inItsStanding").asBoolean());
+
+		db.sql("update btl_event set kind = 'unscored' where slug = ?").param(THIS_YEARS).update();
+
+		List<JsonNode> its = each(theOneAt(editionsOf(THIS_YEARS), THIS_YEARS).path("results"));
+
+		assertThat(its).hasSize(3).isEqualTo(answered("/api/unscored-results").stream()
+				.filter(run -> run.path("eventSlug").asString().equals(THIS_YEARS)).toList())
+				.noneMatch(run -> run.path("inItsSeason").asBoolean() || run.path("inItsStanding").asBoolean());
+	}
+
 	@Test
 	void anEventWithNoOtherEditionIsAnsweredAlone() throws Exception {
 		assertThat(slugsOf(editionsOf(A_NAMESAKE))).containsExactly(A_NAMESAKE);
