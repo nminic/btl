@@ -138,6 +138,8 @@ class NoTextHoldsAZeroTest {
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("MyCalendarApi#calendar:address (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PageTranslationApi#translate:as (parameter)",
 					"left out or one whole word; anything else is a 400 before anything is asked"),
 			Map.entry("PageWriteApi#draft:as (parameter)",

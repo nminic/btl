@@ -1108,7 +1108,18 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("132", "V132__a_member_moves_his_own_address.sql", 148975984),
 			/* Which article is which in a version: a column beside the words, null for the versions that stood before it.
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", -1693983503));
+			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", -1693983503),
+			/* V134. The calendar a member carries in his phone (owner, 25.12.2026).
+			   Run over events, races and announcements that stood before it
+			   (TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest). Pinned LAST, when the file was final (CLAUDE.md,
+			   section 9). */
+			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274),
+			/* V135. An event restored by hand under its key can be deleted again (review of PR 1017, R-S3), and what was
+			   told of its deletion is forgotten once it is back (review of PR 1025, S1). One function replaced, one added
+			   with its trigger, and no row touched; run over the rows of an earlier deletion
+			   (AnEventPutBackIsDeletedAgainTest). Changed in place on 26.12.2026, before any database had run it.
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("135", "V135__an_event_brought_back_can_be_deleted_again.sql", 395886621));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

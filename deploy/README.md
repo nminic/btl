@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Seventeen names, and no value of any of them belongs in this repository or in any
+Eighteen names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -254,6 +254,33 @@ message:
 | `PROD_FACEBOOK_APP_SECRET` | that application's secret; written by the owner's `facebook/upisi-facebook-aplikaciju.cmd` | not to START; without it nothing is sent to Facebook |
 | `PROD_TRANSLATOR_KEY` | key of the Azure Translator resource, which translates the text a visitor reads (PDL P18, 25.11.2026); **written only once the privacy policy that names Microsoft is on production** | not to START; without it nothing is sent to Microsoft and every text is shown as written |
 | `PROD_TRANSLATOR_REGION` | the region that resource was made in, a European one | not to START; without it the translator is off |
+| `PROD_CALENDAR_SECRET` | what the addresses of the members' calendars are made of (PDL, 25.12.2026), at least 32 characters, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; without it no calendar address can be made or shown |
+
+**The secret of the calendars is written once and not changed.** Each member's address is worked out
+of it and of his own row, and only a hash of the address is kept. With another value, or with none,
+every calendar already in a phone goes on being read, but no member can be shown the address he has
+and is offered a new one, which he then has to add to his phone again. Change it only if it leaked,
+and then the old addresses have to be ended as well, because they do not end by themselves:
+`delete from calendar_address`. The address is a secret worth as much as a password to what it opens,
+so it is in no log of this portal: `frontend/nginx.conf` writes nothing at all for
+`/api/my-calendar/`. The edge proxy in front of it is outside this repository and **neither its access
+log nor its error log may carry that path**. Leaving the path out of the access log (`log_skip`) is not
+enough: while `frontend` is being recreated by a deploy, Caddy answers 502 and writes the whole address
+into its error log, with or without an access log. What closes both is a filter on the default log,
+among the global options at the top of its Caddyfile (measured on Caddy 2.11.9 on 26.12.2026):
+
+```
+{
+	log default {
+		format filter {
+			request>uri regexp (?i)/api/my-calendar/[^?]* /api/my-calendar/-
+		}
+	}
+}
+```
+
+It covers a site that says a bare `log`, whose lines go through the default log. A site whose `log`
+names an output of its own needs the same `format filter` there.
 
 **The two mail variables are the pair that fails quietly.** They are empty by default ON PURPOSE:
 a missing relay key must never keep the public site down, so the stack starts without them. What it
@@ -566,6 +593,18 @@ after a lost host it needs the stack raised (see "Deploying a new version") and 
 first - the passphrase from the password manager. On start the backend applies whatever migrations
 are newer than the copy.
 
+### Bringing a deleted event back by hand from a copy
+
+The event goes back under the key it had, with its races and announcements, in one transaction. Two things
+to do with it (review of PR 1046):
+
+- **If the transaction fails, run it again.** A member who was going to the event may be being deleted at
+  that moment, and the two can then stand each behind the other; one of them is undone whole.
+- **Before the commit, move the number of a change to now:**
+  `update btl_event set changed_at = clock_timestamp() where id = <key>;`. Without it an event with no race,
+  a training or a gathering, carries a lower number than its cancellation did, and a phone may leave it
+  crossed out.
+
 ## The contract with the edge proxy
 
 Three things must stay true. Two of them break loudly, with a 502. **The first
@@ -683,14 +722,28 @@ the database are reachable **inside the `qa_default` network and nowhere else**,
 which is also how the frontend reaches them, so the edge proxy needs no change
 for either of them.
 
+### A copy of the production database on QA
+
+The addresses of members' mail are replaced in such a copy, and **in the same step the calendars are
+taken out of it**:
+
+```sql
+delete from calendar_address;
+```
+
+A calendar is looked up by the hash of its address alone, so another `QA_CALENDAR_SECRET` does not
+keep a production address from opening on QA. A member who replaced an address that leaked would
+still have it open there, on the races of the day of the copy.
+
 ### Secrets
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the nine `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other two are
+deploy command runs from, and that is `deploy/`. Copy the ten `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other three are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
-empty (QA then shows every text as it was written):
+empty (QA then shows every text as it was written), and `QA_CALENDAR_SECRET`, a value of QA's own
+as long as production's (without it no calendar address can be made on QA):
 
 ```bash
 cd /opt/btl-qa/deploy

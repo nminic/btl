@@ -529,6 +529,18 @@ const SHEETS: Sheet[] = [
     /* The first of its name: the sheet's own way of saying yes is called the same and stands after it. */
     opener: (page) => page.getByRole('button', { name: 'Obriši nalog', exact: true }).first(),
   },
+  {
+    /* „Kalendar u telefonu” (26.12.2026): the question before a new address, because the old one stops at once. */
+    draws: 'pages/member/PhoneCalendar.tsx',
+    reaches: { width: 360, text: 200 },
+    /* The button that sends, which is the one a second press must never answer; the way out is under no press there. */
+    lands: ['Napravi novu'],
+    path: '/sr/kalendar-u-telefonu',
+    ready: 'section[aria-labelledby="phone-address"]',
+    answers: { ...everyAnswer(), '/api/me': whoIAm },
+    asks: 'Da napravimo novu adresu?',
+    opener: (page) => page.getByRole('button', { name: 'Napravi novu adresu', exact: true }),
+  },
 ]
 
 /** The telephone at the reader's own text and at 200%, the tablet and the desktop (CLAUDE.md, UI standards). */

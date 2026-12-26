@@ -214,6 +214,10 @@
     "earlierVersion": {
       "title": "Verzija pisane strane",
       "description": "Tekst jedne verzije pravilnika, uslova korišćenja ili politike privatnosti, onako kako je objavljen."
+    },
+    "phoneCalendar": {
+      "title": "BTL kalendar u telefonu",
+      "description": "Pretplata na BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "shell": {
@@ -3899,5 +3903,70 @@
     "name": "Naziv: \"{before}\" → \"{after}\"",
     "none": "Za ovaj red još nema zabeleženih izmena. Istorija se beleži od svog uvođenja, pa ranijih izmena u njoj nema.",
     "note": "Upisuje se i promena naziva. Istorija se samo čita; stara cena se vraća novom izmenom."
+  },
+  "phoneCalendar": {
+    "title": "Kalendar u telefonu",
+    "intro": "Dodaj BTL kalendar u svoj telefon i trke će ti stizati same. Kad se neka pomeri ili otpadne, promeniće se i kod tebe, obično za dan ili dva. Pred put ipak pogledaj stranu trke.",
+    "noApp": "Ovo je pretplata na kalendar, bez ikakve aplikacije: dovoljan je kalendar koji već imaš u telefonu.",
+    "contents": "Šta ulazi",
+    "contentsChoice": "Šta ulazi u kalendar",
+    "choice": {
+      "mine": "Trke na koje idem",
+      "whole": "Ceo BTL kalendar"
+    },
+    "choiceNote": {
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\". Dodaš novu ili odustaneš, i kalendar to prati.",
+      "whole": "Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi."
+    },
+    "make": "Napravi moj kalendar",
+    "add": "Dodaj ga",
+    "device": "Na šta dodaješ kalendar",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Računar"
+    },
+    "iphone": {
+      "open": "Otvori ovu stranu na svom iPhone-u i pritisni dugme.",
+      "add": "Dodaj u iPhone",
+      "confirm": "Potvrdi da želiš da dodaš kalendar.",
+      "account": "Kad te pita za nalog, izaberi iCloud. Tako će ti kalendar biti i na iPadu i na Macu.",
+      "notOpening": "Dugme ne otvara kalendar?",
+      "byHand": "Kopiraj adresu. U aplikaciji Kalendar otvori \"Calendars\", pa \"Add Calendar\", pa \"Add Subscription Calendar\", i nalepi je. Zatim pritisni \"Find\" (na starijem iPhone-u \"Subscribe\"), izaberi iCloud i potvrdi kvačicom (na starijem \"Add\")."
+    },
+    "android": {
+      "why": "Google Kalendar na telefonu ne ume sam da doda ovakav kalendar, pa ti jednom treba računar. Posle toga trke stižu i u telefon.",
+      "copy": "Otvori ovu stranu na računaru i kopiraj svoju adresu.",
+      "open": "Pritisni \"Otvori Google Kalendar\". Prijavi se istim nalogom koji koristiš na telefonu.",
+      "paste": "Nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "notSeen": "Ne vidiš trke u telefonu? U meniju aplikacije Google Kalendar označi \"{name}\"."
+    },
+    "computer": {
+      "copy": "Kopiraj svoju adresu, pa je nalepi u kalendar koji koristiš.",
+      "google": "Google Kalendar",
+      "googleHow": "{open}, nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "mac": "Kalendar na Macu",
+      "macHow": "\"File\", pa \"New Calendar Subscription\". Nalepi adresu i pritisni \"Subscribe\". Zatim kod \"Location\" izaberi iCloud i pritisni \"OK\", inače kalendar ostaje samo na tom računaru.",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", pa \"Subscribe from web\". Nalepi adresu i pritisni \"Import\". Na nalogu sa posla ili iz škole pritisni još \"Save\"."
+    },
+    "openGoogle": "Otvori Google Kalendar",
+    "copy": "Kopiraj adresu kalendara",
+    "copied": "Adresa je kopirana.",
+    "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
+    "address": "Tvoja adresa",
+    "addressNote": "Ko ima tvoju adresu, vidi sve što i ti u tom kalendaru, a uz \"Trke na koje idem\" i na koje trke ideš. Zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
+    "newAddress": "Napravi novu adresu",
+    "newAddressAsk": "Da napravimo novu adresu?",
+    "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",
+    "newAddressYes": "Napravi novu",
+    "newAddressNo": "Odustani",
+    "newAddressMade": "Nova adresa je napravljena. Dodaj kalendar ponovo na svakom svom uređaju.",
+    "notShown": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu više ne možemo da prikažemo. Ako ti treba za još jedan uređaj, napravi novu.",
+    "notShownNow": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu trenutno ne možemo da prikažemo. Probaj malo kasnije.",
+    "cannotBeMade": "Adresa za tvoj kalendar trenutno ne može da se napravi. Probaj malo kasnije.",
+    "notChosen": "Izaberi šta ulazi u kalendar.",
+    "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
+    "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Kad je obnoviš, trke se vraćaju same, obično za dan ili dva."
   }
 }

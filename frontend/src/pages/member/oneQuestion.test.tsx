@@ -173,6 +173,7 @@ const WALKED: { screen: string; at: string }[] = [
   { screen: 'pages/member/MyProfile.tsx', at: '/sr/moj-profil' },
   { screen: 'pages/member/MyResults.tsx', at: '/sr/moji-rezultati' },
   { screen: 'pages/member/NewResult.tsx', at: '/sr/rezultat/novi' },
+  { screen: 'pages/member/PhoneCalendar.tsx', at: '/sr/kalendar-u-telefonu' },
   { screen: 'pages/member/ProposeTeam.tsx', at: '/sr/novi-tim' },
   { screen: 'pages/member/Settings.tsx', at: '/sr/podesavanja' },
 ]
@@ -500,12 +501,12 @@ const REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD = WALKED.filter(
 )
 
 describe('every screen of the member area, to somebody the server has signed in', () => {
-  it('refuses eleven of the twelve to an account with no record, and draws the twelfth', () => {
+  it('refuses all but one of them to an account with no record, and draws that one', () => {
     /* The floor under the walk below: the exception is one screen, it is a row of the list, and the
-       other ten are what is walked. A second screen dropped from the walk would move both. */
+       others are what is walked. A second screen dropped from the walk would move both. */
     expect(WALKED.map((one) => one.screen)).toContain(THE_SCREEN_AN_ACCOUNT_WITH_NO_RECORD_IS_DRAWN)
     expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(WALKED.length - 1)
-    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(11)
+    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(12)
   })
 
   it.each(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD)('does not send $at back to the sign in', async ({ at }) => {
@@ -744,14 +745,14 @@ describe('every screen of the member area, to somebody who has registered and ha
     return his === undefined ? [] : [{ ...one, heading: his.heading }]
   })
 
-  const THE_OTHER_TEN = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
+  const THE_OTHER_ELEVEN = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
 
-  it('walks the two that are drawn for him and the ten that are not, and nothing else', () => {
+  it('walks the two that are drawn for him and the eleven that are not, and nothing else', () => {
     expect(THE_TWO.map((one) => one.screen).toSorted()).toEqual(
       HIS_OWN.map((own) => own.screen).toSorted(),
     )
-    expect(THE_OTHER_TEN).toHaveLength(WALKED.length - HIS_OWN.length)
-    expect(THE_OTHER_TEN).toHaveLength(10)
+    expect(THE_OTHER_ELEVEN).toHaveLength(WALKED.length - HIS_OWN.length)
+    expect(THE_OTHER_ELEVEN).toHaveLength(11)
   })
 
   it('ends a wait that never succeeds in an assertion and not in its own clock', () => {
@@ -772,7 +773,7 @@ describe('every screen of the member area, to somebody who has registered and ha
     SLOW,
   )
 
-  it.each(THE_OTHER_TEN)(
+  it.each(THE_OTHER_ELEVEN)(
     'sends him from $at to the page he pays on, and says nothing of the page he was sent from',
     async ({ at }) => {
       aServerAnswering({ role: 'competitor', account: 107, member: aNeverPaidRecord })
