@@ -59,6 +59,7 @@ const ADDRESS = 'section[aria-labelledby="phone-address"]'
 
 const WIDTHS: (At & { columns: 1 | 2 })[] = [
   { width: 360, text: 100, columns: 1 },
+  { width: 360, text: 200, columns: 1 },
   { width: 768, text: 100, columns: 1 },
   { width: 819, text: 100, columns: 1 },
   { width: 820, text: 100, columns: 2 },

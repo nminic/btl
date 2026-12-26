@@ -62,8 +62,14 @@
   margin: 0 0 var(--space-12);
 }
 
+/* At twice the text its words are wider than a telephone, so they may break there (WCAG 1.4.10). */
 .calendar__phone .button {
   gap: var(--space-8);
+  white-space: normal;
+}
+
+.calendar__phone svg {
+  flex: none;
 }
 
 /* On a phone the month grid is unreadable, so the days stack. The grid appears
