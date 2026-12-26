@@ -1,19 +1,17 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { plainly } from '../../data/places'
 import { useI18n } from '../../i18n/useI18n'
 import type { References, Target } from '../references'
 import '../Prompt.css'
 
-/** Letters as somebody looking for a title types them: „clanarina” finds „Članarina”. */
-const plain = (words: string): string =>
-  words.normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'dj').replaceAll('Đ', 'dj').toLocaleLowerCase()
-
-/** What is found by a number, from its first digit on, or by the words of the title and of the section it is in. */
+/** What is found by a number, from its first digit on, or by the words of the title and of the section it is in: „clanarina”
+ *  finds „Članarina”. */
 function found(targets: readonly Target[], typed: string): Target[] {
-  const asked = plain(typed).trim()
+  const asked = plainly(typed).trim()
 
   return /^\d+$/.test(asked)
     ? targets.filter(({ number }) => String(number).startsWith(asked))
-    : targets.filter(({ title, within }) => plain(`${title} ${within}`).includes(asked))
+    : targets.filter(({ title, within }) => plainly(`${title} ${within}`).includes(asked))
 }
 
 /**

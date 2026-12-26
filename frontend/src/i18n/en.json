@@ -3494,6 +3494,7 @@
     "theReferenceLeadsNowhere": "The text refers to an article or a section that is no longer there. Choose another one, or delete that part of the sentence.",
     "anArticleIsTypedInTheText": "The heading of an article is typed in the text ({detail}). Every article has its own box, so add it with \"Add an article here\".",
     "theSectionHasTwoDrawings": "This section holds two parts that the portal shows by itself, and a section may hold only one. Move one of those two articles to another section.",
+    "theReferenceRunsIntoANumber": "A reference stands right beside a digit or another reference, so in the text the two would be read as one number. Put a space or a word between them.",
     "theNumberIsTyped": "\"{detail}\" is typed by hand, so it will not follow the numbers when they change. If you mean a place in this text, choose it with the button among the tools.",
     "theSignatureIsTyped": "The signature \"{detail}\" is typed in the text, and the portal adds it by itself.",
     "theLanguagesReferToDifferentBoxes": "The Serbian and the English do not refer to the same places here.",

@@ -296,7 +296,7 @@ describe('the look at a draft', () => {
       'theTitleIsEmpty', 'thePageHasNoSections', 'theSectionIsEmpty', 'theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage',
       'theLinkIsNotAllowed', 'thePortalHasNoSuchAddress', 'theTextCarriesHtml', 'theDirectionOfTheTextIsTurned', 'theDateIsTypedInTheText',
       'theEnglishWasNotReviewed', 'theEnglishTitleWasNotChanged', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
-      'theReferenceLeadsNowhere', 'anArticleIsTypedInTheText', 'theSectionHasTwoDrawings', 'theNumberIsTyped', 'theSignatureIsTyped', 'theLanguagesReferToDifferentBoxes',
+      'theReferenceLeadsNowhere', 'theReferenceRunsIntoANumber', 'anArticleIsTypedInTheText', 'theSectionHasTwoDrawings', 'theNumberIsTyped', 'theSignatureIsTyped', 'theLanguagesReferToDifferentBoxes',
     ]
     const { window } = await look({ ...CHANGED, refusals: all.map((one) => finding(one, { detail: 'X9' })), refusalsInAll: all.length })
 

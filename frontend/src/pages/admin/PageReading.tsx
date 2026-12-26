@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { PageSectionBody } from '../../components/PageSectionBody'
 import { Segmented } from '../../components/Segmented'
 import { useI18n } from '../../i18n/useI18n'
+import '../../styles/table.css'
 import { LANGUAGES, type Box, type Change, type Language, type PageRead, type PageWords, type Renumbered } from './pageAnswers'
 import {
   AN_ARTICLE,
