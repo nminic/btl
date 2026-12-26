@@ -502,6 +502,11 @@
   margin-block-start: var(--space-16);
 }
 
+/* The line that will say what became of a proposal takes no room over the heading while it says nothing. */
+.page-box--open > [role='status']:first-child:empty + * {
+  margin-block-start: 0;
+}
+
 .prompt__body .page-box__new {
   margin: 0;
 }

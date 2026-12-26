@@ -296,6 +296,8 @@ describe('the window that chooses it', () => {
     await user.type(search(), '12')
     await user.keyboard('{Enter}')
     expect(last(onChange)).toBe('Videti\n[[#c2]]član')
+    /* The text kept trims the beginning of a line, so the blank is looked for where he sees it. */
+    expect(box().textContent).toBe('Videti12član')
   })
 
   it('goes from the box for searching to the ones found and back, by the arrows and by Enter', async () => {

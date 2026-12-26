@@ -159,6 +159,14 @@ const met = (sheet: Locator): Promise<string[]> =>
 
 const sheetOf = (page: Page, name: RegExp) => page.getByRole('dialog', { name })
 
+/** How far under the edge of the open box its heading begins: nothing that is empty may push it down. */
+const headingUnderTheEdge = (sheet: Locator): Promise<number> =>
+  sheet.locator('.page-box--open').evaluate((box) => {
+    const heading = box.querySelector('.page-heading')?.getBoundingClientRect().top ?? NaN
+
+    return Math.round(heading - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingBlockStart))
+  })
+
 async function stands(sheet: Locator, what: string): Promise<void> {
   await sheet.waitFor({ state: 'visible' })
   await sheet.page().waitForFunction(() => document.getAnimations().length === 0)
@@ -237,6 +245,14 @@ for (const at of EVERY) {
     await expect(section).toBeVisible()
     await expect(all.first()).toBeVisible({ visible: !narrow })
     await expect(row).toBeVisible({ visible: narrow })
+
+    /* In English, over an article that waits for nothing, the line that says what became of a proposal is empty. */
+    await answer(sheet.getByRole('button', { name: /^Engleski/ }))
+    await answer(sheet.locator('.page-box').getByRole('button', { name: /^Izmeni: / }).first())
+    await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
+    await expect(sheet.getByRole('button', { name: 'Predloži prevod' })).toHaveCount(0)
+    expect(await headingUnderTheEdge(sheet), 'something empty stands over the heading').toBeLessThanOrEqual(1)
+    await answer(sheet.getByRole('button', { name: /^Srpski/ }))
 
     if (narrow) {
       await row.selectOption(AN_ARTICLE)
