@@ -302,11 +302,6 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `ServerSaid`, which draws the lock (`TheSiteIsLocked`). A refusal that says the screen is stale is drawn after the list is read again; the lock is not one of those. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
-    file: 'pages/EventDetail.tsx',
-    how: 'says',
-    why: 'MY REASONING, read off the code on 25.10.2026: the deletion of a result keeps the answer beside its row and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
-  },
-  {
     file: 'pages/Registration.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: registering and asking for the letter again each keep the answer and draw it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
@@ -504,7 +499,12 @@ const OPENING: { file: string; how: How; why: string }[] = [
   {
     file: 'pages/event/leagueResultWrites.ts',
     how: 'hands on',
-    why: 'MY REASONING, read off the code on 25.10.2026: opens the answer only to drop the caches a write changed, and hands it back whole to `event/EnterResults.tsx` and `EventDetail.tsx`.',
+    why: 'MY REASONING, read off the code on 25.10.2026: opens the answer only to drop the caches a write changed, and hands it back whole to `event/EnterResults.tsx` and `event/runDeletion.ts`.',
+  },
+  {
+    file: 'pages/event/runDeletion.ts',
+    how: 'hands on',
+    why: 'MY REASONING, read off the code on 26.12.2026: keeps the answer of a deletion that was not done and hands it whole to `event/RunTools.tsx`, which draws it through `ServerSaid` beside the run it was pressed on.',
   },
   {
     file: 'pages/joiningThisTeam.ts',

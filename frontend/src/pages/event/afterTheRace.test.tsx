@@ -211,7 +211,7 @@ describe('the reader’s own day', () => {
   })
 
   it('compares no time with a time of another length, and says a free race by its word', async () => {
-    const free = aRace(7, EVENT, { kind: 'free', distanceKm: 0, category: 'unmeasured' as never, name: 'Slobodna' })
+    const free = aRace(7, EVENT, { kind: 'free', distanceKm: 0, category: undefined, name: 'Slobodna' })
     const before = aRace(8, LAST_YEAR, { kind: 'free', distanceKm: 0, name: 'Slobodna' })
 
     await afterTheRace({

@@ -44,9 +44,9 @@ describe('the sheet of the table of results', () => {
     expect(shared.map((rule) => rule.style.getPropertyValue('vertical-align'))).toEqual(['top'])
   })
 
-  it('gives the figures one width in a share of the table, and nothing else in it a width', () => {
+  it('gives the figures one width, and nothing else in it a width', () => {
     expect(ruleFor(SHEET, '.ran-table__figure', NAME).getPropertyValue('width')).toBe('9%')
-    expect(ruleFor(SHEET, '.ran-table--tablet .ran-table__figure', NAME).getPropertyValue('width')).toBe('14%')
+    expect(ruleFor(SHEET, '.ran-table--tablet .ran-table__figure', NAME).getPropertyValue('width')).toBe('6rem')
     expect(placed('width')).toEqual(['.ran-table__figure', '.ran-table--tablet .ran-table__figure'])
   })
 
