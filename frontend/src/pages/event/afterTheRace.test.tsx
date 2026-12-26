@@ -1094,8 +1094,9 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     const user = setupUser()
     const one = must(RUNS.find((run) => run.memberNumber === '000003'), 'his run')
     const another = must(RUNS.find((run) => run.memberNumber !== '000003'), 'somebody else')
-    /* The table stands in the order of the times, so his place in it is said by his time. */
-    const runs = Array.from({ length: 14 }, (_, at) => ({ ...(at + 1 === place ? one : { ...another, id: 900 + at }), seconds: 5000 + at }))
+    /* The table stands by race and then by time, so all fourteen are of his race and his place is said by his time. */
+    const others = { ...one, memberNumber: another.memberNumber, runner: another.runner }
+    const runs = Array.from({ length: 14 }, (_, at) => ({ ...(at + 1 === place ? one : { ...others, id: 900 + at }), seconds: 5000 + at }))
     const server = await afterTheRace({ ...competitor, me: '000003', runs, answers: feeOf('competitor', true) })
 
     await findBox('Klub lojalnosti')
