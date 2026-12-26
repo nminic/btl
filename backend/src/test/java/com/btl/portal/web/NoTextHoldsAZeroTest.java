@@ -205,6 +205,8 @@ class NoTextHoldsAZeroTest {
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#resultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("CompetitorStandingApi#standingOf:memberNumber (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#unscoredResultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("FrozenSeasonApi#tables:season (path)",

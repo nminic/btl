@@ -490,6 +490,16 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/profile/plannedRaces.test.tsx` („says so when who is going cannot be read, with a way to ask again, and draws no planned row"): the planned races at the head of the results of a profile (owner, 28.11.2026, PDL P6) are read off `/api/attendance`, `/api/races` and `/api/events`; a failure says `profile.plannedUnreadable` above the table through `Unreadable` with the button that asks again, and is never drawn as a member who plans nothing. While it is read the results stand alone and the planned rows arrive when it lands, because the profile is not held back for the one part of it that is an addition.',
   },
   {
+    file: 'pages/profile/Progress.tsx',
+    how: 'says',
+    why: 'Held by `pages/profile/progress.test.tsx` („says so when the places and the records cannot be read, asks again, and draws the bars all the same"): the standing and the records of a profile (owner, 25.12.2026) are read off `/api/competitors/{number}/standing`; a failure says `profile.progress.unreadable` in one card in their place, through `Unreadable` with the button that asks again. The bars beside it are worked out from his own runs, which the page has.',
+  },
+  {
+    file: 'pages/CompetitorProfile.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: the mark „lični rekord” beside a run says what the card of the records says, and that card says the failure (`pages/profile/Progress.tsx`, the row above), so a run without the mark beside it is not a claim that there is no record.',
+  },
+  {
     file: 'pages/profile/InviteToPair.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/pairInviteOnTheServer.test.tsx` („says so when what the reader waits on cannot be read, offers no button over it, and asks again"): what the reader waits on, read off `/api/me/applications` for „Pozovi u trkački par" on somebody else\'s profile, says `data.error` where the button would stand, through `Unreadable` with the button that asks again, and draws no button over it, because the button is a claim that no question stands between the two (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `profile/InviteToTeam.tsx`\'s answer directly above it. Written 10.10.2026 with P2.',
