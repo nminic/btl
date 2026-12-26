@@ -307,7 +307,11 @@ class StatementApi {
 	 * ukloniti i članski broj, i obrisati veza broj naspram osobe” (PDL, P23), so neither his name nor his number is
 	 * kept to be matched again later; the line itself is a money trace the portal keeps anyway.
 	 *
-	 * <p><b>Paired is asked by the one function that pairs</b> ({@link #pairedWith}), and not through the word a line
+	 * <p><b>A line „Već evidentirano” is one of them</b>: it is not booked, it names him alone, and once he goes it
+	 * names nobody, so without the row it would stand under „Verovatno nije članarina” as a line that never named
+	 * anybody.
+	 *
+	 * <p><b>Whom a line names is asked by the one function that pairs</b> ({@link #namedAlone}), and not through the word a line
 	 * waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line that
 	 * a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why they
 	 * wait. Nothing is written for a man no line is paired with, which is almost every deletion.
@@ -324,7 +328,7 @@ class StatementApi {
 		Timestamp now = Timestamp.from(clock.instant());
 
 		for (Stored one : lines) {
-			if (pairedWith(read(one, known, unbound)).filter(man -> man == gone).isPresent()) {
+			if (namedAlone(read(one, known, unbound)).filter(man -> man == gone).isPresent()) {
 				db.sql("insert into bank_statement_line_man_gone (line_id, gone_at) values (?, ?)")
 						.params(one.id(), now).update();
 			}
@@ -793,15 +797,21 @@ class StatementApi {
 
 	/**
 	 * THE ONE MAN A LINE THAT IS NOT SETTLED IS PAIRED WITH: it waits (it is not „already recorded”) and names him
-	 * alone. Asked here once, by the count of two lines of one man ({@link #seen}) and by the deletion of a man
-	 * ({@link #writeDownTheLinesPairedWith}), so the two cannot part; {@link #paired} reads the same off the line it
+	 * alone. Asked by the count of two lines of one man ({@link #seen}); {@link #paired} reads the same off the line it
 	 * answers (state {@code waiting} and one candidate).
 	 */
 	private static Optional<Long> pairedWith(Open read) {
+		return read.alreadyRecorded() ? Optional.empty() : namedAlone(read);
+	}
+
+	/**
+	 * THE ONE MAN A LINE THAT IS NOT SETTLED NAMES, whether it waits or is „already recorded”. Asked by
+	 * {@link #pairedWith} and by the deletion of a man ({@link #writeDownTheLinesPairedWith}).
+	 */
+	private static Optional<Long> namedAlone(Open read) {
 		List<Candidate> candidates = read.suggested().candidates();
 
-		return read.alreadyRecorded() || candidates.size() != 1 ? Optional.empty()
-				: Optional.of(candidates.getFirst().competitorId());
+		return candidates.size() != 1 ? Optional.empty() : Optional.of(candidates.getFirst().competitorId());
 	}
 
 	private static String pairOf(long competitorId, int season) {

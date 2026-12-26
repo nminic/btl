@@ -5,6 +5,8 @@ import {
   isChanged,
   isWrong,
   measuresOf,
+  aDayChosen,
+  followingTheDay,
   newRaceRow,
   RACE_CELLS,
   rowsOf,
@@ -442,6 +444,69 @@ describe('the start and the limit of a row', () => {
     expect(from(3)).toEqual(['e'])
     expect(newRaceRow('Događaj', '18/10/2026', [...rows.slice(0, 3), row({ date: '18/10/2026', start: '12.00' })]).start).toBe('12.00')
     expect(newRaceRow('Događaj', '19/10/2026', rows).start).toBe('')
+  })
+
+  it('are one hour however it is spelt, and a box that says no hour is only itself', () => {
+    const rows = [row({ place: 'a', start: '9' }), row({ place: 'b', start: '9.00' }), row({ place: 'c', start: '09:00' }), row({ place: 'd', start: '9.01' })]
+
+    expect(startingTogether(rows, must(rows[0], 'a row'))).toEqual(['b', 'c'])
+
+    const unread = [row({ place: 'a', start: 'devet' }), row({ place: 'b', start: 'osam' }), row({ place: 'c', start: 'devet' }), row({ place: 'd' })]
+
+    expect(startingTogether(unread, must(unread[0], 'a row'))).toEqual(['c'])
+  })
+
+  it('are taken by a new row from the first race of its day and not from the last', () => {
+    const rows = [row({ place: 'a', start: '9.00' }), row({ place: 'b', start: '11.15' })]
+
+    expect(newRaceRow('Događaj', '17/10/2026', rows).start).toBe('9.00')
+  })
+
+  it('follow the day of a new row until one is typed into it, and no day half typed', () => {
+    const others = [row({ place: 'a', start: '9.00' }), row({ place: 'b', date: '18/10/2026', start: '10.30' }), row({ place: 'c', date: '18/10/2026', start: '12.00' })]
+    const fresh = row({ place: 'n', start: '9.00', startFollows: true })
+    const rows = [...others, fresh]
+
+    expect(aDayChosen(fresh, rows, '18/10/2026')).toEqual({ date: '18/10/2026', start: '10.30' })
+    expect(aDayChosen(fresh, rows, '19/10/2026')).toEqual({ date: '19/10/2026', start: '' })
+    expect(aDayChosen(fresh, rows, '18/10/2')).toEqual({ date: '18/10/2' })
+    /* Its own hour is not the hour of the day it moves to, where it stands first in the table. */
+    expect(aDayChosen(fresh, [{ ...fresh }, ...others], '18/10/2026')).toEqual({ date: '18/10/2026', start: '10.30' })
+    expect(aDayChosen(fresh, [fresh, ...others], '18/10/2026')).toEqual({ date: '18/10/2026', start: '10.30' })
+    expect(aDayChosen({ ...fresh, startFollows: false }, rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
+    expect(aDayChosen({ ...fresh, id: '7' }, rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
+    expect(aDayChosen(row(), rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
+  })
+})
+
+describe('a new row left with no hour', () => {
+  const DAY = '18/10/2026'
+  const follower = row({ place: 'n', date: DAY, start: '', startFollows: true })
+
+  it('takes the hour of the first other race of the day another row is moved to, wherever it stands', () => {
+    const moved = row({ place: 'm', date: DAY, start: '9.00' })
+    const later = row({ place: 'l', date: DAY, start: '11.00' })
+    const elsewhere = row({ place: 'e', start: '7.00' })
+
+    expect(followingTheDay([elsewhere, follower, moved, later], DAY).map((one) => one.start)).toEqual(['7.00', '9.00', '9.00', '11.00'])
+    expect(followingTheDay([elsewhere, moved, later, follower], DAY).map((one) => one.start)).toEqual(['7.00', '9.00', '11.00', '9.00'])
+  })
+
+  it('is left as it is where it was typed into, is on the server, is a copy or stands on another day', () => {
+    const other = row({ place: 'm', date: DAY, start: '9.00' })
+    const kept = [
+      { ...follower, startFollows: false },
+      { ...follower, id: '7' },
+      { ...follower, startFollows: undefined },
+      { ...follower, start: '8.00' },
+    ]
+
+    for (const one of kept) {
+      expect(followingTheDay([other, one], DAY)).toEqual([other, one])
+    }
+
+    expect(followingTheDay([other, follower], '19/10/2026')).toEqual([other, follower])
+    expect(followingTheDay([other, { ...follower, date: '18/10/2' }], '18/10/2')[1]?.start).toBe('')
   })
 })
 

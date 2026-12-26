@@ -9,6 +9,8 @@ import { useI18n } from '../../i18n/useI18n'
 import { RACE_KINDS } from '../../data/types'
 import { raceKind } from '../../data/raceKind'
 import {
+  aDayChosen,
+  followingTheDay,
   aKindChosen,
   asksFor,
   BOUNDS,
@@ -231,7 +233,15 @@ export function EventRaces({
     onRows(rows.map((row) => (row.renamed ? row : { ...row, name: eventName })))
   }, [eventName, onRows, rows])
 
-  const change = (at: number, over: Partial<RaceRow>, together: readonly string[] = []) => {
+  /* `own` is what only the row at `at` takes, and not those that take the change with it; `after` is what the whole table
+     is then asked, once the change is in it. */
+  const change = (
+    at: number,
+    over: Partial<RaceRow>,
+    together: readonly string[] = [],
+    own: Partial<RaceRow> = {},
+    after: (changed: RaceRow[]) => RaceRow[] = (changed) => changed,
+  ) => {
     /* A held table takes no change, whichever control asked for it. `readOnly` says it for a box,
        and a select, a calendar and a button have no such attribute, so the refusal is written once
        here for every cell, which is the way `FormRenderer` refuses for a field it holds. */
@@ -239,7 +249,17 @@ export function EventRaces({
       return
     }
 
-    onRows(rows.map((row, index) => (index === at || together.includes(row.place) ? { ...row, ...over } : row)))
+    onRows(
+      after(
+        rows.map((row, index) => {
+          if (index === at) {
+            return { ...row, ...over, ...own }
+          }
+
+          return together.includes(row.place) ? { ...row, ...over } : row
+        }),
+      ),
+    )
   }
 
   /**
@@ -272,7 +292,7 @@ export function EventRaces({
           together.current = startingTogether(rows, row)
         }}
         onChange={(event) => {
-          change(at, { start: event.target.value }, together.current)
+          change(at, { start: event.target.value }, together.current, { startFollows: false })
         }}
       />
     ))
@@ -559,7 +579,9 @@ export function EventRaces({
                     locked={locked}
                     invalid={why(row, 'date') !== undefined}
                     describedBy={why(row, 'date') === undefined ? undefined : problemId(at, 'date')}
-                    onChange={(next) => change(at, { date: next })}
+                    onChange={(next) =>
+                      change(at, aDayChosen(row, rows, next), [], {}, (changed) => followingTheDay(changed, next))
+                    }
                   />
                 ))}
                 {field(row, at, 'kind', null, (id) => (

@@ -229,6 +229,116 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(within(must(run, 'the race')).getByRole('button', { name: /^Idem na trku/ })).toHaveAttribute('aria-pressed', 'false')
   }, SLOW)
 
+  const kept = () => {
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    return { until, release: () => release() }
+  }
+
+  /* Which day is the last the races say: drawn before them, Sunday would be a page that is then taken away. */
+  it('draws nothing on Sunday until both the races and the results are in, the races first', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      today: '2026-12-27',
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+    /* Only the name of it stands, and nothing of either page. */
+    const onlyTheName = () => {
+      expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+      expect(document.querySelector('.event-head')).toBeNull()
+      expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+      /* Not under the sheet that covers a page, which would blur the name. */
+      expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
+    }
+
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    onlyTheName()
+
+    await act(async () => {
+      races.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    onlyTheName()
+
+    await act(async () => {
+      results.release()
+      await results.until
+    })
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+
+  it('draws nothing on Sunday until both the races and the results are in, the results first', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      results: [...earlierRuns, mineToday, aResult(404, tomorrows, today, OTHER)],
+      today: '2026-12-27',
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+
+    await act(async () => {
+      results.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    expect(document.querySelector('.event-head')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe('2 naša člana su trčala')
+  }, SLOW)
+
+  /* On the day itself the races are what say there is a second one. */
+  it('draws nothing on the day of the event with the results in and the races on their way', async () => {
+    const races = kept()
+
+    await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(document.querySelector('.event-head')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.firstDay}`)
+  }, SLOW)
+
+  it('holds nothing back for the races before the day of the event, with the results still on their way', async () => {
+    const never = new Promise<void>(() => undefined)
+
+    await open({
+      today: '2026-12-25',
+      held: [
+        { path: '/api/races', until: never },
+        { path: '/api/results', until: never },
+      ],
+    })
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+  }, SLOW)
+
   it.each([
     ['a run of Saturday alone leaves Sunday the page of the event', [mineToday], false],
     ['a run of Sunday ends it', [mineToday, aResult(404, tomorrows, today, OTHER)], true],

@@ -1,15 +1,18 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { formatPoints } from '../../i18n/format'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
-import { renderWithI18n } from '../../test/render'
+import { AsksTheServerWhoIAm, renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
+import { serverThat } from '../../test/serverAnswers'
 import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
+import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
+import { useSession } from '../../session/useSession'
 import { RacesAhead } from './RacesAhead'
 import type { Going } from './GoingToEvent'
 
@@ -31,6 +34,9 @@ const RACES = [
     aRace({ id: 100 + at, eventId: 9, distanceKm: 42.2, category: 'marathon', ascentM: 85 + at * 5 + (at > 3 ? 1 : 0) }),
   ),
 ]
+/* Every wait is half of the case's own clock (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+
 const BEFORE = '2027-01-01'
 const MEMBER = '000007'
 
@@ -51,18 +57,23 @@ describe('what stands beside the two boxes', () => {
   it.each([
     ['with them', RACES],
     ['without them, where no race has a course to speak of', RACES.filter((one) => one.kind === 'free')],
-  ])('is drawn %s', (_, races) => {
+  ])('is drawn %s', async (_, races) => {
     renderWithI18n(
-      <SessionProvider>
-        <MemoryRouter>
-          <RacesAhead event={anEvent()} races={races} today={BEFORE} going={null}>
-            <p>Ranija izdanja</p>
-          </RacesAhead>
-        </MemoryRouter>
-      </SessionProvider>,
+      <RoleProvider>
+        <SessionProvider>
+          <AsksTheServerWhoIAm />
+          <MemoryRouter>
+            <RacesAhead event={anEvent()} races={races} today={BEFORE} going={null}>
+              <p>Ranija izdanja</p>
+            </RacesAhead>
+          </MemoryRouter>
+        </SessionProvider>
+      </RoleProvider>,
     )
 
     expect(screen.getByText('Ranija izdanja').parentElement).toHaveClass('event-page__pair')
+    /* The boxes are not shown until the server has said who reads, which here is nobody. */
+    await waitFor(() => expect(document.querySelector('.event-page__pair--waiting')).toBeNull())
     expect(screen.queryAllByRole('region', { name: 'Staza' })).toHaveLength(races === RACES ? 1 : 0)
   }, SLOW)
 })
@@ -230,6 +241,73 @@ describe('the course', () => {
   }, SLOW)
 })
 
+describe('while the server has not said who reads', () => {
+  const boxes = () => document.querySelector('.event-page__pair--waiting')
+  /** An answer the case keeps back until it says so. */
+  const kept = () => {
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    return { until, release: () => release() }
+  }
+
+  it('keeps the two boxes unseen until it has, and until who is going is in, so that they are never taken back', async () => {
+    const me = kept()
+    const going = kept()
+    const stop = serverThat((path) =>
+      path === '/api/me'
+        ? me.until.then(() =>
+            Response.json({ role: 'competitor', account: 7, member: { memberNumber: MEMBER, feeStands: true } }),
+          )
+        : null,
+    ).stop
+
+    try {
+      await openEvent({
+        races: RACES,
+        going: [{ raceId: 1, memberNumber: MEMBER, resultEntered: false }],
+        held: { path: '/api/attendance', until: going.until },
+        as: 'competitor',
+        today: BEFORE,
+      })
+      await waitFor(() => expect(document.querySelector('.event-course')).not.toBeNull())
+      expect(boxes()).not.toBeNull()
+
+      await act(async () => {
+        me.release()
+        await new Promise((done) => setTimeout(done, 100))
+      })
+      expect(boxes()).not.toBeNull()
+
+      going.release()
+      await waitFor(() => expect(boxes()).toBeNull())
+      expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('shows them to a visitor as soon as it has said he is nobody', async () => {
+    const me = kept()
+    const stop = serverThat((path) =>
+      path === '/api/me' ? me.until.then(() => new Response(null, { status: 401 })) : null,
+    ).stop
+
+    try {
+      await openEvent({ races: RACES, today: BEFORE })
+      await waitFor(() => expect(document.querySelector('.event-course')).not.toBeNull())
+      expect(boxes()).not.toBeNull()
+
+      me.release()
+      await waitFor(() => expect(boxes()).toBeNull())
+    } finally {
+      stop()
+    }
+  }, SLOW)
+})
+
 describe('what it would bring', () => {
   const said = () => [...plan().querySelectorAll('.event-plan__out > b')].map((one) => one.textContent)
   const bringing = (seconds: number) => formatPoints(pointsOf(5, 0, 0, seconds, 'length'), 'sr')
@@ -288,6 +366,35 @@ describe('what it would bring', () => {
         '48 km',
         '79 km',
       ])
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
+  it.each<[string, number, string[]]>([
+    ['just over the room of three', 93, ['17 km', '48 km', '79 km']],
+    ['just under it', 91, ['17 km', '79 km']],
+  ])('keeps the figures of a limit apart on a line %s', async (_, pixels, figures) => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(pixels)
+
+    try {
+      await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      expect([...plan().querySelectorAll('.event-plan__tick')].map((one) => one.textContent)).toEqual(figures)
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
+  it('leaves the three times of a length on a line that narrow, being narrower than kilometres', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(91)
+
+    try {
+      await openEvent({ races: [aRace({})], today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      expect(plan().querySelectorAll('.event-plan__tick')).toHaveLength(3)
     } finally {
       width.mockRestore()
     }
@@ -385,6 +492,39 @@ describe('what it would bring', () => {
 
     expect(chosenOf(course)).toBe('5\u00a0km')
     expect(chosenOf(plan)).toBe('42,2\u00a0km')
+  }, SLOW)
+
+  it('forgets what a member chose in both boxes once he is gone from the page', async () => {
+    const user = setupUser()
+
+    function Leaves() {
+      const { signOut } = useSession()
+
+      return (
+        <button type="button" onClick={signOut}>
+          leaves
+        </button>
+      )
+    }
+
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={MEMBER}>
+        <Leaves />
+        <MemoryRouter>
+          <RacesAhead event={anEvent()} races={RACES} today={BEFORE} going={null}>
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+    await user.click(choose('Maraton'))
+    await user.click(planned('Pet'))
+    expect([chosenOf(course), chosenOf(plan)]).toEqual(['42,2\u00a0km', '5\u00a0km'])
+
+    await user.click(screen.getByRole('button', { name: 'leaves' }))
+
+    expect([chosenOf(course), chosenOf(plan)]).toEqual(['21,1\u00a0km', '21,1\u00a0km'])
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {

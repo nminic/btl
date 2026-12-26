@@ -1,6 +1,6 @@
 import { aRace } from '../../test/aRace'
 import { aRun } from '../../test/aRun'
-import { expectedOn, hisRunsBefore } from './expected'
+import { expectedOn, hisRunsBefore, lastOnLimit } from './expected'
 
 /**
  * WHAT A MEMBER WILL PROBABLY DO, OUT OF ALL OF HIS RUNS (owner, 26.12.2026). The figures are of an independent working in
@@ -64,5 +64,38 @@ describe('the runs it is worked out from', () => {
     ]
 
     expect(hisRunsBefore(runs, RACES, '000007', DAY).map((one) => one.id)).toEqual([1, 2])
+  })
+})
+
+describe('what he covered the last time he ran to this limit', () => {
+  const limit = (id: number, hours: number) => aRace({ id, kind: 'time', distanceKm: 0, limitSeconds: hours * 3600 })
+  const races = [limit(1, 12), limit(2, 12), limit(3, 24), aRace({ id: 4 }), limit(5, 12)]
+  const covered = (raceId: number, date: string, distanceKm: number, memberNumber = '000007') =>
+    aRun({ raceId, date, distanceKm, memberNumber })
+  const race = aRace({ id: 9, date: DAY, kind: 'time', distanceKm: 0, limitSeconds: 12 * 3600 })
+  const of = (...runs: ReturnType<typeof covered>[]) => lastOnLimit(runs, races, '000007', race)
+
+  it('is the newest of them and not the best, on whatever event', () => {
+    expect(of(covered(1, '2024-05-01', 90), covered(2, '2026-05-01', 50), covered(5, '2025-05-01', 70))).toBe(50)
+    expect(of(covered(2, '2026-05-01', 50), covered(1, '2024-05-01', 90))).toBe(50)
+  })
+
+  it.each([
+    ['to another limit', covered(3, '2026-09-01', 120)],
+    ['over a length', covered(4, '2026-09-01', 21.1)],
+    ['of another member', covered(1, '2026-09-01', 120, '000009')],
+    ['of the day of this race', covered(1, DAY, 120)],
+    ['of a later day', covered(1, '2027-05-01', 120)],
+  ])('counts no run %s', (_, other) => {
+    expect(of(covered(1, '2024-05-01', 60), other)).toBe(60)
+    expect(of(other)).toBeNull()
+  })
+
+  it('counts a run of the day before', () => {
+    expect(of(covered(1, '2027-04-23', 55))).toBe(55)
+  })
+
+  it('is nothing on a race of a length', () => {
+    expect(lastOnLimit([covered(4, '2026-09-01', 21.1)], races, '000007', aRace({ date: DAY }))).toBeNull()
   })
 })

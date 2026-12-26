@@ -4,7 +4,7 @@ import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
 import type { Race } from '../../data/types'
 import { useCompetitors } from '../../data/useResource'
-import { formatDistance, formatDuration, formatNumber, formatPoints } from '../../i18n/format'
+import { formatDistance, formatDuration, formatPoints } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
@@ -16,8 +16,18 @@ import { useWidthInLetters } from './widthInLetters'
 /** Five figures under the line, from one end to the other. */
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
 
-/** Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`. */
-const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) => at % 2 === 0) : TICKS)
+/**
+ * Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`.
+ * The figures of a limit are kilometres with a tenth, wider than a time, so on a line under 5.75 `rem` three of those
+ * would stand on one another as well, and only the two ends are written.
+ */
+const ticksOn = (line: number, timed: boolean) => {
+  if (line === 0 || line >= 12) {
+    return TICKS
+  }
+
+  return timed && line < 5.75 ? [0, 1] : TICKS.filter((_, at) => at % 2 === 0)
+}
 
 /**
  * „KOLIKO BODOVA OČEKUJEŠ?": the reader drags his own circle to the time he plans, or to the kilometres on a race to a limit, and
@@ -42,6 +52,7 @@ export function PlanCard({
   before,
   slowest,
   expected,
+  last,
   onMove,
 }: {
   course: Course
@@ -52,6 +63,8 @@ export function PlanCard({
   slowest: number | null
   /** What the reader's own runs say he will do on it (`expectedOn`), or nothing where he has none or is not signed in. */
   expected: number | null
+  /** What he covered the last time he ran to this limit (`lastOnLimit`), which the line holds beside what is expected. */
+  last: number | null
   /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
   onMove: () => void
 }) {
@@ -62,12 +75,14 @@ export function PlanCard({
   const hint = useId()
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
-  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected)
+  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected, last)
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)
   const opening = expected === null ? planAfter(before, memberNumber, reach, reachOf(race)) : toStep(expected, reach.step)
-  const plan = moved ?? opening
+  /* Held to the line that is drawn: the line can change under a circle already dragged, when results that could not be
+     read are read at last, and a race of a hundred metres can be expected in less than the first stop of its line. */
+  const plan = Math.min(reach.high, Math.max(reach.low, moved ?? opening))
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 
@@ -147,12 +162,13 @@ export function PlanCard({
             <Portrait competitor={facing(me)} />
           )}
         </span>
-        {ticksOn(line).map((at) => {
+        {ticksOn(line, timed).map((at) => {
           const value = reach.low + (reach.high - reach.low) * at
 
           return (
             <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(value) }}>
-              {tickOf(race, value, locale)}
+              {/* A limit is written under the line as it is over it, so an end says what the circle on it says. */}
+              {timed ? inWords(value) : tickOf(race, value)}
             </span>
           )
         })}
@@ -169,12 +185,8 @@ export function PlanCard({
   )
 }
 
-/** A figure under the line, as short as it can be: hours and minutes on a course over 15 km, whole kilometres on a limit. */
-function tickOf(race: Race, value: number, locale: string): string {
-  if (raceKind(race.kind) === 'time') {
-    return `${formatNumber(value, locale)} km`
-  }
-
+/** A time under the line, as short as it can be: hours and minutes on a course over 15 km. */
+function tickOf(race: Race, value: number): string {
   if (race.distanceKm > 15) {
     return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}`
   }

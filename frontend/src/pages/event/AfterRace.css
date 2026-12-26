@@ -751,11 +751,22 @@
   display: flex;
   flex-direction: column-reverse;
   gap: var(--space-2);
-  inline-size: min(100%, 24px);
+  /* Fewer runnings, wider columns: 24px where the years stand close, a little under half of its own year where there is
+     room, and no wider than 5rem, so that one or two years do not become walls. */
+  inline-size: clamp(min(100%, 24px), 45%, 5rem);
 }
 
 .visits__column i {
   background: var(--tone);
+  transition: background var(--fast);
+}
+
+/* The year under the pointer goes darker, as the columns of the top lists do; darker and not blue, because the colour of
+   a part says which length it was, and no darker than leaves every length 3 : 1 on the box. Only where there is a pointer: on a touch screen it would stay after the finger. */
+@media (hover: hover) {
+  .visits__year:hover .visits__column i {
+    background: color-mix(in srgb, var(--tone) 70%, black);
+  }
 }
 
 .visits__column i:last-child {

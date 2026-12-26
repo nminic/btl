@@ -63,7 +63,8 @@ function stepOf(race: Race): number {
   return race.distanceKm > 15 ? 30 : 10
 }
 
-/** How much less and how much more than expected the line of a member holds: 95 of a hundred of our runs were within it. */
+/** How much less and how much more than expected the line of a member holds: of our runs, 95 of a hundred of a length were
+ *  within it and 80 of a hundred to a limit (measured 26.12.2026). */
 const LESS = 0.75
 const MORE = 1.3
 
@@ -73,13 +74,35 @@ const MORE = 1.3
  * sa nekim njegovim prethodnim rezultatima").
  *
  * Never less than one stop wide, nor begun at nought.
+ *
+ * **On a limit he has run before, both figures stand on the line** (owner, 26.12.2026: „Smesti skalu tako da se poslednji
+ * rezultat nađe na četvrtini skale sa jedne strane, a očekivani na četvrtini skale sa druge strane"): the line is twice as
+ * wide as what parts them, round the middle of the two. Where they are close that would be a narrow line, so it is never
+ * narrower than the one above, round the same middle. Where the start of it would fall under the first stop it begins
+ * there, and its end stays where it was.
+ *
+ * @param last what he covered the last time he ran to this limit (`lastOnLimit`), or nothing
  */
-export function reachRound(race: Race, expected: number): Reach {
+export function reachRound(race: Race, expected: number, last: number | null = null): Reach {
   const step = stepOf(race)
   const low = toStep(Math.max(step, Math.floor((expected * LESS) / step) * step), step)
+  const high = toStep(Math.max(low + step, Math.ceil((expected * MORE) / step) * step), step)
 
-  return { low, high: toStep(Math.max(low + step, Math.ceil((expected * MORE) / step) * step), step), step }
+  if (last === null) {
+    return { low, high, step }
+  }
+
+  const half = Math.max(Math.abs(expected - last), (high - low) / 2)
+  const middle = (expected + last) / 2
+  /* Whole stops, forgiving the tail a tenth leaves in a division. */
+  const from = toStep(Math.max(step, Math.floor((middle - half) / step + TAIL) * step), step)
+  const to = Math.ceil((middle + half) / step - TAIL) * step
+
+  return { low: from, high: toStep(to, step), step }
 }
+
+/** Far less than a stop, and far more than what is lost in a division. */
+const TAIL = 1e-6
 
 /** Where the circle stands before anybody has touched it: a little past the middle on the better side. */
 export function openingPlan({ low, high, step }: Reach): number {
