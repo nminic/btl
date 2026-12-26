@@ -25,7 +25,7 @@ import { mineClass } from '../components/mine'
 import { memberOf } from '../data/derive'
 import { raceLabel, raceMeasure } from '../data/raceLabel'
 import { inEventOrder } from '../data/raceOrder'
-import { outsideLink } from '../data/outsideLink'
+import { daysOf, momentOf } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
 import type { Race, BtlEvent, Result, ShownText } from '../data/types'
 import type { ResourceState } from '../data/useResource'
@@ -36,7 +36,7 @@ import { measureHeadingKey, measureKey } from './event/measureHeading'
 import { drawsWhoIsGoing, RaceGoing, readsWhoIsGoing, WhoIsGoing, type Going } from './event/GoingToEvent'
 import { isActiveMember } from '../roles/activeMemberOrAdministration'
 import { useRole } from '../roles/useRole'
-import { OverallMark } from './event/OverallMark'
+import { EventHead } from './event/EventHead'
 import { EventComments } from './event/EventComments'
 import { theLeagueDeleted, THE_LEAGUE_ENTERING } from './event/leagueResultWrites'
 import type { Answer } from './account/askTheServer'
@@ -49,6 +49,7 @@ import { QUEUE } from './admin/queues'
 import { queueRight, useMay } from './admin/rights'
 import { useAReportIsOpen } from './member/reportingOpen'
 import './Profile.css'
+import './event/EventPage.css'
 
 /**
  * THE RIGHT THAT CHECKS RESULTS, WHICH ALSO ENTERS, CHANGES AND DELETES THEM FROM THIS PAGE (PDL P9,
@@ -661,7 +662,8 @@ function EventResultsTable({
   )
 }
 
-/** What the reader is shown of the description: what the server said, or the words as written where it said nothing. */
+/** What the reader is shown of the description: what the server said, or the words as written where it said nothing (an
+ *  answer that carries no `descriptionShown` is one asked in no language). */
 function shownOf(event: BtlEvent): ShownText {
   return event.descriptionShown ?? { text: event.description, language: null, machine: false }
 }
@@ -670,14 +672,6 @@ export function EventDetail() {
   const { locale, t } = useI18n()
   const { slug } = useParams()
   const events = useEventsInTheReadersLanguage()
-  /* Read for what it is worth rather than waited for: the buttons at the top of
-     the screen must not hold up the name and the date, and the only one that
-     needs the races is the copy. */
-  const races = useRaces()
-  /* For the deletion, which takes what hangs off the event with it, and for whether the reader ran
-     here: both are about a run whichever list serves it, so an unscored event's are counted too
-     (`useEveryResult`). */
-  const results = useEveryResult()
 
   return (
     <Resource state={events}>
@@ -704,150 +698,123 @@ export function EventDetail() {
               })}
             />
 
-            <div className="profile">
-              {/* The name and what can be done with it, on the row every screen
-                  with a control keeps (owner, 05.08.2026; Rankings.css).
-
-                  Three things came off this head on 06.08.2026, all on the
-                  owner's word: the way back to the calendar, because the browser
-                  already has one; the line reading the date, the city and the
-                  status; and the organiser. What is left is the name of the
-                  event and what a reader can do about it (event/EventActions.tsx).
-
-                  The buttons wait for the races and the results, and this is not
-                  impatience: they act on both. Deleting takes them with it and
-                  copying carries them across, and drawn against what had not
-                  loaded yet the question said "and 0 of its races", the deletion
-                  left every race behind and the copy came across empty. The way
-                  to the form that changes the event acts on neither and waits with
-                  them all the same, so the row is drawn once and not grown by a
-                  control that arrives after the others. */}
-              <header className="profile__head rankings--tooled">
-                <h1>{event.name}</h1>
-                {/* What everybody thought of this race, in one place and only
-                    here (owner, 11.08.2026). It draws nothing until it has
-                    something to say, so it never moves the name under the
-                    reader's eye. */}
-                <OverallMark eventId={event.id} />
-                {races.status === 'ready' && results.status === 'ready' && (
-                  <EventActions event={event} races={races.data} results={results.data} />
-                )}
-              </header>
-
-              {/* What the organiser says this race is, and where they say the
-                  rest of it. Both were asked for on the form and carried onto a
-                  copy from that same day, and until now no screen drew either, so
-                  an address that could not be opened was a record rather than a
-                  link. Owner, 23.08.2026, on what an event's page shows: it
-                  „pokazuje detalje, opis i link ka strani organizatora ako
-                  postoji, ali bez trka" for a gathering, which is the sentence
-                  that puts both of them above the table rather than under it.
-
-                  Prose and not a heading, because a heading over one paragraph is
-                  a label on a thing that names itself; the owner took the heading
-                  off the table below for the same reason.
-
-                  Empty draws nothing at all, which is what „ako postoji" means and
-                  is also the ordinary case: neither field is required, and no
-                  event in the file carries either.
-
-                  Written with the editor and kept as Markdown since 16.10.2026
-                  (PDL, „Ispravke sa ekrana 16.10.2026"), so it is drawn the way a
-                  written page is: under the name of the event, an h1, so a
-                  heading of its own is an h2, and a link to another site in a
-                  window of its own, like the organiser's page below it. A
-                  description written before the editor has no marks in it and is
-                  the paragraph it always was.
-
-                  A mailbox typed into it is a link to write to (PDL, „Ispravke sa
-                  ekrana 17.10.2026"); an address of a site typed bare is not, which
-                  is the terms' and the prizes' alone (PDL P15). The address under
-                  the words of a link is asked what the terms ask of theirs: one
-                  whose host as typed is not the host that opens is words (owner,
-                  17.10.2026, chosen with my recommendation, PDL „Odgovori vlasnika
-                  17.10.2026, jezik pošte (PR 545) i uređivač (PR 546)"). */}
-              {/* WHAT THIS READER IS SHOWN OF IT, and not the description as written (owner, PDL P18,
-                  25.11.2026, „Automatski prevod sadržaja koji posetilac vidi”): the machine's translation into
-                  the language of the address, or the words as written where there is none yet. Marked with the
-                  language they are really in, so that a screen reader reads Serbian on /en as Serbian (ADL A7),
-                  and, where they are the machine's, said to be so beside them (owner, 25.11.2026, „uz mašinski
-                  preveden tekst stoji kratka oznaka”). An answer that carries no `descriptionShown` is one asked
-                  in no language, and then the words are the ones written. */}
-              {shownOf(event).text !== '' && (
-                <div className="event__said">
-                  <Markdown
-                    text={shownOf(event).text}
-                    under={1}
-                    addresses="mail"
-                    outward
-                    lang={shownOf(event).language ?? undefined}
-                  />
-                  {shownOf(event).machine && <p className="event__translated">{t('translation.machine')}</p>}
-                </div>
-              )}
-
-              {/* And the address, asked of the store again rather than taken on
-                  trust from the form that stored it (`data/outsideLink.ts` says
-                  why both ask). Anything that is not an address this portal is
-                  willing to hand a browser draws nothing, exactly as an event that
-                  carries none does: a repaired address is one nobody wrote.
-
-                  The words and nothing beside them (owner, 03.10.2026: „Nije
-                  potrebno da postoji i ispisan link organizatora, dovoljno je da
-                  postoji linkovan tekst „Strana organizatora"."). Until that day the
-                  host of the address stood under the words, inside the anchor, on
-                  the reasoning that words which are the portal's own say nothing
-                  about where the press lands; for this link that reasoning is
-                  taken off, and the moderator's queue is the one screen that still
-                  draws a host (`styles/outsideLink.css`). `rel` and `target` stay,
-                  and so does the question above: what decides whether there is a
-                  link at all is still `outsideLink`. */}
-              {outsideLink(event.link) !== undefined && (
-                <p className="event__where">
-                  <a
-                    href={outsideLink(event.link)}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                  >
-                    {t('event.organiserPage')}
-                  </a>
-                </p>
-              )}
-
-              {/* No heading over it since 23.08.2026 (owner: „Naslov TRKE ne
-                  treba da postoji"). The table names itself in a caption a
-                  screen reader reads and nobody sees.
-
-                  And nothing at all for a gathering or a training, which have no
-                  races (owner, 23.08.2026): such an event „i dalje stoji u
-                  kalendaru, može se otvoriti, i pokazuje detalje, opis i link ka
-                  strani organizatora ako postoji, ali bez trka". Measured by a
-                  round before this line was here: a gathering drew a table with
-                  four headings and no rows, which is exactly the „a race whose
-                  distances nobody has entered yet" that its tile was given its own
-                  colour to deny, so the tile and the page said opposite things. */}
-              {kindHasRaces(event.kind) && <RaceTable event={event} />}
-
-              <EventResults slug={event.slug} date={event.date} unscored={event.kind === 'unscored'} />
-
-              {/* Who is going stood here, under the results and for the whole event, until 28.11.2026: it
-                  is in the row of each race since (owner, PDL P6, „Najava dolaska ide na nivo TRKE";
-                  `RaceTable` above). */}
-
-              {/* At the foot of the event, which is where the owner put it
-                  (06.08.2026): a reader looks at the races and the results
-                  first, and what other people thought of it after.
-
-                  Nothing at all before the race, for the reason the results
-                  above give: nobody can rate a race that has not been run, so
-                  "Za ovaj događaj još nema komentara." would stand on
-                  every screen of next season's calendar and would mean only
-                  "not yet". */}
-              <EventComments eventId={event.id} date={event.date} />
-            </div>
+            <EventPage event={event} />
           </>
         )
       }}
     </Resource>
+  )
+}
+
+/**
+ * THE PAGE OF ONE EVENT, which is one of three by the day it is read on (owner, 26.12.2026, the approved draft): what is
+ * worth knowing before it, on its day, and once it has been run. Both orders are written out below, one under the
+ * other, so what stands where is read here and nowhere else.
+ *
+ * What every page has is the head over everything and, under the boxes, the results and the comments; what stands
+ * between them is a stack with one gap (`event-page__stack`, `event/EventPage.css`), and boxes that share a row on a wide
+ * screen stand in `event-page__pair`.
+ */
+function EventPage({ event }: { event: BtlEvent }) {
+  const today = useToday()
+  /* Read for what they are worth rather than waited for: the head must not hold up the name and the date. */
+  const races = useRaces()
+  /* For the deletion, which takes what hangs off the event with it, for whether the reader ran here and for how many
+     members did: all of it is about a run whichever list serves it, so an unscored event's are counted too
+     (`useEveryResult`). */
+  const results = useEveryResult()
+  const days = daysOf(event, races.status === 'ready' ? races.data : [])
+  const moment = momentOf(days, today)
+  /* Nothing of races at all for a gathering or a training (owner, 23.08.2026: such an event „i dalje stoji u kalendaru,
+     može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
+  const hasRaces = kindHasRaces(event.kind)
+
+  return (
+    <div className="profile event-page">
+      <div className="event-page__stack">
+        <EventHead
+          event={event}
+          days={days}
+          moment={moment}
+          today={today}
+          results={results.status === 'ready' ? results.data : null}
+        >
+          {/* The buttons wait for the races and the results, and this is not impatience: they act on both. Deleting
+              takes them with it and copying carries them across, and drawn against what had not loaded yet the question
+              said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
+              all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
+          {races.status === 'ready' && results.status === 'ready' && (
+            <EventActions event={event} races={races.data} results={results.data} />
+          )}
+        </EventHead>
+
+        {hasRaces && moment === 'after' && (
+          <>
+            {/* PLACE: AFTER THE RACE, WHAT CAME OF IT. „Zbir" in one row, „Ulazak u cilj", „Vredi zapamtiti" with „Tvoj
+                dan", „Vidimo se opet". `RaceTable` under it stays only for an event nobody ran, once these stand. */}
+            <RaceTable event={event} />
+            {/* PLACE: THE EARLIER RUNNINGS. „Klub lojalnosti" and „Istorijska poseta", in `event-page__pair`, or one
+                under the other over the whole width where the runnings do not fit in half of it. */}
+          </>
+        )}
+
+        <Description event={event} />
+
+        {hasRaces && moment !== 'after' && (
+          <>
+            <RaceTable event={event} />
+            {/* PLACE: THE EARLIER RUNNINGS, on the page before the race: the same two boxes, inside the pair with
+                „Staza" and „Koliko bi ti donela?", or under it over the whole width. */}
+          </>
+        )}
+      </div>
+
+      <EventResults slug={event.slug} date={event.date} unscored={event.kind === 'unscored'} />
+
+      {/* At the foot of the event, which is where the owner put it (06.08.2026): a reader looks at the races and the
+          results first, and what other people thought of it after.
+
+          Nothing at all before the race, for the reason the results above give: nobody can rate a race that has not
+          been run, so "Za ovaj događaj još nema komentara." would stand on every screen of next season's calendar and
+          would mean only "not yet". */}
+      <EventComments eventId={event.id} date={event.date} />
+    </div>
+  )
+}
+
+/**
+ * WHAT THE EVENT IS, IN THE WORDS OF WHOEVER ENTERED IT, in a box of its own and with no heading: a heading over one
+ * paragraph is a label on a thing that names itself (owner, 26.12.2026, the approved draft). Nothing at all where nothing
+ * is written.
+ *
+ * Written with the editor and kept as Markdown since 16.10.2026 (PDL, „Ispravke sa ekrana 16.10.2026"), so it is drawn
+ * the way a written page is: under the name of the event, an h1, so a heading of its own is an h2, and a link to another
+ * site in a window of its own, like the organiser's page in the head. A description written before the editor has no marks
+ * in it and is the paragraph it always was.
+ *
+ * A mailbox typed into it is a link to write to (PDL, „Ispravke sa ekrana 17.10.2026"); an address of a site typed bare
+ * is not, which is the terms' and the prizes' alone (PDL P15). The address under the words of a link is asked what the
+ * terms ask of theirs: one whose host as typed is not the host that opens is words (owner, 17.10.2026, chosen with my
+ * recommendation, PDL „Odgovori vlasnika 17.10.2026, jezik pošte (PR 545) i uređivač (PR 546)").
+ *
+ * WHAT THIS READER IS SHOWN OF IT, and not the description as written (owner, PDL P18, 25.11.2026, „Automatski prevod
+ * sadržaja koji posetilac vidi”): the machine's translation into the language of the address, or the words as written
+ * where there is none yet. Marked with the language they are really in, so that a screen reader reads Serbian on /en as
+ * Serbian (ADL A7), and, where they are the machine's, said to be so beside them (owner, 25.11.2026, „uz mašinski preveden
+ * tekst stoji kratka oznaka”).
+ */
+function Description({ event }: { event: BtlEvent }) {
+  const { t } = useI18n()
+  const shown = shownOf(event)
+
+  if (shown.text === '') {
+    return null
+  }
+
+  return (
+    <div className="profile__card event__said">
+      <Markdown text={shown.text} under={1} addresses="mail" outward lang={shown.language ?? undefined} />
+      {shown.machine && <p className="event__translated">{t('translation.machine')}</p>}
+    </div>
   )
 }

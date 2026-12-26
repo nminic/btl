@@ -57,8 +57,9 @@ class ReportTesters {
 		   A44), and the set refuses to be asked about a null. An empty string is never on the list:
 		   blank entries are dropped above. */
 		String number = db.sql("select coalesce(member_number, '') from competitor where id = ?")
-				.param(competitor).query(String.class).single();
+				.param(competitor).query(String.class).optional().orElse("");
 
+		/* No row is a member deleted while his request was being answered, and he is on no list. */
 		return numbers.contains(number);
 	}
 }

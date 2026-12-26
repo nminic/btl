@@ -366,11 +366,7 @@ class MemberPictureAndWordsApi {
 	 *         request is answered as for a number nobody has
 	 */
 	private boolean theMemberIsHeldBeforeWhatOfHisWaits(long member) {
-		return db.sql("select id from competitor where id = ? for no key update")
-				.param(member)
-				.query(Long.class)
-				.optional()
-				.isPresent();
+		return MePhotoApi.theMemberIsHeld(db, member);
 	}
 
 	/** Whether the row the number named a moment ago is no longer there. */

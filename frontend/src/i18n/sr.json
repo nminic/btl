@@ -667,6 +667,43 @@
     }
   },
   "event": {
+    "head": {
+      "twoDays": "{first} i {last}",
+      "moreDays": "od {first} do {last}",
+      "twoWeekdays": "{first} i {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "dan do starta",
+        "few": "dana do starta",
+        "other": "dana do starta"
+      },
+      "daysToTraining": {
+        "one": "dan do treninga",
+        "few": "dana do treninga",
+        "other": "dana do treninga"
+      },
+      "daysToGathering": {
+        "one": "dan do skupa",
+        "few": "dana do skupa",
+        "other": "dana do skupa"
+      },
+      "today": "Danas",
+      "raceDay": "je dan trke",
+      "firstDay": "prvi dan",
+      "secondDay": "drugi dan",
+      "nthDay": "{day}. dan",
+      "lastDay": "poslednji dan",
+      "ran": {
+        "one": "naš član je trčao",
+        "few": "naša člana su trčala",
+        "other": "naših članova je trčalo"
+      },
+      "tookPart": {
+        "one": "naš član je učestvovao",
+        "few": "naša člana su učestvovala",
+        "other": "naših članova je učestvovalo"
+      }
+    },
     "raceDay": "Dan",
     "place": "Mesto",
     "addComment": "Dodaj komentar",

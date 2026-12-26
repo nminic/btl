@@ -103,16 +103,63 @@ const linesOf = (text: string): string[] => text.split(/(?<=\n)/)
  *  by itself it is found again in any other line, and the line that lost it would then read as one that did not change. */
 const wordsOf = (text: string): string[] => Array.from(text.matchAll(/^#{1,6}[^\S\n]+\S+|\s+|\S+/gm), ([word]) => word)
 
+/** What a piece says up to its last word, and the blanks behind it. Nothing matches where there are blanks alone. */
+const ENDED = /^([\s\S]*\S)(\s*)$/
+
+/**
+ * A BLANK LINE THAT WENT, OR CAME, BESIDE A WORD THAT CHANGED (the review of PR 1008, N3): the end of the line both texts
+ * have is kept as theirs, and only the blank is gone or new. Left as two different pieces of blanks, the changed word was
+ * read as standing on a line of its own, and the untouched items or lines above it were then said as gone and come. Asked
+ * only of the last two pieces of a changed part, and only where the line after it begins a part of both texts by itself:
+ * elsewhere the blank is what divides them, and saying so is the step below's.
+ */
+function withTheLineEndKept(pieces: Piece[]): Piece[] {
+  const [removed, added] = pieces.slice(-2)
+
+  if (removed?.what !== 'removed' || added?.what !== 'added') {
+    return pieces
+  }
+
+  const [, wasWords = '', wasEnd = ''] = ENDED.exec(removed.words) ?? []
+  const [, nowWords = '', nowEnd = ''] = ENDED.exec(added.words) ?? []
+  const [shorter, longer] = wasEnd.length < nowEnd.length ? [wasEnd, nowEnd] : [nowEnd, wasEnd]
+
+  if (shorter === longer || !shorter.includes('\n') || !longer.startsWith(shorter)) {
+    return pieces
+  }
+
+  return [
+    ...pieces.slice(0, -2),
+    { what: 'removed', words: wasWords },
+    { what: 'added', words: nowWords },
+    { what: 'same', words: shorter },
+    { what: wasEnd === longer ? 'removed' : 'added', words: longer.slice(shorter.length) },
+  ]
+}
+
 export function differences(before: string, after: string): Piece[] {
   const lines = joined(laidOver(linesOf(before), linesOf(after)))
+  const then = readingOf(before)
+  const now = readingOf(after)
+  /* How many lines with words of each text stand before the piece at hand. */
+  let were = 0
+  let are = 0
+  const count = (words: string) => words.split('\n').filter((one) => !isEmpty(one)).length
 
   return joined(
     lines.flatMap((piece, at) => {
       const next = lines[at + 1]
       const last = lines[at - 1]
 
+      were += piece.what === 'added' ? 0 : count(piece.words)
+      are += piece.what === 'removed' ? 0 : count(piece.words)
+
       if (piece.what === 'removed' && next?.what === 'added') {
-        return laidOver(wordsOf(piece.words), wordsOf(next.words))
+        const words = joined(laidOver(wordsOf(piece.words), wordsOf(next.words)))
+        /* The line after this changed part is the next of each text, once its new lines are counted too. */
+        const after = are + count(next.words)
+
+        return then[were] === now[after] ? withTheLineEndKept(words) : words
       }
 
       return piece.what === 'added' && last?.what === 'removed' ? [] : [piece]
@@ -164,17 +211,23 @@ function withoutMarks(line: Piece[]): Line {
 
 const isEmpty = (words: string): boolean => words.trim() === ''
 
-/** Of every line with words in it, whether it begins a part of the text (a paragraph, a list, a table) or goes on in one. */
-const readingOf = (text: string): string[] =>
+/** Of every line with words in it, what `said` says of the part of the text it stands in and of its place there. */
+const perLine = (text: string, said: (kind: string, at: number) => string): string[] =>
   blocksOf(text).flatMap((block) => {
     const lines = 'lines' in block ? block.lines : 'items' in block ? block.items : 'rows' in block ? block.source : [block]
 
-    return lines.map((_, at) => (at === 0 ? 'begins' : 'goes on'))
+    return lines.map((_, at) => said(block.kind, at))
   })
 
+/** Whether a line begins a part of the text (a paragraph, a list, a table) or goes on in one. */
+const readingOf = (text: string): string[] => perLine(text, (_, at) => (at === 0 ? 'begins' : 'goes on'))
+
+/** Which part it is: an item drawn as words of a paragraph goes on in both texts, and is still drawn otherwise. */
+const kindsOf = (text: string): string[] => perLine(text, (kind) => kind)
+
 /** Goes through one of the two texts piece by piece, and says of each piece how the line it stands in is read there. */
-function reader(pieces: readonly Piece[], without: Piece['what']): (piece: Piece) => string | undefined {
-  const reading = readingOf(pieces.flatMap((one) => (one.what === without ? [] : [one.words])).join(''))
+function reader(pieces: readonly Piece[], without: Piece['what'], of = readingOf): (piece: Piece) => string | undefined {
+  const reading = of(pieces.flatMap((one) => (one.what === without ? [] : [one.words])).join(''))
   let line = -1
   let within = false
 
@@ -385,12 +438,20 @@ export function linesOfPieces(pieces: readonly Piece[]): Line[] {
   const shown = withBlanksSaid(lines).filter((one) => one.length > 0)
   const then = reader(shown.flat(), 'added')
   const now = reader(shown.flat(), 'removed')
+  const wasIn = reader(shown.flat(), 'added', kindsOf)
+  const isIn = reader(shown.flat(), 'removed', kindsOf)
 
   return shown.map((line) => {
     /* A word that stayed and begins a paragraph in one text and goes on in one in the other: its line stands beside a
-       join or a division, so it is not folded away (the review of PR 1002, second round). Every piece is read, as both
-       readers count the lines they pass. */
-    const apart = line.map((piece) => then(piece) !== now(piece) && piece.what === 'same' && !isEmpty(piece.words))
+       join or a division, so it is not folded away (the review of PR 1002, second round). Nor is one that stands in
+       another kind of part, as an item under one that lost its mark (the review of PR 1008, Z1). Every piece is read,
+       as all four readers count the lines they pass. */
+    const apart = line.map((piece) => {
+      const begins = then(piece) !== now(piece)
+      const kind = wasIn(piece) !== isIn(piece)
+
+      return (begins || kind) && piece.what === 'same' && !isEmpty(piece.words)
+    })
     const drawn = withoutMarks(line)
 
     return { ...drawn, changed: drawn.changed || apart.includes(true) }
