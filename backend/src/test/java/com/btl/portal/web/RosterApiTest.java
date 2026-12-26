@@ -304,6 +304,14 @@ class RosterApiTest {
 		assertThat(row(roster, "Rade Renic").path("bio").asString() + " "
 				+ row(roster, "Rade Renic").path("photo").asString()).isEqualTo("waiting waiting");
 		assertThat(row(roster, "Sara Sveza").path("bio").asString()).isEqualTo("none");
+
+		/* AND ONCE NOTHING OF HIS WAITS, what he has is what was approved. */
+		db.sql("delete from verification where queue = 'profiles'").update();
+		JsonNode answered = rosterFor(OVER_THE_MEMBERS);
+
+		assertThat(row(answered, "Rade Renic").path("bio").asString() + " "
+				+ row(answered, "Rade Renic").path("photo").asString()).isEqualTo("approved approved");
+		assertThat(row(answered, "Sara Sveza").path("photo").asString()).isEqualTo("none");
 	}
 
 	@Test
