@@ -118,10 +118,10 @@ for (const [language, devices] of Object.entries(LANGUAGES)) {
         }))
 
         if (columns === 2) {
-          const now = await boxOf(page, ADDRESS)
+          const between = (await boxOf(page, ADDRESS)).top - (await boxOf(page, CONTENTS)).bottom
 
           /* The taller way to add it must not push the address away from what goes in: the row that grows is the second. */
-          expect(Math.abs(now.top - address.top), `${device}: the address stays where it was`).toBeLessThanOrEqual(SLACK)
+          expect(Math.abs(between - (address.top - contents.bottom)), `${device}: the address stays right under what goes in`).toBeLessThanOrEqual(SLACK)
         }
 
         expect(written.left, `${device}: the address starts inside its panel`).toBeGreaterThanOrEqual(panel.left)
