@@ -258,7 +258,7 @@ export function PageList({
                 </span>
                 {range !== '' && (
                   <span className="page-editor__range">
-                    <span className="visually-hidden">{t('pageEditor.rangeSays')} </span>
+                    <span className="visually-hidden">{t(articles.length === 1 ? 'pageEditor.rangeSaysOne' : 'pageEditor.rangeSays')} </span>
                     {range}
                   </span>
                 )}

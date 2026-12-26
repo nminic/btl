@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -397,8 +399,18 @@ class ATeamGoesWithItsLastMember {
 		   this member ever touched". It is asked of {@link #takeAway} too, where what it
 		   catches is a team that was not there at all. */
 		if (gone > 0) {
-			logo.ifPresent(this::takeAwayTheFileOf);
+			logo.ifPresent(this::takeAwayTheFileOfOnceKept);
 		}
+	}
+
+	/** A file does not come back with a transaction that is undone, so it goes once the team's going is kept. */
+	private void takeAwayTheFileOfOnceKept(long photo) {
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override
+			public void afterCommit() {
+				takeAwayTheFileOf(photo);
+			}
+		});
 	}
 
 	/**

@@ -925,8 +925,12 @@ sh pages.sh prod publish pravilnik <revision> 2027-01-01 <code> < beside.json
 - **A draft that stands is not taken over unsaid.** `open` then answers `thereIsADraft` with whose it is and since when
   (in `form.json`, where the output was sent), and `open <page> take-over` is what takes it. Whose draft was written
   over stays in the review as `found`.
+- **The same holds for `save`, `restore` and `throw-away` over a draft that was not entered through this command.** They
+  answer `thereIsADraft` and do nothing until `take-over` is their last word (`save <page> take-over`), so a form taken
+  with `open <page> take-over` is saved that way. A draft that is thrown away is gone, with whose it was.
 - **After an interruption (a lost `ssh`, a closed window) ask `versions` first.** The command goes on by itself in its
-  container and may have published. A `publish` that is repeated answers `itIsAlreadyPublished` with the number.
+  container and may have published. A `publish` that is repeated answers `itIsAlreadyPublished` with the number
+  and with how that version stands: `past` says that another one has been published since.
 - In the draft `englishRead` is `"no"` for every box. It becomes `"said"` only for a box whose English somebody read
   beside its Serbian; a page with an unread box is not published.
 - The history says the name of the superadmin `BTL_SUPERADMIN_EMAIL` names, followed by „, preko koordinatora”.

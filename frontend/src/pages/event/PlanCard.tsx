@@ -34,7 +34,18 @@ const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) 
  * draft). The circle opens on the reader's own last run of it, or on the mean of theirs, and follows them until he moves
  * it, since they are read after the page is drawn.
  */
-export function PlanCard({ course, several, before }: { course: Course; several: boolean; before: EarlierRunner[] }) {
+export function PlanCard({
+  course,
+  several,
+  before,
+  onMove,
+}: {
+  course: Course
+  several: boolean
+  before: EarlierRunner[]
+  /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
+  onMove: () => void
+}) {
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
   const competitors = useCompetitors()
@@ -112,7 +123,10 @@ export function PlanCard({ course, several, before }: { course: Course; several:
           aria-label={t(timed ? 'event.plan.kilometresOn' : 'event.plan.timeOn', { race: course.label })}
           aria-valuetext={t('event.plan.value', { plan: said, points })}
           aria-describedby={hint}
-          onChange={(event) => setMoved(toStep(turned(Number(event.target.value)), reach.step))}
+          onChange={(event) => {
+            setMoved(toStep(turned(Number(event.target.value)), reach.step))
+            onMove()
+          }}
         />
         <span className="event-plan__me event-face event-face--me" aria-hidden="true">
           {me === undefined ? (

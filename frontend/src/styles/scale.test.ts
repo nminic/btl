@@ -81,6 +81,10 @@ const VALUE = /(-?\d*\.?\d+)(rem|px|em|ch)/g
  */
 const ALLOWED = new Map([
   [
+    'pages/admin/Pages.css | margin-inline-start | -8px',
+    'not a step: what the button of an arrow is wider than its drawing by, both held in pixels, so a step in rem would be twice as much at 200% text',
+  ],
+  [
     'pages/event/EventPage.css | inset-inline-start | clamp(0px, var(--at) - 0.725rem, 100% - 1.45rem)',
     'not a step: half of the disc taken back, so that its middle stands where the course does, and kept on the bar at both ends',
   ],

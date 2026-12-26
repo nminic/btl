@@ -16,7 +16,8 @@ import { PlanCard } from './PlanCard'
  * follows it (the approved draft, 26.12.2026).
  *
  * The reader's own choice wins over the one the page opens on, which can still move under him until he has made one: who is
- * going, and who ran it before, are read after the races are. An event the league does not score has no points to plan, and a course with no race
+ * going, and who ran it before, are read after the races are. Moving his circle is a choice of its course as much as the
+ * button is, so neither a switch of „Idem" nor an answer that comes late takes the course and the time from under him. An event the league does not score has no points to plan, and a course with no race
  * ahead of it draws neither box.
  */
 export function RacesAhead({
@@ -82,7 +83,15 @@ export function RacesAhead({
     <div className="event-page__pair">
       <CourseCard course={course} all={races} compared={scored} choice={choice} />
       {/* A plan is about its course, so another course is another plan and begins where that one opens. */}
-      {scored && <PlanCard key={course.key} course={course} several={courses.length > 1} before={before(course.race)} />}
+      {scored && (
+        <PlanCard
+          key={course.key}
+          course={course}
+          several={courses.length > 1}
+          before={before(course.race)}
+          onMove={() => setPicked(course.key)}
+        />
+      )}
       {children}
     </div>
   )

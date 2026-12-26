@@ -25,6 +25,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -1702,6 +1703,10 @@ class TeamWriteApiTest {
 
 		assertThat(leaveAs(HAS_A_TEAM, HIS_TEAM).getStatus()).isEqualTo(204);
 
+		assertThat(file).as("a file does not come back, so it waits for the going to be kept").exists();
+		/* This case is never committed: what waits for that is run by hand. */
+		TransactionSynchronizationUtils.triggerAfterCommit();
+
 		assertThat(photoRowExists(logo))
 				.as("the emptied team's logo row survived the team it belonged to")
 				.isFalse();
@@ -1750,6 +1755,13 @@ class TeamWriteApiTest {
 				.as("the team's logo row survived even though its file could not be removed"
 						+ " from disk")
 				.isFalse();
+
+		// The file waits for the commit, and this case is rolled back: what waits is run here by hand, so
+		// that the fault is met and swallowed inside this case and not nowhere.
+		TransactionSynchronizationUtils.triggerAfterCommit();
+		assertThat(blocked)
+				.as("the file was removable after all, so this case forced no fault")
+				.exists();
 	}
 
 	/**
@@ -2631,6 +2643,10 @@ class TeamWriteApiTest {
 
 		assertThat(deleteTheTeamAs(MODERATOR_OVER_TEAMS, teamId(A_TEAM_WITH_TWO)).getStatus())
 				.isEqualTo(204);
+
+		assertThat(file).as("a file does not come back, so it waits for the going to be kept").exists();
+		/* This case is never committed: what waits for that is run by hand. */
+		TransactionSynchronizationUtils.triggerAfterCommit();
 
 		assertThat(photoRowExists(logo))
 				.as("the deleted team's logo row survived the team it belonged to")

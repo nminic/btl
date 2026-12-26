@@ -61,3 +61,13 @@ describe('what a plan would bring', () => {
     expect(pointsOfPlan(SIX_HOURS, 60)).toBeGreaterThan(pointsOfPlan(SIX_HOURS, 50))
   })
 })
+
+describe('a race of a hundred metres', () => {
+  it('never runs the line to a time of nought, which would bring points without end', () => {
+    const race = aRace({ distanceKm: 0.1 })
+    const reach = reachOf(race)
+
+    expect(reach.low).toBeGreaterThan(0)
+    expect(reach.high).toBeGreaterThanOrEqual(reach.low)
+  })
+})

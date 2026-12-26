@@ -2,6 +2,7 @@ import { SLOW } from '../../test/slow'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { at, first, inputElement, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
+import { theSeasonsOpenAre } from '../../test/setup'
 import { setupUser } from '../../test/user'
 import { everyLane, findTheLanes, theLanes } from '../../test/lanes'
 import { touchEveryRace } from '../../test/touchEveryRace'
@@ -145,6 +146,7 @@ describe('who is offered what on an event', () => {
 
        Every row and not merely one: a column drawn with a button in the first
        row alone reads as a table where only the first race can be reported. */
+    theSeasonsOpenAre([2015])
     await openEvent('competitor', '000007')
     /* His way in is drawn once the server has named a season open for his report (PDL P9, 24.11.2026). */
     await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ })
@@ -192,6 +194,7 @@ describe('who is offered what on an event', () => {
        This is the reading that says otherwise, and it needs a weekend to say it:
        one morning of an event cannot tell whether the decision reads the day at
        all. */
+    theSeasonsOpenAre([2021])
     renderAt(TWO_DAYS, 'competitor', '000007', undefined, '2021-09-17')
 
     await screen.findByRole('heading', { level: 1 })
@@ -230,6 +233,7 @@ describe('reporting a result from the event', () => {
 
        This event because it is the hardest one in the file: twelve races, one name,
        one morning, and four lengths that agree once written the ordinary way. */
+    theSeasonsOpenAre([2018])
     renderAt(TWELVE_RACES, 'competitor', '000007', undefined, '2018-12-23')
 
     await screen.findByRole('heading', { level: 1 })
@@ -243,6 +247,7 @@ describe('reporting a result from the event', () => {
 
   it('carries the race into the form, so it asks neither which event nor which race', async () => {
     const user = setupUser()
+    theSeasonsOpenAre([2015])
     const { router } = await openEvent('competitor', '000007')
 
     const row = first(everyLane(await findTheLanes()))

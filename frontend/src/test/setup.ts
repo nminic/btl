@@ -169,6 +169,7 @@ beforeEach(() => {
      between cases. */
   sessionStorage.clear()
   whoTheCookieNames = null
+  theSeasonsNamed = null
 })
 
 /**
@@ -197,6 +198,17 @@ let whoTheCookieNames: { role: string; memberNumber: string; rights?: readonly s
  *            moderator alone (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026), and which `renderAt` hands in so
  *            that the server and the switch name the same moderator
  */
+let theSeasonsNamed: readonly number[] | null = null
+
+/**
+ * THE SEASONS `GET /api/me` NAMES OPEN FOR A REPORT, for a case about another window than the ordinary one of 2027
+ * (`theAnswer.ts#whoIAm`). The server works them out on its own clock, so a case that reads the portal as a day of
+ * another year names them beside the day; they last as long as the case does.
+ */
+export function theSeasonsOpenAre(seasons: readonly number[] | null): void {
+  theSeasonsNamed = seasons
+}
+
 export function theCookieNames(who: { role: string; memberNumber: string; rights?: readonly string[] } | null): void {
   whoTheCookieNames = who
 }
@@ -249,7 +261,7 @@ function whatMeAnswers(): Response {
     /* AND THE SEASONS OPEN FOR A REPORT, which are the clock's and the same for every account
        (`MeApi.WhoIAm.seasonsOpenForAReport`), so no row of the file carries them. A case about another
        window puts its own server in front. */
-    seasonsOpenForAReport: whoIAm.seasonsOpenForAReport,
+    seasonsOpenForAReport: theSeasonsNamed ?? whoIAm.seasonsOpenForAReport,
     /* AND THE BOXES OF A MODERATOR, which the server answers a moderator and nobody else
        (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026). Answered here only where the case named them. */
     ...(whoTheCookieNames.rights === undefined ? {} : { rights: whoTheCookieNames.rights }),

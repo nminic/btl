@@ -1,10 +1,19 @@
-import { screen, within } from '@testing-library/react'
+import { configure, getConfig, screen, within } from '@testing-library/react'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
+
+/* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
+   clock of the case (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
+
+it('gives a wait half of the clock of a case', () => {
+  expect(getConfig().asyncUtilTimeout).toBe(SLOW / 2)
+})
 
 /**
  * THE HEAD OF AN EVENT in its three moments (owner, 26.12.2026): the leaf, the town with the country and the day of the

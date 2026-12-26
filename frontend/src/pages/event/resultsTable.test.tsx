@@ -25,7 +25,8 @@ const RUN = [
   aResult(22, HALF, EVENT, '000002', { seconds: 6000, points: 15.25, ascentM: 0, descentM: 0 }),
   aResult(23, HOURS, EVENT, '000003', { seconds: 21_600, points: 12, distanceKm: 61.07, ascentM: 0, descentM: 9 }),
 ]
-const asked = { said: '', setSaid: vi.fn(), refused: null, remove: vi.fn(), forget: vi.fn(), revision: 0 }
+const asked = { said: '', setSaid: vi.fn(), refused: null,
+      saidAt: 'rows' as const, remove: vi.fn(), forget: vi.fn(), revision: 0 }
 const draw = ({
   results = RUN,
   races = [FULL, HALF, HOURS],

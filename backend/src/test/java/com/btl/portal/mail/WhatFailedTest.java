@@ -13,6 +13,7 @@ import org.springframework.mail.MailException;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Test;
+import jakarta.mail.MessagingException;
 import org.springframework.mail.MailSendException;
 
 import java.io.IOException;
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -85,6 +87,72 @@ class WhatFailedTest {
 		}
 	}
 
+	/**
+	 * AND WHERE IT TURNS THE PORTAL AWAY BEFORE ANY LETTER (finding N2 of the review of PR 1037): at the greeting and at
+	 * the login the number stands only in the words of the mail library, and „try later" must not read as „wrong key".
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"HELLO|421 4.7.0 petar@primer.rs: busy|MailSendException after MessagingException, the relay answered 421",
+			"HELLO|554 5.7.1 petar@primer.rs: not you|MailSendException after MessagingException, the relay answered 554",
+			"AUTH|535 5.7.8 petar@primer.rs: wrong key|MailAuthenticationException after AuthenticationFailedException, the relay answered 535",
+			"AUTH|454 4.7.0 petar@primer.rs: try later|MailAuthenticationException after AuthenticationFailedException, the relay answered 454"})
+	void aRelayThatTurnsThePortalAwayIsToldByItsNumber(String at, String answer, String said) throws Exception {
+		try (ARelayThatRefuses relay = new ARelayThatRefuses(at, answer)) {
+			JavaMailSenderImpl sender = new JavaMailSenderImpl();
+			sender.setHost("localhost");
+			sender.setPort(relay.port());
+			sender.getJavaMailProperties().put("mail.smtp.timeout", "1000");
+
+			if (at.equals("AUTH")) {
+				sender.setUsername("portal");
+				sender.setPassword("tajna");
+				sender.getJavaMailProperties().put("mail.smtp.auth", "true");
+			}
+
+			SimpleMailMessage letter = new SimpleMailMessage();
+			letter.setFrom("liga@primer.rs");
+			letter.setTo("petar@primer.rs");
+
+			MailException failed = catchThrowableOfType(MailException.class, () -> sender.send(letter));
+
+			assertThat(WhatFailed.kindOf(failed)).isEqualTo(said);
+		}
+	}
+
+	/** A number is read out of words only where they are the mail library's and stand as a reply stands. */
+	@Test
+	void wordsThatOnlyHoldANumberAreNotAReply() {
+		for (Exception failure : new Exception[] {new IllegalStateException("550 petar@primer.rs"),
+				new MessagingException("the letter 550 of petar@primer.rs"), new MessagingException("5501 bytes"),
+				new MessagingException("response: 550 petar@primer.rs"), new MessagingException()}) {
+			assertThat(WhatFailed.kindOf(new MailSendException(Map.of("letter", failure))))
+					.doesNotContain("answered");
+		}
+	}
+
+	/** A chain may carry more than one number, and the first is the one the letter was refused with. */
+	@Test
+	void theFirstNumberOfTheChainIsTheOneTold() {
+		assertThat(WhatFailed.kindOf(new MailSendException(Map.of("letter", new Answered(450, new Answered(550, null))))))
+				.endsWith(", the relay answered 450");
+	}
+
+	/** The mail library's own exceptions say their number by this name. */
+	public static final class Answered extends IllegalStateException {
+
+		private final int code;
+
+		Answered(int code, Throwable under) {
+			super(under);
+			this.code = code;
+		}
+
+		public int getReturnCode() {
+			return code;
+		}
+	}
+
 	/** A relay for one letter: it agrees to everything except at one step, where it says what it was given to say. */
 	private static final class ARelayThatRefuses implements AutoCloseable {
 
@@ -98,7 +166,7 @@ class WhatFailedTest {
 						BufferedReader heard = new BufferedReader(new InputStreamReader(sender.getInputStream(),
 								StandardCharsets.US_ASCII))) {
 					PrintStream say = new PrintStream(sender.getOutputStream(), true, StandardCharsets.US_ASCII);
-					say.print("220 relay\r\n");
+					say.print((at.equals("HELLO") ? answer : "220 relay") + "\r\n");
 
 					for (String line = heard.readLine(); line != null; line = heard.readLine()) {
 						if (line.startsWith("MAIL") && at.equals("MAIL") || line.startsWith("RCPT") && at.equals("RCPT")) {
@@ -114,6 +182,10 @@ class WhatFailedTest {
 							if (answer != null) {
 								say.print(at.equals("END") ? answer + "\r\n" : "250 ok\r\n");
 							}
+						} else if (line.startsWith("EHLO") && at.equals("AUTH")) {
+							say.print("250-relay\r\n250 AUTH PLAIN LOGIN\r\n");
+						} else if (line.startsWith("AUTH")) {
+							say.print(answer + "\r\n");
 						} else if (line.startsWith("QUIT")) {
 							say.print("221 bye\r\n");
 						} else {
@@ -147,10 +219,15 @@ class WhatFailedTest {
 			/* a picture, the moment and the fault that is not the post's */
 			+ "|key|clock\\.instant\\(\\)|photo|notRemoved|theLetterFailed");
 
+	/** A way of writing a line whose arguments are not read here. */
+	private static final Pattern UNREAD_BY_THIS_FLOOR = Pattern.compile(
+			"\\b(?i:log|logger)\\s*\\.\\s*at(Trace|Debug|Info|Warn|Error|Level)\\s*\\(|System\\s*\\.\\s*(out|err)\\b|printStackTrace");
+
 	/**
 	 * NO ADDRESS STANDS BESIDE THE SENTENCE EITHER (finding N1 of the review of PR 1032): every line of the log in every
-	 * class that knows the postman is a written sentence and, beside it, only what {@link #MAY_BE_LOGGED} names. A new
-	 * argument fails here until it is named. <b>The bottom of it:</b> it reads the name and not the value, so an address
+	 * class that knows the postman or a sender of mail is a written sentence and, beside it, only what
+	 * {@link #MAY_BE_LOGGED} names. A new argument fails here until it is named. Such a class writes no line this floor
+	 * cannot read: no fluent call of the logger and no print of its own. <b>The bottom of it:</b> it reads the name and not the value, so an address
 	 * kept under one of those names would pass.
 	 */
 	@Test
@@ -162,11 +239,17 @@ class WhatFailedTest {
 			for (Path source : sources.filter(Files::isRegularFile).toList()) {
 				String written = Files.readString(source);
 
-				if (!written.contains("Postman")) {
+				if (!written.contains("Postman") && !written.contains("MailSender")) {
 					continue;
 				}
 
 				sending += written.contains("postman.send") ? 1 : 0;
+				Matcher unread = UNREAD_BY_THIS_FLOOR.matcher(written);
+
+				while (unread.find()) {
+					handed.add(source.getFileName() + " writes by " + unread.group());
+				}
+
 				Matcher line = Pattern.compile("\\b(?i:log|logger)\\s*\\.\\s*(trace|debug|info|warn|error)\\s*\\(")
 						.matcher(written);
 

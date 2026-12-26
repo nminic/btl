@@ -27,6 +27,8 @@ import java.util.List;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
@@ -76,6 +78,15 @@ class EditionsOfAnEventApiTest {
 
 	@Autowired
 	private JdbcClient db;
+
+	@Autowired
+	private ResultApi results;
+
+	@Autowired
+	private CategoryOfASeason categories;
+
+	@Autowired
+	private Clock clock;
 
 	@BeforeEach
 	void oneRaceRunOverTheYears() {
@@ -275,6 +286,42 @@ class EditionsOfAnEventApiTest {
 		assertThat(here.getHeaderNames()).containsExactlyInAnyOrderElementsOf(there.getHeaderNames())
 				.contains("Cache-Control");
 		assertThat(here.getHeaders("Cache-Control")).isEqualTo(there.getHeaders("Cache-Control"));
+	}
+
+	/** Two editions on one day stand in the order they were entered, which neither their names nor the walk says. */
+	@Test
+	void twoEditionsOfOneDayAreAnsweredByTheirKeys() throws Exception {
+		event("kros-isti-dan-z", "Kros", "2022-05-05", "race");
+		event("kros-isti-dan-a", "Kros", "2022-05-05", "race");
+		copied("kros-isti-dan-z", A_NAMESAKE);
+		copied("kros-isti-dan-a", A_NAMESAKE);
+
+		for (String asked : List.of(A_NAMESAKE, "kros-isti-dan-z", "kros-isti-dan-a")) {
+			assertThat(slugsOf(editionsOf(asked))).as("asked from %s", asked)
+					.containsExactly(A_NAMESAKE, "kros-isti-dan-z", "kros-isti-dan-a");
+		}
+	}
+
+	/**
+	 * THE RUNS ARE NARROWED WHERE THEY ARE READ. The route sorts them into editions afterwards, so a query that read
+	 * the whole league would answer the same: it is asked here what it reads.
+	 */
+	@Test
+	void onlyTheRunsOfTheAskedEventsAreRead() {
+		long first = db.sql("select id from btl_event where slug = ?").param(THE_FIRST).query(Long.class).single();
+
+		assertThat(results.resultsAt(List.of(first))).extracting(ResultApi.Result::eventSlug)
+				.containsExactly(THE_FIRST, THE_FIRST);
+	}
+
+	/** Scored and unscored are two questions of one answer, and who is in which category is read once for it. */
+	@Test
+	void theCategoriesOfTheLeagueAreReadOnceForAnAnswer() {
+		CategoryOfASeason counted = spy(categories);
+
+		new ResultApi(db, clock, counted).resultsAt(List.of());
+
+		verify(counted).everybody();
 	}
 
 	private List<JsonNode> editionsOf(String slug) throws Exception {

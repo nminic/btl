@@ -198,6 +198,19 @@ class PageBoxesTest {
 		assertThat(first.en().body()).isEqualTo("See Section [[#b]] and Section [[#a]].");
 	}
 
+	/** A number typed with a zero before it is that number: what refers to the article refers to it all the same. */
+	@Test
+	void anArticleWhoseNumberWasTypedWithAZeroIsStillReferredTo() {
+		PageText published = text(new Section("s1", null,
+				new Words("1. Prva", "### Član 05. Pet\n\nTekst.\n\n### Član 6. Šest\n\nVidi član 5."),
+				new Words("1. First", "### Article 05. Five\n\nText.\n\n### Article 6. Six\n\nSee Article 5."), true,
+				PageText.BY_A_PERSON));
+		Section sixth = PageBoxes.of(RULEBOOK, published, null, null).boxes().text().sectionOf("clan-6");
+
+		assertThat(sixth.sr().body()).isEqualTo("Vidi član [[#clan-5]].");
+		assertThat(sixth.en().body()).isEqualTo("See Article [[#clan-5]].");
+	}
+
 	/** Nobody can change what is remembered of a version, so what of it is not so is a number that stays typed. */
 	@Test
 	void aPlaceThatIsNotOfItsNumberIsLeftAsItIsTyped() {

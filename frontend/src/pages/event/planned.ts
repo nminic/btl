@@ -15,6 +15,8 @@ const HOUR = 3600
  * run, by a whole kilometre and by a tenth of one where the race lasts no more than three hours.
  *
  * Both ends stand on the step, so every stop between them is a round figure and the slider can be read from either end.
+ * The better end of a length is never nought, which a children's race of a hundred metres would round to: a time of
+ * nought would bring points without end.
  */
 export function reachOf(race: Race): Reach {
   if (raceKind(race.kind) === 'time') {
@@ -28,7 +30,7 @@ export function reachOf(race: Race): Reach {
   const best = referenceSeconds(effectiveLengthKm(race.distanceKm, race.ascentM, race.descentM)) * 1.15
   const slowest = race.distanceKm * (race.distanceKm > 30 ? 525 : 510) + race.ascentM * 2
 
-  return { low: onStep(best), high: onStep(slowest), step }
+  return { low: Math.max(step, onStep(best)), high: onStep(slowest), step }
 }
 
 /** Where the circle stands before anybody has touched it: a little past the middle on the better side. */

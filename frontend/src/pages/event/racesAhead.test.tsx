@@ -7,9 +7,11 @@ import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
+import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
 import { SessionProvider } from '../../session/SessionProvider'
 import { RacesAhead } from './RacesAhead'
+import type { Going } from './GoingToEvent'
 
 /**
  * „STAZA" AND „KOLIKO BI TI DONELA?" (owner, 25.12.2026, the approved draft), which speak of one course chosen in the
@@ -252,6 +254,60 @@ describe('what it would bring', () => {
     await user.click(choose('Pet'))
 
     expect(said()[0]).toBe('26:20')
+  }, SLOW)
+
+  it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
+    /* What an answer that comes late brings: the reader is going to the five kilometres, which the page would open on. */
+    const onTheFive: Going = {
+      state: { status: 'ready', data: [[{ memberNumber: MEMBER, raceId: 1, resultEntered: false }], []] },
+      changed: () => undefined,
+    }
+
+    function Changing() {
+      const [on, setOn] = useState(false)
+
+      return (
+        <>
+          <button type="button" onClick={() => setOn(!on)}>
+            later
+          </button>
+          <RacesAhead
+            event={anEvent()}
+            races={RACES}
+            today={BEFORE}
+            going={on ? onTheFive : null}
+          >
+            <p />
+          </RacesAhead>
+        </>
+      )
+    }
+
+    const user = setupUser()
+
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={MEMBER}>
+        <MemoryRouter>
+          <Changing />
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+
+    /* The control: with nothing dragged and nothing chosen the answer does move the page to the five kilometres. */
+    await user.click(screen.getByRole('button', { name: 'later' }))
+    expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'later' }))
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.change(slider(), { target: { value: slider().max } })
+    const dragged = plan().querySelector('.event-plan__out > b')?.textContent
+
+    await user.click(screen.getByRole('button', { name: 'later' }))
+
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+    expect(plan().querySelector('.event-plan__out > b')?.textContent).toBe(dragged)
   }, SLOW)
 
   it("stands under the reader's own circle, his picture or his initials, and never „Ti”", async () => {

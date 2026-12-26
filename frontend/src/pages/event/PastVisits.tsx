@@ -29,8 +29,14 @@ export function PastVisits({
 }) {
   const { locale, t } = useI18n()
   const groups = groupsIn(shown.flatMap(runsOf))
-  const columns = shown.map((edition) => ({ edition, runs: runsOf(edition) }))
-  const most = Math.max(...columns.map((one) => one.runs.length))
+  /* Members and not runs, as the head of the page counts them: somebody who ran two races of a running is one, and a run
+     with no number is nobody's. The colours of a column are the lengths of those members' runs. */
+  const columns = shown.map((edition) => {
+    const runs = runsOf(edition).filter((run) => run.result.memberNumber !== null)
+
+    return { edition, runs, members: new Set(runs.map((run) => run.result.memberNumber)).size }
+  })
+  const most = Math.max(...columns.map((one) => one.members))
   const step = band === 'phone' ? Math.ceil(shown.length / YEARS_ON_A_TELEPHONE) : 1
   const short = band !== 'desk' || shown.length > YEARS_IN_FULL
   const look = ['visits', step > 1 && 'visits--dense', whole && 'visits--whole']
@@ -42,15 +48,15 @@ export function PastVisits({
         role="img"
         aria-label={t('event.after.visits.heard', {
           years: columns
-            .map((one) => `${yearOnTop(one.edition, shown, false, locale).heard}: ${String(one.runs.length)}`)
+            .map((one) => `${yearOnTop(one.edition, shown, false, locale).heard}: ${String(one.members)}`)
             .join(', '),
         })}
       >
-        {columns.map(({ edition, runs }, at) => (
+        {columns.map(({ edition, runs, members }, at) => (
           <div key={edition.id} className={edition.id === here ? 'visits__year visits__year--here' : 'visits__year'}>
-            <span style={{ flexGrow: most - runs.length }} />
-            <b>{runs.length === 0 ? '–' : runs.length}</b>
-            <span className="visits__column" style={{ flexGrow: runs.length }}>
+            <span style={{ flexGrow: most - members }} />
+            <b>{members === 0 ? '–' : members}</b>
+            <span className="visits__column" style={{ flexGrow: members }}>
               {groups
                 .map((group) => ({ group, count: runs.filter((run) => groupOf(run.race) === group).length }))
                 .filter((one) => one.count > 0)
