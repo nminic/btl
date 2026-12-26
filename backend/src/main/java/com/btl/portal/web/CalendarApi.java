@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.WhatAnEventCarries;
+import com.btl.portal.domain.event.WhatARaceCarries;
 import com.btl.portal.domain.event.WhenARaceRuns;
 import com.btl.portal.domain.event.ZoneOfACountry;
 import com.btl.portal.domain.season.SeasonClock;
@@ -293,13 +294,16 @@ class CalendarApi {
 	private static Race raceOf(ResultSet row) throws SQLException {
 		LocalDate day = row.getDate(5).toLocalDate();
 		LocalTime start = row.getObject(13, LocalTime.class);
-		LocalDateTime end = WhenARaceRuns.endsAt(day, start, WhenARaceRuns.limitOf(row.getInt(7), row.getInt(14)),
+		/* What a timed race lasts is its limit alone, so a number a return to the older server left beside it is not sent:
+		   that server makes a race timed without knowing of the column (V137). */
+		int cutoff = WhatARaceCarries.TO_A_LIMIT.equals(row.getString(6)) ? 0 : row.getInt(14);
+		LocalDateTime end = WhenARaceRuns.endsAt(day, start, WhenARaceRuns.limitOf(row.getInt(7), cutoff),
 				ZoneOfACountry.of(row.getString(15)));
 
 		return new Race(row.getLong(1), row.getLong(2), row.getString(3),
 				row.getBoolean(4), day, row.getString(6), row.getInt(7), row.getBigDecimal(8), row.getInt(9),
 				row.getInt(10), row.getString(11), List.of((String[]) row.getArray(12).getArray()), hour(start),
-				row.getInt(14), end == null ? AStart.NOT_WRITTEN : end.toString());
+				cutoff, end == null ? AStart.NOT_WRITTEN : end.toString());
 	}
 
 	/** „09:00", or the empty text of none, which is how it is sent as well ({@link AStart}). */

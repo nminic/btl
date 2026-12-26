@@ -78,6 +78,33 @@ describe('the line round what a member will do', () => {
     expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 11.04)).toEqual({ low: 8.2, high: 14.4, step: 0.1 })
   })
 
+  const DAY_AND_NIGHT = { ...SIX_HOURS, limitSeconds: 86400 }
+
+  it.each([
+    /* The owner's own example: his last a quarter from the start, what is expected a quarter from the end. */
+    ['weaker than what is expected', 76, 50, { low: 37, high: 89 }],
+    /* And the other way about: what is expected a quarter from the start. */
+    ['better than what is expected', 50, 76, { low: 37, high: 89 }],
+    /* 57 to 99 is the line of 76, so of 42 kilometres, and it stands round 75. */
+    ['so near that twice what parts them would be a narrow line', 76, 74, { low: 54, high: 96 }],
+    ['the very figure expected', 76, 76, { low: 55, high: 97 }],
+    /* Round 54 with 92 to each side: the start would be under nought. */
+    ['so far off that the line would begin before the first stop', 100, 8, { low: 1, high: 146 }],
+  ])('on a limit holds his last run beside what is expected, the last %s', (_, expected, last, line) => {
+    expect(reachRound(DAY_AND_NIGHT, expected, last)).toEqual({ ...line, step: 1 })
+  })
+
+  it('on a limit of an hour holds them by a tenth, with no stop lost in the division', () => {
+    /* 5 and 3,2: the line of 5 is from 3,7 to 6,5, and round 4,1 one of that width begins at 2,7; twice what parts them is
+       wider, from 2,3, which the division gives as a hair under 23 tenths. */
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 5, 3.2)).toEqual({ low: 2.3, high: 5.9, step: 0.1 })
+  })
+
+  it('is never narrower for the last run than without it, though the start is held to the first stop', () => {
+    /* 1 to 3 is the line of 2 kilometres, and round 1,75 a line of that width would begin under it. */
+    expect(reachRound(DAY_AND_NIGHT, 2, 1.5)).toEqual({ low: 1, high: 3, step: 1 })
+  })
+
   it('never begins at nought and is never less than a stop wide', () => {
     expect(reachRound(aRace({ distanceKm: 0.1 }), 7)).toEqual({ low: 10, high: 20, step: 10 })
   })

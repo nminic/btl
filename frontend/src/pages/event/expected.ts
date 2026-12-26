@@ -21,6 +21,30 @@ export function hisRunsBefore(
   return results.filter((one) => one.memberNumber === memberNumber && one.date < day && lengths.has(one.raceId))
 }
 
+/**
+ * WHAT HE COVERED THE LAST TIME HE RAN TO THE LIMIT OF THIS RACE, on whatever event, on a day before the day of this race:
+ * the newest such run and not the best one. Nothing for a race of a length, and nothing where he has not run to this limit.
+ *
+ * @param results the results the league scores, as for {@link hisRunsBefore}
+ * @param races every race of the portal, for the limit a run was run to
+ */
+export function lastOnLimit(
+  results: readonly Result[],
+  races: readonly Race[],
+  memberNumber: string,
+  race: Race,
+): number | null {
+  /* A race of a length has no limit, so it finds no race to the same one. */
+  const same = new Set(
+    races.filter((one) => raceKind(one.kind) === 'time' && one.limitSeconds === race.limitSeconds).map((one) => one.id),
+  )
+  const [last] = results
+    .filter((one) => one.memberNumber === memberNumber && one.date < race.date && same.has(one.raceId))
+    .toSorted((left, right) => right.date.localeCompare(left.date))
+
+  return last?.distanceKm ?? null
+}
+
 const DAYS_OF_A_YEAR = 365.25
 
 /** From this many metres of climb in a kilometre a course is a hill of its own, and who ran it once will run it alike. */

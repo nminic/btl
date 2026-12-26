@@ -2313,6 +2313,37 @@ class MemberMembershipApiTest {
 	}
 
 	/**
+	 * A MEMBER WHO PAID IN DINARS AND HAS MOVED ABROAD SINCE: what comes off is in euros, so the window is also told
+	 * the credit in euros, translated as the book translates it, and „all of it comes off” is read off two amounts of
+	 * one money. His balance of 700 dinars was restated as 5.83 euro; the first row brings it to the whole credit
+	 * before he moves. The third row is a credit that does not divide: 1000 dinars are 8.33 euro.
+	 */
+	@ParameterizedTest
+	@CsvSource({"6000.00, 1200.00, 10.00, 10.00, 10.00", "6000.00, 700.00, 5.83, 10.00, 5.83",
+			"5800.00, 1000.00, 8.33, 8.33, 8.33"})
+	void theWindowSaysTheCreditInTheMoneyWhatComesOffIsIn(String received, String dinarsLeft, String euro,
+			String creditToday, String takenBack) throws Exception {
+		long moved = aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
+		String credit = new BigDecimal(received).subtract(new BigDecimal("4800.00")).toPlainString();
+
+		db.sql("update payment set received = ?::numeric where id = ?").params(received, paymentOf(moved, 2028))
+				.update();
+		lineIn(moved, "-" + dinarsLeft, "RSD", "conversion", null);
+		lineIn(moved, euro, "EUR", "conversion", null);
+		db.sql("update competitor set place_id = (select id from place where country_id ="
+				+ " (select id from country where code = 'ME') order by rank limit 1) where id = ?")
+				.param(moved).update();
+
+		MockHttpServletResponse window = paymentOf("000015", "2028", OVER_THE_MEMBERS);
+
+		assertThat(body(window).path("credit").decimalValue()).isEqualByComparingTo(credit);
+		assertThat(body(window).path("currency").asString()).isEqualTo("RSD");
+		assertThat(body(window).path("creditToday").decimalValue()).isEqualByComparingTo(creditToday);
+		assertThat(body(window).path("takenBack").decimalValue()).isEqualByComparingTo(takenBack);
+		assertThat(body(window).path("takenBackCurrency").asString()).isEqualTo("EUR");
+	}
+
+	/**
 	 * THE OTHER SIGN OF WHAT THE WINDOW SAYS: A SEASON THE BALANCE PAID PART OF, AND NO SURPLUS. A payment of 4200 for a
 	 * fee of 4800 stands on 600 the member's balance paid (`BookingAPayment` writes that `membership` line when his
 	 * balance honours a promise), so the season holds -600 and „Greška u evidenciji” does not take anything off the
@@ -2379,6 +2410,7 @@ class MemberMembershipApiTest {
 		assertThat(body(answer).path("asMembership").decimalValue()).isEqualByComparingTo("4800.00");
 		assertThat(body(answer).path("credit").decimalValue()).isEqualByComparingTo("1200.00");
 		assertThat(body(answer).path("currency").asString()).isEqualTo("RSD");
+		assertThat(body(answer).path("creditToday").decimalValue()).isEqualByComparingTo("1200.00");
 
 		/* AND A READ WRITES NOTHING. */
 		assertThat(trail()).isEmpty();
@@ -2431,7 +2463,7 @@ class MemberMembershipApiTest {
 		assertThat(body(answer).path("season").asInt()).isEqualTo(Integer.parseInt(season));
 		assertThat(body(answer).path("basis").isNull() ? "-" : body(answer).path("basis").asString()).isEqualTo(basis);
 
-		for (String amount : List.of("received", "asMembership", "credit", "currency")) {
+		for (String amount : List.of("received", "asMembership", "credit", "currency", "creditToday")) {
 			assertThat(body(answer).path(amount).isNull()).as(amount).isTrue();
 		}
 	}

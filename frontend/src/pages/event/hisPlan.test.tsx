@@ -1,7 +1,10 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import type { BtlEvent, Result } from '../../data/types'
+import { useResults } from '../../data/useResource'
 import { SessionProvider } from '../../session/SessionProvider'
+import { useSession } from '../../session/useSession'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { aRun } from '../../test/aRun'
@@ -165,6 +168,35 @@ describe('three lengths of one year near one another', () => {
   })
 })
 
+describe('a limit he has run to before', () => {
+  const LIMIT = aRace({ id: 70, eventId: 94, date: '2025-06-07', kind: 'time', distanceKm: 0, limitSeconds: 86400 })
+  const covered = (memberNumber: string) =>
+    aRun({ id: 70, raceId: 70, date: '2025-06-07', distanceKm: 100, seconds: 86400, memberNumber })
+  const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
+  const openWith = (memberNumber: string) =>
+    open({ races: [...THIS_YEAR, LIMIT, ...ALL.map((one) => one.race)], results: [covered(memberNumber), ...ALL.map((one) => one.run)] })
+
+  it('stands on the line beside what is expected of him, on which the circle still opens', async () => {
+    await openWith(HIM)
+    await waitFor(() => expect(said()).toBe('26:39:00'))
+    await choose(/Dan i noć/)
+
+    /* 171 expected and 100 covered: 71 apart, round 135,6. */
+    expect([slider().min, slider().max]).toEqual(['64', '207'])
+    expect(said()).toBe('171 km')
+    expect(ends().at(0)).toBe('64 km')
+    expect(ends().at(-1)).toBe('207 km')
+  })
+
+  it('is not the line of somebody who has not run to it himself', async () => {
+    await openWith(HER)
+    await waitFor(() => expect(said()).toBe('26:39:00'))
+    await choose(/Dan i noć/)
+
+    expect([slider().min, slider().max]).toEqual(['128', '223'])
+  })
+})
+
 describe('the plan of anybody else', () => {
   /* The usual line of this course, from its own arithmetic, and hers is the only run on it. */
   const USUAL = { said: '15:20:00', slowest: '25:43' }
@@ -180,6 +212,199 @@ describe('the plan of anybody else', () => {
     await open({ as: 'visitor', member: null })
     await waitFor(() => expect(said()).toBe(USUAL.said))
     expect(ends()).toContain(USUAL.slowest)
+  })
+})
+
+describe('a circle already dragged', () => {
+  const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
+  const circle = () => plan().querySelector<HTMLElement>('.event-plan__axis')?.style.getPropertyValue('--at')
+  const toTheBestEnd = () => fireEvent.change(slider(), { target: { value: slider().max } })
+
+  function Leaves() {
+    const { signOut } = useSession()
+
+    return (
+      <button type="button" onClick={signOut}>
+        odlazim
+      </button>
+    )
+  }
+
+  /** Mounts another reader of the results, which asks for them again where they could not be read. */
+  function AsksAgain() {
+    const [asks, setAsks] = useState(false)
+
+    return (
+      <>
+        <button type="button" onClick={() => setAsks(true)}>
+          ponovo
+        </button>
+        {asks && <Reads />}
+      </>
+    )
+  }
+  function Reads() {
+    useResults()
+
+    return null
+  }
+
+  const page = () =>
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={HIM}>
+        <Leaves />
+        <AsksAgain />
+        <MemoryRouter>
+          <RacesAhead event={event} races={[...THIS_YEAR, ...ALL.map((one) => one.race)]} today="2026-12-26" going={null}>
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+
+  let stop = () => {}
+  let fails = false
+
+  beforeEach(() => {
+    stop = serverThat((path) => {
+      if (path !== '/api/results') {
+        return null
+      }
+
+      return fails ? new Response(null, { status: 500 }) : Response.json(ALL.map((one) => one.run))
+    }).stop
+  })
+  afterEach(() => {
+    fails = false
+    stop()
+  })
+
+  it('is not carried to whoever reads after him: the page is then as it opens for that reader', async () => {
+    const user = setupUser()
+
+    page()
+    await waitFor(() => expect(said()).toBe('26:39:00'))
+    toTheBestEnd()
+    expect(said()).toBe('19:59:00')
+
+    await user.click(screen.getByRole('button', { name: 'odlazim' }))
+
+    /* Where a course nobody ran opens, which is what this case's route of the runnings leaves. */
+    await waitFor(() => expect(said()).toBe('13:38:00'))
+  })
+
+  it('stays on the line when results that could not be read are read at last, and keeps the keyboard', async () => {
+    fails = true
+    page()
+    await waitFor(() => expect(said()).toBe('13:38:00'))
+    toTheBestEnd()
+    const dragged = said()
+    const held = slider()
+
+    held.focus()
+    fails = false
+    /* Pressed without the pointer, so the keyboard stays where it is. */
+    fireEvent.click(screen.getByRole('button', { name: 'ponovo' }))
+
+    /* His own line begins at 19:59:00, and what was dragged is faster than that. */
+    await waitFor(() => expect(said()).toBe('19:59:00'))
+    expect(dragged).not.toBe(said())
+    expect(circle()).toBe('100.00%')
+    expect(slider()).toHaveAttribute('aria-valuetext', expect.stringMatching(/^19:59:00, /))
+    expect(document.activeElement).toBe(held)
+  })
+})
+
+describe('a circle dragged to the slow end of the usual line', () => {
+  let stop = () => {}
+  let fails = true
+
+  beforeEach(() => {
+    fails = true
+    stop = serverThat((path) => {
+      if (path !== '/api/results') {
+        return null
+      }
+
+      return fails ? new Response(null, { status: 500 }) : Response.json([hers.run])
+    }).stop
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  function Reads() {
+    useResults()
+
+    return null
+  }
+
+  /* A member so fast that the whole of her line stands on the fast side of where the usual one ends. */
+  const FAST = '000011'
+  const hers = over(52, 5, '2016-04-23', 107.41, 4269, 40000, FAST)
+  it('is held to the slow end of the line of somebody faster, once her results are read', async () => {
+    function AsksAgain() {
+      const [asks, setAsks] = useState(false)
+
+      return (
+        <>
+          <button type="button" onClick={() => setAsks(true)}>
+            ponovo
+          </button>
+          {asks && <Reads />}
+        </>
+      )
+    }
+
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={FAST}>
+        <AsksAgain />
+        <MemoryRouter>
+          <RacesAhead event={event} races={[...THIS_YEAR, ...ALL.map((one) => one.race)]} today="2026-12-26" going={null}>
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+
+    await waitFor(() => expect(said()).toBe('13:38:00'))
+    const slider = within(plan()).getByRole<HTMLInputElement>('slider')
+
+    fireEvent.change(slider, { target: { value: slider.min } })
+    const dragged = said()
+
+    fails = false
+    fireEvent.click(screen.getByRole('button', { name: 'ponovo' }))
+
+    await waitFor(() => expect(said()).not.toBe(dragged))
+    expect(plan().querySelector<HTMLElement>('.event-plan__axis')?.style.getPropertyValue('--at')).toBe('0.00%')
+    expect(said()).toBe('14:25:00')
+  })
+})
+
+describe('a race so short that less than one stop is expected of him', () => {
+  it('opens on the first stop of its line, with points that are a number', async () => {
+    const short = aRace({ id: 1, name: 'Sprint', date: DAY, distanceKm: 0.05, category: 'short' })
+
+    await open({ races: [short, ...ALL.map((one) => one.race)] })
+
+    await waitFor(() => expect(said()).toBe('00:10'))
+    expect(plan().querySelector('.event-plan__points')?.textContent).toMatch(/^\d+,\d\d$/)
+  })
+})
+
+describe('the figures under the line of a limit', () => {
+  it('say of an end what the circle on it says, by a tenth where the line goes by a tenth', async () => {
+    const hour = aRace({ id: 1, name: 'Sat', date: DAY, kind: 'time', distanceKm: 0, limitSeconds: 3600 })
+
+    await open({ races: [hour, ...ALL.map((one) => one.race)] })
+    const slider = await screen.findByRole<HTMLInputElement>('slider')
+
+    await waitFor(() => expect(said()).toMatch(/,\d km$/))
+    fireEvent.change(slider, { target: { value: slider.max } })
+    expect(ends().at(-1)).toBe(said())
+    fireEvent.change(slider, { target: { value: slider.min } })
+    expect(ends().at(0)).toBe(said())
   })
 })
 

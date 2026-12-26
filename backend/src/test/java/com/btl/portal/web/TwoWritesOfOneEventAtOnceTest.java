@@ -36,6 +36,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -84,6 +85,9 @@ class TwoWritesOfOneEventAtOnceTest {
 	private static final String THE_ADDRESS = "dve-trke-odjednom-2027";
 
 	private static final String THE_COPY = "maraton-dve-trke-2028";
+
+	/** A name no event of any fixture carries. */
+	private static final String A_NEW_SERIES = "Staza dva unosa";
 
 	private static final LocalDate THE_MARATHONS_DAY = LocalDate.parse("2027-05-09");
 
@@ -174,7 +178,8 @@ class TwoWritesOfOneEventAtOnceTest {
 		db.sql("delete from message where to_id = ?").param(runner).update();
 		db.sql("delete from result where competitor_id = ?").param(runner).update();
 		db.sql("delete from race where event_id = ?").param(event).update();
-		db.sql("delete from btl_event where id = ? or slug = ?").params(event, THE_COPY).update();
+		db.sql("delete from btl_event where id = ? or slug = ? or name in (?, upper(?))")
+				.params(event, THE_COPY, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from competitor where id = ?").param(runner).update();
 		db.sql("delete from account_session where account_id = (select id from account where email = ?)")
 				.param(THE_MODERATOR).update();
@@ -330,6 +335,123 @@ class TwoWritesOfOneEventAtOnceTest {
 				.query(Long.class).single()).isOne();
 	}
 
+	/**
+	 * AN EVENT ENTERED WHILE ANOTHER YEAR OF ITS RACE IS BEING MADE is tied to it (PDL, 26.12.2026). Nothing of the name
+	 * stands yet, so there is no row to wait at: the other writer, an approval or a second administrator, has the turn of
+	 * the name and has not committed its event, and an event entered without a turn would not see it.
+	 */
+	@Test
+	void anEventEnteredWhileAnotherYearOfItsRaceIsBeingMadeFollowsIt() throws Exception {
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+		long other;
+
+		try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			TheEditionsOfAName.oneEventOfANameAtATime(theOther.db(), A_NEW_SERIES.toUpperCase());
+			other = anEdition(theOther.db(), A_NEW_SERIES.toUpperCase(), "2027-05-02", null);
+
+			submitted.add(requests.submit(() -> entered(LocalDate.parse("2028-05-07"))));
+			theOther.untilBehind(1, submitted);
+			theOther.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows("staza-dva-unosa-2028")).isEqualTo(other);
+	}
+
+	/**
+	 * AND ONE ENTERED WHILE AN EDITION OF ITS RACE IS BEING DELETED waits for the deletion before it writes anything, and
+	 * is tied to what stands. The deletion holds the edition and the one copied from it ({@code EventWriteApi.remove}),
+	 * and the event goes between the two: named the first and then come for the second, it would close a circle with it.
+	 */
+	@Test
+	void anEventEnteredWhileAnEditionItWouldFollowIsBeingDeletedIsTiedToWhatStands() throws Exception {
+		long earlier = anEdition(db, A_NEW_SERIES, "2027-05-02", null);
+		long later = anEdition(db, A_NEW_SERIES, "2029-05-06", earlier);
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theDeletion = new AHeldTransaction(pool)) {
+			theDeletion.db().sql("select id from btl_event where id = ? or copied_from = ? order by id"
+					+ " for no key update").params(earlier, earlier).query(Long.class).list();
+
+			submitted.add(requests.submit(() -> entered(LocalDate.parse("2028-05-07"))));
+			theDeletion.untilBehind(1, submitted);
+
+			assertThatNoException().isThrownBy(() -> {
+				theDeletion.db().sql("delete from btl_event where id = ?").param(earlier).update();
+				theDeletion.commit();
+			});
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows("staza-dva-unosa-2028")).isNull();
+		assertThat(db.sql("select slug from btl_event where id = (select copied_from from btl_event where id = ?)")
+				.param(later).query(String.class).single()).isEqualTo("staza-dva-unosa-2028");
+	}
+
+	/**
+	 * TWO NEIGHBOURS OF ONE LINE DELETED AT ONCE: the second waits for the first and then closes the line over what the
+	 * first one handed to it, so the newest still reaches the oldest. The first deletion is the three statements
+	 * {@code EventWriteApi.remove} makes of it, held uncommitted.
+	 */
+	@Test
+	void twoNeighboursDeletedAtOnceLeaveTheRestOfTheLineTied() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long earlier = anEdition(db, A_NEW_SERIES, "2027-05-02", oldest);
+		long later = anEdition(db, A_NEW_SERIES, "2028-05-07", earlier);
+		long newest = anEdition(db, A_NEW_SERIES, "2029-05-06", later);
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			theOther.db().sql("select id from btl_event where id = ? or copied_from = ? order by id"
+					+ " for no key update").params(later, later).query(Long.class).list();
+			theOther.db().sql("update btl_event set copied_from = ? where id = ?").params(earlier, newest).update();
+			theOther.db().sql("delete from btl_event where id = ?").param(later).update();
+
+			submitted.add(requests.submit(() -> answered(() -> http.perform(delete("/api/events/" + earlier)
+							.with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie)))
+					.andReturn().getResponse())));
+			theOther.untilBehind(1, submitted);
+			theOther.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(204);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(db.sql("select copied_from from btl_event where id = ?").param(newest)
+				.query((row, one) -> row.getObject(1, Long.class)).list().getFirst()).isEqualTo(oldest);
+	}
+
+	/** An event of the calendar in the first town, with no races. */
+	private static long anEdition(JdbcClient by, String name, String day, Long after) {
+		return by.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link,"
+						+ " copied_from) values ('dva-unosa-' || nextval('btl_event_id_seq'), ?, cast(? as date),"
+						+ " (select id from place where rank = 1), 'race', false, '', '', ?) returning id")
+				.params(name, day, after).query(Long.class).single();
+	}
+
+	private Long whatItFollows(String slug) {
+		return db.sql("select copied_from from btl_event where slug = ?").param(slug)
+				.query((row, one) -> row.getObject(1, Long.class)).list().getFirst();
+	}
+
+	/** An event of the new series, entered by the form and copied from nothing. */
+	private int entered(LocalDate day) {
+		return written(A_NEW_SERIES, day, null);
+	}
+
 	/** The event row held {@code FOR NO KEY UPDATE}, which is how an approval holds it. */
 	private void holdTheEvent(AHeldTransaction by) {
 		by.db().sql("select 1 from btl_event where id = ? for no key update").param(event)
@@ -452,8 +574,12 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	/** The copy of an event for the next season, as the form „Kopiranje događaja" enters it. */
 	private int copied(long source) {
+		return written("Maraton dve trke", LocalDate.parse("2028-05-07"), source);
+	}
+
+	private int written(String name, LocalDate day, Long source) {
 		long town = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
-		EventWriteApi.Upsert typed = new EventWriteApi.Upsert("Maraton dve trke", LocalDate.parse("2028-05-07"), town,
+		EventWriteApi.Upsert typed = new EventWriteApi.Upsert(name, day, town,
 				null, null, "race", false, "", "", source, "");
 
 		return answered(() -> http.perform(post("/api/events").with(csrf())

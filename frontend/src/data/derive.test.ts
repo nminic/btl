@@ -2486,6 +2486,16 @@ describe('citiesOf', () => {
     expect(citiesOf([at('Niš'), at(' Niš ')])).toBe(1)
   })
 
+  it('does not count a town twice for how its capitals were typed, on either side and in our letters', () => {
+    expect(citiesOf([at('Beograd'), at('beograd'), at(' BEOGRAD ')])).toBe(1)
+    expect(citiesOf([at('niš'), at('NIŠ'), at('Šid'), at('šid')])).toBe(2)
+  })
+
+  it('folds nothing but the capitals, and never two countries into one', () => {
+    expect(citiesOf([at('Niš'), at('Nis')])).toBe(2)
+    expect(citiesOf([at('Novi Grad', 'BA'), at('novi grad', 'RS')])).toBe(2)
+  })
+
   it('is nought for nobody', () => {
     expect(citiesOf([])).toBe(0)
   })
