@@ -60,22 +60,19 @@ final class TheEditionsOfAName {
 	}
 
 	/**
-	 * THE LINES OF EDITIONS A NEW EVENT OF THIS NAME COULD JOIN, HELD IN THE ORDER OF THEIR KEYS, as a deletion of an
-	 * event takes them, and before anything is written: {@link #tie} names one and writes another, and a deletion of
-	 * the first holds both, so an approval that came to them one at a time would wait for it while it waited back.
+	 * THE EVENTS OF THIS NAME HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and before
+	 * anything is written: {@link #tie} names one and writes another, both of this name, and a deletion of the first
+	 * holds both, so an approval that came to them one at a time would wait for it while it waited back.
 	 */
 	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name) {
-		Map<Long, Edition> all = everyEvent(db);
-		List<Long> near = all.values().stream()
+		List<Long> named = everyEvent(db).values().stream()
 				.filter(edition -> keyOf(edition.name).equals(keyOf(name)))
-				.flatMap(edition -> lineOf(edition, all).stream())
 				.map(Edition::id)
-				.distinct()
 				.toList();
 
-		if (!near.isEmpty()) {
-			db.sql("select id from btl_event where id in (:near) order by id for no key update")
-					.param("near", near)
+		if (!named.isEmpty()) {
+			db.sql("select id from btl_event where id in (:named) order by id for no key update")
+					.param("named", named)
 					.query(Long.class).list();
 		}
 	}
