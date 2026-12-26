@@ -33,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -1185,7 +1186,9 @@ class VerificationDecisionConcurrencyTest {
 				return submitted;
 			});
 
-			assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+			/* A deadlock reaches the request as an exception, so the answer is asked for inside the assertion. */
+			assertThatNoException().isThrownBy(() ->
+					assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200));
 			assertThat(db.sql("select copied_from from btl_event where id = ?").param(eventAt(ONE_ADDRESS)
 					.orElseThrow()).query(Long.class).single()).isEqualTo(named);
 		} finally {
