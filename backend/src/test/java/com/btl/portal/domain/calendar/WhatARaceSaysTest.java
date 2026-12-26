@@ -1,0 +1,61 @@
+package com.btl.portal.domain.calendar;
+
+import com.btl.portal.domain.mail.MailLanguage;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class WhatARaceSaysTest {
+
+	private static final String PAGE = "https://primer.rs/stranica";
+
+	private static final LocalDate SATURDAY = LocalDate.of(2027, 7, 3);
+
+	private static final CalendarWords SERBIAN = new CalendarWords(MailLanguage.SERBIAN);
+
+	private static final CalendarWords ENGLISH = new CalendarWords(MailLanguage.ENGLISH);
+
+	private static WhatARaceSays race(String name, LocalDate day, String km, int ascent, int limit) {
+		return new WhatARaceSays(name, day, new BigDecimal(km), ascent, limit);
+	}
+
+	private static String said(CalendarWords words, WhatARaceSays... races) {
+		return WhatARaceSays.all(List.of(races), PAGE, words);
+	}
+
+	@Test
+	void aRaceSaysItsLengthAndItsAscentInTheLanguageOfItsReader() {
+		WhatARaceSays half = race("Polumaraton", SATURDAY, "21.10", 250, 0);
+
+		assertThat(said(SERBIAN, half)).isEqualTo("Polumaraton: 21,1 km, uspon 250 m\n" + PAGE);
+		assertThat(said(ENGLISH, half)).isEqualTo("Polumaraton: 21.1 km, ascent 250 m\n" + PAGE);
+	}
+
+	@Test
+	void whatARaceDoesNotFixIsNotSaid() {
+		assertThat(said(SERBIAN, race("Ravna", SATURDAY, "100.00", 0, 0))).startsWith("Ravna: 100 km\n");
+		assertThat(said(SERBIAN, race("Slobodna", SATURDAY, "0.00", 0, 0))).startsWith("Slobodna\n");
+		assertThat(said(SERBIAN, race("Vremenska", SATURDAY, "0.00", 0, 6 * 3600))).startsWith("Vremenska: 6 h\n");
+		assertThat(said(SERBIAN, race("Sat i po", SATURDAY, "0.00", 0, 5405))).startsWith("Sat i po: 1 h 30 min 5 s\n");
+	}
+
+	@Test
+	void theDayStandsBesideARaceOnlyWhereThereAreMoreDaysThanOne() {
+		WhatARaceSays first = race("Prva", SATURDAY, "10.00", 0, 0);
+		WhatARaceSays alsoFirst = race("Kratka", SATURDAY, "5.00", 0, 0);
+		WhatARaceSays second = race("Druga", SATURDAY.plusDays(1), "42.20", 0, 0);
+
+		assertThat(said(SERBIAN, first, alsoFirst)).isEqualTo("Prva: 10 km\nKratka: 5 km\n" + PAGE);
+		assertThat(said(SERBIAN, first, second)).isEqualTo("Prva (3.7.): 10 km\nDruga (4.7.): 42,2 km\n" + PAGE);
+		assertThat(said(ENGLISH, first, second)).isEqualTo("Prva (3 July): 10 km\nDruga (4 July): 42.2 km\n" + PAGE);
+	}
+
+	@Test
+	void anEventWithoutARaceSaysItsPage() {
+		assertThat(said(SERBIAN)).isEqualTo(PAGE);
+	}
+}

@@ -8,6 +8,7 @@ import { loadResource } from '../../data/client'
 import { resultsOf, totalsOf } from '../../data/derive'
 import type { Result } from '../../data/types'
 import { formatNumber, formatShortDate } from '../../i18n/format'
+import { offAPhone } from '../../test/offAPhone'
 
 /* THE RACES THE LEAGUE DOES NOT SCORE, ON A PROFILE (PDL, 14.11.2026, „Ostale discipline kao lična
    evidencija"; step 4 of the plan of the increment).
@@ -54,7 +55,7 @@ function lines(): HTMLElement[][] {
 }
 
 const pointsOf = (cells: HTMLElement[]) => must(at(cells, 6).textContent, 'the points cell')
-const raceOf = (cells: HTMLElement[]) => must(at(cells, 1).textContent, 'the race cell')
+const raceOf = (cells: HTMLElement[]) => offAPhone(at(cells, 1))
 
 /** The row of filters: „Sve" and the five lengths, the same six as on the front page. */
 function theFilters() {

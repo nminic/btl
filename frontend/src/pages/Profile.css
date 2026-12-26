@@ -675,42 +675,55 @@
     white-space: normal;
   }
 
-  .profile__results .table th:nth-child(n + 3),
-  .profile__results .table td:nth-child(n + 3) {
-    padding-inline: var(--space-8);
+  /* THREE COLUMNS SINCE 26.12.2026 (owner, over the approved drawing): the race with its day under it, the
+     distance with the time under it, and the points. 4px at each side, as the wide layout's figures have. */
+  .profile__results .table th,
+  .profile__results .table td {
+    padding-inline: var(--space-4);
   }
 
   .profile__results .table th:nth-child(3),
   .profile__results .table td:nth-child(3) {
     inline-size: 5.25rem;
-    /* Left, as before 29.11.2026: the right alignment of the length is the wide layout's. */
-    text-align: left;
   }
 
-  /* And its own floor, over the three columns a telephone keeps: 6,75 + 5,25 +
-     4,25 = 16,25, and 4,25 for the event.
-   *
-     Twenty and a half and not twenty one and a quarter. The narrowest screen
-     this portal answers for is 360 (CLAUDE.md), where the content column is
-     328 pixels, that is 20,5rem: a floor above it made the table scroll
-     sideways on a plain Android phone at the ordinary text size, which PDL P24
-     forbids and which the comment above claimed did not happen. At 375 it made
-     no difference, which is why it was not seen.
+  /* „Km / vreme" is one line (owner, 26.12.2026), where the other heads of a telephone may break. */
+  .profile__results .table th .table__phone-only {
+    white-space: nowrap;
+  }
 
-     At the ordinary size the floor therefore never binds and nothing scrolls.
-     It binds only when the reader enlarges the text, and then the table scrolls
-     inside its own box rather than squeezing the event's name to nothing, which
-     is loss of content under WCAG 2.2 SC 1.4.4. That is the trade, and it is
-     written into PDL P24. */
+  /* And its own floor, over the two pinned columns a telephone keeps: 5,25 + 4,25 = 9,5, and 6,5 for the
+     race. At the ordinary size of the text the floor never binds and nothing scrolls (PDL P24: the content
+     column of a screen of 360 is 20,5rem). At 125% that column is exactly the floor, so nothing scrolls there
+     either; past that the table scrolls inside its own box rather than squeezing the name to nothing, which
+     is loss of content under WCAG 2.2 SC 1.4.4. */
   .profile__results .table {
-    min-inline-size: 20.5rem;
+    min-inline-size: 16rem;
   }
 
+  /* THE NAME OF THE RACE IS ONE LINE, cut with three dots where it is longer (owner, 26.12.2026). */
   .profile__results .table tbody td:nth-child(2) {
-    max-inline-size: 8.5rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .profile__under-name,
+  .profile__under-length {
+    line-height: 1.4;
+  }
+
+  /* The day is smaller and muted; it may wrap, which puts „lični rekord" under it where the two do not fit. */
+  .profile__under-name {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    white-space: normal;
+  }
+
+  /* The time is a step larger than the day and in the colour of the text, not bold as the distance is. */
+  .profile__under-length {
+    font-size: 0.875rem;
+    font-weight: 400;
   }
 }
 

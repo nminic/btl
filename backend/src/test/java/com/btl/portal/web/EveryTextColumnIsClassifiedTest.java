@@ -85,7 +85,7 @@ class EveryTextColumnIsClassifiedTest {
 		put(kinds, Kind.A_NAME, "account.first_name", "account.last_name", "balance_entry.recorded_by_name",
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
 				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
-				"btl_event.name", "competitor.city", "competitor.father_name", "competitor.first_name",
+				"btl_event.name", "calendar_cancelled.name", "competitor.city", "competitor.father_name", "competitor.first_name",
 				"competitor.last_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
@@ -103,6 +103,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
 				/* V128: which of four letters went, a word of the code. */
 				"letter_sent.kind",
+				/* V134: a word of the code, and the two halves of an address nobody reads. */
+				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",

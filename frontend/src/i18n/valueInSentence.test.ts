@@ -477,6 +477,10 @@ describe('a sentence with a value put into it', () => {
       'event.after.finish.nobody',
       'event.after.showAll',
       'event.after.visits.heard',
+      /* „Prvi put na {limit} ovde." (owner, 26.12.2026): the limit of a race, in whole hours in the three forms of the
+         word („1 sat", „24 sata", „48 sati"), which after „na" are the accusative the sentence asks for, and otherwise as
+         a limit is written everywhere. */
+      'event.after.worth.timeHere',
       'event.course.climb <- formatNumber',
       'event.course.hours',
       'event.course.laps',
@@ -843,6 +847,8 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
+      'phoneCalendar.android.notSeen',
       /* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (23.12.2026): counts of members and of payments, each in the form its
          number asks (`many`), days as figures, amounts with their currency after them, a season as a figure, and the name of a
          row after a colon. No word of the portal is put into a case here. */

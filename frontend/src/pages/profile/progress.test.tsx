@@ -94,6 +94,13 @@ const OF_2027 = season(2027, [
   { month: 7, overall: 45, category: 3 },
 ])
 
+/** A finished season: its line goes to December, as the freeze wrote it. */
+const THE_END_OF_2027 = [
+  { month: 10, overall: 44, category: 12 },
+  { month: 11, overall: 42, category: 10 },
+  { month: 12, overall: 40, category: 9 },
+]
+
 const STANDING: HisStanding = {
   records: [
     { distanceKm: 10, result: 12 },
@@ -218,11 +225,12 @@ describe('the records', () => {
     ])
 
     for (const row of marked) {
-      /* Two in the document and one on the screen: under the day on a telephone, beside the name elsewhere. */
-      expect(within(row).getAllByText('lični rekord').map((one) => one.className)).toEqual([
-        'table__phone-only record-mark',
-        'table__hide-phone record-mark',
-      ])
+      /* Two in the document and one on the screen: beside the day under the name on a telephone, beside the
+         name elsewhere. */
+      const marks = within(row).getAllByText('lični rekord')
+
+      expect(marks.map((one) => one.className)).toEqual(['record-mark', 'table__hide-phone record-mark'])
+      expect(marks[0]?.parentElement).toHaveClass('table__phone-only')
     }
   })
 
@@ -304,7 +312,7 @@ describe('the standing', () => {
 
     const places = await card('Plasman, sezona 2027.')
 
-    expect(places).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(places).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
     expect(within(places).getAllByText('još nema mesta')).toHaveLength(2)
     expect(places.querySelectorAll('.places__dot')).toHaveLength(0)
   })
@@ -327,7 +335,7 @@ describe('the standing', () => {
     const members = await standingIn(2027, 2028)
     const both: HisStanding = {
       records: [],
-      seasons: [{ ...season(2027, [{ month: 12, overall: 40, category: 9 }], true), category: 'M25-39' }, season(2028, [{ month: 1, overall: 8, category: 2 }])],
+      seasons: [{ ...season(2027, THE_END_OF_2027, true), category: 'M25-39' }, season(2028, [{ month: 1, overall: 8, category: 2 }])],
     }
 
     served({ runs: [run(20, '2028-01-08', 'Zimska', 7, 2000, 9), ...RUNS], standing: () => json(both), members })
@@ -339,17 +347,23 @@ describe('the standing', () => {
     draw(`${ADDRESS}?sezona=2027`, null, '2028-01-20')
     const final = await card('Konačan plasman 2027.')
 
-    expect(final.querySelector('.places__dot--overall b')?.textContent).toBe('40.')
+    expect([...final.querySelectorAll('.places__dot--overall b')].map((one) => one.textContent)).toEqual(['44.', '42.', '40.'])
+    expect(final.querySelector('.places__dot--overall.places__dot--last b')?.textContent).toBe('40.')
     expect(final.querySelector('.progress__key')).toHaveTextContent('M 25-39')
-    expect(final).toHaveTextContent('Za završenu sezonu ostaje samo konačno mesto.')
-    expect(heard('Mesto na kraju svakog meseca, sezona 2027')).toEqual([['dec', '40.', '9.']])
+    expect(final.querySelectorAll('.places__ahead'), 'a month of a finished season is drawn as one to come').toHaveLength(0)
+    expect(final.querySelector('.progress__hint'), 'the whole line needs no sentence about what is missing').toBeNull()
+    expect(heard('Mesto na kraju svakog meseca, sezona 2027')).toEqual([
+      ['okt', '44.', '12.'],
+      ['nov', '42.', '10.'],
+      ['dec', '40.', '9.'],
+    ])
   })
 
   it('is of the first season before it has begun, as the tables are', async () => {
     served({ runs: [EARLIER], standing: () => json({ records: [], seasons: [] }), members: await standingIn(2027) })
     draw(ADDRESS, null, '2026-12-25')
 
-    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
   })
 
   it('has no card in a season behind, held without a scored run: no line will start in it any more', async () => {
@@ -640,6 +654,6 @@ describe('what holds the files together', () => {
     expect(componentsOf('HisStanding', API)).toEqual(Object.keys(STANDING).sort())
     expect(componentsOf('PersonalRecord', API)).toEqual(Object.keys(at(STANDING.records, 0)).sort())
     expect(componentsOf('Season', API)).toEqual(Object.keys(OF_2027).sort())
-    expect(componentsOf('Place', API)).toEqual(Object.keys(month).sort())
+    expect(componentsOf('Place', 'PlacesByMonth.java')).toEqual(Object.keys(month).sort())
   })
 })
