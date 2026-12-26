@@ -102,11 +102,6 @@
   white-space: nowrap;
 }
 
-.record-mark.table__phone-only {
-  inline-size: fit-content;
-  margin-block-start: var(--space-4);
-}
-
 /* THE RECORDS: a length to a row, and never more than one line of it (owner: „slozi u jedan red... nema razloga
    da prelazi u dva"). The name of the race is what gives way. */
 .records {

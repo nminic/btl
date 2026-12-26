@@ -972,7 +972,8 @@
       "category": "Distance",
       "length": "Length (km)",
       "ascent": "Ascent (m)",
-      "descent": "Descent (m)"
+      "descent": "Descent (m)",
+      "lengthAndTime": "Km / time"
     },
     "notFound": "There is no such profile.",
     "byCategory": "Races by distance",

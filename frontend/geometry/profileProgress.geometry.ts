@@ -21,7 +21,7 @@ import type { Answers, At } from './support/harness.ts'
  * legenda u visini naslova").
  * <li><b>No number of a line lies over another number</b>, and no value of a bar over another.
  * <li><b>The bars are as long as what they stand for</b>: the longest is the highest value and a half of it is half.
- * <li><b>The mark „lični rekord" is drawn once in a row</b>, under the day on a telephone and beside the race elsewhere.
+ * <li><b>The mark „lični rekord" is drawn once in a row</b>, under the race on a telephone and beside it elsewhere.
  * </ol>
  */
 
@@ -180,7 +180,7 @@ for (const at of SCREENS) {
       /* One mark in each of the four rows that are records, and none in the others. */
       const phone = at.width === 360
 
-      expect(seen.marks.filter((row) => row.length > 0)).toEqual([[phone ? 0 : 1], [phone ? 0 : 1], [phone ? 0 : 1], [phone ? 0 : 1]])
+      expect(seen.marks.filter((row) => row.length > 0)).toEqual([[1], [1], [1], [1]])
 
       if (at.text === 100) {
         expect(seen.records).toHaveLength(4)

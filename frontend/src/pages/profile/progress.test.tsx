@@ -218,11 +218,12 @@ describe('the records', () => {
     ])
 
     for (const row of marked) {
-      /* Two in the document and one on the screen: under the day on a telephone, beside the name elsewhere. */
-      expect(within(row).getAllByText('lični rekord').map((one) => one.className)).toEqual([
-        'table__phone-only record-mark',
-        'table__hide-phone record-mark',
-      ])
+      /* Two in the document and one on the screen: beside the day under the name on a telephone, beside the
+         name elsewhere. */
+      const marks = within(row).getAllByText('lični rekord')
+
+      expect(marks.map((one) => one.className)).toEqual(['record-mark', 'table__hide-phone record-mark'])
+      expect(marks[0]?.parentElement).toHaveClass('table__phone-only')
     }
   })
 
