@@ -65,17 +65,18 @@
   vertical-align: middle;
 }
 
-/* The heads as the draft writes them, in the letters of a sentence: capitals would be wider than the columns. */
+/* The heads as the draft writes them, in the letters of a sentence: capitals would be wider than the columns. Small
+   where the box has just the room of the table (a tablet), and as large as the draft draws them from 56em. */
 .table.moderators thead th {
   padding: var(--space-8) 0;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
 
 /* SEVEN COLUMNS OF ONE WIDTH: a share of the box, and never narrower than the longest heading of the two languages
-   („Competitors"), so no heading touches the next. */
+   („Competitions"), so no heading touches the next. */
 .table.moderators thead th.moderators__right {
   inline-size: max(4.5rem, 9.5cqi);
 }
@@ -182,9 +183,17 @@
   text-align: start;
 }
 
+@container (width >= 56em) {
+  .table.moderators thead th {
+    font-size: 0.8rem;
+  }
+}
+
 /* ----------------------------------------------------------------------- where it folds */
 
-@container (width < 41em) {
+/* Under 45em the seven columns and the buttons would leave a name under eight em, which is less than a surname of
+   fourteen letters („Hadžiantonović") needs to stay whole. */
+@container (width < 45em) {
   /* The table, its body and its rows as boxes, so a row can wrap its boxes under its words. The roles of a table
      stay: a browser keeps them for a table whatever its display (`ReviewQueue.css`, measured in Chrome). */
   .table.moderators,
@@ -239,6 +248,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     contain: inline-size;
+  }
+
+  /* The place after the „@” breaks a line even where `white-space` forbids one, and a closed row has one line. */
+  .moderators__row:not(.moderators__row--open) .moderators__address wbr {
+    display: none;
   }
 
   .moderators__row--open .moderators__address {

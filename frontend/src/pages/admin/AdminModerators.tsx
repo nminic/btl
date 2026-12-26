@@ -516,7 +516,13 @@ export function AdminModerators() {
                                 <span className="moderators__name">
                                   {one.firstName} <span className="moderators__surname">{one.lastName}</span>
                                 </span>
-                                <span className="moderators__address">{one.email}</span>
+                                {/* Where an address does not fit on one line it goes to the next after its „@”, and only a part
+                                    that is still too long is broken inside itself (`Rights.css`). */}
+                                <span className="moderators__address">
+                                  {one.email.slice(0, one.email.indexOf('@') + 1)}
+                                  <wbr />
+                                  {one.email.slice(one.email.indexOf('@') + 1)}
+                                </span>
                                 <span className="moderators__count">
                                   {granted === 0 ? t('rights.none') : t('rights.granted', { count: granted })}
                                 </span>

@@ -89,6 +89,22 @@ const measured = (page: Page) =>
       }
     }
 
+    /* The two parts of an address, before its „@” and after it, that are broken though each would fit on a line of its own. */
+    const brokenAddresses = [...document.querySelectorAll('table.moderators .moderators__address')]
+      .flatMap((one) => [...one.childNodes])
+      .filter((one) => one.nodeType === Node.TEXT_NODE)
+      .filter((one) => {
+        const part = document.createRange()
+
+        part.selectNodeContents(one)
+
+        const lines = [...part.getClientRects()]
+        const length = lines.reduce((sum, line) => sum + line.width, 0)
+
+        return new Set(lines.map((line) => Math.round(line.top))).size > 1 && length <= (one.parentElement?.clientWidth ?? 0)
+      })
+      .map((one) => one.textContent)
+
     const wordsOf = (one: Element) => {
       const words = document.createRange()
 
@@ -107,6 +123,7 @@ const measured = (page: Page) =>
       heights: rows.map((one) => one.getBoundingClientRect().height),
       said,
       broken,
+      brokenAddresses,
       columns: rights.map((one) => one.getBoundingClientRect().width),
       /* How far the words of a heading stand from the nearer edge of its own column: under nought, they reach the next. */
       room: heads.map((one) => {
@@ -132,13 +149,14 @@ const measured = (page: Page) =>
     }
   })
 
+/* The desktops low, so the page is taller than the window and draws the scrollbar a reader has (`support/harness.ts`). */
 const WIDTHS: At[] = [360, 768, 1000, 1280].flatMap((width) =>
-  ([100, 150, 200] as const).map((text) => ({ width, text, height: width === 768 ? 1024 : width === 360 ? 740 : 800 })),
+  ([100, 150, 200] as const).map((text) => ({ width, text, height: width === 768 ? 1024 : width === 360 ? 740 : 420 })),
 )
 
 /* WHERE THE TABLE STANDS AS A TABLE, written out: a tablet and a computer at the ordinary text, a computer at half as
-   much again, and never where the seven headings would not fit beside a name. */
-const AS_A_TABLE = new Set(['768/100', '1000/100', '1000/150', '1280/100', '1280/150'])
+   much again, and never where the seven columns would leave a name too little (1000 at 150 is the width of 667). */
+const AS_A_TABLE = new Set(['768/100', '1000/100', '1280/100', '1280/150'])
 
 const CASES = [
   ['the sample', SAMPLE, 'Aleksandra', () => 0],
@@ -171,6 +189,7 @@ for (const language of ['sr', 'en'] as const) {
           expect(Math.min(...seen.room), all).toBeGreaterThanOrEqual(0)
           expect(seen.off, all).toHaveLength(7)
           expect(Math.max(...seen.off.map((one) => one ?? 99)), all).toBeLessThanOrEqual(1)
+          expect(seen.brokenAddresses).toEqual([])
           expect(seen.arrows).toBe(0)
           expect(seen.boxes).toBe(7 * seen.heights.length)
           /* Two rem, so they grow with the text. */
@@ -199,7 +218,7 @@ const ADDRESS = 'konstantin.hadziantonovic.hadziantonovic@primer-hadziantonovic.
 for (const at of [
   { width: 360, text: 100, height: 740 },
   { width: 360, text: 200, height: 740 },
-  { width: 620, text: 100, height: 800 },
+  { width: 480, text: 100, height: 800 },
   { width: 768, text: 200, height: 1024 },
 ] as const) {
   test(`an open row draws its moderator's seven boxes under his whole address, and Tab walks it as it is drawn, at ${label(at)}`, async ({ open }, info) => {
