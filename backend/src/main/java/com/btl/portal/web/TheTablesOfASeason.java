@@ -57,6 +57,9 @@ import java.util.Set;
 @Component
 class TheTablesOfASeason {
 
+	/** The last month written by itself: the end of December is the final place, on the row of the standing. */
+	private static final int NOVEMBER = 11;
+
 	private final JdbcClient db;
 
 	private final CategoryOfASeason categories;
@@ -75,6 +78,7 @@ class TheTablesOfASeason {
 		List<Run> runs = runs(season, members);
 
 		writeTheStandings(season, members, runs);
+		writeThePlacesByMonth(season, members, runs);
 		TheTeams teams = writeTheTeams(season, members, runs);
 		writeTheBoards(season, members, runs);
 		List<Placed<PairStanding>> pairs = writeThePairs(season, members, runs);
@@ -169,6 +173,24 @@ class TheTablesOfASeason {
 						.update();
 			}
 		}
+	}
+
+	/**
+	 * Where everybody stood at the end of each month (PDL, 26.12.2026, „Od sezone 2027. portal trajno čuva mesto na
+	 * kraju svakog meseca"), under the row {@link #writeTheStandings} has just written, which is December.
+	 */
+	private void writeThePlacesByMonth(int season, List<Member> members, List<Run> runs) {
+		/* The code of a category begins with the mark of the gender, so no two genders share one. */
+		Map<String, String> genderOf = new LinkedHashMap<>();
+
+		members.forEach(member -> genderOf.put(member.category(), member.gender()));
+
+		genderOf.forEach((category, gender) -> PlacesByMonth.of(members, runs, gender, category, NOVEMBER).ofEach()
+				.forEach((member, months) -> months.forEach(place -> db
+						.sql("insert into season_competitor_month (season_competitor_id, month, position, category_position)"
+								+ " select id, ?, ?, ? from season_competitor where season = ? and competitor_id = ?")
+						.params(place.month(), place.overall(), place.category(), season, member)
+						.update())));
 	}
 
 	/**

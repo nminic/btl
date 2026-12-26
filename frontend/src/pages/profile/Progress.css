@@ -143,10 +143,23 @@
 }
 
 .records__race {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
   font-size: 0.95rem;
+}
+
+/* The link cuts its own name, and not the box round it: a box that hides what leaves it hides the ring of focus of
+   the link as well (WCAG 2.4.7, review of PR 1020), and a ring is never cut by the element that wears it. */
+.records__race a,
+.records__race--none {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.records__race a {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .records__race--none {

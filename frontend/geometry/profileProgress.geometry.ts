@@ -22,6 +22,8 @@ import type { Answers, At } from './support/harness.ts'
  * <li><b>No number of a line lies over another number</b>, and no value of a bar over another.
  * <li><b>The bars are as long as what they stand for</b>: the longest is the highest value and a half of it is half.
  * <li><b>The mark „lični rekord" is drawn once in a row</b>, under the day on a telephone and beside the race elsewhere.
+ * <li><b>The ring of focus of the race of a record is drawn whole</b> (WCAG 2.4.7, review of PR 1020), and its name is
+ * still cut where it does not fit.
  * </ol>
  */
 
@@ -225,4 +227,56 @@ for (const at of SCREENS) {
       }
     })
   }
+}
+
+for (const at of SCREENS) {
+  test(`the ring of focus of the race of a record is not clipped at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/takmicar/${HE}?sezona=2027`, '.bars', answers(THE_YEAR))
+
+    await page.keyboard.press('Tab')
+
+    const seen = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.records__race a')].map((link) => {
+        link.focus()
+
+        const style = getComputedStyle(link)
+        const ringWidth = Number.parseFloat(style.outlineWidth)
+        const grow = ringWidth + Number.parseFloat(style.outlineOffset)
+        const box = link.getBoundingClientRect()
+        const row = link.closest('li')
+        let cut = 0
+
+        for (let up = link.parentElement; up !== null && up !== document.documentElement; up = up.parentElement) {
+          const own = getComputedStyle(up)
+
+          if (own.overflowX !== 'visible' || own.overflowY !== 'visible') {
+            const clip = up.getBoundingClientRect()
+
+            cut = Math.max(cut, clip.left - box.left + grow, box.right + grow - clip.right, clip.top - box.top + grow, box.bottom + grow - clip.bottom)
+          }
+        }
+
+        const over = [...(row?.children ?? [])].filter((one) => !one.contains(link) && one.getClientRects().length > 0).filter((one) => {
+          const other = one.getBoundingClientRect()
+
+          return Math.min(other.right, box.right) - Math.max(other.left, box.left) > 0.5 && Math.min(other.bottom, box.bottom) - Math.max(other.top, box.top) > 0.5
+        })
+
+        return { ringWidth, cut, over: over.length, shortened: link.scrollWidth > link.clientWidth, focused: document.activeElement === link }
+      }),
+    )
+
+    expect(seen, 'no race of a record was measured').toHaveLength(4)
+
+    for (const one of seen) {
+      expect(one.focused).toBe(true)
+      expect(one.ringWidth, 'the race has no ring of focus').toBeGreaterThan(0)
+      expect(one.cut, 'the ring of focus is clipped').toBeLessThanOrEqual(SLACK)
+      expect(one.over, 'the name lies over another part of its row').toBe(0)
+    }
+
+    if (at.width === 360 && at.text === 100) {
+      expect(seen.some((one) => one.shortened), 'no name is long enough to be cut').toBe(true)
+    }
+  })
 }
