@@ -602,7 +602,7 @@ describe('members of a team moved by the administration', () => {
 
     await answer(user, 'Da')
     await waitFor(() => expect(releases).toHaveLength(2))
-    releases[1](without('000002', '000007'))
+    releases.slice(1).forEach((release) => release(without('000002', '000007')))
 
     await waitFor(() => expect(within(panel).getByRole('button', { name: OUT_ANDJELIJA })).toHaveFocus())
 
@@ -616,7 +616,7 @@ describe('members of a team moved by the administration', () => {
     const panel = await openTheFour(user)
 
     await takeOut(user, panel, OUT_STRAHINJA)
-    act(() => (document.activeElement as HTMLElement).blur())
+    act(() => document.querySelector<HTMLElement>(':focus')?.blur())
     act(() => releases.forEach((release) => release(without('000005'))))
     await waitFor(() => expect(within(panel).queryByText('Časlav Radenković (000005)')).toBeNull())
 

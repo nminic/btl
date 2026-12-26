@@ -303,6 +303,20 @@ for (const [columns, widths] of [
       expect(Math.abs(birthday.left - mail.left), 'the group of the birthday starts where that of the mail does').toBeLessThanOrEqual(SLACK)
       expect(Math.abs(birthday.right - mail.right), 'the group of the birthday ends where that of the mail does').toBeLessThanOrEqual(SLACK)
 
+      /* AND EACH BOX STANDS ON THE LINES OF ITS COLUMN (owner, 26.12.2026, „alignment mora da bude pod konac"): the
+         browser sets a `fieldset` in by 2px on both sides (`index.css`). Asked to half a pixel, not to `SLACK`,
+         which is the whole of what was wrong. */
+      for (const panel of [PANELS.privacy, PANELS.mail]) {
+        const [heading, group] = await twoBoxes(page, `${panel} h2`, `${panel} fieldset`, `the heading and the group of ${panel}`)
+
+        expect(Math.abs(group.left - heading.left), `the group of ${panel} starts where its heading does`).toBeLessThan(0.5)
+        expect(Math.abs(group.right - heading.right), `the group of ${panel} ends where its heading does`).toBeLessThan(0.5)
+      }
+
+      const [save, group] = await twoBoxes(page, `${PANELS.privacy} button[type="submit"]`, `${PANELS.privacy} fieldset`, 'the button and the group of the birthday')
+
+      expect(Math.abs(group.left - save.left), 'the group starts where the button under it does').toBeLessThan(0.5)
+
       /* AND NOT THE THEME, which left the portal on 24.11.2026, NOR THE PICTURE OR THE WORDS, which stand on the
          card „Podaci" since 06.11.2026. Asked once the privacy is drawn, which comes off the same list the two
          were drawn from. */

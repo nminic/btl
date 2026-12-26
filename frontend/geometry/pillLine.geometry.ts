@@ -70,6 +70,8 @@ type Screen = {
   answers: Answers
   /** Each has to be drawn: a screen that lost one measured nothing about it. */
   pills: readonly string[]
+  /** Dots that have to be as wide as they are tall. */
+  rounds?: readonly string[]
   /** A screen of the administration, where every other pill is asked too. */
   admin: boolean
   act?: (page: Page) => Promise<void>
@@ -103,7 +105,7 @@ const SCREENS: readonly Screen[] = [
   { name: 'leagues', at: PHONE, path: '/sr/administracija/lige?godina=2027', ready: 'table.two-lines__table tbody tr', answers: ADMIN, pills: ['.league-table__chip'], admin: true },
   { name: 'price list', at: DESKTOP, path: '/sr/administracija/cenovnik', ready: 'table.two-lines__table tbody tr .price-table__link', answers: ADMIN, pills: [], admin: true },
   { name: 'moderators', at: DESKTOP, path: '/sr/administracija/moderatori', ready: 'table.moderators tbody tr', answers: ADMIN, pills: [], admin: true },
-  { name: 'sponsors', at: DESKTOP, path: '/sr/administracija/sponzori', ready: 'table.two-lines__table tbody tr .sponsor-switch', answers: ADMIN, pills: ['.sponsor-switch__track'], admin: true },
+  { name: 'sponsors', at: DESKTOP, path: '/sr/administracija/sponzori', ready: 'table.two-lines__table tbody tr .sponsor-switch', answers: ADMIN, pills: ['.sponsor-switch__track'], rounds: ['.sponsor-switch__knob'], admin: true },
   {
     name: 'window of writing',
     at: DESKTOP,
@@ -190,6 +192,20 @@ for (const screen of EVERY_SCREEN) {
 
     if (read.ratio !== SCALE) {
       throw notMeasured(`Chrome draws at a ratio of ${read.ratio} and not at the forced ${SCALE}`)
+    }
+
+    /* A dot is as wide as it is tall at this density too: its height follows the line round it. */
+    for (const selector of screen.rounds ?? []) {
+      const sizes = await page.locator(selector).filter({ visible: true }).evaluateAll((all) =>
+        all.map((one) => {
+          const { width, height } = one.getBoundingClientRect()
+
+          return Math.abs(width - height)
+        }),
+      )
+
+      expect(sizes.length, `no ${selector} is drawn`).toBeGreaterThan(0)
+      expect(Math.max(...sizes), `the difference of the two sides of ${selector}`).toBeLessThan(0.1)
     }
 
     for (const { selector, lines } of read.named) {
