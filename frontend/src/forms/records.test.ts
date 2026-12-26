@@ -1,6 +1,6 @@
 import { must } from '../test/at'
 import { fieldDate, isoDate, storedDate } from './dateField'
-import { formDef, profil, registracija } from './definitions'
+import { dogadjaj, formDef, profil, registracija } from './definitions'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -141,6 +141,16 @@ describe('the values a form opens with', () => {
       beginner: '',
       sex: '',
     })
+  })
+})
+
+describe('the hour a form opens with', () => {
+  it('is empty for a record that keeps no start, and written the portal way for one that does', () => {
+    /* A hole and a null open an empty box, as every other field does: the word "undefined" read as an hour
+       would open as „NaN." and be sent back to the server on the next save. */
+    expect(valuesFor(dogadjaj, {}).startTime).toBe('')
+    expect(valuesFor(dogadjaj, { startTime: null }).startTime).toBe('')
+    expect(valuesFor(dogadjaj, { startTime: '09:00' }).startTime).toBe('9.00')
   })
 })
 
