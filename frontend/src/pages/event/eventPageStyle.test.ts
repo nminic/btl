@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { contrast } from '../../test/contrast'
+import { first, must } from '../../test/at'
+import { ruleFor, rulesInMedia, unconditionalRules } from '../../test/stylesheet'
+
+/**
+ * WHAT THE SHEET OF THE PAGE OF AN EVENT DECLARES THAT NO RENDERED CASE SEES (jsdom paints nothing, ADL A18): the colours
+ * words are read on, and the two measures every box of the page takes its first column from. Where they put things is
+ * measured in a browser (`geometry/eventPage.geometry.ts`).
+ */
+const at = (path: string) => readFileSync(join(process.cwd(), path), 'utf-8')
+const SHEET = at('src/pages/event/EventPage.css')
+const TOKENS = at('src/styles/tokens.css')
+
+const rule = (selector: string) => ruleFor(SHEET, selector, 'EventPage.css')
+const token = (name: string) =>
+  must(new RegExp(`${name}: (#[0-9a-f]{6});`).exec(TOKENS)?.[1], `the token ${name}`)
+/** The parser answers a colour as „rgb(34, 114, 198)", and the measure is taken of „#2272c6". */
+const colours = (value: string) =>
+  [...value.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(
+    ([, ...parts]) => `#${parts.map((one) => Number(one).toString(16).padStart(2, '0')).join('')}`,
+  )
+
+const READABLE = 4.5
+
+describe('the words of the leaf', () => {
+  it('are white on a blue dark enough for them, at both ends of the band', () => {
+    const band = rule('.event-leaf b')
+
+    expect(band.getPropertyValue('color')).toBe('var(--white)')
+
+    const ends = colours(band.getPropertyValue('background'))
+
+    expect(ends).toHaveLength(2)
+    for (const end of ends) {
+      expect(contrast(token('--white'), end), `white on ${end}`).toBeGreaterThanOrEqual(READABLE)
+    }
+  })
+
+  it('and dark on its paper for the day', () => {
+    const leaf = rule('.event-leaf')
+
+    expect(
+      contrast(first(colours(leaf.getPropertyValue('color'))), first(colours(leaf.getPropertyValue('background')))),
+    ).toBeGreaterThanOrEqual(READABLE)
+  })
+})
+
+describe("the reader's own circle", () => {
+  it('is gold with the ink that is read on gold', () => {
+    const mine = rule('.event-face--me .portrait')
+
+    expect(mine.getPropertyValue('background')).toBe('var(--gold-button)')
+    expect(mine.getPropertyValue('color')).toBe('var(--gold-button-ink)')
+  })
+})
+
+describe('the one line every name on the page begins on', () => {
+  it('is the leaf and the space beside it, less what a box puts before its own first column', () => {
+    /* „Alignment mora da bude pod konac" (owner, 25.12.2026). The two sums are right for a box with exactly this padding
+       and this hairline, so the box is asked too: it belongs to another sheet, and a change of it there moves every name
+       in a box off the name of the event here. */
+    const page = rule('.event-page')
+    const card = ruleFor(at('src/pages/Profile.css'), '.profile .profile__card', 'Profile.css')
+
+    expect(page.getPropertyValue('--face-column')).toBe('calc(var(--leaf) - var(--space-16))')
+    expect(page.getPropertyValue('--face-gap')).toBe('calc(var(--head-gap) - 1px)')
+    expect(card.getPropertyValue('padding')).toBe('var(--space-16)')
+    expect(card.getPropertyValue('border')).toMatch(/^1px solid /)
+
+    /* And the head is laid out by the same two and not by numbers of its own. */
+    expect(rule('.event-leaf').getPropertyValue('inline-size')).toBe('var(--leaf)')
+    expect(rule('.event-head').getPropertyValue('gap')).toBe('var(--space-8) var(--head-gap)')
+  })
+})
+
+describe('the faces coming to the start', () => {
+  it('move only for a reader who has not asked for less motion', () => {
+    const moving = '.event-lane__track li'
+    const written = rulesInMedia(SHEET, '(prefers-reduced-motion: no-preference)', 'EventPage.css')
+
+    expect(written.map((one) => one.selectorText)).toEqual([moving])
+    expect(
+      unconditionalRules(SHEET, 'EventPage.css').filter((one) => one.style.getPropertyValue('animation') !== ''),
+    ).toEqual([])
+  })
+})

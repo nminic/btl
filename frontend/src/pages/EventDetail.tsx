@@ -5,9 +5,9 @@ import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
 import { daysOf, momentOf } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
-import type { BtlEvent, ShownText } from '../data/types'
+import type { BtlEvent, Race, Result, ShownText } from '../data/types'
 import { useEveryResult } from '../data/unscoredResults'
-import { useEventsInTheReadersLanguage, useRaces } from '../data/useResource'
+import { useEventsInTheReadersLanguage, useRaces, type ResourceState } from '../data/useResource'
 import { formatDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { useRole } from '../roles/useRole'
@@ -35,6 +35,14 @@ export function EventDetail() {
   const { locale, t } = useI18n()
   const { slug } = useParams()
   const events = useEventsInTheReadersLanguage()
+  /* Asked for with the event and not after it: read below, by a page that is mounted once the event has come, they would
+     be a second round trip on every opening. Read for what they are worth rather than waited for: the head must not hold
+     up the name and the date. */
+  const races = useRaces()
+  /* For the deletion, which takes what hangs off the event with it, for whether the reader ran here and for how many
+     members did: all of it is about a run whichever list serves it, so an unscored event's are counted too
+     (`useEveryResult`). */
+  const results = useEveryResult()
 
   return (
     <Resource state={events}>
@@ -61,7 +69,7 @@ export function EventDetail() {
               })}
             />
 
-            <EventPage event={event} />
+            <EventPage event={event} races={races} results={results} />
           </>
         )
       }}
@@ -78,16 +86,18 @@ export function EventDetail() {
  * between them is a stack with one gap (`event-page__stack`, `event/EventPage.css`), and boxes that share a row on a wide
  * screen stand in `event-page__pair`.
  */
-function EventPage({ event }: { event: BtlEvent }) {
+function EventPage({
+  event,
+  races,
+  results,
+}: {
+  event: BtlEvent
+  races: ResourceState<Race[]>
+  results: ResourceState<Result[]>
+}) {
   const today = useToday()
   const { signedIn } = useSession()
   const { role } = useRole()
-  /* Read for what they are worth rather than waited for: the head must not hold up the name and the date. */
-  const races = useRaces()
-  /* For the deletion, which takes what hangs off the event with it, for whether the reader ran here and for how many
-     members did: all of it is about a run whichever list serves it, so an unscored event's are counted too
-     (`useEveryResult`). */
-  const results = useEveryResult()
   const deletion = useRunDeletion(event.kind === 'unscored')
   const days = daysOf(event, races.status === 'ready' ? races.data : [])
   const moment = momentOf(days, today)

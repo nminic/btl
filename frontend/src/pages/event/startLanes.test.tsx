@@ -25,12 +25,18 @@ const RACES = [
 ]
 const MEMBER = '000007'
 
-const lanes = () => within(screen.getByRole('region', { name: /^(Na startu|Danas na startu|Trke)$/ })).getAllByRole('listitem')
+const THE_LANES = { name: /^(Na startu|Danas na startu|Trke)$/ }
+const lanes = () => within(screen.getByRole('region', THE_LANES)).getAllByRole('listitem')
+/** The page with its lanes on it: the races are read after the event is. */
+const openLanes = async (opened: Parameters<typeof openEvent>[0]) => {
+  await openEvent(opened)
+  await screen.findByRole('region', THE_LANES)
+}
 const laneOf = (name: string) => must(lanes().find((one) => within(one).queryByText(name) !== null), name)
 
 describe('the lanes of an event', () => {
   it("are its own races in the owner's order, each with its measure at the finish, and a free one says it has none", async () => {
-    await openEvent({ event: EVENT, races: RACES, today: '2027-01-01' })
+    await openLanes({ event: EVENT, races: RACES, today: '2027-01-01' })
 
     expect(lanes().map((one) => must(one.querySelector('b'), 'a name').textContent)).toEqual([
       'Maraton',
@@ -51,7 +57,7 @@ describe('the lanes of an event', () => {
   }, SLOW)
 
   it('are as long as the race is against the longest of its own kind, and never too short to be seen', async () => {
-    await openEvent({ event: EVENT, races: RACES, today: '2027-01-01' })
+    await openLanes({ event: EVENT, races: RACES, today: '2027-01-01' })
 
     /* 5 of 42.2 is 0.118, which is drawn as 0.14; a limit is held against the longest limit; a free race is half. */
     expect(lanes().map((one) => one.style.getPropertyValue('--share'))).toEqual([
@@ -73,7 +79,7 @@ describe('the lanes of an event', () => {
   }, SLOW)
 
   it('say the day where the event has more than one, and the climb with the fall where either was entered', async () => {
-    await openEvent({ event: EVENT, races: RACES, today: '2027-01-01' })
+    await openLanes({ event: EVENT, races: RACES, today: '2027-01-01' })
 
     expect(laneOf('Maraton').querySelector('small')).toHaveTextContent(
       /^ned 18\. · \+1\.105 \/ −90 muspon 1\.105 m, spust 90 m$/,
@@ -87,7 +93,7 @@ describe('the lanes of an event', () => {
   }, SLOW)
 
   it('say nothing under the name on an event of one morning whose race has no climb', async () => {
-    await openEvent({
+    await openLanes({
       races: [aRace({ id: 1, name: 'Ravna' }), aRace({ id: 2, name: 'Brdska', ascentM: 30, descentM: 30 })],
       today: '2027-01-01',
     })
@@ -102,7 +108,7 @@ describe('the lanes of an event', () => {
     [SUNDAY, 'Danas na startu'],
     ['2027-04-19', 'Trke'],
   ])('are headed on %s with „%s"', async (today, title) => {
-    await openEvent({ event: EVENT, races: RACES, today })
+    await openLanes({ event: EVENT, races: RACES, today })
 
     expect(screen.getByRole('region', { name: title })).toBeVisible()
     expect(lanes()).toHaveLength(6)
@@ -118,7 +124,7 @@ describe('the lanes of an event', () => {
   }, SLOW)
 
   it('on the second morning say today, and fade the races of the first and say to a visitor that they are over', async () => {
-    await openEvent({ event: EVENT, races: RACES, today: SUNDAY })
+    await openLanes({ event: EVENT, races: RACES, today: SUNDAY })
 
     expect(laneOf('Maraton').querySelector('small')).toHaveTextContent(/^danas · /)
     expect(laneOf('Pet').querySelector('small')?.textContent).toBe('sub 17.')
@@ -131,7 +137,7 @@ describe('the lanes of an event', () => {
   }, SLOW)
 
   it('say of no race that it is over once the whole event is', async () => {
-    await openEvent({ event: EVENT, races: RACES, today: '2027-04-19' })
+    await openLanes({ event: EVENT, races: RACES, today: '2027-04-19' })
 
     expect(screen.queryByText('održana')).toBeNull()
     expect(document.querySelector('.event-lane--over')).toBeNull()
@@ -146,7 +152,7 @@ describe('the way to enter a result, at the end of a lane', () => {
       .filter(([, href]) => href !== undefined)
 
   it('leads a member to his own form with the race in the address, for a race whose day has come and no other', async () => {
-    await openEvent({ event: EVENT, races: RACES, as: 'competitor', member: MEMBER, today: SATURDAY })
+    await openLanes({ event: EVENT, races: RACES, as: 'competitor', member: MEMBER, today: SATURDAY })
 
     await screen.findAllByRole('link', { name: /^Unesi rezultat/ })
     expect(waysIn()).toEqual([
@@ -155,11 +161,11 @@ describe('the way to enter a result, at the end of a lane', () => {
       ['Slobodna', '/sr/kalendar/nasa-trka-2027/prijava?trka=2'],
     ])
     /* Each named by its own race, the visible word first. */
-    expect(within(laneOf('Pet')).getByRole('link', { name: 'Unesi rezultat za trku Pet' })).toHaveTextContent('Unesi rezultat')
+    expect(within(laneOf('Pet')).getByRole('link', { name: /^Unesi rezultat: Pet / })).toHaveTextContent('Unesi rezultat')
   }, SLOW)
 
   it('leads whoever checks results to the form for others', async () => {
-    await openEvent({ event: EVENT, races: RACES, as: 'moderator', today: '2027-04-19' })
+    await openLanes({ event: EVENT, races: RACES, as: 'moderator', today: '2027-04-19' })
 
     await screen.findAllByRole('link', { name: /^Unesi rezultat/ })
     expect(waysIn()[0]).toEqual(['Maraton', '/sr/kalendar/nasa-trka-2027/rezultati?trka=3'])
@@ -167,7 +173,7 @@ describe('the way to enter a result, at the end of a lane', () => {
   }, SLOW)
 
   it('stands in place of the word that the race is over', async () => {
-    await openEvent({ event: EVENT, races: RACES, as: 'competitor', member: MEMBER, today: SUNDAY })
+    await openLanes({ event: EVENT, races: RACES, as: 'competitor', member: MEMBER, today: SUNDAY })
 
     await within(laneOf('Pet')).findByRole('link', { name: /^Unesi rezultat/ })
     expect(screen.queryByText('održana')).toBeNull()

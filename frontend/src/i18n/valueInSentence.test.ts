@@ -249,6 +249,9 @@ describe('a sentence with a value put into it', () => {
       /* A row of entered results says what a form says of a box of the clock, „Najveća dozvoljena vrednost je {max}.”: a
          figure after the sentence, with no noun to agree with it (review of PR 941, S3). */
       '? (EnterResults.tsx)',
+      /* „{day}. dan", which day of an event of more than two today is: a figure before its noun. The other names that
+         call may make take no value. */
+      '? (EventHead.tsx)',
       '? (EventRaces.tsx)',
       /* The screen „Događaji” (phase 1, 20.12.2026): a search that found nothing, and where it would find something,
          chosen by the period and by whether a year is chosen (`eventTable.noHit*`, `eventTable.hits*`). The values are
@@ -439,12 +442,34 @@ describe('a sentence with a value put into it', () => {
          colon as they are written there, so they have no case to be wrong in (23.12.2026). */
       'editor.movedAfter',
       'editor.tableCell',
+      /* THE PAGE OF AN EVENT (26.12.2026). Every number here is a figure after its noun or before one that follows it
+         through the plural forms, and the race stands after a comma's worth of a name („Vreme na trci Pet 2027. (5,0
+         km)"), so none has a case to be wrong in. The two pairs of days are „12. i 13. decembra 2026." and „od 12. do
+         ...", both genitive, which is what `formatDayInSentence` makes; the two pairs of weekdays stand alone, „petak i
+         subota", in the nominative. */
+      'event.course.climb <- formatNumber',
+      'event.course.hours',
+      'event.course.laps',
+      'event.course.scale',
       'event.enterResultNamed',
       'event.fromEdition',
       /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
          every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
       'event.goingOnRace',
       'event.goingTo',
+      'event.head.daysToGathering',
+      'event.head.daysToStart',
+      'event.head.daysToTraining',
+      'event.head.moreDays <- formatDayInSentence',
+      'event.head.moreWeekdays <- formatWeekday',
+      'event.head.ran',
+      'event.head.tookPart',
+      'event.head.twoDays <- formatDayInSentence',
+      'event.head.twoWeekdays <- formatWeekday',
+      'event.lanes.climb',
+      'event.plan.kilometresOn',
+      'event.plan.timeOn',
+      'event.plan.value',
       'event.ratedBy',
       'event.rating.stars',
       'event.writeTo',

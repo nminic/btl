@@ -6,6 +6,7 @@ import type { BtlEvent, EventComment } from '../../data/types'
 import { must } from '../../test/at'
 import { hisPageAsServed } from '../../test/hisPage'
 import { renderAt } from '../../test/render'
+import { findTheLanes } from '../../test/lanes'
 import { answeredWith, membersAsServed, serverThat } from '../../test/serverAnswers'
 import type { Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -222,7 +223,7 @@ describe('an event still to be run', () => {
     it(`draws ${reader.name} no section, no sentence and no alarm`, async () => {
       renderAt(`/sr/kalendar/${AHEAD}`, reader.role, reader.number, undefined, BEFORE_AHEAD)
 
-      await screen.findByRole('table', { name: 'Trke' })
+      await findTheLanes()
       /* Given the time to be drawn if it were going to be, by settling what the list of members
          says first: a member's answer is not known until it has arrived. */
       await act(async () => {
@@ -267,7 +268,7 @@ describe('the boundary of the day, for somebody who is not drawn the comments', 
          answered by a page that was slow to draw it. */
       const before = renderAt(`/sr/kalendar/${AHEAD}`, reader.role, reader.number, undefined, dayBefore(day))
 
-      await screen.findByRole('table', { name: 'Trke' })
+      await findTheLanes()
       await act(async () => {
         await loadResource('competitors')
       })

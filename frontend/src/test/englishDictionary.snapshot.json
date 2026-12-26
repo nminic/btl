@@ -667,7 +667,89 @@
     }
   },
   "event": {
-    "raceDay": "Day",
+    "lanes": {
+      "atTheStart": "At the start",
+      "atTheStartToday": "At the start today",
+      "free": "free",
+      "today": "today",
+      "over": "finished",
+      "climb": "ascent {ascent} m, descent {descent} m"
+    },
+    "course": {
+      "title": "Course",
+      "choose": "Race",
+      "climb": {
+        "one": "The ascent is {ascent}, like {floors} floor up the stairs.",
+        "few": "The ascent is {ascent}, like {floors} floors up the stairs.",
+        "other": "The ascent is {ascent}, like {floors} floors up the stairs."
+      },
+      "scale": "On a scale from flatter to hillier: {percent} percent",
+      "flatter": "flatter",
+      "hillier": "hillier",
+      "laps": {
+        "one": "That is like {laps} lap of an athletics track.",
+        "few": "That is like {laps} laps of an athletics track.",
+        "other": "That is like {laps} laps of an athletics track."
+      },
+      "limit": "You run as far as you can in {limit}, and the kilometres are counted.",
+      "hours": {
+        "one": "{count} hour",
+        "few": "{count} hours",
+        "other": "{count} hours"
+      }
+    },
+    "plan": {
+      "title": "What would it bring you?",
+      "dragTime": "Drag your circle to the time you plan.",
+      "dragKilometres": "Drag your circle to the kilometres you plan.",
+      "brings": "brings",
+      "points": "points",
+      "timeOn": "Time in the race {race}",
+      "kilometresOn": "Kilometres in the race {race}",
+      "value": "{plan}, {points} points",
+      "hintTime": "Right arrow: a faster time and more points.",
+      "hintKilometres": "Right arrow: more kilometres and more points."
+    },
+    "nextDates": "Next dates",
+    "head": {
+      "twoDays": "{first} and {last}",
+      "moreDays": "from {first} to {last}",
+      "twoWeekdays": "{first} and {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "day to the start",
+        "few": "days to the start",
+        "other": "days to the start"
+      },
+      "daysToTraining": {
+        "one": "day to the training",
+        "few": "days to the training",
+        "other": "days to the training"
+      },
+      "daysToGathering": {
+        "one": "day to the gathering",
+        "few": "days to the gathering",
+        "other": "days to the gathering"
+      },
+      "today": "Today",
+      "raceDay": "is race day",
+      "trainingDay": "is training day",
+      "gatheringDay": "is the gathering",
+      "firstDay": "first day",
+      "secondDay": "second day",
+      "nthDay": "day {day}",
+      "lastDay": "last day",
+      "ran": {
+        "one": "of our members ran",
+        "few": "of our members ran",
+        "other": "of our members ran"
+      },
+      "tookPart": {
+        "one": "of our members took part",
+        "few": "of our members took part",
+        "other": "of our members took part"
+      }
+    },
     "place": "Town",
     "addComment": "Add a comment",
     "commentTitle": "Rating and comment",
@@ -692,15 +774,9 @@
     "organiserPage": "The organiser's page",
     "races": "Races",
     "competitor": "Competitor",
-    "distance": "Length",
-    "duration": "Duration",
-    "distanceOrDuration": "Length / duration",
     "raceKind": "Kind",
     "raceLimit": "Limit (h)",
-    "ascent": "Ascent",
-    "descent": "Descent",
     "category": "Category",
-    "raceName": "Race",
     "raceCategory": "Race category",
     "options": "Options",
     "enterResult": "Enter a result",

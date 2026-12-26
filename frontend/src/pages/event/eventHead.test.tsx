@@ -45,7 +45,7 @@ describe('the head of an event', () => {
 
     expect(leaf()).toEqual(['apr 2027', '18'])
     expect(head().querySelector('.event-leaf')).toHaveAttribute('aria-hidden', 'true')
-    expect(line()).toBe('Beograd, Srbija · 18. april 2027, nedelja')
+    expect(line()).toBe('Beograd, Srbija · 18. aprila 2027., nedelja')
     expect(within(head()).queryByRole('link', { name: sr.event.organiserPage })).toBeNull()
   }, SLOW)
 
@@ -65,21 +65,21 @@ describe('the head of an event', () => {
   }, SLOW)
 
   it.each<[string, string[], string[], string]>([
-    ['two days', ['2027-04-18', '2027-04-17'], ['apr 2027', '17–18'], '17. april 2027. i 18. april 2027, subota i nedelja'],
+    ['two days', ['2027-04-18', '2027-04-17'], ['apr 2027', '17–18'], '17. aprila 2027. i 18. aprila 2027., subota i nedelja'],
     [
       'three days',
       ['2027-04-16', '2027-04-18', '2027-04-17'],
       ['apr 2027', '16–18'],
-      'od 16. april 2027. do 18. april 2027, petak – nedelja',
+      'od 16. aprila 2027. do 18. aprila 2027., petak – nedelja',
     ],
-    ['a turn of the month', ['2027-04-30', '2027-05-01'], ['apr 2027', '30–1'], '30. april 2027. i 1. maj 2027, petak i subota'],
+    ['a turn of the month', ['2027-04-30', '2027-05-01'], ['apr 2027', '30–1'], '30. aprila 2027. i 1. maja 2027., petak i subota'],
   ])('says all of them for %s, off the races and not off the event', async (_what, dates, days, said) => {
     await openEvent({ races: on(...dates), today: '2027-01-01' })
 
     /* The dates of the races are read after the event is, so the head is asked until it says them. */
     await screen.findByText(days[1] ?? '')
     expect(leaf()).toEqual(days)
-    expect(line()?.replaceAll('.,', ',')).toBe(`Beograd, Srbija · ${said}`)
+    expect(line()).toBe(`Beograd, Srbija · ${said}`)
   }, SLOW)
 })
 

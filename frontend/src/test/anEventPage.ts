@@ -75,11 +75,14 @@ export async function openEvent({
   }
 
   servers.push(
-    serverThat((path, init) =>
-      Object.hasOwn(answers, path) && (init?.method ?? 'GET') === 'GET'
-        ? new Response(JSON.stringify(answers[path]), { status: 200, headers: { 'content-type': 'application/json' } })
-        : null,
-    ).stop,
+    serverThat((path, init) => {
+      /* The page asks for the events in the language it is read in. */
+      const name = path.replace(/\?lang=[a-z]+$/, '')
+
+      return Object.hasOwn(answers, name) && (init?.method ?? 'GET') === 'GET'
+        ? new Response(JSON.stringify(answers[name]), { status: 200, headers: { 'content-type': 'application/json' } })
+        : null
+    }).stop,
   )
   renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
 

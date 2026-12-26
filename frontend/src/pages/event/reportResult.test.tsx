@@ -6,6 +6,7 @@ import { I18nProvider } from '../../i18n/I18nProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import type { SessionValue } from '../../session/context'
 import { useSession } from '../../session/useSession'
+import { findTheLanes } from '../../test/lanes'
 import { theCookieNames } from '../../test/setup'
 
 import { loadResource } from '../../data/client'
@@ -14,7 +15,7 @@ import type { BtlEvent, Race } from '../../data/types'
 import { first, must } from '../../test/at'
 import { SLOW } from '../../test/slow'
 import { formatDistance, formatNumber, formatShortDate, formatYear } from '../../i18n/format'
-import { raceLabel } from '../../data/raceLabel'
+import { raceLabel, raceMeasure } from '../../data/raceLabel'
 
 /** The event answering at that address, which is what a human wrote and what these
  *  cases are named by. Its identity is a number the file hands out and no case here
@@ -567,10 +568,8 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
   }
 
   it('is listed under the event by its measurements', async () => {
-    /* The table of races under an event carries the name, the day and the
-       numbers. It carried no name until 23.08.2026, when the owner gave a race
-       one; the row has said it since, and this case is about the numbers beside
-       it.
+    /* The lane of a race carries the name, the day where there is more than one, and the numbers; this case is about
+       the length at its finish.
 
        The measure carries its unit since 30.08.2026, when the heading stopped
        saying „Dužina": a column that may hold „24 h" cannot leave „km" to the word
@@ -579,10 +578,8 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
 
     renderAt(`/sr/kalendar/${event.slug}`)
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
-
     expect(
-      within(table).getAllByText(`${formatNumber(race.distanceKm, 'sr-Latn', 2)} km`).length,
+      within(await findTheLanes()).getAllByText(raceMeasure(race, 'sr', 2, 0)).length,
     ).toBeGreaterThan(0)
   })
 

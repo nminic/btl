@@ -202,19 +202,9 @@ export function EventActions({
   }
 
   return (
-    /* The row's own second child, so a visitor with nothing to press leaves the
-       row with one child rather than an empty box centred against the name
-       (Rankings.css). The component already knows whether it draws anything;
-       wrapping it outside meant the wrapper was drawn either way.
-
-       It wears the shared row's control box and one thing of its own, and the one
-       is the size of the buttons in it (`.event__actions` in `Profile.css`). A
-       sheet stood here setting flex, wrap and a gap, all three of which
-       `.rankings__head-tool` already sets on this same element (Rankings.css);
-       the one difference was a smaller gap, written at the same weight as the
-       shared one and so settled by whichever sheet the bundle put last, which
-       is not a decision anybody made. */
-    <div className="rankings__head-tool event__actions">
+    /* The box is drawn here and not by the head it stands in, so a visitor with nothing to press leaves the row of the
+       name with no empty box in it: the component already knows whether it draws anything. */
+    <div className="event__actions">
       {mayEdit && (
         <>
           <ActionButton symbol={SYMBOL.pencil} word={t('event.edit')} className="button button--secondary" onClick={change} />
