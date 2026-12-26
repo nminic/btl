@@ -42,6 +42,8 @@ class TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest extends DatabaseTest 
 		assertThat(made("function", v134)).hasSize(5);
 		made("table", v134).forEach(one -> jdbc.execute("drop table " + one + " cascade"));
 		made("function", v134).forEach(one -> jdbc.execute("drop function " + one + "() cascade"));
+		/* What V135 added on top of them would write into a table that is not there. */
+		made("function", migrationSql("135")).forEach(one -> jdbc.execute("drop function " + one + "() cascade"));
 		jdbc.execute("alter table btl_event drop column changed_at");
 
 		db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"

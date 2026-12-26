@@ -5,7 +5,17 @@
  * stands, and the rows of the members beside it do say it. A row stands where the event was deleted once and put back
  * from a copy under the same key, which is how production is mended, so its next deletion failed on
  * `calendar_cancelled_once` until the row was forgotten. The newer deletion takes the place of the older one, as it does
- * for a member. Nothing else of the function changes, and no row is touched.
+ * for a member.
+ *
+ * AND WHAT THE CALENDARS WERE TOLD OF ITS DELETION IS FORGOTTEN THE MOMENT IT IS PUT BACK (review of PR 1025, S1).
+ * Kept, the event that stands reached a phone as cancelled, and a row of a member left there could make the deletion of
+ * him and of the event wait for each other. A key is never given twice, so an insert finds a row only when it brings an
+ * event back.
+ *
+ * No row that stands is touched: the trigger acts on what is inserted from now on.
+ *
+ * CHANGED IN PLACE ON 26.12.2026, after it was merged and before any database had run it (production and QA stood at
+ * V133, asked that day), which is what ADL A2 allows.
  */
 
 create or replace function an_event_deleted_is_told_to_the_calendars() returns trigger
@@ -35,3 +45,17 @@ begin
     return old;
 end;
 $body$;
+
+create function an_event_put_back_is_no_longer_told_as_gone() returns trigger
+    language plpgsql
+as $body$
+begin
+    delete from calendar_cancelled where event_id = new.id;
+    return null;
+end;
+$body$;
+
+create trigger btl_event_put_back_is_no_longer_told_as_gone
+    after insert on btl_event
+    for each row
+execute function an_event_put_back_is_no_longer_told_as_gone();

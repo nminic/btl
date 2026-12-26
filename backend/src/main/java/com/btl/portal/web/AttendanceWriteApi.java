@@ -181,6 +181,12 @@ class AttendanceWriteApi {
 		db.sql("select id from competitor where id = ? for key share").param(member).query(Long.class)
 				.optional().orElseThrow(AttendanceWriteApi::nothingIsHere);
 
+		/* AND THEN THE EVENT, shared, after him and before anything is read of the race. A deletion of a race or of
+		   the event holds it `for no key update`, so whichever is second sees what the first left: a race that went
+		   is not there, and what his calendar was told of another race of the event is seen to be forgotten. */
+		db.sql("select id from btl_event where id = (select event_id from race where id = ?) for share")
+				.param(id.value()).query(Long.class).list();
+
 		boolean ahead = stillAhead(id.value()).orElseThrow(AttendanceWriteApi::nothingIsHere);
 
 		if (!ahead) {

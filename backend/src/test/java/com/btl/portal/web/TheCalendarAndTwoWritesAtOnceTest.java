@@ -7,13 +7,17 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
 import java.time.Clock;
@@ -22,11 +26,13 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
-/** The two moments at which two writes of a calendar can meet, each forced and not waited for. */
+/** The moments at which two writes of a calendar can meet, each forced and not waited for. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -47,6 +53,15 @@ class TheCalendarAndTwoWritesAtOnceTest {
 
 	@Autowired
 	private Clock clock;
+
+	@Autowired
+	private TransactionTemplate transaction;
+
+	@Autowired
+	private RaceWriteApi races;
+
+	@Autowired
+	private EventWriteApi events;
 
 	private long him;
 
@@ -85,6 +100,164 @@ class TheCalendarAndTwoWritesAtOnceTest {
 	private MockHttpServletResponse chooses(String contents) throws Exception {
 		return http.perform(ACalendarOfACase.choosing("{\"contents\":\"" + contents + "\"}").with(csrf())
 				.cookie(new Cookie(SessionCookie.NAME, cookie))).andReturn().getResponse();
+	}
+
+	private int says(HttpMethod verb, long race) throws Exception {
+		return http.perform(request(verb, "/api/attendance/" + race).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie))).andReturn().getResponse().getStatus();
+	}
+
+	private long theRaceHeIsGoingTo() {
+		return db.sql("select id from race where event_id = ? and name = 'Istovremena'").param(event).query(Long.class)
+				.single();
+	}
+
+	private long anotherRaceOfTheEvent() {
+		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m) values (?, 'Druga', false, date '2099-05-05', 'length', 0, 21, 0, 0) returning id")
+				.param(event).query(Long.class).single();
+	}
+
+	private long toldOfAsGone() {
+		return db.sql("select count(*) from calendar_cancelled where event_id = ?").param(event).query(Long.class)
+				.single();
+	}
+
+	/**
+	 * HE SAYS HE IS GOING TO A RACE WHILE SOMETHING OF ITS EVENT IS BEING DELETED. The announcement waits for the
+	 * deletion and then speaks of what stands: a deleted race or event is an address that is not there, and what his
+	 * calendar was told of the other race of the event is forgotten, because the event is in it again.
+	 */
+	@ParameterizedTest
+	@CsvSource({"THE_OTHER_RACE, 204", "THE_RACE_HE_SAYS, 404", "THE_EVENT, 404"})
+	void anAnnouncementBehindADeletionSpeaksOfWhatStands(Deleted what, int answer) throws Exception {
+		assertThat(chooses("mine").getStatus()).isEqualTo(200);
+		long first = theRaceHeIsGoingTo();
+		long said = anotherRaceOfTheEvent();
+		ExecutorService sending = Executors.newSingleThreadExecutor();
+
+		try {
+			Future<Integer> announcement = transaction.execute(deleting -> {
+				switch (what) {
+					case THE_OTHER_RACE -> races.remove(first);
+					case THE_RACE_HE_SAYS -> races.remove(said);
+					case THE_EVENT -> events.remove(event);
+				}
+
+				Future<Integer> sent = sending.submit(() -> says(HttpMethod.PUT, said));
+				long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+				while (BlockedBehindThisHold.count(db) < 1 && !sent.isDone() && System.nanoTime() < until) {
+					pause();
+				}
+
+				return sent;
+			});
+
+			assertThat(announcement.get(20, TimeUnit.SECONDS)).isEqualTo(answer);
+		}
+		finally {
+			sending.shutdownNow();
+		}
+
+		/* A deleted event is told to the whole calendar and to him; a deleted race he did not go to, to nobody. */
+		assertThat(toldOfAsGone()).isEqualTo(what == Deleted.THE_EVENT ? 2 : 0);
+	}
+
+	private enum Deleted {
+		THE_OTHER_RACE, THE_RACE_HE_SAYS, THE_EVENT
+	}
+
+	private static void pause() {
+		try {
+			Thread.sleep(20);
+		} catch (InterruptedException interrupted) {
+			throw new IllegalStateException(interrupted);
+		}
+	}
+
+	/** And the other way round: the deletion waits for him, and then sees that he is going to the other race. */
+	@Test
+	void aDeletionOfARaceBehindAnAnnouncementSeesIt() throws Exception {
+		assertThat(chooses("mine").getStatus()).isEqualTo(200);
+		long first = theRaceHeIsGoingTo();
+		long said = anotherRaceOfTheEvent();
+		ExecutorService sending = Executors.newFixedThreadPool(2);
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holding.db().sql("select competitor_id from calendar_address where competitor_id = ? for update").param(him)
+					.query(Long.class).single();
+			Future<Integer> announcement = sending.submit(() -> says(HttpMethod.PUT, said));
+			holding.untilBehind(1, List.of(announcement));
+
+			Future<?> deletion = sending.submit(() -> races.remove(first));
+			holding.untilBehind(2, List.of(announcement, deletion));
+			holding.commit();
+
+			assertThat(announcement.get(20, TimeUnit.SECONDS)).isEqualTo(204);
+			deletion.get(20, TimeUnit.SECONDS);
+		}
+		finally {
+			sending.shutdownNow();
+		}
+
+		assertThat(toldOfAsGone()).isZero();
+	}
+
+	/** Two who only need the event to stay, as two announcements of it are, do not wait for each other. */
+	@ParameterizedTest
+	@CsvSource({"for share", "for key share"})
+	void anAnnouncementDoesNotWaitForOneWhoOnlyNeedsTheEventToStay(String strength) throws Exception {
+		ExecutorService sending = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holding.db().sql("select id from btl_event where id = ? " + strength).param(event).query(Long.class).single();
+
+			assertThat(sending.submit(() -> says(HttpMethod.PUT, theRaceHeIsGoingTo())).get(10, TimeUnit.SECONDS))
+					.isEqualTo(204);
+		}
+		finally {
+			sending.shutdownNow();
+		}
+	}
+
+	/**
+	 * AN EVENT BROUGHT BACK BY HAND, WITH ITS ANNOUNCEMENTS, AND THEN HE AND IT ARE DELETED AT ONCE. What was told of
+	 * its first deletion would be held by both deletions, each behind the other; it is forgotten when the event is put
+	 * back, so neither waits on it. The steps of the deletion of a member are written out, to stop between them.
+	 */
+	@Test
+	void anEventPutBackAndItsMemberAreDeletedAtOnce() throws Exception {
+		assertThat(chooses("mine").getStatus()).isEqualTo(200);
+		long race = theRaceHeIsGoingTo();
+		db.sql("delete from btl_event where id = ?").param(event).update();
+		assertThat(toldOfAsGone()).isEqualTo(2);
+
+		db.sql("insert into btl_event (id, slug, name, date, place_id, kind, featured, description, link) values"
+				+ " (?, 'kalendar-istovremeno', 'Istovremeni', date '2099-05-05', (select id from place where rank = 1),"
+				+ " 'race', false, '', '')").param(event).update();
+		db.sql("insert into race (id, event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m) values (?, ?, 'Istovremena', false, date '2099-05-05', 'length', 0, 10, 0, 0)")
+				.params(race, event).update();
+		db.sql("insert into attending (race_id, competitor_id) values (?, ?)").params(race, him).update();
+		assertThat(toldOfAsGone()).isZero();
+
+		ExecutorService sending = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction deletingHim = new AHeldTransaction(pool)) {
+			deletingHim.db().sql("delete from attending where competitor_id = ?").param(him).update();
+			Future<Integer> deletingIt = sending
+					.submit(() -> db.sql("delete from btl_event where id = ?").param(event).update());
+			deletingHim.untilBehind(1, List.of(deletingIt));
+
+			deletingHim.db().sql("delete from calendar_address where competitor_id = ?").param(him).update();
+			deletingHim.commit();
+
+			assertThat(deletingIt.get(20, TimeUnit.SECONDS)).isOne();
+		}
+		finally {
+			sending.shutdownNow();
+		}
 	}
 
 	/** Two first choices end in ONE calendar, under the address the first of them made, holding the later choice. */
