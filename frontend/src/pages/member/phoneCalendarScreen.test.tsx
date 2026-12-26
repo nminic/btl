@@ -11,6 +11,10 @@ import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { CALENDAR_NAMES, GOOGLE_CALENDAR, MY_CALENDAR, MY_CALENDARS_NEW_ADDRESS, type PhoneCalendar } from './calendarInThePhone'
 
+/* The page of the calendar in the telephone is measured as though it were on the portal, which since 26.12.2026
+ * it is not (`app/phoneCalendarSwitch.ts`); the shut portal is measured by `phoneCalendarShut.test.tsx`. */
+vi.mock('../../app/phoneCalendarSwitch', () => ({ PHONE_CALENDAR_ON: true }))
+
 /**
  * „KALENDAR U TELEFONU", every state of it (PDL, 25.12.2026, „kalendar u telefonu").
  *

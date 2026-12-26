@@ -5,6 +5,7 @@ import type { Competitor } from '../data/types'
 import { CARD_MARK } from '../pages/profile/cardMark'
 import { profilePath } from '../pages/profileAddress'
 import held from './serverConfig.snapshot.json'
+import { PHONE_CALENDAR_ON } from '../app/phoneCalendarSwitch'
 
 /** A member whose address `profilePath` writes, for the location that has to match it. */
 const someone: Competitor = {
@@ -107,6 +108,32 @@ describe('what the server in front of the portal is told', () => {
         .test(conf),
       `the zone ${String(used?.[1])} is not declared`,
     ).toBe(true)
+  })
+
+  /**
+   * AND THE CALENDAR OF THE TELEPHONE IS SHUT HERE EXACTLY WHILE THE PORTAL HAS IT OFF (owner, 26.12.2026,
+   * `app/phoneCalendarSwitch.ts`): the switch and these two blocks are one fact in two files. Each block keeps the way
+   * to the backend under the `return`, so that taking that one line out is the whole of bringing it back. The blocks
+   * are prefixes, so `/api/me/calendar/address` goes with them.
+   */
+  it('answers 404 for the calendar of the telephone while it is off, and passes it on while it is on', () => {
+    const conf = readFileSync(join(process.cwd(), 'nginx.conf'), 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+
+    for (const at of ['/api/my-calendar/', '/api/me/calendar']) {
+      const block = new RegExp(`location\\s+${at}\\s*\\{([^}]*)\\}`).exec(conf)?.[1] ?? ''
+      const lines = block.split('\n').map((line) => line.trim())
+
+      expect(lines.includes('return 404;'), `${at} and the switch disagree`).toBe(!PHONE_CALENDAR_ON)
+
+      if (!PHONE_CALENDAR_ON) {
+        expect(lines, `${at} cannot be brought back by taking the return out`).toContain(
+          'include /etc/nginx/nginx-to-backend.conf;',
+        )
+      }
+    }
   })
 
   /**
