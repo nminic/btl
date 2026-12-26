@@ -1054,7 +1054,7 @@ describe('an event whose races wait', () => {
     ])
     /* And the sentence over the form is the one that points at the table, which is drawn here. */
     expect(screen.getByRole('alert').textContent).toBe(sr.admin.eventSavedRacesRefused)
-  }, SLOW)
+  }, SLOW * 2)
 
   /**
    * THE FIELDS OF THE EVENT ARE HELD, ALL OF THEM AND NOTHING BUT THEM (review of PR 483, round 1).

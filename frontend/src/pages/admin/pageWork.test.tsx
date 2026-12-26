@@ -1576,7 +1576,7 @@ describe('what the writer said and wrote, whatever comes in between', () => {
       pages().stop()
       clearResourceCache()
     }
-  })
+  }, SLOW * 2)
 
   it('keeps his words where he asks to close with the key, and stays', async () => {
     const { user, comes } = await readingAnother()

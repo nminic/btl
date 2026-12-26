@@ -1,6 +1,12 @@
 import { blocksOf } from '../../components/markdownText'
 import { at } from '../../test/at'
 import { differences, linesOfPieces, stretchesOf, type Line } from './pageDiff'
+import { SLOW } from '../../test/slow'
+import { vi } from 'vitest'
+
+/* Several cases here read the whole portal or every page of it: up to 2,8 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /*
  * THE GENERATOR OF THE REVIEW OF PR 1008 (PR 1008, rec-1008), as a property of the package. Its reader is its own, not
