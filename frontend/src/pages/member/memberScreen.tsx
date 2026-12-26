@@ -72,7 +72,7 @@ import { SignedOut } from './SignedOut'
  * on: they open with the fee, like the rest.
  *
  * <p><b>The member whose fee has LAPSED is a member here, not a fifth answer, and that is
- * deliberate.</b> PDL P8, 11.10.2026 (the addition to „Šta sme neplaćen član", the owner's choice
+ * deliberate</b> - which of his screens send him on is asked by the two hooks below this one. PDL P8, 11.10.2026 (the addition to „Šta sme neplaćen član", the owner's choice
  * between offered outcomes): that list of what an unpaid member may do holds for somebody who
  * never paid and not for somebody whose fee has lapsed, who „dopire samo do obnove i svog
  * profila" - the record's words, and the data and the password of such a member are answered 404
@@ -337,4 +337,20 @@ export function useMemberScreen(): MemberScreen {
   return who.standing === null
     ? { memberNumber: null, instead: who.instead }
     : { memberNumber: who.memberNumber, instead: null }
+}
+
+/**
+ * THE QUESTION ASKED BY THE FORMS THAT SEND A RESULT AND A RATING: an act the server takes from a member whose fee stands
+ * and from nobody else (`ResultWriteApi` and `CommentWriteApi`, `activeMember`). An address of theirs a member whose fee
+ * has lapsed kept leads him to the page he renews on, as „Moji podaci" does (PDL, 19.09.2026; 07.11.2026). Entering results
+ * for others is another screen and asks nothing of this.
+ */
+export function useActiveMemberScreen(): MemberScreen {
+  const who = useScreenForTheUnpaidToo()
+
+  if (who.standing === 'standing') {
+    return { memberNumber: who.memberNumber, instead: null }
+  }
+
+  return { memberNumber: null, instead: who.standing === null ? who.instead : <SentToTheFee /> }
 }

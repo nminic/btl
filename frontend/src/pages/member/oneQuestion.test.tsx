@@ -814,18 +814,56 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
   })
 
-  it.each(WALKED)(
+  /**
+   * THE SCREENS THAT SEND HIM ON, written by hand and held on both sides like the two of somebody who has not paid: his
+   * data (PDL 07.11.2026), and the forms of what the server takes from a member whose fee stands alone - a result and a
+   * rating (PDL 19.09.2026, „samo strani za obnovu clanarine").
+   */
+  const SENT_ON = [
+    'pages/event/RateEvent.tsx',
+    'pages/event/ReportResult.tsx',
+    'pages/member/MyData.tsx',
+    'pages/member/NewResult.tsx',
+  ]
+  const lapsed = () =>
+    aServerAnswering({
+      role: 'competitor',
+      account: 107,
+      member: { memberNumber: '000032', active: false },
+      seasonsOpenForAReport: [2027],
+    })
+
+  it('walks the four that send him on and the rest that do not', () => {
+    expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
+    expect(WALKED.length - SENT_ON.length).toBe(8)
+  })
+
+  it.each(WALKED.filter((one) => !SENT_ON.includes(one.screen)))(
     'draws $at rather than one of the refusals',
     async ({ at }) => {
-      aServerAnswering({
-        role: 'competitor',
-        account: 107,
-        member: { memberNumber: '000032', active: false },
-        seasonsOpenForAReport: [2027],
-      })
-      renderAt(at, 'visitor', null)
+      lapsed()
+      const { router } = renderAt(at, 'visitor', null)
 
       expect(REFUSALS).not.toContain((await theHeadingOnceTheAnswerHasArrived()).textContent)
+      /* And is not sent on to the page he renews on, unless it is that page he opened. */
+      expect(router.state.location.pathname === '/sr/moja-clanarina').toBe(at === '/sr/moja-clanarina')
+    },
+    SLOW,
+  )
+
+  it.each([
+    ...WALKED.filter((one) => SENT_ON.includes(one.screen)),
+    /* The same form at the addresses that name what it is to change or send again. */
+    { screen: 'pages/member/NewResult.tsx', at: '/sr/rezultat/novi?ispravka=22' },
+    { screen: 'pages/member/NewResult.tsx', at: '/sr/rezultat/novi?ponovo=40' },
+  ])(
+    'sends him from $at to the page he renews on',
+    async ({ at }) => {
+      lapsed()
+      const { router } = renderAt(at, 'visitor', null)
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/sr/moja-clanarina'))
+      expect(router.state.historyAction).toBe('REPLACE')
     },
     SLOW,
   )
