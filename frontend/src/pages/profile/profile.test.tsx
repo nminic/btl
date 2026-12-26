@@ -16,6 +16,7 @@ import type { Competitor, Result } from '../../data/types'
 import { awardsOf } from './awards'
 import { shortBio } from './bio'
 import { whoRan } from '../../test/whoRan'
+import { offAPhone } from '../../test/offAPhone'
 
 /* The parts of the profile that a screen alone cannot show: the cut on a long
  * biography, the awards of somebody who has won nothing, and the one piece of
@@ -1176,7 +1177,7 @@ describe('the table of results on a profile, named in full', () => {
     expect(
       within(table)
         .getAllByRole('columnheader')
-        .map((one) => one.textContent),
+        .map(offAPhone),
     ).toEqual(['Datum', 'Trka', 'Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Vreme', 'Bodovi'])
   })
 
@@ -1198,7 +1199,7 @@ describe('the table of results on a profile, named in full', () => {
     for (const row of rows) {
       const cells = within(row).getAllByRole('cell')
       const date = must(at(cells, 0).textContent, 'the day')
-      const race = must(at(cells, 1).textContent, 'the race')
+      const race = offAPhone(at(cells, 1))
       /* The run this row is: a day and a race name tell it from the others of the member. */
       const run = must(
         mine.find((one) => formatShortDate(one.date, 'sr') === date && one.raceName === race),

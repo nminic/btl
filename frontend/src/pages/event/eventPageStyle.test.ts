@@ -24,6 +24,18 @@ const colours = (value: string) =>
 
 const READABLE = 4.5
 
+describe('the two boxes of the courses while who is going is on its way', () => {
+  it('keep their place and are neither seen nor heard', () => {
+    const hidden = unconditionalRules(SHEET, 'EventPage.css')
+      .filter((one) => one.style.getPropertyValue('visibility') === 'hidden')
+      .flatMap((one) => one.selectorText.split(',').map((part) => part.trim()))
+
+    for (const box of ['.event-course', '.event-plan']) {
+      expect(hidden).toContain(`.event-page__pair--waiting > ${box}`)
+    }
+  })
+})
+
 describe('the words of the leaf', () => {
   it('are white on a blue dark enough for them, at both ends of the band', () => {
     const band = rule('.event-leaf b')

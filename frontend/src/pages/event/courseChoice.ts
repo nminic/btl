@@ -80,16 +80,25 @@ function extentOf(race: Race): number {
 }
 
 /**
- * THE COURSE THE PAGE OPENS ON: the one this reader said he is going to, or one he ran at an earlier running, or the half
- * marathon, or the first (the approved draft, 26.12.2026).
+ * THE COURSE BOTH CHOICES OF THE PAGE OPEN ON: the one this reader said he is going to, or one he ran at an earlier
+ * running, or the half marathon, or the first (the approved draft; owner, 26.12.2026: „to sto je izabrao je default u donja
+ * dva").
+ *
+ * Of several he is going to it is the one of the earliest day still ahead, and among those of one day the longest, which is
+ * the first in the order of the races (`raceOrder.ts`: lengths before limits).
  */
 export function openingCourse(
   courses: readonly Course[],
   goingTo: (race: Race) => boolean,
   ranBefore: (race: Race) => boolean,
 ): Course | undefined {
+  /* A stable sort, so among races of one day the order of the courses stands. */
+  const soonest = courses
+    .flatMap((one) => one.races.filter(goingTo).map((race) => ({ course: one, date: race.date })))
+    .sort((left, right) => left.date.localeCompare(right.date))[0]
+
   return (
-    courses.find((one) => one.races.some(goingTo)) ??
+    soonest?.course ??
     courses.find((one) => ranBefore(one.race)) ??
     courses.find((one) => raceKind(one.race.kind) === 'length' && one.race.category === 'half') ??
     courses[0]

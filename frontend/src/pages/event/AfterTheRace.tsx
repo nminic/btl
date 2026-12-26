@@ -207,7 +207,13 @@ function TheDay({
         action={hisWays}
       />
     ) : enters !== null && enterable.length > 0 ? (
-      <EntryBox event={event} races={enterable} league={enters === 'league'} nobody={results.length === 0} />
+      <EntryBox
+        event={event}
+        races={enterable}
+        league={enters === 'league'}
+        nobody={results.length === 0}
+        woman={readers.people.get(readers.me ?? '')?.gender === 'F'}
+      />
     ) : null
 
   const past = (place: Place) =>

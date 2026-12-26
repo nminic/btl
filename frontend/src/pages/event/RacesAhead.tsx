@@ -6,19 +6,22 @@ import { dataOr, useCompetitors } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { CourseCard } from './CourseCard'
-import { coursesAhead, openingCourse } from './courseChoice'
-import { earlierRunnersOf } from './earlierRunners'
+import { coursesAhead, openingCourse, type Course } from './courseChoice'
+import { earlierRunnersOf, slowestBefore } from './earlierRunners'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
 
 /**
- * „STAZA" AND „KOLIKO BI TI DONELA?", which speak of ONE course: the choice stands in the first of them and the second
- * follows it (the approved draft, 26.12.2026).
+ * „STAZA" AND „KOLIKO BODOVA OČEKUJEŠ?", each with its own choice of course (owner, 26.12.2026: „Izbor dužine sa widgeta
+ * levo ne treba da menja i desno, nego desno treba da ima svoj izbor dužine").
  *
- * The reader's own choice wins over the one the page opens on, which can still move under him until he has made one: who is
- * going, and who ran it before, are read after the races are. Moving his circle is a choice of its course as much as the
- * button is, so neither a switch of „Idem" nor an answer that comes late takes the course and the time from under him. An event the league does not score has no points to plan, and a course with no race
- * ahead of it draws neither box.
+ * Both open on the same course (`openingCourse`), and the reader's own choice in one of them wins over it in that one only.
+ * The opening course can still move under him until he has made a choice, with a switch of „Idem" among the reasons. Moving
+ * his circle is a choice of the plan's course as much as its button is, so neither takes the course and the time from under
+ * him. An event the league does not score has no points to plan, and a course with no race ahead of it draws neither box.
+ *
+ * Who is going is read after the races are. Where it is on its way the two boxes keep their place and are not shown, so a
+ * member is never shown one length and then another.
  */
 export function RacesAhead({
   event,
@@ -37,7 +40,8 @@ export function RacesAhead({
 }) {
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
-  const [picked, setPicked] = useState<string | null>(null)
+  const [pickedCourse, setPickedCourse] = useState<string | null>(null)
+  const [pickedPlan, setPickedPlan] = useState<string | null>(null)
   /* Who ran it before is an addition to the two boxes, so neither waits for it nor says that it could not be read: the pale
      circles and the note about them are simply not there. */
   const editions = dataOr(useEditions(event.slug), [])
@@ -48,48 +52,53 @@ export function RacesAhead({
     today,
     locale,
   )
-  const course =
-    courses.find((one) => one.key === picked) ??
-    openingCourse(
-      courses,
-      (race) => going !== null && isGoing(going, race.id, memberNumber),
-      (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
-    )
+  const opening = openingCourse(
+    courses,
+    (race) => going !== null && isGoing(going, race.id, memberNumber),
+    (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
+  )
+  const chosen = (picked: string | null) => courses.find((one) => one.key === picked) ?? opening
+  const course = chosen(pickedCourse)
+  const planned = chosen(pickedPlan)
   const scored = event.kind !== 'unscored'
+  const waiting = memberNumber !== null && going?.state.status === 'loading'
 
-  if (course === undefined) {
+  if (course === undefined || planned === undefined) {
     return <div className="event-page__pair">{children}</div>
   }
 
-  const choice = courses.length > 1 && (
-    <Segmented
-      fit
-      label={t('event.course.choose')}
-      value={course.key}
-      onChange={setPicked}
-      options={courses.map((one) => ({
-        key: one.key,
-        content: (
-          <>
-            <span aria-hidden="true">{one.short}</span>
-            <span className="visually-hidden">{one.label}</span>
-          </>
-        ),
-      }))}
-    />
-  )
+  /* Each choice has its own name, so the two groups are told apart by whoever hears them. */
+  const choiceOf = (label: string, value: Course, onChange: (key: string) => void) =>
+    courses.length > 1 && (
+      <Segmented
+        fit
+        label={label}
+        value={value.key}
+        onChange={onChange}
+        options={courses.map((one) => ({
+          key: one.key,
+          content: (
+            <>
+              <span aria-hidden="true">{one.short}</span>
+              <span className="visually-hidden">{one.label}</span>
+            </>
+          ),
+        }))}
+      />
+    )
 
   return (
-    <div className="event-page__pair">
-      <CourseCard course={course} all={races} compared={scored} choice={choice} />
+    <div className={waiting ? 'event-page__pair event-page__pair--waiting' : 'event-page__pair'}>
+      <CourseCard course={course} all={races} compared={scored} choice={choiceOf(t('event.course.choose'), course, setPickedCourse)} />
       {/* A plan is about its course, so another course is another plan and begins where that one opens. */}
       {scored && (
         <PlanCard
-          key={course.key}
-          course={course}
-          several={courses.length > 1}
-          before={before(course.race)}
-          onMove={() => setPicked(course.key)}
+          key={planned.key}
+          course={planned}
+          choice={choiceOf(t('event.plan.choose'), planned, setPickedPlan)}
+          before={before(planned.race)}
+          slowest={slowestBefore(editions, event, planned.race)}
+          onMove={() => setPickedPlan(planned.key)}
         />
       )}
       {children}

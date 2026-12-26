@@ -455,7 +455,8 @@
     "sectionInAField": "sekcija",
     "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za broj sekcije piši {section}.",
     "tableHintSection": "Broj sekcije u vitičastim zagradama, na primer {example}, prati tu sekciju kad joj se broj promeni.",
-    "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade."
+    "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade.",
+    "tableMiswritten": "{said} ne može tako da se upiše. Upiši samo broj, na primer {example}."
   },
   "registration": {
     "title": "Registracija",
@@ -723,7 +724,8 @@
       }
     },
     "plan": {
-      "title": "Koliko bi ti donela?",
+      "title": "Koliko bodova očekuješ?",
+      "choose": "Dužina za bodove",
       "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
       "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
       "brings": "donosi",
@@ -885,7 +887,8 @@
         },
         "marathonHere": "Prvi maraton ovde.",
         "halfHere": "Prvi polumaraton ovde.",
-        "lengthHere": "Prvi put na ovoj dužini ovde."
+        "lengthHere": "Prvi put na ovoj dužini ovde.",
+        "timeHere": "Prvi put na {limit} ovde."
       },
       "club": {
         "title": "Klub lojalnosti",
@@ -910,8 +913,10 @@
       },
       "entry": {
         "ask": "Trčao si ovde?",
+        "askFemale": "Trčala si ovde?",
         "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
         "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "firstFemale": "Još niko nije upisao rezultat, pa možeš da budeš prva.",
         "scored": "Bodovi se računaju sami.",
         "others": "Upiši rezultat u ime člana koji ga još nije poslao."
       },
@@ -976,7 +981,8 @@
       "category": "Distanca",
       "length": "Dužina (km)",
       "ascent": "Uspon (m)",
-      "descent": "Spust (m)"
+      "descent": "Spust (m)",
+      "lengthAndTime": "Km / vreme"
     },
     "notFound": "Ovog profila nema.",
     "byCategory": "Trke po distanci",
@@ -1080,7 +1086,7 @@
       "place": "{place}. mesto, članova sa trkom: {total}",
       "noPlace": "još nema mesta",
       "rank": "{place}.",
-      "linesStart": "Linije kreću posle prve trke u sezoni {season}.",
+      "linesStart": "Trend je vidljiv nakon prve trke u sezoni {season}.",
       "placesByMonth": "Mesto na kraju svakog meseca, sezona {season}",
       "month": "Mesec",
       "year": "Godina",
