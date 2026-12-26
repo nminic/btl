@@ -86,6 +86,11 @@ const SCREENS: Screen[] = [
   },
 ]
 
+/** The sentences said about one row: they stand in a row of their own right under his, as wide as the table (`AdminModerators.tsx`),
+ *  so the one under another row is not among them. */
+const saidUnder = (row: HTMLElement): HTMLElement[] =>
+  row.nextElementSibling instanceof HTMLElement ? within(row.nextElementSibling).queryAllByRole('alert') : []
+
 /** The crosses on the page, one per row. */
 const crosses = async (): Promise<HTMLElement[]> => screen.findAllByRole('button', { name: /^Obriši: / })
 
@@ -402,7 +407,7 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    expect(await within(row).findByRole('alert')).toHaveTextContent('greška 404')
+    await waitFor(() => expect(saidUnder(row).map((said) => said.textContent)).toEqual([expect.stringContaining('greška 404')]))
     expect(second).toBeInTheDocument()
     expect(second).toHaveFocus()
     expect(screen.queryByText(one.gone)).toBeNull()
@@ -468,7 +473,7 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
       await user.click(rows.second)
       await sayYes(user, one.asks)
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(await within(rows.row).findByRole('alert')).toHaveTextContent('greška 404')
+      await waitFor(() => expect(saidUnder(rows.row).map((said) => said.textContent)).toEqual([expect.stringContaining('greška 404')]))
 
       return { server, user, ...rows }
     }
@@ -480,7 +485,7 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
       await user.click(within(await theSheet(one.asks)).getByRole('button', { name: 'Odustani' }))
 
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(within(row).queryByRole('alert')).toBeNull()
+      expect(saidUnder(row)).toEqual([])
       expect(screen.queryByText(/greška 404/)).toBeNull()
       /* AND NOTHING WAS DELETED OR ASKED AGAIN BY PUTTING IT AWAY. */
       expect(deletions(server.asked)).toHaveLength(1)
@@ -495,7 +500,7 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
       await user.click(within(await theSheet(one.asks)).getByRole('button', { name: 'Odustani' }))
 
       expect(screen.queryByRole('dialog')).toBeNull()
-      expect(within(row).getByRole('alert')).toHaveTextContent('greška 404')
+      expect(saidUnder(row).map((said) => said.textContent)).toEqual([expect.stringContaining('greška 404')])
 
       server.stop()
     }, SLOW)
@@ -508,7 +513,7 @@ describe.each(SCREENS)('the sheet that asks before $name delete a row', (one) =>
       await user.click(second)
       await theSheet(one.asks)
 
-      expect(within(row).getByRole('alert')).toHaveTextContent('greška 404')
+      expect(saidUnder(row).map((said) => said.textContent)).toEqual([expect.stringContaining('greška 404')])
 
       server.stop()
     }, SLOW)
