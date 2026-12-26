@@ -1,0 +1,87 @@
+import { screen } from '@testing-library/react'
+import type { Attending, BtlEvent, Competitor, Race, Result } from '../data/types'
+import type { Role } from '../roles/context'
+import { renderAt } from './render'
+import { serverThat } from './serverAnswers'
+
+/** The event a case about its page opens: another one stands before it and one after it, so what is read off the list is
+ *  never the only one of its kind. */
+export function anEvent(over: Partial<BtlEvent> = {}): BtlEvent {
+  return {
+    id: 10,
+    slug: 'nasa-trka-2027',
+    name: 'Naša trka',
+    date: '2027-04-18',
+    city: 'Beograd',
+    country: 'RS',
+    kind: 'race',
+    description: '',
+    link: '',
+    copiedFrom: null,
+    featured: false,
+    highlighted: false,
+    ...over,
+  }
+}
+
+const servers: (() => void)[] = []
+
+afterEach(() => {
+  servers.splice(0).forEach((stop) => stop())
+})
+
+/**
+ * Opens the page of `event` with the races, the runs and the announcements a case hands in, read by whoever it names on
+ * the day it names. Everything else is the portal's own sample.
+ */
+export async function openEvent({
+  event = anEvent(),
+  events = [],
+  races,
+  going = [],
+  results = [],
+  unscoredResults = [],
+  competitors,
+  as = 'visitor',
+  member = null,
+  today,
+  locale = 'sr',
+}: {
+  event?: BtlEvent
+  /** The other events of the portal, beside the two that are always there. */
+  events?: BtlEvent[]
+  races: Race[]
+  going?: Attending[]
+  results?: Result[]
+  unscoredResults?: Result[]
+  competitors?: Competitor[]
+  as?: Role
+  member?: string | null
+  today: string
+  locale?: 'sr' | 'en'
+}): Promise<HTMLElement> {
+  const answers: Record<string, unknown> = {
+    '/api/events': [
+      anEvent({ id: 8, slug: 'druga-trka-2026', name: 'Druga trka', date: '2026-02-01', city: 'Niš' }),
+      event,
+      ...events,
+      anEvent({ id: 9, slug: 'treca-trka-2028', name: 'Treća trka', date: '2028-02-01', city: 'Novi Sad' }),
+    ],
+    '/api/races': races,
+    '/api/attendance': going,
+    '/api/results': results,
+    '/api/unscored-results': unscoredResults,
+    ...(competitors === undefined ? {} : { '/api/competitors': competitors }),
+  }
+
+  servers.push(
+    serverThat((path, init) =>
+      Object.hasOwn(answers, path) && (init?.method ?? 'GET') === 'GET'
+        ? new Response(JSON.stringify(answers[path]), { status: 200, headers: { 'content-type': 'application/json' } })
+        : null,
+    ).stop,
+  )
+  renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
+
+  return screen.findByRole('heading', { level: 1, name: event.name })
+}

@@ -4,21 +4,21 @@ import type { Result } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { ServerSaid } from '../account/ServerSaid'
 import { DeleteSheet } from '../admin/DeleteSheet'
-import { QUEUE } from '../admin/queues'
-import { queueRight, useMay } from '../admin/rights'
+import { useMay } from '../admin/rights'
 import { aCorrectionWaitsOn } from '../member/correctionWaits'
 import { useMyResultSubmissions } from '../../data/useResource'
 import { WHEN_A_RESULT_IS_WRITTEN } from '../member/resultWrites'
 import { THE_LEAGUE_ENTERING } from './leagueResultWrites'
 import { nameOf } from './RunnerFace'
 import type { RunDeletion } from './runDeletion'
+import { ENTERS_RESULTS } from './StartLanes'
 
 const LOOK = 'button button--secondary button--compact'
 
 /** Whether the reader checks results, which is also whether he enters, changes and deletes them for others from this page
  *  (PDL P9, 18.10.2026). */
 export function useEntersForOthers(): boolean {
-  return useMay()(queueRight(QUEUE.results).key)
+  return useMay()(ENTERS_RESULTS)
 }
 
 /**

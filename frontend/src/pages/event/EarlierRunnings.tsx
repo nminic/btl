@@ -1,9 +1,11 @@
 import { Unreadable } from '../../components/Unreadable'
 import { combinePair, settled, useCompetitors, type FailedRead } from '../../data/useResource'
 import { useEditions, type Edition } from '../../data/servedEditions'
-import type { BtlEvent } from '../../data/types'
+import { goingTo } from '../../data/going'
+import type { BtlEvent, Race } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
+import type { Going } from './GoingToEvent'
 import { LoyaltyClub } from './LoyaltyClub'
 import { hasAPast, runningsShown, takesTheWholePage, type Band } from './loyalty'
 import { PastVisits } from './PastVisits'
@@ -73,16 +75,18 @@ export function PastUnreadable({ failed }: { failed: FailedRead }) {
  * THE SAME TWO BOXES BEFORE THE RACE AND ON ITS DAYS, where the page reads nothing of the results itself. Nothing at all
  * until they are read: the page is whole without them, and a box held open for them would be a hole that sometimes closes.
  *
- * @param going the numbers of the members going, where this reader is shown them (`GoingToEvent.tsx`)
+ * @param going who is going, where this reader is shown them (`GoingToEvent.tsx`): the column stands once somebody is
  */
 export function EarlierRunnings({
   event,
+  races,
   place,
   going,
 }: {
   event: BtlEvent
+  races: readonly Race[]
   place: Place
-  going?: ReadonlySet<string>
+  going: Going | null
 }) {
   const { memberNumber } = useSession()
   const band = useBand()
@@ -100,6 +104,10 @@ export function EarlierRunnings({
 
   const ran = editions.data.filter((one) => one.date <= event.date && (one.id !== event.id || one.results.length > 0))
   const itself = editions.data.find((one) => one.id === event.id)
+  const attendance = going?.state.status === 'ready' ? going.state.data[0] : []
+  const members = new Set(
+    races.filter((race) => race.eventId === event.id).flatMap((race) => goingTo(attendance, race.id)),
+  )
 
   return (
     <PastCards
@@ -108,7 +116,7 @@ export function EarlierRunnings({
       here={event.id}
       readers={{ people: new Map(competitors.map((one) => [one.memberNumber, one])), me: memberNumber }}
       band={band}
-      going={going === undefined || going.size === 0 || itself === undefined ? undefined : { edition: itself, members: going }}
+      going={members.size === 0 || itself === undefined ? undefined : { edition: itself, members }}
     />
   )
 }

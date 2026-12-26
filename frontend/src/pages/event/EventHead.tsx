@@ -126,7 +126,7 @@ function TheFigure({
   if (moment === 'during') {
     return (
       <p className="event-count">
-        <b className="event-count__word">{t('event.head.today')}</b> <span>{t(whichDay(days, today), nthDay(days, today))}</span>
+        <b className="event-count__word">{t('event.head.today')}</b> <span>{t(whichDay(event.kind, days, today), nthDay(days, today))}</span>
       </p>
     )
   }
@@ -158,9 +158,9 @@ function nthDay(days: EventDays, today: string): { day: number } {
   return { day: daysBetween(days.first, today) + 1 }
 }
 
-function whichDay(days: EventDays, today: string): string {
+function whichDay(kind: BtlEvent['kind'], days: EventDays, today: string): string {
   if (days.first === days.last) {
-    return 'event.head.raceDay'
+    return kind === 'training' ? 'event.head.trainingDay' : kind === 'gathering' ? 'event.head.gatheringDay' : 'event.head.raceDay'
   }
 
   if (today !== days.last) {

@@ -356,7 +356,8 @@
      screen, and one device pixel on a curve is smeared over two at half strength, so the round ends of a pill read thinner
      and dimmer than its straight sides (measured at 150%: the straight line peaks at full strength, the diagonal of the
      end at 0,6). At `1.5px` the line is two device pixels at 150% and three at 200%, and the ends read as heavy as the
-     sides. At 100% and 125% it is still one device pixel, the same as `1px`. `styles/pillLine.test.ts` holds it. */
+     sides. At 100% and 125% it is still one device pixel, the same as `1px`. `geometry/pillLine.geometry.ts` holds it,
+     on the line as Chrome draws it. */
   --line-pill: 1.5px;
   /* Widths at which the portal changes shape.
    *
