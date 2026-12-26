@@ -317,6 +317,8 @@ describe('the page of an event run before', () => {
 
     /* 5000 s and a twentieth more. */
     expect(time()).toBe('1:27:30')
+    /* And the circles over the line are of the same course. */
+    expect(them()).toContain('SVStrahinja V. 26:40')
   }, SLOW)
 
   it('says kilometres of a limit', async () => {
