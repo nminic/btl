@@ -480,6 +480,27 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	/**
+	 * AN EDITION PUT ON ITS RIGHT DAY WHILE A RACE OF ANOTHER ONE MOVES THAT ONE'S DAY goes to its place among the days that
+	 * stand once both are written. A write of a race does not write links and takes no turn of theirs, so the whole line is
+	 * held before a day of it is read, the event's own line too, whatever it is called.
+	 */
+	@Test
+	void anEditionPutOnItsDayWhileAnotherOnesDayIsMovedReadsTheDayItIsMovedTo() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2023-05-02", null);
+		long mistaken = anEdition(db, A_NEW_SERIES, "2024-05-02", oldest);
+		long other = anEdition(db, A_NEW_SERIES, "2026-05-02", mistaken);
+
+		db.sql("update btl_event set name = 'Stara staza' where id in (?, ?)").params(oldest, other).update();
+		int answer = answerBehind(by -> by.sql("update btl_event set date = date '2029-05-02' where id = ?").param(other)
+				.update(), () -> eventDated(mistaken, LocalDate.parse("2028-05-07")));
+		db.sql("update btl_event set name = ? where id in (?, ?)").params(A_NEW_SERIES, oldest, other).update();
+
+		assertThat(answer).as("what the database said: " + thrown).isEqualTo(200);
+		assertThat(whatItFollows(mistaken)).isEqualTo(oldest);
+		assertThat(whatItFollows(other)).isEqualTo(mistaken);
+	}
+
+	/**
 	 * A COPY AND THE DELETION OF WHAT IT WAS COPIED FROM, AT ONE INSTANT (review of PR 1058, round 2, N3): whichever comes
 	 * first, the copy stays in the line. The deletion first: the copy names nothing any more, and is tied by its name and
 	 * town.
