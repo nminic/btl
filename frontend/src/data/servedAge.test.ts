@@ -381,7 +381,10 @@ describe('which fields the portal serves', () => {
     /* **Twenty-nine since „Kalendar u telefonu” (26.12.2026): `me/calendar.json`** (`MeCalendarApi`), which the route answers to the
        member alone: what goes into his calendar, whether his fee stands, and the secret address of it, a made up one in the
        file. Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(29)
+    /* **Thirty since „BTL u Google kalendaru” (26.12.2026): `me/google-calendar.json`**, answered to the member alone: whether the
+       portal can offer it, where it stands, what goes in and when it was last written. Nothing in it is about how old anybody is.
+       Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(30)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

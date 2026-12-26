@@ -218,6 +218,10 @@
     "phoneCalendar": {
       "title": "BTL kalendar u telefonu",
       "description": "BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
+    },
+    "googleCalendar": {
+      "title": "BTL u Google kalendaru",
+      "description": "Dodaj BTL kalendar na svoj Google nalog i prati trke u telefonu."
     }
   },
   "shell": {
@@ -3985,5 +3989,46 @@
     "notChosen": "Izaberi šta ulazi u kalendar.",
     "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
     "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Kad je obnoviš, trke se vraćaju same, obično za dan ili dva."
+  },
+  "googleCalendar": {
+    "title": "BTL u Google kalendaru",
+    "intro": "BTL trke vidiš u svom Google kalendaru, odvojeno od ostalog. Kad se nešto promeni na portalu, promeni se i tamo.",
+    "what": "Šta želiš da vidiš?",
+    "choice": {
+      "all": "Ceo BTL kalendar",
+      "mine": "Samo trke na koje idem"
+    },
+    "choiceNote": {
+      "all": "Sve trke, treninzi i skupovi iz BTL kalendara.",
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\"."
+    },
+    "add": "Dodaj u Google kalendar",
+    "permission": "Google će te pitati za dozvolu. BTL vidi i menja samo kalendar koji sam napravi.",
+    "opening": "Otvara se Google.",
+    "news": {
+      "on": "BTL kalendar je dodat. Pojaviće se u aplikaciji za minut-dva.",
+      "refused": "BTL kalendar nije dodat, jer nema tvoje dozvole. Možeš da probaš ponovo.",
+      "failed": "Nije uspelo. Probaj ponovo.",
+      "removed": "BTL kalendar je uklonjen. Uskoro nestaje i iz telefona."
+    },
+    "stands": "BTL kalendar je na tvom Google nalogu",
+    "firstWriting": "Prvi upis je u toku.",
+    "lastWritten": "Poslednji upis: {when}",
+    "whereToLook": "Ne vidiš ga u aplikaciji Google kalendar? Otvori meni gore levo i pritisni \"Osveži\".",
+    "onAnIphone": "Na iPhone-u ga vidiš u aplikaciji Google kalendar, a u Apple kalendaru ako je tvoj Google nalog dodat u telefon.",
+    "saved": "Sačuvano. U aplikaciji će se videti za minut-dva.",
+    "remove": "Ukloni BTL kalendar",
+    "removeAsk": "Da uklonimo BTL kalendar?",
+    "removeMeans": "Kalendar nestaje sa tvog Google naloga, pa i iz telefona. Možeš ponovo da ga dodaš kad hoćeš.",
+    "removeYes": "Ukloni",
+    "removeNo": "Odustani",
+    "broken": "BTL više ne može da upisuje u tvoj Google kalendar, pa promene ne stižu. Poveži ga ponovo.",
+    "reconnect": "Poveži ponovo",
+    "elsewhere": "Google ovde ne dozvoljava prijavu. Otvori ovu stranu u Chrome-u ili Safariju, pa nastavi tamo.",
+    "copy": "Kopiraj adresu strane",
+    "copied": "Adresa je kopirana.",
+    "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
+    "notChosen": "Izaberi šta želiš da vidiš.",
+    "withTheFee": "BTL kalendar u Google kalendaru ide uz važeću članarinu."
   }
 }

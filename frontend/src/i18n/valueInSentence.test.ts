@@ -564,6 +564,8 @@ describe('a sentence with a value put into it', () => {
       'eventTable.work.waiting',
       'form.pasteCut',
       'form.suggested',
+      /* „BTL u Google kalendaru” (26.12.2026): a day and an hour after a colon, in figures. */
+      'googleCalendar.lastWritten <- formatMoment',
       /* The group review of „Događaji” (22.12.2026). Every value is a count or a place in figures, a name of a member, a
          race, an event, a kind or a screen after a colon or in a list, or a sentence of its own after a colon. None has a
          case to be wrong in. */

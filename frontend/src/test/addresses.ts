@@ -116,6 +116,8 @@ export const PUBLIC: [address: string, asVisitor: string, asMember: string, part
      here. What this row is worth is the other half of this file's question: even the
      redirect must not ask the server for anything a member may not have. */
   ['/sr/novi-tim', 'Za ovo treba prijava', 'Balkanska trkačka liga'],
+  /* `test/mock/me/google-calendar.json` stands in for the server: a member whose Google account carries the calendar. */
+  ['/sr/google-kalendar', 'Za ovo treba prijava', 'BTL u Google kalendaru'],
   /* Asked of the server, which `test/mock/me/calendar.json` stands in for: a member who has a calendar and its address. */
   ['/sr/kalendar-u-telefonu', 'Za ovo treba prijava', 'Kalendar u telefonu'],
   /* And the same rule on the way into a team's own data: `ME` does not administer

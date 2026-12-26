@@ -218,6 +218,10 @@
     "phoneCalendar": {
       "title": "BTL calendar on your phone",
       "description": "BTL calendar: the races come to the calendar of your phone by themselves, on an iPhone, an Android and a computer."
+    },
+    "googleCalendar": {
+      "title": "BTL in Google Calendar",
+      "description": "Add the BTL calendar to your Google account and follow the races on your phone."
     }
   },
   "shell": {
@@ -3985,5 +3989,46 @@
     "notChosen": "Choose what goes into the calendar.",
     "withTheFee": "The calendar on your phone comes with a membership fee that is in force.",
     "emptied": "The calendar on your phone is empty until you renew your fee. When you renew it, the races come back by themselves, usually within a day or two."
+  },
+  "googleCalendar": {
+    "title": "BTL in Google Calendar",
+    "intro": "See the BTL races in your Google Calendar, apart from everything else. When something changes on the portal, it changes there too.",
+    "what": "What do you want to see?",
+    "choice": {
+      "all": "The whole BTL calendar",
+      "mine": "Only the races I am going to"
+    },
+    "choiceNote": {
+      "all": "All the races, training sessions and gatherings from the BTL calendar.",
+      "mine": "The races you marked \"I am going\" on the portal."
+    },
+    "add": "Add to Google Calendar",
+    "permission": "Google will ask for your permission. BTL sees and changes only the calendar it makes.",
+    "opening": "Opening Google.",
+    "news": {
+      "on": "The BTL calendar is added. It will show up in the app in a minute or two.",
+      "refused": "The BTL calendar is not added, because it has no permission from you. You can try again.",
+      "failed": "It did not work. Try again.",
+      "removed": "The BTL calendar is removed. It will soon be gone from your phone too."
+    },
+    "stands": "The BTL calendar is on your Google account",
+    "firstWriting": "The races are being written in for the first time.",
+    "lastWritten": "Last written: {when}",
+    "whereToLook": "Not in the Google Calendar app? Open the menu at the top left and press \"Refresh\".",
+    "onAnIphone": "On an iPhone you see it in the Google Calendar app, and in Apple Calendar if your Google account is added to the phone.",
+    "saved": "Saved. You will see it in the app in a minute or two.",
+    "remove": "Remove the BTL calendar",
+    "removeAsk": "Shall we remove the BTL calendar?",
+    "removeMeans": "The calendar disappears from your Google account, and from your phone too. You can add it again whenever you want.",
+    "removeYes": "Remove",
+    "removeNo": "Cancel",
+    "broken": "BTL can no longer write into your Google Calendar, so changes do not arrive. Connect it again.",
+    "reconnect": "Connect again",
+    "elsewhere": "Google does not allow signing in here. Open this page in Chrome or Safari and carry on there.",
+    "copy": "Copy the address of this page",
+    "copied": "Address copied.",
+    "notCopied": "Copying failed. Copy the address by hand.",
+    "notChosen": "Choose what you want to see.",
+    "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
   }
 }

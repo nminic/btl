@@ -166,6 +166,7 @@ const WALKED: { screen: string; at: string }[] = [
   { screen: 'pages/event/RateEvent.tsx', at: '/sr/kalendar/jadovnicki-ultramaraton-2026/ocena' },
   { screen: 'pages/event/ReportResult.tsx', at: '/sr/kalendar/resolution-run-2027/prijava' },
   { screen: 'pages/member/EditTeam.tsx', at: '/sr/tim/dunavski-trkaci/izmena' },
+  { screen: 'pages/member/GoogleCalendar.tsx', at: '/sr/google-kalendar' },
   { screen: 'pages/member/Membership.tsx', at: '/sr/moja-clanarina' },
   /* A message the SERVER kept and not one the bundle seeded: PDL 34 (28.09.2026) took
      `data/seedMessages.ts` out, so `41` is the first row of `test/mock/inbox.json`. */
@@ -510,7 +511,7 @@ describe('every screen of the member area, to somebody the server has signed in'
        others are what is walked. A second screen dropped from the walk would move both. */
     expect(WALKED.map((one) => one.screen)).toContain(THE_SCREEN_AN_ACCOUNT_WITH_NO_RECORD_IS_DRAWN)
     expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(WALKED.length - 1)
-    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(12)
+    expect(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD).toHaveLength(13)
   })
 
   it.each(REFUSED_TO_AN_ACCOUNT_WITH_NO_RECORD)('does not send $at back to the sign in', async ({ at }) => {
@@ -749,14 +750,14 @@ describe('every screen of the member area, to somebody who has registered and ha
     return his === undefined ? [] : [{ ...one, heading: his.heading }]
   })
 
-  const THE_OTHER_ELEVEN = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
+  const THE_OTHER_TWELVE = WALKED.filter((one) => !HIS_OWN.some((own) => own.screen === one.screen))
 
-  it('walks the two that are drawn for him and the eleven that are not, and nothing else', () => {
+  it('walks the two that are drawn for him and the twelve that are not, and nothing else', () => {
     expect(THE_TWO.map((one) => one.screen).toSorted()).toEqual(
       HIS_OWN.map((own) => own.screen).toSorted(),
     )
-    expect(THE_OTHER_ELEVEN).toHaveLength(WALKED.length - HIS_OWN.length)
-    expect(THE_OTHER_ELEVEN).toHaveLength(11)
+    expect(THE_OTHER_TWELVE).toHaveLength(WALKED.length - HIS_OWN.length)
+    expect(THE_OTHER_TWELVE).toHaveLength(12)
   })
 
   it('ends a wait that never succeeds in an assertion and not in its own clock', () => {
@@ -777,7 +778,7 @@ describe('every screen of the member area, to somebody who has registered and ha
     SLOW,
   )
 
-  it.each(THE_OTHER_ELEVEN)(
+  it.each(THE_OTHER_TWELVE)(
     'sends him from $at to the page he pays on, and says nothing of the page he was sent from',
     async ({ at }) => {
       aServerAnswering({ role: 'competitor', account: 107, member: aNeverPaidRecord })
@@ -831,6 +832,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     'pages/event/RateEvent.tsx',
     'pages/event/ReportResult.tsx',
     'pages/member/EditTeam.tsx',
+    'pages/member/GoogleCalendar.tsx',
     'pages/member/MessageDetail.tsx',
     'pages/member/Messages.tsx',
     'pages/member/ProposeTeam.tsx',
@@ -846,7 +848,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
       seasonsOpenForAReport: [2027],
     })
 
-  it('walks the nine that send him on and the rest that do not', () => {
+  it('walks the ten that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
     expect(WALKED.length - SENT_ON.length).toBe(4)
   })

@@ -58,17 +58,20 @@
 }
 
 /* The way into the phone, between the month and its days (`kalendar-telefon-v1.html`). */
-.calendar__phone {
+.calendar__phone,
+.calendar__google {
   margin: 0 0 var(--space-12);
 }
 
 /* At twice the text its words are wider than a telephone, so they may break there (WCAG 1.4.10). */
-.calendar__phone .button {
+.calendar__phone .button,
+.calendar__google .button {
   gap: var(--space-8);
   white-space: normal;
 }
 
-.calendar__phone svg {
+.calendar__phone svg,
+.calendar__google svg {
   flex: none;
 }
 
