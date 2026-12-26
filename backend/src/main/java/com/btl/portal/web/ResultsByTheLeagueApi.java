@@ -11,6 +11,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.verification.DecidingOnASubmission;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -777,8 +778,8 @@ class ResultsByTheLeagueApi {
 				postman.send(letter.said(), letter.address(), theLeague);
 			} catch (MailException theRelayDidNotTakeIt) {
 				LOG.warn("the letter about the result of member {} did not go out; the inbox holds"
-						+ " what it said and the row is written either way", letter.member(),
-						theRelayDidNotTakeIt);
+						+ " what it said and the row is written either way ({})", letter.member(),
+						WhatFailed.kindOf(theRelayDidNotTakeIt));
 			}
 		}
 

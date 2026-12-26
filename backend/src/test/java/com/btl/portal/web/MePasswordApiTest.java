@@ -1,5 +1,13 @@
 package com.btl.portal.web;
 
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.http.HttpHeaders;
+import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.mail.Postman;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.concurrent.atomic.AtomicReference;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.account.SignIn;
@@ -37,6 +45,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -146,6 +157,9 @@ class MePasswordApiTest {
 
 	@Autowired
 	private ObjectMapper mapper;
+
+	@MockitoSpyBean
+	private Postman postman;
 
 	/** Every session that was opened, by the address that holds it, in the order opened. */
 	private final Map<String, List<SecretToken>> sessions = new HashMap<>();
@@ -995,6 +1009,27 @@ class MePasswordApiTest {
 				.isEqualTo(1);
 	}
 
+	/**
+	 * THE ANSWER IS GONE BEFORE THE RELAY IS ASKED (finding N1 of the review of PR 1022): the browser holds the new secret
+	 * while the notice is on its way, so a sign-out sent in that time ends the session it names.
+	 */
+	@Test
+	void theAnswerWithTheNewCookieIsGoneBeforeTheNoticeIsSent() throws Exception {
+		AtomicReference<String> gone = new AtomicReference<>();
+		doAnswer(sending -> {
+			HttpServletResponse answer = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
+					.getResponse();
+			gone.set(answer.isCommitted() + " " + answer.getStatus() + " " + answer.getHeader(HttpHeaders.SET_COOKIE));
+			return null;
+		}).when(postman).send(any(Said.class), anyString());
+
+		MockHttpServletResponse changed = asking(theSessionIAskFrom(),
+				body(MY_OLD_PASSWORD, MY_NEW_PASSWORD, MY_NEW_PASSWORD));
+
+		assertThat(gone.get()).startsWith("true 204 " + SessionCookie.NAME + "=");
+		assertThat(changed.getCookie(SessionCookie.NAME)).isNotNull();
+	}
+
 	@Test
 	void somebodyWhoIsNotSignedInIsAskedToSignIn() throws Exception {
 		MockHttpServletResponse answer = http.perform(put("/api/me/password").with(csrf())
@@ -1048,8 +1083,8 @@ class MePasswordApiTest {
 		/** Registered and never paid: no number (V16), not active, and no row of membership. */
 		NEVER_PAID,
 
-		/** A number, not active, a row of membership for 2028 given free of the fee (a season that does
-		 *  not count today). */
+		/** A number, not active, a row of membership for the season after the last that counts today,
+		 *  given free of the fee. */
 		LAPSED_WITH_A_ROW,
 
 		/**
@@ -1089,9 +1124,9 @@ class MePasswordApiTest {
 
 		if (kind == Behind.LAPSED_WITH_A_ROW) {
 			db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
-							+ " values (?, 2028, 'feeExempt', 'Probni Probic',"
+							+ " values (?, ?, 'feeExempt', 'Probni Probic',"
 							+ " timestamptz '2026-10-20 10:00:00+00')")
-					.param(id).update();
+					.params(id, HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now())).update();
 		}
 
 		db.sql("update account set competitor_id = ? where email = ?").params(id, email).update();

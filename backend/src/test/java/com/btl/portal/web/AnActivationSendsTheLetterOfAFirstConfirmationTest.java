@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import org.springframework.mail.MailSendException;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -339,6 +340,32 @@ class AnActivationSendsTheLetterOfAFirstConfirmationTest {
 			assertThat(line.getLevel()).isEqualTo(Level.WARN);
 			assertThat(line.getFormattedMessage()).contains("did not go out");
 			assertThat(line.getThrowableProxy().getMessage()).isEqualTo("not the post");
+		});
+	}
+
+	/** A relay that does not take the letter fails nothing either, and the log names the kind of it and not the address. */
+	@Test
+	void aRelayThatDoesNotTakeTheLetterIsLoggedByItsKindAlone() throws Exception {
+		doThrow(new MailSendException("Illegal address somebody@primer.rs")).when(postman).send(any(Said.class), anyString());
+
+		Logger speaking = (Logger) LoggerFactory.getLogger(TheLetterAfterTheAddress.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+
+		heard.start();
+		speaking.addAppender(heard);
+
+		try {
+			assertThat(sent(post("/api/memberships"), "{\"competitorId\": " + unnumbered
+					+ ", \"ground\": \"feeExempt\"}").getStatus()).isEqualTo(201);
+		} finally {
+			speaking.detachAppender(heard);
+			heard.stop();
+		}
+
+		assertThat(heard.list).singleElement().satisfies(line -> {
+			assertThat(line.getFormattedMessage()).contains("did not go out", "(MailSendException after MailSendException)")
+					.doesNotContain("somebody@primer.rs");
+			assertThat(line.getThrowableProxy()).isNull();
 		});
 	}
 

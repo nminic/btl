@@ -10,6 +10,7 @@ import com.btl.portal.domain.mail.WhatTheWelcomeSays.Letter;
 import com.btl.portal.domain.payment.IpsPicture;
 import com.btl.portal.domain.payment.IpsSlip;
 import com.btl.portal.mail.Postman;
+import com.btl.portal.mail.WhatFailed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -165,6 +166,9 @@ class TheLetterAfterTheAddress {
 			if (letter.asksForMoney()) {
 				inOneTransaction.executeWithoutResult(writing -> letters.wentAfterTheAddress(account));
 			}
+		} catch (MailException theRelayDidNotTakeIt) {
+			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
+					+ " same facts stand on his membership page ({})", account, WhatFailed.kindOf(theRelayDidNotTakeIt));
 		} catch (RuntimeException theLetterFailed) {
 			LOG.warn("the letter after the address of account {} was confirmed did not go out; the"
 					+ " same facts stand on his membership page", account, theLetterFailed);

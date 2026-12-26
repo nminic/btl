@@ -40,6 +40,18 @@ import java.util.regex.Pattern;
  * league owes somebody an address in his own alphabet, that is a migration and a
  * decision, and this class moves with it.
  *
+ * <p><b>AND IT IS A BARE ADDRESS, WHICH IS NARROWER THAN THE SHAPE V6 KEEPS</b> (finding Z1 of the security review of
+ * PR 1015, 26.12.2026). {@code <x@y.rs>}, {@code name<x@y.rs>}, {@code x@y.rs(1)}, {@code x@y.rs,} and a name ending in a
+ * dot passed the shape, the mail library read the first four as {@code x@y.rs} and refused the last, and the database
+ * took each as an address of its own: one mailbox on several accounts, and a way past every count kept by the address.
+ * So the characters RFC 5322 reserves for writing something AROUND an address are not in the range here.
+ *
+ * <p><b>AND THE DOTS STAND WHERE THE MAIL LIBRARY TAKES THEM</b> (finding Z1 of the review of PR 1022). The part before
+ * the {@code @} is words parted by single dots, so no dot first, last or beside another; the part after it is names of
+ * letters, digits and hyphens parted the same way. {@code ime..prezime@}, {@code .ime@}, {@code x@primer..rs} and an
+ * underscore in the domain were taken, answered „we are sending you a message" and could not be sent. The column's CHECK
+ * stays the wider one: no migration rewrites it, and this class is what every route that takes an address asks.
+ *
  * <p><b>THE ONE THING THE SHAPE DOES NOT SAY IS HOW LONG.</b> {@code account_email_shape} has
  * no upper bound, and two limits stand over an address longer than anybody types. The
  * standard's: RFC 5321 gives 254 characters, and {@link #MOST_AN_ADDRESS_CAN_BE} is that
@@ -87,14 +99,18 @@ public final class WhatAnAddressLooksLike {
 	public static final int MOST_AN_ADDRESS_CAN_BE = 254;
 
 	/**
-	 * Exactly one {@code @}, with something a reader can see on either side.
-	 *
-	 * <p>{@code !} (0x21) through {@code ~} (0x7E) with {@code @} (0x40) taken out,
-	 * written as the two ranges that surround it, which is character for character
-	 * what {@code account_email_shape} says in SQL.
+	 * One word of the part before the {@code @}: {@code !} (0x21) through {@code ~} (0x7E) without {@code "}, {@code (},
+	 * {@code )}, the comma, the dot, {@code :}, {@code ;}, {@code <}, {@code >}, {@code @}, {@code [}, the backslash and
+	 * {@code ]}. It is the range of {@code account_email_shape} with the characters of the note on this class taken out.
 	 */
+	private static final String WORD = "[\\x21\\x23-\\x27\\x2a\\x2b\\x2d\\x2f-\\x39\\x3d\\x3f\\x41-\\x5a\\x5e-\\x7e]++";
+
+	/** One name of the part after the {@code @}. */
+	private static final String NAME = "[A-Za-z0-9-]++";
+
+	/** Words parted by single dots, exactly one {@code @}, names parted by single dots. */
 	private static final Pattern ONE_AT_BETWEEN_VISIBLE_ASCII =
-			Pattern.compile("^[\\x21-\\x3f\\x41-\\x7e]+@[\\x21-\\x3f\\x41-\\x7e]+$");
+			Pattern.compile("^" + WORD + "(?:\\." + WORD + ")*+@" + NAME + "(?:\\." + NAME + ")*+$");
 
 	private WhatAnAddressLooksLike() {
 	}

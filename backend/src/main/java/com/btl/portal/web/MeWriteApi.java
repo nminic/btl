@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * A MEMBER CHANGING WHAT THE PORTAL SAYS ABOUT HIM, WHICH IS ONE REQUEST TAKING TWO
@@ -95,6 +96,12 @@ import java.util.function.Function;
  * PDL „Odobrenje čeka samo ono što javnost vidi kao sadržaj" puts only the biography and the
  * picture in front of a moderator, and a size is neither, so it goes into the same statement
  * as his name and his address. {@link #theSizeRefused} says what is refused about one.
+ *
+ * <p><b>AND SO IS WHAT HIS PROFILE SHOWS OF HIS BIRTHDAY.</b> PDL, 06.09.2026, confirmed
+ * 03.10.2026: „Izbor privatnosti da li član želi da prikaže ceo datum rođenja, samo godinu ili ništa
+ * služi za to šta će biti vidljivo na njegovom / njenom profilu, i ni za šta više." One field of
+ * three values, {@link #WHAT_A_PROFILE_MAY_SHOW_OF_A_BIRTHDAY}, and it takes effect at once like the
+ * switch beside it. The date itself is not his to change (PDL P36) and is not on this route.
  *
  * <p><b>A SEPARATE CLASS FROM {@link MeApi} AND NOT A SECOND METHOD ON IT</b>, which is
  * the split the portal already makes three times over - {@link TeamApi} and
@@ -311,11 +318,6 @@ import java.util.function.Function;
  * decided that it should be refused, so nothing here refuses it - {@link TeamWriteApi}'s
  * own reason for a second proposal - and the guard above already keeps one member's texts
  * from piling up in the queue.
- * <li><b>The birthday choice.</b> PDL P23, 06.09.2026 gives {@code birthday_shown} three
- * values and a switch in the same Settings, and V7 gives it a column with a default. It is
- * not in this increment's scope and is not collected here; a field answered „for good
- * measure" is a promise about what the portal takes before anybody has said which screen
- * sends it.
  * </ul>
  *
  * <p><b>THE WRITES ARE ONE TRANSACTION, AND THE CLAIM IS HELD IN TWO DIFFERENT WAYS
@@ -468,7 +470,9 @@ class MeWriteApi {
 
 	/**
 	 * THE FIELDS OF {@link Change} THAT A MEMBER WHO HAS NEVER PAID MAY NOT SEND, because each of
-	 * them makes him seen: „biografiju, skrivanje profila" (PDL P8, 10.10.2026). A member whose fee
+	 * them makes him seen: „biografiju, skrivanje profila" (PDL P8, 10.10.2026). What the profile
+	 * shows of a birthday is the third of the kind, and it is derived from that sentence rather than
+	 * written in it: it says what is seen on a page he does not have yet. A member whose fee
 	 * has lapsed is turned away from the whole route (PDL P8, 11.10.2026), so for him this list is
 	 * not asked about.
 	 *
@@ -479,7 +483,15 @@ class MeWriteApi {
 	 * somebody says on which side of that sentence it stands.
 	 */
 	static final List<String> ONLY_A_MEMBER_WHOSE_FEE_STANDS_CHANGES = List.of("bio",
-			"profileHidden");
+			"profileHidden", "birthdayShown");
+
+	/**
+	 * WHAT A PROFILE MAY SHOW OF A BIRTHDAY: nothing, the year, or the whole date.
+	 *
+	 * <p>The three values of V7's {@code competitor_birthday_shown_known}, and {@code MeWriteApiTest}
+	 * asks the database for that constraint and demands it name exactly these.
+	 */
+	static final List<String> WHAT_A_PROFILE_MAY_SHOW_OF_A_BIRTHDAY = List.of("none", "year", "full");
 
 	/**
 	 * THE TAB THIS WAITS IN, and the only one it could wait in.
@@ -545,7 +557,7 @@ class MeWriteApi {
 	 */
 	static final List<String> WHAT_THIS_ROUTE_TAKES = List.of("bio", "profileHidden",
 			"firstName", "lastName", "address", "phone", "placeId", "city", "country",
-			"shirtSize", "viberCommunity");
+			"shirtSize", "viberCommunity", "birthdayShown");
 
 	/**
 	 * THE PERSONAL FIELDS, EACH WITH THE LENGTH OF THE MEMBER'S OWN BOX AND THE WAY OUT OF
@@ -711,8 +723,8 @@ class MeWriteApi {
 	 * {@link #NEVER_EMPTIED}. A blank shirt size is refused too, and so is any size that is
 	 * not one of the seven; see {@link #theSizeRefused}.
 	 *
-	 * <p>There is no member number, no date of birth, no gender, no father's name and no
-	 * birthday choice: the three the member may not move are named in
+	 * <p>There is no member number, no date of birth, no gender and no father's name: the
+	 * three the member may not move are named in
 	 * {@link #ONLY_AN_ADMINISTRATOR_CHANGES} and refused rather than carried here, and this
 	 * route changes the caller's own record and reads who that is off the session.
 	 *
@@ -750,10 +762,15 @@ class MeWriteApi {
 	 *                      odjavljuju"). True asks, false takes the wish back, null leaves it alone. It takes
 	 *                      effect at once like the rest of his personal data (PDL P28b, 1). Nothing is sent to
 	 *                      Viber: „Vodi se ručno" (P22)
+	 * @param birthdayShown what his profile shows of his birthday, one of
+	 *                      {@link #WHAT_A_PROFILE_MAY_SHOW_OF_A_BIRTHDAY}. Null leaves it alone,
+	 *                      and that matters more here than anywhere on this record: read as „back to
+	 *                      the default" it would only ever hide, but read as anything else it would
+	 *                      publish a date nobody chose to publish
 	 */
 	record Change(String bio, Boolean profileHidden, String firstName, String lastName,
 			String address, String phone, Long placeId, String city, String country,
-			String shirtSize, Boolean viberCommunity) {
+			String shirtSize, Boolean viberCommunity, String birthdayShown) {
 	}
 
 	/** Why a change could not be made. */
@@ -826,10 +843,13 @@ class MeWriteApi {
 	 *                      that was already there - never null, because V8 holds the column
 	 *                      NOT NULL
 	 * @param viberCommunity whether the row now holds his wish to join the community on Viber
+	 * @param birthdayShown what his profile shows of his birthday, as the row now holds it. The
+	 *                      choice and not the date: the date is answered by {@link MeApi} to him
+	 *                      and by {@link CompetitorApi} as far as this lets it
 	 */
 	record Changed(String bio, boolean profileHidden, Long waiting, String firstName,
 			String lastName, String address, String phone, Long placeId, String city,
-			String country, String shirtSize, boolean viberCommunity) {
+			String country, String shirtSize, boolean viberCommunity, String birthdayShown) {
 	}
 
 	/**
@@ -965,6 +985,13 @@ class MeWriteApi {
 			return notASize;
 		}
 
+		ResponseEntity<?> notAChoice = notOneOf("birthdayShown", typed.birthdayShown(),
+				WHAT_A_PROFILE_MAY_SHOW_OF_A_BIRTHDAY::contains);
+
+		if (notAChoice != null) {
+			return notAChoice;
+		}
+
 		/* THE TOWN IS RESOLVED BEFORE THE TRANSACTION OPENS, so a town nothing maps is a
 		   refusal that has written nothing rather than one decided over a switch that was
 		   already moved - the same order every other refusal on this route keeps. */
@@ -1012,7 +1039,8 @@ class MeWriteApi {
 		return typed.bio() == null && typed.profileHidden() == null && typed.firstName() == null
 				&& typed.lastName() == null && typed.address() == null && typed.phone() == null
 				&& typed.placeId() == null && typed.city() == null && typed.country() == null
-				&& typed.shirtSize() == null && typed.viberCommunity() == null;
+				&& typed.shirtSize() == null && typed.viberCommunity() == null
+				&& typed.birthdayShown() == null;
 	}
 
 	/**
@@ -1099,17 +1127,28 @@ class MeWriteApi {
 	 * not a size.
 	 */
 	private static ResponseEntity<?> theSizeRefused(Change typed) {
-		if (typed.shirtSize() == null || WhatAFieldMeans.theShirtSize(typed.shirtSize()) != null) {
+		return notOneOf("shirtSize", typed.shirtSize(),
+				size -> WhatAFieldMeans.theShirtSize(size) != null);
+	}
+
+	/**
+	 * THE REFUSAL OF A VALUE THAT IS CHOSEN OUT OF A LIST AND IS NOT ON IT, for the two fields of
+	 * {@link Change} that are chosen and not typed. Null when there is nothing to refuse. The reasons
+	 * are written out on {@link #theSizeRefused}, and they are the same for what a profile shows of a
+	 * birthday: V7 holds that column {@code NOT NULL} too, and its
+	 * {@code competitor_birthday_shown_known} would answer an unknown word with a 500.
+	 */
+	private static ResponseEntity<?> notOneOf(String field, String value, Predicate<String> known) {
+		if (value == null || known.test(value)) {
 			return null;
 		}
 
-		List<String> theSize = List.of("shirtSize");
-
-		if (typed.shirtSize().isBlank()) {
-			return ResponseEntity.badRequest().body(new NotAllowed(A_FIELD_IS_BLANK, theSize));
+		if (value.isBlank()) {
+			return ResponseEntity.badRequest().body(new NotAllowed(A_FIELD_IS_BLANK, List.of(field)));
 		}
 
-		return ResponseEntity.badRequest().body(new NotComplete(THE_FORM_IS_NOT_COMPLETE, theSize));
+		return ResponseEntity.badRequest()
+				.body(new NotComplete(THE_FORM_IS_NOT_COMPLETE, List.of(field)));
 	}
 
 	/**
@@ -1244,7 +1283,7 @@ class MeWriteApi {
 		if (typed.profileHidden() != null || removing || phoneNamed || town != null
 				|| typed.firstName() != null || typed.lastName() != null
 				|| typed.address() != null || typed.shirtSize() != null
-				|| typed.viberCommunity() != null) {
+				|| typed.viberCommunity() != null || typed.birthdayShown() != null) {
 
 			/* THE MEMBER THE SESSION NAMES AND NOBODY ELSE. `me` came from
 			   `MemberOfAccount`, which read `account.competitor_id` off the signed in
@@ -1290,7 +1329,8 @@ class MeWriteApi {
 							   already ticked is not a new wish. Taken back, it is NULL (V106). */
 							+ " viber_community_at = case when cast(? as boolean) is null then viber_community_at"
 							+ "   when cast(? as boolean) then coalesce(viber_community_at, now())"
-							+ "   else null end"
+							+ "   else null end,"
+							+ " birthday_shown = coalesce(cast(? as text), birthday_shown)"
 							+ " where id = ?")
 					.params(removing ? "" : null, typed.profileHidden(),
 							strippedOrNull(typed.firstName()), strippedOrNull(typed.lastName()),
@@ -1300,6 +1340,7 @@ class MeWriteApi {
 							town != null, town == null ? null : town.city(),
 							town != null, town == null ? null : town.countryId(),
 							typed.viberCommunity(), typed.viberCommunity(),
+							typed.birthdayShown(),
 							me)
 					.update();
 
@@ -1445,7 +1486,7 @@ class MeWriteApi {
 		   number he could not have sent. */
 		Standing standing = db.sql("select c.bio, c.profile_hidden, c.first_name, c.last_name,"
 						+ " c.address, c.phone, p.geonames_id, c.city, k.code, c.shirt_size,"
-						+ " c.viber_community_at is not null"
+						+ " c.viber_community_at is not null, c.birthday_shown"
 						+ " from competitor c"
 						+ " left join place p on p.id = c.place_id"
 						+ " left join country k on k.id = c.country_id"
@@ -1454,19 +1495,20 @@ class MeWriteApi {
 				.query((row, one) -> new Standing(row.getString(1), row.getBoolean(2),
 						row.getString(3), row.getString(4), row.getString(5), row.getString(6),
 						(Long) row.getObject(7), row.getString(8), row.getString(9),
-						row.getString(10), row.getBoolean(11)))
+						row.getString(10), row.getBoolean(11), row.getString(12)))
 				.single();
 
 		return new Changed(standing.bio(), standing.profileHidden(),
 				theTextThatWaits(me).orElse(null), standing.firstName(), standing.lastName(),
 				standing.address(), standing.phone(), standing.placeId(), standing.city(),
-				standing.country(), standing.shirtSize(), standing.viberCommunity());
+				standing.country(), standing.shirtSize(), standing.viberCommunity(),
+				standing.birthdayShown());
 	}
 
 	/** The member's own columns, before the queue is asked about anything. */
 	private record Standing(String bio, boolean profileHidden, String firstName, String lastName,
 			String address, String phone, Long placeId, String city, String country,
-			String shirtSize, boolean viberCommunity) {
+			String shirtSize, boolean viberCommunity, String birthdayShown) {
 	}
 
 	/**

@@ -1102,8 +1102,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
 			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752),
-			/* Which article is which in a version: a column beside the words, null for the versions that stood before it. 132 is
-			   the member moving his own address, on a branch of its own. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			/* V132. The address a member asked to move to, until he confirms it (owner, 24.09.2026 and 10.10.2026, PDL
+			   P28b). A table of its own and nothing read of what stands; run over accounts that stood before it
+			   (EmailChangeTokenConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("132", "V132__a_member_moves_his_own_address.sql", 148975984),
+			/* Which article is which in a version: a column beside the words, null for the versions that stood before it.
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", -1693983503));
 
 	@Test

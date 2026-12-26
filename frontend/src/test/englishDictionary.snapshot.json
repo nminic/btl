@@ -91,6 +91,10 @@
       "title": "A new password",
       "description": "Setting a new password through the link the portal sent to the email address."
     },
+    "confirmNewAddress": {
+      "title": "Confirming the new address",
+      "description": "Confirming a new email address through the link in the message the portal sends when a member asks to change it."
+    },
     "confirmAddress": {
       "title": "Confirming the address",
       "description": "Confirming the email address through the link in the message the portal sends after registration."
@@ -185,7 +189,7 @@
     },
     "rateEvent": {
       "title": "Rating an event",
-      "description": "Rate the organisation, the value for money and the atmosphere of the event."
+      "description": "Rate the organisation, the value for money and the course of the event."
     },
     "competitorData": {
       "title": "A competitor's details",
@@ -258,6 +262,7 @@
     "register": "Register",
     "newPassword": "New password",
     "confirmAddress": "Address confirmation",
+    "confirmNewAddress": "Confirming the new address",
     "forgottenPassword": "A forgotten password",
     "myProfile": "My profile",
     "myData": "My details",
@@ -669,13 +674,13 @@
   "event": {
     "raceDay": "Day",
     "place": "Town",
-    "addComment": "Add a comment",
+    "addComment": "Rate the event",
     "commentTitle": "Rating and comment",
     "commentIntro": "A rating shows at once, and a comment appears later.",
     "rating": {
       "organisation": "Organisation",
       "value": "Value for money",
-      "ambience": "Atmosphere",
+      "ambience": "Course",
       "overall": "Overall rating",
       "stars": "{count} of {of}",
       "unrated": "Not rated"
@@ -889,7 +894,49 @@
       "few": "That is all, {count} results",
       "other": "That is all, {count} results"
     },
-    "memberNumberLabel": "Member number {number}"
+    "memberNumberLabel": "Member number {number}",
+    "dateOfBirth": "Date of birth",
+    "yearOfBirth": "Year of birth",
+    "progress": {
+      "records": "Personal records",
+      "record": "personal record",
+      "noRecord": "no result yet",
+      "recordsAndStanding": "Personal records and standing",
+      "unreadable": "The personal records and the standing cannot be loaded.",
+      "standing": "Standing, {season} season",
+      "finalStanding": "Final standing, {season}",
+      "overall": "Overall",
+      "category": "Category",
+      "place": "place {place}, members with a race: {total}",
+      "noPlace": "no place yet",
+      "rank": "{place}",
+      "linesStart": "The lines start after the first race of the {season} season.",
+      "onlyTheEnd": "Of a finished season, only the final place is kept.",
+      "placesByMonth": "Place at the end of each month, {season} season",
+      "month": "Month",
+      "year": "Year",
+      "yearShort": "Year",
+      "overallPlace": "Overall place",
+      "categoryPlace": "Place in the category",
+      "overallShort": "All",
+      "categoryShort": "Cat.",
+      "byYear": "By year",
+      "byMonth": "By month, {year}",
+      "whatBarsShow": "What the bars show",
+      "points": "Points",
+      "kilometers": "Kilometres",
+      "races": "Races",
+      "pointsByYear": "Points by year",
+      "kilometersByYear": "Kilometres by year",
+      "pointsByMonth": "Points by month, {year}",
+      "kilometersByMonth": "Kilometres by month, {year}",
+      "none": "none",
+      "placesSince": "Places are kept from the {season} season.",
+      "placesSinceAndNow": "Places are kept from the {season} season. The one for {running} is the current place.",
+      "noPlacesBefore": "Places are kept from the {season} season, so there is no standing for this year.",
+      "nothingTitle": "Standing, records and chart",
+      "nothingYet": "You have no race yet. As soon as your first one is confirmed, your place, your personal records and the chart by month will stand here."
+    }
   },
   "teams": {
     "myTeam": "your team",
@@ -1093,6 +1140,16 @@
     "sending": "Sending",
     "needsAddress": "Enter an email address.",
     "done": "If there is an account at that address, we are sending the message with the link. Look in your mailbox, and in the junk mail if it is not there. If it does not arrive within a few minutes, write to us at info@balkanskatrkackaliga.net."
+  },
+  "confirmNewAddress": {
+    "title": "Confirming the new address",
+    "working": "We are confirming the new address, just a moment.",
+    "ask": "Press the button for the new address to take effect.",
+    "submit": "Confirm new address",
+    "done": "The new address applies from now on. You sign in with it, and your password has stayed the same.",
+    "noToken": "Open the link in the message the portal sent you.",
+    "linkIsNotValid": "The link has expired or has already been used. Sign in and ask for a new one in Settings.",
+    "addressIsTaken": "This address has been registered to another account in the meantime, so yours has not changed. Enter another in Settings."
   },
   "confirmAddress": {
     "title": "Address confirmation",
@@ -1790,6 +1847,12 @@
     "privacy": "Privacy",
     "hideProfile": "Hide my profile from anyone who is neither an active member nor the administration",
     "hideProfileNote": "The name stays in the tables and on the boards. The profile page is hidden from visitors who are not signed in and from accounts without an active membership.",
+    "birthdayLegend": "Date of birth on my profile",
+    "birthdayShown": {
+      "full": "Full date",
+      "year": "Year only",
+      "none": "Nothing"
+    },
     "opensWhenTheFeeIsRenewed": "Your data and your password open once your fee has been renewed. Renew it here: {renewal}.",
     "mail": "Mail",
     "mailLanguageLegend": "Language of the mail",
@@ -2164,7 +2227,19 @@
     "passwordDone": "The password has been changed. The other devices have been signed out.",
     "passwordFormIsNotComplete": "All three fields must be filled in, and the two new ones the same and at least {count} characters long.",
     "oldPasswordIsWrong": "The current password is not right. Try again.",
-    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another."
+    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another.",
+    "emailTitle": "Email address",
+    "emailNew": "New address",
+    "emailPassword": "Your password",
+    "emailUntilConfirmed": "A message with a confirmation link goes to the new address. Until you confirm it, you sign in with your old address. When you confirm it, every device except this one is signed out and the old address is notified.",
+    "emailSubmit": "Change the address",
+    "emailSent": "We are sending a confirmation message to {email}. The new address applies only once you confirm it through the link in it. If it does not arrive within a few minutes, look in your spam folder too.",
+    "emailAnother": "Enter another address",
+    "emailFormIsNotComplete": "The new address and the password must be filled in.",
+    "emailIsNotOne": "The new address is not a valid email address.",
+    "emailPasswordIsWrong": "The password is not right. Try again.",
+    "emailIsAlreadyYours": "This is already the address of your account.",
+    "emailIsTaken": "This address is already registered to another account. Enter another."
   },
   "leagueResults": {
     "title": "Entering results: {race}",

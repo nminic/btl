@@ -272,6 +272,12 @@ export const test = base.extend<Geometry, Worker>({
           })
         }
 
+        /* WHERE HE STANDS AND WHICH RUNS ARE HIS RECORDS (`CompetitorStandingApi`): a case that does not say is
+           answered as the server answers of a member who has neither. */
+        if (/^\/api\/competitors\/[^/]+\/standing$/.test(asked) && !Object.hasOwn(answers, asked)) {
+          return route.fulfill({ status: 200, json: { records: [], seasons: [] } })
+        }
+
         return Object.hasOwn(answers, asked)
           ? route.fulfill({ status: 200, json: answers[asked] })
           : route.fulfill({ status: asked === '/api/me' ? 401 : 404, json: {} })

@@ -16,6 +16,7 @@ import com.btl.portal.domain.registration.WhatADataCorrectionSays.Field;
 import com.btl.portal.domain.registration.WhatAFieldMeans;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -404,8 +405,8 @@ class MemberDataWriteApi {
 					? TheLettersSent.Kind.INVITATION : TheLettersSent.Kind.CONFIRMATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a link for account {} after the administration corrected its address did not go out;"
-					+ " the token is written and asking again is what gets him out of it",
-					made.account(), theRelayDidNotTakeIt);
+					+ " the token is written and asking again is what gets him out of it ({})",
+					made.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 
@@ -719,6 +720,9 @@ class MemberDataWriteApi {
 							+ " (select id from account where competitor_id = ?)")
 					.param(member).update();
 			db.sql("delete from password_reset_token where account_id ="
+							+ " (select id from account where competitor_id = ?)")
+					.param(member).update();
+			db.sql("delete from email_change_token where account_id ="
 							+ " (select id from account where competitor_id = ?)")
 					.param(member).update();
 

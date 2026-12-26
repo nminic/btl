@@ -49,8 +49,8 @@ import {
  * <li><b>It does not carry the address of electronic post.</b> The owner decided on
  * 24.09.2026 that a member changes it himself „ali mora da potvrdi novu", because that
  * address is also how he signs in and an unconfirmed change is somebody taking the account.
- * <b>No route confirms one</b> - measured against every {@code @...Mapping} the backend
- * declares - so this screen does not invent one, and since 18.10.2026 it does not draw the
+ * That is asked and confirmed on the screen of the settings (`ChangeAddress.tsx`,
+ * `EmailChangeApi`), so this screen does not send it, and since 18.10.2026 it does not draw the
  * disabled field that used to stand for it either (below).</li>
  * </ul>
  *

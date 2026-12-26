@@ -12,6 +12,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -294,7 +295,7 @@ class PasswordResetApi {
 			letters.went(made.account(), TheLettersSent.Kind.NEW_PASSWORD);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("a password reset message for account {} did not go out; asking again is"
-					+ " what gets him another one", made.account(), theRelayDidNotTakeIt);
+					+ " what gets him another one ({})", made.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 
@@ -515,6 +516,8 @@ class PasswordResetApi {
 		   deleted kept answering 200. */
 		List<String> ended = db.sql("delete from account_session where account_id = ? returning token_hash")
 				.param(account).query(String.class).list();
+
+		EmailChangeApi.forget(db, account);
 
 		/* AND THE BROWSER THAT ASKED IS TOLD ITS OWN SESSION IS OVER, IF IT WAS ONE OF THEM. The
 		   reset may be asked from a browser signed in as this member, or as somebody else entirely,

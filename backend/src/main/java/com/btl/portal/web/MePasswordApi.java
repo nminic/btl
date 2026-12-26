@@ -12,7 +12,8 @@ import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
+import com.btl.portal.mail.WhatFailed;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -263,7 +264,7 @@ class MePasswordApi {
 	@PutMapping(path = "/api/me/password", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<Refused> change(@AuthenticationPrincipal WhoIsAsking.Member asking,
 			@CookieValue(name = SessionCookie.NAME) String carried,
-			WhatWasSent<Change> sent) throws IOException {
+			WhatWasSent<Change> sent, HttpServletResponse response) throws IOException {
 
 		/* A MEMBER WHOSE FEE HAS LAPSED (PDL P8, 11.10.2026; see the class note), ASKED FIRST,
 		   before a byte of what he sent is looked at. Thrown, so that it goes down the road an
@@ -291,22 +292,16 @@ class MePasswordApi {
 		   the relay is asked - his password HAS changed and his other devices ARE signed out -
 		   so a relay that is down must not turn that into a refusal. It is logged for the
 		   operator instead; the way out for the member is the reset link, which is the road
-		   this class sits beside. */
-		if (done.refusal() == null) {
-			tell(done);
-		}
-
+		   this class sits beside. And the answer goes before it ({@link AnsweredBeforeTheLetter}). */
 		if (done.refusal() != null) {
 			return done.refusal();
 		}
 
-		ResponseEntity.HeadersBuilder<?> changed = ResponseEntity.noContent();
+		AnsweredBeforeTheLetter.with(response, done.newSecret());
+		tell(done);
 
-		if (done.newSecret() != null) {
-			changed.header(HttpHeaders.SET_COOKIE, SessionCookie.carrying(done.newSecret()).toString());
-		}
-
-		return changed.build();
+		/* The answer has gone. */
+		return null;
 	}
 
 	/**
@@ -455,6 +450,8 @@ class MePasswordApi {
 				.params(account, SecretToken.hashOf(carried))
 				.update();
 
+		EmailChangeApi.forget(db, account);
+
 		/* AND THE ONE SESSION THAT SURVIVES GETS A NEW SECRET, and the member stays signed in on
 		   it. The owner, 30.10.2026, choosing between the outcomes put to him after the security
 		   review of PR 656 (with my recommendation): changing the password gives the current
@@ -529,8 +526,8 @@ class MePasswordApi {
 			   does not promise to keep it, and it buys nothing: whoever reads this line has
 			   the database. */
 			LOG.warn("the notice that account {} changed its password did not go out; the"
-					+ " password IS changed and every other session IS ended", done.account(),
-					theRelayDidNotTakeIt);
+					+ " password IS changed and every other session IS ended ({})", done.account(),
+					WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

@@ -108,7 +108,7 @@ final class WhoIsAsking extends OncePerRequestFilter {
 					String role = one.roleAfter(named);
 
 					SecurityContextHolder.getContext().setAuthentication(
-							new UsernamePasswordAuthenticationToken(new Member(one.account(), role), null,
+							new UsernamePasswordAuthenticationToken(new Member(one.account(), role, one.session()), null,
 									List.of(new SimpleGrantedAuthority(
 											"ROLE_" + role.toUpperCase(Locale.ROOT)))));
 
@@ -219,7 +219,9 @@ final class WhoIsAsking extends OncePerRequestFilter {
 	/**
 	 * Who the portal has decided is asking.
 	 *
-	 * <p>The account and its role, and deliberately not a member number. Until
+	 * <p>The account, its role and the session the request came on, and deliberately not a member number. The session is
+	 * its key and not its secret, so it still names the row after another request has given that row a new secret
+	 * ({@code EmailChangeApi}, finding N3 of the review of PR 1032). Until
 	 * 14.09.2026 the reason was that there was nothing to read one through; since
 	 * V23 there is, because the owner decided „jedan nalog je tacno jedan clan"
 	 * (PDL P21, 14.09.2026, „Jedan nalog je tacno jedan clan") and the link is a column on {@code
@@ -232,6 +234,6 @@ final class WhoIsAsking extends OncePerRequestFilter {
 	 * also empty for anybody who does not race, so the field would be null on the
 	 * requests of a moderator and every reader would carry a branch for it.
 	 */
-	record Member(long account, String role) {
+	record Member(long account, String role, long session) {
 	}
 }

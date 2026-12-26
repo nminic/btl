@@ -60,6 +60,7 @@ export const aCompetitor = {
   teamSince: 2014,
   profileHidden: false,
   birthdayShown: 'none' as const,
+  birthday: null,
   /* The portrait and its square, answered since 26.09.2026 (PDL P28f) and the same
      arrangement a team's mark is under above: both halves come off one JOINED row of
      `photo`, every column of which is NOT NULL (V8), so they go out together or neither

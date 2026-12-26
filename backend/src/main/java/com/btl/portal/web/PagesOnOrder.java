@@ -94,6 +94,9 @@ class PagesOnOrder {
 
 	private static final String BOXES = "boxes";
 
+	/** A command comes over no session, and no row of one ever has this number. Nothing of the pages reads it. */
+	private static final long NO_SESSION = 0;
+
 	/** What the routes answer 404 through. Nothing else is ever asked of it. */
 	private static final HttpServletResponse NOBODY = (HttpServletResponse) Proxy.newProxyInstance(
 			PagesOnOrder.class.getClassLoader(), new Class<?>[] { HttpServletResponse.class }, (proxy, method, sent) -> {
@@ -248,7 +251,7 @@ class PagesOnOrder {
 		List<WhoIsAsking.Member> owners = db.sql("select a.id, r.code, a.email from account a join role r on r.id = a.role_id"
 						+ " where a.email_confirmed_at is not null")
 				.query((row, at) -> named.covers(row.getString(3), true)
-						? new WhoIsAsking.Member(row.getLong(1), row.getString(2)) : null)
+						? new WhoIsAsking.Member(row.getLong(1), row.getString(2), NO_SESSION) : null)
 				.list().stream().filter(one -> one != null).toList();
 
 		if (owners.size() != 1) {

@@ -16,6 +16,7 @@ import com.btl.portal.domain.result.ProofThatTheRunHappened.Outcome;
 import com.btl.portal.domain.result.ProofThatTheRunHappened.Report;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1429,8 +1430,8 @@ class ResultWriteApi {
 			postman.send(said, him.address());
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the message about the result of account {} did not go out; what it said is"
-					+ " in his inbox and the row is written either way", account,
-					theRelayDidNotTakeIt);
+					+ " in his inbox and the row is written either way ({})", account,
+					WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

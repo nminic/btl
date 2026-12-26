@@ -33,6 +33,7 @@ import { WHEN_LEAVING_A_TEAM } from '../account/refusals'
 import { ServerSaid } from '../account/ServerSaid'
 import { useScreenForTheUnpaidToo } from './memberScreen'
 import { useMyCategory } from './useMyCategory'
+import { TheDeadlineSaid } from './TheDeadlineSaid'
 import { theServerWasToldILeft } from './teamExit'
 import { MyRacingPairs } from './MyRacingPairs'
 import { MyBalanceLine } from './MyBalanceLine'
@@ -245,7 +246,7 @@ export function Membership() {
      portal's clock reads whole days with no notion of an hour (`data/season.ts`). Drawn
      under `inYearlyWindow` the box vanished at midnight on 1 January and took the last
      ten hours of the member's own deadline with it. */
-  const { standing, choosing, refusal, failure, choose } = useMyCategory()
+  const { standing, choosing, shut, failure, choose } = useMyCategory()
 
   /**
    * LEAVING THE TEAM: THE QUESTION, THE REASON IT WAS REFUSED, AND WHETHER ONE IS OUT.
@@ -808,7 +809,8 @@ export function Membership() {
                         id="cat-age"
                         name="category"
                         checked={!standing.firstSeason}
-                        disabled={!standing.open || choosing}
+                        disabled={!standing.open}
+                        aria-disabled={choosing}
                         onChange={() => void choose(false)}
                       />
                       <label className="field__label" htmlFor="cat-age">
@@ -821,7 +823,8 @@ export function Membership() {
                       left the beginners' category for good (PDL P7, „izlazak je nepovratan"),
                       or his deadline has passed. Kept as one condition because a disabled
                       control says only „not now" either way, and the sentence underneath is
-                      what says which. */}
+                      what says which: the deadline over both options where it has passed, and
+                      otherwise whether the beginners' category is his. */}
                   <div className="field field--checkbox">
                     <div className="field__confirm">
                       <input
@@ -830,7 +833,8 @@ export function Membership() {
                         id="cat-first"
                         name="category"
                         checked={standing.firstSeason}
-                        disabled={!standing.firstSeasonAllowed || !standing.open || choosing}
+                        disabled={!standing.firstSeasonAllowed || !standing.open}
+                        aria-disabled={choosing}
                         onChange={() => void choose(true)}
                       />
                       <label className="field__label" htmlFor="cat-first">
@@ -839,11 +843,19 @@ export function Membership() {
                     </div>
                   </div>
 
-                  <p className="member__note">
-                    {standing.firstSeasonAllowed
-                      ? t('membership.firstSeasonOpen', { points: FIRST_SEASON_POINTS })
-                      : t('membership.firstSeasonClosed', { points: FIRST_SEASON_POINTS })}
-                  </p>
+                  {!standing.open && <TheDeadlineSaid shut={shut} />}
+
+                  {/* AND WHY THE BEGINNERS' CATEGORY IS NOT HIS, which the deadline does not take away: his
+                      wish stays ticked and he runs in his age band, so without it the page reads as if the
+                      portal had lost his choice (PDL P7, 27.09.2026). That it is still open to him is said
+                      only while it is. */}
+                  {(standing.open || !standing.firstSeasonAllowed) && (
+                    <p className="member__note">
+                      {standing.firstSeasonAllowed
+                        ? t('membership.firstSeasonOpen', { points: FIRST_SEASON_POINTS })
+                        : t('membership.firstSeasonClosed', { points: FIRST_SEASON_POINTS })}
+                    </p>
+                  )}
 
                   {/* WHAT HE ACTUALLY RUNS IN, AND NOT WHAT HE TICKED (PDL P7, owner, 18.10.2026,
                       „Izbor kategorije se vidi odmah i svuda": „strana članarine kaže koju
@@ -859,21 +871,6 @@ export function Membership() {
                       category: categoryLabel(standing.category, t),
                     })}
                   </p>
-
-                  {/* WHAT THE SERVER REFUSED, SAID OUT LOUD. The one refusal this route makes
-                      that a reader can meet is `theChoiceIsShut`: his deadline passed between
-                      the box being drawn and his pressing it. Swallowed, the radio would move
-                      back on its own and nothing would say why, which PDL.md:1659 calls worse
-                      than no control at all.
-
-                      `role="status"` rather than an alert: it answers something he did, and
-                      the focus stays where he put it (WCAG 2.2 SC 4.1.3, the same shape
-                      `PersonalData.tsx` uses for its own saved sentence). */}
-                  {refusal !== null && (
-                    <p className="member__note" role="status">
-                      {t('membership.choiceRefused')}
-                    </p>
-                  )}
 
                   {/* AND EVERY OTHER WAY THE CHOICE CAN FAIL, said as the rest of the portal says it
                       (owner, 25.10.2026, PDL „Poruka o probnoj šifri na svakom ekranu koji upisuje:

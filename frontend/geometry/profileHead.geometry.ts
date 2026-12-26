@@ -434,7 +434,7 @@ for (const at of WIDTHS) {
           expect(word.width, 'the word „Godina" is not drawn where there is room').toBeGreaterThan(8)
         }
 
-        await expect(page.getByLabel('Godina'), 'the season has lost its name').toHaveCount(1)
+        await expect(page.getByRole('combobox', { name: 'Godina' }), 'the season has lost its name').toHaveCount(1)
 
         /* THE ICONS: at the end of the row of the name, square, above the belt, and no word in them. */
         const icons = measured.acts.filter((one) => one.icon)

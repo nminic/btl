@@ -184,7 +184,7 @@
   flex: none;
   inline-size: 1.625rem;
   block-size: 0.875rem;
-  border: 1px solid var(--control-border);
+  border: var(--line-pill) solid var(--control-border);
   border-radius: var(--radius-8);
   background: var(--surface);
 }
@@ -193,7 +193,9 @@
   position: absolute;
   inset-block: var(--space-2);
   inset-inline-start: var(--space-2);
-  inline-size: 0.5rem;
+  /* Its height comes from the track, which the border of the line rounds differently on a screen of double density, so
+     the width follows it. */
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--text-muted);
 }

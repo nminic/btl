@@ -186,7 +186,7 @@ const OTHER_NAME = 'Ironman 70.3 - St Polten'
  *  anything: the overall is their average (PDL P6), so one mark on its own would
  *  be published as a third of itself. */
 async function rateAll(user: ReturnType<typeof setupUser>, mark = 4) {
-  for (const name of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+  for (const name of ['Organizacija', 'Vrednost za novac', 'Staza']) {
     const group = screen.getByRole('radiogroup', { name })
 
     await user.click(at(within(group).getAllByRole('radio'), mark - 1))
@@ -202,7 +202,7 @@ describe('rating an event', () => {
     /* Three, and the fourth is not among them: the overall is the average of
        these (PDL P6), so a field for it would be a fourth place for the same
        fact to disagree with itself. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       expect(screen.getByRole('radiogroup', { name: mark })).toBeInTheDocument()
     }
     expect(screen.queryByRole('radiogroup', { name: 'Ukupna ocena' })).not.toBeInTheDocument()
@@ -214,7 +214,7 @@ describe('rating an event', () => {
 
     /* And the three that are asked for say it on the group, since it is the
        rating that is asked for and not any one star of it. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       const group = screen.getByRole('radiogroup', { name: mark })
 
       /* A radiogroup and not a bare fieldset, which is a plain `group`: ARIA
@@ -285,7 +285,7 @@ describe('rating an event', () => {
     /* Two of the three is still not a rating. The average divides by three
        whatever is given, so a mark left out is published as a nought and the
        same card calls it "Bez ocene". */
-    const ambience = screen.getByRole('radiogroup', { name: 'Ambijent' })
+    const ambience = screen.getByRole('radiogroup', { name: 'Staza' })
 
     await user.click(at(within(ambience).getAllByRole('radio'), 3))
     expect(send).toHaveAttribute('aria-disabled', 'true')
@@ -425,7 +425,7 @@ describe('rating an event', () => {
       'aria-disabled',
       'true',
     )
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       const group = screen.getByRole('radiogroup', { name: mark })
 
       expect(within(group).queryAllByRole('radio', { checked: true })).toHaveLength(0)
@@ -449,7 +449,7 @@ describe('rating an event', () => {
   })
 
   it('says why it will not send yet, rather than leaving a dead button', async () => {
-    /* A member who came from a button called "Dodaj komentar", wrote a comment
+    /* A member who came from a button called "Oceni događaj", wrote a comment
        and gave one mark used to face a button that did nothing and said nothing.
        The reason is on the screen and tied to the button, the way the queue next
        door answers the same question. */
@@ -472,12 +472,12 @@ describe('rating an event', () => {
 
   it('leads there from the event, and only for somebody signed in', async () => {
     /* Two things one link has to be: the right address, and drawn for the right
-       reader. Pointed at the result form it still reads "Dodaj komentar" and
+       reader. Pointed at the result form it still reads "Oceni događaj" and
        still works, and shown to a visitor it leads to a screen that turns them
        away. */
     renderAt(`/sr/kalendar/${EVENT}`, 'competitor', ME)
 
-    const link = await screen.findByRole('link', { name: 'Dodaj komentar' })
+    const link = await screen.findByRole('link', { name: 'Oceni događaj' })
 
     expect(link).toHaveAttribute('href', `/sr/kalendar/${EVENT}/ocena`)
 
@@ -485,7 +485,7 @@ describe('rating an event', () => {
     renderAt(`/sr/kalendar/${EVENT}`)
     await screen.findByRole('heading', { level: 1 })
 
-    expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Oceni događaj' })).not.toBeInTheDocument()
   })
 
   it('sends the marks that were given, and not a blank rating', async () => {
@@ -513,7 +513,7 @@ describe('rating an event', () => {
     const mine = await cardFor('Sve tri ocene su pet.')
 
     /* Five on each of the three, so the overall is five as well. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       expect(within(mine).getByRole('img', { name: `${mark}: 5 od 5` })).toBeInTheDocument()
     }
     expect(within(mine).getByText('5,0')).toBeInTheDocument()
@@ -800,7 +800,7 @@ describe('a comment a moderator lets out', () => {
 
     /* A comment is a rating and a paragraph, and the queue was drawing only the
        paragraph: the moderator was deciding about half of what was sent. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent', 'Ukupna ocena']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza', 'Ukupna ocena']) {
       expect(within(first).getByText(mark)).toBeInTheDocument()
     }
     /* One picture per mark, and one only: `getAllByRole(...).not.toHaveLength(0)`
@@ -812,7 +812,7 @@ describe('a comment a moderator lets out', () => {
 
   it('draws the marks on the comments queue and on none of the others', async () => {
     /* A rating is about an event and the other four queues are not, so a card in
-       them carrying "Organizacija / Vrednost za novac / Ambijent / Ukupna
+       them carrying "Organizacija / Vrednost za novac / Staza / Ukupna
        ocena: Bez ocene" is four lines of nothing on every biography, every
        photograph and every payment. The condition was written and held nowhere:
        drawn unconditionally, all 1384 tests passed. */
@@ -1163,7 +1163,7 @@ describe('a comment a moderator lets out', () => {
     for (const [mark, name] of [
       ['organisation', 'Organizacija'],
       ['value', 'Vrednost za novac'],
-      ['ambience', 'Ambijent'],
+      ['ambience', 'Staza'],
     ] as const) {
       expect(
         within(card).getByRole('img', { name: `${name}: ${mixed.rating[mark]} od 5` }),
@@ -1208,7 +1208,7 @@ describe('a comment a moderator lets out', () => {
     ).toBeInTheDocument()
     /* And the marks the moderator is deciding about, so what is approved here
        can be compared with what appears under the event. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       expect(within(mineHere).getByRole('img', { name: `${mark}: 4 od 5` })).toBeInTheDocument()
     }
 
@@ -1251,7 +1251,7 @@ describe('a comment a moderator lets out', () => {
     /* And the marks themselves, which is what the whole walk is about and was
        the one thing it did not check: four given, four approved, four drawn.
        Anything published in their place passed every test there was. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       expect(within(card).getByRole('img', { name: `${mark}: 4 od 5` })).toBeInTheDocument()
     }
     expect(card.textContent).toContain('Ukupna ocena: 4')
@@ -1629,7 +1629,7 @@ describe('what an event nobody has run yet offers', () => {
 
     await screen.findByRole('heading', { level: 1 })
 
-    expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Oceni događaj' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Prijavi rezultat' })).toBeNull()
   })
 
@@ -1666,7 +1666,7 @@ describe('what an event nobody has run yet offers', () => {
 
     expect((await within(table).findAllByRole('link', { name: /^Unesi rezultat/ })).length)
       .toBeGreaterThan(0)
-    expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Oceni događaj' })).toBeNull()
   })
 
   it('says nothing about comments at all, not even that there are none', async () => {
@@ -1772,7 +1772,7 @@ describe('what an event nobody has run yet offers', () => {
     /* The row is there: an administrator has the three buttons that change an
        event, so this is not the empty row a visitor gets. */
     expect(await screen.findByRole('button', { name: 'Kopiranje' })).toBeVisible()
-    expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Oceni događaj' })).toBeNull()
 
     const ways = screen.getAllByRole('link', { name: /^Unesi rezultat/ })
 
@@ -1812,7 +1812,7 @@ describe('the comments under an event', () => {
       expect.stringContaining('/takmicar/'),
     )
     /* Three marks named, each with its own stars. */
-    for (const mark of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const mark of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       expect(within(first).getByText(mark)).toBeInTheDocument()
     }
     /* And the overall, which is the average of the three, said as a figure with
@@ -2022,7 +2022,7 @@ describe('the comments under an event', () => {
     for (const [mark, name] of [
       ['organisation', 'Organizacija'],
       ['value', 'Vrednost za novac'],
-      ['ambience', 'Ambijent'],
+      ['ambience', 'Staza'],
     ] as const) {
       expect(
         within(card).getByRole('img', { name: `${name}: ${here.rating[mark]} od 5` }),

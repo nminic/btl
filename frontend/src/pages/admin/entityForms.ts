@@ -129,6 +129,7 @@ export const MEMBERS: EntityDef & ListedEntity = {
     referredBy: null,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     /* A member entered here holds no season yet, so he stands in no table (`Competitor.categories`)
        and his card names no category until the server works one out for him (V81). */
     category: null,

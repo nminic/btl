@@ -95,7 +95,7 @@ export function CompetitorData() {
               kategoriju članu u njegovim podacima"): both roads the owner named lead here, the pencil on the
               screen of the members and the card „Podaci" of the profile. The number is said as text the way the
               boxes below say it: a reader got this far only with a number the card could read (`useWhoReadsTheData`). */}
-          <TheMembersCategory memberNumber={String(memberNumber)} />
+          <TheMembersCategory key={memberNumber} memberNumber={String(memberNumber)} />
         </>
       }
       boxes={(competitor) => <TheMembersPictureAndWords competitor={competitor} />}

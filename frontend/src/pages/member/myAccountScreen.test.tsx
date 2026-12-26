@@ -973,6 +973,50 @@ describe('changing a password from inside', () => {
     expect(within(panel).getByLabelText(/Trenutna lozinka/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['theOldPasswordIsWrong', sr.account.oldPasswordIsWrong, [true, false, false], 0],
+    ['thePasswordHasLeaked', sr.account.passwordHasLeaked, [false, true, false], 1],
+    ['theFormIsNotComplete', sr.account.passwordFormIsNotComplete.replace('{count}', '12'), [false, true, true], 2],
+    ['aReasonNobodyKnows', 'aReasonNobodyKnows', [false, false, false], -1],
+  ])('marks the boxes a refusal is about and no other: %s', async (reason, words, marked, under) => {
+    const user = setupUser()
+    ;({ stop } = serverThat((path, init) =>
+      path === '/api/me/password' && init?.method === 'PUT' ? refused(reason) : null,
+    ))
+
+    renderAt('/sr/podesavanja', 'competitor', ME.memberNumber)
+
+    const panel = await passwordPanel()
+    const boxes = [/Trenutna lozinka/, /^Nova lozinka/, /Ponovi novu lozinku/].map((label) =>
+      within(panel).getByLabelText(label),
+    )
+
+    for (const one of boxes) {
+      await user.type(one, 'typed in it')
+    }
+
+    await user.click(within(panel).getByRole('button', { name: sr.account.passwordSubmit }))
+
+    const alert = await within(panel).findByRole('alert')
+
+    expect(alert).toHaveTextContent(words)
+
+    /* The sentence stands under one box, or under none where it is about none (finding N5 of the review of PR 1022). */
+    boxes.forEach((one, at) => {
+      expect(must(one.parentElement, 'a box stands in its field').contains(alert)).toBe(at === under)
+    })
+
+    boxes.forEach((one, at) => {
+      expect(one).toHaveAttribute('aria-invalid', String(marked[at]))
+
+      if (marked[at] === true) {
+        expect(one).toHaveAccessibleDescription(expect.stringContaining(words))
+      } else {
+        expect(one).not.toHaveAccessibleDescription(expect.stringContaining(words))
+      }
+    })
+  })
+
   /** The sentence about a form that is not complete carries the one number this portal has
    *  for the length of a password, rather than telling somebody to guess again. */
   it('names how long a password must be when the server refuses it for being short', async () => {
