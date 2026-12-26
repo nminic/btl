@@ -74,12 +74,20 @@ describe('the course', () => {
     await openEvent({ races: RACES, today: BEFORE })
     await screen.findByRole('region', { name: 'Staza' })
 
-    expect(within(course()).getAllByRole('button').map((one) => one.querySelector('[aria-hidden]')?.textContent)).toEqual([
-      '42,2',
-      '21,1',
-      '5',
-      '6 h',
-    ])
+    /* Each says its measure with the unit, in both boxes, and is heard with it once. */
+    for (const box of [course, plan]) {
+      const buttons = within(box()).getAllByRole('button')
+
+      expect(buttons.map((one) => one.querySelector('[aria-hidden]')?.textContent)).toEqual([
+        '42,2\u00a0km',
+        '21,1\u00a0km',
+        '5\u00a0km',
+        '6\u00a0h',
+      ])
+      expect(buttons[1]).toHaveAccessibleName('Polumaraton 2027. (21,1 km)')
+      expect(buttons[3]).toHaveAccessibleName('Šest sati 2027. (6 h)')
+    }
+
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('21,1 km Polumaraton')
     expect(plan()).toHaveTextContent('21,1 km')
@@ -92,15 +100,32 @@ describe('the course', () => {
     expect(choose('Maraton')).toHaveAttribute('aria-pressed', 'true')
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'false')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
     expect(slider()).toHaveAccessibleName(/Polumaraton/)
 
     await user.click(planned('Pet'))
 
     expect(slider()).toHaveAccessibleName(/Pet/)
-    expect(chosenOf(plan)).toBe('5')
-    expect(chosenOf(course)).toBe('42,2')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
+    expect(chosenOf(course)).toBe('42,2\u00a0km')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
+  }, SLOW)
+
+  /* How they break is `components/evenRows.test.tsx`'s; here it is that both of them ask for it. */
+  it('breaks the choice of both boxes evenly where a row does not hold it', async () => {
+    /* Nothing has a width in jsdom, so a room narrower than nothing is one that holds not even that. */
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0.5)
+
+    try {
+      await openEvent({ races: RACES, today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      for (const box of [course, plan]) {
+        expect(within(box()).getByRole('group')).toHaveClass('seg--even')
+      }
+    } finally {
+      room.mockRestore()
+    }
   }, SLOW)
 
   it('opens on the race the reader is going to', async () => {
@@ -128,8 +153,8 @@ describe('the course', () => {
     await openEvent({ races: RACES, going, as: 'competitor', member: MEMBER, today: BEFORE })
     await told()
 
-    expect(chosenOf(course)).toBe('21,1')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
   }, SLOW)
 
   it('is told in floors with its place among the others of its length, without a word of how many climb more', async () => {
@@ -327,15 +352,15 @@ describe('what it would bring', () => {
 
     withASwitch()
     await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
-    expect(chosenOf(course)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
 
     await user.click(later())
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('5')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
 
     await user.click(later())
-    expect(chosenOf(course)).toBe('21,1')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
   }, SLOW)
 
   it('leaves the box the reader chose in alone, and moves the other', async () => {
@@ -346,8 +371,8 @@ describe('what it would bring', () => {
     await user.click(choose('Maraton'))
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('42,2')
-    expect(chosenOf(plan)).toBe('5')
+    expect(chosenOf(course)).toBe('42,2\u00a0km')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
   }, SLOW)
 
   it('leaves the plan the reader chose in alone, and moves the course', async () => {
@@ -358,8 +383,8 @@ describe('what it would bring', () => {
     await user.click(planned('Maraton'))
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('42,2')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('42,2\u00a0km')
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
@@ -373,8 +398,8 @@ describe('what it would bring', () => {
 
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
     expect(plan().querySelector('.event-plan__out > b')?.textContent).toBe(dragged)
   }, SLOW)
 
@@ -399,7 +424,8 @@ describe('what it would bring', () => {
     )
     const box = await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
-    expect(box.parentElement?.classList.contains('event-page__pair--waiting')).toBe(waits)
+    /* The results a plan is worked out from are asked for here too, and are on their way for a moment. */
+    await waitFor(() => expect(box.parentElement?.classList.contains('event-page__pair--waiting')).toBe(waits))
     /* The sheet hides the two by these names (`eventPageStyle.test.ts`). */
     expect(box).toHaveClass('event-plan')
     expect(screen.getByRole('region', { name: 'Staza' })).toHaveClass('event-course')

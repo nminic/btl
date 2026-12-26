@@ -92,3 +92,31 @@
     padding-inline: var(--space-14);
   }
 }
+
+/* MORE BUTTONS THAN A ROW HOLDS (`evenRows.ts`): as many columns of one width as the longest row has buttons, and a row begins
+   where the script says, so the last is at most a button shorter and nothing in it is drawn out. As wide as the room, so
+   the columns end where the box does. */
+.seg--even {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+.seg--fit.seg--even {
+  inline-size: 100%;
+}
+
+/* A name wider than the whole room, of letters twice as big, goes into a second line and not out of the box. */
+.seg--even .seg__b {
+  white-space: normal;
+}
+
+.seg__b--first {
+  grid-column-start: 1;
+}
+
+/* Only while the script reads how wide each button asks to be, which nobody sees: neither drawn out nor pressed together. */
+.seg--asked > .seg__b {
+  flex: none;
+  justify-self: start;
+  inline-size: max-content;
+}

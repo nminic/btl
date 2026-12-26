@@ -9,7 +9,7 @@ import { formatNumber } from '../../i18n/format'
  *
  * Two races of one length and one climb are one course here, since what is said about it, and what a time on it would
  * bring, is the same for both: a half marathon beside the same half marathon in pairs and in a trio would be three
- * buttons reading „21,1" (`fut-a-ring-2027`). The races themselves stand apart in the lanes.
+ * buttons reading „21,1 km" (`fut-a-ring-2027`). The races themselves stand apart in the lanes.
  */
 export type Course = {
   /** What it is told from the others by, which is the first of its races. */
@@ -19,7 +19,8 @@ export type Course = {
   races: Race[]
   /** Its measure: „42,2 km" or „24 h". */
   measure: string
-  /** What its button says: the figure alone for a length, and the climb after it where two lengths are the same. */
+  /** What its button says: its measure, unit and all (owner, 26.12.2026: „treba da stoji i merna jedinica pored, npr 10 km ili
+   *  12 h"), and the climb after it where two lengths are the same. A figure and its unit are never on two lines. */
   short: string
   /** What it is called: the one race run over it, and nothing where there is more than one. */
   name: string
@@ -46,20 +47,24 @@ export function coursesAhead(races: readonly Race[], today: string, locale: stri
     of.slice(0, 1).map((race) => {
       const measure = measureOf(race)
       const alone = first.filter((one) => measureOf(one) === measure).length === 1
-      const figure = measure.replace(/ km$/, '')
 
       return {
         key: String(race.id),
         race,
         races: of,
         measure,
-        short: alone ? figure : `${figure} · +${formatNumber(race.ascentM, locale)}/−${formatNumber(race.descentM, locale)} m`,
+        short: alone ? together(measure) : `${together(measure)} · ${together(climbOf(race, locale))}`,
         name: of.length === 1 ? race.name : '',
         label: of.length === 1 ? raceLabel(race, ahead, locale) : measure,
       }
     }),
   )
 }
+
+const together = (words: string) => words.replaceAll(' ', '\u00a0')
+
+const climbOf = ({ ascentM, descentM }: Race, locale: string) =>
+  `+${formatNumber(ascentM, locale)}/−${formatNumber(descentM, locale)} m`
 
 /** The colour of a race on this page: of its length, as everywhere on the portal (`styles/tokens.css`), and of the
  *  unmeasured where no length is fixed. */

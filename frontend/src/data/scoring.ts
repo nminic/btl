@@ -57,7 +57,7 @@ export function referenceSeconds(le: number): number {
  * The reference length for a time, in kilometres: the length whose `referenceSeconds` is the
  * time, by bisection on the logarithm of the length, as `BtlScoreCalculator.referenceKm`.
  */
-function referenceKm(seconds: number): number {
+export function referenceKm(seconds: number): number {
   let low = 1e-4
   let high = 1e5
 

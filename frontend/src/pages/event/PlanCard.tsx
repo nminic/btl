@@ -10,7 +10,7 @@ import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
 import { onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
 import { facing } from './GoingToEvent'
-import { pointsOfPlan, reachOf, toStep } from './planned'
+import { pointsOfPlan, reachOf, reachRound, toStep } from './planned'
 import { useWidthInLetters } from './widthInLetters'
 
 /** Five figures under the line, from one end to the other. */
@@ -31,14 +31,17 @@ const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) 
  * šablon kao za ostale učesnike"), and somebody the portal does not know is a person with no name.
  *
  * Over the line stand our members who ran this course before, each where his time or his kilometres stopped (the same
- * draft). The circle opens on the reader's own last run of it, or on the mean of theirs without the slowest ones
- * (`planAfter`), and follows them until he moves it, since they are read after the page is drawn.
+ * draft). For a member who has run anything the circle opens on what his runs say he will do here, and the line is round
+ * that (`expected.ts`), so those of them stand on it who ran about as he does. For everybody else it opens on the mean of
+ * theirs without the slowest ones (`planAfter`), and follows them until he moves it, since they are read after the page is
+ * drawn.
  */
 export function PlanCard({
   course,
   choice,
   before,
   slowest,
+  expected,
   onMove,
 }: {
   course: Course
@@ -47,6 +50,8 @@ export function PlanCard({
   before: EarlierRunner[]
   /** The slowest run of this course in an earlier year, which the line reaches (`slowestBefore`). */
   slowest: number | null
+  /** What the reader's own runs say he will do on it (`expectedOn`), or nothing where he has none or is not signed in. */
+  expected: number | null
   /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
   onMove: () => void
 }) {
@@ -57,11 +62,12 @@ export function PlanCard({
   const hint = useId()
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
-  const reach = reachOf(race, slowest)
+  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected)
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)
-  const plan = moved ?? planAfter(before, memberNumber, reach, reachOf(race))
+  const opening = expected === null ? planAfter(before, memberNumber, reach, reachOf(race)) : toStep(expected, reach.step)
+  const plan = moved ?? opening
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 

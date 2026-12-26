@@ -73,6 +73,21 @@ describe('the races of a profile on a telephone', () => {
     expect(times.size).toBeGreaterThan(5)
   })
 
+  it('keep the distance and the time to the right, on a telephone as elsewhere', () => {
+    const column = '.profile__results .table td:nth-child(n + 3)'
+    const wide = unconditionalRules(profileCss, 'Profile.css').filter((rule) => rule.selectorText.includes(column))
+
+    expect(wide.map((rule) => rule.style.textAlign)).toContain('right')
+
+    /* A telephone says nothing that would take it back, of the cells or of the time under the distance. */
+    const said = rulesInMedia(profileCss, PHONE, 'Profile.css')
+      .filter((rule) => /nth-child\(3\)|nth-child\(n|__under-length|\.table (th|td)(,|$)/m.test(rule.selectorText))
+      .map((rule) => rule.style.textAlign)
+
+    expect(said.length).toBeGreaterThan(2)
+    expect(said.filter((one) => one !== '' && one !== 'right')).toEqual([])
+  })
+
   it('keep the name of a race to one line, cut with three dots', () => {
     const cell = onPhone('.profile__results .table tbody td:nth-child(2)')
 
