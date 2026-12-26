@@ -7,6 +7,8 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -34,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -338,7 +341,7 @@ class TwoWritesOfOneEventAtOnceTest {
 	/**
 	 * AN EVENT ENTERED WHILE ANOTHER YEAR OF ITS RACE IS BEING MADE is tied to it (PDL, 26.12.2026). Nothing of the name
 	 * stands yet, so there is no row to wait at: the other writer, an approval or a second administrator, has the turn of
-	 * the name and has not committed its event, and an event entered without a turn would not see it.
+	 * the links and has not committed its event, and an event entered without a turn would not see it.
 	 */
 	@Test
 	void anEventEnteredWhileAnotherYearOfItsRaceIsBeingMadeFollowsIt() throws Exception {
@@ -347,7 +350,7 @@ class TwoWritesOfOneEventAtOnceTest {
 		long other;
 
 		try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
-			TheEditionsOfAName.oneEventOfANameAtATime(theOther.db(), A_NEW_SERIES.toUpperCase());
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(theOther.db());
 			other = anEdition(theOther.db(), A_NEW_SERIES.toUpperCase(), "2027-05-02", null);
 
 			submitted.add(requests.submit(() -> entered(LocalDate.parse("2028-05-07"))));
@@ -432,6 +435,136 @@ class TwoWritesOfOneEventAtOnceTest {
 
 		assertThat(db.sql("select copied_from from btl_event where id = ?").param(newest)
 				.query((row, one) -> row.getObject(1, Long.class)).list().getFirst()).isEqualTo(oldest);
+	}
+
+	/**
+	 * AND THE OTHER WAY ROUND: the earlier one is being deleted and the later one is asked for (review of PR 1058, round 2,
+	 * N2). What the later one followed is read after the wait, since the first deletion has handed it on meanwhile.
+	 */
+	@Test
+	void aLaterNeighbourDeletedWhileTheEarlierOneIsBeingDeletedLeavesTheRestOfTheLineTied() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long earlier = anEdition(db, A_NEW_SERIES, "2027-05-02", oldest);
+		long later = anEdition(db, A_NEW_SERIES, "2028-05-07", earlier);
+		long newest = anEdition(db, A_NEW_SERIES, "2029-05-06", later);
+
+		assertThat(answerBehind(by -> aDeletionOf(by, earlier, later, oldest), () -> eventDeleted(later)))
+				.as("what the database said: " + thrown).isEqualTo(204);
+
+		assertThat(whatItFollows(newest)).isEqualTo(oldest);
+	}
+
+	/**
+	 * WHOEVER WRITES A LINK WAITS FOR HIS TURN AND HOLDS NOTHING WHILE HE WAITS (review of PR 1058, round 2, N1). A deletion
+	 * that had held its event and what followed it came late for an event handed to it meanwhile, and closed a circle with
+	 * the writer who held that one. The turn is held here and nothing else is, and every event of the line is then taken
+	 * at once from under the request that waits.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"entered", "copied", "changed", "deleted"})
+	void aWriterOfALinkWaitsForTheOneBeforeHimAndHoldsNothing(String write) throws Exception {
+		long earlier = anEdition(db, A_NEW_SERIES, "2027-05-02", null);
+		long later = anEdition(db, A_NEW_SERIES, "2029-05-06", earlier);
+
+		int answer = answerBehind(by -> TheEditionsOfAName.oneWriterOfTheLinksAtATime(by), () -> switch (write) {
+			case "entered" -> entered(LocalDate.parse("2028-05-07"));
+			case "copied" -> written(A_NEW_SERIES, LocalDate.parse("2030-05-07"), later);
+			case "changed" -> eventDated(earlier, LocalDate.parse("2030-05-02"));
+			case "deleted" -> eventDeleted(earlier);
+			default -> throw new IllegalArgumentException(write);
+		}, by -> assertThatNoException().isThrownBy(() ->
+				by.sql("select id from btl_event where id in (?, ?) for update nowait").params(earlier, later)
+						.query(Long.class).list()));
+
+		assertThat(answer).as("what the database said: " + thrown).isBetween(200, 204);
+	}
+
+	/**
+	 * A COPY AND THE DELETION OF WHAT IT WAS COPIED FROM, AT ONE INSTANT (review of PR 1058, round 2, N3): whichever comes
+	 * first, the copy stays in the line. The deletion first: the copy names nothing any more, and is tied by its name and
+	 * town.
+	 */
+	@Test
+	void aCopyOfAnEditionBeingDeletedIsTiedToTheRestOfTheLine() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long source = anEdition(db, A_NEW_SERIES, "2027-05-02", oldest);
+		long newest = anEdition(db, A_NEW_SERIES, "2029-05-06", source);
+
+		assertThat(answerBehind(by -> aDeletionOf(by, source, newest, oldest),
+				() -> written(A_NEW_SERIES, LocalDate.parse("2028-05-07"), source)))
+				.as("what the database said: " + thrown).isEqualTo(201);
+
+		assertThat(whatItFollows("staza-dva-unosa-2028")).isEqualTo(oldest);
+		assertThat(whatItFollows(newest)).isEqualTo(
+				db.sql("select id from btl_event where slug = 'staza-dva-unosa-2028'").query(Long.class).single());
+	}
+
+	/** And the copy first, written and not committed: the deletion waits for it and hands it on like the one it saw. */
+	@Test
+	void aDeletionOfAnEditionBeingCopiedHandsTheCopyOn() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long source = anEdition(db, A_NEW_SERIES, "2027-05-02", oldest);
+		List<Long> copy = new ArrayList<>();
+
+		assertThat(answerBehind(by -> {
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(by);
+			copy.add(anEdition(by, "Nova staza", "2028-05-07", source));
+		}, () -> eventDeleted(source))).as("what the database said: " + thrown).isEqualTo(204);
+
+		Long followed = whatItFollows(copy.getFirst());
+		db.sql("delete from btl_event where id = ?").param(copy.getFirst()).update();
+
+		assertThat(followed).isEqualTo(oldest);
+	}
+
+	/** What {@code EventWriteApi.remove} writes of the deletion of an edition between two others. */
+	private static void aDeletionOf(JdbcClient by, long event, long follower, long predecessor) {
+		by.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+				.params(event, event).query(Long.class).list();
+		by.sql("update btl_event set copied_from = ? where id = ?").params(predecessor, follower).update();
+		by.sql("delete from btl_event where id = ?").param(event).update();
+	}
+
+	private int answerBehind(Consumer<JdbcClient> first, Callable<Integer> request) throws Exception {
+		return answerBehind(first, request, by -> { });
+	}
+
+	/** The other writer's statements, then the request, sent and waited for until it stops behind them, and then his commit. */
+	private int answerBehind(Consumer<JdbcClient> first, Callable<Integer> request, Consumer<JdbcClient> whileItWaits)
+			throws Exception {
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			first.accept(theOther.db());
+			submitted.add(requests.submit(request));
+			theOther.untilBehind(1, submitted);
+			whileItWaits.accept(theOther.db());
+			theOther.commit();
+
+			return submitted.get(0).get(30, TimeUnit.SECONDS);
+		} finally {
+			requests.shutdownNow();
+		}
+	}
+
+	private int eventDeleted(long one) {
+		return answered(() -> http.perform(delete("/api/events/" + one).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, cookie)))
+				.andReturn().getResponse());
+	}
+
+	private int eventDated(long one, LocalDate day) {
+		return answered(() -> http.perform(put("/api/events/" + one).with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(new ObjectMapper().writeValueAsString(theForm(A_NEW_SERIES, day, null)))
+						.cookie(new Cookie(SessionCookie.NAME, cookie)))
+				.andReturn().getResponse());
+	}
+
+	private Long whatItFollows(long one) {
+		return db.sql("select copied_from from btl_event where id = ?").param(one)
+				.query((row, at) -> row.getObject(1, Long.class)).list().getFirst();
 	}
 
 	/** An event of the calendar in the first town, with no races. */
@@ -577,10 +710,14 @@ class TwoWritesOfOneEventAtOnceTest {
 		return written("Maraton dve trke", LocalDate.parse("2028-05-07"), source);
 	}
 
-	private int written(String name, LocalDate day, Long source) {
+	private EventWriteApi.Upsert theForm(String name, LocalDate day, Long source) {
 		long town = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
-		EventWriteApi.Upsert typed = new EventWriteApi.Upsert(name, day, town,
-				null, null, "race", false, "", "", source, "");
+
+		return new EventWriteApi.Upsert(name, day, town, null, null, "race", false, "", "", source, "");
+	}
+
+	private int written(String name, LocalDate day, Long source) {
+		EventWriteApi.Upsert typed = theForm(name, day, source);
 
 		return answered(() -> http.perform(post("/api/events").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON)
