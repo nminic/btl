@@ -646,6 +646,26 @@ function renderInbox(
 /* THE ENVELOPE IS DRAWN TO WHOEVER THE INBOX TAKES (derived from PDL 19.09.2026, „samo strani za obnovu clanarine”, on the
    precedent of somebody who has not paid, 24.10.2026), and where it is not drawn the inbox is not asked for either. */
 describe('who has an envelope in the header', () => {
+  /* An account with no record has no fee that could lapse, and keeps what it had. */
+  it('a moderator with no record keeps it', async () => {
+    const server = serverThat((path) =>
+      path === '/api/me'
+        ? new Response(JSON.stringify({ role: 'moderator', account: 9, rights: [] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : null,
+    )
+
+    try {
+      renderAt('/sr/nema-ove-strane', 'visitor', null)
+
+      expect(await screen.findByRole('button', { name: /^Otvori poruke/ }, { timeout: SLOW / 2 })).toBeInTheDocument()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
   it.each([
     ['a member whose fee stands', 'competitor', true, true],
     ['a member whose fee has lapsed', 'competitor', false, false],
