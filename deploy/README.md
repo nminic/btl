@@ -593,6 +593,18 @@ after a lost host it needs the stack raised (see "Deploying a new version") and 
 first - the passphrase from the password manager. On start the backend applies whatever migrations
 are newer than the copy.
 
+### Bringing a deleted event back by hand from a copy
+
+The event goes back under the key it had, with its races and announcements, in one transaction. Two things
+to do with it (review of PR 1046):
+
+- **If the transaction fails, run it again.** A member who was going to the event may be being deleted at
+  that moment, and the two can then stand each behind the other; one of them is undone whole.
+- **Before the commit, move the number of a change to now:**
+  `update btl_event set changed_at = clock_timestamp() where id = <key>;`. Without it an event with no race,
+  a training or a gathering, carries a lower number than its cancellation did, and a phone may leave it
+  crossed out.
+
 ## The contract with the edge proxy
 
 Three things must stay true. Two of them break loudly, with a 502. **The first

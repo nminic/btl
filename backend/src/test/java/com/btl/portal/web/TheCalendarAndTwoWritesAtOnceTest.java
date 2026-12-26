@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /** The moments at which two writes of a calendar can meet, each forced and not waited for. */
@@ -67,6 +69,9 @@ class TheCalendarAndTwoWritesAtOnceTest {
 
 	private long event;
 
+	/** Entered before his, so that „an event” and „his event” are not one row. */
+	private long otherEvent;
+
 	private String cookie;
 
 	@BeforeEach
@@ -81,6 +86,12 @@ class TheCalendarAndTwoWritesAtOnceTest {
 		db.sql("insert into account (first_name, last_name, email, role_id, competitor_id) values ('Istovremeni', 'Clan',"
 				+ " ?, (select id from role where code = 'competitor'), ?)").params(HIS_ADDRESS, him).update();
 		cookie = ASessionOfACase.openFor(db, HIS_ADDRESS, clock.instant()).secret();
+		otherEvent = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values"
+						+ " ('kalendar-drugi', 'Drugi', date '2099-06-06', (select id from place where rank = 1),"
+						+ " 'race', false, '', '') returning id").query(Long.class).single();
+		db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+				+ " descent_m) values (?, 'Tudja', false, date '2099-06-06', 'length', 0, 10, 0, 0)").param(otherEvent)
+				.update();
 		event = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values"
 						+ " ('kalendar-istovremeno', 'Istovremeni', date '2099-05-05', (select id from place where rank = 1),"
 						+ " 'race', false, '', '') returning id").query(Long.class).single();
@@ -92,9 +103,13 @@ class TheCalendarAndTwoWritesAtOnceTest {
 	@AfterEach
 	void takeThemBackOut() {
 		db.sql("delete from btl_event where id = ?").param(event).update();
-		db.sql("delete from calendar_cancelled where event_id = ?").param(event).update();
+		db.sql("delete from btl_event where id = ?").param(otherEvent).update();
+		db.sql("delete from calendar_cancelled where event_id in (?, ?)").params(event, otherEvent).update();
+		db.sql("delete from account where email = 'kalendar-urednik@primer.rs'").update();
 		db.sql("delete from account where email = ?").param(HIS_ADDRESS).update();
 		db.sql("delete from competitor where id = ?").param(him).update();
+		db.sql("delete from message where to_id in (select id from competitor where member_number = '001346')").update();
+		db.sql("delete from competitor where member_number = '001346'").update();
 	}
 
 	private MockHttpServletResponse chooses(String contents) throws Exception {
@@ -176,18 +191,23 @@ class TheCalendarAndTwoWritesAtOnceTest {
 		}
 	}
 
-	/** And the other way round: the deletion waits for him, and then sees that he is going to the other race. */
-	@Test
-	void aDeletionOfARaceBehindAnAnnouncementSeesIt() throws Exception {
+	/** And the other way round: the deletion waits for him, and then sees what he said or took back. */
+	@ParameterizedTest
+	@CsvSource({"PUT", "DELETE"})
+	void aDeletionOfARaceBehindAnAnnouncementSeesIt(String verb) throws Exception {
 		assertThat(chooses("mine").getStatus()).isEqualTo(200);
 		long first = theRaceHeIsGoingTo();
-		long said = anotherRaceOfTheEvent();
+		/* He says he goes to another race, or takes back the only one he said and the one that is then deleted. */
+		long said = verb.equals("PUT") ? anotherRaceOfTheEvent() : first;
+		if (verb.equals("DELETE")) {
+			anotherRaceOfTheEvent();
+		}
 		ExecutorService sending = Executors.newFixedThreadPool(2);
 
 		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
 			holding.db().sql("select competitor_id from calendar_address where competitor_id = ? for update").param(him)
 					.query(Long.class).single();
-			Future<Integer> announcement = sending.submit(() -> says(HttpMethod.PUT, said));
+			Future<Integer> announcement = sending.submit(() -> says(HttpMethod.valueOf(verb), said));
 			holding.untilBehind(1, List.of(announcement));
 
 			Future<?> deletion = sending.submit(() -> races.remove(first));
@@ -254,6 +274,53 @@ class TheCalendarAndTwoWritesAtOnceTest {
 			deletingHim.commit();
 
 			assertThat(deletingIt.get(20, TimeUnit.SECONDS)).isOne();
+		}
+		finally {
+			sending.shutdownNow();
+		}
+	}
+
+	/**
+	 * A RING OF THREE (review of PR 1046). His activation holds the older member who brought him and then him; an edit
+	 * of a race holds the event and waits for that older member, who ran it; he says he is going to another race of the
+	 * event. He must not hold his own row while he waits for the event, or each stands behind the next. The two holds
+	 * of the activation are written out, to stop between them.
+	 */
+	@Test
+	void anActivationAnEditOfARaceAndHisAnnouncementDoNotStandInARing() throws Exception {
+		long older = db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
+						+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address,"
+						+ " shirt_size, health_statement_at) values ('001346', 'Stariji', 'Clan', 'M', date '1970-01-01',"
+						+ " (select id from place where rank = 1), 2027, '0011aabbccdd1346', '', false, 'none', 'Otac',"
+						+ " 'Ulica 1', 'M', timestamptz '2026-09-01 10:00:00+00') returning id").query(Long.class).single();
+		long run = theRaceHeIsGoingTo();
+		long other = anotherRaceOfTheEvent();
+		db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m, descent_m, seconds, points)"
+				+ " select ?, id, date, 10, 0, 0, 3600, 5 from race where id = ?").params(older, run).update();
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Ured', 'Nik',"
+				+ " 'kalendar-urednik@primer.rs', (select id from role where code = 'moderator'))").update();
+		db.sql("insert into account_admin_right (account_id, right_code) select id, 'entity:events' from account where"
+				+ " email = 'kalendar-urednik@primer.rs'").update();
+		Cookie editor = new Cookie(SessionCookie.NAME,
+				ASessionOfACase.openFor(db, "kalendar-urednik@primer.rs", clock.instant()).secret());
+		ExecutorService sending = Executors.newFixedThreadPool(2);
+
+		try (AHeldTransaction activation = new AHeldTransaction(pool)) {
+			activation.db().sql("select id from competitor where id = ? for no key update").param(older)
+					.query(Long.class).single();
+			Future<Integer> edit = sending.submit(() -> http.perform(put("/api/races/" + run).with(csrf()).cookie(editor)
+					.contentType(MediaType.APPLICATION_JSON).content("{\"eventId\":" + event + ",\"name\":\"Istovremena\","
+							+ "\"renamed\":false,\"date\":\"2099-05-05\",\"kind\":\"length\",\"limitSeconds\":null,"
+							+ "\"distanceKm\":12,\"ascentM\":0,\"descentM\":0}")).andReturn().getResponse().getStatus());
+			activation.untilBehind(1, List.of(edit));
+			Future<Integer> announcement = sending.submit(() -> says(HttpMethod.PUT, other));
+			activation.untilBehind(2, List.of(edit, announcement));
+
+			activation.db().sql("select id from competitor where id = ? for update").param(him).query(Long.class).single();
+			activation.commit();
+
+			assertThat(edit.get(20, TimeUnit.SECONDS)).isEqualTo(200);
+			assertThat(announcement.get(20, TimeUnit.SECONDS)).isEqualTo(204);
 		}
 		finally {
 			sending.shutdownNow();

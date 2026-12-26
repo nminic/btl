@@ -69,7 +69,7 @@ import java.util.function.BiConsumer;
  * {@link AttendanceApi}), so this refusal is reachable from the screen only by a page left open
  * across midnight, before the clock's next look, and is said in words there.
  *
- * <p><b>AND HIS ROW IS HELD AS A KEY BEFORE ANYTHING IS WRITTEN</b>, until the write is done. The row of an
+ * <p><b>AND HIS ROW IS HELD AS A KEY BEFORE ANYTHING IS WRITTEN</b> (after the event, see {@code said}), until the write is done. The row of an
  * announcement and the row of his calendar both name him, and a deletion of him holds his row first and reaches them
  * after. Written in the other order, the two stood each behind the other: the calendar taken here and then his key, his
  * row taken there and then the calendar. Behind a deletion that is confirmed there is no row to hold, which is answered
@@ -177,15 +177,18 @@ class AttendanceWriteApi {
 			BiConsumer<Long, Long> writing) {
 		long member = readers.activeMember(asking).orElseThrow(AttendanceWriteApi::nothingIsHere);
 
+		/* THE EVENT FIRST, shared, before his row and before anything is read of the race. A deletion of a race or of
+		   the event holds it `for no key update`, so whichever is second sees what the first left: a race that went
+		   is not there, and what his calendar was told of another race of the event is seen to be forgotten. Before
+		   his row, because every other write takes the event and then members: taken after him, an edit of a race
+		   that waits for an older member, the activation that holds that member and then him, and this stood in a
+		   ring (review of PR 1046). A deletion of him takes no event, so none closes through it. */
+		db.sql("select id from btl_event where id = (select event_id from race where id = ?) for share")
+				.param(id.value()).query(Long.class).list();
+
 		/* Only his key, so what writes his row does not wait (the shape of `MyMembershipApi.mine`). */
 		db.sql("select id from competitor where id = ? for key share").param(member).query(Long.class)
 				.optional().orElseThrow(AttendanceWriteApi::nothingIsHere);
-
-		/* AND THEN THE EVENT, shared, after him and before anything is read of the race. A deletion of a race or of
-		   the event holds it `for no key update`, so whichever is second sees what the first left: a race that went
-		   is not there, and what his calendar was told of another race of the event is seen to be forgotten. */
-		db.sql("select id from btl_event where id = (select event_id from race where id = ?) for share")
-				.param(id.value()).query(Long.class).list();
 
 		boolean ahead = stillAhead(id.value()).orElseThrow(AttendanceWriteApi::nothingIsHere);
 
