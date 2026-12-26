@@ -76,6 +76,7 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
       own,
     )
     const mine = me === null ? [] : results.filter((one) => one.memberNumber === me)
+    const run = own.filter((race) => race.date <= today)
     const readers: Readers = { people: new Map(competitors.map((one) => [one.memberNumber, one])), me }
 
     return {
@@ -84,9 +85,12 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
       results,
       mine,
       readers,
-      run: own.filter((race) => race.date <= today),
+      run,
       /* Whoever enters results for others is offered that and not his own form, as on the lanes before the race. */
       enters: league ? ('league' as const) : me !== null && open && mine.length === 0 ? ('himself' as const) : null,
+      /* The races he has no result on, for a member who has one on another of the same event. */
+      left:
+        league || !open || mine.length === 0 ? [] : run.filter((race) => mine.every((one) => one.raceId !== race.id)),
     }
   }, [event, scored, unscored, competitors, races, me, today, league, open])
 }
@@ -143,7 +147,7 @@ function TheDay({
   const band = useBand()
   const today = useToday()
   const [scored, , , races] = read
-  const { counts, own, results, mine, readers, run, enters } = useTheDay(event, read)
+  const { counts, own, results, mine, readers, run, enters, left } = useTheDay(event, read)
   const known = editions.status === 'ready'
   const runnings = useMemo(
     () => runningsOf(known ? editions.data : [], event, races, results),
@@ -178,6 +182,13 @@ function TheDay({
 
   const next = nextOf(runnings, event, today)
   const again = next === undefined ? null : <NextEdition edition={next} />
+  /* What he can do beside his own run, in either of the two boxes it may have. */
+  const hisWays = (
+    <>
+      <RateIt slug={event.slug} />
+      {left.length > 0 && <EntryWay event={event} races={left} league={false} besides={own} />}
+    </>
+  )
   const box =
     myDay !== undefined ? (
       <MyDay
@@ -185,7 +196,7 @@ function TheDay({
         here={his(readers.me)}
         milestone={myDay.milestone}
         scored={counts}
-        action={<RateIt slug={event.slug} />}
+        action={hisWays}
       />
     ) : enters !== null && run.length > 0 ? (
       <EntryBox event={event} races={run} league={enters === 'league'} nobody={results.length === 0} />
@@ -208,7 +219,7 @@ function TheDay({
           here={his(theOnly.run.result.memberNumber)}
           milestone={theOnly.milestone}
           readers={readers}
-          action={mine.length === 1 && <RateIt slug={event.slug} />}
+          action={mine.length === 1 && hisWays}
           tools={<RunTools result={theOnly.run.result} slug={event.slug} me={readers.me} deletion={deletion} />}
         >
           {total}

@@ -481,7 +481,7 @@
 .only-run__acts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: start;
   gap: var(--space-8);
   margin-inline-start: auto;
 }

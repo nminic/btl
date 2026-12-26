@@ -12,9 +12,23 @@ import { EventCard } from './EventCard'
  * @param races   the races that have been run, in the order of the event
  * @param league  whoever checks results enters them for others (`EnterResults.tsx`), and a member his own
  *                (`ReportResult.tsx`)
+ * @param besides every race of the event, for a member who has a result here and is offered the races he has none on:
+ *                „Unesi rezultat" stands for each of them (owner, 23.08.2026), quieter than the way to rate the event
  */
-export function EntryWay({ event, races, league }: { event: BtlEvent; races: readonly Race[]; league: boolean }) {
+export function EntryWay({
+  event,
+  races,
+  league,
+  besides,
+}: {
+  event: BtlEvent
+  races: readonly Race[]
+  league: boolean
+  besides?: readonly Race[]
+}) {
   const { locale, t } = useI18n()
+  const look = besides === undefined ? 'button button--cta' : 'button button--secondary'
+  const labelOf = (race: Race) => raceLabel(race, [...(besides ?? races)], locale)
   const [open, setOpen] = useState(false)
   const to = (race: Race) =>
     `/${locale}/kalendar/${event.slug}/${league ? 'rezultati' : 'prijava'}?trka=${String(race.id)}`
@@ -22,7 +36,12 @@ export function EntryWay({ event, races, league }: { event: BtlEvent; races: rea
 
   if (only !== undefined && others.length === 0) {
     return (
-      <Link className="button button--cta" to={to(only)}>
+      <Link
+        className={look}
+        to={to(only)}
+        /* The one he has left is not the one the box beside it is about, so it is named. */
+        aria-label={besides === undefined ? undefined : t('event.enterResultNamed', { race: labelOf(only) })}
+      >
         {t('event.enterResult')}
       </Link>
     )
@@ -30,13 +49,13 @@ export function EntryWay({ event, races, league }: { event: BtlEvent; races: rea
 
   return (
     <div className="entry-way">
-      <button type="button" className="button button--cta" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={look} aria-expanded={open} onClick={() => setOpen(!open)}>
         {t('event.enterResult')}
       </button>
       {open && (
         <ul className="entry-way__races">
           {races.map((race) => {
-            const label = raceLabel(race, [...races], locale)
+            const label = labelOf(race)
 
             return (
               <li key={race.id}>

@@ -35,6 +35,15 @@ beforeEach(() => {
 
 const competitor = { as: 'competitor', me: '000002' } as const
 
+/** The server's answer to a member whose seasons are all closed for a report. */
+const closedFor = (memberNumber: string) => (path: string) =>
+  path === '/api/me'
+    ? new Response(JSON.stringify({ role: 'competitor', account: 1, member: { memberNumber }, seasonsOpenForAReport: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    : null
+
 describe('the boxes of the page', () => {
   it('stand for a visitor in the order of the draft, none of them about him', async () => {
     await afterTheRace()
@@ -261,6 +270,59 @@ describe('the reader’s own day', () => {
   })
 })
 
+describe('the races a member has no result on yet, where he has one already', () => {
+  const THIRD = aRace(7, EVENT, { name: 'Desetka', distanceKm: 10, category: 'short' })
+  const ways = (day: HTMLElement) => within(day).queryAllByRole('link', { name: /^Unesi rezultat/ })
+
+  it('are offered in his day, the one that is left by its name and never the one he ran', async () => {
+    await afterTheRace(competitor)
+
+    const way = await within(await findBox('Tvoj dan')).findByRole('link', { name: /^Unesi rezultat/ })
+
+    expect(way).toHaveAccessibleName('Unesi rezultat: Bokeški maraton 2026. (42,2 km)')
+    expect(way).toHaveAttribute('href', '/sr/kalendar/trka-10/prijava?trka=2')
+    expect(way).toHaveClass('button--secondary')
+  })
+
+  it('are a list where several are left, and it has not his own', async () => {
+    const user = setupUser()
+
+    await afterTheRace({ as: 'competitor', me: '000003', races: [...RACES, THIRD] })
+
+    const day = await findBox('Tvoj dan')
+
+    await user.click(await within(day).findByRole('button', { name: 'Unesi rezultat' }))
+    expect(ways(day).map((one) => one.getAttribute('href'))).toEqual([
+      '/sr/kalendar/trka-10/prijava?trka=1',
+      '/sr/kalendar/trka-10/prijava?trka=7',
+    ])
+  })
+
+  it('are offered beside the only run as well', async () => {
+    await afterTheRace({ ...competitor, runs: RUNS.filter((run) => run.memberNumber === '000002') })
+
+    expect(await within(await findBox('Tvoj dan')).findByRole('link', { name: 'Unesi rezultat: Bokeški maraton 2026. (42,2 km)' })).toBeVisible()
+  })
+
+  it.each([
+    ['who ran every race of the event', { ...competitor, races: RACES.filter((one) => one !== FULL), runs: RUNS.filter((run) => run.raceId === 1) }],
+    ['whom no season is open for', { ...competitor, answers: closedFor('000002') }],
+    ['who enters results for others', { as: 'superadmin', me: '000002' }],
+  ] as const)('are not offered in the day of one %s', async (_, reader) => {
+    const server = await afterTheRace({ ...reader })
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+    expect(ways(day)).toEqual([])
+    expect(within(day).queryByRole('button', { name: 'Unesi rezultat' })).toBeNull()
+  })
+})
+
 describe('the way to report a result', () => {
   const reader = { as: 'competitor', me: '000003', runs: RUNS.filter((one) => one.memberNumber !== '000003') } as const
 
@@ -322,13 +384,7 @@ describe('the way to report a result', () => {
     await afterTheRace({
       ...who,
       runs: [],
-      answers: (path) =>
-        path === '/api/me' && who.me !== null
-          ? new Response(
-              JSON.stringify({ role: 'competitor', account: 1, member: { memberNumber: who.me }, seasonsOpenForAReport: [] }),
-              { status: 200, headers: { 'content-type': 'application/json' } },
-            )
-          : null,
+      answers: who.me === null ? undefined : closedFor(who.me),
     })
 
     expect(await screen.findByText(sr.event.noResults)).toBeVisible()
