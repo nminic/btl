@@ -1122,8 +1122,9 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		connecting("mine");
 		heLeaves();
 
-		run();
+		kept.tellGoogleWhoLeft();
 
+		assertThat(column("state", SOMEBODY_ELSE)).as("not found out yet, so he is looked at first").isEqualTo("on");
 		assertThat(GOOGLE.permissions).containsKeys(HIS_PERMISSION, "permission-of-treci");
 		assertThat(leaving()).isEmpty();
 	}
