@@ -113,7 +113,7 @@
 }
 
 .prompt__title:has(+ .prompt__corner) {
-  padding-inline-end: calc(var(--row-control) + var(--space-8));
+  margin-inline-end: calc(var(--row-control) + var(--space-8));
 }
 
 /*

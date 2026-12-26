@@ -426,6 +426,7 @@ export function Prompt({
             symbol={SYMBOL.cross}
             word={decline}
             className="button button--secondary prompt__corner"
+            aria-disabled={busy ? true : undefined}
             onClick={leave}
           />
         )}

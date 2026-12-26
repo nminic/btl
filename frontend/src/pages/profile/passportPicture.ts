@@ -38,7 +38,7 @@ export async function readPassport(address: string, name: string, signal: AbortS
       return { why: answer.status === 503 ? 'busy' : 'failed' }
     }
 
-    return { file: passportFile([await answer.blob()], name) }
+    return { file: passportFile([await answer.arrayBuffer()], name) }
   } catch {
     return { why: 'offline' }
   }

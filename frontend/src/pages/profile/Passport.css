@@ -68,6 +68,8 @@
 .passport__which .seg__b {
   min-block-size: 2.25rem;
   font-size: 0.8125rem;
+  /* At 200% text on a telephone a name is wider than the sheet, and goes into a second line rather than off its edge. */
+  white-space: normal;
 }
 
 .passport__picture {
@@ -77,6 +79,13 @@
   inline-size: min(100%, max(12rem, var(--passport-room) * 0.8));
   aspect-ratio: 4 / 5;
   margin: var(--space-12) auto 0;
+}
+
+/* The place of the picture while there is none, so the sentence that stands in it has an edge to stand from. */
+.passport__picture:not(:has(> img)) {
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
 }
 
 .passport__picture > img {
@@ -194,6 +203,5 @@
     border-radius: var(--radius-8);
     font-size: 0.9375rem;
     text-align: start;
-    white-space: normal;
   }
 }
