@@ -286,6 +286,73 @@ describe('a circle already dragged', () => {
   })
 })
 
+describe('a circle dragged to the slow end of the usual line', () => {
+  let stop = () => {}
+  let fails = true
+
+  beforeEach(() => {
+    fails = true
+    stop = serverThat((path) => {
+      if (path !== '/api/results') {
+        return null
+      }
+
+      return fails ? new Response(null, { status: 500 }) : Response.json([hers.run])
+    }).stop
+  })
+  afterEach(() => {
+    stop()
+  })
+
+  function Reads() {
+    useResults()
+
+    return null
+  }
+
+  /* A member so fast that the whole of her line stands on the fast side of where the usual one ends. */
+  const FAST = '000011'
+  const hers = over(52, 5, '2016-04-23', 107.41, 4269, 40000, FAST)
+  it('is held to the slow end of the line of somebody faster, once her results are read', async () => {
+    function AsksAgain() {
+      const [asks, setAsks] = useState(false)
+
+      return (
+        <>
+          <button type="button" onClick={() => setAsks(true)}>
+            ponovo
+          </button>
+          {asks && <Reads />}
+        </>
+      )
+    }
+
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={FAST}>
+        <AsksAgain />
+        <MemoryRouter>
+          <RacesAhead event={event} races={[...THIS_YEAR, ...ALL.map((one) => one.race)]} today="2026-12-26" going={null}>
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+
+    await waitFor(() => expect(said()).toBe('13:38:00'))
+    const slider = within(plan()).getByRole<HTMLInputElement>('slider')
+
+    fireEvent.change(slider, { target: { value: slider.min } })
+    const dragged = said()
+
+    fails = false
+    fireEvent.click(screen.getByRole('button', { name: 'ponovo' }))
+
+    await waitFor(() => expect(said()).not.toBe(dragged))
+    expect(plan().querySelector<HTMLElement>('.event-plan__axis')?.style.getPropertyValue('--at')).toBe('0.00%')
+    expect(said()).toBe('14:25:00')
+  })
+})
+
 describe('a race so short that less than one stop is expected of him', () => {
   it('opens on the first stop of its line, with points that are a number', async () => {
     const short = aRace({ id: 1, name: 'Sprint', date: DAY, distanceKm: 0.05, category: 'short' })
