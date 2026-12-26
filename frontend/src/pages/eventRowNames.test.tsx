@@ -1,12 +1,14 @@
-import { screen, within } from '@testing-library/react'
+import { within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import sr from '../i18n/sr.json'
 import { clearResourceCache } from '../data/client'
 import type { Competitor, Result, WhoRanIt } from '../data/types'
 import { at } from '../test/at'
+import { onA } from '../test/band'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { cellsOf, findTheResults } from '../test/theResults'
 
 /**
  * WHO A ROW OF „REZULTATI” ON THE PAGE OF AN EVENT IS HEADED BY.
@@ -28,8 +30,9 @@ import { SLOW } from '../test/slow'
  *       first by points, so a row that borrowed the name of the first row, or of the other such row, shows it;</li>
  *   <li>a member on the list whose profile is hidden: named all the same, as words to a visitor (PDL P23,
  *       27.09.2026, „Rezultati na trkama i u rang listama ostaju vidljivi posetiocu skrivenog člana”);</li>
- *   <li>a run by somebody with no number (`runner: null`), which stays as it was: an empty cell, and controls named
- *       by the portal's own word for a member it cannot name;</li>
+ *   <li>a run by somebody with no number (`runner: null`), whose row says the portal's own word for a member it cannot
+ *       name, and so do his controls (an empty cell until 26.12.2026: beside a circle with nobody in it, an empty
+ *       place reads as something that did not arrive);</li>
  *   <li>the reader: a visitor, who gets no control, and the administration, whose pencil and x are named by the
  *       name of the row (WCAG 2.2 SC 2.4.4), never by the number; and an active member, who reads a hidden
  *       profile, so the hidden member's name leads to it for him and only for him (review of PR 901, low 3:
@@ -128,6 +131,7 @@ describe('who a row of the results of an event is headed by', () => {
   const real = globalThis.fetch
 
   beforeEach(() => {
+    onA('desk')
     clearResourceCache()
     server = serverThat((path) => {
       if (path === '/api/results') {
@@ -159,7 +163,7 @@ describe('who a row of the results of an event is headed by', () => {
   })
 
   const theRows = async () => {
-    const table = await screen.findByRole('table', { name: sr.event.results }, { timeout: SLOW / 2 })
+    const table = await findTheResults(SLOW / 2)
 
     return within(table).getAllByRole('row').slice(1)
   }
@@ -168,7 +172,7 @@ describe('who a row of the results of an event is headed by', () => {
     renderAt(PAGE, 'visitor', undefined, undefined, TODAY)
 
     const rows = await theRows()
-    const first = (row: HTMLElement) => at(within(row).getAllByRole('cell'), 0)
+    const first = (row: HTMLElement) => at(cellsOf(row), 0)
 
     /* The floor under the case: the competitors served really are the ones it names, so a list that came to
        carry one of the lapsed numbers, or stopped carrying the member it links, says so here. */
@@ -181,12 +185,12 @@ describe('who a row of the results of an event is headed by', () => {
       ON_THE_LIST.runner.firstName,
     )
 
-    expect(rows.map((row) => first(row).textContent)).toEqual([
+    expect(rows.map((row) => first(row))).toEqual([
       nameOf(ON_THE_LIST),
       nameOf(LAPSED),
       nameOf(ALSO_LAPSED),
       nameOf(HIDDEN),
-      '',
+      sr.event.someMember,
     ])
 
     /* The member on the list leads to his profile, under the name his result carries. */
@@ -230,14 +234,14 @@ describe('who a row of the results of an event is headed by', () => {
     renderAt(UNSCORED_PAGE, 'visitor', undefined, undefined, TODAY)
 
     const rows = await theRows()
-    const first = (row: HTMLElement) => at(within(row).getAllByRole('cell'), 0)
+    const first = (row: HTMLElement) => at(cellsOf(row), 0)
 
-    expect(rows.map((row) => first(row).textContent)).toEqual([
+    expect(rows.map((row) => first(row))).toEqual([
       nameOf(ON_THE_LIST),
       nameOf(LAPSED),
       nameOf(ALSO_LAPSED),
       nameOf(HIDDEN),
-      '',
+      sr.event.someMember,
     ])
     expect(within(at(rows, 0)).getByRole('link', { name: nameOf(ON_THE_LIST) })).toHaveAttribute(
       'href',

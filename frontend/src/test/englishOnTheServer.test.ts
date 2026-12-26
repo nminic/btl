@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EnglishRead, Section } from '../pages/admin/pageAnswers'
+import type { Box, EnglishRead, SentBox } from '../pages/admin/pageAnswers'
 import { savedByTheServer } from './englishOnTheServer'
 import examples from './englishRead.json'
 
@@ -10,8 +10,10 @@ type Example = { says: string; version: { sr: Pair; en: Pair; reviewed: boolean 
 /* The list as it is read off the file, where a pair is a list of any length. */
 const EXAMPLES: Example[] = JSON.parse(JSON.stringify(examples))
 const words = ([heading, body]: Pair) => ({ heading, body })
-const sectionOf = (sr: Pair, en: Pair, englishReviewed: boolean): Section => ({
+const sectionOf = (sr: Pair, en: Pair, englishReviewed: boolean): Box => ({
   key: 'cene',
+  level: 'section',
+  number: null,
   gallery: null,
   sr: words(sr),
   en: words(en),
@@ -30,7 +32,7 @@ describe('which English is read, save by save', () => {
     let draft = published
 
     const said = saves.map(({ sr, en, by, read }) => {
-      const now = { key: 'cene', gallery: null, sr: words(sr), en: words(en), englishOrigin: by, englishRead: read }
+      const now: SentBox = { key: 'cene', level: 'section', gallery: null, sr: words(sr), en: words(en), englishOrigin: by, englishRead: read }
 
       draft = savedByTheServer(draft, published, [now])
 

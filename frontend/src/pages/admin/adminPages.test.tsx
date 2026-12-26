@@ -90,7 +90,7 @@ describe('the table of the written pages', () => {
       'Pravilnik lige|/sr/pravilnik',
       'Verzija 4|Verzija 5 od 1. 3. 2027.',
       'Nastavi nacrt|2 izmene',
-      '3 sekcije za pregled|u nacrtu',
+      '3 za pregled|u nacrtu',
       '19 sekcija|67 članova',
     ])
     expect((await cellsOf('Uslovi')).slice(0, 5)).toEqual(['Uslovi|/sr/uslovi-koriscenja', 'Verzija 2|važi od 5. 1. 2027.', 'Nastavi nacrt|polazi od druge verzije', 'usklađen', '11 sekcija'])
@@ -169,7 +169,7 @@ describe('the table of the written pages', () => {
     open({}, 'en')
 
     expect(await screen.findByRole('button', { name: 'Pravilnik lige' })).toHaveAttribute('lang', 'sr')
-    expect((await cellsOf('Pravilnik lige'))[3]).toBe('3 sections to review|in the draft')
+    expect((await cellsOf('Pravilnik lige'))[3]).toBe('3 to review|in the draft')
   })
 
   it.each([
@@ -241,7 +241,7 @@ describe('the versions of a page', () => {
 
   it('shows an earlier version whole, in either language, without the prices of today, and comes back to the list', async () => {
     const texts = {
-      2: SECTIONS.map((one) => (one.key === 'nagrade' ? { ...one, sr: { heading: '4. Nagrade', body: 'Reči Verzije 2.' }, en: { heading: '4. Awards', body: 'Words of Version 2.' } } : one)),
+      2: SECTIONS.map((one) => (one.key === 'nagrade' ? { ...one, sr: { heading: 'Nagrade', body: 'Reči Verzije 2.' }, en: { heading: 'Awards', body: 'Words of Version 2.' } } : one)),
     }
     const { user, window } = await versions({ texts })
     const press = lineOf(window, 2).getByRole('button', { name: 'Pogledaj Verziju 2' })
@@ -303,9 +303,9 @@ describe('the versions of a page', () => {
 
   it('lays a version over the one before it that was not withdrawn', async () => {
     const texts = {
-      3: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Član bira dve kategorije.' } } : one)),
-      4: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Povučene reči.' } } : one)),
-      5: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Član bira tri kategorije.' } } : one)),
+      3: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Član bira dve kategorije.' } } : one)),
+      4: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Povučene reči.' } } : one)),
+      5: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Član bira tri kategorije.' } } : one)),
     }
     const { user, window } = await versions({ texts })
 
@@ -355,7 +355,7 @@ describe('the versions of a page', () => {
       ['Razlike između Verzije 3 i Verzije 2', 'Šta je promenila Verzija 3: Pravilnik lige'],
       ['Razlike između Verzije 5 i Verzije 3', 'Šta je promenila Verzija 5: Pravilnik lige'],
     ] as const) {
-      failing = '/versions/3'
+      failing = '/versions/3?as=boxes'
       await user.click(within(window).getByRole('button', { name }))
 
       const two = await screen.findByRole('dialog', { name: title })
@@ -414,7 +414,7 @@ describe('the versions of a page', () => {
 
   it('makes a draft of an earlier one over the draft there is, and opens it at what is different', async () => {
     const { user, window } = await versions({
-      drafts: { [RULEBOOK]: aDraft({ changes: [{ section: 'uzrast', heading: '2. Kategorije', what: 'changed', languages: ['sr'] }] }) },
+      drafts: { [RULEBOOK]: aDraft({ changes: [{ section: 'uzrast', heading: 'Kategorije', what: 'changed', languages: ['sr'] }] }) },
     })
 
     await user.click(lineOf(window, 2).getByRole('button', { name: 'Vrati Verziju 2' }))
@@ -426,7 +426,7 @@ describe('the versions of a page', () => {
     await user.click(within(asks).getByRole('button', { name: 'Napravi nacrt od Verzije 2' }))
 
     expect(await screen.findByRole('dialog', { name: 'Pregled i razlike: Pravilnik lige' })).toBeVisible()
-    expect(writesOf(asked(), 'POST')).toEqual([{ path: '/api/pages/pravilnik/draft/restored', sent: { revision: 7, number: 2 } }])
+    expect(writesOf(asked(), 'POST')).toEqual([{ path: '/api/pages/pravilnik/draft/restored?as=boxes', sent: { revision: 7, number: 2 } }])
     expect(screen.queryByRole('dialog', { name: 'Verzije: Pravilnik lige' })).toBeNull()
   })
 

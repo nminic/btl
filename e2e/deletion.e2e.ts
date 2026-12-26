@@ -48,7 +48,7 @@ import { holdsTheNumber, whatEveryPublicScreenSays, whereItIsDrawn, whereItStand
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { theRowWith } from './support/reading.ts'
 import { theRosterScreen, theWindow } from './support/roster.ts'
-import { press, quiet, shown, theResultsOfTheEvent, withVisits } from './support/visits.ts'
+import { press, quiet, shown, theResultsOfTheEvent, theRunsOf, withVisits } from './support/visits.ts'
 import { counted, words } from './support/words.ts'
 
 const day = theDay()
@@ -407,7 +407,7 @@ async function theRaces(): Promise<number[]> {
 }
 
 /** The rows of the results of an event that name a member, as a reader of `page` is shown them. */
-const hisRows = (page: Page, member: Member) => theRowWith(theResultsOfTheEvent(page), member.name)
+const hisRows = (page: Page, member: Member) => theRunsOf(page, member.name)
 
 test('E5: a race with results is deleted, and its results go with it for the administration and for the public while the races beside it keep theirs; then the event is deleted after saying how many results go, and the event made beside it stays', async ({ browser }) => {
   const mark = aMark()

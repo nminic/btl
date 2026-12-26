@@ -1,6 +1,7 @@
 import { blocksOf } from '../../components/markdownText'
-import { aSection } from '../../test/pagesOnTheServer'
-import { at } from '../../test/at'
+import { aBox, anArticle, ARTICLES } from '../../test/pagesOnTheServer'
+import { at, must } from '../../test/at'
+import type { Box } from './pageAnswers'
 import { changesBetween, differences, linesOfPieces, paragraphsIn, stretchesOf, type Piece } from './pageDiff'
 
 const said = (pieces: Piece[]) => pieces.map(({ what, words }) => `${{ same: '', added: '+', removed: '-' }[what]}${words}`)
@@ -325,8 +326,8 @@ describe('an item of a list in a compared text', () => {
 })
 
 describe('what one version changed in another', () => {
-  const words = (sections: ReturnType<typeof aSection>[], title = { sr: 'Strana', en: 'Page' }) => ({ title, sections })
-  const one = (key: string) => aSection(key, [`Naslov ${key}`, `Tekst ${key}.`], [`Heading ${key}`, `Text ${key}.`])
+  const words = (boxes: ReturnType<typeof aBox>[], title = { sr: 'Strana', en: 'Page' }) => ({ title, boxes })
+  const one = (key: string) => aBox(key, [`Naslov ${key}`, `Tekst ${key}.`], [`Heading ${key}`, `Text ${key}.`])
   const [a, b, c] = [one('a'), one('b'), one('c')]
 
   it('is nothing between two that are the same', () => {
@@ -339,24 +340,46 @@ describe('what one version changed in another', () => {
     ])
   })
 
-  it('names a section whose words changed, once, by its languages, and not for the day at its end', () => {
+  it('names a section whose words changed, once, by its languages', () => {
     const changed = { ...b, sr: { ...b.sr, body: `${b.sr.body} Još.` } }
     const heading = { ...b, en: { ...b.en, heading: 'Another' } }
-    const dated = { ...b, sr: { ...b.sr, body: `${b.sr.body}\nPoslednja izmena: 28.11.2026.` } }
 
     expect(changesBetween(words([a, b]), words([a, changed]))).toEqual([{ section: 'b', heading: b.sr.heading, what: 'changed', languages: ['sr'] }])
     expect(changesBetween(words([a, b]), words([a, heading]))).toEqual([{ section: 'b', heading: b.sr.heading, what: 'changed', languages: ['en'] }])
-    expect(changesBetween(words([a, dated]), words([a, b]))).toEqual([])
   })
 
   it('names what is new, what is gone, what moved and what lost its drawing', () => {
     expect(changesBetween(words([a, b]), words([c, a, b]))).toEqual([{ section: 'c', heading: c.sr.heading, what: 'new', languages: ['sr', 'en'] }])
     expect(changesBetween(words([a, b, c]), words([b, c]))).toEqual([{ section: 'a', heading: a.sr.heading, what: 'deleted', languages: ['sr', 'en'] }])
-    expect(changesBetween(words([a, b]), words([b, a])).map((one) => [one.section, one.what])).toEqual([
-      ['b', 'moved'],
-      ['a', 'moved'],
-    ])
+    /* The fewest that had to be taken elsewhere, and not every one that stands at another place now. */
+    expect(changesBetween(words([a, b, c]), words([b, c, a])).map((one) => [one.section, one.what])).toEqual([['a', 'moved']])
     expect(changesBetween(words([{ ...a, gallery: 'prices' }]), words([{ ...a, gallery: null }])).map((one) => one.what)).toEqual(['drawing'])
+  })
+})
+
+/* AN ARTICLE WHOSE NUMBER MOVED IS NO CHANGE OF THAT ARTICLE (the plan of 25.12.2026): what is told apart is the box, its
+   section, and its order among the ones that stayed. */
+describe('what is different in the articles of the rulebook', () => {
+  const page = (boxes: readonly Box[]) => ({ title: { sr: 'Pravilnik', en: 'Rulebook' }, boxes: [...boxes] })
+  const box = (key: string) => must(ARTICLES.find((one) => one.key === key), key)
+  const its = (...keys: string[]) => page(keys.map(box))
+  const rows = (one: ReturnType<typeof page>) => changesBetween(page(ARTICLES), one).map(({ section, what }) => [section, what])
+
+  it('says only the one that was added, though every one after it has another number', () => {
+    const [first, ...rest] = ARTICLES
+
+    expect(rows(page([must(first, 'a section'), anArticle('nov', ['Novi', 'Tekst.'], ['New', 'Text.']), ...rest]))).toEqual([['nov', 'new']])
+  })
+
+  it('says only the one that went, and only the one that was taken to another section', () => {
+    expect(rows(its('uvod', 'c1', 'c2', 'clanarina', 'c4', 'c5', 'kraj', 'c6'))).toEqual([['c3', 'deleted']])
+    expect(rows(its('uvod', 'c1', 'clanarina', 'c3', 'c4', 'c5', 'kraj', 'c2', 'c6'))).toEqual([['c2', 'moved']])
+    /* In the same section, past one of its neighbours. */
+    expect(rows(its('uvod', 'c1', 'c2', 'clanarina', 'c4', 'c5', 'c3', 'kraj', 'c6'))).toEqual([['c3', 'moved']])
+  })
+
+  it('says of a section that moved that it did, and nothing of the articles that went with it', () => {
+    expect(rows(its('uvod', 'c1', 'c2', 'kraj', 'c6', 'clanarina', 'c3', 'c4', 'c5'))).toHaveLength(1)
   })
 })
 

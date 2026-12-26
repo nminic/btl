@@ -1,0 +1,896 @@
+/* THE PAGE OF AN EVENT AFTER THE RACE, AND THE RUNNINGS BEFORE THIS ONE (owner, 25. and 26.12.2026, the approved draft).
+   The measures the boxes share, their stack and their pairs are in `EventPage.css`; the total of the day is the scoreboard
+   of the portal (`styles/counter.css`). Every selector here is its own. */
+
+/* A FACE BESIDE A NAME, one size wherever it stands, and the reader's own in a gold ring (owner, 26.12.2026: „Nemoj da piše
+   Ti, nego isti šablon kao za ostale učesnike"). The ring is drawn outside of the circle, so a face at the left edge of a
+   box stands in from it by the width of the ring. */
+.ran-face .portrait {
+  inline-size: var(--face, 2.25rem);
+  block-size: var(--face, 2.25rem);
+  font-size: calc(var(--face, 2.25rem) * 0.34);
+}
+
+.ran-face--me .portrait {
+  background: var(--gold-button);
+  color: var(--gold-button-ink);
+  box-shadow: 0 0 0 2px var(--gold-button);
+}
+
+/* What the colours mean, at the end of the line of a heading. */
+.event-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-14);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.event-dot {
+  display: inline-block;
+  inline-size: 0.62rem;
+  block-size: 0.62rem;
+  margin-inline-end: var(--space-6);
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.event-dot--goes {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--gold-text);
+}
+
+.event-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.event-words {
+  margin: 0;
+  max-inline-size: 72ch;
+}
+
+/* The buttons of a box, at its foot however tall the box beside it is. */
+.event-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-block-start: auto;
+}
+
+.event-more {
+  align-self: start;
+  justify-self: start;
+  min-block-size: 1.5rem;
+  padding: var(--space-4) 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A second column of two boxes, one over the other, the lower one taking the height the first column leaves. */
+.event-page__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: inherit;
+}
+
+/* Nothing of a pair is left where none of its boxes is drawn, not even the space around it. */
+.event-page__pair:empty {
+  display: none;
+}
+
+.run-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-6);
+}
+
+/* „ULAZAK U CILJ". The name of the race, its line with the tape at the end, and the length behind the tape. The places along
+   the line are worked out in `finishLine.ts` from the width of the line. */
+.finish {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finish__race {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  gap: var(--space-6) var(--space-16);
+  align-items: center;
+  padding-block: var(--space-10);
+}
+
+.finish__race + .finish__race {
+  border-block-start: 1px solid var(--border);
+}
+
+.finish__name {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.finish__name b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.finish__name small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.finish__way {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-inline-size: 0;
+}
+
+.finish__track {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: var(--height);
+  border-radius: var(--radius-4);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--tone) 16%, transparent) 22%,
+    color-mix(in srgb, var(--tone) 44%, transparent)
+  );
+}
+
+/* The tape. */
+.finish__track::after,
+.finish__face::after {
+  content: '';
+  position: absolute;
+  background: repeating-conic-gradient(var(--white) 0 25%, #0b1220 0 50%) 0 0 / 8px 8px;
+}
+
+.finish__track::after {
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 16px;
+  border-start-end-radius: var(--radius-4);
+  border-end-end-radius: var(--radius-4);
+}
+
+/* The figures under a line whose faces stand without their names. */
+.finish__track--axis {
+  margin-block-end: var(--space-24);
+}
+
+.finish__track--axis + .finish__end {
+  margin-block-end: var(--space-24);
+}
+
+.finish__trail {
+  position: absolute;
+  inset-inline: var(--left) var(--space-16);
+  inset-block-end: var(--bottom);
+  block-size: 2px;
+  background: #ffffffa6;
+}
+
+.finish__tick {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-8));
+  inset-inline-start: var(--left);
+  translate: -50% 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.finish__tick::before {
+  content: '';
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-2));
+  inset-inline-start: 50%;
+  block-size: 6px;
+  border-inline-start: 1px solid var(--text-muted);
+}
+
+.finish__line {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finish__one {
+  position: absolute;
+  inset-inline-start: var(--left);
+  inset-block-end: var(--bottom);
+  translate: -50% 0;
+}
+
+/* Over its neighbours while it is read, since a name can reach over a face. */
+.finish__one:hover,
+.finish__one:focus-within {
+  z-index: 1;
+}
+
+.finish__one > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-6);
+}
+
+.finish__face {
+  position: relative;
+  display: grid;
+  justify-content: center;
+  inline-size: max-content;
+  margin-inline: auto;
+}
+
+.finish__face .portrait {
+  box-shadow: 0 0 0 2px #0f1b30;
+}
+
+.finish__face .ran-face--me .portrait {
+  box-shadow: 0 0 0 3px var(--gold-button);
+}
+
+/* Through the tape. */
+.finish__face::after {
+  inset-block-start: calc(-1 * var(--space-4));
+  inset-inline-end: calc(-1 * var(--space-6));
+  inline-size: 15px;
+  block-size: 15px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #0f1b30;
+}
+
+.finish__track--small .finish__face {
+  --face: 1.75rem;
+}
+
+.finish__said {
+  display: grid;
+  justify-items: center;
+  margin-block-start: var(--space-4);
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.finish__said b {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Without the room for names each is shown over its face while the face is pointed at or reached by the keyboard. */
+.finish__track--axis .finish__said {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-6));
+  inset-inline-end: 0;
+  padding: var(--space-4) var(--space-8);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-6);
+  background: #050a14;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.finish__track--axis .finish__one:hover .finish__said,
+.finish__track--axis .finish__one:focus-within .finish__said {
+  opacity: 1;
+}
+
+.finish__end {
+  flex: none;
+  min-inline-size: 4rem;
+  font-weight: 700;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 51.24875em) {
+  .finish__race {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* They run in one after another, the fastest first, once, where the reader has not asked for less motion. */
+@keyframes finish-in {
+  from {
+    opacity: 0;
+    transform: translateX(-7rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .finish__one {
+    animation: finish-in 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation-delay: calc(var(--place) * 60ms);
+  }
+}
+
+/* „VREDI ZAPAMTITI". In two columns by the width of its own box, which is the whole page or half of it. */
+.worth {
+  container-type: inline-size;
+}
+
+.worth__list {
+  display: grid;
+  column-gap: var(--space-40);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.worth__list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-12);
+  align-items: center;
+  padding-block: var(--space-8);
+  padding-inline-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+  /* A surname is cut only where a whole line is too short for it: a telephone with the text twice its size. */
+  overflow-wrap: break-word;
+}
+
+.worth__list li:first-child {
+  border-block-start: 0;
+}
+
+.worth__list small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+@container (min-width: 40rem) {
+  .worth__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .worth__list li:nth-child(2) {
+    border-block-start: 0;
+  }
+}
+
+/* „TVOJ DAN". */
+.my-day__figures,
+.my-day__what {
+  margin: 0;
+}
+
+.my-day__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-24);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-day__figures > * {
+  color: var(--white);
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.my-day__figures > .my-day__points {
+  color: var(--gold-text);
+}
+
+.my-day__points small {
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.my-day__said {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.my-day__years {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-day__years li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: var(--space-12);
+  padding-block: var(--space-6);
+  border-block-start: 1px solid var(--border);
+}
+
+.my-day__years li > :nth-child(n + 3) {
+  text-align: end;
+}
+
+.my-day__now {
+  font-weight: 700;
+}
+
+/* With the text twice its size a telephone has no room for the four beside each other: the time and the points go under
+   the race. */
+.my-day {
+  container-type: inline-size;
+}
+
+@container (max-width: 14rem) {
+  .my-day__years li {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+/* THE ONLY RUN OF THE EVENT. His name begins under the name of the event (`EventPage.css`). */
+.only-run__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12) var(--face-gap);
+}
+
+.only-run__who > .ran-face {
+  --face: calc(var(--face-column) - 2 * var(--space-4));
+
+  margin: var(--space-4);
+}
+
+.only-run__who > .ran-face--me .portrait {
+  box-shadow: 0 0 0 3px var(--gold-button);
+}
+
+.only-run__words {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.only-run__words h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+
+.only-run__acts .button--cta,
+.my-day .button--cta {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.only-run__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+
+.only-run__acts:empty {
+  display: none;
+}
+
+/* The races of an event that had more than one, opened under the button that asks which. The button stands among the
+   buttons beside it and the list on a line of its own under all of them, so opening it moves none of them. */
+.entry-way {
+  display: contents;
+}
+
+.entry-way__races {
+  display: grid;
+  flex: 1 0 100%;
+  order: 1;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* „VIDIMO SE OPET" (owner, 26.12.2026: „alignment mora da bude pod konac"): two lines, and on each of them the words and the
+   number stand on one baseline. The leaf is over both, and the name begins under the name of the event. */
+.again {
+  container-type: inline-size;
+}
+
+.again__row {
+  display: grid;
+  grid-template-columns: var(--face-column) minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--face-gap);
+  align-items: baseline;
+  align-content: center;
+  flex: 1;
+}
+
+.again__row > .event-leaf {
+  grid-row: 1 / 3;
+  align-self: center;
+  box-shadow: none;
+}
+
+.again__name {
+  grid-area: 1 / 2;
+  justify-self: start;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.again__place {
+  grid-area: 2 / 2;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.again__place b {
+  color: var(--text);
+}
+
+.again__count {
+  display: contents;
+}
+
+.again__count b {
+  grid-area: 1 / 3;
+  justify-self: end;
+  color: var(--gold-text);
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.again__count span {
+  grid-area: 2 / 3;
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+@container (max-width: 26rem) {
+  .again__row {
+    grid-template-columns: var(--face-column) minmax(0, 1fr);
+  }
+
+  .again__row > .event-leaf {
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+
+  .again__count {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: 3 / 2;
+    align-items: baseline;
+    gap: 0 var(--space-6);
+    margin: 0;
+  }
+
+  .again__count span {
+    white-space: normal;
+  }
+
+  .again__count b {
+    font-size: 1.5rem;
+  }
+}
+
+/* „KLUB LOJALNOSTI". The words only a screen reader is told are placed against the table, so that the box it slides in cuts
+   them with the rest of it: against the page they would be what makes the page wider than the window. */
+.club {
+  position: relative;
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.club th,
+.club td {
+  padding: var(--space-6) var(--space-4);
+  border-block-end: 1px solid var(--border);
+  font-weight: 400;
+  text-align: center;
+}
+
+.club tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.club thead th {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.club thead .club__here {
+  color: var(--white);
+}
+
+.club tbody th {
+  inline-size: 40%;
+  text-align: start;
+}
+
+/* In by the width of the gold ring, and no further. */
+.club tr > :first-child {
+  padding-inline-start: var(--space-2);
+}
+
+.club tr > :last-child {
+  padding-inline-end: 0;
+}
+
+.club--whole {
+  table-layout: fixed;
+}
+
+.club--whole tr > :first-child {
+  inline-size: 13.5rem;
+}
+
+.club__who {
+  --face: 1.8rem;
+
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+
+.club__dot {
+  display: inline-block;
+  inline-size: 0.95rem;
+  block-size: 0.95rem;
+  border-radius: 50%;
+  background: var(--tone);
+  vertical-align: middle;
+}
+
+.club__dot--goes {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--gold-text);
+}
+
+.club__none {
+  display: inline-block;
+  inline-size: 0.7rem;
+  block-size: 2px;
+  background: var(--border);
+  vertical-align: middle;
+}
+
+/* „ISTORIJSKA POSETA". Each column is as tall as its number is against the greatest one: what stands over it takes the rest. */
+.visits {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  flex: 1;
+  min-block-size: 10rem;
+}
+
+.visits--dense {
+  gap: var(--space-2);
+}
+
+.visits--whole {
+  min-block-size: 14rem;
+}
+
+.visits__year {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-inline-size: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.visits__year b {
+  margin-block-end: var(--space-2);
+  color: var(--text);
+}
+
+.visits--dense .visits__year b {
+  font-size: 0.7rem;
+}
+
+.visits__year--here {
+  color: var(--white);
+  font-weight: 700;
+}
+
+.visits__column {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+  inline-size: min(100%, 24px);
+}
+
+.visits__column i {
+  background: var(--tone);
+}
+
+.visits__column i:last-child {
+  border-start-start-radius: var(--radius-4);
+  border-start-end-radius: var(--radius-4);
+}
+
+.visits__when {
+  margin-block-start: var(--space-6);
+  white-space: nowrap;
+}
+
+.visits--dense .visits__when {
+  font-size: 0.75rem;
+}
+
+/* „REZULTATI ČLANOVA". */
+.ran-results {
+  margin-block-start: var(--space-24);
+}
+
+.ran-results__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+  margin-block-end: var(--space-8);
+}
+
+.ran-results__head .profile__section,
+.ran-results__head .seg {
+  margin: 0;
+}
+
+.ran-results .event-more {
+  margin-block-start: var(--space-8);
+}
+
+.ran-table {
+  position: relative;
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.ran-table th,
+.ran-table td {
+  padding: var(--space-10) var(--space-8);
+  border-block-end: 1px solid var(--border);
+  text-align: end;
+  vertical-align: middle;
+}
+
+.ran-table thead th {
+  border-block-end-width: 2px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ran-table tr > :first-child,
+.ran-table--desk tr > :nth-child(2),
+.ran-table--tablet tr > :nth-child(2) {
+  text-align: start;
+}
+
+.ran-table tbody th {
+  font-weight: 400;
+}
+
+/* THE FIGURES ARE ONE WIDTH AND THE TWO COLUMNS OF WORDS TAKE WHAT IS LEFT (owner, 20.10.2026: „Ove ostale kolone desno od
+   toga slozi ekonomicno i jednakih sirina"), the pencil and the x included. A share of the table: 9% of the widest is the
+   96px the two buttons and „Dužina (km)" stand in side by side, which a tablet, with three of them, says outright.
+   Every cell of a row is on one centre (owner, 20.10.2026: „Red sa rezultatom člana nije centriran"), which the rule for
+   every cell above says. */
+.ran-table__figure {
+  width: 9%;
+}
+
+.ran-table--tablet .ran-table__figure {
+  width: 6rem;
+}
+
+.ran-table--desk tr > :nth-child(n + 3),
+.ran-table--tablet tr > :nth-child(n + 3) {
+  padding-inline: var(--space-4);
+}
+
+.ran-table .table__mine {
+  background: var(--mine-surface);
+  box-shadow: inset 3px 0 0 0 var(--accent);
+}
+
+.ran-table__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+
+.ran-table small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+/* On a telephone the head is only read out: the time over the points under it says itself what is what. */
+.ran-table--phone thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.ran-table--phone .ran-table__time,
+.ran-table--phone .ran-table__points {
+  display: block;
+  white-space: nowrap;
+}
+
+.ran-table--phone .ran-table__points {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.ran-table--phone .ran-table__points b {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+/* The buttons end their cell with a square, so the line that begins it is no taller than its letters: the room a line
+   keeps over them would put the cell under the centre of its row, the more the smaller the letters of the font are. */
+.ran-table--phone .ran-table__time:has(~ .run-tools) {
+  line-height: normal;
+}
+
+.ran-table--phone .run-tools {
+  margin-block-start: var(--space-6);
+}
+
+@media (max-width: 34.99875em) {
+  .my-day__figures > * {
+    font-size: 1.75rem;
+  }
+}
+
+/* What is said in colour stays in it where the reader's own colours replace every other. */
+@media (forced-colors: active) {
+  .event-dot,
+  .finish__track,
+  .finish__track::after,
+  .finish__face::after,
+  .finish__trail,
+  .club__dot,
+  .visits__column i {
+    forced-color-adjust: none;
+  }
+}

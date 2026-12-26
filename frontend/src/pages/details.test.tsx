@@ -3,11 +3,14 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache, loadResource } from '../data/client'
 import type { BtlEvent, League, Race } from '../data/types'
 import { at, first, last, must } from '../test/at'
+import { findTheLanes, noLanes } from '../test/lanes'
+import { onA } from '../test/band'
 import { countTheHistoryInItsSeasons } from '../test/countedHistory'
 import { MISLEADING } from '../test/misleadingAddresses'
 import { renderAt } from '../test/render'
 import { membersAsServed } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { cellsOf, findTheResults } from '../test/theResults'
 import { setupUser } from '../test/user'
 
 describe('TeamDetail', () => {
@@ -115,12 +118,11 @@ describe('EventDetail, the results of the league members who ran it', () => {
   const RAN = '/sr/kalendar/jagodinski-maraton-2017'
 
   it('lists everyone who ran, best first', async () => {
+    onA('desk')
     renderAt(RAN)
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
-    /* The column the head „Bodovi" stands over, found by the head and not by a number: the table
-       gained three columns on 16.10.2026 (Distanca, Uspon, Spust) and a position written here moved
-       onto the time. */
+    const table = await findTheResults()
+    /* The column the head „Bodovi" stands over, found by the head and not by a number. */
     const column = within(table)
       .getAllByRole('columnheader')
       .findIndex((one) => one.textContent === 'Bodovi')
@@ -130,7 +132,7 @@ describe('EventDetail, the results of the league members who ran it', () => {
     const points = within(table)
       .getAllByRole('row')
       .slice(1)
-      .map((row) => Number(must(at(within(row).getAllByRole('cell'), column).textContent, 'text').replace(',', '.')))
+      .map((row) => Number(at(cellsOf(row), column).replace(',', '.')))
 
     expect(points.length).toBeGreaterThan(1)
     expect([...points].sort((left, right) => right - left)).toEqual(points)
@@ -271,10 +273,10 @@ describe('EventDetail, the results of the league members who ran it', () => {
     /* The round trip is the point: the race a person ran leads to the event, and
        the event names that same person. Anything less would pass on an event
        table drawn from the wrong race. */
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
     /* All of them: one person can appear twice on one event, having run two of
        its races, and both rows are theirs. */
-    const mine = within(table).getAllByRole('link', { name: runner })
+    const mine = within(table).getAllByRole('link', { name: new RegExp(runner) })
 
     expect(mine.length).toBeGreaterThan(0)
     for (const one of mine) {
@@ -285,7 +287,7 @@ describe('EventDetail, the results of the league members who ran it', () => {
     }
   })
 
-  it('draws no table of races for an event that has none', async () => {
+  it('draws no races for an event that has none', async () => {
     /* Owner, 23.08.2026: a gathering and a training „i dalje stoji u kalendaru, može
        se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako
        postoji, ali bez trka".
@@ -303,10 +305,10 @@ describe('EventDetail, the results of the league members who ran it', () => {
     renderAt(`/sr/kalendar/${gathering.slug}`)
 
     expect(await screen.findByRole('heading', { level: 1, name: gathering.name })).toBeVisible()
-    expect(screen.queryByRole('table', { name: /^Trke/ })).toBeNull()
-    expect(screen.queryByRole('columnheader', { name: 'Dužina' })).toBeNull()
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByRole('region', { name: 'Staza' })).toBeNull()
 
-    /* And a race still has one, so this is not a page that lost its table for
+    /* And a race still has them, so this is not a page that lost its races for
        everybody. */
     const race = must(
       events.find((one) => one.kind === 'race'),
@@ -314,9 +316,9 @@ describe('EventDetail, the results of the league members who ran it', () => {
     )
 
     cleanup()
-    renderAt(`/sr/kalendar/${race.slug}`)
+    renderAt(`/sr/kalendar/${race.slug}`, 'visitor', null, undefined, race.date)
 
-    expect(await screen.findByRole('table', { name: /^Trke/ })).toBeVisible()
+    expect(await findTheLanes()).toBeVisible()
   })
 })
 
@@ -1082,19 +1084,20 @@ describe('the description of an event and the organiser’s page', () => {
       expect(said).toBeVisible()
       expect(link).toBeVisible()
 
-      /* Above the table, which is the order the owner's sentence gives: details,
-         then the description, then the link, and the races after all of it.
+      /* Above the races, which is the order the owner's sentence gives: details,
+         the description, the link, and the races after all of it. The link is in the
+         head since 26.12.2026, over the description and not under it.
          Asked of the document rather than of the stylesheet, because jsdom lays
          nothing out and would answer the same whatever the order (ADL A18). */
-      const table = screen.getByRole('table', { name: 'Trke' })
+      const table = await findTheLanes()
 
       expect(
         said.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
-        'the description is drawn under the table',
+        'the description is drawn under the races',
       ).toBeTruthy()
       expect(
         link.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
-        'the link is drawn under the table',
+        'the link is drawn under the races',
       ).toBeTruthy()
     } finally {
       restore()
@@ -1106,7 +1109,7 @@ describe('the description of an event and the organiser’s page', () => {
      written page is, under the name of the event. */
   it('draws the description as the text it was written as, with its marks and its link', async () => {
     const restore = eventCarrying(
-      '## Staza\n\nTrči se **po nasipu** i _preko mosta_:\n\n- prvi krug\n- drugi krug\n\n' +
+      '## O stazi\n\nTrči se **po nasipu** i _preko mosta_:\n\n- prvi krug\n- drugi krug\n\n' +
         'Prijave [kod organizatora](https://organizator.example/prijava).',
       '',
     )
@@ -1119,10 +1122,10 @@ describe('the description of an event and the organiser’s page', () => {
       await screen.findByText(/po nasipu/)
 
       /* An h2, one below the name of the event, which is the h1. */
-      expect(screen.getByRole('heading', { level: 2, name: 'Staza' })).toBeVisible()
+      expect(screen.getByRole('heading', { level: 2, name: 'O stazi' })).toBeVisible()
       expect(screen.getByText('po nasipu').tagName).toBe('STRONG')
       expect(screen.getByText('preko mosta').tagName).toBe('EM')
-      expect(screen.getByRole('list', { name: '' })).toHaveTextContent('prvi krugdrugi krug')
+      expect(within(must(document.querySelector('.event__said'), 'the description')).getByRole('list')).toHaveTextContent('prvi krugdrugi krug')
 
       /* A link to another site, in a window of its own, telling it nothing, like the organiser's
          page beside it. */
@@ -1332,7 +1335,7 @@ describe('the description of an event and the organiser’s page', () => {
        gap nobody put there. */
     renderAt(`/sr/kalendar/${SLUG}`, 'visitor', null, undefined, '2026-12-01')
 
-    await screen.findByRole('table', { name: 'Trke' })
+    await findTheLanes()
 
     expect(screen.queryByRole('link', { name: /^Strana organizatora/ })).toBeNull()
     expect(screen.queryByText(SAID)).toBeNull()
@@ -1371,8 +1374,8 @@ describe('the description of an event and the organiser’s page', () => {
 
       expect(await screen.findByText(SAID)).toBeVisible()
       expect(screen.getByRole('link', { name: 'Strana organizatora' })).toBeVisible()
-      /* And still no table, which is the other half of the same sentence. */
-      expect(screen.queryByRole('table', { name: 'Trke' })).toBeNull()
+      /* And still no races, which is the other half of the same sentence. */
+      expect(noLanes()).toBe(true)
     } finally {
       restore()
     }

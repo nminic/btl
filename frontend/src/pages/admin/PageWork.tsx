@@ -7,10 +7,12 @@ import type { PageInBrief } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useHeldRead } from '../member/useHeldRead'
 import { isDraft, isWholeVersion, type Draft, type Language } from './pageAnswers'
-import { HEADING, LOADS, PageEditing, PROPOSAL } from './PageEditing'
+import { entryOf, HEADING, PROPOSAL } from './PageBoxParts'
+import { groupsOf } from './pageBoxes'
+import { LOADS, PageEditing } from './PageEditing'
 import { PagePublish } from './PagePublish'
 import { PageReview, WHAT_IT_IS_READ_AGAINST } from './PageReview'
-import { theDraftOf, theVersion } from './pageWrites'
+import { theDraftOf, theVersionInBoxes } from './pageWrites'
 import { usePageDraft } from './usePageDraft'
 
 export type WorkProps = {
@@ -59,13 +61,13 @@ function Working({ page, first, language: begins, reviewing, onDone, onClose }: 
   const { slug } = page
   const work = usePageDraft(slug, first)
   const { basedOn } = work.draft
-  /* The version the draft is measured against, for the words that changed and for taking a section back to it. */
-  const readBase = useCallback(() => readAs(theVersion(slug, basedOn), isWholeVersion), [slug, basedOn])
+  /* The version the draft is measured against, for the words that changed and for taking a box back to it. */
+  const readBase = useCallback(() => readAs(theVersionInBoxes(slug, basedOn), isWholeVersion), [slug, basedOn])
   const base = useHeldRead(readBase, basedOn, 'The version a draft is based on could not be read')
   const [step, setStep] = useState<'writing' | 'looking' | 'publishing'>(reviewing ? 'looking' : 'writing')
   const [language, setLanguage] = useState(begins)
-  const [place, setPlace] = useState(first.sections[0]?.key ?? null)
-  /* A section somebody asked for by a button that is not beside it: the focus goes to where its writing begins. */
+  const [place, setPlace] = useState(() => groupsOf(first.boxes).slice(0, 1).map(entryOf)[0] ?? null)
+  /* A box somebody asked for by a button that is not beside it: the focus goes to where its writing begins. */
   const [opened, setOpened] = useState<{ key: string } | null>(null)
 
   useEffect(() => {

@@ -1,12 +1,14 @@
-import { screen, within } from '@testing-library/react'
+import { within } from '@testing-library/react'
 import { clearResourceCache, loadResource } from '../../data/client'
 import type { Race, Result } from '../../data/types'
 import { formatNumber, formatPoints } from '../../i18n/format'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
+import { onA } from '../../test/band'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { cellsOf, findTheResults } from '../../test/theResults'
 
 /**
  * The table of results on an event, by what each of its columns is called and by what
@@ -37,7 +39,9 @@ const HEADS = ['Takmičar', 'Trka', 'Dužina (km)', 'Uspon (m)', 'Spust (m)', 'V
 async function openResults(event = EVENT): Promise<HTMLElement> {
   renderAt(`/sr/kalendar/${event}`)
 
-  return screen.findByRole('table', { name: 'Rezultati članova' })
+  onA('desk')
+
+  return findTheResults()
 }
 
 describe('the table of results on an event', () => {
@@ -75,16 +79,15 @@ describe('the table of results on an event', () => {
     expect(rows).toHaveLength(results.length)
 
     for (const row of rows) {
-      const cells = within(row).getAllByRole('cell')
-      const said = cells.slice(1, 5).map((one) => one.textContent)
+      const said = cellsOf(row).slice(1, 5)
 
       expect(ran, `${said.join('|')} is not a run of this event`).toContain(said.join('|'))
     }
 
     /* And the climb is not the fall: one of the runs here climbs 15 and falls 209, so a column
        read from the other field is a different number and the case cannot pass on it. */
-    const climbs = rows.map((row) => must(within(row).getAllByRole('cell')[3], 'the climb').textContent)
-    const falls = rows.map((row) => must(within(row).getAllByRole('cell')[4], 'the fall').textContent)
+    const climbs = rows.map((row) => must(cellsOf(row)[3], 'the climb'))
+    const falls = rows.map((row) => must(cellsOf(row)[4], 'the fall'))
 
     expect(climbs).not.toEqual(falls)
     expect(climbs).toContain('15')
@@ -111,7 +114,7 @@ describe('the table of results on an event', () => {
       const table = await openResults()
       const rows = within(table).getAllByRole('row').slice(1)
       const said = rows.map((row) => {
-        const cells = within(row).getAllByRole('cell').map((one) => one.textContent)
+        const cells = cellsOf(row)
 
         return `${String(cells[1])}|${String(cells[6])}`
       })
@@ -158,9 +161,9 @@ describe('the table of results on an event', () => {
         (one) => `${formatNumber(one.ascentM, 'sr')}|${formatNumber(one.descentM, 'sr')}`,
       )
       const said = rows.map((row) => {
-        const cells = within(row).getAllByRole('cell')
+        const cells = cellsOf(row)
 
-        return `${String(cells[3]?.textContent)}|${String(cells[4]?.textContent)}`
+        return `${String(cells[3])}|${String(cells[4])}`
       })
 
       expect(said.sort()).toEqual(ran.sort())

@@ -1,4 +1,5 @@
 import type { PageSection } from '../../data/types'
+import type { References } from '../references'
 
 /**
  * What a screen hands the editor of a written text.
@@ -34,6 +35,9 @@ export type EditorProps = {
   /** The drawing the portal puts in this text, where it puts one: it is shown in its place, moved and
    *  never deleted. Where it is not said, a line that names a place for one is kept as the line it is. */
   drawing?: NonNullable<PageSection['gallery']>
+  /** What the text may refer to by its number, where a page numbers its boxes: a button that chooses one, and the number drawn
+   *  wherever the text refers to it. Where it is not said, `[[#…]]` is the words it is. */
+  references?: References
   /** Every change, as the Markdown it will be kept as. */
   onChange: (text: string) => void
   /** The cursor has left the editor and everything that belongs to it, with the text as it is. */

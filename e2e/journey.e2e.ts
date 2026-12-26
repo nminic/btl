@@ -44,7 +44,7 @@ import { Person } from './support/portal.ts'
 import { theDueOf } from './support/seed.ts'
 import { theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, theDay } from './support/stack.ts'
-import { press, quiet, shown, theResultsOfTheEvent, theWayToEnter, withVisits } from './support/visits.ts'
+import { entersOn, press, quiet, shown, theRunsOf, withVisits } from './support/visits.ts'
 import { thePriceList, theRowInForceOn } from './support/fee.ts'
 import { noticeLineWith, noticeWords, words } from './support/words.ts'
 
@@ -248,7 +248,7 @@ async function theLeagueEntersOnTheScreen(browser: Browser, event: AnEvent, race
   const moderator = await aVisitor(browser, journey.state, 'moderator')
 
   await open(moderator, `${journey.state.portal}/sr/kalendar/${event.slug}`)
-  await press(theWayToEnter(moderator.page, race))
+  await entersOn(moderator.page, race)
 
   const inRow = (field: string) => words('leagueResults.inRow', { field, which: 1 })
   const named = moderator.page.getByRole('combobox', { name: inRow(words('leagueResults.member')), exact: true })
@@ -681,9 +681,9 @@ test('R8 at 16:30 on 1.1.2028: the league enters a run of the frozen 2027 for a 
   const moderator = await theLeagueEntersOnTheScreen(browser, newYearsEve, second.name, who('E'))
 
   await withVisits([moderator], async () => {
-    await shown(theResultsOfTheEvent(moderator.page), 'the page of the event was not opened again after the save')
+    await shown(theRunsOf(moderator.page, who('E').name), 'the page of the event was not opened again after the save')
     await expect(moderator.page.getByText(words('leagueResults.refused.heHoldsNoMembershipOfTheRunningSeason'), { exact: true }), 'the screen still refuses the row after the freeze').toHaveCount(0)
-    await expect(theRowWith(theResultsOfTheEvent(moderator.page), who('E').name), 'the page of the event does not hold the run entered for E').toHaveCount(1)
+    await expect(theRunsOf(moderator.page, who('E').name), 'the page of the event does not hold the run entered for E').toHaveCount(1)
   })
 
   const entered = await theModerator(journey.state).send('POST', `/api/races/${String(second.id)}/results`, {
