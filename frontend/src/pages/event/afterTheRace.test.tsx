@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
 import { loadResource } from '../../data/client'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
@@ -15,6 +15,10 @@ import { setupUser } from '../../test/user'
  * THE PAGE OF AN EVENT ONCE IT HAS BEEN RUN (owner, 25. and 26.12.2026): which boxes stand for whom, and that each of them is
  * about THIS event, THIS reader and the right running of it. What a box draws of what it is handed is its own file's.
  */
+/* Every case draws the whole page, and a wait that finds nothing says what it did not find before the case runs out. */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
+
 const box = (name: string) => screen.getByRole('region', { name })
 const findBox = (name: string) => screen.findByRole('region', { name })
 const noBox = (name: string) => screen.queryByRole('region', { name }) === null
