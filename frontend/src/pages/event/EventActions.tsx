@@ -46,10 +46,14 @@ export function EventActions({
   event,
   races,
   results,
+  rates,
 }: {
   event: BtlEvent
   races: Race[]
   results: Result[]
+  /** Whether the way to rate the event stands here. After the race it stands in the reader's own box (`MyDay.tsx`), and
+   *  on its days there is no such box yet. */
+  rates: boolean
 }) {
   const { locale, t } = useI18n()
   const may = useMay()
@@ -187,7 +191,7 @@ export function EventActions({
      number: written the other way round it needed a stand-in for nobody that
      nothing could ever pass. */
   const mayRate =
-    memberNumber !== null && mayAct && ran(results, races, event.id, memberNumber)
+    rates && memberNumber !== null && mayAct && ran(results, races, event.id, memberNumber)
 
   /* Nothing here for somebody with nothing to press. Since the report went into
      the table of races, being signed in is no longer enough on its own: the two

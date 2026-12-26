@@ -784,7 +784,79 @@
     "commentsForMembers": "Comments are seen by members whose fee is current.",
     "writeNeedsWords": "Write a message.",
     "writeFormIncomplete": "The message was not sent. Refresh the page and try again.",
-    "writeMemberUnknown": "This member is no longer on the portal."
+    "writeMemberUnknown": "This member is no longer on the portal.",
+    "after": {
+      "total": "The total of all our members",
+      "showAll": "Show all {count}",
+      "showLess": "Show fewer",
+      "timed": "Against the clock",
+      "free": "free",
+      "finish": {
+        "title": "Crossing the line",
+        "nobody": "No results of ours so far: {races}.",
+        "climb": "{ascent} m up, {descent} m down"
+      },
+      "worth": {
+        "title": "Worth remembering",
+        "record": "Personal best, {faster} faster than the one before",
+        "firstMarathon": "First marathon in the league",
+        "firstHalf": "First half marathon in the league",
+        "mostPoints": "The most points up to that day",
+        "mostPointsOfYear": "The most points in {year}",
+        "fasterHere": "{faster} faster than here in {year}",
+        "fartherHere": "{farther} farther than here in {year}",
+        "visit": {
+          "first": "First time here",
+          "second": "Second time here",
+          "third": "Third time here",
+          "fourth": "Fourth time here",
+          "fifth": "Fifth time here",
+          "sixth": "Sixth time here",
+          "seventh": "Seventh time here",
+          "eighth": "Eighth time here",
+          "ninth": "Ninth time here",
+          "later": "Time number {number} here"
+        },
+        "marathonHere": "First marathon here.",
+        "halfHere": "First half marathon here.",
+        "lengthHere": "First time over this distance here."
+      },
+      "club": {
+        "title": "Loyalty club",
+        "member": "Member",
+        "earlier": "Before",
+        "times": {
+          "one": "{count} time",
+          "few": "{count} times",
+          "other": "{count} times"
+        },
+        "going": "Going",
+        "goes": "going"
+      },
+      "visits": {
+        "title": "Turnout over the years",
+        "heard": "Results of our members by edition: {years}"
+      },
+      "day": {
+        "title": "Your day",
+        "points": "points",
+        "years": "You at this race over the years"
+      },
+      "entry": {
+        "ask": "Did you run here?",
+        "join": "Enter your time and join the others on this page.",
+        "first": "Nobody has entered a result yet, so you can be the first.",
+        "scored": "The points are worked out for you.",
+        "others": "Enter a result for a member who has not sent it in yet."
+      },
+      "again": {
+        "title": "See you again"
+      },
+      "all": "All",
+      "pointsShort": "pts",
+      "figures": "Time and points",
+      "unreadable": "The earlier editions cannot be read."
+    }
   },
   "category": {
     "rookieMale": "M Rookies",

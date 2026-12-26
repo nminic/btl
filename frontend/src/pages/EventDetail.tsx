@@ -1,35 +1,24 @@
-import { ProfileLink } from './profile/ProfileLink'
-import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
 import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
 import {
-  combineResources,
-  RESULTS,
-  useCompetitors,
   useEventsInTheReadersLanguage,
   useRaces,
-  useResults,
 } from '../data/useResource'
 import {
   formatDate,
-  formatDuration,
   formatNumber,
-  formatPoints,
   formatShortDate,
 } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
-import { mineClass } from '../components/mine'
-import { memberOf } from '../data/derive'
 import { raceLabel, raceMeasure } from '../data/raceLabel'
 import { inEventOrder } from '../data/raceOrder'
 import { daysOf, momentOf } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
-import type { Race, BtlEvent, Result, ShownText } from '../data/types'
-import type { ResourceState } from '../data/useResource'
-import { UNSCORED_RESULTS, useEveryResult, useUnscoredResults } from '../data/unscoredResults'
+import type { Race, BtlEvent, ShownText } from '../data/types'
+import { useEveryResult } from '../data/unscoredResults'
 import { useSession } from '../session/useSession'
 import { EventActions } from './event/EventActions'
 import { measureHeadingKey, measureKey } from './event/measureHeading'
@@ -37,14 +26,9 @@ import { drawsWhoIsGoing, RaceGoing, readsWhoIsGoing, WhoIsGoing, type Going } f
 import { isActiveMember } from '../roles/activeMemberOrAdministration'
 import { useRole } from '../roles/useRole'
 import { EventHead } from './event/EventHead'
+import { AfterTheRace, EventResults } from './event/AfterTheRace'
 import { EventComments } from './event/EventComments'
-import { theLeagueDeleted, THE_LEAGUE_ENTERING } from './event/leagueResultWrites'
-import type { Answer } from './account/askTheServer'
-import { ServerSaid } from './account/ServerSaid'
-import { SYMBOL } from '../app/actionSymbol'
-import { ActionLink } from '../components/ActionButton'
-import { DeleteSheet } from './admin/DeleteSheet'
-import { DeletionSaid } from './admin/DeletionSaid'
+import { useRunDeletion } from './event/runDeletion'
 import { QUEUE } from './admin/queues'
 import { queueRight, useMay } from './admin/rights'
 import { useAReportIsOpen } from './member/reportingOpen'
@@ -322,346 +306,6 @@ function RaceTable({ event }: { event: BtlEvent }) {
   )
 }
 
-/**
- * Who from the league ran here, and how it went.
- *
- * The event used to end at the list of its races, which made it the one screen
- * on the portal that answers a question with a question: a visitor arriving from
- * the calendar to see yesterday's race found the distances and nothing about
- * anybody. PDL P10 asked for this outright ("na svakoj trci u kalendaru se
- * istorijski vidi ko ju je istrčao i sa kojim rezultatom"), and the owner asked
- * for it again on 31.07.2026, from the other end: the name of a race on a
- * profile is a link, and this is what it should lead to.
- *
- * Ordered by points, which is the order that means something in this league. The
- * result carries the address of its event, so this is a filter and not a join
- * through the races.
- *
- * A name is a link only while the membership is live (PDL P11); the name itself
- * stays in the table for every season the person raced, because the history did
- * happen. An event nobody from the league ran gets no section at all rather than
- * a table saying so: for the whole of next season's calendar that sentence would
- * be on every screen and would mean nothing but "not yet".
- *
- * **An unscored race reads its own list and draws „–” for the points** (PDL, 14.11.2026, „Strana
- * događaja nebodovane trke prikazuje rezultate članova kao kod bodovane, sa „–” u koloni bodova”):
- * `/api/results` serves only the scored ones, and a run of an unscored race is at
- * `/api/unscored-results` (`data/unscoredResults.ts`). A kind is the whole event's („Vrsta se bira
- * samo za ceo događaj”), so an event reads one of the two lists and never both, and each wrapper below
- * calls exactly one of the two hooks.
- */
-function EventResults({ slug, date, unscored }: { slug: string; date: string; unscored: boolean }) {
-  return unscored ? (
-    <UnscoredEventResults slug={slug} date={date} />
-  ) : (
-    <ScoredEventResults slug={slug} date={date} />
-  )
-}
-
-function ScoredEventResults({ slug, date }: { slug: string; date: string }) {
-  return <EventResultsTable slug={slug} date={date} results={useResults()} scored filedUnder={RESULTS} />
-}
-
-function UnscoredEventResults({ slug, date }: { slug: string; date: string }) {
-  return (
-    <EventResultsTable
-      slug={slug}
-      date={date}
-      results={useUnscoredResults()}
-      scored={false}
-      filedUnder={UNSCORED_RESULTS}
-    />
-  )
-}
-
-/**
- * THE ORDER OF THE ROWS: by points at a scored race, the order that means something in this league,
- * and at an unscored one, where nothing is scored, by race and then by time. PDL, 15.11.2026, the
- * owner on the questions of the author of steps 2b and 3: „Na strani nebodovanog događaja rezultati
- * idu po trci, redom kojim trke stoje na događaju, a unutar trke od najbržeg vremena”. The races in
- * the order they stand on the event are `inEventOrder`'s, the one place that order is decided.
- */
-function inTheOrderOfThePage(ran: Result[], scored: boolean, races: Race[]): Result[] {
-  if (scored) {
-    return ran.toSorted((left, right) => right.points - left.points)
-  }
-
-  const order = inEventOrder(races).map((race) => race.id)
-
-  return ran.toSorted(
-    (left, right) => order.indexOf(left.raceId) - order.indexOf(right.raceId) || left.seconds - right.seconds,
-  )
-}
-
-function EventResultsTable({
-  slug,
-  date,
-  results,
-  scored,
-  filedUnder,
-}: {
-  slug: string
-  date: string
-  results: ResourceState<Result[]>
-  scored: boolean
-  /** What a row taken away with the x is filed under, the list it was read from (`useLive`). */
-  filedUnder: typeof RESULTS | typeof UNSCORED_RESULTS
-}) {
-  const { locale, t } = useI18n()
-  const today = useToday()
-  /* Whoever is reading, so their own result is marked here as their row is in
-     every standing (owner, 05.08.2026). Null for a visitor. */
-  const { memberNumber: mine, remove } = useSession()
-  /* The races too, for the order of an unscored event's rows (`inTheOrderOfThePage`); the page has
-     read them already for its own table, so this is the same answer and not a second request. */
-  const state = combineResources(results, useCompetitors(), useRaces())
-  /* The pencil and the x on every row, for whoever checks results (PDL P9, 18.10.2026, the owner:
-     „Na nivou reda takmičara želim dva ekonomična dugmeta za edit (olovka) i brisanje (x)”). */
-  const manages = useMay()(ENTERS_RESULTS)
-  /* WHAT THE LAST DELETION SAID, drawn over the table (PDL, 24.10.2026, „Rezultat je obrisan.") and taken back by the next
-     refusal and when the list goes (`admin/DeletionSaid.tsx`). */
-  const [said, setSaid] = useState('')
-  /* Why the last x was refused, beside the row it was pressed on, until the next press. */
-  const [refused, setRefused] = useState<{ id: number; answer: Exclude<Answer, { got: 'done' }> } | null>(
-    null,
-  )
-
-  /* An event still to be run draws no section here at all, so while its data is
-     on its way it must not hold a box open either: the reader would watch a
-     space that resolves into nothing, and on a broken connection an alert about
-     a section that was never going to be there. The comments at the foot say
-     the same thing the same way (event/EventComments.tsx). */
-  if (date > today && state.status !== 'ready') {
-    return null
-  }
-
-  return (
-    <Resource state={state} inline label={t('event.results')}>
-      {([results, competitors, races]) => {
-        const here = results.filter((one) => one.eventSlug === slug)
-        const raced = new Set(here.map((one) => one.raceId))
-        const ran = inTheOrderOfThePage(
-          here,
-          scored,
-          races.filter((race) => raced.has(race.id)),
-        )
-
-        if (ran.length === 0) {
-          /* A race that has not been run yet gets nothing at all: for the whole
-             of next season's calendar the sentence would be on every screen and
-             would mean only "not yet". A race that has been run and has nobody
-             from the league in it is a fact worth saying, and it is the
-             difference between the portal being empty and the race being
-             unattended. */
-          return date > today ? null : (
-            <>
-              <h2 className="profile__section">{t('event.results')}</h2>
-              <DeletionSaid said={said} clear={setSaid} />
-              <p className="profile__empty">{t('event.noResults')}</p>
-            </>
-          )
-        }
-
-        /* A lookup and not a tally, which is why the results are read whole here
-           while every figure reads them through `numbered` (`data/derive.ts`).
-           This table draws one row per run, and a run by somebody with no member
-           number to look up is still a run that happened; what it has instead of
-           a name is settled below. */
-        const byNumber = new Map(competitors.map((one) => [one.memberNumber, one]))
-
-        return (
-          <>
-            <h2 className="profile__section">
-              {t('event.results')} <span className="profile__count">{ran.length}</span>
-            </h2>
-
-            <DeletionSaid said={said} clear={setSaid} />
-
-            <div className="table-scroll">
-              <table className="table table--results">
-                <caption className="visually-hidden">{t('event.results')}</caption>
-                {/* THE WIDTHS OF THE FIGURES (owner, 20.10.2026: „U ovoj tabelici umesto
-                    distance zelim da pise naziv trke. Ove ostale kolone desno od toga slozi
-                    ekonomicno i jednakih sirina"). Two columns of words, the member and the race,
-                    take what is left; every column to the right of them is one of these and they
-                    are all the same width (`Profile.css`, `.results__figure`). Said on a `col`
-                    and not on the heads, so that a head cannot be given a width of its own and
-                    the cells under it do not need a class. The three that a telephone does not
-                    draw are named as such here too, because a column the table does not draw
-                    must not be a column the browser still gives a share to. */}
-                <colgroup>
-                  <col />
-                  <col className="table__hide-phone" />
-                  <col className="results__figure table__hide-phone" />
-                  <col className="results__figure table__hide-phone" />
-                  <col className="results__figure table__hide-phone" />
-                  <col className="results__figure" />
-                  <col className="results__figure" />
-                  {manages && <col className="results__figure" />}
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('event.competitor')}</th>
-                    {/* The race, by its name, and no longer the group it falls in (owner,
-                        20.10.2026). Since 16.10.2026 this was „Distanca" (Kraća trka ...
-                        Ultramaraton, which he named so because „Ultramaraton nije dužina"),
-                        and on an event of several races that told the reader which length a
-                        run was but not which race; the length is the next column in any case.
-                        The word is the one the lists of results of a member already put over
-                        the race (`profile.columns.race`), and the name is the one the result
-                        carries (`raceName`, `data/types.ts`), so nothing is asked of the
-                        server that the page did not already have.
-
-                        Like the column it replaces it goes with the phone columns, with the
-                        three figures after it. Left in, the table was three hundred and
-                        thirty six pixels inside a box of three hundred and twenty eight, which
-                        is the horizontal scroll PDL P24 forbids on a table, and a name of a
-                        race is the widest thing in the row. */}
-                    <th scope="col" className="table__hide-phone">
-                      {t('profile.columns.race')}
-                    </th>
-                    <th scope="col" className="table__hide-phone">
-                      {t('profile.columns.length')}
-                    </th>
-                    <th scope="col" className="table__hide-phone">
-                      {t('profile.columns.ascent')}
-                    </th>
-                    <th scope="col" className="table__hide-phone">
-                      {t('profile.columns.descent')}
-                    </th>
-                    <th scope="col">{t('profile.columns.time')}</th>
-                    <th scope="col">{t('profile.columns.points')}</th>
-                    {manages && <th scope="col">{t('event.options')}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {ran.map((result) => {
-                    /* WHOSE RUN IT WAS, AND THE TWO QUESTIONS ARE ANSWERED BY TWO DOORS.
-
-                       The name is the result's own (`runner`, `ResultApi.Runner`), on every row
-                       that has one, so it has one home. PDL P11, the owner's choice of 03.10.2026
-                       between offered outcomes: „Ime ide uz stari rezultat člana kome je istekla
-                       članarina.” - the result of a season he was a member in carries the name as
-                       plain text, with no link to the profile, and the list of current competitors
-                       stays as it is; and 10.10.2026 (question 33, S1), the name goes with every
-                       served result of a member with a number. Until this read `runner`, a member
-                       who is not on `/api/competitors` was headed here by his number.
-
-                       Whether the name is a link is the list's question (`data/derive.ts`,
-                       `memberOf`): a member it carries leads to his profile, and one it does not
-                       carry - his fee has run out - is the name as words. Nothing is not a key of
-                       the map and is asked about before it rather than let through it, which is the
-                       same statement `numbered` makes for every figure.
-
-                       A run by somebody with no number carries `runner: null` (`ResultApi`), so its
-                       cell stays empty and its controls are named by the portal's own word below. */
-                    const person = memberOf(byNumber, result)
-                    const name =
-                      result.runner === null ? null : `${result.runner.firstName} ${result.runner.lastName}`
-                    /* What the pencil and the x are named by: the name, and for a run
-                       by somebody with no number the portal's own word for a member it cannot name
-                       (`event.someMember`), so neither control is named by nothing. */
-                    const named = name ?? t('event.someMember')
-
-                    return (
-                      /* The rows of whoever is reading, marked as they are in
-                         every standing (owner, 05.08.2026; src/components/mine.ts).
-                         More than one of them where somebody ran two races of
-                         the same event. */
-                      <tr key={result.id} className={mineClass(result.memberNumber, mine)}>
-                        <td>
-                          {/* A profile to lead to, which is one question since
-                              21.09.2026: a member whose fee has run out is not in
-                              the list the portal is answered with, so there is no
-                              record here to ask a second thing of (PDL P11, owner
-                              13.09.2026). */}
-                          {person !== undefined ? (
-                            <ProfileLink competitor={person}>{name}</ProfileLink>
-                          ) : (
-                            name
-                          )}
-                          {mineClass(result.memberNumber, mine) === undefined ? null : (
-                            <span className="visually-hidden"> {t('rankings.myRow')}</span>
-                          )}
-                        </td>
-                        <td className="table__hide-phone">{result.raceName}</td>
-                        <td className="table__hide-phone">
-                          {formatNumber(result.distanceKm, locale, 2)}
-                        </td>
-                        <td className="table__hide-phone">{formatNumber(result.ascentM, locale)}</td>
-                        <td className="table__hide-phone">{formatNumber(result.descentM, locale)}</td>
-                        <td>{formatDuration(result.seconds)}</td>
-                        <td className="table__points">
-                          {scored ? (
-                            formatPoints(result.points, locale)
-                          ) : (
-                            /* „–” and not 0,00: the league did not score this run at nothing, it did
-                               not score it (PDL, 14.11.2026). Said to a screen reader in words, as
-                               the profile says it (`profile.noPoints`). */
-                            <>
-                              <span aria-hidden="true">–</span>
-                              <span className="visually-hidden">{t('profile.noPoints')}</span>
-                            </>
-                          )}
-                        </td>
-                        {manages && (
-                          <td>
-                            <div className="entity-row-actions">
-                              {/* The pencil: the same screen as the entry, with this one row and its
-                                  member fixed (`event/EnterResults.tsx`). Named by whose run it is,
-                                  because a column of pencils is one control said many times over
-                                  (WCAG 2.2 SC 2.4.4). */}
-                              <ActionLink
-                                symbol={SYMBOL.pencil}
-                                word={t('leagueResults.edit')}
-                                className="button button--secondary button--compact"
-                                name={t('leagueResults.editNamed', { name: named })}
-                                to={`/${locale}/kalendar/${slug}/rezultati?trka=${String(result.raceId)}&rezultat=${String(result.id)}`}
-                              />
-                              {/* The x: asked in a sheet, as every deletion on the portal is (PDL, 24.10.2026), and named
-                                  by the run it takes away. */}
-                              <DeleteSheet
-                                name={named}
-                                asks={t('results.deleteAsk')}
-                                look="button button--secondary button--compact"
-                                onDelete={() =>
-                                  theLeagueDeleted(result.raceId, result.id).then((answer) => {
-                                    if (answer.got === 'done') {
-                                      /* Gone at once rather than on the next read; the served
-                                         list really has lost it (`leagueResultWrites.ts` drops it). */
-                                      remove(filedUnder, String(result.id))
-                                      setRefused(null)
-                                      setSaid(t('results.deleted'))
-
-                                      return
-                                    }
-
-                                    setRefused({ id: result.id, answer })
-                                    setSaid('')
-                                  })
-                                }
-                              />
-                            </div>
-                            {refused !== null && refused.id === result.id && (
-                              /* A 404 is said in the portal's own words for a number, as on every
-                                 screen that draws this question (`admin/deletionInFlight.test.tsx`). */
-                              <ServerSaid answer={refused.answer} refusals={THE_LEAGUE_ENTERING} />
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )
-      }}
-    </Resource>
-  )
-}
-
 /** What the reader is shown of the description: what the server said, or the words as written where it said nothing (an
  *  answer that carries no `descriptionShown` is one asked in no language). */
 function shownOf(event: BtlEvent): ShownText {
@@ -723,6 +367,7 @@ function EventPage({ event }: { event: BtlEvent }) {
      members did: all of it is about a run whichever list serves it, so an unscored event's are counted too
      (`useEveryResult`). */
   const results = useEveryResult()
+  const deletion = useRunDeletion(event.kind === 'unscored')
   const days = daysOf(event, races.status === 'ready' ? races.data : [])
   const moment = momentOf(days, today)
   /* Nothing of races at all for a gathering or a training (owner, 23.08.2026: such an event „i dalje stoji u kalendaru,
@@ -744,18 +389,12 @@ function EventPage({ event }: { event: BtlEvent }) {
               said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
               all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
           {races.status === 'ready' && results.status === 'ready' && (
-            <EventActions event={event} races={races.data} results={results.data} />
+            <EventActions event={event} races={races.data} results={results.data} rates={moment !== 'after'} />
           )}
         </EventHead>
 
         {hasRaces && moment === 'after' && (
-          <>
-            {/* PLACE: AFTER THE RACE, WHAT CAME OF IT. „Zbir" in one row, „Ulazak u cilj", „Vredi zapamtiti" with „Tvoj
-                dan", „Vidimo se opet". `RaceTable` under it stays only for an event nobody ran, once these stand. */}
-            <RaceTable event={event} />
-            {/* PLACE: THE EARLIER RUNNINGS. „Klub lojalnosti" and „Istorijska poseta", in `event-page__pair`, or one
-                under the other over the whole width where the runnings do not fit in half of it. */}
-          </>
+          <AfterTheRace event={event} days={days} deletion={deletion} lanes={<RaceTable event={event} />} />
         )}
 
         <Description event={event} />
@@ -769,7 +408,7 @@ function EventPage({ event }: { event: BtlEvent }) {
         )}
       </div>
 
-      <EventResults slug={event.slug} date={event.date} unscored={event.kind === 'unscored'} />
+      {hasRaces && <EventResults event={event} moment={moment} deletion={deletion} />}
 
       {/* At the foot of the event, which is where the owner put it (06.08.2026): a reader looks at the races and the
           results first, and what other people thought of it after.
@@ -777,7 +416,7 @@ function EventPage({ event }: { event: BtlEvent }) {
           Nothing at all before the race, for the reason the results above give: nobody can rate a race that has not
           been run, so "Za ovaj događaj još nema komentara." would stand on every screen of next season's calendar and
           would mean only "not yet". */}
-      <EventComments eventId={event.id} date={event.date} />
+      {hasRaces && <EventComments eventId={event.id} date={event.date} />}
     </div>
   )
 }

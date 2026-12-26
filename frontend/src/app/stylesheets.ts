@@ -50,6 +50,8 @@ import '../components/LengthFilter.css'
 import '../components/Markdown.css'
 import '../pages/event/GoingToEvent.css'
 import '../pages/event/EventPage.css'
+/* After the race and the runnings before this one (26.12.2026): every selector its own, after the measures it reads. */
+import '../pages/event/AfterRace.css'
 import '../components/Stars.css'
 import '../pages/event/EventComments.css'
 import '../components/NamePlate.css'
