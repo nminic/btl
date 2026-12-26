@@ -148,6 +148,9 @@ class MePassportApiTest {
 	private MemberOfAccount members;
 
 	@Autowired
+	private CompetitorApi competitors;
+
+	@Autowired
 	private Clock clock;
 
 	private final Map<String, String> sessions = new HashMap<>();
