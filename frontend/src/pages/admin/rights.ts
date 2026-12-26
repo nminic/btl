@@ -4,145 +4,51 @@ import { useRole } from '../../roles/useRole'
 import type { Rights } from '../../session/context'
 import { useSession } from '../../session/useSession'
 import { ENTITY_FORMS, type ListedEntity } from './entityForms'
-import { QUEUES, type Queue } from './queues'
 
 /* What a moderator may do, one box at a time (PDL P21, P28a, ADL A8).
  *
- * Rights are granular by entity and by action, and never one level called
- * "moderator": the superadmin gives each of them a different set, and a single
- * level would make the six people who administer this portal into one person
- * with six passwords.
+ * A RIGHT IS ONE SECTION OF ADMINISTRATION, WHOLE: changing its records and deciding on what waits there (owner,
+ * 26.12.2026: „Moderatori treba da imaju pune pristupe gornjim sekcijama, tako da je potrebno da imaju ukupno 7 kolona sa
+ * pravima.”). Until that day there were twelve, seven over the records and five over the queues of the verification, and a
+ * moderator could be given the one without the other. The queues are still what an item waits in (`queues.ts`); they are
+ * no longer a thing anybody is given. Which section decides on which queue is written beside the doors (`needs.ts`).
  *
- * Two groups, because they are different actions on different things. Editing an
- * entity changes a record. Deciding in a queue lets somebody else's work out, or
- * hands it back. Somebody may be trusted to judge results without being trusted
- * to rewrite the price list, and that is the ordinary case rather than the
- * exotic one.
+ * Still never one level called "moderator": the superadmin gives each of them a different set.
  *
- * Both groups are read off lists that already exist, so a tenth entity or a
- * ninth queue arrives with its column rather than waiting for somebody to
- * remember this file: the entities come from ENTITY_FORMS and the queues from
- * QUEUES. Only the words are added here, and a test says so out loud when they
- * are missing.
+ * Read off the list of the entities, so a ninth arrives with its column rather than waiting for somebody to remember
+ * this file. Only the words are added here, and a test says so out loud when they are missing.
  *
  * This is also the file that answers the question, and not only the one that
  * draws the boxes: useMay below is what every administrative screen is guarded
- * by (Guard.tsx). A matrix nothing consults is a screen that looks as though it
+ * by (Guard.tsx). A table nothing consults is a screen that looks as though it
  * does something and does not, which is worse than no screen at all.
  */
 
-export type RightGroupId = 'entities' | 'queues'
-
 export type Right = {
-  /**
-   * The key it is written down under, and the reason for the prefix: an entity
-   * and a queue can carry the same id. Leagues and teams do, both of them, so
-   * "leagues" on its own would mean either editing the league or approving one
-   * somebody proposed, which are not remotely the same permission.
-   */
+  /** The key it is written down under, which is `admin_right.code` on the server. */
   key: string
-  group: RightGroupId
-  /** What stands over the column, one or two words. */
+  /** What stands over the column, beside the box on a telephone, and in the box's own name after the moderator's. */
   nameKey: string
-  /** What the box does, as words that stand on their own: "uređivanje događaja",
-   *  "odlučivanje o uplatama". This is what makes the box's own name readable
-   *  away from the row and the column it sits in, which a screen reader never
-   *  reads for you. */
-  actionKey: string
-}
-
-export type RightGroup = {
-  id: RightGroupId
-  headingKey: string
-  /** The short name of the group over its boxes in the open row of a telephone, where every box under it
-   *  already begins with the same word (the approved draft `06-moderatori`: „Uređivanje”, „Odlučivanje”). */
-  legendKey: string
-  rights: Right[]
 }
 
 /**
- * One column per entity, less the ones no moderator may ever open.
+ * The right that opens one section.
  *
- * Moderators are the only such entity today, and the exclusion is read off the
- * entity definition rather than named here (entityForms.ts, `superadminOnly`),
- * because it is a fact about the entity: the screen behind it is closed to a
- * moderator by PDL P21, and no tick anywhere could open it. A column for it was
- * a box the superadmin could set, a row that then read seventeen rights, and a
- * moderator who got the same refusal as before. A promise the specification
- * forbids anyone to keep is worse than no promise.
- */
-/**
- * The right that opens one entity, and the one that opens one queue.
- *
- * Made from the thing they guard rather than looked up by a key made from it,
- * which is what the door used to do: it built "queue:teams" out of the queue in
- * its hand and went to fetch the right filed under that name, from a record
- * typed by "any string at all". So a right that was certain to be there had to
- * be treated as one that might not be, and the only thing standing between a
- * misspelt key and a screen nobody could ever open was that the two spellings
- * were written the same way twice (needs.ts). Built here, the key is spelt once
- * and the right cannot be missing, because there is nothing to look up.
+ * Made from the thing it guards rather than looked up by a key made from it: built here, the key is spelt once and the
+ * right cannot be missing, because there is nothing to look up.
  */
 export function entityRight(entity: Pick<ListedEntity, 'id'>): Right {
-  return {
-    key: `entity:${entity.id}`,
-    group: 'entities',
-    nameKey: `rights.column.entity.${entity.id}`,
-    actionKey: `rights.action.entity.${entity.id}`,
-  }
+  return { key: `entity:${entity.id}`, nameKey: `rights.column.entity.${entity.id}` }
 }
-
-export function queueRight(queue: Queue): Right {
-  return {
-    key: `queue:${queue.id}`,
-    group: 'queues',
-    nameKey: `rights.column.queue.${queue.id}`,
-    actionKey: `rights.action.queue.${queue.id}`,
-  }
-}
-
-const ENTITY_RIGHTS: Right[] = ENTITY_FORMS.filter(
-  (entity) => entity.superadminOnly !== true,
-).map(entityRight)
-
-const QUEUE_RIGHTS: Right[] = QUEUES.map(queueRight)
-
-/* A group carries its heading over the matrix and its short name over the boxes of an open row, and nothing
- * else. It used to carry a note as well, under two keys that were never written into the dictionary and never
- * rendered; the first person to draw them would have got the text of the key on screen. What the two groups
- * are and why they are two is said once, over the whole table, in rights.intro. */
-export const RIGHT_GROUPS: RightGroup[] = [
-  {
-    id: 'entities',
-    headingKey: 'rights.groupEntities',
-    legendKey: 'rights.legendEntities',
-    rights: ENTITY_RIGHTS,
-  },
-  { id: 'queues', headingKey: 'rights.groupQueues', legendKey: 'rights.legendQueues', rights: QUEUE_RIGHTS },
-]
-
-/** Every box in the matrix, in the order it is drawn. */
-export const RIGHTS: Right[] = RIGHT_GROUPS.flatMap((group) => group.rights)
 
 /**
- * The first right of every group after the first, which is where the line
- * between two groups is drawn.
+ * Every box a moderator has, in the order it is drawn, which is the order of the menu.
  *
- * Counted from the groups rather than written into the stylesheet as a fixed
- * column number. An entity added or removed would move that line silently and leave it
- * drawn through the middle of the entities, which is exactly the sort of thing
- * nobody notices for a year.
- *
- * The first right of a group is taken as the first one of the few rather than
- * by its number, so a group that has none draws no line: there is no column for
- * it to be drawn before, and asking for the first of nothing is a question with
- * no answer where taking the few gives none.
+ * One per entity, less the one no moderator may ever open. Moderators are the only such entity, and the exclusion is
+ * read off the entity rather than named here (entityForms.ts, `superadminOnly`), because it is a fact about the entity:
+ * the screen behind it is closed to a moderator by PDL P21, and no tick anywhere could open it.
  */
-export const GROUP_STARTS: Set<string> = new Set(
-  RIGHT_GROUPS.slice(1)
-    .flatMap((group) => group.rights.slice(0, 1))
-    .map((right) => right.key),
-)
+export const RIGHTS: Right[] = ENTITY_FORMS.filter((entity) => entity.superadminOnly !== true).map(entityRight)
 
 /**
  * Whether this moderator holds this right, read through what has been ticked

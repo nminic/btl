@@ -11,12 +11,7 @@
       "entity:leagues",
       "entity:sponsors",
       "entity:pages",
-      "entity:pricing",
-      "queue:results",
-      "queue:payments",
-      "queue:teams",
-      "queue:profiles",
-      "queue:comments"
+      "entity:pricing"
     ]
   },
   {
@@ -25,7 +20,7 @@
     "lastName": "Vujačić",
     "email": "nenad.vujacic@primer.me",
     "rights": [
-      "queue:results"
+      "entity:events"
     ]
   },
   {
@@ -41,9 +36,8 @@
     "lastName": "Milovanović-Stefanović",
     "email": "aleksandra.milovanovic@primer.ba",
     "rights": [
-      "entity:events",
-      "queue:profiles",
-      "queue:comments"
+      "entity:members",
+      "entity:events"
     ]
   }
 ]

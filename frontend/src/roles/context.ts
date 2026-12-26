@@ -57,7 +57,7 @@ export const SIGNED_IN_ROLES: readonly SignedInRole[] = ROLES.flatMap((one) =>
  */
 export type TheServersModerator = {
   readonly told: 'byTheServer'
-  /** The codes as `admin_right.code` spells them: `entity:events`, `queue:results`. */
+  /** The codes as `admin_right.code` spells them: `entity:events`, `entity:members`. */
   rights: readonly string[]
 }
 

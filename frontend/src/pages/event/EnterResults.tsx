@@ -17,8 +17,8 @@ import type { Answer, RowRefused } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { wordsFor as wordsOfTheServer } from '../account/serverWords'
 import { Guard } from '../admin/Guard'
-import { QUEUE } from '../admin/queues'
-import { queueRight } from '../admin/rights'
+import { EVENTS } from '../admin/entityForms'
+import { entityRight } from '../admin/rights'
 import {
   bodyOf,
   figuresAskedOn,
@@ -56,7 +56,7 @@ import './EnterResults.css'
  * a nakon toga polja zavisno od vrste trke ... I na kraju dugme za dodaj novog, (+) ili mogu da obrišem i
  * taj red (x)”.
  *
- * <p><b>Who may open it</b> is the right that checks results („[izabrao uz moju preporuku, 18.10.2026]
+ * <p><b>Who may open it</b> is the right over the events, which checks results („[izabrao uz moju preporuku, 18.10.2026]
  * Unos rezultata sa strane događaja otvara pravo provere rezultata"), asked by the portal's own guard,
  * and the server asks it again on every write (`ResultsByTheLeagueApi`).
  *
@@ -72,7 +72,7 @@ import './EnterResults.css'
  */
 export function EnterResults() {
   return (
-    <Guard need={{ of: 'right', right: queueRight(QUEUE.results) }}>
+    <Guard need={{ of: 'right', right: entityRight(EVENTS) }}>
       <TheRows />
     </Guard>
   )

@@ -41,13 +41,12 @@ import { GroupReviewOfCompetitors } from './GroupReviewOfCompetitors'
 import { profilesInView, scopeOfProfiles, type ProfileReviewTask, type ScopeOfProfiles } from './groupReviewProfiles'
 import { nonEmpty, type NonEmpty } from './groupReviewRules'
 import { usePending, waitingIn } from './pending'
-import { useMay } from './rights'
 import {
   addressWithChoice,
   categoryIn,
   choiceInAddress,
   choiceOf,
-  columnsFor,
+  COLUMNS,
   countsOf,
   daysBetween,
   inTheOrderOfAction,
@@ -98,16 +97,6 @@ import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import '../member/Member.css'
 import './Roster.css'
 
-/** Which right settles which kind of the work list (`RosterApi.Rights`), so a chip is drawn only to a reader
- *  the server serves its tasks to. */
-const RIGHT_OF: Record<RosterTaskKind, string> = {
-  payment: 'queue:payments',
-  bio: 'queue:profiles',
-  photo: 'queue:profiles',
-  unconfirmed: 'entity:members',
-  reminder: 'entity:members',
-}
-
 /**
  * THE SCREEN „TAKMIČARI” OF THE ADMINISTRATION, PHASE 1 OF FIVE (owner, 19.12.2026, PDL „Ekran „Takmičari” u
  * administraciji”; the plan of phases he approved: „Nova ruta jednog reda po takmičaru (polja, filteri, brojači
@@ -122,13 +111,12 @@ const RIGHT_OF: Record<RosterTaskKind, string> = {
  * letter, the reset, the deletion), the window before every letter with its last sending, the reminder in the work list,
  * the age of an unconfirmed registration in the second line of „Datum prijave”, and the sort by Akcije.
  *
- * <p>Only the superadmin reaches it until every phase is done (`needs.ts`). The old screens Članovi, Uplate
- * and Trkački profil went in phase 5d and their addresses on 23.12.2026. The columns are drawn by the reader's rights and
- * the server serves only what they open (`RosterApi`), so the screen is already right for a moderator on the day it opens to one.
+ * <p>The old screens Članovi, Uplate and Trkački profil went in phase 5d and their addresses on 23.12.2026. It opens to the
+ * superadmin and, since 26.12.2026, to a moderator who holds „Takmičari”, whole: every column and every act is his (`needs.ts`,
+ * `rights.ts`).
  */
 export function Roster() {
   const { t } = useI18n()
-  const may = useMay()
   const today = useToday()
   const [revision, setRevision] = useState(0)
   const { decisions } = useSession()
@@ -180,21 +168,10 @@ export function Roster() {
   }, [arrived, setSaid, t])
   const outstanding = useRef(false)
 
-  const rights = {
-    members: may('entity:members'),
-    payments: may('queue:payments'),
-    profiles: may('queue:profiles'),
-  }
-  const columns = columnsFor(rights)
   const head = (column: RosterColumn) => t(`rosterScreen.columns.${column}`)
-  /* THE KINDS DRAWN, the reminder among them since phase 4 (owner, 19.12.2026, „Vrsta „Podsetnici” se ne prikazuje do
-     faze 4”), each to the reader whose right settles it; a payment to the members as well (owner, 19.12.2026,
-     „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
-  const ownKinds = ROSTER_TASKS.filter((kind) => may(RIGHT_OF[kind]) || (kind === 'payment' && rights.members))
   /* THE SORT STANDS IN THE ADDRESS, as the filters do (owner, 21.12.2026, (f): „izbor stoji u adresi”), by any detail of
      any column drawn since phase 5a (owner, 21.12.2026, P2). */
-  const sortSaid = sortIn(params)
-  const sort: Sort | null = sortSaid !== null && columns.includes(columnOf(sortSaid.detail)) ? sortSaid : null
+  const sort: Sort | null = sortIn(params)
   const filters = filtersIn(params)
   /* AN EMPTY CHOICE IS KEPT AS A CHOICE, the same as a full one: written over the memory before the address moves, so the
      last filter taken off, „Poništi filtere” and the third press on a heading leave the screen as it stands and not as it
@@ -203,7 +180,7 @@ export function Roster() {
     rememberRosterAddress(screenParamsOf(next).toString())
     setParams(next, { replace: true })
   }
-  const chosenKinds: ReadonlySet<RosterTaskKind> = new Set(ownKinds.filter((kind) => kinds.has(kind)))
+  const chosenKinds: ReadonlySet<RosterTaskKind> = new Set(ROSTER_TASKS.filter((kind) => kinds.has(kind)))
 
   /** The list as the choice of the reader leaves it: what is drawn, and what „Odobri sve” takes. */
   function viewOf(roster: ServedRoster) {
@@ -227,10 +204,9 @@ export function Roster() {
   const onSort = (next: Sort | null) => write(addressWithSort(params, next))
 
   /* THE GROUP REVIEW („Odobri sve”, the plan `grupni-pregled-plan-v1.html`): the biographies and the photographs „Zahteva akciju”
-     shows at this moment, by the kinds, the search and the panel, frozen when the window opens. The queue is asked only for
-     a reader whose right settles it, and a queue that did not come draws no button and says so over the list, which stays, as a
+     shows at this moment, by the kinds, the search and the panel, frozen when the window opens. A queue that did not come draws no button and says so over the list, which stays, as a
      part that failed does on „Događaji”. */
-  const profiles = usePending(useHowManyTimesDropped('verification'), rights.profiles)
+  const profiles = usePending(useHowManyTimesDropped('verification'))
   const [group, setGroup] = useState<{
     scope: { fit: NonEmpty<ProfileReviewTask>; barred: ScopeOfProfiles['barred'] }
     ids: ReadonlySet<string>
@@ -343,7 +319,7 @@ export function Roster() {
                 onChange={(key: Operational) => setParams(addressWithChoice(params, key, kinds), { replace: true })}
                 kinds={
                   operational === 'action'
-                    ? ownKinds.map((kind) => ({
+                    ? ROSTER_TASKS.map((kind) => ({
                         key: kind,
                         label: t(`rosterScreen.kind.${kind}`),
                         count: counts.kinds[kind],
@@ -399,7 +375,6 @@ export function Roster() {
                   rows={shown}
                   season={shownSeason}
                   operational={operational}
-                  columns={columns}
                   filters={filters}
                   sort={sort}
                   shown={rows.length}
@@ -420,15 +395,13 @@ export function Roster() {
                     {t('groupReview.open')}
                   </button>
                 )}
-                {rights.payments && (
-                  <button
-                    type="button"
-                    className="button button--secondary roster__import"
-                    onClick={() => setOpened({ act: 'statement' })}
-                  >
-                    {t('rosterScreen.importStatement')}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="button button--secondary roster__import"
+                  onClick={() => setOpened({ act: 'statement' })}
+                >
+                  {t('rosterScreen.importStatement')}
+                </button>
               </FilterRow>
               <RosterChoiceRow
                 filters={filters}
@@ -464,7 +437,7 @@ export function Roster() {
               ) : (
                 <TwoLinesTable
                   label={t('rosterScreen.table')}
-                  columns={tableColumns(columns).map((column) => {
+                  columns={tableColumns(COLUMNS).map((column) => {
                     /* THE HEAD SORTS BY THE FIRST DETAIL OF ITS COLUMN, and says by which detail the table stands when it
                        is its column's (owner, 21.12.2026, N3: „izabran redosled se vidi strelicom u zaglavlju i čipom
                        „Poređano: …”"). */
@@ -490,12 +463,10 @@ export function Roster() {
                     <RosterLine
                       key={row.competitorId}
                       row={row}
-                      columns={columns}
                       head={head}
                       season={shownSeason}
                       seasonOnSale={roster.seasonOnSale}
                       today={today}
-                      rights={rights}
                       frozen={frozen}
                       onOpen={setOpened}
                       onViber={viber}
@@ -526,26 +497,22 @@ export function Roster() {
   )
 }
 
-/** One row, in the columns the reader's rights draw. */
+/** One row. */
 function RosterLine({
   row,
-  columns,
   head,
   season,
   seasonOnSale,
   today,
-  rights,
   frozen,
   onOpen,
   onViber,
 }: {
   row: RosterRow
-  columns: readonly RosterColumn[]
   head: (column: RosterColumn) => string
   season: number
   seasonOnSale: number
   today: string
-  rights: { members: boolean; payments: boolean; profiles: boolean }
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
   onViber: (row: RosterRow, wants: boolean) => void
@@ -646,12 +613,11 @@ function RosterLine({
                 row={row}
                 season={season}
                 seasonOnSale={seasonOnSale}
-                rights={rights}
                 frozen={frozen}
                 onOpen={onOpen}
               />
             }
-            second={<RosterAllSeasons row={row} season={season} rights={rights} onOpen={onOpen} />}
+            second={<RosterAllSeasons row={row} season={season} onOpen={onOpen} />}
           />
         )
       case 'referrals':
@@ -706,11 +672,11 @@ function RosterLine({
       )
     }
 
-    return rights.members ? (
+    return (
       <Link className="roster__action roster__action--quiet" to={dataAt}>
         {t(what === 'bio' ? 'rosterScreen.addBio' : 'rosterScreen.addPhoto')}
       </Link>
-    ) : null
+    )
   }
 
   /**
@@ -785,7 +751,7 @@ function RosterLine({
     )
   }
 
-  return <TwoLinesRow attention={row.tasks.length > 0}>{columns.map((column) => cell(column))}</TwoLinesRow>
+  return <TwoLinesRow attention={row.tasks.length > 0}>{COLUMNS.map((column) => cell(column))}</TwoLinesRow>
 }
 
 /**

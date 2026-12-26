@@ -13,8 +13,8 @@ import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { useSession } from '../../session/useSession'
-import { QUEUE } from '../admin/queues'
-import { queueRight, useMay } from '../admin/rights'
+import { EVENTS } from '../admin/entityForms'
+import { entityRight, useMay } from '../admin/rights'
 import { mayBeReported, useOpenSeasons } from '../member/reportingOpen'
 import { colourOf } from './courseChoice'
 import { limitInWords } from './limitInWords'
@@ -23,9 +23,10 @@ import { GoingFaces, goingToTheRace, useGoingSwitch, type Going } from './GoingT
 /**
  * THE RIGHT THAT CHECKS RESULTS, WHICH ALSO ENTERS, CHANGES AND DELETES THEM FROM THIS PAGE (PDL P9,
  * 18.10.2026, „[izabrao uz moju preporuku] Unos rezultata sa strane događaja otvara pravo provere
- * rezultata"). Asked of the one list of rights rather than spelt here.
+ * rezultata"). It is the right over the events since 26.12.2026, when a right became the whole section
+ * (`admin/rights.ts`).
  */
-export const ENTERS_RESULTS = queueRight(QUEUE.results).key
+export const ENTERS_RESULTS = entityRight(EVENTS).key
 
 const TITLE: Record<EventMoment, string> = {
   before: 'event.lanes.atTheStart',

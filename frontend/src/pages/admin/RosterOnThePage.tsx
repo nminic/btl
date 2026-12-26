@@ -11,10 +11,9 @@ import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResou
 import { formatMoment, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useMayOpen } from './mayOpen'
-import { useMay } from './rights'
 import { goneState } from './rosterGone'
 import { valuesOf } from './rosterFilters'
-import { columnsFor, dueOf, letterIsDue, ROSTER_PATH } from './rosterList'
+import { dueOf, letterIsDue, ROSTER_PATH } from './rosterList'
 import {
   afterARosterAction,
   deletionOf,
@@ -26,7 +25,6 @@ import {
   RosterWindow,
   type Gone,
   type Opened,
-  type RosterRights,
 } from './RosterRowParts'
 import './Roster.css'
 
@@ -42,9 +40,8 @@ export type OnThePage = { memberNumber: string } | { competitorId: number }
  * table (`RosterRowParts.tsx`; Master specification 5.4, „Isti modal / servis koji koristi red …, ne drugi nezavisni
  * editor”). The page's own data (`children`) stand between the blocks and the deletion, as they stood before.
  *
- * <p><b>Drawn to whoever may open the screen „Takmičari”</b> (`needs.ts`, the superadmin until every phase is checked),
- * [IZVEDENO, moje] because these are that screen's windows on another page: a reader the screen is closed to is given the
- * page as it was.
+ * <p><b>Drawn to whoever may open the screen „Takmičari”</b> (`needs.ts`), [IZVEDENO, moje] because these are that screen's
+ * windows on another page: a reader the screen is closed to is given the page as it was.
  */
 export function RosterOnThePage({ on, children }: { on: OnThePage; children: ReactNode }) {
   const mayOpen = useMayOpen()(ROSTER_PATH)
@@ -54,7 +51,6 @@ export function RosterOnThePage({ on, children }: { on: OnThePage; children: Rea
 
 function TheRowOnThePage({ on, children }: { on: OnThePage; children: ReactNode }) {
   const { locale, t } = useI18n()
-  const may = useMay()
   const today = useToday()
   const navigate = useNavigate()
   const [revision, setRevision] = useState(0)
@@ -63,15 +59,9 @@ function TheRowOnThePage({ on, children }: { on: OnThePage; children: ReactNode 
   const frozen = failed(frozenRead) ? null : dataOr(frozenRead, []).map((one) => one.season)
   const [opened, setOpened] = useState<Opened | null>(null)
   const [said, setSaid] = useToast()
-  const rights: RosterRights = {
-    members: may('entity:members'),
-    payments: may('queue:payments'),
-    profiles: may('queue:profiles'),
-  }
-  const columns = columnsFor(rights)
   const roster = dataOr(state, null)
   const row = roster === null ? undefined : roster.competitors.find((one) => isOnThePage(one, on))
-  const deletion = row === undefined || !columns.includes('actions') ? null : deletionOf(row)
+  const deletion = row === undefined ? null : deletionOf(row)
 
   /** After an action has gone through: the page reads the row again, and so will the list on the way back. */
   function settled(words: ReactNode) {
@@ -96,7 +86,7 @@ function TheRowOnThePage({ on, children }: { on: OnThePage; children: ReactNode 
           const his = served.competitors.find((one) => isOnThePage(one, on))
 
           return his === undefined ? null : (
-            <TheBlocks row={his} seasonOnSale={served.seasonOnSale} rights={rights} frozen={frozen} onOpen={setOpened} />
+            <TheBlocks row={his} seasonOnSale={served.seasonOnSale} frozen={frozen} onOpen={setOpened} />
           )
         }}
       </Resource>
@@ -134,24 +124,21 @@ function isOnThePage(row: RosterRow, on: OnThePage): boolean {
   return 'memberNumber' in on ? row.memberNumber === on.memberNumber : row.memberNumber === undefined && row.competitorId === on.competitorId
 }
 
-/** „Članstvo i preporuke” and „Pisma i nalog”, each drawn where the reader's rights draw its columns in the table. */
+/** „Članstvo i preporuke” and „Pisma i nalog”. */
 function TheBlocks({
   row,
   seasonOnSale,
-  rights,
   frozen,
   onOpen,
 }: {
   row: RosterRow
   seasonOnSale: number
-  rights: RosterRights
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
 }) {
   const { t } = useI18n()
   const membershipTitle = useId()
   const lettersTitle = useId()
-  const columns = columnsFor(rights)
   const address = valuesOf('address', row, seasonOnSale)[0]
   const letter = letterOf(row)
   /* THE LETTERS OF THE COLUMN AKCIJE, in its order: the letter the server offers him, then the reset. */
@@ -159,62 +146,57 @@ function TheBlocks({
 
   return (
     <>
-      {columns.includes('membership') && (
-        <section className="member__panel roster-page" aria-labelledby={membershipTitle}>
-          <h2 id={membershipTitle}>{t('rosterScreen.page.membershipTitle')}</h2>
-          <dl className="roster-letter roster-page__list">
-            <dt>{t('rosterScreen.page.registration')}</dt>
-            <dd>
-              {row.registeredOn === undefined ? <span aria-hidden="true">–</span> : formatNumericDate(row.registeredOn)}
-              {address !== undefined && ` · ${t(`rosterScreen.page.address.${address}`)}`}
-            </dd>
-            {/* THE SEASON ON SALE, the one a membership is bought for, as „Preporuke” opened from here reads it (the
-                draft of phase 5, accepted 21.12.2026: „a sa stranice u sezoni u prodaji”). */}
-            <dt>{t('rosterScreen.columns.membership')}</dt>
-            <dd className="roster-page__membership">
-              <RosterMembership
-                row={row}
-                season={seasonOnSale}
-                seasonOnSale={seasonOnSale}
-                rights={rights}
-                frozen={frozen}
-                onOpen={onOpen}
-              />
-              <RosterAllSeasons row={row} season={seasonOnSale} rights={rights} onOpen={onOpen} />
-            </dd>
-            {row.referrals !== undefined && (
-              <>
-                <dt>{t('rosterScreen.columns.referrals')}</dt>
-                <dd>
-                  <RosterReferrals row={row} season={seasonOnSale} onOpen={onOpen} />
-                </dd>
-              </>
-            )}
-            {dueOf(row) !== null && (
-              <>
-                <dt>{t('rosterScreen.page.balance')}</dt>
-                <dd>
-                  <RosterBalance row={row} onOpen={onOpen} />
-                </dd>
-              </>
-            )}
-          </dl>
-        </section>
-      )}
-      {columns.includes('actions') && (
-        <section className="member__panel roster-page" aria-labelledby={lettersTitle}>
-          <h2 id={lettersTitle}>{t('rosterScreen.page.lettersTitle')}</h2>
-          {letters.length === 0 ? (
-            <p>{t('rosterScreen.page.noLetter')}</p>
-          ) : (
-            <ul className="roster-page__letters">
-              {letters.map((kind) => (
-                <TheLetter key={kind} row={row} kind={kind} onOpen={onOpen} />
-              ))}
-            </ul>
+      <section className="member__panel roster-page" aria-labelledby={membershipTitle}>
+        <h2 id={membershipTitle}>{t('rosterScreen.page.membershipTitle')}</h2>
+        <dl className="roster-letter roster-page__list">
+          <dt>{t('rosterScreen.page.registration')}</dt>
+          <dd>
+            {row.registeredOn === undefined ? <span aria-hidden="true">–</span> : formatNumericDate(row.registeredOn)}
+            {address !== undefined && ` · ${t(`rosterScreen.page.address.${address}`)}`}
+          </dd>
+          {/* THE SEASON ON SALE, the one a membership is bought for, as „Preporuke” opened from here reads it (the
+              draft of phase 5, accepted 21.12.2026: „a sa stranice u sezoni u prodaji”). */}
+          <dt>{t('rosterScreen.columns.membership')}</dt>
+          <dd className="roster-page__membership">
+            <RosterMembership
+              row={row}
+              season={seasonOnSale}
+              seasonOnSale={seasonOnSale}
+              frozen={frozen}
+              onOpen={onOpen}
+            />
+            <RosterAllSeasons row={row} season={seasonOnSale} onOpen={onOpen} />
+          </dd>
+          {row.referrals !== undefined && (
+            <>
+              <dt>{t('rosterScreen.columns.referrals')}</dt>
+              <dd>
+                <RosterReferrals row={row} season={seasonOnSale} onOpen={onOpen} />
+              </dd>
+            </>
           )}
-        </section>
-      )}
+          {dueOf(row) !== null && (
+            <>
+              <dt>{t('rosterScreen.page.balance')}</dt>
+              <dd>
+                <RosterBalance row={row} onOpen={onOpen} />
+              </dd>
+            </>
+          )}
+        </dl>
+      </section>
+      <section className="member__panel roster-page" aria-labelledby={lettersTitle}>
+        <h2 id={lettersTitle}>{t('rosterScreen.page.lettersTitle')}</h2>
+        {letters.length === 0 ? (
+          <p>{t('rosterScreen.page.noLetter')}</p>
+        ) : (
+          <ul className="roster-page__letters">
+            {letters.map((kind) => (
+              <TheLetter key={kind} row={row} kind={kind} onOpen={onOpen} />
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   )
 }
