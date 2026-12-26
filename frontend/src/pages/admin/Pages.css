@@ -607,6 +607,7 @@
   font-size: inherit;
   letter-spacing: normal;
   text-transform: none;
+  white-space: normal;
 }
 
 .page-numbers__table :is(th, td) {
@@ -639,6 +640,7 @@
   .table.page-numbers__table tbody :is(th, td) {
     padding: 0;
     border: 0;
+    white-space: normal;
   }
 }
 
