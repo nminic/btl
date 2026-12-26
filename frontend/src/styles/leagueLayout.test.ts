@@ -225,9 +225,9 @@ const REACHED_FROM = [
      `.face-circle` was extracted to hold. One mention, the size and the ring. */
   'pages/Competitors.css: portrait x1',
   /* THE PAGE OF AN EVENT, since 26.12.2026: one size, the gold ring of the reader's own, and the same two rings on the line of
-     the finish and in the box of an only run; two more draw the reader's ring inside of his circle in the two lists of a box,
-     so that it stands on the line of the heading. */
-  'pages/event/AfterRace.css: portrait x7',
+     the finish and in the box of an only run; four more draw the reader's ring inside of his circle in the two lists of a box,
+     so that it stands on the line of the heading and over his photograph. */
+  'pages/event/AfterRace.css: portrait x9',
   /* THE TOP TEN OF THE FRONT PAGE, six mentions since 20.11.2026 (it was two): the size of a circle on the
      podium, the larger size of the first, the ring of gold that goes round the first only when the place
      was won, the hover, the small circle of the list from the fourth place, and the empty one of the list

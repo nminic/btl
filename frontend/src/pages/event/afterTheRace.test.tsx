@@ -1,5 +1,5 @@
 import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
-import { loadResource } from '../../data/client'
+import { clearResourceCache, loadResource } from '../../data/client'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { afterTheRace, EARLIER, EVENT, EVENTS, FULL, HALF, LAST_YEAR, NEXT, RACES, RUNS } from '../../test/afterARace'
@@ -44,6 +44,22 @@ const closedFor = (memberNumber: string) => (path: string) =>
         headers: { 'content-type': 'application/json' },
       })
     : null
+
+/** The server's answer to a member whose fee stands or has lapsed, with the season of the event open for a report. */
+const feeOf =
+  (role: 'competitor' | 'moderator' | 'superadmin', active: boolean, rights: readonly string[] = []) => (path: string) =>
+    path === '/api/me'
+      ? new Response(
+          JSON.stringify({
+            role,
+            account: 1,
+            member: { memberNumber: '000003', active },
+            seasonsOpenForAReport: [2026],
+            ...(role === 'moderator' ? { rights } : {}),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      : null
 
 describe('the boxes of the page', () => {
   it('stand for a visitor in the order of the draft, none of them about him', async () => {
@@ -652,6 +668,45 @@ describe('the runnings before', () => {
 })
 
 describe('a run taken away', () => {
+  it('brings what is said of it into sight, and nothing before it is said', async () => {
+    const user = setupUser()
+    const seen: [string, unknown][] = []
+    const before = Element.prototype.scrollIntoView
+
+    Element.prototype.scrollIntoView = function (this: Element, how?: boolean | ScrollIntoViewOptions) {
+      seen.push([this.textContent ?? '', how])
+    }
+
+    try {
+      await afterTheRace({ ...competitor, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+      await findBox('Tvoj dan')
+      expect(seen.filter(([words]) => words === '' || words === sr.results.deleted)).toEqual([])
+      await press(user, 'Ime000002 Petrović')
+      await screen.findByText(sr.results.deleted)
+
+      expect(seen.filter(([words]) => words === '' || words === sr.results.deleted)).toEqual([
+        [sr.results.deleted, { block: 'nearest' }],
+      ])
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
+  }, SLOW)
+
+  it('is not said of the deletion on the page of another event the reader goes to', async () => {
+    const user = setupUser()
+    const server = await afterTheRace({ ...competitor, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+
+    await findBox('Tvoj dan')
+    await press(user, 'Ime000002 Petrović')
+    await screen.findByText(sr.results.deleted)
+    await act(() => server.router.navigate(`/sr/kalendar/${LAST_YEAR.slug}`))
+    await screen.findByRole('heading', { level: 1, name: LAST_YEAR.name })
+    await findBox('Ulazak u cilj')
+
+    expect(screen.queryByText(sr.results.deleted)).toBeNull()
+  }, SLOW)
+
+
   const press = async (user: ReturnType<typeof setupUser>, name: string) => {
     await user.click(await screen.findByRole('button', { name: `Obriši: ${name}` }))
     await sayYes(user, sr.results.deleteAsk)
@@ -806,6 +861,63 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     if (offered === null) {
       expect(screen.getByText(sr.event.noResults)).toBeVisible()
     }
+  })
+
+  /* The server takes a result from a member whose fee stands and from nobody else (`ResultWriteApi`, `activeMember`;
+     owner, 10. and 11.10.2026). Whoever checks results enters for others whatever his own fee is. */
+  it.each([
+    ['a member whose fee stands', 'competitor', true, [], mine],
+    ['a member whose fee has lapsed', 'competitor', false, [], null],
+    ['a moderator with no right to results, his fee standing', 'moderator', true, [], mine],
+    ['a moderator with no right to results, his fee lapsed', 'moderator', false, [], null],
+    ['a moderator with the right, his fee standing', 'moderator', true, ['queue:results'], league],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], league],
+    ['the superadmin, his fee standing', 'superadmin', true, [], league],
+    ['the superadmin, his fee lapsed', 'superadmin', false, [], league],
+  ] as const)('%s', async (_who, as, active, rights, offered) => {
+    const server = await afterTheRace({
+      ...reader,
+      as,
+      moderator: as === 'moderator' ? moderatorWith([...rights]) : undefined,
+      answers: feeOf(as, active, rights),
+    })
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect([noBox(mine), noBox(league)]).toEqual([offered !== mine, offered !== league])
+    /* The sentence that calls for the first entry stands with the box of one's own alone. */
+    expect(screen.queryByText(sr.event.noResults) !== null).toBe(offered === null)
+  })
+
+  it('offers a member with a result here no other race once his fee has lapsed, and offers it while it stands', async () => {
+    const waysInDay = async (active: boolean) => {
+      const server = await afterTheRace({ ...competitor, me: '000003', runs: RUNS, answers: feeOf('competitor', active) })
+      const day = await findBox('Tvoj dan')
+
+      await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+      await act(async () => {
+        await new Promise((later) => {
+          setTimeout(later, 50)
+        })
+      })
+
+      const ways = within(day).queryAllByRole('link', { name: /^Unesi rezultat/ }).length
+
+      /* Given back before the next opening stands its own in front, so that the two are never stacked. */
+      server.stop()
+
+      return ways
+    }
+
+    expect(await waysInDay(true)).toBeGreaterThan(0)
+    cleanup()
+    clearResourceCache()
+    expect(await waysInDay(false)).toBe(0)
   })
 
   it('says that there are no results to whoever checks them, of an event nobody has entered a race for', async () => {

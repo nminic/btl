@@ -5,6 +5,8 @@ import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { listed } from '../../test/renderBox'
 import { clearResourceCache } from '../../data/client'
+import { serverThat } from '../../test/serverAnswers'
+import { theSeasonsOpenAre } from '../../test/setup'
 
 /* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
    clock of the case (btl/CLAUDE.md, section 25). */
@@ -204,6 +206,45 @@ describe('the way to enter a result, at the end of a lane', () => {
     )
   }, SLOW)
 
+
+  it.each([
+    ['the later year', [2028], ['Nova godina']],
+    ['the earlier year', [2027], ['Stara godina']],
+  ])('goes by the day of the race and not of the event, over the night between two years: %s', async (_which, seasons, names) => {
+    const night = anEvent({ date: '2027-12-31' })
+    const before = aRace({ id: 1, name: 'Stara godina', distanceKm: 5, category: 'short', date: '2027-12-31' })
+    const after = aRace({ id: 2, name: 'Nova godina', distanceKm: 10, category: 'short', date: '2028-01-01' })
+
+    theSeasonsOpenAre(seasons)
+    await openLanes({ event: night, races: [before, after], as: 'competitor', member: MEMBER, today: '2028-01-01' })
+    await screen.findByRole('link', { name: /^Unesi rezultat/ })
+
+    expect(waysIn().map(([name]) => name)).toEqual(names)
+  }, SLOW)
+
+  it.each([
+    ['a member whose fee stands', 'competitor', true, '/sr/kalendar/nasa-trka-2027/prijava?trka=1'],
+    ['a member whose fee has lapsed', 'competitor', false, undefined],
+    ['whoever checks results, his own fee lapsed', 'superadmin', false, '/sr/kalendar/nasa-trka-2027/rezultati?trka=1'],
+  ] as const)('goes by the fee for a member himself and not for the entry for others: %s', async (_who, role, active, way) => {
+    const server = serverThat((path) =>
+      path === '/api/me'
+        ? Response.json({ role, account: 1, member: { memberNumber: MEMBER, active }, seasonsOpenForAReport: [2027] })
+        : null,
+    )
+    /* After the harness gives back the one the page stands on, which is stacked over this one. */
+    onTestFinished(server.stop)
+
+    await openLanes({ event: EVENT, races: RACES, as: role, member: MEMBER, today: SATURDAY })
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect(waysIn()[0]?.[1]).toBe(way)
+  }, SLOW)
 
   /** The races whose lane carries the way in, by name, with where it leads. */
   const waysIn = () =>

@@ -94,7 +94,7 @@ export async function afterTheRace({
   moderator?: Parameters<typeof renderAt>[3]
   /** What the case answers before everything else. */
   answers?: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null
-} = {}): Promise<{ asked: Asked[] }> {
+} = {}): Promise<{ asked: Asked[]; stop: () => void; router: ReturnType<typeof renderAt>['router'] }> {
   theSeasonsOpenAre(seasons)
 
   const doors: Record<string, unknown> = {
@@ -119,8 +119,8 @@ export async function afterTheRace({
   })
 
   servers.push(server.stop)
-  renderAt(`/${locale}/kalendar/${event.slug}`, as, me, moderator, today)
+  const { router } = renderAt(`/${locale}/kalendar/${event.slug}`, as, me, moderator, today)
   await screen.findByRole('heading', { level: 1, name: event.name })
 
-  return server
+  return { ...server, router }
 }
