@@ -8,8 +8,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.function.ToDoubleBiFunction;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,6 +78,31 @@ class WhereEachStampGoesTest {
 				(stamp, place) -> stamp == awkward && place != SMALL ? place == BANNER ? 0 : 50 : 1);
 
 		assertThat(placed).containsEntry(BANNER, stamps.getFirst()).containsEntry(SMALL, awkward);
+	}
+
+	/** It stops only when no two of them would do better in each other's place: 200 pages of costs drawn by lot. */
+	@Test
+	void nothingIsLeftThatOneMoreExchangeWouldMend() {
+		Random lot = new Random(26122026);
+		List<Stamp> stamps = stamps(9);
+		List<StampPlace> places = StampPlace.of(Format.FEED, 9);
+
+		for (int page = 0; page < 200; page++) {
+			Map<List<Object>, Integer> costs = new HashMap<>();
+			ToDoubleBiFunction<Stamp, StampPlace> cost = (stamp, place) -> costs
+					.computeIfAbsent(List.of(stamp, place), one -> lot.nextInt(100));
+			Map<StampPlace, Stamp> placed = WhereEachStampGoes.of(stamps, places, cost);
+
+			for (StampPlace one : places) {
+				for (StampPlace other : places) {
+					if (one.form() != Form.BANNER && other.form() != Form.BANNER) {
+						assertThat(cost.applyAsDouble(placed.get(one), one) + cost.applyAsDouble(placed.get(other), other))
+								.as("page %d", page).isLessThanOrEqualTo(cost.applyAsDouble(placed.get(one), other)
+										+ cost.applyAsDouble(placed.get(other), one));
+					}
+				}
+			}
+		}
 	}
 
 	/** Among real places: a race that has no room in a circle does not stand in one while a short one does not. */
