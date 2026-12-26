@@ -61,12 +61,12 @@ import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from '.
 import { POINTS, literally, theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import {
+  entersOn,
   press,
   quiet,
   shown,
   theRacesOnTheProfile,
   theResultsOfTheEvent,
-  theWayToEnter,
   withVisits,
 } from './support/visits.ts'
 import { noticeWords, words } from './support/words.ts'
@@ -104,7 +104,7 @@ const sent = (visit: Visit) =>
 /** Reports a run from the page of an event, the way a member does: the row of the race, its form, the time and a link. */
 async function reportsFromTheEvent(visit: Visit, slug: string, race: string, time: [string, string, string]) {
   await open(visit, `${state.portal}/sr/kalendar/${slug}`)
-  await press(theWayToEnter(visit.page, race))
+  await entersOn(visit.page, race)
   await shown(visit.page.getByRole('heading', { level: 1, name: words('report.title') }))
   await untilItStopsTalking(visit)
   await theTime(visit.page, ...time)
@@ -658,7 +658,7 @@ if (theLeagueEnters) {
 
     await withVisits([moderator, visitor], async () => {
       await open(moderator, `${state.portal}/sr/kalendar/${event.slug}`)
-      await press(theWayToEnter(moderator.page, race.name))
+      await entersOn(moderator.page, race.name)
 
       const inRow = (field: string) => words('leagueResults.inRow', { field, which: 1 })
       const who = moderator.page.getByRole('combobox', { name: inRow(words('leagueResults.member')), exact: true })

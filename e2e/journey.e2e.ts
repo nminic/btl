@@ -44,7 +44,7 @@ import { Person } from './support/portal.ts'
 import { theDueOf } from './support/seed.ts'
 import { theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, theDay } from './support/stack.ts'
-import { press, quiet, shown, theResultsOfTheEvent, theWayToEnter, withVisits } from './support/visits.ts'
+import { entersOn, press, quiet, shown, theResultsOfTheEvent, withVisits } from './support/visits.ts'
 import { thePriceList, theRowInForceOn } from './support/fee.ts'
 import { noticeLineWith, noticeWords, words } from './support/words.ts'
 
@@ -248,7 +248,7 @@ async function theLeagueEntersOnTheScreen(browser: Browser, event: AnEvent, race
   const moderator = await aVisitor(browser, journey.state, 'moderator')
 
   await open(moderator, `${journey.state.portal}/sr/kalendar/${event.slug}`)
-  await press(theWayToEnter(moderator.page, race))
+  await entersOn(moderator.page, race)
 
   const inRow = (field: string) => words('leagueResults.inRow', { field, which: 1 })
   const named = moderator.page.getByRole('combobox', { name: inRow(words('leagueResults.member')), exact: true })
