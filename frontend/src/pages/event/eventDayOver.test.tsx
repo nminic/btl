@@ -219,6 +219,16 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(within(must(ahead, 'the race ahead')).getByRole('button', { name: /^Idem na trku/ })).toHaveAttribute('aria-pressed', 'true')
   }, SLOW)
 
+  it("leaves the reader his switch on a race another member has run already", async () => {
+    await open({ ...weekend, going: [going(theRace.id, OTHER, true)], results: [...earlierRuns, aResult(405, theRace, today, OTHER)] })
+    await findTheLanes()
+    await screen.findAllByRole('button', { name: /^Idem na trku/ })
+
+    const [run] = everyLane()
+
+    expect(within(must(run, 'the race')).getByRole('button', { name: /^Idem na trku/ })).toHaveAttribute('aria-pressed', 'false')
+  }, SLOW)
+
   it.each([
     ['a run of Saturday alone leaves Sunday the page of the event', [mineToday], false],
     ['a run of Sunday ends it', [mineToday, aResult(404, tomorrows, today, OTHER)], true],
