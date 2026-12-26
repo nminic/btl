@@ -1,4 +1,5 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { withClipboard } from '../../test/clipboard'
@@ -8,7 +9,7 @@ import { renderAt } from '../../test/render'
 import { answeredWith, refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import { GOOGLE_CALENDAR, MY_CALENDAR, MY_CALENDARS_NEW_ADDRESS, type PhoneCalendar } from './calendarInThePhone'
+import { CALENDAR_NAMES, GOOGLE_CALENDAR, MY_CALENDAR, MY_CALENDARS_NEW_ADDRESS, type PhoneCalendar } from './calendarInThePhone'
 
 /**
  * „KALENDAR U TELEFONU", every state of it (PDL, 25.12.2026, „kalendar u telefonu").
@@ -51,10 +52,15 @@ afterEach(() => {
 
 type Answers = () => Response | Promise<Response>
 
-function theServer(who: keyof typeof WHO, found: Answers, wrote: { put?: Answers; post?: Answers } = {}): Asked[] {
+function theServer(
+  who: keyof typeof WHO,
+  found: Answers,
+  wrote: { put?: Answers; post?: Answers } = {},
+  mailLanguage?: 'sr' | 'en',
+): Asked[] {
   const server = serverThat((path, init) => {
     if (path === '/api/me') {
-      return json(WHO[who])
+      return json({ ...WHO[who], mailLanguage })
     }
 
     if (path === MY_CALENDAR) {
@@ -104,6 +110,18 @@ describe('a member with no calendar yet', () => {
     expect(screen.queryByRole('heading', { name: 'Tvoja adresa' })).not.toBeInTheDocument()
   }, SLOW)
 
+  it('draws the choice the server answered to the making, and not the one he pressed', async () => {
+    const user = setupUser()
+    theServer('standing', () => json(NONE), { put: () => json({ ...HIS, contents: 'whole' }) })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Napravi moj kalendar'))
+
+    await screen.findByRole('heading', { name: 'Dodaj ga' })
+    expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
+    expect(await choice('Trke na koje idem')).toHaveAttribute('aria-pressed', 'false')
+  }, SLOW)
+
   it('makes it with the choice he did not touch, and is taken to the way to add it', async () => {
     const user = setupUser()
     const asked = theServer('standing', () => json(NONE), { put: () => json(HIS) })
@@ -125,7 +143,7 @@ describe('a member with no calendar yet', () => {
     renderAt(AT, 'visitor', null)
 
     await user.click(await choice('Ceo BTL kalendar'))
-    expect(screen.getByText('Sve što stoji u BTL kalendaru: trke, treninzi i druženja.')).toBeVisible()
+    expect(screen.getByText('Trke, treninzi i skupovi iz BTL kalendara, od poslednjih 12 meseci pa nadalje.')).toBeVisible()
     expect(written(asked)).toEqual([])
 
     await user.click(await choice('Napravi moj kalendar'))
@@ -176,8 +194,6 @@ describe('a member with no calendar yet', () => {
     ['the choice is not one of the two', () => refused('theFormIsNotComplete'), 'Izaberi šta ulazi u kalendar.'],
     ['the fee ended in the meantime', () => answeredWith(404), 'Kalendar u telefonu ide uz važeću članarinu.'],
     ['the session ended', () => answeredWith(401), /U međuvremenu si odjavljen/],
-    ['the yes holds nothing that can be read', () => json({ contents: 'mine' }), /Ništa nije sačuvano \(greška 200\)/],
-    ['nobody answers', () => Promise.reject(new TypeError('Failed to fetch')), /server/i],
   ] satisfies [string, Answers, string | RegExp][])(
     'is told so when %s, and stays where he was',
     async (_what, put, said) => {
@@ -206,7 +222,7 @@ describe('a member who has one', () => {
       'href',
       'webcal://primer.rs/api/my-calendar/PRIMER-stara.ics',
     )
-    expect(screen.getByText(/izaberi iCloud/)).toBeVisible()
+    expect(screen.getByText(/^Kad te pita za nalog, izaberi iCloud/)).toBeVisible()
     expect(theAddressOnThePage()).toBe(OLD)
 
     await user.click(await choice('Android'))
@@ -242,6 +258,18 @@ describe('a member who has one', () => {
     })
   }, SLOW)
 
+  it('draws the address the answer to the choice carries, which another tab may have made', async () => {
+    const user = setupUser()
+    theServer('standing', () => json(HIS), { put: () => json({ ...HIS, contents: 'whole', address: NEW }) })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Ceo BTL kalendar'))
+
+    await screen.findByText('Sačuvano.')
+    expect(theAddressOnThePage()).toBe(NEW)
+    expect(document.body.innerHTML).not.toContain('PRIMER-stara')
+  }, SLOW)
+
   it('changes what goes in at once, and is drawn what the server answered and not what he pressed', async () => {
     const user = setupUser()
     const { answer, letGo } = heldBack()
@@ -265,18 +293,18 @@ describe('a member who has one', () => {
 
   it('keeps the choice that stands when the change was refused', async () => {
     const user = setupUser()
-    theServer('standing', () => json({ ...HIS, contents: 'whole' }), { put: () => answeredWith(500) })
+    theServer('standing', () => json({ ...HIS, contents: 'whole' }), { put: () => refused('theFormIsNotComplete') })
     renderAt(AT, 'visitor', null)
 
     await user.click(await choice('Trke na koje idem'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('greška 500')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Izaberi šta ulazi u kalendar.')
     expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Sačuvano.')).not.toBeInTheDocument()
   }, SLOW)
 
   it('changes it again after a refusal, and once more after a yes', async () => {
     const user = setupUser()
-    const answers = [answeredWith(500), json({ ...HIS, contents: 'whole' }), json(HIS)]
+    const answers = [refused('theFormIsNotComplete'), json({ ...HIS, contents: 'whole' }), json(HIS)]
     const asked = theServer('standing', () => json(HIS), { put: () => answers.shift() ?? answeredWith(500) })
     renderAt(AT, 'visitor', null)
 
@@ -291,6 +319,234 @@ describe('a member who has one', () => {
     })
     expect(written(asked).map((one) => one[2])).toEqual([{ contents: 'whole' }, { contents: 'whole' }, { contents: 'mine' }])
   }, SLOW)
+})
+
+describe('an answer that says nothing about the write', () => {
+  const DEAD: [string, Answers][] = [
+    ['no answer comes', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a gateway gives up', () => answeredWith(504)],
+    ['the server fails', () => answeredWith(500)],
+    ['the answer is cut short', () => new Response('{"active":tr', { status: 200 })],
+    ['the yes holds nothing that can be read', () => json({ contents: 'mine' })],
+  ]
+
+  /** Reads answer `first` once and `after` from then on: the calendar as it was, and as the write left it. */
+  const reads = (first: PhoneCalendar, after: Answers): Answers => {
+    let asked = 0
+
+    return () => (asked++ === 0 ? json(first) : after())
+  }
+
+  const makeNewAddress = async (user: ReturnType<typeof setupUser>) => {
+    await user.click(await choice('Napravi novu adresu'))
+    await user.click(await choice('Napravi novu'))
+  }
+
+  it.each(DEAD)('shows the new address when it was made and %s', async (_what, post) => {
+    const user = setupUser()
+    theServer('standing', reads(HIS, () => json({ ...HIS, address: NEW })), { post })
+    renderAt(AT, 'visitor', null)
+
+    await makeNewAddress(user)
+
+    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(theAddressOnThePage()).toBe(NEW)
+    expect(document.body.innerHTML).not.toContain('PRIMER-stara')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  }, SLOW)
+
+  it.each(DEAD)('says nothing was done only after reading that the old address stands, when %s', async (_what, post) => {
+    const user = setupUser()
+    theServer('standing', () => json(HIS), { post })
+    renderAt(AT, 'visitor', null)
+
+    await makeNewAddress(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Portal je proverio: ništa nije urađeno.')
+    expect(theAddressOnThePage()).toBe(OLD)
+  }, SLOW)
+
+  it('offers no address while it does not know, asks again when asked, and says what it then reads', async () => {
+    const user = setupUser()
+    let back: PhoneCalendar | null = null
+    const asked = theServer(
+      'standing',
+      reads(HIS, () => (back === null ? answeredWith(500) : json(back))),
+      { post: () => answeredWith(504) },
+    )
+    renderAt(AT, 'visitor', null)
+
+    await makeNewAddress(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ne zna se da li je ovo urađeno')
+    expect(await choice('Proveri')).toHaveFocus()
+    expect(document.body.innerHTML).not.toContain('PRIMER')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Napravi novu adresu' })).not.toBeInTheDocument()
+
+    await user.click(await choice('Proveri'))
+    expect(await choice('Proveri')).toBeVisible()
+    expect(document.body.innerHTML).not.toContain('PRIMER')
+
+    back = { ...HIS, address: NEW }
+    await user.click(await choice('Proveri'))
+    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(theAddressOnThePage()).toBe(NEW)
+    expect(written(asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('sends one read for two presses on Proveri', async () => {
+    const user = setupUser()
+    const { answer, letGo } = heldBack()
+    let asked = 0
+    const sent = theServer(
+      'standing',
+      () => (asked++ === 0 ? json(HIS) : asked === 2 ? answeredWith(500) : answer()),
+      { post: () => answeredWith(504) },
+    )
+    renderAt(AT, 'visitor', null)
+    await makeNewAddress(user)
+
+    await user.click(await choice('Proveri'))
+    await user.click(await choice('Proveri'))
+    expect(await choice('Proveri')).toHaveAttribute('aria-disabled', 'true')
+    expect(inThePage().getByRole('status')).toHaveTextContent(/\S/)
+
+    letGo(json(HIS))
+    expect(await screen.findByText(/ništa nije urađeno/)).toBeVisible()
+    expect(sent.filter((one) => one.path === MY_CALENDAR)).toHaveLength(3)
+  }, SLOW)
+
+  it.each(DEAD)('says the choice was saved when the read carries it and %s', async (_what, put) => {
+    const user = setupUser()
+    theServer('standing', reads(HIS, () => json({ ...HIS, contents: 'whole' })), { put })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Ceo BTL kalendar'))
+
+    expect(await screen.findByText('Sačuvano.')).toBeVisible()
+    expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
+  }, SLOW)
+
+  it('says nothing was done when the read still carries the old choice', async () => {
+    const user = setupUser()
+    theServer('standing', () => json(HIS), { put: () => answeredWith(504) })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Ceo BTL kalendar'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ništa nije urađeno')
+    expect(await choice('Trke na koje idem')).toHaveAttribute('aria-pressed', 'true')
+  }, SLOW)
+
+  it.each(DEAD)('shows the calendar that was made when %s', async (_what, put) => {
+    const user = setupUser()
+    theServer('standing', reads(NONE, () => json(HIS)), { put })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Napravi moj kalendar'))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Dodaj ga' })).toHaveFocus()
+    })
+    expect(theAddressOnThePage()).toBe(OLD)
+  }, SLOW)
+
+  it.each(DEAD)('says nothing was made when there is none to read and %s', async (_what, put) => {
+    const user = setupUser()
+    theServer('standing', () => json(NONE), { put })
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Napravi moj kalendar'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ništa nije urađeno')
+    expect(await choice('Napravi moj kalendar')).toBeVisible()
+  }, SLOW)
+
+  it('tells a member whose fee ended meanwhile that it comes with the fee, once that is read', async () => {
+    const user = setupUser()
+    theServer('standing', reads(HIS, () => answeredWith(404)), { post: () => answeredWith(504) })
+    renderAt(AT, 'visitor', null)
+
+    await makeNewAddress(user)
+
+    expect(await screen.findByText('Kalendar u telefonu ide uz važeću članarinu.')).toBeVisible()
+    expect(document.body.innerHTML).not.toContain('PRIMER')
+  }, SLOW)
+})
+
+describe('coming back to the tab', () => {
+  const show = async (state: 'visible' | 'hidden') => {
+    const looked = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    looked.mockRestore()
+  }
+
+  it('reads the calendar again, so an address another tab replaced is not left standing', async () => {
+    let now: Answers = () => json(HIS)
+    const asked = theServer('standing', () => now())
+    renderAt(AT, 'visitor', null)
+    await screen.findByRole('link', { name: 'Dodaj u iPhone' })
+
+    now = () => json({ ...HIS, address: NEW })
+    await show('hidden')
+    expect(asked.filter((one) => one.path === MY_CALENDAR)).toHaveLength(1)
+    await show('visible')
+    await waitFor(() => {
+      expect(theAddressOnThePage()).toBe(NEW)
+    })
+
+    now = () => answeredWith(500)
+    await show('visible')
+    expect(theAddressOnThePage()).toBe(NEW)
+  }, SLOW)
+
+  it('does not draw a read over what a write sent after it answered', async () => {
+    const user = setupUser()
+    const { answer, letGo } = heldBack()
+    let asked = 0
+    theServer('standing', () => (asked++ === 0 ? json(HIS) : answer()), {
+      put: () => json({ ...HIS, contents: 'whole' }),
+    })
+    renderAt(AT, 'visitor', null)
+    await screen.findByRole('link', { name: 'Dodaj u iPhone' })
+
+    await show('visible')
+    await user.click(await choice('Ceo BTL kalendar'))
+    await screen.findByText('Sačuvano.')
+    await act(async () => {
+      letGo(json(HIS))
+    })
+
+    expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
+  }, SLOW)
+})
+
+describe('the name the calendar has in the phone', () => {
+  it.each([
+    ['sr', 'BTL kalendar'],
+    ['en', 'BTL calendar'],
+  ] as const)('is the one of the language of his mail, %s, on a page in Serbian', async (mail, name) => {
+    const user = setupUser()
+    theServer('standing', () => json(HIS), {}, mail)
+    renderAt(AT, 'visitor', null)
+
+    await user.click(await choice('Android'))
+
+    expect(await screen.findByText(new RegExp(`označi "${name}"\\.$`))).toBeVisible()
+  }, SLOW)
+
+  it('is the one the server writes, for each language', () => {
+    for (const [language, name] of Object.entries(CALENDAR_NAMES)) {
+      const words = readFileSync(`../backend/src/main/resources/calendar/${language}.properties`, 'utf-8')
+
+      expect(words.split(/\r?\n/)).toContain(`name=${name}`)
+    }
+  })
 })
 
 describe('a new address', () => {
@@ -312,7 +568,9 @@ describe('a new address', () => {
 
   it('takes the place of the old one everywhere, and the word that the old one was copied goes with it', async () => {
     const user = setupUser()
-    const asked = theServer('standing', () => json(HIS), { post: () => json({ ...HIS, address: NEW }) })
+    const asked = theServer('standing', () => json(HIS), {
+      post: () => json({ ...HIS, contents: 'whole', address: NEW }),
+    })
     renderAt(AT, 'visitor', null)
 
     await withClipboard({ writeText: async () => undefined }, async () => {
@@ -324,6 +582,8 @@ describe('a new address', () => {
 
     expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
     expect(theAddressOnThePage()).toBe(NEW)
+    /* What the answer says is chosen, which another tab may have changed. */
+    expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')
     expect(document.body.innerHTML).not.toContain('PRIMER-stara')
     expect(screen.queryByText('Adresa je kopirana.')).not.toBeInTheDocument()
     expect(await choice('Napravi novu adresu')).toHaveFocus()

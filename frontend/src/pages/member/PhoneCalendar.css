@@ -56,7 +56,7 @@
   color: var(--accent);
 }
 
-.phone__more > * + * {
+.phone__how .phone__more > * + * {
   margin-block-start: var(--space-8);
 }
 

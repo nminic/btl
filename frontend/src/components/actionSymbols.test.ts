@@ -320,6 +320,7 @@ const STAYS_A_WORD = new Map([
   ['phoneCalendar.make', FORM],
   ['phoneCalendar.newAddress', FORM],
   ['phoneCalendar.iphone.add', FORM],
+  ['pageOutcome.check', FORM],
   ['newPassword.sending', FORM],
   ['newPassword.submit', FORM],
   ['newResult.another', NOT_AN_ACTION],

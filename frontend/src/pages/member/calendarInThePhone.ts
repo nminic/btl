@@ -15,6 +15,10 @@ export const MY_CALENDARS_NEW_ADDRESS = '/api/me/calendar/address'
  *  carried in this one. */
 export const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/settings/addbyurl'
 
+/** What the calendar is called in the phone, by the language of the member's mail: the `name` of
+ *  `calendar/sr.properties` and `calendar/en.properties` on the server, which the screen test holds these to. */
+export const CALENDAR_NAMES = { sr: 'BTL kalendar', en: 'BTL calendar' } as const
+
 /** What the member may choose between, the first of them chosen before he touches it (owner, 25.12.2026: „Član bira šta
  *  ulazi, na početku „Trke na koje idem”"). */
 export const CONTENTS = ['mine', 'whole'] as const

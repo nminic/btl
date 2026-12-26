@@ -3596,7 +3596,7 @@
     },
     "choiceNote": {
       "mine": "The races you marked \"I am going\" on the portal. Add one or change your mind, and the calendar follows.",
-      "whole": "Everything in the BTL calendar: races, training sessions and gatherings."
+      "whole": "Races, training sessions and gatherings from the BTL calendar, from the last 12 months onwards."
     },
     "make": "Make my calendar",
     "add": "Add it",
@@ -3612,30 +3612,30 @@
       "confirm": "Confirm that you want to add the calendar.",
       "account": "When it asks for an account, choose iCloud. That way the calendar will be on your iPad and your Mac too.",
       "notOpening": "The button does not open the calendar?",
-      "byHand": "Copy the address. In the Calendar app open \"Calendars\", then \"Add Calendar\", then \"Add Subscription Calendar\", and paste it."
+      "byHand": "Copy the address. In the Calendar app open \"Calendars\", then \"Add Calendar\", then \"Add Subscription Calendar\", and paste it. Then press \"Find\" (\"Subscribe\" on an older iPhone), choose iCloud and confirm with the checkmark (\"Add\" on an older one)."
     },
     "android": {
       "why": "Google Calendar on a phone cannot add a calendar like this by itself, so you need a computer once. After that the races come to your phone too.",
       "copy": "Open this page on a computer and copy your address.",
       "open": "Press \"Open Google Calendar\". Sign in with the same account you use on your phone.",
       "paste": "Paste the address and press \"Add calendar\".",
-      "notSeen": "No races on your phone? In the menu of the Google Calendar app tick \"BTL calendar\"."
+      "notSeen": "No races on your phone? In the menu of the Google Calendar app tick \"{name}\"."
     },
     "computer": {
       "copy": "Copy your address, then paste it into the calendar you use.",
       "google": "Google Calendar",
       "googleHow": "{open}, paste the address and press \"Add calendar\".",
       "mac": "Calendar on a Mac",
-      "macHow": "\"File\", then \"New Calendar Subscription\". Paste the address and press \"Subscribe\".",
+      "macHow": "\"File\", then \"New Calendar Subscription\". Paste the address and press \"Subscribe\". Then at \"Location\" choose iCloud and press \"OK\", or the calendar stays on that computer only.",
       "outlook": "Outlook",
-      "outlookHow": "\"Add calendar\", then \"Subscribe from web\". Paste the address and press \"Import\"."
+      "outlookHow": "\"Add calendar\", then \"Subscribe from web\". Paste the address and press \"Import\". On a work or school account also press \"Save\"."
     },
     "openGoogle": "Open Google Calendar",
     "copy": "Copy the calendar address",
     "copied": "Address copied.",
     "notCopied": "Copying failed. Copy the address by hand.",
     "address": "Your address",
-    "addressNote": "Whoever has your address can see which races you are going to, so do not share it. If it has reached somebody after all, make a new one.",
+    "addressNote": "Whoever has your address can see what the calendar on your phone shows, and with \"Races I am going to\" which races you are going to. So do not share it. If it has reached somebody after all, make a new one.",
     "newAddress": "Make a new address",
     "newAddressAsk": "Shall we make a new address?",
     "newAddressStops": "The old address stops working at once. So add the calendar again on every device of yours afterwards.",
@@ -3647,6 +3647,6 @@
     "cannotBeMade": "The address for your calendar cannot be made right now. Try a little later.",
     "notChosen": "Choose what goes into the calendar.",
     "withTheFee": "The calendar on your phone comes with a membership fee that is in force.",
-    "emptied": "The calendar on your phone is empty until you renew your fee. As soon as you renew it, the races come back by themselves."
+    "emptied": "The calendar on your phone is empty until you renew your fee. When you renew it, the races come back by themselves, usually within a day or two."
   }
 }
