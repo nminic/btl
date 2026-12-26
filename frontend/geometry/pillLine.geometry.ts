@@ -200,12 +200,14 @@ for (const screen of EVERY_SCREEN) {
         all.map((one) => {
           const { width, height } = one.getBoundingClientRect()
 
-          return Math.abs(width - height)
+          return { width, apart: Math.abs(width - height) }
         }),
       )
 
       expect(sizes.length, `no ${selector} is drawn`).toBeGreaterThan(0)
-      expect(Math.max(...sizes), `the difference of the two sides of ${selector}`).toBeLessThan(0.1)
+      expect(Math.max(...sizes.map((one) => one.apart)), `the difference of the two sides of ${selector}`).toBeLessThan(0.1)
+      /* A dot of no size would be as wide as it is tall too. */
+      expect(Math.min(...sizes.map((one) => one.width)), `the width of ${selector}`).toBeGreaterThan(4)
     }
 
     for (const { selector, lines } of read.named) {
