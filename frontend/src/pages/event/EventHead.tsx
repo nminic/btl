@@ -4,9 +4,9 @@ import type { EventDays, EventMoment } from '../../data/eventDays'
 import { outsideLink } from '../../data/outsideLink'
 import type { BtlEvent, Result } from '../../data/types'
 import { daysBetween } from '../../forms/dateField'
-import { formatDayInSentence, formatWeekday } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { CalendarLeaf } from './CalendarLeaf'
+import { daysInWords } from './daysInWords'
 import { OverallMark } from './OverallMark'
 
 /**
@@ -36,21 +36,7 @@ export function EventHead({
 }) {
   const { locale, t } = useI18n()
   const link = outsideLink(event.link)
-  const several = days.last !== days.first
-
-  /* Read out in full, and drawn only as the day of the week: the leaf beside it is the date for the eye. */
-  const said = several
-    ? t(daysBetween(days.first, days.last) === 1 ? 'event.head.twoDays' : 'event.head.moreDays', {
-        first: formatDayInSentence(days.first, locale),
-        last: formatDayInSentence(days.last, locale),
-      })
-    : formatDayInSentence(days.first, locale)
-  const weekday = several
-    ? t(daysBetween(days.first, days.last) === 1 ? 'event.head.twoWeekdays' : 'event.head.moreWeekdays', {
-        first: formatWeekday(days.first, locale),
-        last: formatWeekday(days.last, locale),
-      })
-    : formatWeekday(days.first, locale)
+  const { said, weekday } = daysInWords(days, t, locale)
 
   return (
     <header className="event-head">

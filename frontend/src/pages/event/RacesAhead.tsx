@@ -32,7 +32,7 @@ export function RacesAhead({
   today: string
   going: Going | null
   /** What else stands in the same rows of two. */
-  children?: ReactNode
+  children: ReactNode
 }) {
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
@@ -57,7 +57,7 @@ export function RacesAhead({
   const scored = event.kind !== 'unscored'
 
   if (course === undefined) {
-    return children === undefined ? null : <div className="event-page__pair">{children}</div>
+    return <div className="event-page__pair">{children}</div>
   }
 
   const choice = courses.length > 1 && (
