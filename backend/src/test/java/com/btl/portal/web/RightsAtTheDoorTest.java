@@ -1263,7 +1263,7 @@ class RightsAtTheDoorTest {
 				.query(Long.class).single();
 
 		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-				new WhoIsAsking.Member(member, "competitor"), null, List.of()));
+				new WhoIsAsking.Member(member, "competitor", 0), null, List.of()));
 
 		try {
 			for (Annotation kind : kinds.values()) {

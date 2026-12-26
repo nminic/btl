@@ -12,6 +12,8 @@ import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import com.btl.portal.domain.token.SecretToken;
 import com.btl.portal.mail.Postman;
+import com.btl.portal.mail.WhatFailed;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,7 +55,8 @@ import java.util.Optional;
  * <p><b>The session that asked gets a new secret, in the answer to the asking</b>, as {@link MePasswordApi} gives one at a
  * change of password (ADL, owner, 30.10.2026), so a copy of its cookie made before opens nothing afterwards. It happens
  * when the password is proven and not when the link is opened, because the link is often opened in another browser, and
- * that browser cannot be handed this one's cookie.
+ * that browser cannot be handed this one's cookie. The answer goes before the letter ({@link AnsweredBeforeTheLetter}).
+ * A request whose session was ended while it was on its way changes nothing and sends nothing: it is answered 401.
  *
  * <p><b>Setting a password, by either road, and the administration's correction of the address take a waiting request
  * away</b> ({@link #forget}): whoever asked with the old password may be the one the new password is there to keep out.
@@ -135,7 +138,8 @@ class EmailChangeApi {
 	 */
 	@PutMapping(path = "/api/me/email", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<Refused> ask(@AuthenticationPrincipal WhoIsAsking.Member asking,
-			@CookieValue(name = SessionCookie.NAME) String carried, WhatWasSent<Asked> sent) throws IOException {
+			@CookieValue(name = SessionCookie.NAME) String carried, WhatWasSent<Asked> sent,
+			HttpServletResponse response) throws IOException {
 		if (SUPERADMIN.equals(asking.role()) || members.competitorId(asking.account()) == null || readers.hasLapsed(asking)) {
 			throw nothingIsHere();
 		}
@@ -153,43 +157,32 @@ class EmailChangeApi {
 		}
 
 		/* BEFORE THE PASSWORD IS HASHED, and every request that is filled in counts, whatever it is answered: a taken
-		   address is said to be taken, so without this an account could ask the portal about one address after another. */
-		Optional<ResponseEntity<Refused>> tooMany = door.aChangeOfAddress(asking.account(), new Refused(TOO_MANY_ATTEMPTS))
-				.or(() -> door.aLetterToANewAddress(address, new Refused(TOO_MANY_ATTEMPTS)));
+		   address is said to be taken, so without this an account could ask the portal about one address after another.
+		   The letters to the new address are counted further in, where one is about to be written. */
+		Optional<ResponseEntity<Refused>> tooMany = door.aChangeOfAddress(asking.account(), new Refused(TOO_MANY_ATTEMPTS));
 
 		if (tooMany.isPresent()) {
 			return tooMany.orElseThrow();
 		}
 
-		Written done = inOneTransaction.execute(committing -> write(asking.account(), carried, address, typed.password()));
+		Written done = inOneTransaction.execute(committing -> write(asking, carried, address, typed.password()));
 
 		if (done.refusal() != null) {
 			return done.refusal();
 		}
+
+		AnsweredBeforeTheLetter.with(response, done.newSecret());
 
 		/* THE LINK GOES TO THE NEW ADDRESS AND TO NO OTHER: that whoever asked reads it is what is being proven. */
 		try {
 			postman.send(WhatTheMessageSays.about(Message.CONFIRM_THE_NEW_ADDRESS, done.language(), portal, done.link()), address);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the link by which account {} confirms its new address did not go out; the address has not moved and"
-					+ " asking again sends another ({})", asking.account(), whatKind(theRelayDidNotTakeIt));
+					+ " asking again sends another ({})", asking.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 
-		ResponseEntity.HeadersBuilder<?> sentIt = ResponseEntity.noContent();
-
-		if (done.newSecret() != null) {
-			sentIt.header(HttpHeaders.SET_COOKIE, SessionCookie.carrying(done.newSecret()).toString());
-		}
-
-		return sentIt.build();
-	}
-
-	/**
-	 * THE KIND OF A FAILURE TO SEND AND NOTHING IT SAYS: the message of the mail library quotes the address it could not
-	 * take, which is somebody's, possibly a stranger's mistyped one (finding N4 of the security review of PR 1015).
-	 */
-	private static String whatKind(MailException failed) {
-		return failed.getClass().getSimpleName() + " after " + failed.getMostSpecificCause().getClass().getSimpleName();
+		/* The answer has gone. */
+		return null;
 	}
 
 	private record Written(ResponseEntity<Refused> refusal, MailLanguage language, String link, String newSecret) {
@@ -199,7 +192,8 @@ class EmailChangeApi {
 			MailLanguage language) {
 	}
 
-	private Written write(long account, String carried, String address, String password) {
+	private Written write(WhoIsAsking.Member asking, String carried, String address, String password) {
+		long account = asking.account();
 		Held stored = db.sql("select password_hash, email, failed_sign_ins, locked_until, email_confirmed_at, mail_language"
 						+ " from account where id = ? for update")
 				.param(account)
@@ -207,6 +201,13 @@ class EmailChangeApi {
 						instant(row.getTimestamp(5)), MailLanguage.ofTheColumn(row.getString(6))))
 				.optional()
 				.orElseThrow(EmailChangeApi::nothingIsHere);
+
+		/* SIGNED OUT WHILE THIS WAS ON ITS WAY: a new password, a correction by the administration or the member's own
+		   press of „Odjava" ended the session, so nothing is changed and no letter goes (finding N6 of the review of PR
+		   1022). A second request from the same cookie still finds it: only its secret has changed. */
+		if (db.sql("select id from account_session where id = ? for update").param(asking.session()).query(Long.class).list().isEmpty()) {
+			return refusal(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+		}
 
 		/* THE SAME QUESTION AND THE SAME COUNT AS THE DOOR HE SIGNS IN AT (`MePasswordApi`), so a borrowed session is no
 		   way to try passwords. The count is committed with the refusal. */
@@ -240,9 +241,17 @@ class EmailChangeApi {
 			return refusal(taken());
 		}
 
+		/* AT MOST SO MANY LETTERS AN HOUR TO ONE ADDRESS, whoever asks, so it is counted only where a letter is about to
+		   be written: after the password, and for an address that may be moved to. */
+		Optional<ResponseEntity<Refused>> tooMany = door.aLetterToANewAddress(address, new Refused(TOO_MANY_ATTEMPTS));
+
+		if (tooMany.isPresent()) {
+			return refusal(tooMany.orElseThrow());
+		}
+
 		/* THE SESSION THAT ASKED GETS A NEW SECRET (see the head of this class), in the statement `MePasswordApi` does it
-		   with and for its reasons. It is not found where the same cookie asked a second time in the same instant, or was
-		   signed out meanwhile; no cookie is handed out then, and a waiting request keeps naming the session it named. */
+		   with and for its reasons. It is not found where the same cookie asked a second time in the same instant; no cookie is
+		   handed out then, and a waiting request keeps naming the session it named. */
 		SecretToken session = SecretToken.fresh();
 		boolean rotated = db.sql("update account_session set token_hash = ?, last_used_at = ?, expires_at = ?"
 						+ " where account_id = ? and token_hash = ?")
@@ -298,7 +307,7 @@ class EmailChangeApi {
 					WhatANoticeSays.moment(moved.at(), moved.language())), moved.oldAddress());
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the notice to the old address of account {} did not go out; the address HAS moved and every other"
-					+ " session IS ended ({})", moved.account(), whatKind(theRelayDidNotTakeIt));
+					+ " session IS ended ({})", moved.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 
 		ResponseEntity.HeadersBuilder<?> done = ResponseEntity.noContent();

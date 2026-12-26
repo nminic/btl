@@ -53,10 +53,10 @@ import java.util.Optional;
  * the section away and deletes them on the press, and {@link #change} does not. Until it
  * does, {@link RaceWriteApi} refuses to enter a race under such an event, so the two can
  * only disagree about rows that are already there.
- * <li><b>Copying an event.</b> PDL, 03.08.2026 gives it its own screen and its own
+ * <li><b>What a copy is made of.</b> PDL, 03.08.2026 gives copying its own screen and its own
  * rules, including that a copy is never featured (PDL, 11.08.2026), and none of it is
- * written here. {@code copied_from} is therefore only ever null on a row this class
- * writes, which is what an event nobody copied carries.
+ * written here: a copy arrives as any other event being entered. The one thing this class
+ * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}.
  * <li><b>Leagues.</b> Which races count towards which league is {@code league_race} (V19),
  * and this class never puts a race into one: {@link LeagueWriteApi} does. It takes races OUT
  * in one case only, see {@link #change}: an event becoming an unscored race.
@@ -169,9 +169,8 @@ class EventWriteApi {
 	 * nothing besides.
 	 *
 	 * <p>There is no {@code slug} and no {@code status}, each for its own reason given
-	 * above; no {@code organizer} and no {@code address}, which the owner struck out on
-	 * 11.08.2026; and no {@code copiedFrom}, which belongs to a screen this increment
-	 * does not build.
+	 * above; and no {@code organizer} and no {@code address}, which the owner struck out on
+	 * 11.08.2026.
 	 *
 	 * @param placeId a town out of the world codebook, which carries its own country
 	 *                (owner, 11.08.2026) - so a country may not be sent beside it. IT IS
@@ -193,9 +192,17 @@ class EventWriteApi {
 	 *                spelling {@link CalendarApi} answers with
 	 * @param kind    one of {@link WhatAnEventCarries#KINDS}; left out it is a race
 	 * @param link    the organiser's own page, which PDL points a member at
+	 * @param copiedFrom the event this one is a copy of, by its key, or null for an event nobody
+	 *                copied. Owner, PDL 11.08.2026, „Kopiranje povezuje izdanja": „Kad kopiram
+	 *                događaj za narednu godinu, među njima treba da se napravi takva relacija da
+	 *                se povuku na novi događaj i svi komentari iz prethodnih izdanja." The link is
+	 *                made at the moment of copying, so {@link #add} is the only reader:
+	 *                {@link #change} leaves the column as it stands, whatever is sent, because a
+	 *                save of the form is not a second copying and must not take the older
+	 *                comments off the event
 	 */
 	record Upsert(String name, LocalDate date, Long placeId, String city, String country,
-			String kind, Boolean featured, String description, String link) {
+			String kind, Boolean featured, String description, String link, Long copiedFrom) {
 	}
 
 	/** Why an event could not be written. */
@@ -249,14 +256,20 @@ class EventWriteApi {
 			   the same empty answer, writes, and leaves the first to collide with
 			   `btl_event_slug_unique`. A collision inside a transaction aborts it, so the
 			   409 this method wants to answer with could not be written from there. */
+			/* AND THE EVENT IT WAS COPIED FROM, READ RATHER THAN TAKEN ON TRUST, and held until
+			   the commit. The form may stand open while somebody else deletes the source, and
+			   then the copy is entered with no link, which is the very state the same deletion a
+			   second later would leave (`btl_event_copied_from_fk` is `on delete set null`), and
+			   not a broken key under a form that is filled in correctly. */
 			Optional<Long> written = db.sql("insert into btl_event (slug, name, date, place_id,"
-							+ " city, country_id, kind, featured, description, link)"
-							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+							+ " city, country_id, kind, featured, description, link, copied_from)"
+							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+							+ " (select id from btl_event where id = ? for key share))"
 							+ " on conflict (slug) do nothing"
 							+ " returning id")
 					.params(address, typed.name().strip(), typed.date(), checked.placeKey(),
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
-							checked.description(), checked.link())
+							checked.description(), checked.link(), typed.copiedFrom())
 					.query(Long.class).optional();
 
 			/* THE OWNER'S OWN SENTENCE, 10.08.2026: „Isti naziv dvaput u istoj godini je

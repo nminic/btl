@@ -138,6 +138,18 @@ class NoTextHoldsAZeroTest {
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("PageTranslationApi#translate:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
+			Map.entry("PageWriteApi#draft:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
+			Map.entry("PageWriteApi#save:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
+			Map.entry("PageWriteApi#restore:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
+			Map.entry("PageWriteApi#publish:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
+			Map.entry("PageWriteApi#version:as (parameter)",
+					"left out or one whole word; anything else is a 400 before anything is asked"),
 			Map.entry("PageHistoryApi#versionsOf:slug (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PageHistoryApi#version:slug (path)",
@@ -202,6 +214,8 @@ class NoTextHoldsAZeroTest {
 			Map.entry("MemberPictureAndWordsApi#setTheWords:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("DucatAwardApi#heldBy:memberNumber (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("EditionsOfAnEventApi#editions:slug (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#resultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),

@@ -124,6 +124,56 @@ describe('the link sent to a new address', () => {
     expect(screen.queryByText(/^Nova adresa važi od sada/)).not.toBeInTheDocument()
   }, SLOW)
 
+  it.each([
+    ['there is no network', () => Promise.reject(new TypeError('offline')), null],
+    ['the server is not there', () => answeredWith(503), null],
+    ['the request could not be proven', () => answeredWith(403), null],
+    ['there were too many tries', () => answeredWith(429), null],
+    ['a reason nobody knows', () => refused('aReasonNobodyKnows'), 'aReasonNobodyKnows'],
+  ])('keeps the button for another try when %s', async (_, failure, words) => {
+    let tries = 0
+    theRouteSays(() => (++tries === 1 ? failure() : did()))
+    renderAt(AT)
+    await setupUser().click(await screen.findByRole('button', { name: 'Potvrdi novu adresu' }))
+
+    const alert = await screen.findByRole('alert')
+
+    if (words !== null) {
+      expect(alert).toHaveTextContent(words)
+    }
+
+    expect(button()).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByText('Pritisni dugme da nova adresa počne da važi.')).toBeVisible()
+
+    await setupUser().click(button())
+
+    await screen.findByText(/^Nova adresa važi od sada/)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(sent()).toHaveLength(2)
+  }, SLOW)
+
+  it('takes the sentence away while it tries again, so that the same one is announced again', async () => {
+    let tries = 0
+    let letGo = (): void => undefined
+    theRouteSays(() =>
+      ++tries === 1
+        ? answeredWith(503)
+        : new Promise<Response>((resolve) => {
+            letGo = () => resolve(answeredWith(503))
+          }),
+    )
+    renderAt(AT)
+    await setupUser().click(await screen.findByRole('button', { name: 'Potvrdi novu adresu' }))
+    const first = await screen.findByRole('alert')
+
+    await setupUser().click(button())
+    await screen.findByText('Potvrđujemo novu adresu, samo trenutak.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    letGo()
+    expect(await screen.findByRole('alert')).not.toBe(first)
+  }, SLOW)
+
   it('asks for nothing when the address carries no link', async () => {
     theRouteSays(did)
     renderAt('/sr/potvrda-nove-adrese')

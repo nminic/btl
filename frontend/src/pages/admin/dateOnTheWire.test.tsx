@@ -252,6 +252,9 @@ describe('the calendar screen', () => {
     )
 
     expect(said(wrote.body, 'date')).toBe(said(standing, 'date'))
+    /* And a change names no event it was copied from, not even a null: the tie is made at the moment
+       of copying and `EventWriteApi.change` leaves it as it stands (`eventWrites.ts`, `Creation`). */
+    expect(wrote.body).not.toHaveProperty('copiedFrom')
     /* And the mornings under it went over the same way, which is the axis this case would
        otherwise measure nothing about: one press writes the event and its races, and it was
        the EVENT's date that was wrong while the race's was right. */
@@ -284,6 +287,8 @@ describe('the calendar screen', () => {
     const wrote = must(wroteBy(server.asked, 'POST', /^\/api\/events$/)[0], 'the event sent')
 
     expect(said(wrote.body, 'date')).toBe('2027-01-16')
+    /* An event entered from nothing is a copy of nothing. A copy is read in `event/eventActions.test.tsx`. */
+    expect(said(wrote.body, 'copiedFrom')).toBeNull()
 
     /* AND THE CONFIRMATION SPELLS IT THE WAY THE FORM ASKED FOR IT. What is confirmed is the
        values as they left the form, and since 02.10.2026 they leave holding the day the way a

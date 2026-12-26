@@ -2,6 +2,7 @@ import { FIRST_SEASON_POINTS, categoryLabel } from '../../data/categories'
 import { useI18n } from '../../i18n/useI18n'
 import { ServerSaid } from '../account/ServerSaid'
 import { addressOfTheCategory } from '../member/myCategory'
+import { TheDeadlineSaid } from '../member/TheDeadlineSaid'
 import { useTheCategoryAt } from '../member/useMyCategory'
 
 /**
@@ -32,7 +33,7 @@ import { useTheCategoryAt } from '../member/useMyCategory'
  */
 export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
   const { t } = useI18n()
-  const { standing, choosing, refusal, failure, choose } = useTheCategoryAt(
+  const { standing, choosing, shut, failure, choose } = useTheCategoryAt(
     addressOfTheCategory(memberNumber),
     memberNumber,
   )
@@ -54,7 +55,8 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
               id="members-cat-age"
               name="members-category"
               checked={!standing.firstSeason}
-              disabled={!standing.open || choosing}
+              disabled={!standing.open}
+              aria-disabled={choosing}
               onChange={() => void choose(false)}
             />
             <label className="field__label" htmlFor="members-cat-age">
@@ -71,7 +73,8 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
               id="members-cat-first"
               name="members-category"
               checked={standing.firstSeason}
-              disabled={!standing.firstSeasonAllowed || !standing.open || choosing}
+              disabled={!standing.firstSeasonAllowed || !standing.open}
+              aria-disabled={choosing}
               onChange={() => void choose(true)}
             />
             <label className="field__label" htmlFor="members-cat-first">
@@ -81,13 +84,9 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
         </div>
 
         {/* WHY AN OPTION IS HELD, as on the member's own page: the deadline over both where it has passed or
-            the server has just refused for it (the member's own sentence), and why the beginners' one is not
-            his, said about him (`firstSeasonClosed`), which the deadline does not take away. */}
-        {(!standing.open || refusal !== null) && (
-          <p className="member__note" role={refusal !== null ? 'status' : undefined}>
-            {t('membership.choiceRefused')}
-          </p>
-        )}
+            the server has just refused for it, and why the beginners' one is not his, said about him
+            (`firstSeasonClosed`), which the deadline does not take away. */}
+        {!standing.open && <TheDeadlineSaid shut={shut} />}
 
         {!standing.firstSeasonAllowed && (
           <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>

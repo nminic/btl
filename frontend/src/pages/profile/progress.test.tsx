@@ -267,8 +267,8 @@ describe('the standing', () => {
 
     expect(seen).toEqual(['Generalno', 'M 40-54'])
     expect([...legend.querySelectorAll('dd')].map((one) => [one.className, one.textContent])).toEqual([
-      ['visually-hidden', '45. mesto od 61'],
-      ['visually-hidden', '3. mesto od 20'],
+      ['visually-hidden', '45. mesto, članova sa trkom: 61'],
+      ['visually-hidden', '3. mesto, članova sa trkom: 20'],
     ])
   })
 

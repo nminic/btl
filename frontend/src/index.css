@@ -52,6 +52,13 @@ a {
   color: var(--accent);
 }
 
+/* A BOX STANDS ON THE SAME LINE AS THE WORDS AND THE BUTTON OF ITS COLUMN (owner, 26.12.2026: „alignment mora da
+   bude pod konac”). The browser sets a `fieldset` in by 2px on both sides, and here is the one place that is undone,
+   for every box of the portal. */
+fieldset {
+  margin-inline: 0;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

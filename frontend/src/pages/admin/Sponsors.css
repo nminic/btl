@@ -193,7 +193,9 @@
   position: absolute;
   inset-block: var(--space-2);
   inset-inline-start: var(--space-2);
-  inline-size: 0.5rem;
+  /* Its height comes from the track, which the border of the line rounds differently on a screen of double density, so
+     the width follows it. */
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--text-muted);
 }

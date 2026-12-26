@@ -140,6 +140,10 @@ class ApiSecurity {
 			   anybody with his number on them, so anybody's on the terms the ducats above are. */
 			"/api/competitors/{memberNumber}/results",
 			"/api/competitors/{memberNumber}/unscored-results",
+			/* The editions of one event with their races and their runs, named by its address
+			   (EditionsOfAnEventApi): the rows /api/events, /api/races and the two lists of results
+			   already serve to anybody, so anybody's on the same terms. */
+			EditionsOfAnEventApi.ASKED_AT,
 			/* His places month by month and his personal records (CompetitorStandingApi says what it is
 			   worked out from): both follow from the runs above and from the tables of a season, which are
 			   anybody's, so this is too. */

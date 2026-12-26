@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.PageOutline;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.page.PageText.Pair;
 import com.btl.portal.domain.page.PageText.Section;
@@ -7,6 +8,7 @@ import com.btl.portal.domain.page.PageText.Words;
 import com.btl.portal.domain.season.SeasonClock;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -14,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -43,7 +46,10 @@ class PageVersions {
 
 	private final Clock clock;
 
-	PageVersions(JdbcClient db, Clock clock) {
+	private final ObjectMapper json;
+
+	PageVersions(JdbcClient db, Clock clock, ObjectMapper json) {
+		this.json = json;
 		this.db = db;
 		this.clock = clock;
 	}
@@ -173,6 +179,18 @@ class PageVersions {
 		return new PageText(title, sections);
 	}
 
+	/**
+	 * What is remembered of the sections of a version beside their words (V133), in the order they are read, or null for one
+	 * that was written before any was.
+	 */
+	List<PageOutline> outlinesOf(long version) {
+		List<PageOutline> outlines = db.sql("select outline::text from page_version_section where version_id = ? order by position")
+				.param(version).query((row, at) -> row.getString(1)).list().stream()
+				.filter(Objects::nonNull).map(outline -> json.readValue(outline, PageOutline.class)).toList();
+
+		return outlines.isEmpty() ? null : outlines;
+	}
+
 	/** Who publishes, and what is said about the version beside its words. */
 	record Published(Instant at, long by, String byName, LocalDate validFrom, String note, boolean material) {
 	}
@@ -180,9 +198,10 @@ class PageVersions {
 	/**
 	 * Writes a version and all of its words, in one transaction, which is the only one V129 lets them be written in.
 	 *
+	 * @param outlines one for each section, in the same order
 	 * @return its number: one more than any number this page has used, a withdrawn one among them
 	 */
-	int write(long page, PageText text, Published published) {
+	int write(long page, PageText text, List<PageOutline> outlines, Published published) {
 		int number = db.sql("select max(number) + 1 from page_version where page_id = ?").param(page)
 				.query(Integer.class).single();
 
@@ -198,10 +217,10 @@ class PageVersions {
 		int position = 0;
 
 		for (Section section : text.sections()) {
-			long written = db.sql("insert into page_version_section (version_id, position, key, heading, body, gallery)"
-							+ " values (?, ?, ?, ?, ?, ?) returning id")
+			long written = db.sql("insert into page_version_section (version_id, position, key, heading, body, gallery, outline)"
+							+ " values (?, ?, ?, ?, ?, ?, ?::jsonb) returning id")
 					.params(version, ++position, section.key(), section.sr().heading(), section.sr().body(),
-							section.gallery())
+							section.gallery(), json.writeValueAsString(outlines.get(position - 1)))
 					.query(Long.class).single();
 
 			db.sql("insert into page_version_section_translation (section_id, language, heading, body, origin,"

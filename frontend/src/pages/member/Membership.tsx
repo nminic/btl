@@ -33,6 +33,7 @@ import { WHEN_LEAVING_A_TEAM } from '../account/refusals'
 import { ServerSaid } from '../account/ServerSaid'
 import { useScreenForTheUnpaidToo } from './memberScreen'
 import { useMyCategory } from './useMyCategory'
+import { TheDeadlineSaid } from './TheDeadlineSaid'
 import { theServerWasToldILeft } from './teamExit'
 import { MyRacingPairs } from './MyRacingPairs'
 import { MyBalanceLine } from './MyBalanceLine'
@@ -245,7 +246,7 @@ export function Membership() {
      portal's clock reads whole days with no notion of an hour (`data/season.ts`). Drawn
      under `inYearlyWindow` the box vanished at midnight on 1 January and took the last
      ten hours of the member's own deadline with it. */
-  const { standing, choosing, refusal, failure, choose } = useMyCategory()
+  const { standing, choosing, shut, failure, choose } = useMyCategory()
 
   /**
    * LEAVING THE TEAM: THE QUESTION, THE REASON IT WAS REFUSED, AND WHETHER ONE IS OUT.
@@ -808,7 +809,8 @@ export function Membership() {
                         id="cat-age"
                         name="category"
                         checked={!standing.firstSeason}
-                        disabled={!standing.open || choosing}
+                        disabled={!standing.open}
+                        aria-disabled={choosing}
                         onChange={() => void choose(false)}
                       />
                       <label className="field__label" htmlFor="cat-age">
@@ -831,7 +833,8 @@ export function Membership() {
                         id="cat-first"
                         name="category"
                         checked={standing.firstSeason}
-                        disabled={!standing.firstSeasonAllowed || !standing.open || choosing}
+                        disabled={!standing.firstSeasonAllowed || !standing.open}
+                        aria-disabled={choosing}
                         onChange={() => void choose(true)}
                       />
                       <label className="field__label" htmlFor="cat-first">
@@ -840,16 +843,7 @@ export function Membership() {
                     </div>
                   </div>
 
-                  {/* THE DEADLINE, over both options: once it has passed, or where the server has just refused
-                      the press for it, which `useMyCategory` answers by holding the box. Said once, and as a
-                      status where it answers something he did (WCAG 2.2 SC 4.1.3): the focus stays where he put
-                      it, and swallowed the radio would move back on its own with nothing saying why, which
-                      PDL.md:1659 calls worse than no control at all. */}
-                  {(!standing.open || refusal !== null) && (
-                    <p className="member__note" role={refusal !== null ? 'status' : undefined}>
-                      {t('membership.choiceRefused')}
-                    </p>
-                  )}
+                  {!standing.open && <TheDeadlineSaid shut={shut} />}
 
                   {/* AND WHY THE BEGINNERS' CATEGORY IS NOT HIS, which the deadline does not take away: his
                       wish stays ticked and he runs in his age band, so without it the page reads as if the
