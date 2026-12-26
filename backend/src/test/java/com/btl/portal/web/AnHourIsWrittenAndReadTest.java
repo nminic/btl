@@ -178,9 +178,9 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		db.sql("update race set cutoff_seconds = 60 where id = ?").param(hisRace).update();
 
 		hisRaceIs("09:00", 60);
-		assertThat(storedOf(hisRace)).isEqualTo("09:00 60");
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
 		assertThat(reasonIn(changesHisRace("09:00", 61))).isEqualTo("theCutoffIsNotOfThisRace");
-		assertThat(storedOf(hisRace)).isEqualTo("09:00 60");
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
 	}
 
 	private String aTimedRace(int cutoff) {
