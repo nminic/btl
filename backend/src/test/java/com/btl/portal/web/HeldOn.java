@@ -100,9 +100,31 @@ final class HeldOn {
 	static void activeAt(JdbcClient db, long competitor, ZonedDateTime at) {
 		db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
 						+ " values (?, ?, 'feeExempt', 'Moderator Probni', ?) on conflict do nothing")
-				.params(competitor, SeasonClock.seasonsAMemberIsActiveIn(at).first(),
+				.params(competitor, theSeasonThatCountsAt(at),
 						Timestamp.from(AUTUMN_OF_THE_FIRST_SALE))
 				.update();
+	}
+
+	/**
+	 * The one season {@link #activeAt} gives a member who holds none, at this moment.
+	 *
+	 * @param at the moment the case's clock reads
+	 */
+	static int theSeasonThatCountsAt(ZonedDateTime at) {
+		return SeasonClock.seasonsAMemberIsActiveIn(at).first();
+	}
+
+	/**
+	 * A SEASON A ROW OF WHICH MAKES NOBODY ACTIVE AT THIS MOMENT: the one after the last that counts.
+	 *
+	 * <p>For the member whose fee has lapsed and who holds a row all the same. Written as a number it
+	 * goes stale: a row of 2028 counts from 21 November 2027, when the season 2028 goes on sale, and
+	 * the lapsed member of the case is an active one from that day.
+	 *
+	 * @param at the moment the case's clock reads
+	 */
+	static int aSeasonThatDoesNotCountAt(ZonedDateTime at) {
+		return SeasonClock.seasonsAMemberIsActiveIn(at).last() + 1;
 	}
 
 	/** {@link #activeAt(JdbcClient, long, ZonedDateTime)}, for the member who carries this number. */
