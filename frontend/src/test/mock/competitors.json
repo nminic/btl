@@ -29,6 +29,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": "/mock/photo/vladan.svg",
     "smallPhoto": "/mock/photo/vladan.small.svg",
     "crop": {
@@ -67,6 +68,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -101,6 +103,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": "/mock/photo/andjelija.svg",
     "smallPhoto": "/mock/photo/andjelija.small.svg",
     "crop": {
@@ -139,6 +142,7 @@
     "referredBy": "7f07b38ff7ee7543",
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -173,6 +177,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -207,6 +212,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -241,6 +247,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "year",
+    "birthday": "2003",
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -275,6 +282,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "full",
+    "birthday": "1961-04-17",
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -309,6 +317,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -341,6 +350,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -375,6 +385,7 @@
     "referredBy": "7f07b38ff7ee7543",
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -409,6 +420,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -443,6 +455,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -477,6 +490,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -511,6 +525,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -545,6 +560,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -579,6 +595,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -613,6 +630,7 @@
     "referredBy": "7f07b38ff7ee7543",
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -647,6 +665,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -681,6 +700,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -715,6 +735,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -749,6 +770,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -783,6 +805,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -817,6 +840,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -851,6 +875,7 @@
     "referredBy": "7f07b38ff7ee7543",
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -885,6 +910,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -919,6 +945,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -953,6 +980,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -987,6 +1015,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -1021,6 +1050,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -1053,6 +1083,7 @@
     "referredBy": null,
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null
@@ -1075,6 +1106,7 @@
     "referredBy": "7f07b38ff7ee7543",
     "profileHidden": false,
     "birthdayShown": "none",
+    "birthday": null,
     "photo": null,
     "smallPhoto": null,
     "crop": null

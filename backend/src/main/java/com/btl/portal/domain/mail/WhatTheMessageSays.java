@@ -216,6 +216,14 @@ public final class WhatTheMessageSays {
 		SET_A_NEW_PASSWORD("setANewPassword", "/nova-lozinka", Duration.ofHours(1), true),
 
 		/**
+		 * A member asked to move his address and this is sent to the NEW one (owner, 24.09.2026, PDL P28b: „adresu
+		 * elektronske pošte član menja sam, ali mora da potvrdi novu”). An hour, as the link above and for the owner's
+		 * reason for it: it hands over an account. Read by whoever holds that mailbox, who may be a stranger where the
+		 * address was typed with a mistake, so it names nobody.
+		 */
+		CONFIRM_THE_NEW_ADDRESS("confirmTheNewAddress", "/potvrda-nove-adrese", Duration.ofHours(1), true),
+
+		/**
 		 * The superadmin has made somebody a moderator and the portal is handing him
 		 * the account, which is the same link with the other reason behind it.
 		 *

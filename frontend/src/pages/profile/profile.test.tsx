@@ -353,6 +353,7 @@ describe('a season in which both a trophy and a plaque were taken', () => {
     teamSince: null,
     profileHidden: false,
     birthdayShown: 'none' as const,
+    birthday: null,
     photo: null,
     smallPhoto: null,
     crop: null,
@@ -1049,86 +1050,67 @@ describe('who the profile is about, above everything else', () => {
     ).toBe(true)
   })
 
-  it('never draws a date of birth, not even for a member whose record asks for it', async () => {
-    /* **THE EXCEPTION IS GONE, AND THIS IS WHAT HOLDS IT** (12.09.2026). The rulebook (then its
-       Article 74) and the privacy policy carried one: a member could publish a birthday „radi liste
-       rođendana". The owner abolished the birthday list on 06.09.2026, so the exception
-       named a thing that did not exist, and on 12.09.2026 he had the sentence struck
-       from both documents rather than rewritten. What stands is the rule with nothing
-       beside it: „Datum rođenja se nikada ne prikazuje, ni u punom ni u skraćenom
-       obliku."
+  /* **WHAT HE CHOSE TO SHOW OF HIS BIRTHDAY, AND WHERE** (owner, 06.09.2026: „treba da se vide u ovom
+     rediću ispod imena i prezimena, nakon kategorije, a pre grada"). Three members off the served file, one
+     per choice, and each line held WHOLE as it stands rather than by looking for a year in it: a day, an
+     age or a second dot changes these strings, and so does a birthday drawn on the wrong side of the town.
 
-       The member rendered here asks for the FULL date in the served record, and that is
-       the only way this measures anything: while every record said „none", a portal that
-       still drew the year would read exactly like one that does not.
-
-       Held in all three homes at once, because a sentence taken off a screen and left in
-       a document comes back the first time somebody reads the document: the card, the
-       dictionary, and the two published documents. */
+     The words in front of the digits are for a reader who hears the page (`visually-hidden`), and they part
+     the year from the date. The club of 000007 follows as it always did. */
+  it.each([
+    ['none', '000001', 'Članski broj 000001 · M 55+ · Beograd · U ligi od 2014. · U timu Dunavski trkači od 2014.'],
+    [
+      'year',
+      '000007',
+      'Članski broj 000007 · M 24- · Godina rođenja: 2003 · Banja Luka · U ligi od 2015. · U timu Dunavski trkači od 2021.',
+    ],
+    [
+      'full',
+      '000008',
+      'Članski broj 000008 · M 55+ · Datum rođenja: 17/04/1961 · Sarajevo · U ligi od 2016. · Bez tima',
+    ],
+  ])('says of his birthday what he chose, %s, after the category and before the town', async (chosen, number, said) => {
     const served: Competitor[] = JSON.parse(
       readFileSync(join(process.cwd(), 'src/test/mock/competitors.json'), 'utf-8'),
     )
 
-    /* BOTH ANSWERS THAT EVER SHOWED ANYTHING, and that is what the first round of
-       review asked for: the case held „ceo datum" and nothing held „samo godinu", so a
-       half-reverted screen conditioned on that one value would have published a year
-       with every test green. The third answer, „ne prikazuj ništa", is held by
-       `profilePrivacy.test.tsx` on a member entered in administration. */
-    /* What each of those two lines says today, written out. Read off the screen once
-       and pinned here; a change to any of it is a change somebody meant to make. */
-    const SAID: Record<string, string> = {
-      '000008': 'Članski broj 000008 · M 55+ · Sarajevo · U ligi od 2016. · Bez tima',
-      '000007': 'Članski broj 000007 · M 24- · Banja Luka · U ligi od 2015. · U timu Dunavski trkači od 2021.',
-    }
+    expect(served.find((one) => one.memberNumber === number)?.birthdayShown).toBe(chosen)
 
-    for (const number of ['000008', '000007']) {
-      const asked = must(
-        served.find((one) => one.memberNumber === number),
-        'the member this case is about',
-      )
+    renderAt(`/sr/takmicar/${number}`)
 
-      expect(asked.birthdayShown, `${number} no longer asks for a birthday at all`).not.toBe(
-        'none',
-      )
+    await screen.findByRole('heading', { level: 1 })
 
-      cleanup()
-      renderAt(`/sr/takmicar/${number}`)
+    expect(must(document.querySelector('.profile__meta'), 'the line under the name').textContent).toBe(said)
+  })
+
+  it('draws the answer of the server and nothing it worked out of the choice', async () => {
+    /* THE TWO MADE TO DISAGREE: the record says he shows the whole date, and the server answered nothing,
+       which is what it answers a reader he hides his profile from. A screen reading the choice would draw
+       a birthday made of something; this one has nothing to draw, and no dot is left where it would be. */
+    const { stop } = serverThat((path) =>
+      path === '/api/competitors'
+        ? new Response(JSON.stringify([{ ...aCompetitor, birthdayShown: 'full', birthday: null }]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : null,
+    )
+
+    clearResourceCache()
+
+    try {
+      renderAt(`/sr/takmicar/${aCompetitor.memberNumber}`)
 
       await screen.findByRole('heading', { level: 1 })
 
-      const line = must(document.querySelector('.profile__meta'), 'the line under the name')
+      const line = must(document.querySelector('.profile__meta'), 'the line under the name').textContent
 
-      /* **Held as the whole line rather than as the absence of one year**
-         (13.09.2026). This asked that the text not contain `String(asked.birthYear)`,
-         which was the right question while the record carried a year. The year has
-         gone from the record (`data/types.ts`), so that needle now reads „undefined",
-         and a card printing a year in any other form would have passed — as would one
-         printing this member's year taken from anywhere else.
-
-         The words the line says are held as they stand instead. It judges nothing, so
-         it cannot be wrong about a form of a date nobody has written yet: a day, a
-         month, an age, a decade or a year all change these strings, and so does
-         anything else arriving in that line. What it costs is that changing the line
-         on purpose is a deliberate act that comes here too, which is the point.
-
-         Two members and not one, and they differ in the answer they gave: 000008 asks
-         for the full date and 000007 for the year alone. Both are the only answers
-         that ever showed anything. */
-      expect(line.textContent, `the line under the name of ${number}`).toBe(SAID[number])
+      expect(line).toContain(`M 40-54 · ${aCompetitor.city} · `)
+      expect(line).not.toMatch(/rođenja/)
+    } finally {
+      stop()
+      clearResourceCache()
     }
-
-    const line = must(document.querySelector('.profile__meta'), 'the line under the name')
-
-    expect(line, 'nothing was drawn at all, so nothing was measured').toBeTruthy()
-    expect(JSON.stringify(sr), 'the dictionary still offers to show a birthday').not.toContain(
-      'Rođendan na mom profilu',
-    )
-
-    const documents = readFileSync(join(process.cwd(), 'src/test/mock/pages.json'), 'utf-8')
-
-    expect(documents, 'a published document still grants the exception').not.toContain(
-      'Izuzetak postoji samo ako sami izaberete',
-    )
   })
 
   it('no longer promises that what is won is never taken away', async () => {

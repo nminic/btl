@@ -150,7 +150,14 @@ public final class WhatANoticeSays {
 		 * still ended by the route, the owner's decision of 24.09.2026, and the letter no longer
 		 * says how many.
 		 */
-		THE_PASSWORD_HAS_CHANGED("thePasswordHasChanged", 1);
+		THE_PASSWORD_HAS_CHANGED("thePasswordHasChanged", 1),
+
+		/**
+		 * A member moved his address, and this is sent to the OLD one (owner, 10.10.2026: „stara adresa dobija
+		 * obaveštenje”). One fact, the moment. The new address is not named: whoever reads the old mailbox may no longer be
+		 * him, and it would be somebody else's to give away.
+		 */
+		THE_ADDRESS_HAS_CHANGED("theAddressHasChanged", 1);
 
 		private final String key;
 

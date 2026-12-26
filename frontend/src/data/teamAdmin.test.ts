@@ -50,6 +50,7 @@ const member = (
   teamSince,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

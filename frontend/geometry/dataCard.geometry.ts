@@ -36,6 +36,7 @@ const ROW = {
   teamSince: null,
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   crop: null,
 }

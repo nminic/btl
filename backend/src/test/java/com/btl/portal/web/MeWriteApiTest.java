@@ -368,7 +368,7 @@ class MeWriteApiTest {
 	 */
 	private String change(String bio, Boolean profileHidden) {
 		return mapper.writeValueAsString(new MeWriteApi.Change(bio, profileHidden, null, null,
-				null, null, null, null, null, null, null));
+				null, null, null, null, null, null, null, null));
 	}
 
 	/**
@@ -2310,6 +2310,99 @@ class MeWriteApiTest {
 	}
 
 	/**
+	 * WHAT HIS PROFILE SHOWS OF HIS BIRTHDAY TAKES EFFECT AT ONCE, on his row and on nobody else's.
+	 *
+	 * <p>PDL, 06.09.2026: „Izbor privatnosti da li član želi da prikaže ceo datum rođenja, samo godinu
+	 * ili ništa". Sent alone, so a request naming nothing but this has to be one the route acts on, and
+	 * three rows are read: his, the first one written, and one written after him, for the reasons
+	 * {@link #aShirtSizeTakesEffectAtOnceOnTheCallersRowAndNobodyElses} gives. A member who already
+	 * shows the year stands among them, so „somebody shows the year" is not the claim.
+	 */
+	@Test
+	void whatHisProfileShowsOfHisBirthdayTakesEffectAtOnceOnHisRowAndNobodyElses() throws Exception {
+		showing(SOMEONE_ELSE, "year");
+		long before = howManyRowsInTheQueue();
+
+		for (String chosen : List.of("full", "year", "none")) {
+			MockHttpServletResponse answer = changeAs(ME, changing("birthdayShown", chosen));
+
+			assertThat(answer.getStatus()).as("a request naming nothing but the choice was not acted on")
+					.isEqualTo(200);
+			assertThat(shownOf(ME)).isEqualTo(chosen);
+			assertThat(answerIn(answer).path("birthdayShown").asString()).isEqualTo(chosen);
+			assertThat(hisOwnRecord(ME).path("birthdayShown").asString()).isEqualTo(chosen);
+			assertThat(shownOf(FIRST_WRITTEN)).as("somebody else's birthday was published").isEqualTo("none");
+			assertThat(shownOf(WHOSE_TEXT_WAITS)).as("somebody else's birthday was published").isEqualTo("none");
+			assertThat(shownOf(SOMEONE_ELSE)).isEqualTo("year");
+		}
+
+		assertThat(howManyRowsInTheQueue()).as("a moderator was given a choice to judge").isEqualTo(before);
+		assertThat(profileOf(ME)).as("the biography or the switch moved with it")
+				.isEqualTo(List.of(THE_TEXT_ON_MY_PROFILE, false));
+	}
+
+	/**
+	 * A REQUEST THAT DOES NOT NAME THE CHOICE LEAVES IT, whichever way it stands, and is told the one
+	 * that stands (ADL A54). Both ways, because each is a harm of its own: a member who shows the year
+	 * and mends his telephone must not lose it, and one who shows nothing must not be published by it.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "none", "year", "full" })
+	void aRequestThatDoesNotNameTheBirthdayLeavesTheChoice(String standing) throws Exception {
+		showing(ME, standing);
+
+		MockHttpServletResponse answer = changeAs(ME, changing("firstName", "Iva", "profileHidden", true));
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(personalOf(ME).get(0)).as("the statement did not run, so the line below says nothing")
+				.isEqualTo("Iva");
+		assertThat(shownOf(ME)).isEqualTo(standing);
+		assertThat(answerIn(answer).path("birthdayShown").asString()).isEqualTo(standing);
+	}
+
+	/**
+	 * A CHOICE THAT IS NOT ONE OF THE THREE IS REFUSED BEFORE ANYTHING IS WRITTEN, naming the field, in
+	 * the two words this route has for a value chosen out of a list. Spelt exactly.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "", "   ", "FULL", " year ", "day", "true" })
+	void aBirthdayChoiceThatIsNotOneOfTheThreeIsRefusedBeforeAnythingIsWritten(String unknown)
+			throws Exception {
+
+		showing(ME, "year");
+
+		MockHttpServletResponse answer = changeAs(ME, changing("birthdayShown", unknown, "phone", "0611"));
+
+		assertThat(answer.getStatus()).isEqualTo(400);
+		assertThat(reasonIn(answer)).isEqualTo(unknown.isBlank() ? MeWriteApi.A_FIELD_IS_BLANK
+				: MeWriteApi.THE_FORM_IS_NOT_COMPLETE);
+		assertThat(unknown.isBlank() ? fieldsIn(answer) : missingIn(answer)).containsExactly("birthdayShown");
+		assertThat(shownOf(ME)).isEqualTo("year");
+		assertThat(personalOf(ME).get(3)).as("the rest of a refused request was written").isEqualTo("null");
+	}
+
+	/** The three this route takes are the three the column takes, asked of the database. */
+	@Test
+	void theThreeChoicesAreTheOnesTheColumnTakes() {
+		String constraint = db.sql("select pg_get_constraintdef(oid) from pg_constraint"
+				+ " where conname = 'competitor_birthday_shown_known'").query(String.class).single();
+
+		assertThat(java.util.regex.Pattern.compile("'([a-z]+)'").matcher(constraint).results()
+				.map(found -> found.group(1)))
+				.containsExactlyInAnyOrderElementsOf(MeWriteApi.WHAT_A_PROFILE_MAY_SHOW_OF_A_BIRTHDAY);
+	}
+
+	private void showing(String memberNumber, String chosen) {
+		db.sql("update competitor set birthday_shown = ? where member_number = ?").params(chosen, memberNumber)
+				.update();
+	}
+
+	private String shownOf(String memberNumber) {
+		return db.sql("select birthday_shown from competitor where member_number = ?").param(memberNumber)
+				.query(String.class).single();
+	}
+
+	/**
 	 * AND EVERY ONE OF THOSE NUMBERS IS THE FORM'S OWN, READ OFF THE FILE.
 	 *
 	 * <p>The floor under {@link MeWriteApi#EACH_BOX_ON_THE_FORM}, in the same commit as the
@@ -3063,12 +3156,12 @@ class MeWriteApiTest {
 	/** Every column of his own the route could touch, read back in one fixed order. */
 	private List<Object> everythingOf(String email) {
 		return db.sql("select c.bio, c.profile_hidden, c.phone, c.address, c.shirt_size,"
-						+ " c.first_name from competitor c join account a on a.competitor_id = c.id"
+						+ " c.birthday_shown, c.first_name from competitor c join account a on a.competitor_id = c.id"
 						+ " where a.email = ?")
 				.param(email)
 				.query((row, one) -> java.util.Arrays.<Object>asList(row.getString(1),
 						row.getBoolean(2), row.getString(3), row.getString(4), row.getString(5),
-						row.getString(6)))
+						row.getString(6), row.getString(7)))
 				.single();
 	}
 
@@ -3092,7 +3185,7 @@ class MeWriteApiTest {
 		assertThat(everythingOf(email))
 				.as("his telephone, his address and his size were not written, or the rest was")
 				.containsExactly("Tekst koji stoji.", false, "0601234567", "Nova ulica 2", "L",
-						"Neplacen");
+						"none", "Neplacen");
 	}
 
 	/**
@@ -3123,6 +3216,7 @@ class MeWriteApiTest {
 		Map<String, String> bodies = new LinkedHashMap<>();
 		bodies.put("the biography", changing("bio", "Trcim od 2010."));
 		bodies.put("the switch", changing("profileHidden", true));
+		bodies.put("what his profile shows of his birthday", changing("birthdayShown", "full"));
 		bodies.put("the biography sent as nothing", changing("bio", null));
 		bodies.put("the biography beside his telephone", changing("phone", "0601234567", "bio",
 				"Trcim od 2010."));

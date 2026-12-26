@@ -65,6 +65,8 @@ const PANELS = {
   picture: 'Profilna slika',
   biography: 'Tekst o sebi',
   password: 'Lozinka',
+  /* The address he signs in with, under the password since 25.12.2026 (PDL P28b). */
+  address: 'Adresa elektronske pošte',
   /* The box of the theme, which nobody is drawn since 24.11.2026 (PDL „Portal ima samo tamnu temu;
      svetla se izbacuje"): kept by its name so its absence is asked of every reader. */
   appearance: 'Izgled',
@@ -158,6 +160,7 @@ describe('the settings of a member whose fee has lapsed', () => {
       PANELS.picture,
       PANELS.biography,
       PANELS.password,
+      PANELS.address,
       PANELS.privacy,
       PANELS.appearance,
     ]) {
@@ -205,6 +208,7 @@ describe('the settings of a member the list still carries and the answer about h
       PANELS.picture,
       PANELS.biography,
       PANELS.password,
+      PANELS.address,
       PANELS.privacy,
       PANELS.appearance,
     ]) {
@@ -275,9 +279,14 @@ describe('the settings of an administration account with no member', () => {
  * decide would give a different answer here than for the competitor of the same number.
  */
 describe('the settings of an administration account that is also a member', () => {
-  it.each(['moderator', 'superadmin'] as const)(
+  /* AND THE ADDRESS TO THE MODERATOR ALONE: „superadmin ne menja adresu kroz portal" (PDL, 10.10.2026), and
+     `PUT /api/me/email` answers him 404 (`EmailChangeApiTest`). */
+  it.each([
+    ['moderator', [PANELS.password, PANELS.address, PANELS.privacy, PANELS.mail]],
+    ['superadmin', [PANELS.password, PANELS.privacy, PANELS.mail]],
+  ] as const)(
     'draws a %s whose fee stands every panel a member is drawn, the password and the privacy included',
-    async (role) => {
+    async (role, panels) => {
       renderAt('/sr/podesavanja', role, '000001')
 
       await drawn()
@@ -287,7 +296,7 @@ describe('the settings of an administration account that is also a member', () =
         within(screen.getByRole('main'))
           .getAllByRole('heading', { level: 2 })
           .map((one) => one.textContent),
-      ).toEqual([PANELS.password, PANELS.privacy, PANELS.mail])
+      ).toEqual(panels)
       expect(screen.getByRole('checkbox')).toBeVisible()
       expectNoSentenceAboutRenewal()
     },
@@ -337,7 +346,7 @@ describe('the settings of a member whose fee stands', () => {
 
     await drawn()
 
-    for (const panel of [PANELS.password, PANELS.privacy]) {
+    for (const panel of [PANELS.password, PANELS.address, PANELS.privacy]) {
       expect(await screen.findByRole('heading', { name: panel }), panel).toBeVisible()
     }
 
@@ -349,12 +358,16 @@ describe('the settings of a member whose fee stands', () => {
     /* Nothing to be told: his fee stands, so nothing is waiting on a renewal. */
     expectNoSentenceAboutRenewal()
     /* And no choice of a theme, for him or anybody (PDL „Portal ima samo tamnu temu; svetla se izbacuje",
-       24.11.2026): the box is gone and so is every radio of it. The one group of radios left is the mail. */
+       24.11.2026): the box is gone and so is every radio of it. The two groups of radios are what
+       his profile shows of his birthday (25.12.2026), under the box that hides it, and the mail. */
     expect(screen.queryByRole('heading', { name: PANELS.appearance })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Tema' })).not.toBeInTheDocument()
     expect(
       screen.getAllByRole('radio').map((one) => one.closest('fieldset')?.querySelector('legend')?.textContent),
-    ).toEqual(['Jezik pošte', 'Jezik pošte'])
+    ).toEqual([
+      ...Array(3).fill('Datum rođenja na mom profilu'),
+      ...Array(2).fill('Jezik pošte'),
+    ])
   }, SLOW)
 
   /* IN THE OWNER'S ORDER: the password, who sees the profile, and the language of the mail right under it
@@ -362,7 +375,7 @@ describe('the settings of a member whose fee stands', () => {
      sekcije Privatnosti (a desno od promene šifre)"), which is also the order on a telephone. The row of the
      picture and the words (PDL 22.10.2026) moved to the card „Podaci" on 06.11.2026, and the personal data are
      not here either. */
-  it('draws them in the order the password, the privacy, the mail', async () => {
+  it('draws them in the order the password, the address, the privacy, the mail', async () => {
     renderAt('/sr/podesavanja', 'competitor', '000001')
 
     await drawn()
@@ -372,7 +385,7 @@ describe('the settings of a member whose fee stands', () => {
       within(screen.getByRole('main'))
         .getAllByRole('heading', { level: 2 })
         .map((one) => one.textContent),
-    ).toEqual([PANELS.password, PANELS.privacy, PANELS.mail])
+    ).toEqual([PANELS.password, PANELS.address, PANELS.privacy, PANELS.mail])
   }, SLOW)
 })
 
@@ -396,19 +409,21 @@ describe('which panels of the settings stand beside which', () => {
   const cellsOf = (pair: Element | null): (string | null)[][] =>
     [...(pair?.children ?? [])].map((cell) => [...cell.querySelectorAll('h2')].map((one) => one.textContent))
 
-  it('puts the password on the left and the privacy with the mail under it on the right, for a member whose fee stands', async () => {
+  it('puts the password with the address under it on the left and the privacy with the mail under it on the right, for a member whose fee stands', async () => {
     renderAt('/sr/podesavanja', 'competitor', '000001')
 
     await drawn()
     await screen.findByRole('heading', { level: 2, name: PANELS.privacy })
 
-    /* Two cells, the second a column of two: the mail right under the privacy, not a row of its own. */
-    expect(cellsOf(pairOf(PANELS.password))).toEqual([[PANELS.password], [PANELS.privacy, PANELS.mail]])
+    /* Two cells, each a column of two: the address right under the password, the mail right under the privacy. */
+    expect(cellsOf(pairOf(PANELS.password))).toEqual([[PANELS.password, PANELS.address], [PANELS.privacy, PANELS.mail]])
     expect(pairOf(PANELS.mail), 'the mail stands in the row of the password').toBe(pairOf(PANELS.password))
     expect(pairOf(PANELS.password), 'the row is one of the tall rows').toHaveClass('member__row')
+    expect(pairOf(PANELS.password)?.children[0], 'the left cell is a column').toHaveClass('member__column')
     expect(pairOf(PANELS.password)?.children[1], 'the right cell is the column').toHaveClass('member__column')
     /* And one row on the screen, so nothing of the settings stands in a second one. */
     expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map((one) => one.closest('.member__pair'))).toEqual([
+      pairOf(PANELS.password),
       pairOf(PANELS.password),
       pairOf(PANELS.password),
       pairOf(PANELS.password),

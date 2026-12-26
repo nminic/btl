@@ -802,7 +802,7 @@ describe('a queue of things waiting, on the answer the server gives', () => {
       expect(
         within(card).getByRole('img', { name: 'Vrednost za novac: 4 od 5' }),
       ).toBeInTheDocument()
-      expect(within(card).getByRole('img', { name: 'Ambijent: 5 od 5' })).toBeInTheDocument()
+      expect(within(card).getByRole('img', { name: 'Staza: 5 od 5' })).toBeInTheDocument()
       /* (5 + 4 + 5) / 3 rounded to one decimal, in the portal's own words for a number
          (`i18n/format.ts`, sr-Latn comma). */
       expect(within(card).getByText('4,7')).toBeVisible()
@@ -984,6 +984,7 @@ describe('who administers a team, on the answer a member is given', () => {
     teamSince,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     photo: null,
     smallPhoto: null,
     crop: null,

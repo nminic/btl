@@ -113,3 +113,7 @@ import '../pages/admin/Pages.css'
 /* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
 import '../pages/admin/Pricing.css'
 import '../components/Toast.css'
+/* The records, the standing and the bars of a profile (25.12.2026): placed last, so it wins the one tie it is in, the
+   space under `.seg` in a title of its cards; every other selector is its own (`progress`, `records`, `places`, `bars`,
+   `record-mark`). */
+import '../pages/profile/Progress.css'
