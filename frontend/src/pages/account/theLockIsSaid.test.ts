@@ -322,6 +322,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: the confirmation keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
+    file: 'pages/account/ConfirmNewAddress.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 25.12.2026: the confirmation of a new address keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/account/ForgottenPassword.tsx',
     how: 'says',
     why: 'THE DECISION OF 22.10.2026, held by `theSiteIsLocked.test.tsx` („keeps what was typed on the screen the sentence stands on, and writes it nowhere”): the answer goes whole into `ServerSaid`.',
@@ -512,6 +517,16 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 25.10.2026: opens the answer only to drop caches, and hands it back whole to `AskingThisTeam.tsx`, `useTeamQueue.ts` and `profile/InviteToTeam.tsx`.',
   },
   {
+    file: 'pages/member/BirthdayChoice.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 25.12.2026: the choice of what a profile shows of a birthday keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
+    file: 'pages/member/ChangeAddress.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 25.12.2026: asking to move the address keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/member/ChangePassword.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: changing the password keeps the answer and draws it through `ServerSaid`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
@@ -535,6 +550,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     file: 'pages/member/Membership.tsx',
     how: 'says',
     why: 'Owner, 25.10.2026 (PDL, „Izbor kategorije kaže svaki neuspeh, kao ostali ekrani”), and held by `member/categoryLocked.test.tsx`: the choice of category draws every failure that is not a refusal through `ServerSaid` beside the box, and leaving a team draws its answer through `ServerSaid` beside the button.',
+  },
+  {
+    file: 'pages/member/PhoneCalendar.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 26.12.2026: the calendar in his phone keeps every answer that is not done and draws it through `ServerSaid`, under the choice, the button or the address it answers; the question about a new address closes on any answer, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
     file: 'pages/member/MyRacingPairs.tsx',

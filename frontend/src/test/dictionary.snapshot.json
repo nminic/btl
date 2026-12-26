@@ -91,6 +91,10 @@
       "title": "Nova lozinka",
       "description": "Postavljanje nove lozinke preko veze koju je portal poslao na adresu elektronske pošte."
     },
+    "confirmNewAddress": {
+      "title": "Potvrda nove adrese",
+      "description": "Potvrda nove adrese elektronske pošte preko veze iz poruke koju portal pošalje kad član zatraži promenu."
+    },
     "confirmAddress": {
       "title": "Potvrda adrese",
       "description": "Potvrda adrese elektronske pošte preko veze iz poruke koju portal pošalje po registraciji."
@@ -185,7 +189,7 @@
     },
     "rateEvent": {
       "title": "Ocena događaja",
-      "description": "Oceni organizaciju, vrednost za novac i ambijent događaja."
+      "description": "Oceni organizaciju, vrednost za novac i stazu događaja."
     },
     "competitorData": {
       "title": "Podaci takmičara",
@@ -210,6 +214,10 @@
     "earlierVersion": {
       "title": "Verzija pisane strane",
       "description": "Tekst jedne verzije pravilnika, uslova korišćenja ili politike privatnosti, onako kako je objavljen."
+    },
+    "phoneCalendar": {
+      "title": "BTL kalendar u telefonu",
+      "description": "Pretplata na BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "shell": {
@@ -258,6 +266,7 @@
     "register": "Registracija",
     "newPassword": "Nova lozinka",
     "confirmAddress": "Potvrda adrese",
+    "confirmNewAddress": "Potvrda nove adrese",
     "forgottenPassword": "Zaboravljena lozinka",
     "myProfile": "Moj profil",
     "myData": "Moji podaci",
@@ -669,13 +678,13 @@
   "event": {
     "raceDay": "Dan",
     "place": "Mesto",
-    "addComment": "Dodaj komentar",
+    "addComment": "Oceni događaj",
     "commentTitle": "Ocena i komentar",
     "commentIntro": "Ocena se vidi odmah, a komentar se pojavljuje naknadno.",
     "rating": {
       "organisation": "Organizacija",
       "value": "Vrednost za novac",
-      "ambience": "Ambijent",
+      "ambience": "Staza",
       "overall": "Ukupna ocena",
       "stars": "{count} od {of}",
       "unrated": "Bez ocene"
@@ -889,7 +898,49 @@
       "few": "To je sve, {count} rezultata",
       "other": "To je sve, {count} rezultata"
     },
-    "memberNumberLabel": "Članski broj {number}"
+    "memberNumberLabel": "Članski broj {number}",
+    "dateOfBirth": "Datum rođenja",
+    "yearOfBirth": "Godina rođenja",
+    "progress": {
+      "records": "Lični rekordi",
+      "record": "lični rekord",
+      "noRecord": "još nema rezultata",
+      "recordsAndStanding": "Lični rekordi i plasman",
+      "unreadable": "Lični rekordi i plasman se ne mogu učitati.",
+      "standing": "Plasman, sezona {season}.",
+      "finalStanding": "Konačan plasman {season}.",
+      "overall": "Generalno",
+      "category": "Kategorija",
+      "place": "{place}. mesto od {total}",
+      "noPlace": "još nema mesta",
+      "rank": "{place}.",
+      "linesStart": "Linije kreću posle prve trke u sezoni {season}.",
+      "onlyTheEnd": "Za završenu sezonu ostaje samo konačno mesto.",
+      "placesByMonth": "Mesto na kraju svakog meseca, sezona {season}",
+      "month": "Mesec",
+      "year": "Godina",
+      "yearShort": "God.",
+      "overallPlace": "Generalni plasman",
+      "categoryPlace": "Plasman u kategoriji",
+      "overallShort": "Gen.",
+      "categoryShort": "Kat.",
+      "byYear": "Po godinama",
+      "byMonth": "Po mesecima, {year}",
+      "whatBarsShow": "Šta stubići pokazuju",
+      "points": "Bodovi",
+      "kilometers": "Kilometri",
+      "races": "Trke",
+      "pointsByYear": "Bodovi po godinama",
+      "kilometersByYear": "Kilometri po godinama",
+      "pointsByMonth": "Bodovi po mesecima, {year}",
+      "kilometersByMonth": "Kilometri po mesecima, {year}",
+      "none": "nema",
+      "placesSince": "Mesta se vode od sezone {season}.",
+      "placesSinceAndNow": "Mesta se vode od sezone {season}. Uz {running}. piše trenutno.",
+      "noPlacesBefore": "Mesta se vode od sezone {season}, zato za ovu godinu nema plasmana.",
+      "nothingTitle": "Plasman, rekordi i grafikon",
+      "nothingYet": "Još nemaš nijednu trku. Čim ti prva bude potvrđena, ovde će stajati tvoje mesto, tvoji lični rekordi i grafikon po mesecima."
+    }
   },
   "teams": {
     "myTeam": "tvoj tim",
@@ -1093,6 +1144,16 @@
     "sending": "Šalje se",
     "needsAddress": "Upiši adresu elektronske pošte.",
     "done": "Ako na toj adresi postoji nalog, šaljemo poruku sa vezom. Pogledaj sanduče, pa i neželjenu poštu ako je nema. Ako ne stigne za nekoliko minuta, javi nam se na info@balkanskatrkackaliga.net."
+  },
+  "confirmNewAddress": {
+    "title": "Potvrda nove adrese",
+    "working": "Potvrđujemo novu adresu, samo trenutak.",
+    "ask": "Pritisni dugme da nova adresa počne da važi.",
+    "submit": "Potvrdi novu adresu",
+    "done": "Nova adresa važi od sada. Prijavljuješ se njom, a lozinka je ostala ista.",
+    "noToken": "Otvori vezu iz poruke koju ti je portal poslao.",
+    "linkIsNotValid": "Veza je istekla ili je već iskorišćena. Prijavi se i zatraži novu u Podešavanjima.",
+    "addressIsTaken": "Ova adresa je u međuvremenu registrovana na drugom nalogu, pa tvoja nije promenjena. Upiši drugu u Podešavanjima."
   },
   "confirmAddress": {
     "title": "Potvrda adrese",
@@ -1790,6 +1851,12 @@
     "privacy": "Privatnost",
     "hideProfile": "Sakrij moj profil od svakoga ko nije aktivan član ni administracija",
     "hideProfileNote": "Ime ostaje u tabelama i na rang listama. Profilna strana se skriva od neprijavljenih posetilaca i od naloga bez aktivne članarine.",
+    "birthdayLegend": "Datum rođenja na mom profilu",
+    "birthdayShown": {
+      "full": "Ceo datum",
+      "year": "Samo godina",
+      "none": "Ništa"
+    },
     "opensWhenTheFeeIsRenewed": "Podaci i lozinka otvaraju se kad tvoja članarina bude obnovljena. Obnovi je ovde: {renewal}.",
     "mail": "Pošta",
     "mailLanguageLegend": "Jezik pošte",
@@ -2164,7 +2231,19 @@
     "passwordDone": "Lozinka je promenjena. Ostali uređaji su odjavljeni.",
     "passwordFormIsNotComplete": "Sva tri polja moraju da budu popunjena, a dve nove iste i duge najmanje {count} znakova.",
     "oldPasswordIsWrong": "Trenutna lozinka nije tačna. Pokušaj ponovo.",
-    "passwordHasLeaked": "Ova lozinka se pojavila u javno objavljenim provalama podataka. Izaberi drugu."
+    "passwordHasLeaked": "Ova lozinka se pojavila u javno objavljenim provalama podataka. Izaberi drugu.",
+    "emailTitle": "Adresa elektronske pošte",
+    "emailNew": "Nova adresa",
+    "emailPassword": "Tvoja lozinka",
+    "emailUntilConfirmed": "Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne potvrdiš, prijavljuješ se starom adresom. Kad je potvrdiš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.",
+    "emailSubmit": "Promeni adresu",
+    "emailSent": "Na {email} šaljemo poruku za potvrdu. Nova adresa važi tek kad je potvrdiš preko veze iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.",
+    "emailAnother": "Upiši drugu adresu",
+    "emailFormIsNotComplete": "Nova adresa i lozinka moraju da budu popunjene.",
+    "emailIsNotOne": "Nova adresa nije ispravna adresa elektronske pošte.",
+    "emailPasswordIsWrong": "Lozinka nije tačna. Pokušaj ponovo.",
+    "emailIsAlreadyYours": "Ovo je već adresa tvog naloga.",
+    "emailIsTaken": "Ova adresa je već registrovana na drugom nalogu. Upiši drugu."
   },
   "leagueResults": {
     "title": "Unos rezultata: {race}",
@@ -3504,5 +3583,70 @@
     "name": "Naziv: \"{before}\" → \"{after}\"",
     "none": "Za ovaj red još nema zabeleženih izmena. Istorija se beleži od svog uvođenja, pa ranijih izmena u njoj nema.",
     "note": "Upisuje se i promena naziva. Istorija se samo čita; stara cena se vraća novom izmenom."
+  },
+  "phoneCalendar": {
+    "title": "Kalendar u telefonu",
+    "intro": "Dodaj BTL kalendar u svoj telefon i trke će ti stizati same. Kad se neka pomeri ili otpadne, promeniće se i kod tebe, obično za dan ili dva. Pred put ipak pogledaj stranu trke.",
+    "noApp": "Ovo je pretplata na kalendar, bez ikakve aplikacije: dovoljan je kalendar koji već imaš u telefonu.",
+    "contents": "Šta ulazi",
+    "contentsChoice": "Šta ulazi u kalendar",
+    "choice": {
+      "mine": "Trke na koje idem",
+      "whole": "Ceo BTL kalendar"
+    },
+    "choiceNote": {
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\". Dodaš novu ili odustaneš, i kalendar to prati.",
+      "whole": "Sve što stoji u BTL kalendaru: trke, treninzi i druženja."
+    },
+    "make": "Napravi moj kalendar",
+    "add": "Dodaj ga",
+    "device": "Na šta dodaješ kalendar",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Računar"
+    },
+    "iphone": {
+      "open": "Otvori ovu stranu na svom iPhone-u i pritisni dugme.",
+      "add": "Dodaj u iPhone",
+      "confirm": "Potvrdi da želiš da dodaš kalendar.",
+      "account": "Kad te pita za nalog, izaberi iCloud. Tako će ti kalendar biti i na iPadu i na Macu.",
+      "notOpening": "Dugme ne otvara kalendar?",
+      "byHand": "Kopiraj adresu. U aplikaciji Kalendar otvori \"Calendars\", pa \"Add Calendar\", pa \"Add Subscription Calendar\", i nalepi je."
+    },
+    "android": {
+      "why": "Google Kalendar na telefonu ne ume sam da doda ovakav kalendar, pa ti jednom treba računar. Posle toga trke stižu i u telefon.",
+      "copy": "Otvori ovu stranu na računaru i kopiraj svoju adresu.",
+      "open": "Pritisni \"Otvori Google Kalendar\". Prijavi se istim nalogom koji koristiš na telefonu.",
+      "paste": "Nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "notSeen": "Ne vidiš trke u telefonu? U meniju aplikacije Google Kalendar označi \"BTL kalendar\"."
+    },
+    "computer": {
+      "copy": "Kopiraj svoju adresu, pa je nalepi u kalendar koji koristiš.",
+      "google": "Google Kalendar",
+      "googleHow": "{open}, nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "mac": "Kalendar na Macu",
+      "macHow": "\"File\", pa \"New Calendar Subscription\". Nalepi adresu i pritisni \"Subscribe\".",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", pa \"Subscribe from web\". Nalepi adresu i pritisni \"Import\"."
+    },
+    "openGoogle": "Otvori Google Kalendar",
+    "copy": "Kopiraj adresu kalendara",
+    "copied": "Adresa je kopirana.",
+    "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
+    "address": "Tvoja adresa",
+    "addressNote": "Ko ima tvoju adresu, vidi na koje trke ideš, zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
+    "newAddress": "Napravi novu adresu",
+    "newAddressAsk": "Da napravimo novu adresu?",
+    "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",
+    "newAddressYes": "Napravi novu",
+    "newAddressNo": "Odustani",
+    "newAddressMade": "Nova adresa je napravljena. Dodaj kalendar ponovo na svakom svom uređaju.",
+    "notShown": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu više ne možemo da prikažemo. Ako ti treba za još jedan uređaj, napravi novu.",
+    "notShownNow": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu trenutno ne možemo da prikažemo. Probaj malo kasnije.",
+    "cannotBeMade": "Adresa za tvoj kalendar trenutno ne može da se napravi. Probaj malo kasnije.",
+    "notChosen": "Izaberi šta ulazi u kalendar.",
+    "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
+    "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Čim je obnoviš, trke se vraćaju same."
   }
 }

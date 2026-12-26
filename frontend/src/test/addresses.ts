@@ -116,6 +116,8 @@ export const PUBLIC: [address: string, asVisitor: string, asMember: string, part
      here. What this row is worth is the other half of this file's question: even the
      redirect must not ask the server for anything a member may not have. */
   ['/sr/novi-tim', 'Za ovo treba prijava', 'Balkanska trkačka liga'],
+  /* Asked of the server, which `test/mock/me/calendar.json` stands in for: a member who has a calendar and its address. */
+  ['/sr/kalendar-u-telefonu', 'Za ovo treba prijava', 'Kalendar u telefonu'],
   /* And the same rule on the way into a team's own data: `ME` does not administer
      Dunav, so the address is not a page for them either and answers with the front.
      The form's own heading is read by `member/editTeam.test.tsx`, which signs in as
@@ -170,6 +172,7 @@ export const PUBLIC: [address: string, asVisitor: string, asMember: string, part
      sentence under the heading, which `pages/account` reads case by case. */
   ['/sr/nova-lozinka?token=nesto', 'Nova lozinka', 'Nova lozinka'],
   ['/sr/potvrda-adrese?token=nesto', 'Potvrda adrese', 'Potvrda adrese'],
+  ['/sr/potvrda-nove-adrese?token=nesto', 'Potvrda nove adrese', 'Potvrda nove adrese'],
   /* Headed by his name because it leads the member on to his public profile (owner, 16.11.2026, PDL P11,
      „Moj profil vodi na javnu adresu člana”), and the sweep reads that page. */
   ['/sr/moj-profil', 'Za ovo treba prijava', 'Ksenija Vasiljević'],

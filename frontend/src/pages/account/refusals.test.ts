@@ -7,6 +7,7 @@ import {
   WHEN_CHANGING_A_TEAM,
   WHEN_CONFIRMING_AN_ADDRESS,
   WHEN_LEAVING_A_TEAM,
+  WHEN_MOVING_TO_A_NEW_ADDRESS,
   WHEN_PROPOSING_A_TEAM,
   WHEN_RATING_AN_EVENT,
   WHEN_REGISTERING,
@@ -43,6 +44,8 @@ import {
 import { WHEN_MOVING_THE_CIRCLE_OF_A_PICTURE, WHEN_SENDING_A_PICTURE } from '../member/photoWrites'
 import { WHEN_LETTING_MYSELF_IN } from '../member/fromTheBalance'
 import { WHEN_CHOOSING_THE_LANGUAGE_OF_MAIL } from '../member/mailLanguage'
+import { WHEN_SETTING_UP_THE_CALENDAR } from '../member/calendarInThePhone'
+import { WHEN_CHANGING_MY_ADDRESS } from '../member/myAccount'
 import { WHEN_DELETING_A_MEMBER } from '../admin/memberWrites'
 import { WHEN_ANSWERING_A_PAIR_INVITE, WHEN_INVITING_INTO_A_PAIR } from '../member/pairWrites'
 import { WHEN_BREAKING_A_PAIR } from '../member/MyRacingPairs'
@@ -311,6 +314,8 @@ function claimedBeyondTheirRoutes(
  * exemption standing for a string that no longer exists.
  */
 const NOT_A_REASON: Record<string, string[]> = {
+  /* The role a session carries, compared and never answered. */
+  'EmailChangeApi.java': ['superadmin'],
   'PricingWriteApi.java': ['fee', 'referral'],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
@@ -519,6 +524,9 @@ describe('the reasons the server can name', () => {
        their own until then, because they named nothing; each now has one, on its file's line. */
     ['PasswordResetApi.java', [WHEN_SETTING_A_PASSWORD, WHEN_ASKING_FOR_A_NEW_PASSWORD], 4],
     ['EmailConfirmationApi.java', [WHEN_CONFIRMING_AN_ADDRESS, WHEN_ASKING_FOR_THE_LINK_AGAIN], 2],
+    /* 25.12.2026: seven reasons between the form in the settings and the screen its link opens, and the name of a
+       role, which is no reason (`NOT_A_REASON`). */
+    ['EmailChangeApi.java', [WHEN_CHANGING_MY_ADDRESS, WHEN_MOVING_TO_A_NEW_ADDRESS], 8],
     /* The third route, added 21.09.2026 when the registration screen began to send.
        It is the first one here whose refusals do not all arrive under 400: the taken
        address is a 409. That changes nothing in this file, and the reason it does not
@@ -663,6 +671,9 @@ describe('the reasons the server can name', () => {
        body with no language, or one the portal does not write in. Counted over the file like every
        row above, so a second reason arrives as a red gate with the number in the message. */
     ['MeMailLanguageApi.java', [WHEN_CHOOSING_THE_LANGUAGE_OF_MAIL], 1],
+    /* THE CALENDAR IN A MEMBER'S PHONE, added 26.12.2026 with the page that meets it (`member/PhoneCalendar.tsx`): a
+       choice that is not one of the two, and a server with no secret to make an address of. */
+    ['MeCalendarApi.java', [WHEN_SETTING_UP_THE_CALENDAR], 2],
     /* THE EIGHTH, ADDED 26.09.2026 WITH THE SCREEN THAT MEETS HALF OF IT. `CompetitorWriteApi`
        declared fourteen constants, which was the largest number on this list and the first
        where all three categories appear at once: five that were not refusals

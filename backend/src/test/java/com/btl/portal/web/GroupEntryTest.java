@@ -535,10 +535,13 @@ class GroupEntryTest {
 		String his = folded(SECOND_TYPED);
 		String dead = theTokenInside(theLetterTo(his));
 
-		db.sql("update password_reset_token set created_at = now() - interval '2 hours',"
-						+ " expires_at = now() - interval '1 hour'"
+		/* BY THE CLOCK THE ROUTE READS and not by the database's: the link ends an hour after NOW, so
+		   from 15 March 2027 `now() - interval '1 hour'` is later than that and the row refuses it
+		   (V87: a link is never lengthened). */
+		db.sql("update password_reset_token set created_at = ?, expires_at = ?"
 						+ " where account_id = (select id from account where email = ?)")
-				.param(his).update();
+				.params(Timestamp.from(NOW.minus(Duration.ofHours(2))),
+						Timestamp.from(NOW.minus(Duration.ofHours(1))), his).update();
 
 		assertThat(spend(dead)).as("a link the schema had already ended still set a password")
 				.isNotEqualTo(204);

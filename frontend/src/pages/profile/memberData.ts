@@ -97,8 +97,8 @@ export function theMembersForm(withAnAddress: boolean, onViber = false): FormDef
  * administration's form above, the fields are the registration's own and not a copy of them.
  *
  * <p><b>Less than the administration's, and each one left out for a reason that is already written.</b>
- * The address of post, which he changes himself „ali mora da potvrdi novu" (PDL 24.09.2026) and no route
- * confirms one yet (`pages/member/PersonalData.tsx`). And the password, the statements and the category,
+ * The address of post, which he changes himself „ali mora da potvrdi novu" (PDL 24.09.2026) and does on the
+ * screen of the settings (`pages/member/ChangeAddress.tsx`). And the password, the statements and the category,
  * for the reasons `theMembersForm` gives.
  */
 export const WHAT_HE_SEES = [

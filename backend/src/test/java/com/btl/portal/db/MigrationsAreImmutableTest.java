@@ -1102,11 +1102,19 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
 			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752),
-			/* V134. The calendar a member carries in his phone (owner, 25.12.2026). V132 and V133 are of two branches that
-			   go in before it. Run over events, races and announcements that stood before it
+			/* V132. The address a member asked to move to, until he confirms it (owner, 24.09.2026 and 10.10.2026, PDL
+			   P28b). A table of its own and nothing read of what stands; run over accounts that stood before it
+			   (EmailChangeTokenConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("132", "V132__a_member_moves_his_own_address.sql", 148975984),
+			/* V134. The calendar a member carries in his phone (owner, 25.12.2026). V133 is of a branch that
+			   goes in before it. Run over events, races and announcements that stood before it
 			   (TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274));
+			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274),
+			/* V135. An event restored by hand under its key can be deleted again (review of PR 1017, R-S3). One function
+			   replaced and no row touched; run over the row of an earlier deletion (AnEventPutBackIsDeletedAgainTest).
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("135", "V135__an_event_brought_back_can_be_deleted_again.sql", -296768771));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

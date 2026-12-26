@@ -160,6 +160,13 @@ const NOT_AN_ACTION =
 /** THE BUTTONS THAT KEEP THEIR WORD, each with its reason. */
 const STAYS_A_WORD = new Map([
   ['account.passwordSubmit', FORM],
+  /* The two of moving the address one signs in with (25.12.2026): the button of that form, and the one that brings
+     the form back once its message has gone. */
+  ['account.emailSubmit', FORM],
+  ['account.emailAnother', FORM],
+  ['confirmNewAddress.submit', FORM],
+  /* What a member's profile shows of his birthday (owner, 26.12.2026): the choice holds once this is pressed. */
+  ['account.save', FORM],
   ['admin.addRace', FORM],
   /* „Dodaj člana” under a team in the administration (PDL P13, 23.11.2026): the button of the box that asks for the
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */
@@ -306,6 +313,13 @@ const STAYS_A_WORD = new Map([
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],
+  /* „Kalendar u telefonu” (26.12.2026). The way to the page he renews on is a link to another screen, like `nav.login`; the
+     other three are drawn with their words in the drawing the owner approved (25.12.2026, `kalendar-telefon-v1.html`), under
+     a choice or a paragraph that asks for them. Derived from the reason of a form, not a new decision. */
+  ['nav.membership', NOT_AN_ACTION],
+  ['phoneCalendar.make', FORM],
+  ['phoneCalendar.newAddress', FORM],
+  ['phoneCalendar.iphone.add', FORM],
   ['newPassword.sending', FORM],
   ['newPassword.submit', FORM],
   ['newResult.another', NOT_AN_ACTION],

@@ -91,6 +91,10 @@
       "title": "A new password",
       "description": "Setting a new password through the link the portal sent to the email address."
     },
+    "confirmNewAddress": {
+      "title": "Confirming the new address",
+      "description": "Confirming a new email address through the link in the message the portal sends when a member asks to change it."
+    },
     "confirmAddress": {
       "title": "Confirming the address",
       "description": "Confirming the email address through the link in the message the portal sends after registration."
@@ -185,7 +189,7 @@
     },
     "rateEvent": {
       "title": "Rating an event",
-      "description": "Rate the organisation, the value for money and the atmosphere of the event."
+      "description": "Rate the organisation, the value for money and the course of the event."
     },
     "competitorData": {
       "title": "A competitor's details",
@@ -210,6 +214,10 @@
     "earlierVersion": {
       "title": "A version of a written page",
       "description": "The text of one version of the rulebook, the terms of use or the privacy policy, as it was published."
+    },
+    "phoneCalendar": {
+      "title": "BTL calendar on your phone",
+      "description": "A subscription to the BTL calendar: the races come to the calendar of your phone by themselves, on an iPhone, an Android and a computer."
     }
   },
   "shell": {
@@ -258,6 +266,7 @@
     "register": "Register",
     "newPassword": "New password",
     "confirmAddress": "Address confirmation",
+    "confirmNewAddress": "Confirming the new address",
     "forgottenPassword": "A forgotten password",
     "myProfile": "My profile",
     "myData": "My details",
@@ -669,13 +678,13 @@
   "event": {
     "raceDay": "Day",
     "place": "Town",
-    "addComment": "Add a comment",
+    "addComment": "Rate the event",
     "commentTitle": "Rating and comment",
     "commentIntro": "A rating shows at once, and a comment appears later.",
     "rating": {
       "organisation": "Organisation",
       "value": "Value for money",
-      "ambience": "Atmosphere",
+      "ambience": "Course",
       "overall": "Overall rating",
       "stars": "{count} of {of}",
       "unrated": "Not rated"
@@ -889,7 +898,49 @@
       "few": "That is all, {count} results",
       "other": "That is all, {count} results"
     },
-    "memberNumberLabel": "Member number {number}"
+    "memberNumberLabel": "Member number {number}",
+    "dateOfBirth": "Date of birth",
+    "yearOfBirth": "Year of birth",
+    "progress": {
+      "records": "Personal records",
+      "record": "personal record",
+      "noRecord": "no result yet",
+      "recordsAndStanding": "Personal records and standing",
+      "unreadable": "The personal records and the standing cannot be loaded.",
+      "standing": "Standing, {season} season",
+      "finalStanding": "Final standing, {season}",
+      "overall": "Overall",
+      "category": "Category",
+      "place": "place {place} of {total}",
+      "noPlace": "no place yet",
+      "rank": "{place}",
+      "linesStart": "The lines start after the first race of the {season} season.",
+      "onlyTheEnd": "Of a finished season, only the final place is kept.",
+      "placesByMonth": "Place at the end of each month, {season} season",
+      "month": "Month",
+      "year": "Year",
+      "yearShort": "Year",
+      "overallPlace": "Overall place",
+      "categoryPlace": "Place in the category",
+      "overallShort": "All",
+      "categoryShort": "Cat.",
+      "byYear": "By year",
+      "byMonth": "By month, {year}",
+      "whatBarsShow": "What the bars show",
+      "points": "Points",
+      "kilometers": "Kilometres",
+      "races": "Races",
+      "pointsByYear": "Points by year",
+      "kilometersByYear": "Kilometres by year",
+      "pointsByMonth": "Points by month, {year}",
+      "kilometersByMonth": "Kilometres by month, {year}",
+      "none": "none",
+      "placesSince": "Places are kept from the {season} season.",
+      "placesSinceAndNow": "Places are kept from the {season} season. The one for {running} is the current place.",
+      "noPlacesBefore": "Places are kept from the {season} season, so there is no standing for this year.",
+      "nothingTitle": "Standing, records and chart",
+      "nothingYet": "You have no race yet. As soon as your first one is confirmed, your place, your personal records and the chart by month will stand here."
+    }
   },
   "teams": {
     "myTeam": "your team",
@@ -1093,6 +1144,16 @@
     "sending": "Sending",
     "needsAddress": "Enter an email address.",
     "done": "If there is an account at that address, we are sending the message with the link. Look in your mailbox, and in the junk mail if it is not there. If it does not arrive within a few minutes, write to us at info@balkanskatrkackaliga.net."
+  },
+  "confirmNewAddress": {
+    "title": "Confirming the new address",
+    "working": "We are confirming the new address, just a moment.",
+    "ask": "Press the button for the new address to take effect.",
+    "submit": "Confirm new address",
+    "done": "The new address applies from now on. You sign in with it, and your password has stayed the same.",
+    "noToken": "Open the link in the message the portal sent you.",
+    "linkIsNotValid": "The link has expired or has already been used. Sign in and ask for a new one in Settings.",
+    "addressIsTaken": "This address has been registered to another account in the meantime, so yours has not changed. Enter another in Settings."
   },
   "confirmAddress": {
     "title": "Address confirmation",
@@ -1790,6 +1851,12 @@
     "privacy": "Privacy",
     "hideProfile": "Hide my profile from anyone who is neither an active member nor the administration",
     "hideProfileNote": "The name stays in the tables and on the boards. The profile page is hidden from visitors who are not signed in and from accounts without an active membership.",
+    "birthdayLegend": "Date of birth on my profile",
+    "birthdayShown": {
+      "full": "Full date",
+      "year": "Year only",
+      "none": "Nothing"
+    },
     "opensWhenTheFeeIsRenewed": "Your data and your password open once your fee has been renewed. Renew it here: {renewal}.",
     "mail": "Mail",
     "mailLanguageLegend": "Language of the mail",
@@ -2164,7 +2231,19 @@
     "passwordDone": "The password has been changed. The other devices have been signed out.",
     "passwordFormIsNotComplete": "All three fields must be filled in, and the two new ones the same and at least {count} characters long.",
     "oldPasswordIsWrong": "The current password is not right. Try again.",
-    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another."
+    "passwordHasLeaked": "This password has appeared in publicly published data breaches. Choose another.",
+    "emailTitle": "Email address",
+    "emailNew": "New address",
+    "emailPassword": "Your password",
+    "emailUntilConfirmed": "A message with a confirmation link goes to the new address. Until you confirm it, you sign in with your old address. When you confirm it, every device except this one is signed out and the old address is notified.",
+    "emailSubmit": "Change the address",
+    "emailSent": "We are sending a confirmation message to {email}. The new address applies only once you confirm it through the link in it. If it does not arrive within a few minutes, look in your spam folder too.",
+    "emailAnother": "Enter another address",
+    "emailFormIsNotComplete": "The new address and the password must be filled in.",
+    "emailIsNotOne": "The new address is not a valid email address.",
+    "emailPasswordIsWrong": "The password is not right. Try again.",
+    "emailIsAlreadyYours": "This is already the address of your account.",
+    "emailIsTaken": "This address is already registered to another account. Enter another."
   },
   "leagueResults": {
     "title": "Entering results: {race}",
@@ -3504,5 +3583,70 @@
     "name": "Name: \"{before}\" → \"{after}\"",
     "none": "There are no recorded changes of this row yet. The history is kept from the day it was introduced, so earlier changes are not in it.",
     "note": "A name change is recorded too. The history is read-only; to bring back an old price, make a new change."
+  },
+  "phoneCalendar": {
+    "title": "Calendar on your phone",
+    "intro": "Add the BTL calendar to your phone and the races will come to you by themselves. When one is moved or called off, it changes for you too, usually within a day or two. Before you travel, still have a look at the page of the race.",
+    "noApp": "This is a calendar subscription, with no app at all: the calendar already on your phone is enough.",
+    "contents": "What goes in",
+    "contentsChoice": "What goes into the calendar",
+    "choice": {
+      "mine": "Races I am going to",
+      "whole": "The whole BTL calendar"
+    },
+    "choiceNote": {
+      "mine": "The races you marked \"I am going\" on the portal. Add one or change your mind, and the calendar follows.",
+      "whole": "Everything in the BTL calendar: races, training sessions and gatherings."
+    },
+    "make": "Make my calendar",
+    "add": "Add it",
+    "device": "What you are adding the calendar to",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Computer"
+    },
+    "iphone": {
+      "open": "Open this page on your iPhone and press the button.",
+      "add": "Add to iPhone",
+      "confirm": "Confirm that you want to add the calendar.",
+      "account": "When it asks for an account, choose iCloud. That way the calendar will be on your iPad and your Mac too.",
+      "notOpening": "The button does not open the calendar?",
+      "byHand": "Copy the address. In the Calendar app open \"Calendars\", then \"Add Calendar\", then \"Add Subscription Calendar\", and paste it."
+    },
+    "android": {
+      "why": "Google Calendar on a phone cannot add a calendar like this by itself, so you need a computer once. After that the races come to your phone too.",
+      "copy": "Open this page on a computer and copy your address.",
+      "open": "Press \"Open Google Calendar\". Sign in with the same account you use on your phone.",
+      "paste": "Paste the address and press \"Add calendar\".",
+      "notSeen": "No races on your phone? In the menu of the Google Calendar app tick \"BTL calendar\"."
+    },
+    "computer": {
+      "copy": "Copy your address, then paste it into the calendar you use.",
+      "google": "Google Calendar",
+      "googleHow": "{open}, paste the address and press \"Add calendar\".",
+      "mac": "Calendar on a Mac",
+      "macHow": "\"File\", then \"New Calendar Subscription\". Paste the address and press \"Subscribe\".",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", then \"Subscribe from web\". Paste the address and press \"Import\"."
+    },
+    "openGoogle": "Open Google Calendar",
+    "copy": "Copy the calendar address",
+    "copied": "Address copied.",
+    "notCopied": "Copying failed. Copy the address by hand.",
+    "address": "Your address",
+    "addressNote": "Whoever has your address can see which races you are going to, so do not share it. If it has reached somebody after all, make a new one.",
+    "newAddress": "Make a new address",
+    "newAddressAsk": "Shall we make a new address?",
+    "newAddressStops": "The old address stops working at once. So add the calendar again on every device of yours afterwards.",
+    "newAddressYes": "Make a new one",
+    "newAddressNo": "Cancel",
+    "newAddressMade": "The new address is made. Add the calendar again on every device of yours.",
+    "notShown": "The calendar already on your phone still works, but we can no longer show its address. If you need it for another device, make a new one.",
+    "notShownNow": "The calendar already on your phone still works, but we cannot show its address right now. Try a little later.",
+    "cannotBeMade": "The address for your calendar cannot be made right now. Try a little later.",
+    "notChosen": "Choose what goes into the calendar.",
+    "withTheFee": "The calendar on your phone comes with a membership fee that is in force.",
+    "emptied": "The calendar on your phone is empty until you renew your fee. As soon as you renew it, the races come back by themselves."
   }
 }

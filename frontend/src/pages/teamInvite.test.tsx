@@ -1239,7 +1239,9 @@ describe('the way to the answer', () => {
        way to answer and no way to reach the screen that has one (review, 06.09.2026).
 
        Read inside the list itself, because the panel in the header keeps its own links in the
-       document and would answer this on its own. */
+       document and would answer this on its own. And once the screen is the one asked for: the profile it was
+       left from has a list too, his records (25.12.2026), and still stands while the messages load. */
+    await screen.findByRole('heading', { level: 1, name: 'Poruke' })
     const list = within(await screen.findByRole('list'))
 
     await user.click(list.getByRole('link', { name: /Poziv u tim/ }))

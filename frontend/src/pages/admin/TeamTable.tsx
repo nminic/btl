@@ -164,6 +164,20 @@ export function TeamTable() {
     }
   }, [deleted, ready, views])
 
+  /* A LIST THAT WAS ON THE SCREEN AND THEN CANNOT BE READ AGAIN, as after a member is taken out, takes the table and its
+     window with it, and the focus to the `body`: it is put on „Pokušaj ponovo” (WCAG 2.2, 2.4.3; review of PR 1008, Z2).
+     A screen that could not be read in the first place took nothing from anybody, and moves no focus. */
+  const screen = useRef<HTMLDivElement>(null)
+  const wasRead = useRef(false)
+
+  useEffect(() => {
+    if (state.status === 'ready') {
+      wasRead.current = true
+    } else if (state.status === 'error' && wasRead.current && document.activeElement === document.body) {
+      screen.current?.querySelector<HTMLElement>('.unreadable button')?.focus()
+    }
+  }, [state.status])
+
   /* A TEAM THAT GOES WITH ITS LAST MEMBER TAKES THE WINDOW „ČLANOVI TIMA” WITH IT, and ends as a deletion does: said in
      the same words, and the focus, which the window can only hand back to a row that went too, on the view in force
      (review of PR 938, N-k2-1). The team last written from that window is asked about too, because the window may be put
@@ -266,6 +280,7 @@ export function TeamTable() {
                 team={team}
                 members={competitors.filter((one) => one.teamId === team.id)}
                 free={competitors.filter((one) => one.teamId === null)}
+                list={competitors}
                 season={seasonATeamIsEnteredFor(today)}
                 onWritten={() => {
                   setWritten(team.id)
@@ -309,7 +324,7 @@ export function TeamTable() {
   const head = (column: TeamColumn) => t(`teamTable.columns.${column}`)
 
   return (
-    <div className="member team-table">
+    <div className="member team-table" ref={screen}>
       <h1 className="visually-hidden">{t('teamTable.title')}</h1>
       <Resource state={state}>
         {([teams, competitors, items]) => {

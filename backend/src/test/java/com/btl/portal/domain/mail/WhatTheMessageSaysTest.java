@@ -127,6 +127,19 @@ class WhatTheMessageSaysTest {
 				"",
 				tail));
 
+		assertThat(WhatTheMessageSays.about(Message.CONFIRM_THE_NEW_ADDRESS, MailLanguage.SERBIAN, PORTAL,
+				TOKEN).body()).isEqualTo(String.join("\n",
+				"Stigao nam je zahtev da ovo bude nova adresa tvog naloga u Balkanskoj trkačkoj ligi.",
+				"",
+				"Da je potvrdiš, otvori ovaj link i pritisni \"Potvrdi novu adresu\":",
+				linkOf(Message.CONFIRM_THE_NEW_ADDRESS, MailLanguage.SERBIAN),
+				"",
+				"Link važi 1 sat i može da se upotrebi jednom. Dok je ne potvrdiš, za prijavu važi stara adresa.",
+				"",
+				"Ako zahtev nije stigao od tebe, zanemari ovu poruku.",
+				"",
+				tail));
+
 		assertThat(WhatTheMessageSays.about(Message.INVITED_AS_A_MODERATOR, PORTAL, TOKEN).body())
 				.isEqualTo(String.join("\n",
 				"Superadmin ti je otvorio nalog moderatora na portalu Balkanske trkačke lige.",
@@ -176,6 +189,20 @@ class WhatTheMessageSaysTest {
 				"The link is valid for 1 hour and can be used once.",
 				"",
 				"If you did not ask for a new password, ignore this message.",
+				"",
+				tail));
+
+		assertThat(WhatTheMessageSays.about(Message.CONFIRM_THE_NEW_ADDRESS, MailLanguage.ENGLISH, PORTAL,
+				TOKEN).body()).isEqualTo(String.join("\n",
+				"We have received a request to make this the new address of your BTL account.",
+				"",
+				"To confirm it, open this link and press \"Confirm new address\":",
+				linkOf(Message.CONFIRM_THE_NEW_ADDRESS, MailLanguage.ENGLISH),
+				"",
+				"The link is valid for 1 hour and can be used once. Until you confirm it, you sign in with your old"
+						+ " address.",
+				"",
+				"If you did not ask for this, ignore this message.",
 				"",
 				tail));
 	}

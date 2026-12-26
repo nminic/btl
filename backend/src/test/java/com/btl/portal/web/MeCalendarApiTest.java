@@ -54,8 +54,8 @@ class MeCalendarApiTest extends ACalendarOfACase {
 
 	/** The administration included: the calendar is a member's, and this moderator is none. */
 	@ParameterizedTest
-	@ValueSource(strings = {NEVER_PAID, THE_LAPSED, A_MODERATOR})
-	void whoeverIsNoMemberInGoodStandingIsToldThereIsNothingHere(String email) throws Exception {
+	@ValueSource(strings = {NEVER_PAID, A_GUEST, A_MODERATOR})
+	void whoeverWasNeverAMemberIsToldThereIsNothingHere(String email) throws Exception {
 		long before = calendars();
 
 		for (MockHttpServletRequestBuilder one : theThree()) {
@@ -63,6 +63,22 @@ class MeCalendarApiTest extends ACalendarOfACase {
 		}
 
 		assertThat(calendars()).isEqualTo(before);
+	}
+
+	/** He is told that he has none and nothing besides, though others have theirs, and may not make one. */
+	@Test
+	void aMemberWhoseFeeHasLapsedAndHasNoneIsToldThatAloneAndMayNotMakeOne() throws Exception {
+		addressOf(THE_OTHER, "whole");
+		addressOf(THE_ASKER, "mine");
+
+		MockHttpServletResponse told = hisCalendar(THE_LAPSED);
+
+		assertThat(told.getStatus()).isEqualTo(200);
+		assertThat(told.getContentAsString())
+				.isEqualTo("{\"active\":false,\"contents\":null,\"address\":null,\"canMakeAnAddress\":false}");
+		assertThat(chooses(THE_LAPSED, "mine").getStatus()).isEqualTo(404);
+		assertThat(asksForANewAddress(THE_LAPSED).getStatus()).isEqualTo(404);
+		assertThat(calendars()).isEqualTo(2);
 	}
 
 	/** He is told that he has one, so the screen can say why it is empty, and is shown no address and changes nothing. */
@@ -192,5 +208,22 @@ class MeCalendarApiTest extends ACalendarOfACase {
 		assertThatThrownBy(() -> api.choose(null, sent)).isInstanceOfSatisfying(ResponseStatusException.class,
 				refused -> assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
 		assertThat(calendars()).isZero();
+	}
+
+	/** {@code hasLapsed} answers yes for him, and a member who is gone is told nothing of a calendar. */
+	@Test
+	void aLapsedMemberDeletedMeanwhileIsToldThereIsNothingHere() throws Exception {
+		ActiveMemberOrAdministration goneMeanwhile = mock();
+		when(goneMeanwhile.activeMember(any())).thenReturn(Optional.empty());
+		when(goneMeanwhile.hasLapsed(any())).thenReturn(true);
+		MemberOfAccount his = mock();
+		when(his.competitorId(1)).thenReturn(Long.MAX_VALUE, (Long) null);
+		MeCalendarApi api = new MeCalendarApi(db, goneMeanwhile, his, new CalendarSecret("x".repeat(32)), PORTAL);
+
+		for (String gone : List.of("the member", "and what the account named")) {
+			assertThatThrownBy(() -> api.his(new WhoIsAsking.Member(1, "competitor"))).as(gone)
+					.isInstanceOfSatisfying(ResponseStatusException.class,
+							refused -> assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+		}
 	}
 }

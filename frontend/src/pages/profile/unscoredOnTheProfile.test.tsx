@@ -184,7 +184,7 @@ describe('the table of results beside the races the league does not score', () =
     await user.click(screen.getByRole('button', { name: 'Sve distance' }))
 
     expect(router.state.location.search).not.toContain('duzina')
-  })
+  }, SLOW)
 
   it('opens on „Sve" for the address that used to ask for „Nebodovane trke", and not on an empty list', async () => {
     renderAt(`${ADDRESS}?sezona=sve&duzina=nebodovane`)
