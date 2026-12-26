@@ -429,6 +429,12 @@ for (const at of EVERY) {
     await page.keyboard.press('Enter')
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     expect(Math.abs((await itStands()).top - folded.top), 'the button went away when the section was folded').toBeLessThan(2)
+
+    /* Which references say another number now: three columns, and one under the other where they have no room. */
+    await answer(sheet.getByRole('region', { name: 'Brojevi' }).getByRole('button', { name: 'Prikaži ih' }))
+    await expect(sheet.getByRole('region', { name: 'Brojevi' }).locator('tbody tr')).toHaveCount(1)
+    await stands(sheet, 'the numbers that moved')
+    await picture(page, `pregled-brojevi-${named}`)
     await answer(sheet.getByRole('button', { name: 'Kako će izgledati' }))
     await stands(sheet, 'the page as it will be read')
     await picture(page, `pregled-strana-${named}`)
