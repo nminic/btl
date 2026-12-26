@@ -10,11 +10,13 @@ import java.awt.font.TextAttribute;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntPredicate;
 import java.util.stream.Stream;
 
 /**
@@ -61,6 +63,29 @@ enum Lettering {
 		boolean cut() {
 			return texts.stream().anyMatch(text -> text.endsWith(ELLIPSIS));
 		}
+	}
+
+	/**
+	 * WHAT OF A TEXT SOMEBODY TYPED IS DRAWN, by the rule of the profile card, and always with one font whole. A letter
+	 * the font lacks is drawn without its mark where it is one of ours with a mark (ḥ as h; there are 139 such towns in
+	 * the codebook); a text the font would lose more of than the other, which is what Cyrillic is, is kept for the
+	 * other.
+	 */
+	static String printable(String text) {
+		String ours = kept(text, 0);
+		String other = kept(text, 1);
+
+		return other.length() > ours.length() ? other : ours;
+	}
+
+	private static String kept(String text, int font) {
+		IntPredicate has = point -> Stream.of(values()).allMatch(one -> one.fonts.get(font).canDisplay(point));
+		String withoutMarks = text.codePoints()
+				.map(point -> has.test(point) ? point
+						: Normalizer.normalize(Character.toString(point), Normalizer.Form.NFD).codePointAt(0))
+				.collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+
+		return CompetitorCard.printable(withoutMarks, has);
 	}
 
 	private GlyphVector glyphs(String text) {

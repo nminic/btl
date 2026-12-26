@@ -61,10 +61,10 @@ public record PassportPage(Format format, String league, String title, String he
 	public record Member(String number, String firstName, String lastName, String category, String team,
 			String country, String portrait) {
 
-		/** What he typed, less what no letter of the portal is for (the card's rule). */
+		/** What he typed, less what no letter of the portal is for ({@link Lettering#printable}). */
 		private Member asItCanBeDrawn() {
-			return new Member(number, CompetitorCard.printable(firstName), CompetitorCard.printable(lastName), category,
-					team == null ? null : CompetitorCard.printable(team), country, portrait);
+			return new Member(number, Lettering.printable(firstName), Lettering.printable(lastName), category,
+					team == null ? null : Lettering.printable(team), country, portrait);
 		}
 	}
 
@@ -83,8 +83,8 @@ public record PassportPage(Format format, String league, String title, String he
 		List<Row> rows = Stream.of(new Row(says.category, his.category()), new Row(says.firstRace, says.day(first)),
 				new Row(says.team, his.team())).filter(row -> row.value() != null).toList();
 		List<Stamp> stamps = WhichRacesAreStamped.of(runs, his.country()).stream()
-				.map(one -> new Stamp(CompetitorCard.printable(one.heading()).toUpperCase(Locale.ROOT),
-						CompetitorCard.printable(one.run().race()),
+				.map(one -> new Stamp(Lettering.printable(one.heading().toUpperCase(Locale.ROOT)),
+						Lettering.printable(one.run().race()),
 						says.day(one.run().day()), one.run().kind()))
 				.toList();
 

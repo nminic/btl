@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
  * THE CARD A PROFILE IS SHARED WITH, 1200 BY 630, DRAWN AS A JPEG.
@@ -449,13 +450,20 @@ public final class CompetitorCard {
 	 * glyph for, every run of white space one space, and no more than {@value #AT_MOST_CODE_POINTS}
 	 * characters, which is more than any column holds at the smallest size.
 	 */
-	public static String printable(String text) {
+	static String printable(String text) {
+		/* Both faces, and with `&` rather than `&&`: a glyph the regular face has and the bold one
+		   lacks would be an empty box in the name. */
+		return printable(text, point -> REGULAR.canDisplay(point) & BOLD.canDisplay(point));
+	}
+
+	/** The same rule for a picture set in another font: what of a text it may draw is what that font has. */
+	public static String printable(String text, IntPredicate has) {
 		StringBuilder kept = new StringBuilder();
 
 		text.codePoints().limit(AT_MOST_CODE_POINTS).forEach(point -> {
 			if (Character.isWhitespace(point) || Character.isSpaceChar(point)) {
 				kept.append(' ');
-			} else if (drawable(point)) {
+			} else if (drawable(point, has)) {
 				kept.appendCodePoint(point);
 			}
 		});
@@ -470,13 +478,11 @@ public final class CompetitorCard {
 	 * face of this font has a glyph for any of them, and are named so that a font that does is still
 	 * refused them.
 	 */
-	private static boolean drawable(int point) {
+	private static boolean drawable(int point, IntPredicate has) {
 		return switch (Character.getType(point)) {
 			case Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE,
 					Character.UNASSIGNED -> false;
-			/* Both faces, and with `&` rather than `&&`: a glyph the regular face has and the bold one
-			   lacks would be an empty box in the name. */
-			default -> REGULAR.canDisplay(point) & BOLD.canDisplay(point);
+			default -> has.test(point);
 		};
 	}
 
