@@ -561,10 +561,15 @@
 
   .again__count {
     display: flex;
+    flex-wrap: wrap;
     grid-area: 3 / 2;
     align-items: baseline;
-    gap: var(--space-6);
+    gap: 0 var(--space-6);
     margin: 0;
+  }
+
+  .again__count span {
+    white-space: normal;
   }
 
   .again__count b {

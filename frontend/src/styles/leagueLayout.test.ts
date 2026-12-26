@@ -224,6 +224,9 @@ const REACHED_FROM = [
      a 7,5rem disc of its own called `card__face`, with its own copy of the six declarations
      `.face-circle` was extracted to hold. One mention, the size and the ring. */
   'pages/Competitors.css: portrait x1',
+  /* THE PAGE OF AN EVENT, since 26.12.2026: one size, the gold ring of the reader's own, and the same two rings on the line of
+     the finish and in the box of an only run. */
+  'pages/event/AfterRace.css: portrait x5',
   /* THE TOP TEN OF THE FRONT PAGE, six mentions since 20.11.2026 (it was two): the size of a circle on the
      podium, the larger size of the first, the ring of gold that goes round the first only when the place
      was won, the hover, the small circle of the list from the fourth place, and the empty one of the list
@@ -231,9 +234,6 @@ const REACHED_FROM = [
   'pages/Home.css: portrait x6',
   'pages/Profile.css: portrait x2',
   'pages/Rankings.css: plate__faces x1',
-  /* THE PAGE OF AN EVENT, since 26.12.2026: one size, the gold ring of the reader's own, and the same two rings on the line of
-     the finish and in the box of an only run. */
-  'pages/event/AfterRace.css: portrait x5',
 ]
 
 /** A sheet with its prose and its empty lines gone: what is left is what acts. `trimEnd` also takes
