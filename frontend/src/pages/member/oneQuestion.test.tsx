@@ -844,7 +844,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
 
   it('walks the nine that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
-    expect(WALKED.length - SENT_ON.length).toBe(3)
+    expect(WALKED.length - SENT_ON.length).toBe(4)
   })
 
   it.each(WALKED.filter((one) => !SENT_ON.includes(one.screen)))(
