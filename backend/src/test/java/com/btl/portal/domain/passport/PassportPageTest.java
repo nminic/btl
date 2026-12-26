@@ -141,4 +141,12 @@ class PassportPageTest {
 		assertThat(digests).doesNotHaveDuplicates().allMatch(one -> one.matches("[0-9a-f]+"));
 		assertThat(page(NIKOLA, THREE, WhatAPassportSays.SERBIAN).digest()).isEqualTo(page.digest());
 	}
+
+	/** Two texts one after the other are not the same two texts broken elsewhere. */
+	@Test
+	void theDigestTellsWhereOneTextEndsAndTheNextBegins() {
+		assertThat(page(new Member("000001", "Ana\nM", "M", null, null, null, null), THREE, WhatAPassportSays.SERBIAN)
+				.digest()).isNotEqualTo(page(new Member("000001", "Ana", "M\nM", null, null, null, null), THREE,
+						WhatAPassportSays.SERBIAN).digest());
+	}
 }

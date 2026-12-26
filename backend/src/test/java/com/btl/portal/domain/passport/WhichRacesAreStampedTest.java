@@ -147,6 +147,8 @@ class WhichRacesAreStampedTest {
 		List<Run> runs = List.of(
 				run("RS", "Beograd", "beogradska kraća", "2026-03-01", 10),
 				run("RS", "Beograd", "beogradska", "2026-03-02", 21.1),
+				/* Longer, and of the name that already stands on the stamp of Austria. */
+				run("RS", "Beograd", "bečka", "2026-03-02", 30),
 				run("RS", "Niš", "ista trka", "2026-03-03", 20),
 				run("RS", "Novi Sad", "ista trka", "2026-03-04", 19),
 				run("RS", "Novi Sad", "novosadska", "2026-03-05", 9),

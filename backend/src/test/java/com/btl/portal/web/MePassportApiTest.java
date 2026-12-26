@@ -151,6 +151,9 @@ class MePassportApiTest {
 			member(number, number.equals(ASKED) ? "Nikola" : "Ime", number.equals(ASKED) ? "Minić" : "Prezime", "M");
 			memberOf(number, number.equals(LAPSED) ? 2027 : 2028);
 			sessions.put(number, account(number + "@primer.rs", "competitor", number));
+			/* An account with no session, so that no account has the number of its session. */
+			db.sql("insert into account (first_name, last_name, email, role_id) values ('Bez', 'Sesije', ?,"
+					+ " (select id from role where code = 'competitor'))").param("bez-sesije-" + number + "@primer.rs").update();
 		}
 
 		db.sql("update competitor set profile_hidden = true where member_number = ?").param(HIDDEN).update();
@@ -402,6 +405,14 @@ class MePassportApiTest {
 			assertThat(new MePassportApi(members, held).passport(new WhoIsAsking.Member(account, "competitor", 0), "feed", "sr",
 					new MockHttpServletRequest("GET", FEED), answered)).isNull();
 			assertThat(answered.getStatus()).isEqualTo(503);
+
+			/* And one who has the picture already is told so at once: nothing waits, because nothing is drawn. */
+			MockHttpServletRequest again = new MockHttpServletRequest("GET", FEED);
+			MockHttpServletResponse told = new MockHttpServletResponse();
+			again.addHeader("If-None-Match", "\"" + page(ASKED, Format.FEED, WhatAPassportSays.SERBIAN).digest() + "\"");
+			assertThat(new MePassportApi(members, held).passport(new WhoIsAsking.Member(account, "competitor", 0),
+					"feed", "sr", again, told)).isNull();
+			assertThat(told.getStatus()).isEqualTo(304);
 		} finally {
 			letGo.countDown();
 			other.get(20, TimeUnit.SECONDS);
