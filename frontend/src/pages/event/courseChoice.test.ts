@@ -46,6 +46,15 @@ describe('the courses a reader can choose among', () => {
     ).toEqual(['21,1 · +1.200/−900 m', '21,1 · +20/−20 m', '5'])
   })
 
+  it('are two where a length and a climb are the same and the fall is not', () => {
+    expect(
+      courses([
+        aRace({ id: 1, name: 'Ravna', ascentM: 20, descentM: 20 }),
+        aRace({ id: 2, name: 'Nizbrdo', ascentM: 20, descentM: 600 }),
+      ]).map((one) => one.short),
+    ).toHaveLength(2)
+  })
+
   it('part a limit from a length and one limit from another', () => {
     expect(
       courses([

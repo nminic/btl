@@ -3,6 +3,7 @@ package com.btl.portal.web;
 import com.btl.portal.domain.page.EnglishBeside;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageText;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -16,7 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * THE ONE DRAFT A WRITTEN PAGE MAY HAVE (V129), read and written by {@link PageWriteApi} alone.
+ * THE ONE DRAFT A WRITTEN PAGE MAY HAVE (V129), read and written by {@link PageWriteApi}; {@link PagesOnOrder} keeps beside
+ * it whose draft it wrote over.
  *
  * <p>It belongs to the page and not to whoever saved it last: the name of that person stands beside it, and it can be
  * finished by anybody with the right over the pages, also after that person lost the right or the account.
@@ -54,9 +56,13 @@ class PageDrafts {
 		}
 	}
 
+	/** Whose draft was found and written over from the server, and when he had saved it. */
+	record Found(String savedBy, Instant savedAt) {
+	}
+
 	/** What is kept of a draft: its words, and beside them what is known of its English, which no answer carries. */
 	private record Content(PageText.Pair title, List<PageText.Section> sections, Map<String, EnglishBeside> beside,
-			Set<String> articles) {
+			Set<String> articles, @JsonInclude(JsonInclude.Include.NON_NULL) Found found) {
 	}
 
 	private record Row(long revision, int basedOn, String content, Instant savedAt, String savedBy) {
@@ -106,10 +112,42 @@ class PageDrafts {
 						+ " based_on = excluded.based_on, content = excluded.content, saved_at = excluded.saved_at,"
 						+ " saved_by = excluded.saved_by, saved_by_name = excluded.saved_by_name returning revision, saved_at")
 				.params(page, from.id(),
-						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside(), articles)),
+						json.writeValueAsString(new Content(draft.text().title(), draft.text().sections(), draft.beside(), articles, null)),
 						Timestamp.from(clock.instant()), by, name)
 				.query((row, at) -> new Saved(row.getLong(1), from, draft, articles, row.getTimestamp(2).toInstant(), name))
 				.single();
+	}
+
+	/** What is kept beside the draft of that revision of whose draft was written over to make it, if anything is. */
+	Optional<Found> foundBeside(long revision) {
+		return db.sql("select content::text from page_draft where revision = ?").param(revision).query(String.class).optional()
+				.map(content -> json.readValue(content, Content.class).found());
+	}
+
+	/**
+	 * Whose draft a writer whose names end with {@code through} is about to write over: the one who saved it last, or, where
+	 * that was such a writer too, the one he had found himself. Empty where there is no draft.
+	 */
+	Optional<Found> aboutToBeWrittenOver(long page, String through) {
+		return db.sql("select revision, saved_by_name, saved_at from page_draft where page_id = ?").param(page)
+				.query((row, at) -> row.getString(2).endsWith(through) ? foundBeside(row.getLong(1))
+						: Optional.of(new Found(row.getString(2), row.getTimestamp(3).toInstant())))
+				.optional().flatMap(found -> found);
+	}
+
+	/** Whose the draft of this page is, without reading its words. */
+	record Whose(long revision, String savedBy, Instant savedAt) {
+	}
+
+	Optional<Whose> whose(long page) {
+		return db.sql("select revision, saved_by_name, saved_at from page_draft where page_id = ?").param(page)
+				.query((row, at) -> new Whose(row.getLong(1), row.getString(2), row.getTimestamp(3).toInstant())).optional();
+	}
+
+	/** Beside the draft of that revision, and of no other: one saved since is somebody else's and carries nothing. */
+	void keepFound(long revision, Found found) {
+		db.sql("update page_draft set content = jsonb_set(content, '{found}', ?::jsonb) where revision = ?")
+				.params(json.writeValueAsString(found), revision).update();
 	}
 
 	void delete(long page) {

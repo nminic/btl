@@ -454,7 +454,8 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		values.put("id", db.sql("select id::text from team where slug = 'tim-rodjenih'")
 				.query(String.class).list());
 		values.put("season", List.of(String.valueOf(A_FROZEN_SEASON)));
-		values.put("slug", List.of("pravilnik"));
+		/* A page, and the events the members here have run, whose editions name those who ran. */
+		values.put("slug", List.of("pravilnik", "rodjeni-race", "rodjeni-unscored"));
 		values.put("number", List.of("1"));
 		values.put("key", List.of("1"));
 		values.put("name", List.of("73".repeat(32)));

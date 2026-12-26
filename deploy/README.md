@@ -945,6 +945,43 @@ The same hard rules apply as in production: never bind ports 80 or 443, and
 never run `docker compose down`, because it deletes the network the edge proxy
 is attached to.
 
+## Changing a written page from the server
+
+The rulebook, the terms, the privacy policy and the president's word are edited on the screen „Strane”, and the
+owner keeps changing them through the coordinator as well (owner, 23.12.2026). `pages.sh` is that road: one
+container that lives as long as one command, from the image of the backend, with no port, no route and no key of its
+own. It calls the same code the screen calls, so the draft, the checks, the refusals and the history are the same.
+
+```bash
+sh pages.sh prod open pravilnik > form.json                          # what a draft would begin as
+sh pages.sh prod save pravilnik < form.json                          # keeps it; publishes nothing
+sh pages.sh prod review pravilnik <revision> 2027-01-01 < beside.json   # old beside new, and the code of this review
+sh pages.sh prod publish pravilnik <revision> 2027-01-01 <code> < beside.json
+```
+
+- **The owner sees the review before anything is published.** The code is made of what the review showed: another
+  draft, another version under it, another day, another note or another mark needs another review. It is not a secret.
+- `beside.json` is `{"note": "...", "material": false}`, the same file for `review` and `publish`. The rulebook during
+  its season asks for the reason in `note`.
+- **A draft that stands is not taken over unsaid.** `open` then answers `thereIsADraft` with whose it is and since when
+  (in `form.json`, where the output was sent), and `open <page> take-over` is what takes it. Whose draft was written
+  over stays in the review as `found`.
+- **The same holds for `save`, `restore` and `throw-away` over a draft that was not entered through this command.** They
+  answer `thereIsADraft` and do nothing until `take-over` is their last word (`save <page> take-over`), so a form taken
+  with `open <page> take-over` is saved that way. A draft that is thrown away is gone, with whose it was.
+- **After an interruption (a lost `ssh`, a closed window) ask `versions` first.** The command goes on by itself in its
+  container and may have published. A `publish` that is repeated answers `itIsAlreadyPublished` with the number
+  and with how that version stands: `past` says that another one has been published since.
+- In the draft `englishRead` is `"no"` for every box. It becomes `"said"` only for a box whose English somebody read
+  beside its Serbian; a page with an unread box is not published.
+- The history says the name of the superadmin `BTL_SUPERADMIN_EMAIL` names, followed by „, preko koordinatora”.
+- The files are read and written where the command is typed. From another machine they go through `ssh` as they are
+  (`ssh ... 'sh .../pages.sh ...' < draft.json`), from a shell that passes bytes: Windows PowerShell 5.1 turns every
+  letter with a mark into a question mark on the way.
+- It takes about eight seconds and up to 640 MB for as long as it runs (measured 26.12.2026 over the rulebook: 183 MB),
+  so not during a build. It never migrates: with a schema that is behind or ahead of the image it stops.
+- `docker compose run` takes the image as it was last built. After a build that was not raised yet, raise it first.
+
 ## Known gaps
 
 - **The production backup is running.**

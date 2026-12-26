@@ -14,6 +14,7 @@ import {
   groupsOf,
   hasArticles,
   isEmpty,
+  isReferredTo,
   isNumbered,
   isWithin,
   leadNowhere,
@@ -359,7 +360,14 @@ export function PageEditing({
         <p>
           <strong>{done.words}</strong> <NumbersMoved {...done.consequence} />{' '}
           {goesBack && (
-            <button type="button" className="page-table__action" onClick={() => takeBack(done.back)}>
+            <button
+              type="button"
+              className="page-table__action"
+              onClick={() =>
+                /* Somebody refers to the new box already: the question that deletes it names those places. */
+                added !== undefined && isReferredTo(boxes, added.key) ? setAsking({ act: 'delete', key: added.key }) : takeBack(done.back)
+              }
+            >
               {t('pageNumbers.takeBack')}
             </button>
           )}

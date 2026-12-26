@@ -21,6 +21,7 @@ import {
   rangeOf,
   runsBetween,
   stepsOf,
+  isReferredTo,
   tied,
   typedIn,
   wasTyped,
@@ -181,6 +182,15 @@ describe('what refers to what', () => {
   })
 })
 
+describe('a box somebody refers to', () => {
+  const with_ = (language: 'sr' | 'en', body: string) => [boxOf('c1'), { ...boxOf('c2'), [language]: { heading: '', body } }]
+
+  it.each(['sr', 'en'] as const)('is one the text in either language names (%s)', (language) => {
+    expect(isReferredTo(with_(language, 'vidi [[#c1]]'), 'c1')).toBe(true)
+    expect(isReferredTo(with_(language, 'vidi [[#c1]]'), 'c2')).toBe(false)
+  })
+})
+
 describe('what another order does', () => {
   it('says the numbers that moved together as one row, and counts the places in each language', () => {
     const after = putIn(ARTICLES, [newBox('nov', 'article')], placeOf(ARTICLES, 'c2'))
@@ -251,6 +261,17 @@ describe('a number typed by hand', () => {
     const body = 'Po članu 4 i članu 5, kako je rečeno.'
 
     expect(tied(body, at(typedIn(RULEBOOK, body, ARTICLES, numbers), 1))).toBe('Po članu 4 i članu [[#c5]], kako je rečeno.')
+  })
+
+  it.each([
+    ['po {član 5} kraj', 'po član [[#c5]] kraj'],
+    ['po { članom 5 } kraj', 'po članom [[#c5]] kraj'],
+    /* Not the word and the number alone in the brackets, or only one of the two brackets: the number alone is tied. */
+    ['po {vidi član 5} kraj', 'po {vidi član [[#c5]]} kraj'],
+    ['po {član 5 i dalje} kraj', 'po {član [[#c5]] i dalje} kraj'],
+    ['po (član 5} kraj', 'po (član [[#c5]]} kraj'],
+  ])('takes the brackets of a field of a table with it (%s)', (body, after) => {
+    expect(tied(body, at(typedIn(RULEBOOK, body, ARTICLES, numbers), 0))).toBe(after)
   })
 
   it('stood in the version already only where the very same words did', () => {

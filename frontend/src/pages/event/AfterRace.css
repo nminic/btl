@@ -3,8 +3,7 @@
    of the portal (`styles/counter.css`). Every selector here is its own. */
 
 /* A FACE BESIDE A NAME, one size wherever it stands, and the reader's own in a gold ring (owner, 26.12.2026: „Nemoj da piše
-   Ti, nego isti šablon kao za ostale učesnike"). The ring is drawn outside of the circle, so a face at the left edge of a
-   box stands in from it by the width of the ring. */
+   Ti, nego isti šablon kao za ostale učesnike"). */
 .ran-face .portrait {
   inline-size: var(--face, 2.25rem);
   block-size: var(--face, 2.25rem);
@@ -15,6 +14,25 @@
   background: var(--gold-button);
   color: var(--gold-button-ink);
   box-shadow: 0 0 0 2px var(--gold-button);
+}
+
+/* IN THE TWO LISTS OF A BOX THE CIRCLES BEGIN ON THE LINE OF ITS HEADING (owner: „alignment mora da bude pod konac"), so
+   the reader's ring is drawn inside of his circle: outside of it, it would stand out of the left edge of the box. Over the
+   circle and not on it: a photograph lies over everything the circle itself paints, an inner shadow or an outline drawn
+   inwards included, and the ring would be there only for a member without one. */
+.worth .ran-face--me .portrait,
+.club .ran-face--me .portrait {
+  position: relative;
+  box-shadow: none;
+}
+
+.worth .ran-face--me .portrait::after,
+.club .ran-face--me .portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--gold-button);
 }
 
 /* What the colours mean, at the end of the line of a heading. */
@@ -342,7 +360,6 @@
   gap: var(--space-12);
   align-items: center;
   padding-block: var(--space-8);
-  padding-inline-start: var(--space-2);
   border-block-start: 1px solid var(--border);
   /* A surname is cut only where a whole line is too short for it: a telephone with the text twice its size. */
   overflow-wrap: break-word;
@@ -637,9 +654,9 @@
   text-align: start;
 }
 
-/* In by the width of the gold ring, and no further. */
+/* The faces begin where the heading of the box does. */
 .club tr > :first-child {
-  padding-inline-start: var(--space-2);
+  padding-inline-start: 0;
 }
 
 .club tr > :last-child {

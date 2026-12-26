@@ -1,5 +1,5 @@
 import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
-import { loadResource } from '../../data/client'
+import { clearResourceCache, loadResource } from '../../data/client'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { afterTheRace, EARLIER, EVENT, EVENTS, FULL, HALF, LAST_YEAR, NEXT, RACES, RUNS } from '../../test/afterARace'
@@ -7,6 +7,7 @@ import { must } from '../../test/at'
 import { onA } from '../../test/band'
 import { sayYes } from '../../test/deleteSheet'
 import { aRace, aResult, anEvent } from '../../test/raceHistory'
+import { moderatorWith } from '../../test/render'
 import { answeredWith, did, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
@@ -43,6 +44,22 @@ const closedFor = (memberNumber: string) => (path: string) =>
         headers: { 'content-type': 'application/json' },
       })
     : null
+
+/** The server's answer to a member whose fee stands or has lapsed, with the season of the event open for a report. */
+const feeOf =
+  (role: 'competitor' | 'moderator' | 'superadmin', active: boolean, rights: readonly string[] = []) => (path: string) =>
+    path === '/api/me'
+      ? new Response(
+          JSON.stringify({
+            role,
+            account: 1,
+            member: { memberNumber: '000003', active },
+            seasonsOpenForAReport: [2026],
+            ...(role === 'moderator' ? { rights } : {}),
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        )
+      : null
 
 describe('the boxes of the page', () => {
   it('stand for a visitor in the order of the draft, none of them about him', async () => {
@@ -651,10 +668,88 @@ describe('the runnings before', () => {
 })
 
 describe('a run taken away', () => {
+  it.each([
+    ['from the rows of the table', RUNS],
+    ['from the box of the only run', RUNS.filter((run) => run.memberNumber === '000002').slice(0, 1)],
+  ])('brings what is said of it into sight, and nothing before it is said: %s', async (_from, runs) => {
+    const user = setupUser()
+    const seen: [string, unknown][] = []
+    const before = Element.prototype.scrollIntoView
+
+    Element.prototype.scrollIntoView = function (this: Element, how?: boolean | ScrollIntoViewOptions) {
+      seen.push([this.textContent ?? '', how])
+    }
+
+    try {
+      await afterTheRace({ ...competitor, runs, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+      await findBox('Tvoj dan')
+      expect(seen.filter(([words]) => words === '' || words === sr.results.deleted)).toEqual([])
+      await press(user, 'Ime000002 Petrović')
+      await screen.findByText(sr.results.deleted)
+
+      expect(seen.filter(([words]) => words === '' || words === sr.results.deleted)).toEqual([
+        [sr.results.deleted, { block: 'nearest' }],
+      ])
+    } finally {
+      Element.prototype.scrollIntoView = before
+    }
+  }, SLOW)
+
+  it('is not said of the deletion on the page of another event the reader goes to', async () => {
+    const user = setupUser()
+    const server = await afterTheRace({ ...competitor, answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+
+    await findBox('Tvoj dan')
+    await press(user, 'Ime000002 Petrović')
+    await screen.findByText(sr.results.deleted)
+    await act(() => server.router.navigate(`/sr/kalendar/${LAST_YEAR.slug}`))
+    await screen.findByRole('heading', { level: 1, name: LAST_YEAR.name })
+    await findBox('Ulazak u cilj')
+
+    expect(screen.queryByText(sr.results.deleted)).toBeNull()
+  }, SLOW)
+
+
   const press = async (user: ReturnType<typeof setupUser>, name: string) => {
     await user.click(await screen.findByRole('button', { name: `Obriši: ${name}` }))
     await sayYes(user, sr.results.deleteAsk)
   }
+  /** Whether what is said of the deletion stands before the box of the finish, which is at the top of the page. */
+  const saidAtTheTop = async () => {
+    const words = await screen.findAllByText(sr.results.deleted)
+
+    expect(words).toHaveLength(1)
+
+    return Boolean(must(words[0], 'the words').compareDocumentPosition(box('Ulazak u cilj')) & Node.DOCUMENT_POSITION_FOLLOWING)
+  }
+
+  it('from the box of the only run is said where that box stood', async () => {
+    const user = setupUser()
+
+    await afterTheRace({
+      ...competitor,
+      runs: [...RUNS.filter((run) => run.memberNumber === '000002'), ...RUNS.filter((run) => run.memberNumber !== '000002')].slice(0, 1),
+      answers: (_, init) => (init?.method === 'DELETE' ? did() : null),
+    })
+    await findBox('Tvoj dan')
+    /* The box of the finish goes with the run, so the place is asked against what stays. */
+    await press(user, 'Ime000002 Petrović')
+
+    const words = await screen.findAllByText(sr.results.deleted)
+    const again = box('Vidimo se opet')
+
+    expect(words).toHaveLength(1)
+    expect(must(words[0], 'the words').compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }, SLOW)
+
+  it('from the rows of the table is said at the table and not at the top', async () => {
+    const user = setupUser()
+
+    await afterTheRace({ as: 'superadmin', answers: (_, init) => (init?.method === 'DELETE' ? did() : null) })
+    await press(user, 'Ime000003 Petrović')
+
+    expect(await saidAtTheTop()).toBe(false)
+  }, SLOW)
 
   it('by its member leaves the page, the total and the club, and he may report again', async () => {
     const user = setupUser()
@@ -737,4 +832,211 @@ describe('a run taken away', () => {
     await waitFor(() => expect(noBox('Tvoj dan')).toBe(true))
     await waitFor(() => expect(tile(sr.home.points)).toContain('39,50'))
   }, SLOW)
+})
+
+describe('whom the box of the entry is offered to, by the season of the race', () => {
+  /* The server's rule (`ResultWriteApi`, `theRaceIsOutsideTheSeason`; PDL P9, owner, 19. and 20.10.2026): a member reports
+     a run of an open season alone. Whoever checks results enters any year (21.10.2026). The event is of 2026. */
+  const reader = { me: '000003', runs: [], races: RACES.filter((one) => one !== FULL) }
+  const mine = 'Trčao si ovde?'
+  const league = 'Rezultati članova'
+
+  it.each([
+    ['a member, its year open', { as: 'competitor', seasons: [2026] }, mine],
+    ['a member, the year after it alone open', { as: 'competitor', seasons: [2027] }, null],
+    ['a member, no season open', { as: 'competitor', seasons: [] }, null],
+    ['a moderator with no right to results, its year open', { as: 'moderator', moderator: moderatorWith([]), seasons: [2026] }, mine],
+    ['a moderator with no right to results, its year closed', { as: 'moderator', moderator: moderatorWith([]), seasons: [2027] }, null],
+    ['a moderator with the right, its year closed', { as: 'moderator', moderator: moderatorWith(['queue:results']), seasons: [2027] }, league],
+    ['the superadmin, its year closed', { as: 'superadmin', seasons: [2027] }, league],
+  ] as const)('%s', async (_who, how, offered) => {
+    const server = await afterTheRace({ ...reader, ...how })
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect([noBox(mine), noBox(league)]).toEqual([offered !== mine, offered !== league])
+    /* And where nothing is offered, the page still says that there are no results yet. */
+    if (offered === null) {
+      expect(screen.getByText(sr.event.noResults)).toBeVisible()
+    }
+  })
+
+  /* The server takes a result from a member whose fee stands and from nobody else (`ResultWriteApi`, `activeMember`;
+     owner, 10. and 11.10.2026). Whoever checks results enters for others whatever his own fee is. */
+  it.each([
+    ['a member whose fee stands', 'competitor', true, [], mine],
+    ['a member whose fee has lapsed', 'competitor', false, [], null],
+    ['a moderator with no right to results, his fee standing', 'moderator', true, [], mine],
+    ['a moderator with no right to results, his fee lapsed', 'moderator', false, [], null],
+    ['a moderator with the right, his fee standing', 'moderator', true, ['queue:results'], league],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], league],
+    ['the superadmin, his fee standing', 'superadmin', true, [], league],
+    ['the superadmin, his fee lapsed', 'superadmin', false, [], league],
+  ] as const)('%s', async (_who, as, active, rights, offered) => {
+    const server = await afterTheRace({
+      ...reader,
+      as,
+      moderator: as === 'moderator' ? moderatorWith([...rights]) : undefined,
+      answers: feeOf(as, active, rights),
+    })
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect([noBox(mine), noBox(league)]).toEqual([offered !== mine, offered !== league])
+    /* The sentence that calls for the first entry stands with the box of one's own alone. */
+    expect(screen.queryByText(sr.event.noResults) !== null).toBe(offered === null)
+  })
+
+  it('offers a member with a result here no other race once his fee has lapsed, and offers it while it stands', async () => {
+    const waysInDay = async (active: boolean) => {
+      const server = await afterTheRace({ ...competitor, me: '000003', runs: RUNS, answers: feeOf('competitor', active) })
+      const day = await findBox('Tvoj dan')
+
+      await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+      await act(async () => {
+        await new Promise((later) => {
+          setTimeout(later, 50)
+        })
+      })
+
+      const ways = within(day).queryAllByRole('link', { name: /^Unesi rezultat/ }).length
+
+      /* Given back before the next opening stands its own in front, so that the two are never stacked. */
+      server.stop()
+
+      return ways
+    }
+
+    expect(await waysInDay(true)).toBeGreaterThan(0)
+    cleanup()
+    clearResourceCache()
+    expect(await waysInDay(false)).toBe(0)
+  })
+
+  it('says that there are no results to whoever checks them, of an event nobody has entered a race for', async () => {
+    await afterTheRace({ as: 'superadmin', me: null, runs: [], races: RACES.filter((one) => one.eventId !== EVENT.id) })
+
+    expect(await screen.findByText(sr.event.noResults)).toBeVisible()
+    expect(noBox(league)).toBe(true)
+  })
+
+  /* A running over the night between two years: what decides is the day of the race and not of the event. */
+  const night = anEvent(20, '2027-12-31', { name: 'Noćna trka' })
+  const before = aRace(21, night, { name: 'Stara godina' })
+  const after = aRace(22, night, { name: 'Nova godina', date: '2028-01-01', distanceKm: 5, category: 'short' })
+
+  it.each([
+    ['both years open, before ten on 1.1.', [2027, 2028], ['21', '22']],
+    ['after ten on 1.1.', [2028], ['22']],
+    ['the earlier alone', [2027], ['21']],
+    ['neither', [2029], []],
+  ])('offers the races of the open seasons alone: %s', async (_when, seasons, ids) => {
+    const user = setupUser()
+
+    await afterTheRace({
+      as: 'competitor',
+      me: '000003',
+      event: night,
+      events: [...EVENTS, night],
+      races: [...RACES, before, after],
+      runs: [],
+      earlier: [],
+      today: '2028-01-02',
+      seasons,
+    })
+
+    if (ids.length === 0) {
+      await screen.findByText(sr.event.noResults, { exact: false })
+      expect(noBox(mine)).toBe(true)
+
+      return
+    }
+
+    const entry = within(await findBox(mine))
+
+    if (ids.length > 1) {
+      await user.click(entry.getByRole('button', { name: 'Unesi rezultat' }))
+    }
+
+    expect(
+      entry
+        .getAllByRole('link', { name: /^Unesi rezultat/ })
+        .map((one) => one.getAttribute('href')?.split('trka=')[1])
+        .toSorted(),
+    ).toEqual(ids)
+  })
+
+  it('offers a member with a result here no other race of a season that is closed', async () => {
+    const server = await afterTheRace({ ...competitor, seasons: [2027] })
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect(within(day).queryByRole('link', { name: /^Unesi rezultat/ })).toBeNull()
+  })
+})
+
+describe('what is said once and about the right running', () => {
+  it('offers a member who ran one way to say what he thought of the event, and it is in his day', async () => {
+    await afterTheRace(competitor)
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(screen.getAllByRole('link', { name: sr.event.addComment })).toHaveLength(1))
+    expect(within(day).getByRole('link', { name: sr.event.addComment })).toBeVisible()
+  })
+
+  it('has no column in the club for a running after the one of the page', async () => {
+    await afterTheRace()
+    const club = within(await findBox('Klub lojalnosti'))
+
+    const years = club.getAllByRole('columnheader').map((one) => one.textContent ?? '')
+
+    expect(years.filter((one) => one.includes('27'))).toEqual([])
+    expect(years.filter((one) => one.includes('26'))).not.toEqual([])
+  })
+
+  it('counts the days to the start of a running of two days, to its first', async () => {
+    const second = aRace(23, NEXT, { name: 'Drugi dan', date: '2027-12-12', distanceKm: 5, category: 'short' })
+
+    await afterTheRace({ races: [...RACES, second] })
+
+    expect(said((await findBox('Vidimo se opet')).querySelector('.again__count'))).toBe('350 dana do starta')
+  })
+
+  /* The points of an earlier year go by what that running was, not by what this one is. */
+  it('says no points for a year the league did not score, in the day of a run it does', async () => {
+    const unscored = { ...LAST_YEAR, kind: 'unscored' as const }
+
+    await afterTheRace({
+      ...competitor,
+      events: EVENTS.map((one) => (one.id === LAST_YEAR.id ? unscored : one)),
+      earlier: EARLIER.filter((run) => run.eventSlug !== LAST_YEAR.slug),
+      unscored: EARLIER.filter((run) => run.eventSlug === LAST_YEAR.slug),
+    })
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(day.querySelectorAll('li').length).toBeGreaterThan(1))
+
+    const years = [...day.querySelectorAll('li')]
+    const last = must(years.find((one) => said(one).startsWith('2025')), 'the unscored year')
+    const own = must(years.find((one) => said(one).startsWith('2026')), 'this year')
+
+    expect(last).toHaveTextContent(sr.profile.noPoints)
+    expect(own).not.toHaveTextContent(sr.profile.noPoints)
+  })
 })

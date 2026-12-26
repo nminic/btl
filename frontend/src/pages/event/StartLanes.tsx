@@ -13,7 +13,7 @@ import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { useSession } from '../../session/useSession'
 import { QUEUE } from '../admin/queues'
 import { queueRight, useMay } from '../admin/rights'
-import { useAReportIsOpen } from '../member/reportingOpen'
+import { mayBeReported, useOpenSeasons } from '../member/reportingOpen'
 import { colourOf } from './courseChoice'
 import { GoingFaces, goingToTheRace, useGoingSwitch, type Going } from './GoingToEvent'
 
@@ -146,10 +146,12 @@ function Lane({
      očekivano je da unosim rezultate za takmičare koje potvrđujem automatski"), whether or not he
      races himself; his own run is one of the rows he may fill in. */
   const forOthers = useMay()(ENTERS_RESULTS)
-  /* His own way in, only while the server names a season open for his report (PDL P9, 24.11.2026,
-     `member/reportingOpen.tsx`). The moderator's way in above is not asked this: he enters results
-     for others as before. */
-  const reports = useAReportIsOpen(memberNumber)
+  /* His own way in, only for a race of a season the server names open for his report (PDL P9, 19.10. and
+     24.11.2026, `member/reportingOpen.ts`) and only while his fee stands, which the server asks first of all
+     (`ResultWriteApi`, `activeMember`; owner, 10.10.2026: what somebody who has not paid may not do, „rezultate”
+     among it). The moderator's way in above is asked neither: he enters results for others, of any year
+     (21.10.2026). */
+  const seasons = useOpenSeasons(memberNumber)
   const label = raceLabel(race, among, locale)
   const goingSwitch = useGoingSwitch({ raceId: race.id, label, going, me: memberNumber })
 
@@ -161,7 +163,7 @@ function Lane({
   /* The way into the form, one per race, for whoever is signed in (owner, 23.08.2026). PDL P9 refuses a result dated in
      the future, and a race carries its own day, so on the Saturday of a weekend the two Saturday races can be reported
      and the Sunday one cannot. */
-  const canEnter = (forOthers || (memberNumber !== null && reports)) && race.date <= today
+  const canEnter = (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
   const saysGoing = ahead && isActiveMember(signedIn)
   /* A race of an earlier day of the weekend, while the event still runs. */
   const over = moment === 'during' && !ahead

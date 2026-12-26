@@ -44,6 +44,12 @@ describe('the way to the line', () => {
     expect([bare.named, bare.ticks.length]).toEqual([false, band === 'phone' ? 3 : 5])
   })
 
+  it('writes fewer figures where the line has no room for them, two at the least', () => {
+    const at = (width: number, band: 'phone' | 'desk') => finishLineOf(many(15), false, width, band).ticks.length
+
+    expect([at(150, 'phone'), at(200, 'phone'), at(230, 'desk'), at(330, 'desk'), at(100, 'desk')]).toEqual([2, 3, 3, 5, 2])
+  })
+
   it('draws the axis from the best to the left edge, in the figure itself', () => {
     const seconds = finishLineOf(many(15, 6000, 1), false, 1000, 'desk').ticks
     const kilometres = finishLineOf(Array.from({ length: 15 }, (_, at) => 100 - at), true, 1000, 'desk').ticks

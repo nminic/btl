@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache, loadResource } from '../../data/client'
 import { raceLabel } from '../../data/raceLabel'
 import { everyLane, findTheLanes } from '../../test/lanes'
@@ -10,8 +10,18 @@ import { must } from '../../test/at'
 import { hisPageAsServed } from '../../test/hisPage'
 import { renderAt } from '../../test/render'
 import { whoTheCookieCurrentlyNames } from '../../test/setup'
+import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 import { profilePath } from '../profileAddress'
+
+/* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
+   clock of the case (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
+
+it('gives a wait half of the clock of a case', () => {
+  expect(getConfig().asyncUtilTimeout).toBe(SLOW / 2)
+})
 
 /**
  * WHO IS GOING TO EACH RACE OF AN EVENT, ON THE START OF ITS LANE, AND THE SWITCH THAT SAYS SO.

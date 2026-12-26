@@ -15,6 +15,10 @@ export const NAMED_UP_TO: Record<Band, number> = { desk: 14, tablet: 8, phone: 5
 
 const LEAST_SPAN = 0.4
 
+/** The room one figure under the line takes with the space beside it, so that no two stand on one another where the
+ *  letters are big and the line short (WCAG 1.4.4). */
+const ROOM_FOR_A_TICK = 64
+
 /** Under this width a line of more than twelve is drawn in smaller circles. */
 const NARROW = 420
 
@@ -58,7 +62,7 @@ export function finishLineOf(figures: readonly number[], timed: boolean, width: 
     return { left, bottom: foot + row * rowHeight }
   })
   const middle = small ? 13 : named ? 47 : 17
-  const marks = band === 'phone' ? 3 : 5
+  const marks = Math.max(2, Math.min(band === 'phone' ? 3 : 5, Math.floor((width - start - end) / ROOM_FOR_A_TICK) + 1))
 
   return {
     named,

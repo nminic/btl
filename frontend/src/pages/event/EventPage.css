@@ -73,6 +73,23 @@
   margin: 0;
 }
 
+/* An event of many lengths breaks the choice of „Staza" into rows, and the round ends of a pill would cut the buttons in
+   its corners. The corner is about that of a button and the room round it, and still a half of the height of a single row,
+   which stays the pill it was. */
+.event-course .seg {
+  border-radius: var(--space-20);
+}
+
+/* What a deletion says stands among the boxes (`AfterTheRace.tsx`); while it says nothing it takes no place in the stack,
+   and no gap either. */
+.event-page__stack > .entity-gone {
+  margin: 0;
+}
+
+.event-page__stack > .entity-gone:empty {
+  position: absolute;
+}
+
 /* THE LEAF OF THE CALENDAR. White on both ends of its blue band is measured in `event/eventPageStyle.test.ts`. */
 .event-leaf {
   display: grid;

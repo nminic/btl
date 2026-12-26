@@ -69,7 +69,9 @@ export function EventDetail() {
               })}
             />
 
-            <EventPage event={event} races={races} results={results} />
+            {/* One page per event: what was said or chosen on one is not carried to another, where the router would
+                otherwise keep the same page and only hand it the other event. */}
+            <EventPage key={event.id} event={event} races={races} results={results} />
           </>
         )
       }}

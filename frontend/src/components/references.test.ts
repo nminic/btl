@@ -70,6 +70,26 @@ describe('a reference in the field of a table', () => {
     expect(fields.kept(typed)).toEqual({ unknown })
   })
 
+  /* The numbers are of boxes that are there, so what refuses each is the word and not the number. */
+  it.each(['{član 11}', '{članom 11}', '{Članu 4}', '{član11}', '{sekciju 4}', '{odeljak 4}', '{section 4}', '{article 11}', '{Articles 99}'])(
+    'refuses a box called otherwise than the field reads it, which a visitor would read in its brackets (%s)',
+    (typed) => {
+      expect(fields.kept(`po ${typed} kraj`)).toEqual({ unknown: typed })
+    },
+  )
+
+  it('reads the word of the language it is written in, and refuses the other one', () => {
+    const english = inFields(RULEBOOK, 'section', '')
+
+    expect(english.kept('{section 4} {11}')).toEqual({ source: '[[#s9]] [[#c7]]' })
+    expect(english.kept('{sekcija 4}')).toEqual({ unknown: '{sekcija 4}' })
+  })
+
+  it('says the first of what is wrong, a number or a word', () => {
+    expect(fields.kept('{član 4} {99}')).toEqual({ unknown: '{član 4}' })
+    expect(fields.kept('{99} {član 4}')).toEqual({ unknown: '{99}' })
+  })
+
   it('leaves in peace what is in braces and is no number of this page', () => {
     expect(fields.kept('{iznos 5} {a} {}')).toEqual({ source: '{iznos 5} {a} {}' })
   })

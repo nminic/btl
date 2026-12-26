@@ -188,6 +188,29 @@ async function stands(sheet: Locator, what: string): Promise<void> {
   expect(await met(sheet), `${what} has controls over each other`).toEqual([])
 }
 
+/** How far from the left edge of one thing the other begins: the words or the drawing, not the box around them. */
+const apart = (sheet: Locator, one: string, other: string): Promise<number> =>
+  sheet.evaluate(
+    (dialog, [first, second]) => {
+      const beginsAt = (selector: string): number => {
+        const found = dialog.querySelector(selector)
+
+        if (found === null) {
+          return NaN
+        }
+
+        const words = document.createRange()
+
+        words.selectNodeContents(found)
+
+        return found instanceof SVGElement ? found.getBoundingClientRect().left : (words.getClientRects()[0]?.left ?? NaN)
+      }
+
+      return Math.abs(beginsAt(first) - beginsAt(second))
+    },
+    [one, other] as const,
+  )
+
 const openThe = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).filter({ visible: true }).first().click()
 
 for (const at of EVERY) {
@@ -287,6 +310,23 @@ for (const at of EVERY) {
     await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toHaveValue(A_HEADING)
     await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
     await stands(sheet, 'an open article')
+
+    if (!narrow) {
+      expect(
+        await apart(sheet, '.page-editor__sections > li > .page-editor__one > .page-editor__name', '.page-editor__articles .page-editor__name'),
+        'the name of an article does not begin where the name of its section does',
+      ).toBeLessThanOrEqual(SLACK)
+    }
+
+    /* The drawing of the first arrow stands on the left edge of its row, where the actions under it begin when they wrap. */
+    expect(
+      await sheet.locator('.page-box--open .page-editor__acts').evaluate((acts) => {
+        const drawing = acts.querySelector('.page-editor__arrow svg path')
+
+        return Math.abs((drawing?.getBoundingClientRect().left ?? NaN) - acts.getBoundingClientRect().left)
+      }),
+      'the arrow is not drawn on the edge of the box',
+    ).toBeLessThanOrEqual(1)
     await expect(sheet.locator('#page-box-open')).toBeInViewport()
     await picture(page, `uredjivanje-clan-${named}`)
 
@@ -466,6 +506,10 @@ for (const at of EVERY) {
     await answer(sheet.getByRole('region', { name: 'Brojevi' }).getByRole('button', { name: 'Prikaži ih' }))
     await expect(sheet.getByRole('region', { name: 'Brojevi' }).locator('tbody tr')).toHaveCount(1)
     await stands(sheet, 'the numbers that moved')
+    expect(
+      await apart(sheet, '.page-numbers .page-findings__title', '.page-numbers__table tbody th'),
+      'the table of the numbers does not begin where its title does',
+    ).toBeLessThanOrEqual(SLACK)
     await picture(page, `pregled-brojevi-${named}`)
     await answer(sheet.getByRole('button', { name: 'Kako će izgledati' }))
     await stands(sheet, 'the page as it will be read')

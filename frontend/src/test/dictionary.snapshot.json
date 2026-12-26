@@ -453,7 +453,7 @@
     "goneArticle": "obrisan član",
     "goneSection": "obrisana sekcija",
     "sectionInAField": "sekcija",
-    "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za sekciju piši {section}.",
+    "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za broj sekcije piši {section}.",
     "tableHintSection": "Broj sekcije u vitičastim zagradama, na primer {example}, prati tu sekciju kad joj se broj promeni.",
     "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade."
   },
@@ -3536,6 +3536,7 @@
     "addAtStart": "{add}, na početak",
     "addAfter": "{add}, posle: {name}",
     "rangeSays": "Članovi:",
+    "rangeSaysOne": "Član:",
     "rangeHint": "Brojevi desno su članovi u sekciji.",
     "signatureSays": "Potpis dodaje portal, na oba jezika.",
     "moveElsewhere": "Premesti u drugu sekciju",
