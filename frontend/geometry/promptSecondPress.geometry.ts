@@ -564,7 +564,7 @@ const SHEETS: Sheet[] = [
     loaded: (dialog) => dialog.getByRole('img'),
     /* Choosing the other network neither shuts the sheet nor writes: a press on it would show as the choice itself. */
     untouched: (dialog) =>
-      expect(dialog.getByRole('button', { name: 'Facebook i Instagram' })).toHaveAttribute('aria-pressed', 'true'),
+      expect(dialog.getByRole('button', { name: 'Facebook / Instagram' })).toHaveAttribute('aria-pressed', 'true'),
   },
 ]
 

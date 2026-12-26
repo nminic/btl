@@ -15,6 +15,7 @@ import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -116,6 +117,122 @@ class StampComposerTest {
 		}
 
 		assertThat(crossed).isEmpty();
+	}
+
+	/**
+	 * THE HEADINGS THE REVIEW OF PR 1068 FOUND LYING OVER THE NAME OF THE RACE, with the towns and countries of the
+	 * portal in both languages, against names of races short and long.
+	 */
+	private static final List<String> HEADINGS = List.of("KRAGUJEVAC", "BANJA LUKA", "PODGORICA", "LJUBLJANA",
+			"ZRENJANIN", "ČORTANOVCI", "SAN MARINO", "ARGENTINA", "SWITZERLAND", "NEW ZEALAND", "CRNA GORA", "RIM",
+			"ŠPANIJA", "ČEŠKA", "BOSNA I HERCEGOVINA", "UNITED ARAB EMIRATES", "NOVI SAD");
+
+	private static final List<String> RACES = List.of("Kragujevački polumaraton", "Banjaluka night half-marathon",
+			"Podgorički maraton", "Ljubljanski maraton", "Zrenjaninski noćni polumaraton", "Fruškogorski maraton",
+			"Međunarodna ulična trka Bijeljina", "Marathon des Alpes-Maritimes Nice-Cannes",
+			"Langenzersdorfer Weihnachtsmarathon", "San Marino Marathon", "Valencia marathon", "5K",
+			"Trka oko Šumaričkog jezera - Đurđevdanska", "Ironman 70.3, St. Pölten");
+
+	private static List<StampPlace> circles(Format format) {
+		return places(format).stream().filter(one -> one.form() == Form.CIRCLE).distinct().toList();
+	}
+
+	/** Every pair of the above in every circle: nothing runs together, nothing leaves the frame, the name is whole. */
+	@ParameterizedTest
+	@EnumSource(Format.class)
+	void theHeadingOfACircleNeverComesDownOverTheRace(Format format) {
+		List<String> wrong = new ArrayList<>();
+
+		for (StampPlace place : circles(format)) {
+			for (String heading : HEADINGS) {
+				for (String race : RACES) {
+					Stamp stamp = stamp(heading, race);
+					StampComposer.Set set = StampComposer.laid(stamp, place);
+					List<StampComposer.Text> lines = set.texts().subList(0, set.texts().size() - 1);
+					String written = lines.stream().map(StampComposer.Text::text)
+							.reduce((one, other) -> one + (one.matches(".*\\S-") ? "" : " ") + other).orElseThrow();
+					List<Shape> letters = StampComposer.composed(stamp, place).filled();
+					String what = place.width() + " " + heading + " / " + race;
+
+					if (runTogether(letters)) {
+						wrong.add(what + " run together");
+					}
+					if (letters.stream().anyMatch(one -> !within(one, insideOf(place)))) {
+						wrong.add(what + " out of the frame");
+					}
+					/* A name the circle of the accepted drawing cuts, with nothing running into it, stays as it
+					   was; no other is cut. */
+					if (!written.replace(" ", "").equals(race.replace(" ", "")) && StampComposer.cost(stamp, place) < 60) {
+						wrong.add(what + " written as " + written);
+					}
+					if (lines.getFirst().size() < StampComposer.SMALLEST) {
+						wrong.add(what + " too small");
+					}
+				}
+			}
+		}
+
+		assertThat(wrong).isEmpty();
+	}
+
+	/**
+	 * A NAME WITH A WORD NO CIRCLE HOLDS IS CUT TO THE ROOM THERE IS, under a heading that comes far down, and still
+	 * nothing runs together.
+	 */
+	@ParameterizedTest
+	@EnumSource(Format.class)
+	void aNameNoCircleHoldsIsCutClearOfTheHeading(Format format) {
+		for (StampPlace place : circles(format)) {
+			for (String race : List.of("W".repeat(60), "Trka " + "W".repeat(40) + " Rim",
+					"Trka " + "W".repeat(20) + " pa " + "W".repeat(20) + " pa " + "W".repeat(20) + " kraj")) {
+				List<Shape> letters = StampComposer.composed(stamp("KRAGUJEVAC", race), place).filled();
+
+				assertThat(runTogether(letters)).as("%s %s", place.width(), race).isFalse();
+			}
+		}
+	}
+
+	/**
+	 * Pages as members have them, one to nine stamps in the places the portal gives them: no circle has letters that
+	 * run together. The same pages every time.
+	 */
+	@ParameterizedTest
+	@EnumSource(Format.class)
+	void noCircleOfAThousandPagesHasLettersThatRunTogether(Format format) {
+		Random draw = new Random(1068);
+		List<String> wrong = new ArrayList<>();
+
+		for (int page = 0; page < 1100; page++) {
+			List<Stamp> stamps = IntStream.range(0, 1 + draw.nextInt(9))
+					.mapToObj(one -> stamp(HEADINGS.get(draw.nextInt(HEADINGS.size())),
+							RACES.get(draw.nextInt(RACES.size()))))
+					.toList();
+
+			WhereEachStampGoes.of(stamps, format).forEach((place, stamp) -> {
+				if (place.form() == Form.CIRCLE && runTogether(StampComposer.composed(stamp, place).filled())) {
+					wrong.add(place.width() + " " + stamp.heading() + " / " + stamp.race());
+				}
+			});
+		}
+
+		assertThat(wrong).isEmpty();
+	}
+
+	private static boolean runTogether(List<Shape> letters) {
+		for (int one = 0; one < letters.size(); one++) {
+			for (int other = one + 1; other < letters.size(); other++) {
+				if (letters.get(one).getBounds2D().intersects(letters.get(other).getBounds2D())) {
+					Area both = new Area(letters.get(one));
+					both.intersect(new Area(letters.get(other)));
+
+					if (!both.isEmpty()) {
+						return true;
+					}
+				}
+			}
+		}
+
+		return false;
 	}
 
 	/** One wide enough for three lines. */

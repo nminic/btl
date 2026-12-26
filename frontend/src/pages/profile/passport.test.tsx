@@ -198,7 +198,7 @@ describe('the window of the running passport', () => {
       locale: 'sr',
       word: 'Trkački pasoš',
       name: 'trkacki-pasos-000009.jpg',
-      stories: 'TikTok i priče',
+      stories: 'TikTok / priče',
       share: 'Podeli',
       save: 'Sačuvaj sliku',
       alt: `Trkački pasoš: ${nameOf(HIM)}, članski broj 000009`,
@@ -207,7 +207,7 @@ describe('the window of the running passport', () => {
       locale: 'en',
       word: 'Running passport',
       name: 'running-passport-000009.jpg',
-      stories: 'TikTok and stories',
+      stories: 'TikTok / stories',
       share: 'Share',
       save: 'Save picture',
       alt: `Running passport: ${nameOf(HIM)}, member number 000009`,
@@ -255,6 +255,17 @@ describe('the window of the running passport', () => {
     expect(sheet.getByRole('button', { name: 'Sačuvaj sliku' })).not.toHaveAttribute('aria-disabled')
   }, SLOW)
 
+  it('draws no title, keeps it as the name of the window, and starts the focus on the chosen shape', async () => {
+    aTelephone()
+    passports(() => null)
+    renderAt(HIS_PAGE, 'competitor', HIM.memberNumber)
+
+    const sheet = await opened()
+
+    expect(sheet.getByRole('heading', { name: 'Trkački pasoš' })).toHaveClass('visually-hidden')
+    expect(sheet.getByRole('button', { name: 'Facebook / Instagram' })).toHaveFocus()
+  })
+
   it('never makes a picture that comes late the file of the other, and does not ask twice for one it has', async () => {
     const user = setupUser()
     const handed = aTelephone()
@@ -272,7 +283,7 @@ describe('the window of the running passport', () => {
     await user.click(sheet.getByRole('button', { name: 'Sačuvaj sliku' }))
     expect([handed.mock.calls.length, saved.length], 'a picture that has not come was handed on').toEqual([0, 0])
 
-    await user.click(sheet.getByRole('button', { name: 'TikTok i priče' }))
+    await user.click(sheet.getByRole('button', { name: 'TikTok / priče' }))
     await sheet.findByRole('img')
     await act(async () => must(late[0], 'the feed that was asked for')(new Response('the late feed')))
     await everyAnswerRead()
@@ -281,9 +292,9 @@ describe('the window of the running passport', () => {
     await user.click(sheet.getByRole('button', { name: 'Podeli' }))
     expect(await theFileOf(handed, 0)).toEqual([1, 'trkacki-pasos-000009.jpg', 'image/jpeg', 'story sr 000009'])
 
-    await user.click(sheet.getByRole('button', { name: 'Facebook i Instagram' }))
+    await user.click(sheet.getByRole('button', { name: 'Facebook / Instagram' }))
     await waitFor(() => expect(sheet.getByRole('img')).toHaveAttribute('src', '/api/me/passport/feed/sr.jpg'))
-    await user.click(sheet.getByRole('button', { name: 'TikTok i priče' }))
+    await user.click(sheet.getByRole('button', { name: 'TikTok / priče' }))
     expect(sheet.getByRole('img')).toHaveAttribute('src', '/api/me/passport/story/sr.jpg')
     expect(askedFor(asked)).toEqual([
       '/api/me/passport/feed/sr.jpg',
@@ -379,7 +390,7 @@ describe('the window of the running passport', () => {
     expect(await sheet.findByText(sentence)).toBeVisible()
 
     /* It is about the press that failed: another choice takes it away, and so does a press that went through. */
-    await user.click(sheet.getByRole('button', { name: 'TikTok i priče' }))
+    await user.click(sheet.getByRole('button', { name: 'TikTok / priče' }))
     expect(sheet.queryByText(sentence)).toBeNull()
     await sheet.findByRole('img')
     await user.click(share)
@@ -400,7 +411,7 @@ describe('the window of the running passport', () => {
     const first = await opened(user)
 
     await first.findByRole('img')
-    await user.click(first.getByRole('button', { name: 'TikTok i priče' }))
+    await user.click(first.getByRole('button', { name: 'TikTok / priče' }))
     await first.findByRole('img')
     await user.click(first.getByRole('button', { name: 'Zatvori' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -409,7 +420,7 @@ describe('the window of the running passport', () => {
     const again = await opened(user)
 
     await again.findByRole('img')
-    expect(again.getByRole('button', { name: 'Facebook i Instagram' })).toHaveAttribute('aria-pressed', 'true')
+    expect(again.getByRole('button', { name: 'Facebook / Instagram' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(again.getByRole('button', { name: 'Podeli' }))
     expect(await theFileOf(handed, 0)).toEqual([1, 'trkacki-pasos-000009.jpg', 'image/jpeg', 'drawing 3'])
     expect(askedFor(asked)).toHaveLength(3)

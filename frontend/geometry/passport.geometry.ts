@@ -85,8 +85,8 @@ for (const at of WIDTHS) {
     const shapes = []
 
     for (const [choice, height] of [
-      ['Facebook i Instagram', 1350],
-      ['TikTok i priče', 1920],
+      ['Facebook / Instagram', 1350],
+      ['TikTok / priče', 1920],
     ] as const) {
       await page.getByRole('button', { name: choice }).focus()
       await page.keyboard.press('Enter')

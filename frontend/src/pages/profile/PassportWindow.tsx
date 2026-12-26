@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { Segmented } from '../../components/Segmented'
 import { Unreadable } from '../../components/Unreadable'
@@ -67,6 +67,12 @@ export function PassportWindow({ competitor, onClose }: { competitor: Competitor
   const file = stage.is === 'ready' ? stage.file : null
   const reading = stage.is === 'reading'
 
+  /* THE FOCUS STARTS ON THE CHOSEN SHAPE, since the title it would have started on is not drawn. Given as the choice is put
+     on the page, which is before the sheet looks for a place of its own and finds the focus already in it. */
+  const startAtTheChosen = useCallback((which: HTMLDivElement | null) => {
+    which?.querySelectorAll<HTMLElement>('[aria-pressed="true"]').forEach((chosen) => chosen.focus())
+  }, [])
+
   const put = (of: PassportShape, now: Stage) => setStages((before) => ({ ...before, [of]: now }))
 
   useEffect(() => {
@@ -74,24 +80,26 @@ export function PassportWindow({ competitor, onClose }: { competitor: Competitor
       return
     }
 
-    const leaving = new AbortController()
+    let left = false
 
-    void readPassport(address, name, leaving.signal).then((read) => {
-      /* A read given up on says „offline", which it was not: whoever chose the shape again asks again. */
-      if (!leaving.signal.aborted) {
+    void readPassport(address, name).then((read) => {
+      /* A read he has walked away from answers nobody: whoever chose the shape again asks again. */
+      if (!left) {
         put(shape, 'file' in read ? { is: 'ready', file: read.file } : { is: 'none', why: read.why })
       }
     })
 
-    return () => leaving.abort()
+    return () => {
+      left = true
+    }
   }, [reading, shape, address, name])
 
   const failure = stage.is === 'none' ? stage.why : stage.is === 'reading' ? stage.after : null
   const told = file === null ? true : undefined
 
   return (
-    <Prompt title={t('passport.title')} choices={[]} decline={t('form.close')} onDecline={onClose} inTheCorner>
-      <div className="passport__which">
+    <Prompt title={t('passport.title')} titleHidden choices={[]} decline={t('form.close')} onDecline={onClose} inTheCorner>
+      <div className="passport__which" ref={startAtTheChosen}>
         <p className="passport__ask" id={which}>
           {t('passport.which')}
         </p>

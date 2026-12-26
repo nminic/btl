@@ -155,6 +155,7 @@ export function Prompt({
   onDecline,
   working,
   inTheCorner = false,
+  titleHidden = false,
 }: {
   /** The question, which becomes the dialog's accessible name. */
   title: string
@@ -198,6 +199,12 @@ export function Prompt({
    * is everywhere (26.12.2026, the approved draft of the running passport).
    */
   inTheCorner?: boolean
+  /**
+   * THE QUESTION IS NOT DRAWN and stays the name of the dialog for a screen reader (27.12.2026, the running passport,
+   * whose title with the frame of the focus round it read as a box for the name of the picture). The sheet then takes no
+   * focus to its heading: the caller puts it on a control of its own.
+   */
+  titleHidden?: boolean
 }) {
   const busy = working !== undefined
   const sheet = useRef<HTMLDivElement>(null)
@@ -417,9 +424,15 @@ export function Prompt({
       >
         {/* Focusable so the question is read out before anything can be pressed, and not a
             button: it does nothing and must not look as though it does. */}
-        <h2 className="prompt__title" id={titleId} tabIndex={-1} data-prompt-first>
-          {title}
-        </h2>
+        {titleHidden ? (
+          <h2 className="visually-hidden" id={titleId}>
+            {title}
+          </h2>
+        ) : (
+          <h2 className="prompt__title" id={titleId} tabIndex={-1} data-prompt-first>
+            {title}
+          </h2>
+        )}
 
         {inTheCorner && (
           <ActionButton
