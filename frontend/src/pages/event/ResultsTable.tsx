@@ -66,7 +66,7 @@ export function ResultsTable({
         {run.length > 1 && (
           <Segmented
             fit
-            label={t('event.raceName')}
+            label={t('profile.columns.race')}
             value={one === undefined ? 'all' : chosen}
             onChange={(key) => {
               setChosen(key)

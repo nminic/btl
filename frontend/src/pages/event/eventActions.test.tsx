@@ -37,6 +37,9 @@ const SEVERAL_SCREENS = SLOW * 2
 
 /** An event with races on it, by the address the calendar links to. */
 const EVENT = '/sr/kalendar/maraton-maratona-2015'
+/** The day it was run, on which its races are still lanes with their ways in and the rating stands beside its name. Once
+ *  the day is over the page is another one (`afterTheRace.test.tsx`). */
+const ON_THE_DAY = '2015-03-14'
 /** The same event, named for what it is where that matters, and one that runs over
  *  two mornings. The second is what the day column is drawn for. */
 const ONE_DAY = EVENT
@@ -76,8 +79,9 @@ async function openEvent(
   member: string | null = null,
   moderator?: Parameters<typeof renderAt>[3],
   where: string = EVENT,
+  day: string = ON_THE_DAY,
 ) {
-  const rendered = renderAt(where, role, member, moderator)
+  const rendered = renderAt(where, role, member, moderator, day)
   await screen.findByRole('heading', { level: 1 })
 
   return rendered
@@ -86,6 +90,7 @@ async function openEvent(
 describe('who is offered what on an event', () => {
   it('offers a visitor nothing at all, and no box to put it in', async () => {
     await openEvent('visitor')
+    await findTheLanes()
 
     for (const name of ['Kopiranje', await theDeletion()]) {
       expect(screen.queryByRole('button', { name })).toBeNull()
@@ -108,7 +113,7 @@ describe('who is offered what on an event', () => {
        Measured on the one race in the data that carries a name of its own,
        „Mrazijada, polumaraton" under the event „Mrazijada": every other race is named
        after its event, so a table drawing the wrong one of the two looks right. */
-    await openEvent('visitor', null, undefined, '/sr/kalendar/mrazijada-2020')
+    await openEvent('visitor', null, undefined, '/sr/kalendar/mrazijada-2020', '2020-01-05')
 
     expect(
       must(first(everyLane(await findTheLanes())).querySelector('.event-lane__name b'), 'a name').textContent,
@@ -142,7 +147,7 @@ describe('who is offered what on an event', () => {
        row alone reads as a table where only the first race can be reported. */
     await openEvent('competitor', '000007')
     /* His way in is drawn once the server has named a season open for his report (PDL P9, 24.11.2026). */
-    await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ })
 
     const rows = everyLane()
 
@@ -190,7 +195,7 @@ describe('who is offered what on an event', () => {
     renderAt(TWO_DAYS, 'competitor', '000007', undefined, '2021-09-17')
 
     await screen.findByRole('heading', { level: 1 })
-    await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ })
 
     const rows = everyLane()
     const offered = rows.map((row) => within(row).queryByRole('link', { name: /^Unesi rezultat/ }))
@@ -208,7 +213,7 @@ describe('who is offered what on an event', () => {
     expect(screen.getByRole('button', { name: await theDeletion() })).toBeVisible()
     /* A link, because it leads to another screen, and in the table because that
        is where the race is (EventDetail.tsx). */
-    expect(within(races()).getAllByRole('link', { name: /^Unesi rezultat/ }).length)
+    expect(within(await findTheLanes()).getAllByRole('link', { name: /^Unesi rezultat/ }).length)
       .toBeGreaterThan(0)
   })
 })
@@ -225,11 +230,11 @@ describe('reporting a result from the event', () => {
 
        This event because it is the hardest one in the file: twelve races, one name,
        one morning, and four lengths that agree once written the ordinary way. */
-    renderAt(TWELVE_RACES, 'competitor', '000007')
+    renderAt(TWELVE_RACES, 'competitor', '000007', undefined, '2018-12-23')
 
     await screen.findByRole('heading', { level: 1 })
 
-    const named = (await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ }))
+    const named = (await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ }))
       .map((link) => must(link.getAttribute('aria-label'), 'what the row calls the race'))
 
     expect(named.length, 'the file no longer holds the event this is about').toBe(12)
@@ -240,7 +245,7 @@ describe('reporting a result from the event', () => {
     const user = setupUser()
     const { router } = await openEvent('competitor', '000007')
 
-    const row = first(everyLane())
+    const row = first(everyLane(await findTheLanes()))
 
     await user.click(await within(row).findByRole('link', { name: /^Unesi rezultat/ }))
 

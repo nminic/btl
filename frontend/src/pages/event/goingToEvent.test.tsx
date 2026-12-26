@@ -290,7 +290,8 @@ describe('who is going to a race', () => {
 
     renderAt(`/sr/kalendar/${past.slug}`, 'competitor', ME)
 
-    await findTheLanes()
+    /* The first box of an event that is over, drawn from the read every one of them waits for. */
+    await screen.findByRole('region', { name: 'Ulazak u cilj' })
     expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
     expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
   })

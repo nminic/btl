@@ -315,6 +315,12 @@ describe('a sentence with a value put into it', () => {
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
       '? (WhatTheServerSaid.tsx)',
+      /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
+         in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
+         here it is, a figure before its noun. None has a case to be wrong in. */
+      '? (said.ts)',
+      '? (said.ts) <- formatNumber, formatYear',
+      '? (said.ts) <- formatYear',
       /* The refusal a route named, looked up by the word the server sent rather than by
          a name written out here: `refusals[answer.reason]`. Which sentence that is
          cannot be read off the call at all, which is the case this row stands for.
@@ -447,6 +453,14 @@ describe('a sentence with a value put into it', () => {
          km)"), so none has a case to be wrong in. The two pairs of days are „12. i 13. decembra 2026." and „od 12. do
          ...", both genitive, which is what `formatDayInSentence` makes; the two pairs of weekdays stand alone, „petak i
          subota", in the nominative. */
+      /* The boxes of an event that is over (26.12.2026). Every number is a figure before its noun, which follows it through
+         the plural forms („3 puta") or is said with its unit („uspon 420 m"); the races nobody of ours ran and the
+         runnings of the history stand in a list after a colon. */
+      'event.after.club.times',
+      'event.after.finish.climb',
+      'event.after.finish.nobody',
+      'event.after.showAll',
+      'event.after.visits.heard',
       'event.course.climb <- formatNumber',
       'event.course.hours',
       'event.course.laps',

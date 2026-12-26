@@ -576,7 +576,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
        above it. */
     const { race, event } = await anyRace()
 
-    renderAt(`/sr/kalendar/${event.slug}`)
+    renderAt(`/sr/kalendar/${event.slug}`, 'visitor', null, undefined, event.date)
 
     expect(
       within(await findTheLanes()).getAllByText(raceMeasure(race, 'sr', 2, 0)).length,

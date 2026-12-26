@@ -4,11 +4,13 @@ import { clearResourceCache, loadResource } from '../data/client'
 import type { BtlEvent, League, Race } from '../data/types'
 import { at, first, last, must } from '../test/at'
 import { findTheLanes, noLanes } from '../test/lanes'
+import { onA } from '../test/band'
 import { countTheHistoryInItsSeasons } from '../test/countedHistory'
 import { MISLEADING } from '../test/misleadingAddresses'
 import { renderAt } from '../test/render'
 import { membersAsServed } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { cellsOf, findTheResults } from '../test/theResults'
 import { setupUser } from '../test/user'
 
 describe('TeamDetail', () => {
@@ -116,12 +118,11 @@ describe('EventDetail, the results of the league members who ran it', () => {
   const RAN = '/sr/kalendar/jagodinski-maraton-2017'
 
   it('lists everyone who ran, best first', async () => {
+    onA('desk')
     renderAt(RAN)
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
-    /* The column the head „Bodovi" stands over, found by the head and not by a number: the table
-       gained three columns on 16.10.2026 (Distanca, Uspon, Spust) and a position written here moved
-       onto the time. */
+    const table = await findTheResults()
+    /* The column the head „Bodovi" stands over, found by the head and not by a number. */
     const column = within(table)
       .getAllByRole('columnheader')
       .findIndex((one) => one.textContent === 'Bodovi')
@@ -131,7 +132,7 @@ describe('EventDetail, the results of the league members who ran it', () => {
     const points = within(table)
       .getAllByRole('row')
       .slice(1)
-      .map((row) => Number(must(at(within(row).getAllByRole('cell'), column).textContent, 'text').replace(',', '.')))
+      .map((row) => Number(at(cellsOf(row), column).replace(',', '.')))
 
     expect(points.length).toBeGreaterThan(1)
     expect([...points].sort((left, right) => right - left)).toEqual(points)
@@ -272,10 +273,10 @@ describe('EventDetail, the results of the league members who ran it', () => {
     /* The round trip is the point: the race a person ran leads to the event, and
        the event names that same person. Anything less would pass on an event
        table drawn from the wrong race. */
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
     /* All of them: one person can appear twice on one event, having run two of
        its races, and both rows are theirs. */
-    const mine = within(table).getAllByRole('link', { name: runner })
+    const mine = within(table).getAllByRole('link', { name: new RegExp(runner) })
 
     expect(mine.length).toBeGreaterThan(0)
     for (const one of mine) {
@@ -315,7 +316,7 @@ describe('EventDetail, the results of the league members who ran it', () => {
     )
 
     cleanup()
-    renderAt(`/sr/kalendar/${race.slug}`)
+    renderAt(`/sr/kalendar/${race.slug}`, 'visitor', null, undefined, race.date)
 
     expect(await findTheLanes()).toBeVisible()
   })

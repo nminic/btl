@@ -194,10 +194,10 @@ async function rateAll(user: ReturnType<typeof setupUser>, mark = 4) {
   }
 }
 
-/** One item of a list of the page, once it is there. The races are items as well since they are lanes (26.12.2026), so the
- *  first item on the page is no sign that the comments have come. */
+/** One comment, once it is there. Whoever ran the event is an item of other lists of the page too (26.12.2026), so it is
+ *  looked for in this one and never by a name on the page. */
 function theItem(is: (one: HTMLElement) => boolean, what: string): Promise<HTMLElement> {
-  return waitFor(() => must(screen.getAllByRole('listitem').find(is), what))
+  return waitFor(() => must(within(screen.getByRole('list', { name: 'Komentari' })).getAllByRole('listitem').find(is), what))
 }
 
 describe('rating an event', () => {
@@ -1776,7 +1776,14 @@ describe('what an event nobody has run yet offers', () => {
     expect(await screen.findByRole('button', { name: 'Kopiranje' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).toBeNull()
 
-    const ways = screen.getAllByRole('link', { name: /^Unesi rezultat/ })
+    /* An event of several races asks which one, on the spot. */
+    const several = screen.queryByRole('button', { name: 'Unesi rezultat' })
+
+    if (several !== null) {
+      fireEvent.click(several)
+    }
+
+    const ways = await screen.findAllByRole('link', { name: /^Unesi rezultat/ })
 
     expect(ways.length).toBeGreaterThan(0)
     expect(ways.map((one) => one.getAttribute('href') ?? '').filter((href) => !href.includes('/rezultati?trka=')))

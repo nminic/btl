@@ -422,6 +422,22 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/event/eventWaiting.test.tsx`: for an event still to be run the part is drawn by nothing at all, and an alert about a part nobody was going to be shown is worse than the silence. An event that has been run goes through `<Resource>` and says it.',
   },
   {
+    file: 'pages/event/AfterTheRace.tsx',
+    how: 'says',
+    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the boxes that say it through `<Resource>`; the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
+  },
+  {
+    file: 'pages/event/EarlierRunnings.tsx',
+    how: 'says',
+    why: 'MY REASONING, and held by `pages/event/afterTheRace.test.tsx`: before the race a failure of the runnings themselves is said in the place of the two boxes, once, with its way to ask again. The list of members is another matter: it gives a face and a link and is read by the page beside it, so while it is not there the two boxes are not drawn. Who is going is read by the lanes above (`WhoIsGoing`), which say it for the whole page; until it is known the two boxes have no column for the running to come, and never one that says nobody is going.',
+    calls: [{ shape: 'condition', call: "going?.state.status === 'ready' ? going.state.data[0] : []" }],
+  },
+  {
+    file: 'pages/event/RunTools.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, on the owner\'s rule of 11.10.2026 („Pred moderatorom je najviše jedna ispravka po rezultatu"), and held by `pages/event/afterTheRace.test.tsx`: the reports a member has sent are read for one question, whether a correction of this very run already waits. Until that is known, or where it could not be read, there is no pencil: an offer the server might refuse is not made. The run itself and its x stand.',
+  },
+  {
     file: 'pages/event/NextDates.tsx',
     how: 'boundary',
     why: 'MY REASONING: „Sledeći termini” is another way of saying what the calendar says, on a page that is drawn only once the same list of events has been read, so there is no reader who meets the failure here first. While the list is asked for again nothing is drawn, and never a box with no dates in it. Held by `pages/event/nextDates.test.tsx`.',

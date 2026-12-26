@@ -81,7 +81,7 @@ describe('the races of one event on its page', () => {
     expect(OWN, 'the event this case is written around has four races').toHaveLength(4)
 
     globalThis.fetch = servingRaces(real)
-    renderAt(`/sr/kalendar/${EVENT}`, 'visitor', null)
+    renderAt(`/sr/kalendar/${EVENT}`, 'visitor', null, undefined, '2015-03-14')
 
     /* What each lane is measured by, which is the one thing that tells the four apart: they share the event's name and
        its morning. */

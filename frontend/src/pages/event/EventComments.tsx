@@ -221,7 +221,7 @@ function TheComments({ eventId, date }: { eventId: number; date: string }) {
               {t('event.comments')}
             </h2>
 
-            <DeletionSaid key={eventId} said={said} clear={setSaid} />
+            <DeletionSaid key={`said-${String(eventId)}`} said={said} clear={setSaid} />
 
             {mine.length === 0 ? (
               <p className="profile__empty">{t('event.noComments')}</p>

@@ -1,4 +1,5 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { loadResource } from '../../data/client'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { afterTheRace, EARLIER, EVENT, EVENTS, FULL, HALF, LAST_YEAR, NEXT, RACES, RUNS } from '../../test/afterARace'
@@ -391,6 +392,26 @@ describe('the only run of the day', () => {
       'href',
       '/sr/rezultat/novi?ispravka=22',
     )
+    expect(within(day).getByRole('button', { name: 'Obriši: Ime000002 Petrović' })).toBeVisible()
+  })
+
+  it.each([
+    ['a correction of it waits', () => new Response(JSON.stringify([{ state: 'waiting', amendsResultId: 22 }])), 0],
+    ['a correction of another run waits', () => new Response(JSON.stringify([{ state: 'waiting', amendsResultId: 21 }])), 1],
+    ['what he sent cannot be read', () => new Response(null, { status: 500 }), 0],
+  ])('offers its pencil by what waits, the x either way: %s', async (_, sent, pencils) => {
+    const server = await afterTheRace({
+      ...competitor,
+      ...one('000002'),
+      answers: (path) => (path === '/api/me/result-submissions' ? sent() : null),
+    })
+    const day = await findBox('Tvoj dan')
+
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me/result-submissions'))
+    await act(async () => {
+      await loadResource('me/result-submissions').catch(() => null)
+    })
+    expect(within(day).queryAllByRole('link', { name: /^Izmeni rezultat/ })).toHaveLength(pencils)
     expect(within(day).getByRole('button', { name: 'Obriši: Ime000002 Petrović' })).toBeVisible()
   })
 

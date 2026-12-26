@@ -287,7 +287,13 @@ export function EventResults({
   const { t } = useI18n()
   const state = useAfterTheRace(event, deletion)
 
-  return moment === 'before' ? null : (
+  /* After the race the boxes above are drawn from the same read, so it is they who say that it is on its way or did not
+     arrive: said here too, one failure would be two alerts and one wait two lines that are read out alike. */
+  if (moment === 'before' || (moment === 'after' && state.status !== 'ready')) {
+    return null
+  }
+
+  return (
     <Resource state={state} inline label={t('event.results')}>
       {([read]) => <TheRows event={event} after={moment === 'after'} deletion={deletion} read={read} />}
     </Resource>

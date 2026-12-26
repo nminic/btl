@@ -823,7 +823,79 @@
     "commentsForMembers": "Komentare vide članovi sa važećom članarinom.",
     "writeNeedsWords": "Napiši poruku.",
     "writeFormIncomplete": "Poruka nije poslata. Osveži stranu i pokušaj ponovo.",
-    "writeMemberUnknown": "Ovog člana više nema na portalu."
+    "writeMemberUnknown": "Ovog člana više nema na portalu.",
+    "after": {
+      "total": "Zbir svih naših članova",
+      "showAll": "Prikaži svih {count}",
+      "showLess": "Prikaži manje",
+      "timed": "Na vreme",
+      "free": "slobodno",
+      "finish": {
+        "title": "Ulazak u cilj",
+        "nobody": "Bez naših rezultata za sada: {races}.",
+        "climb": "uspon {ascent} m, spust {descent} m"
+      },
+      "worth": {
+        "title": "Vredi zapamtiti",
+        "record": "Lični rekord, {faster} brži od prethodnog",
+        "firstMarathon": "Prvi maraton upisan u ligi",
+        "firstHalf": "Prvi polumaraton upisan u ligi",
+        "mostPoints": "Najviše bodova do tog dana",
+        "mostPointsOfYear": "Najviše bodova u {year}",
+        "fasterHere": "{faster} brže nego ovde {year}",
+        "fartherHere": "{farther} više nego ovde {year}",
+        "visit": {
+          "first": "Prvi put ovde",
+          "second": "Drugi put ovde",
+          "third": "Treći put ovde",
+          "fourth": "Četvrti put ovde",
+          "fifth": "Peti put ovde",
+          "sixth": "Šesti put ovde",
+          "seventh": "Sedmi put ovde",
+          "eighth": "Osmi put ovde",
+          "ninth": "Deveti put ovde",
+          "later": "{number}. put ovde"
+        },
+        "marathonHere": "Prvi maraton ovde.",
+        "halfHere": "Prvi polumaraton ovde.",
+        "lengthHere": "Prvi put na ovoj dužini ovde."
+      },
+      "club": {
+        "title": "Klub lojalnosti",
+        "member": "Član",
+        "earlier": "Ranije",
+        "times": {
+          "one": "{count} put",
+          "few": "{count} puta",
+          "other": "{count} puta"
+        },
+        "going": "Ide",
+        "goes": "ide"
+      },
+      "visits": {
+        "title": "Istorijska poseta",
+        "heard": "Rezultati naših članova po izdanju: {years}"
+      },
+      "day": {
+        "title": "Tvoj dan",
+        "points": "bodova",
+        "years": "Ti na ovoj trci kroz godine"
+      },
+      "entry": {
+        "ask": "Trčao si ovde?",
+        "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
+        "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "scored": "Bodovi se računaju sami.",
+        "others": "Upiši rezultat u ime člana koji ga još nije poslao."
+      },
+      "again": {
+        "title": "Vidimo se opet"
+      },
+      "all": "Sve",
+      "pointsShort": "bod.",
+      "figures": "Vreme i bodovi",
+      "unreadable": "Ranija izdanja se ne mogu učitati."
+    }
   },
   "category": {
     "rookieMale": "Početnici",

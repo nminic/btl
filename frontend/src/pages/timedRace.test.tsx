@@ -70,6 +70,8 @@ function servingRaces(
 const asTimed = (race: Race) => ({ ...race, kind: 'time', limitSeconds: 86_400, distanceKm: 0 })
 
 const EVENT = 'jagodinski-maraton-2017'
+/** The day it was run: its races are lanes with a finish until the day is over. */
+const ON_THE_DAY = '2017-04-09'
 
 /**
  * The address of the form for reporting a result on the first race of that event.
@@ -107,7 +109,7 @@ describe('a race that fixes no length', () => {
       cleanup()
       clearResourceCache()
       globalThis.fetch = servingRaces(real, shaped)
-      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001')
+      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
       const box = await findTheLanes()
 
@@ -492,7 +494,7 @@ describe('a race that fixes no length', () => {
     globalThis.fetch = servingRaces(real, (one) => ({ ...one, kind: 'ludilo', distanceKm: 33.3 }))
 
     try {
-      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001')
+      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
       const row = first(everyLane(await findTheLanes()))
       const said = measureOf(row)

@@ -179,7 +179,7 @@ describe('the comments under an event that has been run', () => {
         ).toBeVisible()
         /* The part beside the section, drawn and settled: the foot of the event was reached, so
            what is absent below is absent from a page and not from one that went dark. */
-        await screen.findByRole('heading', { name: /^Rezultati članova/ })
+        await screen.findByRole('region', { name: 'Ulazak u cilj' })
 
         expect(
           screen.queryByRole('list', { name: 'Komentari' }),
@@ -199,7 +199,7 @@ describe('the comments under an event that has been run', () => {
       renderAt(`/sr/kalendar/${RAN}`, reader.role, reader.number)
 
       await screen.findByRole('heading', { level: 1, name: 'Fruškogorski maraton' })
-      await screen.findByRole('heading', { name: /^Rezultati članova/ })
+      await screen.findByRole('region', { name: 'Ulazak u cilj' })
       /* Settled: either the list is drawn or the sentence is, so the part has made up its mind
          and a request it was going to send has been sent. */
       if (reader.reads) {
