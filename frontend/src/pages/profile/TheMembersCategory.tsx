@@ -80,14 +80,17 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
           </div>
         </div>
 
-        {/* WHY AN OPTION IS HELD: the deadline over both where it has passed (the member's own sentence), and
-            otherwise why the beginners' one is, said about him (`firstSeasonClosed`). */}
-        {!standing.open ? (
-          <p className="member__note">{t('membership.choiceRefused')}</p>
-        ) : (
-          !standing.firstSeasonAllowed && (
-            <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>
-          )
+        {/* WHY AN OPTION IS HELD, as on the member's own page: the deadline over both where it has passed or
+            the server has just refused for it (the member's own sentence), and why the beginners' one is not
+            his, said about him (`firstSeasonClosed`), which the deadline does not take away. */}
+        {(!standing.open || refusal !== null) && (
+          <p className="member__note" role={refusal !== null ? 'status' : undefined}>
+            {t('membership.choiceRefused')}
+          </p>
+        )}
+
+        {!standing.firstSeasonAllowed && (
+          <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>
         )}
 
         {/* WHAT HE ACTUALLY RUNS IN, the wish AND the right (`category`), as on his own page. */}
@@ -97,12 +100,6 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
             category: categoryLabel(standing.category, t),
           })}
         </p>
-
-        {refusal !== null && (
-          <p className="member__note" role="status">
-            {t('membership.choiceRefused')}
-          </p>
-        )}
 
         {failure !== null && <ServerSaid answer={failure} refusals={{}} />}
       </fieldset>

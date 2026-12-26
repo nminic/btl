@@ -45,6 +45,12 @@
   gap: var(--space-10);
 }
 
+/* A form inside a panel that draws nothing of its own: its group, its button and what is said after it stand
+   as the panel's own, so the group is as wide as the column, like the group of the mail under it. */
+.member__in-panel {
+  display: contents;
+}
+
 .member__links {
   display: flex;
   flex-wrap: wrap;

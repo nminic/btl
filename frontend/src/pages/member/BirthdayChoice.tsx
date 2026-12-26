@@ -91,7 +91,7 @@ export function BirthdayChoice({ me }: { me: Competitor }) {
 
   return (
     <form
-      className="member__form"
+      className="member__in-panel"
       onSubmit={(event) => {
         event.preventDefault()
 
