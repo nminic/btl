@@ -2822,6 +2822,23 @@ describe('Teams', () => {
     expect(settingAHue()).toEqual([])
   })
 
+  it('draws the logo in the head of a team from the original, and the one in the table from the small mark', async () => {
+    renderAt('/sr/timovi')
+    await standing()
+
+    const inTheTable = must(document.querySelector('img[src$="dunav.small.svg"]'), 'the small mark in the table')
+
+    expect(inTheTable.closest('.team-mark')).not.toBeNull()
+    cleanup()
+    renderAt('/sr/tim/dunavski-trkaci')
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Dunavski trkači' })
+
+    expect(must(heading.querySelector('.team-mark img'), 'the logo in the head').getAttribute('src')).toBe(
+      '/mock/logo/dunav.svg',
+    )
+  })
+
   /* The drawer is gone (owner, 31.07.2026). Who is in a team and what each of
      them brought lives on the team's own page, which is where somebody who
      wants it is going anyway, so a row here is a team and a link to it. */
