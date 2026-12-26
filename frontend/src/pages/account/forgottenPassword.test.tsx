@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import dictionary from '../../i18n/sr.json'
 import { at, inputElement } from '../../test/at'
 import { renderAt } from '../../test/render'
 import {
@@ -379,14 +380,18 @@ describe('the way in', () => {
   }
 
   /**
-   * NO MESSAGE NAMES THE CONTROL ANY MORE, and that is the owner's decision of 24.10.2026 (PDL,
+   * NO MESSAGE NAMES THIS CONTROL ANY MORE, and that is the owner's decision of 24.10.2026 (PDL,
    * the sentence of the invitation of a member the administration entered): after seven days with
    * no password his entry is deleted, so the sentence that sent him to „Zaboravljena lozinka" was
-   * replaced. A name written into the messages again is a promise this screen has to keep, and this
-   * fails on the day one appears, so the case below is asked to hold it.
+   * replaced. A name written into the messages again is a promise a screen has to keep, and this
+   * fails on the day one appears.
+   *
+   * <p>ONE NAME IS WRITTEN IN THEM SINCE 26.12.2026, and it is the button of another screen: the
+   * letter to a new address sends its reader to press it. It is held against the word that button
+   * really wears, so neither of the two can be renamed alone.
    */
-  it('is named by no message since the invitation stopped sending anybody to it', () => {
-    expect(theControlTheMessagesName()).toEqual([])
+  it('is named by no message, and the one button a message does name wears that name', () => {
+    expect(theControlTheMessagesName()).toEqual([dictionary.confirmNewAddress.submit])
   })
 
   it('is a link on the sign-in page, and it leads here', async () => {

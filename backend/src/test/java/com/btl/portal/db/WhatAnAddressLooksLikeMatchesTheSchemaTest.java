@@ -174,6 +174,25 @@ class WhatAnAddressLooksLikeMatchesTheSchemaTest extends DatabaseTest {
 	}
 
 	/**
+	 * AND WHAT IS NOT A BARE ADDRESS THE CODE REFUSES THOUGH THE SHAPE RULE ALONE WOULD TAKE IT (finding Z1 of the
+	 * security review of PR 1015): an address written inside something, followed by something, or ending in a dot. Each
+	 * character RFC 5322 reserves for that stands once before the {@code @} or once after it.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"<petar@primer.rs>", "ime<petar@primer.rs>", "petar@primer.rs,", "(c)petar@primer.rs",
+			"petar@primer.rs(1)", "petar@primer.rs;", "a,petar@primer.rs", "ime:petar@primer.rs",
+			"\"petar\"@primer.rs", "pe\\tar@primer.rs", "petar@[primer.rs]", "petar@primer.rs>",
+			"petar)@primer.rs", "pet[ar@primer.rs", "pet]ar@primer.rs", "petar@primer.rs."})
+	void theShapeRuleAloneTakesWhatIsNotABareAddressWhichIsWhyTheCodeRefusesIt(String written) {
+		assertThat(WhatAnAddressLooksLike.itDoes(written))
+				.as("the code took '%s', which the mail library reads as another address or refuses", written)
+				.isFalse();
+		assertThat(theSchemaTakes(written))
+				.as("the shape rule refused '%s' by itself, so the rule has a second home in the schema", written)
+				.isTrue();
+	}
+
+	/**
 	 * THE BOUND THE CODE CARRIES IS THE STANDARD'S 254 AND NOT ANYTHING ELSE.
 	 *
 	 * <p>It is the plainest case of the lot and it is here on purpose: the number is a fact of RFC

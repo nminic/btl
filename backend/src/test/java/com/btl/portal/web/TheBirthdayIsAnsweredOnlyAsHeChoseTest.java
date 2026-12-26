@@ -398,7 +398,18 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 			made = filled;
 		}
 
-		return made;
+		/* AND EACH WITH THE PARAMETERS A SCREEN SENDS, which choose what a route says and so what it could let out
+		   (finding N1 of the review of PR 1014, 26.12.2026). A route that reads neither answers as without them. */
+		List<String> asked = new ArrayList<>();
+
+		for (String one : made) {
+			for (String also : List.of("", "?lang=sr", "?lang=en", "?season=2026", "?season=2027",
+					"?season=" + A_FROZEN_SEASON)) {
+				asked.add(one + also);
+			}
+		}
+
+		return asked;
 	}
 
 	private String said(String email, String path) throws Exception {

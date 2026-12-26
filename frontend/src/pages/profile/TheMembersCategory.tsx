@@ -80,7 +80,15 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
           </div>
         </div>
 
-        {/* WHY THE BEGINNERS' OPTION IS HELD, the member's own sentence said about him (`firstSeasonClosed`). */}
+        {/* WHY AN OPTION IS HELD, as on the member's own page: the deadline over both where it has passed or
+            the server has just refused for it (the member's own sentence), and why the beginners' one is not
+            his, said about him (`firstSeasonClosed`), which the deadline does not take away. */}
+        {(!standing.open || refusal !== null) && (
+          <p className="member__note" role={refusal !== null ? 'status' : undefined}>
+            {t('membership.choiceRefused')}
+          </p>
+        )}
+
         {!standing.firstSeasonAllowed && (
           <p className="member__note">{t('memberData.categoryClosed', { points: FIRST_SEASON_POINTS })}</p>
         )}
@@ -92,12 +100,6 @@ export function TheMembersCategory({ memberNumber }: { memberNumber: string }) {
             category: categoryLabel(standing.category, t),
           })}
         </p>
-
-        {refusal !== null && (
-          <p className="member__note" role="status">
-            {t('membership.choiceRefused')}
-          </p>
-        )}
 
         {failure !== null && <ServerSaid answer={failure} refusals={{}} />}
       </fieldset>
