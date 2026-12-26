@@ -53,14 +53,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p><b>How a case puts two requests in one order.</b> Committed rows and requests that really overlap, so not
  * {@code @Transactional}. A connection of the case holds the table the deletion writes down into ({@code share} mode,
- * which stops an insert and no read), so a deletion is stopped holding its man and having read his lines; and, when the
+ * which stops an insert and no read), so a deletion is stopped holding its man, about to read his lines; and, when the
  * other request is to come first, it holds the row of the line too, so that request is stopped holding its member.
  * Each stop is the lock manager's ({@link BlockedBehindThisHold}), so the second request is known to stand in the queue
  * before anything is let go.
  *
  * <p><b>The axes, each with both states:</b> which of the two came first, and which road meets the deletion: the group
  * „Potvrdi sve pouzdane”, the single „Potvrdi” on the Payments screen, „Odveži stavku”, a booking of his line for his
- * partner, and „Odveži stavku” against a registration deleting itself ({@link MeLeavingApi}). What is asserted is the
+ * partner, „Odveži stavku” against a registration deleting itself ({@link MeLeavingApi}), and a statement being taken
+ * that names him (review of ffe41a407, N2). What is asserted is the
  * one outcome that is consistent: no request is answered 5xx and none meets a deadlock, and the line ends either
  * worked on before he went or written down as one whose man went and refused in order.
  *
@@ -503,5 +504,123 @@ class AStatementLineIsConfirmedWhileItsMemberIsDeletedTest {
 		assertThat(stands(leaving)).isFalse();
 		assertThat(unbound(secondLine)).isTrue();
 		assertThat(writtenDownAsOneWhoseManWent(secondLine)).isTrue();
+	}
+
+	private static final String A_NEW_ORDER = "59000000000943300";
+
+	/** A second statement with one line of his name and no reference. */
+	private String takingAStatementOfHis() {
+		byte[] bytes = ASyntheticStatement.number(SECOND_STATEMENT).dated("17.11.2027")
+				.credit("PROBNI ISTOVREMENI, ULICA 1, BEOGRAD", "4200.00", null, A_NEW_ORDER + " (19000000000943300-1)")
+				.bytes();
+
+		return sent(multipart("/api/statements")
+				.file(new MockMultipartFile("statement", "izvod.pdf", "application/pdf", bytes)).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, cookie)));
+	}
+
+	/**
+	 * A STATEMENT IS TAKEN WHILE HE IS DELETED, THE TAKING FIRST (review of ffe41a407, N2): its line stands when the
+	 * deletion reads the lines, so it is written down, although the deletion began before the line was committed.
+	 *
+	 * <p>The taking is stopped by an order number of the same value that this case has not committed, with the lock the
+	 * deletion waits for already in hand, and the number is given back by a rollback.
+	 */
+	@Test
+	void aStatementTakenFirstAndTheDeletionBehindItWritesItsLineDown() throws Exception {
+		ExecutorService two = Executors.newFixedThreadPool(2);
+		List<Future<?>> submitted = new ArrayList<>();
+
+		try {
+			Future<String> taken;
+			Future<String> deleted;
+
+			try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+				holding.db().sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount,"
+								+ " purpose, season) select statement_id, 99, ?, 'NIKO', 1, 'Nista', 2028"
+								+ " from bank_statement_line where id = ?")
+						.params(A_NEW_ORDER + " (19000000000943300-1)", line).update();
+				taken = two.submit(this::takingAStatementOfHis);
+				submitted.add(taken);
+				holding.untilBehind(1, submitted);
+				deleted = two.submit(this::deletingHim);
+				submitted.add(deleted);
+				holding.untilBehind(2, submitted);
+			}
+
+			assertThat(taken.get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+			assertThat(deleted.get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			two.shutdownNow();
+		}
+
+		assertThat(stands(him)).isFalse();
+		assertThat(writtenDownAsOneWhoseManWent(lineOf(A_NEW_ORDER))).isTrue();
+		assertThat(wordOf(lineOf(A_NEW_ORDER))).isEqualTo("pairedMemberLeft");
+	}
+
+	/**
+	 * AND THE ANSWER OF THE TAKING IS READ BEFORE HE CAN GO. It asks for the fee expected of him in a statement of its
+	 * own, and a deletion that ended before that left it asking about nobody, a 500 over a statement that was kept. The
+	 * taking is stopped at the price list, which is read by its answer and by nothing it writes, and the deletion has to
+	 * stand behind it there.
+	 */
+	@Test
+	void aDeletionWaitsForTheAnswerOfTheTakingAndNotOnlyForItsLines() throws Exception {
+		ExecutorService two = Executors.newFixedThreadPool(2);
+		List<Future<?>> submitted = new ArrayList<>();
+
+		try {
+			Future<String> taken;
+			Future<String> deleted;
+
+			try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+				holding.db().sql("lock table price_row in access exclusive mode").update();
+				taken = two.submit(this::takingAStatementOfHis);
+				submitted.add(taken);
+				holding.untilBehind(1, submitted);
+				deleted = two.submit(this::deletingHim);
+				submitted.add(deleted);
+				holding.untilBehind(2, submitted);
+			}
+
+			assertThat(taken.get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 200");
+			assertThat(deleted.get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			two.shutdownNow();
+		}
+
+		assertThat(writtenDownAsOneWhoseManWent(lineOf(A_NEW_ORDER))).isTrue();
+	}
+
+	/**
+	 * AND THE DELETION FIRST: the statement waits for it to end, so none of its lines ever named him, and it is read as
+	 * every statement taken after he went.
+	 */
+	@Test
+	void theDeletionFirstAndAStatementTakenBehindItNamesHimNever() throws Exception {
+		Came came = raced(this::deletingHim, this::takingAStatementOfHis, true, null);
+
+		assertThat(came).as("no deadlock, no 500").isEqualTo(new Came("HTTP 204", "HTTP 200"));
+		assertThat(stands(him)).isFalse();
+		assertThat(writtenDownAsOneWhoseManWent(line)).as("the line that stood when he went").isTrue();
+		assertThat(writtenDownAsOneWhoseManWent(lineOf(A_NEW_ORDER))).isFalse();
+		assertThat(wordOf(lineOf(A_NEW_ORDER))).isEqualTo("nobodyNamed");
+	}
+
+	/** TWO MEMBERS DELETED AT ONCE DO NOT WAIT FOR EACH OTHER over the lines: the second goes while the first stands. */
+	@Test
+	void oneDeletionThatHasReadTheLinesDoesNotStopAnother() throws Exception {
+		ExecutorService one = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+			holding.db().sql("lock table bank_statement_line_man_gone in row exclusive mode").update();
+
+			assertThat(one.submit(this::leavingHimself).get(30, TimeUnit.SECONDS)).isEqualTo("HTTP 204");
+		} finally {
+			one.shutdownNow();
+		}
+
+		assertThat(stands(leaving)).isFalse();
 	}
 }

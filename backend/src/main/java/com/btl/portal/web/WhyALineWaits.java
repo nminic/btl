@@ -44,9 +44,9 @@ final class WhyALineWaits {
 	 * A man the line named was deleted. Said of a line that names nobody now: „ako se član obriše, stavka ostaje bez
 	 * kandidata u „Ručnoj proveri”” (owner, 20.12.2026, phase 3 (a)); not {@link #NOBODY_NAMED}, which is a line that
 	 * never named anybody (phase 3 (e)). Said too of a line that would otherwise be {@link #RELIABLE} for whoever it
-	 * names now, a namesake who was suggested beside him or who registered since (review of PR 1062, N2). The
-	 * difference is the only thing kept of him, the line and the moment he went
-	 * ({@code bank_statement_line_man_gone}, V127), and not who he was.
+	 * names now, a namesake who was suggested beside him or who registered since (review of PR 1062, N2), and of one a
+	 * person had unbound from him. The difference is the only thing kept of him, the line and the moment he went
+	 * ({@code bank_statement_line_man_gone}, V127) or the unbinding with nobody in it, and not who he was.
 	 */
 	static final String PAIRED_MEMBER_LEFT = "pairedMemberLeft";
 
