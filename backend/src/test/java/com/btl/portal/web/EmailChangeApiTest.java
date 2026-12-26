@@ -1,5 +1,11 @@
 package com.btl.portal.web;
 
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.Duration;
+import java.sql.Timestamp;
+import java.util.concurrent.atomic.AtomicReference;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.StoredPassword;
 import com.btl.portal.domain.mail.MailLanguage;
@@ -53,6 +59,7 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.mockito.Mockito.doAnswer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -657,8 +664,20 @@ class EmailChangeApiTest {
 
 	@Test
 	void twoRequestsAtOnceLeaveOneAndTheLinkOfTheLast() throws Exception {
-		assertThat(behindHisAccount(NOTHING, List.of(() -> ask(asksFrom, "prva@promena.rs", PASSWORD),
-				() -> ask(asksFrom, "druga@promena.rs", PASSWORD)))).containsExactly("204", "204");
+		AtomicReference<MockHttpServletResponse> first = new AtomicReference<>();
+		AtomicReference<MockHttpServletResponse> second = new AtomicReference<>();
+
+		assertThat(behindHisAccount(NOTHING, List.of(() -> kept(first, ask(asksFrom, "prva@promena.rs", PASSWORD)),
+				() -> kept(second, ask(asksFrom, "druga@promena.rs", PASSWORD))))).containsExactly("204", "204");
+
+		/* ONLY THE FIRST IS HANDED A COOKIE: the secret the second made was never written, so handing it over would put a
+		   dead one over the live one. And the session the first renewed lasts its thirty days from now (finding S3 of the
+		   review of PR 1022). */
+		assertThat(newSecretOf(first.get())).isNotEqualTo(asksFrom);
+		assertThat(second.get().getCookie(SessionCookie.NAME)).isNull();
+		assertThat(db.sql("select expires_at from account_session where account_id = ? and token_hash = ?")
+				.params(accountOf(HE), SecretToken.hashOf(newSecretOf(first.get()))).query(Timestamp.class).single().toInstant())
+				.isAfter(clock.instant().plus(Duration.ofDays(29)));
 
 		Map<String, String> secrets = Map.of(letters().get(0).to(), secretIn(letters().get(0).said()), letters().get(1).to(),
 				secretIn(letters().get(1).said()));
@@ -674,6 +693,56 @@ class EmailChangeApiTest {
 		assertThat(open(null, secrets.get("druga@promena.rs")).getStatus()).isEqualTo(204);
 		assertThat(db.sql("select token_hash from account_session where account_id = ?").param(accountOf("druga@promena.rs"))
 				.query(String.class).list()).containsExactly(renewed);
+	}
+
+	private static MockHttpServletResponse kept(AtomicReference<MockHttpServletResponse> in, MockHttpServletResponse answer) {
+		in.set(answer);
+
+		return answer;
+	}
+
+	/**
+	 * A SIGN-OUT THAT IS ON ITS WAY WHEN THE REQUEST ARRIVES WINS (finding N6 of the review of PR 1022): the request waits
+	 * for it, and nothing is written and no letter goes for a session that has ended.
+	 */
+	@Test
+	void aRequestWhoseSessionIsEndedMeanwhileChangesNothingAndSendsNothing() throws Exception {
+		ExecutorService pressing = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction signingOut = new AHeldTransaction(pool)) {
+			signingOut.db().sql("delete from account_session where token_hash = ?").param(SecretToken.hashOf(asksFrom)).update();
+			Future<MockHttpServletResponse> pressed = pressing.submit(() -> ask(asksFrom, NEW, PASSWORD));
+			signingOut.untilBehind(1, List.of(pressed));
+			signingOut.commit();
+
+			MockHttpServletResponse answer = pressed.get(30, TimeUnit.SECONDS);
+			assertThat(answer.getStatus()).isEqualTo(401);
+			assertThat(answer.getCookie(SessionCookie.NAME)).isNull();
+		} finally {
+			pressing.shutdownNow();
+		}
+
+		assertThat(waiting(HE)).isNull();
+		assertThat(letters()).isEmpty();
+	}
+
+	/**
+	 * THE ANSWER IS GONE BEFORE THE RELAY IS ASKED (finding N1 of the review of PR 1022), so the browser already holds the
+	 * new secret while the letter is on its way, and a sign-out sent in that time ends the session it names.
+	 */
+	@Test
+	void theAnswerWithTheNewCookieIsGoneBeforeTheLetterIsSent() throws Exception {
+		AtomicReference<String> gone = new AtomicReference<>();
+		doAnswer(sending -> {
+			HttpServletResponse answer = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
+					.getResponse();
+			gone.set(answer.isCommitted() + " " + answer.getStatus() + " " + answer.getHeader(HttpHeaders.SET_COOKIE));
+			return null;
+		}).when(postman).send(any(Said.class), anyString());
+
+		MockHttpServletResponse asked = ask(asksFrom, NEW, PASSWORD);
+
+		assertThat(gone.get()).startsWith("true 204 " + SessionCookie.NAME + "=" + newSecretOf(asked) + ";");
 	}
 
 	/** A request whose link has run out goes at the next pass, with the address it held; one with a minute left stays. */

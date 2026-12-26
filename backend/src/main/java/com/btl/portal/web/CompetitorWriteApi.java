@@ -11,6 +11,7 @@ import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import com.btl.portal.domain.registration.WhatAFieldMeans;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import com.btl.portal.web.ATownFromTheCodebookOrTyped.Town;
 import jakarta.servlet.http.HttpServletRequest;
@@ -1236,8 +1237,8 @@ class CompetitorWriteApi {
 			letters.went(invitation.account(), TheLettersSent.Kind.INVITATION);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("an invitation to somebody entered in a group did not go out; a password"
-					+ " reset request at the same address is what gets him another link",
-					theRelayDidNotTakeIt);
+					+ " reset request at the same address is what gets him another link ({})",
+					WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

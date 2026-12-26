@@ -974,11 +974,11 @@ describe('changing a password from inside', () => {
   })
 
   it.each([
-    ['theOldPasswordIsWrong', sr.account.oldPasswordIsWrong, [true, false, false]],
-    ['thePasswordHasLeaked', sr.account.passwordHasLeaked, [false, true, false]],
-    ['theFormIsNotComplete', sr.account.passwordFormIsNotComplete.replace('{count}', '12'), [false, true, true]],
-    ['aReasonNobodyKnows', 'aReasonNobodyKnows', [false, false, false]],
-  ])('marks the boxes a refusal is about and no other: %s', async (reason, words, marked) => {
+    ['theOldPasswordIsWrong', sr.account.oldPasswordIsWrong, [true, false, false], 0],
+    ['thePasswordHasLeaked', sr.account.passwordHasLeaked, [false, true, false], 1],
+    ['theFormIsNotComplete', sr.account.passwordFormIsNotComplete.replace('{count}', '12'), [false, true, true], 2],
+    ['aReasonNobodyKnows', 'aReasonNobodyKnows', [false, false, false], -1],
+  ])('marks the boxes a refusal is about and no other: %s', async (reason, words, marked, under) => {
     const user = setupUser()
     ;({ stop } = serverThat((path, init) =>
       path === '/api/me/password' && init?.method === 'PUT' ? refused(reason) : null,
@@ -1000,6 +1000,11 @@ describe('changing a password from inside', () => {
     const alert = await within(panel).findByRole('alert')
 
     expect(alert).toHaveTextContent(words)
+
+    /* The sentence stands under one box, or under none where it is about none (finding N5 of the review of PR 1022). */
+    boxes.forEach((one, at) => {
+      expect(must(one.parentElement, 'a box stands in its field').contains(alert)).toBe(at === under)
+    })
 
     boxes.forEach((one, at) => {
       expect(one).toHaveAttribute('aria-invalid', String(marked[at]))
