@@ -42,6 +42,7 @@ export function PlanCard({
   before,
   slowest,
   expected,
+  last,
   onMove,
 }: {
   course: Course
@@ -52,6 +53,8 @@ export function PlanCard({
   slowest: number | null
   /** What the reader's own runs say he will do on it (`expectedOn`), or nothing where he has none or is not signed in. */
   expected: number | null
+  /** What he covered the last time he ran to this limit (`lastOnLimit`), which the line holds beside what is expected. */
+  last: number | null
   /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
   onMove: () => void
 }) {
@@ -62,7 +65,7 @@ export function PlanCard({
   const hint = useId()
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
-  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected)
+  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected, last)
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)

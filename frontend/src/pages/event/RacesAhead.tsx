@@ -9,7 +9,7 @@ import { useSession } from '../../session/useSession'
 import { CourseCard } from './CourseCard'
 import { coursesAhead, openingCourse, type Course } from './courseChoice'
 import { earlierRunnersOf, slowestBefore } from './earlierRunners'
-import { expectedOn, hisRunsBefore } from './expected'
+import { expectedOn, hisRunsBefore, lastOnLimit } from './expected'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
 
@@ -110,6 +110,7 @@ export function RacesAhead({
               ? null
               : expectedOn(planned.race, hisRunsBefore(dataOr(results, []), races, memberNumber, planned.race.date))
           }
+          last={memberNumber === null ? null : lastOnLimit(dataOr(results, []), races, memberNumber, planned.race)}
           onMove={() => setPickedPlan(planned.key)}
         />
       )}

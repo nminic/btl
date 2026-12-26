@@ -168,6 +168,35 @@ describe('three lengths of one year near one another', () => {
   })
 })
 
+describe('a limit he has run to before', () => {
+  const LIMIT = aRace({ id: 70, eventId: 94, date: '2025-06-07', kind: 'time', distanceKm: 0, limitSeconds: 86400 })
+  const covered = (memberNumber: string) =>
+    aRun({ id: 70, raceId: 70, date: '2025-06-07', distanceKm: 100, seconds: 86400, memberNumber })
+  const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
+  const openWith = (memberNumber: string) =>
+    open({ races: [...THIS_YEAR, LIMIT, ...ALL.map((one) => one.race)], results: [covered(memberNumber), ...ALL.map((one) => one.run)] })
+
+  it('stands on the line beside what is expected of him, on which the circle still opens', async () => {
+    await openWith(HIM)
+    await waitFor(() => expect(said()).toBe('26:39:00'))
+    await choose(/Dan i noć/)
+
+    /* 171 expected and 100 covered: 71 apart, round 135,6. */
+    expect([slider().min, slider().max]).toEqual(['64', '207'])
+    expect(said()).toBe('171 km')
+    expect(ends().at(0)).toBe('64 km')
+    expect(ends().at(-1)).toBe('207 km')
+  })
+
+  it('is not the line of somebody who has not run to it himself', async () => {
+    await openWith(HER)
+    await waitFor(() => expect(said()).toBe('26:39:00'))
+    await choose(/Dan i noć/)
+
+    expect([slider().min, slider().max]).toEqual(['128', '223'])
+  })
+})
+
 describe('the plan of anybody else', () => {
   /* The usual line of this course, from its own arithmetic, and hers is the only run on it. */
   const USUAL = { said: '15:20:00', slowest: '25:43' }
