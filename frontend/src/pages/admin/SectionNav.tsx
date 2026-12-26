@@ -166,7 +166,9 @@ export function AdminSections({ children }: { children: ReactNode }) {
 
   return (
     <div className="adminsection">
-      <div className="adminsection__sectors">{section !== null && <Section section={section} />}</div>
+      <div className="adminsection__sectors">
+        <Section section={section} />
+      </div>
 
       {/* Keyed by the address, so moving from one screen to the next builds it
           again instead of handing the next one whatever the last one was in the
@@ -182,19 +184,17 @@ export function AdminSections({ children }: { children: ReactNode }) {
 }
 
 /**
- * The section, and nothing at all where it would hold no entry.
- *
- * A section with nothing in it is not drawn. A
+ * The section, with the entries whoever is looking may open and no other: a
  * moderator is not to be aware that there are actions nobody gave him (owner,
- * 30.07.2026): naming a sector to somebody who holds nothing in it is telling him
- * about a room he may not enter.
+ * 30.07.2026). It always holds at least one, because its door does (`guarded` in
+ * `app/screens.tsx` stands outside it, and lets in only whoever may open something).
  *
  * Every entry comes from the list the router's doors are built from
  * (`ENTITY_FORMS`, through `mayOpen.ts`), in its order, so the strip cannot name a
  * screen the router does not serve, and `adminStrip.test.tsx` holds the other
  * direction against the route table.
  */
-function useDrawnSection(): Drawn | null {
+function useDrawnSection(): Drawn {
   const { t } = useI18n()
   const entities = usePermittedEntities()
   const { failed } = useQueueCounts()
@@ -219,14 +219,12 @@ function useDrawnSection(): Drawn | null {
     }
   })
 
-  return items.length === 0
-    ? null
-    : {
-        title: t('entities.title'),
-        items,
-        /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
-           only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
-           written down rather than guessed at again. */
-        alarm: failed ? t('verification.shortCount') : undefined,
-      }
+  return {
+    title: t('entities.title'),
+    items,
+    /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
+       only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
+       written down rather than guessed at again. */
+    alarm: failed ? t('verification.shortCount') : undefined,
+  }
 }
