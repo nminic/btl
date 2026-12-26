@@ -564,6 +564,8 @@ describe('a sentence with a value put into it', () => {
       'eventTable.work.waiting',
       'form.pasteCut',
       'form.suggested',
+      /* The box „Google kalendar” (26.12.2026): a day and an hour after a colon, in figures. */
+      'googleCalendar.lastWritten <- formatMoment',
       /* The group review of „Događaji” (22.12.2026). Every value is a count or a place in figures, a name of a member, a
          race, an event, a kind or a screen after a colon or in a list, or a sentence of its own after a colon. None has a
          case to be wrong in. */
@@ -852,6 +854,10 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
+         the name of the file, which is not a sentence at all. */
+      'passport.alt',
+      'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
       'phoneCalendar.android.notSeen',
       /* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (23.12.2026): counts of members and of payments, each in the form its

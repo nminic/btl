@@ -87,7 +87,7 @@ class SmallPicturesTest {
 	@Test
 	void aPictureThatCannotBeCutIsNotCutAgain() {
 		for (Throwable thrown : List.of(new IOException("not a picture"),
-				new IllegalStateException("a reader fault"), new OutOfMemoryError("Java heap space"))) {
+				new IllegalStateException("a reader fault"))) {
 			SmallPictures small = new SmallPictures(1_000, NO_HURRY);
 			AtomicInteger calls = new AtomicInteger();
 			SmallPictures.Cutter failing = () -> {
@@ -263,6 +263,114 @@ class SmallPicturesTest {
 
 		letGo.countDown();
 		assertThat(first.get(10, TimeUnit.SECONDS).cut()).isPresent();
+	}
+
+	/**
+	 * RUNNING OUT OF MEMORY IS „NOT NOW" AND IS NOT REMEMBERED: the next reader of the same key is
+	 * cut his picture.
+	 */
+	@Test
+	void runningOutOfMemoryIsNotNowAndIsTriedAgain() {
+		SmallPictures small = new SmallPictures(1_000, NO_HURRY);
+
+		assertThat(small.of(ONE, () -> {
+			throw new OutOfMemoryError("Java heap space");
+		})).isEqualTo(SmallPictures.Answer.BUSY);
+
+		assertThat(small.of(ONE, () -> Optional.of(cutOf(10))).cut()).isPresent();
+	}
+
+	/**
+	 * TWO PICTURES ASKED OF TWO QUEUES AT ONCE ARE NEVER DECODED TOGETHER: each queue has a turn of
+	 * its own, and the turn to decode is one for both.
+	 */
+	@Test
+	void twoQueuesNeverDecodeAtOnce() throws Exception {
+		SmallPictures cards = new SmallPictures(1_000, NO_HURRY);
+		SmallPictures passports = new SmallPictures(1_000, NO_HURRY);
+		AtomicInteger inside = new AtomicInteger();
+		AtomicInteger most = new AtomicInteger();
+		CountDownLatch first = new CountDownLatch(1);
+		CountDownLatch letGo = new CountDownLatch(1);
+		SmallPictures.Decoding<SmallPicture.Cut> large = () -> {
+			most.accumulateAndGet(inside.incrementAndGet(), Math::max);
+			first.countDown();
+			await(letGo);
+			inside.decrementAndGet();
+			return cutOf(10);
+		};
+
+		CompletableFuture<SmallPictures.Answer> one = new CompletableFuture<>();
+		CompletableFuture<SmallPictures.Answer> other = new CompletableFuture<>();
+		new Thread(() -> one.complete(cards.of(ONE, () -> Optional.of(cards.decoding(large))))).start();
+		assertThat(first.await(10, TimeUnit.SECONDS)).isTrue();
+		Thread second = new Thread(
+				() -> other.complete(passports.of(ANOTHER, () -> Optional.of(passports.decoding(large)))));
+		second.start();
+		waitUntilParkedOr(second, inside);
+		letGo.countDown();
+
+		assertThat(one.get(10, TimeUnit.SECONDS).cut()).isPresent();
+		assertThat(other.get(10, TimeUnit.SECONDS).cut()).isPresent();
+		assertThat(most).hasValue(1);
+	}
+
+	/** A turn to decode that does not come in the term is „not now", and nothing is remembered. */
+	@Test
+	void aTurnToDecodeThatDoesNotComeIsNotNow() throws Exception {
+		SmallPictures holder = new SmallPictures(1_000, NO_HURRY);
+		SmallPictures impatient = new SmallPictures(1_000, 0);
+		CountDownLatch inside = new CountDownLatch(1);
+		CountDownLatch letGo = new CountDownLatch(1);
+		CompletableFuture<SmallPictures.Answer> holding = CompletableFuture.supplyAsync(
+				() -> holder.of(ONE, () -> Optional.of(holder.decoding(() -> {
+					inside.countDown();
+					await(letGo);
+					return cutOf(10);
+				}))));
+
+		try {
+			assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+			assertThat(impatient.of(ANOTHER, () -> Optional.of(impatient.decoding(() -> cutOf(10)))))
+					.isEqualTo(SmallPictures.Answer.BUSY);
+		} finally {
+			letGo.countDown();
+			holding.get(10, TimeUnit.SECONDS);
+		}
+
+		assertThat(impatient.of(ANOTHER, () -> Optional.of(impatient.decoding(() -> cutOf(10)))).cut())
+				.isPresent();
+	}
+
+	/**
+	 * A DECODING THAT THROWS LETS THE TURN GO. Asked of another thread, since the thread that holds a
+	 * turn would be given it again.
+	 */
+	@Test
+	void aDecodingThatThrowsLetsTheTurnGo() throws Exception {
+		SmallPictures small = new SmallPictures(1_000, 0);
+
+		for (Throwable thrown : java.util.List.of(new IOException("not a picture"),
+				new IllegalStateException("a reader fault"), new OutOfMemoryError("Java heap space"))) {
+			assertThatThrownBy(() -> small.decoding(() -> {
+				throw SmallPicturesTest.<RuntimeException>sneaky(thrown);
+			})).isSameAs(thrown);
+
+			assertThat(CompletableFuture.supplyAsync(() -> small.of(
+							new SmallPictures.Key(thrown.toString(), "x"),
+							() -> Optional.of(small.decoding(() -> cutOf(1)))))
+					.get(10, TimeUnit.SECONDS).cut()).as("after %s", thrown).isPresent();
+		}
+	}
+
+	/** Until the thread waits for something, or is inside a decoding beside the one already there. */
+	private static void waitUntilParkedOr(Thread thread, AtomicInteger inside) throws InterruptedException {
+		Instant until = Instant.now().plusSeconds(10);
+
+		while (thread.getState() != Thread.State.TIMED_WAITING && inside.get() < 2) {
+			assertThat(Instant.now()).isBefore(until);
+			Thread.sleep(5);
+		}
 	}
 
 	/** A reader interrupted while waiting for his turn is „not now", and keeps his interrupt. */

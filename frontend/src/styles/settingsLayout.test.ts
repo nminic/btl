@@ -40,27 +40,34 @@ describe('two panels of the settings, side by side', () => {
     expect(rule.getPropertyValue('grid-template-columns')).toBe('repeat(2, minmax(0, 1fr))')
   })
 
-  /* THE THREE ROWS OF THE SETTINGS ARE THE EXCEPTION, since 23.10.2026: the owner asked for the words
-     about oneself „u njenoj visini", the height of the picture beside them (PDL, „Strana Podešavanja u
-     tri visoka reda sa dve kolone"), so in a row the two boxes stretch to each other. A pair that is not
-     a row keeps `start`, above. */
-  it('stretch the two boxes of a row of the settings to each other', () => {
+  /* THE ROW OF THE PICTURE AND THE WORDS IS THE EXCEPTION, since 23.10.2026 (on „Moji podaci" since 07.11.2026): the owner
+     asked for the words about oneself „u njenoj visini", the height of the picture beside them, so in a row the two boxes
+     stretch to each other. A pair that is not a row keeps `start`, above, and the settings are not a row since 26.12.2026. */
+  it('stretch the two boxes of a tall row to each other', () => {
     expect(ruleFor(MEMBER_CSS, '.member__row', 'Member.css').getPropertyValue('align-items')).toBe('stretch')
   })
 
-  /* THE RIGHT COLUMN, since 24.11.2026 (owner, PDL „Portal ima samo tamnu temu; svetla se izbacuje": „boks iz
-     priloga prebaci odmah ispod sekcije Privatnosti (a desno od promene šifre)"): the privacy and the mail one
-     under the other in one cell of the pair, the page's own gap between them, and the last box taking what is
-     left so the column ends where the password beside it ends. Where they then land is Chrome's to say
-     (`geometry/settings.geometry.ts`). */
-  it('stacks the privacy and the mail in one cell, and lets the last of them take what is left', () => {
+  /* EACH COLUMN OF THE SETTINGS ON ITS OWN, since 26.12.2026 (owner, PDL: „mozda gore levo lozinka, dole levo privatnost,
+     gore desno jezik poste, dole desno Google kalendar”): a box is as tall as what it holds and none takes what is left.
+     Where they then land is Chrome's to say (`geometry/settings.geometry.ts`). */
+  it('stacks the boxes of a column right under each other, and stretches none of them', () => {
     const column = ruleFor(MEMBER_CSS, '.member__column', 'Member.css')
 
     expect(column.getPropertyValue('display')).toBe('flex')
     expect(column.getPropertyValue('flex-direction')).toBe('column')
-    expect(column.getPropertyValue('gap')).toBe(ruleFor(MEMBER_CSS, '.member', 'Member.css').getPropertyValue('gap'))
     expect(column.getPropertyValue('min-width')).toBe('0px')
-    expect(ruleFor(MEMBER_CSS, '.member__column > :last-child', 'Member.css').getPropertyValue('flex')).toBe('1 1 auto')
+    expect(MEMBER_CSS).not.toContain('.member__column >')
+  })
+
+  it('are boxes with a frame and a ground of the tokens of the portal, and a group in them has no frame of its own', () => {
+    const box = ruleFor(MEMBER_CSS, '.member__boxes .member__panel', 'Member.css')
+    const group = ruleFor(MEMBER_CSS, '.member__boxes .field--radio', 'Member.css')
+
+    expect(box.getPropertyValue('border')).toBe('1px solid var(--border)')
+    expect(box.getPropertyValue('border-radius')).toBe('var(--radius-14)')
+    expect(box.getPropertyValue('background')).toBe('var(--surface)')
+    expect(group.getPropertyValue('border-width')).toBe('0px')
+    expect(group.getPropertyValue('padding')).toBe('0px')
   })
 
   it('leaves a panel with no neighbour the whole row', () => {

@@ -332,6 +332,11 @@ const STAYS_A_WORD = new Map([
   ['rosterScreen.panel.clear', 'clears every filter of the panel at once, in the panel, in the row of the choice and under an empty list (the draft: „Poništi filtere”)'],
   ['rosterScreen.panel.show', 'the button at the foot of the panel on a telephone, which only shuts it (the draft: „Prikaži 6 takmičara”)'],
   ['rosterScreen.balanceHistory', 'a link in the window „Preporuke” that goes to another window, not an action on one thing: „„Istorija balansa” u prozoru Preporuke ostaje reč, kao veza: to je prelaz na drugi prozor, ne radnja nad stavkom” (owner, 21.12.2026, N10)'],
+  /* The box „Google kalendar” of the settings (26.12.2026): the owner named the first by its words („Dodaj u Google kalendar”), and each stands
+     alone under what it answers. Derived from the reason of a form, not a new decision. */
+  ['googleCalendar.add', FORM],
+  ['googleCalendar.reconnect', FORM],
+  ['googleCalendar.remove', FORM],
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],
@@ -342,6 +347,10 @@ const STAYS_A_WORD = new Map([
   ['phoneCalendar.make', FORM],
   ['phoneCalendar.newAddress', FORM],
   ['phoneCalendar.iphone.add', FORM],
+  /* The running passport: words in the draft of the button and of its window (26.12.2026). */
+  ['passport.open', DRAWN_AS_WORDS],
+  ['passport.share', DRAWN_AS_WORDS],
+  ['passport.save', DRAWN_AS_WORDS],
   ['pageOutcome.check', FORM],
   ['newPassword.sending', FORM],
   ['newPassword.submit', FORM],
@@ -408,7 +417,7 @@ const STAYS_A_WORD = new Map([
 ])
 
 /**
- * THE TWO COMPONENTS WHOSE WORD IS HANDED DOWN TO THEM, with the one symbol each draws.
+ * THE THREE COMPONENTS WHOSE WORD IS HANDED DOWN TO THEM, with the one symbol each draws.
  *
  * Their word is a prop and not a key, so it cannot be read here; what can be held is
  * that the symbol is the one the owner's map gives the thing they do, and that nothing
@@ -417,10 +426,13 @@ const STAYS_A_WORD = new Map([
  * - `DeleteSheet` (pages/admin/DeleteSheet.tsx), the first button of every deletion:
  *   „Obriši", or the words a screen hands over („Obriši svoju ocenu").
  * - `CopyField` (components/CopyField.tsx): the name of the value it copies.
+ * - `Prompt` (components/Prompt.tsx, `inTheCorner`): the way out of a window that asks nothing, the cross in its corner in the
+ *   approved draft of the running passport (26.12.2026).
  */
 const HANDED_DOWN = new Map([
   ['pages/admin/DeleteSheet.tsx', SYMBOL.cross],
   ['components/CopyField.tsx', SYMBOL.copy],
+  ['components/Prompt.tsx', SYMBOL.cross],
 ])
 
 /** Where something was found, as a person reading the failure would look for it. */

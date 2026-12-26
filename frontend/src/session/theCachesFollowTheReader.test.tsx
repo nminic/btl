@@ -173,7 +173,7 @@ afterEach(() => {
   server = null
 })
 
-/** Eight names read and arrived, so there is something for each case to find held or gone. */
+/** Nine names read and arrived, so there is something for each case to find held or gone. */
 async function warm(): Promise<void> {
   server = serverThat((path) =>
     isResource(path)
@@ -190,10 +190,11 @@ async function warm(): Promise<void> {
     loadResource('leagues'),
     loadResource('roster'),
     loadResource('events'),
+    loadResource('moderators'),
   ])
 }
 
-/** The eight read again, on the server `warm` started, after something has dropped them. */
+/** The nine read again, on the server `warm` started, after something has dropped them. */
 async function refill(): Promise<void> {
   await Promise.all([
     loadResource('competitors'),
@@ -204,6 +205,7 @@ async function refill(): Promise<void> {
     loadResource('leagues'),
     loadResource('roster'),
     loadResource('events'),
+    loadResource('moderators'),
   ])
 }
 
@@ -217,6 +219,7 @@ function held() {
     leagues: arrivedResource('leagues') !== undefined,
     roster: arrivedResource('roster') !== undefined,
     events: arrivedResource('events') !== undefined,
+    moderators: arrivedResource('moderators') !== undefined,
   }
 }
 
@@ -229,6 +232,7 @@ const ALL_HELD = {
   leagues: true,
   roster: true,
   events: true,
+  moderators: true,
 }
 /* Four since 03.10.2026: who is going to an event and every comment on one are answered to an
    active member and to the administration and refused to anybody else, so they are a reader's
@@ -244,6 +248,7 @@ const THE_READERS_ANSWERS_ARE_GONE = {
   verification: false,
   leagues: false,
   roster: false,
+  moderators: false,
   events: true,
 }
 

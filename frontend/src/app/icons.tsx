@@ -344,3 +344,15 @@ export function SearchIcon({ className }: IconProps) {
     </Stroke>
   )
 }
+
+/** A passport: a small book with a globe on its cover and a line under it, on the button that opens the running passport of a
+ *  member (`pages/profile/Passport.tsx`). */
+export function PassportIcon({ className }: IconProps) {
+  return (
+    <Stroke className={className}>
+      <rect x="5" y="2.5" width="14" height="19" rx="2" />
+      <circle cx="12" cy="10" r="3.5" />
+      <path d="M9 17.5h6" />
+    </Stroke>
+  )
+}

@@ -26,13 +26,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * a review rather than after one.
  *
  * <ul>
- * <li><b>The twelve rights have a floor</b>, and it is the portal's own
+ * <li><b>The seven rights have a floor</b>, and it is the portal's own
  * dictionary. Every right carries the key its column is headed with,
- * {@code rights.column.entity.<id>} and {@code rights.column.queue.<id>}, and
- * the front end's own suite refuses a right whose keys the dictionary cannot
- * answer (rights.test.tsx, "carry no key the dictionary cannot answer"). So a
- * tenth entity or a sixth queue reaches the dictionary on the day it is
- * added, and fails here until the migration carries it too. Read out of the
+ * {@code rights.column.entity.<id>}, and the front end's own suite refuses a
+ * right whose key the dictionary cannot answer (rights.test.tsx). So an eighth
+ * entity reaches the dictionary on the day it is added, and fails here until
+ * the migration carries it too. Read out of the
  * JSON rather than out of the TypeScript that builds RIGHTS: a guard that reads
  * source text is answering a question about how something is written, and this
  * one is about what is there.</li>

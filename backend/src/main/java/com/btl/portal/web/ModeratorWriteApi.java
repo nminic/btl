@@ -811,7 +811,7 @@ class ModeratorWriteApi {
 		Set<String> asked = new HashSet<>(typed.rights());
 
 		return inOneTransaction.execute(committing -> {
-			Optional<Long> moderator = moderatorNamed(id);
+			Optional<Long> moderator = moderatorNamedAndHeld(id);
 
 			/* THE SAME ANSWER SOMEBODY WHO MAY NOT ASK GETS, and that is deliberate: an
 			   account that is not a moderator - a competitor, a superadmin, a key nobody
@@ -987,10 +987,16 @@ class ModeratorWriteApi {
 	 * set that is served. Read as „an account" it would reach a competitor and a
 	 * superadmin; read as „an account with administrative standing" it would still reach
 	 * the superadmin, who is the one this must not reach.
+	 *
+	 * <p><b>AND HIS ROW IS HELD UNTIL THE BOXES ARE WRITTEN</b> (review of PR 1067, N3). {@link #change} reads what he
+	 * holds and writes the difference, so two of the same saves at one instant both read the old ticks and the second
+	 * insert met {@code account_admin_right_pk}, a 500. Held, the second waits and reads what the first wrote.
+	 * {@code no key update}, which conflicts with itself and with the update {@link #remove} makes, and not with the
+	 * key share a row that merely points at the account takes.
 	 */
-	private Optional<Long> moderatorNamed(long id) {
+	private Optional<Long> moderatorNamedAndHeld(long id) {
 		return db.sql("select a.id from account a join role r on r.id = a.role_id"
-						+ " where a.id = ? and r.code = 'moderator'")
+						+ " where a.id = ? and r.code = 'moderator' for no key update of a")
 				.param(id).query(Long.class).optional();
 	}
 

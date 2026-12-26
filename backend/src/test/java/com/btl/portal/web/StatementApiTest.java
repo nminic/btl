@@ -936,6 +936,71 @@ class StatementApiTest {
 		assertThat(waiting()).as("a booked line waits again").isEmpty();
 	}
 
+	/**
+	 * A LINE THAT NAMED A MAN SINCE DELETED IS NEVER RELIABLE FOR A NAMESAKE WHO WAS SUGGESTED BESIDE HIM (review of
+	 * PR 1062, N2), and a person may still confirm it. The one deleted is the second of the two suggested. A line of
+	 * another man is the control that nothing else is held back, and a line of a second pair of namesakes, of another
+	 * amount, keeps the reason it has of its own.
+	 */
+	@Test
+	void aLineThatSuggestedADeletedNamesakeIsNotReliableForTheOneWhoStays() throws Exception {
+		long stays = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		competitor("000028", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
+		competitor("000041", "Petar", "Petrovic", A_TOWN_IN_SERBIA);
+		competitor("000042", "Petar", "Petrovic", A_TOWN_IN_SERBIA);
+
+		ASyntheticStatement statement = statement(61)
+				.credit("MARKO MARKOVIĆ", EXPECTED, null, order())
+				.credit("PETAR PETROVIĆ", "4100.00", null, order())
+				.credit("JANKO JANKOVIĆ", EXPECTED, null, order());
+		JsonNode before = taken(statement);
+
+		assertThat(candidates(before, 0)).hasSize(2).startsWith(stays);
+
+		deletedByTheAdministration("000028");
+		deletedByTheAdministration("000042");
+
+		JsonNode after = taken(statement);
+
+		assertThat(field(after, "waitsBecause"))
+				.containsExactly("pairedMemberLeft", "notTheExpectedAmount", "reliable");
+		assertThat(candidates(after, 0)).containsExactly(stays);
+		assertThat(confirmedReliable(lineId(before, 0), lineId(before, 2))).containsExactly("notReliable", "booked");
+		assertThat(booked(stays, "4200", lineId(before, 0)).getStatus()).as("a person confirms it").isEqualTo(201);
+	}
+
+	/**
+	 * THE SAME FOR A LINE „VEĆ EVIDENTIRANO” WHOSE MAN WAS DELETED AND WHOSE NAME A LATER MEMBER CARRIES.
+	 */
+	@Test
+	void aLineOfADeletedManIsNotReliableForALaterMemberOfHisName() throws Exception {
+		long gone = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+		exempt(gone);
+
+		ASyntheticStatement statement = statement(62).credit("MARKO MARKOVIĆ", EXPECTED, null, order());
+		JsonNode before = taken(statement);
+
+		assertThat(states(before)).containsExactly("alreadyRecorded");
+
+		deletedByTheAdministration("000027");
+		long later = competitor("000029", "Marko", "Markovic", A_TOWN_IN_SERBIA);
+
+		JsonNode after = taken(statement);
+
+		assertThat(candidates(after, 0)).containsExactly(later);
+		assertThat(field(after, "waitsBecause")).containsExactly("pairedMemberLeft");
+		assertThat(confirmedReliable(lineId(before, 0))).containsExactly("notReliable");
+		assertThat(booked(later, "4200", lineId(before, 0)).getStatus()).as("a person confirms it").isEqualTo(201);
+	}
+
+	private void deletedByTheAdministration(String memberNumber) throws Exception {
+		assertThat(http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+						.delete("/api/competitors/" + memberNumber + "?account=delete").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, moderatorCookie)))
+				.andReturn().getResponse().getStatus()).isEqualTo(204);
+	}
+
 	/* ------------------------------------------------------------------------------------
 	   „NIJE ČLANARINA" (owner, 25.10.2026)
 	   ------------------------------------------------------------------------------------ */

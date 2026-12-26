@@ -45,6 +45,7 @@ import { WHEN_MOVING_THE_CIRCLE_OF_A_PICTURE, WHEN_SENDING_A_PICTURE } from '../
 import { WHEN_LETTING_MYSELF_IN } from '../member/fromTheBalance'
 import { WHEN_CHOOSING_THE_LANGUAGE_OF_MAIL } from '../member/mailLanguage'
 import { WHEN_SETTING_UP_THE_CALENDAR } from '../member/calendarInThePhone'
+import { WHEN_ADDING_TO_GOOGLE } from '../member/googleCalendarRead'
 import { WHEN_CHANGING_MY_ADDRESS } from '../member/myAccount'
 import { WHEN_DELETING_A_MEMBER } from '../admin/memberWrites'
 import { WHEN_ANSWERING_A_PAIR_INVITE, WHEN_INVITING_INTO_A_PAIR } from '../member/pairWrites'
@@ -328,6 +329,8 @@ function claimedBeyondTheirRoutes(
 const NOT_A_REASON: Record<string, string[]> = {
   /* The role a session carries, compared and never answered. */
   'EmailChangeApi.java': ['superadmin'],
+  /* Where Google sends a member back to, and the cookie that says the browser is the one that started. */
+  'GoogleCalendarApi.java': ['/api/google-calendar/return', '__Secure-btl-google'],
   'PricingWriteApi.java': ['fee', 'referral'],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
@@ -430,6 +433,8 @@ const NOT_A_REASON: Record<string, string[]> = {
 const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
   /* The NAME of the session cookie, which `PasswordResetApi` clears; a word of the transport. */
   'SessionCookie.java': ['__Host-btl'],
+  /* What Google is asked to permit, a word of the address the member is sent to. */
+  'GoogleCalendars.java': ['https://www.googleapis.com/auth/calendar.app.created'],
   /* WHOSE the English of a section is, a word of the draft that is saved and no refusal of it. */
   'PageText.java': ['person', 'machine'],
   /* Where a line of a proposed text comes from, the other half of the same field. */
@@ -677,6 +682,10 @@ describe('the reasons the server can name', () => {
     /* THE CALENDAR IN A MEMBER'S PHONE, added 26.12.2026 with the page that meets it (`member/PhoneCalendar.tsx`): a
        choice that is not one of the two, and a server with no secret to make an address of. */
     ['MeCalendarApi.java', [WHEN_SETTING_UP_THE_CALENDAR], 2],
+    /* THE CALENDAR ON HIS GOOGLE ACCOUNT, added 26.12.2026 with the class: a choice that is not one of the two, and one
+       attempt too many in an hour, which it borrows (`EmailConfirmationApi.TOO_MANY_ATTEMPTS`). The other two it declares
+       are an address and the name of a cookie (`NOT_A_REASON`). */
+    ['GoogleCalendarApi.java', [WHEN_ADDING_TO_GOOGLE], 3],
     /* THE EIGHTH, ADDED 26.09.2026 WITH THE SCREEN THAT MEETS HALF OF IT. `CompetitorWriteApi`
        declared fourteen constants, which was the largest number on this list and the first
        where all three categories appear at once: five that were not refusals

@@ -89,6 +89,9 @@ export type RaceRow = {
   /** Whether the start of a row added with „Nova trka" still follows the day of the row (`aDayChosen`): nobody has typed
    *  into its own box. */
   startFollows?: boolean
+  /** Whether that start was emptied from a box, its own or that of the first race of its day, which leaves the row with no
+   *  hour on purpose: nothing fills it until its day is changed or an hour is typed (`aStartTyped`). */
+  startCleared?: boolean
   /** How long the course is open, in hours like the limit of a timed race above. A fact of its own: what a timed race
    *  lasts is scored and this is not, so a timed race carries none (`takesACutoff`). */
   cutoffHours: string
@@ -158,9 +161,19 @@ export function newRaceRow(eventName: string, eventDate: string, rows: readonly 
   }
 }
 
-/** The hour the first of these rows run on this day starts at, or nothing. */
+/** Whether a row is still to be given its hour: a new one that follows its day and has been told none. */
+function awaitsAStart(row: RaceRow): boolean {
+  return row.id === '' && row.startFollows === true && row.start === '' && row.startCleared !== true
+}
+
+/** The hour the first of these rows run on this day starts at, or nothing. A row still to be given one has none to say. */
 function startOfTheDay(rows: readonly RaceRow[], day: string): string {
-  return rows.find((row) => isoDate(row.date) === isoDate(day))?.start ?? ''
+  return rows.find((row) => isoDate(row.date) === isoDate(day) && !awaitsAStart(row))?.start ?? ''
+}
+
+/** What a row becomes when an hour is typed into its start box or into that of the first race of its day. */
+export function aStartTyped(start: string): Partial<RaceRow> {
+  return { start, startCleared: start === '' }
 }
 
 /**
@@ -169,8 +182,20 @@ function startOfTheDay(rows: readonly RaceRow[], day: string): string {
  */
 export function aDayChosen(row: RaceRow, rows: readonly RaceRow[], date: string): Partial<RaceRow> {
   return row.id === '' && row.startFollows === true && isoDate(date) !== ''
-    ? { date, start: startOfTheDay(rows.filter((one) => one !== row), date) }
+    ? { date, start: startOfTheDay(rows.filter((one) => one !== row), date), ...(row.startCleared && { startCleared: false }) }
     : { date }
+}
+
+/**
+ * THE NEW ROWS OF A DAY THAT WERE LEFT WITH NO HOUR AND STILL FOLLOW IT take the hour of the first other race of that day,
+ * once another row has been moved onto it: a new row is often moved to a day before the race whose hour it follows.
+ */
+export function followingTheDay(rows: readonly RaceRow[], day: string): RaceRow[] {
+  return rows.map((row) =>
+    awaitsAStart(row) && isoDate(row.date) !== '' && isoDate(row.date) === isoDate(day)
+      ? { ...row, start: startOfTheDay(rows.filter((one) => one !== row), day) }
+      : row,
+  )
 }
 
 /** The hour a start box says, however it is spelt („9" and „9.00" are one), and its own text where it says none. */

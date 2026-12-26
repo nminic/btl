@@ -245,6 +245,12 @@
     "canMakeAnAddress",
     "contents"
   ],
+  "me/google-calendar.json": [
+    "available",
+    "lastWritten",
+    "state",
+    "what"
+  ],
   "me/result-submissions.json": [
     "amendsResultId",
     "ascentM",

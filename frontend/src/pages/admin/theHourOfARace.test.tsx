@@ -176,6 +176,32 @@ describe('the start and the limit of the races of an event', () => {
     expect(start(6).value).toBe('10.30')
   })
 
+  it('are not lost on a new row moved to a day before the race whose hour it follows there', async () => {
+    const user = await open('izmena=710')
+
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    await type(user, day(6), '20/04/2026')
+    await type(user, start(6), '10')
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    await type(user, day(7), '21/04/2026')
+    expect(start(7).value).toBe('')
+
+    await type(user, day(6), '21/04/2026')
+    expect([start(6).value, start(7).value]).toEqual(['10', '10'])
+  })
+
+  it('stay away from a new row emptied with the first race of its day, when another race is moved onto it', async () => {
+    const user = await open('izmena=710')
+
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    await type(user, day(6), '19/04/2026')
+    await user.clear(start(5))
+    expect(start(6).value).toBe('')
+
+    await type(user, day(3), '19/04/2026')
+    expect([start(5).value, start(6).value]).toEqual(['', ''])
+  })
+
   it('are taken away by emptying the box, and a limit is written with a comma', async () => {
     const user = await open('izmena=710')
 

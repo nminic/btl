@@ -46,8 +46,17 @@ export function RacesAhead({
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
   const asking = useServerIsStillBeingAsked()
-  const [pickedCourse, setPickedCourse] = useState<string | null>(null)
-  const [pickedPlan, setPickedPlan] = useState<string | null>(null)
+  /* What was chosen is its reader's: another reader on the same page, after a sign out, begins with nothing chosen.
+     Nobody becoming a member is not another reader: it is the server saying late who has been choosing all along. */
+  const nothing = { reader: memberNumber, course: null, plan: null }
+  const [picked, setPicked] = useState<{ reader: string | null; course: string | null; plan: string | null }>(nothing)
+
+  if (picked.reader !== memberNumber) {
+    setPicked(picked.reader === null ? { ...picked, reader: memberNumber } : nothing)
+  }
+
+  const setPickedCourse = (key: string) => setPicked((now) => ({ ...now, course: key }))
+  const setPickedPlan = (key: string) => setPicked((now) => ({ ...now, plan: key }))
   /* Who ran it before is an addition to the two boxes, so neither waits for it nor says that it could not be read: the pale
      circles and the note about them are simply not there. */
   const editions = dataOr(useEditions(event.slug), [])
@@ -63,8 +72,8 @@ export function RacesAhead({
     (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
   )
   const chosen = (picked: string | null) => courses.find((one) => one.key === picked) ?? opening
-  const course = chosen(pickedCourse)
-  const planned = chosen(pickedPlan)
+  const course = chosen(picked.course)
+  const planned = chosen(picked.plan)
   const scored = event.kind !== 'unscored'
   const waiting =
     asking || (memberNumber !== null && (going?.state.status === 'loading' || (scored && results.status === 'loading')))

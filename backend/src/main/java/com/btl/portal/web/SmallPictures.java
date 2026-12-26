@@ -54,12 +54,20 @@ import java.util.concurrent.locks.ReentrantLock;
  * the next reader tries again.
  *
  * <p><b>A picture that cannot be cut is remembered as such and is not cut again</b> - a file
- * that is not a picture, one over the ceiling of pixels, and one whose decoder ran out of
- * memory, which is caught here rather than left to take the request thread with it. The
- * address names the content and the circle, so the same key would fail the same way every
- * time; deciding it again on every request is the „ponavlja se pri svakom zahtevu" the review
- * measured. A file that is missing is NOT remembered: that is the disk, and a restored volume
- * brings it back.
+ * that is not a picture and one over the ceiling of pixels. The address names the content and
+ * the circle, so the same key would fail the same way every time; deciding it again on every
+ * request is the „ponavlja se pri svakom zahtevu" the review measured. A file that is missing is
+ * NOT remembered: that is the disk, and a restored volume brings it back.
+ *
+ * <p><b>Running out of memory is „not now" and is not remembered</b> (security review of PR 1068):
+ * it is caught here rather than left to take the request thread with it, but it says what the
+ * server had free at that instant and nothing about the picture.
+ *
+ * <p><b>ONE FULL PICTURE OF A MEMBER IS DECODED AT A TIME, ACROSS EVERY QUEUE</b> (same review:
+ * the small circles, the cards and the passports each had a turn of their own, and three pictures
+ * of 24 megapixels at once went past the 640 MB of the container). {@link #decoding} is that one
+ * place. <b>The order of the locks is: the turn of one queue, then this one.</b> Whoever holds
+ * this one only decodes and asks for no turn of any queue, so there is no circle to wait in.
  */
 @Component
 class SmallPictures {
@@ -82,8 +90,9 @@ class SmallPictures {
 	 * The cut, or nothing, or „not now".
 	 *
 	 * @param cut  the cut, empty for a picture with no file and for one that cannot be cut
-	 * @param busy true when the reader waited his whole term for the turn or for another reader's
-	 *             cut of the same circle; the cut is then empty and nothing is remembered
+	 * @param busy true when the reader waited his whole term for a turn or for another reader's
+	 *             cut of the same circle, and when the memory ran out; the cut is then empty and
+	 *             nothing is remembered
 	 */
 	record Answer(Optional<SmallPicture.Cut> cut, boolean busy) {
 
@@ -110,6 +119,45 @@ class SmallPictures {
 	private final Map<Key, CompletableFuture<Answer>> cutting = new ConcurrentHashMap<>();
 
 	private final ReentrantLock oneAtATime = new ReentrantLock();
+
+	/** The turn to decode a member's picture, one for the whole server ({@link #decoding}). */
+	private static final ReentrantLock ONE_DECODE_AT_A_TIME = new ReentrantLock();
+
+	/** The turn to decode did not come in the term of the queue that asked: „not now". */
+	static final class NotNow extends RuntimeException {
+	}
+
+	/** What decodes a picture. */
+	interface Decoding<T> {
+		T decode() throws IOException;
+	}
+
+	/**
+	 * Decodes in the one turn the whole server has, waited for as long as this queue waits for its
+	 * own.
+	 *
+	 * @throws NotNow when the turn did not come in that term
+	 */
+	<T> T decoding(Decoding<T> work) throws IOException {
+		if (!taken(ONE_DECODE_AT_A_TIME)) {
+			throw new NotNow();
+		}
+
+		try {
+			return work.decode();
+		} finally {
+			ONE_DECODE_AT_A_TIME.unlock();
+		}
+	}
+
+	private boolean taken(ReentrantLock turn) {
+		try {
+			return turn.tryLock(waitMillis, TimeUnit.MILLISECONDS);
+		} catch (InterruptedException stopped) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
 
 	SmallPictures(@Value("${btl.photos.small-kept-bytes:8388608}") long budget,
 			@Value("${btl.photos.small-wait-millis:3000}") long waitMillis) {
@@ -156,16 +204,7 @@ class SmallPictures {
 	}
 
 	private Answer inTurn(Key key, Cutter cutter) {
-		boolean mine;
-
-		try {
-			mine = oneAtATime.tryLock(waitMillis, TimeUnit.MILLISECONDS);
-		} catch (InterruptedException stopped) {
-			Thread.currentThread().interrupt();
-			return Answer.BUSY;
-		}
-
-		if (!mine) {
+		if (!taken(oneAtATime)) {
 			return Answer.BUSY;
 		}
 
@@ -173,7 +212,13 @@ class SmallPictures {
 			Optional<SmallPicture.Cut> cut = cutter.cut();
 			cut.ifPresent(one -> keep(key, one));
 			return new Answer(cut, false);
-		} catch (IOException | RuntimeException | OutOfMemoryError cannot) {
+		} catch (NotNow busy) {
+			return Answer.BUSY;
+		} catch (OutOfMemoryError shortOfMemory) {
+			LOG.warn("picture {} was not cut to {}, not now: {}", key.digest(), key.crop(),
+					shortOfMemory.toString());
+			return Answer.BUSY;
+		} catch (IOException | RuntimeException cannot) {
 			LOG.warn("picture {} could not be cut to {}: {}", key.digest(), key.crop(),
 					cannot.toString());
 			neverAgain(key);

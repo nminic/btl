@@ -149,7 +149,8 @@ class ApiSecurityTest {
 	 */
 	private static boolean openedByName(String pattern) {
 		return ApiSecurity.READ_BY_ANYBODY.contains(pattern)
-				|| ApiSecurity.READ_BY_ANYBODY_UNDER_A_NAME.contains(pattern);
+				|| ApiSecurity.READ_BY_ANYBODY_UNDER_A_NAME.contains(pattern)
+				|| ApiSecurity.SPENT_BY_WHOEVER_COMES_BACK.contains(pattern);
 	}
 
 	/** A mapping that names no method at all answers every one of them, GET included. */

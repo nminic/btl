@@ -609,6 +609,22 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     return whatMeAnswers()
   }
 
+  /* THE RUNNING PASSPORT (`GET /api/me/passport/{format}/{lang}.jpg`, 26.12.2026): the caller's own and nobody else's, so
+     nobody signed in is answered 401 and an address of another shape or language 404. The bytes are not a drawing but the
+     words „which picture this is”, so a case can read off a file whether it is the one that was asked for. */
+  if (asked.startsWith('/api/me/passport/')) {
+    const drawn = /^\/api\/me\/passport\/(feed|story)\/(sr|en)\.jpg$/.exec(asked)
+
+    return whoTheCookieNames === null
+      ? new Response(null, { status: 401 })
+      : drawn === null
+        ? new Response(null, { status: 404 })
+        : new Response(`${drawn[1]} ${drawn[2]} ${whoTheCookieNames.memberNumber}`, {
+            status: 200,
+            headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, no-cache' },
+          })
+  }
+
   /* THE FROZEN SEASONS, answered as the server answers them on the days this suite is read as (2026 and
      2027, `test/theDay.ts`): none, because the first season freezes on 1.1.2028 at 16:00. The file
      `mock/frozen-seasons.json` names 2027 and is the shape the server gives a season on the list

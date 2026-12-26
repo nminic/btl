@@ -332,7 +332,7 @@ describe('the choice to hide a profile from visitors', () => {
 
   it('sends one request for two presses while the first is still out', async () => {
     /* A checkbox the browser toggles whatever is said about it, so the panel is `disabled`
-       while the request is out - which is `admin/RightsMatrix.tsx`'s own shape for a box that
+       while the request is out - which is `admin/AdminModerators.tsx`'s own shape for a box that
        writes with no save button beside it. Held open until both presses are in, because an
        answer that had already landed would make the two presses two errands. */
     const user = setupUser()

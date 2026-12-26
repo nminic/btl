@@ -105,6 +105,12 @@ class EveryTextColumnIsClassifiedTest {
 				"letter_sent.kind",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */
 				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
+				/* V139: words of the code, secrets kept as hashes or sealed, and names only Google reads. */
+				"google_calendar.calendar_id", "google_calendar.contents", "google_calendar.sealed_grant",
+				"google_calendar.state", "google_calendar_entry.google_id", "google_calendar_entry.sent_sha256",
+				"google_calendar_leaving.calendar_id", "google_calendar_leaving.sealed_grant",
+				"google_calendar_start.browser_sha256", "google_calendar_start.contents",
+				"google_calendar_start.language", "google_calendar_start.state_sha256",
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",

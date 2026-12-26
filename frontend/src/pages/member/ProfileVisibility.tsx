@@ -72,7 +72,7 @@ import { THE_ACCOUNT_GOES_TO, WHEN_CHANGING_MY_DATA, hiddenIn } from './myAccoun
  *
  * <h2>WHILE THE REQUEST IS OUT</h2>
  *
- * <p>The box is {@code disabled}, which is {@code admin/RightsMatrix.tsx}'s own shape for the
+ * <p>The box is {@code disabled}, which is {@code admin/AdminModerators.tsx}'s own shape for the
  * identical situation - a checkbox that writes to the server with no save button beside it -
  * rather than the portal's usual „told off rather than switched off". The reason the usual
  * shape does not apply: {@code aria-disabled} is a thing said to a reader and not a thing the

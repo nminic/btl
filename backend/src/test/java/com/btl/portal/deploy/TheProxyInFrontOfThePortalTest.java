@@ -330,7 +330,9 @@ class TheProxyInFrontOfThePortalTest {
 	/** Every limit counted by the caller, each asked by a new address of one network every time. */
 	@ParameterizedTest
 	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
-			"/api/my-calendar/x, b5"})
+			"/api/my-calendar/x, b5", "/api/me/passport/x, b6",
+			"/api/me/google-calendar, b7", "/api/me/google-calendar/start, b8",
+			"/api/google-calendar/return, b9"})
 	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
 		GenericContainer<?> proxy = path.startsWith("/api/my-") ? broughtBack : portal;
 		int refused = 0;
@@ -425,6 +427,28 @@ class TheProxyInFrontOfThePortalTest {
 				.containsPattern("limiting requests.*LOGGED-refused")
 				.doesNotContain("SECRET")
 				.doesNotContain("my-calendar");
+	}
+
+	/**
+	 * THE WAY BACK FROM GOOGLE CARRIES ITS ONE-TIME CODE, so a refusal by the limit writes nothing either; and a member who
+	 * looks at his page while it is being written, and changes his mind a few times, is not refused.
+	 */
+	@Test
+	void theLimitOnTheWayBackFromGoogleWritesNothingDownAndLetsAMemberWork() {
+		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		for (int one = 1; one <= 30; one++) {
+			assertThat(ask("PUT", "/api/me/google-calendar", caller).statusCode()).as("request %d", one).isEqualTo(200);
+		}
+
+		int refused = 0;
+
+		for (int one = 0; one < 30; one++) {
+			refused += ask("GET", "/api/google-calendar/return?code=THE-CODE", caller).statusCode() == 429 ? 1 : 0;
+		}
+
+		assertThat(refused).isPositive();
+		assertThat(portal.getLogs()).doesNotContain("THE-CODE").doesNotContain("google-calendar/return");
 	}
 
 	@Test

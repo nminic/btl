@@ -251,20 +251,115 @@ describe('a weekend whose first day is today, with a result of that day in', () 
         { path: '/api/results', until: results.until },
       ],
     })
+    /* Only the head of it stands, and nothing of either page. */
+    const onlyTheName = () => {
+      expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+      expect(document.querySelector('.event-head:not(.event-head--held) .event-count')).toBeNull()
+      expect(document.querySelector('.event-page__stack .event-page__pair')).toBeNull()
+      expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+      /* Not under the sheet that covers a page, which would blur the name. */
+      expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
+    }
+
     await act(() => new Promise((done) => setTimeout(done, 50)))
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    onlyTheName()
 
     await act(async () => {
       races.release()
       await new Promise((done) => setTimeout(done, 50))
     })
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    onlyTheName()
 
     await act(async () => {
       results.release()
       await results.until
     })
-    expect(await screen.findByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+
+  it('draws nothing on Sunday until both the races and the results are in, the results first', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      results: [...earlierRuns, mineToday, aResult(404, tomorrows, today, OTHER)],
+      today: '2026-12-27',
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+
+    await act(async () => {
+      results.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    /* The head, and a figure that only keeps its place: the runs cannot yet say whether today is over. */
+    expect(document.querySelector('.event-count')?.closest('header')).toHaveClass('event-head--held')
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe('2 naša člana su trčala')
+  }, SLOW)
+
+  /* The leaf has its place from the start, so the name is not moved when the page comes, and what is written of the event
+     does not wait for a read of the races that may hang. */
+  it('draws the head of an earlier day at once, keeps its name where it is, and the words once the results are in', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      today: '2026-12-28',
+      event: { ...today, description: 'Trka uz reku.' },
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+    const name = await screen.findByRole('heading', { level: 1, name: today.name })
+
+    expect(document.querySelector('.event-head .event-leaf')).not.toBeNull()
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
+
+    await act(async () => {
+      results.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBe(name)
+    expect(screen.getAllByText('Trka uz reku.')).toHaveLength(1)
+  }, SLOW)
+
+  /* On the day itself the races are what say there is a second one. */
+  it('draws nothing on the day of the event with the results in and the races on their way', async () => {
+    const races = kept()
+
+    await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(document.querySelector('.event-head')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.firstDay}`)
   }, SLOW)
 
   it('holds nothing back for the races before the day of the event, with the results still on their way', async () => {

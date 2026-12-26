@@ -45,6 +45,7 @@ import { useI18n } from '../i18n/useI18n'
 import { MachineNote } from '../components/MachineNote'
 import { shownOr } from '../data/shownText'
 import { shortBio } from './profile/bio'
+import { Passport } from './profile/Passport'
 import { ProfileTop } from './profile/ProfileHead'
 import { ALL_SEASONS, offeredSeason, useSeason } from '../components/season'
 import { useFilterParams } from '../app/useFilterParams'
@@ -295,6 +296,7 @@ function ProfileBody({
         acts={
           <InvitesToHim competitor={competitor} competitors={competitors} teams={teams} pairs={pairs} />
         }
+        passport={<Passport competitor={competitor} />}
       />
 
       {/* THE PAIR ITSELF IS IN THE LINE UNDER THE NAME SINCE 18.10.2026, and the way to end it and

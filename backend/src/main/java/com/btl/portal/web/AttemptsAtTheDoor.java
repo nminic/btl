@@ -34,6 +34,10 @@ import java.util.Optional;
  * the free characters of its translator (security review of PR 982, S3, 23.12.2026). Counted by the account that asks,
  * and only where something would be sent; the number is not the owner's word.
  *
+ * <p><b>And one that is Google's</b>: a member who connects the calendar on his Google account or changes what goes into it,
+ * the two counted together and by the member (security review of PR 1065, S1, 26.12.2026). Google counts the requests of the
+ * whole portal, so one member in a loop would leave the calendars of all the others unwritten. Not the owner's number either.
+ *
  * <p><b>Every attempt counts, whatever comes of it</b> (owner, through the coordinator, 21.11.2026:
  * the decision is about „broja pokušaja"). A registration refused for a field left empty or for an
  * address already taken spends the allowance exactly as one that is written does; a request for a
@@ -90,12 +94,15 @@ class AttemptsAtTheDoor {
 
 	private final AttemptsPerHour newAddressLetters;
 
+	private final AttemptsPerHour calendarsOnGoogle;
+
 	AttemptsAtTheDoor(Clock clock,
 			@Value("${btl.attempts.registrations-per-hour}") int registrations,
 			@Value("${btl.attempts.confirmation-letters-per-hour}") int confirmationLetters,
 			@Value("${btl.attempts.new-password-letters-per-hour}") int newPasswordLetters,
 			@Value("${btl.attempts.page-proposals-per-hour}") int proposals,
-			@Value("${btl.attempts.address-changes-per-hour}") int addressChanges) {
+			@Value("${btl.attempts.address-changes-per-hour}") int addressChanges,
+			@Value("${btl.attempts.google-calendar-per-hour}") int calendarsOnGoogle) {
 
 		this.clock = clock;
 		this.registrations = new AttemptsPerHour(registrations, MOST_REMEMBERED);
@@ -104,6 +111,7 @@ class AttemptsAtTheDoor {
 		this.proposals = new AttemptsPerHour(proposals, MOST_REMEMBERED);
 		this.addressChanges = new AttemptsPerHour(addressChanges, MOST_REMEMBERED);
 		this.newAddressLetters = new AttemptsPerHour(confirmationLetters, MOST_REMEMBERED);
+		this.calendarsOnGoogle = new AttemptsPerHour(calendarsOnGoogle, MOST_REMEMBERED);
 	}
 
 	/** A registration, counted by the network it comes from; empty when it is let in. */
@@ -144,6 +152,11 @@ class AttemptsAtTheDoor {
 	/** A letter asked for to an address an account wants to move to, counted by that address; empty when let in. */
 	<T> Optional<ResponseEntity<T>> aLetterToANewAddress(String typed, T refused) {
 		return refusedIf(newAddressLetters.knock(WhatAnAddressLooksLike.asItIsStored(typed), clock.instant()), refused);
+	}
+
+	/** A member connecting the calendar on Google, or changing what goes into it, counted by him; empty when he is let in. */
+	<T> Optional<ResponseEntity<T>> aCalendarOnGoogle(long member, T refused) {
+		return refusedIf(calendarsOnGoogle.knock(Long.toString(member), clock.instant()), refused);
 	}
 
 	/** How many keys the counts keep between them for the letters, which is what strangers can make them grow with. */
