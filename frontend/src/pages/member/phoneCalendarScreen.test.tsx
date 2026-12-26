@@ -404,8 +404,12 @@ describe('everybody else at the address', () => {
     expect(screen.queryByRole('button', { name: 'Ceo BTL kalendar' })).not.toBeInTheDocument()
   }, SLOW)
 
-  it.each(['lapsed', 'standing'] as const)('tells a %s member the server has none for that it comes with the fee', async (who) => {
-    theServer(who, () => answeredWith(404))
+  it.each([
+    ['lapsed', 'answers 404', () => answeredWith(404)],
+    ['lapsed', 'answers that nothing is chosen', () => json({ ...LAPSED, contents: null })],
+    ['standing', 'answers 404', () => answeredWith(404)],
+  ] as const)('tells a %s member, when the server %s, that it comes with the fee', async (who, _what, found) => {
+    theServer(who, found)
     renderAt(AT, 'visitor', null)
 
     await theTitle()
@@ -496,6 +500,7 @@ describe('the sentence on „Moja članarina"', () => {
     ['his calendar is empty', () => json(LAPSED), true],
     ['his calendar is not empty', () => json(HIS), false],
     ['he has none', () => answeredWith(404), false],
+    ['he has chosen nothing', () => json({ ...LAPSED, contents: null }), false],
     ['the server cannot be heard', () => answeredWith(500), false],
   ] as const)('to a member whose fee has lapsed, when %s', async (_what, found, told) => {
     const asked = theServer('lapsed', found)

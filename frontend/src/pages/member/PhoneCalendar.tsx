@@ -54,7 +54,7 @@ function HisCalendar({ reader }: { reader: string }) {
           calendar?.active === true ? (
             <Standing found={calendar} />
           ) : (
-            <WithoutTheFee said={t(calendar === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')} />
+            <WithoutTheFee said={t((calendar?.contents ?? null) === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')} />
           )
         }
       </Resource>
