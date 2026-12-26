@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.io.BufferedReader;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +43,17 @@ class WhatFailedTest {
 		assertThat(WhatFailed.kindOf(new MailSendException("Illegal address petar@primer.rs",
 				new IllegalStateException("cannot send to petar@primer.rs"))))
 				.isEqualTo("MailSendException after IllegalStateException");
+	}
+
+	/**
+	 * A letter can fail before any message is tried, and then nothing is listed per message and the reason is the cause:
+	 * the relay does not take the password of the portal, which no other failure may be mistaken for.
+	 */
+	@Test
+	void aRelayThatDoesNotLetThePortalInIsToldByTheKindOfThatFailure() {
+		assertThat(WhatFailed.kindOf(new MailAuthenticationException("535 petar@primer.rs",
+				new IllegalStateException("the password of petar@primer.rs"))))
+				.isEqualTo("MailAuthenticationException after IllegalStateException");
 	}
 
 	/**
