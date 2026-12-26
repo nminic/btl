@@ -17,7 +17,9 @@ import { MY_CATEGORY, categoryIn, tellTheServerAt, whatTheServerSaysAt, type MyC
  * **`refusal` is the reason a 409 carried**, which is the whole point of not swallowing
  * it: a member whose deadline passed between drawing the box and pressing it is told so
  * (`theChoiceIsShut`) instead of watching a control do nothing, which PDL.md:1659 calls
- * worse than no control.
+ * worse than no control. **Where the reason is the deadline the box is held from then on**:
+ * `standing.open` was read when the box was drawn, and left as it was the screen went on saying
+ * the beginners' category was still open to him beside the sentence that the deadline had passed.
  *
  * <p><b>`failure` is every OTHER answer that was not „done", whole</b>, so the screen can say it the way
  * every other screen of the portal does (`ServerSaid`). Owner, 25.10.2026 (`btl-produkt/PDL.md`, „Poruka
@@ -150,5 +152,9 @@ export function useTheCategoryAt(
     setChoosing(false)
   }, [address, memberNumber, editRecord])
 
-  return { standing, choosing, refusal, failure, choose }
+  /* The server has just said the deadline passed, so what was read before it says otherwise no longer. */
+  const held =
+    standing !== null && refusal === 'theChoiceIsShut' ? { ...standing, open: false } : standing
+
+  return { standing: held, choosing, refusal, failure, choose }
 }

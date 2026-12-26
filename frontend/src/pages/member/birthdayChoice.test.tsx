@@ -180,6 +180,48 @@ describe('the choice of what a profile shows of a birthday', () => {
     SLOW,
   )
 
+  it('sends what the row holds where the button is pressed with nothing newly marked', async () => {
+    const { asked, stop } = theServer('year', () => saying({ birthdayShown: 'year' }))
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await setupUser().click(await saveButton())
+
+      await (await inThePanel()).findByText(sr.account.saved)
+      expect(writes(asked)).toEqual([{ birthdayShown: 'year' }])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('takes what was said of the last press away while the next one is out', async () => {
+    let presses = 0
+    const answers: ((one: Response) => void)[] = []
+    const { asked, stop } = theServer('none', () => {
+      presses += 1
+
+      return presses === 1 ? answeredWith(500) : new Promise<Response>((resolve) => answers.push(resolve))
+    })
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('year')
+      expect(await (await inThePanel()).findByRole('alert')).toHaveTextContent('500')
+
+      await setupUser().click(await saveButton())
+
+      await waitFor(() => expect(writes(asked)).toHaveLength(2))
+      expect((await inThePanel()).queryByRole('alert')).not.toBeInTheDocument()
+
+      await act(async () => answers.forEach((answer) => answer(saying({ birthdayShown: 'year' }))))
+      await (await inThePanel()).findByText(sr.account.saved)
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
   it('sends nothing for marking, by hand or by the arrows, and sends what is marked on the button', async () => {
     const { asked, stop } = theServer('none', () => saying({ birthdayShown: 'year' }))
 
