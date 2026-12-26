@@ -384,23 +384,84 @@ for (const at of [...WIDTHS, ...NARROW]) {
   })
 }
 
-/* A run event of an earlier day is named while its races are on the way (`EventDetail.tsx`). */
-for (const at of WIDTHS) {
-  test(`the name of an event still waited for stays inside the page, ${label(at)}`, async ({ open }) => {
-    const { page } = await open({ ...at, height: 500 }, PATH, 'h1', ANSWERS)
+/* A time with its hours and its seconds is as wide as a figure of a limit. */
+const ofALength = (distanceKm: number): Answers => ({
+  ...ANSWERS,
+  '/api/races': [{ ...race(1, 10, '2027-04-18'), distanceKm }],
+  '/api/results': [],
+})
 
-    await page.route('**/api/races*', () => undefined)
-    await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
-    await page.locator('.loader--inline').waitFor()
+for (const at of [...WIDTHS, ...NARROW]) {
+  test(`the figures under a line of a short length stand apart, ${label(at)}`, async ({ open }) => {
+    test.setTimeout(90_000)
 
-    const seen = await page.evaluate(() => ({
-      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      head: document.querySelector('.event-head') !== null,
-      name: document.querySelector('h1')?.textContent,
-    }))
+    for (const distanceKm of [1, 5, 8, 10, 12, 15, 21.1]) {
+      const { page, probe } = await open({ ...at, height: 500 }, PATH, '.event-plan__tick', ofALength(distanceKm))
+      const ticks = await page.locator('.event-plan__tick').evaluateAll((all) =>
+        all.map((one) => ({ left: one.getBoundingClientRect().left, right: one.getBoundingClientRect().right })).toSorted((one, other) => one.left - other.left),
+      )
 
-    expect(seen.head, 'the page was drawn, so nothing was measured').toBe(false)
-    expect(seen.name).toBe('Beogradski polumaraton na savskom keju')
-    expect(seen.over).toBeLessThanOrEqual(0)
+      expect(ticks.length).toBeGreaterThanOrEqual(2)
+      expect(probe.sideways).toBe(0)
+      ticks.slice(1).forEach((tick, before) => {
+        expect(tick.left, `two figures of a line of ${String(distanceKm)} km stand on one another`).toBeGreaterThan(ticks[before]?.right ?? Number.NaN)
+      })
+    }
   })
+}
+
+/* A run event of an earlier day has its head drawn while its races are on the way (`EventDetail.tsx`), and the page that
+   comes leaves the name where it was. */
+for (const at of WIDTHS) {
+  for (const reader of ['visitor', 'superadmin'] as const) {
+    test(`the name of an event still waited for stays where it is, ${reader}, ${label(at)}`, async ({ open }) => {
+      const { page } = await open({ ...at, height: 500 }, PATH, 'h1', ANSWERS)
+      let release = () => {}
+      const until = new Promise<void>((resolve) => {
+        release = resolve
+      })
+
+      if (reader === 'superadmin') {
+        await page.route('**/api/me', (route) =>
+          route.fulfill({ json: { role: 'superadmin', account: 1, member: { memberNumber: '000001', feeStands: true } } }),
+        )
+      }
+
+      await page.route('**/api/races*', async (route) => {
+        await until
+        await route.fallback()
+      })
+      await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
+      await page.locator('.loader--inline').first().waitFor()
+      await page.locator('.event-count').waitFor({ state: 'attached' })
+
+      const where = () =>
+        page.evaluate(() => {
+          const box = document.querySelector('h1')?.getBoundingClientRect()
+
+          return {
+            x: box?.left ?? Number.NaN,
+            y: (box?.top ?? Number.NaN) + window.scrollY,
+            over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          }
+        })
+      const waiting = await where()
+
+      expect(await page.locator('.event-count').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
+      expect(waiting.over).toBeLessThanOrEqual(0)
+
+      release()
+      await page.locator('.event-head:not(.event-head--held) .event-count').waitFor()
+      await page.locator('.event-page .loader').first().waitFor({ state: 'detached' })
+
+      if (reader === 'superadmin') {
+        await page.locator('.event__actions').waitFor()
+      }
+
+      const come = await where()
+
+      expect(Math.abs(come.x - waiting.x), `the name moved sideways: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
+      expect(Math.abs(come.y - waiting.y), `the name moved down or up: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
+    })
+  }
 }

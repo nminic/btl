@@ -24,6 +24,7 @@ export function EventHead({
   moment,
   today,
   results,
+  held = false,
   children,
 }: {
   event: BtlEvent
@@ -32,6 +33,9 @@ export function EventHead({
   today: string
   /** Every run on the portal once it has been read, and `null` until then. */
   results: readonly Result[] | null
+  /** Whether the figure of the moment and what can be done with the event only keep their place: the page is waited for,
+   *  and may yet have others. */
+  held?: boolean
   /** What this reader can do with the event (`EventActions.tsx`). */
   children: ReactNode
 }) {
@@ -41,7 +45,7 @@ export function EventHead({
   const at = formatClock(event.startTime)
 
   return (
-    <header className="event-head">
+    <header className={held ? 'event-head event-head--held' : 'event-head'}>
       <CalendarLeaf days={days} />
 
       <div className="event-head__words">

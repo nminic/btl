@@ -10,6 +10,7 @@ import { RACE_KINDS } from '../../data/types'
 import { raceKind } from '../../data/raceKind'
 import {
   aDayChosen,
+  aStartTyped,
   followingTheDay,
   aKindChosen,
   asksFor,
@@ -292,7 +293,7 @@ export function EventRaces({
           together.current = startingTogether(rows, row)
         }}
         onChange={(event) => {
-          change(at, { start: event.target.value }, together.current, { startFollows: false })
+          change(at, aStartTyped(event.target.value), together.current, { startFollows: false })
         }}
       />
     ))

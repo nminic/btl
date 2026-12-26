@@ -400,6 +400,23 @@ describe('what it would bring', () => {
     }
   }, SLOW)
 
+  /* A time with its hours and its seconds is as wide as kilometres with a tenth. */
+  it.each([10, 15])('keeps only the ends on such a line where the times of %i km are written with their hours', async (distanceKm) => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(91)
+
+    try {
+      await openEvent({ races: [aRace({ distanceKm, category: 'short' })], today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      const figures = [...plan().querySelectorAll('.event-plan__tick')].map((one) => one.textContent)
+
+      expect(figures).toHaveLength(2)
+      expect(figures.some((one) => (one ?? '').length > 5)).toBe(true)
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
   it('is by a tenth of a kilometre on a limit of an hour', async () => {
     await openEvent({ races: [aRace({ kind: 'time', distanceKm: 0, limitSeconds: 3600 })], today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
@@ -525,6 +542,51 @@ describe('what it would bring', () => {
     await user.click(screen.getByRole('button', { name: 'leaves' }))
 
     expect([chosenOf(course), chosenOf(plan)]).toEqual(['21,1\u00a0km', '21,1\u00a0km'])
+  }, SLOW)
+
+  it('keeps what was chosen before the server said who reads, however late it says it', async () => {
+    const user = setupUser()
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const stop = serverThat((path) =>
+      path === '/api/me'
+        ? until.then(() =>
+            Response.json({ role: 'competitor', account: 7, member: { memberNumber: MEMBER, feeStands: true } }),
+          )
+        : null,
+    ).stop
+
+    function Who() {
+      return <output>{useSession().memberNumber}</output>
+    }
+
+    try {
+      renderWithI18n(
+        <RoleProvider>
+          <SessionProvider>
+            <AsksTheServerWhoIAm />
+            <Who />
+            <MemoryRouter>
+              <RacesAhead event={anEvent()} races={RACES} today={BEFORE} going={null}>
+                <p />
+              </RacesAhead>
+            </MemoryRouter>
+          </SessionProvider>
+        </RoleProvider>,
+      )
+      await screen.findByRole('region', { name: 'Staza' })
+      await user.click(choose('Maraton'))
+      await user.click(planned('Pet'))
+
+      release()
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(MEMBER))
+
+      expect([chosenOf(course), chosenOf(plan)]).toEqual(['42,2\u00a0km', '5\u00a0km'])
+    } finally {
+      stop()
+    }
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {

@@ -251,6 +251,12 @@
   line-height: 1;
 }
 
+/* Their room and nothing to see, hear or press, while the page they belong to is waited for (`EventDetail.tsx`). */
+.event-head--held .event-count,
+.event-head--held .event__actions {
+  visibility: hidden;
+}
+
 .event-count > b {
   display: block;
   font-size: 3.1rem;

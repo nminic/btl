@@ -111,86 +111,96 @@ function EventPage({
      može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
   const hasRaces = kindHasRaces(event.kind)
 
-  /* Which day is the last the races say, so from the day of the event on it is not drawn until they are in, whether or not
-     the results are: with them still on their way today can turn out to be the last day or one past it, and a page drawn
-     would be taken away. On the last day the runs say which page this is, so it waits for them as well. Before the day of
-     the event nothing waits, and neither does a read that failed: the page of the day is drawn and the results say that
-     they could not be read. */
+  /* Which day is the last the races say, so from the day of the event on the page is not drawn until they are in,
+     whether or not the results are: with them still on their way today can turn out to be the last day or one past it,
+     and a page drawn would be taken away. On the last day the runs say which page this is, so it waits for them as well.
+     Before the day of the event nothing waits, and neither does a read that failed: the page of the day is drawn and the
+     results say that they could not be read. */
   const undecided =
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
+  const waits = hasRaces && undecided
 
-  if (hasRaces && undecided) {
-    /* An event of an earlier day is named while it is waited for: the name is the same on every page it can turn out
-       to be. */
-    return today > event.date ? (
-      <div className="profile event-page">
-        {/* Not the sheet over the whole page, which would blur the name it is here to tell. */}
-        <div className="event-head__title">
-          <h1>{event.name}</h1>
-        </div>
-        <Loader inline />
-      </div>
-    ) : (
-      <Loader inline={false} />
-    )
+  if (waits && today <= event.date) {
+    return <Loader inline={false} />
   }
 
+  /* An event of an earlier day has its head drawn while it is waited for, the leaf, the name and the line under it, so
+     the name stands where it will stand. How many members ran and what can be done with the event keep their place and are
+     not shown (`EventHead.tsx`, `held`): the races can still say that today is one of its days. Once the results are in, the words about it stand there too, so a read of the races that hangs does not leave the
+     reader with a name alone. */
   return (
     <div className="profile event-page">
       <div className="event-page__stack">
         <EventHead
           event={event}
           days={days}
-          moment={moment}
+          moment={waits ? 'after' : moment}
           today={today}
           results={results.status === 'ready' ? results.data : null}
+          held={waits}
         >
           {/* The buttons wait for the races and the results, and this is not impatience: they act on both. Deleting
               takes them with it and copying carries them across, and drawn against what had not loaded yet the question
               said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
               all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
-          {races.status === 'ready' && results.status === 'ready' && (
-            <EventActions event={event} races={races.data} results={results.data} rates={moment !== 'after'} />
+          {/* While the page is waited for they are only the room they will take, shown to nobody and not pressed. */}
+          {(waits || races.status === 'ready') && results.status === 'ready' && (
+            <EventActions
+              event={event}
+              races={entered}
+              results={results.data}
+              rates={!waits && moment !== 'after'}
+            />
           )}
         </EventHead>
 
-        {hasRaces && moment === 'after' && (
-          <AfterTheRace
-            event={event}
-            days={days}
-            deletion={deletion}
-            lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
-          />
+        {waits ? (
+          <>
+            {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
+            <Loader inline />
+            {results.status === 'ready' && <Description event={event} />}
+          </>
+        ) : (
+          <>
+          {hasRaces && moment === 'after' && (
+            <AfterTheRace
+              event={event}
+              days={days}
+              deletion={deletion}
+              lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
+            />
+          )}
+
+          <Description event={event} />
+
+          {hasRaces && moment !== 'after' && (
+            /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
+               dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the
+               server for him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open
+               on the race the reader is going to. */
+            <WhoIsGoing reads={readsWhoIsGoing(role, signedIn)}>
+              {(going) => (
+                <>
+                  <StartLanes event={event} days={days} moment={moment} today={today} going={going} />
+                  {races.status === 'ready' && (
+                    <>
+                      <RacesAhead event={event} races={races.data} today={today} going={going}>
+                        <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
+                      </RacesAhead>
+                      <EarlierRunnings event={event} races={races.data} place="under" going={going} />
+                    </>
+                  )}
+                </>
+              )}
+            </WhoIsGoing>
+          )}
+
+          {!hasRaces && <NextDates event={event} today={today} />}
+          </>
         )}
-
-        <Description event={event} />
-
-        {hasRaces && moment !== 'after' && (
-          /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
-             dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the
-             server for him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open
-             on the race the reader is going to. */
-          <WhoIsGoing reads={readsWhoIsGoing(role, signedIn)}>
-            {(going) => (
-              <>
-                <StartLanes event={event} days={days} moment={moment} today={today} going={going} />
-                {races.status === 'ready' && (
-                  <>
-                    <RacesAhead event={event} races={races.data} today={today} going={going}>
-                      <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
-                    </RacesAhead>
-                    <EarlierRunnings event={event} races={races.data} place="under" going={going} />
-                  </>
-                )}
-              </>
-            )}
-          </WhoIsGoing>
-        )}
-
-        {!hasRaces && <NextDates event={event} today={today} />}
       </div>
 
-      {hasRaces && <EventResults event={event} moment={moment} deletion={deletion} />}
+      {hasRaces && !waits && <EventResults event={event} moment={moment} deletion={deletion} />}
 
       {/* At the foot of the event, which is where the owner put it (06.08.2026): a reader looks at the races and the
           results first, and what other people thought of it after.
@@ -198,7 +208,7 @@ function EventPage({
           Nothing at all before the race, for the reason the results above give: nobody can rate a race that has not
           been run, so "Za ovaj događaj još nema komentara." would stand on every screen of next season's calendar and
           would mean only "not yet". */}
-      {hasRaces && <EventComments eventId={event.id} date={event.date} />}
+      {hasRaces && !waits && <EventComments eventId={event.id} date={event.date} />}
     </div>
   )
 }

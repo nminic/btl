@@ -46,12 +46,13 @@ export function RacesAhead({
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
   const asking = useServerIsStillBeingAsked()
-  /* What was chosen is its reader's: another reader on the same page, after a sign out, begins with nothing chosen. */
+  /* What was chosen is its reader's: another reader on the same page, after a sign out, begins with nothing chosen.
+     Nobody becoming a member is not another reader: it is the server saying late who has been choosing all along. */
   const nothing = { reader: memberNumber, course: null, plan: null }
   const [picked, setPicked] = useState<{ reader: string | null; course: string | null; plan: string | null }>(nothing)
 
   if (picked.reader !== memberNumber) {
-    setPicked(nothing)
+    setPicked(picked.reader === null ? { ...picked, reader: memberNumber } : nothing)
   }
 
   const setPickedCourse = (key: string) => setPicked((now) => ({ ...now, course: key }))
