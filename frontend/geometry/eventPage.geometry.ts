@@ -280,3 +280,66 @@ for (const at of WIDTHS) {
     expect(probe.sideways).toBe(0)
   })
 }
+
+/* The choice breaks into rows that hold the same number of buttons but for one, all of one width (owner, 26.12.2026: „zasto
+   se ovoliko nebulozno lomi mnogo duzih trka u gornjem redu, a manje kracih u donjem? Ne moze li ravnomernije?"). By the
+   number of lengths, and once with two of one length, whose names carry the climb and are three times as long. */
+const lengthsOf = (count: number, twins: boolean): Answers => ({
+  ...ANSWERS,
+  '/api/races': [134.3, 108.2, 59.6, 42.2, 35.9, 33.1, 32.2, 31, 22.7, 19.6, 18.8, 16.3, 10.1]
+    .slice(-count)
+    .map((distanceKm, at) => ({
+      ...race(100 + at, 10, '2027-04-18'),
+      distanceKm: twins && at < 2 ? 135 : distanceKm,
+      ascentM: 900 + at * 311,
+      descentM: 900 + at * 311,
+    })),
+})
+
+for (const at of WIDTHS) {
+  test(`a long choice breaks into even rows, ${label(at)}`, async ({ open }) => {
+    test.setTimeout(90_000)
+
+    let broken = 0
+
+    for (const [count, twins] of [[2, false], [6, false], [7, false], [9, false], [13, false], [6, true], [13, true]] as const) {
+      /* A window lower than the page, which with one race of a length is a short one. */
+      const { page, probe } = await open({ ...at, height: 500 }, PATH, '.event-course .seg', lengthsOf(count, twins))
+
+      for (const choice of ['.event-course .seg', '.event-plan .seg']) {
+        const { rows, widths, cut, units } = await page.locator(choice).evaluate((group) => {
+          const boxes = [...group.querySelectorAll('button')].map((one) => ({ box: one.getBoundingClientRect(), one }))
+          const inRows = new Map<number, number>()
+
+          for (const { box } of boxes) {
+            inRows.set(Math.round(box.top), (inRows.get(Math.round(box.top)) ?? 0) + 1)
+          }
+
+          return {
+            rows: [...inRows.values()],
+            widths: boxes.map(({ box }) => box.width),
+            cut: boxes.some(({ one }) => one.scrollWidth > one.clientWidth),
+            units: boxes.every(({ one }) => /^[\d.,]+\u00a0km/.test(one.textContent ?? '')),
+          }
+        })
+        const what = `${choice} with ${String(count)} lengths${twins ? ', two of them one' : ''}: ${rows.join(' and ')}`
+
+        expect(widths, what).toHaveLength(count)
+        expect(Math.max(...rows) - Math.min(...rows), what).toBeLessThanOrEqual(1)
+        expect(units, `${what}, a length without its unit`).toBe(true)
+        expect(cut, `${what}, a name out of its button`).toBe(false)
+
+        if (rows.length > 1) {
+          broken += 1
+          expect(Math.max(...widths) - Math.min(...widths), `${what}, widths`).toBeLessThanOrEqual(SLACK)
+        }
+      }
+
+      expect(probe.sideways, `with ${String(count)} lengths`).toBe(0)
+    }
+
+    if (broken === 0) {
+      throw notMeasured('no choice of this width broke into rows')
+    }
+  })
+}

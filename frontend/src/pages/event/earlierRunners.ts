@@ -1,6 +1,7 @@
 import { raceKind } from '../../data/raceKind'
 import type { Edition } from '../../data/servedEditions'
 import type { BtlEvent, Competitor, Race, Result } from '../../data/types'
+import { sameCourse } from './sameCourse'
 import { openingPlan, toStep, type Reach } from './planned'
 
 /** One member's own result on this course from an earlier running, on the line of „Koliko bodova očekuješ?". */
@@ -16,22 +17,25 @@ export type EarlierRunner = {
 
 /**
  * WHO OF OUR MEMBERS HAS RUN THIS COURSE BEFORE, each with his latest run of it, the newest first (the approved draft,
- * 26.12.2026). A course is the same one from year to year where its length is the same to sixty metres, or its limit is
- * the same: names change with sponsors and lengths do not.
+ * 26.12.2026). What makes a course the same one from year to year is `sameCourse`.
  *
  * He is named by the list of members, and by the name his result carries where the list has him no more (his fee has run
  * out, PDL P11, 03.10.2026: „Ime ide uz stari rezultat člana kome je istekla članarina."). A run by somebody with no
  * number carries no name either, so it is not here.
+ *
+ * @param thisYear every race of the event the page is about, this one among them: an earlier race is a running of the
+ *   nearest of them and of no other
  */
 export function earlierRunnersOf(
   editions: readonly Edition[],
   event: Pick<BtlEvent, 'date'>,
   race: Race,
+  thisYear: readonly Race[],
   members: readonly Competitor[],
 ): EarlierRunner[] {
   const seen = new Map<string, EarlierRunner>()
 
-  for (const result of runsBefore(editions, event, race)) {
+  for (const result of runsBefore(editions, event, race, thisYear)) {
     const runner = asRunner(result, race, members)
 
     if (runner !== null && !seen.has(runner.memberNumber)) {
@@ -43,12 +47,17 @@ export function earlierRunnersOf(
 }
 
 /** Every run of this course in the years before this one, the newest year first. */
-function runsBefore(editions: readonly Edition[], event: Pick<BtlEvent, 'date'>, race: Race): Result[] {
+function runsBefore(
+  editions: readonly Edition[],
+  event: Pick<BtlEvent, 'date'>,
+  race: Race,
+  thisYear: readonly Race[],
+): Result[] {
   return editions
     .filter((one) => one.date < event.date)
     .toSorted((left, right) => right.date.localeCompare(left.date))
     .flatMap((edition) => {
-      const same = new Set(edition.races.filter((one) => sameCourse(one, race)).map((one) => one.id))
+      const same = new Set(edition.races.filter((one) => sameCourse(one, race, thisYear)).map((one) => one.id))
 
       return edition.results.filter((one) => same.has(one.raceId))
     })
@@ -61,9 +70,14 @@ function runsBefore(editions: readonly Edition[], event: Pick<BtlEvent, 'date'>,
  * Every run of every one of them, not the latest of each as the circles have it, and one that carries no name as well:
  * a time somebody of ours ran is on the course whether or not he can be drawn.
  */
-export function slowestBefore(editions: readonly Edition[], event: Pick<BtlEvent, 'date'>, race: Race): number | null {
+export function slowestBefore(
+  editions: readonly Edition[],
+  event: Pick<BtlEvent, 'date'>,
+  race: Race,
+  thisYear: readonly Race[],
+): number | null {
   const timed = raceKind(race.kind) === 'time'
-  const all = runsBefore(editions, event, race).map((one) => figureOf(one, race))
+  const all = runsBefore(editions, event, race, thisYear).map((one) => figureOf(one, race))
 
   if (all.length === 0) {
     return null
@@ -75,14 +89,6 @@ export function slowestBefore(editions: readonly Edition[], event: Pick<BtlEvent
 /** What a run is on the line: seconds on a length, kilometres on a limit. */
 function figureOf(result: Result, race: Race): number {
   return raceKind(race.kind) === 'time' ? result.distanceKm : result.seconds
-}
-
-function sameCourse(one: Race, race: Race): boolean {
-  if (raceKind(race.kind) === 'time') {
-    return raceKind(one.kind) === 'time' && one.limitSeconds === race.limitSeconds
-  }
-
-  return raceKind(one.kind) === 'length' && Math.abs(one.distanceKm - race.distanceKm) < 0.06
 }
 
 function asRunner(result: Result, race: Race, members: readonly Competitor[]): EarlierRunner | null {

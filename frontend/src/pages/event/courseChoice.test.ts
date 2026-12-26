@@ -16,7 +16,7 @@ describe('the courses a reader can choose among', () => {
       aRace({ id: 5, kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600, name: 'Šest sati' }),
     ])
 
-    expect(said.map((one) => one.short)).toEqual(['42,2', '5', '6 h'])
+    expect(said.map((one) => one.short)).toEqual(['42,2\u00a0km', '5\u00a0km', '6\u00a0h'])
     expect(said.map((one) => one.measure)).toEqual(['42,2 km', '5 km', '6 h'])
     expect(said.map((one) => one.name)).toEqual(['Maraton', 'Pet', 'Šest sati'])
   })
@@ -43,7 +43,7 @@ describe('the courses a reader can choose among', () => {
       ])
         .map((one) => one.short)
         .toSorted(),
-    ).toEqual(['21,1 · +1.200/−900 m', '21,1 · +20/−20 m', '5'])
+    ).toEqual(['21,1\u00a0km · +1.200/−900\u00a0m', '21,1\u00a0km · +20/−20\u00a0m', '5\u00a0km'])
   })
 
   it('are two where a length and a climb are the same and the fall is not', () => {
@@ -61,7 +61,17 @@ describe('the courses a reader can choose among', () => {
         aRace({ id: 1, kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600 }),
         aRace({ id: 2, kind: 'time', distanceKm: 0, limitSeconds: 12 * 3600 }),
       ]).map((one) => one.short),
-    ).toEqual(['12 h', '6 h'])
+    ).toEqual(['12\u00a0h', '6\u00a0h'])
+  })
+
+  it('say a limit of no whole hour in its minutes, and never a figure alone', () => {
+    expect(
+      courses([
+        aRace({ id: 1, kind: 'time', distanceKm: 0, limitSeconds: 5400 }),
+        aRace({ id: 2, kind: 'time', distanceKm: 0, limitSeconds: 2700 }),
+        aRace({ id: 3, distanceKm: 7.03, category: 'short' }),
+      ]).map((one) => one.short),
+    ).toEqual(['7,03\u00a0km', "1\u00a0h\u00a030'", "45'"])
   })
 })
 

@@ -761,14 +761,13 @@ describe('the columns of the results table on a profile', () => {
        which is what is left over there once the two pinned columns it keeps have
        taken theirs.
      *
-       The telephone floor is bounded on both sides, and the upper bound is the
-       one that was missing: 20,5rem is the content column of a screen of 360,
-       the narrowest this portal answers for (CLAUDE.md), so a floor above it
-       makes the table scroll sideways at the ordinary text size on a plain
-       Android phone, which PDL P24 forbids. */
+       The telephone floor is bounded on both sides: 20,5rem is the content column
+       of a screen of 360, the narrowest this portal answers for (CLAUDE.md), and
+       since 26.12.2026 the table does not scroll there at 125% text either, where
+       that column holds 20,5 / 1,25 of the text's own rem. */
     expect(floorIn(wide) - wideSum).toBeGreaterThanOrEqual(8)
-    expect(floorIn(onPhone) - phoneSum).toBeGreaterThanOrEqual(4.25)
-    expect(floorIn(onPhone)).toBeLessThanOrEqual(20.5)
+    expect(floorIn(onPhone) - phoneSum).toBeGreaterThanOrEqual(6.5)
+    expect(floorIn(onPhone)).toBeLessThanOrEqual(20.5 / 1.25)
   })
 
   it('is never narrower than the widest thing the league can put in it', () => {

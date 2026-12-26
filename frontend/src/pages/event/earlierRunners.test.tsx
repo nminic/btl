@@ -76,7 +76,7 @@ const EDITIONS = [
     2026,
     [
       scored({ id: 261, distanceKm: 21.14 }),
-      scored({ id: 262, distanceKm: 21.3 }),
+      scored({ id: 262, distanceKm: 21.6 }),
       scored({ id: 263, kind: 'time', limitSeconds: 21600, distanceKm: 0 }),
       scored({ id: 264, kind: 'time', limitSeconds: 43200, distanceKm: 0 }),
     ],
@@ -93,11 +93,12 @@ const EDITIONS = [
   running(2028, [scored({ id: 281 })], [ran('000009', 281, 5900)]),
 ]
 const THIS_YEAR = { date: '2027-04-18' }
+const THE_RACES = [aRace({ id: 271 }), aRace({ id: 272, distanceKm: 10, category: 'short' })]
 const said = (them: EarlierRunner[]) => them.map((one) => [one.memberNumber, one.value])
 
 describe('who ran the course before', () => {
   it('is everybody with a number who ran its length in an earlier year, each with his latest run of it', () => {
-    expect(said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), []))).toEqual([
+    expect(said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES, []))).toEqual([
       ['000001', 6500],
       ['000002', 7100],
     ])
@@ -105,12 +106,12 @@ describe('who ran the course before', () => {
 
   it('is by kilometres on a limit, and by the same limit', () => {
     expect(
-      said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 }), [])),
+      said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 }), THE_RACES, [])),
     ).toEqual([['000005', 44]])
   })
 
   it('names him as the list of members does, and as his result does where the list has him no more', () => {
-    const [first, second] = earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), [
+    const [first, second] = earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES, [
       { ...aCompetitor, memberNumber: '000099' },
       { ...aCompetitor, memberNumber: '000001', firstName: 'Vera', lastName: 'Nova' },
     ])
@@ -145,17 +146,17 @@ describe('the slowest run of the course before', () => {
   const timed = aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 })
 
   it('is the most seconds on its length and the fewest kilometres on its limit, over every run of the earlier years', () => {
-    expect(slowestBefore(SLOWER, THIS_YEAR, aRace({ id: 271 }))).toBe(9000)
-    expect(slowestBefore(SLOWER, THIS_YEAR, timed)).toBe(20)
-    expect(earlierRunnersOf(SLOWER, THIS_YEAR, aRace({ id: 271 }), []).map((one) => one.value)).not.toContain(9000)
+    expect(slowestBefore(SLOWER, THIS_YEAR, aRace({ id: 271 }), THE_RACES)).toBe(9000)
+    expect(slowestBefore(SLOWER, THIS_YEAR, timed, THE_RACES)).toBe(20)
+    expect(earlierRunnersOf(SLOWER, THIS_YEAR, aRace({ id: 271 }), THE_RACES, []).map((one) => one.value)).not.toContain(9000)
   })
 
   it('counts a run that carries no name, and is nothing where nobody ran the course', () => {
-    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ id: 271 }))).toBe(7100)
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES)).toBe(7100)
     expect(
-      slowestBefore([running(2026, [scored({ id: 261 })], [ran(null, 261, 8000)])], THIS_YEAR, aRace({ id: 271 })),
+      slowestBefore([running(2026, [scored({ id: 261 })], [ran(null, 261, 8000)])], THIS_YEAR, aRace({ id: 271 }), THE_RACES),
     ).toBe(8000)
-    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ distanceKm: 10 }))).toBeNull()
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ distanceKm: 10 }), THE_RACES)).toBeNull()
   })
 })
 
@@ -243,7 +244,7 @@ describe('the page of an event run before', () => {
     ran('000404', 51, 7000, {
       runner: { firstName: 'Đorđe', lastName: 'Žarković', gender: 'M', ageBand: null, beginner: null },
     }),
-    ran('000009', 52, 1600),
+    ran('000009', 52, 1600, { distanceKm: 5 }),
     ran('000001', 53, 21600, { distanceKm: 50 }),
   ]
   const event = anEvent({ copiedFrom: 5 })
@@ -292,20 +293,18 @@ describe('the page of an event run before', () => {
     expect(his.querySelector('img')).toBeNull()
   }, SLOW)
 
-  it('reaches the slowest run of an earlier year, so that it is drawn and the reader opens on his own', async () => {
+  it('reaches the slowest run of an earlier year, so that it is drawn', async () => {
     /* 11 000 s is past 10 770, where the line of this course ends by itself, and a twentieth more is 11 550. The run of
        50 000 s is on another course and moves nothing. */
     const results = [ran('000001', 51, 11_000), ...RESULTS.slice(1), ran('000404', 52, 50_000)]
 
-    await openEvent({ ...all, results, races: RACES.filter((one) => one.id !== 2 && one.id !== 3), as: 'competitor', member: '000001' })
+    await openEvent({ ...all, results, races: RACES.filter((one) => one.id !== 2 && one.id !== 3) })
     await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
 
     const slider = within(plan()).getByRole<HTMLInputElement>('slider')
 
-    await waitFor(() => expect(time()).toBe('3:03:30'))
     expect(them()).toEqual(['Vladan Đ. 3:03:20', 'ĐŽĐorđe Ž. 1:56:40'])
     expect(Number(slider.max) - Number(slider.min)).toBe(11_550 - 3960)
-    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/^3:03:30, /))
     expect([...plan().querySelectorAll('.event-plan__tick')].at(-1)).toHaveTextContent('3:12')
 
     fireEvent.change(slider, { target: { value: slider.min } })
