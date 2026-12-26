@@ -60,15 +60,7 @@ import {
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { POINTS, literally, theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import {
-  press,
-  quiet,
-  shown,
-  theRacesOnTheProfile,
-  theResultsOfTheEvent,
-  theWayToEnter,
-  withVisits,
-} from './support/visits.ts'
+import { entersOn, hisRunIs, press, quiet, shown, theRacesOnTheProfile, theRunsOf, withVisits } from './support/visits.ts'
 import { noticeWords, words } from './support/words.ts'
 
 const day = theDay()
@@ -104,7 +96,7 @@ const sent = (visit: Visit) =>
 /** Reports a run from the page of an event, the way a member does: the row of the race, its form, the time and a link. */
 async function reportsFromTheEvent(visit: Visit, slug: string, race: string, time: [string, string, string]) {
   await open(visit, `${state.portal}/sr/kalendar/${slug}`)
-  await press(theWayToEnter(visit.page, race))
+  await entersOn(visit.page, race)
   await shown(visit.page.getByRole('heading', { level: 1, name: words('report.title') }))
   await untilItStopsTalking(visit)
   await theTime(visit.page, ...time)
@@ -286,10 +278,7 @@ if (aMemberReports) {
       /* THE PAGE OF THE EVENT. */
       await open(visitor, `${state.portal}/sr/kalendar/${event.slug}`)
 
-      const results = theResultsOfTheEvent(visitor.page)
-
-      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the page of the event says another number').toBe(onTheProfile)
-      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.race')), 'the page of the event puts his run on another race').toBe(race.name)
+      await hisRunIs(visitor.page, member.name, race.name, onTheProfile, 'the page of the event says another number')
       quiet(visitor, 'a visitor read the profile and the event')
 
       /* HIS OWN LIST OF RESULTS, and the letter the portal put in his inbox when he sent it. */
@@ -448,9 +437,7 @@ if (aMemberReports) {
       await shown(visitor.page.getByRole('heading', { level: 1, name: eventName }))
       await untilItStopsTalking(visitor)
 
-      const results = theResultsOfTheEvent(visitor.page)
-
-      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the event in the calendar says another number').toBe(onTheProfile)
+      await hisRunIs(visitor.page, member.name, raceName, onTheProfile, 'the event in the calendar says another number')
       quiet(visitor, 'a visitor read the profile and the new event')
     })
   })
@@ -658,7 +645,7 @@ if (theLeagueEnters) {
 
     await withVisits([moderator, visitor], async () => {
       await open(moderator, `${state.portal}/sr/kalendar/${event.slug}`)
-      await press(theWayToEnter(moderator.page, race.name))
+      await entersOn(moderator.page, race.name)
 
       const inRow = (field: string) => words('leagueResults.inRow', { field, which: 1 })
       const who = moderator.page.getByRole('combobox', { name: inRow(words('leagueResults.member')), exact: true })
@@ -675,7 +662,7 @@ if (theLeagueEnters) {
       await moderator.page.getByLabel(inRow(words('newResult.minutes')), { exact: true }).fill('50')
       await moderator.page.getByLabel(inRow(words('newResult.seconds')), { exact: true }).fill('0')
       await press(moderator.page.getByRole('button', { name: words('leagueResults.save'), exact: true }))
-      await expect(theResultsOfTheEvent(moderator.page), 'the page of the event was not opened again after the save').toBeVisible()
+      await expect(theRunsOf(moderator.page, member.name), 'the page of the event was not opened again after the save').toBeVisible()
       await untilItStopsTalking(moderator)
       quiet(moderator, 'the league entered a run')
 
@@ -689,10 +676,8 @@ if (theLeagueEnters) {
 
       await open(visitor, `${state.portal}/sr/kalendar/${event.slug}`)
 
-      const results = theResultsOfTheEvent(visitor.page)
-
-      expect(await theCellUnder(results, theRowWith(results, member.name), words('profile.columns.points')), 'the page of the event says another number').toBe(onTheProfile)
-      await expect(theRowWith(results, other.name), 'the run was entered for the other member').toHaveCount(0)
+      await hisRunIs(visitor.page, member.name, race.name, onTheProfile, 'the page of the event says another number')
+      await expect(theRunsOf(visitor.page, other.name), 'the run was entered for the other member').toHaveCount(0)
       quiet(visitor, 'a visitor read the profile and the event')
 
       /* THE TOP LISTS: before 1.1.2027 they open on the warm-up, and his run, which is in no season, is on it with the
