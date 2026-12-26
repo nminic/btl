@@ -58,6 +58,13 @@ describe('the next dates of a training', () => {
     expect(document.querySelector('[aria-current="date"]')).toBeNull()
   }, SLOW)
 
+  it('start at the running of the page, whatever of the series is still to be run before it', async () => {
+    await openEvent({ ...opened(25), today: '2027-03-12' })
+    await screen.findByRole('region', { name: 'Sledeći termini' })
+
+    expect(dates()).toEqual(['31. marta 2027.', '7. aprila 2027.', '14. aprila 2027.', '21. aprila 2027.', '28. aprila 2027.'])
+  }, SLOW)
+
   it('are not drawn for the last of a series, for one that does not repeat, or under a race', async () => {
     await openEvent({ ...opened(29), today: '2027-04-20' })
     expect(screen.queryByRole('region', { name: 'Sledeći termini' })).toBeNull()

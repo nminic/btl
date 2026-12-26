@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Edition } from '../../data/servedEditions'
 import type { Result } from '../../data/types'
 import { must } from '../../test/at'
@@ -7,6 +7,15 @@ import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { aCompetitor, aCompetitorWithNoPortrait } from '../../test/theAnswer'
 import { earlierRunnersOf, onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
+
+/* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
+   clock of the case (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
+
+it('gives a wait half of the clock of a case', () => {
+  expect(getConfig().asyncUtilTimeout).toBe(SLOW / 2)
+})
 
 /**
  * WHO RAN THIS COURSE BEFORE, over the line of „Koliko bi ti donela?" (the approved draft, 26.12.2026), and where the
@@ -197,6 +206,23 @@ describe('the page of an event run before', () => {
 
     fireEvent.change(slider, { target: { value: slider.max } })
     expect(time()).not.toBe('1:48:30')
+  }, SLOW)
+
+  it('draws nobody whose time is off the line', async () => {
+    await openEvent({ ...all, results: [...RESULTS, ran('000404', 52, 90_000)], races: RACES.filter((one) => one.distanceKm === 5 || one.eventId === 5) })
+    await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
+
+    expect(them()).toEqual(['SVStrahinja V. 26:40'])
+  }, SLOW)
+
+  it.each(['competitor', 'superadmin'] as const)('never shows a %s the picture of a member who hides his profile', async (role) => {
+    await openEvent({ ...all, as: role, member: MEMBER, competitors: [{ ...aCompetitor, profileHidden: true }, ...competitors.slice(1)] })
+    await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
+
+    const his = must(within(plan()).getAllByRole('listitem')[1], 'his pale circle')
+
+    expect(his).toHaveTextContent('Vladan Đ.')
+    expect(his.querySelector('img')).toBeNull()
   }, SLOW)
 
   it('says kilometres of a limit', async () => {

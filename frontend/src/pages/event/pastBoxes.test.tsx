@@ -188,6 +188,24 @@ describe('the loyalty club', () => {
 })
 
 describe('how many of us each running had', () => {
+  it('counts members, each once however many of its races he ran, and nobody without a number', () => {
+    const [first] = runnings([['000001', '000002', '000003']])
+    const event = anEvent(2, '2021-04-12')
+    const half = aRace(20, event)
+    const full = aRace(21, event, { name: 'Bokeški maraton', date: '2021-04-13', distanceKm: 42.2, category: 'marathon' })
+    const twice = aRunning(event, [half, full], [
+      aResult(201, half, event, '000002'),
+      aResult(202, full, event, '000002'),
+      aResult(203, half, event, '000003'),
+      aResult(204, half, event, null),
+    ])
+
+    renderBox(<PastVisits shown={[must(first, 'the first running'), twice]} here={2} whole={false} band="desk" />)
+
+    expect(screen.getByRole('img')).toHaveAccessibleName('Rezultati naših članova po izdanju: 2020: 3, 2021: 2')
+    expect(document.querySelector('.visits__year--here b')).toHaveTextContent(/^2$/)
+  })
+
   it('is a picture with the whole of it in words, a column for every running with the height of its runs', () => {
     draw()
 

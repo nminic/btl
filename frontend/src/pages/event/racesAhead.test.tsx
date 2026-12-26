@@ -7,6 +7,8 @@ import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { renderWithI18n } from '../../test/render'
 import { setupUser } from '../../test/user'
+import { theCookieNames } from '../../test/setup'
+import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
 import { SessionProvider } from '../../session/SessionProvider'
 import { RacesAhead } from './RacesAhead'
@@ -252,6 +254,49 @@ describe('what it would bring', () => {
     await user.click(choose('Pet'))
 
     expect(said()[0]).toBe('26:20')
+  }, SLOW)
+
+  it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
+    function Changing() {
+      const [on, setOn] = useState(false)
+
+      return (
+        <>
+          <button type="button" onClick={() => setOn(true)}>
+            later
+          </button>
+          <RacesAhead
+            event={anEvent()}
+            races={RACES}
+            today={BEFORE}
+            going={on ? { list: [{ memberNumber: MEMBER, raceId: 1 }] } as never : null}
+          >
+            <p />
+          </RacesAhead>
+        </>
+      )
+    }
+
+    const user = setupUser()
+
+    theCookieNames({ role: 'competitor', memberNumber: MEMBER })
+    renderWithI18n(
+      <SessionProvider>
+        <MemoryRouter>
+          <Changing />
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.change(slider(), { target: { value: slider().max } })
+    const dragged = plan().querySelector('.event-plan__out > b')?.textContent
+
+    await user.click(screen.getByRole('button', { name: 'later' }))
+
+    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+    expect(plan().querySelector('.event-plan__out > b')?.textContent).toBe(dragged)
   }, SLOW)
 
   it("stands under the reader's own circle, his picture or his initials, and never „Ti”", async () => {

@@ -73,6 +73,7 @@ export async function afterTheRace({
   locale = 'sr',
   answers = () => null,
   seasons = [2026],
+  moderator,
 }: {
   event?: typeof EVENT
   events?: (typeof EVENT)[]
@@ -89,6 +90,8 @@ export async function afterTheRace({
   /** The seasons the server names open for a report: by default the year of the event, so that a member is offered the
    *  form on it (before 2027 the server names it to a tester alone, `reportingOpen.ts`). */
   seasons?: readonly number[]
+  /** The rights of a moderator, for a case that opens the page as one. */
+  moderator?: Parameters<typeof renderAt>[3]
   /** What the case answers before everything else. */
   answers?: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null
 } = {}): Promise<{ asked: Asked[] }> {
@@ -116,7 +119,7 @@ export async function afterTheRace({
   })
 
   servers.push(server.stop)
-  renderAt(`/${locale}/kalendar/${event.slug}`, as, me, undefined, today)
+  renderAt(`/${locale}/kalendar/${event.slug}`, as, me, moderator, today)
   await screen.findByRole('heading', { level: 1, name: event.name })
 
   return server

@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
+import { listed } from '../../test/renderBox'
+import { clearResourceCache } from '../../data/client'
 
 /**
  * THE RACES OF AN EVENT AS LANES (owner, 25.12.2026, „Start i cilj"), as they are written: which they are and in which
@@ -144,7 +146,60 @@ describe('the lanes of an event', () => {
   }, SLOW)
 })
 
+describe('the faces on a lane', () => {
+  it("ring the reader's own and nobody else's, though he is not the first of them", async () => {
+    await openLanes({
+      event: EVENT,
+      races: RACES,
+      going: [
+        { memberNumber: '000001', raceId: 1 },
+        { memberNumber: MEMBER, raceId: 1 },
+      ],
+      competitors: [listed('000001'), listed(MEMBER)],
+      as: 'competitor',
+      member: MEMBER,
+      today: '2027-01-01',
+    })
+
+    const rung = await waitFor(() => {
+      const found = [...laneOf('Pet').querySelectorAll('.event-face--me')]
+
+      expect(found).toHaveLength(1)
+
+      return found
+    })
+
+    expect(rung[0]?.getAttribute('href')).toContain(MEMBER)
+    expect(laneOf('Pet').querySelectorAll('.going__face')).toHaveLength(2)
+  }, SLOW)
+})
+
 describe('the way to enter a result, at the end of a lane', () => {
+  /* The server takes a member's own report of an open season alone, and anybody's from whoever checks results. */
+  it('offers a member none for a race of a season that is closed, and the entry for others stays', async () => {
+    const old = anEvent({ date: '2026-04-18' })
+    const race = aRace({ id: 1, name: 'Pet', distanceKm: 5, date: '2026-04-18' })
+
+    await openLanes({ event: old, races: [race], as: 'competitor', member: MEMBER, today: '2026-04-18' })
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect(screen.queryByRole('link', { name: /^Unesi rezultat/ })).toBeNull()
+
+    cleanup()
+    clearResourceCache()
+    await openLanes({ event: old, races: [race], as: 'superadmin', today: '2026-04-18' })
+
+    expect(await screen.findByRole('link', { name: /^Unesi rezultat/ })).toHaveAttribute(
+      'href',
+      '/sr/kalendar/nasa-trka-2027/rezultati?trka=1',
+    )
+  }, SLOW)
+
+
   /** The races whose lane carries the way in, by name, with where it leads. */
   const waysIn = () =>
     lanes()
