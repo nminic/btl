@@ -82,6 +82,7 @@ for (const at of WIDTHS) {
         const faces = [...lane.querySelectorAll('.going__face')].map((one) => one.getBoundingClientRect())
 
         return {
+          name: lane.querySelector('.event-lane__name')?.getBoundingClientRect().width ?? 0,
           start: track?.left ?? Number.NaN,
           finish: (track?.right ?? Number.NaN) - 16,
           top: track?.top ?? Number.NaN,
@@ -105,6 +106,7 @@ for (const at of WIDTHS) {
     ).toBeGreaterThan(1)
 
     for (const lane of seen.lanes) {
+      expect(lane.name, 'the name of a race has no room for a word').toBeGreaterThanOrEqual((100 * at.text) / 100)
       expect(lane.start, 'one lane begins on another line than the rest').toBeCloseTo(crowded.start, 0)
 
       for (const face of lane.faces) {

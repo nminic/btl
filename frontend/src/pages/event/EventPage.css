@@ -418,15 +418,34 @@
   opacity: 0.5;
 }
 
-/* Under the width of two boxes a lane takes a line of its own, under the name and the control beside it. */
+/* Under the width of two boxes a lane takes a line of its own, under the name and the control beside it; and where the
+   letters are so big that the name has no eight of them beside the control, the control goes under it as well. */
 @media (max-width: 51.24875em) {
   .event-lanes {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: block;
+  }
+
+  .event-lane {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .event-lane__name {
+    flex: 1 1 8rem;
+  }
+
+  .event-lane__act {
+    margin-inline-start: auto;
   }
 
   .event-lane__way {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .event-lane > .going__said {
+    order: 2;
+    flex-basis: 100%;
   }
 }
 
@@ -530,10 +549,11 @@
   font-size: 0.82rem;
 }
 
+/* Like the stairs, the track takes the height the box beside this one leaves over. */
 .event-course__track {
+  flex: 1 1 9.4rem;
   inline-size: 100%;
-  max-inline-size: 20rem;
-  block-size: auto;
+  min-block-size: 0;
 }
 
 .event-course__track rect {
@@ -605,7 +625,11 @@
   margin: auto var(--half) 0;
 }
 
+/* A stack of its own, so that the lines down pass behind the faces and the names they cross. */
 .event-plan__others {
+  position: relative;
+  z-index: 0;
+  block-size: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -624,9 +648,14 @@
   white-space: nowrap;
 }
 
+.event-plan__who {
+  background: var(--surface);
+}
+
 .event-plan__other::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset-block-start: 100%;
   block-size: calc(0.75rem + var(--row) * 3.125rem);
   border-inline-start: 1px dashed var(--control-border);

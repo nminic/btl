@@ -123,6 +123,8 @@ for (const at of WIDTHS) {
         h1: left(document.querySelector('.event-head h1')),
         meta: left(document.querySelector('.event-head__meta')),
         leaf: left(document.querySelector('.event-leaf')),
+        heading: left(document.querySelector('.event-course h2')),
+        track: left(document.querySelector('.event-course__track rect')),
         boxes: [...document.querySelectorAll('.event-page__stack > .profile__card, .event-page__pair > :first-child')].map(left),
       }
 
@@ -141,6 +143,7 @@ for (const at of WIDTHS) {
     expect(Math.abs((beside ? seen.name : seen.leaf) - seen.h1), 'a name does not begin on the line of the names').toBeLessThanOrEqual(0.5)
     expect(seen.meta).toBeCloseTo(seen.h1, 1)
     seen.boxes.forEach((box) => expect(box).toBeCloseTo(seen.leaf, 1))
+    expect(seen.track, 'the track does not begin under the heading of its box').toBeCloseTo(seen.heading, 0)
     expect(probe.sideways).toBe(0)
   })
 
@@ -156,6 +159,10 @@ for (const at of WIDTHS) {
         card: { left: card?.left ?? Number.NaN, right: card?.right ?? Number.NaN },
         line: { top: line?.top ?? Number.NaN, bottom: line?.bottom ?? Number.NaN },
         out: out?.bottom ?? Number.NaN,
+        ticks: [...document.querySelectorAll('.event-plan__tick')]
+          .map((one) => one.getBoundingClientRect())
+          .map(({ left, right }) => ({ left, right }))
+          .toSorted((one, other) => one.left - other.left),
         them: [...document.querySelectorAll('.event-plan__other')].map((one) => {
           const { left, right, top, bottom } = one.getBoundingClientRect()
 
@@ -165,6 +172,11 @@ for (const at of WIDTHS) {
     })
 
     expect(seen.them.length).toBe(at.width === 360 ? 4 : 7)
+
+    expect(seen.ticks.length).toBeGreaterThanOrEqual(3)
+    seen.ticks.slice(1).forEach((tick, before) => {
+      expect(tick.left, 'two figures of the line stand on one another').toBeGreaterThan(seen.ticks[before]?.right ?? Number.NaN)
+    })
 
     seen.them.forEach((one, place) => {
       expect(one.left, 'one of them stands out of the box').toBeGreaterThanOrEqual(seen.card.left - SLACK)

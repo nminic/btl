@@ -192,6 +192,24 @@ describe('what it would bring', () => {
     ])
   }, SLOW)
 
+  it('says every other figure of the line where the letters leave no room for five', async () => {
+    /* A line of ten letters. */
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(160)
+
+    try {
+      await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+
+      expect([...plan().querySelectorAll('.event-plan__tick')].map((one) => one.textContent)).toEqual([
+        '17 km',
+        '48 km',
+        '79 km',
+      ])
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
   it('is by a tenth of a kilometre on a limit of an hour', async () => {
     await openEvent({ races: [aRace({ kind: 'time', distanceKm: 0, limitSeconds: 3600 })], today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
