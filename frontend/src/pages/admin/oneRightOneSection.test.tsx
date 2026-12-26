@@ -1,10 +1,12 @@
-import { act, cleanup, configure, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { clearResourceCache } from '../../data/client'
+import { arrivedResource, clearResourceCache } from '../../data/client'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
-import { serverThat, type Asked } from '../../test/serverAnswers'
+import roster from '../../test/mock/roster.json'
+import { answeredWith, did, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
 import { ENTITY_FORMS } from './entityForms'
 import { RIGHTS } from './rights'
 
@@ -172,5 +174,96 @@ describe('one right', () => {
 
     expect(his.length).toBeGreaterThan(0)
     expect(controls()).toEqual(his)
+  }, SLOW * 2)
+})
+
+/**
+ * TWO PEOPLE AT ONE WINDOW, WITHOUT A RELOAD BETWEEN THEM. The list of „Takmičari” is one answer to everybody who may read it
+ * since 26.12.2026, so it is no longer among the names the server answers by reader (`session/theCachesFollowTheReader.ts`). The
+ * second person here holds „Lige” and no more: nothing of that list may be drawn to him on any screen that draws it to the first,
+ * and it may not wait for him in the memory of the visit either.
+ */
+describe('a person without „Takmičari” who signs in after the superadmin, in the same window', () => {
+  /* A town, a number and a phone that stand in the list of „Takmičari” and in no other answer of the server. */
+  const ONLY_THERE = ['Skrivengrad', '7654321', '+381 60 999 8877']
+  const THE_MEMBER = must(roster.competitors.find((one) => one.memberNumber === '000019'), 'a member with something to do on the list')
+  const LIST = {
+    ...roster,
+    competitors: [
+      { ...THE_MEMBER, city: 'Skrivengrad', balance: 7654321, phone: '+381 60 999 8877' },
+      ...roster.competitors.filter((one) => one !== THE_MEMBER),
+    ],
+  }
+  const HIS_CARD = `/sr/takmicar/${THE_MEMBER.memberNumber}/podaci`
+  const drawnOfTheList = () => ONLY_THERE.filter((one) => document.body.innerHTML.replace(/[\s.]/g, '').includes(one.replace(/[\s.]/g, '')))
+
+  it('is drawn nothing of that list, is not answered it, and it is not kept from before him', async () => {
+    let who: 'superadmin' | 'moderator' | null = 'superadmin'
+
+    refused.length = 0
+    server = serverThat((path) => {
+      switch (path) {
+        case '/api/me':
+          return who === null
+            ? answeredWith(401)
+            : json({ role: who, account: who === 'superadmin' ? 1 : 7, mailLanguage: 'sr', seasonsOpenForAReport: [2027], mayLeave: false, ...(who === 'moderator' ? { rights: ['entity:leagues'] } : {}) })
+        case '/api/sign-in':
+          who = 'moderator'
+
+          return did()
+        case '/api/sign-out':
+          who = null
+
+          return did()
+        case '/api/roster':
+          if (who === 'superadmin') {
+            return json(LIST)
+          }
+          refused.push(path)
+
+          return answeredWith(404)
+        default:
+          return null
+      }
+    })
+
+    const user = setupUser()
+    const { router } = renderAt('/sr/administracija/takmicari')
+    const go = (to: string) => act(async () => void (await router.navigate(to)))
+
+    /* THE FIRST PERSON IS DRAWN IT, on the list and on the card of the member, so the words looked for are ones the screens draw. */
+    await waitFor(() => expect(drawnOfTheList()).toContain('Skrivengrad'))
+    await go(HIS_CARD)
+    await waitFor(() => expect(drawnOfTheList()).toContain('7654321'))
+    expect(arrivedResource('roster')).toBeDefined()
+
+    await user.click(await screen.findByRole('button', { name: 'Otvori nalog' }))
+    await user.click(screen.getByRole('button', { name: 'Odjavi se' }))
+    await screen.findByRole('link', { name: 'Prijavi se' })
+    expect(arrivedResource('roster')).toBeUndefined()
+
+    await go('/sr/prijava')
+    await user.type(await screen.findByLabelText('Adresa elektronske pošte'), 'moderator@primer.rs')
+    await user.type(screen.getByLabelText('Lozinka'), 'ovo-je-probna-lozinka-123')
+    await user.click(screen.getByRole('button', { name: 'Prijavi se' }))
+    await screen.findByRole('button', { name: 'Otvori nalog' })
+
+    const asked = must(server, 'the server').asked
+    const before = asked.length
+
+    for (const to of ['/sr/administracija/lige', '/sr/administracija/takmicari', HIS_CARD, `/sr/takmicar/${THE_MEMBER.memberNumber}`, '/sr/administracija']) {
+      await go(to)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      })
+      expect(drawnOfTheList(), to).toEqual([])
+    }
+
+    /* He did look at screens of his own, and none of them asked for the list. */
+    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
+    expect(asked.slice(before).map((one) => one.path)).toContain('/api/leagues')
+    expect(asked.slice(before).map((one) => one.path)).not.toContain('/api/roster')
+    expect(refused).toEqual([])
+    expect(arrivedResource('roster')).toBeUndefined()
   }, SLOW * 2)
 })
