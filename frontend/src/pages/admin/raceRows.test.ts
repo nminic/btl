@@ -404,6 +404,13 @@ describe('the start and the limit of a row', () => {
     expect(bare).toMatchObject({ start: '', cutoffHours: '' })
   })
 
+  it('open two hours and twenty minutes in a box a person can read, and save them as they were', () => {
+    const opened = first(rowsOf([{ ...race(1, '2026-10-17', 10), cutoffSeconds: 8400 }], (day) => day))
+
+    expect(opened.cutoffHours).toBe('2.3333')
+    expect(storedRow(opened, 'evt')).toMatchObject({ cutoffSeconds: '8400' })
+  })
+
   it('change a race when either was changed, and not when an hour was only spelt another way', () => {
     const was = row({ start: '9.00', cutoffHours: '6' })
 

@@ -167,6 +167,12 @@ export function startingTogether(rows: readonly RaceRow[], typed: RaceRow): stri
     : []
 }
 
+/** Seconds as the hours a box holds, and an empty box for none. Four decimals say every whole second and keep two hours
+ *  and twenty minutes from opening as 2.3333333333333335. */
+function hoursOf(seconds: number): string {
+  return seconds === 0 ? '' : String(Number((seconds / 3600).toFixed(4)))
+}
+
 export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): RaceRow[] {
   /* In the owner's order, which is the one the page of the event lists them in (PDL P6,
      18.10.2026, `data/raceOrder.ts`). Only as the table opens: a row added afterwards stays
@@ -178,12 +184,12 @@ export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): 
       renamed: race.renamed,
       date: fieldDate(race.date),
         kind: race.kind,
-      limitHours: race.limitSeconds === 0 ? '' : String(race.limitSeconds / 3600),
+      limitHours: hoursOf(race.limitSeconds),
       distanceKm: String(race.distanceKm),
       ascentM: String(race.ascentM),
       descentM: String(race.descentM),
       start: formatClock(race.startTime),
-      cutoffHours: race.cutoffSeconds === 0 ? '' : String(race.cutoffSeconds / 3600),
+      cutoffHours: hoursOf(race.cutoffSeconds),
       copied: false,
     }))
 }

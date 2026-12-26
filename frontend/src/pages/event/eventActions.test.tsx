@@ -296,6 +296,14 @@ describe('a race carried into a copy of its event', () => {
     expect(copy.limitSeconds).toBe('86400')
   })
 
+  it('starts at the hour it started at, and is open as long as it was', () => {
+    /* Owner, 26.12.2026: „prenosi se kad kopiraš događaj za sledeću godinu". */
+    expect(copiedRace({ ...timed, startTime: '10:30', cutoffSeconds: 7200 }, 'e2', 365)).toMatchObject({
+      startTime: '10:30',
+      cutoffSeconds: '7200',
+    })
+  })
+
   it('names every field a race record has, so none is dropped on the way', () => {
     /* Both halves. „It has a kind" alone would pass on a record that had lost the
        length instead, and the whole point of the copy is that a race comes across

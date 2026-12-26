@@ -40,6 +40,11 @@ describe('what a copy of an event holds', () => {
     expect(copyOf(EVENT)).toMatchObject({ city: 'Beograd', country: 'RS', kind: 'race' })
   })
 
+  it('takes the hour of a training or a gathering along', () => {
+    /* Owner, 26.12.2026: „prenosi se kad kopiraš događaj za sledeću godinu". */
+    expect(copyOf({ ...EVENT, kind: 'training', startTime: '18:30' }).startTime).toBe('18:30')
+  })
+
   it('opens on the same place in next year calendar', () => {
     /* 19 April 2026 is the third Sunday of April; the third Sunday of April 2027 is
        the 18th. */
