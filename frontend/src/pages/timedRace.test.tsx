@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { cleanup, getNodeText, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
+import { everyLane, findTheLanes, measureOf } from '../test/lanes'
 import { SLOW } from '../test/slow'
 import { clearResourceCache, loadResource } from '../data/client'
 import { btlPoints } from '../data/scoring'
@@ -67,24 +66,12 @@ function servingRaces(
   }
 }
 
-/** What the head over the measure of the races of an event may say, among three. */
-const MEASURE_HEADS = ['Dužina', 'Trajanje', 'Dužina / trajanje']
-
 /** Every race run to a limit of twenty four hours and no fixed length. */
 const asTimed = (race: Race) => ({ ...race, kind: 'time', limitSeconds: 86_400, distanceKm: 0 })
 
 const EVENT = 'jagodinski-maraton-2017'
-
-/** The ids of the races of that event, read off the files the portal is served from and not written
- *  here: a number written here is a second home for a fixture. */
-const OWN_RACES = (() => {
-  const mock = (name: string) => JSON.parse(readFileSync(join(process.cwd(), 'src/test/mock', `${name}.json`), 'utf-8'))
-  const event: { id: number; slug: string }[] = mock('events')
-  const id = must(event.find((one) => one.slug === EVENT)?.id, 'the event these cases are written around')
-  const all: Race[] = mock('races')
-
-  return new Set(all.filter((one) => one.eventId === id).map((one) => one.id))
-})()
+/** The day it was run: its races are lanes with a finish until the day is over. */
+const ON_THE_DAY = '2017-04-09'
 
 /**
  * The address of the form for reporting a result on the first race of that event.
@@ -107,106 +94,39 @@ async function reportAddress() {
 }
 
 describe('a race that fixes no length', () => {
-  it('says in the measure column what each kind is measured by, and nothing for a free race', async () => {
-    /* Owner, 30.08.2026, on two ways of closing a gap he was shown: the heading
-       stops saying „Dužina" and the cell carries whatever the race is measured by.
-       A race of a length says its length, a timed race says how long it lasts, and a
-       free race says nothing, because there is nothing to say until somebody has run
-       it. That last one keeps the shape the grid of a competition settled on
-       31.07.2026: an empty cell and not a nought, „jer nula tvrdi da je trčao i
-       osvojio nula".
+  it('says at the finish of a lane what each kind is measured by, and of a free race that it is free', async () => {
+    /* Owner, 30.08.2026: the race says whatever it is measured by, a length its length and a timed race how long it
+       lasts. A free race has nothing to say until somebody has run it, and since the races are lanes (owner,
+       25.12.2026) its finish says „slobodno" and never a nought.
 
-       All three walked, because the cell has one branch per kind and a case that
-       walked one of them would say nothing about the other two. Neither „24 h" nor
-       the empty cell can be true of the file as it really is, so neither can pass on
-       a screen the stub never reached.
-
-       Opened as a member, because the column that names the race is the one that
-       leads into the form and a visitor is offered no way in. */
+       All three walked, because the finish has one branch per kind. None of what is asked can be true of the file as it
+       really is, so none of it can pass on a screen the stub never reached. */
     const real = globalThis.fetch
 
-    async function measureCell(shaped: (one: Race) => Record<string, unknown>) {
-      /* The portal keeps the answer to a file it has already read, and that store is
-         emptied once per case and not once per render (`test/setup.ts`). Three
-         different files inside one case need it emptied between them, or the second
-         and third are drawn from the first. */
+    async function finishes(shaped: (one: Race) => Record<string, unknown>) {
+      /* The portal keeps the answer to a file it has already read, and that store is emptied once per case and not
+         once per render (`test/setup.ts`). */
       cleanup()
       clearResourceCache()
       globalThis.fetch = servingRaces(real, shaped)
+      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
-      const table = await (async () => {
-        renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001')
+      const box = await findTheLanes()
 
-        return screen.findByRole('table', { name: /^Trke/ })
-      })()
-      const heads = within(table)
-        .getAllByRole('columnheader')
-        .map((one) => one.textContent)
-      /* The head is „Dužina", „Trajanje" or „Dužina / trajanje" by what the races of the event
-         are (owner, 16.10.2026; `event/measureHeading.ts`), and never „Mera". */
-      const at = heads.findIndex((one) => MEASURE_HEADS.includes(one ?? ''))
+      expect(box, 'the word the owner took off the portal is back').not.toHaveTextContent('Mera')
 
-      expect(at, 'the table no longer has a column of measures').toBeGreaterThan(-1)
-      expect(heads, 'the word the owner took off the portal is back').not.toContain('Mera')
-
-      const row = must(within(table).getAllByRole('row')[1], 'the first race of the event')
-      const cells = within(row).getAllByRole('cell')
-
-      /* And the row is a row: the first cell holds the race's name, so nothing here
-         can pass on a table that had stopped drawing anything. */
-      expect(first(cells).textContent).not.toBe('')
-
-      const cell = must(cells[at], 'the measure of the first race')
-
-      /* What the cell says and what it holds. The word of its column stands in the cell
-         over the figure, for a telephone, where the head is not drawn (`pages/EventDetail.tsx`),
-         so the whole of the text is that word and then the figure, and the figure is the
-         part the cell has of its own. */
-      const rows = within(table)
-        .getAllByRole('row')
-        .slice(1)
-        .map((one) => must(within(one).getAllByRole('cell')[at], 'a measure').textContent ?? '')
-
-      return { said: getNodeText(cell), whole: cell.textContent, head: heads[at], rows }
+      return everyLane(box).map(measureOf).sort()
     }
 
     try {
-      const timed = await measureCell(asTimed)
-
-      expect(timed.said).toBe('24 h')
-      /* Every race of the event is timed, so the head says how long and not how far. */
-      expect(timed.head).toBe('Trajanje')
-      expect(timed.whole, 'the word over the measure is not the head of its column').toBe('Trajanje24 h')
-
-      /* No word over it either: a word over an empty cell is a label on nothing, and a free
-         race has no measure to put one over. */
-      const free = await measureCell((one) => ({ ...one, kind: 'free', distanceKm: 0 }))
-
-      expect(free.said).toBe('')
-      expect(free.whole, 'a word is drawn over a measure that is not there').toBe('')
-      /* A free race is read with the length: nothing here is timed. */
-      expect(free.head).toBe('Dužina')
-
-      const length = await measureCell((one) => ({ ...one, distanceKm: 33.3 }))
-
-      expect(length.said).toBe('33,30 km')
-      expect(length.head).toBe('Dužina')
-      expect(length.whole).toBe('Dužina33,30 km')
-
-      /* And an event of both: the head says both, and the word over each figure is the word of
-         ITS race. The two races of this event are 513 and 514: the even one is timed and the odd
-         one is of a length. */
-      const mixed = await measureCell((one) => (one.id % 2 === 0 ? asTimed(one) : { ...one, distanceKm: 33.3 }))
-
-      expect(mixed.head).toBe('Dužina / trajanje')
-      expect([...mixed.rows].sort()).toEqual(['Dužina33,30 km', 'Trajanje24 h'])
-
-      /* And the head is asked of the races of THIS event and of no others: every race in the file but
-         this event's is timed, and the head still says the length. Read off the whole file it would say
-         both, or how long, and each of the cases above would pass all the same. */
-      const alone = await measureCell((one) => (OWN_RACES.has(one.id) ? { ...one, distanceKm: 33.3 } : asTimed(one)))
-
-      expect(alone.head).toBe('Dužina')
+      expect(await finishes(asTimed)).toEqual(['24 h', '24 h'])
+      expect(await finishes((one) => ({ ...one, kind: 'free', distanceKm: 0 }))).toEqual(['slobodno', 'slobodno'])
+      expect(await finishes((one) => ({ ...one, distanceKm: 33.3 }))).toEqual(['33,3 km', '33,3 km'])
+      /* And an event of both: each says its own. The two races of this event are 513 and 514. */
+      expect(await finishes((one) => (one.id % 2 === 0 ? asTimed(one) : { ...one, distanceKm: 33.3 }))).toEqual([
+        '24 h',
+        '33,3 km',
+      ])
     } finally {
       globalThis.fetch = real
     }
@@ -574,29 +494,22 @@ describe('a race that fixes no length', () => {
     globalThis.fetch = servingRaces(real, (one) => ({ ...one, kind: 'ludilo', distanceKm: 33.3 }))
 
     try {
-      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001')
+      renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
-      const table = await screen.findByRole('table', { name: /^Trke/ })
-      const heads = within(table)
-        .getAllByRole('columnheader')
-        .map((one) => one.textContent)
-      const row = must(within(table).getAllByRole('row')[1], 'the first race of the event')
-      const cells = within(row).getAllByRole('cell')
-      const said = getNodeText(
-        must(cells[heads.indexOf('Dužina')], 'the measure of the first race'),
-      )
+      const row = first(everyLane(await findTheLanes()))
+      const said = measureOf(row)
 
-      /* The cell writes two decimals and the name writes one, so the two are not
+      /* The finish writes up to two decimals and the name writes one, so the two are not
          compared as strings; what is asked is that both of them say a length at all.
          Either alone is satisfied by the row that was drawn before this was put
-         right: the cell empty and the link saying „(21,1 km)". */
-      expect(said, 'the cell is not reading the served races').toBe('33,30 km')
+         right: the figure empty and the link saying „(21,1 km)". */
+      expect(said, 'the lane is not reading the served races').toBe('33,3 km')
       expect(
         must(
           (await within(row).findByRole('link', { name: /^Unesi rezultat/ })).getAttribute('aria-label'),
           'the way into the form',
         ),
-        'the link names a different measure from the cell beside it',
+        'the link names a different measure from the finish beside it',
         /* „(33,3 km)" or „(33,30 km)": with every race of the event served at one
            length the ladder climbs past the rough reading, and which rung it stops
            on is `raceLabel`'s business and has its own cases. What is asked here is

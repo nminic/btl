@@ -41,6 +41,9 @@ async function thePageStands(): Promise<{ title: string; number: number }> {
   return { title, number }
 }
 
+/** A heading of a section with the number the portal writes before it (owner, 25.12.2026: „broj i potpis upisuje portal”). */
+const numbered = (heading: string, after = '') => new RegExp(`^\\d+\\. ${literally(heading)}${literally(after)}$`)
+
 /** What `act` made the page send to a route of the written pages, with that verb. */
 async function sentBy(page: Page, ends: RegExp, method: string, act: () => Promise<void>): Promise<Response> {
   const [answered] = await Promise.all([
@@ -104,7 +107,8 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
     await press(page.getByRole('button', { name: title, exact: true }))
 
     const writing = windowOf(page, 'pageEditor.title', title)
-    const heading = writing.getByLabel(words('pageEditor.heading'), { exact: true })
+    /* Its number stands before the box and is read with its name, and nobody types it. */
+    const heading = writing.getByRole('textbox', { name: numbered(words('pageEditor.heading')) })
     const text = writing.getByRole('textbox', { name: new RegExp(`^${literally(words('pageEditor.text'))}`) })
     /** The section in the language the window stands in; what is typed is saved without a press. */
     const writes = async (words_: typeof sr) => {
@@ -129,7 +133,7 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
 
     await shown(stopped.getByText(words('pageFinding.theEnglishWasNotReviewed'), { exact: false }), 'the look does not say that the English waits to be read')
     await expect(stopped.getByRole('button', { name: words('pageReview.next'), exact: true }), 'an English nobody has read can be published').toHaveCount(0)
-    await press(stopped.getByRole('button', { name: words('pageFinding.openNamed', { section: en.heading }), exact: true }))
+    await press(stopped.getByRole('button', { name: new RegExp(`${literally(en.heading)}$`) }))
 
     const read = await sentBy(page, new RegExp(`/api/pages/${SLUG}/draft$`), 'PUT', () =>
       press(writing.getByRole('button', { name: words('pageEditor.reviewed'), exact: true })),
@@ -147,14 +151,14 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
     /* WHAT A VISITOR READS, in each language its own words, and the day under the text. */
     const srPage = await seenBy('sr')
 
-    await shown(srPage.getByRole('heading', { name: sr.heading, exact: true }), 'the added section is not on the public page')
+    await shown(srPage.getByRole('heading', { name: numbered(sr.heading) }), 'the added section is not on the public page')
     await expect(srPage).toContainText(sr.body)
     await expect(srPage, 'the Serbian page carries the English of the section').not.toContainText(en.heading)
     await expect(srPage).toContainText(words('pageText.lastChanged', { day: typedDay }))
 
     const enPage = await seenBy('en')
 
-    await shown(enPage.getByRole('heading', { name: en.heading, exact: true }), 'the added section is not on the English page')
+    await shown(enPage.getByRole('heading', { name: numbered(en.heading) }), 'the added section is not on the English page')
     await expect(enPage).toContainText(en.body)
     quiet(visitor, 'a visitor read the page before and after it was published')
 
@@ -171,7 +175,7 @@ test('A6, the terms of use: a section added in both languages is seen by nobody 
     const look = windowOf(page, 'pageReview.title', title)
 
     await shown(look, 'the look at the restored draft did not open')
-    await shown(look.getByRole('heading', { name: `${sr.heading} · ${words('pageReview.deleted')}`, exact: true }), 'the look does not say that the section goes')
+    await shown(look.getByRole('heading', { name: numbered(sr.heading, ` · ${words('pageReview.deleted')}`) }), 'the look does not say that the section goes')
     await press(look.getByRole('button', { name: words('pageReview.toEditing'), exact: true }))
     await publishes(page, title, found + 2)
 

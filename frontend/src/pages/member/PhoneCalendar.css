@@ -23,6 +23,14 @@
   position: absolute;
 }
 
+/* The two choices of what goes in are the longest words of the page: on a narrow telephone with large text a choice
+   breaks them into lines, where the filter of the portal keeps a choice on one line (`Segmented.css`). */
+.phone__contents .seg__b {
+  white-space: normal;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .phone__how {
   display: flex;
   flex-direction: column;
@@ -56,7 +64,7 @@
   color: var(--accent);
 }
 
-.phone__more > * + * {
+.phone__how .phone__more > * + * {
   margin-block-start: var(--space-8);
 }
 

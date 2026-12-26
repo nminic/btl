@@ -249,6 +249,9 @@ describe('a sentence with a value put into it', () => {
       /* A row of entered results says what a form says of a box of the clock, „Najveća dozvoljena vrednost je {max}.”: a
          figure after the sentence, with no noun to agree with it (review of PR 941, S3). */
       '? (EnterResults.tsx)',
+      /* „{day}. dan", which day of an event of more than two today is: a figure before its noun. The other names that
+         call may make take no value. */
+      '? (EventHead.tsx)',
       '? (EventRaces.tsx)',
       /* The screen „Događaji” (phase 1, 20.12.2026): a search that found nothing, and where it would find something,
          chosen by the period and by whether a year is chosen (`eventTable.noHit*`, `eventTable.hits*`). The values are
@@ -272,6 +275,12 @@ describe('a sentence with a value put into it', () => {
          deletion of 31.08.2026. The value it takes is the one number this portal has for
          the length of a password (`pages/account/passwordRule.ts`). */
       '? (NewPassword.tsx)',
+      /* THE BOXES OF A WRITTEN PAGE (25.12.2026): a sentence chosen by the level of the box, article or section. The value is a
+         number in figures, or the whole name of a box after a colon, so there is no case to be wrong in. */
+      '? (PageBoxParts.tsx)',
+      '? (PageBoxWindows.tsx)',
+      '? (PageEditing.tsx)',
+      '? (PageReading.tsx)',
       /* What the portal found in a draft of a page, by the name the server gives it (`pageFinding.*`): the words quoted from the
          text stand in quotation marks, and the drawing is one of three whole phrases. */
       '? (PageReview.tsx)',
@@ -302,6 +311,8 @@ describe('a sentence with a value put into it', () => {
          value: a year, in figures, so no case to be wrong in. The same sentence is the one
          `teams.joinWhenPaid` below is made with where its key is written out. */
       '? (ServedTeamInvite.tsx)',
+      /* What a field of a table writes for an article, with the first number of the page as the example, in figures. */
+      '? (TableDialog.tsx)',
       /* The screen „Timovi” (20.12.2026) names a column, a kind, a ground, a field and a title of moderation by
          the key of a closed list (`teamTableList.ts`), words of the portal and never a number. */
       '? (TeamTable.tsx)',
@@ -312,6 +323,12 @@ describe('a sentence with a value put into it', () => {
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
       '? (WhatTheServerSaid.tsx)',
+      /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
+         in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
+         here it is, a figure before its noun. None has a case to be wrong in. */
+      '? (said.ts)',
+      '? (said.ts) <- formatNumber, formatYear',
+      '? (said.ts) <- formatYear',
       /* The refusal a route named, looked up by the word the server sent rather than by
          a name written out here: `refusals[answer.reason]`. Which sentence that is
          cannot be read off the call at all, which is the case this row stands for.
@@ -440,14 +457,49 @@ describe('a sentence with a value put into it', () => {
       'editor.deleteRow',
       /* „Pomereno posle: {words}": the first words of the block a drawing now stands after, quoted after a
          colon as they are written there, so they have no case to be wrong in (23.12.2026). */
+      /* Where a reference leads: its number, and its title after it in the nominative. */
+      'editor.leadsToArticle',
+      'editor.leadsToSection',
       'editor.movedAfter',
       'editor.tableCell',
+      'editor.tableHintArticle',
+      'editor.tableHintSection',
+      /* THE PAGE OF AN EVENT (26.12.2026). Every number here is a figure after its noun or before one that follows it
+         through the plural forms, and the race stands after a comma's worth of a name („Vreme na trci Pet 2027. (5,0
+         km)"), so none has a case to be wrong in. The two pairs of days are „12. i 13. decembra 2026." and „od 12. do
+         ...", both genitive, which is what `formatDayInSentence` makes; the two pairs of weekdays stand alone, „petak i
+         subota", in the nominative. */
+      /* The boxes of an event that is over (26.12.2026). Every number is a figure before its noun, which follows it through
+         the plural forms („3 puta") or is said with its unit („uspon 420 m"); the races nobody of ours ran and the
+         runnings of the history stand in a list after a colon. */
+      'event.after.club.times',
+      'event.after.finish.climb',
+      'event.after.finish.nobody',
+      'event.after.showAll',
+      'event.after.visits.heard',
+      'event.course.climb <- formatNumber',
+      'event.course.hours',
+      'event.course.laps',
+      'event.course.scale',
       'event.enterResultNamed',
       'event.fromEdition',
       /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
          every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
       'event.goingOnRace',
       'event.goingTo',
+      'event.head.daysToGathering',
+      'event.head.daysToStart',
+      'event.head.daysToTraining',
+      'event.head.moreDays <- formatDayInSentence',
+      'event.head.moreWeekdays <- formatWeekday',
+      'event.head.ran',
+      'event.head.tookPart',
+      'event.head.twoDays <- formatDayInSentence',
+      'event.head.twoWeekdays <- formatWeekday',
+      'event.lanes.climb',
+      'event.plan.kilometresOn',
+      'event.plan.timeOn',
+      'event.plan.value',
       'event.ratedBy',
       'event.rating.stars',
       'event.writeTo',
@@ -681,15 +733,20 @@ describe('a sentence with a value put into it', () => {
          named after a colon and a section inside quotation marks, both in the nominative; a version is a number after its own
          noun; a day stands after „od”, „do” or a participle, where the genitive of the month is what is wanted in a sentence
          (`formatDayInSentence`) and figures everywhere else; and a count takes one of the three forms Serbian has for it. */
-      'pageEditor.back',
+      /* WHAT A BOX IS CALLED, „Član 12. Povraćaj”, stands after a colon or after „za”, whose accusative is as the nominative, and
+         after „iza člana” the number stands in figures (25.12.2026). */
+      'pageDelete.place',
+      'pageDelete.referEnglish',
+      'pageDelete.referOnlyEnglish',
+      'pageDelete.title',
+      'pageDelete.withArticles',
+      'pageEditor.addAfter',
+      'pageEditor.addAtStart',
       'pageEditor.backSays',
-      'pageEditor.backTitle',
       'pageEditor.basedOn',
       'pageEditor.basedOnScheduled <- formatShortDate',
-      'pageEditor.deleteSays',
       'pageEditor.discarded',
-      'pageEditor.down',
-      'pageEditor.moved',
+      'pageEditor.editNamed',
       'pageEditor.movedOn <- formatMoment',
       'pageEditor.movedPublished',
       'pageEditor.nextNamed',
@@ -697,11 +754,19 @@ describe('a sentence with a value put into it', () => {
       'pageEditor.overwriteNone',
       'pageEditor.proposedRows',
       'pageEditor.savedAt <- formatMoment',
+      'pageEditor.tie',
       'pageEditor.title',
-      'pageEditor.up',
+      'pageEditor.typedByHand',
       'pageEditor.withoutVersion',
+      'pageFinding.openArticleNamed',
       'pageFinding.openNamed',
       'pageFinding.theRulebookChangesDuringItsSeason',
+      'pageMove.after',
+      'pageMove.title',
+      'pageMove.willBe',
+      'pageNumbers.change',
+      'pageNumbers.references',
+      'pageNumbers.referencesAlike',
       'pagePublish.done',
       'pagePublish.doneLater <- formatShortDate',
       'pagePublish.kept',
@@ -719,6 +784,7 @@ describe('a sentence with a value put into it', () => {
       'pageReview.same',
       'pageReview.title',
       'pageReview.unchanged',
+      'pageReview.unchangedArticles',
       'pageReview.wholeNamed',
       'pageTable.articles',
       'pageTable.changes',
@@ -777,6 +843,8 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
+      'phoneCalendar.android.notSeen',
       /* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (23.12.2026): counts of members and of payments, each in the form its
          number asks (`many`), days as figures, amounts with their currency after them, a season as a figure, and the name of a
          row after a colon. No word of the portal is put into a case here. */

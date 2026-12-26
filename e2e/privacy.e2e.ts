@@ -256,10 +256,10 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
     const theRows = theResultsOfTheEvent(member_.page).getByRole('row')
 
     await expect(theRows.filter({ hasText: lapsed.name }), 'the results of the event, of the member whose fee lapsed, by his name').toHaveCount(aLapsedRunIsWithheld ? 0 : 1)
-    /* Read off the first cell and not off the row: the row runs its figures together with no space between them, so a
+    /* Read off the cell that heads the row and not off the row: the row runs its figures together with no space between them, so a
        number could stand in it made of the next cells. */
     for (const row of await theRows.all()) {
-      const heading = row.getByRole('cell').first()
+      const heading = row.getByRole('rowheader')
 
       if ((await heading.count()) > 0) {
         expect((await heading.textContent()) ?? '', 'a row of the results of the event is headed by the number of the member whose fee lapsed').not.toContain(lapsed.memberNumber)
@@ -267,7 +267,7 @@ test('P4: a hidden member is words and never a link to whoever is neither an act
     }
 
     if (!aLapsedRunIsWithheld) {
-      await expect(theRows.filter({ hasText: lapsed.name }).getByRole('cell').first(), 'the row of the member whose fee lapsed is headed by something other than his name').toHaveText(lapsed.name)
+      await expect(theRows.filter({ hasText: lapsed.name }).getByRole('rowheader'), 'the row of the member whose fee lapsed is headed by something other than his name').toContainText(lapsed.name)
     }
     await expect(theResultsOfTheEvent(member_.page).locator(`a[href*="/takmicar/${lapsed.memberNumber}"]`), 'the results of the event link the member whose fee lapsed').toHaveCount(0)
 

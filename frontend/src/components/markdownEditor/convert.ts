@@ -10,8 +10,9 @@ import {
   type Block,
   type Inline,
 } from '../markdownText'
+import { heldApart, partsOf, referenceTo } from '../references'
 import { placed, sourcesOf, type Origin, type Place } from './origin'
-import { hashesOf, hrefOf, numberOfItem, schema, sourceOf, startOf as startOfList } from './schema'
+import { hashesOf, hrefOf, numberOfItem, schema, sourceOf, startOf as startOfList, targetIn } from './schema'
 import { isTable } from './tableText'
 
 /*
@@ -25,8 +26,8 @@ import { isTable } from './tableText'
  */
 
 /** Which of the two blocks a screen may ask for the editor holds as what they are, and not as the
- *  lines they are written in (`tables` and `drawing` in `props.ts`). */
-export type Can = { tables: boolean; drawing: boolean }
+ *  lines they are written in (`tables` and `drawing` in `props.ts`), and whether it knows what `[[#…]]` refers to. */
+export type Can = { tables: boolean; drawing: boolean; references?: boolean }
 
 export const NEITHER: Can = { tables: false, drawing: false }
 
@@ -52,7 +53,9 @@ function nodesOf(pieces: Inline[], marks: readonly Mark[]): Node[] {
 
     return piece.text.split('\n').flatMap((line, index) => [
       ...(index === 0 ? [] : [schema.nodes.hard_break.create()]),
-      ...(line === '' ? [] : [schema.text(line, own)]),
+      ...partsOf(line).map((part) =>
+        'to' in part ? schema.nodes.reference.create({ to: part.to }, null, own) : schema.text(part.words, own),
+      ),
     ])
   })
 }
@@ -75,8 +78,8 @@ function nodesOf(pieces: Inline[], marks: readonly Mark[]): Node[] {
  *   `[x](https://www.runtrace.net@zlo.example)` is the words it was typed as, and not a link whose
  *   words say one host and whose address opens another.
  */
-function line(text: string): Node[] {
-  return nodesOf(inlineOf(text, 'mail', true), [])
+function line(text: string, { references }: Can): Node[] {
+  return nodesOf(inlineOf(references === true ? heldApart(text) : text, 'mail', true), [])
 }
 
 /** How many lines of the text a block was written in. */
@@ -103,11 +106,11 @@ export function read(text: string, can: Can): { doc: Node; origin: Origin } {
   const { lead, pieces } = sourcesOf(text, said.map(linesOf))
   const nodeOf = (block: Block, written: string): Node => {
     if (block.kind === 'heading') {
-      return schema.nodes.heading.create({ hashes: block.hashes }, line(block.text))
+      return schema.nodes.heading.create({ hashes: block.hashes }, line(block.text, can))
     }
 
     if (block.kind === 'paragraph') {
-      return schema.nodes.paragraph.create(null, line(block.lines.join('\n')))
+      return schema.nodes.paragraph.create(null, line(block.lines.join('\n'), can))
     }
 
     if (block.kind === 'list') {
@@ -116,7 +119,7 @@ export function read(text: string, can: Can): { doc: Node; origin: Origin } {
       const items = block.items.map((item, index) =>
         schema.nodes.list_item.create(
           { number: breakOf(block.numbers, index) ?? null },
-          schema.nodes.paragraph.create(null, line(item)),
+          schema.nodes.paragraph.create(null, line(item, can)),
         ),
       )
 
@@ -191,6 +194,11 @@ function runsOf(block: Node): Run[] {
   block.forEach((child) => {
     if (child.type === schema.nodes.hard_break) {
       runs.push({ text: '\n', marks: null })
+      return
+    }
+
+    if (child.type === schema.nodes.reference) {
+      runs.push({ text: referenceTo(targetIn(child)), marks: child.marks.filter((mark) => mark.type !== schema.marks.code) })
       return
     }
 

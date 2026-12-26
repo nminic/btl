@@ -1,0 +1,49 @@
+import { raceKind } from '../../data/raceKind'
+import { effectiveLengthKm, pointsOf, referenceSeconds } from '../../data/scoring'
+import type { Race } from '../../data/types'
+
+/** What a member can plan on a course: seconds on a length, kilometres on a limit. From the least good to the best on a
+ *  limit, and from the best to the least good on a length, since fewer seconds are the better run. */
+export type Reach = { low: number; high: number; step: number }
+
+const HOUR = 3600
+
+/**
+ * BETWEEN WHAT AND WHAT THE CIRCLE CAN BE DRAGGED (the approved draft, 26.12.2026). On a length: from a little over the
+ * reference time of the league to a pace of 8:30 to 8:45 a kilometre, with two seconds more for every metre of climb, by
+ * ten seconds and by half a minute over 15 km. On a limit: what is covered in that many hours, from a walk to a very good
+ * run, by a whole kilometre and by a tenth of one where the race lasts no more than three hours.
+ *
+ * Both ends stand on the step, so every stop between them is a round figure and the slider can be read from either end.
+ */
+export function reachOf(race: Race): Reach {
+  if (raceKind(race.kind) === 'time') {
+    const hours = race.limitSeconds / HOUR
+
+    return { low: Math.round(4 * hours ** 0.8), high: Math.round(17 * hours ** 0.86), step: hours > 3 ? 1 : 0.1 }
+  }
+
+  const step = race.distanceKm > 15 ? 30 : 10
+  const onStep = (seconds: number) => Math.round(seconds / step) * step
+  const best = referenceSeconds(effectiveLengthKm(race.distanceKm, race.ascentM, race.descentM)) * 1.15
+  const slowest = race.distanceKm * (race.distanceKm > 30 ? 525 : 510) + race.ascentM * 2
+
+  return { low: onStep(best), high: onStep(slowest), step }
+}
+
+/** Where the circle stands before anybody has touched it: a little past the middle on the better side. */
+export function openingPlan({ low, high, step }: Reach): number {
+  return toStep(low + (high - low) * 0.42, step)
+}
+
+/** On the nearest stop, without the tail a tenth leaves in a sum. */
+export function toStep(value: number, step: number): number {
+  return Number((Math.round(value / step) * step).toFixed(1))
+}
+
+/** What the plan would bring, by the formula of the league (`data/scoring.ts`). */
+export function pointsOfPlan(race: Race, value: number): number {
+  return raceKind(race.kind) === 'time'
+    ? pointsOf(value, 0, 0, race.limitSeconds, 'time')
+    : pointsOf(race.distanceKm, race.ascentM, race.descentM, value, 'length')
+}

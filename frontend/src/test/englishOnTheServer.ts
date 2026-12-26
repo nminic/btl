@@ -1,4 +1,4 @@
-import type { Section, SentSection, Words } from '../pages/admin/pageAnswers'
+import type { Box, SentBox, Words } from '../pages/admin/pageAnswers'
 
 type Pair = { sr: Words; en: Words }
 
@@ -14,9 +14,10 @@ const samePair = (one: Pair, other: Pair): boolean => same(one.sr, other.sr) && 
  * <p>What a machine wrote stays a machine's until it is read. The server knows it line by line and forgets it once no line
  * of the machine is left; here it is the whole section, which is told of the origin alone and never of the mark.
  */
-export function savedByTheServer(saved: readonly Section[], published: readonly Section[], sent: readonly SentSection[]): Section[] {
+export function savedByTheServer(saved: readonly Box[], published: readonly Box[], sent: readonly SentBox[]): Box[] {
   return sent.map(({ englishRead, ...now }) => ({
     ...now,
+    number: null,
     englishOrigin:
       englishRead === 'no' && saved.some((one) => one.key === now.key && !one.englishReviewed && one.englishOrigin === 'machine')
         ? 'machine'

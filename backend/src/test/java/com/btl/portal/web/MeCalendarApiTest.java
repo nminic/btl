@@ -221,7 +221,7 @@ class MeCalendarApiTest extends ACalendarOfACase {
 		MeCalendarApi api = new MeCalendarApi(db, goneMeanwhile, his, new CalendarSecret("x".repeat(32)), PORTAL);
 
 		for (String gone : List.of("the member", "and what the account named")) {
-			assertThatThrownBy(() -> api.his(new WhoIsAsking.Member(1, "competitor"))).as(gone)
+			assertThatThrownBy(() -> api.his(new WhoIsAsking.Member(1, "competitor", 0))).as(gone)
 					.isInstanceOfSatisfying(ResponseStatusException.class,
 							refused -> assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
 		}

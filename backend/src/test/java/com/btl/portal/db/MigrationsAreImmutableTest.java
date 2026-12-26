@@ -1106,8 +1106,11 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   P28b). A table of its own and nothing read of what stands; run over accounts that stood before it
 			   (EmailChangeTokenConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("132", "V132__a_member_moves_his_own_address.sql", 148975984),
-			/* V134. The calendar a member carries in his phone (owner, 25.12.2026). V133 is of a branch that
-			   goes in before it. Run over events, races and announcements that stood before it
+			/* Which article is which in a version: a column beside the words, null for the versions that stood before it.
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", -1693983503),
+			/* V134. The calendar a member carries in his phone (owner, 25.12.2026).
+			   Run over events, races and announcements that stood before it
 			   (TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
 			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274),

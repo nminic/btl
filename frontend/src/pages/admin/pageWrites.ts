@@ -14,29 +14,40 @@ export const PROMISES_A_LETTER: readonly string[] = ['uslovi-koriscenja', 'polit
 export const HEADING_AT_MOST = 150
 export const SECTION_AT_MOST = 20_000
 export const SECTIONS_AT_MOST = 60
+export const BOXES_AT_MOST = 300
 export const NOTE_AT_MOST = 300
 
 const at = (slug: string): string => `/api/pages/${encodeURIComponent(slug)}`
 
+/** EVERY ADDRESS THAT READS OR WRITES THE TEXT SAYS THAT IT IS IN BOXES (owner, 25.12.2026). A draft saved once in the
+ *  sections it was in before would give every new article another key, so none of these windows writes it so. */
+const IN_BOXES = '?as=boxes'
+
 /** Where a draft is read and saved. */
-export const theDraftOf = (slug: string): string => `${at(slug)}/draft`
+export const theDraftOf = (slug: string): string => `${at(slug)}/draft${IN_BOXES}`
 
 /** Where a draft is read with the day the writer is thinking of, which one of its warnings depends on. */
-export const theDraftFor = (slug: string, day: string): string => `${theDraftOf(slug)}?validFrom=${day}`
+export const theDraftFor = (slug: string, day: string): string => `${theDraftOf(slug)}&validFrom=${day}`
 
 /** Where a draft of that revision is thrown away. */
-export const theDraftAt = (slug: string, revision: number): string => `${theDraftOf(slug)}/${revision}`
+export const theDraftAt = (slug: string, revision: number): string => `${at(slug)}/draft/${revision}`
 
 /** Where a draft is made out of an earlier version. */
-export const theRestoredOf = (slug: string): string => `${theDraftOf(slug)}/restored`
+export const theRestoredOf = (slug: string): string => `${at(slug)}/draft/restored${IN_BOXES}`
 
-/** Where the English of one section of the saved draft is proposed. */
-export const theTranslationOf = (slug: string): string => `${theDraftOf(slug)}/translated`
+/** Where the English of one box of the saved draft is proposed. */
+export const theTranslationOf = (slug: string): string => `${at(slug)}/draft/translated${IN_BOXES}`
 
-/** Where the versions are read and a draft is published. */
+/** Where the versions are read. */
 export const theVersionsOf = (slug: string): string => `${at(slug)}/versions`
 
-/** Where one version is read whole, and withdrawn. */
+/** Where a draft is published. */
+export const thePublicationOf = (slug: string): string => `${theVersionsOf(slug)}${IN_BOXES}`
+
+/** Where one version is read box by box. */
+export const theVersionInBoxes = (slug: string, number: number): string => `${theVersion(slug, number)}${IN_BOXES}`
+
+/** Where one version is read as it was published, and withdrawn. */
 export const theVersion = (slug: string, number: number): string => `${theVersionsOf(slug)}/${number}`
 
 /** THE LIST OF THE PAGES IS OUT OF DATE: a draft was saved, thrown away or made of a version. No visitor sees a draft. */

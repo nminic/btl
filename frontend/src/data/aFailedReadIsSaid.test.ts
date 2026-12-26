@@ -311,6 +311,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/teamJoinOnTheServer.test.tsx` („says so when what he waits on cannot be read, and asks again" and „lets go and says so when the list read after the press cannot be read"): what a member waits on, read off `/api/me/applications` for „Prijavi se u tim" and „Povuci prijavu" on a team\'s page, says `data.error` under the row of controls through `Unreadable`, with the button that asks again, and draws neither button over it, because with nothing known the first could send a second application and the second has no key to send (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `useTeamQueue.ts`\'s answer to the same question. Written 10.10.2026 with T5.',
   },
   {
+    file: 'pages/member/PhoneCalendar.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/member/phoneCalendarScreen.test.tsx` („the name the calendar has in the phone"): the language of his mail only picks which of two names one sentence of the Android steps quotes. Where it is not read, the name of the language of the page stands in; nothing is drawn as empty and nothing is claimed about him. The calendar itself, when it cannot be read, is said through `Resource` and `Unreadable`.',
+  },
+  {
     file: 'pages/member/LapsedCalendar.tsx',
     how: 'boundary',
     why: 'MY REASONING, held by `pages/member/phoneCalendarScreen.test.tsx` („the sentence on Moja članarina"): one sentence about the calendar in his phone, on a page about his fee. Where that read failed nothing is claimed, and the page itself is what it was; the screen of the calendar says a failed read in its own place, with the button that asks again.',
@@ -427,6 +432,41 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/event/eventWaiting.test.tsx`: for an event still to be run the part is drawn by nothing at all, and an alert about a part nobody was going to be shown is worse than the silence. An event that has been run goes through `<Resource>` and says it.',
   },
   {
+    file: 'pages/event/AfterTheRace.tsx',
+    how: 'says',
+    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the boxes that say it through `<Resource>`; the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
+  },
+  {
+    file: 'pages/event/EarlierRunnings.tsx',
+    how: 'says',
+    why: 'MY REASONING, and held by `pages/event/afterTheRace.test.tsx`: before the race a failure of the runnings themselves is said in the place of the two boxes, once, with its way to ask again. The list of members is another matter: it gives a face and a link and is read by the page beside it, so while it is not there the two boxes are not drawn. Who is going is read by the lanes above (`WhoIsGoing`), which say it for the whole page; until it is known the two boxes have no column for the running to come, and never one that says nobody is going.',
+    calls: [{ shape: 'condition', call: "going?.state.status === 'ready' ? going.state.data[0] : []" }],
+  },
+  {
+    file: 'pages/event/RunTools.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, on the owner\'s rule of 11.10.2026 („Pred moderatorom je najviše jedna ispravka po rezultatu"), and held by `pages/event/afterTheRace.test.tsx`: the reports a member has sent are read for one question, whether a correction of this very run already waits. Until that is known, or where it could not be read, there is no pencil: an offer the server might refuse is not made. The run itself and its x stand.',
+  },
+  {
+    file: 'pages/event/NextDates.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: „Sledeći termini” is another way of saying what the calendar says, on a page that is drawn only once the same list of events has been read, so there is no reader who meets the failure here first. While the list is asked for again nothing is drawn, and never a box with no dates in it. Held by `pages/event/nextDates.test.tsx`.',
+  },
+  {
+    file: 'pages/event/PlanCard.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: the list of members is read here for one circle and for nothing else, the reader\'s own face on the slider of „Koliko bi ti donela?”. While it is on its way, where it failed, and for somebody the portal does not know the circle is a person with no face; what the box is for, the time and the points, needs no read at all. Not a list. Held by `pages/event/racesAhead.test.tsx`.',
+  },
+  {
+    file: 'pages/event/RacesAhead.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: the earlier runnings and the list of members are read here for the pale circles over the line of „Koliko bi ti donela?” and for where the two boxes open. The course, its climb, the time and the points need neither, so where one of them is on its way or failed the boxes stand without the circles and without the sentence about them, and nothing says that nobody ran it. Held by `pages/event/earlierRunners.test.tsx`.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(useEditions(event.slug), [])' },
+      { shape: 'dataOr', call: 'dataOr(useCompetitors(), [])' },
+    ],
+  },
+  {
     file: 'pages/event/OverallMark.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN: a single figure in the head of the page, silent because a box that resolves into nothing moves the name of the race under the reader\'s eye, and an alert about a mark is noise about a figure nobody asked for. Not a list.',
@@ -434,7 +474,8 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/EventDetail.tsx',
     how: 'open',
-    why: 'OPEN: PENDING stavka 372, a separate PR (D). The block of actions is drawn only when the races AND the results are both ready, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
+    calls: [{ shape: 'condition', call: "races.status === 'ready' ? races.data : []" }],
+    why: 'MY REASONING for the one empty list: the days of the event are read off its races, and until they are in, or where they could not be read, the event is dated by its own day, which it carries itself; `StartLanes.tsx` says the failure through `Resource`. OPEN: PENDING stavka 372, a separate PR (D). The block of actions is drawn only when the races AND the results are both ready, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
   },
   {
     file: 'pages/member/MyRacingPairs.tsx',
@@ -482,7 +523,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/GoingToEvent.tsx',
     how: 'hands on',
-    why: 'MY REASONING: `WhoIsGoing` works out which races somebody is going to only once who is going and the members are both in (`somebody`), and hands the state of the pair on as it is, the failure with its way to ask again, to every cell of the table, which says it through `Resource` (`RaceGoing`). Until then the column stands, so the failure is never a column that is simply not drawn (`drawsWhoIsGoing`).',
+    why: 'MY REASONING: `WhoIsGoing` hands the state of the pair on as it is, the failure with its way to ask again, to the lanes of the event, which stand all the same and say it once for all of them through `Resource` (`StartLanes.tsx`).',
   },
   {
     file: 'pages/calendar/MembersGoing.tsx',

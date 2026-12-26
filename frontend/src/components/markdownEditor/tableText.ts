@@ -1,5 +1,6 @@
 import type { DOMOutputSpec } from 'prosemirror-model'
 import { blocksOf, inlineOf, type Inline } from '../markdownText'
+import { heldApart, partsOf } from '../references'
 import '../../styles/table.css'
 
 /*
@@ -166,25 +167,30 @@ export function deleteColumn(grid: Grid, column: number): Grid {
 
 /** The words of a cell as the page draws them (`Table` in `Markdown.tsx`): no mailbox in them is a
  *  link, and the host of a link is asked as everywhere in the editor (`line` in `convert.ts`). */
-function drawnWords(pieces: readonly Inline[]): (DOMOutputSpec | string)[] {
-  return pieces.map((piece) => {
+function drawnWords(pieces: readonly Inline[], numberOf: (key: string) => string): (DOMOutputSpec | string)[] {
+  const wordsIn = (text: string): (DOMOutputSpec | string)[] =>
+    partsOf(text).map((part) => ('to' in part ? ['span', { class: 'page-reference' }, numberOf(part.to)] : part.words))
+
+  return pieces.flatMap((piece): (DOMOutputSpec | string)[] => {
     if (piece.kind === 'strong' || piece.kind === 'em') {
-      return [piece.kind, ...drawnWords(piece.children)]
+      return [[piece.kind, ...drawnWords(piece.children, numberOf)]]
     }
 
     if (piece.kind === 'link') {
-      return ['a', { href: piece.url }, ...drawnWords(piece.children)]
+      return [['a', { href: piece.url }, ...drawnWords(piece.children, numberOf)]]
     }
 
-    return piece.kind === 'code' ? ['code', piece.text] : piece.text
+    return piece.kind === 'code' ? [['code', ...wordsIn(piece.text)]] : wordsIn(piece.text)
   })
 }
 
-/** A table as the page draws it, without a head where the first row says nothing, as there. */
-export function drawnTable(source: string): DOMOutputSpec {
+/** A table as the page draws it, without a head where the first row says nothing, as there. What it refers to is drawn as the
+ *  number it has, which the caller knows; where the editor knows no numbers its cells are the words they are. */
+export function drawnTable(source: string, numberOf?: (key: string) => string): DOMOutputSpec {
+  const read = (words: string) => inlineOf(numberOf === undefined ? words : heldApart(words), false, true)
   const row = (tag: string, attributes: Record<string, string>) => (cells: readonly string[]): DOMOutputSpec => [
     'tr',
-    ...cells.map((words): DOMOutputSpec => [tag, attributes, ...drawnWords(inlineOf(words, false, true))]),
+    ...cells.map((words): DOMOutputSpec => [tag, attributes, ...drawnWords(read(words), numberOf ?? String)]),
   ]
   const rows = blocksOf(source)
     .filter((block) => block.kind === 'table')

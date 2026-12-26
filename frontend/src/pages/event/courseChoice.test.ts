@@ -1,0 +1,81 @@
+import type { Race } from '../../data/types'
+import { aRace } from '../../test/aRace'
+import { coursesAhead, openingCourse } from './courseChoice'
+
+const TODAY = '2027-04-18'
+
+const courses = (races: Race[], locale = 'sr') => coursesAhead(races, TODAY, locale)
+
+describe('the courses a reader can choose among', () => {
+  it('are those of the races still ahead, today among them, in the order of the races and with none that has no measure', () => {
+    const said = courses([
+      aRace({ id: 1, distanceKm: 5, category: 'short', name: 'Pet' }),
+      aRace({ id: 2, distanceKm: 42.2, category: 'marathon', name: 'Maraton' }),
+      aRace({ id: 3, distanceKm: 10, category: 'short', name: 'Jučerašnja', date: '2027-04-17' }),
+      aRace({ id: 4, kind: 'free', distanceKm: 0, name: 'Slobodna' }),
+      aRace({ id: 5, kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600, name: 'Šest sati' }),
+    ])
+
+    expect(said.map((one) => one.short)).toEqual(['42,2', '5', '6 h'])
+    expect(said.map((one) => one.measure)).toEqual(['42,2 km', '5 km', '6 h'])
+    expect(said.map((one) => one.name)).toEqual(['Maraton', 'Pet', 'Šest sati'])
+  })
+
+  it('are one course where a length and its climb are the same, which then carries no name of one race', () => {
+    const [half, ...rest] = courses([
+      aRace({ id: 1, name: 'Polumaraton' }),
+      aRace({ id: 2, name: 'Polumaraton u paru' }),
+      aRace({ id: 3, name: 'Polumaraton u troje' }),
+    ])
+
+    expect(rest).toEqual([])
+    expect(half?.races.map((one) => one.id).toSorted()).toEqual([1, 2, 3])
+    expect(half?.name).toBe('')
+    expect(half?.label).toBe('21,1 km')
+  })
+
+  it('are told apart by the climb and the fall where two lengths are the same', () => {
+    expect(
+      courses([
+        aRace({ id: 1, name: 'Ravna', ascentM: 20, descentM: 20 }),
+        aRace({ id: 2, name: 'Brdska', ascentM: 1200, descentM: 900 }),
+        aRace({ id: 3, name: 'Pet', distanceKm: 5, category: 'short' }),
+      ])
+        .map((one) => one.short)
+        .toSorted(),
+    ).toEqual(['21,1 · +1.200/−900 m', '21,1 · +20/−20 m', '5'])
+  })
+
+  it('part a limit from a length and one limit from another', () => {
+    expect(
+      courses([
+        aRace({ id: 1, kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600 }),
+        aRace({ id: 2, kind: 'time', distanceKm: 0, limitSeconds: 12 * 3600 }),
+      ]).map((one) => one.short),
+    ).toEqual(['12 h', '6 h'])
+  })
+})
+
+describe('the course the page opens on', () => {
+  const all = courses([
+    aRace({ id: 1, distanceKm: 42.2, category: 'marathon' }),
+    aRace({ id: 2 }),
+    aRace({ id: 3, distanceKm: 5, category: 'short' }),
+    /* The same course as the last, under a race of its own. */
+    aRace({ id: 4, distanceKm: 5, category: 'short' }),
+  ])
+
+  it('is the one the reader is going to, whichever race of it that is', () => {
+    expect(openingCourse(all, (race) => race.id === 4, (race) => race.distanceKm > 30)?.measure).toBe('5 km')
+  })
+
+  it('is one he ran before where he is going nowhere', () => {
+    expect(openingCourse(all, () => false, (race) => race.distanceKm > 30)?.measure).toBe('42,2 km')
+  })
+
+  it('is the half marathon where he is going nowhere and ran nothing, and the first where there is no half marathon', () => {
+    expect(openingCourse(all, () => false, () => false)?.measure).toBe('21,1 km')
+    expect(openingCourse(all.filter((one) => one.measure !== '21,1 km'), () => false, () => false)?.measure).toBe('42,2 km')
+    expect(openingCourse([], () => true, () => true)).toBeUndefined()
+  })
+})

@@ -1,0 +1,84 @@
+import { heldApart, inFields, partsOf, referencesOf, referenceTo, targetOf, withReferences, type References } from './references'
+
+/**
+ * A REFERENCE IS THE KEY OF A BOX AND NEVER ITS NUMBER (owner, 25.12.2026). The numbers of the targets differ from the order
+ * they stand in here and from the digits in their keys, so that nothing read off either of those passes for the number.
+ */
+const RULEBOOK: References = {
+  kind: 'article',
+  targets: [
+    { key: 's9', number: 4, kind: 'section', title: 'Članarina', within: '' },
+    { key: 'c7', number: 11, kind: 'article', title: 'Cena i rokovi', within: '4. Članarina' },
+    { key: 'c2', number: 12, kind: 'article', title: 'Povraćaj', within: '4. Članarina' },
+    /* The number of a section too, so the two are told apart by what they are. */
+    { key: 'c5', number: 4, kind: 'article', title: 'Merodavna verzija', within: '1. Uvodne odredbe' },
+  ],
+}
+const POLICY: References = { kind: 'section', targets: [{ key: 's9', number: 5, kind: 'section', title: 'Koliko čuvamo', within: '' }] }
+
+describe('a reference in a text', () => {
+  it('is written as the key, and read with where it stands, as often as it does', () => {
+    expect(referenceTo('c7')).toBe('[[#c7]]')
+    expect(referencesOf('po [[#c7]] i [[#c2]], pa [[#c7]]')).toEqual([
+      { to: 'c7', at: 3 },
+      { to: 'c2', at: 13 },
+      { to: 'c7', at: 25 },
+    ])
+  })
+
+  it('is neither the place of a drawing nor a link', () => {
+    expect(referencesOf('[[gallery]] [veza](/pravilnik#8-kategorije) [[#Velika]]')).toEqual([])
+  })
+
+  it('is said by whatever the reader is to see in its place', () => {
+    expect(withReferences('Član [[#c7]] i [[#c2]].', (key) => `<${key}>`)).toBe('Član <c7> i <c2>.')
+  })
+
+  it('stands apart from the words around it, in order, with no empty words between two', () => {
+    expect(partsOf(heldApart('Član [[#c7]] i [[#c2]]'))).toEqual([{ words: 'Član ' }, { to: 'c7' }, { words: ' i ' }, { to: 'c2' }])
+    expect(partsOf(heldApart('Bez pozivanja'))).toEqual([{ words: 'Bez pozivanja' }])
+  })
+
+  it('leads to the box with that key, or to nothing', () => {
+    expect(targetOf(RULEBOOK, 'c2')?.title).toBe('Povraćaj')
+    expect(targetOf(RULEBOOK, 'c1')).toBeUndefined()
+  })
+})
+
+describe('a reference in the field of a table', () => {
+  const lines = '| Član [[#c7]] | sekcija [[#s9]] | [[#gone]] | [[#lost]] i [[#gone]] |'
+  const fields = inFields(RULEBOOK, 'sekcija', lines)
+
+  it('is the number of an article, of a section with that word, and says which of the ones that are gone it is', () => {
+    expect(fields.shown(lines)).toBe('| Član {11} | sekcija {sekcija 4} | {?} | {?2} i {?} |')
+  })
+
+  it('goes back to the same key, the ones that are gone too', () => {
+    expect(fields.kept(fields.shown(lines))).toEqual({ source: lines })
+  })
+
+  it('is taken from a number typed by hand, however it is spaced', () => {
+    expect(fields.kept('{ 12 } { Sekcija  4 } {4}')).toEqual({ source: '[[#c2]] [[#s9]] [[#c5]]' })
+  })
+
+  it.each([
+    ['{99}', '{99}'],
+    ['{sekcija 12}', '{sekcija 12}'],
+    ['{?3}', '{?3}'],
+    ['{98} {99}', '{98}'],
+  ])('says which number nothing has (%s)', (typed, unknown) => {
+    expect(fields.kept(typed)).toEqual({ unknown })
+  })
+
+  it('leaves in peace what is in braces and is no number of this page', () => {
+    expect(fields.kept('{iznos 5} {a} {}')).toEqual({ source: '{iznos 5} {a} {}' })
+  })
+
+  it('is the number of a section by itself where the page has no articles', () => {
+    const policy = inFields(POLICY, 'sekcija', '')
+
+    expect(policy.shown('| [[#s9]] |')).toBe('| {5} |')
+    expect(policy.kept('| {5} |')).toEqual({ source: '| [[#s9]] |' })
+    expect(policy.kept('| {sekcija 5} |')).toEqual({ source: '| [[#s9]] |' })
+  })
+})

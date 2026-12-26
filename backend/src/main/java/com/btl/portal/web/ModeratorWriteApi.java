@@ -5,6 +5,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -486,7 +487,7 @@ class ModeratorWriteApi {
 
 	/** The answer, and what the message still needs - {@code RegistrationApi.Made}'s shape
 	 *  and for its reason: the sending happens after the transaction has gone. */
-	private record Written(ResponseEntity<?> answer, String to, String invitation) {
+	private record Written(ResponseEntity<?> answer, long account, String to, String invitation) {
 	}
 
 	private Written write(Invited typed, String address) {
@@ -541,7 +542,7 @@ class ModeratorWriteApi {
 				.optional();
 
 		if (made.isEmpty()) {
-			return new Written(no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN), null, null);
+			return new Written(no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN), 0, null, null);
 		}
 
 		SecretToken invitation = SecretToken.fresh();
@@ -562,7 +563,7 @@ class ModeratorWriteApi {
 		   account will be found by afterwards, and a message addressed to what was typed is
 		   a message this portal sent to a mailbox the account does not live at. */
 		return new Written(ResponseEntity.status(HttpStatus.CREATED).body(made.orElseThrow()),
-				made.orElseThrow().email(), invitation.secret());
+				made.orElseThrow().id(), made.orElseThrow().email(), invitation.secret());
 	}
 
 	/**
@@ -592,9 +593,9 @@ class ModeratorWriteApi {
 			postman.send(WhatTheMessageSays.about(Message.INVITED_AS_A_MODERATOR, portal,
 					written.invitation()), written.to());
 		} catch (MailException theRelayDidNotTakeIt) {
-			LOG.warn("an invitation to {} did not go out; a password reset request at the same"
-					+ " address is what gets him another link", written.to(),
-					theRelayDidNotTakeIt);
+			LOG.warn("an invitation to account {} did not go out; a password reset request at the same"
+					+ " address is what gets him another link ({})", written.account(),
+					WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

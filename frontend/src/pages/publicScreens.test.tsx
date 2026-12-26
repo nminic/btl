@@ -2938,14 +2938,8 @@ describe('Teams', () => {
  */
 const SHARED_ROW = [
   ['/sr/tabela', 'the season table', 'pages/Rankings.tsx'],
-  /* On an event, as somebody who administers one, which since 23.08.2026 is
-     the only way this row has anything in it: the way into the form left it
-     for the rows of the table, so a member who has not run this event is
-     offered nothing here and the row draws nothing at all. The event's head
-     became the shared row on 06.08.2026, and nothing held that it had
-     (goldBand.test.ts says only that the old grid is gone, which stays true
-     whatever replaces it). */
-  ['/sr/kalendar/fruskogorski-maraton-2010', 'an event', 'pages/event/EventActions.tsx', 'superadmin'],
+  /* An event is not here since 26.12.2026: its head is a row of its own, with the leaf of the calendar before the name
+     (owner, the approved draft; `event/EventHead.tsx`, held by `event/eventHead.test.tsx`). */
   ['/sr/takmicari', 'the competitors', 'pages/Competitors.tsx'],
   ['/sr/timovi', 'the teams', 'pages/Teams.tsx'],
   ['/sr/top-liste', 'the top boards', 'pages/TopBoards.tsx'],
@@ -2982,9 +2976,9 @@ describe('the row a screen opens with', () => {
     expect(drawing).toEqual(SHARED_ROW.map(([, , file]) => `src/${file}`).sort())
   }, SLOW)
 
-  for (const [path, screenName, , role] of SHARED_ROW) {
+  for (const [path, screenName] of SHARED_ROW) {
     it(`is the shared one on ${screenName}`, async () => {
-      renderAt(path, role ?? 'competitor', '000007')
+      renderAt(path, 'competitor', '000007')
 
       const heading = await screen.findByRole('heading', { level: 1 })
       const row = must(heading.parentElement, 'the row around the heading')

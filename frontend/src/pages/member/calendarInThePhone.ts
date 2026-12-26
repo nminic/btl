@@ -15,6 +15,10 @@ export const MY_CALENDARS_NEW_ADDRESS = '/api/me/calendar/address'
  *  carried in this one. */
 export const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/r/settings/addbyurl'
 
+/** What the calendar is called in the phone, by the language of the member's mail: the `name` of
+ *  `calendar/sr.properties` and `calendar/en.properties` on the server, which the screen test holds these to. */
+export const CALENDAR_NAMES = { sr: 'BTL kalendar', en: 'BTL calendar' } as const
+
 /** What the member may choose between, the first of them chosen before he touches it (owner, 25.12.2026: „Član bira šta
  *  ulazi, na početku „Trke na koje idem”"). */
 export const CONTENTS = ['mine', 'whole'] as const
@@ -60,6 +64,13 @@ export function calendarIn(body: unknown): PhoneCalendar | null {
 /** Asks for it, and answers nothing where the server could not be heard or its answer could not be read. A session that
  *  ended under the page is one of those, as on every read of the portal. */
 export async function whatTheServerSaysOfMyCalendar(): Promise<HeardOfMyCalendar | null> {
+  const heard = await readMyCalendar()
+
+  return heard === 'signedOut' ? null : heard
+}
+
+/** The same, telling a session that ended apart, for the page that has to say it. */
+export async function readMyCalendar(): Promise<HeardOfMyCalendar | 'signedOut' | null> {
   let answer: Response
 
   try {
@@ -70,6 +81,10 @@ export async function whatTheServerSaysOfMyCalendar(): Promise<HeardOfMyCalendar
 
   if (answer.status === 404) {
     return { calendar: null }
+  }
+
+  if (answer.status === 401) {
+    return 'signedOut'
   }
 
   if (!answer.ok) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { MEMBERSHIP_ADDRESS } from '../../app/routes'
 import { CopyField } from '../../components/CopyField'
@@ -9,14 +9,17 @@ import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
+import { NewTabToSignIn } from '../account/SignedOutWhileSaving'
 import { useMemberScreen } from './memberScreen'
 import {
   asASubscription,
+  CALENDAR_NAMES,
   calendarIn,
   CONTENTS,
   GOOGLE_CALENDAR,
   MY_CALENDAR,
   MY_CALENDARS_NEW_ADDRESS,
+  readMyCalendar,
   WHEN_SETTING_UP_THE_CALENDAR,
   WHEN_THE_CALENDAR_IS_NOT_HIS,
   whatTheServerSaysOfMyCalendar,
@@ -24,6 +27,7 @@ import {
   type PhoneCalendar as Calendar,
 } from './calendarInThePhone'
 import { useHeldRead } from './useHeldRead'
+import { useMyMailLanguage } from './useMyMailLanguage'
 import './Member.css'
 import './PhoneCalendar.css'
 
@@ -51,11 +55,7 @@ function HisCalendar({ reader }: { reader: string }) {
       <h1>{t('phoneCalendar.title')}</h1>
       <Resource state={heard} label={t('phoneCalendar.title')}>
         {({ calendar }) =>
-          calendar?.active === true ? (
-            <Standing found={calendar} />
-          ) : (
-            <WithoutTheFee said={t((calendar?.contents ?? null) === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')} />
-          )
+          <Standing found={calendar} reader={reader} />
         }
       </Resource>
     </div>
@@ -63,12 +63,14 @@ function HisCalendar({ reader }: { reader: string }) {
 }
 
 /** His fee does not stand: what that means for the calendar he has, or that it comes with the fee, and where he renews. */
-function WithoutTheFee({ said }: { said: string }) {
+function WithoutTheFee({ said, saidAt }: { said: string; saidAt: RefObject<HTMLParagraphElement | null> }) {
   const { locale, t } = useI18n()
 
   return (
     <>
-      <p className="member__note">{said}</p>
+      <p className="member__note" ref={saidAt} tabIndex={-1}>
+        {said}
+      </p>
       <p className="phone__act">
         <Link className="button button--primary" to={`/${locale}/${MEMBERSHIP_ADDRESS}`}>
           {t('nav.membership')}
@@ -81,20 +83,44 @@ function WithoutTheFee({ said }: { said: string }) {
 /** Which of the three writes is out, or which one was answered last. */
 type Write = 'make' | 'contents' | 'address'
 
-type Outcome = { of: Write; answer: Answer }
+/** What a write came to: it holds, the server did nothing (asked and read back), or the server's own refusal. */
+type Outcome =
+  | { of: Write; said: 'done' | 'notDone'; checked: boolean }
+  | { of: Write; said: 'refused'; answer: Exclude<Answer, { got: 'done' }> }
 
-function Standing({ found }: { found: Calendar }) {
+/** A write whose answer says nothing about what stands: what it was to change, told by reading the calendar back. */
+type Doubt = { of: Write; holds: (read: Calendar | null) => boolean; signedOut: boolean }
+
+/**
+ * Whether an answer leaves open what the server did with the write: none came, it came cut, or it is a failure of the
+ * server after which the row may or may not have been written. A refusal and a 401, 403 or 404 wrote nothing.
+ */
+function saysNothingAboutTheWrite(answer: Exclude<Answer, { got: 'done' }>): boolean {
+  return answer.got === 'nothing' || (answer.got === 'wrong' && (answer.status === 200 || answer.status >= 500))
+}
+
+function Standing({ found, reader }: { found: Calendar | null; reader: string }) {
   const { t } = useI18n()
   const [calendar, setCalendar] = useState(found)
   const [wanted, setWanted] = useState<Contents>(CONTENTS[0])
   const [out, setOut] = useState<Write | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [doubt, setDoubt] = useState<Doubt | null>(null)
   const [asking, setAsking] = useState(false)
   /* Held beside the state, because two presses in one frame both read the state from before the first. */
   const waiting = useRef(false)
+  /* How many writes have started, so a read that began before one is not drawn over what it answered. */
+  const writes = useRef(0)
   const howToAdd = useRef<HTMLHeadingElement>(null)
-  const { contents, address, canMakeAnAddress } = calendar
-  const made = outcome?.of === 'make' && outcome.answer.got === 'done'
+  const check = useRef<HTMLButtonElement>(null)
+  const announcer = useRef<HTMLParagraphElement>(null)
+  const lapsed = useRef<HTMLParagraphElement>(null)
+  const sentence = useId()
+  const made = outcome?.of === 'make' && outcome.said === 'done'
+  const unknown = doubt !== null
+  /* What a check came to, on the button or on the return to the tab: the line that says it stands before the words. */
+  const checked = outcome !== null && outcome.said !== 'refused' && outcome.checked ? outcome : null
+  const stands = calendar?.active === true
 
   /* The button he pressed is gone and the way to add the calendar is new on the page, so he is taken to it. */
   useEffect(() => {
@@ -103,33 +129,218 @@ function Standing({ found }: { found: Calendar }) {
     }
   }, [made])
 
-  async function write(of: Write, send: () => Promise<Answer>): Promise<void> {
+  /* The same for the button that asks again, when it is what is left of what he pressed. */
+  useEffect(() => {
+    if (unknown) {
+      check.current?.focus()
+    }
+  }, [unknown])
+
+  /* And when a check ends, its button is gone: to the way to add the calendar it made, else to what the check says. */
+  useEffect(() => {
+    if (checked !== null) {
+      const made = checked.of === 'make' && checked.said === 'done' ? howToAdd.current : null
+      const to = stands ? (made ?? announcer.current) : lapsed.current
+      to?.focus()
+    }
+  }, [checked, stands])
+
+  /* Another tab of his may have made a new address or changed the choice, so coming back to this one reads it again.
+     Where the page does not know what holds, coming back is the check. A read that fails keeps what is drawn. */
+  useEffect(() => {
+    function look(): void {
+      if (document.visibilityState !== 'visible' || waiting.current) {
+        return
+      }
+
+      if (doubt !== null) {
+        checkAgain(doubt)
+        return
+      }
+
+      const before = writes.current
+
+      void readMyCalendar().then((heard) => {
+        if (heard !== null && heard !== 'signedOut' && writes.current === before) {
+          /* What was said of the last write is not said over another state. */
+          if (JSON.stringify(heard.calendar) !== JSON.stringify(calendar)) {
+            setOutcome(null)
+          }
+
+          setCalendar(heard.calendar)
+        }
+      })
+    }
+
+    /* Taken up again after every drawing, so that it sees what is drawn now. */
+    document.addEventListener('visibilitychange', look)
+
+    return () => {
+      document.removeEventListener('visibilitychange', look)
+    }
+  })
+
+  /** Reads the calendar back after an answer that said nothing, and only then says what holds. */
+  async function readBack(of: Write, holds: Doubt['holds'], checked: boolean): Promise<void> {
+    const heard = await readMyCalendar()
+
+    waiting.current = false
+    setOut(null)
+    setAsking(false)
+
+    if (heard === null || heard === 'signedOut') {
+      setDoubt({ of, holds, signedOut: heard === 'signedOut' })
+      return
+    }
+
+    setDoubt(null)
+    setCalendar(heard.calendar)
+    setOutcome({ of, said: holds(heard.calendar) ? 'done' : 'notDone', checked })
+  }
+
+  async function write(of: Write, send: () => Promise<Answer>, holds: Doubt['holds']): Promise<void> {
+    if (waiting.current) {
+      return
+    }
+
+    waiting.current = true
+    writes.current += 1
+    setOut(of)
+    setOutcome(null)
+
+    const sent = await send()
+    const now = sent.got === 'done' ? calendarIn(sent.body) : null
+
+    if (now !== null) {
+      setCalendar(now)
+      setOutcome({ of, said: 'done', checked: false })
+    } else {
+      /* A yes with nothing in it that can be drawn is not a yes: what stands is not known. */
+      const answer: Exclude<Answer, { got: 'done' }> = sent.got === 'done' ? { got: 'wrong', status: 200 } : sent
+
+      if (saysNothingAboutTheWrite(answer)) {
+        await readBack(of, holds, false)
+        return
+      }
+
+      setOutcome({ of, said: 'refused', answer })
+    }
+
+    waiting.current = false
+    setOut(null)
+    setAsking(false)
+  }
+
+  function checkAgain({ of, holds }: Doubt): void {
     if (waiting.current) {
       return
     }
 
     waiting.current = true
     setOut(of)
-    setOutcome(null)
-
-    const answer = await send()
-    const now = answer.got === 'done' ? calendarIn(answer.body) : null
-
-    waiting.current = false
-    setOut(null)
-    setAsking(false)
-    /* A yes with nothing in it that can be drawn is not a yes: what stands is not known, and is not said. */
-    setOutcome({ of, answer: answer.got === 'done' && now === null ? { got: 'wrong', status: 200 } : answer })
-
-    if (now !== null) {
-      setCalendar(now)
-    }
+    void readBack(of, holds, true)
   }
 
-  const choose = (one: Contents) => write('contents', () => askTheServer(MY_CALENDAR, { contents: one }, 'PUT'))
+  /* Present in every state of the page, so that what a check comes to is put into a line already there. */
+  const announced = (words: string) => (
+    <p
+      ref={announcer}
+      tabIndex={-1}
+      className={`phone__said ${checked?.said === 'notDone' ? 'field__error' : 'member__note'}`}
+      role="status"
+    >
+      {words}
+    </p>
+  )
+  const inPage = (words: string, body: ReactNode) => (
+    <>
+      {announced(words)}
+      {body}
+    </>
+  )
+
+  if (doubt !== null) {
+    return inPage(
+      '',
+      <>
+        <Intro />
+        {doubt.signedOut ? (
+          <>
+            <p id={sentence} className="field__error" role="alert">
+              {t('signIn.needed')}
+            </p>
+            <NewTabToSignIn describedBy={sentence} />
+          </>
+        ) : (
+          <p className="field__error" role="alert">
+            {t('pageOutcome.unknown')}
+          </p>
+        )}
+        <p className="phone__act">
+          <button
+            ref={check}
+            type="button"
+            className="button button--secondary"
+            aria-disabled={out === null ? undefined : true}
+            onClick={() => {
+              checkAgain(doubt)
+            }}
+          >
+            {t('pageOutcome.check')}
+          </button>
+        </p>
+        {/* Under the button, so that the button stays where it was pressed. */}
+        <p className="member__note phone__said" role="status">
+          {out === null ? '' : t('data.loading')}
+        </p>
+      </>,
+    )
+  }
+
+  const words =
+    checked === null
+      ? ''
+      : checked.said === 'notDone'
+        ? t('pageOutcome.notDone')
+        : checked.of === 'address'
+          ? t('phoneCalendar.newAddressMade')
+          : checked.of === 'contents'
+            ? t('account.saved')
+            : ''
+
+  if (calendar?.active !== true) {
+    return inPage(
+      words,
+      <WithoutTheFee
+        said={t((calendar?.contents ?? null) === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')}
+        saidAt={lapsed}
+      />,
+    )
+  }
+
+  const { contents, address, canMakeAnAddress } = calendar
+  const make = (one: Contents) =>
+    write(
+      'make',
+      () => askTheServer(MY_CALENDAR, { contents: one }, 'PUT'),
+      (read) => (read?.contents ?? null) !== null,
+    )
+  const choose = (one: Contents) =>
+    write(
+      'contents',
+      () => askTheServer(MY_CALENDAR, { contents: one }, 'PUT'),
+      (read) => read?.contents === one,
+    )
+  const newAddress = () =>
+    write(
+      'address',
+      () => askTheServer(MY_CALENDARS_NEW_ADDRESS, {}),
+      (read) => read !== null && read.address !== null && read.address !== address,
+    )
 
   if (contents === null) {
-    return (
+    return inPage(
+      words,
       <>
         <Intro />
         <WhatGoesIn value={wanted} onChange={setWanted} />
@@ -140,7 +351,7 @@ function Standing({ found }: { found: Calendar }) {
               className="button button--primary"
               aria-disabled={out === null ? undefined : true}
               onClick={() => {
-                void write('make', () => askTheServer(MY_CALENDAR, { contents: wanted }, 'PUT'))
+                void make(wanted)
               }}
             >
               {t('phoneCalendar.make')}
@@ -150,11 +361,12 @@ function Standing({ found }: { found: Calendar }) {
           <p className="member__note">{t('phoneCalendar.cannotBeMade')}</p>
         )}
         <Said out={out} outcome={outcome} of="make" />
-      </>
+      </>,
     )
   }
 
-  return (
+  return inPage(
+    words,
     <>
       <Intro />
       <div className="member__pair phone__pair">
@@ -166,7 +378,7 @@ function Standing({ found }: { found: Calendar }) {
         >
           <Said out={out} outcome={outcome} of="contents" done={t('account.saved')} />
         </WhatGoesIn>
-        {address !== null && <HowToAdd key={address} address={address} heading={howToAdd} />}
+        {address !== null && <HowToAdd key={address} address={address} heading={howToAdd} reader={reader} />}
         <section className="member__panel" aria-labelledby="phone-address">
           <h2 className="profile__section" id="phone-address">
             {t('phoneCalendar.address')}
@@ -204,7 +416,7 @@ function Standing({ found }: { found: Calendar }) {
             {
               label: t('phoneCalendar.newAddressYes'),
               onChoose: () => {
-                void write('address', () => askTheServer(MY_CALENDARS_NEW_ADDRESS, {}))
+                void newAddress()
               },
             },
           ]}
@@ -217,7 +429,7 @@ function Standing({ found }: { found: Calendar }) {
           <p>{t('phoneCalendar.newAddressStops')}</p>
         </Prompt>
       )}
-    </>
+    </>,
   )
 }
 
@@ -246,7 +458,7 @@ function WhatGoesIn({
   const { t } = useI18n()
 
   return (
-    <section className="member__panel" aria-labelledby="phone-contents">
+    <section className="member__panel phone__contents" aria-labelledby="phone-contents">
       <h2 className="profile__section" id="phone-contents">
         {t('phoneCalendar.contents')}
       </h2>
@@ -269,16 +481,22 @@ function WhatGoesIn({
  */
 function Said({ out, outcome, of, done }: { out: Write | null; outcome: Outcome | null; of: Write; done?: string }) {
   const { t } = useI18n()
-  const mine = outcome?.of === of ? outcome.answer : null
+  /* What a check came to is said by the line of the page and not here. */
+  const mine = outcome?.of === of && !(outcome.said !== 'refused' && outcome.checked) ? outcome : null
 
   return (
     <>
       <p className="member__note phone__said" role="status">
-        {out === of ? t('results.sending') : mine?.got === 'done' ? done : ''}
+        {out === of ? t('results.sending') : mine?.said === 'done' ? done : ''}
       </p>
-      {mine !== null && mine.got !== 'done' && (
+      {mine?.said === 'notDone' && (
+        <p className="field__error" role="alert">
+          {t('pageOutcome.notDone')}
+        </p>
+      )}
+      {mine?.said === 'refused' && (
         <ServerSaid
-          answer={mine}
+          answer={mine.answer}
           refusals={WHEN_SETTING_UP_THE_CALENDAR}
           numbers={WHEN_THE_CALENDAR_IS_NOT_HIS}
         />
@@ -292,7 +510,15 @@ const DEVICES = ['iphone', 'android', 'computer'] as const
 type Device = (typeof DEVICES)[number]
 
 /** The way to add it, one device at a time, because what each of them asks is another thing. */
-function HowToAdd({ address, heading }: { address: string; heading: RefObject<HTMLHeadingElement | null> }) {
+function HowToAdd({
+  address,
+  heading,
+  reader,
+}: {
+  address: string
+  heading: RefObject<HTMLHeadingElement | null>
+  reader: string
+}) {
   const { t } = useI18n()
   const [device, setDevice] = useState<Device>(DEVICES[0])
 
@@ -312,7 +538,7 @@ function HowToAdd({ address, heading }: { address: string; heading: RefObject<HT
         {device === 'iphone' ? (
           <OnAnIPhone address={address} />
         ) : device === 'android' ? (
-          <OnAnAndroid address={address} />
+          <OnAnAndroid address={address} reader={reader} />
         ) : (
           <OnAComputer address={address} />
         )}
@@ -374,8 +600,11 @@ function OnAnIPhone({ address }: { address: string }) {
   )
 }
 
-function OnAnAndroid({ address }: { address: string }) {
-  const { t } = useI18n()
+function OnAnAndroid({ address, reader }: { address: string; reader: string }) {
+  const { locale, t } = useI18n()
+  /* The phone lists the calendar under the name of the language of his mail, not of this page. While that is not heard,
+     the language of the page stands in. */
+  const mail = useMyMailLanguage(reader)
 
   return (
     <>
@@ -389,7 +618,11 @@ function OnAnAndroid({ address }: { address: string }) {
       <p>
         <GoogleCalendar asAButton />
       </p>
-      <p className="member__note">{t('phoneCalendar.android.notSeen')}</p>
+      <p className="member__note">
+        {t('phoneCalendar.android.notSeen', {
+          name: CALENDAR_NAMES[mail.status === 'ready' ? mail.data : locale],
+        })}
+      </p>
     </>
   )
 }

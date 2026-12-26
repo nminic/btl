@@ -28,9 +28,9 @@ import {
 } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { aModeratorWith } from './support/profile.ts'
-import { literally, theCellUnder, theRowWith } from './support/reading.ts'
+import { literally, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import { press, quiet, shown, theRacesOfTheEvent, theWayToEnter, withVisits } from './support/visits.ts'
+import { entersOn, press, quiet, shown, theLaneOf, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
@@ -62,10 +62,6 @@ function theRaceWrites(page: Page): string[] {
   return seen
 }
 
-/** What the table of races on the page of an event says of one race under a column. */
-async function ofTheRace(page: Page, race: string, column: string): Promise<string> {
-  return theCellUnder(theRacesOfTheEvent(page), theRowWith(theRacesOfTheEvent(page), race), words(column))
-}
 
 test('E1: the superadmin makes an event with two races on the screen of events, and the calendar, the day and the event show it', async ({ browser }) => {
   const mark = aMark()
@@ -108,8 +104,8 @@ test('E1: the superadmin makes an event with two races on the screen of events, 
     await untilItStopsTalking(visitor)
 
     for (const [at, race] of races.entries()) {
-      await expect(theRowWith(theRacesOfTheEvent(visitor.page), race), `the event does not show the race ${race}`).toHaveCount(1)
-      expect(await ofTheRace(visitor.page, race, 'event.distance'), `the race ${race} does not have the length it was made with`).toContain(at === 0 ? '21,10' : '10,00')
+      await expect(theLaneOf(visitor.page, race), `the event does not show the race ${race}`).toHaveCount(1)
+      await expect(theLaneOf(visitor.page, race), `the race ${race} does not have the length it was made with`).toContainText(at === 0 ? '21,1 km' : '10 km')
     }
 
     /* AND THE CALENDAR ITSELF, at the month of the event, by the address its own buttons write (`?mesec=`): the
@@ -165,10 +161,8 @@ test('E2: saving an event in which one timed race was renamed sends that race al
     ])
 
     await open(visitor, `${state.portal}/sr/kalendar/${event.slug}`)
-    expect(await ofTheRace(visitor.page, renamed, 'event.ascent'), 'the renamed timed race lost its climb').toBe('120')
-    expect(await ofTheRace(visitor.page, renamed, 'event.descent'), 'the renamed timed race lost its fall').toBe('80')
-    expect(await ofTheRace(visitor.page, measured.name, 'event.ascent'), 'the race nobody touched lost its climb').toBe('250')
-    expect(await ofTheRace(visitor.page, measured.name, 'event.descent'), 'the race nobody touched lost its fall').toBe('250')
+    await expect(theLaneOf(visitor.page, renamed), 'the renamed timed race lost its climb or its fall').toContainText(words('event.lanes.climb', { ascent: '120', descent: '80' }))
+    await expect(theLaneOf(visitor.page, measured.name), 'the race nobody touched lost its climb or its fall').toContainText(words('event.lanes.climb', { ascent: '250', descent: '250' }))
     quiet(visitor, 'a visitor read the event')
   })
 })
@@ -328,7 +322,7 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
     if (A_MEMBER_REPORTS_ON[day] === true) {
       /* A RESULT OF HIS THAT WAITS: gone for him and for the administration that may read the queue, still there for another member. */
       await open(his, `${state.portal}/sr/kalendar/${event.slug}`)
-      await press(theWayToEnter(his.page, race.name))
+      await entersOn(his.page, race.name)
       await shown(his.page.getByRole('heading', { level: 1, name: words('report.title') }))
       await untilItStopsTalking(his)
       await his.page.getByLabel(words('newResult.hours'), { exact: true }).fill('0')
