@@ -170,6 +170,9 @@ export const MY_DATA_ADDRESS = 'moji-podaci'
 /** Where a member puts the calendar into his phone, which the calendar links to. */
 export const PHONE_CALENDAR_ADDRESS = 'kalendar-u-telefonu'
 
+/** The settings of an account, where the server brings a member back from Google (`GoogleCalendarApi`). */
+export const SETTINGS_ADDRESS = 'podesavanja'
+
 /**
  * Where the pencil on the screen Uplate leads for somebody who registered and has no member number yet
  * (owner, 10.11.2026): the form of his data by the key the screen lists him under
@@ -213,7 +216,7 @@ export const ACCOUNT_ROUTES: RouteDef[] = [
      which is one press fewer than the menu. It stays in this list because the
      router is built from it too, so leaving would take the address with it. */
   { path: 'poruke', labelKey: 'nav.messages', seoKey: 'messages', notInMenu: true },
-  { path: 'podesavanja', labelKey: 'nav.settings', seoKey: 'settings' },
+  { path: SETTINGS_ADDRESS, labelKey: 'nav.settings', seoKey: 'settings' },
 ]
 
 /** The rulebook, the privacy policy and the terms, and Contact is a mailto rather than a screen

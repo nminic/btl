@@ -12,21 +12,17 @@ import type { Answers, At } from './support/harness.ts'
  * panel then LANDS, and this is what the owner looked at:
  *
  * <ol>
- * <li><b>One tall row since 24.11.2026: the password on the left, and on the right the privacy with the
- * language of the mail right under it</b> (owner, PDL „Portal ima samo tamnu temu; svetla se izbacuje": „boks
- * iz priloga prebaci odmah ispod sekcije Privatnosti (a desno od promene šifre)"; before it, PDL „Strana
- * Podešavanja u tri visoka reda sa dve kolone": „Privatnost tekst iz priloga ide u desni stubac pored boksa za
- * lozinku"; the picture and the words about himself are asked on the card „Podaci", `dataCard.geometry.ts`),
- * <b>the two columns as tall as each other, and on a telephone one box under the other, in the order the
- * password, the privacy, the mail</b> (the UI standard of the repository, `CLAUDE.md`). Beside is asked as the
- * same top and the first's right edge not past the second's left; under as the same left edge and the second's
- * top not above the first's bottom; as tall as each other as the same bottom.
- * <li><b>And under the password the address he signs in with, since 25.12.2026</b> (PDL P28b), for a member whose
- * fee stands and who is not the superadmin.
- * <li><b>The group of the birthday is as wide as the group of the mail under it, edge for edge</b>: the button
- * it got on 26.12.2026 first stood in a form that drew the group only as wide as its words.
- * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (the
- * three boxes); an administration account with no member (no privacy, so the mail stands beside the password);
+ * <li><b>Two columns of boxes since 26.12.2026, each on its own</b> (owner, PDL: „mozda gore levo lozinka, dole levo
+ * privatnost, gore desno jezik poste, dole desno Google kalendar”): the password, the address and the privacy on the left,
+ * the mail and right under it the Google calendar on the right, <b>every box one gap under the one above it whatever stands
+ * in the other column, and on a telephone one box under the other in that order</b> (the UI standard of the repository,
+ * `CLAUDE.md`). Beside is asked as the same top and the first's right edge not past the second's left; right under as the
+ * same left edge and the same gap everywhere.
+ * <li><b>Where the server cannot offer the calendar, or the fee has lapsed, there is no box and no room left for one.</b>
+ * <li><b>The groups of the birthday, the mail and the calendar stand on the lines of their own
+ * box</b>: the one of the birthday, with the button it got on 26.12.2026, first stood in a form that drew the group only as wide as its words.
+ * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (above); an
+ * administration account with no member (no privacy, so the mail stands beside the password);
  * and a member whose fee has lapsed (no password either, so the mail is alone and takes the whole row).
  * Somebody who has not paid is not drawn the settings since 23.10.2026 (PDL 22.10.2026), so his arrangement is
  * not asked.
@@ -88,12 +84,18 @@ const ROW = {
   crop: null,
 }
 
+const GOOGLE = { available: true, state: 'none', what: 'all', lastWritten: null }
+
 /** A member whose fee stands: every panel there is. */
 const A_MEMBER: Answers = {
+  '/api/me/google-calendar': GOOGLE,
   '/api/me': { role: 'competitor', account: 1, member: MEMBER, mailLanguage: 'sr' },
   '/api/competitors': [ROW],
   '/api/me/photo': { waiting: null, standing: null },
 }
+
+/** The same member before the calendar can be offered to anybody. */
+const A_MEMBER_WITHOUT_GOOGLE: Answers = { ...A_MEMBER, '/api/me/google-calendar': { ...GOOGLE, available: false } }
 
 /** An administration account with no member: the password and the mail, and no profile to hide. */
 const AN_ACCOUNT: Answers = {
@@ -112,6 +114,7 @@ const PANELS = {
   address: 'section[aria-labelledby="account-address"]',
   privacy: 'section[aria-labelledby="settings-privacy"]',
   mail: 'section[aria-labelledby="settings-mail"]',
+  google: '#google-kalendar',
   picture: 'section[aria-labelledby="settings-picture"]',
   bio: 'section[aria-labelledby="settings-bio"]',
 } as const
@@ -209,11 +212,27 @@ const expectUnder = async (page: Page, first: string, second: string, why: strin
   expect(b.top, `${why}: the second is under the first`).toBeGreaterThanOrEqual(a.bottom - SLACK)
 }
 
-/** The two boxes end on one line: the columns of the row are as tall as each other. */
-const expectSameBottom = async (page: Page, first: string, second: string, why: string) => {
+/** The room between two boxes one under the other. */
+const gapBetween = async (page: Page, first: string, second: string, why: string) => {
   const [a, b] = await twoBoxes(page, first, second, why)
 
-  expect(Math.abs(a.bottom - b.bottom), `${why}: the two columns are as tall as each other`).toBeLessThanOrEqual(SLACK)
+  expect(Math.abs(a.left - b.left), `${why}: they stand against one left edge`).toBeLessThanOrEqual(SLACK)
+
+  return b.top - a.bottom
+}
+
+/** The boxes one right under the other, in the order given, with one and the same room between them. */
+const expectStacked = async (page: Page, boxes: string[], why: string) => {
+  const gaps: number[] = []
+
+  for (const [index, box] of boxes.slice(1).entries()) {
+    gaps.push(await gapBetween(page, boxes[index] ?? '', box, why))
+  }
+
+  const [first = 0] = gaps
+
+  expect(first, `${why}: there is room between the boxes`).toBeGreaterThan(0)
+  expect(Math.max(...gaps) - Math.min(...gaps), `${why}: and the same room everywhere`).toBeLessThanOrEqual(SLACK)
 }
 
 /** The box as wide as the screen's own column, which is what a box with no neighbour is given. */
@@ -258,24 +277,47 @@ for (const [columns, widths] of [
   [1, UNDER],
 ] as const) {
   for (const at of widths) {
-    test(`the password, and the privacy with the mail under it, ${columns === 2 ? 'beside' : 'under'} it, for a member whose fee stands, ${label(at)}`, async ({ open: opener }) => {
+    test(`the boxes in ${columns === 2 ? 'two columns, each on its own' : 'one column'}, for a member whose fee stands, ${label(at)}`, async ({ open: opener }) => {
       const { page, probe } = await open(opener, at, A_MEMBER)
 
       await page.locator(PANELS.privacy).waitFor({ state: 'visible' })
+      await page.locator(PANELS.google).waitFor({ state: 'visible' })
 
       expect(await pairsAreTwoColumns(page), 'the width reads the arrangement it was chosen for').toBe(columns)
 
+      const left = [PANELS.password, PANELS.address, PANELS.privacy]
+      const right = [PANELS.mail, PANELS.google]
+
       if (columns === 2) {
-        await expectBeside(page, PANELS.password, PANELS.privacy, 'the password and the privacy')
-        await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail right under the privacy')
-        /* Under the password the address he signs in with, since 25.12.2026 (PDL P28b). */
-        await expectUnder(page, PANELS.password, PANELS.address, 'the address right under the password')
-        await expectSameBottom(page, PANELS.address, PANELS.mail, 'the column of the password and the address, and the column of the privacy and the mail')
+        await expectBeside(page, PANELS.password, PANELS.mail, 'the password and the mail')
+        await expectStacked(page, left, 'the left column')
+        await expectStacked(page, right, 'the right column')
+
+        const [privacy, google] = await twoBoxes(page, PANELS.privacy, PANELS.google, 'the ends of the columns')
+
+        expect(privacy.bottom - google.bottom, 'the columns do not end on one line').toBeGreaterThan(SLACK)
       } else {
-        await expectUnder(page, PANELS.password, PANELS.address, 'the address under the password')
-        await expectUnder(page, PANELS.address, PANELS.privacy, 'the privacy under the address')
-        await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail under the privacy')
+        await expectStacked(page, [...left, ...right], 'the one column')
       }
+
+      /* A BOX IS A BOX: a line on all four sides, and a ground that is not the page's. And the groups in it have no line of
+         their own, which the browser draws around a `fieldset`. */
+      const frames = await page.evaluate(
+        (boxes) =>
+          boxes.map((one) => {
+            const box = document.querySelector(one)
+            const style = box === null ? null : getComputedStyle(box)
+
+            return style === null ? null : [style.borderStyle, style.backgroundColor === getComputedStyle(document.body).backgroundColor]
+          }),
+        [...left, ...right],
+      )
+
+      expect(frames).toEqual(Array(5).fill(['solid', false]))
+      expect(
+        await page.locator('.member__boxes fieldset').evaluateAll((all) => all.map((one) => getComputedStyle(one).borderStyle)),
+        'a group in a box has no frame of its own',
+      ).toEqual(['none', 'none', 'none'])
 
       /* THE THREE RADIOS OF WHAT HIS PROFILE SHOWS OF HIS BIRTHDAY ARE MARKS AND NOT BOXES (`forms/controlHeight.test.tsx`
          sends whoever writes a field by hand here): square, and the size of the radios of the mail, which were measured
@@ -293,20 +335,15 @@ for (const [columns, widths] of [
       expect(mark?.[0], 'a radio of the mail is square').toBe(mark?.[1])
       expect(await marks(PANELS.privacy), 'each of the three is that size').toEqual([mark, mark, mark])
 
-      const [birthday, mail] = await twoBoxes(
-        page,
-        `${PANELS.privacy} fieldset`,
-        `${PANELS.mail} fieldset`,
-        'the group of the birthday and the group of the mail',
-      )
-
-      expect(Math.abs(birthday.left - mail.left), 'the group of the birthday starts where that of the mail does').toBeLessThanOrEqual(SLACK)
-      expect(Math.abs(birthday.right - mail.right), 'the group of the birthday ends where that of the mail does').toBeLessThanOrEqual(SLACK)
-
       /* AND EACH BOX STANDS ON THE LINES OF ITS COLUMN (owner, 26.12.2026, „alignment mora da bude pod konac"): the
          browser sets a `fieldset` in by 2px on both sides (`index.css`). Asked to half a pixel, not to `SLACK`,
          which is the whole of what was wrong. */
-      for (const panel of [PANELS.privacy, PANELS.mail]) {
+      for (const panel of [PANELS.privacy, PANELS.mail, PANELS.google]) {
+        const [firstMark] = await page.locator(`${panel} input`).evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left))
+        const [title] = await twoBoxes(page, `${panel} h2`, panel, `the heading of ${panel}`)
+
+        expect(Math.abs((firstMark ?? 0) - title.left), `the marks of ${panel} start where its heading does`).toBeLessThan(0.5)
+
         const [heading, group] = await twoBoxes(page, `${panel} h2`, `${panel} fieldset`, `the heading and the group of ${panel}`)
 
         expect(Math.abs(group.left - heading.left), `the group of ${panel} starts where its heading does`).toBeLessThan(0.5)
@@ -328,6 +365,19 @@ for (const [columns, widths] of [
       expect(probe.sideways, 'the page scrolls sideways').toBe(0)
     })
 
+    test(`no box of the Google calendar and no room for one where the server cannot offer it, ${label(at)}`, async ({ open: opener }) => {
+      const { page, probe } = await open(opener, at, A_MEMBER_WITHOUT_GOOGLE)
+
+      await page.locator(PANELS.privacy).waitFor({ state: 'visible' })
+      expect(await page.locator(PANELS.google).count()).toBe(0)
+      await expectStacked(page, [PANELS.password, PANELS.address, PANELS.privacy, ...(columns === 1 ? [PANELS.mail] : [])], 'the boxes that are left')
+
+      const [column, mail] = await twoBoxes(page, `.member__column:has(${PANELS.mail})`, PANELS.mail, 'the column of the mail')
+
+      expect(Math.abs(column.bottom - mail.bottom) <= SLACK, 'nothing stands under the mail').toBe(true)
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+    })
+
     test(`the mail ${columns === 2 ? 'beside' : 'under'} the password, for an administration account with no member, ${label(at)}`, async ({ open: opener }) => {
       const { page, probe } = await open(opener, at, AN_ACCOUNT)
 
@@ -339,7 +389,6 @@ for (const [columns, widths] of [
 
       if (columns === 2) {
         await expectBeside(page, PANELS.password, PANELS.mail, 'the password and the mail')
-        await expectSameBottom(page, PANELS.password, PANELS.mail, 'the password and the column of the mail')
       } else {
         await expectUnder(page, PANELS.password, PANELS.mail, 'the mail under the password')
       }

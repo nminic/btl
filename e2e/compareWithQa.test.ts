@@ -77,6 +77,9 @@ const NAMED: Record<string, string> = {
   'backend.environment.BTL_TRANSLATOR_KEY': 'no outside service from a run',
   'backend.environment.BTL_TRANSLATOR_REGION': 'no outside service from a run',
   'backend.environment.BTL_CALENDAR_SECRET': 'a run makes no calendar, and a server without the secret comes up',
+  'backend.environment.BTL_GOOGLE_CLIENT_ID': 'no outside service from a run, and a server without the three comes up',
+  'backend.environment.BTL_GOOGLE_CLIENT_SECRET': 'no outside service from a run, and a server without the three comes up',
+  'backend.environment.BTL_GOOGLE_TOKEN_KEY': 'no outside service from a run, and a server without the three comes up',
   'backend.environment.BTL_ATTEMPTS_REGISTRATIONS_PER_HOUR': 'the seed registers every account of the run from one network, and five an hour would refuse the sixth',
   'mailpit': 'the mail catcher the letters of a run go to; QA sends through the real relay',
 }

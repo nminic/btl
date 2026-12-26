@@ -492,6 +492,12 @@ describe('how tall a control in a form is', () => {
          Measured in Chrome over the built package and held there by `geometry/settings.geometry.ts`: each is square and
          the size of a radio of that group, at every width that file reads and at 200 % text. */
       'pages/member/BirthdayChoice.tsx',
+      /* THE CALENDAR ON A MEMBER'S GOOGLE ACCOUNT (PDL, 26.12.2026): the whole calendar or only his races, two radios
+         written as those of „Moja članarina" (`.field__confirm`, `.field__control`). Measured in Chrome over the built
+         package at 360, 768 and 1280 on 26.12.2026: each radio is 18 square, the size of every mark (owner, 02.10.2026),
+         and 36 at 200 % text; the words that press it are 24,8 tall and the two circles stand 61 apart, so a finger has
+         its 24 (WCAG 2.5.8). Held there by `geometry/googleCalendar.geometry.ts`. */
+      'pages/member/GoogleCalendar.tsx',
       /* THE GROUP OF TWO RADIOS FOR THE LANGUAGE OF A MEMBER'S MAIL (JM-B, 17.10.2026), written as
          the choice of the theme on the same screen was until 24.11.2026: a `.field--radio` with a
          `.field__confirm` a radio. Measured in Chrome over the built package at 360, 768 and 1280, for a member whose

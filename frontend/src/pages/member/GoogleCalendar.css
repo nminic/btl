@@ -1,0 +1,54 @@
+/* The box of the settings a member puts the BTL calendar on his Google account from (`GoogleCalendar.tsx`): every selector
+   its own (`google__`), the box, its groups and the notes are the settings' own (`Member.css`). */
+
+/* Where he is brought to stands clear of the top of the screen. */
+.google {
+  scroll-margin-block: var(--space-16);
+}
+
+/* The portal puts the focus there and nothing in it answers a key, so no ring is drawn, as on the screen itself
+   (`.shell__main:focus-visible`). */
+.google:focus-visible {
+  outline: none;
+}
+
+.google__act {
+  margin: 0;
+}
+
+/* That it is on his account, with a green mark before the words, in the middle of their first line; the words say it, the
+   mark says nothing of its own. */
+.google__stands {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  margin: 0;
+  font-weight: 600;
+}
+
+.google__stands::before {
+  content: '';
+  flex: none;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  transform: translateY(calc((1lh - 100%) / 2));
+  border-radius: 50%;
+  background: var(--up);
+}
+
+/* The words of a choice beside its circle: the choice, and under it what it brings. */
+.google__choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* What a press or a return from Google came to. No line of its own while there is nothing to say. */
+.google__said {
+  margin: 0;
+  font-weight: 600;
+}
+
+.google__said:empty,
+.google__quiet:empty {
+  position: absolute;
+}

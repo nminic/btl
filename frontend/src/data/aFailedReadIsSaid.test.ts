@@ -306,6 +306,21 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'A failure to count whom a change touches is said inside the window, with what it means for a save and the button that asks again, and nothing is sent until it is counted (held by `pages/admin/priceWindow.test.tsx`).',
   },
   {
+    file: 'pages/member/GoogleCalendar.tsx',
+    how: 'says',
+    why: 'The first read of the calendar on his Google account is said through `Resource`, with the button that asks again (held by `pages/member/googleCalendarScreen.test.tsx`, „a read that failed is said, and can be asked again"); the box looks into the state itself only not to be drawn while it is read and where the server cannot offer it.',
+  },
+  {
+    file: 'pages/member/Settings.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („is brought to it again when the boxes above it arrive"): the state of the list is looked into only to know that the box of the privacy is drawn or is said to have failed, so whoever is brought to the Google calendar is not left under it. The failed read itself is said by `Resource` in that box.',
+  },
+  {
+    file: 'pages/calendar/IntoGoogle.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („the way in from the calendar"): one link on the calendar that leads to the box of the Google calendar in the settings. Where the server did not say it can be offered, no way to it is drawn and nothing is claimed; the calendar under it is what it was, and the box itself says a failed read through `Resource`.',
+  },
+  {
     file: 'pages/AskingThisTeam.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/teamJoinOnTheServer.test.tsx` („says so when what he waits on cannot be read, and asks again" and „lets go and says so when the list read after the press cannot be read"): what a member waits on, read off `/api/me/applications` for „Prijavi se u tim" and „Povuci prijavu" on a team\'s page, says `data.error` under the row of controls through `Unreadable`, with the button that asks again, and draws neither button over it, because with nothing known the first could send a second application and the second has no key to send (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `useTeamQueue.ts`\'s answer to the same question. Written 10.10.2026 with T5.',

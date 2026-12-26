@@ -513,6 +513,15 @@ const SHEETS: Sheet[] = [
     loaded: (dialog) => dialog.getByText('Za ovaj red još nema zabeleženih izmena', { exact: false }),
   },
   {
+    /* The box „Google kalendar” of the settings (26.12.2026): the question before the calendar goes from his account and from his phone. */
+    draws: 'pages/member/GoogleCalendar.tsx',
+    path: '/sr/podesavanja#google-kalendar',
+    ready: '.google__what',
+    answers: { ...everyAnswer(), '/api/me': whoIAm },
+    asks: 'Da uklonimo BTL kalendar?',
+    opener: (page) => page.getByRole('button', { name: 'Ukloni BTL kalendar', exact: true }),
+  },
+  {
     draws: 'pages/member/LeaveThePortal.tsx',
     reaches: { width: 360, text: 200 },
     path: '/sr/moja-clanarina',

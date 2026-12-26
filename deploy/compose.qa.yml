@@ -236,6 +236,15 @@ services:
       # the relay's reason: unset, the portal comes up, no calendar address can be
       # made or shown, and those already in phones go on answering (CalendarSecret).
       BTL_CALENDAR_SECRET: ${QA_CALENDAR_SECRET:-}
+      # THE CALENDAR ON A MEMBER'S OWN GOOGLE ACCOUNT (PDL, owner, 26.12.2026), from
+      # /opt/btl-qa/deploy/.env: the client Google knows the portal as, its secret, and
+      # the key the members' permissions are sealed under in the database, which is
+      # this stack's own and never the other's. Empty by default and never `:?`, for
+      # the relay's reason: without any one of them the portal comes up and that
+      # calendar is not offered (GoogleSettings).
+      BTL_GOOGLE_CLIENT_ID: ${QA_GOOGLE_CLIENT_ID:-}
+      BTL_GOOGLE_CLIENT_SECRET: ${QA_GOOGLE_CLIENT_SECRET:-}
+      BTL_GOOGLE_TOKEN_KEY: ${QA_GOOGLE_TOKEN_KEY:-}
       # The JVM sizes the heap from the cgroup limit below, not from the host's
       # 3.7 GB, so this is what keeps it from taking a quarter of the machine.
       # SerialGC is what a 2 vCPU box would pick anyway and costs the least in

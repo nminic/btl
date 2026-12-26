@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Eighteen names, and no value of any of them belongs in this repository or in any
+Twenty-one names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -255,6 +255,9 @@ message:
 | `PROD_TRANSLATOR_KEY` | key of the Azure Translator resource, which translates the text a visitor reads (PDL P18, 25.11.2026); **written only once the privacy policy that names Microsoft is on production** | not to START; without it nothing is sent to Microsoft and every text is shown as written |
 | `PROD_TRANSLATOR_REGION` | the region that resource was made in, a European one | not to START; without it the translator is off |
 | `PROD_CALENDAR_SECRET` | what the addresses of the members' calendars are made of (PDL, 25.12.2026), at least 32 characters, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; without it no calendar address can be made or shown |
+| `PROD_GOOGLE_CLIENT_ID` | the OAuth client Google knows the portal as (PDL, 26.12.2026), from the Google Cloud console | not to START; without it the calendar on a Google account is not offered |
+| `PROD_GOOGLE_CLIENT_SECRET` | that client's secret | not to START; the same |
+| `PROD_GOOGLE_TOKEN_KEY` | the key the members' permissions are sealed under, exactly 32 bytes, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; the same |
 
 **The secret of the calendars is written once and not changed.** Each member's address is worked out
 of it and of his own row, and only a hash of the address is kept. With another value, or with none,
@@ -273,11 +276,14 @@ among the global options at the top of its Caddyfile (measured on Caddy 2.11.9 o
 {
 	log default {
 		format filter {
-			request>uri regexp (?i)/api/my-calendar/[^?]* /api/my-calendar/-
+			request>uri regexp (?i)(/api/my-calendar/|/api/google-calendar/return).* $1-
 		}
 	}
 }
 ```
+
+The way back from Google (`/api/google-calendar/return`) stands in it for the same reason: its address
+carries the one-time code of Google and the state of the attempt.
 
 It covers a site that says a bare `log`, whose lines go through the default log. A site whose `log`
 names an output of its own needs the same `format filter` there.
@@ -722,6 +728,24 @@ the database are reachable **inside the `qa_default` network and nowhere else**,
 which is also how the frontend reaches them, so the edge proxy needs no change
 for either of them.
 
+### The calendar on a member's Google account
+
+A member permits it once, and the backend makes one calendar on his account and writes into it. It asks
+for `https://www.googleapis.com/auth/calendar.app.created` and nothing else, which reaches only the
+calendar the portal made. The client in the Google Cloud console has to list the address each stack is
+returned to, letter for letter: the address of the stack (`BTL_PORTAL_ADDRESS`) followed by
+`/api/google-calendar/return`. The backend itself speaks to `oauth2.googleapis.com` and
+`www.googleapis.com`, so those two have to be reachable from it.
+
+**The key is written once and not changed**, and it is kept where the other secrets of the stack are.
+With another key, or with none, no permission given before opens: each of those calendars stops being
+written and its member is asked to connect again. If the key and a copy of the database leak together,
+write a new client secret in the console first, which is what makes every permission worthless to
+whoever holds it.
+
+What waits to be done stands in the database, so a restart loses nothing: every two minutes the backend
+compares what is to stand in each calendar with what it sent, and sends the difference.
+
 ### A copy of the production database on QA
 
 The addresses of members' mail are replaced in such a copy, and **in the same step the calendars are
@@ -729,21 +753,28 @@ taken out of it**:
 
 ```sql
 delete from calendar_address;
+truncate google_calendar_start, google_calendar, google_calendar_entry, google_calendar_leaving;
 ```
 
 A calendar is looked up by the hash of its address alone, so another `QA_CALENDAR_SECRET` does not
 keep a production address from opening on QA. A member who replaced an address that leaked would
 still have it open there, on the races of the day of the copy.
 
+The second line keeps QA from writing into the calendars on members' own Google accounts. It is a
+`truncate` and not a `delete` on purpose: a deleted row is written down as a calendar that has to be
+deleted from Google.
+
 ### Secrets
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the ten `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other three are
+deploy command runs from, and that is `deploy/`. Copy the thirteen `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other six are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
-empty (QA then shows every text as it was written), and `QA_CALENDAR_SECRET`, a value of QA's own
-as long as production's (without it no calendar address can be made on QA):
+empty (QA then shows every text as it was written), `QA_CALENDAR_SECRET`, a value of QA's own
+as long as production's (without it no calendar address can be made on QA), and
+`QA_GOOGLE_CLIENT_ID`, `QA_GOOGLE_CLIENT_SECRET` and `QA_GOOGLE_TOKEN_KEY`, the last again a value of
+QA's own (without any one of them the calendar on a Google account is not offered):
 
 ```bash
 cd /opt/btl-qa/deploy
