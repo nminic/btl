@@ -168,6 +168,23 @@ describe('what the server in front of the portal is told', () => {
   })
 
   /**
+   * AND THE RUNNING PASSPORT IS LIMITED TOO, BY A ZONE OF ITS OWN (security review of PR 1068): drawing it costs more
+   * than a card, and two accounts asking in a loop kept the turn to draw busy for everybody else.
+   */
+  it('limits the running passport with a zone that exists', () => {
+    const conf = readFileSync(join(process.cwd(), 'nginx.conf'), 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+    const block = /location\s+\/api\/me\/passport\/\s*\{([^}]*)\}/.exec(conf)
+
+    expect(block, 'no prefix location for /api/me/passport/').not.toBeNull()
+    expect(String(block?.[1])).toContain('limit_req zone=passport burst=20 nodelay;')
+    expect(conf).toContain('limit_req_zone $btl_counted_as zone=passport:10m rate=30r/m;')
+    expect(String(block?.[1]), 'the passport never reaches the backend').toContain('nginx-to-backend.conf')
+  })
+
+  /**
    * AND THE PROFILE OF A MEMBER IS SENT WITH WHAT A NETWORK SHOWS FOR IT, OR WITH THE FRONT PAGE'S.
    *
    * Owner, PDL P11, 15.11.2026: a profile pasted into Viber, WhatsApp or Facebook shows the member's

@@ -4,6 +4,7 @@ import com.btl.portal.domain.passport.PassportPage.Format;
 import com.btl.portal.domain.passport.WhatAPassportSays;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -27,7 +28,7 @@ import java.util.Optional;
  *
  * <p>The picture; 401 for a caller nobody knows, by the chain; 404 where there is no passport ({@link MyPassport}) and
  * for a measure or a language the portal does not have; and 503 while the server draws for others and the turn has not
- * come in time.
+ * come in time, and whenever there is no picture to send. No refusal carries the tag of a picture.
  *
  * <p><b>Asked again every time and sent again only when it changed.</b> {@code no-cache} with a tag of everything it
  * shows: a race added today is on the passport today, and the second asking of one screen, which is how the picture
@@ -62,19 +63,43 @@ class MePassportApi {
 		String tag = "\"" + his.get().page().digest() + "\"";
 
 		/* Before anything is drawn, which is what the tag is for. */
-		if (new ServletWebRequest(request, response).checkNotModified(tag)) {
+		if (new ServletWebRequest(request, withoutATag(response)).checkNotModified(tag)) {
+			response.setHeader(HttpHeaders.ETAG, tag);
 			response.setHeader(HttpHeaders.CACHE_CONTROL, askedAgain.getHeaderValue());
 			return null;
 		}
 
 		SmallPictures.Answer answer = passport.drawn(his.get());
 
-		if (answer.busy()) {
+		if (answer.cut().isEmpty()) {
 			response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value());
 			return null;
 		}
 
 		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(askedAgain).eTag(tag)
-				.body(answer.cut().orElseThrow().bytes());
+				.body(answer.cut().get().bytes());
+	}
+
+	/**
+	 * The response as the question „has it changed" is given it. Spring writes the tag on it whatever the answer is, and
+	 * the answer may still be a refusal, which must not carry the tag of a picture it did not send; so the tag is kept
+	 * off here and written by the two answers that have one.
+	 */
+	private static HttpServletResponse withoutATag(HttpServletResponse response) {
+		return new HttpServletResponseWrapper(response) {
+			@Override
+			public void setHeader(String name, String value) {
+				if (!HttpHeaders.ETAG.equalsIgnoreCase(name)) {
+					super.setHeader(name, value);
+				}
+			}
+
+			@Override
+			public void addHeader(String name, String value) {
+				if (!HttpHeaders.ETAG.equalsIgnoreCase(name)) {
+					super.addHeader(name, value);
+				}
+			}
+		};
 	}
 }

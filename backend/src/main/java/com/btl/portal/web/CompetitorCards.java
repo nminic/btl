@@ -365,8 +365,13 @@ class CompetitorCards {
 
 	/**
 	 * HIS SQUARE AT THE SIDE IT IS DRAWN AT, or the initials when there is none or it cannot be read.
-	 * A file that is gone or a picture larger than the portal decodes is drawn as a member with no
-	 * portrait rather than as no card at all, because the rest of the card is still true.
+	 * A file that is gone, a picture larger than the portal decodes and one the decoder fails on,
+	 * in whatever way, are drawn as a member with no portrait rather than as no card at all, because
+	 * the rest of the card is still true.
+	 *
+	 * <p><b>Decoded in the one turn of the server</b> ({@link SmallPictures#decoding}). A turn that
+	 * does not come ({@link SmallPictures.NotNow}) and a memory that ran out go past this method, so
+	 * that neither is drawn, and kept, as a member with no portrait.
 	 */
 	BufferedImage portraitOf(Portrait portrait, int side) {
 		if (portrait == null) {
@@ -374,10 +379,13 @@ class CompetitorCards {
 		}
 
 		try {
-			return SmallPicture.square(PhotoApi.bytesOf(folder.resolve(String.valueOf(portrait.id()))),
-					portrait.mediaType(), portrait.crop().x(), portrait.crop().y(), portrait.crop().size(),
-					side);
-		} catch (IOException cannot) {
+			byte[] original = PhotoApi.bytesOf(folder.resolve(String.valueOf(portrait.id())));
+
+			return drawn.decoding(() -> SmallPicture.square(original, portrait.mediaType(),
+					portrait.crop().x(), portrait.crop().y(), portrait.crop().size(), side));
+		} catch (SmallPictures.NotNow busy) {
+			throw busy;
+		} catch (IOException | RuntimeException cannot) {
 			LOG.warn("the portrait {} of a card could not be read under {}: {}", portrait.id(), folder,
 					cannot.toString());
 			return null;

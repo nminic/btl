@@ -523,4 +523,42 @@ class SmallPhotoApiTest {
 
 		assertThat(answer(null, address).getStatus()).isEqualTo(200);
 	}
+
+	/** And while a full picture is decoded for another queue, a circle nobody has cut waits its turn and is told so. */
+	@Test
+	void aCircleWaitsForTheOneTurnToDecode() throws Exception {
+		String digest = "d5".repeat(32);
+		competitor("000957", picture(digest, "image/jpeg", OVER_THE_SQUARE, drawn("jpeg")), false);
+		String address = recordOf(null, "000957").path("smallPhoto").asString();
+		SmallPictures elsewhere = new SmallPictures(1 << 20, 0);
+		java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+
+		java.util.concurrent.CompletableFuture<Boolean> holding =
+				java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+					try {
+						return elsewhere.decoding(() -> {
+							inside.countDown();
+							try {
+								return letGo.await(30, java.util.concurrent.TimeUnit.SECONDS);
+							} catch (InterruptedException stopped) {
+								Thread.currentThread().interrupt();
+								return false;
+							}
+						});
+					} catch (java.io.IOException cannot) {
+						throw new java.io.UncheckedIOException(cannot);
+					}
+				});
+
+		try {
+			assertThat(inside.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+			assertThat(answer(null, address).getStatus()).isEqualTo(503);
+		} finally {
+			letGo.countDown();
+			holding.get(10, java.util.concurrent.TimeUnit.SECONDS);
+		}
+
+		assertThat(answer(null, address).getStatus()).isEqualTo(200);
+	}
 }

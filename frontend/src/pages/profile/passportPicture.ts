@@ -17,7 +17,7 @@ export const passportAddress = (shape: PassportShape, locale: Locale): string =>
 
 /**
  * WHY THERE IS NO PICTURE, each with a sentence of its own on the screen. `busy` is the server saying it is still drawing
- * (503), `offline` is a request that reached nobody, and `failed` is every other answer.
+ * (503) or that it was asked too often just now (429, the limit in `nginx.conf`), `offline` is a request that reached nobody, and `failed` is every other answer.
  */
 export type WhyNoPassport = 'busy' | 'offline' | 'failed'
 
@@ -25,6 +25,9 @@ export type WhyNoPassport = 'busy' | 'offline' | 'failed'
 export type PassportRead = { file: File } | { why: WhyNoPassport }
 
 const JPEG = 'image/jpeg'
+
+/** The answers that mean „not now". */
+const BUSY = [429, 503]
 
 /** The bytes of the picture under the name it is saved by. */
 export const passportFile = (bytes: BlobPart[], name: string): File => new File(bytes, name, { type: JPEG })
@@ -35,7 +38,7 @@ export async function readPassport(address: string, name: string, signal: AbortS
     const answer = await fetch(address, { signal })
 
     if (!answer.ok) {
-      return { why: answer.status === 503 ? 'busy' : 'failed' }
+      return { why: BUSY.includes(answer.status) ? 'busy' : 'failed' }
     }
 
     return { file: passportFile([await answer.arrayBuffer()], name) }

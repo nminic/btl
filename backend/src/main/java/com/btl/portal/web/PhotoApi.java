@@ -799,7 +799,8 @@ class PhotoApi {
 			Optional<byte[]> bytes = theFileOf(kept.get().id(), digest);
 
 			return bytes.isEmpty() ? Optional.empty()
-					: Optional.of(SmallPicture.of(bytes.get(), kept.get().mediaType(), x, y, diameter));
+					: Optional.of(small.decoding(
+							() -> SmallPicture.of(bytes.get(), kept.get().mediaType(), x, y, diameter)));
 		});
 
 		/* NOT NOW, and said as such: the server is cutting other circles and this reader waited

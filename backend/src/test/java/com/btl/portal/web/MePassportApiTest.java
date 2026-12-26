@@ -2,6 +2,9 @@ package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
+import com.btl.portal.domain.card.WhatACardSays;
+import com.btl.portal.domain.photo.PicturesThatCarryMetadata;
+import com.btl.portal.domain.photo.WhatAPictureIs;
 import com.btl.portal.domain.passport.PassportPage;
 import com.btl.portal.domain.passport.PassportPage.Figure;
 import com.btl.portal.domain.passport.PassportPage.Format;
@@ -44,6 +47,10 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -53,6 +60,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +70,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /**
@@ -405,6 +414,7 @@ class MePassportApiTest {
 			assertThat(new MePassportApi(members, held).passport(new WhoIsAsking.Member(account, "competitor", 0), "feed", "sr",
 					new MockHttpServletRequest("GET", FEED), answered)).isNull();
 			assertThat(answered.getStatus()).isEqualTo(503);
+			assertThat(answered.getHeader("ETag")).as("no tag on a refusal").isNull();
 
 			/* And one who has the picture already is told so at once: nothing waits, because nothing is drawn. */
 			MockHttpServletRequest again = new MockHttpServletRequest("GET", FEED);
@@ -417,6 +427,113 @@ class MePassportApiTest {
 			letGo.countDown();
 			other.get(20, TimeUnit.SECONDS);
 		}
+	}
+
+	/**
+	 * A PORTRAIT THE DECODER FAILS ON WITH SOMETHING OTHER THAN AN IOException is drawn as the
+	 * initials, on the passport and on the card of the same member. The file is a WebP that carries
+	 * a colour profile which is not one.
+	 */
+	@Test
+	void aPortraitTheDecoderFailsOnIsDrawnAsTheInitials() throws Exception {
+		byte[] broken = aWebpWithAProfileThatIsNone();
+		assertThatThrownBy(() -> SmallPicture.square(broken, "image/webp", BigDecimal.ZERO, BigDecimal.ZERO,
+				BigDecimal.ONE, 100)).isInstanceOf(RuntimeException.class);
+
+		long id = db.sql("select photo_id from competitor where member_number = ?").param(ASKED)
+				.query(Long.class).single();
+		db.sql("update photo set media_type = 'image/webp', byte_size = ?, digest = ? where id = ?")
+				.params(broken.length, WhatAPictureIs.digestOf(broken), id).update();
+		Files.write(FOLDER.resolve(String.valueOf(id)), broken);
+
+		assertThat(near(picture(response(FEED, ASKED)), APPROVED)).isFalse();
+		assertThat(cards.card(cards.fingerprintOf(ASKED, WhatACardSays.SERBIAN).orElseThrow()))
+				.isInstanceOf(CompetitorCards.Drawn.class);
+	}
+
+	/** Where there is no picture to send the route says 503, and no tag, whatever tag it was asked with. */
+	@Test
+	void whereThereIsNoPictureTheRouteSays503WithoutATag() throws Exception {
+		SmallPictures drawn = new SmallPictures(1 << 20, 0);
+		MyPassport failing = new MyPassport(cards, db, clock, "https://balkanskatrkackaliga.net", drawn);
+		drawn.of(new SmallPictures.Key(page(ASKED, Format.FEED, WhatAPassportSays.SERBIAN).digest(), "passport"),
+				() -> {
+					throw new IOException("cannot be drawn");
+				});
+
+		for (String tag : new String[] {null, "\"another\""}) {
+			MockHttpServletRequest request = new MockHttpServletRequest("GET", FEED);
+			MockHttpServletResponse answered = new MockHttpServletResponse();
+
+			if (tag != null) {
+				request.addHeader("If-None-Match", tag);
+			}
+
+			assertThat(new MePassportApi(members, failing).passport(asker(), "feed", "sr", request, answered)).isNull();
+			assertThat(answered.getStatus()).isEqualTo(503);
+			assertThat(answered.getHeader("ETag")).isNull();
+		}
+	}
+
+	/** While a picture is decoded for somebody else, neither the card nor the passport decodes one of its own. */
+	@Test
+	void theCardAndThePassportWaitForTheOneTurnToDecode() throws Exception {
+		CompetitorCards held = new CompetitorCards(competitors, db, clock, FOLDER, new SmallPictures(1 << 20, 0));
+		MyPassport his = new MyPassport(held, db, clock, "https://balkanskatrkackaliga.net",
+				new SmallPictures(1 << 20, 0));
+		MyPassport.Shown shown = his.of(db.sql("select id from competitor where member_number = ?").param(ASKED)
+				.query(Long.class).single(), Format.FEED, WhatAPassportSays.SERBIAN).orElseThrow();
+		String card = held.fingerprintOf(ASKED, WhatACardSays.SERBIAN).orElseThrow();
+		SmallPictures elsewhere = new SmallPictures(1 << 20, 0);
+		CountDownLatch decoding = new CountDownLatch(1);
+		CountDownLatch letGo = new CountDownLatch(1);
+
+		CompletableFuture<Boolean> other = CompletableFuture.supplyAsync(() -> {
+			try {
+				return elsewhere.decoding(() -> {
+					decoding.countDown();
+					try {
+						return letGo.await(20, TimeUnit.SECONDS);
+					} catch (InterruptedException stopped) {
+						Thread.currentThread().interrupt();
+						return false;
+					}
+				});
+			} catch (IOException cannot) {
+				throw new UncheckedIOException(cannot);
+			}
+		});
+
+		try {
+			assertThat(decoding.await(20, TimeUnit.SECONDS)).isTrue();
+			assertThat(held.card(card)).isInstanceOf(CompetitorCards.NotNow.class);
+			assertThat(his.drawn(shown)).isEqualTo(SmallPictures.Answer.BUSY);
+		} finally {
+			letGo.countDown();
+			other.get(20, TimeUnit.SECONDS);
+		}
+
+		assertThat(held.card(card)).isInstanceOf(CompetitorCards.Drawn.class);
+		assertThat(his.drawn(shown).cut()).isPresent();
+	}
+
+	private WhoIsAsking.Member asker() {
+		return new WhoIsAsking.Member(db.sql("select id from account where email = ?").param(ASKED + "@primer.rs")
+				.query(Long.class).single(), "competitor", 0);
+	}
+
+	/** A WebP of 400 by 300 whose ICC profile chunk is sixty four bytes of nothing. */
+	private static byte[] aWebpWithAProfileThatIsNone() {
+		byte[] simple = Base64.getDecoder().decode(PicturesThatCarryMetadata.SIMPLE_WEBP);
+		ByteBuffer file = ByteBuffer.allocate(12 + 18 + 72 + simple.length - 12).order(ByteOrder.LITTLE_ENDIAN);
+		file.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(file.capacity() - 8)
+				.put("WEBP".getBytes(StandardCharsets.US_ASCII));
+		/* VP8X: the flag of a profile, then the width and the height, each less one, in three bytes. */
+		file.put("VP8X".getBytes(StandardCharsets.US_ASCII)).putInt(10).putInt(0x20)
+				.put(new byte[] {(byte) 0x8f, 1, 0, (byte) 0x2b, 1, 0});
+		file.put("ICCP".getBytes(StandardCharsets.US_ASCII)).putInt(64).put(new byte[64]);
+		file.put(simple, 12, simple.length - 12);
+		return file.array();
 	}
 
 	private PassportPage page(String number, Format format, WhatAPassportSays says) {

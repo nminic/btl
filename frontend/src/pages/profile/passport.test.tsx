@@ -294,6 +294,7 @@ describe('the window of the running passport', () => {
 
   it.each([
     ['the server is still drawing', 503, 'Pasoš se još pravi. Pokušaj ponovo za koji trenutak.'],
+    ['it was asked too often', 429, 'Pasoš se još pravi. Pokušaj ponovo za koji trenutak.'],
     ['nobody was reached', 0, 'Nema veze sa portalom. Proveri internet, pa pokušaj ponovo.'],
     ['the server has none', 404, 'Pasoš trenutno ne može da se napravi. Pokušaj ponovo malo kasnije.'],
   ])('says so when %s, asks again where he pressed, and keeps the focus in the window', async (_, status, sentence) => {
