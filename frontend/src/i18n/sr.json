@@ -981,7 +981,8 @@
       "category": "Distanca",
       "length": "Dužina (km)",
       "ascent": "Uspon (m)",
-      "descent": "Spust (m)"
+      "descent": "Spust (m)",
+      "lengthAndTime": "Km / vreme"
     },
     "notFound": "Ovog profila nema.",
     "byCategory": "Trke po distanci",

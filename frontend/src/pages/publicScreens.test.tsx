@@ -27,6 +27,7 @@ import { membersAsServed, serverThat } from '../test/serverAnswers'
 import { everyRule } from '../test/stylesheet'
 import { setupUser } from '../test/user'
 import type { Competitor, Result } from '../data/types'
+import { offAPhone } from '../test/offAPhone'
 
 /**
  * The figure in the last cell of a row, read the way the portal writes it: a
@@ -2607,7 +2608,7 @@ describe('CompetitorProfile', () => {
     const cells = within(screen.getByRole('table', { name: 'Trke' }))
       .getAllByRole('row')
       .slice(1)
-      .map((row) => must(at(within(row).getAllByRole('cell'), 2).textContent, 'text'))
+      .map((row) => offAPhone(at(within(row).getAllByRole('cell'), 2)))
     const results = cells.map((one) => one.split(':')[0])
 
     expect(named.length).toBeGreaterThan(0)

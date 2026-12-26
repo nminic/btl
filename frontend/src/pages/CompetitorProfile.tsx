@@ -359,7 +359,11 @@ function ProfileBody({
               <caption className="visually-hidden">{t('profile.racesHeading')}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{t('profile.columns.date')}</th>
+                  {/* A telephone draws three columns (owner, 26.12.2026): the day goes under the name of the
+                      race and the time under the distance, and the heading of that column says both. */}
+                  <th scope="col" className="table__hide-phone">
+                    {t('profile.columns.date')}
+                  </th>
                   {/* „Trka" and not „Događaj": what stands in this column is the name of
                       the race (owner, 23.08.2026), and a heading that says otherwise
                       is read out with every cell under it. */}
@@ -373,7 +377,10 @@ function ProfileBody({
                       POSTOJEĆE D + i - na profilu", so the three columns that
                       stood as „d (km)", „+ (m)" and „− (m)" read Dužina (km),
                       Uspon (m) and Spust (m). None is added. */}
-                  <th scope="col">{t('profile.columns.length')}</th>
+                  <th scope="col">
+                    <span className="table__hide-phone">{t('profile.columns.length')}</span>
+                    <span className="table__phone-only">{t('profile.columns.lengthAndTime')}</span>
+                  </th>
                   <th scope="col" className="table__hide-phone">
                     {t('profile.columns.ascent')}
                   </th>
@@ -389,15 +396,7 @@ function ProfileBody({
               <tbody>
                 {shown.slice(0, grown).map(({ result, unscored }) => (
                   <tr key={`${unscored ? 'unscored' : 'scored'}-${result.id}`}>
-                    {/* „lični rekord" stands under the day on a telephone, where the name of the race is cut to
-                        what is left of the row, and beside the name everywhere else. Hidden by `display`, so a
-                        reader who hears the row hears it once. */}
-                    <td>
-                      {formatShortDate(result.date, locale)}
-                      {isRecord({ result, unscored }) && (
-                        <span className="table__phone-only record-mark">{t('profile.progress.record')}</span>
-                      )}
-                    </td>
+                    <td className="table__hide-phone">{formatShortDate(result.date, locale)}</td>
                     {/* The event, not just its name (owner, 31.07.2026). Somebody
                         reading a result wants the race it came out of, and until
                         now the only way there was to guess the date in the
@@ -407,6 +406,18 @@ function ProfileBody({
                           the race has no page of its own and the event does
                           (owner, 23.08.2026). */}
                       <Link to={`/${locale}/kalendar/${result.eventSlug}`}>{result.raceName}</Link>
+                      {/* On a telephone the day stands under the name, and „lični rekord" beside the day where the
+                          two fit in one line, under it where they do not. Elsewhere the mark stands beside the
+                          name. Hidden by `display`, so a reader who hears the row hears each of the two once. */}
+                      <span className="table__phone-only profile__under-name">
+                        {formatShortDate(result.date, locale)}
+                        {isRecord({ result, unscored }) && (
+                          <>
+                            {' '}
+                            <span className="record-mark">{t('profile.progress.record')}</span>
+                          </>
+                        )}
+                      </span>
                       {isRecord({ result, unscored }) && (
                         <>
                           {' '}
@@ -432,6 +443,7 @@ function ProfileBody({
                         {': '}
                       </span>
                       {formatNumber(result.distanceKm, locale, 2)}
+                      <span className="table__phone-only profile__under-length">{formatDuration(result.seconds)}</span>
                     </td>
                     <td className="table__hide-phone">{formatNumber(result.ascentM, locale)}</td>
                     <td className="table__hide-phone">{formatNumber(result.descentM, locale)}</td>
