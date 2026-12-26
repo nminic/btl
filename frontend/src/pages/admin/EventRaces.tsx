@@ -231,7 +231,7 @@ export function EventRaces({
     onRows(rows.map((row) => (row.renamed ? row : { ...row, name: eventName })))
   }, [eventName, onRows, rows])
 
-  const change = (at: number, over: Partial<RaceRow>) => {
+  const change = (at: number, over: Partial<RaceRow>, together: readonly string[] = []) => {
     /* A held table takes no change, whichever control asked for it. `readOnly` says it for a box,
        and a select, a calendar and a button have no such attribute, so the refusal is written once
        here for every cell, which is the way `FormRenderer` refuses for a field it holds. */
@@ -239,7 +239,7 @@ export function EventRaces({
       return
     }
 
-    onRows(rows.map((row, index) => (index === at ? { ...row, ...over } : row)))
+    onRows(rows.map((row, index) => (index === at || together.includes(row.place) ? { ...row, ...over } : row)))
   }
 
   /**
@@ -250,6 +250,8 @@ export function EventRaces({
    */
   const together = useRef<string[]>([])
 
+  /* Optional like the limit beside it: „Kad limita nema, piše samo start", and a race whose hour nobody has written is
+     drawn with neither. */
   const start = (row: RaceRow, at: number) => {
     const wrong = why(row, 'start') !== undefined
 
@@ -270,14 +272,7 @@ export function EventRaces({
           together.current = startingTogether(rows, row)
         }}
         onChange={(event) => {
-          /* Held like every cell (`change`), which this one does not go through because it writes more than one row. */
-          if (!locked) {
-            onRows(
-              rows.map((one) =>
-                one === row || together.current.includes(one.place) ? { ...one, start: event.target.value } : one,
-              ),
-            )
-          }
+          change(at, { start: event.target.value }, together.current)
         }}
       />
     ))

@@ -227,11 +227,13 @@ describe('the fields of an event, line by line', () => {
     ['training', true],
     ['gathering', true],
   ] as const)('asks a %s for an hour of its own: %s', async (kind, asked) => {
-    const user = await open('new', 0)
+    const user = setupUser()
 
+    renderAt(THE_LIST, 'superadmin')
+    await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
     await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), kind)
 
-    expect(screen.queryByRole('textbox', { name: 'Start' }) !== null).toBe(asked)
+    expect(screen.queryByRole('textbox', { name: /^Start/ }) !== null).toBe(asked)
   }, SLOW)
 })
 

@@ -2571,7 +2571,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 	private String theRaceBecomes(long race, String kind, String figures) {
 		return sent(put("/api/races/" + race).with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie))
 				.contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false,"
-						+ " \"date\": \"2027-05-01\", \"kind\": \"" + kind + "\", " + figures + "}"));
+						+ " \"date\": \"2027-05-01\", \"kind\": \"" + kind + "\", " + figures
+						+ ", \"startTime\": \"\", \"cutoffSeconds\": 0}"));
 	}
 
 	private String theRaceBecomes(long race, String km, int ascent, int descent) {
@@ -2915,7 +2916,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			Future<String> edit = three.submit(() -> sent(put("/api/races/" + race).with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
 					.content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false, \"date\": \"2026-05-01\","
-							+ " \"kind\": \"length\", \"distanceKm\": 12.00, \"ascentM\": 50, \"descentM\": 50}")));
+							+ " \"kind\": \"length\", \"distanceKm\": 12.00, \"ascentM\": 50, \"descentM\": 50"
+							+ ", \"startTime\": \"\", \"cutoffSeconds\": 0}")));
 			stoppedOrAnswered(holding, 3, edit);
 			holding.commit();
 
@@ -3141,7 +3143,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			Callable<String> moves = () -> sent(put("/api/races/" + race).with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
 					.content("{\"name\": \"Desetka reda kljuceva\", \"renamed\": false, \"date\": \"2027-04-30\","
-							+ " \"kind\": \"length\", \"distanceKm\": 10.00, \"ascentM\": 50, \"descentM\": 50}"));
+							+ " \"kind\": \"length\", \"distanceKm\": 10.00, \"ascentM\": 50, \"descentM\": 50"
+							+ ", \"startTime\": \"\", \"cutoffSeconds\": 0}"));
 			Consumer<JdbcClient> stop = theRunFirst ? holdingTheTable("result_submission")
 					: holding -> holding.sql("select id from result where id = ? for update").param(before)
 							.query(Long.class).single();

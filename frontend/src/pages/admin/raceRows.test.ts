@@ -9,7 +9,9 @@ import {
   RACE_CELLS,
   rowsOf,
   sentenceFor,
+  startingTogether,
   storedRow,
+  takesACutoff,
   whatIsMissing,
   whyWrong,
   type RaceCell,
@@ -21,7 +23,7 @@ import { RACE_KINDS, type Race } from '../../data/types'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
-import { first } from '../../test/at'
+import { first, must } from '../../test/at'
 
 /** A race as the store keeps one, with only what a row reads off it. */
 function race(id: number, date: string, distanceKm: number): Race {
@@ -371,6 +373,71 @@ describe('the races of an event while they are being entered', () => {
  * way the cell is written. A cell is asked about only where its race fixes it, so the same writing
  * is wrong in one kind and nothing in another.
  */
+/**
+ * THE START AND THE LIMIT OF A ROW (owner, 26.12.2026). No two rows of a case start together but where it is about that,
+ * and none has the limit of another.
+ */
+describe('the start and the limit of a row', () => {
+  it('are written as the server keeps them, whatever shape they were typed in', () => {
+    expect(storedRow(row({ start: '9', cutoffHours: '3,5' }), 'evt')).toMatchObject({ startTime: '09:00', cutoffSeconds: '12600' })
+    expect(storedRow(row({ kind: 'free', distanceKm: '', start: '10.30', cutoffHours: '2' }), 'evt')).toMatchObject({
+      startTime: '10:30',
+      cutoffSeconds: '7200',
+    })
+  })
+
+  it('leave no limit on a race that was made one on time after it was typed, whose own is what it lasts', () => {
+    const timed = row({ kind: 'time', limitHours: '6', distanceKm: '', start: '10', cutoffHours: '900' })
+
+    expect(whyWrong(timed, 'cutoffHours')).toBeUndefined()
+    expect(storedRow(timed, 'evt')).toMatchObject({ limitSeconds: '21600', startTime: '10:00', cutoffSeconds: '0' })
+    expect(takesACutoff(timed)).toBe(false)
+    expect(takesACutoff(row())).toBe(true)
+    expect(takesACutoff(row({ kind: 'free' }))).toBe(true)
+  })
+
+  it('open as they are written, and a race nobody touched is not one that was changed', () => {
+    const [opened] = rowsOf([{ ...race(1, '2026-10-17', 10), startTime: '09:00', cutoffSeconds: 12600 }], (day) => day)
+    const [bare] = rowsOf([race(1, '2026-10-17', 10)], (day) => day)
+
+    expect(opened).toMatchObject({ start: '9.00', cutoffHours: '3.5' })
+    expect(bare).toMatchObject({ start: '', cutoffHours: '' })
+  })
+
+  it('change a race when either was changed, and not when an hour was only spelt another way', () => {
+    const was = row({ start: '9.00', cutoffHours: '6' })
+
+    expect(isChanged({ ...was, start: '9:00', cutoffHours: '6,0' }, was)).toBe(false)
+    expect(isChanged({ ...was, start: '9.30' }, was)).toBe(true)
+    expect(isChanged({ ...was, start: '' }, was)).toBe(true)
+    expect(isChanged({ ...was, cutoffHours: '' }, was)).toBe(true)
+  })
+
+  it('may both be left out, and are refused where they are no hour and no limit', () => {
+    expect(whyWrong(row(), 'start')).toBeUndefined()
+    expect(whyWrong(row(), 'cutoffHours')).toBeUndefined()
+    expect(whyWrong(row({ start: 'devet' }), 'start')).toBe('notAnHour')
+    expect(whyWrong(row({ cutoffHours: 'šest' }), 'cutoffHours')).toBe('notANumber')
+    expect(whyWrong(row({ cutoffHours: '0' }), 'cutoffHours')).toBe('outOfBounds')
+    expect(sentenceFor('start', 'notAnHour')).toBe('admin.race.wrong.notAnHour')
+    expect(boundsOf('start', 'sr')).toEqual({})
+    expect(allFinished([row({ start: 'devet' })])).toBe(false)
+  })
+
+  it('are typed once for the races of a day that start together, from the first of that day', () => {
+    const saturday = (place: string, start: string) => row({ place, start })
+    const rows = [saturday('a', '9.00'), saturday('b', '9.00'), saturday('c', '11.15'), row({ place: 'd', date: '18/10/2026', start: '9.00' }), row({ place: 'e', date: '18/10/2026', start: '9.00' })]
+    const from = (at: number) => startingTogether(rows, must(rows[at], 'a row'))
+
+    expect(from(0)).toEqual(['b'])
+    expect(from(1)).toEqual([])
+    expect(from(2)).toEqual([])
+    expect(from(3)).toEqual(['e'])
+    expect(newRaceRow('Događaj', '18/10/2026', [...rows.slice(0, 3), row({ date: '18/10/2026', start: '12.00' })]).start).toBe('12.00')
+    expect(newRaceRow('Događaj', '19/10/2026', rows).start).toBe('')
+  })
+})
+
 describe('what is wrong with one cell of a row', () => {
   const NONE = undefined
 

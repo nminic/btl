@@ -357,6 +357,11 @@
   font-size: 0.85rem;
 }
 
+/* The climb and the fall are one figure with one unit: beside the hours they move to the next line together. */
+.event-lane__name small > span {
+  white-space: nowrap;
+}
+
 .event-lane__way {
   display: flex;
   flex-wrap: wrap;
