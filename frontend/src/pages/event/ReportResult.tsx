@@ -13,7 +13,7 @@ import type { FormValues } from '../../forms/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useSend, useSent } from '../sent'
 import { NotRunYet } from './NotRunYet'
-import { useMemberScreen } from '../member/memberScreen'
+import { useActiveMemberScreen } from '../member/memberScreen'
 import { WhileAReportIsOpen } from '../member/WhileAReportIsOpen'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -49,7 +49,7 @@ export function ReportResult() {
      all this does; the address is written by the row that leads here. */
   const [params] = useFilterParams()
   const today = useToday()
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
   const state = combinePair(useEvents(), useRaces())
   /* THAT there has been an entry, and nothing about it. Held by the address rather than
      by the screen, because the way back from this confirmation is the member's own list of

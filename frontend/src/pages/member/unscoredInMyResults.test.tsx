@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import sr from '../../i18n/sr.json'
 import { sayNo, sayYes } from '../../test/deleteSheet'
 import { setupUser } from '../../test/user'
 import { at, must } from '../../test/at'
@@ -189,6 +190,85 @@ describe('the races the league does not score, in „Moji rezultati"', () => {
       expect(screen.queryByRole('table', { name: 'Uračunato' })).not.toBeInTheDocument()
     } finally {
       stop()
+    }
+  }, SLOW)
+})
+
+/* WHAT HE MAY DO THERE IS THE SERVER'S TO GIVE, to a member whose fee stands and to nobody else (`ResultWriteApi`,
+   `activeMember`; PDL, 11.10.2026): the lists stay his to read, and nothing to add, send again, change or delete is drawn
+   on them once the fee has lapsed. */
+describe('what „Moji rezultati” offers, by the fee of the member', () => {
+  const run = {
+    id: 91,
+    state: 'rejected',
+    raceId: null,
+    raceName: 'Kros oko Ade',
+    raceDate: '2026-07-12',
+    raceKind: 'free',
+    city: 'Beograd',
+    country: 'RS',
+    distanceKm: 3,
+    ascentM: 0,
+    descentM: 0,
+    seconds: 3600,
+    link: 'https://primer.rs/rezultati',
+    comment: '',
+    reason: 'Nema dokaza.',
+    amendsResultId: null,
+    eventId: null,
+    eventName: 'Kros oko Ade',
+    eventKind: 'race',
+  }
+
+  it.each([
+    ['stands', true],
+    ['has lapsed', false],
+  ])('where his fee %s', async (_fee, active) => {
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    const server = serverThat((path) =>
+      path === '/api/me'
+        ? json({ role: 'competitor', account: 1, member: { memberNumber: MEMBER, active }, seasonsOpenForAReport: [2026] })
+        : path === '/api/me/result-submissions'
+          ? json([run])
+          : null,
+    )
+
+    try {
+      renderAt(PAGE, 'competitor', MEMBER)
+
+      const counted = await screen.findByRole('table', { name: 'Uračunato' }, { timeout: SLOW / 2 })
+      const unscored = screen.getByRole('table', { name: 'Nebodovane trke' })
+      const lists = await bothLists()
+
+      await waitFor(() => expect(server.asked.map((one) => one.path)).toContain('/api/me'))
+      await act(async () => {
+        await new Promise((later) => {
+          setTimeout(later, 50)
+        })
+      })
+
+      const rows = (table: HTMLElement) => within(table).getAllByRole('row').length - 1
+
+      expect([rows(counted), rows(unscored)]).toEqual([lists.scored.length, lists.unscored.length])
+      expect(screen.getByText('Nema dokaza.')).toBeVisible()
+      expect([
+        screen.queryByRole('link', { name: 'Unesi rezultat' }) !== null,
+        screen.queryByRole('link', { name: /^Ispravi i pošalji ponovo/ }) !== null,
+        screen.queryAllByRole('link', { name: /^Izmeni/ }).length > 0,
+        screen.queryAllByRole('button', { name: /^Obriši/ }).length > 0,
+        within(counted).queryByRole('columnheader', { name: sr.myResults.own }) !== null,
+        within(unscored).queryByRole('columnheader', { name: sr.myResults.own }) !== null,
+      ]).toEqual(Array.from({ length: 6 }, () => active))
+      /* And every row keeps as many cells as its table has headings. */
+      for (const table of [counted, unscored]) {
+        const [head, ...body] = within(table).getAllByRole('row')
+        const headings = within(must(head, 'headings')).getAllByRole('columnheader').length
+
+        expect(body.map((row) => within(row).getAllByRole('cell').length)).toEqual(body.map(() => headings))
+      }
+    } finally {
+      server.stop()
     }
   }, SLOW)
 })

@@ -86,7 +86,7 @@ const run = (id: number, who: number, year: number, seconds: number) => {
 }
 
 /** So many of them in 2027, half a minute apart, the middle of them as close as two runners come in, and three every year before. */
-const answers = (many: number, me: string | null): Answers => ({
+const answers = (many: number, me: string | null, active = true): Answers => ({
   '/api/events': EVENTS,
   '/api/races': RACES,
   '/api/results': [
@@ -103,7 +103,7 @@ const answers = (many: number, me: string | null): Answers => ({
           account: 1,
           mailLanguage: 'sr',
           seasonsOpenForAReport: [2027],
-          member: { ...PEOPLE.find((one) => one.memberNumber === me), gender: 'F', active: true, photo: null, seasons: [], categories: [] },
+          member: { ...PEOPLE.find((one) => one.memberNumber === me), gender: 'F', active, photo: null, seasons: [], categories: [] },
         } }),
 })
 const PATH = '/sr/kalendar/nasa-trka-2027'
@@ -436,6 +436,25 @@ for (const at of WIDTHS.filter((one) => one.text === 100 && one.width !== 768)) 
           `${list}: at ${String(x)}, ${String(y)} of the circle stands ${seen.join()} and not the gold`,
         ).toBeLessThanOrEqual(40)
       }
+
+      /* And round nobody else's: at the same four places of the other circles of the list there is no gold. */
+      const others = await page.locator(`${list} .ran-face:not(.ran-face--me) .portrait`).all()
+
+      if (list === '.club' && others.length === 0) {
+        throw notMeasured(`${list} shows nobody beside the reader`)
+      }
+
+      for (const other of others.slice(0, 3)) {
+        const its = readPng(await other.screenshot())
+        const [half, deep] = [Math.floor(its.width / 2), its.height]
+
+        for (const [x, y] of [[half, 1], [half, deep - 2], [1, half], [its.width - 2, half]] as const) {
+          expect(
+            Math.max(...its.at(x, y).map((part, of) => Math.abs(part - (gold[of] ?? 0)))),
+            `${list}: the circle of somebody else stands in gold at ${String(x)}, ${String(y)}`,
+          ).toBeGreaterThan(40)
+        }
+      }
     })
   }
 }
@@ -466,5 +485,31 @@ test.describe('what is said of a deletion', () => {
         await expect(words).toBeInViewport({ ratio: 0.99 })
       })
     }
+  }
+})
+
+/* A member whose fee has lapsed has nothing to press beside his run, and the box keeps no room for it: under its last
+   words stands its own padding and nothing more. */
+test.describe('his day with nothing to press', () => {
+  for (const at of WIDTHS.filter((one) => one.text === 100)) {
+    test(`keeps no room for buttons, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, PATH, '.my-day', answers(9, '000001', false))
+
+      await expect(page.locator('.my-day .button--cta')).toHaveCount(0)
+
+      const under = await page.locator('.my-day').evaluate((card) => {
+        const style = getComputedStyle(card)
+        const lowest = Math.max(
+          ...[...card.children].filter((one) => one.checkVisibility() && one.childElementCount + (one.textContent ?? '').length > 0).map((one) => one.getBoundingClientRect().bottom),
+        )
+
+        return {
+          room: Math.round(card.getBoundingClientRect().bottom - lowest),
+          own: Math.round(parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth)),
+        }
+      })
+
+      expect(under.room).toBe(under.own)
+    })
   }
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 
 /**
@@ -9,12 +9,15 @@ import { useI18n } from '../../i18n/useI18n'
  * <p><b>Where it answers a press (`shut`) it is a status and takes the focus</b> (WCAG 2.2 SC 4.1.3 and
  * 2.4.3): the radio he pressed is disabled by the same answer, so the focus would fall to `body`. The focus is
  * taken only off the box itself or off nothing, so a reader who has moved on keeps his place.
+ *
+ * <p><b>A layout effect</b>, as `Membership` does after an answer: the focus is on the sentence in the very commit
+ * that draws it, and not a task later.
  */
 export function TheDeadlineSaid({ shut }: { shut: boolean }) {
   const { t } = useI18n()
   const said = useRef<HTMLParagraphElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const at = document.activeElement
 
     if (shut && (at === document.body || said.current?.closest('fieldset')?.contains(at) === true)) {

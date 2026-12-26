@@ -81,6 +81,13 @@ const READERS: { who: string; answers: Answers; cells: number; last: (page: Page
     cells: 8,
     last: (page) => page.getByRole('button', { name: 'Otvori nalog' }),
   },
+  {
+    /* No envelope either: both pages of the inbox send him to the fee (derived from PDL 19.09.2026). */
+    who: 'a member whose fee has lapsed',
+    answers: { ...SAMPLE, '/api/me': { role: 'competitor', account: 1, member: { ...HIM, active: false }, mailLanguage: 'sr' } },
+    cells: 6,
+    last: (page) => page.getByRole('button', { name: 'Otvori nalog' }),
+  },
 ]
 
 const ON_A_TELEPHONE: At[] = [
@@ -336,7 +343,8 @@ for (const at of [
       const own = (await cellsOf(page)).slice(words.length)
       const controls = [page.getByRole('button', { name: 'Jezik, SR' }), ...own]
 
-      expect(own.length, `the controls of ${reader.who}`).toBe(reader.who === 'somebody who has not paid' ? 1 : 2)
+      /* A row of six cells is one without the envelope. */
+      expect(own.length, `the controls of ${reader.who}`).toBe(reader.cells === 6 ? 1 : 2)
 
       for (const control of controls) {
         const box = await boxOf(control)
