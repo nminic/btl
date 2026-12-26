@@ -523,6 +523,127 @@ describe('members of a team moved by the administration', () => {
     server.stop()
   }, SLOW)
 
+  /** The acted team with four: Relja 000002, Strahinja 000007, Anđelija 000003 and Časlav 000005, served in that order. */
+  const FOUR = MEMBERS.map((one) => ({ ...one, teamId: one.teamId === 12 || one.teamId === null ? ACTED : one.teamId }))
+    .filter((one) => one.memberNumber !== '000008')
+
+  function without(...gone: string[]) {
+    return listOf(FOUR.map((one) => (gone.includes(one.memberNumber) ? { ...one, teamId: null } : one)))
+  }
+
+  /** Four in the team, and every list after the first is held until the case lets it go. */
+  function holdingFour() {
+    const releases: ((answer: Response) => void)[] = []
+
+    clearResourceCache()
+    let read = 0
+    const server = serverThat((path, init) => {
+      const how = init?.method ?? 'GET'
+
+      if (how === 'GET' && path === '/api/teams') {
+        return listOf(TEAMS)
+      }
+
+      if (how === 'GET' && path === '/api/verification') {
+        return listOf([])
+      }
+
+      if (how === 'GET' && path === '/api/competitors') {
+        read += 1
+
+        return read === 1
+          ? listOf(FOUR)
+          : new Promise<Response>((done) => {
+              releases.push(done)
+            })
+      }
+
+      return how === 'GET' ? null : did()
+    })
+
+    return { server, releases }
+  }
+
+  async function openTheFour(user: ReturnType<typeof setupUser>) {
+    renderAt('/sr/administracija/timovi', 'superadmin', null, undefined, IN_WINDOW)
+
+    await user.click(within(await rowOf(ITS_NAME)).getByRole('button', { name: '4 člana' }))
+
+    return screen.findByRole('dialog', { name: `Članovi tima ${ITS_NAME} (4)` })
+  }
+
+  const OUT_ANDJELIJA = 'Izbaci iz tima: Anđelija Vukotić (000003)'
+
+  const OUT_CASLAV = 'Izbaci iz tima: Časlav Radenković (000005)'
+
+  /* The one who took the place is neither the first nor the last: the second goes, and the third comes up to it. */
+  it.each([
+    ['the second of four', OUT_STRAHINJA, '000007', OUT_ANDJELIJA],
+    ['the last of four', OUT_CASLAV, '000005', OUT_ANDJELIJA],
+  ])('puts the focus on who took the place of %s', async (_, out, number, took) => {
+    const { server, releases } = holdingFour()
+    const user = setupUser()
+    const panel = await openTheFour(user)
+
+    await takeOut(user, panel, out)
+    releases.forEach((release) => release(without(number)))
+
+    await waitFor(() => expect(within(panel).getByRole('button', { name: took })).toHaveFocus())
+
+    server.stop()
+  }, SLOW)
+
+  /* PR 1011, ZAT2: the first two go before the list is read again, and the focus passed over the one who took the place. */
+  it('puts the focus on the one who took the place when those above him are gone too', async () => {
+    const { server, releases } = holdingFour()
+    const user = setupUser()
+    const panel = await openTheFour(user)
+
+    await takeOut(user, panel, OUT_RELJA)
+    await takeOut(user, panel, OUT_STRAHINJA)
+    releases.forEach((release) => release(without('000002', '000007')))
+
+    await waitFor(() => expect(within(panel).getByRole('button', { name: OUT_ANDJELIJA })).toHaveFocus())
+
+    server.stop()
+  }, SLOW)
+
+  /* PR 1011, ZAT1: the list arrives while the question about the next one stands, and the focus was left on the body. */
+  it('finds the place after a list that was read while the question stood', async () => {
+    const { server, releases } = holdingFour()
+    const user = setupUser()
+    const panel = await openTheFour(user)
+
+    await takeOut(user, panel, OUT_RELJA)
+    await user.click(within(panel).getByRole('button', { name: OUT_STRAHINJA }))
+    act(() => releases.forEach((release) => release(without('000002'))))
+    await waitFor(() => expect(within(panel).queryByRole('button', { name: OUT_RELJA })).toBeNull())
+
+    await answer(user, 'Da')
+    await waitFor(() => expect(releases).toHaveLength(2))
+    releases.slice(1).forEach((release) => release(without('000002', '000007')))
+
+    await waitFor(() => expect(within(panel).getByRole('button', { name: OUT_ANDJELIJA })).toHaveFocus())
+
+    server.stop()
+  }, SLOW)
+
+  /* PR 1011, N1: somebody else put him back, so nobody has taken his place and nothing is moved. */
+  it('moves no focus when the one taken out is still in the list read again', async () => {
+    const { server, releases } = holdingFour()
+    const user = setupUser()
+    const panel = await openTheFour(user)
+
+    await takeOut(user, panel, OUT_STRAHINJA)
+    act(() => document.querySelector<HTMLElement>(':focus')?.blur())
+    act(() => releases.forEach((release) => release(without('000005'))))
+    await waitFor(() => expect(within(panel).queryByText('Časlav Radenković (000005)')).toBeNull())
+
+    expect(document.body).toHaveFocus()
+
+    server.stop()
+  }, SLOW)
+
   /* A reader who has moved keeps his place when the list cannot be read. */
   it('leaves a focus that did not fall where it is when the list cannot be read', async () => {
     let fail: () => void = () => undefined

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearResourceCache } from '../../data/client'
 import { recordKey } from '../../session/context'
 import { useSession } from '../../session/useSession'
@@ -14,26 +14,31 @@ import { MY_CATEGORY, categoryIn, tellTheServerAt, whatTheServerSaysAt, type MyC
  * the screen's condition is `standing !== null`, and nothing about the fee, the calendar
  * or a sum of points is asked on this side at all.
  *
- * **`refusal` is the reason a 409 carried**, which is the whole point of not swallowing
- * it: a member whose deadline passed between drawing the box and pressing it is told so
- * (`theChoiceIsShut`) instead of watching a control do nothing, which PDL.md:1659 calls
- * worse than no control. **Where the reason is the deadline the box is held from then on**:
- * `standing.open` was read when the box was drawn, and left as it was the screen went on saying
- * the beginners' category was still open to him beside the sentence that the deadline had passed.
+ * **`shut` is true once the route has refused a press for the deadline** (`theChoiceIsShut`), which is
+ * the one refusal with a sentence of its own: a member whose deadline passed between drawing the box and
+ * pressing it is told so instead of watching a control do nothing, which PDL.md:1659 calls worse than no
+ * control. **From then on the box is held**: `standing.open` was read when the box was drawn, and left as
+ * it was the screen went on saying the beginners' category was still open to him beside the sentence that
+ * the deadline had passed.
  *
- * <p><b>`failure` is every OTHER answer that was not „done", whole</b>, so the screen can say it the way
- * every other screen of the portal does (`ServerSaid`). Owner, 25.10.2026 (`btl-produkt/PDL.md`, „Poruka
+ * <p><b>`failure` is every OTHER answer that was not „done", whole</b>, a refusal for another reason
+ * included, so the screen can say it the way every other screen of the portal does (`ServerSaid`): a named
+ * reason the screen has no sentence for is said in the general one and never as a passed deadline. Owner, 25.10.2026 (`btl-produkt/PDL.md`, „Poruka
  * o probnoj šifri na svakom ekranu koji upisuje: odgovori od 25.10.2026"): the choice of category says
  * every failure - the site locked, a session that ran out, an error of the server, an answer that never
  * came - and not the lock alone. Until then all four were dropped here, and the radio went back to what it
  * was with nothing said, which on a locked site is the very answer the owner decided must be told
- * (ADL, 22.10.2026, „portal to kaže i nudi novu karticu"). The refusal keeps its own sentence, as before.
+ * (ADL, 22.10.2026, „portal to kaže i nudi novu karticu"). The deadline keeps its own sentence.
+ *
+ * <p><b>`choosing` does not disable the box</b>, the screen only marks it with `aria-disabled`: a control
+ * that is disabled while it holds the focus drops the focus to `body`. One request at a time is held here,
+ * by a ref, because two presses of one event see the same render.
  */
 export type TheCategoryIChoose = {
   standing: MyCategory | null
   choosing: boolean
-  refusal: string | null
-  failure: Exclude<Answer, { got: 'done' } | { got: 'refused' }> | null
+  shut: boolean
+  failure: Exclude<Answer, { got: 'done' }> | null
   choose: (firstSeason: boolean) => Promise<void>
 }
 
@@ -70,7 +75,8 @@ export function useTheCategoryAt(
 ): TheCategoryIChoose {
   const [standing, setStanding] = useState<MyCategory | null>(null)
   const [choosing, setChoosing] = useState(false)
-  const [refusal, setRefusal] = useState<string | null>(null)
+  const [shut, setShut] = useState(false)
+  const outstanding = useRef(false)
   const [failure, setFailure] = useState<TheCategoryIChoose['failure']>(null)
   const { editRecord } = useSession()
 
@@ -96,8 +102,13 @@ export function useTheCategoryAt(
   }, [address, asked])
 
   const choose = useCallback(async (firstSeason: boolean): Promise<void> => {
+    if (outstanding.current) {
+      return
+    }
+
+    outstanding.current = true
     setChoosing(true)
-    setRefusal(null)
+    setShut(false)
     setFailure(null)
 
     const answered = await tellTheServerAt(address, firstSeason)
@@ -143,18 +154,18 @@ export function useTheCategoryAt(
       }
     }
 
-    if (answered.got === 'refused') {
-      setRefusal(answered.reason)
+    if (answered.got === 'refused' && answered.reason === 'theChoiceIsShut') {
+      setShut(true)
     } else if (answered.got !== 'done') {
       setFailure(answered)
     }
 
+    outstanding.current = false
     setChoosing(false)
   }, [address, memberNumber, editRecord])
 
   /* The server has just said the deadline passed, so what was read before it says otherwise no longer. */
-  const held =
-    standing !== null && refusal === 'theChoiceIsShut' ? { ...standing, open: false } : standing
+  const held = standing !== null && shut ? { ...standing, open: false } : standing
 
-  return { standing: held, choosing, refusal, failure, choose }
+  return { standing: held, choosing, shut, failure, choose }
 }
