@@ -36,7 +36,8 @@ const WIDTHS: At[] = [
   { width: 360, height: 664, text: 100 },
   { width: 360, height: 740, text: 200 },
   { width: 768, height: 1024, text: 100 },
-  { width: 1280, height: 600, text: 100 },
+  /* Low, as a laptop with the bars of its browser: higher, the widest the picture gets fits whatever the screen says. */
+  { width: 1280, height: 560, text: 100 },
   { width: 1280, height: 800, text: 200 },
 ]
 
