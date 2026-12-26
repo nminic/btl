@@ -13,7 +13,7 @@ import { after, begun, toSend, type DraftEvent, type DraftState } from './pageDr
 const STALE = withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Nagrade se dodeljuju u februaru.' }, englishReviewed: false }))
 const PROPOSAL: Proposal = {
   section: 'nagrade',
-  en: { heading: '4. Awards', body: 'Awards are given in February.' },
+  en: { heading: 'Awards', body: 'Awards are given in February.' },
   englishOrigin: 'machine',
   headingChanged: null,
   changed: [{ line: 1, from: 'translated', was: 'Awards are given in January.' }],

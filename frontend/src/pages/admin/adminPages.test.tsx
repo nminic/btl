@@ -241,7 +241,7 @@ describe('the versions of a page', () => {
 
   it('shows an earlier version whole, in either language, without the prices of today, and comes back to the list', async () => {
     const texts = {
-      2: SECTIONS.map((one) => (one.key === 'nagrade' ? { ...one, sr: { heading: '4. Nagrade', body: 'Reči Verzije 2.' }, en: { heading: '4. Awards', body: 'Words of Version 2.' } } : one)),
+      2: SECTIONS.map((one) => (one.key === 'nagrade' ? { ...one, sr: { heading: 'Nagrade', body: 'Reči Verzije 2.' }, en: { heading: 'Awards', body: 'Words of Version 2.' } } : one)),
     }
     const { user, window } = await versions({ texts })
     const press = lineOf(window, 2).getByRole('button', { name: 'Pogledaj Verziju 2' })
@@ -303,9 +303,9 @@ describe('the versions of a page', () => {
 
   it('lays a version over the one before it that was not withdrawn', async () => {
     const texts = {
-      3: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Član bira dve kategorije.' } } : one)),
-      4: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Povučene reči.' } } : one)),
-      5: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: '2. Kategorije', body: 'Član bira tri kategorije.' } } : one)),
+      3: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Član bira dve kategorije.' } } : one)),
+      4: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Povučene reči.' } } : one)),
+      5: SECTIONS.map((one) => (one.key === 'uzrast' ? { ...one, sr: { heading: 'Kategorije', body: 'Član bira tri kategorije.' } } : one)),
     }
     const { user, window } = await versions({ texts })
 
@@ -414,7 +414,7 @@ describe('the versions of a page', () => {
 
   it('makes a draft of an earlier one over the draft there is, and opens it at what is different', async () => {
     const { user, window } = await versions({
-      drafts: { [RULEBOOK]: aDraft({ changes: [{ section: 'uzrast', heading: '2. Kategorije', what: 'changed', languages: ['sr'] }] }) },
+      drafts: { [RULEBOOK]: aDraft({ changes: [{ section: 'uzrast', heading: 'Kategorije', what: 'changed', languages: ['sr'] }] }) },
     })
 
     await user.click(lineOf(window, 2).getByRole('button', { name: 'Vrati Verziju 2' }))

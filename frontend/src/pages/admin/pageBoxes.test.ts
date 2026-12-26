@@ -210,6 +210,10 @@ describe('what another order does', () => {
     expect(consequenceOf(RULEBOOK, ARTICLES, leftWithout(ARTICLES, 'c2')).references).toEqual({ sr: 0, en: 1 })
   })
 
+  it('counts no place that refers to one that had no number before', () => {
+    expect(consequenceOf(RULEBOOK, leftWithout(ARTICLES, 'c2'), ARTICLES)).toEqual({ runs: [{ level: 'article', was: [2, 5], is: [3, 6] }], references: { sr: 0, en: 1 } })
+  })
+
   it('knows nothing of a box it was not told the level of', () => {
     expect(runsBetween(new Map([['a', 1]]), new Map([['a', 2]]), levelsOf([]))).toEqual([])
   })

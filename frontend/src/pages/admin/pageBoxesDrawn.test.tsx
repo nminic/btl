@@ -704,6 +704,46 @@ describe('the look at a page in boxes', () => {
     expect((await axe.run(window, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([])
   })
 
+  it('does not show a number the portal moved among the words of an article that somebody changed', async () => {
+    const boxes = after.map((one): Box => (one.key === 'c6' ? { ...one, sr: { ...one.sr, body: 'Pravilnik tumači Upravni odbor, vidi član [[#c5]] i sekciju [[#clanarina]].' } } : one))
+    const before = ARTICLES.map((one): Box => (one.key === 'c6' ? { ...one, sr: { ...one.sr, body: 'Pravilnik tumači Skupština, vidi član [[#c5]] i sekciju [[#clanarina]].' } } : one))
+    const { user } = await write({
+      texts: { 2: before },
+      drafts: { [RULEBOOK]: aDraft({ boxes, changes: [{ section: 'c6', heading: 'Tumačenje', what: 'changed', languages: ['sr'] }], renumbered: draft.renumbered }) },
+    })
+
+    await user.click(button('Pregledaj i objavi'))
+
+    const row = must((await screen.findByRole('heading', { name: spaced('3. Završne odredbe · Član 7. Tumačenje') })).closest('li'), 'the row')
+
+    expect([...row.querySelectorAll('del, ins')].map((one) => one.textContent.trim())).toEqual(['obrisano: Skupština,', 'dodato: Upravni', 'dodato: odbor,'])
+    expect(row).toHaveTextContent('vidi član 6 i sekciju 2.')
+  })
+
+  it('says the same of two versions, by what each of them says itself', async () => {
+    /* The second article is gone and another refers to the third, which is a change of words; the numbers of the rest moved. */
+    const before = ARTICLES.map((one): Box => (one.key === 'c1' ? { ...one, sr: { ...one.sr, body: 'Vidi član [[#c4]] i član [[#c4]].' } } : one))
+    const now = before
+      .filter((one) => one.key !== 'c2')
+      .map((one): Box => (one.key === 'c3' ? { ...one, sr: { ...one.sr, body: 'Rok, vidi član [[#c5]].' }, en: { ...one.en, body: 'The deadline.' } } : one.key === 'c5' ? { ...one, sr: { ...one.sr, body: 'Pravo rangiranja i majica.' } } : one))
+    const { user } = await write({ texts: { 1: before, 2: now } })
+
+    await user.click(button('Zatvori'))
+    await user.click(await screen.findByRole('button', { name: `Verzije: ${TITLE.sr}` }))
+    await user.click(await screen.findByRole('button', { name: 'Razlike između Verzije 2 i Verzije 1' }))
+
+    const card = await screen.findByRole('region', { name: 'Brojevi' })
+
+    expect(card).toHaveTextContent('Članovi od 3 do 6 su sada od 2 do 5. Pozivanja sa novim brojem: 1, i na engleskom isto toliko.')
+    await user.click(within(card).getByRole('button', { name: 'Prikaži ih' }))
+    /* A reference that is new in this version had no number before, and one written twice in a box is one row. */
+    expect(within(card).getAllByRole('row').slice(1).map((one) => [...one.children].map((cell) => cell.textContent))).toEqual([
+      ['Član 1. Liga (srpski)', '4 → 3bilo 4, sada 3', 'Član 3. Povraćaj'],
+      ['Član 4. Šta članstvo donosi (engleski)', '4 → 3bilo 4, sada 3', 'Član 3. Povraćaj'],
+    ])
+    expect(screen.getByRole('heading', { name: spaced('1. Opšte odredbe · Član 2. Sezona · obrisan član') })).toBeVisible()
+  })
+
   it('names the article a finding is about and opens it, and does not say that all is in order beside it', async () => {
     const { user } = await write({
       drafts: {

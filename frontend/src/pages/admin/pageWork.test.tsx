@@ -343,7 +343,7 @@ describe('the sections of a page', () => {
     await user.click(screen.getByRole('button', { name: 'Obriši sekciju' }))
     await user.click(within(await screen.findByRole('dialog', { name: /^Obriši: / })).getByRole('button', { name: 'Obriši sekciju' }))
 
-    expect(within(list()).queryAllByRole('listitem')).toHaveLength(0)
+    expect(screen.queryByRole('region', { name: 'Sekcije' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: /Naslov sekcije$/ })).toBeNull()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Dodaj sekciju' })).toHaveFocus())
   })
@@ -369,16 +369,7 @@ describe('the sections of a page', () => {
 
   it('are taken back to the version they were changed from, in both languages, after a yes', async () => {
     const changed = withOne('nagrade', () => ({ ...at(SECTIONS, 3), sr: { heading: 'Nagrade i medalje', body: 'Sasvim drugo.' }, en: { heading: 'Medals', body: 'Something else.' }, englishReviewed: false }))
-    /* The version it stands on ends that very section with its day, which no draft carries. */
-    const texts = {
-      2: withOne('nagrade', (was) => ({
-        ...was,
-        sr: { ...was.sr, body: `${was.sr.body}\n\nPoslednja izmena: 5.11.2026.` },
-        en: { ...was.en, body: `${was.en.body}\n\nLast amended: 5.11.2026.` },
-      })),
-    }
     const { user } = await write({
-      texts,
       drafts: { [RULEBOOK]: aDraft({ boxes: changed, changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr', 'en'] }] }) },
     })
 
