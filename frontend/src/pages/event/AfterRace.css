@@ -57,6 +57,7 @@
 .event-acts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-8);
   margin-block-start: auto;
 }
@@ -481,7 +482,7 @@
 .only-run__acts {
   display: flex;
   flex-wrap: wrap;
-  align-items: start;
+  align-items: center;
   gap: var(--space-8);
   margin-inline-start: auto;
 }
@@ -490,15 +491,16 @@
   display: none;
 }
 
-/* The races of an event that had more than one, opened under the button that asks which. */
+/* The races of an event that had more than one, opened under the button that asks which. The button stands among the
+   buttons beside it and the list on a line of its own under all of them, so opening it moves none of them. */
 .entry-way {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-8);
+  display: contents;
 }
 
 .entry-way__races {
   display: grid;
+  flex: 1 0 100%;
+  order: 1;
   gap: var(--space-6);
   margin: 0;
   padding: 0;
