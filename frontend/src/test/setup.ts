@@ -665,6 +665,16 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     })
   }
 
+  /* WHERE ONE MEMBER STANDS AND WHICH RUNS ARE HIS RECORDS (`CompetitorStandingApi`), answered as the server
+     answers a member who has neither: a place needs the ladder, which is the server's and is not copied here. A
+     case about the places puts its own answer in front (`pages/profile/progress.test.tsx`). */
+  if (/^\/api\/competitors\/[^/]+\/standing$/.test(asked)) {
+    return new Response(JSON.stringify({ records: [], seasons: [] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+
   /* `GET /api/me/photo` (`MePhotoApi.mine`), READ ONLY: the same address takes the picture itself as a
      `POST`, and that one is not answered here. A member the harness signs in has no picture waiting
      and none standing under a public address - the generated files keep their pictures under `/mock`,

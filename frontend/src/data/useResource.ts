@@ -11,6 +11,7 @@ import {
   loadResource,
   timesDropped,
   watchTheDrops,
+  type ReadableName,
   type ResourceName,
 } from './client'
 import { useI18n } from '../i18n/useI18n'
@@ -80,6 +81,21 @@ export type ResourceState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
   | FailedRead
+
+/** A read that has ended, either way. */
+export type Settled<T> = Exclude<ResourceState<T>, { status: 'loading' }>
+
+/**
+ * A READ A PAGE WAITS FOR AND DOES NOT DEPEND ON: its failure is handed on as an answer, so the page is drawn and
+ * says so in the one place that needed it, where the reads combined beside it take the whole page with them.
+ *
+ * <p>One page asks for it, the profile, for the standing and the records (`pages/profile/Progress.tsx`): waited
+ * for, so that the cards over the table of races are there at the first paint and the table is not pushed down
+ * under a reader who has begun to read it.
+ */
+export function settled<T>(state: ResourceState<T>): ResourceState<Settled<T>> {
+  return state.status === 'loading' ? state : { status: 'ready', data: state }
+}
 
 /**
  * A resource, ready from the first render once this visit has already read it.
@@ -278,7 +294,7 @@ function tellEveryoneItArrived(address: string): void {
   }
 }
 
-export function useResource<T>(name: ResourceName, how: HowToRead = {}): ResourceState<T> {
+export function useResource<T>(name: ReadableName, how: HowToRead = {}): ResourceState<T> {
   const { owner, revision, language, member, asked = true } = how
 
   /* THE ADDRESS, WHICH IS WHAT THIS HOOK IS REALLY ABOUT, and the effect's dependency
@@ -451,7 +467,7 @@ export function useHowManyTimesDropped(name: ResourceName): number {
 }
 
 /** What this visit already holds for a resource, as a state a screen can draw. */
-function atHand<T>(name: ResourceName, language?: string, member?: string): ResourceState<T> {
+function atHand<T>(name: ReadableName, language?: string, member?: string): ResourceState<T> {
   const known = arrivedResource<T>(name, language, member)
 
   return known === undefined ? { status: 'loading' } : { status: 'ready', data: known }

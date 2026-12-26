@@ -16,6 +16,7 @@ describe("one member's answer of a name", () => {
   it('lives at his own address, and the league keeps its own', () => {
     expect(addressOf('results', undefined, '000002')).toBe('/api/competitors/000002/results')
     expect(addressOf('unscored-results', undefined, '000002')).toBe('/api/competitors/000002/unscored-results')
+    expect(addressOf('standing', undefined, '000002')).toBe('/api/competitors/000002/standing')
     expect(addressOf('results')).toBe('/api/results')
   })
 
@@ -47,6 +48,7 @@ describe("one member's answer of a name", () => {
       await loadResource('results', undefined, '000002')
       await loadResource('results', undefined, '000001')
       await loadResource('unscored-results', undefined, '000002')
+      await loadResource('standing', undefined, '000002')
 
       clearResourceCache('teams')
 
@@ -59,6 +61,7 @@ describe("one member's answer of a name", () => {
         arrivedResource('results', undefined, '000002'),
         'a drop of the unscored runs took his scored ones, which GO_WITH does not say',
       ).toBeDefined()
+      expect(arrivedResource('standing', undefined, '000002'), 'the unscored runs enter no standing').toBeDefined()
 
       await loadResource('unscored-results', undefined, '000002')
       clearResourceCache('results')
@@ -66,6 +69,7 @@ describe("one member's answer of a name", () => {
       expect(arrivedResource('results', undefined, '000002')).toBeUndefined()
       expect(arrivedResource('results', undefined, '000001')).toBeUndefined()
       expect(arrivedResource('unscored-results', undefined, '000002')).toBeUndefined()
+      expect(arrivedResource('standing', undefined, '000002'), 'his places outlived the runs they come from').toBeUndefined()
 
       const before = server.asked.length
 
