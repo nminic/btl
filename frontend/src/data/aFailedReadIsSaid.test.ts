@@ -311,6 +311,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'The first read of the calendar on his Google account is said through `Resource`, with the button that asks again (held by `pages/member/googleCalendarScreen.test.tsx`, „a read that failed is said, and can be asked again"); the box looks into the state itself only not to be drawn while it is read and where the server cannot offer it.',
   },
   {
+    file: 'pages/member/Settings.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („is brought to it again when the boxes above it arrive"): the state of the list is looked into only to know that the box of the privacy is drawn or is said to have failed, so whoever is brought to the Google calendar is not left under it. The failed read itself is said by `Resource` in that box.',
+  },
+  {
     file: 'pages/calendar/IntoGoogle.tsx',
     how: 'boundary',
     why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („the way in from the calendar"): one link on the calendar that leads to the box of the Google calendar in the settings. Where the server did not say it can be offered, no way to it is drawn and nothing is claimed; the calendar under it is what it was, and the box itself says a failed read through `Resource`.',

@@ -19,8 +19,8 @@ import type { Answers, At } from './support/harness.ts'
  * `CLAUDE.md`). Beside is asked as the same top and the first's right edge not past the second's left; right under as the
  * same left edge and the same gap everywhere.
  * <li><b>Where the server cannot offer the calendar, or the fee has lapsed, there is no box and no room left for one.</b>
- * <li><b>The group of the birthday is as wide as the group of the mail under it, edge for edge</b>: the button
- * it got on 26.12.2026 first stood in a form that drew the group only as wide as its words.
+ * <li><b>The groups of the birthday, the mail and the calendar stand on the lines of their own
+ * box</b>: the one of the birthday, with the button it got on 26.12.2026, first stood in a form that drew the group only as wide as its words.
  * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (above); an
  * administration account with no member (no privacy, so the mail stands beside the password);
  * and a member whose fee has lapsed (no password either, so the mail is alone and takes the whole row).
@@ -334,16 +334,6 @@ for (const [columns, widths] of [
 
       expect(mark?.[0], 'a radio of the mail is square').toBe(mark?.[1])
       expect(await marks(PANELS.privacy), 'each of the three is that size').toEqual([mark, mark, mark])
-
-      const [birthday, mail] = await twoBoxes(
-        page,
-        `${PANELS.privacy} fieldset`,
-        `${PANELS.mail} fieldset`,
-        'the group of the birthday and the group of the mail',
-      )
-
-      expect(Math.abs(birthday.left - mail.left), 'the group of the birthday starts where that of the mail does').toBeLessThanOrEqual(SLACK)
-      expect(Math.abs(birthday.right - mail.right), 'the group of the birthday ends where that of the mail does').toBeLessThanOrEqual(SLACK)
 
       /* AND EACH BOX STANDS ON THE LINES OF ITS COLUMN (owner, 26.12.2026, „alignment mora da bude pod konac"): the
          browser sets a `fieldset` in by 2px on both sides (`index.css`). Asked to half a pixel, not to `SLACK`,

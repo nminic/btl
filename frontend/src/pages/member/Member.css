@@ -135,6 +135,8 @@
   padding: var(--space-20);
   gap: var(--space-12);
   min-width: 0;
+  /* at 360 with the letters doubled one word is wider than the box */
+  overflow-wrap: anywhere;
 }
 
 .member__boxes .profile__section,
@@ -151,8 +153,6 @@
 /* The box is the frame of a group of choices in it, so the browser's own line around the group is taken off; the group and
    its legend stay what they are to a reader. */
 .member__boxes .field--radio {
-  display: grid;
-  gap: var(--space-12);
   margin: 0;
   padding: 0;
   border: 0;
@@ -162,6 +162,11 @@
 .member__boxes .field--radio > legend {
   margin-block-end: var(--space-10);
   padding: 0;
+}
+
+/* With the gap of every field (`FormRenderer.css`) this makes the choices stand apart as the parts of the box do. */
+.member__boxes .field--radio > .field__confirm + .field__confirm {
+  margin-block-start: var(--space-8);
 }
 
 @media (min-width: 51.25em) {
