@@ -433,16 +433,11 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
   )
 }
 
-/** What this is, how soon it moves and what it does not replace. */
+/** The one sentence above everything the page offers him (owner, 26.12.2026). */
 function Intro() {
   const { t } = useI18n()
 
-  return (
-    <>
-      <p className="member__note">{t('phoneCalendar.intro')}</p>
-      <p className="member__note">{t('phoneCalendar.noApp')}</p>
-    </>
-  )
+  return <p className="member__note">{t('phoneCalendar.intro')}</p>
 }
 
 /** The choice, and the sentence of the one that is chosen. */

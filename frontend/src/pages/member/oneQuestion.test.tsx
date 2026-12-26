@@ -820,7 +820,8 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
    * THE SCREENS THAT SEND HIM ON, written by hand and held on both sides like the two of somebody who has not paid: his
    * data (PDL 07.11.2026), and the screens of what the server takes from a member whose fee stands alone - a result, a
    * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine"), and the list of his results (PDL
-   * 26.12.2026, „Zatvori i nju").
+   * 26.12.2026, „Zatvori i nju"). THE CALENDAR IN HIS TELEPHONE IS NOT ONE OF THEM: the page stays his and tells him the
+   * calendar is empty until he renews, with the way to „Moja članarina" (the drawing approved on 25.12.2026).
    */
   const SENT_ON = [
     'pages/event/RateEvent.tsx',
@@ -843,7 +844,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
 
   it('walks the nine that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
-    expect(WALKED.length - SENT_ON.length).toBe(3)
+    expect(WALKED.length - SENT_ON.length).toBe(4)
   })
 
   it.each(WALKED.filter((one) => !SENT_ON.includes(one.screen)))(

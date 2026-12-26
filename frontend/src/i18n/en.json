@@ -217,7 +217,7 @@
     },
     "phoneCalendar": {
       "title": "BTL calendar on your phone",
-      "description": "A subscription to the BTL calendar: the races come to the calendar of your phone by themselves, on an iPhone, an Android and a computer."
+      "description": "BTL calendar: the races come to the calendar of your phone by themselves, on an iPhone, an Android and a computer."
     }
   },
   "shell": {
@@ -3906,8 +3906,7 @@
   },
   "phoneCalendar": {
     "title": "Calendar on your phone",
-    "intro": "Add the BTL calendar to your phone and the races will come to you by themselves. When one is moved or called off, it changes for you too, usually within a day or two. Before you travel, still have a look at the page of the race.",
-    "noApp": "This is a calendar subscription, with no app at all: the calendar already on your phone is enough.",
+    "intro": "Add the BTL calendar to your phone and keep up with changes and news.",
     "contents": "What goes in",
     "contentsChoice": "What goes into the calendar",
     "choice": {
@@ -3915,8 +3914,8 @@
       "whole": "The whole BTL calendar"
     },
     "choiceNote": {
-      "mine": "The races you marked \"I am going\" on the portal. Add one or change your mind, and the calendar follows.",
-      "whole": "Races, training sessions and gatherings from the BTL calendar: the last 12 months and everything still to come."
+      "mine": "The races you marked \"I am going\" on the portal.",
+      "whole": "All the races, training sessions and gatherings from the BTL calendar."
     },
     "make": "Make my calendar",
     "add": "Add it",
@@ -3961,7 +3960,7 @@
     "newAddressStops": "The old address stops working at once. So add the calendar again on every device of yours afterwards.",
     "newAddressYes": "Make a new one",
     "newAddressNo": "Cancel",
-    "newAddressMade": "The new address is made. Add the calendar again on every device of yours.",
+    "newAddressMade": "The new address is made. First remove the old calendar from your phone, then add the new one. Do this on each of your devices.",
     "notShown": "The calendar already on your phone still works, but we can no longer show its address. If you need it for another device, make a new one.",
     "notShownNow": "The calendar already on your phone still works, but we cannot show its address right now. Try a little later.",
     "cannotBeMade": "The address for your calendar cannot be made right now. Try a little later.",
