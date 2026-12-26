@@ -380,6 +380,9 @@ class TheProxyInFrontOfThePortalTest {
 		assertThat(ask("GET", "/api/me/calendar", caller).statusCode()).isEqualTo(expected);
 		assertThat(ask("PUT", "/api/me/calendar", caller).statusCode()).isEqualTo(expected);
 		assertThat(ask("POST", "/api/me/calendar/address", caller).statusCode()).isEqualTo(expected);
+		/* The connecting of a member's Google calendar is another thing under a like name, and it stays open. */
+		assertThat(ask("GET", "/api/me/google-calendar", caller).statusCode()).isEqualTo(200);
+		assertThat(ask("GET", "/api/google-calendar/return", caller).statusCode()).isEqualTo(200);
 		assertThat(ask("GET", "/api/places?LOGGED-shipped", caller).statusCode()).isEqualTo(200);
 
 		assertThat(portal.getLogs())
