@@ -179,7 +179,7 @@ class ATextWithAZeroIsRefusedOnEveryKindOfRouteTest {
 
 		ticked(LEAGUES, "entity:leagues");
 		ticked(MEMBERS, CompetitorApi.OVER_THE_MEMBERS);
-		ticked(PROFILES, "queue:profiles");
+		ticked(PROFILES, "entity:members");
 
 		theItem = db.sql("insert into verification (queue, competitor_id, subject, body)"
 						+ " values ('profiles', (select id from competitor where member_number = ?),"

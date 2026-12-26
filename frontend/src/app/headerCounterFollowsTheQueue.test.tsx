@@ -97,7 +97,7 @@ describe('the counter in the header', () => {
 
     const user = setupUser()
     /* THE HEADER IS THE SUM OF THE NUMBERS THE STRIP DRAWS (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (c)), and
-       the strip draws the teams on the screen „Timovi", which is the superadmin's alone: a moderator's header does not carry them. So the
+       the strip draws the teams on the screen „Timovi", which is no member's. So the
        header is read as the superadmin, before and after, and the member proposes as a competitor in between. */
     const { router } = renderAt('/sr/administracija/timovi', 'moderator', '000002', undefined, DAY)
 

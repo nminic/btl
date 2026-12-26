@@ -121,9 +121,9 @@ describe('the address a new moderator comes back with', () => {
 
 describe('what the table holds after a PUT', () => {
   it('is the rights the answer carried', () => {
-    expect(ticksIn({ id: 42, rights: ['entity:events', 'queue:payments'] })).toEqual([
+    expect(ticksIn({ id: 42, rights: ['entity:events', 'entity:pricing'] })).toEqual([
       'entity:events',
-      'queue:payments',
+      'entity:pricing',
     ])
   })
 

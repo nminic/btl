@@ -294,7 +294,7 @@ class AnAdministratorSettingOrTakingDownAPictureWhileItIsBeingDecidedTest {
 
 		return asked(() -> http.perform(post("/api/verification/" + waiting.row() + "/decision")
 						.with(csrf())
-						.cookie(new Cookie(SessionCookie.NAME, session(THE_MODERATOR, "queue:profiles")))
+						.cookie(new Cookie(SessionCookie.NAME, session(THE_MODERATOR, "entity:members")))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(body))
 				.andReturn().getResponse());

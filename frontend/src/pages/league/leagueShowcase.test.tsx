@@ -197,7 +197,7 @@ describe('the head of the sheet', () => {
   it.each([
     ['the superadmin', 'superadmin', undefined, true],
     ['a moderator with the competitions', 'moderator', moderatorWith(['entity:leagues']), true],
-    ['a moderator with the events and not the competitions', 'moderator', moderatorWith(['entity:events', 'queue:profiles']), false],
+    ['a moderator with the events and not the competitions', 'moderator', moderatorWith(['entity:events', 'entity:members']), false],
     ['a moderator with no right at all', 'moderator', moderatorWith([]), false],
     ['a member', 'competitor', undefined, false],
     ['a visitor', 'visitor', undefined, false],

@@ -29,8 +29,7 @@ export function Admin() {
     )
   }
 
-  const screen = whereAdministrationOpens(counted, entities)
-
-  /* The front page is `/sr`, the address every closed door answers with (`Guard.tsx`), and not `/sr/`. */
-  return <Navigate to={screen === '' ? `/${locale}` : `/${locale}/${screen}`} replace />
+  /* There is always a screen to name: the door of this address lets in only whoever may open one (`needs.ts`, `anything`), and
+     sends everybody else to the front page. */
+  return <Navigate to={`/${locale}/${whereAdministrationOpens(counted, entities)}`} replace />
 }

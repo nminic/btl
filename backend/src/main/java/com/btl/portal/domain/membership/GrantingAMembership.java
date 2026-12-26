@@ -131,7 +131,7 @@ public final class GrantingAMembership {
 		 * not something this route does quietly.
 		 *
 		 * <p><b>This one names the ground and is allowed to, which the next one is not.</b>
-		 * The tick that opens this route is {@code queue:payments}, and through the sister
+		 * The tick that opens this route is {@code entity:members}, and through the sister
 		 * route ({@code PaymentApi}) its holder is already handed the whole payment row on a
 		 * repeat - so „money arrived for this season" is a fact he can read anyway, and he
 		 * needs it, because his job is not to book it twice.
@@ -145,11 +145,10 @@ public final class GrantingAMembership {
 		 * <p><b>It is silent about which ground, and that is a privacy rule rather than
 		 * brevity.</b> PDL, 28.07.2026: „Osnov clanstva se nikad ne prikazuje javno... Vide ga
 		 * samo Superadmin i moderatori sa pravom nad clanovima", widened on 20.09.2026 to the
-		 * member's own. That right is {@code entity:members} and it is NOT the one that opens
-		 * this route, so telling this caller apart „free of the fee" from „in on his own
-		 * balance" would be handing over a fact he may not read. Neither of those two is
-		 * visible to him anywhere else, which is exactly the difference from
-		 * {@link #THE_FEE_IS_ALREADY_RECORDED}.
+		 * member's own. Until V138 the right that opened this route was another
+		 * one, so telling its caller apart „free of the fee" from „in on his own balance"
+		 * would have handed him a fact he might not read. They are one right since, and the
+		 * answer has stayed as it was.
 		 *
 		 * <p>The same word {@code PaymentApi.THE_MEMBERSHIP_IS_ALREADY_HELD} uses, because it
 		 * is the same fact being reported from the other door.

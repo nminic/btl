@@ -5,13 +5,10 @@ import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -39,36 +36,16 @@ import java.util.stream.Collectors;
  * account), and nothing else: the imported history of races has competitors with neither, and „NIKO SE NE DOVODI U PORTAL
  * DOK SE SAM NE PRIJAVI” (owner, 27.09.2026) keeps them off.
  *
- * <p><b>WHAT IS SERVED IS DECIDED BY THE RIGHTS OF THE READER, COLUMN BY COLUMN, AND ON THE SERVER.</b>
- * Owner, 19.12.2026, chosen between offered outcomes with the assistant's recommendation: „Moderator vidi
- * samo kolone svog prava. Pravo samo nad Trkačkim profilom: ime i kolona Profil (i filter za profil);
- * telefon, članstvo, preporuke, balans i komunikacija se ne crtaju i server ih ne šalje.” And of the same
- * day: „Prava po koloni važe i za operativne i standardne filtere, brojače, sortiranje, prozore i rute”.
- * So a group of fields the reader has no right to is ABSENT from the answer, never blank, and so are the
- * tasks of the work list that belong to another right. Which right opens which group is written once, on
- * {@link Rights}; where the decisions do not name a group's right, the choice is the assistant's reasoning
- * and is said there.
- *
- * <p><b>No {@link RightIsNeeded}, for {@link VerificationApi}'s reason.</b> That annotation asks for one
- * code, and here any of three opens the route while each opens a different part of every row. A reader who
- * holds none of the three is answered 404 down the road an address that is not there takes, so the route is
- * named in {@code RightsAtTheDoorTest.ANSWERS_WITHOUT_A_RIGHT} with that reason. A visitor is answered 401
- * by the chain, the address not being on {@code ApiSecurity.READ_BY_ANYBODY}.
+ * <p><b>THE WHOLE OF EVERY ROW, TO WHOEVER HOLDS THE RIGHT OVER THE MEMBERS</b>, and nothing to anybody else: 401
+ * from the chain, 404 at the door ({@link RightIsNeeded}, ADL A8). From 19.12.2026 to 26.12.2026 three rights opened
+ * it, each its own columns; the owner made them one on 26.12.2026 („Moderatori treba da imaju pune pristupe gornjim
+ * sekcijama”, V138), so there is no reader any more who may see a part of a row.
  *
  * <p><b>No paging</b> (owner, 19.12.2026: „Mislim da nam nije potrebna serverska paginacija.”): the whole
  * list in one answer, and the screen filters, sorts and counts over all of it.
  */
 @RestController
 class RosterApi {
-
-	/** The right over the members, the right the old screen „Članovi” asks. */
-	static final String MEMBERS = CompetitorApi.OVER_THE_MEMBERS;
-
-	/** The right over the payments, the right the old screen „Uplate” asks. */
-	static final String PAYMENTS = "queue:payments";
-
-	/** The right over the profiles, the right the old screen „Trkački profil” asks. */
-	static final String PROFILES = "queue:profiles";
 
 	/**
 	 * THE DAY AN ACCOUNT REGISTERED BEFORE THE DAY WAS KEPT IS SHOWN AS. Owner, 19.12.2026: „Nalog bez
@@ -120,8 +97,6 @@ class RosterApi {
 
 	private final Clock clock;
 
-	private final WhatHeMayDo mayHe;
-
 	private final PriceRows priceRows;
 
 	private final BalanceBook book;
@@ -132,68 +107,15 @@ class RosterApi {
 
 	private final StatementApi statements;
 
-	RosterApi(JdbcClient db, Clock clock, WhatHeMayDo mayHe, PriceRows priceRows, BalanceBook book,
+	RosterApi(JdbcClient db, Clock clock, PriceRows priceRows, BalanceBook book,
 			CategoryOfASeason categories, LeavingBeforeBecomingAMember neverMembers, StatementApi statements) {
 		this.db = db;
 		this.clock = clock;
-		this.mayHe = mayHe;
 		this.priceRows = priceRows;
 		this.book = book;
 		this.categories = categories;
 		this.neverMembers = neverMembers;
 		this.statements = statements;
-	}
-
-	/**
-	 * WHICH GROUP OF FIELDS WHICH RIGHT OPENS, decided once per request.
-	 *
-	 * <ul>
-	 * <li><b>Always, to any of the three:</b> the key, the name, the number, the category and the day of
-	 * registration (owner, 19.12.2026: „Moderator profila vidi i datum prijave”).
-	 * <li><b>The membership, the money and the referrals: the members or the payments.</b> „Članstvo i uplate
-	 * menja svako ko ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026). The referrals sit
-	 * in the column of the balance, so they go with it (the assistant's reasoning).
-	 * <li><b>The town and the country: the members or the payments</b>, the two old screens that draw them
-	 * (the assistant's reasoning: the decision names the profile moderator's columns, and the location is
-	 * not among them).
-	 * <li><b>The telephone, the wish for Viber and the communication: the members</b>, the right the data
-	 * card and every route of the column (invitation, deletion of a registration) already ask.
-	 * <li><b>The bio and the photo: the profiles or the members</b>; whether one WAITS is told to the
-	 * profiles alone, because the waiting item is the queue of that right (the assistant's reasoning; a
-	 * reader over the members sees what is approved, as on the data card).
-	 * <li><b>The tasks of the work list, each to the right that settles it:</b> a payment to the payments or the
-	 * members (either activates the season, owner, 19.12.2026),
-	 * a bio and a photo to the profiles, an unconfirmed registration and a reminder to the members (the
-	 * assistant's reasoning, from „njegova „Zahteva akciju” sadrži samo zadatke njegovog prava”).
-	 * </ul>
-	 */
-	record Rights(boolean members, boolean payments, boolean profiles) {
-
-		static Rights of(List<String> held) {
-			return new Rights(held.contains(MEMBERS), held.contains(PAYMENTS), held.contains(PROFILES));
-		}
-
-		boolean any() {
-			return members || payments || profiles;
-		}
-
-		boolean money() {
-			return members || payments;
-		}
-
-		boolean picture() {
-			return members || profiles;
-		}
-
-		/** A payment to the members as well as to the payments (owner, 19.12.2026: „Članstvo i uplate menja svako ko
-		 *  ima pravo nad Članovima ili pravo nad Uplatama”), since either may activate the season it is about. */
-		boolean task(String kind) {
-			return switch (kind) {
-				case PAYMENT -> money();
-				case BIO, PHOTO -> profiles;
-				default -> members;
-			};
-		}
 	}
 
 	/** The category he runs in, in one season. */
@@ -256,8 +178,7 @@ class RosterApi {
 	}
 
 	/**
-	 * One row. Every field after {@code tasks} is absent where the reader's rights do not open it
-	 * ({@link Rights}).
+	 * One row.
 	 *
 	 * @param registeredOn the day his account was created, {@link #BEFORE_THE_DAY_WAS_KEPT} for an account
 	 *                     older than the column, and absent for a member with no account at all
@@ -293,26 +214,26 @@ class RosterApi {
 			List<Category> categories, List<Task> tasks,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String city,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String country,
-			@JsonInclude(JsonInclude.Include.NON_NULL) List<Held> memberships,
-			@JsonInclude(JsonInclude.Include.NON_NULL) List<Paid> payments,
-			@JsonInclude(JsonInclude.Include.NON_NULL) List<Change> changes,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String currency,
-			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal expected,
-			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal price,
-			@JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal balance,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Integer referrals,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean balanceHistory,
+			List<Held> memberships,
+			List<Paid> payments,
+			List<Change> changes,
+			String currency,
+			BigDecimal expected,
+			BigDecimal price,
+			BigDecimal balance,
+			int referrals,
+			boolean balanceHistory,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String phone,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean viber,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String invitation,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean emailConfirmed,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean mayBeDeleted,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean aPaymentHoldsTheDeletion,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String bio,
-			@JsonInclude(JsonInclude.Include.NON_NULL) String photo,
+			boolean viber,
+			String invitation,
+			boolean emailConfirmed,
+			boolean mayBeDeleted,
+			boolean aPaymentHoldsTheDeletion,
+			String bio,
+			String photo,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String letter,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean mayReset,
-			@JsonInclude(JsonInclude.Include.NON_NULL) Map<String, Sent> lastSent) {
+			boolean mayReset,
+			Map<String, Sent> lastSent) {
 	}
 
 	/**
@@ -339,32 +260,23 @@ class RosterApi {
 	}
 
 	@GetMapping("/api/roster")
-	Roster roster(HttpServletResponse response) throws IOException {
-		Rights rights = Rights.of(mayHe.whichOf(List.of(MEMBERS, PAYMENTS, PROFILES)));
-
-		/* NONE OF THE THREE IS THE SAME AS NOTHING BEING HERE (ADL A8), and down the same road. */
-		if (!rights.any()) {
-			response.sendError(HttpStatus.NOT_FOUND.value());
-			return null;
-		}
-
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	Roster roster() {
 		ZonedDateTime now = ZonedDateTime.now(clock);
 		int sold = SeasonClock.seasonBeingPaidFor(now);
 		LocalDate today = now.withZoneSameInstant(SeasonClock.ZONE).toLocalDate();
 
 		List<Row> rows = rows(now);
-		Map<Long, List<Held>> held = held(rights.money() ? book.seasonsAcceptedShort() : Map.of());
-		Map<Long, List<Paid>> paid = rights.money() ? paid() : Map.of();
-		Map<Long, List<Change>> changes = rights.money() ? changes() : Map.of();
+		Map<Long, List<Held>> held = held(book.seasonsAcceptedShort());
+		Map<Long, List<Paid>> paid = paid();
+		Map<Long, List<Change>> changes = changes();
 		Map<Long, List<StatementApi.Line>> paired = statements.paired();
 		Map<Long, Map<String, Sent>> sent = sent();
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
 		Map<Long, Currency> monies = rows.stream().collect(
 				Collectors.toMap(Row::id, one -> Currency.of(one.countryCode())));
-		/* THE BOOK AND THE PRICE LIST ARE READ FOR EVERY READER, because whether a man's balance covers the fee decides
-		   his reminder (tačka m), and a reader with the members right alone is shown the letter and the task. What
-		   is shown of the money still follows `rights.money()`. */
+		/* The book and the price list decide his reminder too (tačka m): whether his balance covers the fee. */
 		Map<Long, Balance.Money> books = book.forEveryOneOf(monies);
 		List<MembershipPrice.Row> priceList = priceRows.all();
 		Map<Long, MembershipPrice.Price> prices = rows.stream().collect(Collectors.toMap(Row::id,
@@ -373,7 +285,7 @@ class RosterApi {
 				one -> WhichLetter.balanceCovers(
 						new Balance.Money(prices.get(one.id()).amount(), monies.get(one.id())), books.get(one.id()))));
 		Map<Long, List<Task>> tasks = tasks(rows, held, paired, sent, balanceCovers, sold, now);
-		Set<Long> deletable = rights.members() ? neverMembers.whoOf(monies.keySet()) : Set.of();
+		Set<Long> deletable = neverMembers.whoOf(monies.keySet());
 
 		List<Competitor> competitors = rows.stream().map(one -> {
 			List<Category> his = new ArrayList<>();
@@ -384,40 +296,39 @@ class RosterApi {
 				his.add(new Category(season, in.ageBand(), in.beginner()));
 			}
 
-			List<Task> open = tasks.getOrDefault(one.id(), List.of()).stream()
-					.filter(task -> rights.task(task.kind())).toList();
+			List<Task> open = tasks.getOrDefault(one.id(), List.of());
 
 			Currency currency = monies.get(one.id());
-			MembershipPrice.Price price = rights.money() ? prices.get(one.id()) : null;
+			MembershipPrice.Price price = prices.get(one.id());
 
 			return new Competitor(one.id(), one.memberNumber(), one.firstName(), one.lastName(), one.gender(),
 					one.registeredOn(), List.copyOf(his), open,
-					rights.money() ? one.city() : null,
-					rights.money() ? one.countryCode() : null,
-					rights.money() ? List.copyOf(held.getOrDefault(one.id(), List.of())) : null,
-					rights.money() ? List.copyOf(paid.getOrDefault(one.id(), List.of())) : null,
-					rights.money() ? List.copyOf(changes.getOrDefault(one.id(), List.of())) : null,
-					rights.money() ? currency.name() : null,
-					price == null ? null : price.expected(),
-					price == null ? null : price.amount(),
-					rights.money() ? books.get(one.id()).amount() : null,
-					rights.money() ? one.referrals() : null,
-					rights.money() ? one.hasBook() : null,
-					rights.members() ? one.phone() : null,
-					rights.members() ? one.viber() : null,
-					rights.members() ? one.invitation() : null,
-					rights.members() ? one.emailConfirmed() : null,
-					rights.members() ? deletable.contains(one.id()) && !paired.containsKey(one.id()) : null,
-					rights.members() ? deletable.contains(one.id()) && paired.containsKey(one.id()) : null,
-					rights.picture() ? stateOf(one.bioApproved(), rights.profiles() && hasTask(open, BIO)) : null,
-					rights.picture() ? stateOf(one.photoApproved(), rights.profiles() && hasTask(open, PHOTO)) : null,
-					rights.members() ? WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
+					one.city(),
+					one.countryCode(),
+					List.copyOf(held.getOrDefault(one.id(), List.of())),
+					List.copyOf(paid.getOrDefault(one.id(), List.of())),
+					List.copyOf(changes.getOrDefault(one.id(), List.of())),
+					currency.name(),
+					price.expected(),
+					price.amount(),
+					books.get(one.id()).amount(),
+					one.referrals(),
+					one.hasBook(),
+					one.phone(),
+					one.viber(),
+					one.invitation(),
+					one.emailConfirmed(),
+					deletable.contains(one.id()) && !paired.containsKey(one.id()),
+					deletable.contains(one.id()) && paired.containsKey(one.id()),
+					stateOf(one.bioApproved(), hasTask(open, BIO)),
+					stateOf(one.photoApproved(), hasTask(open, PHOTO)),
+					WhichLetter.onTheEnvelope(one.invitation(), one.emailConfirmed(),
 							one.memberNumber() != null,
 							held.getOrDefault(one.id(), List.of()).stream().anyMatch(was -> was.season() == sold),
 							paired.containsKey(one.id()), balanceCovers.get(one.id()))
-							.map(TheLettersSent.Kind::column).orElse(null) : null,
-					rights.members() ? WhichLetter.mayReset(one.invitation(), one.emailConfirmed()) : null,
-					rights.members() ? theWindowsShow(sent.getOrDefault(one.id(), Map.of())) : null);
+							.map(TheLettersSent.Kind::column).orElse(null),
+					WhichLetter.mayReset(one.invitation(), one.emailConfirmed()),
+					theWindowsShow(sent.getOrDefault(one.id(), Map.of())));
 		}).toList();
 
 		return new Roster(sold, competitors);
@@ -594,7 +505,7 @@ class RosterApi {
 	}
 
 	/**
-	 * EVERY TASK OF THE WORK LIST, of every kind, before the reader's rights take theirs out.
+	 * EVERY TASK OF THE WORK LIST, of every kind.
 	 *
 	 * <ul>
 	 * <li><b>A payment</b> is a line of a bank statement that waits and names exactly one competitor:

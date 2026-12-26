@@ -83,7 +83,7 @@ class AttendanceApiTest {
 	private static final String MODERATOR_OF_RESULTS = "moderator-rezultata@primer.rs";
 
 	/** A moderator who holds a right over events and none over the queue of results. */
-	private static final String MODERATOR_OF_EVENTS = "moderator-dogadjaja@primer.rs";
+	private static final String MODERATOR_OF_TEAMS = "moderator-timova@primer.rs";
 
 	/** {@link #ACTIVE_TWO} signed in as herself: a reader who IS rows of the answer. */
 	private static final String ACTIVE_TWO_HERSELF = "sofija@primer.rs";
@@ -276,9 +276,9 @@ class AttendanceApiTest {
 		account(SUPERADMIN, "superadmin");
 
 		account(MODERATOR_OF_RESULTS, "moderator");
-		tick(MODERATOR_OF_RESULTS, "queue:results");
-		account(MODERATOR_OF_EVENTS, "moderator");
-		tick(MODERATOR_OF_EVENTS, "entity:events");
+		tick(MODERATOR_OF_RESULTS, "entity:events");
+		account(MODERATOR_OF_TEAMS, "moderator");
+		tick(MODERATOR_OF_TEAMS, "entity:teams");
 
 		account(NAMED_BY_AN_ADDRESS, "competitor");
 		db.sql("update account set email_confirmed_at = ? where email = ?")
@@ -952,7 +952,7 @@ class AttendanceApiTest {
 
 	/**
 	 * THE ONES WHO SEE THE QUEUE OF RESULTS ARE TOLD OF EVERY RUN THAT WAITS: the superadmin and a
-	 * moderator who holds {@code queue:results}, who read the waiting run „u redu za proveru" (PDL).
+	 * moderator who holds {@code entity:events}, who read the waiting run „u redu za proveru" (PDL).
 	 * The decision of 07.12.2026 reads „samo kad gleda sam član ili administracija", and its derivation
 	 * of the same day narrows the administration to them. A run sent back is not a result, for them
 	 * either.
@@ -973,8 +973,8 @@ class AttendanceApiTest {
 	}
 
 	/**
-	 * A MODERATOR WITHOUT THE RIGHT TO THE QUEUE OF RESULTS IS TOLD WHAT ANOTHER MEMBER IS TOLD, and
-	 * so is one who holds only a right over events: PDL, 30.07.2026, „Moderator vidi samo redove i
+	 * A MODERATOR WITHOUT THE RIGHT OVER THE EVENTS IS TOLD WHAT ANOTHER MEMBER IS TOLD, and
+	 * so is one who holds only a right over another section: PDL, 30.07.2026, „Moderator vidi samo redove i
 	 * entitete za koje ima pravo", and the derivation of 07.12.2026, „moderatoru bez tog prava rezultat
 	 * na čekanju se ne računa". He still reads the list (the door is the administration's), only the
 	 * waiting half is withheld.
@@ -991,7 +991,7 @@ class AttendanceApiTest {
 				TWO_RACES_HALF + " " + ACTIVE_TWO, false);
 
 		assertThat(enteredFor(MODERATOR)).containsExactlyInAnyOrderEntriesOf(counted);
-		assertThat(enteredFor(MODERATOR_OF_EVENTS)).containsExactlyInAnyOrderEntriesOf(counted);
+		assertThat(enteredFor(MODERATOR_OF_TEAMS)).containsExactlyInAnyOrderEntriesOf(counted);
 	}
 
 	/**

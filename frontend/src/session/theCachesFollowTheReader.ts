@@ -73,10 +73,6 @@ export const ANSWERED_TO_THE_READER = [
   'comments',
   'verification',
   'leagues',
-  /* THE LIST OF THE SCREEN „TAKMIČARI” (`RosterApi`, 19.12.2026), answered by the reader's rights column by
-     column: a moderator who signs in behind the superadmin in the same visit must not be drawn the
-     superadmin's columns out of the cache. */
-  'roster',
 ] as const satisfies readonly ResourceName[]
 
 /**
@@ -235,4 +231,9 @@ function dropWhatDependsOnTheReader(): void {
   for (const name of ANSWERED_TO_THE_READER) {
     clearResourceCache(name)
   }
+  /* THE LIST OF „TAKMIČARI” GOES TOO, THOUGH IT IS NOT ON THE LIST ABOVE. Since 26.12.2026 it is one answer to everybody who
+     may read it (`RosterApi`, one right for the whole row), so nobody can be drawn another reader's shape of it, and no screen
+     draws it to whoever may not. But it is the towns, phones and balances of everybody, and the memory of a window where
+     somebody else has signed in is no place to leave them. */
+  clearResourceCache('roster')
 }

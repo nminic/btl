@@ -45,11 +45,9 @@ class RosterBookApiTest {
 
 	private static final String THE_SUPERADMIN = "superadmin-knjiga@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS = "moderator-uplate-knjiga@primer.rs";
-
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-knjiga@primer.rs";
 
-	private static final String OVER_THE_PROFILES = "moderator-profili-knjiga@primer.rs";
+	private static final String OVER_THE_EVENTS = "moderator-dogadjaji-knjiga@primer.rs";
 
 	private static final String A_COMPETITOR = "takmicar-knjiga@primer.rs";
 
@@ -167,9 +165,8 @@ class RosterBookApiTest {
 		line(vraceno, "600.00", "RSD", "reversal", 2027, null, "2026-11-03 10:00:00+00", "Milena Savic");
 
 		staff(THE_SUPERADMIN, "superadmin", null);
-		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
 		staff(OVER_THE_MEMBERS, "moderator", "entity:members");
-		staff(OVER_THE_PROFILES, "moderator", "queue:profiles");
+		staff(OVER_THE_EVENTS, "moderator", "entity:events");
 		staff(A_COMPETITOR, "competitor", null);
 		sessions.put(PETAR, ASessionOfACase.openForAnyDay(db, PETAR));
 	}
@@ -181,11 +178,11 @@ class RosterBookApiTest {
 
 			assertThat(http.perform(get(at)).andReturn().getResponse().getStatus()).as(route).isEqualTo(401);
 
-			for (String refused : List.of(A_COMPETITOR, OVER_THE_PROFILES)) {
+			for (String refused : List.of(A_COMPETITOR, OVER_THE_EVENTS)) {
 				assertThat(ask(refused, at).getStatus()).as(refused + " " + route).isEqualTo(404);
 			}
 
-			for (String allowed : List.of(THE_SUPERADMIN, OVER_THE_PAYMENTS, OVER_THE_MEMBERS)) {
+			for (String allowed : List.of(THE_SUPERADMIN, OVER_THE_MEMBERS)) {
 				assertThat(ask(allowed, at).getStatus()).as(allowed + " " + route).isEqualTo(200);
 			}
 

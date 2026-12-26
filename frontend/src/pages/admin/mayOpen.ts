@@ -11,7 +11,7 @@ import { useMay } from './rights'
  * The same question the door asks, asked the same way (needs.ts), and asked
  * before a screen is named rather than after it is opened. A moderator is not to
  * be aware that there are actions nobody gave him (owner, 30.07.2026): naming
- * five queues to somebody who may work in one is telling him about four doors
+ * seven sections to somebody who may work in one is telling him about six doors
  * he cannot open, and every one of them is an invitation to ask what is behind
  * it.
  *
@@ -41,7 +41,7 @@ export function useMayOpen(): (path: string) => boolean {
 /**
  * WHETHER THE LIST OF WHAT WAITS (`GET /api/verification`) MAY BE ASKED FOR AT ALL.
  *
- * The server answers it 404 to a moderator who holds no queue (ADL A8), so it is not asked where the server would refuse,
+ * The server answers it 404 to a moderator who holds no section with a queue (ADL A8), so it is not asked where the server would refuse,
  * by the same question the door already asks (`useMayOpen`), and there is no second place that decides what a
  * moderator holds (e2e, PR 885: asked whatever he held, it was a failed read in the console on every screen). Owner, PDL
  * 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim pravima"; the choice not to ask is derived by the
@@ -53,7 +53,7 @@ export function useMayAskWhatWaits(): boolean {
 }
 
 /**
- * The queues this person may work in, in the order of `QUEUES`.
+ * The queues this person may work in, in the order of `QUEUES`: those of the sections he holds (`needs.ts`, `SECTION_OF`).
  *
  * BY THE RIGHT ITSELF AND NOT BY AN ADDRESS. A queue has no address since the old screens of the verification went,
  * and `useMayOpen` answers yes to an address the table has never heard of, which is every address outside
@@ -69,10 +69,9 @@ export function usePermittedQueues(): Queue[] {
 /**
  * The entities this person may open.
  *
- * All eight for the superadmin. For a moderator, those whose box is ticked, less the three
- * whose screens are the superadmin's alone so far (`needs.ts`) and less moderators themselves: assigning rights is the single thing the superadmin
- * cannot hand over (PDL P21), so that one has no box to tick and is answered by
- * the same table as everything else (needs.ts).
+ * All eight for the superadmin. For a moderator, those whose box is ticked, and never moderators themselves:
+ * assigning rights is the single thing the superadmin cannot hand over (PDL P21), so that one has no box to tick
+ * and is answered by the same table as everything else (needs.ts).
  *
  * The price list among them since 06.08.2026. It was left out because nothing
  * is created or removed on it and the section was about creating and removing;

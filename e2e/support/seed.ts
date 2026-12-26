@@ -481,7 +481,7 @@ export async function seed(where: Where): Promise<Made> {
   const madeModerator: unknown = invited.json()
   const id = typeof madeModerator === 'object' && madeModerator !== null && 'id' in madeModerator ? madeModerator.id : null
 
-  expect200s('giving the moderator one right', await admin.send('PUT', `/api/moderators/${String(id)}`, { rights: ['queue:results'] }))
+  expect200s('giving the moderator one right', await admin.send('PUT', `/api/moderators/${String(id)}`, { rights: ['entity:events'] }))
 
   const moderator = await signedIn(where, email)
   const asModerator = await whoAmI(moderator)

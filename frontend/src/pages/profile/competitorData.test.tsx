@@ -174,7 +174,7 @@ describe('who is offered the tab, and who the card turns away', () => {
   }, SLOW)
 
   it('does not offer a moderator without the right over the members the card, and its address sends him home', async () => {
-    const without = moderatorWith(['queue:results'])
+    const without = moderatorWith(['entity:events'])
 
     renderAt(`/sr/takmicar/${SOMEBODY}`, 'moderator', null, without)
 

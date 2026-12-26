@@ -290,11 +290,12 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
   const reader = await aVisitor(browser, state, 'standing')
   const admin = await aVisitor(browser, state, 'superadmin')
   const moderator = await aVisitor(browser, state, 'moderator')
-  /* A MODERATOR WITHOUT THE RIGHT TO THE QUEUE OF RESULTS, made for this case with the right over the events only. PDL P6,
+  /* A MODERATOR WITHOUT THE RIGHT TO THE RESULTS THAT WAIT, which is the right over the events since 26.12.2026 (one right, one
+     section), made for this case with the right over the leagues only. PDL P6,
      07.12.2026, the part that is DERIVED and not the owner's own words (IZVEDENO 07.12.2026, from „Moderator vidi samo
      redove i entitete za koje ima pravo"): „moderatoru bez tog prava rezultat na čekanju se ne računa". So he is told
      what another member is told: the race stays planned while the result waits, and goes once it is approved. */
-  const withoutTheQueue = await aVisitorWith(browser, state, (await aModeratorWith(state, 'entity:events')).session)
+  const withoutTheQueue = await aVisitorWith(browser, state, (await aModeratorWith(state, 'entity:leagues')).session)
 
   await withVisits([his, reader, admin, moderator, withoutTheQueue], async () => {
     /* HE IS GOING TO BOTH RACES, AND THEN NOT TO THE SECOND. */

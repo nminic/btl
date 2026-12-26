@@ -358,7 +358,7 @@ class ProfilesPastTheirKeepingAreDeletedTest {
 			heldOn(each, 2027, "payment");
 		}
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where competitor_id = ?), 'queue:payments')")
+						+ " values ((select id from account where competitor_id = ?), 'entity:members')")
 				.param(ticked).update();
 
 		assertThat(goes(moderator, FIVE_YEARS_AFTER_2027)).isFalse();

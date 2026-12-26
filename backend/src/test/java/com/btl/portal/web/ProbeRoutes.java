@@ -35,15 +35,12 @@ class ProbeRoutes {
 	/** A route that needs a right. */
 	static final String NEEDS_A_RIGHT = "/api/one-that-needs-a-right";
 
-	static final String THE_RIGHT_IT_NEEDS = "entity:members";
+	static final String THE_RIGHT_IT_NEEDS = "entity:leagues";
 
 	/** A second one, asking for a DIFFERENT right, so that no fixed code satisfies both. */
 	static final String NEEDS_ANOTHER_RIGHT = "/api/another-that-needs-another-right";
 
-	static final String THE_OTHER_RIGHT = "queue:results";
-
-	/** A third, which EITHER of the two opens: a route that declares two rights asks for any one of them. */
-	static final String NEEDS_EITHER_RIGHT = "/api/one-that-needs-either-right";
+	static final String THE_OTHER_RIGHT = "entity:teams";
 
 	/*
 	 * THE TWO ROUTES "THAT TAKE ONLY ONE VERB" USED TO BE WRITTEN HERE, AND SINCE
@@ -86,12 +83,6 @@ class ProbeRoutes {
 		@GetMapping(NEEDS_ANOTHER_RIGHT)
 		@RightIsNeeded(THE_OTHER_RIGHT)
 		String two() {
-			return "through";
-		}
-
-		@GetMapping(NEEDS_EITHER_RIGHT)
-		@RightIsNeeded({THE_RIGHT_IT_NEEDS, THE_OTHER_RIGHT})
-		String either() {
 			return "through";
 		}
 	}

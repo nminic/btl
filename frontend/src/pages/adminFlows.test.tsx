@@ -66,12 +66,12 @@ describe('administration is closed to everyone else', () => {
     expect(screen.queryByRole('navigation', { name: 'Odeljak Podaci' })).not.toBeInTheDocument()
   })
 
-  it('turns a moderator away from the screen that took over a queue, section and all', async () => {
+  it('turns a moderator away from the section of another right, section and all', async () => {
     /* The other half of the same rule, and the one that is not about a stranger:
        a moderator is staff, so it is only the door that stops him. He is not
        told which right it was; he is told nothing, which is the whole of the
        30.07.2026 decision. */
-    renderAt('/sr/administracija/takmicari', 'moderator', null, moderatorWith(['queue:payments']))
+    renderAt('/sr/administracija/takmicari', 'moderator', null, moderatorWith(['entity:events']))
 
     await expectFrontPage()
     expect(
@@ -100,9 +100,6 @@ describe('the panel', () => {
   })
 
   it('lets in a moderator who holds only a record', async () => {
-    /* A record whose screen a moderator may open. The queues and the members lead to the screens „Takmičari”, „Događaji” and
-       „Timovi”, which are the superadmin's alone until the rights are carried over by page (the plan of 20.12.2026); that a
-       moderator with those rights is turned away is held in `admin/administrationAddresses.test.tsx`. */
     renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:leagues']))
 
     expect(await screen.findByRole('link', { name: 'Lige', current: 'page' })).toBeVisible()
@@ -1388,8 +1385,9 @@ describe('the section of entities', () => {
       /* Since 24.11.2026 (PDL, „Strana za upravljanje sponzorima u Administraciji → Podaci → Sponzori"). */
       'Sponzori',
       'Statične strane',
-      'Moderatori',
       'Cenovnik',
+      /* Last since 26.12.2026 (owner: „Moderatori treba da budu poslednja stavka”). */
+      'Moderatori',
     ]
 
     await openSection()
@@ -1403,8 +1401,8 @@ describe('the section of entities', () => {
       'leagues',
       'sponsors',
       'pages',
-      'moderators',
       'pricing',
+      'moderators',
     ])
 
     const nav = sectionNav()
@@ -1455,10 +1453,8 @@ describe('the section of entities', () => {
     const nav = sectionNav()
 
     expect(nav.getByRole('link', { name: 'Lige' })).toBeVisible()
-    /* The screens „Timovi” and „Događaji” are the superadmin's alone while the screens are built (the plan of 20.12.2026), so
-       a moderator is not offered them whatever box is ticked for the old ones. */
+    expect(nav.getByRole('link', { name: /^Događaji/ })).toBeVisible()
     expect(nav.queryByRole('link', { name: /^Timovi/ })).not.toBeInTheDocument()
-    expect(nav.queryByRole('link', { name: /^Događaji/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: /^Takmičari/ })).not.toBeInTheDocument()
     expect(nav.queryByRole('link', { name: 'Cenovnik' })).not.toBeInTheDocument()
   })

@@ -26,7 +26,7 @@ import java.util.Optional;
  * <p><b>Owner, PDL:</b> „Kalendar pune administratori. Clanovi smeju da predlazu", and
  * „Organizator trke nema nalog ni ulogu na portalu" - events are created by the
  * superadmin and by moderators holding that tick, and by nobody else. That is the whole
- * of what {@code @RightIsNeeded("entity:events")} says here, and the refusal it produces
+ * of what {@code @RightIsNeeded(OVER_THE_EVENTS)} says here, and the refusal it produces
  * is 404 rather than 403 (ADL A8, owner 13.09.2026), so a moderator without the tick
  * cannot learn from the answer that the action exists.
  *
@@ -106,6 +106,12 @@ import java.util.Optional;
  */
 @RestController
 class EventWriteApi {
+
+	/**
+	 * The right over the events, which since 26.12.2026 is the whole section: the events and their races, the results
+	 * entered beside them, and the results and the comments that wait (V138).
+	 */
+	static final String OVER_THE_EVENTS = "entity:events";
 
 	static final String THE_FORM_IS_NOT_COMPLETE = "theFormIsNotComplete";
 
@@ -247,7 +253,7 @@ class EventWriteApi {
 	}
 
 	@PostMapping("/api/events")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(OVER_THE_EVENTS)
 	ResponseEntity<?> add(@RequestBody Upsert typed) {
 		if (isNothing(typed.name()) || typed.date() == null) {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
@@ -339,7 +345,7 @@ class EventWriteApi {
 	 * nothing can measure.
 	 */
 	@PutMapping("/api/events/{id}")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(OVER_THE_EVENTS)
 	ResponseEntity<?> change(@PathVariable long id, @RequestBody Upsert typed) {
 		if (isNothing(typed.name()) || typed.date() == null) {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
@@ -491,7 +497,7 @@ class EventWriteApi {
 	 * left undone.
 	 */
 	@DeleteMapping("/api/events/{id}")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(OVER_THE_EVENTS)
 	ResponseEntity<?> remove(@PathVariable long id) {
 		/* WHOSE RUNS GO WITH IT, read in the transaction that deletes and BEFORE it deletes, so a run entered
 		   in between is either read here or waits for the delete and goes with it. One statement stood here

@@ -57,8 +57,8 @@ import java.util.Optional;
  * approves, and with no proof attached because none is asked for.
  *
  * <p><b>WHO MAY.</b> „[izabrao uz moju preporuku, 18.10.2026] Unos rezultata sa strane događaja
- * otvara pravo provere rezultata, isto pravo koje danas odobrava rezultate članova." That right is
- * {@code queue:results} (V9 generates it as {@code 'queue:' || queue}), so every route here
+ * otvara pravo provere rezultata, isto pravo koje danas odobrava rezultate članova." Since 26.12.2026
+ * that right is the one over the events, the section the results wait in (V138), so every route here
  * carries {@link RightIsNeeded} with it and the door answers everybody else: 401 to somebody not
  * signed in, 404 to a member or a moderator without it (ADL A8). The superadmin holds every right.
  * A moderator acting on his OWN result is let through like anybody else, which is my reading of
@@ -221,9 +221,6 @@ class ResultsByTheLeagueApi {
 
 	private static final Logger LOG = LoggerFactory.getLogger(ResultsByTheLeagueApi.class);
 
-	/** The right that checks the members' results, and the only one that opens this road. */
-	static final String THE_RIGHT = "queue:results";
-
 	/** Who the member hears from in his inbox, as on every other line about a result. */
 	private static final String THE_PORTAL = "Rezultati";
 
@@ -329,7 +326,7 @@ class ResultsByTheLeagueApi {
 	 * searches by, and nothing about his fee.
 	 */
 	@GetMapping("/api/results/runners")
-	@RightIsNeeded(THE_RIGHT)
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	List<Runner> runners() {
 		return db.sql("select member_number, first_name, last_name from competitor"
 						+ " where member_number is not null order by member_number")
@@ -353,7 +350,7 @@ class ResultsByTheLeagueApi {
 	 * @param id the race, which the row of the event page the moderator pressed already knows
 	 */
 	@PostMapping("/api/races/{id}/results")
-	@RightIsNeeded(THE_RIGHT)
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> enter(@PathVariable long id, @RequestBody Rows typed) {
 		List<Row> rows = typed.rows() == null ? List.of() : typed.rows();
 		ResponseEntity<?> group = whatIsWrongWithTheGroup(rows);
@@ -508,7 +505,7 @@ class ResultsByTheLeagueApi {
 	 * @param result the result
 	 */
 	@PutMapping("/api/races/{id}/results/{result}")
-	@RightIsNeeded(THE_RIGHT)
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> change(@PathVariable long id, @PathVariable long result,
 			@RequestBody Changed typed) {
 		Done done = inOneTransaction.execute(committing -> {
@@ -573,7 +570,7 @@ class ResultsByTheLeagueApi {
 	 * THE X: ONE RESULT ON THIS RACE, DELETED AT ONCE, and the letter carries what it was.
 	 */
 	@DeleteMapping("/api/races/{id}/results/{result}")
-	@RightIsNeeded(THE_RIGHT)
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> remove(@PathVariable long id, @PathVariable long result) {
 		Done done = inOneTransaction.execute(committing -> {
 			Optional<Standing> found = standing(result, id);

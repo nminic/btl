@@ -106,7 +106,7 @@ const SCREENS: Screen[] = [
   /* The last of them. It is entered and changed by the same renderer reading the
      same kind of JSON as the four above, which is the whole point of it being an
      entity rather than a screen somebody wrote by hand (PDL P28a). What it may
-     do is not on the form; that is the matrix below the list. */
+     do is not on the form; that is the boxes of his row. */
   { entity: MODERATORS, path: 'administracija/moderatori', list: 'Moderatori' },
 ]
 

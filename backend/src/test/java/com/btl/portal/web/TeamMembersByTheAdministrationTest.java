@@ -133,7 +133,7 @@ class TeamMembersByTheAdministrationTest {
 
 	private static final String THE_RACING_MODERATOR = "trkac-moderator@primer.rs";
 
-	private static final String MODERATOR_OVER_THE_QUEUE = "red-timova@primer.rs";
+	private static final String MODERATOR_OVER_THE_EVENTS = "dogadjaji-timova@primer.rs";
 
 	private static final String THE_TEAMS_OWN_ADMINISTRATOR = "vodja@primer.rs";
 
@@ -241,8 +241,8 @@ class TeamMembersByTheAdministrationTest {
 		moderator(THE_RACING_MODERATOR, THE_RACING_MODERATORS_NUMBER);
 		ticked(THE_RACING_MODERATOR, TeamApi.OVER_THE_TEAMS);
 
-		moderator(MODERATOR_OVER_THE_QUEUE, null);
-		ticked(MODERATOR_OVER_THE_QUEUE, "queue:teams");
+		moderator(MODERATOR_OVER_THE_EVENTS, null);
+		ticked(MODERATOR_OVER_THE_EVENTS, "entity:events");
 
 		superadmin(THE_SUPERADMIN);
 
@@ -435,12 +435,12 @@ class TeamMembersByTheAdministrationTest {
 	}
 
 	/*
-	 * THE DOOR, for both routes: the moderator of the very queue where teams are proposed, the team's own
+	 * THE DOOR, for both routes: a moderator of another section, the team's own
 	 * administrator - for whom the decision of 05.09.2026 still stands - and a plain member of the team.
 	 */
 
 	@ParameterizedTest
-	@ValueSource(strings = {MODERATOR_OVER_THE_QUEUE, THE_TEAMS_OWN_ADMINISTRATOR, A_PLAIN_MEMBER})
+	@ValueSource(strings = {MODERATOR_OVER_THE_EVENTS, THE_TEAMS_OWN_ADMINISTRATOR, A_PLAIN_MEMBER})
 	void nobodyButTheAdministrationGetsPastTheDoor(String who) throws Exception {
 		List<String> before = everyMembership();
 

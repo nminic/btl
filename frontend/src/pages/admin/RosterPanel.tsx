@@ -22,7 +22,7 @@ import {
   type SortDetail,
   type ValuedFilter,
 } from './rosterFilters'
-import type { Operational, RosterColumn } from './rosterList'
+import { COLUMNS, type Operational } from './rosterList'
 import './RosterPanel.css'
 
 /**
@@ -136,7 +136,6 @@ export function RosterFiltersButton({
   rows,
   season,
   operational,
-  columns,
   filters,
   sort,
   shown,
@@ -146,7 +145,6 @@ export function RosterFiltersButton({
   rows: readonly RosterRow[]
   season: number
   operational: Operational
-  columns: readonly RosterColumn[]
   filters: Filters
   sort: Sort | null
   /** How many rows the list shows now, for „Prikaži N takmičara” on a telephone. */
@@ -257,7 +255,7 @@ export function RosterFiltersButton({
             </button>
           </div>
           {!phone && <p className="roster-panel__says">{t('rosterScreen.panel.says')}</p>}
-          <SortChoice operational={operational} columns={columns} sort={sort} onSort={onSort} />
+          <SortChoice operational={operational} sort={sort} onSort={onSort} />
           {GROUPS.map((group) => (
             <fieldset key={group.key} className="roster-panel__group">
               <legend className="roster-panel__legend">{t(`rosterScreen.panel.group.${group.key}`, { season })}</legend>
@@ -290,23 +288,21 @@ export function RosterFiltersButton({
 }
 
 /**
- * „POREĐAJ PO”: one choice with every detail of every column drawn, and the two buttons of the direction (owner,
+ * „POREĐAJ PO”: one choice with every detail of every column, and the two buttons of the direction (owner,
  * 21.12.2026, P2). The first option is the default order of the view.
  */
 function SortChoice({
   operational,
-  columns,
   sort,
   onSort,
 }: {
   operational: Operational
-  columns: readonly RosterColumn[]
   sort: Sort | null
   onSort: (next: Sort | null) => void
 }) {
   const { t } = useI18n()
   const id = useId()
-  const details = columns.flatMap((column) => DETAILS_OF[column])
+  const details = COLUMNS.flatMap((column) => DETAILS_OF[column])
 
   return (
     <div className="roster-panel__sort">

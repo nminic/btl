@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { Resource } from '../../components/Resource'
@@ -23,8 +23,7 @@ import {
   ticksIn,
   WHEN_WRITING_A_MODERATOR,
 } from './moderatorWrites'
-import { allowed, grantedCount, RIGHTS } from './rights'
-import { RightsMatrix, RightsOfOne } from './RightsMatrix'
+import { allowed, grantedCount, RIGHTS, type Right } from './rights'
 import '../member/Member.css'
 import './Rights.css'
 
@@ -46,13 +45,22 @@ const editModerator: FormDef = {
  *  for the fourth thing this screen keeps, which this type does not cover). */
 const NOTHING_YET: Overlay = { edits: {}, creations: {}, deletions: {} }
 
-/** No right confirmed by the server yet, which is what the matrix starts every
+/** No right confirmed by the server yet, which is what the boxes start every
  *  visit reading. */
 const NO_RIGHTS_YET: Rights = {}
 
 /**
- * Moderators, as an entity among the others, and the matrix that says what each
+ * Moderators, as an entity among the others, and the boxes that say what each
  * of them may do (PDL P28a, 30.07.2026).
+ *
+ * **ONE TABLE, SINCE 26.12.2026.** A row is a moderator, and between his name and the two buttons stand seven
+ * boxes, one for each section over this one in the menu; a right is a whole section and there are no others
+ * (`rights.ts`, and the owner: „Moderatori treba da imaju pune pristupe gornjim sekcijama, tako da je potrebno da
+ * imaju ukupno 7 kolona sa pravima”, with the draft: „Kolone jednake širine. Kreni”). Until then the list stood
+ * over a second table of twelve boxes in two groups.
+ *
+ * The superadmin is not a row. He may everything, always, so a row for him would be seven boxes that cannot be
+ * unticked, and the sentence under the table says so.
  *
  * This is the one screen a moderator does not reach, and the door on it is
  * fitted by the route table like every other (needs.ts, Guard.tsx). What he
@@ -107,7 +115,7 @@ const NO_RIGHTS_YET: Rights = {}
  * A moderator is entered the way the other six entities are, by the one
  * renderer reading one JSON definition - `EntityEditor` with `save` handed in,
  * the same shape `AdminLeagues.tsx` uses. The rights are not on either form on
- * purpose: they are the matrix, and a second place to set them would be a
+ * purpose: they are the boxes of the table, and a second place to set them would be a
  * second answer to the same question.
  *
  * **WHAT THIS VISIT HOLDS, ON TOP OF WHAT THE SERVER ANSWERED WITH**, and there
@@ -117,7 +125,7 @@ const NO_RIGHTS_YET: Rights = {}
  * re-reads the moment a write comes back), and `rightsOverlay` beside it for a
  * confirmed tick, because a tick is not a form field: `rights` is not on
  * `MODERATORS.form`, so it cannot travel through `edits`, and it is the same
- * `Rights` shape `RightsMatrix` used to read out of the session. Both are
+ * `Rights` shape the boxes used to read out of the session. Both are
  * written only inside the branch that ran because an answer said the write went
  * through, never on the strength of a click alone.
  *
@@ -128,7 +136,7 @@ const NO_RIGHTS_YET: Rights = {}
  * role switch (`roles/RoleSwitch.tsx`) simulate becoming a named moderator and
  * meet the very limits the superadmin just set, in the same visit, without a
  * server session of his own (`pages/admin/guard.test.tsx`, „carries a tick taken
- * away in the matrix through to the screen behind it"). The switch reads its own
+ * away in the table through to the screen behind it"). The switch reads its own
  * list of moderators once and never again while it is mounted, so the record it
  * hands `become()` is not refreshed by a `PUT` here - what makes the simulation
  * see the change is `session.rights`, not a fresher record. So once a `PUT` is
@@ -185,8 +193,8 @@ export function AdminModerators() {
   const [rightsRefused, setRightsRefused] = useState<{ id: number; node: ReactNode } | null>(null)
 
   /**
-   * THE ONE ROW WHOSE BOXES ARE OPEN UNDER IT, below 1000px, and nothing while none is (the approved draft
-   * `06-moderatori`, and the one open row of the queue of results, `ReviewQueue.tsx`). One at a time: the arrow
+   * THE ONE ROW WHOSE BOXES ARE OPEN UNDER IT, where the table folds (`Rights.css`), and nothing while none is
+   * (the approved draft of 26.12.2026, and the one open row of the queue of results, `ReviewQueue.tsx`). One at a time: the arrow
    * of another row opens that row and closes this one, and the open row's own arrow closes it.
    */
   const [unfolded, setUnfolded] = useState<number | null>(null)
@@ -337,13 +345,12 @@ export function AdminModerators() {
    * CHANGING WHAT ONE MODERATOR MAY DO, ONE BOX AT A TIME BUT THE WHOLE ROW SENT
    * (`ModeratorWriteApi.change`, `PUT`).
    *
-   * There is no save button on the matrix (`rights.savedAtOnce`), so a box writes the
+   * There is no save button on this screen (`rights.savedAtOnce`), so a box writes the
    * moment it is pressed - but the route takes the whole set a moderator should
    * hold, not the one box that changed (`Ticks.rights`), so what is sent is every
    * right this screen already believes he holds, with the pressed one flipped.
    * Read off `RIGHTS` and `allowed()` rather than off a set kept on the side, so
-   * a moderator holding two different rights (the ordinary case the matrix
-   * exists for) keeps the one that was not pressed: a version of this that
+   * a moderator holding two different rights (the ordinary case) keeps the one that was not pressed: a version of this that
    * tracked only the pressed box would satisfy „rights are kept" while quietly
    * dropping every other one on the next press.
    *
@@ -459,143 +466,142 @@ export function AdminModerators() {
                   answers as the member's row does, `DeletionSaid.tsx`). */}
               <DeletionSaid said={said} clear={setSaid} />
 
-              {/* THE LIST, ONE TABLE IN TWO SHAPES (the approved draft `06-moderatori`; `Rights.css` says
-                  which, where): from 1000px a row of about 40px with the given name, the surname, the address,
-                  the number of rights and the two buttons; below it a row of the whole name, a line of the
-                  number and the address, and the two buttons and the arrow beside the words where they fit
-                  (owner, 28.11.2026, O3: „radnje ostaju vidljive u redu"). The arrow opens the moderator's
-                  boxes in his own row, which is where a telephone sets his rights (PDL, 30.07.2026). */}
-              <div className="table-scroll">
-                <table className="table table--compact moderators">
-                  <caption className="visually-hidden">{t('admin.moderators')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('admin.field.firstName')}</th>
-                      <th scope="col">{t('admin.field.lastName')}</th>
-                      <th scope="col">{t('admin.field.email')}</th>
-                      <th scope="col" className="moderators__count">
-                        {t('rights.given')}
-                      </th>
-                      <th scope="col" className="moderators__act">
-                        {t('admin.form.record')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((one) => {
-                      const named = `${one.firstName} ${one.lastName}`
-                      const granted = grantedCount(one, rightsOverlay)
-                      const count = granted === 0 ? t('rights.none') : t('rights.granted', { count: granted })
-                      const opened = unfolded === one.id
+              {/* ONE TABLE IN TWO SHAPES (the approved draft of 26.12.2026; `Rights.css` says which, where). Where it
+                  fits, a row is the moderator, his seven boxes in seven columns of one width, and the pencil and the
+                  x. Where it does not, a row is his name, his address, the number of his rights, the two buttons and
+                  an arrow, and the arrow opens his seven boxes in his own row (PDL, 30.07.2026: „Na telefonu matrica
+                  ne staje, pa se tamo prikazuje po moderator jedan blok sa kućicama jednu ispod druge”).
+                  THE BOXES ARE DRAWN ONCE: the sheet lays the same seven cells out in either shape. */}
+              <div className="moderators-fit">
+                <div className="table-scroll">
+                  <table className="table moderators">
+                    <caption className="visually-hidden">{t('admin.moderators')}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" className="moderators__who">
+                          {t('rights.moderator')}
+                        </th>
+                        {RIGHTS.map((right) => (
+                          <th key={right.key} scope="col" className="moderators__right">
+                            {t(right.nameKey)}
+                          </th>
+                        ))}
+                        <th scope="col" className="moderators__act">
+                          {t('rights.options')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((one) => {
+                        const named = `${one.firstName} ${one.lastName}`
+                        const granted = grantedCount(one, rightsOverlay)
+                        const opened = unfolded === one.id
+                        const boxOf = (right: Right) => `moderator-${String(one.id)}-${right.key.replace(':', '-')}`
+                        const wrong = [
+                          rightsRefused !== null && rightsRefused.id === one.id ? rightsRefused.node : null,
+                          refused !== null && refused.id === one.id ? saying(refused.answer) : null,
+                        ].filter((said) => said !== null)
 
-                      return (
-                        <tr key={one.id} className={opened ? 'moderators__row moderators__row--open' : 'moderators__row'}>
-                          {/* Read here, and changed on the form behind „Otvori" - the same division
-                              `AdminLeagues.tsx` keeps for its own name. The address beside it stays read-only
-                              everywhere: there is no form on this screen, new or open, that ever asks for a
-                              change to one. */}
-                          <td className="moderators__who">
-                            {/* The given name, alone from 1000px, where the surname has a column of its own; below
-                                it the surname follows it here, one piece: it goes to the next line whole and breaks
-                                at its hyphen only when it does not fit even alone (PDL, 20.10.2026: „Imena i nazivi
-                                trka se nikad ne lome usred reči"). */}
-                            <span className="moderators__name">
-                              {one.firstName}
-                              <span className="moderators__then">
-                                {' '}
-                                <span className="moderators__surname">{one.lastName}</span>
-                              </span>
-                            </span>
-                            <span className="moderators__line">
-                              <b>{count}</b>
-                              {/* Open, the whole address stands over his boxes (PDL, 30.11.2026), so the cut one is not
-                                  said twice. */}
-                              {!opened && ` · ${one.email}`}
-                            </span>
-                          </td>
-                          <td className="moderators__last">{one.lastName}</td>
-                          <td className="moderators__email" title={one.email}>
-                            {one.email}
-                          </td>
-                          <td className="moderators__count">{count}</td>
-                          <td className="moderators__act">
-                            <div className="moderators__buttons">
-                              <RowActions
-                                entity={MODERATORS}
-                                asks={t('admin.moderatorDeleteAsk')}
-                                asksWith={t('admin.moderatorDeleteNote')}
-                                record={one}
-                                name={named}
-                                onOpen={() => {
-                                  setEditingModerator(one)
-                                  setEditing({ mode: 'one', record: one })
-                                }}
-                                deleteRecord={() => deleteOne(one)}
-                                /* The sentence of an earlier refusal of THIS row goes when the reader
-                                   puts the question away (registry item 311). */
-                                onKeep={() => setRefused((was) => (was !== null && was.id === one.id ? null : was))}
-                              />
-                              {/* THE ARROW AT THE END OF THE ROW, below 1000px (the approved draft): it opens his
-                                  boxes in his own row. Named by the row, so a reader's list of controls tells
-                                  them apart; not drawn from 1000px, where the matrix carries the boxes. */}
-                              <ActionButton
-                                symbol={opened ? SYMBOL.up : SYMBOL.down}
-                                word={t(opened ? 'verification.foldCard' : 'verification.openCard')}
-                                name={t(opened ? 'verification.foldCardNamed' : 'verification.openCardNamed', {
-                                  name: named,
-                                })}
-                                className="button button--secondary moderators__toggle"
-                                aria-expanded={opened}
-                                aria-controls={`moderator-${String(one.id)}-rights`}
-                                onClick={() => {
-                                  setUnfolded(opened ? null : one.id)
-                                }}
-                              />
-                            </div>
-                            {refused !== null && refused.id === one.id && saying(refused.answer)}
-                          </td>
-                          {/* His boxes, only while his row is open: the closed list carries one box per right and
-                              moderator, the matrix's (`RightsMatrix.tsx` says why the two never meet). */}
-                          <td id={`moderator-${String(one.id)}-rights`} className="moderators__rights">
-                            {opened && (
-                              <p className="moderators__address">{one.email}</p>
+                        return (
+                          <Fragment key={one.id}>
+                            <tr className={opened ? 'moderators__row moderators__row--open' : 'moderators__row'}>
+                              {/* Read here, and changed on the form behind the pencil - the same division
+                                  `AdminLeagues.tsx` keeps for its own name. The address stays read-only
+                                  everywhere: there is no form on this screen, new or open, that ever asks for a
+                                  change to one. */}
+                              <th scope="row" className="moderators__who">
+                                {/* The surname is one piece: it goes to the next line whole and breaks at its hyphen only
+                                    when it does not fit even alone (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne
+                                    lome usred reči"). */}
+                                <span className="moderators__name">
+                                  {one.firstName} <span className="moderators__surname">{one.lastName}</span>
+                                </span>
+                                {/* Where an address does not fit on one line it goes to the next after its „@”, and only a part
+                                    that is still too long is broken inside itself (`Rights.css`). */}
+                                <span className="moderators__address">
+                                  {one.email.slice(0, one.email.indexOf('@') + 1)}
+                                  <wbr />
+                                  {one.email.slice(one.email.indexOf('@') + 1)}
+                                </span>
+                                <span className="moderators__count">
+                                  {granted === 0 ? t('rights.none') : t('rights.granted', { count: granted })}
+                                </span>
+                              </th>
+                              {RIGHTS.map((right) => (
+                                <td key={right.key} id={boxOf(right)} className="moderators__right">
+                                  <label className="moderators__box">
+                                    {/* Named by the moderator and the section, since a column of boxes all called
+                                        „Događaji" is no list of controls. The word beside it, drawn where the heads are
+                                        not, is part of that name already and is not said twice. */}
+                                    <input
+                                      type="checkbox"
+                                      className="moderators__input"
+                                      checked={allowed(one, right.key, rightsOverlay)}
+                                      disabled={savingRights.has(one.id)}
+                                      aria-label={t('rights.box', { who: named, right: t(right.nameKey) })}
+                                      onChange={(event) => void toggleRight(one, right.key, event.target.checked)}
+                                    />
+                                    <span className="moderators__word" aria-hidden="true">
+                                      {t(right.nameKey)}
+                                    </span>
+                                  </label>
+                                </td>
+                              ))}
+                              <td className="moderators__act">
+                                <div className="moderators__buttons">
+                                  <RowActions
+                                    entity={MODERATORS}
+                                    asks={t('admin.moderatorDeleteAsk')}
+                                    asksWith={t('admin.moderatorDeleteNote')}
+                                    record={one}
+                                    name={named}
+                                    onOpen={() => {
+                                      setEditingModerator(one)
+                                      setEditing({ mode: 'one', record: one })
+                                    }}
+                                    deleteRecord={() => deleteOne(one)}
+                                    /* The sentence of an earlier refusal of THIS row goes when the reader
+                                       puts the question away (registry item 311). */
+                                    onKeep={() => setRefused((was) => (was !== null && was.id === one.id ? null : was))}
+                                  />
+                                  {/* THE ARROW AT THE END OF THE ROW, only where the table folds: it opens his boxes in
+                                      his own row. Named by the row, so a reader's list of controls tells them apart. */}
+                                  <ActionButton
+                                    symbol={opened ? SYMBOL.up : SYMBOL.down}
+                                    word={t(opened ? 'verification.foldCard' : 'verification.openCard')}
+                                    name={t(opened ? 'verification.foldCardNamed' : 'verification.openCardNamed', {
+                                      name: named,
+                                    })}
+                                    className="button button--secondary moderators__toggle"
+                                    aria-expanded={opened}
+                                    aria-controls={RIGHTS.map(boxOf).join(' ')}
+                                    onClick={() => {
+                                      setUnfolded(opened ? null : one.id)
+                                    }}
+                                  />
+                                </div>
+                              </td>
+                            </tr>
+                            {/* Why his last tick was not kept, or his deletion not done, under his row and as wide as the
+                                table: a sentence in the column of the two buttons would be a word on a line. */}
+                            {wrong.length > 0 && (
+                              <tr className="moderators__said">
+                                <td colSpan={RIGHTS.length + 2}>
+                                  {wrong.map((said, at) => (
+                                    <Fragment key={at}>{said}</Fragment>
+                                  ))}
+                                </td>
+                              </tr>
                             )}
-                            {opened && (
-                              <RightsOfOne
-                                moderator={one}
-                                rights={rightsOverlay}
-                                busy={savingRights}
-                                onToggle={(moderator, right, granted) => void toggleRight(moderator, right, granted)}
-                                refusal={rightsRefused !== null && rightsRefused.id === one.id ? rightsRefused.node : null}
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                          </Fragment>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              {/* THE MATRIX, FROM 1000px. Its heading and the sentence under it go with it; the sentence about the
-                  superadmin stays at every width, under the list where the matrix is not drawn. */}
-              <div className="moderators-rights">
-                <h2 className="moderators-rights__title">
-                  {t('rights.title')}
-                </h2>
-                <p className="moderators-rights__note">
-                  <span className="moderators-rights__intro">{t('rights.intro')} </span>
-                  {t('rights.superadminNote')}
-                </p>
-
-                <RightsMatrix
-                  moderators={rows}
-                  rights={rightsOverlay}
-                  busy={savingRights}
-                  onToggle={(moderator, right, granted) => void toggleRight(moderator, right, granted)}
-                  refusal={rightsRefused}
-                />
-              </div>
+              <p className="moderators-note">{t('rights.superadminNote')}</p>
 </>
           )
         }}

@@ -67,7 +67,7 @@ class UnnumberedMemberDataTest {
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-bez-broja@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-bez-broja@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-bez-broja@primer.rs";
 
 	private static final String A_MEMBER = "clan-bez-broja@primer.rs";
 
@@ -124,8 +124,8 @@ class UnnumberedMemberDataTest {
 		account(A_MEMBER, "competitor", numbered);
 		account(OVER_THE_MEMBERS, "moderator", theModeratorHimself);
 		ticked(OVER_THE_MEMBERS, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null);
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null);
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(THE_SUPERADMIN, "superadmin", null);
 	}
 
@@ -219,7 +219,7 @@ class UnnumberedMemberDataTest {
 	void theRightOverThePaymentsAloneOpensNothingHere() throws Exception {
 		Map<String, Object> before = everybody();
 
-		for (String refused : List.of(OVER_THE_PAYMENTS_ONLY, A_MEMBER)) {
+		for (String refused : List.of(OVER_THE_EVENTS_ONLY, A_MEMBER)) {
 			assertThat(read(Long.toString(theRegistrant), refused).getStatus()).as(refused).isEqualTo(404);
 			assertThat(corrected(Long.toString(theRegistrant), "{\"firstName\": \"Novo\"}", refused).getStatus())
 					.as(refused).isEqualTo(404);

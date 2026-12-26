@@ -66,13 +66,6 @@ export type Opened =
   | { act: 'referrals'; row: RosterRow; season: number }
   | { act: 'history'; row: RosterRow }
 
-/** The rights a row is drawn by (`RosterApi.Rights`). */
-export interface RosterRights {
-  members: boolean
-  payments: boolean
-  profiles: boolean
-}
-
 /** Who went, as the page tells the list after a deletion: a member with a number, or a registration without one. */
 export type Gone = 'member' | 'registration'
 
@@ -140,14 +133,12 @@ export function RosterMembership({
   row,
   season,
   seasonOnSale,
-  rights,
   frozen,
   onOpen,
 }: {
   row: RosterRow
   season: number
   seasonOnSale: number
-  rights: RosterRights
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
 }) {
@@ -160,12 +151,9 @@ export function RosterMembership({
   const paymentHere = pairedPaymentsOf(row).find((task) => task.season === season)
   const held = heldIn(row, season)
   const onSale = season === seasonOnSale
-  /* „ČLANSTVO I UPLATE MENJA SVAKO KO IMA PRAVO NAD ČLANOVIMA ILI PRAVO NAD UPLATAMA” (owner, 19.12.2026; review of
-     PR 930, S1): every act of this column is the members' and the payments' alike, and so are the routes. */
-  const mayChange = rights.members || rights.payments
   /* THE ACTIVATION OF THE SEASON ON SALE goes through `POST /api/payments` and needs what the server answers
      about his money (`dueOf`). */
-  const activation = onSale && mayChange ? due : null
+  const activation = onSale ? due : null
   /* A SEASON LEFT ON A PAYMENT THAT STANDS is activated again on that payment and never paid twice (owner,
      19.12.2026, „Ponovno aktiviranje posle odustajanja koristi postojeću uplatu iste sezone kao osnov”). */
   const standing = standingIn(row, season)
@@ -176,16 +164,16 @@ export function RosterMembership({
      (`POST /api/payments`), and a season before it is granted an exemption where the freeze allows it. */
   const act: Opened | null =
     held !== undefined
-      ? mayChange && hisNumber !== null && actsHere
+      ? hisNumber !== null && actsHere
         ? { act: 'cancel', row: hisNumber, season, basis: held.basis }
         : null
-      : standing !== undefined && mayChange && hisNumber !== null && actsHere
+      : standing !== undefined && hisNumber !== null && actsHere
         ? { act: 'reactivate', row: hisNumber, season, standing }
         : onSale
           ? activation === null
             ? null
             : { act: 'activate', row, due: activation }
-          : mayChange && hisNumber !== null && frozen !== null && actsOn(seasonOnSale, season, frozen)
+          : hisNumber !== null && frozen !== null && actsOn(seasonOnSale, season, frozen)
             ? { act: 'grant', row: hisNumber, season }
             : null
   /* AN INACTIVE SEASON SAYS WHY (the draft v3: „Stornirano”, „Odustao”, „Deaktiviran”), and the reason itself
@@ -220,7 +208,7 @@ export function RosterMembership({
         {...(act === null ? { readOnly: true } : { onChange: () => onOpen(act) })}
       />
       <span>{season}</span>
-      {mayChange && due !== null && paymentHere !== undefined ? (
+      {due !== null && paymentHere !== undefined ? (
         <>
           <span aria-hidden="true">·</span>
           <button
@@ -247,12 +235,10 @@ export function RosterMembership({
 export function RosterAllSeasons({
   row,
   season,
-  rights,
   onOpen,
 }: {
   row: RosterRow
   season: number
-  rights: RosterRights
   onOpen: (opened: Opened) => void
 }): ReactNode {
   const { t } = useI18n()
@@ -261,9 +247,8 @@ export function RosterAllSeasons({
   /* The others go in the second line, „Uplata 2028” or „Uplate (N)”, „svaka uplata u prikazu nosi svoju godinu” (owner,
      20.12.2026, „Sezone”). */
   const paymentsElsewhere = pairedPaymentsOf(row).filter((task) => task.season !== season)
-  const mayChange = rights.members || rights.payments
   const seasons =
-    mayChange && hisNumber !== null ? (
+    hisNumber !== null ? (
       <button type="button" className="roster__action" onClick={() => onOpen({ act: 'seasons', row: hisNumber })}>
         {t('rosterScreen.allSeasons')}
       </button>
@@ -271,7 +256,7 @@ export function RosterAllSeasons({
   /* ONE LINE OF ANOTHER SEASON IS „Uplata 2028”, opening his activation with it; MORE ARE „Uplate (N)”, opening the
      window of a statement, where each carries its year. */
   const elsewhere =
-    !mayChange || due === null
+    due === null
       ? null
       : paymentsElsewhere.length > 1
         ? (

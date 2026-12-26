@@ -229,7 +229,7 @@ class MeWriteApiTest {
 		/* TWO TICKS AND NOT ONE, which is `RightsAtTheDoorTest`'s own reason: with a single
 		   tick apiece, „holds any right at all" and „holds THIS right" give the same answer
 		   on every request. */
-		ticked(MODERATOR_OF_PROFILES, "queue:" + THE_PROFILES_TAB, "queue:teams");
+		ticked(MODERATOR_OF_PROFILES, "entity:members", "entity:teams");
 
 		/* WRITTEN FIRST INTO THE QUEUE, so „the text this member is waiting on" is never
 		   „the first row" and never „the only one". */
@@ -615,7 +615,7 @@ class MeWriteApiTest {
 	 *
 	 * <p>Asked of {@code GET /api/verification} rather than of the column this route wrote,
 	 * which is a second source for one fact: the tab name is checked by whether the row
-	 * comes out for somebody holding {@code queue:profiles}, and V9 generates
+	 * comes out for somebody holding {@code entity:members}, and V9 generates
 	 * {@code right_code} out of it, so a tab nobody may moderate is a row the key refuses.
 	 */
 	@Test

@@ -24,7 +24,7 @@ import java.lang.annotation.Target;
  * 07.09.2026: a guard that has to recognise how something is spelt has no floor).
  *
  * <p><b>The value is the code as {@code admin_right.code} generates it</b>, {@code
- * entity:members} or {@code queue:results}, and that is checked rather than trusted:
+ * entity:members} or {@code entity:events}, and that is checked rather than trusted:
  * a misspelt right would be refused to every moderator and ALLOWED to the superadmin,
  * whose mode answers yes to any string at all. So it would be a door that looks shut
  * in every test somebody thought to write with a moderator, and stands open for the
@@ -42,11 +42,6 @@ import java.lang.annotation.Target;
 @AskedAtTheDoor
 @interface RightIsNeeded {
 
-	/**
-	 * The code of the box the superadmin ticks, {@code scope:target}, or the codes of which ANY ONE opens the
-	 * route. Several only where a decision names several for one act: „Članstvo i uplate menja svako ko ima
-	 * pravo nad Članovima ili pravo nad Uplatama” (owner, PDL 19.12.2026), so the routes that write a season or
-	 * a payment open to either.
-	 */
-	String[] value();
+	/** The code of the box the superadmin ticks, {@code scope:target}. */
+	String value();
 }

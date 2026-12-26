@@ -19,7 +19,7 @@ import type { Created, Creations, Deletions, Edits } from '../../session/context
  * renderer, one editor and one list merger for all seven, so an eighth entity is a
  * JSON file and four lines here, never a screen (PDL P30).
  *
- * This list is also what the list of entities and the rights matrix are built
+ * This list is also what the list of entities and the rights are built
  * from, so an eighth entity appears on both the day it is added rather than on the
  * day somebody remembers a second list.
  */
@@ -105,7 +105,7 @@ export type DerivedValue = DerivedField & { value: string }
 export const MEMBERS: EntityDef & ListedEntity = {
   id: 'members',
   symbol: ADMIN_SYMBOL.people,
-  labelKey: 'admin.members',
+  labelKey: 'rosterScreen.title',
   /* The screen „Takmičari”, which took over the work on the members in its phase 5d. */
   path: 'administracija/takmicari',
   form: clan,
@@ -458,7 +458,7 @@ export const LEAGUES: EntityDef & ListedEntity = {
  * Sponzori, i da tu dodajem, menjam ili brisem sponzore").
  *
  * <p>An entity like the others, so it is in the navigation of „Podaci", behind its own door
- * (`needs.ts`) and a column of the moderators' matrix, the right `entity:sponsors`: „Sponzore uređuje i
+ * (`needs.ts`) and a column of the moderators' table, the right `entity:sponsors`: „Sponzore uređuje i
  * moderator sa pravom (novo pravo „Sponzori”, kao ostala prava), ne samo administrator."
  *
  * <p>Filed under the id the database hands out (`SponsorWriteApi.Written`), never typed. The form is the
@@ -504,8 +504,8 @@ export const PAGES: ListedEntity = {
  * than in how it is entered (PDL P28a, 30.07.2026).
  *
  * The form asks for three things and nothing else. What a moderator may do is
- * not on it and must not be: rights are ticked in the matrix on the same screen,
- * a box per entity and a box per queue, and a second place to set them would be
+ * not on it and must not be: rights are ticked in the table on the same screen,
+ * a box per section, and a second place to set them would be
  * a second answer to one question. A moderator entered here therefore starts
  * with none, which is exactly what a newly made moderator is.
  *
@@ -548,8 +548,10 @@ export const ENTITY_FORMS: ListedEntity[] = [
      section („Administracija > Podaci") and not the row. */
   SPONSORS,
   PAGES,
-  MODERATORS,
   PRICING,
+  /* The last (owner, 26.12.2026: „Moderatori treba da budu poslednja stavka”). Every menu of administration and every
+     column of the moderators' table is drawn in this order. */
+  MODERATORS,
 ]
 
 /**

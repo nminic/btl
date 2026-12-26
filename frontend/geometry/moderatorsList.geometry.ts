@@ -6,28 +6,21 @@ import { label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
- * THE SCREEN OF THE MODERATORS AS THE OWNER APPROVED IT (28.11.2026, „Odobravam ekrane", draft `06-moderatori`),
- * ASKED OF CHROME, because jsdom lays nothing out:
+ * THE SCREEN OF THE MODERATORS AS THE OWNER APPROVED IT (26.12.2026, „Kolone jednake širine. Kreni", the draft
+ * `predlozi/moderatori/ekran.html`), ASKED OF CHROME, because jsdom lays nothing out:
  *
- * - **from 1000px the list is one row of about 40px and the matrix stands under it**; below 1000px the matrix is not
- *   drawn and each row folds, with its buttons in the row (O3: „radnje ostaju vidljive u redu, red oko 96 px");
+ * - **where the table fits, seven columns of one width to the pixel**, each heading whole on one line and inside its
+ *   own column, each box in the middle of its column; the table is what a tablet and a computer show, in both
+ *   languages;
+ * - **where it does not, every row folds**, with its buttons in the row (owner, 28.11.2026, O3: „radnje ostaju vidljive
+ *   u redu") and no box on the page until an arrow is pressed;
  * - **no name of a moderator is broken inside a word** (PDL, 20.10.2026: „Imena i nazivi trka se nikad ne lome usred
  *   reči"), at any width and any size of the text;
- * - **the list never slides in its box**, at 360, 768, 999, 1000 and 1280, at 100, 150 and 200% (the finding of the
- *   review of PR 850: 360 at 150% 0 → 139, 360 at 200% 0 → 305, 768 at 200% 0 → 12), but for the one allowance the
- *   owner gave (PDL, 28.11.2026, „Uz kvarove administracije (PR 850)": the exception of 20.10.2026 for a very long
- *   surname of a moderator on a telephone, „do 12 px van kutije, ime se nikad ne lomi", holds for this list too):
- *   up to 12px, with the sample that carries a surname of one long word, on a telephone, at enlarged text. **The
- *   form is the one this list already had** (`adminFlaws.geometry.ts` until this change, `at.width < 700 ? 12 : 0`),
- *   narrowed to enlarged text, since at the ordinary size the row sends its buttons under the name and the
- *   surname fits;
- * - **the matrix fits its box at the ordinary text** from 1000px, and at enlarged text it may scroll in it and never
- *   moves the page (PDL, 30.07.2026, dopuna 13.08.2026: „Na širem ekranu matrica skroluje unutar svoje kutije kad je
- *   tekst uvećan");
- * - **an open row** draws its moderator's twelve boxes and nobody else's, and the page does not move.
- *
- * The heights, the rows in the first screen and the boxes are written to the report of each case (`annotations`),
- * because the PR states them.
+ * - **the page never slides**, and the table never in its box, but for the one allowance the owner gave (PDL,
+ *   28.11.2026, „Uz kvarove administracije (PR 850)": a very long surname of a moderator on a telephone, „do 12 px van
+ *   kutije, ime se nikad ne lomi"), kept to enlarged text;
+ * - **an open row** draws its moderator's seven boxes and nobody else's, his whole address over them (PDL, 30.11.2026),
+ *   and the key Tab walks it in the order it is drawn.
  */
 
 function SAMPLE_OF<T>(name: string): T {
@@ -56,30 +49,25 @@ const LONG: Answers = {
 }
 
 const PATH = '/sr/administracija/moderatori'
+const PATH_EN = '/en/administracija/moderatori'
 const ROWS = 'table.moderators tbody tr'
 
-/** What the list, its box, its rows and the matrix take up, and every word of a name broken inside itself. */
+/** What the table, its box, its rows and its columns take up, and every word of a name or a heading broken inside itself. */
 const measured = (page: Page) =>
   page.evaluate(() => {
-    const list = document.querySelector('table.moderators')
-    const box = list?.closest('.table-scroll')
+    const table = document.querySelector('table.moderators')
+    const box = table?.closest('.table-scroll')
     const rows = [...document.querySelectorAll<HTMLElement>('table.moderators tbody tr')]
 
-    if (list === null || box === null || box === undefined || rows.length === 0) {
-      throw new Error('the list of the moderators is not on the page in a box of its own')
+    if (table === null || box === null || box === undefined || rows.length === 0) {
+      throw new Error('the table of the moderators is not on the page in a box of its own')
     }
 
     const drawn = (one: Element) => one.getClientRects().length > 0
-    const heights = rows.map((one) => one.getBoundingClientRect().height).sort((a, b) => a - b)
     const said: string[] = []
     const broken: string[] = []
 
-    /* Every word of every name drawn: the name of the row, and the surname in its own column. */
-    for (const name of document.querySelectorAll('table.moderators .moderators__name, table.moderators .moderators__last')) {
-      if (!drawn(name)) {
-        continue
-      }
-
+    for (const name of document.querySelectorAll('table.moderators .moderators__name, table.moderators thead th')) {
       const walk = document.createTreeWalker(name, NodeFilter.SHOW_TEXT)
 
       for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
@@ -101,284 +89,233 @@ const measured = (page: Page) =>
       }
     }
 
-    const matrix = document.querySelector('table.rights')?.closest('.table-scroll') ?? null
+    /* The two parts of an address, before its „@” and after it, that are broken though each would fit on a line of its own. */
+    const brokenAddresses = [...document.querySelectorAll('table.moderators .moderators__address')]
+      .flatMap((one) => [...one.childNodes])
+      .filter((one) => one.nodeType === Node.TEXT_NODE)
+      .filter((one) => {
+        const part = document.createRange()
+
+        part.selectNodeContents(one)
+
+        const lines = [...part.getClientRects()]
+        const length = lines.reduce((sum, line) => sum + line.width, 0)
+
+        return new Set(lines.map((line) => Math.round(line.top))).size > 1 && length <= (one.parentElement?.clientWidth ?? 0)
+      })
+      .map((one) => one.textContent)
+
+    const wordsOf = (one: Element) => {
+      const words = document.createRange()
+
+      words.selectNodeContents(one)
+
+      return words.getBoundingClientRect()
+    }
+    const heads = [...document.querySelectorAll('table.moderators thead th')].filter(drawn)
+    const rights = heads.filter((one) => one.classList.contains('moderators__right'))
     const note = document.querySelector('.moderators-bar__note')?.getBoundingClientRect()
     const add = document.querySelector('.entity-bar__new')?.getBoundingClientRect()
 
     return {
       inside: box.scrollWidth,
       outside: box.clientWidth,
-      heights,
-      median: heights[Math.floor(heights.length / 2)] ?? 0,
-      tallest: heights[heights.length - 1] ?? 0,
-      firstScreen: rows.filter((one) => one.getBoundingClientRect().bottom <= innerHeight).length,
-      firstRowTop: rows[0]?.getBoundingClientRect().top ?? 0,
+      heights: rows.map((one) => one.getBoundingClientRect().height),
       said,
       broken,
-      matrix: matrix === null || !drawn(matrix) ? null : { inside: matrix.scrollWidth, outside: matrix.clientWidth },
-      arrows: [...document.querySelectorAll('table.moderators .moderators__toggle')].filter(drawn).length,
-      matrixRows: [...document.querySelectorAll('table.rights tbody tr')]
-        .filter(drawn)
-        .map((one) => one.getBoundingClientRect().height),
-      /* The sentence of the bar and „Nov moderator" on one line: the button starts above the sentence's foot. */
-      barOneLine: note !== undefined && add !== undefined && add.top < note.bottom && note.top < add.bottom,
-      /* The names in the matrix are read as the list reads them: from the start of their cell, at the size of the
-         list's words, and not as a heading of a column. */
-      matrixNames: [...document.querySelectorAll<HTMLElement>('table.rights .rights__name')].filter(drawn).map((one) => {
-        const cell = one.closest('th')?.getBoundingClientRect()
-        const words = document.createRange()
+      brokenAddresses,
+      columns: rights.map((one) => one.getBoundingClientRect().width),
+      /* How far the words of a heading stand from the nearer edge of its own column: under nought, they reach the next. */
+      room: heads.map((one) => {
+        const cell = one.getBoundingClientRect()
+        const words = wordsOf(one)
 
-        words.selectNodeContents(one)
-
-        return {
-          fromStart: Math.round(words.getBoundingClientRect().left - (cell?.left ?? 0)),
-          size: getComputedStyle(one).fontSize,
-        }
+        return Math.min(words.left - cell.left, cell.right - words.right)
       }),
-      listSize: (() => {
-        const one = document.querySelector('table.moderators td.moderators__last')
+      headLines: heads.map((one) => new Set([...(() => { const all = document.createRange(); all.selectNodeContents(one); return all.getClientRects() })()].map((line) => Math.round(line.top))).size),
+      /* Each box against the middle of the heading over it. */
+      off: [...(rows[0]?.querySelectorAll('.moderators__input') ?? [])].filter(drawn).map((one, at) => {
+        const mark = one.getBoundingClientRect()
+        const cell = rights[at]?.getBoundingClientRect()
 
-        return one === null ? '' : getComputedStyle(one).fontSize
-      })(),
+        return cell === undefined ? null : Math.abs(mark.left + mark.width / 2 - cell.left - cell.width / 2)
+      }),
+      arrows: [...document.querySelectorAll('table.moderators .moderators__toggle')].filter(drawn).length,
+      boxes: [...document.querySelectorAll('table.moderators .moderators__input')].filter(drawn).length,
+      barOneLine: note !== undefined && add !== undefined && add.top < note.bottom && note.top < add.bottom,
       buttons: [...document.querySelectorAll<HTMLElement>('table.moderators .moderators__buttons .action')]
         .filter(drawn)
         .map((one) => Math.round(one.getBoundingClientRect().width)),
     }
   })
 
-const WIDTHS: At[] = [360, 768, 999, 1000, 1280].flatMap((width) =>
-  ([100, 150, 200] as const).map((text) => ({ width, text, height: width === 768 ? 1024 : width === 360 ? 740 : 800 })),
+/* The desktops low, so the page is taller than the window and draws the scrollbar a reader has (`support/harness.ts`). */
+const WIDTHS: At[] = [360, 768, 1000, 1280].flatMap((width) =>
+  ([100, 150, 200] as const).map((text) => ({ width, text, height: width === 768 ? 1024 : width === 360 ? 740 : 420 })),
 )
+
+/* WHERE THE TABLE STANDS AS A TABLE, written out: a tablet and a computer at the ordinary text, a computer at half as
+   much again, and never where the seven columns would leave a name too little (1000 at 150 is the width of 667). */
+const AS_A_TABLE = new Set(['768/100', '1000/100', '1280/100', '1280/150'])
 
 const CASES = [
   ['the sample', SAMPLE, 'Aleksandra', () => 0],
   ['a surname of fourteen letters', LONG, 'Hadžiantonović', (at: At) => (at.width < 700 && at.text > 100 ? 12 : 0)],
 ] as const
 
-for (const at of WIDTHS) {
-  for (const [what, answers, longest, allowed] of CASES) {
-    test(`the list of moderators fits its box and holds every name whole, ${what}, at ${label(at)}`, async ({ open }, info) => {
-      const { page, probe } = await open(at, PATH, ROWS, answers)
-      const seen = await measured(page)
+for (const language of ['sr', 'en'] as const) {
+  for (const at of WIDTHS) {
+    for (const [what, answers, longest, allowed] of CASES) {
+      test(`the table of moderators fits and holds every name whole, ${language}, ${what}, at ${label(at)}`, async ({ open }, info) => {
+        const { page, probe } = await open(at, language === 'sr' ? PATH : PATH_EN, ROWS, answers)
+        const seen = await measured(page)
+        const all = JSON.stringify(seen)
 
-      info.annotations.push({
-        type: 'measured',
-        description: `${label(at)}, ${what}: row median ${seen.median.toFixed(1)} (${(seen.heights[0] ?? 0).toFixed(1)}-${seen.tallest.toFixed(1)}), first row at ${seen.firstRowTop.toFixed(0)}, ${String(seen.firstScreen)} rows in the first screen, list box ${String(seen.inside)}/${String(seen.outside)}, matrix box ${seen.matrix === null ? 'not drawn' : `${String(seen.matrix.inside)}/${String(seen.matrix.outside)}`}`,
+        info.annotations.push({
+          type: 'measured',
+          description: `${language}, ${label(at)}, ${what}: columns ${seen.columns.map((one) => one.toFixed(2)).join(' ')}, least room ${seen.room.length === 0 ? 'none' : Math.min(...seen.room).toFixed(1)}, rows ${seen.heights.map((one) => one.toFixed(0)).join(' ')}, box ${String(seen.inside)}/${String(seen.outside)}`,
+        })
+
+        expect(probe.sideways).toBe(0)
+        expect(probe.widened).toBe(0)
+        expect(seen.said).toContain(longest)
+        expect(seen.broken).toEqual([])
+        expect(seen.inside - seen.outside, all).toBeLessThanOrEqual(allowed(at))
+
+        if (AS_A_TABLE.has(`${String(at.width)}/${String(at.text)}`)) {
+          expect(seen.columns, all).toHaveLength(7)
+          expect(new Set(seen.columns).size, all).toBe(1)
+          expect(seen.headLines, all).toEqual(Array(9).fill(1))
+          expect(Math.min(...seen.room), all).toBeGreaterThanOrEqual(0)
+          expect(seen.off, all).toHaveLength(7)
+          expect(Math.max(...seen.off.map((one) => one ?? 99)), all).toBeLessThanOrEqual(1)
+          expect(seen.brokenAddresses).toEqual([])
+          expect(seen.arrows).toBe(0)
+          expect(seen.boxes).toBe(7 * seen.heights.length)
+          /* Two rem, so they grow with the text. */
+          expect(seen.buttons.every((one) => one === (32 * at.text) / 100), all).toBe(true)
+        } else {
+          expect(seen.columns).toEqual([])
+          expect(seen.boxes, 'a box of a closed row').toBe(0)
+          expect(seen.arrows).toBe(seen.heights.length)
+          /* 40px on a telephone (plan of administration: „Na telefonu 40 px"). */
+          expect(seen.buttons.every((one) => one === (40 * at.text) / 100), all).toBe(true)
+        }
+
+        if (at.text === 100) {
+          /* The bar is one line at the ordinary text, a telephone included (the approved draft). */
+          expect(seen.barOneLine, 'the sentence and „Nov moderator" on one line').toBe(true)
+        }
       })
-
-      expect(probe.sideways).toBe(0)
-      expect(probe.widened).toBe(0)
-      expect(seen.said).toContain(longest)
-      expect(seen.broken).toEqual([])
-      expect(seen.inside - seen.outside, JSON.stringify(seen)).toBeLessThanOrEqual(allowed(at))
-
-      if (at.width >= 1000) {
-        /* The matrix is drawn, and the rows carry no arrow: the boxes are the matrix's. */
-        expect(seen.matrix, 'the matrix is drawn').not.toBeNull()
-        expect(seen.arrows).toBe(0)
-        /* Two rem, so they grow with the text. */
-        expect(seen.buttons.every((one) => one === (32 * at.text) / 100), JSON.stringify(seen.buttons)).toBe(true)
-      } else {
-        expect(seen.matrix, 'the matrix is not drawn below 1000px').toBeNull()
-        expect(seen.arrows).toBe(seen.heights.length)
-        /* 40px on a telephone (plan of administration: „Na telefonu 40 px"). */
-        expect(seen.buttons.every((one) => one === (40 * at.text) / 100), JSON.stringify(seen.buttons)).toBe(true)
-      }
-
-      if (at.text === 100) {
-        /* The bar is one line at the ordinary text, a telephone included (the approved draft). */
-        expect(seen.barOneLine, 'the sentence and „Nov moderator" on one line').toBe(true)
-      }
-
-      if (at.text === 100 && at.width >= 1000) {
-        /* One row of about 40px in the list and in the matrix, and the matrix in its box at the ordinary text. */
-        expect(seen.tallest, JSON.stringify(seen.heights)).toBeLessThanOrEqual(42)
-        expect(seen.matrixRows.length).toBe(seen.heights.length)
-        expect(Math.max(...seen.matrixRows), JSON.stringify(seen.matrixRows)).toBeLessThanOrEqual(42)
-        expect(seen.matrixNames.length).toBe(seen.heights.length)
-        expect(seen.matrixNames.every((one) => one.fromStart <= 10 && one.size === seen.listSize), JSON.stringify(seen)).toBe(true)
-        expect(seen.matrix?.inside, JSON.stringify(seen.matrix)).toBeLessThanOrEqual(seen.matrix?.outside ?? 0)
-      }
-
-      if (at.text === 100 && at.width < 1000) {
-        /* About 96px at most (O3), the long surname with its buttons under it included. */
-        expect(seen.tallest, JSON.stringify(seen.heights)).toBeLessThanOrEqual(100)
-      }
-    })
+    }
   }
 }
 
-/* AN OPEN ROW, where a telephone sets a moderator's rights: his twelve boxes are the only boxes a reader meets, they
-   stand in the row, and nothing slides. The last moderator of the sample, whose surname is the longest. */
+/* THE SAME TABLE IN THE LETTERS OF A COMPUTER WITHOUT OURS: Arial and Liberation Sans are of one width, the second is what the
+   runner draws in, and „Competitions" in them is wider than in Segoe UI. Asked by name, so it is measured on every machine and
+   not first on the runner; at the two places where the table has the least room. */
 for (const at of [
-  { width: 360, text: 100, height: 740 },
-  { width: 360, text: 200, height: 740 },
   { width: 768, text: 100, height: 1024 },
-  { width: 999, text: 150, height: 800 },
+  { width: 1280, text: 150, height: 420 },
 ] as const) {
-  test(`an open row draws its moderator's twelve boxes and nobody else's, at ${label(at)}`, async ({ open }, info) => {
-    const { page, probe } = await open(at, PATH, ROWS, SAMPLE)
+  test(`the headings and the names stand in their columns in the letters of Arial, en, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH_EN, ROWS, LONG)
 
-    await page.getByRole('button', { name: 'Prikaži: Aleksandra Milovanović-Stefanović' }).click()
-    await page.getByRole('button', { name: 'Sakrij: Aleksandra Milovanović-Stefanović' }).waitFor()
+    await page.addStyleTag({ content: ':root { --sans: Arial, "Liberation Sans"; }' })
 
-    const boxes = page.getByRole('checkbox')
-    const names = await boxes.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''))
+    const seen = await measured(page)
+    const all = JSON.stringify(seen)
 
-    expect(names).toHaveLength(12)
-    expect(names.every((one) => one.startsWith('Aleksandra Milovanović-Stefanović, '))).toBe(true)
-
-    const seen = await page.evaluate(() => {
-      const open = document.querySelector<HTMLElement>('.moderators__row--open')
-      const box = document.querySelector('table.moderators')?.closest('.table-scroll')
-
-      if (open === null || box === null || box === undefined) {
-        throw new Error('the open row is not on the page')
-      }
-
-      const row = open.getBoundingClientRect()
-      const who = open.querySelector('.moderators__who')?.getBoundingClientRect()
-      const act = open.querySelector('.moderators__act')?.getBoundingClientRect()
-      const out = [...open.querySelectorAll('input[type="checkbox"]')]
-        .map((one) => one.getBoundingClientRect())
-        .filter((one) => one.left < row.left - 0.5 || one.right > row.right + 0.5)
-
-      const page = document.documentElement
-
-      return {
-        height: row.height,
-        inside: box.scrollWidth,
-        outside: box.clientWidth,
-        out: out.length,
-        sideways: Math.max(0, page.scrollWidth - page.clientWidth),
-        /* The buttons stand beside the words, on the same top, as they did while the row was closed. */
-        beside: who !== undefined && act !== undefined && Math.abs(act.top - who.top) < 1 && act.left >= who.right,
-      }
-    })
-
-    info.annotations.push({
-      type: 'measured',
-      description: `${label(at)}: open row ${seen.height.toFixed(1)}px, list box ${String(seen.inside)}/${String(seen.outside)}`,
-    })
-
-    expect(probe.sideways).toBe(0)
-    expect(seen.sideways).toBe(0)
-    expect(seen.out).toBe(0)
-    expect(seen.inside).toBeLessThanOrEqual(seen.outside)
-
-    if (at.text === 100) {
-      /* Opening a row moves nothing in it: the buttons stay beside the name (measured at 360 with a step of padding
-         at the sides of the open row: they went under it). */
-      expect(seen.beside, 'the buttons beside the name in the open row').toBe(true)
-    }
+    expect(seen.columns, all).toHaveLength(7)
+    expect(Math.min(...seen.room), all).toBeGreaterThanOrEqual(0)
+    expect(seen.headLines, all).toEqual(Array(9).fill(1))
+    expect(seen.said).toContain('Hadžiantonović')
+    expect(seen.broken).toEqual([])
+    expect(seen.inside, all).toBe(seen.outside)
   })
 }
 
-/* THE WHOLE ADDRESS IN THE OPEN ROW (PDL, 30.11.2026, „na telefonu otvoren red moderatora nosi celu adresu iznad kućica
-   prava"): over his boxes, every letter of it drawn, not cut with three dots, inside the row, and the row and the page
-   not moved by it. An address of one very long word, so a width at which it does not fit on one line is asked too: it
-   then breaks where it must (an address is not a name, PDL, 20.10.2026) and is still all there. */
+/* AN OPEN ROW, where a telephone sets a moderator's rights. An address of one very long word, so a width at which it does
+   not fit on one line is asked too: it then breaks where it must (an address is not a name) and is still all there. */
 const ADDRESS = 'konstantin.hadziantonovic.hadziantonovic@primer-hadziantonovic.rs'
 
 for (const at of [
   { width: 360, text: 100, height: 740 },
   { width: 360, text: 200, height: 740 },
-  { width: 768, text: 100, height: 1024 },
+  { width: 480, text: 100, height: 800 },
   { width: 768, text: 200, height: 1024 },
-  { width: 999, text: 100, height: 800 },
 ] as const) {
-  test(`an open row carries the whole address over the boxes, not cut, at ${label(at)}`, async ({ open }, info) => {
+  test(`an open row draws its moderator's seven boxes under his whole address, and Tab walks it as it is drawn, at ${label(at)}`, async ({ open }, info) => {
     const { page, probe } = await open(at, PATH, ROWS, {
       ...ME,
       '/api/moderators': [
         ...SAMPLE_OF<Record<string, unknown>[]>('moderators'),
-        { id: 90, firstName: 'Konstantin', lastName: 'Hadžiantonović', email: ADDRESS, rights: [] },
+        { id: 90, firstName: 'Ana', lastName: 'Petrović', email: ADDRESS, rights: ['entity:teams'] },
       ],
     })
+    const cut = () =>
+      page.evaluate((address) => {
+        const one = [...document.querySelectorAll<HTMLElement>('.moderators__address')].find((line) => line.textContent === address)
 
-    /* Closed: the address is the line's, cut at its end, and there is no paragraph of it. */
-    const closed = await page.evaluate(
-      () => ({
-        paragraphs: document.querySelectorAll('.moderators__address').length,
-        cut: (() => {
-          const line = [...document.querySelectorAll<HTMLElement>('.moderators__line')].find((one) =>
-            (one.textContent ?? '').includes('hadziantonovic'),
-          )
+        return one === undefined ? null : one.scrollWidth > one.clientWidth
+      }, ADDRESS)
 
-          return line !== undefined && getComputedStyle(line).textOverflow === 'ellipsis' && line.scrollWidth > line.clientWidth
-        })(),
-      }),
-    )
+    expect(await cut(), 'the address of a closed row is cut at its end').toBe(true)
 
-    expect(closed.paragraphs).toBe(0)
+    await page.getByRole('button', { name: 'Prikaži: Ana Petrović' }).click()
 
-    await page.getByRole('button', { name: 'Prikaži: Konstantin Hadžiantonović' }).click()
-    await page.getByRole('button', { name: 'Sakrij: Konstantin Hadžiantonović' }).waitFor()
+    const arrow = page.getByRole('button', { name: 'Sakrij: Ana Petrović' })
 
-    const seen = await page.evaluate((address) => {
+    await arrow.waitFor()
+
+    const names = await page.getByRole('checkbox').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''))
+
+    expect(names).toEqual(['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Strane', 'Cenovnik'].map((one) => `Ana Petrović, ${one}`))
+
+    const seen = await page.evaluate(() => {
       const row = document.querySelector<HTMLElement>('.moderators__row--open')
-      const shown = row?.querySelector<HTMLElement>('.moderators__address') ?? null
-      const first = row?.querySelector('input[type="checkbox"]') ?? null
+      const address = row?.querySelector<HTMLElement>('.moderators__address')
 
-      if (row === null || shown === null || first === null) {
-        throw new Error('the open row carries no address and boxes')
+      if (row === null || address === null || address === undefined) {
+        throw new Error('the open row is not on the page')
       }
 
       const frame = row.getBoundingClientRect()
-      const words = document.createRange()
-
-      words.selectNodeContents(shown)
-
-      const lines = [...words.getClientRects()]
+      const labels = [...row.querySelectorAll('.moderators__box')]
       const page = document.documentElement
 
       return {
-        text: shown.textContent,
-        same: shown.textContent === address,
-        cutWithDots: getComputedStyle(shown).textOverflow === 'ellipsis',
-        hidden: shown.scrollWidth > shown.clientWidth,
-        outside: lines.filter((one) => one.left < frame.left - 0.5 || one.right > frame.right + 0.5).length,
-        lines: new Set(lines.map((one) => Math.round(one.top))).size,
-        over: shown.getBoundingClientRect().bottom <= first.getBoundingClientRect().top + 0.5,
-        sideways: Math.max(0, page.scrollWidth - page.clientWidth),
-        line: [...row.querySelectorAll('.moderators__line')].map((one) => one.textContent ?? '').join(''),
-      }
-    }, ADDRESS)
+        out: labels.filter((one) => {
+          const at = one.getBoundingClientRect()
 
-    info.annotations.push({
-      type: 'measured',
-      description: `${label(at)}: address on ${String(seen.lines)} line(s), over the boxes ${String(seen.over)}`,
+          return at.left < frame.left - 0.5 || at.right > frame.right + 0.5 || one.scrollWidth > one.clientWidth
+        }).length,
+        low: labels.filter((one) => one.getBoundingClientRect().height < 40).length,
+        words: labels.filter((one) => (one.querySelector('.moderators__word')?.getClientRects().length ?? 0) === 1).length,
+        columns: new Set(labels.map((one) => Math.round(one.getBoundingClientRect().left))).size,
+        over: address.getBoundingClientRect().bottom <= Math.min(...labels.map((one) => one.getBoundingClientRect().top)) + 0.5,
+        sideways: Math.max(0, page.scrollWidth - page.clientWidth),
+      }
     })
 
+    info.annotations.push({ type: 'measured', description: `${label(at)}: ${JSON.stringify(seen)}` })
+
     expect(probe.sideways).toBe(0)
-    expect(seen.sideways).toBe(0)
-    expect(seen.same, seen.text ?? '').toBe(true)
-    expect(seen.cutWithDots, 'the address is cut with three dots').toBe(false)
-    expect(seen.hidden, 'a part of the address is clipped').toBe(false)
-    expect(seen.outside, 'a line of the address outside the row').toBe(0)
-    expect(seen.over, 'the address over the first box').toBe(true)
-    expect(seen.line, 'the cut address is not said again in the line').not.toContain('@')
+    expect(await cut(), 'a part of the address of an open row is clipped').toBe(false)
+    expect(seen).toMatchObject({ out: 0, low: 0, words: 7, over: true, sideways: 0 })
+    expect(seen.columns).toBe(at.width === 360 && at.text === 200 ? 1 : 2)
 
-    if (at.text === 200) {
-      expect(seen.lines, 'at 200% on a telephone one long word cannot stand on one line').toBeGreaterThan(1)
+    /* From the arrow, which is the last thing over the boxes, the next stop is the first box and not another row. */
+    await arrow.focus()
+
+    const walked: (string | null)[] = []
+
+    for (let step = 0; step < 7; step += 1) {
+      await page.keyboard.press('Tab')
+      walked.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null))
     }
 
-    /* From 1000px nothing changes (PDL, 30.11.2026): the same open row, the page widened to 1000px, draws no address
-       of its own and no box of his, since the address column and the matrix carry them. */
-    if (at.width === 999) {
-      await page.setViewportSize({ width: 1000, height: at.height })
-      /* Two frames, so the width has been laid out; a wait on the outcome would end on the clock and read as nothing measured. */
-      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-
-      const wide = await page.evaluate(() => ({
-        address: [...document.querySelectorAll('.moderators__address')].filter((one) => one.getClientRects().length > 0).length,
-        boxes: [...document.querySelectorAll('.moderators__row--open input[type="checkbox"]')].filter(
-          (one) => one.getClientRects().length > 0,
-        ).length,
-      }))
-
-      expect(wide).toEqual({ address: 0, boxes: 0 })
-    }
+    expect(walked).toEqual(names)
   })
 }
 

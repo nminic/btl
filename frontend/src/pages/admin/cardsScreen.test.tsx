@@ -209,7 +209,7 @@ const openProfiles = () => renderAt(`/sr/${THE_WINDOW}`, 'moderator')
 
 /**
  * The card of the comment in the window of the comments of its event on the screen „Događaji”, where a comment is decided since
- * phase 4 of that screen (the plan of 20.12.2026), which is the superadmin's alone: the role is changed first, as the teams'
+ * phase 4 of that screen (the plan of 20.12.2026), which is not a member's: the role is changed first, as the teams'
  * half of these cases does.
  */
 async function theCommentsOfTheEvent(user: ReturnType<typeof setupUser>, router: { navigate: (to: string) => Promise<void> }) {
@@ -299,7 +299,7 @@ describe('the text on a card', () => {
       /* The three marks in one line, each said in words. */
       expect(cardOf('Mrazaton').getByRole('img', { name: 'Staza: 5 od 5' })).toBeVisible()
 
-      /* The proposals are cards in the windows of the screen „Timovi” since phase 3 of it, which is the superadmin's alone. */
+      /* The proposals are cards in the windows of the screen „Timovi” since phase 3 of it. */
 
       await user.selectOptions(await screen.findByLabelText('Uloga'), 'superadmin')
       await router.navigate('/sr/administracija/timovi')

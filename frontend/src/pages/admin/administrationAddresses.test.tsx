@@ -10,6 +10,7 @@ import { SLOW } from '../../test/slow'
 import { ENTITY_FORMS } from './entityForms'
 import { useMayAskWhatWaits, useMayOpen, usePermittedEntities, usePermittedQueues } from './mayOpen'
 import { mayOpen, needFor } from './needs'
+import { RIGHTS } from './rights'
 import { QUEUES } from './queues'
 
 /**
@@ -70,39 +71,54 @@ function asked<T>(hook: () => T, role: Role, rights: string[] | null): T {
 const ids = (list: { id: string }[]) => list.map((one) => one.id)
 const EVERY_QUEUE = ids(QUEUES)
 
+/** Which section works on each queue, WRITTEN OUT from the owner's decision (26.12.2026: „Moderatori treba da imaju pune
+    pristupe gornjim sekcijama”) and not read off `needs.ts`, which is what is asked. */
+const HIS_BY: [right: string, queues: string[]][] = [
+  ['entity:members', ['payments', 'profiles']],
+  ['entity:events', ['results', 'comments']],
+  ['entity:teams', ['teams']],
+  ['entity:leagues', []],
+  ['entity:sponsors', []],
+  ['entity:pages', []],
+  ['entity:pricing', []],
+]
+
 describe('who holds what, asked of every place that asks', () => {
-  it('which queues he may work in: his own, all of them for the superadmin and none for a member', () => {
-    for (const queue of EVERY_QUEUE) {
-      expect(ids(asked(usePermittedQueues, 'moderator', [`queue:${queue}`])), queue).toEqual([queue])
+  it('which queues he may work in: those of his section, all of them for the superadmin and none for a member', () => {
+    /* The floor under the table: every right there is has its row, and every queue stands in exactly one. */
+    expect(HIS_BY.map(([right]) => right)).toEqual(RIGHTS.map((one) => one.key))
+    expect(HIS_BY.flatMap(([, queues]) => queues).sort()).toEqual([...EVERY_QUEUE].sort())
+
+    for (const [right, queues] of HIS_BY) {
+      expect(ids(asked(usePermittedQueues, 'moderator', [right])).sort(), right).toEqual([...queues].sort())
+      expect(asked(useMayAskWhatWaits, 'moderator', [right]), right).toBe(queues.length > 0)
     }
 
-    expect(ids(asked(usePermittedQueues, 'moderator', ['entity:leagues', 'entity:members']))).toEqual([])
     expect(ids(asked(usePermittedQueues, 'moderator', []))).toEqual([])
     expect(ids(asked(usePermittedQueues, 'superadmin', null))).toEqual(EVERY_QUEUE)
-    expect(ids(asked(usePermittedQueues, 'competitor', EVERY_QUEUE.map((queue) => `queue:${queue}`)))).toEqual([])
+    expect(ids(asked(usePermittedQueues, 'competitor', RIGHTS.map((one) => one.key)))).toEqual([])
     expect(ids(asked(usePermittedQueues, 'visitor', null))).toEqual([])
-  })
-
-  it('whether the list of what waits is asked for: by whoever holds a queue, and by nobody else', () => {
-    for (const queue of EVERY_QUEUE) {
-      expect(asked(useMayAskWhatWaits, 'moderator', [`queue:${queue}`]), queue).toBe(true)
-    }
-
-    expect(asked(useMayAskWhatWaits, 'moderator', ['entity:leagues'])).toBe(false)
     expect(asked(useMayAskWhatWaits, 'superadmin', null)).toBe(true)
     expect(asked(useMayAskWhatWaits, 'visitor', null)).toBe(false)
   })
 
-  it('which records he may open: the ones of his boxes, less the four the superadmin alone opens', () => {
-    const ONLY_THE_SUPERADMIN = ['members', 'events', 'teams', 'moderators']
+  it('no right over a queue opens anything, since there is no such right', () => {
+    /* A list a server of the day before the change still answers with: „queue:*” is gone as a right (owner, 26.12.2026). */
+    const old = EVERY_QUEUE.map((queue) => `queue:${queue}`)
 
+    expect(asked(usePermittedQueues, 'moderator', old)).toEqual([])
+    expect(asked(usePermittedEntities, 'moderator', old)).toEqual([])
+    expect(asked(useMayAskWhatWaits, 'moderator', old)).toBe(false)
+  })
+
+  it('which records he may open: the one of his box, and never the moderators', () => {
     for (const { id } of ENTITY_FORMS) {
-      expect(ids(asked(usePermittedEntities, 'moderator', [`entity:${id}`])), id).toEqual(
-        ONLY_THE_SUPERADMIN.includes(id) ? [] : [id],
-      )
+      expect(ids(asked(usePermittedEntities, 'moderator', [`entity:${id}`])), id).toEqual(id === 'moderators' ? [] : [id])
     }
 
-    expect(ids(asked(usePermittedEntities, 'moderator', EVERY_QUEUE.map((queue) => `queue:${queue}`)))).toEqual([])
+    expect(ids(asked(usePermittedEntities, 'moderator', RIGHTS.map((one) => one.key)))).toEqual(
+      ids(ENTITY_FORMS).filter((id) => id !== 'moderators'),
+    )
     expect(ids(asked(usePermittedEntities, 'superadmin', null))).toEqual(ids(ENTITY_FORMS))
     expect(ids(asked(usePermittedEntities, 'visitor', null))).toEqual([])
   })
@@ -116,7 +132,7 @@ describe('who holds what, asked of every place that asks', () => {
 
     const holding = (...rights: string[]) => mayOpen(wayIn, 'moderator', (right) => rights.includes(right))
 
-    for (const right of [...EVERY_QUEUE.map((queue) => `queue:${queue}`), 'entity:members', 'entity:leagues', 'entity:pricing']) {
+    for (const { key: right } of RIGHTS) {
       expect(holding(right), right).toBe(true)
     }
 
@@ -127,26 +143,25 @@ describe('who holds what, asked of every place that asks', () => {
     expect(mayOpen(wayIn, 'competitor', () => true)).toBe(false)
   })
 
-  it('which screens the door lets him through: none of the three that took over, whatever box of the old ones he holds', () => {
-    const boxes = ['entity:members', 'entity:events', 'entity:teams', ...EVERY_QUEUE.map((queue) => `queue:${queue}`)]
-    const his = asked(useMayOpen, 'moderator', boxes)
+  it('which screens the door lets him through: the one of his box and no other', () => {
+    const screens = ENTITY_FORMS.map((one) => one.path)
+
+    for (const { id, path } of ENTITY_FORMS) {
+      const his = asked(useMayOpen, 'moderator', [`entity:${id}`])
+
+      expect(screens.filter((one) => his(one)), id).toEqual(id === 'moderators' ? [] : [path])
+    }
+
     const hers = asked(useMayOpen, 'superadmin', null)
 
-    for (const screenOfWork of ['administracija/takmicari', 'administracija/dogadjaji', 'administracija/timovi']) {
-      expect(his(screenOfWork), screenOfWork).toBe(false)
-      expect(hers(screenOfWork), screenOfWork).toBe(true)
-    }
+    expect(screens.filter((one) => hers(one))).toEqual(screens)
   })
 
-  /* A BOUNDARY, WRITTEN DOWN AND NOT DECIDED: the three screens are the superadmin's alone until the rights are carried over by
-     page (the plan of 20.12.2026). There are no moderators (owner, 20.12.2026). */
   it.each([
-    ['administracija/takmicari', 'entity:members'],
-    ['administracija/takmicari', 'queue:payments'],
-    ['administracija/takmicari', 'queue:profiles'],
-    ['administracija/dogadjaji', 'queue:results'],
-    ['administracija/dogadjaji', 'queue:comments'],
-    ['administracija/timovi', 'queue:teams'],
+    ['administracija/takmicari', 'entity:events'],
+    ['administracija/dogadjaji', 'entity:teams'],
+    ['administracija/timovi', 'entity:members'],
+    ['administracija/moderatori', 'entity:members'],
   ])('and %s turns away a moderator who holds %s', async (path, right) => {
     const { router } = renderAt(`/sr/${path}`, 'moderator', null, moderatorWith([right]))
 
@@ -154,7 +169,7 @@ describe('who holds what, asked of every place that asks', () => {
     expect(router.state.location.pathname).toBe('/sr')
   }, SLOW)
 
-  it('asks the server for the list of what waits for a moderator with a queue, and not for one without', async () => {
+  it('asks the server for the list of what waits for a moderator of a section with a queue, and not for one without', async () => {
     const server = serverThat(() => null)
     const askedForIt = () => server.asked.some((one) => one.path === '/api/verification')
 
@@ -166,7 +181,7 @@ describe('who holds what, asked of every place that asks', () => {
     expect(askedForIt()).toBe(false)
     without.unmount()
 
-    renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues', 'queue:comments']))
+    renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues', 'entity:events']))
     await waitFor(() => expect(askedForIt()).toBe(true))
 
     server.stop()

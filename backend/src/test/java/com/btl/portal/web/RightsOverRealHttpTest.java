@@ -123,7 +123,7 @@ class RightsOverRealHttpTest {
 	 */
 	private static final String THE_QUEUE_ITEM = "/api/verification/%d";
 
-	/** Holds {@code queue:profiles}, which is the tab the row below stands in. */
+	/** Holds {@code entity:members}, the section the row below is worked in. */
 	private static final String HOLDS_THE_PROFILES_TAB = "profili-kroz-mrezu@primer.rs";
 
 	/** The token is any value at all, which is the point of it being sent twice. */
@@ -175,7 +175,7 @@ class RightsOverRealHttpTest {
 		ticked(HOLDS_THE_TICK, ProbeRoutes.THE_RIGHT_IT_NEEDS);
 		ticked(WITHOUT_THE_TICK, ProbeRoutes.THE_OTHER_RIGHT, "entity:events");
 		ticked(EVERY_TICK, everyRightThereIs().toArray(String[]::new));
-		ticked(HOLDS_THE_PROFILES_TAB, "queue:profiles");
+		ticked(HOLDS_THE_PROFILES_TAB, "entity:members");
 
 		/* ONE ITEM STANDING IN THE PROFILES TAB, ABOUT NOBODY IN THE RECORD. V9 makes
 		   `competitor_id` nullable on purpose, and taking that road here means this fixture
@@ -712,12 +712,12 @@ class RightsOverRealHttpTest {
 	 *
 	 * <p><b>Asked by two people who are refused for different reasons.</b>
 	 * {@link #A_COMPETITOR} holds nothing at all, which is every member of the league.
-	 * {@link #HOLDS_THE_TICK} is a MODERATOR holding {@code entity:members} - a right, just
-	 * not a queue - and he is the one who separates „holds a queue" from „holds anything":
+	 * {@link #HOLDS_THE_TICK} is a MODERATOR holding {@code entity:leagues} - a right, just
+	 * not one with a queue - and he is the one who separates „holds a queue" from „holds anything":
 	 * a resource written the second way serves him every queue there is.
 	 *
 	 * <p><b>And {@link #WITHOUT_THE_TICK} is the anchor</b>, because he holds
-	 * {@code queue:results}. Without him a route that was simply broken would be missing for
+	 * {@code entity:events}. Without him a route that was simply broken would be missing for
 	 * everybody and both comparisons would hold while measuring nothing.
 	 */
 	@ParameterizedTest
@@ -761,7 +761,7 @@ class RightsOverRealHttpTest {
 	 * <p><b>The three askers are refused for three different reasons</b>, which is what keeps
 	 * this from measuring one setting three times. {@link #A_COMPETITOR} holds nothing at all;
 	 * {@link #HOLDS_THE_TICK} holds a right that is not a queue; and {@link #WITHOUT_THE_TICK}
-	 * holds {@code queue:results}, a queue that is not THIS row's - the one asker who tells
+	 * holds {@code entity:events}, a queue that is not THIS row's - the one asker who tells
 	 * „may he moderate this tab" apart from „does he hold any tab", and the one a fixture
 	 * built out of a plain competitor cannot produce.
 	 *
@@ -784,7 +784,7 @@ class RightsOverRealHttpTest {
 
 		assertThat(ticksOf(WITHOUT_THE_TICK))
 				.as("the moderator who is meant to hold ANOTHER queue holds a number of rights"
-						+ " that cannot be one queue and one entity")
+						+ " that is not two")
 				.isEqualTo(2);
 		assertThat(List.of(roleOf(A_COMPETITOR), roleOf(HOLDS_THE_TICK), roleOf(WITHOUT_THE_TICK)))
 				.as("the three askers are not three different kinds, so this runs one setting"
@@ -870,7 +870,7 @@ class RightsOverRealHttpTest {
 	 *
 	 * <p>The three askers are refused for three different reasons and the real item is used, so
 	 * that what is measured is the door and not a missing row: a competitor holding nothing, a
-	 * moderator holding a right that is not a queue, and one holding {@code queue:results}, a queue
+	 * moderator holding a right that is not a queue, and one holding {@code entity:events}, a queue
 	 * that is not this row's.
 	 */
 	@ParameterizedTest

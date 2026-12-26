@@ -1129,7 +1129,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   starts (owner, 26.12.2026). Three columns and nothing read of what stands; run over races, events and phones
 			   that stood before it (ARaceStartsAtAnHourOverRacesAlreadyThereTest). Pinned LAST, when the file was final
 			   (CLAUDE.md, section 9). */
-			new Applied("137", "V137__a_race_starts_at_an_hour.sql", 251436560));
+			new Applied("137", "V137__a_race_starts_at_an_hour.sql", 251436560),
+			/* V138. A moderator holds whole sections (owner, 26.12.2026: „Moderatori treba da imaju pune pristupe gornjim
+			   sekcijama, tako da je potrebno da imaju ukupno 7 kolona sa pravima”). Whoever held a queue holds its section,
+			   and a row of the queue names the section it is worked in; run over accounts and rows of every tab that stood
+			   before it (SectionRightsCarriedOverTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("138", "V138__a_moderator_holds_whole_sections.sql", -1283121433));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

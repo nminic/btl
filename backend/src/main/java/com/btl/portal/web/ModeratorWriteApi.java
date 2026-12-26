@@ -46,8 +46,8 @@ import java.util.Set;
  * own javadoc carries the reason at length.</b> The short of it: there is no box that
  * opens this, because the owner refused to create one - „Ne treba ni da postoji kolona
  * moderatori jer samo superadmin ima ta prava" (PDL P28a, 13.08.2026, „Moderatori nemaju
- * kolonu"), which is also why {@code admin_right} holds twelve codes and none of them is
- * {@code entity:moderators}. A moderator holding every one of the twelve is refused here
+ * kolonu"), which is also why none of the codes in {@code admin_right} is
+ * {@code entity:moderators}. A moderator holding every one of them is refused here
  * exactly as one holding none is, and that is the point rather than an edge of it: „Bez te
  * granice moderator bi sam sebi mogao da dodeli prava, pa granularna prava ne bi značila
  * ništa" (PDL P28a, 30.07.2026). The refusal is 404 and not 403 (ADL A8, owner
@@ -678,7 +678,7 @@ class ModeratorWriteApi {
 	 * @param email  never written to the row; present only so a request naming one can be
 	 *               told apart from one that does not, and refused rather than ignored
 	 * @param rights codes as {@code admin_right.code} generates them, {@code entity:events}
-	 *               or {@code queue:payments}; an empty list is a moderator who may do
+	 *               or {@code entity:members}; an empty list is a moderator who may do
 	 *               nothing, which is a real state and the one this screen exists to end
 	 */
 	record Ticks(String email, List<String> rights) {
@@ -778,8 +778,8 @@ class ModeratorWriteApi {
 	 * this line is where „moderators have no column" stops being a comment.
 	 *
 	 * <p><b>What it is compared against is read out of {@code admin_right}</b> and is not a
-	 * list of twelve written here. A list would go on saying „the matrix" while meaning
-	 * „the twelve I knew about", and the thirteenth right added tomorrow would be refused
+	 * list written here. A list would go on saying „the matrix" while meaning
+	 * „the ones I knew about", and a right added tomorrow would be refused
 	 * by a file nobody thought to open.
 	 *
 	 * <p><b>The boxes are written only once every refusal above has had its say</b>, so a

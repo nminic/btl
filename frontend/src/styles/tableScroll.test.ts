@@ -48,8 +48,7 @@ const SRC = join(process.cwd(), 'src')
  *
  * Immediately, and not anywhere above, because a box further out is a box with
  * something else in it as well. The classes may be shared with another job on
- * the same element, which is how the matrix wears it (`rights-wrap table-scroll`
- * carries the margin and the scroll at once), and `[^<>]` is what keeps that to
+ * the same element, and `[^<>]` is what keeps that to
  * one tag rather than letting it reach back through a whole screen.
  *
  * The tag also has to open something. `<div className="table-scroll" />` before
@@ -218,11 +217,11 @@ describe('every table the portal draws', () => {
   it('is found by this test, so what follows is not a check over an empty list', () => {
     /* Twenty-four today. Written as a floor rather than as the number: a screen
        with a table on it is an ordinary thing to add, and this test is not about
-       how many there are. The matrix is named because it is the one that was
-       missing its box, and a rewrite of it that this test stops seeing is a
-       rewrite this test stops guarding. */
+       how many there are. The table of the moderators is named because the
+       matrix it took the place of (26.12.2026) is the one that was missing its box, and a
+       rewrite of it that this test stops seeing is a rewrite this test stops guarding. */
     expect(all.length).toBeGreaterThan(20)
-    expect(all.map(file)).toContain('pages/admin/RightsMatrix.tsx')
+    expect(all.map(file)).toContain('pages/admin/AdminModerators.tsx')
   })
 
   it('sits in a box of its own, so a table too wide scrolls and the page does not', () => {

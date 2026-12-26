@@ -190,9 +190,9 @@ export const RESOURCE_NAMES = [
      to everybody who may read it, and 404 to the rest, so it is not among the names a change of
      reader drops (`session/theCachesFollowTheReader.ts`). */
   'results/runners',
-  /* THE SCREEN „TAKMIČARI” OF THE ADMINISTRATION (`RosterApi`, owner, 19.12.2026): one row per competitor,
-     and every column only where the reader's rights open it, decided by the server. The same list to every
-     reader of one set of rights, and 404 to a reader with none of the three. */
+  /* THE SCREEN „TAKMIČARI” OF THE ADMINISTRATION (`RosterApi`, owner, 19.12.2026): one row per competitor.
+     The same list, whole, to everybody who holds `entity:members`, and 404 to the rest (26.12.2026). A change of
+     reader drops it all the same (`session/theCachesFollowTheReader.ts`). */
   'roster',
   /* THE SPONSOR OF THE DAY AND THE STRIP OF THE FRONT PAGE (`SponsorApi`, PDL 24.11.2026, „Strana za
      upravljanje sponzorima"), public as the front page is, and the second name on this list that asks in

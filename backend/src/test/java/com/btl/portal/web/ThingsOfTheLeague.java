@@ -93,7 +93,7 @@ final class ThingsOfTheLeague {
 					+ " role where code = 'moderator') where competitor_id = ?").param(m).update()),
 			entry("a right of the administration", (f, m) -> f.db().sql("insert into account_admin_right"
 					+ " (account_id, right_code) values ((select id from account where competitor_id = ?),"
-					+ " 'queue:profiles')").param(m).update()));
+					+ " 'entity:members')").param(m).update()));
 
 	static Stream<String> blockers() {
 		return BLOCKERS.keySet().stream().sorted();

@@ -76,7 +76,7 @@ class MemberCategoryApiTest {
 
 	private static final String OVER_THE_MEMBERS = "clanovi@primer.rs";
 
-	private static final String WITHOUT_THE_RIGHT = "uplate@primer.rs";
+	private static final String WITHOUT_THE_RIGHT = "cenovnik@primer.rs";
 
 	@Autowired
 	private MockMvc http;
@@ -146,7 +146,7 @@ class MemberCategoryApiTest {
 		account(OVER_THE_MEMBERS, "moderator", THE_MODERATOR_WHO_RACES);
 		ticked(OVER_THE_MEMBERS, CompetitorApi.OVER_THE_MEMBERS);
 		account(WITHOUT_THE_RIGHT, "moderator", null);
-		ticked(WITHOUT_THE_RIGHT, "queue:payments");
+		ticked(WITHOUT_THE_RIGHT, "entity:pricing");
 
 		/* TWELVE POINTS IN AN OFFICIAL SEASON close the beginners' category to him (PDL P7, 11.08.2026). */
 		db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind, featured, description, link)"

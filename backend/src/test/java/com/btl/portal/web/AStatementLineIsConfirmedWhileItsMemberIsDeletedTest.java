@@ -149,7 +149,7 @@ class AStatementLineIsConfirmedWhileItsMemberIsDeletedTest {
 						+ " ('Blagajnik', 'Brisanja', ?, (select id from role where code = 'moderator'), now())")
 				.param(MODERATOR).update();
 
-		for (String right : List.of("queue:payments", CompetitorApi.OVER_THE_MEMBERS)) {
+		for (String right : List.of(CompetitorApi.OVER_THE_MEMBERS)) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(MODERATOR, right).update();

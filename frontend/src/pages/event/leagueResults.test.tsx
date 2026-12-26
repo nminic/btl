@@ -34,8 +34,8 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 const EVENT = 'maraton-maratona-2015'
 const WITH_RESULTS = 'mrazijada-2020'
-const CHECKS_RESULTS = moderatorWith(['queue:results'])
-const ANOTHER_RIGHT = moderatorWith(['entity:events'])
+const CHECKS_RESULTS = moderatorWith(['entity:events'])
+const ANOTHER_RIGHT = moderatorWith(['entity:teams'])
 
 function mock<T>(name: string): T {
   const read: T = JSON.parse(readFileSync(join(process.cwd(), 'src/test/mock', `${name}.json`), 'utf-8'))

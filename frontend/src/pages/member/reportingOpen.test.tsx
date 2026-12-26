@@ -383,7 +383,7 @@ describe('a moderator who enters results, before the league', () => {
   it('is offered his way in on the event page as before', async () => {
     /* His own way, to „Unos rezultata za događaj", which no season the server names closes. */
     server = serverThat(() => null)
-    renderAt(EVENT, 'moderator', null, moderatorWith(['queue:results']))
+    renderAt(EVENT, 'moderator', null, moderatorWith(['entity:events']))
 
     const ways = await theWaysInOf('Rezultati članova')
 

@@ -235,7 +235,7 @@ if (teamMayBeMade) {
     const newBio = `Nov opis direktnog tima ${aMark()}`
     const desk = await aVisitor(browser, state, 'superadmin')
     const visitor = await aVisitor(browser, state)
-    const checker = await aModeratorWith(state, 'queue:teams')
+    const checker = await aModeratorWith(state, 'entity:teams')
     const queued = (await theTeamsQueue(checker.person)).length
 
     await withVisits([desk, visitor], async () => {
@@ -394,7 +394,7 @@ if (teamMayBeMade) {
     const team = await aTeamOf(state, name, organizer)
     const picture = aPictureOfNoise(400, 400)
     const desk = await aVisitor(browser, state, 'superadmin')
-    const checker = await aModeratorWith(state, 'queue:teams')
+    const checker = await aModeratorWith(state, 'entity:teams')
     const queued = (await theTeamsQueue(checker.person)).length
 
     expect(await thePublicLogoOf(team.id), 'the team carries a logo before anybody set one').toBe('')
@@ -438,7 +438,7 @@ if (teamMayBeMade) {
     const name = aTeamName('Menja se')
     const team = await aTeamOf(state, name, editor)
     const inside = await aPaidMember(state, 'Clan')
-    const checker = await aModeratorWith(state, 'queue:teams')
+    const checker = await aModeratorWith(state, 'entity:teams')
     const withoutTheRight = theModeratorWithoutTheRight(state)
     const first = `Prvi opis ${aMark()}`
     const second = `Drugi opis ${aMark()}`
@@ -495,7 +495,7 @@ if (teamMayBeMade) {
       ).toBe(404)
       expect(
         (await withoutTheRight.send('POST', `/api/verification/${String(cards[0]?.id)}/decision`, { approved: true, reason: '' })).status,
-        'a moderator without queue:teams decided the change of a team',
+        'a moderator without entity:teams decided the change of a team',
       ).toBe(404)
 
       /* THE APPROVAL, IN THE WINDOW OF THE CHANGE OVER THE SCREEN „TIMOVI”, writes into this team and no other. */
@@ -525,7 +525,7 @@ if (teamMayBeMade) {
     const name = aTeamName('Logo')
     const team = await aTeamOf(state, name, editor)
     const inside = await aPaidMember(state, 'Clan')
-    const checker = await aModeratorWith(state, 'queue:teams')
+    const checker = await aModeratorWith(state, 'entity:teams')
     const withoutTheRight = theModeratorWithoutTheRight(state)
     /* TWO FILES, TWO PRINTS: the editor's and the administration's are never the same picture. */
     const his = aPictureOfNoise(400, 400)
@@ -571,7 +571,7 @@ if (teamMayBeMade) {
 
       expect(cards.length, 'the queue of teams does not hold the editor\'s logo once').toBe(1)
       expect((await checker.person.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'the moderator over the teams is not served the logo that waits').toBe(200)
-      expect((await withoutTheRight.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'a moderator without queue:teams is served the logo that waits').toBe(404)
+      expect((await withoutTheRight.send('GET', `/api/verification/${String(cards[0]?.id)}/photo`)).status, 'a moderator without entity:teams is served the logo that waits').toBe(404)
 
       /* WHILE HIS WAITS THE ROW OFFERS ONLY „Odobri logo" (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi faza 3 (PR 946)", (b)): the
          administration decides on the editor's logo first, and only then can it set its own, so there are never two logos in play. */

@@ -927,7 +927,7 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     ['a member, no season open', { as: 'competitor', seasons: [] }, null],
     ['a moderator with no right to results, its year open', { as: 'moderator', moderator: moderatorWith([]), seasons: [2026] }, mine],
     ['a moderator with no right to results, its year closed', { as: 'moderator', moderator: moderatorWith([]), seasons: [2027] }, null],
-    ['a moderator with the right, its year closed', { as: 'moderator', moderator: moderatorWith(['queue:results']), seasons: [2027] }, league],
+    ['a moderator with the right, its year closed', { as: 'moderator', moderator: moderatorWith(['entity:events']), seasons: [2027] }, league],
     ['the superadmin, its year closed', { as: 'superadmin', seasons: [2027] }, league],
   ] as const)('%s', async (_who, how, offered) => {
     const server = await afterTheRace({ ...reader, ...how })
@@ -953,8 +953,8 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     ['a member whose fee has lapsed', 'competitor', false, [], null],
     ['a moderator with no right to results, his fee standing', 'moderator', true, [], mine],
     ['a moderator with no right to results, his fee lapsed', 'moderator', false, [], null],
-    ['a moderator with the right, his fee standing', 'moderator', true, ['queue:results'], league],
-    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], league],
+    ['a moderator with the right, his fee standing', 'moderator', true, ['entity:events'], league],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['entity:events'], league],
     ['the superadmin, his fee standing', 'superadmin', true, [], league],
     ['the superadmin, his fee lapsed', 'superadmin', false, [], league],
   ] as const)('%s', async (_who, as, active, rights, offered) => {
@@ -1010,7 +1010,7 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     ['a member whose fee has lapsed', 'competitor', false, [], 'none'],
     ['a moderator with no right to results, his fee standing', 'moderator', true, [], 'his'],
     ['a moderator with no right to results, his fee lapsed', 'moderator', false, [], 'none'],
-    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], 'all'],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['entity:events'], 'all'],
     ['the superadmin, his fee lapsed', 'superadmin', false, [], 'all'],
   ] as const)('who may change and delete a run here: %s', async (_who, as, active, rights, offered) => {
     onA('desk')
@@ -1073,8 +1073,8 @@ describe('whom the box of the entry is offered to, by the season of the race', (
   it.each([
     ['a member whose fee stands', 'competitor', true, [], 1],
     ['a member whose fee has lapsed', 'competitor', false, [], 0],
-    ['a moderator with the right, his fee standing', 'moderator', true, ['queue:results'], 1],
-    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], 0],
+    ['a moderator with the right, his fee standing', 'moderator', true, ['entity:events'], 1],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['entity:events'], 0],
     ['the superadmin, his fee lapsed', 'superadmin', false, [], 0],
   ] as const)('who is offered to rate the event: %s', async (_who, as, active, rights, count) => {
     for (const runs of [RUNS, RUNS.filter((run) => run.memberNumber === '000003').slice(0, 1)]) {
@@ -1111,7 +1111,7 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     ['a moderator with the right, his fee lapsed', 'moderator', false, 0],
     ['the superadmin, his fee lapsed', 'superadmin', false, 0],
   ] as const)('who is offered to rate it beside its name on its own day: %s', async (_who, as, active, count) => {
-    const rights = as === 'moderator' ? ['queue:results'] : []
+    const rights = as === 'moderator' ? ['entity:events'] : []
     const server = await afterTheRace({
       ...competitor,
       me: '000003',

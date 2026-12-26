@@ -143,7 +143,7 @@ class AMemberCorrectsTheTextWhileTheDecisionWaitsTest {
 						+ " ('Probni', 'Probic', ?, (select id from role where code = 'moderator'))")
 				.param(email).update();
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:profiles')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(email).update();
 
 		SecretToken token = SecretToken.fresh();

@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.db.TheQueuesOfTheSchema;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
@@ -46,11 +47,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * axes are counted rather than guessed):
  *
  * <ul>
- * <li><b>Two queue ticks each, never one.</b> With a single tick apiece „holds any queue"
+ * <li><b>More than one queue each.</b> With a single queue apiece „holds any queue"
  * and „holds THIS queue" answer alike on every request here.
  * <li><b>The two moderators' queues are DISJOINT.</b> Overlapping, a filter that forgot to
  * name the account would hand each of them a set that happens to contain what he expected.
- * <li><b>A moderator holding only ENTITY rights.</b> Without him „holds a queue" and „holds
+ * <li><b>A moderator holding only sections with no queue.</b> Without him „holds a queue" and „holds
  * anything at all" are one sentence, and a refusal written the second way passes.
  * <li><b>A moderator holding nothing beside him</b>, so the refusal above is not about the
  * one account that was made and never given a tick.
@@ -230,7 +231,7 @@ class VerificationApiTest {
 	 * took the tab away the same day: „Redova je pet, ne šest." Its row was also this
 	 * fixture's example of the tab that holds nothing at all - the flavour of empty
 	 * {@code aTabHeMayWorkInWithNothingInItIsAnEmptyAnswerAndNotARefusal} still measures,
-	 * now off {@code profiles} instead.
+	 * now off {@code comments} instead.
 	 */
 	@BeforeEach
 	void sevenAccountsAndFiveTabs() {
@@ -242,18 +243,18 @@ class VerificationApiTest {
 		account(A_COMPETITOR, "competitor", "Tijana", "Takic");
 		account(THE_SUPERADMIN, "superadmin", "Sanja", "Simic");
 
-		ticked(TWO_QUEUES, "queue:" + COMMENTS, "queue:" + RESULTS);
-		ticked(OTHER_QUEUES, "queue:" + TEAMS, "queue:" + PROFILES);
-		ticked(ONLY_ENTITIES, "entity:members", "entity:events");
-		/* TWO TICKS, AND BOTH TABS EMPTY, in the two different ways a tab can be: one
-		   worked to the bottom and one that never held anything - `profiles` here, by the
-		   one case that deletes its two rows to get back to that state
+		ticked(TWO_QUEUES, "entity:events");
+		ticked(OTHER_QUEUES, "entity:teams", "entity:members");
+		ticked(ONLY_ENTITIES, "entity:leagues", "entity:pages");
+		/* TWO TABS, AND BOTH EMPTY, in the two different ways a tab can be: one
+		   worked to the bottom and one that never held anything - `comments` here, by the
+		   one case that deletes its three rows to get back to that state
 		   ({@code aTabHeMayWorkInWithNothingInItIsAnEmptyAnswerAndNotARefusal}). He is the
 		   only person in this fixture for whom „may he" and „is there anything for him"
 		   part company, and without him a server that decided the refusal off the ROWS
 		   instead of the rights would answer every case in this file exactly as the right
 		   one does. */
-		ticked(EMPTY_QUEUES, "queue:" + RESULTS, "queue:" + PROFILES);
+		ticked(EMPTY_QUEUES, "entity:events");
 
 		member(MEMBER_ONE, "Ana", "Anic", true);
 		member(MEMBER_TWO, "Bojan", "Bojic", true);
@@ -748,8 +749,7 @@ class VerificationApiTest {
 
 	/** Every queue the rights matrix holds, read off the schema rather than written here. */
 	private List<String> everyQueueThereIs() {
-		return db.sql("select target from admin_right where scope = 'queue' order by target")
-				.query(String.class).list();
+		return TheQueuesOfTheSchema.of(db);
 	}
 
 	/**
@@ -794,7 +794,7 @@ class VerificationApiTest {
 	 * sme nijedan".
 	 *
 	 * <p><b>Three people, and each of them is a different thing.</b> A plain competitor is
-	 * the ordinary case and is most of the portal. A moderator holding only ENTITY rights is
+	 * the ordinary case and is most of the portal. A moderator holding only sections with no queue is
 	 * the one that separates „holds a queue" from „holds anything at all" - a refusal written
 	 * the second way lets him in, and he would then be served every queue he may not open. A
 	 * moderator with no tick at all is what keeps the second from reading as „a moderator who
@@ -832,6 +832,17 @@ class VerificationApiTest {
 	}
 
 	/**
+	 * THE SECTIONS THE DOOR ASKS ABOUT ARE THE ONES THE SCHEMA PUTS THE TABS IN (V138). The list is written in the
+	 * resource, because a moderator of a section with nothing waiting is still let in, and this is its floor: a tab
+	 * the schema moved to a fourth section would be shut to whoever works in it.
+	 */
+	@Test
+	void theSectionsWithAQueueAreTheOnesTheSchemaPutsTheTabsIn() {
+		assertThat(VerificationApi.THE_SECTIONS_WITH_A_QUEUE).doesNotHaveDuplicates()
+				.containsExactlyInAnyOrderElementsOf(Set.copyOf(TheQueuesOfTheSchema.andTheirSections(db).values()));
+	}
+
+	/**
 	 * EACH MODERATOR IS SERVED HIS OWN QUEUES AND NOT THE OTHER'S.
 	 *
 	 * <p>The owner (PDL P28a, 30.07.2026, „Moderator vidi samo redove i entitete"):
@@ -843,24 +854,18 @@ class VerificationApiTest {
 	 * each of them a list containing what he expected and this would pass. Crossed, the same
 	 * query hands each of them the other's tabs as well and both halves fail.
 	 *
-	 * <p><b>And neither of them is served the one tab NOBODY in this fixture holds</b>
-	 * ({@code payments}), which is the half a mutation swapping one moderator's rights
-	 * for the other's would still satisfy.
+	 * <p><b>And a section opens every tab of it and none of another</b> (V138): the payments and the
+	 * profiles are worked by the right over the members.
 	 */
 	@Test
 	void eachModeratorIsServedTheQueuesHisOwnTicksOpenAndNoOthers() throws Exception {
-		/* HIS TWO TICKS, AND ONLY ONE OF THEM CAN SHOW HERE, which is said out loud rather
+		/* HIS SECTION HOLDS TWO TABS, AND ONLY ONE OF THEM CAN SHOW HERE, which is said out loud rather
 		   than quietly expected: the answer carries items since 22.09.2026, so a tab he may
 		   work in and has nothing to do in contributes nothing to it. His other tab is
 		   `results`, and it is empty on purpose - that is what
 		   `aTabHeMayWorkInWithNothingInItIsAnEmptyAnswerAndNotARefusal` is about. Both
 		   halves of the premise are floored below, so „it is not here" cannot come to mean
 		   „the filter dropped it". */
-		assertThat(ticksOf(TWO_QUEUES))
-				.as("this moderator holds one tick rather than two, so holding any queue and"
-						+ " holding THIS queue answer alike for him and neither half below"
-						+ " measures the filter")
-				.isEqualTo(2);
 		assertThat(reallyInTheQueue(RESULTS, "waiting"))
 				.as("his other tab holds something waiting, so its absence from his answer is a"
 						+ " finding and not the premise of this case")
@@ -874,7 +879,7 @@ class VerificationApiTest {
 		assertThat(tabsServedTo(OTHER_QUEUES))
 				.as("the other moderator's tabs are not his own, so the two answers are not being"
 						+ " told apart by the ticks")
-				.containsExactly(PROFILES, TEAMS);
+				.containsExactly(PAYMENTS, PROFILES, TEAMS);
 
 		assertThat(tabsServedTo(TWO_QUEUES))
 				.as("the two moderators were served an overlapping set of tabs, so this case cannot"
@@ -1063,9 +1068,9 @@ class VerificationApiTest {
 	 * having to exist. With the floor that says the rows really are in the table, because
 	 * „the tab is empty" and „the tab was never written" look the same from the answer.
 	 *
-	 * <p><b>{@code profiles} carries the two rows {@link #sevenAccountsAndFiveTabs} needs
-	 * for its own axis (the picture and the biography), so THIS case, and only this one,
-	 * deletes both first: the „never held anything" flavour is still worth its own
+	 * <p><b>{@code comments} carries the rows {@link #sevenAccountsAndFiveTabs} needs
+	 * for its own axis, so THIS case, and only this one,
+	 * deletes them first: the „never held anything" flavour is still worth its own
 	 * measurement, and the rows it needs gone belong to no other case here. It stood on
 	 * {@code schedule} until PDL P10a, 22.09.2026 took that tab away the same day
 	 * {@code currentDate} and {@code proposedDate} had started answering for real
@@ -1073,10 +1078,10 @@ class VerificationApiTest {
 	 * so this one moved to a tab nothing else needs empty. */
 	@Test
 	void aTabHeMayWorkInWithNothingInItIsAnEmptyAnswerAndNotARefusal() throws Exception {
-		assertThat(db.sql("delete from verification where queue = ?").param(PROFILES).update())
-				.as("the fixture no longer has exactly the two profiles rows this case removes to"
+		assertThat(db.sql("delete from verification where queue = ?").param(COMMENTS).update())
+				.as("the fixture no longer has exactly the three comments rows this case removes to"
 						+ " get back to a tab that has never held anything")
-				.isEqualTo(2);
+				.isEqualTo(3);
 
 		assertThat(reallyInTheQueue(RESULTS, "waiting"))
 				.as("the tab this case calls worked to the bottom still has something waiting in it")
@@ -1085,9 +1090,9 @@ class VerificationApiTest {
 				.as("the tab this case calls worked to the bottom holds no decided row either, so"
 						+ " it is the other kind of empty and measures the other mutation")
 				.isNotEmpty();
-		assertThat(reallyInTheQueue(PROFILES, "waiting").size()
-						+ reallyInTheQueue(PROFILES, "approved").size()
-						+ reallyInTheQueue(PROFILES, "rejected").size())
+		assertThat(reallyInTheQueue(COMMENTS, "waiting").size()
+						+ reallyInTheQueue(COMMENTS, "approved").size()
+						+ reallyInTheQueue(COMMENTS, "rejected").size())
 				.as("the tab this case calls untouched holds rows, so it is not the other kind of"
 						+ " empty")
 				.isZero();
@@ -1095,7 +1100,7 @@ class VerificationApiTest {
 		assertThat(waitingIn(TWO_QUEUES, RESULTS))
 				.as("a tab worked to the bottom answered with something waiting in it")
 				.isEmpty();
-		assertThat(waitingIn(THE_SUPERADMIN, PROFILES))
+		assertThat(waitingIn(THE_SUPERADMIN, COMMENTS))
 				.as("a tab that has never held anything answered with something in it")
 				.isEmpty();
 
@@ -1104,9 +1109,9 @@ class VerificationApiTest {
 		   this fixture it would be carried by a tab that happens to hold something, and a
 		   server that refused on an empty answer would pass. */
 		assertThat(ticksOf(EMPTY_QUEUES))
-				.as("this case is about a man who MAY work somewhere, so his ticks are the"
+				.as("this case is about a man who MAY work somewhere, so his tick is the"
 						+ " premise and not a detail")
-				.isEqualTo(2);
+				.isEqualTo(1);
 		assertThat(statusOf(EMPTY_QUEUES))
 				.as("a moderator was refused because the tabs he may work in are empty, which"
 						+ " shuts a section he may open (owner, 29.08.2026) and tells him the"

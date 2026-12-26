@@ -125,7 +125,7 @@ import java.util.Optional;
  *
  * <ul>
  * <li><b>The decision.</b> Approving or refusing a proposal is the moderator's
- * ({@code queue:teams}, PDL P13, 03.08.2026: „superadministrator ili moderator kome je dato
+ * ({@code entity:teams} since V138, PDL P13, 03.08.2026: „superadministrator ili moderator kome je dato
  * pravo nad redom „Novi timovi""), and it is its own increment. Nothing here writes
  * {@code team}, {@code team_membership} or a {@code message}.
  * <li><b>{@code first_season}, AND THE SCHEMA IS WHY RATHER THAN THIS CLASS.</b> The owner

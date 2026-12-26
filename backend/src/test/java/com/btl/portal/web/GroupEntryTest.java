@@ -138,7 +138,7 @@ class GroupEntryTest {
 	private static final String OVER_THE_MEMBERS = "clanovi@primer.rs";
 
 	/** A moderator who holds a DIFFERENT tick, which is the refusal this route is about. */
-	private static final String ANOTHER_RIGHT = "uplate@primer.rs";
+	private static final String ANOTHER_RIGHT = "cenovnik@primer.rs";
 
 	/** Signed in and holding nothing, which is most of the portal. */
 	private static final String A_MEMBER = "takmicar@primer.rs";
@@ -191,7 +191,7 @@ class GroupEntryTest {
 		account(ALSO_HERE, "competitor", "Takodje", "Ovdic");
 
 		ticked(OVER_THE_MEMBERS, "entity:members");
-		ticked(ANOTHER_RIGHT, "queue:payments");
+		ticked(ANOTHER_RIGHT, "entity:pricing");
 
 		/* A MEMBER WHO IS ACTIVE AND HOLDS A NUMBER, so „nobody entered in a group got a
 		   number" is not the same sentence as „the table holds no numbers", and so the

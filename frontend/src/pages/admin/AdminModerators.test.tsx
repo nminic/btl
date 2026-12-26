@@ -19,8 +19,7 @@ import { RIGHTS } from './rights'
  * - **Served out of order on purpose**, neither by name nor by id, so a screen that
  *   quietly sorted its own copy would pass this fixture and fail the next one that
  *   happened to arrive already alphabetical.
- * - **One moderator holds TWO different rights, from the two different groups**
- *   (`entity:events` and `queue:payments`). A version of this screen that kept only the
+ * - **One moderator holds TWO different rights** (`entity:events` and `entity:pricing`). A version of this screen that kept only the
  *   one box that was pressed would satisfy a fixture with a single right and drop the
  *   other the first time either was touched.
  * - **A third moderator, holding a right of his own, stands beside the first two** so a
@@ -43,7 +42,7 @@ describe('the moderators screen', () => {
       firstName: 'Zoran',
       lastName: 'Vuković',
       email: 'zoran.vukovic@primer.rs',
-      rights: ['entity:events', 'queue:payments'],
+      rights: ['entity:events', 'entity:pricing'],
     },
     {
       id: NO_RIGHTS,
@@ -101,17 +100,15 @@ describe('the moderators screen', () => {
   }
 
   async function openMatrix() {
-    return within(await screen.findByRole('table', { name: 'Prava moderatora' }))
+    return within(await screen.findByRole('table', { name: 'Moderatori' }))
   }
 
   /**
    * Presses Delete on a named moderator, both times, which is what the row asks for.
    *
    * Found by the button's own accessible name and not by the row's `textContent`: the
-   * first name and the last name are two cells, so the row's text runs them together
-   * with no space between - `ZoranVuković` - while `name` is built as a JavaScript
-   * string with one (`AdminModerators.tsx`). Only the button's label is spelled the way
-   * a reader would type it.
+   * row's text runs the name, the address and the number of rights together,
+   * and only the button's label is spelled the way a reader would type it.
    */
   async function deleteNamed(user: ReturnType<typeof setupUser>, name: string) {
     const button = await screen.findByRole('button', { name: `Obriši: ${name}` })
@@ -203,7 +200,7 @@ describe('the moderators screen', () => {
     const listed = within(await screen.findByRole('table', { name: 'Moderatori' }))
 
     expect(listed.getByText('Zorana')).toBeVisible()
-    expect(listed.getByRole('cell', { name: 'Vukić' })).toBeVisible()
+    expect(listed.getByText('Vukić')).toBeVisible()
     /* Read off the list, untouched - nothing on the form this save just submitted
        could have moved it. */
     expect(listed.getByText('zoran.vukovic@primer.rs')).toBeVisible()
@@ -579,7 +576,7 @@ describe('the moderators screen', () => {
         ? new Response(
             JSON.stringify({
               id: TWO_RIGHTS,
-              rights: rightsOf('entity:events', 'queue:payments', 'entity:teams'),
+              rights: rightsOf('entity:events', 'entity:pricing', 'entity:teams'),
             }),
             { status: 200, headers: { 'content-type': 'application/json' } },
           )
@@ -590,7 +587,7 @@ describe('the moderators screen', () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
 
     const matrix = await openMatrix()
-    const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+    const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' })
 
     await user.click(teamsBox)
     await waitFor(() => expect(teamsBox).toBeChecked())
@@ -599,7 +596,7 @@ describe('the moderators screen', () => {
       {
         path: `/api/moderators/${TWO_RIGHTS}`,
         how: 'PUT',
-        body: { rights: rightsOf('entity:events', 'queue:payments', 'entity:teams') },
+        body: { rights: rightsOf('entity:events', 'entity:pricing', 'entity:teams') },
       },
     ])
 
@@ -611,7 +608,7 @@ describe('the moderators screen', () => {
       const server = serving((_path, init) =>
         init?.method === 'PUT'
           ? new Response(
-              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('queue:payments') }),
+              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('entity:pricing') }),
               { status: 200, headers: { 'content-type': 'application/json' } },
             )
           : did(),
@@ -621,7 +618,7 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const eventsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje događaja' })
+      const eventsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Događaji' })
 
       await user.click(eventsBox)
       await waitFor(() => expect(eventsBox).not.toBeChecked())
@@ -630,7 +627,7 @@ describe('the moderators screen', () => {
         {
           path: `/api/moderators/${TWO_RIGHTS}`,
           how: 'PUT',
-          body: { rights: rightsOf('queue:payments') },
+          body: { rights: rightsOf('entity:pricing') },
         },
       ])
 
@@ -661,7 +658,7 @@ describe('the moderators screen', () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
 
     const matrix = await openMatrix()
-    const teamsBox = matrix.getByRole('checkbox', { name: 'Ana Jovanović, uređivanje timova' })
+    const teamsBox = matrix.getByRole('checkbox', { name: 'Ana Jovanović, Timovi' })
 
     await user.click(teamsBox)
     await waitFor(() => expect(teamsBox).toBeChecked())
@@ -685,7 +682,7 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' })
 
       await user.click(teamsBox)
 
@@ -703,7 +700,7 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' })
 
       await user.click(teamsBox)
 
@@ -721,7 +718,7 @@ describe('the moderators screen', () => {
       const held = new Promise<Response>((resolve) => {
         settle = () =>
           resolve(
-            new Response(JSON.stringify({ id: TWO_RIGHTS, rights: ['queue:payments'] }), {
+            new Response(JSON.stringify({ id: TWO_RIGHTS, rights: ['entity:pricing'] }), {
               status: 200,
               headers: { 'content-type': 'application/json' },
             }),
@@ -733,11 +730,11 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const eventsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje događaja' })
+      const eventsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Događaji' })
       const paymentsBox = matrix.getByRole('checkbox', {
-        name: 'Zoran Vuković, odlučivanje o uplatama',
+        name: 'Zoran Vuković, Cenovnik',
       })
-      const otherRowBox = matrix.getByRole('checkbox', { name: 'Marko Petrović, uređivanje timova' })
+      const otherRowBox = matrix.getByRole('checkbox', { name: 'Marko Petrović, Timovi' })
 
       await user.click(eventsBox)
 
@@ -781,7 +778,7 @@ describe('the moderators screen', () => {
       const { router } = renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const leaguesBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje liga' })
+      const leaguesBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Lige' })
 
       await user.click(leaguesBox)
       expect(await matrix.findByRole('alert')).toHaveTextContent('Portal ne poznaje to pravo.')
@@ -789,7 +786,9 @@ describe('the moderators screen', () => {
 
       const row = await deleteNamed(user, 'Zoran Vuković')
 
-      expect(await within(row).findByRole('alert')).toHaveTextContent('404')
+      /* Said under his row, and under nobody else's. */
+      await waitFor(() => expect(row.nextElementSibling).toHaveTextContent('404'))
+      expect(document.querySelectorAll('.moderators__said')).toHaveLength(1)
 
       const listed = within(await screen.findByRole('table', { name: 'Moderatori' }))
 
@@ -804,9 +803,7 @@ describe('the moderators screen', () => {
       await user.selectOptions(chooser, `moderator:${TWO_RIGHTS}`)
       await expectFrontPage()
 
-      /* The rights he came with are still his, so administration is offered him. Neither of the two opens a screen since
-         phase 5d of „Takmičari” (the screens that took their work are the superadmin's alone), so the header is what
-         says it. */
+      /* The rights he came with are still his, so administration is offered him. */
       expect(screen.getByRole('link', { name: /^Administracija/ })).toBeVisible()
 
       /* And the refused tick never reached the session: the leagues, a screen a right alone opens, are shut to him. */
@@ -832,7 +829,7 @@ describe('the moderators screen', () => {
       const server = serving((_path, init) =>
         init?.method === 'PUT'
           ? new Response(
-              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('queue:payments', 'entity:leagues') }),
+              JSON.stringify({ id: TWO_RIGHTS, rights: rightsOf('entity:pricing', 'entity:leagues') }),
               { status: 200, headers: { 'content-type': 'application/json' } },
             )
           : did(),
@@ -842,7 +839,7 @@ describe('the moderators screen', () => {
       renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje liga' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Lige' })
 
       await user.click(teamsBox)
       await waitFor(() => expect(teamsBox).toBeChecked())
@@ -860,7 +857,7 @@ describe('the moderators screen', () => {
       /* Taken away by the ANSWER, without this click ever having asked for that -
          the one right a resync narrowed to the pressed box has no way to see,
          because it was never the box that was pressed. */
-      expect(dataNav.queryByRole('link', { name: 'Događaji' })).not.toBeInTheDocument()
+      expect(dataNav.queryByRole('link', { name: /^Događaji/ })).not.toBeInTheDocument()
 
       server.stop()
     }, SLOW)
@@ -999,7 +996,7 @@ describe('the moderators screen', () => {
       const { router } = renderAt('/sr/administracija/moderatori', 'superadmin')
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' })
 
       await user.click(teamsBox)
       await waitFor(() => expect(teamsBox).toBeChecked())
@@ -1009,12 +1006,12 @@ describe('the moderators screen', () => {
       const again = await openMatrix()
 
       expect(
-        again.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' }),
+        again.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' }),
       ).toBeChecked()
       /* And what was not pressed is exactly as it was, read off the server and not
          off a guess. */
       expect(
-        again.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje događaja' }),
+        again.getByRole('checkbox', { name: 'Zoran Vuković, Događaji' }),
       ).toBeChecked()
 
       server.stop()
@@ -1045,7 +1042,7 @@ describe('the moderators screen', () => {
       const matrix = await openMatrix()
 
       expect(
-        matrix.getByRole('checkbox', { name: 'Zorana Vuković, uređivanje događaja' }),
+        matrix.getByRole('checkbox', { name: 'Zorana Vuković, Događaji' }),
       ).toBeChecked()
 
       server.stop()
@@ -1057,9 +1054,9 @@ describe('the moderators screen', () => {
      *
      * This is the decision of 02.10.2026 at the screen (PDL, „Odluke iz ciscenja nalaza"). Three
      * different sets of rights meet for Zoran in one visit: what the list SERVED
-     * (`entity:events`, `queue:payments`), what this visit CONFIRMED (a box pressed first, so
+     * (`entity:events`, `entity:pricing`), what this visit CONFIRMED (a box pressed first, so
      * `entity:teams` has joined them in `rightsOverlay`), and what the SERVER holds NOW, because a
-     * second superadmin changed it behind this screen's back (`entity:leagues`, `queue:results`,
+     * second superadmin changed it behind this screen's back (`entity:leagues`, `entity:pages`,
      * which neither of the other two has). A correction that sent the first would undo the third;
      * one that sent the second would too; and one that sent the third would be a screen that read
      * the server in the middle of a save. The three are visibly different, so the request is
@@ -1074,7 +1071,7 @@ describe('the moderators screen', () => {
         const { router } = renderAt('/sr/administracija/moderatori', 'superadmin')
 
         const matrix = await openMatrix()
-        const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, uređivanje timova' })
+        const teamsBox = matrix.getByRole('checkbox', { name: 'Zoran Vuković, Timovi' })
 
         await user.click(teamsBox)
         await waitFor(() => expect(teamsBox).toBeChecked())
@@ -1084,7 +1081,7 @@ describe('the moderators screen', () => {
 
         remembered[index] = {
           ...at(remembered, index),
-          rights: rightsOf('entity:leagues', 'queue:results'),
+          rights: rightsOf('entity:leagues', 'entity:pages'),
         }
 
         const rows = within(await screen.findByRole('table', { name: 'Moderatori' }))
@@ -1100,7 +1097,7 @@ describe('the moderators screen', () => {
           {
             path: `/api/moderators/${TWO_RIGHTS}`,
             how: 'PUT',
-            body: { rights: rightsOf('entity:events', 'queue:payments', 'entity:teams') },
+            body: { rights: rightsOf('entity:events', 'entity:pricing', 'entity:teams') },
           },
           {
             path: `/api/moderators/${TWO_RIGHTS}/name`,
@@ -1114,16 +1111,16 @@ describe('the moderators screen', () => {
         const again = await openMatrix()
 
         expect(
-          again.getByRole('checkbox', { name: 'Zorana Vuković, uređivanje liga' }),
+          again.getByRole('checkbox', { name: 'Zorana Vuković, Lige' }),
         ).toBeChecked()
         expect(
-          again.getByRole('checkbox', { name: 'Zorana Vuković, odlučivanje o rezultatima' }),
+          again.getByRole('checkbox', { name: 'Zorana Vuković, Strane' }),
         ).toBeChecked()
         expect(
-          again.getByRole('checkbox', { name: 'Zorana Vuković, uređivanje događaja' }),
+          again.getByRole('checkbox', { name: 'Zorana Vuković, Događaji' }),
         ).not.toBeChecked()
         expect(
-          again.getByRole('checkbox', { name: 'Zorana Vuković, uređivanje timova' }),
+          again.getByRole('checkbox', { name: 'Zorana Vuković, Timovi' }),
         ).not.toBeChecked()
 
         server.stop()
@@ -1162,7 +1159,7 @@ describe('the moderators screen', () => {
       remembered[index] = { ...at(remembered, index), firstName: 'Zorica' }
 
       const matrix = await openMatrix()
-      const teamsBox = matrix.getByRole('checkbox', { name: 'Zorana Vuković, uređivanje timova' })
+      const teamsBox = matrix.getByRole('checkbox', { name: 'Zorana Vuković, Timovi' })
 
       await user.click(teamsBox)
       await waitFor(() => expect(teamsBox).toBeChecked())
@@ -1176,7 +1173,7 @@ describe('the moderators screen', () => {
         {
           path: `/api/moderators/${TWO_RIGHTS}`,
           how: 'PUT',
-          body: { rights: rightsOf('entity:events', 'queue:payments', 'entity:teams') },
+          body: { rights: rightsOf('entity:events', 'entity:pricing', 'entity:teams') },
         },
       ])
 

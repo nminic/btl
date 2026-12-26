@@ -430,7 +430,7 @@ describe('reading the price list', () => {
     unmount()
     server?.stop()
 
-    open({}, 'sr', 'moderator', ['queue:results'])
+    open({}, 'sr', 'moderator', ['entity:events'])
 
     await expectFrontPage()
     expect(must(server, 'a server').asked.filter((one) => one.path === '/api/pricing/standing')).toEqual([])

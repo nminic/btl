@@ -70,7 +70,7 @@ export async function aTeamOf(state: State, name: string, organizer: Member): Pr
 
 /**
  * THE CARD OF AN ITEM OF THE QUEUE OF TEAMS, in the window of its item over the screen „Timovi” (phase 3 of it, 21.12.2026: the queue „Novi
- * timovi” is gone, and the screen is the superadmin's alone while the others are built).
+ * timovi” is gone; the screen is the superadmin's, and since 26.12.2026 a moderator's who holds `entity:teams`).
  *
  * The row whose text carries `of` is looked up in the table, the action of its kind is pressed („Odobri predlog”, „Odobri izmenu”, „Odobri logo”;
  * the name of a team that waits is the row's own), and the card is the list item of the window, which is the card of the old queue drawn once.

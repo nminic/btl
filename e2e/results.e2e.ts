@@ -165,8 +165,8 @@ async function theRowOnTheBoard(board: Locator, what: string, column: string, at
 /**
  * THE TASK OF A MEMBER'S RUN ON A RACE IN THE WORK LIST OF THE SCREEN „DOGAĐAJI”, after the page was opened again: the button
  * of its row that opens its window, whichever of the three kinds it is (a report, a correction, a new race). Since phase 4 of
- * „Događaji” (the plan of 20.12.2026) a run is decided in that window, and the queue „Rezultati” is gone; the screen is the
- * superadmin's, so the visit that decides is his (the boundary of phase 4: there are no moderators, owner, 20.12.2026).
+ * „Događaji” (the plan of 20.12.2026) a run is decided in that window, and the queue „Rezultati” is gone. The
+ * visit that decides is the superadmin's; since 26.12.2026 the screen is as much a moderator's who holds `entity:events`.
  */
 async function hisRowInTheQueue(moderator: Visit, member: Member, race: string) {
   await open(moderator, `${state.portal}/sr/administracija/dogadjaji?prikaz=akcija`)

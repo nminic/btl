@@ -131,7 +131,7 @@ class ResultsByTheLeagueApiTest {
 
 	private static final String RESULTS_MODERATOR = "rezultati@primer.rs";
 
-	private static final String EVENTS_MODERATOR = "dogadjaji@primer.rs";
+	private static final String TEAMS_MODERATOR = "timovi@primer.rs";
 
 	private static final String THE_SUPERADMIN = "superadmin@primer.rs";
 
@@ -221,11 +221,11 @@ class ResultsByTheLeagueApiTest {
 		account(BOJANS_ADDRESS, "competitor", "Bojan", "Bojic", BOJAN);
 		account(MIRAS_ADDRESS, "moderator", "Mira", "Miric", MIRA);
 		account(RESULTS_MODERATOR, "moderator", "Rezultat", "Rezultatic", null);
-		account(EVENTS_MODERATOR, "moderator", "Dogadjaj", "Dogadjajic", null);
+		account(TEAMS_MODERATOR, "moderator", "Timko", "Timovic", null);
 		account(THE_SUPERADMIN, "superadmin", "Sanja", "Simic", null);
-		ticked(MIRAS_ADDRESS, "queue:results");
-		ticked(RESULTS_MODERATOR, "queue:results");
-		ticked(EVENTS_MODERATOR, "entity:events");
+		ticked(MIRAS_ADDRESS, "entity:events");
+		ticked(RESULTS_MODERATOR, "entity:events");
+		ticked(TEAMS_MODERATOR, "entity:teams");
 
 		db.sql("update account set mail_language = 'en' where email = ?").param(BOJANS_ADDRESS).update();
 
@@ -262,7 +262,7 @@ class ResultsByTheLeagueApiTest {
 
 	/**
 	 * THE RIGHT THAT CHECKS RESULTS OPENS IT AND NO OTHER (PDL P9, 18.10.2026, „otvara pravo provere
-	 * rezultata"), 401 and 404 for the rest (ADL A8).
+	 * rezultata"), which since V138 is the right over the events, 401 and 404 for the rest (ADL A8).
 	 */
 	@Test
 	void onlyTheRightThatChecksResultsOpensTheRoad() throws Exception {
@@ -270,7 +270,7 @@ class ResultsByTheLeagueApiTest {
 
 		assertThat(entered(null, theTen, one).getStatus()).isEqualTo(401);
 		assertThat(entered(ANAS_ADDRESS, theTen, one).getStatus()).isEqualTo(404);
-		assertThat(entered(EVENTS_MODERATOR, theTen, one).getStatus()).isEqualTo(404);
+		assertThat(entered(TEAMS_MODERATOR, theTen, one).getStatus()).isEqualTo(404);
 		assertThat(resultsOf(VERA)).isEmpty();
 
 		assertThat(entered(RESULTS_MODERATOR, theTen, one).getStatus()).isEqualTo(201);
@@ -303,7 +303,7 @@ class ResultsByTheLeagueApiTest {
 
 		assertThat(http.perform(asking(null, get("/api/results/runners"))).andReturn().getResponse()
 				.getStatus()).isEqualTo(401);
-		assertThat(http.perform(asking(EVENTS_MODERATOR, get("/api/results/runners"))).andReturn()
+		assertThat(http.perform(asking(TEAMS_MODERATOR, get("/api/results/runners"))).andReturn()
 				.getResponse().getStatus()).isEqualTo(404);
 
 		JsonNode runners = runners();

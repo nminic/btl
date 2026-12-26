@@ -33,8 +33,8 @@ import java.util.List;
  * other guarded route carries {@link RightIsNeeded} with the code of a box the
  * superadmin ticks. There is no box for this one and there must not be: „Ne treba ni da
  * postoji kolona moderatori jer samo superadmin ima ta prava" (owner, 13.08.2026,
- * PDL P28a, 13.08.2026, „Moderatori nemaju kolonu"), which is why the matrix has six entity
- * columns against seven entities. So a moderator holding every one of the twelve ticks is refused
+ * PDL P28a, 13.08.2026, „Moderatori nemaju kolonu"), so there is no column for them
+ * in the matrix. So a moderator holding every tick there is is refused
  * here exactly as one holding none is, and that is the whole point rather than an edge case.
  *
  * <p><b>THE SUPERADMIN HIMSELF DOES NOT COME OUT OF THIS LIST.</b> „Superadmin nema

@@ -250,16 +250,13 @@ describe('the button', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /^Zahteva akciju/ })).toHaveFocus())
   }, SLOW)
 
-  it.each([
-    ['queue:profiles', true],
-    ['queue:payments', false],
-  ])('is drawn to %s: %s, and the queue is asked only for the first', async (right, drawn) => {
+  it('is drawn to a moderator of the members, who asks for the queue once', async () => {
     const server = theServer()
 
     render(
       <ClockProvider simulatedDay={TODAY}>
         <I18nProvider locale="sr">
-          <RoleProvider initialRole="moderator" initialModerator={moderatorWith([right])}>
+          <RoleProvider initialRole="moderator" initialModerator={moderatorWith(['entity:members'])}>
             <SessionProvider initialMemberNumber={null}>
               <MemoryRouter>
                 <RosterScreen />
@@ -272,13 +269,8 @@ describe('the button', () => {
     await screen.findByRole('table', { name: 'Takmičari (administracija)' })
     await later(0)
 
-    if (drawn) {
-      expect(await screen.findByRole('button', { name: 'Odobri sve' })).toBeInTheDocument()
-    } else {
-      expect(screen.queryByRole('button', { name: 'Odobri sve' })).toBeNull()
-    }
-
-    expect(read(server.asked, '/api/verification')).toBe(drawn ? 1 : 0)
+    expect(await screen.findByRole('button', { name: 'Odobri sve' })).toBeInTheDocument()
+    expect(read(server.asked, '/api/verification')).toBe(1)
   }, SLOW)
 })
 

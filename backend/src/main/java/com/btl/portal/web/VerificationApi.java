@@ -27,10 +27,10 @@ import java.util.List;
  * postaje deo veće celine Verifikacija, jer moderator odobrava mnogo više od rezultata". It has
  * five queues (PDL P28a, 22.09.2026, „Verifikacija ima pet redova", eight then seven then six
  * then five; PDL P10a, 22.09.2026, „Redova je pet, ne šest" - the schedule tab left rather than
- * a seventh arriving) and they are not written down here - V5 already carries them as the five {@code
- * queue:} rows of the rights matrix, and V9 generates {@code verification.right_code} out of the
- * tab so that a row cannot exist in a tab nobody has the right to moderate. This class reads
- * that matrix and never a list of its own.
+ * a seventh arriving) and every row carries the right that opens it, {@code verification.right_code},
+ * which the schema generates out of the tab: since 26.12.2026 the section of the administration the
+ * tab is worked in (V138, „pune pristupe gornjim sekcijama"), so a row cannot exist in a tab nobody
+ * has the right to moderate.
  *
  * <p><b>THIS RESOURCE HAS LEAKED ONCE ALREADY, AND IT WAS THE WORST LEAK OF THE
  * PROJECT.</b> The owner (PDL P28a, 07.08.2026, „Javne strane ne smeju da preuzimaju
@@ -51,12 +51,12 @@ import java.util.List;
  *
  * <p><b>AND IT CARRIES NO {@link RightIsNeeded}, WHICH IS THE ONE THING THAT MAKES THIS
  * RESOURCE DIFFERENT FROM EVERY OTHER.</b> That annotation names ONE code the superadmin
- * ticks, and it is the whole question the door asks. Here there are FIVE codes and the
- * question is not „may he" but „which of them may he": a moderator who holds
- * {@code queue:comments} and nothing else must be served the comments and must not learn
- * that a payments queue exists. A single code on the route could only be one of the five,
- * and it would either shut the route to four moderators out of five or open all five
- * queues to any one of them. So the privilege is decided by the ROW and not by the
+ * ticks, and it is the whole question the door asks. Here there are THREE codes over the five queues and
+ * the question is not „may he" but „which of them may he": a moderator who holds
+ * {@code entity:events} and nothing else must be served the results and the comments and must
+ * not learn that a payments queue exists. A single code on the route could only be one of the
+ * three, and it would either shut the route to the other two moderators or open every
+ * queue to any one of them. So the privilege is decided by the ROW and not by the
  * route, and the route is named in {@code RightsAtTheDoorTest.ANSWERS_WITHOUT_A_RIGHT}
  * with exactly that reason.
  *
@@ -75,8 +75,7 @@ import java.util.List;
  * Verifikacija i Entiteti nemaju sopstvenu stranu. Njihove adrese otvaraju prvi red odnosno prvi
  * entitet koji ta osoba sme, a naslovnu kad ne sme nijedan." A plain competitor and a moderator
  * with no tick on any queue are the same case here and get the same answer - and so is a
- * moderator who holds entity rights only, because an entity is not a queue and this section is
- * queues.
+ * moderator over a section with no queue in it, the leagues or the prices.
  *
  * <p><b>The refusal is {@code sendError} and never a status written onto the
  * response</b>, and that is not a style: {@link RightsAtTheDoor} measured on 13.09.2026
@@ -95,7 +94,7 @@ import java.util.List;
  * every right with no tick anywhere (V5's {@code rights_mode = 'all'}), so a query over the
  * ticks alone would serve him nothing and a query over the ticks OR the role would be the
  * whole of {@link com.btl.portal.domain.rights.AdminRights} written a second time in SQL.
- * The rights are read ONCE for the request ({@link WhatHeMayDo#whichOf}), so the five
+ * The rights are read ONCE for the request ({@link WhatHeMayDo#whichOf}), so the
  * answers cannot disagree with one another.
  *
  * <p><b>THE ANSWER IS A FLAT LIST OF ITEMS, AND UNTIL 22.09.2026 IT WAS GROUPED BY TAB.
@@ -347,6 +346,15 @@ class VerificationApi {
 
 	private final WhatHeMayDo mayHe;
 
+	/**
+	 * THE SECTIONS SOMETHING WAITS IN, which decides only who is told there is a list here at all: the holder of one
+	 * of these is answered his items, or an empty list, and anybody else 404. Which item is whose is the row's own
+	 * ({@code verification.right_code}), and {@code VerificationApiTest} holds these three equal to the sections the
+	 * schema generates that column from.
+	 */
+	static final List<String> THE_SECTIONS_WITH_A_QUEUE = List.of(CompetitorApi.OVER_THE_MEMBERS,
+			EventWriteApi.OVER_THE_EVENTS, TeamApi.OVER_THE_TEAMS);
+
 	VerificationApi(JdbcClient db, WhatHeMayDo mayHe) {
 		this.db = db;
 		this.mayHe = mayHe;
@@ -355,8 +363,8 @@ class VerificationApi {
 	/**
 	 * One item nobody has answered yet.
 	 *
-	 * @param queue        the tab it is standing in, as {@code admin_right.target} spells
-	 *                     it and as {@code verification.queue} holds it: {@code results},
+	 * @param queue        the tab it is standing in, as {@code verification.queue}
+	 *                     holds it: {@code results},
 	 *                     {@code payments}, {@code teams}, {@code profiles},
 	 *                     {@code comments}
 	 * @param id           {@code verification.id}
@@ -515,13 +523,13 @@ class VerificationApi {
 	 */
 	@GetMapping("/api/verification")
 	List<Waiting> verification(HttpServletResponse response) throws IOException {
-		List<String> his = mayHe.whichOf(everyQueueThereIs());
+		List<String> his = mayHe.whichOf(THE_SECTIONS_WITH_A_QUEUE);
 
 		/* NOTHING TO SHOW HIM IS THE SAME AS NOTHING BEING HERE (owner, 13.09.2026,
 		   ADL A8, 13.09.2026, „Server odbija moderatora bez privilegije sa 404"; PDL P28a, 30.07.2026,
 		   „Odeljci Verifikacija i Entiteti nemaju sopstvenu" says the section opens „naslovnu kad ne
-		   sme nijedan"). This is a plain competitor, and it is equally a moderator who holds entity
-		   rights and no queue.
+		   sme nijedan"). This is a plain competitor, and it is equally a moderator over a
+		   section nothing waits in.
 
 		   Read off the SAME list the answer is built from, so „he may see no queue" and
 		   „the answer would be empty" are one fact and cannot come apart. A second
@@ -535,24 +543,8 @@ class VerificationApi {
 		return waitingIn(his);
 	}
 
-	/**
-	 * The five tabs, read off the rights matrix rather than written down.
-	 *
-	 * <p>V5 put them there and V9 pointed a foreign key at them, so „which tabs exist" and
-	 * „which tabs can be moderated" are one list by construction. A sixth tab must first
-	 * be a right somebody decided to grant, and it reaches this answer on the day it is
-	 * inserted rather than on the day somebody remembers this file.
-	 *
-	 * <p>By {@code target} and not by {@code code}, so the order is the tab's own and does
-	 * not depend on a prefix every one of them shares.
-	 */
-	private List<String> everyQueueThereIs() {
-		return db.sql("select code from admin_right where scope = 'queue' order by target")
-				.query(String.class).list();
-	}
-
 	private List<Waiting> waitingIn(List<String> his) {
-		return db.sql("select r.target, v.id, v.raised_at, c.member_number,"
+		return db.sql("select v.queue, v.id, v.raised_at, c.member_number,"
 						/* WHO SENT IT IN. Blank and never null, because the portal's type
 						   says so in as many words - „Who sent it in, or empty" - and reads
 						   `one.who === ''` to decide whether to draw the line at all. */
@@ -694,27 +686,11 @@ class VerificationApi {
 						   is answered nor stored any more - `schedule_proposal` itself is gone
 						   (V31) - so there is nothing left to read live off `btl_event.date` or
 						   to leave captured for history. */
-						/* DRIVEN BY THE RIGHTS AND NOT BY THE ROWS, so the condition that
-						   decides „may he" is the only thing that picks tabs. Read the other
-						   way round - from `verification` outwards - the tabs a moderator
-						   holds would be decided by which rows happen to exist. */
-						+ " from admin_right r"
-						/* The join is on `right_code`, which V9 GENERATES as `'queue:' ||
-						   queue` and keys to `admin_right(code)`: the row itself carries the
-						   exact privilege that opens it, and a row cannot exist in a tab that
-						   has no right. Nothing here re-derives that.
-
-						   INNER since 22.09.2026, and the paragraph this replaces argued for
-						   an outer join: the answer used to carry a row per TAB, so a tab
-						   worked to the bottom had to survive having nothing to join to. The
-						   answer carries items now and an item is what a moderator works on,
-						   so a tab with nothing waiting contributes nothing, which is what
-						   „nothing is waiting" means. The nought the owner asked for
-						   (29.08.2026) is drawn where it always was: the screen names its
-						   tabs off the RIGHTS (`usePermittedQueues`) and counts the items it
-						   was given (`countFor`), neither of which this answer decides. */
-						+ " join verification v"
-						+ "   on v.right_code = r.code and v.state = 'waiting'"
+						+ " from verification v"
+						/* A row carries the exact right that opens it (`right_code`, V138), so nothing here
+						   says which tab is whose. An item is what a moderator works on, so a tab with
+						   nothing waiting contributes nothing; the nought the owner asked for (29.08.2026)
+						   is drawn by the screen, off the rights. */
 						/* AND WHOSE IT IS, WHILE THERE IS A NUMBER TO GIVE. Left, twice over:
 						   `competitor_id` is nullable by V9's decision, and since V16 a
 						   competitor who has registered and not paid has no number. Neither is
@@ -779,13 +755,13 @@ class VerificationApi {
 						   here as a condition over the ticks it would be a second home for
 						   „may he" and would answer the superadmin, who holds everything with
 						   no tick anywhere, with nothing at all. */
-						+ " where r.code in (:mine)"
+						+ " where v.state = 'waiting' and v.right_code in (:mine)"
 						/* BY TAB, OLDEST FIRST (V9), and the key last so the order is total.
 						   Kept although the answer is no longer grouped: the screen walks one
 						   tab down the list it was given, so two items raised in the same
 						   instant would otherwise reshuffle between two readings of data
 						   nobody touched. */
-						+ " order by r.target, v.raised_at, v.id")
+						+ " order by v.queue, v.raised_at, v.id")
 				.param("mine", his)
 				.query((row, one) -> {
 					Figures counted = countedAt(row);

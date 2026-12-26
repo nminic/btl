@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import type { AdminSymbol } from '../../app/adminSymbol'
-import { ADMIN_SYMBOL } from '../../app/adminSymbol'
 import { AdminSymbolIcon, AlarmIcon } from '../../app/icons'
 import { useTip } from '../../components/ActionButton'
 import { formatNumber } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EVENT_TABLE_PATH } from './eventTableList'
-import { useMayOpen, usePermittedEntities } from './mayOpen'
+import { usePermittedEntities } from './mayOpen'
 import { useQueueCounts } from './useQueueCounts'
 import { ROSTER_PATH } from './rosterList'
 import { useRosterCount } from './useRosterCount'
@@ -167,7 +166,9 @@ export function AdminSections({ children }: { children: ReactNode }) {
 
   return (
     <div className="adminsection">
-      <div className="adminsection__sectors">{section !== null && <Section section={section} />}</div>
+      <div className="adminsection__sectors">
+        <Section section={section} />
+      </div>
 
       {/* Keyed by the address, so moving from one screen to the next builds it
           again instead of handing the next one whatever the last one was in the
@@ -183,86 +184,47 @@ export function AdminSections({ children }: { children: ReactNode }) {
 }
 
 /**
- * The section, and nothing at all where it would hold no entry.
- *
- * A section with nothing in it is not drawn. A
+ * The section, with the entries whoever is looking may open and no other: a
  * moderator is not to be aware that there are actions nobody gave him (owner,
- * 30.07.2026): naming a sector to somebody who holds nothing in it is telling him
- * about a room he may not enter.
+ * 30.07.2026). It always holds at least one, because its door does (`guarded` in
+ * `app/screens.tsx` stands outside it, and lets in only whoever may open something).
  *
  * Every entry comes from the list the router's doors are built from
- * (`ENTITY_FORMS`, through `mayOpen.ts`) or asks the door itself, so the strip cannot name a
+ * (`ENTITY_FORMS`, through `mayOpen.ts`), in its order, so the strip cannot name a
  * screen the router does not serve, and `adminStrip.test.tsx` holds the other
  * direction against the route table.
  */
-function useDrawnSection(): Drawn | null {
+function useDrawnSection(): Drawn {
   const { t } = useI18n()
   const entities = usePermittedEntities()
   const { failed } = useQueueCounts()
-  const rosterCount = useRosterCount()
-  const teamTableCount = useTeamTableCount()
-  const eventTableCount = useEventTableCount()
-  const mayOpen = useMayOpen()
+  /* THE NUMBER OF WHAT WAITS, on the three sections that hold work, each counted as its own view „Zahteva akciju” counts
+     it. Nothing while a number is not known yet. */
+  const waiting = new Map([
+    [ROSTER_PATH, useRosterCount()],
+    [EVENT_TABLE_PATH, useEventTableCount()],
+    [TEAM_TABLE_PATH, useTeamTableCount()],
+  ])
   /* No numbers beside the records themselves. How many leagues there are is not a thing waiting to be dealt with, and a count
      beside every entity would mean loading all of their files to draw a navigation (owner, 30.07.2026). */
-  const items: SectionItem[] = [
-    /* „TAKMIČARI” FIRST, TO THE SUPERADMIN ALONE while its phases are built (owner, 19.12.2026), with the
-       number of competitors its work list holds, and with no number at all while it holds none: „Stavka
-       navigacije bez ičega na čekanju se vidi, ali bez broja; broj se pokazuje samo od 1 naviše” (owner,
-       19.12.2026). */
-    ...(rosterCount === undefined
-      ? []
-      : [
-          {
-            path: ROSTER_PATH,
-            label: t('rosterScreen.title'),
-            symbol: ADMIN_SYMBOL.people,
-            count: rosterCount > 0 ? rosterCount : undefined,
-          },
-        ]),
-    /* AND THE SCREEN „DOGAĐAJI”, to the superadmin alone, with the number of tasks its view „Zahteva akciju” holds and
-       with no number at all while it holds none or while it is not known (the plan of 20.12.2026: „Faza 2: radna
-       lista. … broj uz „Događaji” bez nule”, and the owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */
-    ...(mayOpen(EVENT_TABLE_PATH)
-      ? [
-          {
-            path: EVENT_TABLE_PATH,
-            label: t('eventTable.navLabel'),
-            symbol: ADMIN_SYMBOL.calendarRows,
-            count: eventTableCount !== undefined && eventTableCount > 0 ? eventTableCount : undefined,
-          },
-        ]
-      : []),
-    /* AND THE SCREEN „TIMOVI”, to the superadmin alone, with the number of rows its view „Zahteva akciju” holds
-       and with no number at all while it holds none (the plan of 20.12.2026: „Faza 2: navigacija i adrese. Broj
-       uz „Timovi” bez nule”, and the owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */
-    ...(mayOpen(TEAM_TABLE_PATH)
-      ? [
-          {
-            path: TEAM_TABLE_PATH,
-            label: t('teamTable.navLabel'),
-            symbol: ADMIN_SYMBOL.vests,
-            count: teamTableCount !== undefined && teamTableCount > 0 ? teamTableCount : undefined,
-          },
-        ]
-      : []),
-    /* THE RECORDS „ČLANOVI”, „TIMOVI” AND „DOGAĐAJI” ARE NOT DRAWN A SECOND TIME: the screens above took over their addresses
-       (Timovi in phase 3, Događaji in phase 4, Članovi in phase 5d of „Takmičari”), and the door of each is the superadmin's
-       (`needs.ts`), so a record entry for it would be a second entry beside the first and a dead link for whoever holds only
-       the old right. */
-    ...entities
-      .filter((entity) => entity.path !== ROSTER_PATH && entity.path !== TEAM_TABLE_PATH && entity.path !== EVENT_TABLE_PATH)
-      .map((entity) => ({ path: entity.path, label: t(entity.labelKey), symbol: entity.symbol })),
-  ]
+  const items: SectionItem[] = entities.map((entity) => {
+    const count = waiting.get(entity.path) ?? 0
 
-  return items.length === 0
-    ? null
-    : {
-        title: t('entities.title'),
-        items,
-        /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
-           only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
-           written down rather than guessed at again. */
-        alarm: failed ? t('verification.shortCount') : undefined,
-      }
+    return {
+      path: entity.path,
+      label: t(entity.labelKey),
+      symbol: entity.symbol,
+      /* „Stavka navigacije bez ičega na čekanju se vidi, ali bez broja; broj se pokazuje samo od 1 naviše” (owner, 19.12.2026). */
+      count: count > 0 ? count : undefined,
+    }
+  })
+
+  return {
+    title: t('entities.title'),
+    items,
+    /* It answers the list of what waits that failed, off which the numbers beside „Događaji” and „Timovi” are counted, and
+       only that. While the list is still on its way no number is drawn and nothing is raised; that gap is known and
+       written down rather than guessed at again. */
+    alarm: failed ? t('verification.shortCount') : undefined,
+  }
 }

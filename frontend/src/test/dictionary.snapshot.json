@@ -1649,7 +1649,6 @@
   "admin": {
     "title": "Administracija",
     "sectionNav": "Odeljak {name}",
-    "members": "Članovi",
     "events": "Događaji",
     "memberColumns": {
       "viber": "Viber"
@@ -1691,7 +1690,6 @@
     "moderators": "Moderatori",
     "address": "Adresa",
     "form": {
-      "record": "Zapis",
       "open": "Otvori",
       "openNamed": "Otvori: {name}",
       "back": "Nazad na spisak",
@@ -2048,57 +2046,26 @@
     "mailLanguageNotChosen": "Jezik pošte nije izabran. Izaberi jedan od dva ponuđena."
   },
   "rights": {
-    "title": "Prava moderatora",
-    "intro": "Red je moderator, kolona je pravo.",
     "savedAtOnce": "Kućica se pamti čim se pritisne.",
     "superadminNote": "Superadmin ima sva prava i ne stoji u ovoj tabeli.",
     "moderator": "Moderator",
-    "given": "Prava",
     "none": "Bez ijednog prava",
     "granted": {
       "one": "{count} pravo",
       "few": "{count} prava",
       "other": "{count} prava"
     },
-    "box": "{who}, {action}",
-    "groupEntities": "Uređivanje entiteta",
-    "groupQueues": "Odlučivanje u redovima verifikacije",
-    "legendEntities": "Uređivanje",
-    "legendQueues": "Odlučivanje",
+    "options": "Opcije",
+    "box": "{who}, {right}",
     "column": {
       "entity": {
-        "members": "Članovi",
+        "members": "Takmičari",
         "events": "Događaji",
         "teams": "Timovi",
         "leagues": "Lige",
         "pricing": "Cenovnik",
         "pages": "Strane",
         "sponsors": "Sponzori"
-      },
-      "queue": {
-        "results": "Rezultati",
-        "payments": "Uplate",
-        "teams": "Novi timovi",
-        "profiles": "Trkački profil",
-        "comments": "Komentari"
-      }
-    },
-    "action": {
-      "entity": {
-        "members": "uređivanje članova",
-        "events": "uređivanje događaja",
-        "teams": "uređivanje timova",
-        "leagues": "uređivanje liga",
-        "pricing": "uređivanje cenovnika",
-        "pages": "uređivanje statičnih strana",
-        "sponsors": "uređivanje sponzora"
-      },
-      "queue": {
-        "results": "odlučivanje o rezultatima",
-        "payments": "odlučivanje o uplatama",
-        "teams": "odlučivanje o novim timovima",
-        "profiles": "odlučivanje o trkačkim profilima",
-        "comments": "odlučivanje o komentarima"
       }
     }
   },
@@ -2891,7 +2858,6 @@
   },
   "eventTable": {
     "title": "Događaji",
-    "navLabel": "Događaji",
     "table": "Događaji (administracija)",
     "notRead": "Događaji nisu učitani.",
     "again": "Pokušaj ponovo",
@@ -3091,7 +3057,6 @@
   },
   "teamTable": {
     "title": "Timovi",
-    "navLabel": "Timovi",
     "table": "Timovi (administracija)",
     "views": "Prikaz timova",
     "all": "Svi timovi",

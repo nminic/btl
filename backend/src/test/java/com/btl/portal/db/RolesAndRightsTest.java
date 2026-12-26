@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -155,14 +156,13 @@ class RolesAndRightsTest extends DatabaseTest {
 	 * order and this is where that decision is visible.
 	 */
 	@Test
-	void theTwelveRightsAreTheBoxesOfTheMatrix() {
+	void theSevenRightsAreTheSectionsOfTheMatrix() {
 		JsonNode columns = read(DICTIONARY).get("rights").get("column");
 
 		List<String> expected = new ArrayList<>();
 		addKeys(expected, columns, "entity");
-		addKeys(expected, columns, "queue");
 
-		assertThat(expected).hasSize(12);
+		assertThat(expected).hasSize(7);
 
 		List<String> loaded = db.sql("select code from admin_right").query(String.class).list();
 
@@ -170,25 +170,19 @@ class RolesAndRightsTest extends DatabaseTest {
 	}
 
 	/**
-	 * FIVE QUEUES AND NOT SIX, the floor under PDL P10a's own words: „Redova je
-	 * pet, ne šest."
-	 *
-	 * Asked of {@code admin_right} alone rather than folded into the twelve
-	 * above, because that count stays twelve whether a sixth queue traded
-	 * places with a fifth entity or the schedule row came back exactly where it
-	 * left: {@code containsExactlyInAnyOrderElementsOf} against the dictionary
-	 * would still balance if both sides grew by one. This reads {@code scope =
-	 * 'queue'} by itself, off nothing but the table, and 'schedule' by name, so
-	 * a reinstated row fails here even on a day the dictionary and the matrix
-	 * agree on some other number entirely.
+	 * FIVE QUEUES AND NOT SIX (PDL P10a: „Redova je pet, ne šest."), each worked in the section the owner's
+	 * decision of 26.12.2026 puts it in (V138), and no right over a queue left in the matrix.
 	 */
 	@Test
-	void theFiveQueuesAreTheOnesPDLP10aLeft() {
-		List<String> queues = db.sql("select target from admin_right where scope = 'queue'")
-				.query(String.class).list();
-
-		assertThat(queues).hasSize(5);
-		assertThat(queues).doesNotContain("schedule");
+	void theFiveQueuesAreWorkedInTheirSectionsAndNoneIsARight() {
+		assertThat(TheQueuesOfTheSchema.andTheirSections(db)).isEqualTo(Map.of(
+				"payments", "entity:members",
+				"profiles", "entity:members",
+				"results", "entity:events",
+				"comments", "entity:events",
+				"teams", "entity:teams"));
+		assertThat(db.sql("select count(*) from admin_right where scope <> 'entity'").query(Integer.class).single())
+				.isZero();
 	}
 
 	/**
@@ -211,7 +205,7 @@ class RolesAndRightsTest extends DatabaseTest {
 		   is one level down; matched on the sentence rather than on the class,
 		   because the class would be the same for a typo. */
 		assertThatThrownBy(() -> db
-				.sql("insert into admin_right (scope, target, code) values ('queue', 'probno', 'queue:nesto')")
+				.sql("insert into admin_right (scope, target, code) values ('entity', 'probno', 'entity:nesto')")
 				.update())
 				.rootCause()
 				.hasMessageContaining("cannot insert a non-DEFAULT value into column \"code\"");
@@ -294,23 +288,23 @@ class RolesAndRightsTest extends DatabaseTest {
 	 *
 	 * <p>{@code admin_right.code} is generated as {@code scope:target}, so a right
 	 * asked about in any other shape can never be true for a moderator however many
-	 * ticks he has. This reads the twelve back and asks the model about each one.
+	 * ticks he has. This reads them back and asks the model about each one.
 	 */
 	@Test
 	void everyRightTheSchemaGeneratesIsOneTheRightsModelCanAnswerAbout() {
 		List<String> codes = db.sql("select code from admin_right order by code").query(String.class).list();
 
-		assertThat(codes).hasSize(12);
+		assertThat(codes).hasSize(7);
 
 		/* AND EVERY ONE OF THEM IS THE SHAPE THE COLUMN GENERATES, which is what this floor can
 		   really say. A round on 11.09.2026 pointed out that the three assertions below are a
-		   set lookup asked with the set it was built from, so they would pass for any twelve
+		   set lookup asked with the set it was built from, so they would pass for any seven
 		   strings at all - the shape is the part that ties them to the schema. `admin_right.code`
 		   is generated as `scope || ':' || target`, and a right asked about in any other shape
 		   can never be true for a moderator however many ticks he has. */
 		assertThat(codes)
 				.as("a right no longer has the shape the column generates")
-				.allSatisfy(code -> assertThat(code).matches("^(entity|queue):[a-z]+$"));
+				.allSatisfy(code -> assertThat(code).matches("^entity:[a-z]+$"));
 
 		AdminRights ticked = new AdminRights(AdminRights.Mode.GRANTED, Set.copyOf(codes));
 		AdminRights everything = new AdminRights(AdminRights.Mode.ALL, Set.of());

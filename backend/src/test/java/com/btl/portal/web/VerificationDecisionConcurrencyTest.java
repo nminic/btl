@@ -1756,7 +1756,7 @@ class VerificationDecisionConcurrencyTest {
 						+ " ('Probni', 'Probic', ?, (select id from role where code = 'moderator'))")
 				.param(email).update();
 
-		for (String right : List.of("queue:teams", "queue:profiles", "queue:results")) {
+		for (String right : List.of("entity:teams", "entity:members", "entity:events")) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(email, right).update();

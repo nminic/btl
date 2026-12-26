@@ -1,11 +1,8 @@
 import { UNNUMBERED_DATA_ADDRESS } from '../../app/routes'
 import { isStaff, type Role } from '../../roles/context'
-import { ENTITY_FORMS, MEMBERS, type ListedEntity } from './entityForms'
-import { EVENT_TABLE_PATH } from './eventTableList'
-import { ROSTER_PATH } from './rosterList'
-import { TEAM_TABLE_PATH } from './teamTableList'
-import { QUEUES, type Queue } from './queues'
-import { entityRight, queueRight, type Right } from './rights'
+import { ENTITY_FORMS, EVENTS, MEMBERS, TEAMS, type ListedEntity } from './entityForms'
+import type { Queue, QueueId } from './queues'
+import { entityRight, type Right } from './rights'
 
 /**
  * What every administrative address asks of whoever opens it.
@@ -13,8 +10,8 @@ import { entityRight, queueRight, type Right } from './rights'
  * Written down once, beside the addresses themselves, and applied by the route
  * table rather than by the screens (routeObjects.tsx). Fourteen screens each
  * carrying their own check is fourteen chances to write `isStaff` and be done
- * with it, which is exactly what had happened: the superadmin could untick all
- * sixteen boxes of a moderator, and that moderator could still open the price
+ * with it, which is exactly what had happened: the superadmin could untick every
+ * box of a moderator, and that moderator could still open the price
  * list and change what a membership costs.
  *
  * A fifteenth screen therefore cannot be added without answering this question,
@@ -22,14 +19,12 @@ import { entityRight, queueRight, type Right } from './rights'
  * and a test says so (guard.test.tsx).
  */
 export type Need =
-  /** Administration itself: anything at all inside it, whether a queue or a
-   *  record. The address draws no content of its own, so somebody who may open
+  /** Administration itself: anything at all inside it. The address draws no content of its own, so somebody who may open
    *  nothing there has nothing to arrive at. */
   | { of: 'anything' }
   /** The superadmin alone, for the one entity no tick can ever open (PDL P21). */
   | { of: 'superadmin' }
-  /** One box in the matrix. The right travels whole rather than as its key, so
-   *  a refusal can name in words what the moderator has to ask for. */
+  /** One box of the moderators' table. */
   | { of: 'right'; right: Right }
 
 const WAY_IN: Record<string, Need> = {
@@ -46,10 +41,10 @@ const WAY_IN: Record<string, Need> = {
 }
 
 /**
- * What one entity's screen asks of whoever opens it, and what one queue asks.
+ * What one entity's screen asks of whoever opens it.
  *
- * The right is made from the entity or the queue in hand rather than fetched out
- * of the matrix by a key made from it (rights.ts). The same fact reached two
+ * The right is made from the entity in hand rather than fetched out of a list by a key
+ * made from it (rights.ts). The same fact reached two
  * ways is two facts as soon as one of them is edited, and the fetched one could
  * come back empty besides: an entity whose right was filed under a name spelt
  * differently produced a door that asked for nothing at all, which is a door
@@ -61,15 +56,31 @@ function needForEntity(entity: Pick<ListedEntity, 'id' | 'superadminOnly'>): Nee
     : { of: 'right', right: entityRight(entity) }
 }
 
+/**
+ * THE SECTION THAT DECIDES ON WHAT WAITS IN EACH QUEUE, since a queue is no right of its own any more (owner, 26.12.2026:
+ * „Moderatori treba da imaju pune pristupe gornjim sekcijama”; which queue falls to which section is the contract of the
+ * same day, shown to the owner in the draft: the payments and the racing profiles are the competitors', the results and
+ * the comments the events', the new teams the teams'). It is the screen each queue's work stands on (`useQueueCounts.ts`).
+ *
+ * A record over every queue there is, so a queue added to `data/types.ts` and forgotten here is a compilation error.
+ */
+const SECTION_OF: Record<QueueId, ListedEntity> = {
+  results: EVENTS,
+  payments: MEMBERS,
+  teams: TEAMS,
+  profiles: MEMBERS,
+  comments: EVENTS,
+}
+
 /** Asked of the queue and never of an address: no queue has one since the old screens of the
  *  verification went, and an address this table has never heard of is one that is open to
  *  everybody (`mayOpen.ts`). */
-export function needForQueue(queue: Queue): Need {
-  return { of: 'right', right: queueRight(queue) }
+export function needForQueue(queue: Pick<Queue, 'id'>): Need {
+  return needForEntity(SECTION_OF[queue.id])
 }
 
-/* Read off the same list the matrix is built from, so an entity arrives with its
- * guard on the day it arrives, and cannot arrive with a column in the matrix and
+/* Read off the same list the moderators' table is built from, so an entity arrives with its
+ * guard on the day it arrives, and cannot arrive with a column there and
  * no door on the screen behind it. */
 export const NEEDS: Record<string, Need> = {
   ...WAY_IN,
@@ -77,19 +88,6 @@ export const NEEDS: Record<string, Need> = {
   /* The data of somebody with no member number ask what the data of a member ask: „Podatke člana bez
      članskog broja menjaju isti kao danas: admin i moderator sa pravom nad članovima" (owner, 10.11.2026). */
   [UNNUMBERED_DATA_ADDRESS]: needForEntity(MEMBERS),
-  /* THE SCREEN „TAKMIČARI”, TO THE SUPERADMIN ALONE until every phase is built and checked (owner, 19.12.2026:
-     „nova stavka „Takmičari” se crta samo superadminu; stari ekrani Uplate i Trkački profil ostaju dok sve faze
-     nisu gotove i proverene”). Its route already serves by the rights (`RosterApi`), so opening it to the
-     moderators later is this one line. */
-  [ROSTER_PATH]: { of: 'superadmin' },
-  /* AND THE SCREEN „DOGAĐAJI”, THE SAME WAY (the plan of 20.12.2026, „Faza 1”: „Vidi ga samo superadmin”; „Jedno pravo
-     po strani”: „Posle spajanja ekrana moderator dobija pristup strani i na njoj sve radnje. Do tada nove ekrane vidi samo
-     superadmin.”). It took over the address of the old „Događaji” in phase 4, so this line overrides the right
-     `entity:events` that `ENTITY_FORMS` gives that address above. */
-  [EVENT_TABLE_PATH]: { of: 'superadmin' },
-  /* AND THE SCREEN „TIMOVI”, THE SAME WAY (owner, 19.12.2026: „Pušta se kao Takmičari: faze idu na produkciju, novi
-     ekran vidi samo superadmin dok sve nije gotovo, stari „Timovi” i „Novi timovi” rade dalje”). */
-  [TEAM_TABLE_PATH]: { of: 'superadmin' },
 }
 
 /** What an address asks for, or nothing where it asks for nothing: every screen
@@ -121,10 +119,8 @@ export function mayOpen(need: Need, role: Role, may: (right: string) => boolean)
   }
 
   if (need.of === 'anything') {
-    /* A queue or a record, either will do. Asked of each of them rather than of an entry
-       in the table above: the thing is in hand, and its address is only the name the table
-       files it under. */
-    return [...QUEUES.map(needForQueue), ...ENTITY_FORMS.map(needForEntity)].some((one) => mayOpen(one, role, may))
+    /* Any one of the sections will do, and every queue belongs to one of them (`SECTION_OF`). */
+    return ENTITY_FORMS.some((entity) => mayOpen(needForEntity(entity), role, may))
   }
 
   return may(need.right.key)

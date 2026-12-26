@@ -217,8 +217,8 @@ class VerificationConstraintsTest extends DatabaseTest {
 				/* A sixth tab, which nobody has the right to moderate. This is the
 				   whole of what makes the five a floor rather than a list: it is not
 				   refused because a CHECK names five words, it is refused because
-				   `queue:results` and its four siblings are rows in the rights matrix
-				   and `queue:sponsors` is not. */
+				   the five tabs name sections of the rights matrix and any other tab names
+				   a right that is not there (V138). */
 				Violation.of("verification_queue_fk",
 						row("'sponsors', " + A_MEMBER + ", 'Naslov', '', null, 'waiting', null, null, null, null")),
 				Violation.of("verification_competitor_fk",
@@ -712,22 +712,18 @@ class VerificationConstraintsTest extends DatabaseTest {
 	}
 
 	/**
-	 * The five tabs are the five rights, and neither list is written here.
+	 * Every tab the schema names a section for is one the queue takes, and the list is not written here.
 	 *
 	 * <p>This is the half the foreign key cannot say by itself: the key refuses a
 	 * sixth tab, but it would go on refusing it if the rights matrix had shrunk to
-	 * one. So both sides are read - the queue rights out of {@code admin_right}, and
-	 * the tabs the queue will accept out of what actually goes in - and they have to
-	 * be the same set.
+	 * one. So the tabs are read out of what {@code right_code} is generated from (V138), and
+	 * each has to go in.
 	 */
 	@Test
-	void theTabsOfTheQueueAreExactlyTheQueueRights() {
-		List<String> rights = db
-				.sql("select target from admin_right where scope = 'queue' order by target")
-				.query(String.class)
-				.list();
+	void everyTabWithASectionIsOneTheQueueTakes() {
+		List<String> rights = TheQueuesOfTheSchema.of(db);
 
-		assertThat(rights).as("the rights matrix carries no queue at all").isNotEmpty();
+		assertThat(rights).as("the schema names no tab at all").isNotEmpty();
 
 		for (String tab : rights) {
 			assertThat(db.sql(row("'" + tab + "', " + A_MEMBER + ", 'Naslov', '', null, 'waiting', null,"

@@ -256,8 +256,8 @@ for (const at of WIDTHS) {
  * EVERY SYMBOL STANDS IN THE MIDDLE OF ITS SQUARE, ON EVERY SCREEN THAT DRAWS ONE (review of PR 593).
  *
  * **Two sizes, and which one is read off the page, not off a list**: 40px on the rows that are drawn as the row of
- * a telephone (plan of administration, approved with the drafts on 28.11.2026: „Na telefonu 40 px"), the moderators below
- * the width of their table and the head of a card of verification below 51.25em, and 32px, the two rem of
+ * a telephone (plan of administration, approved with the drafts on 28.11.2026: „Na telefonu 40 px"), the moderators where
+ * their table folds, and the head of a card of verification below 51.25em, and 32px, the two rem of
  * `components/ActionButton.css`, for every other.
  *
  * The square is laid out by `components/ActionButton.css`, but the look it wears is each screen's, and
@@ -360,13 +360,13 @@ for (const at of WIDTHS) {
 
             return {
               name: one.getAttribute('aria-label') ?? one.textContent,
-              /* 40 on the row of the list of moderators below 1000px, and in the head of a card of verification below
+              /* 40 on the row of a moderator where his row folds, which its arrow says, and in the head of a card of verification below
                  51.25em, where each is the row of a telephone (plan of administration: „Na telefonu 40 px";
                  approved draft 07); two rem everywhere else. */
               owed:
                 (one.closest('.pending__acts') !== null &&
                   document.documentElement.clientWidth < 51.25 * parseFloat(getComputedStyle(document.documentElement).fontSize)) ||
-                (one.closest('.moderators__buttons') !== null && document.documentElement.clientWidth < 1000)
+                (one.closest('.moderators__buttons')?.querySelector('.moderators__toggle')?.getClientRects().length ?? 0) > 0
                   ? 40
                   : 32,
               size: [Math.round(square.width), Math.round(square.height)],

@@ -150,8 +150,8 @@ class AResultsPictureAsProofTest {
 	void twoMembersARaceAResultEachAndAPictureOfSomebodyElseWaiting() throws Exception {
 		member(ME, "Vera", "Dokazna");
 		member(SOMEBODY_ELSE, "Bojan", "Drugi");
-		staff(OVER_THE_RESULTS, "queue:results");
-		staff(OVER_THE_PROFILES, "queue:profiles");
+		staff(OVER_THE_RESULTS, "entity:events");
+		staff(OVER_THE_PROFILES, "entity:members");
 
 		doNothing().when(postman).send(any(Said.class), anyString());
 

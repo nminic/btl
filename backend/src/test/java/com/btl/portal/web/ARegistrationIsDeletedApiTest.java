@@ -83,7 +83,7 @@ class ARegistrationIsDeletedApiTest {
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-brisanje-prijave@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-brisanje-prijave@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-brisanje-prijave@primer.rs";
 
 	private static final String A_MEMBER = "clan-brisanje-prijave@primer.rs";
 
@@ -148,10 +148,8 @@ class ARegistrationIsDeletedApiTest {
 
 		account(OVER_THE_MEMBERS, "moderator", null);
 		ticked(OVER_THE_MEMBERS, CompetitorApi.OVER_THE_MEMBERS);
-		/* AND THE PAYMENTS, so he reads the lines of a statement; the deletion asks only the first. */
-		ticked(OVER_THE_MEMBERS, "queue:payments");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null);
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null);
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 
 		around = ThingsOfTheLeague.Around.in(db, theNamesake);
 
@@ -705,14 +703,14 @@ class ARegistrationIsDeletedApiTest {
 
 	/**
 	 * „Pravo ima ko ima pravo da briše člana u redu tabele članova" (PDL 23.11.2026, derived from the
-	 * precedent). The moderator of the payments works on the very screen that lists him and holds a right,
+	 * precedent). A moderator over the events holds a right,
 	 * only not this one: 404 (ADL A8), as for a member.
 	 */
 	@Test
-	void theRightOverThePaymentsAloneDeletesNothing() throws Exception {
+	void theRightOverTheEventsAloneDeletesNothing() throws Exception {
 		Map<String, Object> before = everybody();
 
-		for (String refused : List.of(OVER_THE_PAYMENTS_ONLY, A_MEMBER)) {
+		for (String refused : List.of(OVER_THE_EVENTS_ONLY, A_MEMBER)) {
 			MockHttpServletResponse answer = deleting(Long.toString(him), refused);
 
 			assertThat(answer.getStatus()).as(refused).isEqualTo(404);
@@ -725,18 +723,13 @@ class ARegistrationIsDeletedApiTest {
 	/**
 	 * THE OFFER IS THE SERVER'S AND NOT THE SCREEN'S (owner, 24.11.2026, PDL „Sitnice iz recenzije PR-a 815
 	 * i 811 i panela tima": „server ne šalje oznaku da prijava sme da se obriše moderatoru koji nema pravo nad
-	 * članovima"). The moderator of the payments reads the very list and holds a right, only not the one over
-	 * the members, so every row he is served says no, and the one the moderator over the members is offered
-	 * stays offered to him: the same list, the same morning, two answers.
+	 * članovima"). Since V138 the whole list is the right over the members, so whoever may not delete is not served
+	 * the list the offer stands on.
 	 */
 	@Test
-	void theModeratorOfThePaymentsAloneIsOfferedNoDeletionAtAll() throws Exception {
+	void whoeverIsServedTheListIsOfferedTheDeletionAndNobodyElseIsServedIt() throws Exception {
 		assertThat(offeredTo(OVER_THE_MEMBERS)).as("the one with the right is offered him").containsEntry(him, true);
-
-		Map<Long, Boolean> his = offeredTo(OVER_THE_PAYMENTS_ONLY);
-
-		assertThat(his).as("the list is the same list").containsKey(him);
-		assertThat(his.values()).as("a deletion offered to somebody the route answers 404").doesNotContain(true);
+		assertThat(sent(get("/api/roster"), OVER_THE_EVENTS_ONLY).getStatus()).isEqualTo(404);
 	}
 
 	@Test

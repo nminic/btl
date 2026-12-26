@@ -147,9 +147,6 @@ class TeamAdministrationWriteApiTest {
 
 	private static final String THE_SUPERADMIN = "superadmin@primer.rs";
 
-	/** Holds the queue of teams and not the teams: he decides proposals, nothing else. */
-	private static final String MODERATOR_OVER_THE_QUEUE = "red-timova@primer.rs";
-
 	private static final String MODERATOR_OVER_SOMETHING_ELSE = "dogadjaji@primer.rs";
 
 	/** {@link #THE_SEAT}'s own account: he runs the team and holds no right at all. */
@@ -277,8 +274,6 @@ class TeamAdministrationWriteApiTest {
 		moderator(MODERATOR_OVER_TEAMS);
 		ticked(MODERATOR_OVER_TEAMS, TeamApi.OVER_THE_TEAMS);
 
-		moderator(MODERATOR_OVER_THE_QUEUE);
-		ticked(MODERATOR_OVER_THE_QUEUE, "queue:teams");
 
 		moderator(MODERATOR_OVER_SOMETHING_ELSE);
 		ticked(MODERATOR_OVER_SOMETHING_ELSE, "entity:events");
@@ -726,12 +721,12 @@ class TeamAdministrationWriteApiTest {
 
 	/**
 	 * NOBODY BUT THE ADMINISTRATION GETS PAST THE DOOR, and each of these is somebody a weaker door
-	 * would let through: the moderator of the very queue where teams are proposed, a moderator of
-	 * another entity, the team's own administrator - whose change goes through the queue - and a
+	 * would let through: a moderator of
+	 * another section, the team's own administrator - whose change goes through the queue - and a
 	 * plain member of the team.
 	 */
 	@ParameterizedTest
-	@ValueSource(strings = {MODERATOR_OVER_THE_QUEUE, MODERATOR_OVER_SOMETHING_ELSE,
+	@ValueSource(strings = {MODERATOR_OVER_SOMETHING_ELSE,
 			THE_TEAMS_OWN_ADMINISTRATOR, A_PLAIN_MEMBER})
 	void nobodyButTheAdministrationGetsPastTheDoor(String who) throws Exception {
 		assertThat(changeAs(who, theTeam(),
@@ -1160,7 +1155,7 @@ class TeamAdministrationWriteApiTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {MODERATOR_OVER_THE_QUEUE, MODERATOR_OVER_SOMETHING_ELSE,
+	@ValueSource(strings = {MODERATOR_OVER_SOMETHING_ELSE,
 			THE_TEAMS_OWN_ADMINISTRATOR, A_PLAIN_MEMBER})
 	void nobodyButTheAdministrationMakesATeam(String who) throws Exception {
 		freeMembersInsideTheWindow();

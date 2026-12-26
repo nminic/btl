@@ -146,7 +146,7 @@ class ModeratorApiTest {
 
 	private static final String FIRST_OF_TWO = "entity:members";
 
-	private static final String SECOND_OF_TWO = "queue:payments";
+	private static final String SECOND_OF_TWO = "entity:pricing";
 
 	private static final String THE_ONLY_ONE = "entity:events";
 

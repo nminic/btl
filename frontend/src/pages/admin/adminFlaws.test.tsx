@@ -49,37 +49,25 @@ describe('the names of the moderators', () => {
 
     expect(breaking.length, 'a rule that lets the address break, which is the one cell that must').toBeGreaterThan(0)
 
-    /* The address stands in two places, each with a rule that names it: its column from 1000px, and the line over the
-       boxes of an open row below it (PDL, 30.11.2026). Both are drawn by some rule, and no rule breaks anything else. */
-    const subjects = breaking.flatMap((rule) => subjectsOf(rule.selectorText))
-
-    expect([...new Set(subjects)].sort()).toEqual(['.moderators__address', '.moderators__email'])
-
-    for (const rule of breaking) {
-      for (const one of subjectsOf(rule.selectorText)) {
-        expect(['.moderators__email', '.moderators__address'], `${rule.selectorText} breaks more than the address`).toContain(one)
-      }
-    }
+    /* One element holds the address in either shape of the table, and no rule breaks anything else. */
+    expect([...new Set(breaking.flatMap((rule) => subjectsOf(rule.selectorText)))]).toEqual(['.moderators__address'])
   })
 
-  it('stand in cells that wear no class of the address, and the address stands in the one that does', async () => {
+  it('stand in an element that wears no class of the address, and the address stands in the one that does', async () => {
     clearResourceCache()
     renderAt('/sr/administracija/moderatori', 'superadmin')
 
     const table = await screen.findByRole('table', { name: sr.admin.moderators })
-    const rows = within(table).getAllByRole('row').slice(1)
+    const heads = within(table).getAllByRole('rowheader')
 
-    expect(rows.length).toBeGreaterThan(2)
+    expect(heads.length).toBeGreaterThan(2)
 
-    for (const row of rows) {
-      const [first, last, address] = within(row).getAllByRole('cell')
+    for (const head of heads) {
+      const addresses = [...head.querySelectorAll('.moderators__address')]
 
-      /* Each wears a class of its own (the row folds below 1000px, `Rights.css`), and never the address's. */
-      expect(must(first, 'the given name').classList.contains('moderators__email')).toBe(false)
-      expect(must(last, 'the surname').classList.contains('moderators__email')).toBe(false)
-      expect(must(first, 'the given name').querySelector('.moderators__email')).toBeNull()
-      expect(must(address, 'the address').classList.contains('moderators__email')).toBe(true)
-      expect(must(address, 'the address').textContent).toContain('@')
+      expect(addresses).toHaveLength(1)
+      expect(must(addresses[0], 'the address').textContent).toMatch(/^[^\s@]+@[^\s@]+$/)
+      expect(must(head.querySelector('.moderators__name'), 'the name').textContent).not.toContain('@')
     }
   }, SLOW)
 })
@@ -156,7 +144,7 @@ describe('the entry of results of the moderator', () => {
       `/sr/kalendar/${EVENT}/rezultati?trka=${String(at(racesOfEvent(), 3))}`,
       'moderator',
       null,
-      moderatorWith(['queue:results']),
+      moderatorWith(['entity:events']),
     )
 
     const heading = await screen.findByRole('heading', { level: 1, name: /^Unos rezultata: / })
@@ -176,7 +164,7 @@ describe('the entry of results of the moderator', () => {
       `/sr/kalendar/${EVENT}/rezultati?trka=${String(race)}&rezultat=${String(result.id)}`,
       'moderator',
       null,
-      moderatorWith(['queue:results']),
+      moderatorWith(['entity:events']),
     )
 
     const heading = await screen.findByRole('heading', { level: 1, name: /^Izmena rezultata: / })

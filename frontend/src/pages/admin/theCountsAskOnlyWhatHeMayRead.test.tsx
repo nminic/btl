@@ -16,8 +16,8 @@ configure({ asyncUtilTimeout: SLOW / 2 })
  *
  * Owner, PDL 06.12.2026: „Moderator koji se prijavi radi na ekranu po svojim pravima" and „Ekran ne traži oznake
  * kartice koja nije javna, pa nestaje greška u konzoli". The way into administration and the alarm of the strip read
- * `GET /api/verification` (404 for a moderator who holds no queue at all), and the numbers read `GET /api/roster`, which
- * the screen „Takmičari” reads and nobody but the superadmin may open while the rights are not carried over. Asked for
+ * `GET /api/verification` (404 for a moderator whose section has no queue), and the numbers read `GET /api/roster`, which
+ * the screen „Takmičari” reads and only `entity:members` opens. Asked for
  * whatever the moderator held, each was a failed read in the console on every screen of a moderator with one box ticked
  * (e2e phase 1, PR 885). Not to ask is derived by the coordinator on 07.12.2026 from those two decisions, not an option
  * the owner chose. The list of who owes a fee (`GET /api/payments`), the third, is asked by nobody since phase 5d of
@@ -25,8 +25,8 @@ configure({ asyncUtilTimeout: SLOW / 2 })
  *
  * <p>Every case is rendered as a VISITOR and the server names the person (`GET /api/me`), which is how a moderator
  * really arrives, so the boxes are the server's and not the development switch's. No moderator is the only one of
- * his kind: the one with one queue, the one with a queue and a record, the one with no queue, and the superadmin,
- * are each a case.
+ * his kind: the one whose section has a queue, the one with such a section and another, the one with none, and the
+ * superadmin, are each a case. What each of the seven rights asks for, whole, is `oneRightOneSection.test.tsx`.
  */
 
 let server: { asked: Asked[]; stop: () => void } | null = null
@@ -63,9 +63,9 @@ const timesAsked = (asked: Asked[], address: string): number =>
 /** Lets what is going to be asked be asked: the same pause the counter's own cases leave. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
 
-describe('a moderator who holds one queue', () => {
-  it('asks for the queue file from a screen that is not a queue, and never for the people or for who owes a fee', async () => {
-    const asked = aServerThatNames('moderator', ['queue:payments', 'entity:leagues'])
+describe('a moderator whose section has a queue', () => {
+  it('asks for the queue file from a screen that has none, and never for the people or for who owes a fee', async () => {
+    const asked = aServerThatNames('moderator', ['entity:teams', 'entity:leagues'])
 
     renderAt('/sr/administracija/lige')
 
@@ -78,7 +78,7 @@ describe('a moderator who holds one queue', () => {
   }, SLOW)
 })
 
-describe('a moderator who holds a record and no queue', () => {
+describe('a moderator whose section has no queue', () => {
   it('asks for neither, and is still taken to the record, because nobody waits for an answer he did not ask for', async () => {
     const asked = aServerThatNames('moderator', ['entity:pricing'])
 
@@ -92,8 +92,8 @@ describe('a moderator who holds a record and no queue', () => {
   }, SLOW)
 })
 
-describe('a moderator who holds a queue and a record, and whose queue file has not come back yet', () => {
-  it('is taken to his record once the file has arrived, and never towards the screen of the queue, which is not his', async () => {
+describe('a moderator who holds two sections, and whose queue file has not come back yet', () => {
+  it('is taken to the work once the file has arrived, and to neither of his screens before it', async () => {
     const disc = globalThis.fetch
 
     /* The queue file is held for 400 ms, the answer being the disc's own, so the way in is asked while it is on its way too. */
@@ -105,7 +105,7 @@ describe('a moderator who holds a queue and a record, and whose queue file has n
             mailLanguage: 'sr',
             seasonsOpenForAReport: [2027],
             mayLeave: false,
-            rights: ['queue:comments', 'entity:pricing'],
+            rights: ['entity:events', 'entity:pricing'],
           })
         : path === '/api/verification'
           ? new Promise<Response>((resolve) => setTimeout(resolve, 400)).then(() => disc(path))
@@ -117,11 +117,9 @@ describe('a moderator who holds a queue and a record, and whose queue file has n
 
     router.subscribe((state) => stoodAt.push(state.location.pathname))
 
-    /* A comment waits on the screen „Događaji”, which is the superadmin's alone until the rights are carried over by page. Until the
-       old addresses went (owner, 23.12.2026) he was sent towards it and turned away at its door, to the front page, with a
-       record of his own standing in the strip. */
-    await waitFor(() => expect(stoodAt).toContain('/sr/administracija/cenovnik'))
-    expect(stoodAt).not.toContain('/sr/administracija/dogadjaji')
+    /* A comment waits on „Događaji”, which is his. */
+    await waitFor(() => expect(stoodAt).toContain('/sr/administracija/dogadjaji'))
+    expect(stoodAt).not.toContain('/sr/administracija/cenovnik')
     expect(stoodAt).not.toContain('/sr')
   }, SLOW)
 })

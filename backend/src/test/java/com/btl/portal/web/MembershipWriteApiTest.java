@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <li><b>Three competitors, and the one these cases are about is SECOND by id.</b> A route
  * that freed the first row it found, or every row, would pass against one man and against a
  * man created first. The other two are asserted untouched.
- * <li><b>Three accounts</b>: the superadmin, a moderator holding {@code queue:payments}, and a
+ * <li><b>Three accounts</b>: the superadmin, a moderator holding {@code entity:members}, and a
  * moderator holding only a different tick. „Signed in" and „allowed" are therefore never the
  * same fact, and the trail is asserted to name the moderator who asked and not the only
  * account in the fixture.
@@ -224,7 +224,7 @@ class MembershipWriteApiTest {
 		account("najraniji-nalog@primer.rs", "competitor", "Najraniji", "Nalog");
 
 		cashierCookie = account(CASHIER, "moderator", "Blagajnik", "Probic");
-		ticked(CASHIER, "queue:payments");
+		ticked(CASHIER, "entity:members");
 
 		otherModeratorCookie = account(OTHER_MODERATOR, "moderator", "Drugi", "Probic");
 		ticked(OTHER_MODERATOR, "entity:events");
@@ -741,9 +741,8 @@ class MembershipWriteApiTest {
 	 * THE ANSWER NEVER CARRIES THE BASIS, AND THAT IS A PRIVACY RULE RATHER THAN A PREFERENCE.
 	 *
 	 * <p>PDL:810, 28.07.2026: „Osnov clanstva se nikad ne prikazuje javno... Vide ga samo
-	 * Superadmin i moderatori sa pravom nad clanovima." The tick that opens this route is
-	 * {@code queue:payments}, which is NOT {@code entity:members} - so the moderator who
-	 * creates the basis here may not read it, and the answer must not hand it to him.
+	 * Superadmin i moderatori sa pravom nad clanovima." Until V138 the tick that opened this route
+	 * was another one; they are one since, and the answer has stayed as it was.
 	 *
 	 * <p>Read over the whole body rather than field by field, so it refuses the word however it
 	 * is spelt and whatever key it might arrive under.
@@ -754,8 +753,7 @@ class MembershipWriteApiTest {
 
 		assertThat(answer.getStatus()).isEqualTo(201);
 		assertThat(answer.getContentAsString())
-				.as("the route handed back a fact read under entity:members to a caller holding"
-						+ " only queue:payments")
+				.as("the route handed back the ground of a membership")
 				.doesNotContain("feeExempt").doesNotContain("basis");
 	}
 
@@ -826,15 +824,15 @@ class MembershipWriteApiTest {
 		assertThat(competitorRow(him)).isEqualTo("none none");
 	}
 
-	/** The right over the members opens it as the one over the payments does, and the one over the profiles does not. */
+	/** The right over the members opens it, and the one over the teams does not. */
 	@Test
-	void theRightOverTheMembersOpensItAndTheOneOverTheProfilesDoesNot() throws Exception {
-		String profiles = account("profili-clanstvo@primer.rs", "moderator", "Treci", "Probic");
-		ticked("profili-clanstvo@primer.rs", "queue:profiles");
+	void theRightOverTheMembersOpensItAndTheOneOverTheTeamsDoesNot() throws Exception {
+		String teams = account("timovi-clanstvo@primer.rs", "moderator", "Treci", "Probic");
+		ticked("timovi-clanstvo@primer.rs", "entity:teams");
 		String members = account("clanovi-clanstvo@primer.rs", "moderator", "Cetvrti", "Probic");
 		ticked("clanovi-clanstvo@primer.rs", "entity:members");
 
-		assertThat(freeHim(him, profiles).getStatus()).isEqualTo(404);
+		assertThat(freeHim(him, teams).getStatus()).isEqualTo(404);
 		assertThat(membershipCount()).isEqualTo(1);
 		assertThat(freeHim(him, members).getStatus()).isEqualTo(201);
 	}
@@ -1150,7 +1148,7 @@ class MembershipWriteApiTest {
 	@Test
 	void aModeratorWhoIsAlsoTheMemberIsNamedWhenHeApprovesHimself() throws Exception {
 		String hisCookie = anAccountOf(him, "sam@primer.rs", "moderator", "Probni", "Takmicar");
-		ticked("sam@primer.rs", "queue:payments");
+		ticked("sam@primer.rs", "entity:members");
 		earnedAReferral(him, whoPays, "5", "EUR");
 
 		MockHttpServletResponse answer = fromHisBalance(him, hisCookie);
@@ -1469,7 +1467,7 @@ class MembershipWriteApiTest {
 	 *
 	 * <p>PDL, 28.07.2026: „Osnov clanstva se nikad ne prikazuje javno... Vide ga samo Superadmin i
 	 * moderatori sa pravom nad clanovima." That right is {@code entity:members} and the tick opening
-	 * this route is {@code queue:payments}, so the refusal names the fact and not the ground.
+	 * this route is {@code entity:members}, so the refusal names the fact and not the ground.
 	 *
 	 * <p><b>Both directions, because one of them alone would let a route that always reports the same
 	 * thing pass.</b> And the WHOLE body is read rather than one field, the shape

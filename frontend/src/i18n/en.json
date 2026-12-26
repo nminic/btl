@@ -1649,7 +1649,6 @@
   "admin": {
     "title": "Administration",
     "sectionNav": "The {name} section",
-    "members": "Members",
     "events": "Events",
     "memberColumns": {
       "viber": "Viber"
@@ -1691,7 +1690,6 @@
     "moderators": "Moderators",
     "address": "Address",
     "form": {
-      "record": "Record",
       "open": "Open",
       "openNamed": "Open: {name}",
       "back": "Back to the list",
@@ -2048,57 +2046,26 @@
     "mailLanguageNotChosen": "No language of the mail was chosen. Choose one of the two offered."
   },
   "rights": {
-    "title": "Moderators' rights",
-    "intro": "A row is a moderator, a column is a right.",
     "savedAtOnce": "A box is remembered the moment it is pressed.",
     "superadminNote": "The Superadmin has all rights and is not in this table.",
     "moderator": "Moderator",
-    "given": "Rights",
     "none": "Without a single right",
     "granted": {
       "one": "{count} right",
       "few": "{count} rights",
       "other": "{count} rights"
     },
-    "box": "{who}, {action}",
-    "groupEntities": "Editing records",
-    "groupQueues": "Deciding in the verification queues",
-    "legendEntities": "Editing",
-    "legendQueues": "Deciding",
+    "options": "Options",
+    "box": "{who}, {right}",
     "column": {
       "entity": {
-        "members": "Members",
+        "members": "Competitors",
         "events": "Events",
         "teams": "Teams",
         "leagues": "Competitions",
         "pricing": "Price list",
         "pages": "Pages",
         "sponsors": "Sponsors"
-      },
-      "queue": {
-        "results": "Results",
-        "payments": "Payments",
-        "teams": "New teams",
-        "profiles": "Racing profile",
-        "comments": "Comments"
-      }
-    },
-    "action": {
-      "entity": {
-        "members": "editing members",
-        "events": "editing events",
-        "teams": "editing teams",
-        "leagues": "editing competitions",
-        "pricing": "editing the price list",
-        "pages": "editing the written pages",
-        "sponsors": "editing sponsors"
-      },
-      "queue": {
-        "results": "deciding on results",
-        "payments": "deciding on payments",
-        "teams": "deciding on new teams",
-        "profiles": "deciding on racing profiles",
-        "comments": "deciding on comments"
       }
     }
   },
@@ -2891,7 +2858,6 @@
   },
   "eventTable": {
     "title": "Events",
-    "navLabel": "Events",
     "table": "Events (administration)",
     "notRead": "The events could not be loaded.",
     "again": "Try again",
@@ -3091,7 +3057,6 @@
   },
   "teamTable": {
     "title": "Teams",
-    "navLabel": "Teams",
     "table": "Teams (administration)",
     "views": "Teams shown",
     "all": "All teams",

@@ -32,16 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
  * event and not the one whose window it was read in. A row a member replaced or took back while the window stood is not
  * there any more, so its key deletes nothing and the newer row stays: what the reader did not see is not deleted.
  *
- * <p><b>Who may:</b> the right that decides the comments waiting ({@code queue:comments}), and the superadmin, at the
- * door ({@link RightIsNeeded}); everybody else is told 401 or 404 there (ADL A8). That the same right takes down what
- * it let out is this class's reasoning and not a recorded decision; there are no moderators until the administration
- * is done (PDL, 20.12.2026, „Moderatora nema do završetka administracije”), so today it is the superadmin.
+ * <p><b>Who may:</b> the right over the events, the section the comments are worked in (owner, 26.12.2026, PDL P28a),
+ * and the superadmin, at the door ({@link RightIsNeeded}); everybody else is told 401 or 404 there (ADL A8).
  */
 @RestController
 class CommentsByTheLeagueApi {
-
-	/** The right that decides the comments, and the only one that opens this road. */
-	static final String THE_RIGHT = "queue:comments";
 
 	private final JdbcClient db;
 
@@ -55,7 +50,7 @@ class CommentsByTheLeagueApi {
 	 * @param comment the published comment, as {@code GET /api/comments} answers it
 	 */
 	@DeleteMapping("/api/events/{id}/comments/{comment}")
-	@RightIsNeeded(THE_RIGHT)
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<Void> remove(@PathVariable long id, @PathVariable long comment) {
 		int gone = db.sql("delete from event_comment where id = ? and event_id = ?")
 				.params(comment, id)

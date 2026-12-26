@@ -305,14 +305,13 @@ const UNLISTED_ROUTES: RouteDef[] = [
     ? [{ path: PHONE_CALENDAR_ADDRESS, labelKey: 'phoneCalendar.title', seoKey: 'phoneCalendar' }]
     : []),
   { path: 'administracija/cenovnik', labelKey: 'admin.pricing', seoKey: 'adminPricing' },
-  /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026), reached from the navigation by the superadmin alone while its
-     phases are being built (`needs.ts`). */
+  /* THE SCREEN „TAKMIČARI” (owner, 19.12.2026). */
   { path: 'administracija/takmicari', labelKey: 'rosterScreen.title', seoKey: 'adminRoster' },
   /* THE SCREEN „DOGAĐAJI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Događaji” in
-     phase 4 and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
+     phase 4. */
   { path: 'administracija/dogadjaji', labelKey: 'eventTable.title', seoKey: 'adminEvents' },
-  /* THE SCREEN „TIMOVI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Timovi” in phase 3
-     and is opened by the superadmin alone until the rights are carried over by page (`needs.ts`). */
+  /* THE SCREEN „TIMOVI” (owner, 19.12.2026 and 20.12.2026), which took this address over from the old „Timovi” in
+     phase 3. */
   { path: 'administracija/timovi', labelKey: 'teamTable.title', seoKey: 'adminTeams' },
   { path: 'administracija/lige', labelKey: 'admin.leagues', seoKey: 'adminLeagues' },
   { path: 'administracija/sponzori', labelKey: 'admin.sponsors', seoKey: 'adminSponsors' },

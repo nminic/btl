@@ -14,7 +14,7 @@ import java.util.Objects;
  * do aktivacije, i <b>taj put mora da nosi istu proveru kao i onaj kroz uplatu</b>."
  *
  * <p><b>THE OTHER WAY IN IS A MODERATOR SAYING THE MONEY ARRIVED</b> ({@link
- * com.btl.portal.domain.payment.RecordingAPayment}, behind {@code queue:payments}), and it
+ * com.btl.portal.domain.payment.RecordingAPayment}, behind {@code entity:members}), and it
  * answers to somebody who is not the person being let in. This one answers to the member himself,
  * so every question that route asks of the world has to be asked here too, of the same world, or
  * the cheaper door becomes the way around the dearer one.
