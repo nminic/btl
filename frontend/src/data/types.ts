@@ -1310,7 +1310,8 @@ export type EventComment = {
 }
 
 /* The three marks an event is rated on (PDL P6). The names are the owner's, with
-   "okruženje" renamed to "ambijent" on 07.08.2026.
+   "okruženje" renamed to "ambijent" on 07.08.2026,
+   and that one to "staza" on 26.12.2026. The key keeps its first name.
 
    A list with the shape derived from it, rather than the shape alone. Both the
    form that asks and the card that shows walk them, and both wrote the list out

@@ -625,6 +625,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				   RESTRICT would stop a result being deleted, which happens in several places. Which
 				   badges are taken away is decided by the reconciliation, not by the database. */
 				"ducat_award.ducat_award_result_fk set null",
+				/* V132. A request to move the address goes with the account that made it. */
+				"email_change_token.email_change_token_account_fk cascade",
 				"email_verification_token.email_verification_token_account_fk cascade",
 				// the comment outlives its author and keeps his name as text
 				"event_comment.event_comment_competitor_fk set null",

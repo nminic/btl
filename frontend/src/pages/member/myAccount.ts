@@ -320,3 +320,17 @@ export const WHEN_CHANGING_MY_PASSWORD: Record<string, string> = {
   theOldPasswordIsWrong: 'account.oldPasswordIsWrong',
   thePasswordHasLeaked: 'account.passwordHasLeaked',
 }
+
+/**
+ * {@code EmailChangeApi}, as it answers the form that asks for a new address. „Taken" is said plainly, and only to
+ * somebody who has just proven his password (ADL, owner, 08.09.2026: „Registracija na već zauzetu adresu kaže da je
+ * zauzeta."). The seventh name of that class is the link's and is met on the screen the link opens.
+ */
+export const WHEN_CHANGING_MY_ADDRESS: Record<string, string> = {
+  theFormIsNotComplete: 'account.emailFormIsNotComplete',
+  theAddressIsNotOne: 'account.emailIsNotOne',
+  thePasswordIsWrong: 'account.emailPasswordIsWrong',
+  theAddressIsAlreadyHis: 'account.emailIsAlreadyYours',
+  theAddressIsTaken: 'account.emailIsTaken',
+  tooManyAttempts: 'server.tooManyAttempts',
+}

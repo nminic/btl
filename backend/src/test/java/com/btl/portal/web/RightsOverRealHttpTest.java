@@ -533,10 +533,15 @@ class RightsOverRealHttpTest {
 	 * <p>No condition about the open list here, and there could not be one: the open list is
 	 * about reading, and an address that answers nothing but a {@code POST} is on it by
 	 * accident or not at all. What the case below needs of it is only that a {@code POST}
-	 * reaches something - anything but a 404 - which every mapped address satisfies.
+	 * reaches something - anything but a 404 - which every mapped address satisfies that names no
+	 * type of body: the anchor sends none, and one that names a type is not there for it
+	 * ({@code /api/email-change}, first in the order since 25.12.2026).
 	 */
 	private String takesOnlyPost() {
-		List<String> only = takesOnly("POST");
+		Set<String> askForAType = mappings.getHandlerMethods().keySet().stream()
+				.filter(info -> !info.getConsumesCondition().isEmpty())
+				.flatMap(info -> info.getPatternValues().stream()).collect(Collectors.toSet());
+		List<String> only = takesOnly("POST").stream().filter(path -> !askForAType.contains(path)).toList();
 
 		assertThat(only)
 				.as("the portal maps no address for POST alone, so there is nothing to ask about"

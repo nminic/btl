@@ -477,7 +477,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("price_change_pk", false,
 					"the number of one change of the price list (V130), which is also the order they were made in"),
 			new Key("page_translation_request_pk", false,
-					"the key of what one request took (V131), by which it is given back where nothing was counted"));
+					"the key of what one request took (V131), by which it is given back where nothing was counted"),
+			new Key("email_change_token_pk", false, "one waiting change of address per account (V132), so a new one takes its place"),
+			new Key("email_change_token_hash_unique", false, "the hash the link is looked up by (V132)"));
 
 	/** One index of the schema that no key owns, and what it is for. */
 	record Index(String name, String forWhat) {

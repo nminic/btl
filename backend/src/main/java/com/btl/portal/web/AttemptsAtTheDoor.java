@@ -78,17 +78,21 @@ class AttemptsAtTheDoor {
 
 	private final AttemptsPerHour proposals;
 
+	private final AttemptsPerHour addressChanges;
+
 	AttemptsAtTheDoor(Clock clock,
 			@Value("${btl.attempts.registrations-per-hour}") int registrations,
 			@Value("${btl.attempts.confirmation-letters-per-hour}") int confirmationLetters,
 			@Value("${btl.attempts.new-password-letters-per-hour}") int newPasswordLetters,
-			@Value("${btl.attempts.page-proposals-per-hour}") int proposals) {
+			@Value("${btl.attempts.page-proposals-per-hour}") int proposals,
+			@Value("${btl.attempts.address-changes-per-hour}") int addressChanges) {
 
 		this.clock = clock;
 		this.registrations = new AttemptsPerHour(registrations, MOST_REMEMBERED);
 		this.confirmationLetters = new AttemptsPerHour(confirmationLetters, MOST_REMEMBERED);
 		this.newPasswordLetters = new AttemptsPerHour(newPasswordLetters, MOST_REMEMBERED);
 		this.proposals = new AttemptsPerHour(proposals, MOST_REMEMBERED);
+		this.addressChanges = new AttemptsPerHour(addressChanges, MOST_REMEMBERED);
 	}
 
 	/** A registration, counted by the network it comes from; empty when it is let in. */
@@ -119,6 +123,11 @@ class AttemptsAtTheDoor {
 	/** A request for the English of a section of a page, counted by the account; empty when it is let in. */
 	<T> Optional<ResponseEntity<T>> aProposal(long account, T refused) {
 		return refusedIf(proposals.knock(Long.toString(account), clock.instant()), refused);
+	}
+
+	/** A member asking to move his address, counted by the account; empty when it is let in. */
+	<T> Optional<ResponseEntity<T>> aChangeOfAddress(long account, T refused) {
+		return refusedIf(addressChanges.knock(Long.toString(account), clock.instant()), refused);
 	}
 
 	/** How many keys the counts keep between them for the letters, which is what strangers can make them grow with. */

@@ -71,7 +71,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * stands between its snapshot and its first lock on her row. The job finishes, the road is answered at once
  * and nothing stood behind either of them.</li>
  * <li>{@link #aChangeOfTheMemberNumberInTheSameWindowWouldStopIt}: the control, the same window with the one
- * change that does conflict. Without it the case above could pass because the window never reaches her row.
+ * change that does conflict, made in the pass and in the one run after it. Without it the case above could pass because the window never reaches her row.
  * (The roads that write a member number already hold the lock: {@code BookingAPayment},
  * {@code GrantingASeason}, {@code MyMembershipWriteApi}.)</li>
  * <li>{@link #theColumnsOfAKeyAreTheOnesThisWasMeasuredFor}: the floor, read off the catalog. What is said above
@@ -263,13 +263,16 @@ class ARoadThatEditsAMemberMeetsTheJobTest {
 
 	@Test
 	void aChangeOfTheMemberNumberInTheSameWindowWouldStopIt() {
+		AtomicInteger pass = new AtomicInteger();
 		WhatFollowsTheFreeze interleaved = season -> {
 			try (Connection another = pool.getConnection()) {
 				another.setAutoCommit(true);
 
 				try (PreparedStatement edit = another.prepareStatement(
-						"update competitor set member_number = '000977' where id = ?")) {
-					edit.setLong(1, her);
+						"update competitor set member_number = ? where id = ?")) {
+					/* A new number in every pass: the job runs a refused season once more, over a new picture. */
+					edit.setString(1, "00097" + (6 + pass.incrementAndGet()));
+					edit.setLong(2, her);
 					edit.executeUpdate();
 				}
 			} catch (SQLException e) {
@@ -281,6 +284,7 @@ class ARoadThatEditsAMemberMeetsTheJobTest {
 
 		assertThatThrownBy(() -> CompletableFuture.runAsync(() -> theJobWith(interleaved)).get(60, TimeUnit.SECONDS))
 				.hasStackTraceContaining("could not serialize access");
+		assertThat(pass.get()).as("refused, and run once more").isEqualTo(2);
 
 		assertThat(db.sql("select count(*) from season_frozen where season = 2027").query(Long.class).single())
 				.as("and the job wrote nothing, to be tried again").isZero();

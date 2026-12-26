@@ -93,6 +93,10 @@ export type At = {
   /** A finger and not a mouse: the page is given a touch screen, so a tap is what the browser makes of a finger
    *  (the pointer events first, the mouse events it imitates after them). */
   touch?: boolean
+  /** The screen is the browser's own and not an emulated one, so a guard that launches Chrome with
+   *  `--force-device-scale-factor` is drawn at that ratio. Emulated ratios do not snap a border to device pixels
+   *  (measured 25.12.2026: at an emulated 1,5 a `1px` border stays 1px, at a forced one it is 0,667px). */
+  ownScale?: boolean
 }
 
 /** What `/api` answers with 200, by path. Everything else is a 404, and `/api/me` a 401. */
@@ -240,10 +244,11 @@ export const test = base.extend<Geometry, Worker>({
     const contexts: BrowserContext[] = []
 
     await provide(async (at, path, ready, answers) => {
+      const screen = { width: at.width, height: at.height ?? 900 }
       const context = await browser.newContext({
-        viewport: { width: at.width, height: at.height ?? 900 },
-        deviceScaleFactor: 1,
-        isMobile: at.width < 1000,
+        ...(at.ownScale === true
+          ? { viewport: null }
+          : { viewport: screen, deviceScaleFactor: 1, isMobile: at.width < 1000 }),
         hasTouch: at.touch === true,
         colorScheme: 'light',
         reducedMotion: at.motion ?? 'reduce',
@@ -279,6 +284,13 @@ export const test = base.extend<Geometry, Worker>({
       })
 
       const page = await context.newPage()
+
+      if (at.ownScale === true) {
+        const devtools = await context.newCDPSession(page)
+
+        /* A factor of 0 overrides nothing, so the size is set and the ratio stays the one Chrome was launched with. */
+        await devtools.send('Emulation.setDeviceMetricsOverride', { ...screen, deviceScaleFactor: 0, mobile: at.width < 1000 })
+      }
 
       if (at.text !== 100) {
         const devtools = await context.newCDPSession(page)

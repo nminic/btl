@@ -334,6 +334,11 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 					put("/api/me/password"), "{\"oldPassword\":\"" + PASSWORD + "\",\"password\":"
 							+ "\"nova-lozinka-koja-je-duga\",\"passwordRepeat\":\"nova-lozinka-koja-je-duga\"}"),
 					false)),
+			/* THE ADDRESS, and derived for the lapsed: „Istekao član ... dopire samo do obnove i svog profila"
+			   (PDL P8, 11.10.2026), and the address is neither. */
+			entry("PUT /api/me/email", new Before("„adresu pošte\"; not to a member whose fee has lapsed, derived"
+					+ " from PDL P8, 11.10.2026", (f, owner) -> json(put("/api/me/email"),
+					"{\"email\":\"nova-adresa-probe@primer.rs\",\"password\":\"" + PASSWORD + "\"}"), false)),
 			entry("POST /api/sign-in", new Before("„nalog\", the heading of the decision; and „Prijava"
 					+ " ostaje netaknuta: ona ne čita članarinu\" (PDL P13, 19.09.2026)",
 					(f, owner) -> json(post("/api/sign-in"), "{\"email\":\"" + emailOf(owner)
@@ -344,6 +349,8 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 					+ " open by name, reads no session", null)),
 			entry("POST /api/email-confirmation", new Before("„adresu pošte\"; open by name", null)),
 			entry("POST /api/email-confirmation/resend", new Before("„adresu pošte\"; open by name",
+					null)),
+			entry("POST /api/email-change", new Before("„adresu pošte\"; the link sent to the new one, open by name",
 					null)),
 			entry("POST /api/password-reset", new Before("„lozinku\"; open by name", null)),
 			entry("POST /api/password-reset/request", new Before("„lozinku\"; open by name", null)));
@@ -713,15 +720,16 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 	 *
 	 * <p>Asked of the table and not of the answers, because the answers follow whatever the table says:
 	 * a route set to {@code false} here and refused by the server alike would pass every case above.
-	 * PDL P8, 11.10.2026, names {@code PUT /api/me} and {@code PUT /api/me/password}; a third is the
-	 * owner's to name.
+	 * PDL P8, 11.10.2026, names {@code PUT /api/me} and {@code PUT /api/me/password}; the third, {@code PUT
+	 * /api/me/email}, was written after it and follows from its first sentence, that he reaches only the renewal
+	 * and his own profile.
 	 */
 	@Test
 	void theLapsedAreTurnedAwayFromTheTwoRoutesTheDecisionNames() {
 		assertThat(whatTheLapsedAreTurnedAwayFrom().toList())
 				.as("the list of what a member whose fee has lapsed is turned away from is not the two"
 						+ " routes PDL P8 of 11.10.2026 names: izmena podataka and lozinka")
-				.containsExactlyInAnyOrder("PUT /api/me", "PUT /api/me/password");
+				.containsExactlyInAnyOrder("PUT /api/me", "PUT /api/me/password", "PUT /api/me/email");
 	}
 
 	/**

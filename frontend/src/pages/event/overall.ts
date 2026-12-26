@@ -22,7 +22,7 @@ export function overall(rating: EventRating): number {
  * All three, because that is what the overall is: PDL P6 defines it as the
  * average of the three a member gives, and an average of three where two were
  * never given is a number nobody said. A record of 5/0/0 read as "rated" drew
- * "Organizacija: 5 od 5", "Vrednost za novac: Bez ocene", "Ambijent: Bez ocene"
+ * "Organizacija: 5 od 5", "Vrednost za novac: Bez ocene", "Staza: Bez ocene"
  * and "Ukupna ocena: 1,7" on one card, which is the very fault the form was
  * made to refuse (PDL, 07.08.2026) reappearing on the screen that reads the
  * record back.
