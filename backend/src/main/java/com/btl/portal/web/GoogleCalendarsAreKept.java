@@ -134,16 +134,16 @@ class GoogleCalendarsAreKept {
 		db.sql("delete from google_calendar_leaving where left_at <= ?").param(at(clock.instant().minus(TOLD_FOR))).update();
 	}
 
-	/** One run: whoever left, and then every calendar that is not {@code broken} and is not waiting. */
+	/** One run: every calendar that is not {@code broken} and is not waiting, and then whoever left. */
 	void everything() {
-		tellGoogleWhoLeft();
-
 		Map<MailLanguage, List<ToStand>> whole = new EnumMap<>(MailLanguage.class);
 
 		db.sql("select competitor_id from google_calendar where state <> 'broken'"
 						+ " and (retry_at is null or retry_at <= ?) order by state, competitor_id")
 				.param(at(clock.instant())).query(Long.class).list()
 				.forEach(member -> keep(member, language -> whole.computeIfAbsent(language, races::whole)));
+
+		tellGoogleWhoLeft();
 	}
 
 	/**
