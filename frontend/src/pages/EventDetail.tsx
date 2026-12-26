@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
@@ -13,6 +14,7 @@ import { formatDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
+import { HOW_LONG_THE_DOOR_WAITS } from '../session/useTheServersSession'
 import { AfterTheRace, EventResults } from './event/AfterTheRace'
 import { EarlierRunnings } from './event/EarlierRunnings'
 import { EventActions } from './event/EventActions'
@@ -119,6 +121,7 @@ function EventPage({
   const undecided =
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
   const waits = hasRaces && undecided
+  const late = useLate(waits)
 
   if (waits && today <= event.date) {
     return <Loader inline={false} />
@@ -126,8 +129,16 @@ function EventPage({
 
   /* An event of an earlier day has its head drawn while it is waited for, the leaf, the name and the line under it, so
      the name stands where it will stand. How many members ran and what can be done with the event keep their place and are
-     not shown (`EventHead.tsx`, `held`): the races can still say that today is one of its days. Once the results are in, the words about it stand there too, so a read of the races that hangs does not leave the
-     reader with a name alone. */
+     not shown (`EventHead.tsx`, `held`): the races can still say that today is one of its days. The words about it wait
+     with them, so that what stands over them once it is drawn does not push them down; only where the races are late do
+     they stand there ahead of it, so a read that hangs does not leave the reader with a name alone.
+
+     WHAT HAS NOT COME IS NOT SAID AND KEEPS ITS PLACE. Without the races only the first day is known, so the number on
+     the leaf and the day of the week wait for them; without the results, how many ran and what can be done with the event
+     wait, so that the name stays where it is when they come. */
+  const eventRead = races.status === 'ready' && results.status === 'ready'
+  const failed = races.status === 'error' || results.status === 'error'
+
   return (
     <div className="profile event-page">
       <div className="event-page__stack">
@@ -138,18 +149,21 @@ function EventPage({
           today={today}
           results={results.status === 'ready' ? results.data : null}
           held={waits}
+          daysAwaited={hasRaces && races.status === 'loading'}
+          figureAwaited={hasRaces && results.status === 'loading'}
+          actionsAwaited={!eventRead}
         >
           {/* The buttons wait for the races and the results, and this is not impatience: they act on both. Deleting
               takes them with it and copying carries them across, and drawn against what had not loaded yet the question
               said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
               all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
           {/* While the page is waited for they are only the room they will take, shown to nobody and not pressed. */}
-          {(waits || races.status === 'ready') && results.status === 'ready' && (
+          {!failed && (
             <EventActions
               event={event}
               races={entered}
-              results={results.data}
-              rates={!waits && moment !== 'after'}
+              results={results.status === 'ready' ? results.data : []}
+              rates={!waits && eventRead && moment !== 'after'}
             />
           )}
         </EventHead>
@@ -158,7 +172,7 @@ function EventPage({
           <>
             {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
             <Loader inline />
-            {results.status === 'ready' && <Description event={event} />}
+            {late && results.status === 'ready' && <Description event={event} />}
           </>
         ) : (
           <>
@@ -211,6 +225,24 @@ function EventPage({
       {hasRaces && !waits && <EventComments eventId={event.id} date={event.date} />}
     </div>
   )
+}
+
+/** Whether a wait has gone on for as long as the portal waits before it draws without the answer
+ *  (`HOW_LONG_THE_DOOR_WAITS`). */
+function useLate(waiting: boolean): boolean {
+  const [late, setLate] = useState(false)
+
+  useEffect(() => {
+    if (!waiting) {
+      return
+    }
+
+    const bound = setTimeout(() => setLate(true), HOW_LONG_THE_DOOR_WAITS)
+
+    return () => clearTimeout(bound)
+  }, [waiting])
+
+  return late
 }
 
 /**

@@ -6,6 +6,7 @@ import { sayYes } from '../../test/deleteSheet'
 import { everyLane, findTheLanes, noLanes } from '../../test/lanes'
 import { aRace, aResult } from '../../test/raceHistory'
 import { serverThat } from '../../test/serverAnswers'
+import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 
@@ -311,10 +312,12 @@ describe('a weekend whose first day is today, with a result of that day in', () 
 
   /* The leaf has its place from the start, so the name is not moved when the page comes, and what is written of the event
      does not wait for a read of the races that may hang. */
-  it('draws the head of an earlier day at once, keeps its name where it is, and the words once the results are in', async () => {
+  it('draws the head of an earlier day at once, keeps its name, and says the words ahead of races that are late', async () => {
     const races = kept()
     const results = kept()
 
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
     await open({
       ...weekend,
       today: '2026-12-28',
@@ -332,6 +335,12 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     await act(async () => {
       results.release()
       await new Promise((done) => setTimeout(done, 50))
+    })
+    /* Not yet: the races that come in time are drawn over the words, which therefore do not stand there first. */
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS)
     })
     expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
 

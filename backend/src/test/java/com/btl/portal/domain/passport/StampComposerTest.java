@@ -13,12 +13,14 @@ import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * THE WORDS OF A STAMP STAY INSIDE ITS FRAME, in every place of every layout, whatever the race and the country are
@@ -190,6 +192,83 @@ class StampComposerTest {
 				assertThat(runTogether(letters)).as("%s %s", place.width(), race).isFalse();
 			}
 		}
+	}
+
+	/**
+	 * A CIRCLE IN WHICH NOTHING TOUCHES STAYS THE CIRCLE OF THE ACCEPTED DRAWING, letter for letter: only one that runs
+	 * together is set again.
+	 */
+	@ParameterizedTest
+	@EnumSource(Format.class)
+	void aCircleInWhichNothingTouchesStaysAsItWasDrawn(Format format) {
+		List<String> moved = new ArrayList<>();
+		int clean = 0;
+
+		for (StampPlace place : circles(format)) {
+			for (String heading : HEADINGS) {
+				for (String race : RACES) {
+					Stamp stamp = stamp(heading, race);
+					StampComposer.Set drawn = StampComposer.set(stamp, place);
+					List<Shape> letters = new ArrayList<>(drawn.texts().stream().map(StampComposer.Text::drawn).toList());
+
+					letters.add(Lettering.HEADING.drawnAlongACircle(drawn.heading().text(), drawn.heading().size(),
+							drawn.heading().spacing(), -drawn.heading().y()));
+
+					if (!runTogether(letters)) {
+						clean++;
+
+						if (!StampComposer.laid(stamp, place).equals(drawn)) {
+							moved.add(place.width() + " " + heading + " / " + race);
+						}
+					}
+				}
+			}
+		}
+
+		assertThat(clean).isGreaterThan(100);
+		assertThat(moved).isEmpty();
+	}
+
+	/** The tail of a letter of one line over the mark of a letter of the next, under a heading that is nowhere near. */
+	@ParameterizedTest
+	@EnumSource(Format.class)
+	void theTwoLinesOfANameDoNotTouchOneAnother(Format format) {
+		List<String> touched = new ArrayList<>();
+		int twoLines = 0;
+
+		for (StampPlace place : circles(format)) {
+			for (String race : List.of("Kragujevački / Šabac", "Kragujevački Šabački", "jgyjgyjgy ŠŽĆŠŽĆŠŽ")) {
+				List<Shape> letters = StampComposer.composed(stamp("RIM", race), place).filled();
+				twoLines += StampComposer.laid(stamp("RIM", race), place).texts().size() > 2 ? 1 : 0;
+
+				if (runTogether(letters)) {
+					touched.add(place.width() + " " + race);
+				}
+			}
+		}
+
+		assertThat(twoLines).isPositive();
+		assertThat(touched).isEmpty();
+	}
+
+	/** A name of thousands of letters is cut before it is set, and reads the same as one just too long. */
+	@Test
+	void aNameOfThousandsOfLettersCostsNoMoreThanOneThatJustFails() {
+		String long1 = "Trka ".repeat(200);
+		String long2 = "Trka ".repeat(4000);
+
+		for (StampPlace place : StampPlace.of(Format.FEED, 9)) {
+			assertThat(StampComposer.laid(stamp("RIM", long2), place))
+					.isEqualTo(StampComposer.laid(stamp("RIM", long1), place));
+		}
+		assertThat(StampComposer.cost(stamp("RIM", long2), LARGE_CIRCLE))
+				.isEqualTo(StampComposer.cost(stamp("RIM", long1), LARGE_CIRCLE));
+		assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+			for (StampPlace place : StampPlace.of(Format.FEED, 9)) {
+				StampComposer.cost(stamp("RIM", "Trka ".repeat(400_000)), place);
+				StampComposer.composed(stamp("RIM", "Trka ".repeat(400_000)), place);
+			}
+		});
 	}
 
 	/**

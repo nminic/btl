@@ -73,6 +73,8 @@
 
 .passport__which .seg {
   margin: 0;
+  /* Still the round end of a single row, and no ellipse where large letters break the choice into two. */
+  border-radius: var(--space-24);
 }
 
 .passport__which .seg__b {

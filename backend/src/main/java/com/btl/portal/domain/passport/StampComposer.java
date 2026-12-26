@@ -70,7 +70,23 @@ final class StampComposer {
 
 	/** How badly this stamp reads in this place: nought when everything is whole and on one line. */
 	static double cost(Stamp stamp, StampPlace place) {
-		return set(stamp, place).cost();
+		return set(bounded(stamp), place).cost();
+	}
+
+	/** Longer than three lines of the smallest letters of any frame hold, several times over. */
+	private static final int THE_MOST_OF_A_NAME_SET = 400;
+
+	/** The stamp with a name no longer than that, so that one of thousands of letters takes no seconds to set. */
+	private static Stamp bounded(Stamp stamp) {
+		String race = stamp.race();
+
+		if (race.length() <= THE_MOST_OF_A_NAME_SET) {
+			return stamp;
+		}
+
+		int end = race.offsetByCodePoints(0, Math.min(THE_MOST_OF_A_NAME_SET, race.codePointCount(0, race.length())));
+
+		return new Stamp(stamp.heading(), race.substring(0, end), stamp.day(), stamp.kind());
 	}
 
 	static StampedInk composed(Stamp stamp, StampPlace place) {
@@ -98,11 +114,16 @@ final class StampComposer {
 	}
 
 	/** What is written on this stamp in this place, and at what sizes. */
-	static Set laid(Stamp stamp, StampPlace place) {
-		return place.form() == Form.CIRCLE ? clearOfItsHeading(stamp, place, set(stamp, place)) : set(stamp, place);
+	static Set laid(Stamp whole, StampPlace place) {
+		Stamp stamp = bounded(whole);
+
+		return place.form() == Form.CIRCLE
+				? withItsLinesApart(stamp, place, clearOfItsHeading(stamp, place, set(stamp, place)))
+				: set(stamp, place);
 	}
 
-	private static Set set(Stamp stamp, StampPlace place) {
+	/** The words as the accepted drawing sets them, before anything that runs together is set again. */
+	static Set set(Stamp stamp, StampPlace place) {
 		return switch (place.form()) {
 			case CIRCLE -> circle(stamp, place);
 			case BANNER -> straight(stamp, place, 0.84, 0.88);
@@ -161,12 +182,21 @@ final class StampComposer {
 		return HEADING.drawnAlongACircle(heading.text(), heading.size(), heading.spacing(), -heading.y());
 	}
 
+	/** How far one line of a race stands under the other in the drawing, in the size of its letters. */
+	private static final double LEADING = 1.02;
+
 	/** The race and the day under a heading, the whole of them {@code down} from where the drawing has them. */
 	private static List<Text> ofACircle(Stamp stamp, StampPlace place, Lines race, double down) {
+		return ofACircle(stamp, place, race, down, LEADING);
+	}
+
+	/** The same with another distance between the lines of the race, which stay about where they stood. */
+	private static List<Text> ofACircle(Stamp stamp, StampPlace place, Lines race, double down, double leading) {
 		double k = place.scale();
-		double line = race.size() * 1.02;
+		double line = race.size() * leading;
 		int lines = race.texts().size();
-		double first = down + race.size() * (lines > 2 ? -0.42 : lines > 1 ? -0.12 : 0.22);
+		double first = down + race.size() * (lines > 2 ? -0.42 : lines > 1 ? -0.12 : 0.22)
+				- (lines - 1) * race.size() * (leading - LEADING) / 2;
 		double day = Math.max(SMALLEST, 30 * k);
 		List<Text> texts = new ArrayList<>(under(race, first, line));
 
@@ -180,6 +210,66 @@ final class StampComposer {
 	 * has no room so, as near as may be. They stay inside the inner line either way.
 	 */
 	private static final int[] APART = {3, 1};
+
+	/** The distances tried between the lines where those of the drawing let two letters touch. */
+	private static final double[] FURTHER_APART = {1.06, 1.1, 1.14, 1.18, 1.22, 1.26, 1.3};
+
+	/**
+	 * A CIRCLE WHOSE LINES TOUCH, the tail of a letter the mark over one under it, with its lines further apart: at the
+	 * size it has if there is room, else in smaller letters. Any other circle stays as it is, and so does one with no
+	 * room anywhere.
+	 */
+	private static Set withItsLinesApart(Stamp stamp, StampPlace place, Set set) {
+		if (!touching(set.texts())) {
+			return set;
+		}
+
+		List<String> lines = set.texts().subList(0, set.texts().size() - 1).stream().map(Text::text).toList();
+		Shape heading = alongTheCircle(set.heading());
+
+		for (int apart : APART) {
+			Room room = new Room(place, heading, apart);
+
+			for (double size = set.texts().getFirst().size(); size >= SMALLEST; size -= 0.5) {
+				for (double leading : FURTHER_APART) {
+					for (double down : DOWN_THEN_UP) {
+						List<Text> texts = ofACircle(stamp, place, new Lines(lines, size), down, leading);
+
+						if (room.holds(texts) && !touching(texts)) {
+							return new Set(set.heading(), texts, set.band(), set.cost());
+						}
+					}
+				}
+			}
+		}
+
+		return set;
+	}
+
+	/** Whether any letter of one text lies over a letter of another. */
+	private static boolean touching(List<Text> texts) {
+		List<Shape> drawn = texts.stream().map(Text::drawn).toList();
+
+		for (int one = 0; one < drawn.size(); one++) {
+			for (int other = one + 1; other < drawn.size(); other++) {
+				if (overlap(drawn.get(one), drawn.get(other))) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private static boolean overlap(Shape one, Shape other) {
+		if (!one.getBounds2D().intersects(other.getBounds2D())) {
+			return false;
+		}
+
+		Area both = new Area(one);
+		both.intersect(new Area(other));
+		return !both.isEmpty();
+	}
 
 	/**
 	 * THE CIRCLE AS IT WAS SET, or, where letters of it run into one another, set again. The heading keeps its size for
@@ -349,15 +439,7 @@ final class StampComposer {
 
 	/** Whether any letter of the heading lies over a letter of the race or of the day. */
 	private static boolean overTheRace(Shape heading, List<Text> texts) {
-		return texts.stream().map(Text::drawn).anyMatch(one -> {
-			if (!heading.getBounds2D().intersects(one.getBounds2D())) {
-				return false;
-			}
-
-			Area both = new Area(heading);
-			both.intersect(new Area(one));
-			return !both.isEmpty();
-		});
+		return texts.stream().map(Text::drawn).anyMatch(one -> overlap(heading, one));
 	}
 
 	/**

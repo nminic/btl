@@ -227,6 +227,10 @@ class RaceWriteApi {
 	/** How long a course may be said to stay open, in seconds: the two hundred hours the form takes (`raceRows.BOUNDS`). */
 	private static final int THE_LONGEST_A_COURSE_IS_OPEN = 200 * 60 * 60;
 
+	/** And the shortest, where one is said at all: the tenth of an hour the form takes (`raceRows.BOUNDS`). A limit
+	 *  already written stays as it is, and is asked nothing while an edit does not move it. */
+	private static final int THE_SHORTEST_A_COURSE_IS_OPEN = 6 * 60;
+
 	private final JdbcClient db;
 
 	private final DucatsFollowTheResults ducats;
@@ -382,7 +386,7 @@ class RaceWriteApi {
 				return no(HttpStatus.BAD_REQUEST, THE_EVENT_IS_NOT_KNOWN);
 			}
 
-			ResponseEntity<?> wrong = whatIsWrongWith(typed, event.get());
+			ResponseEntity<?> wrong = whatIsWrongWith(typed, event.get(), NO_LIMIT);
 
 			if (wrong != null) {
 				return wrong;
@@ -625,7 +629,7 @@ class RaceWriteApi {
 				return no(HttpStatus.BAD_REQUEST, THE_RACE_CANNOT_CHANGE_EVENTS);
 			}
 
-			ResponseEntity<?> wrong = whatIsWrongWith(typed, event.get());
+			ResponseEntity<?> wrong = whatIsWrongWith(typed, event.get(), theCutoffAsItStands(id));
 
 			if (wrong != null) {
 				return wrong;
@@ -1017,6 +1021,11 @@ class RaceWriteApi {
 	 * of one row would be two moments, and the day and the figures would then belong to two
 	 * different races only in the case nobody would think to measure.
 	 */
+	/** How long the course of this race is said to be open now. */
+	private int theCutoffAsItStands(long id) {
+		return db.sql("select cutoff_seconds from race where id = ?").param(id).query(Integer.class).single();
+	}
+
 	private AsItStands theRaceHeldAsItStands(long id) {
 		return db.sql("select name, date, kind, distance_km, ascent_m, descent_m, limit_seconds"
 						+ " from race where id = ? for no key update")
@@ -1066,7 +1075,7 @@ class RaceWriteApi {
 	 * filled the form in, which is the fault {@code LinkShapeMatchesTheSchemaTest} exists
 	 * against one column along.
 	 */
-	private ResponseEntity<?> whatIsWrongWith(Upsert typed, TheDayOfAnEvent.Standing event) {
+	private ResponseEntity<?> whatIsWrongWith(Upsert typed, TheDayOfAnEvent.Standing event, int cutoffAsItStands) {
 		/* AN EVENT THAT IS NOT A RACE HOLDS NO RACES (owner, 23.08.2026), and it is asked
 		   before anything about the race itself: what is wrong is the event it was aimed
 		   at, and answering about the kind of the RACE would send an administrator to the
@@ -1131,7 +1140,10 @@ class RaceWriteApi {
 		}
 
 		if (negative(typed.cutoffSeconds()) || orNought(typed.cutoffSeconds()) > THE_LONGEST_A_COURSE_IS_OPEN
-				|| WhatARaceCarries.TO_A_LIMIT.equals(kind) && orNought(typed.cutoffSeconds()) > 0) {
+				|| WhatARaceCarries.TO_A_LIMIT.equals(kind) && orNought(typed.cutoffSeconds()) > 0
+				|| orNought(typed.cutoffSeconds()) > 0
+						&& orNought(typed.cutoffSeconds()) < THE_SHORTEST_A_COURSE_IS_OPEN
+						&& orNought(typed.cutoffSeconds()) != cutoffAsItStands) {
 			return no(HttpStatus.BAD_REQUEST, THE_CUTOFF_IS_NOT_OF_THIS_RACE);
 		}
 

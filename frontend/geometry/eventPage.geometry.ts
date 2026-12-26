@@ -410,29 +410,36 @@ for (const at of [...WIDTHS, ...NARROW]) {
   })
 }
 
-/* A run event of an earlier day has its head drawn while its races are on the way (`EventDetail.tsx`), and the page that
-   comes leaves the name where it was. */
+/* A run event of an earlier day has its head drawn while its races or its results are on the way (`EventDetail.tsx`), and
+   the page that comes leaves the name where it was. */
 for (const at of WIDTHS) {
-  for (const reader of ['visitor', 'superadmin'] as const) {
-    test(`the name of an event still waited for stays where it is, ${reader}, ${label(at)}`, async ({ open }) => {
+  for (const [reader, read] of (['visitor', 'member', 'superadmin'] as const).flatMap((who) => [[who, 'races'], [who, 'results']] as const)) {
+    test(`the name of an event waiting for its ${read} stays where it is, ${reader}, ${label(at)}`, async ({ open }) => {
       const { page } = await open({ ...at, height: 500 }, PATH, 'h1', ANSWERS)
       let release = () => {}
       const until = new Promise<void>((resolve) => {
         release = resolve
       })
 
-      if (reader === 'superadmin') {
+      if (reader !== 'visitor') {
+        const role = reader === 'member' ? 'competitor' : 'superadmin'
+
         await page.route('**/api/me', (route) =>
-          route.fulfill({ json: { role: 'superadmin', account: 1, member: { memberNumber: '000001', feeStands: true } } }),
+          route.fulfill({ json: { role, account: 1, member: { memberNumber: '000001', feeStands: true } } }),
         )
       }
 
-      await page.route('**/api/races*', async (route) => {
+      await page.route(`**/api/${read}*`, async (route) => {
         await until
         await route.fallback()
       })
       await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
-      await page.locator('.loader--inline').first().waitFor()
+      if (read === 'races') {
+        await page.locator('.loader--inline').first().waitFor()
+      } else {
+        await page.locator('.event-page__stack .event-page__box-head, .event-page__stack .loader').first().waitFor()
+      }
+
       await page.locator('.event-count').waitFor({ state: 'attached' })
 
       const where = () =>

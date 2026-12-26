@@ -15,12 +15,15 @@ import {
   startingTogether,
   storedRow,
   takesACutoff,
+  BOUNDS,
   whatIsMissing,
   whyWrong,
   type RaceCell,
   type RaceRow,
   type WhatIsWrong,
 } from './raceRows'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fieldDate } from '../../forms/dateField'
 import { RACE_KINDS, type Race } from '../../data/types'
 import en from '../../i18n/en.json'
@@ -519,7 +522,14 @@ describe('a start emptied, and a new row with none ahead of another', () => {
     const rows = [waiting('a'), waiting('b'), row({ place: 'c', date: DAY, start: '10' })]
 
     expect(followingTheDay(rows, DAY).map((one) => one.start)).toEqual(['10', '10', '10'])
-    expect(newRaceRow('Događaj', DAY, rows).start).toBe('10')
+  })
+
+  it('gives a new row the hour of the first race of its day, and of no other', () => {
+    const later = row({ place: 'c', date: DAY, start: '10' })
+
+    expect(newRaceRow('Događaj', DAY, [waiting('a'), later]).start).toBe('')
+    expect(newRaceRow('Događaj', DAY, [row({ place: 'a', date: DAY, start: '' }), later]).start).toBe('')
+    expect(newRaceRow('Događaj', DAY, [row({ place: 's', date: '19/10/2026', start: '7' }), later, waiting('a')]).start).toBe('10')
   })
 
   it('takes no hour from another race where it was emptied for the whole day, until its day is chosen again', () => {
@@ -538,6 +548,21 @@ describe('a start emptied, and a new row with none ahead of another', () => {
   it('is followed again once an hour is typed over the emptied box', () => {
     expect(aStartTyped('9')).toEqual({ start: '9', startCleared: false })
     expect(followingTheDay([{ ...waiting('n'), ...aStartTyped(''), ...aStartTyped('9') }], DAY)[0]?.start).toBe('9')
+  })
+})
+
+/* One bound, two languages: the route refuses what the form would (`RaceWriteApi`). */
+describe('how long a course may be said to stay open', () => {
+  it('is bounded on the server by the numbers the form bounds it by', () => {
+    const route = readFileSync(join(__dirname, '../../../../backend/src/main/java/com/btl/portal/web/RaceWriteApi.java'), 'utf-8')
+    const seconds = (name: string) => {
+      const said = must(new RegExp(`${name} = ([\\d *]+);`).exec(route)?.[1], name)
+
+      return said.split('*').reduce((so, one) => so * Number(one), 1)
+    }
+
+    expect(seconds('THE_SHORTEST_A_COURSE_IS_OPEN')).toBe(BOUNDS.cutoffHours.least * 3600)
+    expect(seconds('THE_LONGEST_A_COURSE_IS_OPEN')).toBe(BOUNDS.cutoffHours.most * 3600)
   })
 })
 
