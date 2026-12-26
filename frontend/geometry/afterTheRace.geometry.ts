@@ -86,7 +86,7 @@ const run = (id: number, who: number, year: number, seconds: number) => {
 }
 
 /** So many of them in 2027, half a minute apart, the middle of them as close as two runners come in, and three every year before. */
-const answers = (many: number, me: string | null): Answers => ({
+const answers = (many: number, me: string | null, active = true): Answers => ({
   '/api/events': EVENTS,
   '/api/races': RACES,
   '/api/results': [
@@ -103,7 +103,7 @@ const answers = (many: number, me: string | null): Answers => ({
           account: 1,
           mailLanguage: 'sr',
           seasonsOpenForAReport: [2027],
-          member: { ...PEOPLE.find((one) => one.memberNumber === me), gender: 'F', active: true, photo: null, seasons: [], categories: [] },
+          member: { ...PEOPLE.find((one) => one.memberNumber === me), gender: 'F', active, photo: null, seasons: [], categories: [] },
         } }),
 })
 const PATH = '/sr/kalendar/nasa-trka-2027'
@@ -493,9 +493,7 @@ test.describe('what is said of a deletion', () => {
 test.describe('his day with nothing to press', () => {
   for (const at of WIDTHS.filter((one) => one.text === 100)) {
     test(`keeps no room for buttons, ${label(at)}`, async ({ open }) => {
-      const served = answers(9, '000001')
-      const me = served['/api/me'] as { member: object }
-      const { page } = await open(at, PATH, '.my-day', { ...served, '/api/me': { ...me, member: { ...me.member, active: false } } })
+      const { page } = await open(at, PATH, '.my-day', answers(9, '000001', false))
 
       await expect(page.locator('.my-day .button--cta')).toHaveCount(0)
 
