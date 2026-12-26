@@ -26,8 +26,10 @@ import { THE_PAGES } from './support/writtenPages.ts'
  * Every screen is opened on a desktop and on a telephone, but the list of the leagues, which is measured as
  * the telephone draws it.
  *
- * NOT HELD: the outlined pills of the public screens other than the segmented control, and a chip that appears only in
- * a state no case here opens.
+ * NOT HELD: the outlined pills of the public screens other than the segmented control, a chip that appears only in a
+ * state no case here opens, and the track of a switch on the list of the sponsors: it is drawn with a line of one
+ * pixel and has been since before this file, and a switch is a control of its own and not one of the chips the
+ * owner spoke of. It is named below so that nothing else passes under it.
  */
 
 const SCALE = 1.5
@@ -73,6 +75,8 @@ type Screen = {
   /** A screen of the administration, where every other pill is asked too. */
   admin: boolean
   act?: (page: Page) => Promise<void>
+  /** The track of a switch, which is not a pill (see NOT HELD); it has to be drawn where it is named. */
+  track?: string
 }
 
 const SCREENS: readonly Screen[] = [
@@ -90,6 +94,11 @@ const SCREENS: readonly Screen[] = [
     act: async (page) => {
       await page.locator('.roster-panel__button').click()
       await page.locator('.roster-panel__sheet').waitFor()
+
+      /* On a telephone a filter is a line that opens on a press, and the chosen town stands inside it. */
+      for (const line of await page.locator('.roster-panel__toggle').filter({ hasText: /^Mesto/ }).all()) {
+        await line.click()
+      }
     },
   },
   { name: 'members', at: DESKTOP, path: '/sr/administracija/takmicari', ready: '.filter-row .seg', answers: ADMIN, pills: ['.seg', '.filter-row__kind'], admin: true },
@@ -98,7 +107,7 @@ const SCREENS: readonly Screen[] = [
   { name: 'leagues', at: PHONE, path: '/sr/administracija/lige?godina=2027', ready: 'table.two-lines__table tbody tr', answers: ADMIN, pills: ['.league-table__chip'], admin: true },
   { name: 'price list', at: DESKTOP, path: '/sr/administracija/cenovnik', ready: 'table.two-lines__table tbody tr .price-table__link', answers: ADMIN, pills: [], admin: true },
   { name: 'moderators', at: DESKTOP, path: '/sr/administracija/moderatori', ready: 'table.moderators tbody tr', answers: ADMIN, pills: [], admin: true },
-  { name: 'sponsors', at: DESKTOP, path: '/sr/administracija/sponzori', ready: 'table.two-lines__table tbody tr .sponsor-switch', answers: ADMIN, pills: [], admin: true },
+  { name: 'sponsors', at: DESKTOP, path: '/sr/administracija/sponzori', ready: 'table.two-lines__table tbody tr .sponsor-switch', answers: ADMIN, pills: [], admin: true, track: '.sponsor-switch__track' },
   {
     name: 'window of writing',
     at: DESKTOP,
@@ -120,8 +129,8 @@ const EVERY_SCREEN: readonly Screen[] = SCREENS.flatMap((screen) =>
 )
 
 /** Every visible pill with a line, the thicker of its border and its outline in device pixels. */
-function readThePills(page: Page, named: readonly string[]) {
-  return page.evaluate((selectors) => {
+function readThePills(page: Page, named: readonly string[], track: string | undefined) {
+  return page.evaluate(([selectors, apart]) => {
     const seen = (colour: string) => colour !== 'transparent' && !/^rgba\(.*, 0\)$/.test(colour)
 
     const lineOf = (element: Element) => {
@@ -136,6 +145,7 @@ function readThePills(page: Page, named: readonly string[]) {
 
     return {
       ratio: devicePixelRatio,
+      tracks: apart === '' ? 0 : document.querySelectorAll(apart).length,
       named: selectors.map((selector) => ({
         selector,
         lines: [...document.querySelectorAll(selector)]
@@ -153,6 +163,7 @@ function readThePills(page: Page, named: readonly string[]) {
             parseFloat(getComputedStyle(element).borderTopLeftRadius) >= box.height / 2 - 0.5
           )
         })
+        .filter((element) => apart === '' || !element.matches(apart))
         .filter((element) => lineOf(element) > 0 && lineOf(element) < 1.99)
         .map((element) => `${said(element)} ${lineOf(element).toFixed(2)}`),
       offsets: [...document.querySelectorAll('.seg')].map((element) => {
@@ -169,7 +180,7 @@ function readThePills(page: Page, named: readonly string[]) {
         )
       }),
     }
-  }, named)
+  }, [named, track ?? ''] as const)
 }
 
 for (const screen of EVERY_SCREEN) {
@@ -181,7 +192,7 @@ for (const screen of EVERY_SCREEN) {
       await settle(page, screen.ready)
     }
 
-    const read = await readThePills(page, screen.pills)
+    const read = await readThePills(page, screen.pills, screen.track)
 
     if (read.ratio !== SCALE) {
       throw notMeasured(`Chrome draws at a ratio of ${read.ratio} and not at the forced ${SCALE}`)
@@ -190,6 +201,10 @@ for (const screen of EVERY_SCREEN) {
     for (const { selector, lines } of read.named) {
       expect(lines.length, `no ${selector} is drawn`).toBeGreaterThan(0)
       expect(Math.min(...lines), `the line of ${selector}, in device pixels`).toBeGreaterThanOrEqual(1.99)
+    }
+
+    if (screen.track !== undefined) {
+      expect(read.tracks, `no ${screen.track} is drawn, so it is set apart for nothing`).toBeGreaterThan(0)
     }
 
     if (screen.admin) {
