@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Properties;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -152,5 +153,41 @@ class EmailChangeAttemptsTest {
 
 		assertThat(ask(sessionOf("cetvrti@pokusaji.rs", "7d00000000000006"), "druga-meta@pokusaji.rs", PASSWORD)
 				.getStatus()).isEqualTo(204);
+	}
+
+	/**
+	 * WHAT IS COUNTED AGAINST AN ADDRESS IS A LETTER TO IT (finding N2 of the review of PR 1022): wrong passwords send
+	 * none, so they cannot shut an address for whoever it belongs to.
+	 */
+	@Test
+	void requestsThatSendNoLetterDoNotCountAgainstTheAddress() throws Exception {
+		doNothing().when(postman).send(any(Said.class), anyString());
+		String guessing = sessionOf("pogadja@pokusaji.rs", "7d00000000000007");
+
+		for (int i = 0; i < 3; i++) {
+			assertThat(ask(guessing, "zeljena@pokusaji.rs", "pogresna-lozinka").getStatus()).isEqualTo(400);
+		}
+
+		assertThat(ask(sessionOf("vlasnik@pokusaji.rs", "7d00000000000008"), "zeljena@pokusaji.rs", PASSWORD).getStatus())
+				.isEqualTo(204);
+		verify(postman, times(1)).send(any(Said.class), anyString());
+	}
+
+	/**
+	 * AND IT IS A COUNT OF ITS OWN (finding N4 of the review of PR 1022): the confirmation letters asked for one address,
+	 * which anybody may ask without signing in, do not use up the letters by which an account moves to it.
+	 */
+	@Test
+	void theConfirmationLettersAskedForAnAddressAreCountedApart() throws Exception {
+		doNothing().when(postman).send(any(Said.class), anyString());
+
+		for (int i = 0; i < 3; i++) {
+			assertThat(http.perform(post("/api/email-confirmation/resend").with(csrf())
+							.contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"dva-brojaca@pokusaji.rs\"}"))
+					.andReturn().getResponse().getStatus()).isLessThan(300);
+		}
+
+		assertThat(ask(sessionOf("seli@pokusaji.rs", "7d00000000000009"), "dva-brojaca@pokusaji.rs", PASSWORD).getStatus())
+				.isEqualTo(204);
 	}
 }

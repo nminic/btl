@@ -131,7 +131,8 @@ class WhatAnAddressLooksLikeMatchesTheSchemaTest extends DatabaseTest {
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = {"petar@primer.rs", "a@b", "PETAR@PRIMER.RS", "petar+btl@primer.rs",
-			"p.p@sub.domen.primer.rs", "petar-0123@primer.rs", "!#$%&'*+-/=?^_`{|}~@primer.rs"})
+			"p.p@sub.domen.primer.rs", "petar-0123@primer.rs", "!#$%&'*+-/=?^_`{|}~@primer.rs",
+			"petar@pri-mer.rs", "petar@xn--80ak6aa92e.rs"})
 	void everyAddressTheCodeTakesIsOneTheSchemaWouldStore(String address) {
 		bothAgreeThatItIs(address, true);
 	}
@@ -182,7 +183,10 @@ class WhatAnAddressLooksLikeMatchesTheSchemaTest extends DatabaseTest {
 	@ValueSource(strings = {"<petar@primer.rs>", "ime<petar@primer.rs>", "petar@primer.rs,", "(c)petar@primer.rs",
 			"petar@primer.rs(1)", "petar@primer.rs;", "a,petar@primer.rs", "ime:petar@primer.rs",
 			"\"petar\"@primer.rs", "pe\\tar@primer.rs", "petar@[primer.rs]", "petar@primer.rs>",
-			"petar)@primer.rs", "pet[ar@primer.rs", "pet]ar@primer.rs", "petar@primer.rs."})
+			"petar)@primer.rs", "pet[ar@primer.rs", "pet]ar@primer.rs", "petar@primer.rs.",
+			/* AND THE DOTS AND THE DOMAIN THE MAIL LIBRARY DOES NOT TAKE (finding Z1 of the review of PR 1022). */
+			"ime..prezime@primer.rs", ".ime@primer.rs", "ime.@primer.rs", "petar@primer..rs", "petar@.primer.rs",
+			"petar@pri_mer.rs", "petar@pri+mer.rs", "petar@primer.rs/a"})
 	void theShapeRuleAloneTakesWhatIsNotABareAddressWhichIsWhyTheCodeRefusesIt(String written) {
 		assertThat(WhatAnAddressLooksLike.itDoes(written))
 				.as("the code took '%s', which the mail library reads as another address or refuses", written)

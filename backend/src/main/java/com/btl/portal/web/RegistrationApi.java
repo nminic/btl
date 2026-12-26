@@ -14,6 +14,7 @@ import com.btl.portal.domain.registration.WhatAFieldMeans;
 import com.btl.portal.domain.registration.WhatRegistrationAsksFor;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import com.btl.portal.web.ATownFromTheCodebookOrTyped.Town;
 import jakarta.servlet.http.HttpServletRequest;
@@ -577,8 +578,8 @@ class RegistrationApi {
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the confirmation message for account {} did not go out, so nobody has"
 					+ " told him his address; the token is written and asking for the link"
-					+ " again is what gets him out of it (B59)",
-					made.account(), theRelayDidNotTakeIt);
+					+ " again is what gets him out of it (B59) ({})",
+					made.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

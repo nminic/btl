@@ -14,6 +14,7 @@ import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.verification.DecidingOnASubmission;
 import com.btl.portal.domain.verification.HoldingAnItem;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -2963,8 +2964,8 @@ class VerificationWriteApi {
 			postman.send(said, to.get().address(), theLeague);
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the message about the approved result of member {} did not go out; the"
-					+ " result is written and the decision stands either way", member,
-					theRelayDidNotTakeIt);
+					+ " result is written and the decision stands either way ({})", member,
+					WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 
