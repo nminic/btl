@@ -112,6 +112,7 @@ jobs:
   # gate, two parts took 20.2 and 18.6 minutes with the whole gate at about 22.7. The sum of passed
   # and skipped over the two parts equals the unsplit pass. `fail-fast` is off so a failure in one
   # part does not cancel the other and hide what it would have said.
+  # Four parts since 26.12.2026: one of the two had grown to 31m41s (PR 1067), past the backend.
   frontend-geometry:
     name: Frontend - build, geometrija u pravom Chrome-u
     runs-on: ubuntu-latest
