@@ -14,6 +14,7 @@ import { useSession } from '../../session/useSession'
 import { QUEUE } from '../admin/queues'
 import { queueRight, useMay } from '../admin/rights'
 import { useAReportIsOpen } from '../member/reportingOpen'
+import { colourOf } from './courseChoice'
 import { GoingFaces, goingToTheRace, useGoingSwitch, type Going } from './GoingToEvent'
 
 /**
@@ -165,12 +166,11 @@ function Lane({
   /* A race of an earlier day of the weekend, while the event still runs. */
   const over = moment === 'during' && !ahead
   const measure = raceMeasure(race, locale, 2, 0)
-  const tone = raceKind(race.kind) === 'length' ? race.category : 'unmeasured'
 
   return (
     <li
       className={over ? 'event-lane event-lane--over' : 'event-lane'}
-      style={{ '--lane': `var(--length-${tone})`, '--share': share.toFixed(3), '--crowd': Math.min(6, people.length) }}
+      style={{ '--lane': colourOf(race), '--share': share.toFixed(3), '--crowd': Math.min(6, people.length) }}
     >
       <div className="event-lane__name">
         <b>{race.name}</b>

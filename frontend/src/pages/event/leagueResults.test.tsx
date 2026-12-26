@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Race, Result } from '../../data/types'
 import { must } from '../../test/at'
+import { findTheLanes } from '../../test/lanes'
 import { sayYes } from '../../test/deleteSheet'
 import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
@@ -163,7 +164,7 @@ describe('the ways in, on the page of an event', () => {
   it('lead a moderator who checks results to the entry of several members, from every race', async () => {
     renderAt(`/sr/kalendar/${EVENT}`, 'moderator', null, CHECKS_RESULTS)
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
+    const table = await findTheLanes()
     const ways = within(table).getAllByRole('link', { name: /^Unesi rezultat/ })
 
     expect(ways).toHaveLength(4)
@@ -180,7 +181,7 @@ describe('the ways in, on the page of an event', () => {
   ])('lead %s to the entry of several members and not to his own report', async (_, role, moderator) => {
     renderAt(`/sr/kalendar/${EVENT}`, role, '000001', moderator)
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
+    const table = await findTheLanes()
     const ways = within(table).getAllByRole('link', { name: /^Unesi rezultat/ })
 
     expect(ways).toHaveLength(4)

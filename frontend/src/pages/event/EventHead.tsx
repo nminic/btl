@@ -114,11 +114,20 @@ function TheFigure({
 
   if (moment === 'before') {
     const left = daysBetween(today, days.first)
-    const until = event.kind === 'training' ? 'Training' : event.kind === 'gathering' ? 'Gathering' : 'Start'
 
     return (
       <p className="event-count">
-        <b>{left}</b> <span>{t(`event.head.daysTo${until}`, { count: left })}</span>
+        <b>{left}</b>{' '}
+        <span>
+          {t(
+            event.kind === 'training'
+              ? 'event.head.daysToTraining'
+              : event.kind === 'gathering'
+                ? 'event.head.daysToGathering'
+                : 'event.head.daysToStart',
+            { count: left },
+          )}
+        </span>
       </p>
     )
   }

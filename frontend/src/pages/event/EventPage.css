@@ -317,7 +317,7 @@
 
 .event-lane__name {
   display: grid;
-  gap: 1px;
+  gap: var(--space-2);
   min-inline-size: 0;
   padding-inline-end: var(--space-16);
 }
@@ -350,7 +350,7 @@
   inline-size: max((100% - 5rem) * var(--share), min(100% - 5rem, var(--crowd) * 2.65rem + 2.9rem));
   min-block-size: 3rem;
   /* Past the finish, so no face stands on it; and past the start, so no ring of a face does. */
-  padding: var(--space-6) 1.9rem var(--space-6) var(--space-8);
+  padding: var(--space-6) var(--space-32) var(--space-6) var(--space-8);
   border-inline-start: 4px solid var(--white);
   border-radius: var(--radius-4);
   background: linear-gradient(
@@ -367,8 +367,8 @@
   inset-block: 0;
   inset-inline-end: 0;
   inline-size: 16px;
-  border-start-end-radius: 3px;
-  border-end-end-radius: 3px;
+  border-start-end-radius: var(--radius-4);
+  border-end-end-radius: var(--radius-4);
   background: repeating-conic-gradient(var(--white) 0 25%, #0b1220 0 50%) 0 0 / 8px 8px;
 }
 
@@ -479,8 +479,7 @@
   flex: 1;
   block-size: var(--height);
   background: #2c5c96;
-  border-start-start-radius: 2px;
-  border-start-end-radius: 2px;
+  border-radius: 2px 2px 0 0;
 }
 
 .event-course__scale {
@@ -499,9 +498,9 @@
 .event-course__bar::before {
   content: '';
   position: absolute;
-  inset-block: -0.35rem;
-  inset-inline-start: clamp(0px, var(--at) - 0.7rem, 100% - 1.4rem);
-  inline-size: 1.4rem;
+  inset-block: calc(-1 * var(--space-6));
+  inset-inline-start: clamp(0px, var(--at) - 0.725rem, 100% - 1.45rem);
+  inline-size: 1.45rem;
   box-sizing: border-box;
   border: 3px solid var(--surface);
   border-radius: var(--radius-round);
@@ -659,7 +658,7 @@
 .event-plan__tick {
   position: absolute;
   inset-inline-start: var(--at);
-  inset-block-end: 0.6rem;
+  inset-block-end: var(--space-10);
   translate: -50% 0;
   color: var(--text-muted);
   font-size: 0.8rem;

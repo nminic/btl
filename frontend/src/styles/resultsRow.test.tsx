@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { configure, screen, within } from '@testing-library/react'
 import { must } from '../test/at'
+import { findTheLanes } from '../test/lanes'
 import { moderatorWith, renderAt } from '../test/render'
 import { SLOW } from '../test/slow'
 import { ruleFor, ruleInMedia, unconditionalRules } from '../test/stylesheet'
@@ -207,10 +208,10 @@ describe('the table of results on the page of an event', () => {
     }
   }, SLOW)
 
-  it('is not the table of races above it', async () => {
+  it('is not worn by the races above it', async () => {
     renderAt(`/sr/kalendar/${WITH_RESULTS}`, 'moderator', null, CHECKS_RESULTS)
 
-    const races = await screen.findByRole('table', { name: 'Trke' })
+    const races = await findTheLanes()
 
     expect(races.matches('.table--results')).toBe(false)
     expect(races.querySelector('.results__figure')).toBeNull()

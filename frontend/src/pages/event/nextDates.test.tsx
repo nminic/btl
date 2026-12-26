@@ -33,14 +33,15 @@ const dates = () =>
 describe('the next dates of a training', () => {
   it('are this one, marked, and those of its own series after it, six in all', async () => {
     await openEvent({ ...opened(23), today: '2027-03-12' })
+    await screen.findByRole('region', { name: 'Sledeći termini' })
 
     expect(dates()).toEqual([
-      '17. mart 2027.',
-      '24. mart 2027.',
-      '31. mart 2027.',
-      '7. april 2027.',
-      '14. april 2027.',
-      '21. april 2027.',
+      '17. marta 2027.',
+      '24. marta 2027.',
+      '31. marta 2027.',
+      '7. aprila 2027.',
+      '14. aprila 2027.',
+      '21. aprila 2027.',
     ])
     expect(
       within(screen.getByRole('region', { name: 'Sledeći termini' }))
@@ -51,8 +52,9 @@ describe('the next dates of a training', () => {
 
   it('are those still ahead once this one is behind, and none of them is marked', async () => {
     await openEvent({ ...opened(23), today: '2027-04-07' })
+    await screen.findByRole('region', { name: 'Sledeći termini' })
 
-    expect(dates()).toEqual(['7. april 2027.', '14. april 2027.', '21. april 2027.', '28. april 2027.'])
+    expect(dates()).toEqual(['7. aprila 2027.', '14. aprila 2027.', '21. aprila 2027.', '28. aprila 2027.'])
     expect(document.querySelector('[aria-current="date"]')).toBeNull()
   }, SLOW)
 

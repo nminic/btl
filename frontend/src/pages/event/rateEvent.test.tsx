@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { formatDate } from '../../i18n/format'
 import { prijava } from '../../forms/definitions'
 import { limitOf } from '../../forms/records'
+import { findTheLanes } from '../../test/lanes'
 import { moderatorWith, renderAt } from '../../test/render'
 import { setupUser } from '../../test/user'
 import { at, first, must } from '../../test/at'
@@ -191,6 +192,12 @@ async function rateAll(user: ReturnType<typeof setupUser>, mark = 4) {
 
     await user.click(at(within(group).getAllByRole('radio'), mark - 1))
   }
+}
+
+/** One item of a list of the page, once it is there. The races are items as well since they are lanes (26.12.2026), so the
+ *  first item on the page is no sign that the comments have come. */
+function theItem(is: (one: HTMLElement) => boolean, what: string): Promise<HTMLElement> {
+  return waitFor(() => must(screen.getAllByRole('listitem').find(is), what))
 }
 
 describe('rating an event', () => {
@@ -905,12 +912,7 @@ describe('a comment a moderator lets out', () => {
 
     renderAt(`/sr/kalendar/${later.slug}`, 'competitor', ME)
 
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(inherited.body),
-      ),
-      'the inherited comment',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(inherited.body), 'the inherited comment')
 
     expect(card).toHaveTextContent(`Izdanje ${from.date.slice(0, 4)}.`)
   })
@@ -1661,8 +1663,8 @@ describe('what an event nobody has run yet offers', () => {
        is in. */
     renderAt(`/sr/kalendar/${AHEAD}`, 'competitor', ME, undefined, AHEAD_DAY)
 
-    /* In the row of the race since 23.08.2026, rather than over the table. */
-    const table = await screen.findByRole('table', { name: 'Trke' })
+    /* On the lane of the race, rather than over them all (owner, 23.08.2026). */
+    const table = await findTheLanes()
 
     expect((await within(table).findAllByRole('link', { name: /^Unesi rezultat/ })).length)
       .toBeGreaterThan(0)
@@ -1745,7 +1747,7 @@ describe('what an event nobody has run yet offers', () => {
 
     renderAt(`/sr/kalendar/${AHEAD}`, 'competitor', ME, undefined, AHEAD_DAY)
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
+    const table = await findTheLanes()
 
     await user.click(
       first(await within(table).findAllByRole('link', { name: /^Unesi rezultat/ })),
@@ -1798,12 +1800,7 @@ describe('the comments under an event', () => {
     /* Awaited by the first comment and not by the heading over it: the heading
        is drawn while the comments are still on their way, so waiting for it
        proves only that the section exists. */
-    const first = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes('8. maj 2010.'),
-      ),
-      'a comment from the day of the race',
-    )
+    const first = await theItem((one) => (one.textContent ?? '').includes('8. maj 2010.'), 'a comment from the day of the race')
 
     /* The name leads to the profile, the way every name on the portal does
        (PDL P11). */
@@ -1826,12 +1823,7 @@ describe('the comments under an event', () => {
        be linked to, which is a different question and was the one going wrong. */
     renderAt(`/sr/kalendar/${EVENT}`, 'competitor', ME)
 
-    const gone = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes('Nekadašnji član'),
-      ),
-      'a comment by somebody in no record',
-    )
+    const gone = await theItem((one) => (one.textContent ?? '').includes('Nekadašnji član'), 'a comment by somebody in no record')
 
     expect(within(gone).queryByRole('link')).not.toBeInTheDocument()
   })
@@ -1863,12 +1855,7 @@ describe('the comments under an event', () => {
 
       renderAt(`/sr/kalendar/${EVENT}`, 'competitor', ME)
 
-      const card = must(
-        (await screen.findAllByRole('listitem')).find((one) =>
-          (one.textContent ?? '').includes(theirs.body),
-        ),
-        'that comment under the event',
-      )
+      const card = await theItem((one) => (one.textContent ?? '').includes(theirs.body), 'that comment under the event')
 
       expect(within(card).getByText(theirs.who)).toBeInTheDocument()
       expect(within(card).queryByRole('link')).not.toBeInTheDocument()
@@ -1895,12 +1882,7 @@ describe('the comments under an event', () => {
       ),
       'a comment written before the ratings existed',
     )
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(old.body),
-      ),
-      'that comment under the event',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(old.body), 'that comment under the event')
 
     expect(within(card).getByText('Ukupna ocena: Bez ocene')).toBeInTheDocument()
     expect(card.textContent).not.toContain('Ukupna ocena: 0,0')
@@ -1929,12 +1911,7 @@ describe('the comments under an event', () => {
       ),
       'a comment missing one of the three marks',
     )
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(partial.body),
-      ),
-      'that comment under the event',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(partial.body), 'that comment under the event')
 
     expect(within(card).getByText('Ukupna ocena: Bez ocene')).toBeInTheDocument()
     expect(
@@ -1962,12 +1939,7 @@ describe('the comments under an event', () => {
       comments.find((one) => one.eventId === ran.id && one.body === ''),
       'a rating given with no words',
     )
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(wordless.who),
-      ),
-      'that rating under the event',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(wordless.who), 'that rating under the event')
 
     /* Read by what is on the card rather than by the class the paragraph wears:
        a card with no words has one paragraph, the day it was written, and a
@@ -1980,12 +1952,7 @@ describe('the comments under an event', () => {
       comments.find((one) => one.eventId === ran.id && one.body !== ''),
       'a comment with words',
     )
-    const said = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(spoken.body),
-      ),
-      'that comment under the event',
-    )
+    const said = await theItem((one) => (one.textContent ?? '').includes(spoken.body), 'that comment under the event')
 
     expect(paragraphsIn(said)).toEqual([
       whoOf(said),
@@ -2006,12 +1973,7 @@ describe('the comments under an event', () => {
       comments.find((one) => one.body !== '' && one.rating.organisation > 0),
       'a comment with words and marks',
     )
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(here.body),
-      ),
-      'that comment under the event',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(here.body), 'that comment under the event')
 
     expect(within(card).getByText(here.who)).toBeInTheDocument()
     expect(within(card).getByText(here.body)).toBeInTheDocument()
@@ -2054,12 +2016,7 @@ describe('the comments under an event', () => {
       comments.find((one) => Number.isInteger(overall(one.rating)) === false),
       'a comment whose overall is not a whole number',
     )
-    const card = must(
-      (await screen.findAllByRole('listitem')).find((one) =>
-        (one.textContent ?? '').includes(uneven.who),
-      ),
-      'that comment under the event',
-    )
+    const card = await theItem((one) => (one.textContent ?? '').includes(uneven.who), 'that comment under the event')
     const mark = overall(uneven.rating)
     /* Named by the number it draws, written the way the portal writes numbers:
        the stars used to be drawn to the whole below the figure and said so, and
@@ -2114,10 +2071,12 @@ describe('the comments under an event', () => {
 
     expect(comments.length).toBeGreaterThan(1)
 
-    const drawn = (await screen.findAllByRole('listitem'))
+    const list = await screen.findByRole('list', { name: 'Komentari' })
+    const drawn = (await within(list).findAllByRole('listitem'))
       .map((one) => comments.find((c) => (one.textContent ?? '').includes(c.who))?.date)
       .filter((one): one is string => one !== undefined)
 
+    expect(drawn.length).toBeGreaterThan(1)
     expect([...drawn].sort((left, right) => right.localeCompare(left))).toEqual(drawn)
   })
 

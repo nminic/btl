@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
+import { findTheLanes } from '../../test/lanes'
 import { moderatorWith, renderAt } from '../../test/render'
 import { setupUser } from '../../test/user'
 import { serverThat } from '../../test/serverAnswers'
@@ -154,7 +155,7 @@ describe('a member who is not a tester, at 23:59 on 31.12.2026', () => {
     theServerSays(MEMBER, BEFORE_THE_LEAGUE)
     renderAt(EVENT, 'competitor', MEMBER)
 
-    await screen.findByRole('table', { name: 'Trke' }, SOON)
+    await findTheLanes()
     await theAnswerHasArrived()
 
     expect(theWaysInOnTheEvent()).toEqual([])
@@ -209,7 +210,7 @@ describe('a tester, at 23:59 on 31.12.2026', () => {
     theServerSays(MEMBER, A_TESTERS_YEAR)
     renderAt(EVENT, 'competitor', MEMBER)
 
-    const table = await screen.findByRole('table', { name: 'Trke' }, SOON)
+    const table = await findTheLanes()
 
     expect((await within(table).findAllByRole('link', { name: /^Unesi rezultat: / }, SOON)).length).toBeGreaterThan(0)
   }, SLOW)
@@ -354,7 +355,7 @@ describe('a moderator who enters results, before the league', () => {
     server = serverThat(() => null)
     renderAt(EVENT, 'moderator', null, moderatorWith(['queue:results']))
 
-    const table = await screen.findByRole('table', { name: 'Trke' }, SOON)
+    const table = await findTheLanes()
     const ways = await within(table).findAllByRole('link', { name: /^Unesi rezultat: / }, SOON)
 
     expect(ways.length).toBeGreaterThan(0)

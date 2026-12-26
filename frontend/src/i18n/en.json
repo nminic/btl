@@ -750,7 +750,6 @@
         "other": "of our members took part"
       }
     },
-    "raceDay": "Day",
     "place": "Town",
     "addComment": "Add a comment",
     "commentTitle": "Rating and comment",
@@ -775,15 +774,9 @@
     "organiserPage": "The organiser's page",
     "races": "Races",
     "competitor": "Competitor",
-    "distance": "Length",
-    "duration": "Duration",
-    "distanceOrDuration": "Length / duration",
     "raceKind": "Kind",
     "raceLimit": "Limit (h)",
-    "ascent": "Ascent",
-    "descent": "Descent",
     "category": "Category",
-    "raceName": "Race",
     "raceCategory": "Race category",
     "options": "Options",
     "enterResult": "Enter a result",

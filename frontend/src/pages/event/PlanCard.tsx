@@ -7,7 +7,7 @@ import { useCompetitors } from '../../data/useResource'
 import { formatDistance, formatDuration, formatNumber, formatPoints } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
-import type { Course } from './courseChoice'
+import { colourOf, type Course } from './courseChoice'
 import { facing } from './GoingToEvent'
 import { openingPlan, pointsOfPlan, reachOf, toStep } from './planned'
 
@@ -66,7 +66,7 @@ export function PlanCard({ course, several }: { course: Course; several: boolean
 
       <div
         className="event-plan__axis"
-        style={{ '--lane': `var(--length-${timed ? 'unmeasured' : race.category})`, '--at': place(plan) }}
+        style={{ '--lane': colourOf(race), '--at': place(plan) }}
       >
         <span className="event-plan__line" />
         <input

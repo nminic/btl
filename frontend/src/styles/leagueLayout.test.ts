@@ -228,6 +228,9 @@ const REACHED_FROM = [
      podium, the larger size of the first, the ring of gold that goes round the first only when the place
      was won, the hover, the small circle of the list from the fourth place, and the empty one of the list
      in a narrow board. All six are SIZE or RING, none of them hides or moves the circle. */
+  /* THE PAGE OF AN EVENT, since 26.12.2026: one size for a face wherever it stands on the page, the gold of the reader's
+     own, the ring over a lane, and the circle that is dragged with its ring under focus. SIZE, COLOUR and RING. */
+  'pages/event/EventPage.css: portrait x5',
   'pages/Home.css: portrait x6',
   'pages/Profile.css: portrait x2',
   'pages/Rankings.css: plate__faces x1',

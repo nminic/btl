@@ -750,7 +750,6 @@
         "other": "naših članova je učestvovalo"
       }
     },
-    "raceDay": "Dan",
     "place": "Mesto",
     "addComment": "Dodaj komentar",
     "commentTitle": "Ocena i komentar",
@@ -775,15 +774,9 @@
     "organiserPage": "Strana organizatora",
     "races": "Trke",
     "competitor": "Takmičar",
-    "distance": "Dužina",
-    "duration": "Trajanje",
-    "distanceOrDuration": "Dužina / trajanje",
     "raceKind": "Vrsta",
     "raceLimit": "Ograničenje (h)",
-    "ascent": "Uspon",
-    "descent": "Spust",
     "category": "Kategorija",
-    "raceName": "Trka",
     "raceCategory": "Kategorija trke",
     "options": "Opcije",
     "enterResult": "Unesi rezultat",

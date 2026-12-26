@@ -80,6 +80,16 @@ const VALUE = /(-?\d*\.?\d+)(rem|px|em|ch)/g
  * being true the moment somebody uses it for something else.
  */
 const ALLOWED = new Map([
+  [
+    'pages/event/EventPage.css | inset-inline-start | clamp(0px, var(--at) - 0.725rem, 100% - 1.45rem)',
+    'not a step: half of the disc taken back, so that its middle stands where the course does, and kept on the bar at both ends',
+  ],
+  [
+    'pages/event/EventPage.css | inset-block-end | 3.35rem',
+    'not a step: the line of the plan, on the middle of the circle that is dragged along it, over the figures under it',
+  ],
+  ['pages/event/EventPage.css | inset-block-end | 2.35rem', 'the slider over that line, on the same middle'],
+  ['pages/event/EventPage.css | inset-block-end | 2.4rem', 'the circle on that line, on the same middle'],
   ['index.css | margin | -1px', 'a hairline pulled back over its own border'],
   [
     'pages/TopBoards.css | margin | -1px',
@@ -313,6 +323,8 @@ describe('space and corners are chosen from the scale, not typed', () => {
     const measured = new Set([
       'app/Shell.css | border-radius | 2.5px',
       'components/ColumnChart.css | border-radius | 2px 2px 0 0',
+      /* The stairs of the climb, bars of the same kind. */
+      'pages/event/EventPage.css | border-radius | 2px 2px 0 0',
       /* The foot of a two-level bar, which is the foot of the bar: the same two
          pixels, the other way up. */
       'components/ColumnChart.css | border-radius | 0 0 2px 2px',
@@ -508,10 +520,6 @@ describe('space and corners are chosen from the scale, not typed', () => {
       [
         'app/RaceInMotion.css .terrain--narrow',
         'the drawing of the ground made for a telephone, taken off where the wide drawing takes its place; both are pictures that say nothing and are hidden from every reader (`aria-hidden`), so nothing readable goes with it',
-      ],
-      [
-        'pages/Profile.css .table--races .event-races__label',
-        'the word over a figure of a race, which is the only name the figure has on a telephone and is taken off from the wide layout up, where the head of the table is drawn over the column and says the same word. It is real text in the cell and not generated content, so on a telephone it is read with the figure; and the head is not drawn there (`display: none`, written outside every query), so the two are never both exposed (`pages/event/raceTable.test.tsx`, `pages/eventTableStyle.test.ts`)',
       ],
       [
         'pages/Calendar.css .chip--continues .chip__name, .chip--runs-on .chip__lengths',

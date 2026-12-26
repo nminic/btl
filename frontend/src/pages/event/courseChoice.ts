@@ -1,7 +1,7 @@
 import { raceKind } from '../../data/raceKind'
 import { raceLabel, raceMeasure } from '../../data/raceLabel'
 import { inEventOrder } from '../../data/raceOrder'
-import type { Race } from '../../data/types'
+import type { Race, RaceCategory } from '../../data/types'
 import { formatNumber } from '../../i18n/format'
 
 /**
@@ -59,6 +59,20 @@ export function coursesAhead(races: readonly Race[], today: string, locale: stri
       }
     }),
   )
+}
+
+/** The colour of a race on this page: of its length, as everywhere on the portal (`styles/tokens.css`), and of the
+ *  unmeasured where no length is fixed. */
+const COLOURS: Record<RaceCategory, string> = {
+  short: 'var(--length-short)',
+  half: 'var(--length-half)',
+  long: 'var(--length-long)',
+  marathon: 'var(--length-marathon)',
+  ultra: 'var(--length-ultra)',
+}
+
+export function colourOf(race: Race): string {
+  return raceKind(race.kind) === 'length' ? COLOURS[race.category] : 'var(--length-unmeasured)'
 }
 
 function extentOf(race: Race): number {

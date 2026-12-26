@@ -422,6 +422,16 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'THE FILE\'S OWN, and held by `pages/event/eventWaiting.test.tsx`: for an event still to be run the part is drawn by nothing at all, and an alert about a part nobody was going to be shown is worse than the silence. An event that has been run goes through `<Resource>` and says it.',
   },
   {
+    file: 'pages/event/NextDates.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: „Sledeći termini” is another way of saying what the calendar says, on a page that is drawn only once the same list of events has been read, so there is no reader who meets the failure here first. While the list is asked for again nothing is drawn, and never a box with no dates in it. Held by `pages/event/nextDates.test.tsx`.',
+  },
+  {
+    file: 'pages/event/PlanCard.tsx',
+    how: 'boundary',
+    why: 'MY REASONING: the list of members is read here for one circle and for nothing else, the reader\'s own face on the slider of „Koliko bi ti donela?”. While it is on its way, where it failed, and for somebody the portal does not know the circle is a person with no face; what the box is for, the time and the points, needs no read at all. Not a list. Held by `pages/event/racesAhead.test.tsx`.',
+  },
+  {
     file: 'pages/event/OverallMark.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN: a single figure in the head of the page, silent because a box that resolves into nothing moves the name of the race under the reader\'s eye, and an alert about a mark is noise about a figure nobody asked for. Not a list.',
@@ -429,7 +439,8 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/EventDetail.tsx',
     how: 'open',
-    why: 'OPEN: PENDING stavka 372, a separate PR (D). The block of actions is drawn only when the races AND the results are both ready, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
+    calls: [{ shape: 'condition', call: "races.status === 'ready' ? races.data : []" }],
+    why: 'MY REASONING for the one empty list: the days of the event are read off its races, and until they are in, or where they could not be read, the event is dated by its own day, which it carries itself; `StartLanes.tsx` says the failure through `Resource`. OPEN: PENDING stavka 372, a separate PR (D). The block of actions is drawn only when the races AND the results are both ready, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
   },
   {
     file: 'pages/member/MyRacingPairs.tsx',
@@ -477,7 +488,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/GoingToEvent.tsx',
     how: 'hands on',
-    why: 'MY REASONING: `WhoIsGoing` works out which races somebody is going to only once who is going and the members are both in (`somebody`), and hands the state of the pair on as it is, the failure with its way to ask again, to every cell of the table, which says it through `Resource` (`RaceGoing`). Until then the column stands, so the failure is never a column that is simply not drawn (`drawsWhoIsGoing`).',
+    why: 'MY REASONING: `WhoIsGoing` hands the state of the pair on as it is, the failure with its way to ask again, to the lanes of the event, which stand all the same and say it once for all of them through `Resource` (`StartLanes.tsx`).',
   },
   {
     file: 'pages/calendar/MembersGoing.tsx',

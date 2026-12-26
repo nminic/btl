@@ -155,7 +155,7 @@ describe('what it would bring', () => {
     await openEvent({ races: RACES.slice(0, 1), today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
 
-    expect(slider()).toHaveAccessibleName('Vreme na trci Pet')
+    expect(slider()).toHaveAccessibleName(/^Vreme na trci Pet /)
     expect(slider()).toHaveAccessibleDescription('Strelica desno: brže vreme i više bodova.')
     expect(plan()).toHaveTextContent('Prevuci svoj kružić do vremena koje planiraš.')
     expect(said()).toEqual(['26:20', bringing(1580)])
@@ -177,7 +177,7 @@ describe('what it would bring', () => {
     await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
 
-    expect(slider()).toHaveAccessibleName('Kilometri na trci Šest sati')
+    expect(slider()).toHaveAccessibleName(/^Kilometri na trci Šest sati /)
     expect(slider()).toHaveAccessibleDescription('Strelica desno: više kilometara i više bodova.')
     expect(said()).toEqual(['43 km', formatPoints(pointsOf(43, 0, 0, 6 * 3600, 'time'), 'sr')])
 
