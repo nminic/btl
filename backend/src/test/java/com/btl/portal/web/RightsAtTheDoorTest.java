@@ -523,6 +523,10 @@ class RightsAtTheDoorTest {
 					   read - what decides is the session, inside the handler, and the account
 					   or the member it names. See `MePasswordApi` and `MePhotoApi`. */
 					"PUT /api/me/password", "POST /api/me/photo", "DELETE /api/me/photo",
+					/* AND HIS OWN ADDRESS OF ELECTRONIC MAIL, for the same reason: the session names the account and
+					   his password opens it. The second is opened by the secret in the link sent to the new address,
+					   as `POST /api/email-confirmation` above is. `EmailChangeApiTest` holds who is refused what. */
+					"PUT /api/me/email", "POST /api/email-change",
 					/* AND THE TWO READS OF HIS OWN PICTURE, ADDED 27.09.2026 WITH B136, here
 					   for exactly the three lines above's reason rather than a new one. PDL
 					   21b gives a member his own waiting picture back after a reload, and both

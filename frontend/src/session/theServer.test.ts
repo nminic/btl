@@ -826,6 +826,7 @@ describe('the page of the caller himself', () => {
       firstSeason: 2016,
       profileHidden: false,
       birthdayShown: 'none',
+      birthday: null,
       /* The two pairs that may honestly be absent are null on the record, which is how the public
          list says it as well, and not absent: a record is read by one reader on this portal. */
       teamId: null,
@@ -865,6 +866,22 @@ describe('the page of the caller himself', () => {
       crop: { x: 0.125, y: 0.25, size: 0.5 },
       smallPhoto: '/api/photos/3c9e5f41/small/0.12500000-0.25000000-0.50000000',
     })
+  })
+
+  it.each([
+    ['none', null],
+    ['year', '1975'],
+    ['full', '1975-09-30'],
+  ])('shows of his birthday what he chose, %s, as the public list would', async (chosen, shown) => {
+    server = serverThat(() => saying(aMemberSaying({ ...HIS_PAGE, birthdayShown: chosen })))
+
+    expect(await whatTheServerSaysOfMyProfile()).toMatchObject({ birthdayShown: chosen, birthday: shown })
+  })
+
+  it('draws his page without the birthday where the date cannot be read', async () => {
+    server = serverThat(() => saying(aMemberSaying({ ...HIS_PAGE, birthdayShown: 'full', birthDate: '30.09.1975' })))
+
+    expect(await whatTheServerSaysOfMyProfile()).toMatchObject({ firstName: 'Vojislav', birthday: null })
   })
 
   it('takes the small portrait only under the portal’s own address and only beside the picture it was cut from', async () => {

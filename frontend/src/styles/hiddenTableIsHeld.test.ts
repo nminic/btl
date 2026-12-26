@@ -42,15 +42,19 @@ const HIDDEN_TABLE = /<table\b[^>]*className="[^"]*\bvisually-hidden\b[^"]*"/
 describe('a table drawn for the reader alone', () => {
   const drawing = sources().filter((one) => HIDDEN_TABLE.test(one.code))
 
-  it('is drawn by the ring of categories and by nothing else, so the box below is the only one to find', () => {
-    expect(drawing.map((one) => one.path)).toEqual(['components/CategoryDonut.tsx'])
+  it('is drawn by the ring of categories and by the cards of the standing, so the boxes below are the only ones to find', () => {
+    expect(drawing.map((one) => one.path)).toEqual(['components/CategoryDonut.tsx', 'pages/profile/Progress.tsx'])
   })
 
-  it('stands in a box that is positioned and clips, so what is wider than the box is not the page', () => {
-    const css = readFileSync(join(SRC, 'components', 'CategoryDonut.css'), 'utf-8')
-    const box = ruleFor(css, '.donut-block', 'CategoryDonut.css')
+  it.each([
+    ['components/CategoryDonut.css', '.donut-block', 'relative'],
+    /* Out of the flow as well: the card it stands in is a column with a gap, and a box of no height would have
+       added a second one (owner, 25.12.2026, the lines and the bars of a profile). */
+    ['pages/profile/Progress.css', '.progress__heard', 'absolute'],
+  ])('stands in a box that is positioned and clips, so what is wider than the box is not the page: %s', (sheet, name, position) => {
+    const box = ruleFor(readFileSync(join(SRC, sheet), 'utf-8'), name, sheet)
 
-    expect(box.getPropertyValue('position')).toBe('relative')
+    expect(box.getPropertyValue('position')).toBe(position)
     expect(box.getPropertyValue('overflow')).toBe('clip')
   })
 
@@ -59,5 +63,10 @@ describe('a table drawn for the reader alone', () => {
 
     expect(code).toMatch(/<div className="donut-block">[\s\S]*<table className="visually-hidden">/)
     expect(code.match(/<div className="donut-block">/g)).toHaveLength(1)
+
+    const cards = readFileSync(join(SRC, 'pages', 'profile', 'Progress.tsx'), 'utf-8')
+    const held = /<div className="progress__heard">\s*<table className="visually-hidden">/g
+
+    expect(cards.match(held)).toHaveLength((cards.match(/<table\b/g) ?? []).length)
   })
 })

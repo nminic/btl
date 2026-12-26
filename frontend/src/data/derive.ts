@@ -571,6 +571,7 @@ export function theFieldOf(competitors: Competitor[], results: Result[], season:
       onlyAsARunner: true,
       profileHidden: true,
       birthdayShown: 'none',
+      birthday: null,
       teamId: null,
       teamSince: null,
       bio: null,

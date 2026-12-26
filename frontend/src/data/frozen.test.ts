@@ -38,6 +38,7 @@ const A_MEMBER: Competitor = {
   chosenCategory: '2027:yes',
   profileHidden: false,
   birthdayShown: 'none',
+  birthday: null,
   teamId: 1,
   teamSince: 2027,
   bio: '',

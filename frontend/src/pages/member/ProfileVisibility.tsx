@@ -7,6 +7,7 @@ import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { MEMBERS } from '../admin/entityForms'
+import { BirthdayChoice } from './BirthdayChoice'
 import { THE_ACCOUNT_GOES_TO, WHEN_CHANGING_MY_DATA, hiddenIn } from './myAccount'
 
 /**
@@ -191,6 +192,8 @@ export function ProfileVisibility({ me }: { me: Competitor }) {
           the box it draws, and answers all seven because the route names them and a request
           that goes round the screen meets the route with nothing in between. */}
       {refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_CHANGING_MY_DATA} />}
+
+      <BirthdayChoice me={me} />
     </section>
   )
 }

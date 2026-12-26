@@ -339,6 +339,7 @@ export function standIn(
     firstSeason: season,
     profileHidden: true,
     birthdayShown: 'none',
+    birthday: null,
     teamId: null,
     teamSince: null,
     bio: null,

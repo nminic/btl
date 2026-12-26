@@ -9,6 +9,7 @@ import { useToday } from '../../clock/useClock'
 import { cardCategoryLabel, pairsFrom } from '../../data/derive'
 import { seasonShown } from '../../data/season'
 import type { Competitor, RacingPair, Team } from '../../data/types'
+import { fieldDate } from '../../forms/dateField'
 import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
 import { useProfileLink } from './useProfileLink'
@@ -108,19 +109,19 @@ export function ProfileHead({
               {' · '}
             </>
           )}
-          {/* **THE BIRTHDAY IS NOT HERE, and that is a decision and not an omission**
-              (12.09.2026). It was drawn here from 06.09.2026, for a member who chose to show
-              it, on the strength of one sentence in section 3 of the privacy policy: an
-              exception „ako sami izaberete da objavite svoj rođendan radi liste rođendana".
-              The owner abolished the birthday list on 06.09.2026, so the exception named a
-              thing that no longer existed, and on 12.09.2026 he had the sentence struck from
-              both documents rather than rewritten. What is left is the rule without an
-              exception: „Datum rođenja se nikada ne prikazuje, ni u punom ni u skraćenom
-              obliku. Javna je samo kategorija koja iz njega proizlazi."
-
-              So the year is not drawn for anybody, whatever the record says, and
-              `profile.test.tsx` holds that against a member whose record asks for the
-              full date. */}
+          {/* WHAT HE CHOSE TO SHOW OF HIS BIRTHDAY, after the category and before the town (owner,
+              06.09.2026: „treba da se vide u ovom rediću ispod imena i prezimena, nakon kategorije, a pre
+              grada"), and with the dot that follows it, so a member who chose nothing leaves no trace of
+              having been asked. The server decided whether there is anything to draw (`birthday`), and a
+              whole date is written as every date on the portal is, dd/mm/gggg. The digits stand alone to
+              the eye; to a reader who hears the page they are named, since „2003" between a category and a
+              town says nothing. */}
+          {competitor.birthday !== null && (
+            <>
+              <Birthday shown={competitor.birthday} />
+              {' · '}
+            </>
+          )}
           {competitor.city}
           {' · '}
           {t('profile.memberSince', { season: competitor.firstSeason })}
@@ -141,6 +142,22 @@ export function ProfileHead({
         </p>
       </div>
     </header>
+  )
+}
+
+/** The whole date where the server answered one, and what it answered where it did not, which is the year. */
+function Birthday({ shown }: { shown: string }) {
+  const { t } = useI18n()
+  const day = fieldDate(shown)
+
+  return (
+    <span>
+      <span className="visually-hidden">
+        {t(day === '' ? 'profile.yearOfBirth' : 'profile.dateOfBirth')}
+        {': '}
+      </span>
+      {day === '' ? shown : day}
+    </span>
   )
 }
 
