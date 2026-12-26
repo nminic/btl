@@ -110,19 +110,25 @@ export function onTheLine(runners: readonly EarlierRunner[], reach: Reach): Earl
 /**
  * WHERE THE CIRCLE STANDS BEFORE ANYBODY HAS TOUCHED IT: on the reader's own last run of this course, or on the mean of
  * those who ran it before him, or where a course nobody ran opens (`openingPlan`).
+ *
+ * His own run is held to the line that is drawn. For everybody else the mean and the opening are those of the line as it
+ * is without our slow runs, so one very slow run does not open the page for all of them (owner, 26.12.2026, one of the
+ * offered outcomes: „Prosek bez najsporijih").
+ *
+ * @param usual the line of this course before it was made longer for a slow run (`reachOf` without one)
  */
-export function planAfter(runners: readonly EarlierRunner[], me: string | null, reach: Reach): number {
+export function planAfter(runners: readonly EarlierRunner[], me: string | null, reach: Reach, usual: Reach): number {
   const mine = me === null ? undefined : runners.find((one) => one.memberNumber === me)
 
   if (mine !== undefined) {
     return toStep(Math.min(reach.high, Math.max(reach.low, mine.value)), reach.step)
   }
 
-  const drawn = onTheLine(runners, reach)
+  const counted = onTheLine(runners, usual)
 
-  return drawn.length === 0
-    ? openingPlan(reach)
-    : toStep(drawn.reduce((sum, one) => sum + one.value, 0) / drawn.length, reach.step)
+  return counted.length === 0
+    ? openingPlan(usual)
+    : toStep(counted.reduce((sum, one) => sum + one.value, 0) / counted.length, usual.step)
 }
 
 /** How wide a face with a short name under it is, in `rem`: two of them closer than this stand one over the other. */

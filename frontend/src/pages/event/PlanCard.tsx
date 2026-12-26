@@ -31,8 +31,8 @@ const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) 
  * šablon kao za ostale učesnike"), and somebody the portal does not know is a person with no name.
  *
  * Over the line stand our members who ran this course before, each where his time or his kilometres stopped (the same
- * draft). The circle opens on the reader's own last run of it, or on the mean of theirs, and follows them until he moves
- * it, since they are read after the page is drawn.
+ * draft). The circle opens on the reader's own last run of it, or on the mean of theirs without the slowest ones
+ * (`planAfter`), and follows them until he moves it, since they are read after the page is drawn.
  */
 export function PlanCard({
   course,
@@ -61,7 +61,7 @@ export function PlanCard({
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)
-  const plan = moved ?? planAfter(before, memberNumber, reach)
+  const plan = moved ?? planAfter(before, memberNumber, reach, reachOf(race))
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 

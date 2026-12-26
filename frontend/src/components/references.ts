@@ -83,7 +83,7 @@ const MEANS_A_BOX = new RegExp(
  * this kind, so it is not offered.
  */
 function insteadOf({ kind, targets }: References, said: string): string {
-  const [number, ...more] = said.includes('?') ? [] : (said.match(/[0-9]+/g) ?? [])
+  const [number, ...more] = said.includes('?') ? [] : [...said.matchAll(/[0-9]+/g)].map(String)
   const other = kind === 'article' ? SECTION_WORDS : ARTICLE_WORDS
   const meant =
     number !== undefined &&
