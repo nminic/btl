@@ -61,8 +61,8 @@ final class TheEditionsOfAName {
 
 	/**
 	 * THE LINES OF EDITIONS A NEW EVENT OF THIS NAME COULD JOIN, HELD IN THE ORDER OF THEIR KEYS, as a deletion of an
-	 * event takes them, and before the member of the run: {@link #tie} writes one of them, and an edit of a race holds
-	 * its event and then the members it counts again.
+	 * event takes them, and before anything is written: {@link #tie} names one and writes another, and a deletion of
+	 * the first holds both, so an approval that came to them one at a time would wait for it while it waited back.
 	 */
 	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name) {
 		Map<Long, Edition> all = everyEvent(db);

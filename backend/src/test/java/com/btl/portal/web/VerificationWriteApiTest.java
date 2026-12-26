@@ -5582,6 +5582,15 @@ class VerificationWriteApiTest {
 		return edition(name, day, THE_TOWN_HE_NAMED, after);
 	}
 
+	/** A training under the name, in the town and so differing by its kind alone. */
+	private long aTrainingOfTheSeries(String day) {
+		long training = edition(A_SERIES, day, null);
+
+		db.sql("update btl_event set kind = 'training' where id = ?").param(training).update();
+
+		return training;
+	}
+
 	private long typedEdition(String name, String city, String country) {
 		return db.sql("insert into btl_event (slug, name, date, city, country_id, kind, featured, description,"
 						+ " link) values ('izdanje-' || nextval('btl_event_id_seq'), ?, date '2026-03-01', ?,"
@@ -5612,7 +5621,7 @@ class VerificationWriteApiTest {
 		long second = edition("JARKOVACKA  STAZA", "2026-03-01", first);
 		List<Long> others = List.of(edition(A_SERIES, "2026-04-01", 3, null),
 				edition(A_SERIES + " 2026", "2026-05-01", null), edition("Druga staza", "2026-06-01", null),
-				aTraining("jarkovacki-trening", A_SERIES, LocalDate.of(2024, 6, 1)));
+				aTrainingOfTheSeries("2024-06-01"));
 
 		approveANewRaceOf(makingTheRace("jarkovačka staza", "Desetka", "length", null));
 
@@ -5683,7 +5692,7 @@ class VerificationWriteApiTest {
 			}
 			case "another town" -> edition(A_SERIES, "2026-03-01", 3, null);
 			case "a year in the name" -> edition(A_SERIES + " 2026", "2026-03-01", null);
-			case "a training of the name" -> aTraining("jarkovacki-trening", A_SERIES, LocalDate.of(2026, 6, 1));
+			case "a training of the name" -> aTrainingOfTheSeries("2026-06-01");
 			default -> throw new IllegalArgumentException(calendar);
 		}
 

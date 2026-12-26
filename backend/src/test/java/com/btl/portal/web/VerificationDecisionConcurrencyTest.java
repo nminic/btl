@@ -1116,42 +1116,47 @@ class VerificationDecisionConcurrencyTest {
 	}
 
 	/**
-	 * THE EDITIONS IT COULD JOIN ARE HELD BEFORE THE MEMBER, the order an edit of a race keeps: an approval that waits
-	 * for one of them holds nothing of the member, so the two cannot wait for each other.
+	 * THE EDITIONS IT COULD JOIN ARE HELD BEFORE ANYTHING IS WRITTEN. The new event goes between two here, and the
+	 * earlier of them is being deleted: the deletion holds both, as {@code EventWriteApi} takes them. An approval that
+	 * had already named the earlier one and then came for the later would wait for the deletion while the deletion
+	 * waited for it.
 	 */
 	@Test
-	void anApprovalThatWaitsForAnEarlierEditionDoesNotHoldTheMember() throws Exception {
-		long earlier = db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
-						+ " values (?, ?, date '2025-09-12', " + A_TOWN + ", 'race', false, '', '') returning id")
-				.params(ONE_ADDRESS.replace("2026", "2025"), ONE_NAME).query(Long.class).single();
+	void anApprovalWaitsForTheDeletionOfAnEditionItWouldFollowAndThenTiesToWhatStands() throws Exception {
+		long earlier = anEditionOf("2025");
+		long later = anEditionOf("2027");
 
+		db.sql("update btl_event set copied_from = ? where id = ?").params(earlier, later).update();
 		aRunOnARaceTheCalendarDoesNotHoldWaits();
 
 		ExecutorService pool = Executors.newFixedThreadPool(1);
 
 		try {
 			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
-				db.sql("select 1 from btl_event where id = ? for no key update").param(earlier)
-						.query(Integer.class).single();
+				db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+						.params(earlier, earlier).query(Long.class).list();
 
 				Future<MockHttpServletResponse> submitted = pool.submit(() -> answerWith(ONE_MODERATOR, runItem,
 						makingTheRace(ONE_NAME)));
 
 				theOneStoppedBehindThisHold();
-
-				assertThat(db.sql("select 1 from competitor where id = ? for update skip locked").param(founder)
-						.query(Integer.class).list())
-						.as("the approval holds the member while it waits for an event").hasSize(1);
+				db.sql("delete from btl_event where id = ?").param(earlier).update();
 
 				return submitted;
 			});
 
 			assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
-			assertThat(db.sql("select copied_from from btl_event where slug = ?").param(ONE_ADDRESS)
-					.query(Long.class).single()).isEqualTo(earlier);
+			assertThat(db.sql("select copied_from from btl_event where id = ?").param(later).query(Long.class)
+					.single()).isEqualTo(eventAt(ONE_ADDRESS).orElseThrow());
 		} finally {
 			pool.shutdownNow();
 		}
+	}
+
+	private long anEditionOf(String year) {
+		return db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, ?, cast(? as date), " + A_TOWN + ", 'race', false, '', '') returning id")
+				.params(ONE_ADDRESS.replace("2026", year), ONE_NAME, year + "-09-12").query(Long.class).single();
 	}
 
 	private Future<MockHttpServletResponse> theApprovalHeldUp;
