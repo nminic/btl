@@ -189,6 +189,15 @@ describe('the page in its boxes', () => {
     expect((await text()).textContent).toBe('')
     expect(screen.queryByRole('button', { name: 'Dodaj uvodni tekst sekcije' })).toBeNull()
 
+    /* Nothing stands in it, and still its English heading waits to be read, so in English it has a box that leads there. */
+    await user.click(inTheList('6. '))
+    expect(screen.queryAllByRole('article')).toEqual([])
+    await user.click(button('Engleski'))
+    expect(closed()).toEqual(['Naslov sekcije · engleski za pregled'])
+    await user.click(button('Izmeni: Naslov sekcije'))
+    expect(screen.getByText(/^Engleski ove sekcije još nije pregledan\./)).toBeVisible()
+    await user.click(button('Srpski'))
+
     /* A closed one says what stands in it, and leads to it. */
     await user.click(inTheList('1. Opšte'))
     await user.click(inTheList('2. Sezona'))
@@ -388,6 +397,28 @@ describe('a box that is moved', () => {
     await user.click(button('Poništi'))
     await waitFor(() => expect(order()).toEqual(ARTICLES.map((one) => one.key)))
     expect(heading('Član 4. Naslov člana')).toHaveValue('Povraćaj')
+  })
+
+  it('begins at the start of a section where the article is its first, and may go into one that has none', async () => {
+    const boxes = ARTICLES.filter((one) => one.key !== 'c6').map((one): Box => (one.key === 'c2' ? { ...one, sr: { ...one.sr, heading: ' ' } } : one))
+    const { user } = await write({ texts: { 2: boxes } })
+
+    await user.click(inTheList('1. Liga'))
+    await user.click(button('Premesti u drugu sekciju'))
+
+    const window = await asks('Premesti: Član 1. Liga')
+    const place = () => selectElement(within(window).getByRole('combobox', { name: 'Mesto' }))
+
+    expect(place().selectedOptions[0]).toHaveTextContent('na početak sekcije')
+    expect([...place().options].map((one) => one.text)).toEqual(['na početak sekcije', 'iza člana 2. (bez naslova)'])
+    expect(says(window)).toBe('Član je već na tom mestu.')
+
+    await user.selectOptions(within(window).getByRole('combobox', { name: 'Sekcija' }), 'kraj')
+    expect([...place().options].map((one) => one.text)).toEqual(['na početak sekcije'])
+    expect(says(window)).toContain('Biće Član 5. Članovi od 2 do 5 postaju 1 do 4.')
+    await user.click(within(window).getByRole('button', { name: 'Premesti' }))
+    await saved()
+    expect(order()).toEqual(['uvod', 'c2', 'clanarina', 'c3', 'c4', 'c5', 'kraj', 'c1'])
   })
 
   it('is left where it is by „Odustani”', async () => {
@@ -763,7 +794,7 @@ describe('the look at a page in boxes', () => {
   it('says the same of two versions, by what each of them says itself', async () => {
     /* The second article is gone and another refers to the third, which is a change of words; the numbers of the rest moved. */
     const before = ARTICLES.map((one): Box => (one.key === 'c1' ? { ...one, sr: { ...one.sr, body: 'Vidi član [[#c4]] i član [[#c4]].' } } : one))
-    const now = before
+    const now = [...before, anArticle('nov', ['Izuzetak', 'Vidi član [[#c4]].'], ['An exception', 'See article [[#c4]].'])]
       .filter((one) => one.key !== 'c2')
       .map((one): Box => (one.key === 'c3' ? { ...one, sr: { ...one.sr, body: 'Rok, vidi član [[#c5]].' }, en: { ...one.en, body: 'The deadline.' } } : one.key === 'c5' ? { ...one, sr: { ...one.sr, body: 'Pravo rangiranja i majica.' } } : one))
     const { user } = await write({ texts: { 1: before, 2: now } })
@@ -776,7 +807,8 @@ describe('the look at a page in boxes', () => {
 
     expect(card).toHaveTextContent('Članovi od 3 do 6 su sada od 2 do 5. Pozivanja sa novim brojem: 1, i na engleskom isto toliko.')
     await user.click(within(card).getByRole('button', { name: 'Prikaži ih' }))
-    /* A reference that is new in this version had no number before, and one written twice in a box is one row. */
+    /* A reference that is new in this version had no number before, nor has one of a new article, and one written twice in a
+       box is one row. */
     expect(within(card).getAllByRole('row').slice(1).map((one) => [...one.children].map((cell) => cell.textContent))).toEqual([
       ['Član 1. Liga (srpski)', '4 → 3bilo 4, sada 3', 'Član 3. Povraćaj'],
       ['Član 4. Šta članstvo donosi (engleski)', '4 → 3bilo 4, sada 3', 'Član 3. Povraćaj'],

@@ -282,7 +282,7 @@ export function PageEditing({
     const number = numbersOf(slug, after).get(key)
     const heading = box?.[language].heading.trim() || empty
 
-    return t(`pageNumbers.${sentence}.${number === undefined ? 'plain' : (box?.level ?? 'section')}`, { number: number ?? 0, title: heading })
+    return t(`pageNumbers.${sentence}.${number === undefined ? 'plain' : box?.level === 'article' ? 'article' : 'section'}`, { number: number ?? 0, title: heading })
   }
 
   function move(key: string, to: number): void {
@@ -295,13 +295,9 @@ export function PageEditing({
     })
   }
 
-  function step(of: 'section' | 'box', key: string, way: Way): void {
-    const to = stepsOf(boxes, key)[way]
-
-    if (to !== null) {
-      setAim({ at: arrowAt(of, way) })
-      move(key, to)
-    }
+  function step(of: 'section' | 'box', key: string, way: Way, to: number): void {
+    setAim({ at: arrowAt(of, way) })
+    move(key, to)
   }
 
   function add(level: Level, to: number): void {
@@ -377,7 +373,6 @@ export function PageEditing({
     const isSection = box.level === 'section'
     const headed = !(articles && isSection)
     const says = !isSection || !articles || intro === box.key || box.gallery !== null || box.sr.body.trim() !== '' || box.en.body.trim() !== ''
-    const steps = stepsOf(boxes, box.key)
     const canGoBack = changed.has(box.key) && before !== undefined
     const isNew = added.has(box.key)
 
@@ -421,8 +416,8 @@ export function PageEditing({
               <Arrows
                 of="box"
                 name={nameOf(box.key)}
-                held={{ up: steps.up === null, down: steps.down === null }}
-                onMove={(way) => step('box', box.key, way)}
+                steps={stepsOf(boxes, box.key)}
+                onMove={(way, to) => step('box', box.key, way, to)}
               />
             )}
             {!isSection && (
@@ -459,7 +454,6 @@ export function PageEditing({
 
   /** One section of the rulebook: its heading, what it says before its articles, and them. */
   const drawnGroup = ({ section, articles: its }: NonNullable<typeof group>) => {
-    const steps = stepsOf(boxes, section.key)
     const isOpen = section === open
     const says = section.gallery !== null || section[language].body.trim() !== '' || (language === 'en' && !section.englishReviewed)
 
@@ -478,8 +472,8 @@ export function PageEditing({
             <Arrows
               of="section"
               name={nameOf(section.key)}
-              held={{ up: steps.up === null, down: steps.down === null }}
-              onMove={(way) => step('section', section.key, way)}
+              steps={stepsOf(boxes, section.key)}
+              onMove={(way, to) => step('section', section.key, way, to)}
             />
             <button
               type="button"

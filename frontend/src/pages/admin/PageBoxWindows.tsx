@@ -41,7 +41,7 @@ export function MoveABox({
   const before = boxes[placeOf(boxes, box.key) - 1]
   const [to, setTo] = useState(String(groupOf(groupsOf(boxes), box.key)?.section.key))
   const [after, setAfter] = useState(before?.level === 'article' ? before.key : AT_THE_START)
-  const articles = groupOf(groups, to)?.articles ?? []
+  const articles = groups.flatMap((one) => (one.section.key === to ? one.articles : []))
   const place = placeOf(others, after === AT_THE_START ? to : after) + 1
   const moved = movedTo(boxes, box.key, place)
   const number = numbersOf(slug, moved).get(box.key)

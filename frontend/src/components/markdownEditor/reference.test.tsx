@@ -106,6 +106,29 @@ describe('a reference in the text', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('is copied as it is kept, and pasted as the reference it was', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: 'Po članu **[[#c7]]**.' })
+
+    expect(at(drawn(), 0).closest('strong')).not.toBeNull()
+    put('Po članu ')
+    await user.keyboard('{Control>}a{/Control}')
+
+    const copied = must(await user.copy(), 'what was copied')
+
+    expect(copied.getData('text/plain')).toBe('Po članu **[[#c7]]**.')
+    await user.keyboard('X')
+    expect(last(onChange)).toBe('X')
+    await user.paste(copied)
+    expect(last(onChange)).toBe('XPo članu **[[#c7]]**.')
+    expect(drawn().map((one) => one.textContent)).toEqual(['11'])
+  })
+
+  it('is a question mark in a drawn table once its box is gone, because the window of the table is where it is put right', () => {
+    draw({ value: '| Rok | [[#gone]] i [[#c7]] |\n|---|---|\n| a | b |' })
+    expect(within(box()).getByRole('columnheader', { name: '? i 11' })).toBeVisible()
+  })
+
   it('is the words it is where the screen numbers nothing', () => {
     draw({ value: 'Po članu [[#c7]].', references: undefined })
     expect(box()).toHaveTextContent('Po članu [[#c7]].')
@@ -131,7 +154,15 @@ describe('a reference in the text', () => {
     expect(last(onChange)).toBe(references === ARTICLES ? 'Po [[#c7]].' : 'Po [[#s9]].')
   })
 
-  it('opens no window by a press on one that is gone while the text is held, nor on one that leads somewhere', async () => {
+  it('is chosen and not changed by a press on one that leads somewhere', async () => {
+    const user = setupUser()
+
+    draw({ value: 'Po [[#gone]] i [[#c7]].' })
+    await user.click(at(drawn(), 1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('opens no window by a press on one that is gone while the text is held', async () => {
     const user = setupUser()
 
     draw({ value: 'Po [[#gone]] i [[#c7]].', locked: true })
@@ -256,6 +287,17 @@ describe('the window that chooses it', () => {
     expect(last(onChange)).toBe(kept)
   })
 
+  it('stands at the beginning of a line without a blank before it', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: 'Videti\nčlan' })
+
+    put('član', 0)
+    await user.click(button('Pozovi se na član'))
+    await user.type(search(), '12')
+    await user.keyboard('{Enter}')
+    expect(last(onChange)).toBe('Videti\n[[#c2]]član')
+  })
+
   it('goes from the box for searching to the ones found and back, by the arrows and by Enter', async () => {
     const user = setupUser()
     const { onChange } = draw({ value: 'Po' })
@@ -271,6 +313,10 @@ describe('the window that chooses it', () => {
     expect(button(/^25\. /)).toHaveFocus()
     await user.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}')
     expect(search()).toHaveFocus()
+    /* Nothing is found, so there is nowhere to go. */
+    await user.keyboard('zzz{ArrowDown}')
+    expect(search()).toHaveFocus()
+    await user.clear(search())
     await user.keyboard('{ArrowDown}{ArrowDown}x{Enter}')
     expect(last(onChange)).toBe('Po [[#c2]]')
   })

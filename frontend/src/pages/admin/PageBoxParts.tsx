@@ -155,28 +155,43 @@ export type Way = 'up' | 'down'
 export const arrowAt = (of: 'section' | 'box', way: Way): string => `page-${of}-${way}`
 
 /** The two steps of a box among the others of its kind; at an edge the button does nothing and says so. */
-export function Arrows({ of, name, held, onMove }: { of: 'section' | 'box'; name: string; held: Record<Way, boolean>; onMove: (way: Way) => void }) {
+export function Arrows({
+  of,
+  name,
+  steps,
+  onMove,
+}: {
+  of: 'section' | 'box'
+  name: string
+  /** Where each of the two leads, or null at the edge. */
+  steps: Record<Way, number | null>
+  onMove: (way: Way, to: number) => void
+}) {
   const { t } = useI18n()
 
   return (
     <span className="page-editor__arrows">
-      {(['up', 'down'] as const).map((way) => (
-        <button
-          key={way}
-          type="button"
-          id={arrowAt(of, way)}
-          className="page-table__icon page-editor__arrow"
-          aria-label={t(`pageEditor.${way}`, { section: name })}
-          aria-disabled={held[way]}
-          onClick={() => {
-            if (!held[way]) {
-              onMove(way)
-            }
-          }}
-        >
-          <ActionSymbolIcon of={SYMBOL[way]} className="page-table__symbol" />
-        </button>
-      ))}
+      {(['up', 'down'] as const).map((way) => {
+        const to = steps[way]
+
+        return (
+          <button
+            key={way}
+            type="button"
+            id={arrowAt(of, way)}
+            className="page-table__icon page-editor__arrow"
+            aria-label={t(`pageEditor.${way}`, { section: name })}
+            aria-disabled={to === null}
+            onClick={() => {
+              if (to !== null) {
+                onMove(way, to)
+              }
+            }}
+          >
+            <ActionSymbolIcon of={SYMBOL[way]} className="page-table__symbol" />
+          </button>
+        )
+      })}
     </span>
   )
 }

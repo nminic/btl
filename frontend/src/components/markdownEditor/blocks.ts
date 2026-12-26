@@ -275,7 +275,7 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
     const dom = element('span', 'page-reference')
     let gone = false
     const show = ({ t: named, references }: Shown) => {
-      const target = references === undefined ? undefined : targetOf(references, targetIn(node))
+      const target = references?.targets.find((one) => one.key === targetIn(node))
 
       gone = target === undefined
       put(dom, target === undefined ? named(references?.kind === 'section' ? 'editor.goneSection' : 'editor.goneArticle') : String(target.number))

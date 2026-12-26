@@ -196,10 +196,12 @@ export function headingOf(box: Box, language: Language, numbers: Numbers, empty:
 /** The same with the section an article is in before it, for a list whose rows are of the whole page. */
 export function placeInPage(boxes: readonly Box[], key: string, language: Language, numbers: Numbers, empty: string): string {
   const group = groupOf(groupsOf(boxes), key)
-  const box = boxes.find((one) => one.key === key)
-  const whole = [group?.section, ...(box === group?.section ? [] : [box])]
 
-  return whole.flatMap((one) => (one === undefined ? [] : [headingOf(one, language, numbers, empty)])).join(' · ')
+  /* In the order of the page, where a section stands before what is in it. */
+  return boxes
+    .filter((one) => one.key === key || one.key === group?.section.key)
+    .map((one) => headingOf(one, language, numbers, empty))
+    .join(' · ')
 }
 
 /**
@@ -284,11 +286,7 @@ export function RenumberedCard({
   )
   const isIn = (row: (typeof rows)[number], one: Language) =>
     references.some((its) => its.section === row.section && its.to === row.to && its.language === one)
-  const named = (key: string): string => {
-    const box = after.boxes.find((one) => one.key === key)
-
-    return box === undefined ? '' : headingOf(box, language, numbers, empty)
-  }
+  const names = new Map(after.boxes.map((one) => [one.key, headingOf(one, language, numbers, empty)]))
 
   if (boxes.length === 0) {
     return null
@@ -328,7 +326,7 @@ export function RenumberedCard({
                 {rows.map((row) => (
                   <tr key={`${row.section} ${row.to}`}>
                     <th scope="row">
-                      <span lang={language}>{named(row.section)}</span>
+                      <span lang={language}>{names.get(row.section)}</span>
                       {!isIn(row, 'en') && ` (${t('pageReview.inSerbian')})`}
                       {!isIn(row, 'sr') && ` (${t('pageReview.inEnglish')})`}
                     </th>
@@ -338,7 +336,7 @@ export function RenumberedCard({
                       </span>
                       <span className="visually-hidden">{t('pageNumbers.change', { was: row.was, is: row.is })}</span>
                     </td>
-                    <td lang={language}>{named(row.to)}</td>
+                    <td lang={language}>{names.get(row.to)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -385,7 +383,7 @@ export function PageDifferences({
       {changes.map((change) => {
         const stays = after.boxes.some((one) => one.key === change.section)
         const box = (stays ? after : before).boxes.find((one) => one.key === change.section)
-        const says = SAYS[change.what]?.[box?.level ?? 'section']
+        const says = SAYS[change.what]?.[box?.level === 'article' ? 'article' : 'section']
         const place =
           change.section === null ? '' : placeInPage((stays ? after : before).boxes, change.section, 'sr', stays ? are : were, empty)
         const was = change.section === null ? { heading: before.title[language], body: '' } : wordsIn(before, change.section, known)

@@ -47,8 +47,6 @@ export function ReferenceDialog({
   /* On a page of sections there is nothing else to choose from. */
   const other = references.kind === 'article'
 
-  const buttons = () => [...(list.current?.querySelectorAll('button') ?? [])]
-
   const onSearchKey = (pressed: KeyboardEvent) => {
     if (pressed.key !== 'Enter' && pressed.key !== 'ArrowDown') {
       return
@@ -61,15 +59,15 @@ export function ReferenceDialog({
     if (pressed.key === 'Enter' && only !== undefined && another === undefined) {
       onChoose(only.key)
     } else {
-      buttons()[0]?.focus()
+      list.current?.querySelector('button')?.focus()
     }
   }
 
-  const onListKey = (pressed: KeyboardEvent) => {
+  const onListKey = (pressed: KeyboardEvent<HTMLUListElement>) => {
     const by = pressed.key === 'ArrowDown' ? 1 : pressed.key === 'ArrowUp' ? -1 : 0
 
     if (by !== 0) {
-      const all = buttons()
+      const all = [...pressed.currentTarget.querySelectorAll('button')]
       const at = all.findIndex((one) => one === document.activeElement) + by
 
       pressed.preventDefault()
