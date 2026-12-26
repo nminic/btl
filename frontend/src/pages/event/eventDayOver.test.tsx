@@ -307,6 +307,24 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(figure()).toBe('2 naša člana su trčala')
   }, SLOW)
 
+  /* On the day itself the races are what say there is a second one. */
+  it('draws nothing on the day of the event with the results in and the races on their way', async () => {
+    const races = kept()
+
+    await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(document.querySelector('.event-head')).toBeNull()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.firstDay}`)
+  }, SLOW)
+
   it('holds nothing back for the races before the day of the event, with the results still on their way', async () => {
     const never = new Promise<void>(() => undefined)
 
