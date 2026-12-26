@@ -170,8 +170,8 @@ export const MY_DATA_ADDRESS = 'moji-podaci'
 /** Where a member puts the calendar into his phone, which the calendar links to. */
 export const PHONE_CALENDAR_ADDRESS = 'kalendar-u-telefonu'
 
-/** Where a member puts the BTL calendar on his Google account, and where the server brings him back from Google. */
-export const GOOGLE_CALENDAR_ADDRESS = 'google-kalendar'
+/** The settings of an account, where the server brings a member back from Google (`GoogleCalendarApi`). */
+export const SETTINGS_ADDRESS = 'podesavanja'
 
 /**
  * Where the pencil on the screen Uplate leads for somebody who registered and has no member number yet
@@ -216,7 +216,7 @@ export const ACCOUNT_ROUTES: RouteDef[] = [
      which is one press fewer than the menu. It stays in this list because the
      router is built from it too, so leaving would take the address with it. */
   { path: 'poruke', labelKey: 'nav.messages', seoKey: 'messages', notInMenu: true },
-  { path: 'podesavanja', labelKey: 'nav.settings', seoKey: 'settings' },
+  { path: SETTINGS_ADDRESS, labelKey: 'nav.settings', seoKey: 'settings' },
 ]
 
 /** The rulebook, the privacy policy and the terms, and Contact is a mailto rather than a screen
@@ -301,9 +301,6 @@ const UNLISTED_ROUTES: RouteDef[] = [
   /* Reached from the standing of the teams, by whoever is signed in. Not in the
      navigation: proposing a team is something a member does once, if ever. */
   { path: 'novi-tim', labelKey: 'teams.propose', seoKey: 'proposeTeam' },
-  /* Reached from the calendar, where the server offers it (owner, 26.12.2026, PDL „BTL kalendar na članovom Google
-     nalogu”). */
-  { path: GOOGLE_CALENDAR_ADDRESS, labelKey: 'googleCalendar.title', seoKey: 'googleCalendar' },
   /* Reached from the calendar, by a member whose fee stands (owner, 25.12.2026: „Dugme na strani Kalendar i posebna
      strana"). One word at the top and not under `kalendar/`, where the next word is the address of an event.
      Declared only while it can be reached (`phoneCalendarSwitch.ts`); otherwise the router does not have it. */

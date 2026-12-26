@@ -63,15 +63,20 @@
   margin: 0 0 var(--space-12);
 }
 
+/* A small link on a line of its own, 24 tall for a finger (WCAG 2.5.8). */
+.calendar__google a {
+  display: inline-block;
+  padding-block: var(--space-4);
+  font-size: 0.9rem;
+}
+
 /* At twice the text its words are wider than a telephone, so they may break there (WCAG 1.4.10). */
-.calendar__phone .button,
-.calendar__google .button {
+.calendar__phone .button {
   gap: var(--space-8);
   white-space: normal;
 }
 
-.calendar__phone svg,
-.calendar__google svg {
+.calendar__phone svg {
   flex: none;
 }
 

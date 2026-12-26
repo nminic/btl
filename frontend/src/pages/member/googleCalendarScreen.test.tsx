@@ -11,7 +11,7 @@ import { MY_GOOGLE_CALENDAR, START_WITH_GOOGLE, type GoogleCalendar } from './go
 import { leaveForGoogle } from './leaveForGoogle'
 
 /**
- * „BTL U GOOGLE KALENDARU", every state of it (PDL, 26.12.2026, „BTL kalendar na članovom Google nalogu").
+ * THE BOX „GOOGLE KALENDAR" OF THE SETTINGS, every state of it (PDL, 26.12.2026, „BTL kalendar na članovom Google nalogu").
  *
  * <p>The server here answers what each case says it answers and NOT what was sent to it, so a screen that draws what was
  * pressed instead of what was answered is told apart. Google itself is never reached: the one step out of the portal is
@@ -23,7 +23,7 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 vi.mock('./leaveForGoogle', () => ({ leaveForGoogle: vi.fn() }))
 
-const AT = '/sr/google-kalendar'
+const AT = '/sr/podesavanja'
 const PAGE = 'https://accounts.google.com/o/oauth2/v2/auth?state=primer'
 const ADDED = 'BTL kalendar je dodat. Pojaviće se u aplikaciji za minut-dva.'
 const REFUSED = 'BTL kalendar nije dodat, jer nema tvoje dozvole. Možeš da probaš ponovo.'
@@ -45,6 +45,8 @@ const BROKEN: GoogleCalendar = { ...ON, state: 'broken' }
 const WHO = {
   standing: { role: 'competitor', account: 1, member: { ...aLapsedMembersPage, active: true } },
   lapsed: { role: 'competitor', account: 1, member: aLapsedMembersPage },
+  /* An administration account with no member (PDL P21). */
+  account: { role: 'moderator', account: 11 },
 }
 
 const json = (body: unknown): Response =>
@@ -70,13 +72,17 @@ type Answers = () => Response | Promise<Response>
 
 function theServer(
   found: Answers,
-  wrote: { start?: Answers; put?: Answers; remove?: Answers } = {},
+  wrote: { start?: Answers; put?: Answers; remove?: Answers; everybody?: Answers } = {},
   who: keyof typeof WHO = 'standing',
 ): Asked[] {
   const no: Answers = () => answeredWith(500)
   const server = serverThat((path, init) => {
     if (path === '/api/me') {
       return json(WHO[who])
+    }
+
+    if (path === '/api/competitors' && wrote.everybody !== undefined) {
+      return wrote.everybody()
     }
 
     if (path === START_WITH_GOOGLE) {
@@ -114,18 +120,19 @@ const written = (asked: Asked[]) =>
 const reads = (asked: Asked[]) =>
   asked.filter((one) => one.init?.method === undefined && one.path === MY_GOOGLE_CALENDAR).length
 
-const theTitle = () => screen.findByRole('heading', { level: 1, name: 'BTL u Google kalendaru' })
+const theTitle = () => screen.findByRole('heading', { level: 2, name: 'Google kalendar' })
+const theBox = () => screen.getByRole('region', { name: 'Google kalendar' })
 const button = (name: string) => screen.findByRole('button', { name })
 const all = () => screen.findByRole('radio', { name: 'Ceo BTL kalendar' })
 const mine = () => screen.findByRole('radio', { name: 'Samo trke na koje idem' })
-const inThePage = () => within(screen.getByRole('main'))
-/** What the live lines of the page say, the empty ones left out. */
+const inTheBox = () => within(theBox())
+/** What the live lines of the box say, the empty ones left out. */
 const said = () =>
-  inThePage()
+  inTheBox()
     .getAllByRole('status')
     .map((one) => one.textContent)
     .filter((one) => one !== '')
-const isOnGoogle = () => screen.findByRole('heading', { name: 'BTL kalendar je na tvom Google nalogu' })
+const isOnGoogle = () => screen.findByText('BTL kalendar je na tvom Google nalogu')
 
 /** An answer a case lets go of when it wants it. */
 function heldBack(): { answer: Answers; letGo: (said: Response) => void } {
@@ -135,6 +142,23 @@ function heldBack(): { answer: Answers; letGo: (said: Response) => void } {
   })
 
   return { answer: () => answer, letGo: (said) => letGo(said) }
+}
+
+/** What was scrolled to, in order; jsdom has no `scrollIntoView` of its own. */
+function watchTheScroll(): Element[] {
+  const scrolled: Element[] = []
+
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value(this: Element) {
+      scrolled.push(this)
+    },
+  })
+  stops.push(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  return scrolled
 }
 
 const readIn = (agent: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(agent)
@@ -155,16 +179,16 @@ describe('a member whose Google account has no BTL calendar', () => {
     ).toBeVisible()
     expect(screen.getByText(ON_AN_IPHONE)).toBeVisible()
     /* The same on every device (owner, 26.12.2026): no telephone is named as a condition. */
-    expect(inThePage().queryByText(/Android/)).not.toBeInTheDocument()
-    expect(inThePage().getAllByRole('button').map((one) => one.textContent)).toEqual(['Dodaj u Google kalendar'])
-    expect(screen.queryByRole('heading', { level: 2, name: /Google nalogu/ })).not.toBeInTheDocument()
+    expect(inTheBox().queryByText(/Android/)).not.toBeInTheDocument()
+    expect(inTheBox().getAllByRole('button').map((one) => one.textContent)).toEqual(['Dodaj u Google kalendar'])
+    expect(screen.queryByText(/na tvom Google nalogu/)).not.toBeInTheDocument()
     expect(said()).toEqual([])
   }, SLOW)
 
   it('goes to the page of Google the server answered, with the choice he made and the language he reads', async () => {
     const user = setupUser()
     const asked = theServer(() => json(NONE), { start: () => json({ address: PAGE }) })
-    renderAt('/en/google-kalendar', 'visitor', null)
+    renderAt('/en/podesavanja', 'visitor', null)
 
     await user.click(await screen.findByRole('radio', { name: 'Only the races I am going to' }))
     expect(written(asked)).toEqual([])
@@ -227,7 +251,7 @@ describe('a member whose Google account has no BTL calendar', () => {
 
     await user.click(await button('Dodaj u Google kalendar'))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(await inTheBox().findByRole('alert')).toHaveTextContent(sentence)
     expect(leaveForGoogle).not.toHaveBeenCalled()
     expect(await button('Dodaj u Google kalendar')).not.toHaveAttribute('aria-disabled')
     expect(said()).toEqual([])
@@ -244,7 +268,7 @@ describe('a member who has it from another window', () => {
 
     await isOnGoogle()
     expect(await mine()).toBeChecked()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(inTheBox().queryByRole('alert')).not.toBeInTheDocument()
     expect(leaveForGoogle).not.toHaveBeenCalled()
   }, SLOW)
 
@@ -298,6 +322,62 @@ describe('a member Google sent back', () => {
     expect(said()).toEqual([])
   }, SLOW)
 
+  it.each([
+    ['?google=refused', REFUSED],
+    ['?google=failed', FAILED],
+    ['#google-kalendar', null],
+  ])('is brought to the box, keyboard and eye, by %s', async (by, words) => {
+    const scrolled = watchTheScroll()
+    theServer(() => json(NONE))
+    renderAt(`${AT}${by}`, 'visitor', null)
+
+    await theTitle()
+    await waitFor(() => {
+      expect(theBox()).toHaveFocus()
+    })
+    expect(scrolled.length).toBeGreaterThan(0)
+    expect(new Set(scrolled)).toEqual(new Set([theBox()]))
+    await waitFor(() => {
+      expect(said()).toEqual(words === null ? [] : [words])
+    })
+  }, SLOW)
+
+  it('is brought to it again when the boxes above it arrive, and the keyboard is not taken a second time', async () => {
+    const scrolled = watchTheScroll()
+    const { answer, letGo } = heldBack()
+    theServer(() => json(NONE), { everybody: answer })
+    renderAt(`${AT}?google=failed`, 'visitor', null)
+
+    await waitFor(() => {
+      expect(theBox()).toHaveFocus()
+    })
+    expect(screen.queryByRole('heading', { name: 'Privatnost' })).not.toBeInTheDocument()
+    const before = scrolled.length
+
+    ;(await all()).focus()
+    await act(async () => {
+      letGo(json([]))
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(scrolled.length).toBeGreaterThan(before)
+    })
+    expect(await all()).toHaveFocus()
+  }, SLOW)
+
+  it('who opens the settings by himself stays at their top', async () => {
+    const scrolled = watchTheScroll()
+    theServer(() => json(NONE))
+    renderAt(AT, 'visitor', null)
+
+    await theTitle()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(scrolled).toEqual([])
+    expect(theBox()).not.toHaveFocus()
+  }, SLOW)
+
   it('may try again, and what he was told goes as he does', async () => {
     const user = setupUser()
     theServer(() => json(NONE), { start: heldBack().answer })
@@ -318,13 +398,16 @@ describe('a member whose Google account carries the BTL calendar', () => {
 
     await isOnGoogle()
     expect(await mine()).toBeChecked()
+    /* What each brings is said before he has it; the choice itself is all he needs after. */
+    expect(await mine()).not.toHaveAttribute('aria-describedby')
+    expect(inTheBox().queryByText(/stoji tvoje/)).not.toBeInTheDocument()
     expect(screen.getByText('Poslednji upis: 20.12.2026. 13:20')).toBeVisible()
     expect(
       screen.getByText('Ne vidiš ga u aplikaciji Google kalendar? Otvori meni gore levo i pritisni "Osveži".'),
     ).toBeVisible()
     expect(screen.getByText(ON_AN_IPHONE)).toBeVisible()
     expect(screen.queryByText('Prvi upis je u toku.')).not.toBeInTheDocument()
-    expect(inThePage().getAllByRole('button').map((one) => one.textContent)).toEqual(['Ukloni BTL kalendar'])
+    expect(inTheBox().getAllByRole('button').map((one) => one.textContent)).toEqual(['Ukloni BTL kalendar'])
     expect(said()).toEqual([])
   }, SLOW)
 
@@ -385,7 +468,7 @@ describe('a member whose Google account carries the BTL calendar', () => {
       expect(said()).toEqual([SAVED])
     })
     expect(await all()).toBeChecked()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(inTheBox().queryByRole('alert')).not.toBeInTheDocument()
   }, SLOW)
 
   it.each<[string, Answers, Answers]>([
@@ -399,7 +482,7 @@ describe('a member whose Google account carries the BTL calendar', () => {
 
     await user.click(await all())
 
-    await screen.findByRole('alert')
+    await inTheBox().findByRole('alert')
     expect(await mine()).toBeChecked()
     expect(said()).toEqual([])
   }, SLOW)
@@ -414,7 +497,7 @@ describe('a member whose Google account carries the BTL calendar', () => {
 
     await user.click(await all())
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(await inTheBox().findByRole('alert')).toHaveTextContent(sentence)
     expect(await mine()).toBeChecked()
     expect(reads(asked)).toBe(1)
   }, SLOW)
@@ -481,7 +564,7 @@ describe('removing it', () => {
     await waitFor(() => {
       expect(said()).toEqual([REMOVED])
     })
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(inTheBox().queryByRole('alert')).not.toBeInTheDocument()
   }, SLOW)
 
   it('is said where the answer was lost and the calendar still stands', async () => {
@@ -491,7 +574,7 @@ describe('removing it', () => {
     const { user, sheet } = await asks()
 
     await user.click(within(sheet).getByRole('button', { name: 'Ukloni' }))
-    await screen.findByRole('alert')
+    await inTheBox().findByRole('alert')
     await isOnGoogle()
     expect(said()).toEqual([])
   }, SLOW)
@@ -503,7 +586,7 @@ describe('removing it', () => {
     const { user, sheet } = await asks()
 
     await user.click(within(sheet).getByRole('button', { name: 'Ukloni' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(WITH_THE_FEE)
+    expect(await inTheBox().findByRole('alert')).toHaveTextContent(WITH_THE_FEE)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await isOnGoogle()
   }, SLOW)
@@ -545,7 +628,7 @@ describe('removing a calendar Google no longer lets the portal into', () => {
     renderAt(AT, 'visitor', null)
 
     await button('Poveži ponovo')
-    expect(inThePage().getAllByRole('button').map((one) => one.textContent)).toEqual([
+    expect(inTheBox().getAllByRole('button').map((one) => one.textContent)).toEqual([
       'Poveži ponovo',
       'Ukloni BTL kalendar',
     ])
@@ -600,7 +683,7 @@ describe('removing a calendar Google no longer lets the portal into', () => {
     await waitFor(() => {
       expect(said()).toEqual([REMOVED_HERE])
     })
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(inTheBox().queryByRole('alert')).not.toBeInTheDocument()
   }, SLOW)
 
   it.each<[string, Answers, RegExp]>([
@@ -614,8 +697,8 @@ describe('removing a calendar Google no longer lets the portal into', () => {
     const { user, sheet } = await asks()
 
     await user.click(within(sheet).getByRole('button', { name: 'Ukloni' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
-    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(await inTheBox().findByRole('alert')).toHaveTextContent(sentence)
+    expect(inTheBox().getAllByRole('alert')).toHaveLength(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(await button('Poveži ponovo')).not.toHaveAttribute('aria-disabled')
     expect(await button('Ukloni BTL kalendar')).not.toHaveAttribute('aria-disabled')
@@ -741,7 +824,7 @@ describe('while the page is open', () => {
 describe('inside another application', () => {
   const VIBER = 'Mozilla/5.0 (Linux; Android 13; SM-A536B; wv) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36 Viber/24.7'
 
-  it.each([NONE, BROKEN])('offers the address of the page instead of a button Google would turn away', async (found) => {
+  it.each([NONE, BROKEN])('offers the address of the box instead of a button Google would turn away', async (found) => {
     readIn(VIBER)
     theServer(() => json(found))
     renderAt(AT, 'visitor', null)
@@ -758,7 +841,7 @@ describe('inside another application', () => {
       fireEvent.click(await button('Kopiraj adresu strane'))
       expect(await screen.findByText('Adresa je kopirana.')).toBeInTheDocument()
     })
-    expect(writeText.mock.calls).toEqual([[`${window.location.origin}${AT}`]])
+    expect(writeText.mock.calls).toEqual([[`${window.location.origin}${AT}#google-kalendar`]])
   }, SLOW)
 
   it('changes nothing of a calendar that stands', async () => {
@@ -776,14 +859,42 @@ describe('where there is nothing to offer', () => {
   it.each<[string, Answers]>([
     ['the server says it cannot', () => json({ ...NONE, available: false })],
     ['the server has no such address', () => answeredWith(404)],
-  ])('the address is one the portal does not have: %s', async (_, found) => {
-    theServer(found)
-    const { router } = renderAt(AT, 'visitor', null)
+  ])('the settings have no such box, whoever brings him: %s', async (_, found) => {
+    const scrolled = watchTheScroll()
+    const asked = theServer(found)
+    const { router } = renderAt(`${AT}?google=on#google-kalendar`, 'visitor', null)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
+    await waitFor(() => {
+      expect(reads(asked)).toBe(1)
+      expect(router.state.location.search).toBe('')
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument()
+    expect(document.getElementById('google-kalendar')).toBeNull()
+    expect(scrolled).toEqual([])
+  }, SLOW)
+
+  it('and none until the server has said that it can', async () => {
+    const { answer, letGo } = heldBack()
+    theServer(answer)
+    renderAt(AT, 'visitor', null)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
+    expect(document.getElementById('google-kalendar')).toBeNull()
+    letGo(json(NONE))
+    await theTitle()
+  }, SLOW)
+
+  it('there is no page of its own any more', async () => {
+    theServer(() => json(ON))
+    const { router } = renderAt('/sr/google-kalendar', 'visitor', null)
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/sr')
     })
-    expect(screen.queryByRole('heading', { name: 'BTL u Google kalendaru' })).not.toBeInTheDocument()
   }, SLOW)
 
   it('a read that failed is said, and can be asked again', async () => {
@@ -792,7 +903,7 @@ describe('where there is nothing to offer', () => {
     theServer(() => found())
     renderAt(AT, 'visitor', null)
 
-    const again = await screen.findByRole('button', { name: /^Pokušaj ponovo/ })
+    const again = await screen.findByRole('button', { name: 'Pokušaj ponovo: Google kalendar' })
 
     await theTitle()
     found = () => json(NONE)
@@ -800,13 +911,15 @@ describe('where there is nothing to offer', () => {
     expect(await button('Dodaj u Google kalendar')).toBeVisible()
   }, SLOW)
 
-  it('a member whose fee has ended is sent to renew it, and nothing is asked for him', async () => {
-    const asked = theServer(() => json(ON), {}, 'lapsed')
-    const { router } = renderAt(AT, 'visitor', null)
+  it.each(['lapsed', 'account'] as const)('is drawn no box and nothing is asked for him: %s', async (who) => {
+    const asked = theServer(() => json(ON), {}, who)
+    renderAt(AT, 'visitor', null)
 
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr/moja-clanarina')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
     })
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument()
     expect(reads(asked)).toBe(0)
   }, SLOW)
 })
@@ -817,18 +930,35 @@ describe('the way in from the calendar', () => {
 
   it.each([
     ['Dodaj u Google kalendar', NONE],
-    ['BTL u Google kalendaru', CONNECTING],
-    ['BTL u Google kalendaru', ON],
-    ['BTL u Google kalendaru', BROKEN],
-  ])('leads to the page where the server offers it, as „%s"', async (name, found) => {
+    ['Google kalendar', CONNECTING],
+    ['Google kalendar', ON],
+    ['Google kalendar', BROKEN],
+  ])('leads to the box where the server offers it, as „%s"', async (name, found) => {
     theServer(() => json(found))
     renderAt('/sr/kalendar', 'visitor', null)
 
     await theCalendar()
-    expect(await screen.findByRole('link', { name })).toHaveAttribute(
-      'href',
-      '/sr/google-kalendar',
-    )
+    const way = await screen.findByRole('link', { name })
+
+    expect(way).toHaveAttribute('href', '/sr/podesavanja#google-kalendar')
+    /* A small link and not a button (PDL, 26.12.2026). */
+    expect(way).not.toHaveClass('button')
+  }, SLOW)
+
+  it('and a press on it puts him in the box', async () => {
+    const user = setupUser()
+    const scrolled = watchTheScroll()
+    theServer(() => json(NONE))
+    const { router } = renderAt('/sr/kalendar', 'visitor', null)
+
+    await user.click(await screen.findByRole('link', { name: 'Dodaj u Google kalendar' }))
+
+    await theTitle()
+    expect(router.state.location.pathname + router.state.location.hash).toBe('/sr/podesavanja#google-kalendar')
+    await waitFor(() => {
+      expect(theBox()).toHaveFocus()
+    })
+    expect(scrolled).toContain(theBox())
   }, SLOW)
 
   it.each<[string, Answers]>([

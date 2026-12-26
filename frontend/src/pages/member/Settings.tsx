@@ -10,6 +10,7 @@ import { MEMBERS, recordsOf } from '../admin/entityForms'
 import { useOverlay } from '../admin/overlay'
 import { ChangeAddress } from './ChangeAddress'
 import { ChangePassword } from './ChangePassword'
+import { GoogleCalendar } from './GoogleCalendar'
 import { MailLanguageChoice } from './MailLanguageChoice'
 import { ProfileVisibility } from './ProfileVisibility'
 import { useScreenForEveryAccount } from './memberScreen'
@@ -20,7 +21,7 @@ import './Member.css'
  * **THERE IS NO CHOICE OF THEME HERE, SINCE 24.11.2026** (owner, PDL „Portal ima samo tamnu temu;
  * svetla se izbacuje": „Da, izbaci, a onda boks iz priloga prebaci odmah ispod sekcije Privatnosti (a
  * desno od promene šifre)."). The portal has one theme, the dark one, so there is nothing to choose; the
- * box „Izgled" left, and the box of the mail took its place in the column beside the password.
+ * box „Izgled" left the screen.
  *
  * **THERE IS NO NOTIFICATION PANEL HERE, AND THAT IS A DECISION RATHER THAN AN
  * OVERSIGHT** (PDL, owner, 28.09.2026: „Ekran za podesavanja obavestenja se sklanja u
@@ -48,8 +49,8 @@ import './Member.css'
  * the owner between offered outcomes - the sentences are the record's and not his own words:
  *
  * <ul>
- * <li><b>A member whose fee stands</b> is drawn the password, the switch that hides his profile and
- * the language of his mail. His picture and his words about himself are not here since
+ * <li><b>A member whose fee stands</b> is drawn the password, the switch that hides his profile,
+ * the language of his mail and, where the server offers it, the BTL calendar on his Google account (26.12.2026). His picture and his words about himself are not here since
  * 06.11.2026: they stood at the bottom of the card „Podaci" of his profile, and stand on „Moji podaci"
  * since 07.11.2026 (owner, PDL „Boksovi
  * „Profilna slika" i „Tekst o sebi" prelaze sa Podešavanja": „Podešavanja ostaju podešavanja naloga
@@ -107,15 +108,12 @@ export function Settings() {
       <h1>{t('settings.title')}</h1>
       <p className="member__note">{t('settings.intro')}</p>
 
-      {/* **ONE TALL ROW OF TWO COLUMNS, since 24.11.2026: the password on the left, and on the right the
-          privacy with the mail under it** (owner, PDL „Portal ima samo tamnu temu; svetla se izbacuje":
-          „boks iz priloga prebaci odmah ispod sekcije Privatnosti (a desno od promene šifre)"). Until that
-          day there were two rows, the second the theme beside the mail; three before 06.11.2026, when the
-          picture and the words about oneself moved to „Moji podaci" (PDL „Boksovi „Profilna slika" i „Tekst
-          o sebi" prelaze sa Podešavanja"; `MyData.tsx`). On a telephone the row is one column, as the UI
-          standard of this repository asks (`CLAUDE.md`), from the same `.member__pair`: the password, the
-          privacy, the mail. The two columns are as tall as each other (`.member__row`), and in the right
-          one the last box takes what is left (`.member__column`, `Member.css`).
+      {/* **BOXES IN TWO COLUMNS THAT STAND EACH ON ITS OWN, since 26.12.2026**: on the left the password and
+          under it the privacy, on the right the mail and right under it the Google calendar (owner, PDL
+          26.12.2026: „mozda gore levo lozinka, dole levo privatnost, gore desno jezik poste, dole desno Google
+          kalendar”). A box is as tall as what it holds and the columns do not end on one line. On a telephone
+          they are one column, the left before the right. It was one tall row until then, the password beside
+          the privacy with the mail under it.
 
           **WHERE THERE IS NO PRIVACY, THE MAIL STANDS BESIDE THE PASSWORD**, alone in the right column: an
           administration account with no member. Where there is no password either, a member whose fee has
@@ -127,7 +125,7 @@ export function Settings() {
           svojim podacima pristupa iz glavnog menija”; 22.10.2026, „Neka ima u navigaciji stranu Moji
           Podaci dok nije odobren"), which draws the panel (`PersonalData.tsx`).
 
-          **THE PASSWORD, AND BESIDE IT WHO SEES THE PROFILE.** The password is drawn to a
+          **THE PASSWORD, AND UNDER IT WHO SEES THE PROFILE.** The password is drawn to a
           member whose fee stands and to an administration account with no member (PDL, the answers of
           17.10.2026 in the evening: „Nalog administracije bez člana na strani Podešavanja vidi sve
           troje"), named for the two who see it rather than excluded for the one who does not, so a
@@ -136,12 +134,13 @@ export function Settings() {
           is not among them since 23.10.2026: he is not on this screen at all (`memberScreen.tsx`). The
           switch that hides the profile is a member's whose fee stands and nobody else's: hiding a
           profile is one of the three things somebody who has not paid may not do (PDL P8, 10.10.2026).
-          **AND UNDER THE PASSWORD THE ADDRESS HE SIGNS IN WITH, since 25.12.2026** (PDL P28b, owner, 24.09.2026:
+          **AND RIGHT UNDER THE PASSWORD THE ADDRESS HE SIGNS IN WITH, since 25.12.2026** (PDL P28b, owner, 24.09.2026:
           „adresu elektronske pošte član menja sam, ali mora da potvrdi novu"; 10.10.2026: „ne važi za nalog bez
           člana, a superadmin ne menja adresu kroz portal"). So it is a member's whose fee stands and not the
           superadmin's, who is answered 404 by `PUT /api/me/email` as the other two are.
           The mail is drawn in every shape: the language of the mail is an account's setting and not a
-          competitor's right (PDL, the answers of 17.10.2026). */}
+          competitor's right (PDL, the answers of 17.10.2026). The Google calendar is a member's whose fee
+          stands and nobody else's (PDL 26.12.2026, „Ostavi zatvoreno"), and only where the server offers it. */}
 
       {/* **THE ONE SENTENCE A MEMBER WHOSE FEE HAS LAPSED IS TOLD**, since 16.10.2026 (PDL P8, the
           entry „Šta sme neplaćen član", the decision of that day, chosen by the owner between
@@ -153,17 +152,20 @@ export function Settings() {
           (`standing === 'lapsed'`) and by nothing else. */}
       {who.standing === 'lapsed' && <WhatOpensWhenTheFeeIsRenewed />}
 
-      <div className="member__pair member__row">
+      <div className="member__pair member__boxes">
         {who.standing === 'account' && <ChangePassword />}
         {who.standing === 'standing' && (
           <div className="member__column">
             <ChangePassword />
             {role !== 'superadmin' && <ChangeAddress />}
+            <HisPrivacy competitors={competitors} memberNumber={memberNumber} />
           </div>
         )}
         <div className="member__column">
-          {who.standing === 'standing' && <HisPrivacy competitors={competitors} memberNumber={memberNumber} />}
           <MailLanguageChoice reader={reader} />
+          {who.standing === 'standing' && (
+            <GoogleCalendar key={reader} reader={reader} settled={competitors.status !== 'loading'} />
+          )}
         </div>
       </div>
     </div>
@@ -171,7 +173,7 @@ export function Settings() {
 }
 
 /**
- * **WHO SEES THE PROFILE, the panel beside the password.** The published privacy policy has promised
+ * **WHO SEES THE PROFILE, the panel under the password.** The published privacy policy has promised
  * this control since it was written („U podešavanjima možete sakriti profil"), and the owner chose the
  * control rather than striking the sentence (06.09.2026).
  *

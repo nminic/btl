@@ -1169,7 +1169,6 @@ describe('a hidden profile is reachable from nowhere, not even to a member whose
     ['/sr/poruke', 'Moja članarina'],
     ['/sr/poruke/41', 'Moja članarina'],
     ['/sr/novi-tim', 'Moja članarina'],
-    ['/sr/google-kalendar', 'Moja članarina'],
     ['/sr/tim/dunavski-trkaci/izmena', 'Moja članarina'],
     ['/sr/moj-profil', 'Vojislav Antonijević'],
     /* „Moji podaci" is every member's page since 07.11.2026 (PDL „Član svojim podacima pristupa iz glavnog

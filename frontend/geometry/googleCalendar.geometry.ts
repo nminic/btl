@@ -1,17 +1,17 @@
 import { expect } from '@playwright/test'
-import { SLACK, label, notMeasured, test } from './support/harness.ts'
+import { label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
- * THAT „BTL U GOOGLE KALENDARU" FITS A TELEPHONE IN EVERY STATE, ASKED OF CHROME (PDL, 26.12.2026, „BTL kalendar na
+ * THAT THE BOX „GOOGLE KALENDAR" OF THE SETTINGS FITS A TELEPHONE IN EVERY STATE, ASKED OF CHROME (PDL, 26.12.2026, „BTL kalendar na
  * članovom Google nalogu"; the owner adds it from his telephone, „napravio sam sa mobilnog, zelim tu da sve zavrsim";
  * the UI standard of the repository, `CLAUDE.md`).
  *
  * <ol>
  * <li>On every width, in both languages and at 200% text, nothing on the page holds more than its own width and the page
  * does not move sideways.
- * <li>On a telephone at the reader's own text the button that adds the calendar is on the first screen, as wide as the
- * page.
+ * <li>Whoever comes back from Google, or from the calendar of the portal, sees the head of the box and what he is told
+ * without scrolling, also when the boxes above it arrive after it.
  * <li>Each of the two choices is a circle of the size of every other mark, with 24 pixels to press (WCAG 2.5.8).
  * </ol>
  */
@@ -39,9 +39,21 @@ const MEMBER = {
   shirtSize: 'L',
 }
 
+/** His row of the list the privacy is drawn off. */
+const ROW = {
+  ...MEMBER,
+  category: { season: 2027, ageBand: '40-54', beginner: false },
+  teamId: null,
+  teamSince: null,
+  birthday: null,
+  photo: null,
+  crop: null,
+}
+
 const answering = (state: string, lastWritten: string | null = null): Answers => ({
   '/api/me': { role: 'competitor', account: 1, member: MEMBER, mailLanguage: 'sr' },
   '/api/me/google-calendar': { available: true, state, what: 'all', lastWritten },
+  '/api/competitors': [ROW],
 })
 
 const STATES = {
@@ -62,7 +74,7 @@ for (const language of ['sr', 'en']) {
   for (const [state, answers] of Object.entries(STATES)) {
     for (const at of WIDTHS) {
       test(`the Google calendar, ${state}, ${language}, ${label(at)}`, async ({ open }) => {
-        const { page, probe } = await open(at, `/${language}/google-kalendar`, '.google__what', answers)
+        const { page, probe } = await open(at, `/${language}/podesavanja`, '.google__what', answers)
 
         expect(probe.widened, 'the page was widened by something running off its right edge').toBe(0)
         expect(probe.sideways, 'the page scrolls sideways').toBe(0)
@@ -106,19 +118,31 @@ for (const language of ['sr', 'en']) {
         expect(Math.min(all.words, mine.words), 'the words that press it are 24 tall').toBeGreaterThanOrEqual(24)
         expect(mine.middle - all.middle, 'the circles are 24 apart').toBeGreaterThanOrEqual(24)
 
-        if (at.width === 360 && at.text === 100 && state === 'none') {
-          const button = await page.locator('.google__add').boundingBox()
-          const choices = await page.locator('.google__what').boundingBox()
-          const height = await page.evaluate(() => window.innerHeight)
-
-          if (button === null || choices === null) {
-            throw notMeasured('the page did not draw the button or the choices')
-          }
-
-          expect(button.y + button.height, 'the button stands on the first screen').toBeLessThanOrEqual(height)
-          expect(Math.abs(button.width - choices.width), 'as wide as the page').toBeLessThanOrEqual(SLACK)
-        }
       })
     }
+  }
+}
+
+for (const at of WIDTHS) {
+  for (const [by, to] of [
+    ['?google=failed', '.google__said'],
+    ['#google-kalendar', '#google-kalendar h2'],
+  ] as const) {
+    test(`whoever is brought by ${by} sees the box, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, `/sr/podesavanja${by}`, '.google__what', STATES.none)
+
+      await page.locator('section[aria-labelledby="settings-privacy"]').waitFor({ state: 'visible' })
+      await expect
+        .poll(() =>
+          page.locator(to).evaluate((one) => {
+            const { top, bottom, height } = one.getBoundingClientRect()
+
+            return height > 0 && top >= 0 && bottom <= window.innerHeight
+          }),
+        )
+        .toBe(true)
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('google-kalendar')
+      expect(new URL(page.url()).search, 'the address keeps no trace').toBe('')
+    })
   }
 }

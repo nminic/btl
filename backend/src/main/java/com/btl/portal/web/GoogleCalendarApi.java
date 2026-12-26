@@ -260,7 +260,7 @@ class GoogleCalendarApi {
 
 	private static ResponseEntity<Void> onTo(String language, String came) {
 		return ResponseEntity.status(HttpStatus.FOUND)
-				.location(URI.create("/" + language + "/google-kalendar?google=" + came))
+				.location(URI.create("/" + language + "/podesavanja?google=" + came))
 				.header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
 				.header("Referrer-Policy", "no-referrer")
 				.cacheControl(CacheControl.noStore())

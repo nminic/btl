@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { GOOGLE_CALENDAR_ADDRESS } from '../../app/routes'
+import { useLocation } from 'react-router'
+import { SETTINGS_ADDRESS } from '../../app/routes'
 import { useFilterParams } from '../../app/useFilterParams'
 import { CopyField } from '../../components/CopyField'
 import { Prompt } from '../../components/Prompt'
@@ -8,9 +9,9 @@ import { formatMoment } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
-import { NotFound } from '../NotFound'
 import {
   askForGoogle,
+  GOOGLE_CALENDAR_BOX,
   googleCalendarIn,
   isInsideAnotherApp,
   MY_GOOGLE_CALENDAR,
@@ -25,28 +26,32 @@ import {
   type WhatGoesIn,
 } from './googleCalendarRead'
 import { leaveForGoogle } from './leaveForGoogle'
-import { useActiveMemberScreen } from './memberScreen'
 import { useHeldRead } from './useHeldRead'
 import './Member.css'
 import './GoogleCalendar.css'
 
 /**
- * „BTL U GOOGLE KALENDARU”: the page a member adds the BTL calendar to his Google account from, all of it on a telephone
- * (owner, 26.12.2026, PDL „BTL kalendar na članovom Google nalogu”; „napravio sam sa mobilnog, zelim tu da sve zavrsim”).
+ * „GOOGLE KALENDAR”: the box of the settings a member puts the BTL calendar on his Google account from, all of it on a
+ * telephone (owner, 26.12.2026, PDL „BTL kalendar na članovom Google nalogu”; „napravio sam sa mobilnog, zelim tu da sve
+ * zavrsim”; and that it stands in the settings and not on a page of its own, „dole desno Google kalendar”). Drawn for a
+ * member whose fee stands (`Settings.tsx`).
  *
- * <p>Where the server cannot offer it the address is one the portal does not have.
+ * <p>Where the server cannot offer it, and until it has said that it can, there is no box and no room for one. A read that
+ * failed is said in the box, with the button that asks again: a member who has the calendar would otherwise look for it.
+ *
+ * @param settled whether the boxes above it on a telephone are drawn, so whoever is brought to it is not left under them
  */
-export function GoogleCalendar() {
-  const who = useActiveMemberScreen()
-
-  return who.memberNumber === null ? who.instead : <HisCalendar key={who.memberNumber} reader={who.memberNumber} />
-}
-
-function HisCalendar({ reader }: { reader: string }) {
+export function GoogleCalendar({ reader, settled }: { reader: string; settled: boolean }) {
   const { t } = useI18n()
+  const { hash } = useLocation()
   const heard = useHeldRead(readMyGoogleCalendar, reader, 'His Google calendar could not be read')
   const [params, setParams] = useFilterParams()
   const [returned] = useState(() => returnedWith(params.get('google')))
+  const box = useRef<HTMLElement>(null)
+  const title = useId()
+  const drawn = heard.status === 'error' || (heard.status === 'ready' && heard.data.available)
+  /* From the calendar of the portal, or back from Google. */
+  const broughtHere = returned !== null || hash === `#${GOOGLE_CALENDAR_BOX}`
 
   /* Read once and taken out of the address, so that a page opened again or sent to a friend does not say it. */
   useEffect(() => {
@@ -55,18 +60,31 @@ function HisCalendar({ reader }: { reader: string }) {
     }
   }, [params, setParams])
 
-  if (heard.status === 'ready' && !heard.data.available) {
-    return <NotFound />
-  }
+  /* The box is drawn after the answer, so no browser can do this for the address: the keyboard and whoever listens are
+     put in it, and what came of Google is then said there. */
+  useEffect(() => {
+    if (drawn && broughtHere) {
+      box.current?.focus({ preventScroll: true })
+    }
+  }, [drawn, broughtHere])
 
-  return (
-    <div className="member">
-      <h1>{t('googleCalendar.title')}</h1>
-      <Resource state={heard} label={t('googleCalendar.title')}>
+  /* And the eye, once more when the boxes above it arrive and push it down (not every browser holds the place itself). */
+  useEffect(() => {
+    if (drawn && broughtHere) {
+      box.current?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [drawn, broughtHere, settled])
+
+  return drawn ? (
+    <section ref={box} id={GOOGLE_CALENDAR_BOX} className="member__panel google" aria-labelledby={title} tabIndex={-1}>
+      <h2 className="profile__section" id={title}>
+        {t('googleCalendar.title')}
+      </h2>
+      <Resource state={heard} inline label={t('googleCalendar.title')}>
         {(found) => <Standing found={found} returned={returned} />}
       </Resource>
-    </div>
-  )
+    </section>
+  ) : null
 }
 
 /** What is said after removing: a calendar that was broken may stay on his account. */
@@ -283,54 +301,48 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
       </p>
       {connected ? (
         <>
-          <section className="member__panel" aria-labelledby="google-stands">
-            <h2 className="profile__section" id="google-stands">
-              {t('googleCalendar.stands')}
-            </h2>
-            {state === 'connecting' ? (
-              <p className="member__note">{t('googleCalendar.firstWriting')}</p>
-            ) : (
-              lastWritten !== null && (
-                <p className="member__note">{t('googleCalendar.lastWritten', { when: formatMoment(lastWritten) })}</p>
-              )
-            )}
-            <p className="member__note">{t('googleCalendar.whereToLook')}</p>
-            <p className="member__note">{t('googleCalendar.onAnIphone')}</p>
-          </section>
-          <div className="member__panel">
-            <WhatToSee
-              value={what}
-              busy={out !== null}
-              onChange={(one) => {
-                void choose(one)
-              }}
-            />
-            <p className="member__note google__quiet" role="status">
-              {out === 'what' ? t('results.sending') : saved ? t('googleCalendar.saved') : ''}
-            </p>
-            {refusal('what')}
-          </div>
-          <div className="member__panel">
-            {removeButton}
-            {refusal('remove')}
-          </div>
+          <p className="google__stands">{t('googleCalendar.stands')}</p>
+          {state === 'connecting' ? (
+            <p className="member__note">{t('googleCalendar.firstWriting')}</p>
+          ) : (
+            lastWritten !== null && (
+              <p className="member__note">{t('googleCalendar.lastWritten', { when: formatMoment(lastWritten) })}</p>
+            )
+          )}
+          <WhatToSee
+            value={what}
+            busy={out !== null}
+            onChange={(one) => {
+              void choose(one)
+            }}
+          />
+          <p className="member__note google__quiet" role="status">
+            {out === 'what' ? t('results.sending') : saved ? t('googleCalendar.saved') : ''}
+          </p>
+          {refusal('what')}
+          <p className="member__note">{t('googleCalendar.whereToLook')}</p>
+          <p className="member__note">{t('googleCalendar.onAnIphone')}</p>
+          {removeButton}
+          {refusal('remove')}
         </>
       ) : (
-        <div className="member__panel">
+        <>
           {broken ? (
             <p className="field__error">{t('googleCalendar.broken')}</p>
           ) : (
             <p className="member__note">{t('googleCalendar.intro')}</p>
           )}
-          <WhatToSee value={wanted} busy={out !== null} onChange={setChosen} />
+          <WhatToSee value={wanted} busy={out !== null} explained onChange={setChosen} />
           {isInsideAnotherApp(navigator.userAgent) ? (
             <InAnotherBrowser />
           ) : (
             <>
+              <p className="member__note">{t('googleCalendar.permission')}</p>
+              <p className="member__note">{t('googleCalendar.onAnIphone')}</p>
               <p className="google__act">
                 <button
                   type="button"
-                  className="button button--primary google__add"
+                  className="button button--primary"
                   aria-disabled={out === null ? undefined : true}
                   onClick={() => {
                     void start()
@@ -343,18 +355,16 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
                 {out === 'start' ? t('googleCalendar.opening') : ''}
               </p>
               {refusal('start')}
-              <p className="member__note">{t('googleCalendar.permission')}</p>
-              <p className="member__note">{t('googleCalendar.onAnIphone')}</p>
             </>
           )}
-        </div>
+        </>
       )}
       {broken && (
-        <div className="member__panel">
-          <p className="member__note">{t('googleCalendar.deleteItYourself')}</p>
+        <>
           {removeButton}
+          <p className="member__note">{t('googleCalendar.deleteItYourself')}</p>
           {refusal('remove')}
-        </div>
+        </>
       )}
       {asking && (
         <Prompt
@@ -380,14 +390,16 @@ function Standing({ found, returned }: { found: Calendar; returned: Returned | n
   )
 }
 
-/** The choice of the owner, „ceo BTL kalendar ili samo trke na koje ide”, each with what it brings. */
+/** The choice of the owner, „ceo BTL kalendar ili samo trke na koje ide”, each with what it brings until he has it. */
 function WhatToSee({
   value,
   busy,
+  explained = false,
   onChange,
 }: {
   value: WhatGoesIn
   busy: boolean
+  explained?: boolean
   onChange: (one: WhatGoesIn) => void
 }) {
   const { t } = useI18n()
@@ -403,7 +415,7 @@ function WhatToSee({
             type="radio"
             name={id}
             id={`${id}-${one}`}
-            aria-describedby={`${id}-${one}-note`}
+            aria-describedby={explained ? `${id}-${one}-note` : undefined}
             aria-disabled={busy ? true : undefined}
             checked={value === one}
             onChange={() => {
@@ -416,9 +428,11 @@ function WhatToSee({
             <label className="field__label" htmlFor={`${id}-${one}`}>
               {t(`googleCalendar.choice.${one}`)}
             </label>
-            <p className="member__note" id={`${id}-${one}-note`}>
-              {t(`googleCalendar.choiceNote.${one}`)}
-            </p>
+            {explained && (
+              <p className="member__note" id={`${id}-${one}-note`}>
+                {t(`googleCalendar.choiceNote.${one}`)}
+              </p>
+            )}
           </div>
         </div>
       ))}
@@ -426,7 +440,7 @@ function WhatToSee({
   )
 }
 
-/** In place of the button, where Google would turn him away: the address of this page, to open where it works. */
+/** In place of the button, where Google would turn him away: the address of this box, to open where it works. */
 function InAnotherBrowser() {
   const { locale, t } = useI18n()
 
@@ -434,7 +448,7 @@ function InAnotherBrowser() {
     <>
       <p>{t('googleCalendar.elsewhere')}</p>
       <CopyField
-        value={`${window.location.origin}/${locale}/${GOOGLE_CALENDAR_ADDRESS}`}
+        value={`${window.location.origin}/${locale}/${SETTINGS_ADDRESS}#${GOOGLE_CALENDAR_BOX}`}
         copyButtonLabel={t('googleCalendar.copy')}
         copiedMessage={t('googleCalendar.copied')}
         failedMessage={t('googleCalendar.notCopied')}

@@ -471,9 +471,9 @@ class GoogleCalendarsAreKept {
 				.orElse(NOTHING);
 
 		if (one.calendar() != null) {
-			/* THE CALENDAR HE HAS NOW IS NOT DELETED: he gave the permission again on the account it is on. */
+			/* THE CALENDAR HE HAS NOW IS NOT DELETED. This permission may still be of another account, where nothing was made. */
 			if (one.calendar().equals(now.reached())) {
-				return true;
+				return isGivenBack(grant.get(), access.said("access_token"), now.reached());
 			}
 
 			if (one.calendar().equals(now.calendar()) && now.isNotKnownYet()

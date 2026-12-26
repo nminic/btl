@@ -261,10 +261,6 @@
     "phoneCalendar": {
       "title": "BTL kalendar u telefonu",
       "description": "BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
-    },
-    "googleCalendar": {
-      "title": "BTL u Google kalendaru",
-      "description": "Dodaj BTL kalendar na svoj Google nalog i prati trke u telefonu."
     }
   },
   "pager": {

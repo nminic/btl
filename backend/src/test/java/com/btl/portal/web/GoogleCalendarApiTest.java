@@ -128,7 +128,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		saysYes(his, HIS_ACCOUNT, "his-code");
 
 		assertThat(comesBack("state=" + his.state() + "&code=his-code", his.browser()))
-				.isEqualTo("/en/google-kalendar?google=on");
+				.isEqualTo("/en/podesavanja?google=on");
 
 		assertThat(his()).isEqualTo("{\"available\":true,\"state\":\"connecting\",\"what\":\"mine\",\"lastWritten\":null}");
 		assertThat(rows("google_calendar")).isOne();
@@ -136,7 +136,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		assertThat(settings.key().open(column("sealed_grant", ASKER), idOf(ASKER))).contains(HIS_PERMISSION);
 
 		assertThat(comesBack("state=" + others.state() + "&code=code-of-the-other", others.browser()))
-				.isEqualTo("/sr/google-kalendar?google=on");
+				.isEqualTo("/sr/podesavanja?google=on");
 		assertThat(settings.key().open(column("sealed_grant", SOMEBODY_ELSE), idOf(SOMEBODY_ELSE)))
 				.contains(OTHERS_PERMISSION);
 	}
@@ -149,9 +149,9 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		saysYes(his, "somebody", "a-code");
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", others.browser()))
-				.isEqualTo("/en/google-kalendar?google=failed");
+				.isEqualTo("/en/podesavanja?google=failed");
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.as("there is no second attempt").isEqualTo("/sr/google-kalendar?google=failed");
+				.as("there is no second attempt").isEqualTo("/sr/podesavanja?google=failed");
 		assertThat(GOOGLE.asked).isEmpty();
 		assertThat(rows("google_calendar")).isOne();
 	}
@@ -169,7 +169,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		Started his = starts(THE_ASKER, "all", "en");
 		saysYes(his, HIS_ACCOUNT, "a-code");
 
-		assertThat(comesBack("state=" + his.state() + "&code=a-code", null)).isEqualTo("/en/google-kalendar?google=failed");
+		assertThat(comesBack("state=" + his.state() + "&code=a-code", null)).isEqualTo("/en/podesavanja?google=failed");
 		assertThat(GOOGLE.asked).isEmpty();
 	}
 
@@ -181,7 +181,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		int asked = GOOGLE.asked.size();
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.isEqualTo("/sr/google-kalendar?google=failed");
+				.isEqualTo("/sr/podesavanja?google=failed");
 		assertThat(GOOGLE.asked).hasSize(asked);
 	}
 
@@ -192,9 +192,9 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		saysYes(second, HIS_ACCOUNT, "a-code");
 
 		assertThat(comesBack("state=" + first.state() + "&code=a-code", first.browser()))
-				.isEqualTo("/sr/google-kalendar?google=failed");
+				.isEqualTo("/sr/podesavanja?google=failed");
 		assertThat(comesBack("state=" + second.state() + "&code=a-code", second.browser()))
-				.isEqualTo("/sr/google-kalendar?google=on");
+				.isEqualTo("/sr/podesavanja?google=on");
 		assertThat(column("contents", ASKER)).isEqualTo("mine");
 	}
 
@@ -207,7 +207,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		db.sql(meanwhile).update();
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.isEqualTo("/en/google-kalendar?google=failed");
+				.isEqualTo("/en/podesavanja?google=failed");
 		assertThat(GOOGLE.asked).isEmpty();
 	}
 
@@ -217,7 +217,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		Started his = starts(THE_ASKER, "all", "en");
 
 		assertThat(comesBack("error=" + error + "&state=" + his.state(), his.browser()))
-				.isEqualTo("/en/google-kalendar?google=" + came);
+				.isEqualTo("/en/podesavanja?google=" + came);
 		assertThat(his()).contains("\"state\":\"none\"");
 		assertThat(GOOGLE.asked).isEmpty();
 	}
@@ -228,7 +228,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		GOOGLE.codes.put("a-code", new Code(HIS_ACCOUNT, his.challenge(), "openid"));
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.isEqualTo("/en/google-kalendar?google=refused");
+				.isEqualTo("/en/podesavanja?google=refused");
 		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
 		assertThat(his()).contains("\"state\":\"none\"");
 	}
@@ -237,12 +237,12 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 	void aCodeGoogleDoesNotTakeAndAnAnswerWithNoPermissionAreFailures() throws Exception {
 		Started his = starts(THE_ASKER, "all", "en");
 		assertThat(comesBack("state=" + his.state() + "&code=invented", his.browser()))
-				.isEqualTo("/en/google-kalendar?google=failed");
+				.isEqualTo("/en/podesavanja?google=failed");
 
 		GOOGLE.instead = one -> new Reply(200, "{\"access_token\":\"an-hour\"}");
 		Started again = starts(THE_ASKER, "all", "en");
 		assertThat(comesBack("state=" + again.state() + "&code=a-code", again.browser()))
-				.isEqualTo("/en/google-kalendar?google=failed");
+				.isEqualTo("/en/podesavanja?google=failed");
 		assertThat(his()).contains("\"state\":\"none\"");
 	}
 
@@ -252,7 +252,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 				.param("state", "x").param("code", "y").cookie(new Cookie(GoogleCalendarApi.THE_BROWSER_THAT_STARTED, "z")))
 				.andReturn().getResponse();
 
-		assertThat(answered.getHeader("Location")).isEqualTo("/sr/google-kalendar?google=failed");
+		assertThat(answered.getHeader("Location")).isEqualTo("/sr/podesavanja?google=failed");
 		assertThat(answered.getHeader("Cache-Control")).isEqualTo("no-store");
 		assertThat(answered.getHeader("Referrer-Policy")).isEqualTo("no-referrer");
 		assertThat(answered.getHeaders("Set-Cookie")).filteredOn(one -> one.startsWith("__Secure-btl-google="))
@@ -264,7 +264,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 	void theWayBackIsOpenForReadingAlone() throws Exception {
 		assertThat(http.perform(head(GoogleCalendarApi.HE_COMES_BACK_TO)).andReturn().getResponse().getStatus())
 				.isEqualTo(401);
-		assertThat(comesBack("", null)).isEqualTo("/sr/google-kalendar?google=failed");
+		assertThat(comesBack("", null)).isEqualTo("/sr/podesavanja?google=failed");
 	}
 
 	@Test
@@ -283,7 +283,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		stands(ASKER, "all", HIS_PERMISSION, "njegov@group");
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.isEqualTo("/en/google-kalendar?google=failed");
+				.isEqualTo("/en/podesavanja?google=failed");
 		assertThat(column("contents || state", ASKER)).isEqualTo("allon");
 		assertThat(settings.key().open(column("sealed_grant", ASKER), idOf(ASKER))).contains(HIS_PERMISSION);
 
@@ -313,7 +313,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 		saysYes(his, HIS_ACCOUNT, "a-code");
 
 		assertThat(comesBack("state=" + his.state() + "&code=a-code", his.browser()))
-				.isEqualTo("/sr/google-kalendar?google=on");
+				.isEqualTo("/sr/podesavanja?google=on");
 		assertThat(column("concat_ws(' ', state, contents, calendar_id, failures, retry_at, checked_at)", ASKER))
 				.isEqualTo("connecting mine njegov@group 0");
 		assertThat(settings.key().open(column("sealed_grant", ASKER), idOf(ASKER))).contains(HIS_PERMISSION);

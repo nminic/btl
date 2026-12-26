@@ -529,9 +529,13 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		GOOGLE.on.put(CALENDAR_FROM_BEFORE, accountFromBefore);
 		GOOGLE.entries.put(CALENDAR_FROM_BEFORE, new ConcurrentHashMap<>());
 		stands(ASKER, "mine", FROM_BEFORE, CALENDAR_FROM_BEFORE);
-		db.sql("update google_calendar set state = 'connecting', checked_at = null, sealed_grant = ? where competitor_id = ?")
-				.params(settings.key().seal(HIS_PERMISSION, idOf(ASKER)), idOf(ASKER)).update();
+		gives(HIS_PERMISSION);
 		assertThat(leaving()).containsExactly(idOf(ASKER));
+	}
+
+	private void gives(String permission) {
+		db.sql("update google_calendar set state = 'connecting', failures = 0, checked_at = null, sealed_grant = ?"
+				+ " where competitor_id = ?").params(settings.key().seal(permission, idOf(ASKER)), idOf(ASKER)).update();
 	}
 
 	private void anHourLater() {
@@ -625,6 +629,34 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION, HIS_PERMISSION);
 		assertThat(standingInHis()).containsOnlyKeys(race(hisRace));
 		assertThat(leaving()).isEmpty();
+	}
+
+	/** On the second account nothing was made, so he went back to the first: the second is asked for nothing any more. */
+	@Test
+	void whoeverIsBackOnTheFirstAccountLeavesNoPermissionOnTheSecond() {
+		String again = "permission-given-again";
+		isPermittedAnew("prvi");
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "")
+				: onlyFor(one, "POST", A_CALENDAR, new Reply(200, " ".repeat(1_000_001)));
+		run();
+		assertThat(column("state", ASKER)).isEqualTo("broken");
+
+		GOOGLE.permissions.put(again, "prvi");
+		gives(again);
+		assertThat(leaving()).hasSize(2);
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.calendarsOf("prvi")).as("the one he has now").containsExactly(CALENDAR_FROM_BEFORE);
+		assertThat(GOOGLE.standingIn(CALENDAR_FROM_BEFORE)).containsOnlyKeys(race(hisRace));
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION, FROM_BEFORE, again);
+		assertThat(leaving()).isEmpty();
+
+		heLeaves();
+		run();
+
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(GOOGLE.calendarsOf("prvi")).isEmpty();
 	}
 
 	/** The new permission is over before it reached anything: he has to give a third one whatever happens to the first. */

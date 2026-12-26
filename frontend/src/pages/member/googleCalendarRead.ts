@@ -11,6 +11,9 @@ import { askTheServer, type Answer } from '../account/askTheServer'
 export const MY_GOOGLE_CALENDAR = '/api/me/google-calendar'
 export const START_WITH_GOOGLE = '/api/me/google-calendar/start'
 
+/** Where the box stands in the settings, for the ways that lead to it. */
+export const GOOGLE_CALENDAR_BOX = 'google-kalendar'
+
 /** The whole calendar of the league, or only the races he said he is going to. */
 export const WHAT_GOES_IN = ['all', 'mine'] as const
 

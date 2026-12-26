@@ -1,31 +1,37 @@
-/* The page a member adds the BTL calendar to his Google account from (`GoogleCalendar.tsx`): every selector its own
-   (`google__`), the panels and the notes are the member pages' own (`Member.css`). */
+/* The box of the settings a member puts the BTL calendar on his Google account from (`GoogleCalendar.tsx`): every selector
+   its own (`google__`), the box, its groups and the notes are the settings' own (`Member.css`). */
 
-/* The one act of the page: as wide as a telephone, and no wider than a hand needs on a desktop. */
-.google__add {
-  inline-size: 100%;
-  max-inline-size: 24rem;
-  min-block-size: 3.25rem;
-  font-size: 1.05rem;
+/* Where he is brought to stands clear of the top of the screen. */
+.google {
+  scroll-margin-block: var(--space-16);
+}
+
+/* The portal puts the focus there and nothing in it answers a key, so no ring is drawn, as on the screen itself
+   (`.shell__main:focus-visible`). */
+.google:focus-visible {
+  outline: none;
 }
 
 .google__act {
   margin: 0;
 }
 
-/* The panel it stands in is its frame; the browser's own line around a group of choices is taken off. */
-.google__what {
-  display: grid;
-  gap: var(--space-12);
-  margin: 0 0 var(--space-8);
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
+/* That it is on his account, with a green mark before the words; the words say it, the mark says nothing of its own. */
+.google__stands {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0;
+  font-weight: 600;
 }
 
-.google__what > legend {
-  margin-block-end: var(--space-10);
-  padding: 0;
+.google__stands::before {
+  content: '';
+  flex: none;
+  inline-size: 0.5625rem;
+  block-size: 0.5625rem;
+  border-radius: 50%;
+  background: var(--up);
 }
 
 /* The words of a choice beside its circle: the choice, and under it what it brings. */

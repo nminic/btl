@@ -79,7 +79,7 @@
 }
 
 /* TWO PANELS BESIDE EACH OTHER (PDL P11, owner, 18.10.2026, "Strana Podešavanja, sa snimaka"; on the
-   settings since 24.11.2026 the password beside a column of the privacy and the mail, and on „Moji podaci"
+   settings since 26.12.2026 two columns of boxes, and on „Moji podaci"
    the picture beside the words about oneself). One column on a
    telephone and two from 51.25em, the width at which the navigation unfolds (`app/Shell.css`) and
    `forms/FormRenderer.css` lays a row out in columns, so the portal has one width at which it goes
@@ -97,10 +97,10 @@
   align-items: start;
 }
 
-/* THE TALL ROWS OF THE SETTINGS, since 23.10.2026 (PDL, „Strana Podešavanja u tri visoka reda sa dve
-   kolone", owner: „a u desni stubac treba da dođe u njenoj visini Tekst o sebi boks"): the two boxes of a
-   row are as tall as each other, so the shorter one ends where its neighbour ends. A pair that is not a
-   row of the settings keeps the rule above it, each panel as tall as what it holds. */
+/* A TALL ROW, since 23.10.2026 (PDL, „Strana Podešavanja u tri visoka reda sa dve kolone", owner: „a u desni stubac
+   treba da dođe u njenoj visini Tekst o sebi boks"): the picture and the words about oneself, on „Moji podaci" since
+   07.11.2026, are as tall as each other, so the shorter one ends where its neighbour ends. A pair that is not such a row
+   keeps the rule above it, each panel as tall as what it holds. */
 .member__row {
   align-items: stretch;
 }
@@ -111,24 +111,57 @@
   overflow-wrap: anywhere;
 }
 
-/* THE RIGHT COLUMN OF THE SETTINGS: THE PRIVACY, AND THE MAIL RIGHT UNDER IT (owner, 24.11.2026, PDL „Portal
-   ima samo tamnu temu; svetla se izbacuje": „boks iz priloga prebaci odmah ispod sekcije Privatnosti (a desno
-   od promene šifre)"). One cell of the pair, so the row still holds two boxes and the column stands beside
-   the password from 51.25em and under it on a telephone, by the rule above. The gap between the two is the
-   gap of the page (`.member`), so the mail is as far under the privacy as one box of the page is under the
-   next. The last box takes what is left of the column, so its bottom is the bottom of the password beside
-   it, which is what the two boxes of a row of the settings have done since 23.10.2026 (`.member__row`).
-   THE LEFT COLUMN IS THE SAME ONE for a member who may move his address, since 25.12.2026 (PDL P28b): the password
-   and the address he signs in with under it, so what is said of the last box holds of both columns. */
+/* THE BOXES OF THE SETTINGS (owner, 26.12.2026, PDL: „mozda gore levo lozinka, dole levo privatnost, gore desno jezik
+   poste, dole desno Google kalendar”, and of the drawing „Moze, radi tako”). Two cells of the pair, each a column of its
+   own: a box is as tall as what it holds, the next stands right under it, and the columns do not end on one line. One
+   column on a telephone, by the rule of the pair. The frame is the one of the cards of the portal
+   (`.profile .profile__card`, `.cards .card`), and the headings and the buttons, which carry a margin of their own
+   elsewhere, stand by the gap of the box. */
+.member__boxes,
+.member__column {
+  gap: var(--space-20);
+}
+
 .member__column {
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
   min-width: 0;
 }
 
-.member__column > :last-child {
-  flex: 1 1 auto;
+.member__boxes .member__panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-14);
+  background: var(--surface);
+  padding: var(--space-20);
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.member__boxes .profile__section,
+.member__boxes .member__actions {
+  margin: 0;
+}
+
+/* And a mark starts on the line of the heading and the button, not where the browser sets it in (owner, 26.12.2026:
+   „alignment mora da bude pod konac”). */
+.member__boxes .field__confirm > .field__control {
+  margin-inline-start: 0;
+}
+
+/* The box is the frame of a group of choices in it, so the browser's own line around the group is taken off; the group and
+   its legend stay what they are to a reader. */
+.member__boxes .field--radio {
+  display: grid;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.member__boxes .field--radio > legend {
+  margin-block-end: var(--space-10);
+  padding: 0;
 }
 
 @media (min-width: 51.25em) {
