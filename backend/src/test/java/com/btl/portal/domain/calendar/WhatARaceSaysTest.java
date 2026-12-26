@@ -4,6 +4,7 @@ import com.btl.portal.domain.mail.MailLanguage;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -77,6 +78,15 @@ class WhatARaceSaysTest {
 		assertThat(said(SERBIAN, first, alsoFirst)).isEqualTo("Prva: 10 km\nKratka: 5 km\n" + PAGE);
 		assertThat(said(SERBIAN, first, second)).isEqualTo("Prva (3.7.): 10 km\nDruga (4.7.): 42,2 km\n" + PAGE);
 		assertThat(said(ENGLISH, first, second)).isEqualTo("Prva (3 July): 10 km\nDruga (4 July): 42.2 km\n" + PAGE);
+	}
+
+	/** Ten kilometres take the owner's hour and a half; with a thousand metres up they count as twenty. */
+	@Test
+	void whatARaceTakesInAPhoneFollowsItsClimbAndWhatItFixes() {
+		assertThat(race("Ravna", SATURDAY, null, "10", 0, 0, 0).forAPhone()).isEqualTo(Duration.ofMinutes(90));
+		assertThat(race("Uzbrdo", SATURDAY, null, "10", 1000, 0, 0).forAPhone()).isEqualTo(Duration.ofHours(3));
+		/* And a timed one lasts its time, whatever stands beside it. */
+		assertThat(race("Vremenska", SATURDAY, null, "0", 0, 21600, 3600).forAPhone()).isEqualTo(Duration.ofHours(6));
 	}
 
 	@Test
