@@ -5,6 +5,7 @@ import { matchRoutes } from 'react-router'
 import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { routeObjects } from '../../app/routeObjects'
+import { clearResourceCache } from '../../data/client'
 import { renderAt } from '../../test/render'
 import {
   answeredWith,
@@ -816,12 +817,16 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
 
   /**
    * THE SCREENS THAT SEND HIM ON, written by hand and held on both sides like the two of somebody who has not paid: his
-   * data (PDL 07.11.2026), and the forms of what the server takes from a member whose fee stands alone - a result and a
-   * rating (PDL 19.09.2026, „samo strani za obnovu clanarine").
+   * data (PDL 07.11.2026), and the screens of what the server takes from a member whose fee stands alone - a result, a
+   * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine").
    */
   const SENT_ON = [
     'pages/event/RateEvent.tsx',
     'pages/event/ReportResult.tsx',
+    'pages/member/EditTeam.tsx',
+    'pages/member/MessageDetail.tsx',
+    'pages/member/Messages.tsx',
+    'pages/member/ProposeTeam.tsx',
     'pages/member/MyData.tsx',
     'pages/member/NewResult.tsx',
   ]
@@ -833,9 +838,9 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
       seasonsOpenForAReport: [2027],
     })
 
-  it('walks the four that send him on and the rest that do not', () => {
+  it('walks the eight that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
-    expect(WALKED.length - SENT_ON.length).toBe(8)
+    expect(WALKED.length - SENT_ON.length).toBe(4)
   })
 
   it.each(WALKED.filter((one) => !SENT_ON.includes(one.screen)))(
@@ -867,6 +872,26 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     },
     SLOW,
   )
+
+  /* WHOEVER ELSE HE IS, HE IS A MEMBER WHOSE FEE HAS LAPSED (PDL 16.10.2026, „je istekao clan"), and in the other language
+     he lands on the page of that language. */
+  it.each([
+    ['moderator', 'sr'],
+    ['superadmin', 'sr'],
+    ['competitor', 'en'],
+  ])('sends a lapsed %s on from the inbox and the team forms, in %s', async (role, locale) => {
+    for (const at of ['poruke', 'poruke/41', 'novi-tim', 'tim/dunavski-trkaci/izmena']) {
+      aServerAnswering({ role, account: 107, rights: [], member: { memberNumber: '000032', active: false } })
+      const { router, unmount } = renderAt(`/${locale}/${at}`, 'visitor', null)
+
+      await waitFor(() => expect(router.state.location.pathname).toBe(`/${locale}/moja-clanarina`))
+      expect(router.state.historyAction).toBe('REPLACE')
+      unmount()
+      server?.stop()
+      server = null
+      clearResourceCache()
+    }
+  }, SLOW)
 
   /* An account with no record has no fee to renew: the same forms go on telling it what every screen of a member does. */
   it.each(WALKED.filter((one) => SENT_ON.includes(one.screen)))(

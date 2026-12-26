@@ -5,6 +5,7 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { SessionContext, type Message, type SessionValue, type SignedIn } from '../session/context'
 import { clearResourceCache } from '../data/client'
 import { serverThat } from '../test/serverAnswers'
+import { SLOW } from '../test/slow'
 import { useSession } from '../session/useSession'
 import { renderAt } from '../test/render'
 import { setupUser } from '../test/user'
@@ -641,3 +642,40 @@ function renderInbox(
     </I18nProvider>,
   )
 }
+
+/* THE ENVELOPE IS DRAWN TO WHOEVER THE INBOX TAKES (derived from PDL 19.09.2026, „samo strani za obnovu clanarine”, on the
+   precedent of somebody who has not paid, 24.10.2026), and where it is not drawn the inbox is not asked for either. */
+describe('who has an envelope in the header', () => {
+  it.each([
+    ['a member whose fee stands', 'competitor', true, true],
+    ['a member whose fee has lapsed', 'competitor', false, false],
+    ['a moderator whose fee stands', 'moderator', true, true],
+    ['a moderator whose fee has lapsed', 'moderator', false, false],
+    ['the superadmin whose fee has lapsed', 'superadmin', false, false],
+  ])('%s', async (_who, role, active, drawn) => {
+    const server = serverThat((path) =>
+      path === '/api/me'
+        ? new Response(JSON.stringify({ role, account: 107, rights: [], member: { memberNumber: '000007', active } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : null,
+    )
+
+    try {
+      renderAt('/sr/timovi', 'visitor', null)
+
+      await screen.findByRole('button', { name: 'Otvori moj meni' })
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Otvori poruke/ }) !== null).toBe(drawn))
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+
+      expect(screen.queryByRole('button', { name: /^Otvori poruke/ }) !== null).toBe(drawn)
+      expect(server.asked.some((one) => one.path === '/api/inbox')).toBe(drawn)
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+})
+

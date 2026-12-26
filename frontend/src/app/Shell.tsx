@@ -244,8 +244,11 @@ export function Shell() {
         {/* NOT DRAWN TO SOMEBODY WHO REGISTERED AND HAS NOT PAID (owner, 24.10.2026, chosen between
             offered outcomes with the recommendation: „Neplaćenom članu se koverta sa porukama u
             zaglavlju sakriva dok ne plati"). It was drawn to him with an empty panel since
-            16.10.2026, and its „Sve poruke" led to a page that sends him on to the fee. */}
-        {signedIn.as !== 'neverPaid' && <MessagesMenu />}
+            16.10.2026, and its „Sve poruke" led to a page that sends him on to the fee.
+
+            NOR TO A MEMBER WHOSE FEE HAS LAPSED, for the same reason: both pages of the inbox send him to the fee too (derived
+            from PDL 19.09.2026, „samo strani za obnovu clanarine", on the precedent of the line above). */}
+        {signedIn.as !== 'neverPaid' && !(signedIn.as === 'member' && !signedIn.feeStands) && <MessagesMenu />}
         <AccountMenu signedIn={signedIn} />
       </>
     ) : (

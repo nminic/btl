@@ -340,10 +340,12 @@ export function useMemberScreen(): MemberScreen {
 }
 
 /**
- * THE QUESTION ASKED BY THE FORMS THAT SEND A RESULT AND A RATING: an act the server takes from a member whose fee stands
- * and from nobody else (`ResultWriteApi` and `CommentWriteApi`, `activeMember`). An address of theirs a member whose fee
- * has lapsed kept leads him to the page he renews on, as „Moji podaci" does (PDL, 19.09.2026; 07.11.2026). Entering results
- * for others is another screen and asks nothing of this.
+ * THE QUESTION ASKED BY THE SCREENS OF WHAT THE SERVER TAKES FROM A MEMBER WHOSE FEE STANDS AND FROM NOBODY ELSE: a result,
+ * a rating, a message read or answered, a team proposed or changed (`activeMember` in each of their routes). An address of
+ * theirs a member whose fee has lapsed kept leads him to the page he renews on, as „Moji podaci" does (PDL, 19.09.2026,
+ * „samo strani za obnovu clanarine"; 07.11.2026). A member who has paid the season to come inside the transfer window
+ * counts as one whose fee stands (`AMemberIsActive`). Entering results for others is another screen and asks nothing of
+ * this.
  */
 export function useActiveMemberScreen(): MemberScreen {
   const who = useScreenForTheUnpaidToo()
