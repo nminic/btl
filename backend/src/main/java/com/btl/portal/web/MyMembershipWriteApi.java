@@ -28,7 +28,7 @@ import java.math.BigDecimal;
  *
  * <p><b>THAT SENTENCE IS WHAT THIS CLASS IS FOR, so what the other door asks is listed here beside
  * what this one does about it.</b> {@link PaymentApi} is the other door and it answers to a
- * moderator holding {@code queue:payments}; this one answers to the member himself, so every
+ * moderator over the members; this one answers to the member himself, so every
  * question that route asks of the world is asked here of the same world.
  *
  * <ul>

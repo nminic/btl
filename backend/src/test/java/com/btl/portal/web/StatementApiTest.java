@@ -118,7 +118,7 @@ class StatementApiTest {
 	void aModeratorWhoMayWorkThePaymentsQueue() {
 		moderatorCookie = account(MODERATOR, "moderator", "Blagajnik", "Izvoda");
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:payments')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(MODERATOR).update();
 
 		noRightsCookie = account(NO_RIGHTS_MODERATOR, "moderator", "Bez", "Prava");
@@ -798,30 +798,26 @@ class StatementApiTest {
 	}
 
 	/**
-	 * A LINE OF A STATEMENT IS THE PAYMENTS' RIGHT ALONE, AND ITS REFUSALS DO NOT REACH ANYBODY ELSE. Since
-	 * 19.12.2026 {@code POST /api/payments} opens to the right over the members too („Članstvo i uplate menja svako
-	 * ko ima pravo nad Članovima ili pravo nad Uplatama, kao danas”), and that right has never read or booked a line
-	 * (`GET /api/statements/lines` answers it 404). So a request of his that names a line is the address that is
-	 * not there: the same 404 with an empty body whether the amount is wrong, right for a member who pays in euro,
-	 * or the line unknown, and nothing is written. The payments' own moderator, sent the very same wrong amount,
-	 * meets the sentence, so the refusal exists and only does not reach the other right. And without a line the
-	 * route books for the right over the members as the door says.
+	 * A LINE OF A STATEMENT IS BOOKED BY THE RIGHT OVER THE MEMBERS, AND ITS REFUSALS DO NOT REACH ANYBODY ELSE (V139). A
+	 * moderator over another section who names a line is told what somebody asking for an address that is not there
+	 * is: the same 404 with an empty body whether the amount is wrong, right for a member who pays in euro, the line
+	 * unknown or no line named at all, and nothing is written. The moderator over the members, sent the very same
+	 * wrong amount, meets the sentence, so the refusal exists and only does not reach the other section.
 	 */
 	@Test
-	void aLineIsBookedOnlyByTheRightOverThePaymentsAndTellsNobodyElseAnythingAboutIt() throws Exception {
+	void aLineIsBookedOnlyByTheRightOverTheMembersAndTellsNobodyElseAnythingAboutIt() throws Exception {
 		long marko = competitor("000027", "Marko", "Markovic", A_TOWN_IN_SERBIA);
-		long janko = competitor("000031", "Janko", "Jankovic", A_TOWN_IN_SERBIA);
 		long abroad = competitor("000044", "Iz", "Inostranstva", A_TOWN_ABROAD);
-		String overTheMembers = account("clanovi-izvod@primer.rs", "moderator", "Mira", "Clanovic");
+		String overTheTeams = account("timovi-izvod@primer.rs", "moderator", "Mira", "Timovic");
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'entity:members')")
-				.param("clanovi-izvod@primer.rs").update();
+						+ " values ((select id from account where email = ?), 'entity:teams')")
+				.param("timovi-izvod@primer.rs").update();
 
 		long markos = lineId(taken(statement(28).credit("MARKO MARKOVIĆ", "4100.00", null, order())), 0);
 
-		for (MockHttpServletResponse refused : List.of(bookedAs(marko, "4200.00", markos, overTheMembers),
-				bookedAs(marko, "4100.00", markos, overTheMembers), bookedAs(abroad, "4100.00", markos, overTheMembers),
-				bookedAs(marko, "4100.00", 999999L, overTheMembers))) {
+		for (MockHttpServletResponse refused : List.of(bookedAs(marko, "4200.00", markos, overTheTeams),
+				bookedAs(marko, "4100.00", markos, overTheTeams), bookedAs(abroad, "4100.00", markos, overTheTeams),
+				bookedAs(marko, "4100.00", 999999L, overTheTeams), bookedAs(marko, "4100.00", null, overTheTeams))) {
 			assertThat(refused.getStatus()).isEqualTo(404);
 			assertThat(refused.getContentAsString()).isEmpty();
 		}
@@ -831,9 +827,9 @@ class StatementApiTest {
 		assertThat(refusalOf(bookedAs(marko, "4200.00", markos, moderatorCookie), 400))
 				.isEqualTo("theAmountIsNotTheStatementLines");
 
-		assertThat(bookedAs(janko, "4100.00", null, overTheMembers).getStatus()).isEqualTo(201);
-		assertThat(db.sql("select competitor_id from payment").query(Long.class).list()).containsExactly(janko);
-		assertThat(payers(waiting())).containsExactly("MARKO MARKOVIĆ");
+		assertThat(bookedAs(marko, "4100.00", markos, moderatorCookie).getStatus()).isEqualTo(201);
+		assertThat(db.sql("select competitor_id from payment").query(Long.class).list()).containsExactly(marko);
+		assertThat(payers(waiting())).isEmpty();
 	}
 
 	/**

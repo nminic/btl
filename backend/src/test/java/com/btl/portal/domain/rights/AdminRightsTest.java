@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AdminRightsTest {
 
 	private static final String A_RIGHT = "entity:members";
-	private static final String ANOTHER_RIGHT = "queue:results";
+	private static final String ANOTHER_RIGHT = "entity:events";
 
 	/** Everything, and what is ticked does not come into it. */
 	@Test

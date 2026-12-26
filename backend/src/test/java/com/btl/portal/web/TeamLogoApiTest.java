@@ -108,11 +108,9 @@ class TeamLogoApiTest {
 
 	private static final String THE_SUPERADMIN = "superadmin-logo-tima@primer.rs";
 
-	private static final String OVER_THE_TEAMS = "moderator-entitet-timovi-logo@primer.rs";
+	private static final String OVER_THE_TEAMS = "moderator-timovi-logo@primer.rs";
 
-	private static final String OVER_THE_TEAMS_QUEUE = "moderator-red-timovi-logo@primer.rs";
-
-	private static final String OVER_THE_PROFILES_QUEUE = "moderator-red-profili-logo@primer.rs";
+	private static final String OVER_THE_MEMBERS = "moderator-clanovi-logo@primer.rs";
 
 	private static final String OVER_THE_LEAGUES = "moderator-lige-logo@primer.rs";
 
@@ -188,10 +186,8 @@ class TeamLogoApiTest {
 		staff(THE_SUPERADMIN, "superadmin");
 		staff(OVER_THE_TEAMS, "moderator");
 		ticked(OVER_THE_TEAMS, TeamApi.OVER_THE_TEAMS);
-		staff(OVER_THE_TEAMS_QUEUE, "moderator");
-		ticked(OVER_THE_TEAMS_QUEUE, "queue:teams");
-		staff(OVER_THE_PROFILES_QUEUE, "moderator");
-		ticked(OVER_THE_PROFILES_QUEUE, "queue:profiles");
+		staff(OVER_THE_MEMBERS, "moderator");
+		ticked(OVER_THE_MEMBERS, "entity:members");
 		staff(OVER_THE_LEAGUES, "moderator");
 		ticked(OVER_THE_LEAGUES, "entity:leagues");
 	}
@@ -528,7 +524,7 @@ class TeamLogoApiTest {
 		assertThat(bytes.getContentAsByteArray()).isEqualTo(sentBytes);
 		assertThat(bytes.getHeader("Cache-Control")).contains("private");
 
-		for (String email : List.of(as(A_PLAIN_MEMBER), as(THE_OTHER_EDITOR), OVER_THE_TEAMS_QUEUE)) {
+		for (String email : List.of(as(A_PLAIN_MEMBER), as(THE_OTHER_EDITOR), OVER_THE_TEAMS)) {
 			assertThat(sent(get("/api/teams/own-logo/" + digest), email).getStatus()).as(email).isEqualTo(404);
 		}
 
@@ -751,7 +747,7 @@ class TeamLogoApiTest {
 
 	@Test
 	void whoeverLacksTheRightOverTheTeamsIsAnsweredAsIfNothingWereThere() throws Exception {
-		for (String email : List.of(OVER_THE_TEAMS_QUEUE, OVER_THE_LEAGUES, as(THE_EDITOR))) {
+		for (String email : List.of(OVER_THE_MEMBERS, OVER_THE_LEAGUES, as(THE_EDITOR))) {
 			assertThat(set(ours, aJpeg("a"), "0.5", email).getStatus()).as(email).isEqualTo(404);
 			assertThat(takenDownByTheAdministration(ours, email).getStatus()).as(email).isEqualTo(404);
 		}
@@ -830,7 +826,7 @@ class TeamLogoApiTest {
 		send(ours, aJpeg("u redu"), as(THE_EDITOR));
 		db.sql("update team set name = 'Plavi trkači Beograd' where id = ?").param(ours).update();
 
-		JsonNode queue = body(sent(get("/api/verification"), OVER_THE_TEAMS_QUEUE));
+		JsonNode queue = body(sent(get("/api/verification"), OVER_THE_TEAMS));
 		List<JsonNode> logos = StreamSupport.stream(queue.spliterator(), false)
 				.filter(one -> one.path("kind").asString().equals("teamLogo")).toList();
 
@@ -842,13 +838,13 @@ class TeamLogoApiTest {
 		assertThat(logos.get(0).path("photoId").asLong()).isEqualTo(thePictureThatWaits());
 		assertThat(logos.get(0).path("crop").path("size").decimalValue()).isEqualByComparingTo("0.5");
 
-		JsonNode profiles = body(sent(get("/api/verification"), OVER_THE_PROFILES_QUEUE));
+		JsonNode profiles = body(sent(get("/api/verification"), OVER_THE_MEMBERS));
 
 		assertThat(StreamSupport.stream(profiles.spliterator(), false).map(one -> one.path("kind").asString()))
 				.doesNotContain("teamLogo");
-		assertThat(sent(get("/api/verification/" + theRowThatWaits() + "/photo"), OVER_THE_PROFILES_QUEUE).getStatus())
+		assertThat(sent(get("/api/verification/" + theRowThatWaits() + "/photo"), OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(404);
-		assertThat(sent(get("/api/verification/" + theRowThatWaits() + "/photo"), OVER_THE_TEAMS_QUEUE).getStatus())
+		assertThat(sent(get("/api/verification/" + theRowThatWaits() + "/photo"), OVER_THE_TEAMS).getStatus())
 				.isEqualTo(200);
 	}
 
@@ -871,7 +867,7 @@ class TeamLogoApiTest {
 		in(THE_EDITOR, theOther, 2028);
 
 		MockHttpServletResponse answer = decide(row, "{\"approved\":true," + seen(row)
-				+ ",\"crop\":{\"x\":0.4,\"y\":0.6,\"size\":0.35}}", OVER_THE_TEAMS_QUEUE);
+				+ ",\"crop\":{\"x\":0.4,\"y\":0.6,\"size\":0.35}}", OVER_THE_TEAMS);
 
 		assertThat(answer.getStatus()).as(answer.getContentAsString()).isEqualTo(200);
 		assertThat(everyLogo()).containsExactly("zeleni-trkaci " + theOthersLogo, "plavi-trkaci " + picture);
@@ -901,7 +897,7 @@ class TeamLogoApiTest {
 		long row = theRowThatWaits();
 		long picture = thePictureThatWaits();
 
-		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS_QUEUE).getStatus())
+		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS).getStatus())
 				.isEqualTo(200);
 
 		assertThat(everyLogo()).containsExactly("zeleni-trkaci " + theOthersLogo, "plavi-trkaci " + picture);
@@ -937,7 +933,7 @@ class TeamLogoApiTest {
 		long row = theRowThatWaits();
 		long picture = thePictureThatWaits();
 
-		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS_QUEUE).getStatus()).isEqualTo(200);
+		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS).getStatus()).isEqualTo(200);
 		assertThat(logoOf(ours)).isEqualTo(picture);
 		assertThat(circleOf(picture)).isEqualTo("0.25 0.75 0.5");
 	}
@@ -951,7 +947,7 @@ class TeamLogoApiTest {
 		long picture = thePictureThatWaits();
 
 		assertThat(decide(row, "{\"approved\":false,\"reason\":\"Logo je mutan.\"," + seen(row) + "}",
-				OVER_THE_TEAMS_QUEUE).getStatus()).isEqualTo(200);
+				OVER_THE_TEAMS).getStatus()).isEqualTo(200);
 		assertThat(everyLogo()).containsExactlyElementsOf(asTheyWere());
 		assertThat(inboxOf(THE_EDITOR)).containsExactly("Stavka je odbijena | Logo je mutan.");
 		assertThat(inboxOf(A_PLAIN_MEMBER)).isEmpty();
@@ -968,10 +964,10 @@ class TeamLogoApiTest {
 
 		long row = theRowThatWaits();
 
-		assertThat(decide(row, "{\"approved\":true}", OVER_THE_TEAMS_QUEUE).getStatus()).isEqualTo(400);
+		assertThat(decide(row, "{\"approved\":true}", OVER_THE_TEAMS).getStatus()).isEqualTo(400);
 		assertThat(decide(row, "{\"approved\":true,\"seenPhotoId\":" + thePictureThatWaits()
-				+ ",\"seenCrop\":{\"x\":0.1,\"y\":0.1,\"size\":0.1}}", OVER_THE_TEAMS_QUEUE).getStatus()).isEqualTo(409);
-		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_PROFILES_QUEUE).getStatus())
+				+ ",\"seenCrop\":{\"x\":0.1,\"y\":0.1,\"size\":0.1}}", OVER_THE_TEAMS).getStatus()).isEqualTo(409);
+		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(404);
 		assertThat(everyLogo()).containsExactlyElementsOf(asTheyWere());
 	}
@@ -985,7 +981,7 @@ class TeamLogoApiTest {
 		long picture = thePictureThatWaits();
 
 		set(ours, aJpeg("administracijin"), "0.5", OVER_THE_TEAMS);
-		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS_QUEUE).getStatus()).isEqualTo(200);
+		assertThat(decide(row, "{\"approved\":true," + seen(row) + "}", OVER_THE_TEAMS).getStatus()).isEqualTo(200);
 		assertThat(logoOf(ours)).isEqualTo(picture);
 	}
 

@@ -30,9 +30,8 @@ import java.util.Map;
  * neplaćenom”, owner, 16.10.2026). A key that is not a row of the screen ({@link RosterApi#ON_THE_ROSTER}) is answered
  * as an address that is not there.
  *
- * <p><b>The rights are the column's</b>: the referrals and the balance are served on the row to whoever holds the right
- * over the members or over the payments ({@code RosterApi.Rights#money}), and the windows of that column are no wider.
- * A visitor is answered 401 by the chain and a reader without either right 404 (ADL A8).
+ * <p><b>The right is the screen's</b>, the one over the members ({@link RosterApi}). A visitor is answered 401 by the
+ * chain and a reader without it 404 (ADL A8).
  *
  * <p><b>Nothing here adds up a balance of its own.</b> „Balans danas” is {@link BalanceBook#of}, the number the column
  * shows, and „Balans posle” of each line is summed by the database in the money of that line, oldest first, so the
@@ -108,7 +107,7 @@ class RosterBookApi {
 	}
 
 	@GetMapping("/api/roster/{competitorId}/referrals")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<Referrals> referrals(@PathVariable long competitorId) {
 		if (!onTheRoster(competitorId)) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -148,7 +147,7 @@ class RosterBookApi {
 	}
 
 	@GetMapping("/api/roster/{competitorId}/balance")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<Book> balance(@PathVariable long competitorId) {
 		if (!onTheRoster(competitorId)) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();

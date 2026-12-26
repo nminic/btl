@@ -38,7 +38,7 @@ import java.util.Optional;
  *
  * <p>The other half of {@link EventWriteApi}, which said in as many words that this did
  * not exist yet. Everything about who may call it is that class's sentence and is not
- * repeated: {@code @RightIsNeeded("entity:events")}, refused with 404 rather than 403
+ * repeated: {@code @RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)}, refused with 404 rather than 403
  * (ADL, owner 13.09.2026), and never a queue.
  *
  * <p><b>THE RIGHT IS {@code entity:events} AND NOT ONE OF ITS OWN, WHICH IS A DECISION
@@ -359,7 +359,7 @@ class RaceWriteApi {
 	}
 
 	@PostMapping("/api/races")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> add(@RequestBody Upsert typed) {
 		if (typed.eventId() == null || blank(typed.name())) {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
@@ -591,7 +591,7 @@ class RaceWriteApi {
 	 * and then changing it into a bad one.
 	 */
 	@PutMapping("/api/races/{id}")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> change(@PathVariable long id, @RequestBody Upsert typed) {
 		/* BEFORE THE ROW IS LOOKED FOR, which is the order `EventWriteApi#change` keeps:
 		   a form that could not be written is answered the same whether the key exists or
@@ -921,7 +921,7 @@ class RaceWriteApi {
 	 * with the day instead would be this route alone inventing a body for a DELETE.
 	 */
 	@DeleteMapping("/api/races/{id}")
-	@RightIsNeeded("entity:events")
+	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> remove(@PathVariable long id) {
 		List<Long> gone = new ArrayList<>();
 		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {

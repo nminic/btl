@@ -74,7 +74,7 @@ public record AdminRights(Mode mode, Set<String> granted) {
 	 * Whether he may do this.
 	 *
 	 * @param right the code as {@code admin_right.code} generates it, {@code
-	 *              entity:members} or {@code queue:results}
+	 *              entity:members} or {@code entity:events}
 	 */
 	public boolean may(String right) {
 		return switch (mode) {
@@ -89,13 +89,13 @@ public record AdminRights(Mode mode, Set<String> granted) {
 	 * superadmin and nobody else.
 	 *
 	 * <p><b>Not the same question as {@link #may(String)} asked over every code in the
-	 * matrix, and the difference is the whole of PDL P28a.</b> A moderator with all
-	 * twelve boxes ticked answers yes to every code and still answers no here: he holds
+	 * matrix, and the difference is the whole of PDL P28a.</b> A moderator with
+	 * every box ticked answers yes to every code and still answers no here: he holds
 	 * what was GIVEN him, one box at a time, and the boxes are the moderator's matrix.
 	 * The one thing that is not in the matrix at all - who the moderators are and what
 	 * they may do (PDL P28a, 13.08.2026, „Moderatori nemaju kolonu") - is exactly what this question
-	 * guards, so asking it as "does he hold all twelve" would hand the portal to whoever was trusted
-	 * with all twelve.
+	 * guards, so asking it as "does he hold every box" would hand the portal to whoever was trusted
+	 * with every one of them.
 	 *
 	 * <p><b>And not the same as reading the name of a role.</b> V5 puts the mode on the
 	 * role and adds a partial unique index so that at most one role can carry

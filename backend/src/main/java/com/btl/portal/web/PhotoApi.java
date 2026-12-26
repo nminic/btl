@@ -557,8 +557,8 @@ class PhotoApi {
 	 * the shape {@code VerificationWriteApi.itemHeMayModerate} already has and gives the
 	 * reason for: the superadmin holds every right with no tick anywhere (V5's
 	 * {@code rights_mode = 'all'}), so a condition over the ticks written into this SQL
-	 * would refuse him his own portal. V9 GENERATES the column as {@code 'queue:' || queue}
-	 * and keys it to {@code admin_right(code)}, so the row carries the exact privilege that
+	 * would refuse him his own portal. The schema GENERATES the column as the section the
+	 * tab is worked in (V139) and keys it to {@code admin_right(code)}, so the row carries the exact privilege that
 	 * opens it and nothing here re-derives which tab is which.
 	 */
 	private static final String THE_WAITING_PICTURE_OF_A_ROW =
@@ -1004,9 +1004,9 @@ class PhotoApi {
 	 * one caller about one row by construction, so its guard is narrower than the concept.
 	 *
 	 * <p><b>The privilege is the ROW'S and never this file's</b>, which is
-	 * {@code VerificationWriteApi.itemHeMayModerate}'s shape and its reason: five queues
-	 * exist, so one code written on the route could only be one of them and would either
-	 * shut the route to four moderators out of five or open all five to any one of them.
+	 * {@code VerificationWriteApi.itemHeMayModerate}'s shape and its reason: the
+	 * queues are worked in three sections, so one code written on the route would either
+	 * shut it to the moderators of the other two or open every queue to any one of them.
 	 * {@code verification.right_code} carries the exact privilege that opens the row, and it
 	 * is handed to {@link WhatHeMayDo}, the one place „may he" is answered.
 	 *
@@ -1014,7 +1014,7 @@ class PhotoApi {
 	 * „Server odbija moderatora bez privilegije sa 404, ne sa 403". PDL P28a, owner
 	 * 30.07.2026, says the same from the screen's side and is the stronger sentence of the
 	 * two: „Ne treba ni da budu svesni moderatori da postoje akcije koje im nisu
-	 * dodeljene." So a competitor, a moderator holding another queue and a row that was
+	 * dodeljene." So a competitor, a moderator over another section and a row that was
 	 * never there are ONE answer, and it leaves through the same {@link #nothingIsHere}
 	 * every other refusal in this class leaves through.
 	 *

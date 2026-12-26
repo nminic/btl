@@ -127,7 +127,7 @@ class ATeamApprovedAsTheSeasonFreezesTest {
 						+ " ('Probni', 'Moderator', ?, (select id from role where code = 'moderator'))")
 				.param(THE_MODERATOR).update();
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:teams')")
+						+ " values ((select id from account where email = ?), 'entity:teams')")
 				.param(THE_MODERATOR).update();
 		cookie = ASessionOfACase.openForAnyDay(db, THE_MODERATOR).secret();
 

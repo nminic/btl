@@ -146,7 +146,7 @@ class ThePaymentsScreenLocksTheMemberTest {
 		moderator = db.sql("select id from account where email = ?").param(MODERATOR)
 				.query(Long.class).single();
 
-		for (String right : List.of("entity:members", "queue:payments")) {
+		for (String right : List.of("entity:members")) {
 			db.sql("insert into account_admin_right (account_id, right_code) values (?, ?)")
 					.params(moderator, right).update();
 		}

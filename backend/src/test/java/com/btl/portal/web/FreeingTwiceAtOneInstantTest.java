@@ -150,7 +150,7 @@ class FreeingTwiceAtOneInstantTest {
 		cashier = db.sql("select id from account where email = ?").param(CASHIER)
 				.query(Long.class).single();
 
-		db.sql("insert into account_admin_right (account_id, right_code) values (?, 'queue:payments')")
+		db.sql("insert into account_admin_right (account_id, right_code) values (?, 'entity:members')")
 				.param(cashier).update();
 
 		SecretToken session = SecretToken.fresh();

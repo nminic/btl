@@ -194,10 +194,10 @@ class VerificationPhotoApiTest {
 		member("000905", "Moderator");
 
 		account(MAY_THE_PROFILES, "moderator", "000905");
-		ticked(MAY_THE_PROFILES, "queue:profiles");
+		ticked(MAY_THE_PROFILES, "entity:members");
 
 		account(MAY_THE_COMMENTS, "moderator", "000903");
-		ticked(MAY_THE_COMMENTS, "queue:comments");
+		ticked(MAY_THE_COMMENTS, "entity:events");
 
 		account(HOLDS_NOTHING, "competitor", "000901");
 

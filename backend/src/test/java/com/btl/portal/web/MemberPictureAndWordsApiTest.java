@@ -78,7 +78,7 @@ class MemberPictureAndWordsApiTest {
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-slika@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-slika@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-slika@primer.rs";
 
 	private static final String A_MEMBER = "clan-slika@primer.rs";
 
@@ -137,8 +137,8 @@ class MemberPictureAndWordsApiTest {
 		account(THE_SUPERADMIN, "superadmin", theSuperadminHimself);
 		account(OVER_THE_MEMBERS, "moderator", theModeratorHimself);
 		ticked(OVER_THE_MEMBERS, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null);
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null);
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(A_MEMBER, "competitor", first);
 
 		db.sql("update competitor set bio = 'Odobren tekst.', photo_id = ? where id = ?")
@@ -297,7 +297,7 @@ class MemberPictureAndWordsApiTest {
 
 	@Test
 	void whoeverLacksTheRightOverTheMembersIsAnsweredAsIfNothingWereThere() throws Exception {
-		for (String email : List.of(OVER_THE_PAYMENTS_ONLY, A_MEMBER)) {
+		for (String email : List.of(OVER_THE_EVENTS_ONLY, A_MEMBER)) {
 			assertThat(picture(HIS_NUMBER, email).getStatus()).as(email).isEqualTo(404);
 			assertThat(takenDown(HIS_NUMBER, email).getStatus()).as(email).isEqualTo(404);
 			assertThat(words(HIS_NUMBER, "{\"bio\":\"x\"}", email).getStatus()).as(email).isEqualTo(404);
@@ -525,7 +525,7 @@ class MemberPictureAndWordsApiTest {
 
 		assertThat(circle(HIS_NUMBER, "0.125", "0.875", "0.625", null).getStatus()).isEqualTo(401);
 
-		for (String email : List.of(OVER_THE_PAYMENTS_ONLY, A_MEMBER)) {
+		for (String email : List.of(OVER_THE_EVENTS_ONLY, A_MEMBER)) {
 			assertThat(circle(HIS_NUMBER, "0.125", "0.875", "0.625", email).getStatus()).as(email).isEqualTo(404);
 		}
 

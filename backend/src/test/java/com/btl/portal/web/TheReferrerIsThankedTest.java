@@ -189,7 +189,7 @@ class TheReferrerIsThankedTest {
 
 		cashierCookie = account(CASHIER, "moderator");
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:payments')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(CASHIER).update();
 
 		aThirdMember = competitor("Tamara", "Treca", "009003", IN_SERBIA, null);

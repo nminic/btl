@@ -142,8 +142,8 @@ import java.util.Set;
  * cancel the new payment, because a basis is all a request can name.
  *
  * <p><b>WHO MAY</b>: „Ko sme: superadmin i moderator sa pravom nad članovima, uz trag ko i kada” (18.10.2026),
- * widened on 19.12.2026 to „svako ko ima pravo nad Članovima ili pravo nad Uplatama”: either
- * {@link CompetitorApi#OVER_THE_MEMBERS} or {@link RosterApi#PAYMENTS}; anybody else signed in is answered 404
+ * widened on 19.12.2026 to „svako ko ima pravo nad Članovima ili pravo nad Uplatama”, which
+ * are one right since V139, {@link CompetitorApi#OVER_THE_MEMBERS}; anybody else signed in is answered 404
  * (ADL A8). On his own row as well („Moderator i superadmin smeju da rade na sopstvenom
  * redu, uz trag koji ih imenuje”), so nothing compares the account with the member.
  *
@@ -347,7 +347,7 @@ class MemberMembershipApi {
 	}
 
 	@PostMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> grant(@PathVariable String memberNumber, @RequestBody Granting typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
@@ -377,7 +377,7 @@ class MemberMembershipApi {
 	 * that „Stornirana uplata” left standing. The same rights as the cancellation it comes before.
 	 */
 	@GetMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> payment(@PathVariable String memberNumber,
 			@RequestParam(name = "season", required = false) String season) {
 
@@ -441,7 +441,7 @@ class MemberMembershipApi {
 	}
 
 	@DeleteMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> cancel(@PathVariable String memberNumber, @RequestBody Cancelling typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 
@@ -462,7 +462,7 @@ class MemberMembershipApi {
 	}
 
 	@PutMapping("/api/members/{memberNumber}/membership")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> change(@PathVariable String memberNumber, @RequestBody Changing typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 

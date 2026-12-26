@@ -118,7 +118,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 						+ " ('Moderator', 'Bezimeni', ?, (select id from role where code = 'moderator'))")
 				.param(THE_MODERATOR).update();
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:teams')")
+						+ " values ((select id from account where email = ?), 'entity:teams')")
 				.param(THE_MODERATOR).update();
 
 		session = SecretToken.fresh();
@@ -439,7 +439,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 	@Test
 	void wordsOfATeamBesideACardThatIsNotATeamAreAFormFault() throws Exception {
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:profiles')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(THE_MODERATOR).update();
 		long text = db.sql("insert into verification (queue, competitor_id, subject, body)"
 						+ " values ('profiles', ?, 'Biografija', 'Trčim.') returning id")

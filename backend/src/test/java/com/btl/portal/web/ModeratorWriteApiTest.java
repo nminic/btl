@@ -159,10 +159,10 @@ class ModeratorWriteApiTest {
 	private static final String A_MEMBER = "takmicar@primer.rs";
 
 	/** A box {@link #ACTED} holds and the save below takes away. */
-	private static final String TAKEN_AWAY = "entity:members";
+	private static final String TAKEN_AWAY = "entity:pages";
 
 	/** A box he holds and the save leaves where it is, which is the third of the three paths. */
-	private static final String LEFT_ALONE = "queue:payments";
+	private static final String LEFT_ALONE = "entity:members";
 
 	/** And one he does not hold, which the save gives him. */
 	private static final String GIVEN = "entity:events";
@@ -171,7 +171,7 @@ class ModeratorWriteApiTest {
 	private static final String THE_FIRST_ONES = "entity:teams";
 
 	/** And by the third alone. */
-	private static final String THE_THIRD_ONES = "queue:results";
+	private static final String THE_THIRD_ONES = "entity:leagues";
 
 	/**
 	 * The day the fixture's ticks were given, which is not the day the case runs.
@@ -1198,7 +1198,10 @@ class ModeratorWriteApiTest {
 	 * {@code account_admin_right_right_fk} would refuse it anyway (V18), as a 500 reaching
 	 * the superadmin after he had filled the screen in.
 	 *
-	 * <p><b>The last row mixes a good code with a bad one</b>, which is the shape that
+	 * <p><b>The two that name a queue are what a right was called until V139</b>, so a screen that still sends the old
+	 * code is told so rather than quietly answered.
+	 *
+	 * <p><b>Two rows mix a good code with a bad one</b>, which is the shape that
 	 * separates „every code is judged" from „the first one is". A route that wrote as it
 	 * went would leave the good half written and answer 400.
 	 *
@@ -1212,6 +1215,8 @@ class ModeratorWriteApiTest {
 			"Entity:members, -",
 			"'', -",
 			"entity:moderators, entity:leagues",
+			"queue:payments, -",
+			"queue:teams, entity:teams",
 	})
 	void aCodeTheMatrixDoesNotHoldIsRefusedAndNothingIsWritten(String invented, String beside)
 			throws Exception {
@@ -1240,7 +1245,7 @@ class ModeratorWriteApiTest {
 	 *
 	 * <p>Without it a route that refused every code whatever passes every row above while
 	 * the screen can tick nothing at all. The list is read off {@code admin_right} and is
-	 * not twelve names written here, so the thirteenth right added tomorrow is measured on
+	 * not seven names written here, so the eighth right added tomorrow is measured on
 	 * the day it exists rather than waiting for somebody to remember this file.
 	 *
 	 * <p><b>AND THE MODERATOR WHO HOLDS EVERYTHING IS TAKEN OUT BEFORE THE QUESTION IS
@@ -1303,7 +1308,7 @@ class ModeratorWriteApiTest {
 	 *
 	 * <p><b>Measured on a real guarded route, in both directions, and by two numbers that
 	 * do not depend on any row existing.</b> {@code POST /api/payments} needs
-	 * {@code queue:payments}: sent with an empty form by somebody who holds the tick it is
+	 * {@code entity:members}: sent with an empty form by somebody who holds the tick it is
 	 * answered 400 by the resource, and by somebody who does not it is answered 404 at the
 	 * door. Neither number is about a payment, so nothing has to be written to ask the
 	 * question, and the two cannot coincide.
@@ -1319,7 +1324,7 @@ class ModeratorWriteApiTest {
 				.contains(LEFT_ALONE);
 
 		assertThat(whatTheQueueSays(ACTED))
-				.as("a moderator holding queue:payments was refused at the door, so the two"
+				.as("a moderator holding entity:members was refused at the door, so the two"
 						+ " numbers below are not about the tick at all")
 				.isEqualTo(400);
 

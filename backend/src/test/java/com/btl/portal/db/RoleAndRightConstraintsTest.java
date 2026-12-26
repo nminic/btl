@@ -109,7 +109,7 @@ class RoleAndRightConstraintsTest extends DatabaseTest {
 								+ "select id, 'entity', 'probno' from admin_right where code = 'entity:members'"),
 				/* The pair repeated, refused through the key composed from it. */
 				Violation.of("admin_right_code_unique", right("'entity', 'members'")),
-				Violation.of("admin_right_scope_known", right("'page', 'probno'")),
+				Violation.of("admin_right_scope_known", right("'queue', 'probno'")),
 				Violation.of("admin_right_target_shape", right("'entity', 'Probno'")),
 				/* A colon in the target, and this is the row that carries the
 				   design rather than tidiness. The key is composed as scope, colon,

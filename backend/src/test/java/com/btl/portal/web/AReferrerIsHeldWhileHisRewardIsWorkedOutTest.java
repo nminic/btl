@@ -176,9 +176,6 @@ class AReferrerIsHeldWhileHisRewardIsWorkedOutTest {
 		cashier = db.sql("select id from account where email = ?").param(THE_CASHIER)
 				.query(Long.class).single();
 
-		db.sql("insert into account_admin_right (account_id, right_code) values (?, 'queue:payments')")
-				.param(cashier).update();
-
 		db.sql("insert into account_admin_right (account_id, right_code) values (?, '" + CompetitorApi.OVER_THE_MEMBERS + "')")
 				.param(cashier).update();
 

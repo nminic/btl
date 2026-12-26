@@ -169,8 +169,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		events.clear();
 		account(CASHIER, null, "moderator", NOW);
 
-		for (String right : List.of(RosterApi.PAYMENTS, CompetitorApi.OVER_THE_MEMBERS, "queue:results", "queue:profiles",
-				"queue:comments", "queue:teams", "entity:events")) {
+		for (String right : List.of(CompetitorApi.OVER_THE_MEMBERS, TeamApi.OVER_THE_TEAMS, EventWriteApi.OVER_THE_EVENTS)) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(CASHIER, right).update();

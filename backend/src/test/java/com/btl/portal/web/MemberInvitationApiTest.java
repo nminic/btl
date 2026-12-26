@@ -72,7 +72,7 @@ class MemberInvitationApiTest {
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-pozivnica@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-pozivnica@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-pozivnica@primer.rs";
 
 	private static final String A_MEMBER = "clan-pozivnica@primer.rs";
 
@@ -123,8 +123,8 @@ class MemberInvitationApiTest {
 		account(THE_SUPERADMIN, "superadmin", null, true);
 		account(OVER_THE_MEMBERS, "moderator", theModeratorHimself, true);
 		ticked(OVER_THE_MEMBERS, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null, true);
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null, true);
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(A_MEMBER, "competitor", null, true);
 		account(THE_FIRST_WITH_NONE, "competitor", first, false);
 		account(HIS_ADDRESS, "competitor", invited, false);
@@ -202,7 +202,7 @@ class MemberInvitationApiTest {
 	@Test
 	void anybodySignedInWithoutTheRightOverTheMembersIsToldThereIsNothingHere() throws Exception {
 		/* ADL A8: 404. The moderator over the payments holds a right, just not this one. */
-		for (String refused : List.of(A_MEMBER, OVER_THE_PAYMENTS_ONLY)) {
+		for (String refused : List.of(A_MEMBER, OVER_THE_EVENTS_ONLY)) {
 			assertThat(invite("000005", refused).getStatus()).as(refused).isEqualTo(404);
 		}
 

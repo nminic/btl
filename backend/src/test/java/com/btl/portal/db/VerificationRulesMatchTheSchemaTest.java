@@ -231,9 +231,8 @@ class VerificationRulesMatchTheSchemaTest extends DatabaseTest {
 
 		/* AND ONLY COMMENTS, never any of the four queues this exception must not reach - asked
 		   of the schema's own list rather than of one queue remembered here. */
-		List<String> everyOtherQueue = db.sql("select target from admin_right"
-						+ " where scope = 'queue' and target <> 'comments'")
-				.query(String.class).list();
+		List<String> everyOtherQueue = TheQueuesOfTheSchema.of(db).stream()
+				.filter(queue -> !queue.equals("comments")).toList();
 
 		assertThat(everyOtherQueue)
 				.as("the schema's own list of queues besides comments is short, so this measures"

@@ -145,7 +145,7 @@ class PriceEffectApiTest {
 		account(ANOTHER, "moderator", null);
 		db.sql("update account set first_name = 'Druga', last_name = 'Osoba' where email = ?").param(ANOTHER).update();
 		ticked(ANOTHER, "entity:pricing");
-		for (String other : List.of("entity:members", "queue:payments", "entity:pages")) {
+		for (String other : List.of("entity:members", "entity:events", "entity:pages")) {
 			ticked(HOLDS_THE_OTHERS, other);
 		}
 
