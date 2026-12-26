@@ -4,6 +4,7 @@ import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.page.EditsOfBoxes;
 import com.btl.portal.domain.page.PageBoxes;
+import com.btl.portal.domain.page.PageOutline;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -31,6 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -385,6 +387,53 @@ class PageBoxesApiTest {
 		/* The rulebook had no line of a last change; the terms have one, and it is said that it went. */
 		JsonNode terms = answer(200, HttpMethod.POST, TERMS + "/draft/restored" + BOXES, mapper.createObjectNode().put("revision", 0).put("number", 1));
 		assertThat(texts(terms.path("datesTakenOut"), "line")).containsExactly("Poslednja izmena: 21.11.2026.", "Last amended: 21.11.2026.");
+	}
+
+	/** Two references side by side, or a digit beside one: it is a draft, and no version of it. */
+	@ParameterizedTest
+	@CsvSource({ "[[#s5]][[#s6]],56", "[[#s5]]0,50" })
+	void aReferenceThatRunsIntoANumberIsKeptAsADraftAndNotPublished(String typed, String read) throws Exception {
+		ObjectNode form = form(draft(TERMS + "/draft" + BOXES));
+		((ObjectNode) the(form, "s3").path("sr")).put("body", "Vidi " + typed + " ovde.");
+		JsonNode saved = answer(200, HttpMethod.PUT, TERMS + "/draft" + BOXES, form);
+
+		assertThat(saved.path("refusals")).isEqualTo(mapper.readTree("[{\"what\":\"theReferenceRunsIntoANumber\",\"section\":\"s3\",\"language\":\"sr\",\"detail\":\"s5\"}]"));
+		assertThat(saved.path("sections").get(2).path("sr").path("body").asString()).isEqualTo("Vidi " + read + " ovde.");
+		assertThat(the(draft(TERMS + "/draft" + BOXES), "s3").path("sr").path("body").asString()).isEqualTo("Vidi " + typed + " ovde.");
+		answer(400, HttpMethod.POST, TERMS + "/versions" + BOXES, publication(saved));
+		answer(400, HttpMethod.POST, TERMS + "/versions", publication(saved));
+	}
+
+	/**
+	 * A version that has one all the same, and one whose remembered places are of another text. No row of a version can be
+	 * changed, so each of the ways out of it has to stay open: the next draft, the version itself, one before it put back,
+	 * and what the screen of today publishes after it.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "[[#s5]][[#s6]],true", "[[#s5]]0,true", "[[#s5]] i [[#s6]],false" })
+	void aVersionIsReadWhateverIsRememberedOfIt(String typed, boolean asWritten) throws Exception {
+		long page = db.sql("select id from static_page where slug = ?").param(TERMS).query(Long.class).single();
+		PageBoxes first = inBoxes.of(TERMS, versions.latest(page)).boxes();
+		PageBoxes.Composed composed = new PageBoxes(TERMS, new PageText(first.text().title(), first.text().sections().stream()
+				.map(one -> !one.key().equals("s3") ? one : new PageText.Section("s3", null, new PageText.Words(one.sr().heading(), "Vidi " + typed + " ovde."),
+						one.en(), true, PageText.BY_A_PERSON)).toList()), first.articles()).composed();
+		List<PageOutline> outlines = asWritten ? composed.outlines() : composed.outlines().reversed();
+		versions.write(page, composed.text(), outlines, new PageVersions.Published(NOON, db.sql("select id from account where email = ?")
+				.param(AN_EDITOR).query(Long.class).single(), "Jelena Urednica", LocalDate.of(2027, 5, 4), null, false));
+
+		String expected = asWritten ? "Vidi " + typed + " ovde." : "Vidi 5 i 6 ovde.";
+		JsonNode next = draft(TERMS + "/draft" + BOXES);
+		assertThat(the(next, "s3").path("sr").path("body").asString()).isEqualTo(expected);
+		assertThat(next.path("changes")).isEmpty();
+		assertThat(next.path("sections")).as("nothing of the text is another").isEqualTo(draft(TERMS + "/draft").path("sections"));
+		assertThat(the(draft(TERMS + "/versions/2" + BOXES), "s3").path("sr").path("body").asString()).isEqualTo(expected);
+
+		JsonNode back = answer(200, HttpMethod.POST, TERMS + "/draft/restored" + BOXES, mapper.createObjectNode().put("revision", 0).put("number", 1));
+		ObjectNode old = form(draft(TERMS + "/draft"));
+		((ObjectNode) old.path("sections").get(4).path("sr")).put("body", "Otkucano po starom.");
+		assertThat(back.path("revision")).isEqualTo(old.path("revision"));
+		answer(200, HttpMethod.POST, TERMS + "/versions", publication(answer(200, HttpMethod.PUT, TERMS + "/draft", old)));
+		assertThat(draft(TERMS + "/versions/3" + BOXES).path("boxes")).hasSize(11);
 	}
 
 	@Test

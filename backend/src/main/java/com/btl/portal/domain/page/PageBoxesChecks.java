@@ -34,6 +34,9 @@ public final class PageBoxesChecks {
 	/** A reference to a box that is not on the page, or one that stands in a heading, where no number is written. */
 	public static final String THE_REFERENCE_LEADS_NOWHERE = "theReferenceLeadsNowhere";
 
+	/** Two references with nothing between them, or a digit beside one: „56” is the number of neither 5 nor 6. */
+	public static final String THE_REFERENCE_RUNS_INTO_A_NUMBER = "theReferenceRunsIntoANumber";
+
 	/** „### Član 5. …” in the text of a box: a reader would take it for an article, and it would be none. */
 	public static final String AN_ARTICLE_IS_TYPED_IN_THE_TEXT = "anArticleIsTypedInTheText";
 
@@ -94,6 +97,8 @@ public final class PageBoxesChecks {
 						.forEach(key -> found.add(THE_REFERENCE_LEADS_NOWHERE, box.key(), language, key));
 				PageBoxes.referencesIn(box.in(language).heading())
 						.forEach(key -> found.add(THE_REFERENCE_LEADS_NOWHERE, box.key(), language, key));
+				PageBoxes.referencesInANumber(box.in(language).body())
+						.forEach(key -> found.add(THE_REFERENCE_RUNS_INTO_A_NUMBER, box.key(), language, key));
 				A_TYPED_ARTICLE.matcher(asRead.get(box.key()).in(language).body()).results()
 						.forEach(typed -> found.add(AN_ARTICLE_IS_TYPED_IN_THE_TEXT, box.key(), language, typed.group().strip()));
 			}

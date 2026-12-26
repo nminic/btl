@@ -57,6 +57,10 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 	/** A reference as it stands in the text of a box. */
 	static final Pattern A_REFERENCE = Pattern.compile("\\[\\[#([a-z0-9-]{1,40})]]");
 
+	/** A reference with a digit or another one right beside it: a reader would get the two numbers as one, „56” of 5 and 6. */
+	private static final Pattern A_REFERENCE_IN_A_NUMBER = Pattern.compile("(?:(?<=[0-9])|(?=" + A_REFERENCE + "(?:[0-9]|" + A_REFERENCE
+			+ ")))\\[\\[#(?<key>[a-z0-9-]{1,40})]]");
+
 	/** What is written in the place of a number that is not there; a page that has one is not published. */
 	private static final String NOTHING = "?";
 
@@ -274,16 +278,26 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		return A_REFERENCE.matcher(body).results().map(one -> one.group(1)).toList();
 	}
 
+	/** The key of every reference of this body whose number would run into another. */
+	static List<String> referencesInANumber(String body) {
+		return A_REFERENCE_IN_A_NUMBER.matcher(body).results().map(one -> one.group("key")).toList();
+	}
+
 	/**
 	 * Takes a published text apart: the line of its last change goes ({@link PageText#undated}), and so do its signature, the
 	 * numbers of its sections and the headings of its articles, and where the outline says so a number is a reference.
+	 *
+	 * <p>It is asked of versions nobody can change any more, so nothing remembered is taken on its word: where it names more
+	 * than the text has the text is read alone, and a number it does not give right stays as it is typed.
 	 *
 	 * @param outlines what is remembered of each section, or null where nothing is, and then it is read off the text
 	 * @param before   the version whose articles these are where it is read off the text, or null for none
 	 */
 	public static Published of(String slug, PageText published, List<PageOutline> outlines, Published before) {
 		PageText whole = published.undated().text();
-		List<PageOutline> known = outlines == null ? PageOutline.of(slug, whole, before) : outlines;
+		List<PageOutline> known = outlines == null || !PageOutline.areOf(whole, outlines) ? PageOutline.of(slug, whole, before) : outlines;
+		Map<String, Map<String, String>> printed = Map.of(PageText.SERBIAN, PageOutline.printedIn(slug, whole, known, PageText.SERBIAN),
+				PageText.ENGLISH, PageOutline.printedIn(slug, whole, known, PageText.ENGLISH));
 		List<Section> boxes = new ArrayList<>();
 		Set<String> articles = new HashSet<>();
 		Map<String, Integer> numbers = new HashMap<>();
@@ -292,8 +306,8 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		for (Section section : whole.sections()) {
 			PageOutline outline = known.get(sections++);
 			boolean last = sections == whole.sections().size() && isNumbered(slug);
-			Map<String, List<Piece>> pieces = Map.of(PageText.SERBIAN, piecesOf(section, PageText.SERBIAN, outline, last),
-					PageText.ENGLISH, piecesOf(section, PageText.ENGLISH, outline, last));
+			Map<String, List<Piece>> pieces = Map.of(PageText.SERBIAN, piecesOf(section, PageText.SERBIAN, outline, last, printed),
+					PageText.ENGLISH, piecesOf(section, PageText.ENGLISH, outline, last, printed));
 			List<Section> ofThis = new ArrayList<>();
 
 			ofThis.add(boxOf(section, section.key(), withoutItsNumber(slug, section, PageText.SERBIAN, sections, numbers),
@@ -345,7 +359,8 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 	}
 
 	/** First what stands before the first article, and then the articles, those the outline knows of this language. */
-	private static List<Piece> piecesOf(Section section, String language, PageOutline outline, boolean last) {
+	private static List<Piece> piecesOf(Section section, String language, PageOutline outline, boolean last,
+			Map<String, Map<String, String>> printed) {
 		String body = section.in(language).body();
 		int end = last ? withoutTheSignature(body, language) : body.length();
 		List<Piece> pieces = new ArrayList<>();
@@ -357,13 +372,13 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 
 		for (; left > 0; left--) {
 			heading.find();
-			pieces.add(new Piece(number, title, withKeys(body, from, heading.start(), outline.in(language))));
+			pieces.add(new Piece(number, title, withKeys(body, from, heading.start(), outline.in(language), printed.get(language))));
 			number = Integer.parseInt(heading.group(1));
 			title = heading.group(2).strip();
 			from = heading.end();
 		}
 
-		pieces.add(new Piece(number, title, withKeys(body, from, end, outline.in(language))));
+		pieces.add(new Piece(number, title, withKeys(body, from, end, outline.in(language), printed.get(language))));
 
 		return pieces;
 	}
@@ -374,18 +389,17 @@ public record PageBoxes(String slug, PageText text, Set<String> articles) {
 		return body.equals(signature) || body.endsWith("\n\n" + signature) ? body.length() - signature.length() : body.length();
 	}
 
-	private static final Pattern A_NUMBER = Pattern.compile("[0-9]+");
-
-	private static String withKeys(String body, int from, int to, List<Reference> references) {
+	/** The key in the place of the number, and of no digit more: the length of it is that of the number its box had here. */
+	private static String withKeys(String body, int from, int to, List<Reference> references, Map<String, String> printed) {
 		StringBuilder text = new StringBuilder();
-		Matcher number = A_NUMBER.matcher(body);
 		int at = from;
 
 		for (Reference reference : references) {
-			if (reference.at() >= from && reference.at() < to) {
-				number.find(reference.at());
-				text.append(body, at, number.start()).append("[[#").append(reference.to()).append("]]");
-				at = number.end();
+			String number = printed.get(reference.to());
+
+			if (number != null && reference.at() >= at && reference.at() < to && body.startsWith(number, reference.at())) {
+				text.append(body, at, reference.at()).append("[[#").append(reference.to()).append("]]");
+				at = reference.at() + number.length();
 			}
 		}
 

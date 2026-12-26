@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
@@ -89,6 +90,19 @@ class PageBoxesChecksTest {
 				new Finding("theReferenceLeadsNowhere", "clan-7", "en", "clan-1"));
 		assertThat(refusals(rulebook(S1, C1, box("a", "Vidi [[#clan-1]]", "a", "b"))))
 				.contains(new Finding("theReferenceLeadsNowhere", "a", "sr", "clan-1"));
+	}
+
+	/** A reader would get „17” of an article 1 and one 7. A letter, a mark or a space beside a number leaves it that number. */
+	@Test
+	void aReferenceWhoseNumberRunsIntoAnotherIsRefused() {
+		Map.of("Vidi [[#clan-1]][[#clan-7]].", "clan-1", "Vidi [[#clan-7]]0.", "clan-7", "Vidi 1[[#clan-7]].", "clan-7",
+				"[[#clan-1]] [[#clan-7]][[#clan-1]][[#clan-1]]", "clan-7 clan-1").forEach((body, keys) -> {
+			assertThat(refusals(rulebook(S1, C1, C7, box("a", "Nov", body, "b")))).as(body).extracting(Finding::toString)
+					.containsExactly(Arrays.stream(keys.split(" ")).map(key -> new Finding("theReferenceRunsIntoANumber", "a", "sr", key).toString()).toArray(String[]::new));
+			assertThat(refusals(rulebook(S1, C1, C7, box("a", "Nov", "b", body)))).as(body).extracting(Finding::language).containsOnly("en");
+		});
+
+		assertThat(refusals(rulebook(S1, C1, C7, box("a", "Nov", "a[[#clan-1]]b, [[#clan-7]]/[[#clan-1]], [[#clan-1]].5 i [[#clan-7]]\n[[#clan-1]] 7", "b")))).isEmpty();
 	}
 
 	/** „### Član 5. …”, however it is written, and with a reference in the place of the number. */
