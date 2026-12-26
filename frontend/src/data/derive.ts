@@ -366,6 +366,15 @@ export function totalsOf(results: Result[]): Totals {
 }
 
 /**
+ * WHEN TWO TOWNS ARE THE SAME ONE: capitals and the spaces around the name make no second town, and nothing else is
+ * folded. The one home of that rule, for the count on the front page ({@link citiesOf}) and for the filter „Mesto” of
+ * „Takmičari” (review of PR 1062, N3).
+ */
+export function townKey(city: string): string {
+  return city.trim().toLocaleLowerCase('sr')
+}
+
+/**
  * HOW MANY PLACES THE MEMBERS COME FROM, the eighth tile of the figures on the front page, second after
  * the number of members (PDL, owner, 20.11.2026).
  *
@@ -383,10 +392,10 @@ export function citiesOf(competitors: readonly Pick<Competitor, 'city' | 'countr
   const places = new Set<string>()
 
   for (const one of competitors) {
-    const town = one.city.trim()
+    const town = townKey(one.city)
 
     if (town !== '') {
-      places.add(`${town.toLocaleLowerCase('sr')}\u0000${one.country}`)
+      places.add(`${town}\u0000${one.country}`)
     }
   }
 

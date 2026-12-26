@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { categoryLabel } from '../../data/categories'
 import { countryName } from '../../data/countryName'
+import { townKey } from '../../data/derive'
 import type { RosterRow } from '../../data/types'
 import { DatePicker } from '../../forms/DatePicker'
 import { fieldDate, isoDate } from '../../forms/dateField'
@@ -496,11 +497,13 @@ function Places({
   const [typed, setTyped] = useState('')
   const held = offeredOf('place', rows, season)
   const chosen = filters.values.place
+  /* An address may name a town in another spelling than the one the list offers, and it is the same town. */
+  const isChosen = (town: string) => chosen.map(townKey).includes(townKey(town))
 
   function take(value: string) {
-    const town = held.find((one) => one.toLocaleLowerCase('sr') === value.trim().toLocaleLowerCase('sr'))
+    const town = held.find((one) => townKey(one) === townKey(value))
 
-    if (town !== undefined && !chosen.includes(town)) {
+    if (town !== undefined && !isChosen(town)) {
       onFilters({ ...filters, values: { ...filters.values, place: [...chosen, town] } })
       setTyped('')
     }
@@ -545,7 +548,7 @@ function Places({
       />
       <datalist id={`${id}-towns`}>
         {held
-          .filter((town) => !chosen.includes(town))
+          .filter((town) => !isChosen(town))
           .map((town) => (
             <option key={town} value={town} />
           ))}

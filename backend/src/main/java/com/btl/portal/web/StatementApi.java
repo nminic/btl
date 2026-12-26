@@ -289,7 +289,7 @@ class StatementApi {
 	}
 
 	/**
-	 * THE LINES PAIRED WITH A MAN WHO IS ABOUT TO BE DELETED ARE WRITTEN DOWN, AND NOT ONE OF THEM IS TOUCHED (owner,
+	 * THE LINES THAT NAME A MAN WHO IS ABOUT TO BE DELETED ARE WRITTEN DOWN, AND NOT ONE OF THEM IS TOUCHED (owner,
 	 * 20.12.2026, phase 3 (a): „ako se član obriše, stavka ostaje bez kandidata u „Ručnoj proveri””, and not in
 	 * „Verovatno nije članarina”, which is a line that never named anybody, phase 3 (e)). Called by the one road that
 	 * deletes a member, BEFORE the delete, because who a line names is read off the men that stand.
@@ -310,10 +310,15 @@ class StatementApi {
 	 * names nobody, so without the row it would stand under „Verovatno nije članarina” as a line that never named
 	 * anybody.
 	 *
-	 * <p><b>Whom a line names is asked by the one function that pairs</b> ({@link #namedAlone}), and not through the word a line
-	 * waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line that
-	 * a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why they
-	 * wait. Nothing is written for a man no line is paired with, which is almost every deletion.
+	 * <p><b>Every line that names him, alone or beside a namesake</b> (review of PR 1062, N2). Who a line names is read
+	 * off the men that stand, so once he goes a line can come to name ONE other man, a namesake who was suggested
+	 * beside him or a member who registers later under his name, and would read as {@link WhyALineWaits#RELIABLE} for
+	 * that man. The row is what keeps it out of the group confirmation ({@link #why}); a person may still confirm it.
+	 *
+	 * <p><b>Whom a line names is asked by the one reading that suggests them</b> ({@link #read}), and not through the word
+	 * a line waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line
+	 * that a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why
+	 * they wait. Nothing is written for a man no line names, which is almost every deletion.
 	 */
 	void writeDownTheLinesPairedWith(long gone) {
 		List<Stored> lines = open();
@@ -327,7 +332,8 @@ class StatementApi {
 		Timestamp now = Timestamp.from(clock.instant());
 
 		for (Stored one : lines) {
-			if (namedAlone(read(one, known, unbound)).filter(man -> man == gone).isPresent()) {
+			if (read(one, known, unbound).suggested().candidates().stream()
+					.anyMatch(named -> named.competitorId() == gone)) {
 				db.sql("insert into bank_statement_line_man_gone (line_id, gone_at) values (?, ?)")
 						.params(one.id(), now).update();
 			}
@@ -800,17 +806,10 @@ class StatementApi {
 	 * answers (state {@code waiting} and one candidate).
 	 */
 	private static Optional<Long> pairedWith(Open read) {
-		return read.alreadyRecorded() ? Optional.empty() : namedAlone(read);
-	}
-
-	/**
-	 * THE ONE MAN A LINE THAT IS NOT SETTLED NAMES, whether it waits or is „already recorded”. Asked by
-	 * {@link #pairedWith} and by the deletion of a man ({@link #writeDownTheLinesPairedWith}).
-	 */
-	private static Optional<Long> namedAlone(Open read) {
 		List<Candidate> candidates = read.suggested().candidates();
 
-		return candidates.size() != 1 ? Optional.empty() : Optional.of(candidates.getFirst().competitorId());
+		return read.alreadyRecorded() || candidates.size() != 1 ? Optional.empty()
+				: Optional.of(candidates.getFirst().competitorId());
 	}
 
 	private static String pairOf(long competitorId, int season) {
@@ -917,6 +916,12 @@ class StatementApi {
 
 		if (pairs.getOrDefault(pairOf(who, one.season()), 0) > 1) {
 			return WhyALineWaits.TWO_LINES;
+		}
+
+		/* NEVER RELIABLE ONCE A MAN IT NAMED WAS DELETED (review of PR 1062, N2). Asked last, so a line that has
+		   another reason to wait keeps saying that one. */
+		if (one.pairedMemberLeft()) {
+			return WhyALineWaits.PAIRED_MEMBER_LEFT;
 		}
 
 		return WhyALineWaits.RELIABLE;

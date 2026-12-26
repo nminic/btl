@@ -1,5 +1,6 @@
 import { AGE_BANDS, categoryCodeFor } from '../../data/categories'
 import { countryName } from '../../data/countryName'
+import { townKey } from '../../data/derive'
 import { MEMBERSHIP_BASES, type ProfileState, type RosterRow } from '../../data/types'
 import {
   categoryIn,
@@ -350,7 +351,7 @@ export function valuesOf(key: ValuedFilter, row: RosterRow, season: number): str
     case 'country':
       return row.country === undefined ? [] : [row.country]
     case 'place':
-      return row.city === undefined || row.city === '' ? [] : [row.city]
+      return row.city === undefined || townKey(row.city) === '' ? [] : [row.city.trim()]
     case 'viber':
       return [row.viber === true ? 'yes' : 'no']
     case 'bio':
@@ -377,7 +378,9 @@ export function meetsFilters(row: RosterRow, filters: Filters, season: number): 
   return VALUED_FILTERS.every((key) => {
     const chosen = filters.values[key]
 
-    return chosen.length === 0 || valuesOf(key, row, season).some((value) => chosen.includes(value))
+    const same = key === 'place' ? townKey : (value: string) => value
+
+    return chosen.length === 0 || valuesOf(key, row, season).some((value) => chosen.map(same).includes(same(value)))
   })
 }
 
@@ -396,9 +399,30 @@ export const CATEGORY_ORDER: readonly string[] = [
 /** Words in the order of the Serbian alphabet, Č, Ć, Đ, Š and Ž in their places (the draft, the table „Redosled”). */
 const ALPHABET = new Intl.Collator('sr-Latn')
 
+/** One spelling of each town ({@link townKey}): the one written most often, and of two as often the one met first. */
+function oneOfEachTown(written: readonly string[]): string[] {
+  const often = new Map<string, number>()
+
+  for (const town of written) {
+    often.set(town, (often.get(town) ?? 0) + 1)
+  }
+
+  const kept = new Map<string, string>()
+
+  /* The sort is stable, so of two written as often the one met first stays first. */
+  for (const [town] of [...often].sort((one, other) => other[1] - one[1])) {
+    if (!kept.has(townKey(town))) {
+      kept.set(townKey(town), town)
+    }
+  }
+
+  return [...kept.values()]
+}
+
 /** The open values a filter offers: only what the list holds („samo države koje u spisku postoje”, the draft). */
 export function offeredOf(key: OpenFilter, rows: readonly RosterRow[], season: number): string[] {
-  const held = [...new Set(rows.flatMap((row) => valuesOf(key, row, season)))]
+  const written = rows.flatMap((row) => valuesOf(key, row, season))
+  const held = key === 'place' ? oneOfEachTown(written) : [...new Set(written)]
 
   if (key === 'category') {
     return CATEGORY_ORDER.filter((code) => held.includes(code))

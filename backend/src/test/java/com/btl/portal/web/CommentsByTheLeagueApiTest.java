@@ -36,7 +36,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * <li><b>The author:</b> a member with an account, and one who is gone (no {@code competitor_id}, the tombstone V33
  * leaves).
  * <li><b>What waits:</b> the author's newer rating of the same event waits in the queue and stays.
- * <li><b>Who asks:</b> nobody, the author himself (an active member with no right), the superadmin.
+ * <li><b>Who asks:</b> nobody, the author himself (an active member with no right), the superadmin, a moderator of
+ * the events and a moderator of another section.
  * </ul>
  */
 @SpringBootTest
@@ -164,6 +165,25 @@ class CommentsByTheLeagueApiTest {
 		assertThat(removed(AUTHORS_ADDRESS, theEvent, his)).isEqualTo(404);
 
 		assertThat(published()).contains(his);
+	}
+
+	/** The section of this route is the events and no other (security review of PR 1067, S1). */
+	@Test
+	void aModeratorOfTheEventsMayAndAModeratorOfTheTeamsMayNot() throws Exception {
+		moderator("moderator-timova@primer.rs", "entity:teams");
+		moderator("moderator-dogadjaja@primer.rs", "entity:events");
+
+		assertThat(removed("moderator-timova@primer.rs", theEvent, his)).isEqualTo(404);
+		assertThat(published()).contains(his);
+		assertThat(removed("moderator-dogadjaja@primer.rs", theEvent, his)).isEqualTo(204);
+		assertThat(published()).doesNotContain(his);
+	}
+
+	private void moderator(String email, String right) {
+		account(email, "moderator", null);
+		db.sql("insert into account_admin_right (account_id, right_code)"
+						+ " values ((select id from account where email = ?), ?)")
+				.params(email, right).update();
 	}
 
 	private int removed(String email, long event, long comment) throws Exception {
