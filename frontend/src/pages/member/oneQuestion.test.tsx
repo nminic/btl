@@ -867,6 +867,19 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     },
     SLOW,
   )
+
+  /* An account with no record has no fee to renew: the same forms go on telling it what every screen of a member does. */
+  it.each(WALKED.filter((one) => SENT_ON.includes(one.screen)))(
+    'keeps an account with no record on $at',
+    async ({ at }) => {
+      aSignedInAccount('superadmin')
+      const { router } = renderAt(at, 'visitor', null)
+
+      expect((await theHeadingOnceTheAnswerHasArrived()).textContent).toBe('Ovaj deo je za takmičare')
+      expect(router.state.location.pathname).toBe(at)
+    },
+    SLOW,
+  )
 })
 
 /**
