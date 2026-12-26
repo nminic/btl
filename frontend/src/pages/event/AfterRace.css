@@ -762,10 +762,10 @@
 }
 
 /* The year under the pointer goes darker, as the columns of the top lists do; darker and not blue, because the colour of
-   a part says which length it was. Only where there is a pointer: on a touch screen it would stay after the finger. */
+   a part says which length it was, and no darker than leaves every length 3 : 1 on the box. Only where there is a pointer: on a touch screen it would stay after the finger. */
 @media (hover: hover) {
   .visits__year:hover .visits__column i {
-    background: color-mix(in srgb, var(--tone) 65%, black);
+    background: color-mix(in srgb, var(--tone) 70%, black);
   }
 }
 

@@ -200,7 +200,7 @@ class CompetitorCards {
 
 		SmallPictures.Answer answer = drawn.of(new SmallPictures.Key(face.get().card().digest(), "card"),
 				() -> Optional.of(new SmallPicture.Cut(
-						CompetitorCard.jpeg(face.get().card(), portraitOf(face.get().portrait())),
+						CompetitorCard.jpeg(face.get().card(), portraitOf(face.get().portrait(), CompetitorCard.PORTRAIT)),
 						"image/jpeg")));
 
 		if (answer.busy()) {
@@ -216,7 +216,7 @@ class CompetitorCards {
 	}
 
 	/** The portrait the card is drawn with: which row it is, what it is, and his square of it. */
-	private record Portrait(long id, String mediaType, CompetitorApi.Crop crop) {
+	record Portrait(long id, String mediaType, CompetitorApi.Crop crop) {
 	}
 
 	/** What is drawn, and the portrait it is drawn with, which the face names but does not hold. */
@@ -231,10 +231,15 @@ class CompetitorCards {
 	 * THE CARD OF A MEMBER AS A VISITOR WOULD BE SHOWN IT, or nothing.
 	 */
 	private Optional<Face> faceOf(String memberNumber, WhatACardSays language) {
-		return visible()
-				.filter(one -> memberNumber.equals(one.memberNumber()))
-				.findFirst()
-				.map(his -> faceOf(his, language));
+		return visible(memberNumber).map(his -> faceOf(his, language));
+	}
+
+	/**
+	 * THE MEMBER AS A VISITOR IS ANSWERED ABOUT HIM, or nothing where a visitor cannot reach his profile. The running
+	 * passport ({@link MyPassport}) asks the same question here, so there is one answer to who has a picture to share.
+	 */
+	Optional<CompetitorApi.Competitor> visible(String memberNumber) {
+		return visible().filter(one -> memberNumber.equals(one.memberNumber())).findFirst();
 	}
 
 	/** Every member a visitor is answered, less every hidden profile: the members who have a card. */
@@ -270,11 +275,16 @@ class CompetitorCards {
 				language.count(races), language.racesWord(races),
 				language.kilometres(kilometres), WhatACardSays.KILOMETRES,
 				language.firstRaceYetToCome(), slices, WhatACardSays.ADDRESS,
-				portrait == null ? null
-						: his.photo() + " " + portrait.crop().x().toPlainString() + " "
-								+ portrait.crop().y().toPlainString() + " "
-								+ portrait.crop().size().toPlainString()),
+				whichPortrait(his, portrait)),
 				portrait);
+	}
+
+	/** Which portrait and which square of it, for the digest of a picture it is drawn into; null for none. */
+	static String whichPortrait(CompetitorApi.Competitor his, Portrait portrait) {
+		return portrait == null ? null
+				: his.photo() + " " + portrait.crop().x().toPlainString() + " "
+						+ portrait.crop().y().toPlainString() + " "
+						+ portrait.crop().size().toPlainString();
 	}
 
 	/**
@@ -291,13 +301,15 @@ class CompetitorCards {
 					his.category().beginner()));
 		}
 
-		if (his.teamId() != null) {
-			/* A team gone since the public answer named it is no team ({@link #portraitIn}). */
-			db.sql("select name from team where id = ?").param(his.teamId())
-					.query(String.class).optional().ifPresent(parts::add);
-		}
+		teamOf(his).ifPresent(parts::add);
 
 		return String.join(" · ", parts);
+	}
+
+	/** The name of his team; a team gone since the public answer named it is no team ({@link #portraitIn}). */
+	Optional<String> teamOf(CompetitorApi.Competitor his) {
+		return Optional.ofNullable(his.teamId())
+				.flatMap(team -> db.sql("select name from team where id = ?").param(team).query(String.class).optional());
 	}
 
 	/**
@@ -336,7 +348,7 @@ class CompetitorCards {
 	 * picture approved or taken down between the two leaves the digest it gave naming nothing. This card is then drawn
 	 * with his initials, the next one names what stands, and neither is a 500.
 	 */
-	private Portrait portraitIn(CompetitorApi.Competitor his) {
+	Portrait portraitIn(CompetitorApi.Competitor his) {
 		if (his.photo() == null) {
 			return null;
 		}
@@ -352,20 +364,28 @@ class CompetitorCards {
 	}
 
 	/**
-	 * HIS SQUARE AT THE SIDE OF THE CIRCLE, or the initials when there is none or it cannot be read.
-	 * A file that is gone or a picture larger than the portal decodes is drawn as a member with no
-	 * portrait rather than as no card at all, because the rest of the card is still true.
+	 * HIS SQUARE AT THE SIDE IT IS DRAWN AT, or the initials when there is none or it cannot be read.
+	 * A file that is gone, a picture larger than the portal decodes and one the decoder fails on,
+	 * in whatever way, are drawn as a member with no portrait rather than as no card at all, because
+	 * the rest of the card is still true.
+	 *
+	 * <p><b>Decoded in the one turn of the server</b> ({@link SmallPictures#decoding}). A turn that
+	 * does not come ({@link SmallPictures.NotNow}) and a memory that ran out go past this method, so
+	 * that neither is drawn, and kept, as a member with no portrait.
 	 */
-	private BufferedImage portraitOf(Portrait portrait) {
+	BufferedImage portraitOf(Portrait portrait, int side) {
 		if (portrait == null) {
 			return null;
 		}
 
 		try {
-			return SmallPicture.square(PhotoApi.bytesOf(folder.resolve(String.valueOf(portrait.id()))),
-					portrait.mediaType(), portrait.crop().x(), portrait.crop().y(), portrait.crop().size(),
-					CompetitorCard.PORTRAIT);
-		} catch (IOException cannot) {
+			byte[] original = PhotoApi.bytesOf(folder.resolve(String.valueOf(portrait.id())));
+
+			return drawn.decoding(() -> SmallPicture.square(original, portrait.mediaType(),
+					portrait.crop().x(), portrait.crop().y(), portrait.crop().size(), side));
+		} catch (SmallPictures.NotNow busy) {
+			throw busy;
+		} catch (IOException | RuntimeException cannot) {
 			LOG.warn("the portrait {} of a card could not be read under {}: {}", portrait.id(), folder,
 					cannot.toString());
 			return null;

@@ -6,6 +6,7 @@ import {
   isWrong,
   measuresOf,
   aDayChosen,
+  followingTheDay,
   newRaceRow,
   RACE_CELLS,
   rowsOf,
@@ -475,6 +476,37 @@ describe('the start and the limit of a row', () => {
     expect(aDayChosen({ ...fresh, startFollows: false }, rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
     expect(aDayChosen({ ...fresh, id: '7' }, rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
     expect(aDayChosen(row(), rows, '18/10/2026')).toEqual({ date: '18/10/2026' })
+  })
+})
+
+describe('a new row left with no hour', () => {
+  const DAY = '18/10/2026'
+  const follower = row({ place: 'n', date: DAY, start: '', startFollows: true })
+
+  it('takes the hour of the first other race of the day another row is moved to, wherever it stands', () => {
+    const moved = row({ place: 'm', date: DAY, start: '9.00' })
+    const later = row({ place: 'l', date: DAY, start: '11.00' })
+    const elsewhere = row({ place: 'e', start: '7.00' })
+
+    expect(followingTheDay([elsewhere, follower, moved, later], DAY).map((one) => one.start)).toEqual(['7.00', '9.00', '9.00', '11.00'])
+    expect(followingTheDay([elsewhere, moved, later, follower], DAY).map((one) => one.start)).toEqual(['7.00', '9.00', '11.00', '9.00'])
+  })
+
+  it('is left as it is where it was typed into, is on the server, is a copy or stands on another day', () => {
+    const other = row({ place: 'm', date: DAY, start: '9.00' })
+    const kept = [
+      { ...follower, startFollows: false },
+      { ...follower, id: '7' },
+      { ...follower, startFollows: undefined },
+      { ...follower, start: '8.00' },
+    ]
+
+    for (const one of kept) {
+      expect(followingTheDay([other, one], DAY)).toEqual([other, one])
+    }
+
+    expect(followingTheDay([other, follower], '19/10/2026')).toEqual([other, follower])
+    expect(followingTheDay([other, { ...follower, date: '18/10/2' }], '18/10/2')[1]?.start).toBe('')
   })
 })
 

@@ -3951,5 +3951,21 @@
     "notChosen": "Izaberi šta ulazi u kalendar.",
     "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
     "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Kad je obnoviš, trke se vraćaju same, obično za dan ili dva."
+  },
+  "passport": {
+    "open": "Trkački pasoš",
+    "title": "Trkački pasoš",
+    "which": "Za koju mrežu?",
+    "feed": "Facebook i Instagram",
+    "story": "TikTok i priče",
+    "share": "Podeli",
+    "save": "Sačuvaj sliku",
+    "making": "Pravimo tvoj pasoš...",
+    "busy": "Pasoš se još pravi. Pokušaj ponovo za koji trenutak.",
+    "offline": "Nema veze sa portalom. Proveri internet, pa pokušaj ponovo.",
+    "failed": "Pasoš trenutno ne može da se napravi. Pokušaj ponovo malo kasnije.",
+    "notShared": "Deljenje nije uspelo. Sačuvaj sliku, pa je objavi iz aplikacije koju želiš.",
+    "alt": "Trkački pasoš: {name}, članski broj {number}. Na njemu su pečati sa trka, ukupan broj trka i kilometara, najduža trka i QR kod koji vodi na profil.",
+    "file": "trkacki-pasos-{number}"
   }
 }

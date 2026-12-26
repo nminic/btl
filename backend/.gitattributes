@@ -12,3 +12,6 @@
 # file - a checksum, a hand comparison, a restore drill run from psql - has to
 # know which machine last checked it out.
 src/main/resources/db/migration/*.sql text eol=lf
+
+# The countries of the running passport, byte for byte what tools/passport_countries.py writes.
+src/main/resources/passport/*.tsv text eol=lf

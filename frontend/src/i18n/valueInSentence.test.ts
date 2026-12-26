@@ -852,6 +852,10 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
+         the name of the file, which is not a sentence at all. */
+      'passport.alt',
+      'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
       'phoneCalendar.android.notSeen',
       /* THE SCREEN „CENOVNIK” OF THE ADMINISTRATION (23.12.2026): counts of members and of payments, each in the form its

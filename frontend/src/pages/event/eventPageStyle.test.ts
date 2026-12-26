@@ -138,9 +138,20 @@ describe('the columns of the years', () => {
     const lit = '.visits__year:hover .visits__column i'
     const [under] = rulesInMedia(AFTER, '(hover: hover)', 'AfterRace.css').filter((one) => one.selectorText === lit)
 
-    expect(must(under, lit).style.getPropertyValue('background')).toBe(
-      'color-mix(in srgb, var(--tone) 65%, black)',
-    )
+    const said = must(under, lit).style.getPropertyValue('background')
+    const share = Number(must(/^color-mix\(in srgb, var\(--tone\) (\d+)%, black\)$/.exec(said)?.[1], said)) / 100
+    const card = ruleFor(at('src/pages/Profile.css'), '.profile .profile__card', 'Profile.css')
+
+    expect(card.getPropertyValue('background')).toBe('var(--surface)')
+
+    /* Every colour a length is told by, darkened, is still seen on the box (3 : 1) and still told from itself. */
+    for (const length of ['short', 'half', 'long', 'marathon', 'ultra', 'unmeasured']) {
+      const own = token(`--length-${length}`)
+      const darker = `#${[1, 3, 5].map((from) => Math.round(Number.parseInt(own.slice(from, from + 2), 16) * share).toString(16).padStart(2, '0')).join('')}`
+
+      expect(contrast(darker, token('--surface')), `${length} darkened`).toBeGreaterThanOrEqual(3)
+      expect(contrast(own, darker), `${length} against itself`).toBeGreaterThanOrEqual(1.5)
+    }
     expect(unconditionalRules(AFTER, 'AfterRace.css').map((one) => one.selectorText)).not.toContain(lit)
   })
 })

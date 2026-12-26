@@ -35,6 +35,7 @@ import { awardsOf, frozenAwardsOf } from './profile/awards'
 import type { FrozenTables } from '../data/frozen'
 import { useEveryFrozenTable } from '../data/useFrozenTables'
 import { ALL_SEASONS, offeredSeason, useSeason } from '../components/season'
+import { Passport } from './profile/Passport'
 import { ProfileTop } from './profile/ProfileHead'
 import './Profile.css'
 
@@ -305,6 +306,7 @@ function AwardsFor({
         acts={
           <InvitesToHim competitor={competitor} competitors={competitors} teams={teams} pairs={pairs} />
         }
+        passport={<Passport competitor={competitor} />}
       />
 
       <section aria-labelledby="awards-trophies">

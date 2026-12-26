@@ -342,6 +342,10 @@ const STAYS_A_WORD = new Map([
   ['phoneCalendar.make', FORM],
   ['phoneCalendar.newAddress', FORM],
   ['phoneCalendar.iphone.add', FORM],
+  /* The running passport: words in the draft of the button and of its window (26.12.2026). */
+  ['passport.open', DRAWN_AS_WORDS],
+  ['passport.share', DRAWN_AS_WORDS],
+  ['passport.save', DRAWN_AS_WORDS],
   ['pageOutcome.check', FORM],
   ['newPassword.sending', FORM],
   ['newPassword.submit', FORM],
@@ -408,7 +412,7 @@ const STAYS_A_WORD = new Map([
 ])
 
 /**
- * THE TWO COMPONENTS WHOSE WORD IS HANDED DOWN TO THEM, with the one symbol each draws.
+ * THE THREE COMPONENTS WHOSE WORD IS HANDED DOWN TO THEM, with the one symbol each draws.
  *
  * Their word is a prop and not a key, so it cannot be read here; what can be held is
  * that the symbol is the one the owner's map gives the thing they do, and that nothing
@@ -417,10 +421,13 @@ const STAYS_A_WORD = new Map([
  * - `DeleteSheet` (pages/admin/DeleteSheet.tsx), the first button of every deletion:
  *   „Obriši", or the words a screen hands over („Obriši svoju ocenu").
  * - `CopyField` (components/CopyField.tsx): the name of the value it copies.
+ * - `Prompt` (components/Prompt.tsx, `inTheCorner`): the way out of a window that asks nothing, the cross in its corner in the
+ *   approved draft of the running passport (26.12.2026).
  */
 const HANDED_DOWN = new Map([
   ['pages/admin/DeleteSheet.tsx', SYMBOL.cross],
   ['components/CopyField.tsx', SYMBOL.copy],
+  ['components/Prompt.tsx', SYMBOL.cross],
 ])
 
 /** Where something was found, as a person reading the failure would look for it. */

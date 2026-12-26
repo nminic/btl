@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { must } from '../test/at'
 import { setupUser } from '../test/user'
 import { Prompt } from './Prompt'
 
@@ -766,5 +767,51 @@ describe('the question sheet', () => {
 
     expect(screen.getByRole('dialog', { name: 'Upiši uplatu' })).toHaveTextContent('Prvi list.')
     expect(screen.getByRole('dialog', { name: 'Prihvatam umanjen ukupan iznos?' })).toHaveTextContent('Drugi list.')
+  })
+})
+
+/* A WINDOW THAT SHOWS SOMETHING AND ASKS NOTHING (26.12.2026, the running passport): the way out is the cross in its corner. */
+describe('a window with its way out in the corner', () => {
+  const Shown = ({ onDecline, working }: { onDecline: () => void; working?: string }) => (
+    <Prompt title="Pasoš" choices={[]} decline="Zatvori" onDecline={onDecline} working={working} inTheCorner>
+      <button type="button">Sačuvaj</button>
+    </Prompt>
+  )
+
+  it('draws it once, straight after the title, and leads the focus round through it', async () => {
+    const user = setupUser()
+    const closed = vi.fn()
+
+    render(<Shown onDecline={closed} />)
+
+    const [cross, save, ...more] = screen.getAllByRole('button')
+
+    expect(more).toEqual([])
+    expect(cross).toHaveAccessibleName('Zatvori')
+    expect(save).toHaveAccessibleName('Sačuvaj')
+    expect(screen.getByRole('heading', { name: 'Pasoš' })).toHaveFocus()
+
+    await user.tab()
+    expect(cross).toHaveFocus()
+    await user.tab()
+    await user.tab()
+    expect(cross).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(save).toHaveFocus()
+    expect(closed).not.toHaveBeenCalled()
+
+    await user.click(must(cross, 'the cross'))
+    expect(closed).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not answer the second click of a double press, nor any while a request is out', () => {
+    const closed = vi.fn()
+    const { rerender } = render(<Shown onDecline={closed} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zatvori' }), { detail: 2 })
+    rerender(<Shown onDecline={closed} working="Šalje se..." />)
+    fireEvent.click(screen.getByRole('button', { name: 'Zatvori' }))
+    expect(closed).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Zatvori' })).toHaveAttribute('aria-disabled', 'true')
   })
 })

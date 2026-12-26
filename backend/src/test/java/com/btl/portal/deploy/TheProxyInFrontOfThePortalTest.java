@@ -330,7 +330,7 @@ class TheProxyInFrontOfThePortalTest {
 	/** Every limit counted by the caller, each asked by a new address of one network every time. */
 	@ParameterizedTest
 	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
-			"/api/my-calendar/x, b5"})
+			"/api/my-calendar/x, b5", "/api/me/passport/x, b6"})
 	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
 		GenericContainer<?> proxy = path.startsWith("/api/my-") ? broughtBack : portal;
 		int refused = 0;

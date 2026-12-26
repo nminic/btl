@@ -135,6 +135,15 @@ class WhatACardSaysTest {
 		}
 	}
 
+	/** The passport writes a distance short: a tenth where there is one, and half a tenth goes up as it does above. */
+	@Test
+	void aDistanceIsWrittenShortWithATenthOnlyWhereThereIsOne() {
+		assertThat(WhatACardSays.SERBIAN.kilometresInShort(new BigDecimal("42.1950"))).isEqualTo("42,2");
+		assertThat(WhatACardSays.SERBIAN.kilometresInShort(new BigDecimal("21.05"))).isEqualTo("21,1");
+		assertThat(WhatACardSays.SERBIAN.kilometresInShort(new BigDecimal("8630.00"))).isEqualTo("8.630");
+		assertThat(WhatACardSays.ENGLISH.kilometresInShort(new BigDecimal("1000.5"))).isEqualTo("1,000.5");
+	}
+
 	@Test
 	void onlyTheTwoLanguagesOfThePortalAreKnown() {
 		assertThat(WhatACardSays.of("sr")).contains(WhatACardSays.SERBIAN);

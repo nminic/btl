@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { SYMBOL } from '../app/actionSymbol'
+import { ActionButton } from './ActionButton'
 import './Prompt.css'
 
 /**
@@ -152,6 +154,7 @@ export function Prompt({
   decline,
   onDecline,
   working,
+  inTheCorner = false,
 }: {
   /** The question, which becomes the dialog's accessible name. */
   title: string
@@ -189,6 +192,12 @@ export function Prompt({
    * the answer arrives, so there is no way out of this state but the answer.
    */
   working?: string
+  /**
+   * A WINDOW THAT SHOWS SOMETHING AND ASKS NOTHING: the way out is the cross in its corner instead of the row of answers, which
+   * is not drawn at all, so `choices` is empty there. It is the first stop of the ring rather than the last, and Escape is what it
+   * is everywhere (26.12.2026, the approved draft of the running passport).
+   */
+  inTheCorner?: boolean
 }) {
   const busy = working !== undefined
   const sheet = useRef<HTMLDivElement>(null)
@@ -233,6 +242,14 @@ export function Prompt({
    */
   const answers = (pressed: MouseEvent<HTMLButtonElement>): boolean =>
     !busy && (pressed.detail === 0 || (pressed.detail === 1 && !fromWhereItWasOpened(pressed)))
+
+  /** The way out, wherever on the sheet it is drawn. */
+  const leave = (pressed: MouseEvent<HTMLButtonElement>) => {
+    if (answers(pressed)) {
+      onDecline()
+    }
+  }
+
   /* WHERE THE FOCUS WAS, so it can be put back. WCAG 2.2 AA, 2.4.3: a dialog that closes
      leaving the focus on the body puts a keyboard reader back at the top of a table of six
      rows, having to count down to the one he was working on. Read at mount rather than at
@@ -404,6 +421,16 @@ export function Prompt({
           {title}
         </h2>
 
+        {inTheCorner && (
+          <ActionButton
+            symbol={SYMBOL.cross}
+            word={decline}
+            className="button button--secondary prompt__corner"
+            aria-disabled={busy ? true : undefined}
+            onClick={leave}
+          />
+        )}
+
         {/* AND THE CONTROLS OF THE BODY TOO (21.12.2026): the owner's rule of 30.11.2026 is about every button of the
             sheet („ne sme da aktivira dugme prozora, i to važi za sve prozore portala”), and a sheet that holds its
             own decisions in its body (the window of a report of „Događaji”, which approves) had them answering the
@@ -433,43 +460,39 @@ export function Prompt({
             one that was pressed has the focus. `aria-disabled` stops nothing by itself, so each
             press is refused in its own handler as well - which is how this portal writes a
             control that cannot act (`PendingQueue.tsx`, `Membership.tsx`). */}
-        <div className="prompt__answers">
-          {choices.map((one) => (
+        {!inTheCorner && (
+          <div className="prompt__answers">
+            {choices.map((one) => (
+              <button
+                key={one.id ?? one.label}
+                type="button"
+                className="button"
+                aria-disabled={busy ? true : undefined}
+                onClick={(pressed) => {
+                  if (!answers(pressed)) {
+                    return
+                  }
+
+                  one.onChoose()
+                }}
+              >
+                {one.label}
+              </button>
+            ))}
+
+            {/* LAST, and that is not only visual order. It is the last thing in the tab ring, so
+                the ways of saying yes come first for a keyboard reader in the order the owner
+                listed them, and the way out is where a reader expects it. */}
             <button
-              key={one.id ?? one.label}
               type="button"
-              className="button"
+              className="button button--secondary"
               aria-disabled={busy ? true : undefined}
-              onClick={(pressed) => {
-                if (!answers(pressed)) {
-                  return
-                }
-
-                one.onChoose()
-              }}
+              onClick={leave}
             >
-              {one.label}
+              {decline}
             </button>
-          ))}
-
-          {/* LAST, and that is not only visual order. It is the last thing in the tab ring, so
-              the ways of saying yes come first for a keyboard reader in the order the owner
-              listed them, and the way out is where a reader expects it. */}
-          <button
-            type="button"
-            className="button button--secondary"
-            aria-disabled={busy ? true : undefined}
-            onClick={(pressed) => {
-              if (!answers(pressed)) {
-                return
-              }
-
-              onDecline()
-            }}
-          >
-            {decline}
-          </button>
-        </div>
+          </div>
+        )}
 
         {/* A REGION THAT IS ALWAYS ON THE SHEET, EMPTY UNTIL A REQUEST IS OUT, and under the buttons
             rather than over them so that its words arriving move nothing: the thumb that has just

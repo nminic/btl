@@ -3951,5 +3951,21 @@
     "notChosen": "Choose what goes into the calendar.",
     "withTheFee": "The calendar on your phone comes with a membership fee that is in force.",
     "emptied": "The calendar on your phone is empty until you renew your fee. When you renew it, the races come back by themselves, usually within a day or two."
+  },
+  "passport": {
+    "open": "Running passport",
+    "title": "Running passport",
+    "which": "For which network?",
+    "feed": "Facebook and Instagram",
+    "story": "TikTok and stories",
+    "share": "Share",
+    "save": "Save picture",
+    "making": "Making your passport...",
+    "busy": "Your passport is still being made. Try again in a moment.",
+    "offline": "The portal cannot be reached. Check your connection and try again.",
+    "failed": "Your passport cannot be made right now. Try again a little later.",
+    "notShared": "Sharing did not work. Save the picture and post it from the app you want.",
+    "alt": "Running passport: {name}, member number {number}. It carries stamps from the races, the total number of races and kilometres, the longest race and a QR code that leads to the profile.",
+    "file": "running-passport-{number}"
   }
 }
