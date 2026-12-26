@@ -101,7 +101,7 @@ describe('the names the screens write and the sheet answers', () => {
       .flatMap(([, plain = '', worked = '']) => `${plain} ${worked}`.match(OURS) ?? []),
   )
   const answered = new Set(
-    [...SHEET.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)/g)]
+    [...`${SHEET}${at('src/pages/event/AfterRace.css')}`.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)/g)]
       .map(([, name = '']) => name)
       .filter((name) => new RegExp(`^${OURS.source}$`).test(name)),
   )

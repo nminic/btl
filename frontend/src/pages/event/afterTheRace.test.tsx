@@ -395,12 +395,10 @@ describe('the only run of the day', () => {
   })
 
   it('is his day where it is the reader’s, with the way to rate it, to change it and to take it back', async () => {
-    await afterTheRace({ ...competitor, ...one('000002') })
-
+    const server = await afterTheRace({ ...competitor, ...one('000002') })
     const day = await findBox('Tvoj dan')
 
     expect(day).toHaveClass('only-run')
-    expect(noBox('Trčao si ovde?')).toBe(true)
     expect(day.querySelector('.ran-face--me')).not.toBeNull()
     expect(within(day).getByRole('link', { name: sr.event.addComment })).toHaveAttribute('href', '/sr/kalendar/trka-10/ocena')
     expect(await within(day).findByRole('link', { name: 'Izmeni rezultat: Ime000002 Petrović' })).toHaveAttribute(
@@ -408,6 +406,15 @@ describe('the only run of the day', () => {
       '/sr/rezultat/novi?ispravka=22',
     )
     expect(within(day).getByRole('button', { name: 'Obriši: Ime000002 Petrović' })).toBeVisible()
+
+    /* He is not asked for a second one, once the server has said that his season is open for a report. */
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+    expect(noBox('Trčao si ovde?')).toBe(true)
   })
 
   it.each([

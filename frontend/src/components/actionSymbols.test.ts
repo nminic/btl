@@ -151,6 +151,7 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
 /* Why a button keeps its word, said once each. */
 const LISTED =
   'named among the buttons that keep their word (PDL 20.10.2026, „Mapa simbola")'
+const DRAWN_AS_WORDS = 'words in the draft the owner approved (PDL 26.12.2026)'
 const FORM =
   'a button of a form or of a box that asks for something, which keeps its word (PDL 20.10.2026, „Obim, redosled i opis")'
 const ANSWER = 'an answer to a confirmation, which keeps its word (PDL 20.10.2026, „Obim, redosled i opis")'
@@ -176,6 +177,9 @@ const STAYS_A_WORD = new Map([
   ['bio.send', FORM],
   ['calendar.today', NOT_AN_ACTION],
   ['data.retry', LISTED],
+  /* The one button that opens and shortens a list on the page of an event, a word in the approved draft (owner, 26.12.2026). */
+  ['event.after.showAll', DRAWN_AS_WORDS],
+  ['event.after.showLess', DRAWN_AS_WORDS],
   ['editor.add', FORM],
   ['editor.cancel', FORM],
   ['editor.removeLink', FORM],

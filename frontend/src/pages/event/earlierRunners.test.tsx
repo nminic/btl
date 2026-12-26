@@ -221,7 +221,7 @@ describe('the page of an event run before', () => {
     expect(must(plan().querySelector('.event-plan__me'), 'his circle')).toHaveTextContent('SV')
   }, SLOW)
 
-  it('stands whole without them where the runnings cannot be read, and says nothing of them', async () => {
+  it('stands whole without them where the runnings cannot be read, and says nothing of them on the plan', async () => {
     let asked = 0
 
     await openEvent({
@@ -238,6 +238,7 @@ describe('the page of an event run before', () => {
     expect(them()).toEqual([])
     expect(plan()).not.toHaveTextContent(/Bledi/)
     expect(time()).toBe('1:53:30')
-    expect(screen.queryByRole('alert')).toBeNull()
+    /* What says it, once, is the place of the boxes about the years behind (`EarlierRunnings.tsx`). */
+    expect(within(plan()).queryByRole('alert')).toBeNull()
   }, SLOW)
 })
