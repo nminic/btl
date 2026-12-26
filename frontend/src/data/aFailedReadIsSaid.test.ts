@@ -551,6 +551,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/pairInviteOnTheServer.test.tsx` („says so when what the reader waits on cannot be read, offers no button over it, and asks again"): what the reader waits on, read off `/api/me/applications` for „Pozovi u trkački par" on somebody else\'s profile, says `data.error` where the button would stand, through `Unreadable` with the button that asks again, and draws no button over it, because the button is a claim that no question stands between the two (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `profile/InviteToTeam.tsx`\'s answer directly above it. Written 10.10.2026 with P2.',
   },
+  {
+    file: 'pages/profile/Passport.tsx',
+    how: 'boundary',
+    why: 'MY REASONING, 26.12.2026: the button of the running passport is drawn once he is known to have a run, so a read of his runs that failed is a button that is not there. „Rezultati” says that very failure itself (it draws the same two reads), and on „Priznanja” the button is an addition beside a page that has been read, whose absence claims nothing about him.',
+  },
 ]
 
 /**
