@@ -45,6 +45,7 @@ const record = (memberNumber: string, firstName: string, lastName: string, profi
   teamSince: null,
   profileHidden,
   birthdayShown: 'none',
+  birthday: null,
   photo: null,
   smallPhoto: null,
   crop: null,

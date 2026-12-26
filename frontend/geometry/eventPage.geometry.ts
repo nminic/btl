@@ -8,7 +8,7 @@ import type { Answers, At } from './support/harness.ts'
  *
  * What is measured at 360, 768 and 1280, and with the text at 200%:
  *
- * 1. **One line for every name** (owner, 25.12.2026: „alignment mora da bude pod konac"): a name in a box, laid out in
+ * 1. **One line for every name** (owner, 26.12.2026: „alignment mora da bude pod konac"): a name in a box, laid out in
  *    the columns the page gives it, begins on the pixel the name of the event begins on, and the boxes begin on the pixel
  *    the leaf does.
  * 2. **The circle is where the hand is**: dragged, it stands under the pointer; and the arrows, Home and End move it.
@@ -150,7 +150,7 @@ for (const at of WIDTHS) {
   test(`those who ran it before stand over the line and on nobody, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, PATH, '.event-plan__other', ANSWERS)
     const seen = await page.evaluate(() => {
-      const card = document.querySelector('.event-plan')?.getBoundingClientRect()
+      const card = document.querySelector('.event-plan__me')?.closest('.profile__card')?.getBoundingClientRect()
       const line = document.querySelector('.event-plan__line')?.getBoundingClientRect()
       const out = document.querySelector('.event-plan__out')?.getBoundingClientRect()
       const drop = (one: Element) => Number.parseFloat(getComputedStyle(one, '::after').blockSize)

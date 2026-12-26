@@ -140,6 +140,10 @@ class ApiSecurity {
 			   anybody with his number on them, so anybody's on the terms the ducats above are. */
 			"/api/competitors/{memberNumber}/results",
 			"/api/competitors/{memberNumber}/unscored-results",
+			/* His places month by month and his personal records (CompetitorStandingApi says what it is
+			   worked out from): both follow from the runs above and from the tables of a season, which are
+			   anybody's, so this is too. */
+			"/api/competitors/{memberNumber}/standing",
 			/* The card a profile is shared with, named by the member number and a digest of what it
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
@@ -315,6 +319,11 @@ class ApiSecurity {
 						.requestMatchers("/api/email-confirmation/resend").permitAll()
 						.requestMatchers("/api/password-reset").permitAll()
 						.requestMatchers("/api/password-reset/request").permitAll()
+						/* THE LINK A MEMBER OPENS TO CONFIRM THE ADDRESS HE IS MOVING TO, open for the reason the
+						   first of the four above is: it may be opened on a telephone nobody is signed in on, and
+						   the secret in it is what lets him in. Asking for that link is `/api/me/email`, which is
+						   not opened. */
+						.requestMatchers("/api/email-change").permitAll()
 						/* AND NOTHING ELSE UNDER /api ANSWERS `OPTIONS`. Measured on a running
 						   server on 13.09.2026, and it was a hole rather than an untidiness.
 

@@ -91,7 +91,7 @@ describe('who is offered what on an event', () => {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
 
-    expect(screen.queryByRole('link', { name: 'Dodaj komentar' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Oceni događaj' })).toBeNull()
     expect(screen.queryByRole('link', { name: /^Unesi rezultat/ })).toBeNull()
     /* And no lane keeps a place for it: „tabela ostaje kraca za tu kolonu" (owner, 23.08.2026), said of the table the
        lanes took the place of. */
@@ -1111,13 +1111,13 @@ describe('changing an event', () => {
        comes after them, and what it holds is compared whole. */
     for (const [who, role, member, moderator, links] of [
       ['a superadmin', 'superadmin', null, undefined, []],
-      ['a superadmin who ran it', 'superadmin', '000007', undefined, ['Dodaj komentar']],
+      ['a superadmin who ran it', 'superadmin', '000007', undefined, ['Oceni događaj']],
       [
         'a moderator who has the events',
         'moderator',
         '000007',
         moderatorWith(['entity:events']),
-        ['Dodaj komentar'],
+        ['Oceni događaj'],
       ],
     ] as const) {
       await openEvent(role, member, moderator)
@@ -1158,16 +1158,16 @@ describe('changing an event', () => {
         'moderator',
         '000007',
         moderatorWith(['entity:leagues']),
-        ['Dodaj komentar'],
+        ['Oceni događaj'],
       ],
       [
         'a moderator who has a queue',
         'moderator',
         '000007',
         moderatorWith(['queue:results']),
-        ['Dodaj komentar'],
+        ['Oceni događaj'],
       ],
-      ['a competitor who ran it', 'competitor', '000007', undefined, ['Dodaj komentar']],
+      ['a competitor who ran it', 'competitor', '000007', undefined, ['Oceni događaj']],
       ['a visitor', 'visitor', null, undefined, []],
     ] as const) {
       await openEvent(role, member, moderator)
@@ -1197,7 +1197,7 @@ describe('changing an event', () => {
        a button left out of it, is the fault back. */
     await openEvent('superadmin', '000007')
 
-    const link = await screen.findByRole('link', { name: 'Dodaj komentar' })
+    const link = await screen.findByRole('link', { name: 'Oceni događaj' })
     const box = must(link.closest<HTMLElement>('.event__actions'), 'the box that sets the size of the four')
 
     expect(within(box).queryAllByRole('button').map(textOf)).toEqual([

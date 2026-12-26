@@ -219,9 +219,9 @@ export const RESOURCE_NAMES = [
 
 export type ResourceName = (typeof RESOURCE_NAMES)[number]
 
-/** What the visit's cache can be asked for: a name above, or the door of one event that is no name of its own
- *  (see {@link ONE_EVENTS_DOOR}). */
-export type ReadableName = ResourceName | OneEventsDoor
+/** What the visit's cache can be asked for: a name above, a door of one member that is no name of its own
+ *  (`standing`, see {@link ONE_MEMBERS_DOORS}), or the door of one event (see {@link ONE_EVENTS_DOOR}). */
+export type ReadableName = ResourceName | OneMembersDoor | OneEventsDoor
 
 /**
  * What the server calls the parameter, held once so the address and every case that reads it
@@ -286,8 +286,13 @@ export function addressOf(name: ReadableName, language?: string, member?: string
  * number on them, so whatever makes the league's answer out of date makes his out of date as well. That is
  * why {@link clearResourceCache} drops every member's answer of a name together with the name, and why
  * nothing that writes a result has to know that the profile reads it this way.
+ *
+ * <p><b>`standing` IS THE ONE THAT HAS NO LEAGUE'S ANSWER BESIDE IT</b> (`CompetitorStandingApi`, owner,
+ * 25.12.2026): his places month by month and his personal records are worked out from the results and are
+ * asked of one member at a time, so there is no `/api/standing` and the name is not in
+ * {@link RESOURCE_NAMES}. It is dropped with `results`, which it follows from ({@link GO_WITH}).
  */
-export const ONE_MEMBERS_DOORS = ['results', 'unscored-results'] as const
+export const ONE_MEMBERS_DOORS = ['results', 'unscored-results', 'standing'] as const
 
 /** One of {@link ONE_MEMBERS_DOORS}: the only names a member number may be handed with. */
 export type OneMembersDoor = (typeof ONE_MEMBERS_DOORS)[number]
@@ -551,11 +556,14 @@ function everyLanguageOf(name: ReadableName): string[] {
  * of them). The other way round is not said: what moves only an unscored result (none does yet) has no
  * reason to drop the scored list.
  *
+ * <p>**And what one member's places and records are worked out from is the scored results**, so his `standing` goes
+ * with them as well; the unscored ones enter neither.
+ *
  * <p>**The editions of an event are the events, the races and the results put together**, so they go with any of the
  * three.
  */
 const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
-  results: ['unscored-results', ONE_EVENTS_DOOR],
+  results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
   events: [ONE_EVENTS_DOOR],
   races: [ONE_EVENTS_DOOR],
 }

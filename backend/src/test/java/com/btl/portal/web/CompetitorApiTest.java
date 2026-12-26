@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.method.HandlerMethod;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -58,8 +59,8 @@ class CompetitorApiTest {
 	 * is the age band, below.
 	 *
 	 * The claim itself has not gone anywhere. The year cannot leave a server that is
-	 * never asked for it, and `noYearOfBirthLeavesTheServer` asks the whole answer as
-	 * text rather than by field name.
+	 * never asked for it, and `noYearOfBirthLeavesTheServerBesideWhatHeChose` asks the whole
+	 * answer as text rather than by field name.
 	 */
 	/**
 	 * AND THIS ONE IS ANSWERED, SINCE 21.09.2026, WHICH IS WHY IT IS NO LONGER IN THE
@@ -158,7 +159,7 @@ class CompetitorApiTest {
 	 *
 	 * <p>A digest is sixty four characters of {@code [0-9a-f]} (V8,
 	 * {@code photo_digest_shape}), so one carrying digits may spell a four digit year by
-	 * accident - and {@link #noYearOfBirthLeavesTheServer} reads the WHOLE answer as text and
+	 * accident - and {@link #noYearOfBirthLeavesTheServerBesideWhatHeChose} reads the WHOLE answer as text and
 	 * asks it for every year of birth in the database. A digest holding {@code 1991} would
 	 * fail that case for a reason that has nothing to do with a date of birth, and whoever met
 	 * the failure would be looking for a leak that was not there. Letters cannot spell a year,
@@ -974,7 +975,13 @@ class CompetitorApiTest {
 	}
 
 	/**
-	 * AND NOTHING IN THE ANSWER IS A DATE OF BIRTH, in any spelling.
+	 * AND NOTHING IN THE ANSWER IS A DATE OF BIRTH, in any spelling, BESIDE THE ONE FIELD A MEMBER
+	 * CHOSE IT INTO.
+	 *
+	 * <p>Since 25.12.2026 {@code birthday} carries as much of the date as the member chose to show on
+	 * his profile (PDL, 06.09.2026). It is cut out before the text is read, and what it carries is
+	 * asked first, so what is cut is known: a date for the two who show it, null for everybody else.
+	 * {@link TheBirthdayIsAnsweredOnlyAsHeChoseTest} asks every choice, every reader and every route.
 	 *
 	 * <p>This is the case the resource exists for and the reason it was written before
 	 * the easier ones. The portal served the year for all thirty two members until
@@ -997,9 +1004,25 @@ class CompetitorApiTest {
 	 * must say which of the two they are writing.
 	 */
 	@Test
-	void noYearOfBirthLeavesTheServer() throws Exception {
-		String whole = http.perform(get("/api/competitors")).andReturn().getResponse()
-				.getContentAsString();
+	void noYearOfBirthLeavesTheServerBesideWhatHeChose() throws Exception {
+		JsonNode answered = answer();
+		Map<String, String> chosen = new LinkedHashMap<>();
+
+		for (JsonNode one : answered) {
+			JsonNode birthday = ((ObjectNode) one).remove("birthday");
+
+			chosen.put(one.path("memberNumber").asString(), birthday.isNull() ? null : birthday.asString());
+		}
+
+		Map<String, String> asTheyChose = new LinkedHashMap<>();
+		asTheyChose.put("000007", null);
+		asTheyChose.put("000012", null);
+		asTheyChose.put("000023", "1985-11-24");
+		asTheyChose.put("000045", "2007-01-30");
+
+		assertThat(chosen).isEqualTo(asTheyChose);
+
+		String whole = answered.toString();
 
 		assertThat(whole)
 				.as("the answer carries nothing at all, so it says nothing about what it leaves out")
@@ -1221,7 +1244,7 @@ class CompetitorApiTest {
 	 * whoever holds the file learning that it is that one.
 	 *
 	 * <p><b>Read as TEXT and over every kind of caller</b>, the shape
-	 * {@link #noYearOfBirthLeavesTheServer} uses: a digest folded into another field, or a field
+	 * {@link #noYearOfBirthLeavesTheServerBesideWhatHeChose} uses: a digest folded into another field, or a field
 	 * renamed, would walk past a check that reads names. Every kind of caller, because the
 	 * answer depends on who asks and a rule held for the visitor alone would be held for the one
 	 * caller who was never the risk.
@@ -1802,7 +1825,10 @@ class CompetitorApiTest {
 	 */
 	private static final Set<String> WHAT_HIDING_MAY_WITHHOLD =
 			Set.of(THE_PORTRAIT, THE_SQUARE_OF_IT, THE_SMALL_PORTRAIT, "bio", THE_TEAM,
-					THE_SEASON_OF_THE_TEAM);
+					THE_SEASON_OF_THE_TEAM,
+					/* What he chose to show of his birthday, withheld by the same condition and held by
+					   `TheBirthdayIsAnsweredOnlyAsHeChoseTest` for every kind of reader. */
+					"birthday");
 
 	/**
 	 * ONE RECORD NAMES EXACTLY THE OTHER'S FIELDS, PLUS WHATEVER IS NAMED AS ALLOWED TO BE EXTRA
@@ -2797,7 +2823,7 @@ class CompetitorApiTest {
 	 *
 	 * <p>Added inside a case rather than to the fixture on purpose: the fixture's own
 	 * floor counts the distinct years and days of birth in the table
-	 * ({@code noYearOfBirthLeavesTheServer}), and every case here rolls back, so a member
+	 * ({@code noYearOfBirthLeavesTheServerBesideWhatHeChose}), and every case here rolls back, so a member
 	 * written for one question never reaches another.
 	 *
 	 * <p>His referral code is built from his number so that two of them cannot collide,

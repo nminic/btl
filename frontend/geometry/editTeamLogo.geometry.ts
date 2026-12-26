@@ -63,6 +63,7 @@ const ANSWERS: Answers = {
       bio: '',
       profileHidden: false,
       birthdayShown: 'none',
+      birthday: null,
       address: 'Bulevar Pupina 10',
       phone: '+381 60 123 456',
       shirtSize: 'L',

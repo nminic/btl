@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { whatItSaid } from './support/answers.ts'
 import { THE_VISITOR_OPENS, isBehindADoor, readTheRouter } from './support/addresses.ts'
-import { aTokenTheServerIssued } from './support/letters.ts'
+import { aTokenOfANewAddress, aTokenTheServerIssued } from './support/letters.ts'
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { words } from './support/words.ts'
@@ -65,6 +65,7 @@ const headingOf = (visit: Visit) => visit.page.locator('h1').first().innerText()
  */
 const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, { route: string; drawn: string }> = {
   '/potvrda-adrese': { route: '/api/email-confirmation', drawn: 'confirmAddress.done' },
+  '/potvrda-nove-adrese': { route: '/api/email-change', drawn: 'confirmNewAddress.done' },
 }
 
 /**
@@ -162,10 +163,12 @@ for (const written of THE_ADDRESSES_THE_SERVER_POSTS) {
        because the screen of a confirmation posts it as it is drawn and a token nobody issued is rightly
        answered 400, which the console would say; a link out of a letter carries one that was. */
     const reader = isBehindADoor(written.slice(1), router) ? 'standing' : undefined
-    const query = `?token=${await aTokenTheServerIssued(state)}`
+    /* A link of one kind opens nothing on the route of another, so a new address is asked for where that is the screen. */
+    const aToken = written === '/potvrda-nove-adrese' ? aTokenOfANewAddress : aTokenTheServerIssued
+    const query = `?token=${await aToken(state)}`
     const without = await aVisitor(browser, state, reader)
     const withOne = await aVisitor(browser, state, reader)
-    const nextQuery = `?token=${await aTokenTheServerIssued(state)}`
+    const nextQuery = `?token=${await aToken(state)}`
 
     try {
       const route = THE_ROUTE_THE_SCREEN_WAITS_ON[written]

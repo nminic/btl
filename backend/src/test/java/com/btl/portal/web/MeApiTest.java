@@ -1767,7 +1767,9 @@ class MeApiTest {
 
 	/**
 	 * AND NO OTHER DOOR SERVES THEM TO HIM: not the public list, which is read here as the caller and
-	 * as two other members and answers none of the three for anybody (it never carried any), and not
+	 * as two other members and answers none of the three for anybody, but for the date of a member who
+	 * chose to show it, in the one field that is for it ({@code birthday}; who is answered it is
+	 * {@code TheBirthdayIsAnsweredOnlyAsHeChoseTest}'s), and not
 	 * the administration's read of a member's data, which is behind a right he does not hold and
 	 * answers him as an address that is not there.
 	 *
@@ -1777,7 +1779,8 @@ class MeApiTest {
 	@Test
 	void noOtherDoorServesTheFatherTheDateOrTheDocument() throws Exception {
 		for (String email : List.of(MY_ACCOUNT, THE_LAPSED_ACCOUNT, HER_ACCOUNT)) {
-			String list = whatThePublicListSays(email);
+			String list = whatThePublicListSays(email)
+					.replace("\"birthday\":\"" + HIS_DATE_OF_BIRTH + "\"", "");
 
 			assertThat(list).as("the public list read as %s", email).isNotEmpty();
 			for (String value : List.of(HIS_FATHER, HIS_DOCUMENT, THE_LAPSED_MEMBERS_FATHER,

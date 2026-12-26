@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { contrast } from '../../test/contrast'
 import { first, must } from '../../test/at'
@@ -58,7 +58,7 @@ describe("the reader's own circle", () => {
 
 describe('the one line every name on the page begins on', () => {
   it('is the leaf and the space beside it, less what a box puts before its own first column', () => {
-    /* „Alignment mora da bude pod konac" (owner, 25.12.2026). The two sums are right for a box with exactly this padding
+    /* „Alignment mora da bude pod konac" (owner, 26.12.2026). The two sums are right for a box with exactly this padding
        and this hairline, so the box is asked too: it belongs to another sheet, and a change of it there moves every name
        in a box off the name of the event here. */
     const page = rule('.event-page')
@@ -84,5 +84,31 @@ describe('the faces coming to the start', () => {
     expect(
       unconditionalRules(SHEET, 'EventPage.css').filter((one) => one.style.getPropertyValue('animation') !== ''),
     ).toEqual([])
+  })
+})
+
+describe('the names the screens write and the sheet answers', () => {
+  /* The screens of the page, and the sheets that dress them: a class of the page written in one and answered in none is
+     a rule that was renamed, and nothing drawn by a case says so. */
+  const FOLDER = 'src/pages/event'
+  const OURS = /\bevent-(?:page|head|leaf|count|lanes?|course|plan|face)(?:__?[a-z]+(?:-[a-z]+)*)?(?:--[a-z]+(?:-[a-z]+)*)?/g
+  const written = new Set(
+    readdirSync(join(process.cwd(), FOLDER))
+      .filter((name) => name.endsWith('.tsx') && !name.includes('.test.'))
+      .map((name) => at(`${FOLDER}/${name}`))
+      .concat(at('src/pages/EventDetail.tsx'))
+      .flatMap((source) => [...source.matchAll(/className=(?:"([^"]*)"|\{([^}]*)\})/g)])
+      .flatMap(([, plain = '', worked = '']) => `${plain} ${worked}`.match(OURS) ?? []),
+  )
+  const answered = new Set(
+    [...SHEET.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([a-z][\w-]*)/g)]
+      .map(([, name = '']) => name)
+      .filter((name) => new RegExp(`^${OURS.source}$`).test(name)),
+  )
+
+  it('are the same names, both ways', () => {
+    expect(written.size).toBeGreaterThan(20)
+    expect([...written].filter((name) => !answered.has(name)).toSorted()).toEqual([])
+    expect([...answered].filter((name) => !written.has(name)).toSorted()).toEqual([])
   })
 })
