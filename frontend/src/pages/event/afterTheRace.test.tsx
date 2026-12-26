@@ -1,0 +1,598 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import en from '../../i18n/en.json'
+import sr from '../../i18n/sr.json'
+import { afterTheRace, EARLIER, EVENT, EVENTS, FULL, HALF, LAST_YEAR, NEXT, RACES, RUNS } from '../../test/afterARace'
+import { must } from '../../test/at'
+import { onA } from '../../test/band'
+import { sayYes } from '../../test/deleteSheet'
+import { aRace, aResult, anEvent } from '../../test/raceHistory'
+import { answeredWith, did, refused } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
+
+/**
+ * THE PAGE OF AN EVENT ONCE IT HAS BEEN RUN (owner, 25. and 26.12.2026): which boxes stand for whom, and that each of them is
+ * about THIS event, THIS reader and the right running of it. What a box draws of what it is handed is its own file's.
+ */
+const box = (name: string) => screen.getByRole('region', { name })
+const findBox = (name: string) => screen.findByRole('region', { name })
+const noBox = (name: string) => screen.queryByRole('region', { name }) === null
+const headings = () => screen.getAllByRole('heading', { level: 2 }).map((one) => (one.textContent ?? '').trim())
+const said = (of: Element | null | undefined) => (must(of, 'an element').textContent ?? '').replace(/\s+/g, ' ').trim()
+/** The figure over a word of the blue row. */
+const tile = (label: string) => said(must(
+    [...document.querySelectorAll('.scoreboard .score')].find((one) => (one.textContent ?? '').includes(label)),
+    label,
+  ))
+beforeEach(() => {
+  onA('phone')
+})
+
+const competitor = { as: 'competitor', me: '000002' } as const
+
+describe('the boxes of the page', () => {
+  it('stand for a visitor in the order of the draft, none of them about him', async () => {
+    await afterTheRace()
+    await findBox('Ulazak u cilj')
+
+    expect(box('Zbir svih naših članova').compareDocumentPosition(box('Ulazak u cilj'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(headings()).toEqual([
+      'Ulazak u cilj',
+      'Vredi zapamtiti',
+      'Vidimo se opet',
+      'Klub lojalnosti',
+      'Istorijska poseta',
+      'Rezultati članova 4',
+      'Komentari',
+    ])
+  })
+
+  it('has for a member who ran his own day beside what is worth remembering, and no way to report', async () => {
+    await afterTheRace(competitor)
+    await findBox('Tvoj dan')
+
+    expect(headings().slice(0, 4)).toEqual([
+      'Ulazak u cilj',
+      'Vredi zapamtiti',
+      'Tvoj dan',
+      'Vidimo se opet',
+    ])
+    expect(noBox('Trčao si ovde?')).toBe(true)
+  })
+
+  it('adds up the runs of this event and of no other', async () => {
+    await afterTheRace()
+    await findBox('Ulazak u cilj')
+
+    /* 21.1 three times and 42.2; the other event and the other years have more points than all of these. */
+    await waitFor(() => expect(tile(sr.home.kilometers)).toContain('105,50'))
+    await waitFor(() => expect(tile(sr.home.points)).toContain('54,75'))
+  })
+
+  it('says no points in the row of an event the league does not score, and takes its runs from their own list', async () => {
+    const event = anEvent(20, '2026-12-05', { kind: 'unscored', name: 'Van lige' })
+    const race = aRace(20, event)
+
+    await afterTheRace({
+      event,
+      events: [...EVENTS, event],
+      races: [...RACES, race],
+      unscored: [
+        aResult(1, race, event, '000001', { points: 0, seconds: 7000 }),
+        aResult(2, race, event, '000003', { points: 0, seconds: 6500 }),
+      ],
+    })
+    await findBox('Ulazak u cilj')
+
+    await waitFor(() => expect(tile(sr.home.kilometers)).toContain('42,20'))
+    await waitFor(() => expect(tile(sr.home.points)).toContain('–'))
+    expect(within(screen.getByRole('table', { name: 'Rezultati članova' })).getAllByText(sr.profile.noPoints)).toHaveLength(2)
+  })
+})
+
+describe('what is worth remembering', () => {
+  it('names everybody but the reader, whose own is said in his day', async () => {
+    await afterTheRace(competitor)
+    await findBox('Tvoj dan')
+
+    const words = [...box('Vredi zapamtiti').querySelectorAll('li')].map(said)
+
+    expect(words).toHaveLength(3)
+    expect(words.join()).not.toContain('Ime000002')
+    expect(said(box('Tvoj dan').querySelector('.my-day__said'))).toBe('1:40 brže nego ovde 2025.')
+  })
+
+  it('names him with the others where nobody is signed in', async () => {
+    await afterTheRace()
+
+    expect(await findBox('Vredi zapamtiti')).toHaveTextContent('Ime000002 Petrović1:40 brže nego ovde 2025.')
+  })
+
+  it.each([
+    ['desk', 7],
+    ['tablet', 6],
+    ['phone', 6],
+  ] as const)('beside his day on a %s opens with %i of nine, with the next running under his day', async (band, first) => {
+    onA(band)
+    await afterTheRace({
+      ...competitor,
+      runs: [...RUNS, ...Array.from({ length: 6 }, (_, at) => aResult(60 + at, HALF, EVENT, `0000${String(20 + at)}`))],
+    })
+    await findBox('Tvoj dan')
+
+    expect(within(box('Vredi zapamtiti')).getAllByRole('listitem')).toHaveLength(first)
+    expect(box('Tvoj dan').parentElement).toBe(box('Vidimo se opet').parentElement)
+    expect(box('Tvoj dan').parentElement).toHaveClass('event-page__column')
+  })
+
+  it('has no column where the calendar has no next running', async () => {
+    await afterTheRace({
+      ...competitor,
+      events: EVENTS.filter((one) => one !== NEXT),
+      runs: [...RUNS, ...Array.from({ length: 6 }, (_, at) => aResult(60 + at, HALF, EVENT, `0000${String(20 + at)}`))],
+    })
+    await findBox('Tvoj dan')
+
+    expect(noBox('Vidimo se opet')).toBe(true)
+    expect(document.querySelector('.event-page__column')).toBeNull()
+  })
+})
+
+describe('the reader’s own day', () => {
+  it('is his time, his points and his race, and the way to say what he thought of it', async () => {
+    await afterTheRace(competitor)
+
+    const day = await findBox('Tvoj dan')
+
+    expect(said(day.querySelector('.my-day__figures'))).toBe('1:40:00 15,25 bodova')
+    expect(said(day.querySelector('.my-day__what'))).toContain('Bokeški polumaraton.')
+    expect(within(day).getByRole('link', { name: sr.event.addComment })).toHaveAttribute('href', '/sr/kalendar/trka-10/ocena')
+  })
+
+  it('lists every run of his on this race with the length each was, and none of anybody else’s', async () => {
+    await afterTheRace(competitor)
+
+    const years = within(await findBox('Tvoj dan')).getByRole('list', { name: 'Ti na ovoj trci kroz godine' })
+
+    expect(within(years).getAllByRole('listitem').map((one) => [...one.children].map(said))).toEqual([
+      ['2024.', 'Maraton', '3:36:40', '20,00'],
+      ['2025.', 'Polumaraton', '1:41:40', '14,00'],
+      ['2026.', 'Polumaraton', '1:40:00', '15,25'],
+    ])
+    expect(years.querySelectorAll('.my-day__now')).toHaveLength(1)
+    expect(years.querySelector('.my-day__now')).toHaveTextContent('2026.')
+  })
+
+  it.each([
+    ['half', { category: 'half', distanceKm: 21.1, name: 'Polumaraton' }, 'Prvi polumaraton ovde.'],
+    ['marathon', { category: 'marathon', distanceKm: 42.2, name: 'Maraton' }, 'Prvi maraton ovde.'],
+    ['another length', { category: 'short', distanceKm: 10, name: 'Desetka' }, 'Prvi put na ovoj dužini ovde.'],
+  ] as const)('says of the first %s here that it is one, to a member who has been here on another length', async (_, of, words) => {
+    const race = aRace(7, EVENT, of)
+    const before = aRace(8, LAST_YEAR, { distanceKm: 5, category: 'short', name: 'Petica' })
+
+    await afterTheRace({
+      ...competitor,
+      races: [race, before],
+      runs: [aResult(1, race, EVENT, '000002', { points: 1 }), aResult(2, race, EVENT, '000001')],
+      /* He has run a longer and a better one elsewhere, so it is no first of the league and no record. */
+      earlier: [
+        aResult(3, before, LAST_YEAR, '000002'),
+        ...EARLIER.filter((one) => one.eventSlug === 'trka-12'),
+        aResult(4, aRace(9, EVENT, { category: 'marathon', distanceKm: 42.2 }), anEvent(77, '2025-01-01'), '000002', { date: '2025-01-01' }),
+      ],
+    })
+
+    const day = await findBox('Tvoj dan')
+
+    expect(said(day.querySelector('.my-day__said'))).toBe(words)
+    expect(within(day).getAllByRole('listitem').map((one) => said(one.children[1]))).toContain('5 km')
+  })
+
+  it('compares no time with a time of another length, and says a free race by its word', async () => {
+    const free = aRace(7, EVENT, { kind: 'free', distanceKm: 0, category: 'unmeasured' as never, name: 'Slobodna' })
+    const before = aRace(8, LAST_YEAR, { kind: 'free', distanceKm: 0, name: 'Slobodna' })
+
+    await afterTheRace({
+      ...competitor,
+      races: [free, before],
+      runs: [aResult(1, free, EVENT, '000002', { points: 1 }), aResult(2, free, EVENT, '000001')],
+      earlier: [aResult(3, before, LAST_YEAR, '000002', { seconds: 9000 }), ...EARLIER.filter((one) => one.eventSlug === 'trka-12')],
+    })
+
+    const day = await findBox('Tvoj dan')
+
+    expect(said(day.querySelector('.my-day__said'))).toBe('Drugi put ovde')
+    expect(within(day).getAllByRole('listitem').map((one) => said(one.children[1]))).toEqual(['slobodno', 'slobodno'])
+  })
+
+  it('has no list where this is his first run here, and no points where the league gives none', async () => {
+    const event = anEvent(20, '2026-12-05', { kind: 'unscored', name: 'Van lige' })
+    const race = aRace(20, event)
+
+    await afterTheRace({
+      ...competitor,
+      event,
+      events: [event],
+      races: [race],
+      earlier: [],
+      unscored: [aResult(1, race, event, '000001', { points: 0 }), aResult(2, race, event, '000002', { points: 0 })],
+    })
+
+    const day = await findBox('Tvoj dan')
+
+    expect(within(day).queryByRole('list')).toBeNull()
+    expect(said(day.querySelector('.my-day__points'))).toBe(`–${sr.profile.noPoints}`)
+  })
+})
+
+describe('the way to report a result', () => {
+  const reader = { as: 'competitor', me: '000003', runs: RUNS.filter((one) => one.memberNumber !== '000003') } as const
+
+  it('asks a member who has none here and leads him to the form of a race he chooses', async () => {
+    const user = setupUser()
+
+    await afterTheRace(reader)
+
+    const ask = await findBox('Trčao si ovde?')
+
+    expect(ask).toHaveTextContent('Upiši svoje vreme i pridruži se ostalima na ovoj strani. Bodovi se računaju sami.')
+    expect(within(ask).queryByRole('link')).toBeNull()
+
+    const open = within(ask).getByRole('button', { name: 'Unesi rezultat' })
+
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await user.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    /* The longest first, the order of the races everywhere. */
+    expect(within(ask).getAllByRole('link').map((one) => one.getAttribute('href'))).toEqual([
+      '/sr/kalendar/trka-10/prijava?trka=2',
+      '/sr/kalendar/trka-10/prijava?trka=1',
+    ])
+    expect(within(ask).getAllByRole('link')[0]).toHaveAccessibleName(/^Unesi rezultat.*maraton/i)
+  })
+
+  it('leads straight to the form where the event had one race', async () => {
+    await afterTheRace({ ...reader, races: RACES.filter((one) => one !== FULL) })
+
+    expect(within(await findBox('Trčao si ovde?')).getByRole('link', { name: 'Unesi rezultat' })).toHaveAttribute(
+      'href',
+      '/sr/kalendar/trka-10/prijava?trka=1',
+    )
+  })
+
+  it('tells him he may be the first where nobody has one, over the races, and says it once', async () => {
+    await afterTheRace({ ...reader, runs: [] })
+
+    expect(await findBox('Trčao si ovde?')).toHaveTextContent('Još niko nije upisao rezultat, pa možeš da budeš prvi.')
+    expect(screen.getByRole('region', { name: 'Trke' })).toBeInTheDocument()
+    expect(noBox('Ulazak u cilj')).toBe(true)
+    expect(noBox('Zbir svih naših članova')).toBe(true)
+    expect(screen.queryByText(sr.event.noResults)).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Rezultati članova' })).toBeNull()
+  })
+
+  it('promises no points for an event the league does not score', async () => {
+    const event = { ...EVENT, kind: 'unscored' } as const
+
+    await afterTheRace({ ...reader, event, events: [event], runs: [] })
+
+    expect(await findBox('Trčao si ovde?')).not.toHaveTextContent('Bodovi')
+  })
+
+  it.each([
+    ['a visitor', { as: 'visitor', me: null }],
+    ['a member no season is open for', { as: 'competitor', me: '000003' }],
+  ] as const)('is not there for %s, who is told that there are no results', async (_, who) => {
+    await afterTheRace({
+      ...who,
+      runs: [],
+      answers: (path) =>
+        path === '/api/me' && who.me !== null
+          ? new Response(
+              JSON.stringify({ role: 'competitor', account: 1, member: { memberNumber: who.me }, seasonsOpenForAReport: [] }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            )
+          : null,
+    })
+
+    expect(await screen.findByText(sr.event.noResults)).toBeVisible()
+    expect(noBox('Trčao si ovde?')).toBe(true)
+  })
+
+  it('is not there before any race of it has been entered', async () => {
+    await afterTheRace({ ...reader, runs: [], races: RACES.filter((one) => one.eventId !== EVENT.id) })
+    await findBox('Klub lojalnosti')
+
+    expect(noBox('Trčao si ovde?')).toBe(true)
+  })
+
+  it('is the entry for others for whoever checks results, who is told when there are none', async () => {
+    await afterTheRace({ as: 'superadmin', me: null, runs: [], races: RACES.filter((one) => one !== FULL) })
+
+    const entry = await findBox('Rezultati članova')
+
+    expect(entry).toHaveTextContent(`${sr.event.noResults} Upiši rezultat u ime člana koji ga još nije poslao.`)
+    expect(within(entry).getByRole('link', { name: 'Unesi rezultat' })).toHaveAttribute(
+      'href',
+      '/sr/kalendar/trka-10/rezultati?trka=1',
+    )
+  })
+
+  it('stands over the table for one who ran here himself, because his day has taken the box', async () => {
+    const user = setupUser()
+
+    await afterTheRace({ as: 'superadmin', me: '000002' })
+    await findBox('Tvoj dan')
+
+    const table = await screen.findByRole('region', { name: /^Rezultati članova/ })
+
+    await user.click(within(table).getByRole('button', { name: 'Unesi rezultat' }))
+    expect(within(table).getAllByRole('link', { name: /^Unesi rezultat/ })[0]).toHaveAttribute(
+      'href',
+      '/sr/kalendar/trka-10/rezultati?trka=2',
+    )
+  })
+})
+
+describe('the only run of the day', () => {
+  const one = (memberNumber: string) => ({ runs: RUNS.filter((run) => run.memberNumber === memberNumber) })
+
+  it('has a box of its own with the total, and no table, no list and no second telling', async () => {
+    await afterTheRace(one('000002'))
+    await findBox('Ime000002 Petrović')
+
+    expect(headings()).toEqual([
+      'Ime000002 Petrović',
+      'Ulazak u cilj',
+      'Vidimo se opet',
+      'Klub lojalnosti',
+      'Istorijska poseta',
+      'Komentari',
+    ])
+    expect(said(box('Ime000002 Petrović').querySelector('.my-day__what'))).toBe('Bokeški polumaraton. 1:40 brže nego ovde 2025.')
+    const total = within(box('Ime000002 Petrović')).getByRole('region', { name: 'Zbir svih naših članova' })
+
+    await waitFor(() => expect(total).toHaveTextContent('15,25'))
+    expect(within(box('Ime000002 Petrović')).queryByRole('link', { name: sr.event.addComment })).toBeNull()
+    expect(within(box('Ime000002 Petrović')).queryByRole('button')).toBeNull()
+    expect(screen.queryByText(sr.event.noResults)).toBeNull()
+  })
+
+  it('is his day where it is the reader’s, with the way to rate it, to change it and to take it back', async () => {
+    await afterTheRace({ ...competitor, ...one('000002') })
+
+    const day = await findBox('Tvoj dan')
+
+    expect(day).toHaveClass('only-run')
+    expect(day.querySelector('.ran-face--me')).not.toBeNull()
+    expect(within(day).getByRole('link', { name: sr.event.addComment })).toHaveAttribute('href', '/sr/kalendar/trka-10/ocena')
+    expect(await within(day).findByRole('link', { name: 'Izmeni rezultat: Ime000002 Petrović' })).toHaveAttribute(
+      'href',
+      '/sr/rezultat/novi?ispravka=22',
+    )
+    expect(within(day).getByRole('button', { name: 'Obriši: Ime000002 Petrović' })).toBeVisible()
+  })
+
+  it('of somebody with no number is a member it cannot name', async () => {
+    await afterTheRace({ runs: [aResult(1, HALF, EVENT, null)] })
+
+    expect(await findBox('Član lige')).toBeVisible()
+  })
+
+  it('stands beside the way to report for a member who has none', async () => {
+    await afterTheRace({ as: 'competitor', me: '000003', ...one('000001') })
+
+    expect(await findBox('Trčao si ovde?')).toHaveTextContent('pridruži se ostalima')
+    expect(await findBox('Ime000001 Petrović')).toBeVisible()
+  })
+})
+
+describe('the next running', () => {
+  it('is the first one still ahead, with its place and the days left to it', async () => {
+    await afterTheRace({ events: [...EVENTS, anEvent(13, '2028-12-09', { copiedFrom: 11, name: 'Još jedna' })] })
+
+    const again = await findBox('Vidimo se opet')
+
+    expect(within(again).getByRole('link', { name: 'Bokeški maraton 2027' })).toHaveAttribute('href', '/sr/kalendar/trka-11')
+    expect(said(again.querySelector('.again__place'))).toBe('11. decembra 2027., Kotor · subota')
+    expect(said(again.querySelector('.again__count'))).toBe('350 dana do starta')
+  })
+
+  it.each([
+    ['sr', '2027-12-10', '1 dan do starta'],
+    ['sr', '2027-12-08', '3 dana do starta'],
+    ['en', '2027-12-10', '1 day to the start'],
+    ['en', '2027-12-08', '3 days to the start'],
+  ] as const)('in %s on %s says %s', async (locale, today, words) => {
+    await afterTheRace({ locale, today })
+
+    const again = await findBox((locale === 'sr' ? sr : en).event.after.again.title)
+
+    expect(said(again.querySelector('.again__count'))).toBe(words)
+  })
+
+  it('is not the event of the page nor a running that has passed, read off the page of last year', async () => {
+    await afterTheRace({ event: LAST_YEAR })
+
+    expect(within(await findBox('Vidimo se opet')).getByRole('link')).toHaveTextContent('Bokeški maraton 2027')
+  })
+
+  it('is no box on the day it is run', async () => {
+    await afterTheRace({ today: NEXT.date })
+    await findBox('Klub lojalnosti')
+
+    expect(noBox('Vidimo se opet')).toBe(true)
+  })
+})
+
+describe('the runnings before', () => {
+  it('are said to be unreadable where they are, with the rest of the page whole, and are read again', async () => {
+    const user = setupUser()
+    let broken = true
+
+    await afterTheRace({
+      ...competitor,
+      answers: (path) => (path.endsWith('/editions') && broken ? answeredWith(500) : null),
+    })
+    await findBox('Tvoj dan')
+
+    expect(await screen.findByText(sr.event.after.unreadable)).toBeVisible()
+    expect(screen.getAllByText(sr.event.after.unreadable)).toHaveLength(1)
+    expect(noBox('Klub lojalnosti')).toBe(true)
+    expect(noBox('Vidimo se opet')).toBe(true)
+    /* Nothing that would need them is said, and his other years are not made up. */
+    expect(within(box('Tvoj dan')).queryByRole('list')).toBeNull()
+
+    broken = false
+    await user.click(screen.getByRole('button', { name: new RegExp(sr.event.after.visits.title) }))
+    expect(await findBox('Klub lojalnosti')).toBeVisible()
+  })
+
+  it.each(['pair', 'under'] as const)('stand in the %s of the page by how many there are', async (place) => {
+    onA('desk')
+    const years = place === 'pair' ? 4 : 7
+    const events = Array.from({ length: years }, (_, at) =>
+      anEvent(100 + at, `${String(2015 + at)}-12-12`, { copiedFrom: at === 0 ? null : 99 + at }),
+    )
+    const races = events.map((one, at) => aRace(100 + at, one))
+
+    await afterTheRace({
+      event: { ...EVENT, copiedFrom: 99 + years },
+      events: [...events, { ...EVENT, copiedFrom: 99 + years }],
+      races: [...races, HALF, FULL],
+      earlier: races.map((race, at) => aResult(200 + at, race, must(events[at], 'an event'), '000001')),
+    })
+
+    const club = await findBox('Klub lojalnosti')
+
+    expect(club.closest('.event-page__pair') !== null).toBe(place === 'pair')
+  })
+
+  it('stand before the race too, with who is going, and leave the page whole when they cannot be read', async () => {
+    const ahead = { today: '2027-11-01', event: NEXT, ...competitor, going: [{ memberNumber: '000001', raceId: 6 }] }
+
+    await afterTheRace(ahead)
+
+    const club = await findBox('Klub lojalnosti')
+
+    await waitFor(() => expect(within(club).getByText('Ide')).toBeInTheDocument())
+    expect(within(club).getByText('ide').closest('tr')).toHaveTextContent('Ime000001')
+    expect(within(club).getAllByRole('columnheader').at(-1)).toHaveTextContent('2027')
+  })
+
+  it('have no such column for a visitor, who is not told who is going, nor where nobody is', async () => {
+    await afterTheRace({ today: '2027-11-01', event: NEXT, going: [{ memberNumber: '000001', raceId: 6 }] })
+
+    const club = await findBox('Klub lojalnosti')
+
+    expect(within(club).queryByText('Ide')).toBeNull()
+    expect(within(club).getAllByRole('columnheader').at(-1)).toHaveTextContent('2026')
+  })
+
+  it('before the race count nobody who goes to another event', async () => {
+    await afterTheRace({ today: '2027-11-01', event: NEXT, ...competitor, going: [{ memberNumber: '000001', raceId: 1 }] })
+    await findBox('Klub lojalnosti')
+
+    expect(within(box('Klub lojalnosti')).queryByText('Ide')).toBeNull()
+  })
+
+  it('that cannot be read before the race are said so once', async () => {
+    await afterTheRace({
+      today: '2027-11-01',
+      event: NEXT,
+      answers: (path) => (path.endsWith('/editions') ? answeredWith(500) : null),
+    })
+
+    expect(await screen.findByText(sr.event.after.unreadable)).toBeVisible()
+    expect(screen.getAllByText(sr.event.after.unreadable)).toHaveLength(1)
+  })
+})
+
+describe('a run taken away', () => {
+  const press = async (user: ReturnType<typeof setupUser>, name: string) => {
+    await user.click(await screen.findByRole('button', { name: `Obriši: ${name}` }))
+    await sayYes(user, sr.results.deleteAsk)
+  }
+
+  it('by its member leaves the page, the total and the club, and he may report again', async () => {
+    const user = setupUser()
+    const sent: string[] = []
+
+    await afterTheRace({
+      ...competitor,
+      answers: (path, init) => (init?.method === 'DELETE' ? (sent.push(path), did()) : null),
+    })
+    await findBox('Tvoj dan')
+    await press(user, 'Ime000002 Petrović')
+
+    expect(await screen.findByText(sr.results.deleted)).toBeVisible()
+    expect(sent).toEqual(['/api/results/22'])
+    expect(noBox('Tvoj dan')).toBe(true)
+    await waitFor(() => expect(tile(sr.home.points)).toContain('39,50'))
+    expect(within(screen.getByRole('table', { name: 'Rezultati članova' })).queryByText('Ime000002 Petrović')).toBeNull()
+    expect(await findBox('Trčao si ovde?')).toBeVisible()
+  }, SLOW)
+
+  it('by whoever checks results goes through its race, and its sentence outlives the last run of the page', async () => {
+    const user = setupUser()
+    const sent: string[] = []
+
+    await afterTheRace({
+      as: 'superadmin',
+      runs: RUNS.slice(2, 3),
+      answers: (path, init) => (init?.method === 'DELETE' ? (sent.push(path), did()) : null),
+    })
+    await findBox('Ime000003 Petrović')
+    await press(user, 'Ime000003 Petrović')
+
+    expect(await screen.findByText(sr.results.deleted)).toBeVisible()
+    expect(sent).toEqual(['/api/races/2/results/23'])
+    expect(noBox('Ime000003 Petrović')).toBe(true)
+    expect(noBox('Ulazak u cilj')).toBe(true)
+  }, SLOW)
+
+  it('and refused is said beside that run alone, and goes with the question', async () => {
+    const user = setupUser()
+
+    await afterTheRace({
+      as: 'superadmin',
+      answers: (_, init) => (init?.method === 'DELETE' ? refused('hisSubmissionWaits', 409) : null),
+    })
+    await press(user, 'Ime000003 Petrović')
+
+    const words = await screen.findByText(sr.leagueResults.refused.hisSubmissionWaits)
+
+    expect(words.closest('tr')).toHaveTextContent('Ime000003 Petrović')
+    expect(screen.queryByText(sr.results.deleted)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Obriši: Ime000003 Petrović' }))
+    await user.click(await screen.findByRole('button', { name: 'Odustani' }))
+    expect(screen.queryByText(sr.leagueResults.refused.hisSubmissionWaits)).toBeNull()
+  }, SLOW)
+
+  it('that the server no longer has is read again, and is gone from the page', async () => {
+    const user = setupUser()
+    let gone = false
+
+    await afterTheRace({
+      ...competitor,
+      answers: (path, init) => {
+        if (init?.method === 'DELETE') {
+          gone = true
+
+          return answeredWith(404)
+        }
+
+        return path === '/api/results' && gone
+          ? new Response(JSON.stringify([...EARLIER, ...RUNS.filter((one) => one.id !== 22)]), { status: 200 })
+          : null
+      },
+    })
+    await findBox('Tvoj dan')
+    await press(user, 'Ime000002 Petrović')
+
+    await waitFor(() => expect(noBox('Tvoj dan')).toBe(true))
+    await waitFor(() => expect(tile(sr.home.points)).toContain('39,50'))
+  }, SLOW)
+})

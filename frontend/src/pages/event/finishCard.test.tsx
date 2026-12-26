@@ -144,7 +144,6 @@ describe('the finish of a race', () => {
     const run = [aResult(1, FULL, EVENT, '000001', { seconds: 12_600 })]
     const about = () => [...must(document.querySelector('.finish__name small'), 'a line').children].map((one) => one.textContent)
 
-    draw(run, { races: [FULL], several: true }).unmount()
     const one = draw(run, { races: [FULL], several: true })
 
     expect(about()).toEqual(['+1.105 / −90 m · ned 13.', 'uspon 1.105 m, spust 90 m, ned 13.'])
