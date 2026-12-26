@@ -114,7 +114,8 @@ public record PassportPage(Format format, String league, String title, String he
 
 	/**
 	 * A DIGEST OF EVERYTHING DRAWN, and of the version of the drawing: it is what the answer is tagged with and what
-	 * the picture is kept under. Every text goes in with its length in front of it, so no two pages can run together.
+	 * the picture is kept under. Every text has a line of its own, and none can hold the end of one, which
+	 * {@link Lettering#printable} has made a space, so no two pages can run together.
 	 */
 	public String digest() {
 		List<String> everything = new ArrayList<>(List.of("design " + RunningPassport.DESIGN, format.name(), league,
@@ -125,9 +126,6 @@ public record PassportPage(Format format, String league, String title, String he
 		figures.forEach(one -> everything.addAll(List.of(one.number(), one.unit(), one.word())));
 		stamps.forEach(one -> everything.addAll(List.of(one.heading(), one.race(), one.day(), one.kind())));
 
-		StringBuilder text = new StringBuilder();
-		everything.forEach(one -> text.append(one.length()).append(':').append(one).append('\n'));
-
-		return WhatAPictureIs.digestOf(text.toString().getBytes(StandardCharsets.UTF_8));
+		return WhatAPictureIs.digestOf(String.join("\n", everything).getBytes(StandardCharsets.UTF_8));
 	}
 }

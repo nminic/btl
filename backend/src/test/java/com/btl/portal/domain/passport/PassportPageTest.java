@@ -145,8 +145,10 @@ class PassportPageTest {
 	/** Two texts one after the other are not the same two texts broken elsewhere. */
 	@Test
 	void theDigestTellsWhereOneTextEndsAndTheNextBegins() {
-		assertThat(page(new Member("000001", "Ana\nM", "M", null, null, null, null), THREE, WhatAPassportSays.SERBIAN)
-				.digest()).isNotEqualTo(page(new Member("000001", "Ana", "M\nM", null, null, null, null), THREE,
+		assertThat(page(new Member("000001", "AnaM", "M", null, null, null, null), THREE, WhatAPassportSays.SERBIAN)
+				.digest()).isNotEqualTo(page(new Member("000001", "Ana", "MM", null, null, null, null), THREE,
 						WhatAPassportSays.SERBIAN).digest());
+		assertThat(page(new Member("000001", "Ana\nM", "M", null, null, null, null), THREE, WhatAPassportSays.SERBIAN)
+				.firstName()).as("no text holds the end of a line").isEqualTo("Ana M");
 	}
 }
