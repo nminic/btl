@@ -111,17 +111,28 @@ function EventPage({
      može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
   const hasRaces = kindHasRaces(event.kind)
 
-  /* On the last day of the event the runs say which page this is, so it is not drawn until they are in: drawn before them
-     it would be one page and then the other. Which day is the last the races say, so on a later day than the event's it is
-     not drawn either while neither is in: with the races first that day can turn out to be the last, and a page drawn
-     would be taken away. On every other day nothing waits, and neither does a read that failed: the page of the day is
-     drawn and the results say that they could not be read. */
+  /* Which day is the last the races say, so from the day of the event on it is not drawn until they are in, whether or not
+     the results are: with them still on their way today can turn out to be the last day or one past it, and a page drawn
+     would be taken away. On the last day the runs say which page this is, so it waits for them as well. Before the day of
+     the event nothing waits, and neither does a read that failed: the page of the day is drawn and the results say that
+     they could not be read. */
   const undecided =
-    (today === days.last && (races.status === 'loading' || results.status === 'loading')) ||
-    (today > event.date && races.status === 'loading' && results.status === 'loading')
+    (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
 
   if (hasRaces && undecided) {
-    return <Loader inline={false} />
+    /* An event of an earlier day is named while it is waited for: the name is the same on every page it can turn out
+       to be. */
+    return today > event.date ? (
+      <div className="profile event-page">
+        {/* Not the sheet over the whole page, which would blur the name it is here to tell. */}
+        <div className="event-head__title">
+          <h1>{event.name}</h1>
+        </div>
+        <Loader inline />
+      </div>
+    ) : (
+      <Loader inline={false} />
+    )
   }
 
   return (

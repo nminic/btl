@@ -16,8 +16,18 @@ import { useWidthInLetters } from './widthInLetters'
 /** Five figures under the line, from one end to the other. */
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
 
-/** Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`. */
-const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) => at % 2 === 0) : TICKS)
+/**
+ * Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`.
+ * The figures of a limit are kilometres with a tenth, wider than a time, so on a line under 5.75 `rem` three of those
+ * would stand on one another as well, and only the two ends are written.
+ */
+const ticksOn = (line: number, timed: boolean) => {
+  if (line === 0 || line >= 12) {
+    return TICKS
+  }
+
+  return timed && line < 5.75 ? [0, 1] : TICKS.filter((_, at) => at % 2 === 0)
+}
 
 /**
  * „KOLIKO BODOVA OČEKUJEŠ?": the reader drags his own circle to the time he plans, or to the kilometres on a race to a limit, and
@@ -152,7 +162,7 @@ export function PlanCard({
             <Portrait competitor={facing(me)} />
           )}
         </span>
-        {ticksOn(line).map((at) => {
+        {ticksOn(line, timed).map((at) => {
           const value = reach.low + (reach.high - reach.low) * at
 
           return (

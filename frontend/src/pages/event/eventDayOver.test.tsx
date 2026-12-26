@@ -251,20 +251,60 @@ describe('a weekend whose first day is today, with a result of that day in', () 
         { path: '/api/results', until: results.until },
       ],
     })
+    /* Only the name of it stands, and nothing of either page. */
+    const onlyTheName = () => {
+      expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+      expect(document.querySelector('.event-head')).toBeNull()
+      expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+      /* Not under the sheet that covers a page, which would blur the name. */
+      expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
+    }
+
     await act(() => new Promise((done) => setTimeout(done, 50)))
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    onlyTheName()
 
     await act(async () => {
       races.release()
       await new Promise((done) => setTimeout(done, 50))
     })
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    onlyTheName()
 
     await act(async () => {
       results.release()
       await results.until
     })
-    expect(await screen.findByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+
+  it('draws nothing on Sunday until both the races and the results are in, the results first', async () => {
+    const races = kept()
+    const results = kept()
+
+    await open({
+      ...weekend,
+      results: [...earlierRuns, mineToday, aResult(404, tomorrows, today, OTHER)],
+      today: '2026-12-27',
+      held: [
+        { path: '/api/races', until: races.until },
+        { path: '/api/results', until: results.until },
+      ],
+    })
+
+    await act(async () => {
+      results.release()
+      await new Promise((done) => setTimeout(done, 50))
+    })
+    expect(document.querySelector('.event-head')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await club()
+    expect(figure()).toBe('2 naša člana su trčala')
   }, SLOW)
 
   it('holds nothing back for the races before the day of the event, with the results still on their way', async () => {

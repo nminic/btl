@@ -173,6 +173,18 @@ export function aDayChosen(row: RaceRow, rows: readonly RaceRow[], date: string)
     : { date }
 }
 
+/**
+ * THE NEW ROWS OF A DAY THAT WERE LEFT WITH NO HOUR AND STILL FOLLOW IT take the hour of the first other race of that day,
+ * once another row has been moved onto it: a new row is often moved to a day before the race whose hour it follows.
+ */
+export function followingTheDay(rows: readonly RaceRow[], day: string): RaceRow[] {
+  return rows.map((row) =>
+    row.id === '' && row.startFollows === true && row.start === '' && isoDate(row.date) !== '' && isoDate(row.date) === isoDate(day)
+      ? { ...row, start: startOfTheDay(rows.filter((one) => one !== row), day) }
+      : row,
+  )
+}
+
 /** The hour a start box says, however it is spelt („9" and „9.00" are one), and its own text where it says none. */
 function hourOf(start: string): string {
   return readClock(start) ?? start

@@ -343,3 +343,64 @@ for (const at of WIDTHS) {
     }
   })
 }
+
+/* A race to a limit writes a tenth of a kilometre under its line, which makes its figures the longest there are. */
+const limited = (hours: number): Answers => ({
+  ...ANSWERS,
+  '/api/races': [1, 2].map((id) => ({
+    ...race(id, id === 1 ? 10 : 5, id === 1 ? '2027-04-18' : '2026-04-19'),
+    name: 'Na vreme',
+    kind: 'time',
+    distanceKm: 0,
+    ascentM: 0,
+    descentM: 0,
+    limitSeconds: hours * 3600,
+    cutoffSeconds: 0,
+    endsAt: '2027-04-18T19:00',
+    dots: [],
+  })),
+  '/api/results': [],
+})
+
+const NARROW = [{ width: 360, text: 125 }, { width: 360, text: 150 }, { width: 360, text: 175 }, { width: 768, text: 200 }] satisfies At[]
+
+for (const at of [...WIDTHS, ...NARROW]) {
+  test(`the figures under a line of a race to a limit stand apart, ${label(at)}`, async ({ open }) => {
+    for (const hours of [1, 24]) {
+      /* A window lower than the page, so that a desktop draws its scrollbar. */
+      const { page, probe } = await open({ ...at, height: 500 }, PATH, '.event-plan__tick', limited(hours))
+      const seen = await page.evaluate(() => ({
+        ticks: [...document.querySelectorAll('.event-plan__tick')]
+          .map((one) => ({ left: one.getBoundingClientRect().left, right: one.getBoundingClientRect().right }))
+          .toSorted((one, other) => one.left - other.left),
+      }))
+
+      expect(seen.ticks.length).toBeGreaterThanOrEqual(2)
+      expect(probe.sideways).toBe(0)
+      seen.ticks.slice(1).forEach((tick, before) => {
+        expect(tick.left, `two figures of a line of ${String(hours)} h stand on one another`).toBeGreaterThan(seen.ticks[before]?.right ?? Number.NaN)
+      })
+    }
+  })
+}
+
+/* A run event of an earlier day is named while its races are on the way (`EventDetail.tsx`). */
+for (const at of WIDTHS) {
+  test(`the name of an event still waited for stays inside the page, ${label(at)}`, async ({ open }) => {
+    const { page } = await open({ ...at, height: 500 }, PATH, 'h1', ANSWERS)
+
+    await page.route('**/api/races*', () => undefined)
+    await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
+    await page.locator('.loader--inline').waitFor()
+
+    const seen = await page.evaluate(() => ({
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      head: document.querySelector('.event-head') !== null,
+      name: document.querySelector('h1')?.textContent,
+    }))
+
+    expect(seen.head, 'the page was drawn, so nothing was measured').toBe(false)
+    expect(seen.name).toBe('Beogradski polumaraton na savskom keju')
+    expect(seen.over).toBeLessThanOrEqual(0)
+  })
+}

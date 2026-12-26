@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { pointsOf } from '../../data/scoring'
 import { RoleProvider } from '../../roles/RoleProvider'
 import { SessionProvider } from '../../session/SessionProvider'
+import { useSession } from '../../session/useSession'
 import { RacesAhead } from './RacesAhead'
 import type { Going } from './GoingToEvent'
 
@@ -370,6 +371,35 @@ describe('what it would bring', () => {
     }
   }, SLOW)
 
+  it.each<[string, number, string[]]>([
+    ['just over the room of three', 93, ['17 km', '48 km', '79 km']],
+    ['just under it', 91, ['17 km', '79 km']],
+  ])('keeps the figures of a limit apart on a line %s', async (_, pixels, figures) => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(pixels)
+
+    try {
+      await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      expect([...plan().querySelectorAll('.event-plan__tick')].map((one) => one.textContent)).toEqual(figures)
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
+  it('leaves the three times of a length on a line that narrow, being narrower than kilometres', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(91)
+
+    try {
+      await openEvent({ races: [aRace({})], today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      expect(plan().querySelectorAll('.event-plan__tick')).toHaveLength(3)
+    } finally {
+      width.mockRestore()
+    }
+  }, SLOW)
+
   it('is by a tenth of a kilometre on a limit of an hour', async () => {
     await openEvent({ races: [aRace({ kind: 'time', distanceKm: 0, limitSeconds: 3600 })], today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
@@ -462,6 +492,39 @@ describe('what it would bring', () => {
 
     expect(chosenOf(course)).toBe('5\u00a0km')
     expect(chosenOf(plan)).toBe('42,2\u00a0km')
+  }, SLOW)
+
+  it('forgets what a member chose in both boxes once he is gone from the page', async () => {
+    const user = setupUser()
+
+    function Leaves() {
+      const { signOut } = useSession()
+
+      return (
+        <button type="button" onClick={signOut}>
+          leaves
+        </button>
+      )
+    }
+
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={MEMBER}>
+        <Leaves />
+        <MemoryRouter>
+          <RacesAhead event={anEvent()} races={RACES} today={BEFORE} going={null}>
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+    await user.click(choose('Maraton'))
+    await user.click(planned('Pet'))
+    expect([chosenOf(course), chosenOf(plan)]).toEqual(['42,2\u00a0km', '5\u00a0km'])
+
+    await user.click(screen.getByRole('button', { name: 'leaves' }))
+
+    await waitFor(() => expect([chosenOf(course), chosenOf(plan)]).toEqual(['21,1\u00a0km', '21,1\u00a0km']))
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
