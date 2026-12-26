@@ -6,10 +6,12 @@ import com.btl.portal.domain.passport.StampPlace.Form;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToDoubleBiFunction;
+import java.util.stream.Collectors;
 
 /**
  * WHICH STAMP STANDS IN WHICH PLACE: one member always gets one layout.
@@ -33,14 +35,44 @@ final class WhereEachStampGoes {
 
 	static Map<StampPlace, Stamp> of(List<Stamp> stamps, List<StampPlace> places,
 			ToDoubleBiFunction<Stamp, StampPlace> cost) {
+		Map<StampPlace, Stamp> placed = atFirst(stamps, places);
+		List<StampPlace> exchangeable = places.stream().filter(place -> place.form() != Form.BANNER).toList();
+		Map<Stamp, Map<StampPlace, Double>> costs = new IdentityHashMap<>();
+
+		exchangeable.forEach(one -> costs.put(placed.get(one), exchangeable.stream()
+				.collect(Collectors.toMap(place -> place, place -> cost.applyAsDouble(placed.get(one), place)))));
+
+		boolean better = true;
+
+		/* It ends because every exchange makes the page cost less, and there are only so many pages. */
+		while (better) {
+			better = false;
+
+			for (StampPlace one : exchangeable) {
+				for (StampPlace other : exchangeable) {
+					Map<StampPlace, Double> here = costs.get(placed.get(one));
+					Map<StampPlace, Double> there = costs.get(placed.get(other));
+
+					if (there.get(one) + here.get(other) < here.get(one) + there.get(other)) {
+						placed.put(other, placed.put(one, placed.get(other)));
+						better = true;
+					}
+				}
+			}
+		}
+
+		return placed;
+	}
+
+	/** By length and by how short the names are, in the order the places are written. */
+	private static Map<StampPlace, Stamp> atFirst(List<Stamp> stamps, List<StampPlace> places) {
 		List<StampPlace> given = new ArrayList<>(places.stream().filter(place -> place.form() == Form.BANNER).toList());
-		List<Stamp> to = new ArrayList<>(stamps.subList(0, given.size()));
 		List<Stamp> rest = stamps.subList(given.size(), stamps.size());
 		List<StampPlace> circles = places.stream().filter(place -> place.form() == Form.CIRCLE).sorted(LARGEST_FIRST)
 				.toList();
 		List<Stamp> shortest = rest.stream().sorted(Comparator.comparingDouble(WhereEachStampGoes::widest))
 				.limit(circles.size()).toList();
-		int first = given.size();
+		List<Stamp> to = new ArrayList<>(stamps.subList(0, given.size()));
 
 		given.addAll(circles);
 		to.addAll(rest.stream().filter(shortest::contains).toList());
@@ -48,51 +80,9 @@ final class WhereEachStampGoes {
 				.sorted(LARGEST_FIRST).toList());
 		to.addAll(rest.stream().filter(stamp -> !shortest.contains(stamp)).toList());
 
-		double[][] costs = new double[to.size()][to.size()];
-
-		for (int stamp = first; stamp < to.size(); stamp++) {
-			for (int place = first; place < to.size(); place++) {
-				costs[stamp][place] = cost.applyAsDouble(to.get(stamp), given.get(place));
-			}
-		}
-
-		int[] holds = exchanged(costs, first);
 		Map<StampPlace, Stamp> placed = new LinkedHashMap<>();
-
-		for (int place = 0; place < holds.length; place++) {
-			placed.put(given.get(place), to.get(holds[place]));
-		}
-
+		places.forEach(place -> placed.put(place, to.get(given.indexOf(place))));
 		return placed;
-	}
-
-	/** Which stamp each place holds once no exchange of two makes the page cost less; it only ever goes down. */
-	private static int[] exchanged(double[][] costs, int first) {
-		int[] holds = new int[costs.length];
-		boolean better = true;
-
-		for (int place = 0; place < holds.length; place++) {
-			holds[place] = place;
-		}
-
-		while (better) {
-			better = false;
-
-			for (int one = first; one < holds.length; one++) {
-				for (int other = one + 1; other < holds.length; other++) {
-					double now = costs[holds[one]][one] + costs[holds[other]][other];
-
-					if (costs[holds[other]][one] + costs[holds[one]][other] < now) {
-						int held = holds[one];
-						holds[one] = holds[other];
-						holds[other] = held;
-						better = true;
-					}
-				}
-			}
-		}
-
-		return holds;
 	}
 
 	/** How wide the widest line of a stamp would be at one size, which is what a circle has least room for. */

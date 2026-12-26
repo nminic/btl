@@ -30,13 +30,13 @@ import java.util.stream.Stream;
 enum Lettering {
 
 	/** The name, the headings of the stamps and the large figures. */
-	HEADING("/fonts/Roboto-Bold.ttf", "/fonts/Roboto-Bold.ttf"),
+	HEADING("/fonts/BarlowCondensed-ExtraBold.ttf", "/fonts/Roboto-Bold.ttf"),
 
 	/** What is written beside a label, the days and the units. */
-	VALUE("/fonts/Roboto-Bold.ttf", "/fonts/Roboto-Bold.ttf"),
+	VALUE("/fonts/BarlowCondensed-Bold.ttf", "/fonts/Roboto-Bold.ttf"),
 
 	/** The labels, the names of the races and the address. */
-	PLAIN("/fonts/Roboto-Regular.ttf", "/fonts/Roboto-Regular.ttf");
+	PLAIN("/fonts/BarlowSemiCondensed-SemiBold.ttf", "/fonts/Roboto-Regular.ttf");
 
 	/** The size everything is measured at. */
 	private static final float MEASURED_AT = 100;

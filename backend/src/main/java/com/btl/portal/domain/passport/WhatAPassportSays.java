@@ -23,7 +23,7 @@ public enum WhatAPassportSays {
 			new Forms("država", "države", "država"), new Forms("mesto", "mesta", "mesta"), "d. M. yyyy."),
 
 	ENGLISH(WhatACardSays.ENGLISH, "Running passport", "Race stamps", "First stamp is here!", "Member number",
-			"Category", "First race", "Team", "in total", "longest race", "Electronic version",
+			"Category", "First race", "Team", "in total", "longest race", "Digital version",
 			new Forms("country", "countries", "countries"), new Forms("place", "places", "places"), "dd/MM/yyyy");
 
 	static final String LEAGUE = "Balkanska trkačka liga";

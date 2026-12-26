@@ -11,6 +11,10 @@ The map is Natural Earth, admin 0 countries, 1:50m, which is in the public domai
 path of straight lines, in a box whose longer side is 1000. A country the map does not draw on its own has
 its position written below by hand and no outline. Kosovo is part of the outline of Serbia (ADL A16; owner,
 11.08.2026).
+
+Two countries the map does draw are written with no outline, because it draws Crimea with Russia and the owner has not
+said how the portal should: the passport of a member who lives there stands without one. That is the coordinator's reasoning
+of 26.12.2026, not a decision of the owner; on the day he decides, UNDECIDED is what changes.
 """
 import json
 import math
@@ -26,6 +30,8 @@ OUT = ROOT / 'backend/src/main/resources/passport/countries.tsv'
 BY_HAND = {'CX': (105.7, -10.5), 'GF': (-53.1, 4), 'GI': (-5.35, 36.1), 'GP': (-61.5, 16.2), 'BQ': (-68.3, 12.2),
            'CC': (96.9, -12.2), 'YT': (45.2, -12.8), 'MQ': (-61, 14.6), 'RE': (55.5, -21.1), 'CQ': (-2.4, 49.4),
            'SJ': (17, 78.5), 'TK': (-171.8, -9)}
+
+UNDECIDED = {'RU', 'UA'}
 
 
 def doubled(ring):
@@ -147,7 +153,7 @@ for country in CODEBOOK['region'] + CODEBOOK['rest']:
     code = country['code']
     if code in rings:
         x, y = label[code]
-        w, h, d = outline(rings[code])
+        w, h, d = (0, 0, '') if code in UNDECIDED else outline(rings[code])
         touching = ','.join(sorted(b for (a, b), n in shared.items() if a == code and n > 1))
         lines.append(f'{code}\t{round(x, 2)}\t{round(y, 2)}\t{touching}\t{w}\t{h}\t{d}')
     else:

@@ -24,12 +24,12 @@ import java.util.Random;
  */
 final class InkOnPaper {
 
-	/** How the ink of one mask behaves. */
-	private record Press(double moved, double slow, double thinned, double from, double fast) {
+	/** How the ink of one mask behaves; {@code stays} is what is left of it where it is thinnest. */
+	private record Press(double moved, double slow, double thinned, double from, double fast, double stays) {
 	}
 
-	private static final Press OF_A_FRAME = new Press(3.4, 0.04, 4.2, 3.15, 0.42);
-	private static final Press OF_LETTERS = new Press(1.8, 0.06, 3.4, 3.05, 0.5);
+	private static final Press OF_A_FRAME = new Press(3.4, 0.04, 4.2, 3.15, 0.42, 0.2);
+	private static final Press OF_LETTERS = new Press(1.8, 0.06, 3.4, 3.05, 0.5, 0);
 
 	/** The large patches in which a frame is paler. */
 	private static final double PATCHES = 0.012;
@@ -114,8 +114,9 @@ final class InkOnPaper {
 				double lies = read(mask, on.width, x + moved, y + moved);
 
 				if (lies > 0) {
-					ink[at] = (float) (lies * between(press.from() - press.thinned()
-							* fast.twice((on.x + x) * press.fast(), (on.y + y) * press.fast())));
+					double left = between(press.from() - press.thinned()
+							* fast.twice((on.x + x) * press.fast(), (on.y + y) * press.fast()));
+					ink[at] = (float) (lies * (press.stays() + (1 - press.stays()) * left));
 				}
 			}
 		}

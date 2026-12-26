@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
  * @param longitude  of the point the map names the country at, and not of a town in it
  * @param neighbours the codes of the countries it shares a border with
  * @param width      of the box the outline is drawn in, whose longer side is 1000; nought where there is none
- * @param outline    closed rings of straight lines, as an SVG path; empty for the twelve the map does not draw
+ * @param outline    closed rings of straight lines, as an SVG path; empty where there is none to draw
  */
 record CountryOnTheMap(double longitude, double latitude, List<String> neighbours, int width, int height,
 		String outline) {

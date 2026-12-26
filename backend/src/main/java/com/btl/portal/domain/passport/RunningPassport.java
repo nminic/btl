@@ -71,8 +71,6 @@ public final class RunningPassport {
 	/** The bar of figures: its top, and where its figures and words stand. */
 	private static final int BAR = 1122;
 
-	private static final int QUIET_ZONE = 4;
-
 	/**
 	 * Where everything stands in one measure. The data page is drawn for the post, and in a story it is moved up whole
 	 * ({@code moved}), because there it is the upper one.
@@ -80,12 +78,15 @@ public final class RunningPassport {
 	 * @param left       the left edge of what is written, and {@code right} the right one: a story keeps clear of what
 	 *                   the application draws over it
 	 * @param pictureTop of the picture, and {@code picture} its side with the white frame
-	 * @param module     of the code when it has 33 of them
+	 * @param module     what the white square is 41 of
+	 * @param quiet      how many modules of white stand around the code inside its square: the four of the standard in
+	 *                   a post, and one in a story, where the page around the square is as light for three more and the
+	 *                   code is a sixth larger by it
 	 * @param stampsLine the baseline of the words over the stamps, and {@code visitedTo} where they end
 	 * @param codeLabel  how far above the foot of the picture the words under the code stand
 	 */
 	private record Layout(String ground, int height, int left, int right, int moved, int pictureTop, int picture,
-			int module, int stampsLine, int visitedTo, int addressAt, int codeLabel) {
+			int module, int quiet, int stampsLine, int visitedTo, int addressAt, int codeLabel) {
 
 		int wide() {
 			return right - left;
@@ -110,10 +111,10 @@ public final class RunningPassport {
 	}
 
 	private static final Layout FEED =
-			new Layout("/passport/ground-feed.jpg", 1350, 64, 1016, 0, 762, 330, 7, 80, 1016, 540, 8);
+			new Layout("/passport/ground-feed.jpg", 1350, 64, 1016, 0, 762, 330, 7, 4, 80, 1016, 540, 8);
 
 	private static final Layout STORY =
-			new Layout("/passport/ground-story.jpg", 1920, 120, 960, -396, 788, 282, 6, 1000, 900, 510, 1);
+			new Layout("/passport/ground-story.jpg", 1920, 120, 960, -396, 788, 282, 6, 1, 1000, 900, 510, 1);
 
 	private RunningPassport() {
 	}
@@ -366,7 +367,7 @@ public final class RunningPassport {
 	 */
 	private static void code(Graphics2D pen, PassportPage page, Layout at) {
 		BitMatrix code = encoded(page.link());
-		int module = at.code() / (code.getWidth() + 2 * QUIET_ZONE);
+		int module = at.code() / (code.getWidth() + 2 * at.quiet());
 		int from = at.right() - at.code() + (at.code() - code.getWidth() * module) / 2;
 		int top = at.pictureTop() + (at.code() - code.getHeight() * module) / 2;
 
