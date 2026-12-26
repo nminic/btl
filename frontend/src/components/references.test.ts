@@ -130,7 +130,8 @@ describe('a box meant and not written as a field keeps it', () => {
     /* More than one number, and a box that is gone. */
     ['{član 11 i 12}', '{5}'],
     ['{11-12}', '{5}'],
-    ['{član ?2}', '{5}'],
+    /* The digit behind the question mark counts the boxes that are gone, and is no number of a box. */
+    ['{član ?11}', '{5}'],
     ['{član ?}', '{5}'],
     /* A word for a section on a page of articles: the article of that number is not what was meant. */
     ['{sekciju 4}', '{5}'],
@@ -148,6 +149,18 @@ describe('a box meant and not written as a field keeps it', () => {
     expect(policy.kept('{član 7}')).toEqual({ unknown: '{član 7}', instead: '{5}' })
     expect(policy.kept('{articles 7}')).toEqual({ unknown: '{articles 7}', instead: '{5}' })
     expect(policy.kept('{7}')).toEqual({ source: '[[#s9]]' })
+  })
+
+  it('does not offer on a page of articles a number only a section has', () => {
+    const fields = inFields(RULEBOOK, 'sekcija', '')
+    const sectionOnly = inFields(
+      { kind: 'article', targets: [{ key: 's9', number: 7, kind: 'section', title: '', within: '' }] },
+      'sekcija',
+      '',
+    )
+
+    expect(sectionOnly.kept('{7.}')).toEqual({ unknown: '{7.}', instead: '{5}' })
+    expect(fields.kept('{4.}')).toEqual({ unknown: '{4.}', instead: '{4}' })
   })
 
   it.each(['{iznos 5}', '{stav 2}', '{tačka 2}', '{a}', '{}', '{2 dana}', '{cena 2.}', '{stav 2 i 3}', '{claim 2}'])(
