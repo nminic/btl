@@ -37,8 +37,7 @@ export async function openTheCardOf(user: ReturnType<typeof setupUser>, of: RegE
 /**
  * THE CASES THAT PROPOSE A TEAM AS A MEMBER AND DECIDE IT AS THE ADMINISTRATION, in one visit.
  *
- * <p>The queue they decided in was open to a moderator. The screen „Timovi” is the superadmin's alone while the screens are
- * built (the owner, 19.12.2026), and a superadmin has no member number for good (PDL P21), so a case that begins as the member
+ * <p>The screen „Timovi” is not a member's, and a superadmin has no member number for good (PDL P21), so a case that begins as the member
  * who proposes switches the role the way the portal's own switch does, and then goes to the screen.
  */
 export async function asTheSuperadmin(

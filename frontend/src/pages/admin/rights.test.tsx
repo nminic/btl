@@ -1,13 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { translate } from '../../i18n/translate'
-import { first, must } from '../../test/at'
+import { must } from '../../test/at'
 import { expectFrontPage, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
-import { ENTITY_FORMS } from './entityForms'
+import { ENTITY_FORMS, MODERATORS } from './entityForms'
 import { QUEUES } from './queues'
-import { GROUP_STARTS, RIGHT_GROUPS, RIGHTS } from './rights'
+import { RIGHTS } from './rights'
 
 /**
  * A SERVER FOR THE ONE ADDRESS THIS FILE WRITES TO, since B106.
@@ -41,7 +41,8 @@ function servingModerators() {
   })
 }
 
-/* The matrix that says what each moderator may do (PDL P28a, 30.07.2026).
+/* The boxes that say what each moderator may do (PDL P28a, 30.07.2026), in the one table of the screen since
+ * 26.12.2026.
  *
  * Four moderators are generated with four different sets, one of them empty, so
  * every one of these questions is asked of data somebody could actually have:
@@ -56,47 +57,45 @@ function t(key: string, params?: Record<string, string | number>): string {
   return translate(dictionary, 'sr', key, params)
 }
 
-const MATRIX = t('rights.title')
+const TABLE = t('admin.moderators')
 
-/** The matrix, once it has its data. */
-async function matrix() {
-  return within(await screen.findByRole('table', { name: MATRIX }))
+/** The table, once it has its data. */
+async function theTable() {
+  return within(await screen.findByRole('table', { name: TABLE }))
 }
 
-/** The row of the list above the matrix that carries a surname in its own cell. */
-async function listRowOf(surname: string) {
-  const list = within(await screen.findByRole('table', { name: t('admin.moderators') }))
+/** The row whose heading carries the name of one moderator. */
+async function rowOf(name: string) {
+  const heading = (await theTable()).getByRole('rowheader', { name: new RegExp(name) })
 
-  return within(must(list.getByRole('cell', { name: surname }).closest('tr'), `the row of ${surname}`))
+  return within(must(heading.closest('tr'), `the row of ${name}`))
 }
 
-describe('every box in the matrix', () => {
+describe('every box in the table', () => {
   it('carries a name that says whose it is and what it does', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await matrix()
+    const table = await theTable()
 
     /* A screen reader does not read the column heading and the row heading for
        you when you land on a checkbox, so a box named after its column alone is
-       one of sixteen boxes named "Događaji" and the person hearing it cannot
+       one of four boxes named "Događaji" and the person hearing it cannot
        tell whose it is. */
     expect(
-      table.getByRole('checkbox', { name: 'Jelena Radulović, uređivanje događaja' }),
+      table.getByRole('checkbox', { name: 'Jelena Radulović, Događaji' }),
     ).toBeChecked()
     expect(
-      table.getByRole('checkbox', { name: 'Nenad Vujačić, odlučivanje o rezultatima' }),
+      table.getByRole('checkbox', { name: 'Nenad Vujačić, Događaji' }),
     ).toBeChecked()
     expect(
-      table.getByRole('checkbox', { name: 'Milena Šarić, odlučivanje o uplatama' }),
+      table.getByRole('checkbox', { name: 'Milena Šarić, Takmičari' }),
     ).not.toBeChecked()
   })
 
   it('is named differently from every other box on the screen', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await matrix()
+    const table = await theTable()
 
-    /* Four moderators times sixteen rights, and no two of them reading the
-       same. The pair that would collide first is the league somebody proposed
-       and the league record itself, which share an id and share nothing else. */
+    /* Four moderators times seven rights, and no two of them reading the same. */
     const names = table
       .getAllByRole('checkbox')
       .map((box) => box.getAttribute('aria-label') ?? '')
@@ -114,15 +113,15 @@ describe('every box in the matrix', () => {
     const user = setupUser()
     renderAt('/sr/administracija/moderatori', 'superadmin')
 
-    const given = 'Milena Šarić, uređivanje timova'
-    const taken = 'Jelena Radulović, odlučivanje o rezultatima'
+    const given = 'Milena Šarić, Timovi'
+    const taken = 'Jelena Radulović, Događaji'
 
-    const givenBox = (await matrix()).getByRole('checkbox', { name: given })
+    const givenBox = (await theTable()).getByRole('checkbox', { name: given })
 
     await user.click(givenBox)
     await waitFor(() => expect(givenBox).toBeChecked())
 
-    const takenBox = (await matrix()).getByRole('checkbox', { name: taken })
+    const takenBox = (await theTable()).getByRole('checkbox', { name: taken })
 
     await user.click(takenBox)
     await waitFor(() => expect(takenBox).not.toBeChecked())
@@ -139,7 +138,7 @@ describe('every box in the matrix', () => {
     await user.click(screen.getByRole('button', { name: t('admin.form.new.moderators') }))
     await user.click(screen.getByRole('button', { name: t('admin.form.back') }))
 
-    const back = await matrix()
+    const back = await theTable()
     expect(back.getByRole('checkbox', { name: given })).toBeChecked()
     expect(back.getByRole('checkbox', { name: taken })).not.toBeChecked()
 
@@ -148,17 +147,15 @@ describe('every box in the matrix', () => {
 })
 
 describe('a moderator with no right at all', () => {
-  it('says so in his row instead of showing sixteen empty boxes', async () => {
+  it('says so in his row instead of showing seven empty boxes', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await matrix()
+    const table = await theTable()
 
     /* The state of every moderator the moment he is entered, so the row has to
-       read as deliberate rather than as a row that failed to load. Said in his row
-       of the list, which stands over the matrix at every width (the approved draft
-       `06-moderatori`: the column „Prava", and the line under the name below
-       1000px), and not repeated beside the boxes. */
-    const row = await listRowOf('Šarić')
-    expect(row.getByRole('cell', { name: t('rights.none') })).toBeVisible()
+       read as deliberate rather than as a row that failed to load. Said under
+       his name, where the table folds and the boxes are not drawn until it is opened. */
+    const row = await rowOf('Milena Šarić')
+    expect(row.getByText(t('rights.none'))).toBeVisible()
 
     const boxes = within(
       must(table.getByRole('rowheader', { name: /Milena Šarić/ }).closest('tr'), 'tr'),
@@ -175,27 +172,27 @@ describe('a moderator with no right at all', () => {
     const user = setupUser()
     renderAt('/sr/administracija/moderatori', 'superadmin')
 
-    const box = (await matrix()).getByRole('checkbox', { name: 'Milena Šarić, uređivanje timova' })
+    const box = (await theTable()).getByRole('checkbox', { name: 'Milena Šarić, Timovi' })
 
     await user.click(box)
     /* Not counted until the route confirms it (`AdminModerators.tsx`). */
     await waitFor(() => expect(box).toBeChecked())
 
-    const row = await listRowOf('Šarić')
-    expect(row.queryByRole('cell', { name: t('rights.none') })).not.toBeInTheDocument()
-    expect(row.getByRole('cell', { name: t('rights.granted', { count: 1 }) })).toBeVisible()
+    const row = await rowOf('Milena Šarić')
+    expect(row.queryByText(t('rights.none'))).not.toBeInTheDocument()
+    expect(row.getByText(t('rights.granted', { count: 1 }))).toBeVisible()
 
     server.stop()
   })
 })
 
 describe('the superadmin', () => {
-  it('is not a row in the matrix, because he may everything always', async () => {
+  it('is not a row in the table, because he may everything always', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await matrix()
+    const table = await theTable()
 
     /* He does nothing a moderator cannot; what he alone does is decide what the
-       moderator may (PDL P21). A row for him would be sixteen boxes nobody can
+       moderator may (PDL P21). A row for him would be seven boxes nobody can
        untick and a lie about where the limit is. */
     expect(table.queryByRole('rowheader', { name: /[Ss]uperadmin/ })).not.toBeInTheDocument()
     expect(table.getAllByRole('rowheader')).toHaveLength(4)
@@ -208,32 +205,25 @@ describe('the superadmin', () => {
   })
 })
 
-describe('the matrix, when the text is larger than the table was drawn for', () => {
-  it('scrolls in a box of its own rather than taking the width off the page', async () => {
+describe('the table, when the text is larger than it was drawn for', () => {
+  it('stands in a box of its own, inside the box whose width decides whether it folds', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await screen.findByRole('table', { name: MATRIX })
+    const table = await screen.findByRole('table', { name: TABLE })
 
-    /* Sixteen columns of boxes beside a twelve rem column of names fit in 900
-       pixels at the default text size, which is the width the table shape
-       switches at, and stop fitting the moment the reader enlarges the text:
-       every width in this table is in `rem` and the page is not. At 1280 with
-       the text at 200 per cent the matrix was 214 pixels wider than the column
-       it sits in and the page itself scrolled sideways, which is the one thing
-       this portal does not do (PDL P24).
+    /* The page never scrolls sideways (PDL P24): the box around the table is the one every table of the portal
+       stands in, and the box around that one is what the sheet asks how wide it is. Where the two switch was
+       measured in a browser (`geometry/moderatorsList.geometry.ts`); jsdom lays nothing out. */
+    const box = must(table.parentElement, 'box around the table')
 
-       The box is the same one the other twenty-three tables sit in, and it has
-       to be the element around the table rather than one further out: a box
-       around half a screen scrolls the half-screen. jsdom lays nothing out, so
-       what is checked here is the box and not the pixels; the width itself was
-       measured in a browser. */
-    expect(must(table.parentElement, 'box around the matrix')).toHaveClass('table-scroll')
+    expect(box).toHaveClass('table-scroll')
+    expect(must(box.parentElement, 'box that is measured')).toHaveClass('moderators-fit')
   })
 })
 
-describe('the headings of the matrix', () => {
+describe('the headings of the table', () => {
   it('are real table headers with a scope, in both directions', async () => {
     renderAt('/sr/administracija/moderatori', 'superadmin')
-    const table = await matrix()
+    const table = await theTable()
 
     /* Without these a cell is a checkbox in a grid of checkboxes: the name on
        the box says what it is, and the headers are what let somebody read the
@@ -247,12 +237,6 @@ describe('the headings of the matrix', () => {
       'col',
     )
 
-    for (const group of RIGHT_GROUPS) {
-      const heading = table.getByRole('columnheader', { name: t(group.headingKey) })
-      expect(heading).toHaveAttribute('scope', 'colgroup')
-      expect(heading).toHaveAttribute('colspan', String(group.rights.length))
-    }
-
     for (const right of RIGHTS) {
       expect(table.getByRole('columnheader', { name: t(right.nameKey) })).toHaveAttribute(
         'scope',
@@ -260,76 +244,58 @@ describe('the headings of the matrix', () => {
       )
     }
   })
+
+  it('are the moderator, the seven sections in the order of the menu, and what can be done with him', async () => {
+    renderAt('/sr/administracija/moderatori', 'superadmin')
+
+    /* Owner, 26.12.2026: „potrebno da imaju ukupno 7 kolona sa pravima”. Written out, so a column added, lost or moved
+       is a decision and not a side effect of the list the columns are read off. */
+    expect((await theTable()).getAllByRole('columnheader').map((one) => one.textContent)).toEqual([
+      'Moderator',
+      'Takmičari',
+      'Događaji',
+      'Timovi',
+      'Lige',
+      'Sponzori',
+      'Strane',
+      'Cenovnik',
+      'Opcije',
+    ])
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
 })
 
-describe('the columns of the matrix', () => {
-  it('are read off the entities and the queues, so a new one brings its own', () => {
-    /* The point of reading them rather than writing them out: a ninth queue
-       added to queues.ts gets a column the day it is added. It is also why the
-       words are checked below rather than assumed. */
-    const editable = ENTITY_FORMS.filter((entity) => entity.superadminOnly !== true)
+describe('the columns of the rights', () => {
+  it('are the sections over the moderators in the menu, and no queue is one of them', () => {
+    const above = ENTITY_FORMS.slice(0, ENTITY_FORMS.indexOf(MODERATORS))
 
-    expect(RIGHT_GROUPS.map((group) => group.rights.length)).toEqual([
-      editable.length,
-      QUEUES.length,
-    ])
-    expect(RIGHTS.map((right) => right.key)).toEqual([
-      ...editable.map((entity) => `entity:${entity.id}`),
-      ...QUEUES.map((queue) => `queue:${queue.id}`),
-    ])
+    /* „Moderatori treba da imaju pune pristupe gornjim sekcijama” (owner, 26.12.2026): what stands over them in the menu
+       is what can be given, in that order. */
+    expect(RIGHTS.map((right) => right.key)).toEqual(above.map((entity) => `entity:${entity.id}`))
+    expect(RIGHTS).toHaveLength(7)
+    /* The queues go on being where work waits, and are no right any more. */
+    expect(QUEUES.length).toBeGreaterThan(0)
+    expect(RIGHTS.filter((right) => right.key.startsWith('queue:'))).toEqual([])
   })
 
   it('leave out the entity no tick could ever open, which is the moderators', () => {
-    /* A column for moderators was a promise the specification forbids anybody to
-       keep: the superadmin could tick it, the row would read seventeen rights,
-       and the screen behind it would go on refusing, because it is closed to a
-       moderator by PDL P21 and not by a missing right. The exclusion is a fact
-       on the entity (superadminOnly), so a second such entity leaves the matrix
-       on the day it is added rather than on the day somebody remembers. */
+    /* A column for moderators was a promise the specification forbids anybody to keep: the superadmin could tick it, and
+       the screen behind it would go on refusing, because it is closed to a moderator by PDL P21 and not by a missing
+       right. The exclusion is a fact on the entity (superadminOnly), and it is the last entry of the menu (owner,
+       26.12.2026: „Moderatori treba da budu poslednja stavka”). */
     expect(RIGHTS.map((right) => right.key)).not.toContain('entity:moderators')
-    expect(ENTITY_FORMS.some((entity) => entity.superadminOnly === true)).toBe(true)
+    expect(ENTITY_FORMS.at(-1)).toBe(MODERATORS)
 
-    // And the words for it are gone too, so nothing can quietly draw a column
-    // out of a key that still resolves.
+    // And the words for it are gone too, so nothing can quietly draw a column out of a key that still resolves.
     expect(t('rights.column.entity.moderators')).toBe('rights.column.entity.moderators')
-    expect(t('rights.action.entity.moderators')).toBe('rights.action.entity.moderators')
-  })
-
-  it('draw the line between the two groups from the groups, not from a number', () => {
-    // Written into the stylesheet as a fixed column number, the line would move
-    // silently the day an entity is added or taken away.
-    expect([...GROUP_STARTS]).toEqual([`queue:${first(QUEUES).id}`])
-  })
-
-  it('carry no key the dictionary cannot answer', () => {
-    /* A group used to declare a note under two keys nobody had written and
-       nothing rendered. Dead is not harmless: translate() gives back the key it
-       cannot find, so the first person to draw it would have put
-       "rights.groupEntitiesNote" on the screen and had no way of knowing that
-       was the fault rather than the text. */
-    const keys = RIGHT_GROUPS.flatMap((group) =>
-      Object.entries(group)
-        .filter(([field]) => field.endsWith('Key'))
-        .map(([, value]) => String(value)),
-    )
-
-    expect(keys.filter((key) => t(key) === key)).toEqual([])
-    // A heading over the matrix and a short name over the boxes of an open row,
-    // and nothing beside them, so a dead field cannot hide among live ones.
-    expect(keys).toHaveLength(2 * RIGHT_GROUPS.length)
   })
 
   it('have words for every one of them, and no two of them read the same', () => {
-    const missing = RIGHTS.flatMap((right) => [right.nameKey, right.actionKey]).filter(
-      (key) => t(key) === key,
-    )
+    const words = RIGHTS.map((right) => t(right.nameKey))
 
-    expect(missing).toEqual([])
-
-    /* Two rights that read the same are two boxes nobody can tell apart, and the
-       pair that nearly does is leagues: the record and the proposal. */
-    const actions = RIGHTS.map((right) => t(right.actionKey))
-    expect(new Set(actions).size).toBe(actions.length)
+    expect(RIGHTS.filter((right) => t(right.nameKey) === right.nameKey)).toEqual([])
+    /* Two rights that read the same are two boxes nobody can tell apart. */
+    expect(new Set(words).size).toBe(words.length)
   })
 
   /**
@@ -337,17 +303,17 @@ describe('the columns of the matrix', () => {
    *
    * Since 06.12.2026 a signed in moderator's boxes come from the server as `admin_right.code` spells them (owner, PDL
    * „Moderator koji se prijavi radi na ekranu po svojim pravima"), and the screen opens a door when the KEY is among
-   * them. What ties `admin_right.code` to this file is `RolesAndRightsTest.theTwelveRightsAreTheBoxesOfTheMatrix`,
-   * which compares the table with the dictionary's `rights.column.<scope>.<id>`, so it holds the NAME and not the
-   * KEY: a key spelt one way and its column another („queues:results" under `rights.column.queue.results`) would
-   * leave both floors green and every queue shut to every real moderator. This ties the two together.
+   * them. What ties `admin_right.code` to this file is `RolesAndRightsTest` on the server,
+   * which compares the table with the dictionary's `rights.column.entity.<id>`, so it holds the NAME and not the
+   * KEY: a key spelt one way and its column another („entities:events" under `rights.column.entity.events`) would
+   * leave both floors green and every section shut to every real moderator. This ties the two together.
    */
-  it('are opened by the very scope and id their column is filed under', () => {
-    const KEY = /^(entity|queue):([a-z-]+)$/
+  it('are opened by the very id their column is filed under', () => {
+    const KEY = /^entity:([a-z-]+)$/
     const parted = RIGHTS.filter((right) => {
       const said = KEY.exec(right.key)
 
-      return said === null || right.nameKey !== `rights.column.${String(said[1])}.${String(said[2])}`
+      return said === null || right.nameKey !== `rights.column.entity.${String(said[1])}`
     })
 
     expect(parted.map((right) => `${right.key} / ${right.nameKey}`)).toEqual([])
@@ -355,7 +321,7 @@ describe('the columns of the matrix', () => {
   })
 })
 
-describe('the screen behind the matrix', () => {
+describe('the screen of the moderators', () => {
   it('is closed to a moderator, who may not decide what a moderator may', async () => {
     renderAt('/sr/administracija/moderatori', 'moderator')
 
@@ -364,7 +330,7 @@ describe('the screen behind the matrix', () => {
        telling a moderator there is a room he is kept out of; the address simply
        does not answer (owner, 30.07.2026). */
     await expectFrontPage()
-    expect(screen.queryByRole('table', { name: MATRIX })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: TABLE })).not.toBeInTheDocument()
   })
 
   it('lists the moderators with the address each of them signs in with', async () => {
@@ -377,10 +343,10 @@ describe('the screen behind the matrix', () => {
        more, so the row's own control is the one thing left that acts on him
        (`AdminModerators.tsx`'s class comment names why). */
     expect(list.getByRole('button', { name: 'Obriši: Milena Šarić' })).toBeVisible()
-    // All sixteen there are. Making moderators is not among them and cannot
+    // All seven there are. Making moderators is not among them and cannot
     // be: it is the one thing the superadmin keeps to himself (PDL P21).
-    expect(list.getByRole('cell', { name: t('rights.granted', { count: RIGHTS.length }) })).toBeVisible()
-    expect(list.getByRole('cell', { name: t('rights.none') })).toBeVisible()
+    expect(list.getByText(t('rights.granted', { count: RIGHTS.length }))).toBeVisible()
+    expect(list.getByText(t('rights.none'))).toBeVisible()
   })
 
   it('asks a new moderator for three things and never for his rights', async () => {
@@ -394,7 +360,7 @@ describe('the screen behind the matrix', () => {
     await user.click(await screen.findByRole('button', { name: title }))
     const form = within(screen.getByRole('form', { name: title }))
 
-    /* Rights are ticked in the matrix and nowhere else. A second place to set
+    /* Rights are ticked in the table and nowhere else. A second place to set
        them would be a second answer to one question, and the two would disagree
        within a month. */
     expect(form.getAllByRole('textbox')).toHaveLength(3)
@@ -407,15 +373,15 @@ describe('the screen behind the matrix', () => {
     await screen.findByRole('status', { name: t('admin.form.saved') })
     await user.click(screen.getByRole('button', { name: t('admin.form.back') }))
 
-    /* He joins the matrix holding nothing, which is what a moderator who has
+    /* He joins the table holding nothing, which is what a moderator who has
        just been made is, and the row says so rather than looking unfinished. */
-    const table = await matrix()
-    const row = await listRowOf('Petrović')
+    const table = await theTable()
+    const row = await rowOf('Radoslav Petrović')
 
     expect(table.getByRole('rowheader', { name: /Radoslav Petrović/ })).toBeVisible()
-    expect(row.getByRole('cell', { name: t('rights.none') })).toBeVisible()
+    expect(row.getByText(t('rights.none'))).toBeVisible()
     expect(
-      table.getByRole('checkbox', { name: 'Radoslav Petrović, uređivanje članova' }),
+      table.getByRole('checkbox', { name: 'Radoslav Petrović, Takmičari' }),
     ).not.toBeChecked()
 
     server.stop()

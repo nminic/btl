@@ -129,8 +129,18 @@ const WEB = join(process.cwd(), '..', 'backend', 'src', 'main', 'java', 'com', '
 function reasonsIn(file: string): string[] {
   const java = readFileSync(join(WEB, file), 'utf-8')
 
-  return [...java.matchAll(/static final String \w+\s*=\s*"([^"]+)";/g)].map((one) => one[1] ?? '')
+  return [...java.matchAll(/static final String \w+\s*=\s*"([^"]+)";/g)]
+    .map((one) => one[1] ?? '')
+    .filter((one) => !A_RIGHT.test(one))
 }
+
+/**
+ * THE RIGHT A ROUTE ASKS FOR (`entity:teams`), told from a reason by its own shape and by no list: a kind, a colon and a
+ * name, which is how the server spells every right there is, and no reason a route answers with holds a colon. Until
+ * 26.12.2026 each class that declares one was excused by name, so the day a right moved from one class to another
+ * (the seven rights of the owner's decision of that day) moved this file as well, for a word no screen ever reads.
+ */
+const A_RIGHT = /^[a-z]+:[a-z]+$/
 
 /** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal, or one of the
  *  rules of the written pages, whose words the route of the pages answers with (`PageDraftChecks`, 23.12.2026). */
@@ -208,7 +218,9 @@ function borrowedIn(java: string): [owner: string, value: string][] {
   return [...codeOf(java).matchAll(/\b([A-Z]\w*)\.([A-Z][A-Z0-9_]*)\b/g)].flatMap(([, owner, name]) =>
     owner === undefined || name === undefined
       ? []
-      : declaredBy(owner, name).map((value): [string, string] => [`${owner}.java`, value]),
+      : declaredBy(owner, name)
+          .filter((value) => !A_RIGHT.test(value))
+          .map((value): [string, string] => [`${owner}.java`, value]),
   )
 }
 
@@ -392,11 +404,9 @@ const NOT_A_REASON: Record<string, string[]> = {
      it is `private static final String THE_LEAGUE = PairWriteApi.THE_LEAGUE`, a name rather
      than a literal, so the pattern above never matched it and the count of six says so. */
   'TeamJoiningWriteApi.java': ['Poziv u tim je ostao bez odgovora'],
-  /* `ResultsByTheLeagueApi` declares two that are not refusals, both shapes this table holds
-     already: `queue:results`, the RIGHT its routes ask for (a word of the matrix, like a queue's name
-     on `MePhotoApi`), and `Rezultati`, the name the portal writes a member's inbox line under, the
-     same shape as the subject lines `PairWriteApi` declares above. */
-  'ResultsByTheLeagueApi.java': ['queue:results', 'Rezultati'],
+  /* `ResultsByTheLeagueApi` declares one that is not a refusal: `Rezultati`, the name the portal writes a member's
+     inbox line under, the same shape as the subject lines `PairWriteApi` declares above. */
+  'ResultsByTheLeagueApi.java': ['Rezultati'],
   /* What a save says of the English of a section, „said” or „no” (24.12.2026): the screen sends the words, and the server
      refuses none of them. */
   'PageWriteApi.java': ['said', 'no'],
@@ -420,17 +430,10 @@ const NOT_A_REASON: Record<string, string[]> = {
 const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
   /* The NAME of the session cookie, which `PasswordResetApi` clears; a word of the transport. */
   'SessionCookie.java': ['__Host-btl'],
-  /* The RIGHT a route asks for (`entity:teams`, `entity:members`), a word of the matrix: the same kind as
-     `queue:results` of `ResultsByTheLeagueApi` above. */
-  'TeamApi.java': ['entity:teams'],
-  'CompetitorApi.java': ['entity:members'],
   /* WHOSE the English of a section is, a word of the draft that is saved and no refusal of it. */
   'PageText.java': ['person', 'machine'],
   /* Where a line of a proposed text comes from, the other half of the same field. */
   'EnglishOfASection.java': ['translated'],
-  /* And `queue:payments`, which the routes of a season and a payment name beside `entity:members` since 19.12.2026
-     („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama”). */
-  'RosterApi.java': ['queue:payments'],
   /* The address of a route, which `MemberDataWriteApi` answers for as well; a path, not a sentence. */
   'MemberDataApi.java': ['/api/members/unnumbered/{competitorId}/data'],
   /* A fragment of SQL both attendance routes share so that there is one spelling of „the race is still ahead”. */
@@ -969,7 +972,7 @@ describe('the reasons the server can name', () => {
        points (PDL P4, 10.10.2026), declared again here rather than borrowed from `ResultWriteApi`.
        Nine since 23.12.2026: the seven of the save that named an event and a race of its own went with that route,
        which no screen called since phase 4 of „Događaji”. */
-    ['ResultsByTheLeagueApi.java', [THE_LEAGUE_ENTERING], 9],
+    ['ResultsByTheLeagueApi.java', [THE_LEAGUE_ENTERING], 8],
     /* ADDED 25.10.2026 WITH THE BANK STATEMENT ON THE PAYMENTS SCREEN (PDL 24.10.2026). Seven constants:
        four refusals, answered by the statement box, and the three states of a line in `NOT_A_REASON`. */
     /* NINE SINCE 25.10.2026: „Nije članarina" names one refusal of its own, and a fourth state. */
@@ -1049,7 +1052,7 @@ describe('the reasons the server can name', () => {
     expect(borrowedRefusalsIn('ResultsByTheLeagueApi.java'), 'a reason of a class not on the table').toContain(
       'theRaceHasNotBeenRun',
     )
-    expect(borrowedRefusalsIn('CompetitorWriteApi.java'), 'a right of the matrix is no reason').not.toContain(
+    expect(borrowedRefusalsIn('CompetitorWriteApi.java'), 'a right is no reason').not.toContain(
       'entity:members',
     )
     expect(borrowedRefusalsIn('StatementApi.java'), 'a state of a line is no reason').not.toContain('noReference')

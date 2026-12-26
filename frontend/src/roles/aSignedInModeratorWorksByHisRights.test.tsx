@@ -69,8 +69,6 @@ function Role() {
 
 describe('a moderator the server names', () => {
   it('is let through the door his box opens, and the record stands in the navigation beside him', async () => {
-    /* A record and not a queue: no queue has a screen of its own since phase 5d of „Takmičari”, and the three screens that
-       took their work are the superadmin's alone until the rights are carried over by page. */
     aServerThatNames(anAccount('moderator', 7, ['entity:leagues']))
     renderAt('/sr/administracija/lige')
 
@@ -85,7 +83,7 @@ describe('a moderator the server names', () => {
   }, SLOW)
 
   it('is sent to the front page from a door no box of his opens', async () => {
-    aServerThatNames(anAccount('moderator', 7, ['queue:results']))
+    aServerThatNames(anAccount('moderator', 7, ['entity:events']))
     renderAt('/sr/administracija/cenovnik')
 
     await expectFrontPage()
@@ -94,14 +92,19 @@ describe('a moderator the server names', () => {
     expect(await theWayIntoTheAdministration()).toBeVisible()
   }, SLOW)
 
-  it('opens an entity and a queue by their own boxes, so neither group is spelt differently from the server', async () => {
-    aServerThatNames(anAccount('moderator', 7, ['entity:pricing', 'queue:comments']))
-    renderAt('/sr/administracija/cenovnik')
+  it('opens each of two sections by its own box, and names no third', async () => {
+    aServerThatNames(anAccount('moderator', 7, ['entity:pricing', 'entity:teams']))
+    const { router } = renderAt('/sr/administracija/cenovnik')
 
     expect(await screen.findByRole('heading', { level: 1, name: t('admin.pricing') })).toBeVisible()
+
+    await act(() => router.navigate('/sr/administracija/timovi'))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Timovi' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Odeljak Podaci' })).getAllByRole('link')).toHaveLength(2)
   }, SLOW)
 
-  it('is kept out of the moderators holding all twelve boxes, because no box is that door', async () => {
+  it('is kept out of the moderators holding all seven boxes, because no box is that door', async () => {
     aServerThatNames(anAccount('moderator', 7, RIGHTS.map((one) => one.key)))
     renderAt('/sr/administracija/moderatori')
 
@@ -120,9 +123,9 @@ describe('a moderator the server names', () => {
   }, SLOW)
 
   it('wins over the moderator the development switch had set, once the server has answered', async () => {
-    /* The switch's moderator holds the price list; the server says this moderator holds the results. The owner
+    /* The switch's moderator holds the price list; the server says this moderator holds the events. The owner
        chose that once the server has answered, the server decides (06.12.2026). */
-    aServerThatNames(anAccount('moderator', 7, ['queue:results']))
+    aServerThatNames(anAccount('moderator', 7, ['entity:events']))
     renderAt('/sr/administracija/cenovnik', 'moderator', null, moderatorWith(['entity:pricing']))
 
     await expectFrontPage()
@@ -228,8 +231,8 @@ describe('the boxes a superadmin changed in this tab', () => {
     const { router } = renderAt('/sr/administracija/moderatori')
 
     /* 1. The superadmin gives Nenad the price list, and the screen draws the box only once the route confirmed it. */
-    const matrix = within(await screen.findByRole('table', { name: t('rights.title') }))
-    const box = matrix.getByRole('checkbox', { name: 'Nenad Vujačić, uređivanje cenovnika' })
+    const matrix = within(await screen.findByRole('table', { name: 'Moderatori' }))
+    const box = matrix.getByRole('checkbox', { name: 'Nenad Vujačić, Cenovnik' })
 
     expect(box).not.toBeChecked()
     await user.click(box)

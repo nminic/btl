@@ -150,12 +150,13 @@ describe('the strip', () => {
 
   it('is the eight screens the owner named, in their order, each an icon with its name and no button in front of them', async () => {
     /* „Ostavi novih 8 strana. Na mobilnom treba da vude 8 ikonica ispod glavne navigacije” (owner, 23.12.2026). Nothing is
-       opened to reach them: every one is a link, and no button stands in the section. */
+       opened to reach them: every one is a link, and no button stands in the section. „Moderatori” is the last of them (owner,
+       26.12.2026: „Moderatori treba da budu poslednja stavka”). */
     server = serve([], [])
     renderAt('/sr/administracija/lige', 'superadmin')
     await records().findByRole('link', { name: 'Lige', current: 'page' })
 
-    const names = ['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Statične strane', 'Moderatori', 'Cenovnik']
+    const names = ['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Statične strane', 'Cenovnik', 'Moderatori']
 
     expect(records().getAllByRole('link').map((one) => one.textContent)).toEqual(names)
 
@@ -203,15 +204,16 @@ describe('the strip', () => {
     expect(records().getByRole('link', { name: 'Takmičari' }).querySelector('.adminsection__count')).toBeNull()
   })
 
-  it('draws no section for whoever holds no screen of it', async () => {
+  it('draws a moderator the one entry of his box while the way in still waits for its numbers', async () => {
     /* He stands in administration only while the way in waits for its numbers, which are held here. */
     server = serve([], [], new Promise<void>(() => {}))
-    renderAt('/sr/administracija', 'moderator', null, moderatorWith(['queue:comments']))
+    renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:events']))
 
     await screen.findByRole('heading', { level: 1, name: 'Administracija' })
 
-    expect(document.querySelector('.adminsection')).not.toBeNull()
-    expect(document.querySelectorAll('nav.adminsection__sector')).toHaveLength(0)
+    expect(stripLinks().map((one) => one.getAttribute('href'))).toEqual(['/sr/administracija/dogadjaji'])
+    /* And no number beside it, since none has arrived (owner, 19.12.2026: „broj se pokazuje samo od 1 naviše”). */
+    expect(document.querySelector('.adminsection__count')).toBeNull()
   })
 
   it.each([
@@ -264,21 +266,20 @@ describe('the strip', () => {
   })
 
   it('shows a moderator only his own screens', async () => {
-    /* The records whose screens a moderator may open. What the queue of the profiles held is the screen „Takmičari” since its
-       phase 5d, which is the superadmin's alone until the rights are carried over by page (a boundary written down in the
-       report of that phase; there are no moderators, owner, 20.12.2026), so his right to it draws nothing here. */
+    /* His boxes given in no order of the strip, and the strip in its own. */
     renderAt(
       '/sr/administracija/lige',
       'moderator',
       null,
-      moderatorWith(['entity:leagues', 'entity:pricing', 'queue:profiles']),
+      moderatorWith(['entity:pricing', 'entity:members', 'entity:leagues']),
     )
 
     await records().findByRole('link', { name: 'Lige', current: 'page' })
 
-    expect(stripLinks().map((one) => one.getAttribute('href')).sort()).toEqual([
-      '/sr/administracija/cenovnik',
+    expect(stripLinks().map((one) => one.getAttribute('href'))).toEqual([
+      '/sr/administracija/takmicari',
       '/sr/administracija/lige',
+      '/sr/administracija/cenovnik',
     ])
   })
 
@@ -429,29 +430,43 @@ describe('the way into administration', () => {
   })
 
   it('opens the first record a moderator may open, whatever waits on the screens he may not', async () => {
-    /* Comments and teams wait. He holds the box of the comments and not the one of the teams, and the screen of either is
-       the superadmin's alone (`needs.ts`), so what waits there is not work he can reach: he is led to „Lige”. Until the old
-       addresses went he was led to the comments and turned away at the door of „Događaji”, to the front page. */
+    /* Teams and comments wait and he holds the box of neither, so what waits there is not work he can reach: „Lige”. */
     server = serve(waitingOf(3, 0, 1))
-    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:leagues', 'queue:comments']))
+    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:leagues']))
 
     await screen.findByRole('heading', { level: 1, name: 'Lige' })
     expect(endsAt(router)).toBe('/sr/administracija/lige')
   })
 
   it.each([
-    ['a queue that is empty', 'queue:comments', 0],
-    ['a queue with work in it', 'queue:comments', 1],
-    ['the members', 'entity:members', 0],
-    ['the events', 'entity:events', 0],
-  ])('leads a moderator who holds only %s to the front page, as it did before the old addresses went', async (_what, right, comments) => {
-    /* He is offered administration by his right, and no screen of it is his: the three that took the old ones over are the
-       superadmin's alone until the rights are carried over by page. */
-    server = serve(waitingOf(0, 0, comments))
+    ['the events, where a comment waits', 'entity:events', '/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari'],
+    ['the teams, where a team waits', 'entity:teams', '/sr/administracija/timovi?prikaz=akcija'],
+    ['the members, where a biography waits', 'entity:members', '/sr/administracija/takmicari?prikaz=akcija&vrsta=bio%2Cphoto'],
+  ])('leads a moderator who holds only %s to that work, and not to what waits on another section', async (_what, right, end) => {
+    /* Something waits in all three sections, so the first queue of all is not the first of his. */
+    server = serve(waitingOf(3, 2, 1), [])
     const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith([right]))
+
+    await waitFor(() => {
+      expect(endsAt(router)).toBe(end)
+    })
+  })
+
+  it('sends a moderator without a single box to the front page, whatever waits', async () => {
+    server = serve(waitingOf(3, 2, 1))
+    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith([]))
 
     await expectFrontPage()
     expect(router.state.location.pathname).toBe('/sr')
+  })
+
+  it('leads a moderator of a section where nothing waits to that section', async () => {
+    server = serve(waitingOf(3, 0, 0), [])
+    const { router } = renderAt('/sr/administracija', 'moderator', null, moderatorWith(['entity:events']))
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sr/administracija/dogadjaji')
+    })
   })
 
   it('waits for the numbers before it chooses, and draws nothing of its own meanwhile', async () => {

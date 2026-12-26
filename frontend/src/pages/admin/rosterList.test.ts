@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { RosterRow, RosterTask, RosterTaskKind } from '../../data/types'
 import {
+  COLUMNS,
   addressWithChoice,
   categoryIn,
   choiceInAddress,
   choiceOf,
-  columnsFor,
   countsOf,
   daysBetween,
   heldIn,
@@ -182,7 +182,7 @@ describe('the small answers of a row', () => {
 
 describe('the widths of the columns', () => {
   it('are the draft v3 in per cent for the eight, and keep their proportions where some are left out', () => {
-    const eight = tableColumns(columnsFor({ members: true, payments: true, profiles: true }))
+    const eight = tableColumns(COLUMNS)
 
     expect(eight.reduce((sum, one) => sum + one.width, 0)).toBeCloseTo(100, 6)
     expect(eight.map((one) => one.key)).toEqual(Object.keys(COLUMN_WIDTHS))
@@ -229,28 +229,8 @@ describe('the row as the activation reads it', () => {
 })
 
 describe('the columns a reader is drawn', () => {
-  it('are the eight for the superadmin and for whoever holds the members, and each right its own otherwise', () => {
-    const all = { members: true, payments: true, profiles: true }
-
-    expect(columnsFor(all)).toEqual([
-      'who',
-      'registered',
-      'location',
-      'phone',
-      'membership',
-      'referrals',
-      'profile',
-      'actions',
-    ])
-    expect(columnsFor({ ...all, payments: false, profiles: false })).toEqual(columnsFor(all))
-    expect(columnsFor({ members: false, payments: false, profiles: true })).toEqual(['who', 'registered', 'profile'])
-    expect(columnsFor({ members: false, payments: true, profiles: false })).toEqual([
-      'who',
-      'registered',
-      'location',
-      'membership',
-      'referrals',
-    ])
+  it('are the eight, in the order of the draft, since one right opens the whole screen', () => {
+    expect(COLUMNS).toEqual(['who', 'registered', 'location', 'phone', 'membership', 'referrals', 'profile', 'actions'])
   })
 })
 

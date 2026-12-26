@@ -242,6 +242,8 @@
   }
 
   .moderators__row--open .moderators__address {
+    overflow: visible;
+    text-overflow: clip;
     white-space: normal;
   }
 

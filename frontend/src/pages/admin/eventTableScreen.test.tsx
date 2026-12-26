@@ -292,11 +292,17 @@ describe('the list', () => {
     server.stop()
   }, SLOW)
 
-  it('is the superadmin\'s alone while its phases are built', async () => {
-    const { router } = renderAt(ADDRESS, 'moderator', null, moderatorWith(['entity:events', 'queue:results']), TODAY)
+  it('is opened by the box of the events, and by no box of another section', async () => {
+    const his = renderAt(ADDRESS, 'moderator', null, moderatorWith(['entity:events']), TODAY)
+
+    await screen.findByRole('treegrid', { name: 'Događaji (administracija)' })
+    expect(his.router.state.location.pathname).toBe(ADDRESS)
+    his.unmount()
+
+    const another = renderAt(ADDRESS, 'moderator', null, moderatorWith(['entity:teams']), TODAY)
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/sr')
+      expect(another.router.state.location.pathname).toBe('/sr')
     })
   }, SLOW)
 })

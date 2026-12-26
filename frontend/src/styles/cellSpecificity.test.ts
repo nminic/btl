@@ -277,11 +277,11 @@ function classesOf(tag: string): string[] {
  * Which class names the portal writes on a cell of a shared table, and on which
  * kind of cell.
  *
- * Only inside a `<table>` that wears `table` itself: the rights matrix is a
- * `<table className="rights">` with no shared rule reaching into it at all, and
- * its own `vertical-align: bottom` applies exactly as written. A check that
- * counted every `th` in the tree would have condemned the one table on the portal
- * where the pattern is already right.
+ * Only inside a `<table>` that wears `table` itself: a table without
+ * it has no shared rule reaching into it at all, and what its own sheet writes
+ * applies exactly as written. The matrix of moderator rights was one until it
+ * went (26.12.2026), and a check that counted every `th` in the tree would have
+ * condemned the one table on the portal where the pattern was already right.
  */
 function cellClasses(): { found: Map<string, Set<string>>; unreadable: string[] } {
   const found = new Map<string, Set<string>>()
@@ -452,17 +452,6 @@ describe('a class the portal puts on a cell of a shared table', () => {
     )
     expect([...(cells.get('league__who') ?? [])]).toContain('th')
     expect([...(cells.get('league__total') ?? [])]).toContain('td')
-  })
-
-  it('is not read from a table that carries no shared rules of its own', () => {
-    /* The matrix of moderator rights is a `<table className="rights">`, so
-       `.table th` never reaches it and `.rights__column { vertical-align:
-       bottom }` applies exactly as written (measured: thirteen headings of
-       thirteen different lengths, every one of them ending on the same line).
-       Were it ever collected here, the check below would order it rewritten to
-       cure a fault it does not have. */
-    expect([...cells.keys()]).not.toContain('rights__column')
-    expect([...cells.keys()]).not.toContain('rights__corner')
   })
 
   it('is not styled from a rule the shared sheet outranks', () => {

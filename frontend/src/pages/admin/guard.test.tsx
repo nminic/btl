@@ -10,11 +10,11 @@ import { setupUser } from '../../test/user'
 import { needFor, NEEDS } from './needs'
 import { RIGHTS } from './rights'
 
-/* What a moderator may actually do, as opposed to what the matrix says he may.
+/* What a moderator may actually do, as opposed to what his boxes say he may.
  *
  * The two used to be different things. Every administrative screen was guarded
- * by "is this staff", nothing anywhere read the matrix, and a superadmin could
- * untick all sixteen boxes of a moderator who would then open the price list and
+ * by "is this staff", nothing anywhere read the boxes, and a superadmin could
+ * untick every box of a moderator who would then open the price list and
  * change what a membership costs (PDL P21, ADL A8).
  */
 
@@ -47,32 +47,7 @@ describe('every administrative address', () => {
     expect(needFor('dukati')).toBeUndefined()
   })
 
-  /* THE ONE BOX NO SCREEN ASKS FOR, BY DECISION AND UNTIL A JOB OF ITS OWN. The screen „Timovi” took over the address of the old
-     „Timovi” in phase 3 (the plan of 20.12.2026), and it is the superadmin's alone while the screens are built (owner, 19.12.2026:
-     „Pušta se kao Takmičari: faze idu na produkciju, novi ekran vidi samo superadmin dok sve nije gotovo”). The box
-     `entity:teams` is therefore ticked and means nothing on a screen; the owner's decision of 19.12.2026 („posle spajanja svaki moderator dobija pristup strani i na njoj sve
-     radnje, zasebnim poslom koji prevodi postojeća prava”) is the job that gives both boxes their meaning again. There is
-     no moderator holding either today.
-
-     AND `entity:events`, FOR THE SAME REASON SINCE PHASE 4 OF „DOGAĐAJI” (the plan of 20.12.2026, „Faza 4: prelaz”): the
-     screen „Događaji” took over the address of the old „Događaji” and is the superadmin's alone (the plan, „Jedno pravo po
-     strani”: „Do tada nove ekrane vidi samo superadmin.”).
-
-     AND THE FIVE QUEUES, SINCE THEIR ADDRESSES WENT (owner, 23.12.2026, PDL „osam strana administracije”, (f)): until then each
-     was asked by the old address that led on to one of the three screens, and by nothing else. What a box of a queue still
-     opens is the list of what waits (`useMayAskWhatWaits`) and the way into administration, both below. `entity:members`
-     is asked by the data of somebody with no member number. */
-  const ASKED_BY_NOBODY_FOR_NOW = new Set([
-    'entity:teams',
-    'entity:events',
-    'queue:results',
-    'queue:payments',
-    'queue:teams',
-    'queue:profiles',
-    'queue:comments',
-  ])
-
-  it('leaves no box in the matrix that no screen ever asks for', () => {
+  it('leaves no box that no screen ever asks for', () => {
     /* Turned round. It used to check that every need names a right the matrix
        carries, and after the rights of the queues and the entities came to be
        built by one pair of functions that both sides call, that could no longer
@@ -88,10 +63,8 @@ describe('every administrative address', () => {
         .filter((need) => need.of === 'right')
         .map((need) => need.right.key),
     )
-    const orphans = RIGHTS.map((right) => right.key).filter((key) => !asked.has(key))
 
-    /* Both ways, so a box a screen begins to ask for leaves the list above on that day. */
-    expect(orphans.sort()).toEqual([...ASKED_BY_NOBODY_FOR_NOW].sort())
+    expect(RIGHTS.map((right) => right.key).filter((key) => !asked.has(key))).toEqual([])
   })
 
   it('names a right that exists, wherever it names one', () => {
@@ -99,9 +72,8 @@ describe('every administrative address', () => {
        nobody could ever be given, and it would fail silently: unticked is the
        same shape as unknown.
 
-       Narrower than it was, and the reason is worth knowing. The rights of the
-       eight queues and the nine entities are now built by one pair of functions
-       that both the matrix and the needs call, so for those the two sides can no
+       Narrower than it was, and the reason is worth knowing. The rights are built
+       by one function that both the table of moderators and the needs call, so for those the two sides can no
        longer disagree and this cannot go red. What it still catches is a need
        written by hand, and an entity whose right is filtered out of the matrix
        by `superadminOnly` while the need still asks for it, which is a real
@@ -122,7 +94,7 @@ describe('a moderator without the right for a screen', () => {
        could open it; it names only the ones you can now, so the sentence would
        be the only thing on the portal telling a moderator that a room exists he
        was never given (owner, 30.07.2026). */
-    renderAt('/sr/administracija/cenovnik', 'moderator', null, moderatorWith(['queue:results']))
+    renderAt('/sr/administracija/cenovnik', 'moderator', null, moderatorWith(['entity:events']))
 
     await expectFrontPage()
     expect(screen.queryByRole('table', { name: t('admin.pricing') })).not.toBeInTheDocument()
@@ -131,8 +103,6 @@ describe('a moderator without the right for a screen', () => {
   it('is never offered it in the navigation either, which is the point', async () => {
     /* The door and the navigation ask the same question of the same table
        (needs.ts), so a screen cannot be named in one and refused by the other. */
-    /* A record and not a queue: no queue is a row of the strip since phase 5d of „Takmičari”, and the three screens that took
-       their work are the superadmin's alone until the rights are carried over by page. */
     renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues']))
 
     const nav = within(await screen.findByRole('navigation', { name: 'Odeljak Podaci' }))
@@ -202,13 +172,13 @@ describe('the role switch', () => {
     // onto a second line (owner, 30.07.2026).
     expect(within(chooser).getByRole('option', { name: 'N. V.' })).toBeInTheDocument()
 
-    // Nenad may decide results and nothing else, so the price list closes.
+    // Nenad holds the events and nothing else, so the price list closes.
     await user.selectOptions(chooser, 'moderator:2')
 
     await expectFrontPage()
   })
 
-  it('carries a tick taken away in the matrix through to the screen behind it', async () => {
+  it('carries a tick taken away in the table through to the screen behind it', async () => {
     /* SINCE B106 THE BOX WRITES TO `PUT /api/moderators/{id}` AND NOT TO THE SESSION
        DIRECTLY, so this case needs a server that answers it - the default disc reader
        has no file for a write. What it hands back only has to echo the set this screen
@@ -239,8 +209,8 @@ describe('the role switch', () => {
     /* The whole of B1 in one walk: the superadmin unticks a box, becomes that
        moderator, and finds the screen shut. Before, the box was remembered and
        read by nothing at all. */
-    const matrix = within(await screen.findByRole('table', { name: t('rights.title') }))
-    const box = matrix.getByRole('checkbox', { name: 'Jelena Radulović, uređivanje cenovnika' })
+    const matrix = within(await screen.findByRole('table', { name: t('admin.moderators') }))
+    const box = matrix.getByRole('checkbox', { name: 'Jelena Radulović, Cenovnik' })
 
     await user.click(box)
     /* The tick is not this screen's confirmation to draw until the route answers,
@@ -252,9 +222,7 @@ describe('the role switch', () => {
 
     /* The screen she was standing on is the one entity no moderator ever opens,
        so becoming her takes her off it and onto the front page. In again at a record
-       she may open, and not through the menu: the menu opens the first queue with work,
-       and the screens that took the queues are the superadmin's alone until the rights
-       are carried over by page (phase 5d of „Takmičari”, 21.12.2026). */
+       she may open, and not through the menu, which opens the first section with work. */
     await expectFrontPage()
     await act(() => router.navigate('/sr/administracija/lige'))
 

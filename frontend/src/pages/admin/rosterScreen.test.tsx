@@ -1,10 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
-import { ClockProvider } from '../../clock/ClockProvider'
-import { I18nProvider } from '../../i18n/I18nProvider'
-import { RoleProvider } from '../../roles/RoleProvider'
-import { SessionProvider } from '../../session/SessionProvider'
-import { Roster as RosterScreen } from './Roster'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { Roster, RosterRow } from '../../data/types'
@@ -795,169 +789,29 @@ describe('who is drawn the screen and its number', () => {
     server.stop()
   }, SLOW)
 
-  it('draws a moderator no such item and never asks for the list, whatever his rights', async () => {
-    clearResourceCache()
-    const server = serverThat(() => null)
-    renderAt(
-      '/sr/administracija/lige',
-      'moderator',
-      null,
-      moderatorWith(['entity:leagues', 'entity:members', 'queue:payments', 'queue:profiles']),
-    )
+  it.each([
+    ['entity:members', true],
+    ['entity:teams', false],
+  ])('draws a moderator who holds %s the item and asks for the list: %s', async (right, his) => {
+    const server = serving(sample())
+    renderAt('/sr/administracija/lige', 'moderator', null, moderatorWith(['entity:leagues', right]))
 
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
 
-    expect(screen.getAllByRole('link', { name: /^Takmičari/ }).map((one) => one.getAttribute('href'))).not.toContain(
-      ADDRESS,
-    )
-    expect(server.asked.some((one) => one.path.startsWith('/api/roster'))).toBe(false)
+    if (his) {
+      expect(await screen.findByRole('link', { name: 'Takmičari, 5 na čekanju' })).toHaveAttribute('href', ADDRESS)
+    } else {
+      await waitFor(() => expect(server.asked.some((one) => one.path.startsWith('/api/teams'))).toBe(true))
+      expect(document.querySelector(`a[href="${ADDRESS}"]`)).toBeNull()
+    }
+
+    expect(server.asked.some((one) => one.path.startsWith('/api/roster'))).toBe(his)
 
     server.stop()
   }, SLOW)
 })
 
-/** What the server serves a reader of these rights (`RosterApi.Rights`): every field his rights do not open is absent. */
-function forRights(roster: Roster, rights: { members: boolean; payments: boolean; profiles: boolean }): Roster {
-  const money = [
-    'city',
-    'country',
-    'memberships',
-    'payments',
-    'changes',
-    'currency',
-    'expected',
-    'price',
-    'balance',
-    'referrals',
-  ] as const
-  const members = ['phone', 'viber', 'invitation', 'emailConfirmed', 'mayBeDeleted'] as const
-  const kinds = {
-    payment: rights.payments || rights.members,
-    bio: rights.profiles,
-    photo: rights.profiles,
-    unconfirmed: rights.members,
-    reminder: rights.members,
-  }
-
-  return {
-    seasonOnSale: roster.seasonOnSale,
-    competitors: roster.competitors.map((one) => {
-      const kept: Record<string, unknown> = { ...one, tasks: one.tasks.filter((task) => kinds[task.kind]) }
-
-      for (const field of [...(rights.members || rights.payments ? [] : money), ...(rights.members ? [] : members)]) {
-        delete kept[field]
-      }
-
-      if (!rights.members && !rights.profiles) {
-        delete kept.bio
-        delete kept.photo
-      }
-
-      if (!rights.profiles) {
-        for (const what of ['bio', 'photo'] as const) {
-          if (kept[what] === 'waiting') {
-            kept[what] = 'approved'
-          }
-        }
-      }
-
-      return JSON.parse(JSON.stringify(kept))
-    }),
-  }
-}
-
-/** The screen as a moderator of these rights would be drawn it, on the day it opens to moderators: mounted by
- *  itself, since its address is the superadmin's alone in phase 1 (`needs.ts`). */
-function drawnAs(rights: string[], roster: Roster) {
-  const server = serving(roster)
-
-  render(
-    <ClockProvider simulatedDay="2026-12-19">
-      <I18nProvider locale="sr">
-        <RoleProvider initialRole="moderator" initialModerator={moderatorWith(rights)}>
-          <SessionProvider initialMemberNumber={null}>
-            <MemoryRouter>
-              <RosterScreen />
-            </MemoryRouter>
-          </SessionProvider>
-        </RoleProvider>
-      </I18nProvider>
-    </ClockProvider>,
-  )
-
-  return server
-}
-
-describe('the screen as each right draws it', () => {
-  it('draws the moderator of the profiles his three columns and the kinds of his right alone', async () => {
-    const server = drawnAs(['queue:profiles'], forRights(sample(), { members: false, payments: false, profiles: true }))
-
-    const drawn = await table()
-
-    expect(within(drawn).getAllByRole('columnheader').map((one) => one.firstChild?.textContent)).toEqual([
-      'Takmičar',
-      'Datum prijave',
-      'Profil',
-    ])
-    expect(screen.getByRole('button', { name: 'Zahteva akciju 2' })).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      within(screen.getByRole('group', { name: 'Vrste radne liste' }))
-        .getAllByRole('button')
-        .map((one) => one.textContent),
-    ).toEqual(['Biografije 1', 'Fotografije 1'])
-    expect(namesIn(drawn)).toEqual(['Jovana Radić', 'Ana Kovač'])
-    expect(screen.queryByRole('button', { name: 'Import izvoda' })).toBeNull()
-
-    await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
-
-    /* „Dodaj biografiju” is the members' (`PUT /api/members/{n}/bio`), so a profile with nothing in it offers him nothing. */
-    expect(within(rowOf('Stevan Ilić')).queryByRole('link', { name: 'Dodaj biografiju' })).toBeNull()
-    expect(within(rowOf('Stevan Ilić')).getByRole('link', { name: 'Fotografija' })).toBeVisible()
-
-    server.stop()
-  }, SLOW)
-
-  /* „Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026; review of
-     PR 930, S1): the moderator of the members activates the season on sale and is given the task of the payment. */
-  it('gives the moderator of the members the activation of the season on sale and the task of the payment', async () => {
-    const server = drawnAs(['entity:members'], forRights(sample(), { members: true, payments: false, profiles: false }))
-
-    await table()
-    expect(
-      within(screen.getByRole('group', { name: 'Vrste radne liste' }))
-        .getAllByRole('button')
-        .map((one) => one.textContent),
-    ).toEqual(['Uplate 1', 'Nepotvrđene 1', 'Podsetnici 1'])
-    await setupUser().click(screen.getByRole('button', { name: 'Svi takmičari 10' }))
-
-    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
-    expect(within(rowOf('Sara Nikolić')).getByRole('checkbox', { name: 'Članstvo 2027, Sara Nikolić' })).toBeEnabled()
-    /* What is waiting is the profiles' to say: to him the bio of Jovana is the one approved. */
-    expect(within(rowOf('Jovana Radić')).getByRole('link', { name: 'Biografija' })).toBeVisible()
-
-    server.stop()
-  }, SLOW)
-
-  it('gives the moderator of the payments the activation and none of the columns of the members', async () => {
-    const server = drawnAs(['queue:payments'], forRights(sample(), { members: false, payments: true, profiles: false }))
-
-    const drawn = await table()
-
-    expect(within(drawn).getAllByRole('columnheader').map((one) => one.firstChild?.textContent)).toEqual([
-      'Takmičar',
-      'Datum prijave',
-      'Lokacija',
-      'Članstvo',
-      'Preporuke',
-    ])
-    expect(namesIn(drawn)).toEqual(['Milica Tasić'])
-    expect(within(rowOf('Milica Tasić')).getByRole('button', { name: 'Potvrdi uplatu' })).toBeVisible()
-    /* „Import izvoda” opens the window of a statement over the table (phase 3), no longer the old screen Uplate. */
-    expect(screen.getByRole('button', { name: 'Import izvoda' })).toBeVisible()
-
-    server.stop()
-  }, SLOW)
-
+describe('the cells of a row', () => {
   it('draws empty the cells of a row the server sent without them', async () => {
     const server = serving(
       sample((rows) =>

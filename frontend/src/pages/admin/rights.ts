@@ -76,12 +76,12 @@ export function grantedCount(moderator: Moderator, rights: Rights): number {
  * Three answers rather than one lookup, and the order is the rule:
  *
  * - The superadmin holds everything, always, and is never looked up. He has no
- *   row in the matrix precisely because there is nothing to give him or take
+ *   row in the table precisely because there is nothing to give him or take
  *   away (PDL P28a, 30.07.2026).
  * - A moderator holds what has been ticked for **him**. Which moderator that is
  *   comes off the role, not off the word "moderator": until the switch could
  *   name one, nothing connected the person signed in to a row in the table, and
- *   the matrix could not have been enforced even by a screen that tried.
+ *   the boxes could not have been enforced even by a screen that tried.
  *   **A moderator the server named holds what the server said and nothing else**
  *   (owner, PDL 06.12.2026, „Moderator koji se prijavi radi na ekranu po svojim
  *   pravima"). His record is read on its own and never through the visit's overlay:

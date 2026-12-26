@@ -134,10 +134,9 @@ describe('who is offered what on an event', () => {
 
   it('offers a moderator without the events neither of them', async () => {
     beforeAnyRunIsIn()
-    /* Rights are granular and this is the whole point of them: somebody trusted
-       to judge results is not thereby trusted to delete a race weekend
-       (rights.ts, PDL P21). */
-    await openEvent('moderator', null, moderatorWith(['queue:results']))
+    /* One right opens one section (rights.ts, owner, 26.12.2026): somebody trusted with
+       the members is not thereby trusted to delete a race weekend. */
+    await openEvent('moderator', null, moderatorWith(['entity:members']))
 
     expect(screen.queryByRole('button', { name: 'Kopiranje' })).toBeNull()
     expect(screen.queryByRole('button', { name: await theDeletion() })).toBeNull()
@@ -1194,22 +1193,22 @@ describe('changing an event', () => {
   it('offers it to nobody else, whatever else they are', async () => {
     await withASecondDay(EVENT.slice(EVENT.lastIndexOf('/') + 1))
     /* Four kinds of somebody who is not offered it, each holding something that could be
-       mistaken for the right: a right over ANOTHER entity, a right over a queue, a member
+       mistaken for the right: a right over one section or over another, a member
        who ran this very event, and nobody at all. Three of them are members of this event, so
        the row is drawn for them and its absence is about the right and not about the row. */
     for (const [who, role, member, moderator, links] of [
       [
-        'a moderator who has another entity',
+        'a moderator who has the competitions',
         'moderator',
         '000007',
         moderatorWith(['entity:leagues']),
         ['Oceni događaj'],
       ],
       [
-        'a moderator who has a queue',
+        'a moderator who has the members',
         'moderator',
         '000007',
-        moderatorWith(['queue:results']),
+        moderatorWith(['entity:members']),
         ['Oceni događaj'],
       ],
       ['a competitor who ran it', 'competitor', '000007', undefined, ['Oceni događaj']],

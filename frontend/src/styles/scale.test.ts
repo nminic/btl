@@ -273,14 +273,6 @@ const IN_PIXELS = new Map([
        and the surname was cut. */
     'shrinks the circle so the name in the frozen column keeps its letters',
   ],
-  [
-    'pages/admin/Rights.css 1000',
-    /* The list of moderators is one row of 40px from 1000px with the matrix of rights under it, and a row that
-       folds below it, where the arrow opens a moderator's boxes in his own row (owner, 28.11.2026, the approved
-       draft `06-moderatori`). The width the closed lists already have, and in pixels for the reason the members'
-       column gives above: in em it would fold a 1280 screen at 200% text and take the matrix off it. */
-    'draws the list of moderators as a table and the matrix of rights under it, which below it fold into a row whose arrow opens the boxes (29.11.2026)',
-  ],
 ])
 
 describe('space and corners are chosen from the scale, not typed', () => {

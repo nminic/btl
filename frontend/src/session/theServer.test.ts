@@ -1650,22 +1650,22 @@ describe('the seasons the server says he may send a run of', () => {
 describe('the boxes the server says are his', () => {
   it('are the list it answered a moderator with, in its order, and the record carries nothing else', async () => {
     server = serverThat(() =>
-      saying(JSON.stringify({ role: 'moderator', account: 9, rights: ['queue:results', 'entity:events'] })),
+      saying(JSON.stringify({ role: 'moderator', account: 9, rights: ['entity:teams', 'entity:events'] })),
     )
 
     const who = must(await whoTheServerSaysIAm(), 'an answer the portal believes')
 
-    expect(who.rights).toEqual(['queue:results', 'entity:events'])
+    expect(who.rights).toEqual(['entity:teams', 'entity:events'])
     expect(moderatorAtTheKeyboard(who)).toEqual({
       told: 'byTheServer',
-      rights: ['queue:results', 'entity:events'],
+      rights: ['entity:teams', 'entity:events'],
     })
   })
 
   it.each([
     ['no list at all, which is a server one release behind', undefined],
-    ['a word rather than a list', 'queue:results'],
-    ['a list with something that is not a word in it', ['queue:results', 7]],
+    ['a word rather than a list', 'entity:teams'],
+    ['a list with something that is not a word in it', ['entity:teams', 7]],
     ['nothing', null],
   ])('are none at all for a moderator when the answer carries %s', async (_, sent) => {
     server = serverThat(() => saying(JSON.stringify({ role: 'moderator', account: 9, rights: sent })))

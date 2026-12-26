@@ -5,7 +5,7 @@ import type { FormValues } from '../../forms/types'
  * besides: a first name, a last name and an address, and never a password or a role
  * (the superadmin refused both by name, PDL P28a 18.09.2026 - see the route's own
  * javadoc). There are no rights on this shape either: a moderator made here starts
- * holding none, which is the ordinary state the matrix exists to end.
+ * holding none, which is the ordinary state the boxes exist to end.
  */
 export type Invited = { firstName: string; lastName: string; email: string }
 
@@ -43,7 +43,7 @@ export type Renamed = { firstName: string; lastName: string }
 /**
  * The name off the form, read by name exactly as `invitedFrom` reads its own three fields:
  * off the values the form is holding and not off the derived text. The rights are not here
- * and not an argument: they are the matrix, and nothing a name correction needs to say.
+ * and not an argument: they are the boxes, and nothing a name correction needs to say.
  */
 export function renamedFrom(values: FormValues): Renamed {
   const text = (name: string): string => String(values[name] ?? '')
