@@ -254,7 +254,7 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     /* Only the head of it stands, and nothing of either page. */
     const onlyTheName = () => {
       expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
-      expect(document.querySelector('.event-count')).toBeNull()
+      expect(document.querySelector('.event-head:not(.event-head--held) .event-count')).toBeNull()
       expect(document.querySelector('.event-page__stack .event-page__pair')).toBeNull()
       expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
       /* Not under the sheet that covers a page, which would blur the name. */
@@ -296,8 +296,8 @@ describe('a weekend whose first day is today, with a result of that day in', () 
       results.release()
       await new Promise((done) => setTimeout(done, 50))
     })
-    /* The head and no figure: the runs cannot yet say whether today is over. */
-    expect(document.querySelector('.event-count')).toBeNull()
+    /* The head, and a figure that only keeps its place: the runs cannot yet say whether today is over. */
+    expect(document.querySelector('.event-count')?.closest('header')).toHaveClass('event-head--held')
     expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
     expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
 

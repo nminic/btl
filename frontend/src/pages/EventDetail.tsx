@@ -125,8 +125,8 @@ function EventPage({
   }
 
   /* An event of an earlier day has its head drawn while it is waited for, the leaf, the name and the line under it, so
-     the name stands where it will stand. Not how many members ran: the races can still say that today is one of its days.
-     Once the results are in, the words about it stand there too, so a read of the races that hangs does not leave the
+     the name stands where it will stand. How many members ran and what can be done with the event keep their place and are
+     not shown (`EventHead.tsx`, `held`): the races can still say that today is one of its days. Once the results are in, the words about it stand there too, so a read of the races that hangs does not leave the
      reader with a name alone. */
   return (
     <div className="profile event-page">
@@ -136,14 +136,21 @@ function EventPage({
           days={days}
           moment={waits ? 'after' : moment}
           today={today}
-          results={!waits && results.status === 'ready' ? results.data : null}
+          results={results.status === 'ready' ? results.data : null}
+          held={waits}
         >
           {/* The buttons wait for the races and the results, and this is not impatience: they act on both. Deleting
               takes them with it and copying carries them across, and drawn against what had not loaded yet the question
               said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
               all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
-          {races.status === 'ready' && results.status === 'ready' && (
-            <EventActions event={event} races={races.data} results={results.data} rates={moment !== 'after'} />
+          {/* While the page is waited for they are only the room they will take, shown to nobody and not pressed. */}
+          {(waits || races.status === 'ready') && results.status === 'ready' && (
+            <EventActions
+              event={event}
+              races={entered}
+              results={results.data}
+              rates={!waits && moment !== 'after'}
+            />
           )}
         </EventHead>
 

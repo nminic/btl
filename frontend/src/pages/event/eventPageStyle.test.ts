@@ -33,6 +33,11 @@ describe('the two boxes of the courses while who is going is on its way', () => 
     for (const box of ['.event-course', '.event-plan']) {
       expect(hidden).toContain(`.event-page__pair--waiting > ${box}`)
     }
+
+    /* And what a head that is waited for only keeps the room of (`EventHead.tsx`, `held`). */
+    for (const part of ['.event-count', '.event__actions']) {
+      expect(hidden).toContain(`.event-head--held ${part}`)
+    }
   })
 })
 
