@@ -449,7 +449,8 @@ class GoogleCalendarsAreKept {
 	 * does reach it, the account is one, and the old permission goes with the new one the day he takes that off.
 	 *
 	 * <p><b>AND ANOTHER MEMBER MAY KEEP HIS CALENDAR ON THAT ACCOUNT</b> (a household with one account), so before any
-	 * permission is given back it is asked whether it reaches the calendar of anybody else ({@link #isGivenBack}).
+	 * permission is given back it is asked whether it reaches the calendar of anybody else, one that lives or one that is
+	 * still to be deleted ({@link #isGivenBack}).
 	 */
 	private boolean isTold(Left one) {
 		Optional<String> grant = settings.key().open(one.sealed(), one.member());
@@ -498,7 +499,7 @@ class GoogleCalendarsAreKept {
 			return false;
 		}
 
-		db.sql("update google_calendar_leaving set calendar_id = null where id = ?").param(one.id()).update();
+		forgetTheCalendarOf(one);
 
 		return true;
 	}
@@ -510,9 +511,11 @@ class GoogleCalendarsAreKept {
 	}
 
 	/**
-	 * GIVES THE PERMISSION BACK, UNLESS A CALENDAR THAT LIVES WOULD GO WITH IT: his own of now, or another member's.
+	 * GIVES THE PERMISSION BACK, UNLESS A CALENDAR THAT LIVES WOULD GO WITH IT: his own of now, or another member's. A
+	 * calendar of another member lives only while his own permission does.
 	 *
-	 * <p>Whatever Google does not say for certain leaves the permission waiting, to be asked about again.
+	 * <p>Whatever Google does not say for certain leaves the permission waiting, to be asked about again, and nothing more
+	 * is asked this time.
 	 *
 	 * @return whether this permission is done with: given back, or left to the calendar that lives on its account
 	 */
@@ -524,33 +527,85 @@ class GoogleCalendarsAreKept {
 				return there.is(How.DONE);
 			}
 
-			/* Of another account, or deleted by hand so that no permission finds it. */
-			if (!isOfAnotherAccount(member, now)) {
+			/* Of another account, or deleted by hand so that no permission finds it. A broken one has nothing to lose. */
+			if (!now.broken() && !isOfAnotherAccount(member, now)) {
 				return false;
 			}
 		}
 
-		boolean nobodyElses = true;
+		List<Others> others = db.sql("select competitor_id, calendar_id, sealed_grant from google_calendar"
+						+ " where competitor_id <> ? and state <> 'broken' and calendar_id is not null order by competitor_id")
+				.param(member)
+				.query((row, one) -> new Others(row.getLong(1), row.getString(2), row.getString(3))).list();
 
-		for (String calendar : db.sql("select calendar_id from google_calendar where competitor_id <> ?"
-						+ " and state <> 'broken' and calendar_id is not null order by competitor_id")
-				.param(member).query(String.class).list()) {
-			Answer there = google.calendar(access, calendar);
+		for (Others other : others) {
+			Answer there = google.isThereACalendar(access, other.calendar());
 
-			if (there.is(How.DONE)) {
-				return true;
+			if (there.is(How.GONE)) {
+				continue;
 			}
 
-			nobodyElses &= there.is(How.GONE);
+			if (!there.is(How.DONE)) {
+				return false;
+			}
+
+			/* It is on this account. It keeps the permission unless its own is over, which may not be known here yet. */
+			Optional<Answer> his = settings.key().open(other.sealed(), other.member()).map(google::anHourOf);
+
+			if (his.isPresent() && !his.get().is(How.TAKEN_BACK)) {
+				return his.get().is(How.DONE);
+			}
 		}
 
-		if (!nobodyElses) {
+		if (!areDeletedThoseStillLeaving(access)) {
 			return false;
+		}
+
+		if (!others.isEmpty()) {
+			/* one line, and not one for every member whose calendar is on some other account */
+			LOG.info("A Google permission is given back: {} calendars of other members were asked about", others.size());
 		}
 
 		Answer answer = google.giveBack(grant);
 
 		return answer.is(How.DONE) || answer.is(How.NOT_TAKEN);
+	}
+
+	private record Others(long member, String calendar, String sealed) {
+	}
+
+	/**
+	 * THE CALENDARS OF WHOEVER ELSE HAS LEFT AND MAY BE ON THIS ACCOUNT, before the permission that can delete them goes: two
+	 * of one account who leave together would otherwise leave the second calendar on it for good, because the first
+	 * permission given back takes the second with it. They are deleted now rather than waited for, so no two of them can wait
+	 * for each other. A calendar somebody still has a row for is not touched.
+	 *
+	 * @return false where Google did not say, so the permission has to stay
+	 */
+	private boolean areDeletedThoseStillLeaving(String access) {
+		for (Left one : db.sql("select l.id, l.member, l.sealed_grant, l.calendar_id from google_calendar_leaving l"
+						+ " where l.calendar_id is not null and not exists (select 1 from google_calendar g"
+						+ " where g.calendar_id = l.calendar_id) order by l.id")
+				.query((row, at) -> new Left(row.getLong(1), row.getLong(2), row.getString(3), row.getString(4))).list()) {
+			Answer answer = google.deleteTheCalendarIfThere(access, one.calendar());
+
+			/* of another account: his own permission is the one that deletes it */
+			if (answer.is(How.GONE)) {
+				continue;
+			}
+
+			if (!answer.is(How.DONE)) {
+				return false;
+			}
+
+			forgetTheCalendarOf(one);
+		}
+
+		return true;
+	}
+
+	private void forgetTheCalendarOf(Left one) {
+		db.sql("update google_calendar_leaving set calendar_id = null where id = ?").param(one.id()).update();
 	}
 
 	/** Said by the permission he has now: it finds the calendar the old one did not, or it is over and has nothing to lose. */

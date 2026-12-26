@@ -953,6 +953,219 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 				.doesNotContain("tajni").doesNotContain("pristup");
 	}
 
+	/** The other member of the house keeps a calendar on the asker's account, under a permission of his own. */
+	private String theOtherIsOnHisAccount() {
+		GOOGLE.permissions.put(OTHERS_PERMISSION, HIS_ACCOUNT);
+		GOOGLE.on.put(OTHERS_CALENDAR, HIS_ACCOUNT);
+
+		return OTHERS_CALENDAR;
+	}
+
+	private void theOtherLeaves() {
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(SOMEBODY_ELSE)).update();
+	}
+
+	/** The first permission given back takes the second with it, so his calendar has to be gone before that. */
+	@Test
+	void twoOfOneAccountWhoLeaveTogetherLeaveNoCalendarOnIt() {
+		theOtherIsOnHisAccount();
+		hisIsWritten("mine");
+		theOtherLeaves();
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(ASKER)).update();
+
+		run();
+
+		assertThat(GOOGLE.on).as("no calendar stays on the account").isEmpty();
+		assertThat(GOOGLE.permissions).isEmpty();
+
+		anHourLater();
+		run();
+
+		assertThat(leaving()).isEmpty();
+	}
+
+	/**
+	 * Google does not delete the calendar of the one, and the other leaves meanwhile; then it does not delete for either, and
+	 * neither waits for the other.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void whoLeavesWhileTheCalendarOfAnotherStillWaitsDeletesItFirst(boolean secondRefusedToo) {
+		String others = theOtherIsOnHisAccount();
+		hisIsWritten("mine");
+		theOtherLeaves();
+		GOOGLE.instead = one -> "DELETE".equals(one.verb()) && one.path().endsWith(others)
+				? Reply.refusing(503, "backendError") : null;
+		run();
+		assertThat(GOOGLE.permissions).as("his own calendar waits for it").containsKey(OTHERS_PERMISSION);
+
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(ASKER)).update();
+		if (!secondRefusedToo) {
+			GOOGLE.instead = one -> null;
+		}
+		run();
+
+		if (secondRefusedToo) {
+			assertThat(GOOGLE.permissions).as("nothing is given back while it stands").containsKey(HIS_PERMISSION);
+			assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).containsExactly(others);
+			anHourLater();
+			run();
+		}
+
+		assertThat(GOOGLE.on).isEmpty();
+		assertThat(GOOGLE.permissions).isEmpty();
+
+		anHourLater();
+		run();
+
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** It is not on this account, so it is left to the permission it was made with. */
+	@Test
+	void aCalendarStillLeavingOnAnotherAccountIsLeftToItsOwnPermission() {
+		hisIsWritten("mine");
+		theOtherLeaves();
+		GOOGLE.instead = one -> OTHERS_PERMISSION.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+		run();
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(ASKER)).update();
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+		assertThat(db.sql("select calendar_id from google_calendar_leaving where member = ?").param(idOf(SOMEBODY_ELSE))
+				.query(String.class).list()).containsExactly(OTHERS_CALENDAR);
+
+		anHourLater();
+		run();
+
+		assertThat(GOOGLE.on).isEmpty();
+		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** The other has not switched it off: his calendar is broken and an old permission of it still waits. */
+	@Test
+	void aCalendarSomebodyStillHasIsNotDeletedByWhoLeaves() {
+		String others = theOtherIsOnHisAccount();
+		GOOGLE.permissions.put(FROM_BEFORE, "prvi");
+		db.sql("insert into google_calendar_leaving (member, sealed_grant, calendar_id) values (?, ?, ?)")
+				.params(idOf(SOMEBODY_ELSE), settings.key().seal(FROM_BEFORE, idOf(SOMEBODY_ELSE)), others).update();
+		db.sql("update google_calendar set state = 'broken' where competitor_id = ?").param(idOf(SOMEBODY_ELSE)).update();
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+		hisIsWritten("mine");
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(ASKER)).update();
+
+		run();
+
+		assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).containsExactly(others);
+	}
+
+	/** He deleted the calendar on the second account by hand: there is nothing there to keep the old permission for. */
+	@Test
+	void besideABrokenOneTheOldPermissionDoesNotWaitToBeForgotten() {
+		isPermittedAnew("prvi");
+		GOOGLE.instead = one -> FROM_BEFORE.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+		run();
+		anHourLater();
+		GOOGLE.on.remove(column("calendar_id", ASKER));
+		set("checked_at = '2020-01-01T00:00:00Z'");
+
+		run();
+
+		assertThat(column("state", ASKER)).isEqualTo("broken");
+		assertThat(GOOGLE.permissions).doesNotContainKey(FROM_BEFORE);
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** He took the permission of the portal back at Google, which the portal has not found out yet. */
+	@Test
+	void aPermissionOfAnotherThatIsOverKeepsNone() {
+		theOtherIsOnHisAccount();
+		GOOGLE.permissions.remove(OTHERS_PERMISSION);
+		connecting("mine");
+		heLeaves();
+
+		/* the look at his calendar is once a day, so only who left is told here */
+		kept.tellGoogleWhoLeft();
+
+		assertThat(column("state", SOMEBODY_ELSE)).as("not found out yet").isEqualTo("on");
+		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(leaving()).isEmpty();
+	}
+
+	@Test
+	void whereNobodyKnowsWhetherTheOthersStandsThePermissionWaits() {
+		theOtherIsOnHisAccount();
+		connecting("mine");
+		heLeaves();
+		GOOGLE.instead = one -> OTHERS_PERMISSION.equals(one.form().get("refresh_token")) ? new Reply(503, "") : null;
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+	}
+
+	/** A third one of the same account, whose permission stands, comes after one whose permission is over. */
+	@Test
+	void behindOneThatIsOverAnotherThatStandsStillKeepsIt() {
+		theOtherIsOnHisAccount();
+		GOOGLE.permissions.remove(OTHERS_PERMISSION);
+		long third = idOf(LAPSED);
+		GOOGLE.permissions.put("permission-of-treci", HIS_ACCOUNT);
+		GOOGLE.on.put("treci@g", HIS_ACCOUNT);
+		db.sql("insert into google_calendar (competitor_id, contents, state, sealed_grant, calendar_id, checked_at)"
+						+ " values (?, 'mine', 'on', ?, 'treci@g', ?)")
+				.params(third, settings.key().seal("permission-of-treci", third), java.sql.Timestamp.from(NOW)).update();
+		assertThat(third).isGreaterThan(idOf(SOMEBODY_ELSE));
+		connecting("mine");
+		heLeaves();
+
+		run();
+
+		assertThat(GOOGLE.permissions).containsKeys(HIS_PERMISSION, "permission-of-treci");
+		assertThat(leaving()).isEmpty();
+	}
+
+	private long anotherWithACalendarElsewhere() {
+		long third = idOf(LAPSED);
+		GOOGLE.permissions.put("permission-of-treci", "treci");
+		GOOGLE.on.put("treci@g", "treci");
+		db.sql("insert into google_calendar (competitor_id, contents, state, sealed_grant, calendar_id, checked_at)"
+						+ " values (?, 'mine', 'on', ?, 'treci@g', ?)")
+				.params(third, settings.key().seal("permission-of-treci", third), java.sql.Timestamp.from(NOW)).update();
+
+		return third;
+	}
+
+	@Test
+	void calendarsOnOtherAccountsAreOneLineInTheLogAndNotOneEach(CapturedOutput printed) {
+		anotherWithACalendarElsewhere();
+		connecting("mine");
+		heLeaves();
+
+		run();
+
+		assertThat(GOOGLE.permissions).doesNotContainKey(HIS_PERMISSION);
+		assertThat(printed.getAll()).doesNotContain("Google did not look at the calendar")
+				.containsOnlyOnce("A Google permission is given back: 2 calendars of other members were asked about");
+	}
+
+	@Test
+	void afterOneAnswerThatIsNoneTheOthersAreNotAsked() {
+		anotherWithACalendarElsewhere();
+		connecting("mine");
+		heLeaves();
+		GOOGLE.instead = one -> "GET".equals(one.verb()) ? new Reply(503, "") : null;
+
+		run();
+
+		assertThat(GOOGLE.asked).filteredOn(one -> "GET".equals(one.verb())).hasSize(1);
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(leaving()).containsExactly(idOf(ASKER));
+	}
+
 	/** Google takes back everything of this portal on an account at once, so the old one goes with the calendar alone. */
 	@Test
 	void whoeverIsBackAlreadyKeepsHisNewPermission() {
