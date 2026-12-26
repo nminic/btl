@@ -278,6 +278,16 @@ describe('where the two boxes stand', () => {
     expect(draw(many(7), { place: 'pair', going }).container).toBeEmptyDOMElement()
   })
 
+  it('counts the running of the page once where somebody who is going stands in the column it has already', () => {
+    const shown = many(7)
+    const going = { edition: must(shown[6], 'the last running'), members: new Set(['000002']) }
+
+    draw(shown, { place: 'pair', going })
+
+    expect(club()).toBeVisible()
+    expect(document.querySelector('.club--whole')).toBeNull()
+  })
+
   it.each([
     ['one running with a run and one without', [['1'], []]],
     ['none', [[], []]],

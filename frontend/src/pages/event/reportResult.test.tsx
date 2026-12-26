@@ -6,6 +6,7 @@ import { I18nProvider } from '../../i18n/I18nProvider'
 import { SessionProvider } from '../../session/SessionProvider'
 import type { SessionValue } from '../../session/context'
 import { useSession } from '../../session/useSession'
+import { beforeAnyRunIsIn } from '../../test/itsOwnDay'
 import { findTheLanes } from '../../test/lanes'
 import { theCookieNames } from '../../test/setup'
 
@@ -568,6 +569,7 @@ describe('a race, which has a name of its own since 23.08.2026', () => {
   }
 
   it('is listed under the event by its measurements', async () => {
+    beforeAnyRunIsIn()
     /* The lane of a race carries the name, the day where there is more than one, and the numbers; this case is about
        the length at its finish.
 
