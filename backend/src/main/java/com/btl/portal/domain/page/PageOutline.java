@@ -17,6 +17,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * WHAT A PUBLISHED SECTION DOES NOT SAY OF ITSELF: which article each of its numbers is (V133). Keys and places, never a
@@ -147,6 +148,34 @@ public record PageOutline(List<Article> articles, List<Reference> sr, List<Refer
 		}
 
 		return outlines;
+	}
+
+	/** Whether this text has everything these name: a section for each, and a heading for every article. */
+	static boolean areOf(PageText text, List<PageOutline> outlines) {
+		return outlines.size() == text.sections().size() && PageText.LANGUAGES.stream().allMatch(language ->
+				IntStream.range(0, outlines.size()).allMatch(at -> AN_ARTICLE.get(language)
+						.matcher(text.sections().get(at).in(language).body()).results().count() >= outlines.get(at).standingIn(language).size()));
+	}
+
+	private List<Article> standingIn(String language) {
+		return articles.stream().filter(one -> one.standsIn(language)).toList();
+	}
+
+	/** The number of every section and article as it stands in its heading in this language, for whoever it is a reference to. */
+	static Map<String, String> printedIn(String slug, PageText text, List<PageOutline> outlines, String language) {
+		Map<String, String> printed = new HashMap<>();
+		sectionsByNumber(slug, text, language).forEach((number, key) -> printed.put(key, number.toString()));
+
+		for (int at = 0; at < outlines.size(); at++) {
+			Matcher heading = AN_ARTICLE.get(language).matcher(text.sections().get(at).in(language).body());
+
+			for (Article article : outlines.get(at).standingIn(language)) {
+				heading.find();
+				printed.put(article.key(), Integer.valueOf(heading.group(1)).toString());
+			}
+		}
+
+		return printed;
 	}
 
 	/** The articles of both languages in one order. The two of one number are one article where that keeps both orders. */
