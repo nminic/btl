@@ -667,6 +667,22 @@ describe('two who write the same page', () => {
     expect(await text()).toBeVisible()
   })
 
+  it('says nothing of the order he made over a draft that was loaded, where the box he moved stands in it as well', async () => {
+    const { user } = await write({ drafts: { [RULEBOOK]: aDraft({ boxes: [...ARTICLES] }) } })
+
+    await user.click(inTheList('2. Članarina'))
+    await user.click(inTheList('4. Povraćaj'))
+    pages().drafts[RULEBOOK] = aDraft({ revision: 12, savedBy: 'Dragan Savić', boxes: [...ARTICLES] })
+    await user.click(button('Pomeri gore: Član 4. Povraćaj'))
+    expect(said()).toContain('Premešten je Član 3. Povraćaj.')
+
+    await user.click(await screen.findByRole('button', { name: 'Učitaj sačuvano' }))
+    /* His order is gone, the article is open where it was, and there is nothing left to take back. */
+    await waitFor(() => expect(names()).toContain('4. Povraćaj'))
+    expect(document.querySelector('.page-moved')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Poništi' })).toBeNull()
+  })
+
   it('keeps the order he made where the server will not take it, and says why', async () => {
     const { user } = await write({ answering: (_, init) => (init?.method === 'PUT' ? refused('thereAreTooManySections') : null) })
 
