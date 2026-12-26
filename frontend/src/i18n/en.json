@@ -451,7 +451,8 @@
     "sectionInAField": "section",
     "tableHintArticle": "The number of an article in curly brackets, for example {example}, follows that article when its number changes. For the number of a section, type {section}.",
     "tableHintSection": "The number of a section in curly brackets, for example {example}, follows that section when its number changes.",
-    "tableUnknown": "{said} leads nowhere, because there is no such number. Correct it, or delete the brackets."
+    "tableUnknown": "{said} leads nowhere, because there is no such number. Correct it, or delete the brackets.",
+    "tableMiswritten": "{said} cannot be typed like that. Type the number alone, for example {example}."
   },
   "registration": {
     "title": "Registration",
@@ -1079,7 +1080,7 @@
       "place": "place {place}, members with a race: {total}",
       "noPlace": "no place yet",
       "rank": "{place}",
-      "linesStart": "The lines start after the first race of the {season} season.",
+      "linesStart": "The trend shows after the first race of the {season} season.",
       "onlyTheEnd": "Of a finished season, only the final place is kept.",
       "placesByMonth": "Place at the end of each month, {season} season",
       "month": "Month",

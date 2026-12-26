@@ -74,7 +74,7 @@ describe('a reference in the field of a table', () => {
   it.each(['{član 11}', '{članom 11}', '{Članu 4}', '{član11}', '{sekciju 4}', '{odeljak 4}', '{section 4}', '{article 11}', '{Articles 99}'])(
     'refuses a box called otherwise than the field reads it, which a visitor would read in its brackets (%s)',
     (typed) => {
-      expect(fields.kept(`po ${typed} kraj`)).toEqual({ unknown: typed })
+      expect(fields.kept(`po ${typed} kraj`)).toMatchObject({ unknown: typed, instead: expect.any(String) })
     },
   )
 
@@ -82,11 +82,11 @@ describe('a reference in the field of a table', () => {
     const english = inFields(RULEBOOK, 'section', '')
 
     expect(english.kept('{section 4} {11}')).toEqual({ source: '[[#s9]] [[#c7]]' })
-    expect(english.kept('{sekcija 4}')).toEqual({ unknown: '{sekcija 4}' })
+    expect(english.kept('{sekcija 4}')).toEqual({ unknown: '{sekcija 4}', instead: '{5}' })
   })
 
   it('says the first of what is wrong, a number or a word', () => {
-    expect(fields.kept('{član 4} {99}')).toEqual({ unknown: '{član 4}' })
+    expect(fields.kept('{član 4} {99}')).toEqual({ unknown: '{član 4}', instead: '{4}' })
     expect(fields.kept('{99} {član 4}')).toEqual({ unknown: '{99}' })
   })
 
@@ -114,8 +114,40 @@ describe('a box meant and not written as a field keeps it', () => {
     '{11-12}', '{11–12}', '{ Čl.  11 }', '{član ?}', '{član ?2}',
   ])('refuses %s', (typed) => {
     for (const fields of both) {
-      expect(fields.kept(`po ${typed} kraj`)).toEqual({ unknown: typed })
+      expect(fields.kept(`po ${typed} kraj`)).toMatchObject({ unknown: typed, instead: expect.any(String) })
     }
+  })
+
+  /* „{član 5} ne može tako da se upiše. Upiši samo broj, na primer {5}." (owner, 26.12.2026): what is offered is the number
+     that was typed only where a box of the kind of the page has it. */
+  it.each([
+    ['{član 11}', '{11}'],
+    ['{Članu  12.}', '{12}'],
+    ['{11.}', '{11}'],
+    ['{čl. 011}', '{11}'],
+    /* No article has it, or only a section does on another page. */
+    ['{član 99}', '{5}'],
+    /* More than one number, and a box that is gone. */
+    ['{član 11 i 12}', '{5}'],
+    ['{11-12}', '{5}'],
+    ['{član ?2}', '{5}'],
+    ['{član ?}', '{5}'],
+    /* A word for a section on a page of articles: the article of that number is not what was meant. */
+    ['{sekciju 4}', '{5}'],
+    ['{sekcija br. 4}', '{5}'],
+    ['{section 4}', '{5}'],
+    ['{odeljak 4}', '{5}'],
+  ])('offers in the place of %s the reference %s', (typed, instead) => {
+    expect(inFields(RULEBOOK, 'sekcija', '').kept(typed)).toEqual({ unknown: typed, instead })
+  })
+
+  it('offers on a page without articles the number of a section, and never for a word of an article', () => {
+    const policy = inFields({ kind: 'section', targets: [{ key: 's9', number: 7, kind: 'section', title: '', within: '' }] }, 'sekcija', '')
+
+    expect(policy.kept('{sekciju 7}')).toEqual({ unknown: '{sekciju 7}', instead: '{7}' })
+    expect(policy.kept('{član 7}')).toEqual({ unknown: '{član 7}', instead: '{5}' })
+    expect(policy.kept('{articles 7}')).toEqual({ unknown: '{articles 7}', instead: '{5}' })
+    expect(policy.kept('{7}')).toEqual({ source: '[[#s9]]' })
   })
 
   it.each(['{iznos 5}', '{stav 2}', '{tačka 2}', '{a}', '{}', '{2 dana}', '{cena 2.}', '{stav 2 i 3}', '{claim 2}'])(

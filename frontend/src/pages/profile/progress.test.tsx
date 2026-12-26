@@ -304,7 +304,7 @@ describe('the standing', () => {
 
     const places = await card('Plasman, sezona 2027.')
 
-    expect(places).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(places).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
     expect(within(places).getAllByText('još nema mesta')).toHaveLength(2)
     expect(places.querySelectorAll('.places__dot')).toHaveLength(0)
   })
@@ -349,7 +349,7 @@ describe('the standing', () => {
     served({ runs: [EARLIER], standing: () => json({ records: [], seasons: [] }), members: await standingIn(2027) })
     draw(ADDRESS, null, '2026-12-25')
 
-    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Linije kreću posle prve trke u sezoni 2027.')
+    expect(await card('Plasman, sezona 2027.')).toHaveTextContent('Trend je vidljiv nakon prve trke u sezoni 2027.')
   })
 
   it('has no card in a season behind, held without a scored run: no line will start in it any more', async () => {

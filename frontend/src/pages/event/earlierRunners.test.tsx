@@ -6,6 +6,7 @@ import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { aCompetitor, aCompetitorWithNoPortrait } from '../../test/theAnswer'
+import { setupUser } from '../../test/user'
 import {
   earlierRunnersOf,
   onTheLine,
@@ -303,6 +304,19 @@ describe('the page of an event run before', () => {
     expect(them()).toEqual(['Vladan Đ. 10 km'])
     expect(time()).toBe('10 km')
     expect(within(plan()).getByRole('slider')).toHaveAttribute('min', '9')
+  }, SLOW)
+
+  it('reaches the slowest run of the course that is chosen, and not of the one the page opened on', async () => {
+    const user = setupUser()
+    const results = [...RESULTS, ran('000404', 52, 5000)]
+
+    await openEvent({ ...all, results, races: RACES.filter((one) => one.kind !== 'time') })
+    await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
+    await user.click(within(screen.getByRole('region', { name: 'Staza' })).getByRole('button', { name: /Pet/ }))
+    fireEvent.change(within(plan()).getByRole('slider'), { target: { value: within(plan()).getByRole<HTMLInputElement>('slider').min } })
+
+    /* 5000 s and a twentieth more. */
+    expect(time()).toBe('1:27:30')
   }, SLOW)
 
   it('says kilometres of a limit', async () => {

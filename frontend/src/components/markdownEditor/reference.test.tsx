@@ -450,6 +450,21 @@ describe('a reference in a table', () => {
     expect(await screen.findByText('{99} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade.')).toBeVisible()
     expect(onChange).not.toHaveBeenCalled()
 
+    /* Written with a word, which is the other sentence (owner, 26.12.2026), and put back under the first one. */
+    await user.clear(cell(2, 2))
+    await user.type(cell(2, 2), 'po {{sekcija br. 1}')
+    await user.click(button('Upiši u tekst'))
+    expect(await screen.findByText('{sekcija br. 1} ne može tako da se upiše. Upiši samo broj, na primer {1}.')).toBeVisible()
+    await user.clear(cell(2, 2))
+    await user.type(cell(2, 2), 'po {{član 1}')
+    await user.click(button('Upiši u tekst'))
+    expect(await screen.findByText('{član 1} ne može tako da se upiše. Upiši samo broj, na primer {5}.')).toBeVisible()
+    await user.clear(cell(2, 2))
+    await user.type(cell(2, 2), '{{98}')
+    await user.click(button('Upiši u tekst'))
+    expect(await screen.findByText('{98} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade.')).toBeVisible()
+    expect(onChange).not.toHaveBeenCalled()
+
     await user.clear(cell(2, 2))
     await user.type(cell(2, 2), 'član {{5}')
     await user.click(button('Upiši u tekst'))
