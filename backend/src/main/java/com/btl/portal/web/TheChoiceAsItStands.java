@@ -2,11 +2,13 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.category.Category;
 import com.btl.portal.domain.season.SeasonClock;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * THE CATEGORY A MEMBER WILL RUN UNDER, WORKED OUT FROM HIS WISH AND HIS RIGHT.
@@ -82,16 +84,15 @@ class TheChoiceAsItStands {
 	 * V8), so the year the band is taken from is the database's own reading of the date it
 	 * holds rather than a second extraction here.
 	 *
-	 * <p>{@code single()} rather than {@code optional()}: the row is the member the session
-	 * already resolved to, so there is no case here for none. A missing row would be a
-	 * {@code competitor_id} on {@code account} pointing at nothing, which
-	 * {@code account_competitor_fk} refuses outright.
+	 * <p>No row is a member deleted since his number or key was read, and that is answered 404, as at an address
+	 * that is not there (ADL A8): nothing is held for a read.
 	 */
 	private Member memberRow(long me) {
 		return db.sql("select gender, birth_year from competitor where id = ?")
 				.param(me)
 				.query((row, one) -> new Member(row.getString(1), row.getInt(2)))
-				.single();
+				.optional()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	/**

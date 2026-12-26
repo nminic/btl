@@ -1,8 +1,10 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.pricing.Currency;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * WHICH MONEY ONE MEMBER IS BILLED IN, ASKED OF THE DATABASE IN ONE PLACE.
@@ -51,11 +53,9 @@ class CurrencyOfMember {
 	}
 
 	/**
-	 * <p><b>A missing competitor throws rather than answering a default</b>, which is
-	 * {@code single()}'s own behaviour and is kept: every caller has already established that the
-	 * member exists - {@code PaymentApi} refuses {@code THE_COMPETITOR_DOES_NOT_EXIST} before it gets
-	 * here, and the rest are about the caller himself - so an empty answer means a route asked about
-	 * somebody it never checked, and billing him in euro would be the wrong way to find that out.
+	 * <p><b>A missing competitor throws rather than answering a default</b>: billing him in euro would be the wrong
+	 * way to find out. Callers establish that the member exists before they ask, so a missing one was deleted
+	 * meanwhile, and what is thrown is answered 404, as at an address that is not there (ADL A8).
 	 *
 	 * @param competitorId {@code competitor.id}
 	 */
@@ -63,6 +63,7 @@ class CurrencyOfMember {
 		return Currency.of(db.sql("select " + HIS_COUNTRY + OF_A_COMPETITOR + " where c.id = ?")
 				.param(competitorId)
 				.query(String.class)
-				.single());
+				.optional()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
 	}
 }
