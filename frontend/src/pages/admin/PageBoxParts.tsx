@@ -229,7 +229,7 @@ export function PageList({
   }
 
   return (
-    <section className="page-editor__list" aria-label={t(withArticles ? 'pageEditor.sectionsAndArticles' : 'pageEditor.sections')}>
+    <section className="page-editor__list" aria-label={t(withArticles ? 'pageEditor.sectionsAndArticles' : 'pageEditor.listOfSections')}>
       <ol className="page-editor__sections">
         {groups.map((one) => {
           const { section, articles } = one

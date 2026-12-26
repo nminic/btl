@@ -460,6 +460,9 @@ describe('how tall a control in a form is', () => {
          event: both fields are 48,0px tall, which is the shared height reaching them through the
          `.field` they stand in. */
       'components/markdownEditor/LinkDialog.tsx',
+      /* THE BOX THAT SEARCHES FOR WHAT A TEXT REFERS TO (25.12.2026), one text field. Measured in Chrome over the built package
+         at 360, 768, 1280 and 1366 and at 360 with twice the text, and held there by `geometry/writtenPages.geometry.ts`. */
+      'components/markdownEditor/ReferenceDialog.tsx',
       'forms/FormRenderer.tsx',
       /* THE FOURTH SCREEN THIS CASE STOPPED, on the day the races of an event stopped being a table
          and became a group of fields per race (owner, 16.10.2026). Measured in Chrome over the built
@@ -469,8 +472,12 @@ describe('how tall a control in a form is', () => {
          race has one height wherever it stands. What holds it is that the wrapper is a `.field`, which
          is why this screen is on the list and not outside it. */
       'pages/admin/EventRaces.tsx',
-      /* THE TITLE OF A WRITTEN PAGE AND THE HEADING OF A SECTION (23.12.2026), written by hand because the form they stand
-         in is a list of sections and not a definition. Measured in Chrome over the built package at 360, 768, 1280 and
+      /* THE TEXT OF A BOX OF A WRITTEN PAGE, AND WHERE A BOX GOES (25.12.2026): a heading and an editor, and two selects. The
+         same file of Chrome measures the heading and the selects, at the same widths. */
+      'pages/admin/PageBoxFields.tsx',
+      'pages/admin/PageBoxWindows.tsx',
+      /* THE TITLE OF A WRITTEN PAGE (23.12.2026), written by hand because the form it stands
+         in is a list of boxes and not a definition. Measured in Chrome over the built package at 360, 768, 1280 and
          1366 and at 360 with twice the text: both boxes are 48,0px tall (96 at 200 %), held by
          `geometry/writtenPages.geometry.ts`. */
       'pages/admin/PageEditing.tsx',

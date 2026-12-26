@@ -167,6 +167,20 @@ const headingUnderTheEdge = (sheet: Locator): Promise<number> =>
     return Math.round(heading - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingBlockStart))
   })
 
+/** That every box of a window is of the height the portal shares, whatever the size of the text. */
+async function areOfOneHeight(sheet: Locator): Promise<void> {
+  const { tall, shared } = await sheet.evaluate((dialog) => ({
+    tall: [...dialog.querySelectorAll('.field input, .field select')].map((one) => one.getBoundingClientRect().height),
+    shared: parseFloat(getComputedStyle(document.documentElement).fontSize) * 3,
+  }))
+
+  expect(tall.length).toBeGreaterThan(0)
+
+  for (const one of tall) {
+    expect(one, 'a box of the window is not the shared height').toBeCloseTo(shared, 0)
+  }
+}
+
 async function stands(sheet: Locator, what: string): Promise<void> {
   await sheet.waitFor({ state: 'visible' })
   await sheet.page().waitForFunction(() => document.getAnimations().length === 0)
@@ -367,6 +381,7 @@ for (const at of EVERY) {
     await moves.getByRole('combobox', { name: 'Sekcija' }).selectOption('s4')
     await expect(moves.getByText(/^Biće Član 14\./)).toBeVisible()
     await stands(moves, 'the window that moves an article')
+    await areOfOneHeight(moves)
     await picture(page, `premestanje-${named}`)
     await answer(moves.getByRole('button', { name: 'Odustani' }))
 
@@ -385,6 +400,7 @@ for (const at of EVERY) {
 
     await refers.waitFor()
     await stands(refers, 'the window that chooses what the text refers to')
+    await areOfOneHeight(refers)
     await picture(page, `pozivanje-${named}`)
     await answer(refers.getByRole('button', { name: 'Otkaži' }))
 

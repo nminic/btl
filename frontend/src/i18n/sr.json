@@ -3295,7 +3295,7 @@
     "whoSees": "Vidi ga samo administracija.",
     "saving": "Nacrt se čuva…",
     "notSaved": "Nacrt nije sačuvan. Portal pokušava ponovo.",
-    "sections": "Sekcije",
+    "listOfSections": "Sekcije",
     "heading": "Naslov sekcije",
     "headingHint": "U direktnoj vezi ka sekciji stoje njen broj i naslov. Zato se veza menja kad promeniš naslov, a i kad ispred sekcije dodaš, obrišeš ili premestiš drugu.",
     "text": "Tekst sekcije",

@@ -3295,7 +3295,7 @@
     "whoSees": "Only the administration sees it.",
     "saving": "Saving the draft…",
     "notSaved": "The draft is not saved. The portal is trying again.",
-    "sections": "Sections",
+    "listOfSections": "Sections",
     "heading": "Section heading",
     "headingHint": "The direct link to a section carries its number and heading. So the link changes when you change the heading, and also when you add, delete or move another section before it.",
     "text": "Section text",
