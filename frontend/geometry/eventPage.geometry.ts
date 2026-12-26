@@ -297,12 +297,12 @@ for (const at of WIDTHS) {
 
     let broken = 0
 
-    for (const [count, twins] of [[2, false], [7, false], [9, false], [13, false], [6, true], [13, true]] as const) {
+    for (const [count, twins] of [[2, false], [6, false], [7, false], [9, false], [13, false], [6, true], [13, true]] as const) {
       /* A window lower than the page, which with one race of a length is a short one. */
       const { page, probe } = await open({ ...at, height: 500 }, PATH, '.event-course .seg', lengthsOf(count, twins))
 
       for (const choice of ['.event-course .seg', '.event-plan .seg']) {
-        const { rows, widths, cut } = await page.locator(choice).evaluate((group) => {
+        const { rows, widths, cut, units } = await page.locator(choice).evaluate((group) => {
           const boxes = [...group.querySelectorAll('button')].map((one) => ({ box: one.getBoundingClientRect(), one }))
           const inRows = new Map<number, number>()
 
@@ -314,12 +314,14 @@ for (const at of WIDTHS) {
             rows: [...inRows.values()],
             widths: boxes.map(({ box }) => box.width),
             cut: boxes.some(({ one }) => one.scrollWidth > one.clientWidth),
+            units: boxes.every(({ one }) => /^[\d.,]+\u00a0km/.test(one.textContent ?? '')),
           }
         })
         const what = `${choice} with ${String(count)} lengths${twins ? ', two of them one' : ''}: ${rows.join(' and ')}`
 
         expect(widths, what).toHaveLength(count)
         expect(Math.max(...rows) - Math.min(...rows), what).toBeLessThanOrEqual(1)
+        expect(units, `${what}, a length without its unit`).toBe(true)
         expect(cut, `${what}, a name out of its button`).toBe(false)
 
         if (rows.length > 1) {

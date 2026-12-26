@@ -74,12 +74,20 @@ describe('the course', () => {
     await openEvent({ races: RACES, today: BEFORE })
     await screen.findByRole('region', { name: 'Staza' })
 
-    expect(within(course()).getAllByRole('button').map((one) => one.querySelector('[aria-hidden]')?.textContent)).toEqual([
-      '42,2',
-      '21,1',
-      '5',
-      '6 h',
-    ])
+    /* Each says its measure with the unit, in both boxes, and is heard with it once. */
+    for (const box of [course, plan]) {
+      const buttons = within(box()).getAllByRole('button')
+
+      expect(buttons.map((one) => one.querySelector('[aria-hidden]')?.textContent)).toEqual([
+        '42,2\u00a0km',
+        '21,1\u00a0km',
+        '5\u00a0km',
+        '6\u00a0h',
+      ])
+      expect(buttons[1]).toHaveAccessibleName('Polumaraton 2027. (21,1 km)')
+      expect(buttons[3]).toHaveAccessibleName('Šest sati 2027. (6 h)')
+    }
+
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('21,1 km Polumaraton')
     expect(plan()).toHaveTextContent('21,1 km')
@@ -92,14 +100,14 @@ describe('the course', () => {
     expect(choose('Maraton')).toHaveAttribute('aria-pressed', 'true')
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'false')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
     expect(slider()).toHaveAccessibleName(/Polumaraton/)
 
     await user.click(planned('Pet'))
 
     expect(slider()).toHaveAccessibleName(/Pet/)
-    expect(chosenOf(plan)).toBe('5')
-    expect(chosenOf(course)).toBe('42,2')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
+    expect(chosenOf(course)).toBe('42,2\u00a0km')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
   }, SLOW)
 
@@ -145,8 +153,8 @@ describe('the course', () => {
     await openEvent({ races: RACES, going, as: 'competitor', member: MEMBER, today: BEFORE })
     await told()
 
-    expect(chosenOf(course)).toBe('21,1')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
   }, SLOW)
 
   it('is told in floors with its place among the others of its length, without a word of how many climb more', async () => {
@@ -344,15 +352,15 @@ describe('what it would bring', () => {
 
     withASwitch()
     await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
-    expect(chosenOf(course)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
 
     await user.click(later())
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('5')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
 
     await user.click(later())
-    expect(chosenOf(course)).toBe('21,1')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('21,1\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
   }, SLOW)
 
   it('leaves the box the reader chose in alone, and moves the other', async () => {
@@ -363,8 +371,8 @@ describe('what it would bring', () => {
     await user.click(choose('Maraton'))
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('42,2')
-    expect(chosenOf(plan)).toBe('5')
+    expect(chosenOf(course)).toBe('42,2\u00a0km')
+    expect(chosenOf(plan)).toBe('5\u00a0km')
   }, SLOW)
 
   it('leaves the plan the reader chose in alone, and moves the course', async () => {
@@ -375,8 +383,8 @@ describe('what it would bring', () => {
     await user.click(planned('Maraton'))
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('42,2')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('42,2\u00a0km')
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
@@ -390,8 +398,8 @@ describe('what it would bring', () => {
 
     await user.click(later())
 
-    expect(chosenOf(course)).toBe('5')
-    expect(chosenOf(plan)).toBe('21,1')
+    expect(chosenOf(course)).toBe('5\u00a0km')
+    expect(chosenOf(plan)).toBe('21,1\u00a0km')
     expect(plan().querySelector('.event-plan__out > b')?.textContent).toBe(dragged)
   }, SLOW)
 
