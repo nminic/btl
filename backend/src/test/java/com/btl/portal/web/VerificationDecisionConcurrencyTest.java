@@ -1153,6 +1153,46 @@ class VerificationDecisionConcurrencyTest {
 		}
 	}
 
+	/**
+	 * AND A NEIGHBOUR OF ANOTHER NAME IS HELD WITH THEM. The new event goes between two editions that were renamed, and
+	 * the earlier of the two is being deleted. An approval that held the events of its own name alone would have named
+	 * the earlier and come for the later while the deletion held both.
+	 */
+	@Test
+	void anApprovalWaitsForTheDeletionOfARenamedNeighbourBeforeItNamesIt() throws Exception {
+		long named = anEditionOf("2024");
+		long earlier = anEditionOf("2025");
+		long later = anEditionOf("2029");
+
+		db.sql("update btl_event set name = 'Nova staza' where id in (?, ?)").params(earlier, later).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(named, earlier).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(earlier, later).update();
+		aRunOnARaceTheCalendarDoesNotHoldWaits();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+
+		try {
+			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
+				db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
+						.params(earlier, earlier).query(Long.class).list();
+
+				Future<MockHttpServletResponse> submitted = pool.submit(() -> answerWith(ONE_MODERATOR, runItem,
+						makingTheRace(ONE_NAME)));
+
+				theOneStoppedBehindThisHold();
+				db.sql("delete from btl_event where id = ?").param(earlier).update();
+
+				return submitted;
+			});
+
+			assertThat(held.get(30, TimeUnit.SECONDS).getStatus()).isEqualTo(200);
+			assertThat(db.sql("select copied_from from btl_event where id = ?").param(eventAt(ONE_ADDRESS)
+					.orElseThrow()).query(Long.class).single()).isEqualTo(named);
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
 	private long anEditionOf(String year) {
 		return db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
 						+ " values (?, ?, cast(? as date), " + A_TOWN + ", 'race', false, '', '') returning id")

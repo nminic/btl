@@ -6,12 +6,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * AN EVENT AN APPROVAL MAKES IS TIED TO THE OTHER EDITIONS OF ITS RACE BY ITSELF.
@@ -23,26 +26,41 @@ import java.util.stream.Collectors;
  * <p><b>The same name is the name the address is built from</b> ({@link EventAddress#written}): capitals, diacritics,
  * the script and the punctuation do not tell two apart, a year or a number of the running does. A name in an alphabet
  * that rule does not spell is compared as typed, capitals aside, because what the rule would leave of it is its digits.
- * <b>The same town</b> is one row of the codebook, or two typed names that read the same in one country; a typed town
- * is never taken for a town of the codebook.
+ * <b>The same town</b> is one row of the codebook. A typed town, and the panel of an approval sends only those, is the
+ * same as another town of the same country whose name it reads as, by the rule of the name: another typed one, or a
+ * town of the codebook by its name or its English name. Two rows of the codebook are two towns, however alike.
+ *
+ * <p><b>The name is asked of an edition of the line and not of the neighbour.</b> A line is one race by the copies that
+ * made it, and a race renamed keeps its editions (PDL, 11.08.2026), so a neighbour with another name is tied to when the
+ * line holds an edition of this name and town.
  *
  * <p><b>WHERE MORE THAN ONE ANSWER FITS, NOTHING IS WRITTEN</b>, which is the assistant's reading of „ne može pogrešno
  * spojiti": two lines of editions under one name and town, an edition of that year already in the line (the rounds of a
- * series), a line that forks, or a neighbour the new event would be tied to that has another name or town.
+ * series), a line that forks, or a neighbour the new event would be tied to that is in another town or holds no races.
  *
  * <p>Every event is read, about fifteen hundred rows, because the name is compared by a rule the database does not
  * hold.
  */
 final class TheEditionsOfAName {
 
-	private record Edition(long id, String name, LocalDate date, String kind, Long placeId, String city,
-			Long countryId, Long copiedFrom) {
+	/** An event as this rule reads it: the town and its country are the codebook's where the event names a row of it. */
+	private record Edition(long id, String name, LocalDate date, String kind, Long placeId, String town,
+			String townInEnglish, long countryId, Long copiedFrom) {
 
 		/** An event that holds races, of this name and this town. */
 		boolean isAnEditionOf(Edition other) {
-			return WhatAnEventCarries.holdsRaces(kind) && keyOf(name).equals(keyOf(other.name))
-					&& (placeId != null ? placeId.equals(other.placeId)
-							: countryId.equals(other.countryId) && keyOf(city).equals(keyOf(other.city)));
+			return isHeldInTheTownOf(other) && keyOf(name).equals(keyOf(other.name));
+		}
+
+		/** An event that holds races, in the town of the other. */
+		boolean isHeldInTheTownOf(Edition other) {
+			return WhatAnEventCarries.holdsRaces(kind) && (placeId != null && other.placeId != null
+					? placeId.equals(other.placeId)
+					: countryId == other.countryId && !Collections.disjoint(townKeys(), other.townKeys()));
+		}
+
+		private List<String> townKeys() {
+			return Stream.of(town, townInEnglish).filter(Objects::nonNull).map(TheEditionsOfAName::keyOf).toList();
 		}
 	}
 
@@ -60,19 +78,23 @@ final class TheEditionsOfAName {
 	}
 
 	/**
-	 * THE EVENTS OF THIS NAME HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and before
-	 * anything is written: {@link #tie} names one and writes another, both of this name, and a deletion of the first
-	 * holds both, so an approval that came to them one at a time would wait for it while it waited back.
+	 * THE LINES OF THE EVENTS OF THIS NAME HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and
+	 * before anything is written: {@link #tie} names one and writes another, either of which may have another name, and a
+	 * deletion of the first holds both, so an approval that came to them one at a time would wait for it while it waited
+	 * back.
 	 */
 	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name) {
-		List<Long> named = everyEvent(db).values().stream()
+		Map<Long, Edition> all = everyEvent(db);
+		List<Long> theirLines = all.values().stream()
 				.filter(edition -> keyOf(edition.name).equals(keyOf(name)))
+				.flatMap(edition -> lineOf(edition, all).stream())
 				.map(Edition::id)
+				.distinct()
 				.toList();
 
-		if (!named.isEmpty()) {
-			db.sql("select id from btl_event where id in (:named) order by id for no key update")
-					.param("named", named)
+		if (!theirLines.isEmpty()) {
+			db.sql("select id from btl_event where id in (:lines) order by id for no key update")
+					.param("lines", theirLines)
 					.query(Long.class).list();
 		}
 	}
@@ -109,8 +131,8 @@ final class TheEditionsOfAName {
 		Optional<Edition> after = inOrder.get().stream().filter(edition -> edition.date.isAfter(it.date))
 				.findFirst();
 
-		if (before.filter(edition -> !same.contains(edition)).isPresent()
-				|| after.filter(edition -> !same.contains(edition)).isPresent()) {
+		if (before.filter(edition -> !edition.isHeldInTheTownOf(it)).isPresent()
+				|| after.filter(edition -> !edition.isHeldInTheTownOf(it)).isPresent()) {
 			return;
 		}
 
@@ -174,10 +196,13 @@ final class TheEditionsOfAName {
 	}
 
 	private static Map<Long, Edition> everyEvent(JdbcClient db) {
-		return db.sql("select id, name, date, kind, place_id, city, country_id, copied_from from btl_event")
+		return db.sql("select event.id, event.name, event.date, event.kind, event.place_id,"
+						+ " coalesce(place.name, event.city), place.english_name,"
+						+ " coalesce(place.country_id, event.country_id), event.copied_from"
+						+ " from btl_event event left join place on place.id = event.place_id")
 				.query((row, one) -> new Edition(row.getLong(1), row.getString(2), row.getDate(3).toLocalDate(),
-						row.getString(4), row.getObject(5, Long.class), row.getString(6),
-						row.getObject(7, Long.class), row.getObject(8, Long.class)))
+						row.getString(4), row.getObject(5, Long.class), row.getString(6), row.getString(7),
+						row.getLong(8), row.getObject(9, Long.class)))
 				.list()
 				.stream()
 				.collect(Collectors.toMap(Edition::id, Function.identity()));

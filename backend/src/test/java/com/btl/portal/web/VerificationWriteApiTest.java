@@ -5661,9 +5661,10 @@ class VerificationWriteApiTest {
 
 	/** Where more than one answer fits, or none does, the calendar's links stand as they were. */
 	@ParameterizedTest
-	@ValueSource(strings = {"two lines", "an edition of the same year", "a fork", "a predecessor renamed",
-			"a successor renamed", "a predecessor in another town", "a copy older than its source", "a circle",
-			"another town", "a year in the name", "a training of the name"})
+	@ValueSource(strings = {"two lines", "an edition of the same year", "a fork", "a predecessor in another town",
+			"a successor in another town", "a predecessor renamed and moved", "a predecessor that is a training",
+			"a copy older than its source", "a circle", "another town", "a year in the name",
+			"a training of the name"})
 	void nothingIsTiedWhereTheEditionsAreNotOneLineOfTheNameAndTown(String calendar) throws Exception {
 		switch (calendar) {
 			case "two lines" -> {
@@ -5678,8 +5679,15 @@ class VerificationWriteApiTest {
 				edition(A_SERIES, "2025-03-01", root);
 				edition(A_SERIES, "2026-03-01", root);
 			}
-			case "a predecessor renamed" -> edition("Nova staza", "2026-03-01", edition(A_SERIES, "2025-03-01", null));
-			case "a successor renamed" -> edition(A_SERIES, "2029-03-01", edition("Nova staza", "2028-03-01", null));
+			case "a successor in another town" ->
+					edition(A_SERIES, "2029-03-01", edition(A_SERIES, "2028-03-01", 3, null));
+			case "a predecessor renamed and moved" ->
+					edition("Nova staza", "2026-03-01", 3, edition(A_SERIES, "2025-03-01", null));
+			case "a predecessor that is a training" -> {
+				long training = edition(A_SERIES, "2026-03-01", edition(A_SERIES, "2025-03-01", null));
+
+				db.sql("update btl_event set kind = 'training' where id = ?").param(training).update();
+			}
 			case "a predecessor in another town" ->
 					edition(A_SERIES, "2026-03-01", 3, edition(A_SERIES, "2025-03-01", null));
 			case "a copy older than its source" ->
@@ -5718,22 +5726,99 @@ class VerificationWriteApiTest {
 		assertThat(copiedFrom(theEventAt(ITS_2027_ADDRESS).id())).isEqualTo(tied ? earlier : null);
 	}
 
-	/** A typed town is never taken for a town of the codebook, whichever side is which. */
+	/**
+	 * A typed town is the town of the codebook it reads as, by its name or its English name, and in its country alone.
+	 * The panel of an approval sends every town typed, so this is what ties most events (PDL, 26.12.2026).
+	 */
 	@ParameterizedTest
-	@ValueSource(booleans = {true, false})
-	void aTypedTownIsNotATownOfTheCodebook(boolean theEditionIsTyped) throws Exception {
-		String town = db.sql("select name from place where rank = ?").param(THE_TOWN_HE_NAMED)
-				.query(String.class).single();
+	@CsvSource({"Beograd,RS,true", "BEOGRAD,RS,true", "Београд,RS,true", "Belgrade,RS,true", "Beograd,HR,false",
+			"Belgrade,HR,false", "Zemun,RS,false"})
+	void aTypedTownIsTheTownOfTheCodebookItReadsAs(String typed, String country, boolean tied) throws Exception {
+		long earlier = editionIn(A_SERIES, "2026-03-01", "Beograd");
 
-		if (theEditionIsTyped) {
-			typedEdition(A_SERIES, town, "RS");
-			approveANewRaceOf(makingTheRace(A_SERIES, "Desetka", "length", null));
-		} else {
-			edition(A_SERIES, "2026-03-01", null);
-			approveANewRaceOf(makingTheRaceIn(A_SERIES, "Desetka", town, "RS"));
-		}
+		approveANewRaceOf(makingTheRaceIn(A_SERIES, "Desetka", typed, country));
+
+		assertThat(copiedFrom(theEventAt(ITS_2027_ADDRESS).id())).isEqualTo(tied ? earlier : null);
+	}
+
+	/** And the other way about: the edition that stands was typed and the new event takes the town of the run. */
+	@ParameterizedTest
+	@CsvSource({"Beograd,true", "Belgrade,true", "Zemun,false"})
+	void aTownOfTheCodebookIsTheTypedTownThatReadsAsIt(String stands, boolean tied) throws Exception {
+		long earlier = typedEdition(A_SERIES, stands, "RS");
+
+		approveANewRaceInTheTown(db.sql("select place.id from place join country on country.id = place.country_id"
+				+ " where place.name = 'Beograd' and country.code = 'RS'").query(Long.class).single());
+
+		assertThat(copiedFrom(theEventAt(ITS_2027_ADDRESS).id())).isEqualTo(tied ? earlier : null);
+	}
+
+	/** Two rows of the codebook are two towns, however alike their names read. */
+	@Test
+	void twoTownsOfTheCodebookThatReadTheSameAreNotOne() throws Exception {
+		List<Long> alike = db.sql("select one.id from place one join place other on other.country_id ="
+						+ " one.country_id and translate(other.name, 'šćčžŠĆČŽ', 'scczSCCZ') = translate(one.name, 'šćčžŠĆČŽ', 'scczSCCZ')"
+						+ " and other.name <> one.name order by one.id limit 2")
+				.query(Long.class).list();
+
+		assertThat(alike).hasSize(2);
+
+		db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values"
+						+ " ('izdanje-slicno', ?, date '2026-03-01', ?, 'race', false, '', '')")
+				.params(A_SERIES, alike.getFirst()).update();
+
+		approveANewRaceInTheTown(alike.getLast());
 
 		assertThat(copiedFrom(theEventAt(ITS_2027_ADDRESS).id())).isNull();
+	}
+
+	/** Approves a run of a new race whose town is this row of the codebook, the moderator naming none. */
+	private void approveANewRaceInTheTown(long town) throws Exception {
+		long run = describedRun(ANA, "Tuđa trka", "length", THE_DAY_HE_RAN, "15.5000", 220, 180, 4500);
+
+		db.sql("update result_submission set place_id = ? where id in (select result_submission_id from"
+				+ " verification where id = ?)").params(town, run).update();
+
+		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRace(A_SERIES, "Desetka", "length", null))
+				.getStatus()).isEqualTo(200);
+	}
+
+	/**
+	 * THE OWNER'S OWN CASE: the two oldest editions of the line carry another name, and the run is older than both. The
+	 * line holds editions of the name and town of the run, so it goes before the oldest (PDL, 26.12.2026).
+	 */
+	@Test
+	void anOlderRunGoesBeforeNeighboursThatWereCalledAnotherName() throws Exception {
+		long first = edition("Jarkovački polumaraton", "2028-03-01", null);
+		long second = edition("Jarkovački polumaraton", "2029-03-01", first);
+		long third = edition(A_SERIES, "2030-03-01", second);
+
+		approveANewRaceOf(makingTheRace(A_SERIES, "Desetka", "length", null));
+
+		long made = theEventAt(ITS_2027_ADDRESS).id();
+
+		assertThat(copiedFrom(made)).isNull();
+		assertThat(copiedFrom(first)).isEqualTo(made);
+		assertThat(copiedFrom(second)).isEqualTo(first);
+		assertThat(copiedFrom(third)).isEqualTo(second);
+	}
+
+	@Test
+	void aRunAfterANeighbourThatWasRenamedFollowsIt() throws Exception {
+		long renamed = edition("Nova staza", "2026-03-01", edition(A_SERIES, "2025-03-01", null));
+
+		approveANewRaceOf(makingTheRace(A_SERIES, "Desetka", "length", null));
+
+		assertThat(copiedFrom(theEventAt(ITS_2027_ADDRESS).id())).isEqualTo(renamed);
+	}
+
+	/** A minimal edition in a town of the codebook named by its name, in Serbia. */
+	private long editionIn(String name, String day, String town) {
+		return db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values ('izdanje-' || nextval('btl_event_id_seq'), ?, cast(? as date), (select place.id"
+						+ " from place join country on country.id = place.country_id where place.name = ? and"
+						+ " country.code = 'RS'), 'race', false, '', '') returning id")
+				.params(name, day, town).query(Long.class).single();
 	}
 
 	/**
