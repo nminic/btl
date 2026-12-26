@@ -10,7 +10,6 @@ import type { RosterLetterKind, RosterRow } from '../../data/types'
 import { dataOr, failed, useFrozenSeasons, useRoster } from '../../data/useResource'
 import { formatMoment, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
-import { useMayOpen } from './mayOpen'
 import { goneState } from './rosterGone'
 import { valuesOf } from './rosterFilters'
 import { dueOf, letterIsDue, ROSTER_PATH } from './rosterList'
@@ -40,16 +39,11 @@ export type OnThePage = { memberNumber: string } | { competitorId: number }
  * table (`RosterRowParts.tsx`; Master specification 5.4, „Isti modal / servis koji koristi red …, ne drugi nezavisni
  * editor”). The page's own data (`children`) stand between the blocks and the deletion, as they stood before.
  *
- * <p><b>Drawn to whoever may open the screen „Takmičari”</b> (`needs.ts`), [IZVEDENO, moje] because these are that screen's
- * windows on another page: a reader the screen is closed to is given the page as it was.
+ * <p><b>It asks no right of its own.</b> Both pages that draw it stand behind the right over the members (`CompetitorData.tsx`
+ * through `profile/whoReadsTheData.ts`, and the door of `podaci-clana`, `needs.ts`), and since 26.12.2026 that is the right that
+ * opens the screen „Takmičari” whole, so whoever is on the page may be drawn the row.
  */
 export function RosterOnThePage({ on, children }: { on: OnThePage; children: ReactNode }) {
-  const mayOpen = useMayOpen()(ROSTER_PATH)
-
-  return mayOpen ? <TheRowOnThePage on={on}>{children}</TheRowOnThePage> : <>{children}</>
-}
-
-function TheRowOnThePage({ on, children }: { on: OnThePage; children: ReactNode }) {
   const { locale, t } = useI18n()
   const today = useToday()
   const navigate = useNavigate()
