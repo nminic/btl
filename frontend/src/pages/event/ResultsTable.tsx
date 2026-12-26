@@ -1,6 +1,8 @@
 import '../../styles/table.css'
 import { useState, type ReactNode } from 'react'
 import { rowClass, mineClass } from '../../components/mine'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
+import { useSession } from '../../session/useSession'
 import { Segmented } from '../../components/Segmented'
 import { raceKind } from '../../data/raceKind'
 import { raceMeasure } from '../../data/raceLabel'
@@ -54,7 +56,11 @@ export function ResultsTable({
   const run = races.filter((race) => results.some((one) => one.raceId === race.id))
   const one = run.find((race) => String(race.id) === chosen)
   const listed = one === undefined ? results : results.filter((result) => result.raceId === one.id)
-  const tools = league || (readers.me !== null && listed.some((result) => result.memberNumber === readers.me))
+  const { signedIn } = useSession()
+  /* The column stands where a row has something in it (`RunTools.tsx`): for the league always, and for a member on a
+     run of his own while his fee stands. */
+  const tools =
+    league || (isActiveMember(signedIn) && readers.me !== null && listed.some((result) => result.memberNumber === readers.me))
   const lengths = run.map((race) => ({ race, measure: raceMeasure(race, locale, 2, 0) }))
 
   return (

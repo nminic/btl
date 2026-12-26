@@ -136,7 +136,7 @@ export function ReferenceDialog({
             {targets.length === 0 && t('editor.referNone')}
           </p>
           {/* On the sheet from the start and empty until there is something to say, so it is heard when there is. */}
-          <p role="alert" className="field__error">
+          <p role="alert" className="field__error md-editor__full">
             {full}
           </p>
 

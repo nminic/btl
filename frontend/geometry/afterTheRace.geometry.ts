@@ -436,6 +436,25 @@ for (const at of WIDTHS.filter((one) => one.text === 100 && one.width !== 768)) 
           `${list}: at ${String(x)}, ${String(y)} of the circle stands ${seen.join()} and not the gold`,
         ).toBeLessThanOrEqual(40)
       }
+
+      /* And round nobody else's: at the same four places of the other circles of the list there is no gold. */
+      const others = await page.locator(`${list} .ran-face:not(.ran-face--me) .portrait`).all()
+
+      if (list === '.club' && others.length === 0) {
+        throw notMeasured(`${list} shows nobody beside the reader`)
+      }
+
+      for (const other of others.slice(0, 3)) {
+        const its = readPng(await other.screenshot())
+        const [half, deep] = [Math.floor(its.width / 2), its.height]
+
+        for (const [x, y] of [[half, 1], [half, deep - 2], [1, half], [its.width - 2, half]] as const) {
+          expect(
+            Math.max(...its.at(x, y).map((part, of) => Math.abs(part - (gold[of] ?? 0)))),
+            `${list}: the circle of somebody else stands in gold at ${String(x)}, ${String(y)}`,
+          ).toBeGreaterThan(40)
+        }
+      }
     })
   }
 }

@@ -18,6 +18,7 @@ import { DeleteSheet } from '../admin/DeleteSheet'
 import { DeletionSaid } from '../admin/DeletionSaid'
 import type { SubmissionStatus } from '../../session/context'
 import { useSession } from '../../session/useSession'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { useMemberScreen } from './memberScreen'
 import { useAReportIsOpen } from './reportingOpen'
 import type { Answer } from '../account/askTheServer'
@@ -58,11 +59,15 @@ function drawnAs(run: SentRun): SubmissionStatus {
 
 function Mine({ me }: { me: string }) {
   const { locale, t } = useI18n()
-  const { remove } = useSession()
+  const { remove, signedIn } = useSession()
+  /* What he may still do with a result, or add to them, is the server's to take from a member whose fee stands and from
+     nobody else (`ResultWriteApi`, `activeMember`; PDL, 11.10.2026). The lists themselves stay his to read. */
+  const active = isActiveMember(signedIn)
   /* A new result and a run sent again are offered only while the server names a season open for
      his report (PDL P9, 24.11.2026, `reportingOpen.tsx`). „Izmeni" on a counted result is not asked
      this: the owner chose the same day that a correction stays as it was. */
-  const reports = useAReportIsOpen(me)
+  const open = useAReportIsOpen(me)
+  const reports = active && open
   /* HOW MANY TIMES EACH LIST HAS BEEN SAID TO BE OUT OF DATE WHILE THIS SCREEN STOOD, which is
      what makes a list that is already drawn ask again (`HowToRead.revision`). Two numbers and not
      one, because the two go stale apart: taking a counted result back leaves the counted list to
@@ -341,7 +346,7 @@ function Mine({ me }: { me: string }) {
                         {/* Named, because two controls in a cell with no heading are
                             two buttons a screen reader meets with nothing saying what
                             column they are in. */}
-                        <th scope="col">{t('myResults.own')}</th>
+                        {active && <th scope="col">{t('myResults.own')}</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -375,72 +380,74 @@ function Mine({ me }: { me: string }) {
                               somebody has agreed with it again (owner, 28.08.2026);
                               anything else would let a member move their own points
                               after they were counted. */}
-                          <td>
-                            {/* The controls in a box inside the cell, never on the
-                                cell itself: a `td` laid out as a flex container
-                                leaves the table and stops lining up with the row.
-                                That is what the moderator's queue says where it does
-                                the same thing (`admin/ReviewQueue.tsx`), and this was
-                                written with the class on the `td` while claiming to
-                                follow it. Measured by a review on 28.08.2026 at
-                                360px: 36 of 180 rows, every one whose race name wraps
-                                to more lines than the controls do, drew this cell
-                                5,05 pixels shorter than its row, so the rule under
-                                the row broke off short of the rest of it. */}
-                            <div className="my-results__own">
-                              {/* And only where no correction of this result is WAITING on
-                                  somebody.
-                               *
-                                  The result stays in the standing while a correction waits
-                                  (owner, 28.08.2026), so the row goes on looking exactly as it
-                                  did. Measured by a review the same day: one counted result then
-                                  took as many corrections as somebody cared to send, the queue
-                                  grew a row for each, and one press of „Odobri sve" walked them
-                                  newest first, so what ended up counted was the **oldest** of
-                                  them. That is the fault the portal already refuses for a
-                                  waiting result: „two rows for one race, and the moderator
-                                  reading the same morning twice" (owner, 06.08.2026).
-                               *
-                                  **Waiting and not sent back**, the owner's decision of 11.10.2026
-                                  among the outcomes offered, in the record's wording: „Pred
-                                  moderatorom je najviše jedna ispravka po rezultatu." A correction a
-                                  moderator sent back is in nobody's queue, so it does not stand in
-                                  the way of this link. That does not make it harmless, because sent
-                                  again it is a correction of this very result, and the control on
-                                  its own row in the list above asks the same question of the same
-                                  function and is gone while one of this result waits
-                                  (`aCorrectionWaitsOn`). Measured by the review of PR 521 on
-                                  10.10.2026: with only this link asking, the row of a correction
-                                  sent back went on offering a second one beside the one that
-                                  waited, and the address behind it sent.
-                               *
-                                  The way on is not lost while one waits: the correction is in the
-                                  list above, and the moderator is the one deciding it. */}
-                              {!aCorrectionWaitsOn(mine, result.id) && (
-                                <ActionLink
-                                  symbol={SYMBOL.pencil}
-                                  word={t('myResults.change')}
-                                  className="button button--secondary"
-                                  name={t('myResults.changeNamed', { name: result.raceName })}
-                                  to={`/${locale}/rezultat/novi?ispravka=${String(result.id)}`}
+                          {active && (
+                            <td>
+                              {/* The controls in a box inside the cell, never on the
+                                  cell itself: a `td` laid out as a flex container
+                                  leaves the table and stops lining up with the row.
+                                  That is what the moderator's queue says where it does
+                                  the same thing (`admin/ReviewQueue.tsx`), and this was
+                                  written with the class on the `td` while claiming to
+                                  follow it. Measured by a review on 28.08.2026 at
+                                  360px: 36 of 180 rows, every one whose race name wraps
+                                  to more lines than the controls do, drew this cell
+                                  5,05 pixels shorter than its row, so the rule under
+                                  the row broke off short of the rest of it. */}
+                              <div className="my-results__own">
+                                {/* And only where no correction of this result is WAITING on
+                                    somebody.
+                                 *
+                                    The result stays in the standing while a correction waits
+                                    (owner, 28.08.2026), so the row goes on looking exactly as it
+                                    did. Measured by a review the same day: one counted result then
+                                    took as many corrections as somebody cared to send, the queue
+                                    grew a row for each, and one press of „Odobri sve" walked them
+                                    newest first, so what ended up counted was the **oldest** of
+                                    them. That is the fault the portal already refuses for a
+                                    waiting result: „two rows for one race, and the moderator
+                                    reading the same morning twice" (owner, 06.08.2026).
+                                 *
+                                    **Waiting and not sent back**, the owner's decision of 11.10.2026
+                                    among the outcomes offered, in the record's wording: „Pred
+                                    moderatorom je najviše jedna ispravka po rezultatu." A correction a
+                                    moderator sent back is in nobody's queue, so it does not stand in
+                                    the way of this link. That does not make it harmless, because sent
+                                    again it is a correction of this very result, and the control on
+                                    its own row in the list above asks the same question of the same
+                                    function and is gone while one of this result waits
+                                    (`aCorrectionWaitsOn`). Measured by the review of PR 521 on
+                                    10.10.2026: with only this link asking, the row of a correction
+                                    sent back went on offering a second one beside the one that
+                                    waited, and the address behind it sent.
+                                 *
+                                    The way on is not lost while one waits: the correction is in the
+                                    list above, and the moderator is the one deciding it. */}
+                                {!aCorrectionWaitsOn(mine, result.id) && (
+                                  <ActionLink
+                                    symbol={SYMBOL.pencil}
+                                    word={t('myResults.change')}
+                                    className="button button--secondary"
+                                    name={t('myResults.changeNamed', { name: result.raceName })}
+                                    to={`/${locale}/rezultat/novi?ispravka=${String(result.id)}`}
+                                  />
+                                )}
+                                <DeleteSheet
+                                  name={result.raceName}
+                                  asks={t('results.deleteAsk')}
+                                  look="button button--secondary"
+                                  /* HANDED BACK, so the question can wait for the answer: the
+                                     promise of the deletion, or nothing where another one is
+                                     already out and this press is refused (`takeBack`). */
+                                  onDelete={() => takeBack(result.id)}
+                                  /* THE SENTENCE OF AN EARLIER REFUSAL GOES WHEN THE READER PUTS THE
+                                     QUESTION AWAY (registry item 311, `TeamDetail`): it is drawn once
+                                     above the table, and it was said about a deletion he has just taken
+                                     back. Not told when an answer closes the sheet. */
+                                  onKeep={() => setRefusal(null)}
                                 />
-                              )}
-                              <DeleteSheet
-                                name={result.raceName}
-                                asks={t('results.deleteAsk')}
-                                look="button button--secondary"
-                                /* HANDED BACK, so the question can wait for the answer: the
-                                   promise of the deletion, or nothing where another one is
-                                   already out and this press is refused (`takeBack`). */
-                                onDelete={() => takeBack(result.id)}
-                                /* THE SENTENCE OF AN EARLIER REFUSAL GOES WHEN THE READER PUTS THE
-                                   QUESTION AWAY (registry item 311, `TeamDetail`): it is drawn once
-                                   above the table, and it was said about a deletion he has just taken
-                                   back. Not told when an answer closes the sheet. */
-                                onKeep={() => setRefusal(null)}
-                              />
-                            </div>
-                          </td>
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>
@@ -475,7 +482,7 @@ function Mine({ me }: { me: string }) {
                             {t('profile.columns.time')}
                           </th>
                           <th scope="col">{t('profile.columns.points')}</th>
-                          <th scope="col">{t('myResults.own')}</th>
+                          {active && <th scope="col">{t('myResults.own')}</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -491,26 +498,28 @@ function Mine({ me }: { me: string }) {
                               <span aria-hidden="true">–</span>
                               <span className="visually-hidden">{t('profile.noPoints')}</span>
                             </td>
-                            <td>
-                              <div className="my-results__own">
-                                {!aCorrectionWaitsOn(mine, result.id) && (
-                                  <ActionLink
-                                    symbol={SYMBOL.pencil}
-                                    word={t('myResults.change')}
-                                    className="button button--secondary"
-                                    name={t('myResults.changeNamed', { name: result.raceName })}
-                                    to={`/${locale}/rezultat/novi?ispravka=${String(result.id)}`}
+                            {active && (
+                              <td>
+                                <div className="my-results__own">
+                                  {!aCorrectionWaitsOn(mine, result.id) && (
+                                    <ActionLink
+                                      symbol={SYMBOL.pencil}
+                                      word={t('myResults.change')}
+                                      className="button button--secondary"
+                                      name={t('myResults.changeNamed', { name: result.raceName })}
+                                      to={`/${locale}/rezultat/novi?ispravka=${String(result.id)}`}
+                                    />
+                                  )}
+                                  <DeleteSheet
+                                    name={result.raceName}
+                                    asks={t('results.deleteAsk')}
+                                    look="button button--secondary"
+                                    onDelete={() => takeBack(result.id, UNSCORED_RESULTS)}
+                                    onKeep={() => setRefusal(null)}
                                   />
-                                )}
-                                <DeleteSheet
-                                  name={result.raceName}
-                                  asks={t('results.deleteAsk')}
-                                  look="button button--secondary"
-                                  onDelete={() => takeBack(result.id, UNSCORED_RESULTS)}
-                                  onKeep={() => setRefusal(null)}
-                                />
-                              </div>
-                            </td>
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         ))}
                       </tbody>

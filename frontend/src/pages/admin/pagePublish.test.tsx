@@ -2,6 +2,7 @@ import { act, configure, getConfig, screen, waitFor, within } from '@testing-lib
 import { clearResourceCache, timesDropped } from '../../data/client'
 import { at, inputElement, must } from '../../test/at'
 import {
+  aBox,
   aDraft,
   aPage,
   aVersion,
@@ -666,5 +667,56 @@ describe('publishing', () => {
     await user.click(await screen.findByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Objavi' }))
     await waitFor(() => expect(sent()).toEqual([{ revision: noDraft().revision + 1, validFrom: null, note: null, material: false }]))
+  })
+})
+
+/* WHICH BOX A REFERENCE LEADS TO IS SAID BY ITS HEADING where its number alone would hide that it is another one: a
+   section and an article of one number (review of PR 1042). */
+describe('a box referred to, in the comparison of two texts', () => {
+  const box = (key: string, level: 'section' | 'article', heading: string, sr: string, en: string) =>
+    aBox(key, [heading, sr], [`${heading} EN`, en], { level })
+  const page = (host: [string, string] | null, title = 'Cena * i_rok_ [a] | b') => ({
+    title: { sr: '', en: '' },
+    boxes: [
+      box('s1', 'section', 'Sekcija jedan', '', ''),
+      box('a1', 'article', title, '', ''),
+      box('a2', 'article', 'Drugi', '', ''),
+      ...(host === null ? [] : [box('a3', 'article', 'Treći', host[0], host[1])]),
+    ],
+  })
+  const shown = (before: [string, string] | null, after: [string, string], language: 'sr' | 'en') => {
+    const { container } = renderWithI18n(
+      <PageDifferences
+        slug={RULEBOOK}
+        before={page(before)}
+        after={page(after)}
+        changes={[{ section: 'a3', heading: 'Treći', what: before === null ? 'new' : 'changed', languages: [language] }]}
+        language={language}
+      />,
+    )
+
+    return must(container.querySelector('.page-diff__words'), 'the words').textContent ?? ''
+  }
+
+  it('says a heading with marks in it as it is written', () => {
+    const words = shown(['Po [[#a1]].', ''], ['Po [[#s1]].', ''], 'sr')
+
+    expect(words).toContain('Cena * i_rok_ [a]')
+    expect(words).not.toContain('\\')
+  })
+
+  it('names it where the reference was turned in English alone', () => {
+    const words = shown(['Po [[#a2]].', 'See [[#a1]].'], ['Po [[#a2]].', 'See [[#s1]].'], 'en')
+
+    expect(words).toContain('Article 1. Cena')
+    expect(words).toContain('jedan EN')
+  })
+
+  it('names nothing where the references stayed and the sentence around them changed', () => {
+    expect(shown(['Po [[#a1]] i [[#s1]].', ''], ['Prema [[#a1]] i [[#s1]].', ''], 'sr')).not.toContain('(')
+  })
+
+  it('names nothing in a box that is wholly new', () => {
+    expect(shown(null, ['Po [[#a1]] i [[#s1]].', ''], 'sr')).not.toContain('(')
   })
 })
