@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.BackendApplication;
+import com.btl.portal.WhatTimeItIs;
 import com.btl.portal.domain.page.PageBoxesChecks.Renumbered;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageText.Change;
@@ -40,7 +41,6 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.List;
@@ -74,8 +74,8 @@ import java.util.stream.Collectors;
 @ImportAutoConfiguration({ DataSourceAutoConfiguration.class, DataSourceTransactionManagerAutoConfiguration.class,
 		JdbcTemplateAutoConfiguration.class, JdbcClientAutoConfiguration.class, TransactionAutoConfiguration.class,
 		JacksonAutoConfiguration.class, FlywayAutoConfiguration.class })
-@Import({ NoTextHoldsAZero.class, AWholeNumberIsWhole.class, PageWriteApi.class, PageTranslationApi.class,
-		PageVersions.class, PageDrafts.class, PagesInBoxes.class, OneDraftAtATime.class, Translator.class,
+@Import({ WhatTimeItIs.class, NoTextHoldsAZero.class, AWholeNumberIsWhole.class, PageWriteApi.class,
+		PageTranslationApi.class, PageVersions.class, PageDrafts.class, PagesInBoxes.class, OneDraftAtATime.class, Translator.class,
 		PageTranslationAllowance.class, AttemptsAtTheDoor.class })
 /* The migrations that are written in Java are beans, and without them the schema of every server would read as ahead. */
 @ComponentScan(basePackageClasses = BackendApplication.class, useDefaultFilters = false,
@@ -146,11 +146,6 @@ class PagesOnOrder {
 		finally {
 			System.setOut(out);
 		}
-	}
-
-	@Bean
-	static Clock clock() {
-		return Clock.systemDefaultZone();
 	}
 
 	@Bean

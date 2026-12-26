@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.exception.FlywayValidateException;
 import org.flywaydb.core.api.migration.JavaMigration;
 import org.junit.jupiter.api.BeforeEach;
@@ -103,6 +104,9 @@ class PagesOnOrderTest {
 
 	@Autowired
 	private PostgreSQLContainer postgres;
+
+	@Autowired
+	private Flyway flyway;
 
 	@Autowired
 	private List<JavaMigration> migrations;
@@ -211,6 +215,17 @@ class PagesOnOrderTest {
 	}
 
 	@Test
+	void anotherTitleIsShownBesideTheOneThatStood() throws IOException {
+		JsonNode form = answer(200, "", "open", TERMS);
+		String was = form.path("title").path("sr").asString();
+		((ObjectNode) form.path("title")).put("sr", "Drugi naslov");
+		JsonNode kept = answer(200, form.toString(), "save", TERMS);
+
+		assertThat(kept.path("titleWas").path("sr").asString()).isEqualTo(was);
+		assertThat(kept.path("title").path("sr").asString()).isEqualTo("Drugi naslov");
+	}
+
+	@Test
 	void theDraftSaysWhoEnteredItAndOnWhoseOrder() throws IOException {
 		assertThat(savedWith(TERMS, "Srpski.", "English.", "no").path("savedBy").asString())
 				.isEqualTo("Petar Vlasnik, preko koordinatora");
@@ -278,6 +293,8 @@ class PagesOnOrderTest {
 		String code = review.path("code").asString();
 
 		assertThat(review.path("warnings").toString()).contains("theRulebookChangesDuringItsSeason");
+		assertThat(answer(200, "", "review", RULEBOOK, revision, "2028-01-01").path("warnings").toString())
+				.as("looked at for the day it is asked about").doesNotContain("theRulebookChangesDuringItsSeason");
 		assertThat(refused(400, "{\"note\": \" \", \"material\": false}", "publish", RULEBOOK, revision, TODAY, code))
 				.isEqualTo(PageWriteApi.THE_RULEBOOK_NEEDS_A_REASON);
 		answer(200, "{\"note\": \"Ispravka greške.\", \"material\": false}", "publish", RULEBOOK, revision, TODAY, code);
@@ -394,10 +411,11 @@ class PagesOnOrderTest {
 		assertThat(drafts()).isZero();
 	}
 
-	/** As it is run: a process that is given its settings from outside and prints an answer and nothing else. */
+	/** As it is run: a process that is given its settings from outside and prints an answer and nothing else, though it has
+	 *  something to warn of: half of what the translator is switched on with. */
 	private byte[] printed(String database, String... command) throws IOException {
 		Map<String, String> settings = Map.of("spring.datasource.url", postgres.getJdbcUrl().replaceFirst("/[^/?]+(\\?|$)", "/" + database + "$1"),
-				"spring.datasource.username", postgres.getUsername(), "spring.datasource.password", postgres.getPassword());
+				"spring.datasource.username", postgres.getUsername(), "spring.datasource.password", postgres.getPassword(), "btl.translator.key", "x");
 		PrintStream out = System.out;
 		ByteArrayOutputStream printed = new ByteArrayOutputStream();
 
@@ -434,14 +452,15 @@ class PagesOnOrderTest {
 		db.sql("create database behind").update();
 		assertThatThrownBy(() -> printed("behind", "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
 
-		db.sql("insert into flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by,"
+		String history = flyway.getConfiguration().getTable();
+		db.sql("insert into " + history + " (installed_rank, version, description, type, script, checksum, installed_by,"
 				+ " execution_time, success) values (9999, '9999', 'later', 'SQL', 'V9999__later.sql', 1, 'x', 1, true)").update();
 
 		try {
 			assertThatThrownBy(() -> printed(postgres.getDatabaseName(), "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
 		}
 		finally {
-			db.sql("delete from flyway_schema_history where version = '9999'").update();
+			db.sql("delete from " + history + " where version = '9999'").update();
 			db.sql("delete from account where email like '%-po-nalogu@primer.rs'").update();
 		}
 	}
