@@ -69,7 +69,7 @@ class WhenARaceRunsTest {
 
 	/** Between and past the four, and up a mountain; the last is UTMB, whose own limit is 46 h 30 min. */
 	@ParameterizedTest
-	@CsvSource({"0.00, 0, 120", "0.00, 900, 120", "1.00, 0, 30", "7.00, 0, 75", "10.00, 600, 150", "30.00, 1800, 420",
+	@CsvSource({"0.00, 0, 120", "0.00, 900, 120", "0.40, 0, 30", "1.00, 0, 30", "7.00, 0, 75", "10.00, 600, 150", "30.00, 1800, 420",
 			"100.00, 0, 930", "174.00, 9900, 2820"})
 	void otherRacesTakeWhatFollowsFromThem(String km, int ascent, long minutes) {
 		assertThat(WhenARaceRuns.likely(new BigDecimal(km), ascent)).isEqualTo(Duration.ofMinutes(minutes));
