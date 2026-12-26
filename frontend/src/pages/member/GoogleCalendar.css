@@ -31,7 +31,7 @@
   flex: none;
   inline-size: 0.5625rem;
   block-size: 0.5625rem;
-  margin-block-start: calc((1lh - 0.5625rem) / 2);
+  transform: translateY(calc((1lh - 100%) / 2));
   border-radius: 50%;
   background: var(--up);
 }
