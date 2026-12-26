@@ -36,7 +36,7 @@ const WIDTHS: At[] = [
   { width: 360, height: 664, text: 100 },
   { width: 360, height: 740, text: 200 },
   { width: 768, height: 1024, text: 100 },
-  { width: 1280, height: 720, text: 100 },
+  { width: 1280, height: 600, text: 100 },
   { width: 1280, height: 800, text: 200 },
 ]
 

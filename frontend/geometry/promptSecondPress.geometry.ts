@@ -546,6 +546,26 @@ const SHEETS: Sheet[] = [
     asks: 'Da napravimo novu adresu?',
     opener: (page) => page.getByRole('button', { name: 'Napravi novu adresu', exact: true }),
   },
+  {
+    /* The running passport (26.12.2026), whose way out is the cross in the corner of the sheet. */
+    draws: 'pages/profile/PassportWindow.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/takmicar/000001',
+    ready: '.passport-open',
+    answers: { ...everyAnswer(), '/api/me': THE_FIRST_MEMBER, '/api/frozen-seasons': [] },
+    asks: 'Trkački pasoš',
+    /* The picture is no JSON, so it is answered here: the file and the image are both one drawing. */
+    before: async (page) => {
+      await page.route('**/api/me/passport/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"/>' }),
+      )
+    },
+    opener: (page) => page.getByRole('button', { name: 'Trkački pasoš', exact: true }),
+    loaded: (dialog) => dialog.getByRole('img'),
+    /* Choosing the other network neither shuts the sheet nor writes: a press on it would show as the choice itself. */
+    untouched: (dialog) =>
+      expect(dialog.getByRole('button', { name: 'Facebook i Instagram' })).toHaveAttribute('aria-pressed', 'true'),
+  },
 ]
 
 /** The telephone at the reader's own text and at 200%, the tablet and the desktop (CLAUDE.md, UI standards). */
@@ -608,11 +628,14 @@ const buttonsOf = (page: Page): Promise<Box[]> =>
   page.evaluate(() =>
     /* The sheet on top, which is the last one drawn: the question that lets a member go stands over the window „Članovi tima” (phase 3 of the
        screen „Timovi”), and the buttons of the window under it are not the sheet's. */
-    [...(([...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1))?.querySelectorAll('button') ?? [])].map((element) => {
-      const box = element.getBoundingClientRect()
+    [...(([...document.querySelectorAll('[role="dialog"].prompt__sheet')].at(-1))?.querySelectorAll('button') ?? [])]
+      /* The way out last, as the cases take it: the cross in the corner of a sheet stands first in the document. */
+      .sort((one, other) => Number(one.matches('.prompt__corner')) - Number(other.matches('.prompt__corner')))
+      .map((element) => {
+        const box = element.getBoundingClientRect()
 
-      return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
-    }),
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, text: (element.textContent ?? '').trim() }
+      }),
   )
 
 /** The words of the button of the sheet standing at a point, or nothing. */
