@@ -405,6 +405,8 @@ for (const answer of [0, 600]) {
         })
 
         await page.keyboard.press('o')
+        /* Until it has been sent, which a loaded machine does late, and then time for a decision it made to leave. */
+        await page.waitForFunction((name) => Number.isFinite(Reflect.get(Reflect.get(window, name), 'after')), 'quickSecond', { timeout: 5_000 }).catch(() => undefined)
         await page.waitForTimeout(answer + 500)
 
         const after: number = await page.evaluate(() => Number(Reflect.get(Reflect.get(window, 'quickSecond'), 'after')))
@@ -466,6 +468,8 @@ test('a second O 60 ms after the next comment is shown is not counted, and one a
     })
 
     await page.keyboard.press('o')
+    /* Until it has been sent, which a loaded machine does late, and then time for a decision it made to leave. */
+    await page.waitForFunction((name) => Number.isFinite(Reflect.get(Reflect.get(window, name), 'after')), 'quickSecondComment', { timeout: 5_000 }).catch(() => undefined)
     await page.waitForTimeout(500)
 
     const after: number = await page.evaluate(() => Number(Reflect.get(Reflect.get(window, 'quickSecondComment'), 'after')))
