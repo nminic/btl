@@ -265,6 +265,13 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 				f.ownPhoto(owner);
 				return delete("/api/me/photo");
 			}),
+			/* the calendar in his phone, which the league gives to its members alone (PDL, „Izvoz kalendara je benefit
+			   samo za članove. Neregistrovani i neplaćeni ga nemaju”; owner, 25.12.2026) */
+			entry("PUT /api/me/calendar", (f, owner) -> json(put("/api/me/calendar"), "{\"contents\":\"mine\"}")),
+			entry("POST /api/me/calendar/address", (f, owner) -> {
+				f.ownCalendar(owner);
+				return post("/api/me/calendar/address");
+			}),
 			/* a message names its sender to the member who reads it, and PDL P8 of 19.09.2026 calls
 			   this exact road „kvar a ne rupa u odluci" */
 			entry("POST /api/inbox", (f, owner) -> json(post("/api/inbox"),
@@ -1135,6 +1142,13 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 
 			return photo;
 		});
+	}
+
+	/** A calendar of his own, for asking for a new address of it. */
+	void ownCalendar(String owner) {
+		db.sql("insert into calendar_address (competitor_id, contents, salt, token_hash) values (?, 'mine', ?, ?)"
+						+ " on conflict do nothing")
+				.params(memberOf.get(owner), SecretToken.fresh().secret(), SecretToken.fresh().hash()).update();
 	}
 
 	long ownPhoto(String owner) {

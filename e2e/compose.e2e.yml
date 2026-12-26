@@ -73,6 +73,9 @@ services:
       BTL_FACEBOOK_APP_SECRET: ""
       BTL_TRANSLATOR_KEY: ""
       BTL_TRANSLATOR_REGION: ""
+      # AND NO SECRET OF THE CALENDARS: a run makes no calendar yet, and this is what a server is before the secret is
+      # written on it (`CalendarSecret`).
+      BTL_CALENDAR_SECRET: ""
       # The seed makes every account of the suite through the registration route, straight to the
       # backend and so from one network, and production's five an hour would refuse the sixth.
       # 300 and not 100 since 09.12.2026: with the cases of the administration (T3, T4) the whole

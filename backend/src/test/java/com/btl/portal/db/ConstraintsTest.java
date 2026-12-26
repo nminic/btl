@@ -403,6 +403,7 @@ class ConstraintsTest extends DatabaseTest {
 						PageVersionConstraintsTest.TABLES, PageTranslationRequestConstraintsTest.TABLES,
 						PriceChangeConstraintsTest.TABLES,
 						BalanceConstraintsTest.TABLES, BankStatementConstraintsTest.TABLES,
+						CalendarConstraintsTest.TABLES,
 						CategoryWishConstraintsTest.TABLES, PointsAtTheFreezeConstraintsTest.TABLES,
 						SharedCardConstraintsTest.TABLES, SponsorConstraintsTest.TABLES,
 						TextTranslationConstraintsTest.TABLES, LetterSentConstraintsTest.TABLES,
