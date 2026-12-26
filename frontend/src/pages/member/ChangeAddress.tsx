@@ -15,12 +15,21 @@ import { WHEN_CHANGING_MY_ADDRESS } from './myAccount'
  * which address he signs in with, and that his other devices will be signed out, while he can still decide.
  *
  * <p>The sentence that it went out says WHICH address it went to, because a mistyped one is seen there and nowhere
- * else, and a button beside it brings the empty form back.
+ * else: the address that was sent, not what stands in the box by the time the answer is in. A button beside it brings
+ * the empty form back and puts the cursor in its first box.
  *
  * <p>Whether the address is one, is his already or is somebody's is the server's to say (`EmailChangeApi`), and each
- * has its own sentence. The form is `noValidate`, so that what is wrong is said by the portal and not by the
+ * has its own sentence, which stands under the box it is about (`ABOUT_THE_BOX`). The form is `noValidate`, so that what is wrong is said by the portal and not by the
  * browser in a language of its own.
  */
+/** Which box each refusal is about; one that is about neither stands under the form. */
+const ABOUT_THE_BOX: Record<string, string> = {
+  theAddressIsNotOne: 'account-new-email',
+  theAddressIsAlreadyHis: 'account-new-email',
+  theAddressIsTaken: 'account-new-email',
+  thePasswordIsWrong: 'account-email-password',
+}
+
 export function ChangeAddress() {
   const { t } = useI18n()
   const [email, setEmail] = useState('')
@@ -28,22 +37,31 @@ export function ChangeAddress() {
   const [asking, setAsking] = useState(false)
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [owed, setOwed] = useState<string[]>([])
+  const [sentTo, setSentTo] = useState('')
   const said = useRef<HTMLParagraphElement>(null)
+  const back = useRef(false)
 
   const done = answer !== null && answer.got === 'done'
+  const refusal = answer !== null && answer.got !== 'done' ? answer : null
+  const at = refusal?.got === 'refused' ? ABOUT_THE_BOX[refusal.reason] : undefined
 
   /* Said out loud, because the form is replaced by a sentence (WCAG 2.2 SC 4.1.3, and the order of focus in 2.4.3). */
   useEffect(() => {
     if (done) {
       said.current?.focus()
+    } else if (back.current) {
+      back.current = false
+      document.getElementById('account-new-email')?.focus()
     }
   }, [done])
 
   async function send(): Promise<void> {
     setAsking(true)
 
-    const got = await askTheServer('/api/me/email', { email, password }, 'PUT')
+    const sent = email
+    const got = await askTheServer('/api/me/email', { email: sent, password }, 'PUT')
 
+    setSentTo(sent)
     setAnswer(got)
     setAsking(false)
 
@@ -61,13 +79,14 @@ export function ChangeAddress() {
           {t('account.emailTitle')}
         </h2>
         <p className="member__note member__note--address" ref={said} tabIndex={-1} role="status">
-          {t('account.emailSent', { email })}
+          {t('account.emailSent', { email: sentTo })}
         </p>
         <p className="member__actions">
           <button
             type="button"
             className="button button--secondary"
             onClick={() => {
+              back.current = true
               setEmail('')
               setAnswer(null)
             }}
@@ -121,8 +140,14 @@ export function ChangeAddress() {
             autoComplete="email"
             value={email}
             aria-required="true"
-            aria-invalid={owed.includes('account-new-email')}
-            aria-describedby={owed.includes('account-new-email') ? 'account-new-email-error' : undefined}
+            aria-invalid={owed.includes('account-new-email') || at === 'account-new-email'}
+            aria-describedby={
+              owed.includes('account-new-email')
+                ? 'account-new-email-error'
+                : at === 'account-new-email'
+                  ? 'account-new-email-refused'
+                  : undefined
+            }
             onChange={(event) => {
               setAnswer(null)
               setOwed(owed.filter((id) => id !== 'account-new-email'))
@@ -134,6 +159,11 @@ export function ChangeAddress() {
               {t(REQUIRED_KEY)}
             </p>
           )}
+          {refusal !== null && at === 'account-new-email' && (
+            <div id="account-new-email-refused">
+              <ServerSaid answer={refusal} refusals={WHEN_CHANGING_MY_ADDRESS} />
+            </div>
+          )}
         </div>
 
         <div className="rankings__field">
@@ -144,9 +174,13 @@ export function ChangeAddress() {
             autoComplete="current-password"
             value={password}
             aria-required="true"
-            aria-invalid={owed.includes('account-email-password')}
+            aria-invalid={owed.includes('account-email-password') || at === 'account-email-password'}
             aria-describedby={
-              owed.includes('account-email-password') ? 'account-email-password-error' : undefined
+              owed.includes('account-email-password')
+                ? 'account-email-password-error'
+                : at === 'account-email-password'
+                  ? 'account-email-password-refused'
+                  : undefined
             }
             onChange={(event) => {
               setAnswer(null)
@@ -158,6 +192,11 @@ export function ChangeAddress() {
             <p className="field__error" id="account-email-password-error">
               {t(REQUIRED_KEY)}
             </p>
+          )}
+          {refusal !== null && at === 'account-email-password' && (
+            <div id="account-email-password-refused">
+              <ServerSaid answer={refusal} refusals={WHEN_CHANGING_MY_ADDRESS} />
+            </div>
           )}
         </div>
 
@@ -177,7 +216,9 @@ export function ChangeAddress() {
         </p>
       </form>
 
-      {answer !== null && <ServerSaid answer={answer} refusals={WHEN_CHANGING_MY_ADDRESS} />}
+      {refusal !== null && at === undefined && (
+        <ServerSaid answer={refusal} refusals={WHEN_CHANGING_MY_ADDRESS} />
+      )}
     </section>
   )
 }

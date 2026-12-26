@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,6 +40,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
@@ -138,6 +141,8 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	private static final String THE_LIST = "/api/competitors";
 
+	private static final String THE_CALENDAR = "/api/my-calendar/";
+
 	private static final Pattern A_VARIABLE = Pattern.compile("\\{([A-Za-z]+)(?::[^}]*)?}");
 
 	@Autowired
@@ -159,8 +164,11 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	private int issued;
 
+	/** What stands for {@code address}: the calendars two of these members took, as the portal gave them. */
+	private final List<String> calendars = new ArrayList<>();
+
 	@BeforeEach
-	void eightMembersWhoseDatesAreAllDifferent() {
+	void eightMembersWhoseDatesAreAllDifferent() throws Exception {
 		long team = db.sql("insert into team (slug, name, bio, link, place_id, city, country_id, first_season,"
 				+ " admin_id) values ('tim-rodjenih', 'Tim rodjenih', '', '',"
 				+ " (select id from place where rank = 1), null, null, 2027, null) returning id")
@@ -205,6 +213,23 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		account(A_MODERATOR, "moderator", null);
 		account(THE_SUPERADMIN, "superadmin", null);
 		IS_HIMSELF.forEach((email, himself) -> account(email, "competitor", himself.last()));
+		calendars.clear();
+		calendars.add(wholeCalendarOf(AN_ACTIVE_MEMBER));
+		calendars.add(wholeCalendarOf(THE_ONE_WHO_HIDES_THE_DATE));
+	}
+
+	/** Made through the route a member makes it through, so what is asked for below is a calendar that opens. */
+	private String wholeCalendarOf(String email) throws Exception {
+		MockHttpServletResponse made = http.perform(put("/api/me/calendar").with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, sessions.get(email)))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"contents\":\"whole\"}"))
+				.andReturn().getResponse();
+
+		assertThat(made.getStatus()).isEqualTo(200);
+
+		String address = json.readTree(made.getContentAsString()).path("address").asString();
+
+		return address.substring(address.indexOf(THE_CALENDAR) + THE_CALENDAR.length(), address.lastIndexOf(".ics"));
 	}
 
 	/**
@@ -309,6 +334,11 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 						+ " missing from their answers is the member and not his date")
 				.contains(THE_LIST, "/api/results", "/api/unscored-results", "/api/frozen-tables/{season}",
 						CompetitorPreviewApi.ASKED_AT);
+		/* A calendar names no member, so what shows it was asked about is that it opens and has the event in it. */
+		for (String calendar : calendars) {
+			assertThat(said(null, THE_CALENDAR + calendar + ".ics")).contains("BEGIN:VEVENT", "Proba bodovana");
+		}
+
 		/* The teams name to a visitor only who hides his profile, and by his number. */
 		assertThat(said(null, "/api/teams")).contains(HIDES_THE_DATE.number());
 	}
@@ -378,6 +408,7 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		values.put("name", List.of("73".repeat(32)));
 		values.put("digest", List.of("73".repeat(32)));
 		values.put("circle", List.of("0-0-1"));
+		values.put("address", calendars);
 
 		return values;
 	}
@@ -398,7 +429,18 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 			made = filled;
 		}
 
-		return made;
+		/* AND EACH WITH THE PARAMETERS A SCREEN SENDS, which choose what a route says and so what it could let out
+		   (finding N1 of the review of PR 1014, 26.12.2026). A route that reads neither answers as without them. */
+		List<String> asked = new ArrayList<>();
+
+		for (String one : made) {
+			for (String also : List.of("", "?lang=sr", "?lang=en", "?season=2026", "?season=2027",
+					"?season=" + A_FROZEN_SEASON)) {
+				asked.add(one + also);
+			}
+		}
+
+		return asked;
 	}
 
 	private String said(String email, String path) throws Exception {

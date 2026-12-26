@@ -59,7 +59,8 @@ class AnUnconfirmedRegistrationStaysTest {
 				.collect(Collectors.toSet());
 
 		assertThat(jobs).containsExactlyInAnyOrder("ASeasonFreezes", "DucatsAreReconciledAtNight",
-				"FacebookIsAskedToReadAChangedCard", "OldCancellationsAreForgotten", "OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
+				"EmailChangeRequestsExpire", "FacebookIsAskedToReadAChangedCard", "OldCancellationsAreForgotten",
+				"OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
 				"QuestionsToATeamExpire", "TextsAreTranslated", "ThePicturesFolderIsSwept");
 	}
 

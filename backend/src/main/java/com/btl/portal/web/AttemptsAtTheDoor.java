@@ -22,6 +22,10 @@ import java.util.Optional;
  * same three an hour for {@code POST /api/password-reset/request}, by the address too, with the answer
  * still saying nothing about whether the address belongs to anybody.
  *
+ * <p><b>A member asking to move his address is counted twice</b>: by his account ({@code aChangeOfAddress}) and by the
+ * new address the letter would go to ({@code aLetterToANewAddress}), the same number an hour as a letter of confirmation,
+ * because many accounts can name one stranger's mailbox (finding S2 of the security review of PR 1015).
+ *
  * <p><b>Three separate counts.</b> Registering does not spend the allowance of the letter of
  * confirmation and neither spends that of the new password: they are three different things somebody
  * does, and one bucket for all would let a run of one shut the other two.
@@ -80,6 +84,8 @@ class AttemptsAtTheDoor {
 
 	private final AttemptsPerHour addressChanges;
 
+	private final AttemptsPerHour newAddressLetters;
+
 	AttemptsAtTheDoor(Clock clock,
 			@Value("${btl.attempts.registrations-per-hour}") int registrations,
 			@Value("${btl.attempts.confirmation-letters-per-hour}") int confirmationLetters,
@@ -93,6 +99,7 @@ class AttemptsAtTheDoor {
 		this.newPasswordLetters = new AttemptsPerHour(newPasswordLetters, MOST_REMEMBERED);
 		this.proposals = new AttemptsPerHour(proposals, MOST_REMEMBERED);
 		this.addressChanges = new AttemptsPerHour(addressChanges, MOST_REMEMBERED);
+		this.newAddressLetters = new AttemptsPerHour(confirmationLetters, MOST_REMEMBERED);
 	}
 
 	/** A registration, counted by the network it comes from; empty when it is let in. */
@@ -130,10 +137,15 @@ class AttemptsAtTheDoor {
 		return refusedIf(addressChanges.knock(Long.toString(account), clock.instant()), refused);
 	}
 
+	/** A letter asked for to an address an account wants to move to, counted by that address; empty when let in. */
+	<T> Optional<ResponseEntity<T>> aLetterToANewAddress(String typed, T refused) {
+		return refusedIf(newAddressLetters.knock(WhatAnAddressLooksLike.asItIsStored(typed), clock.instant()), refused);
+	}
+
 	/** How many keys the counts keep between them for the letters, which is what strangers can make them grow with. */
 	int keysRemembered() {
 		return registrations.keysRemembered() + confirmationLetters.keysRemembered()
-				+ newPasswordLetters.keysRemembered();
+				+ newPasswordLetters.keysRemembered() + newAddressLetters.keysRemembered();
 	}
 
 	/**

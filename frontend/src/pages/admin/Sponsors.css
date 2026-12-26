@@ -184,7 +184,7 @@
   flex: none;
   inline-size: 1.625rem;
   block-size: 0.875rem;
-  border: 1px solid var(--control-border);
+  border: var(--line-pill) solid var(--control-border);
   border-radius: var(--radius-8);
   background: var(--surface);
 }
