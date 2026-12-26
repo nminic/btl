@@ -337,6 +337,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("season_award_pk", false, "a surrogate key nothing outside the portal sees"),
 			/* V85. One count per length of one frozen team, written once by the freeze. */
 			new Key("season_team_length_pk", false, "one count per length of one frozen team, written once"),
+			/* V136. Where one member stood at the end of one month of a frozen season. */
+			new Key("season_competitor_month_pk", false, "one month of one frozen row of a member, written once by the freeze"),
 			/* V103. One address of a member's profile that Facebook's crawler read, and what it was last given there. */
 			new Key("shared_card_pk", false, "one address Facebook read of one member, never two in one row"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the

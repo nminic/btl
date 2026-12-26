@@ -1119,7 +1119,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   with its trigger, and no row touched; run over the rows of an earlier deletion
 			   (AnEventPutBackIsDeletedAgainTest). Changed in place on 26.12.2026, before any database had run it.
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("135", "V135__an_event_brought_back_can_be_deleted_again.sql", 395886621));
+			new Applied("135", "V135__an_event_brought_back_can_be_deleted_again.sql", 395886621),
+			/* V136. A frozen season keeps where everybody stood at the end of each month (owner, 26.12.2026, PDL „Od sezone
+			   2027. portal trajno čuva mesto na kraju svakog meseca”). A new table and nothing read of what stands: the first
+			   season freezes on 1.1.2028. Pinned LAST, when the
+			   file was final (CLAUDE.md, section 9). */
+			new Applied("136", "V136__a_frozen_season_keeps_where_everybody_stood_month_by_month.sql", 1112263180));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

@@ -1081,7 +1081,6 @@
       "noPlace": "još nema mesta",
       "rank": "{place}.",
       "linesStart": "Linije kreću posle prve trke u sezoni {season}.",
-      "onlyTheEnd": "Za završenu sezonu ostaje samo konačno mesto.",
       "placesByMonth": "Mesto na kraju svakog meseca, sezona {season}",
       "month": "Mesec",
       "year": "Godina",

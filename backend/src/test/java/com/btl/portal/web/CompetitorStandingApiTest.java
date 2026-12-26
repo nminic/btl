@@ -180,7 +180,8 @@ class CompetitorStandingApiTest {
 	/**
 	 * From midnight to 16:00 on 1 January the season that ended has no snapshot, so it is still worked out
 	 * and a run approved in those hours still moves it; the freeze then writes the very places this route
-	 * answered, for every member; and from then on nothing entered, corrected or deleted moves them.
+	 * answered, of every month and for every member; and from then on nothing entered, corrected or deleted
+	 * moves them, the going of a member among it.
 	 */
 	@Test
 	void theSeasonJustEndedIsWorkedOutUntilItsSnapshotIsWrittenAndReadFromItEverAfter() throws Exception {
@@ -200,7 +201,7 @@ class CompetitorStandingApiTest {
 			String said = seasonsOf(number).getFirst();
 
 			assertThat(said).as("the clock alone froze a season with no snapshot").startsWith("2028 live ");
-			worked.put(number, said.replaceFirst(" live ", " frozen ").replaceFirst(": .* 12=", ": 12="));
+			worked.put(number, said.replaceFirst(" live ", " frozen "));
 		}
 
 		new ASeasonFreezes(db, clock, inOneTransaction, best, tables, followers).freeze();
@@ -209,14 +210,79 @@ class CompetitorStandingApiTest {
 			assertThat(seasonsOf(one.getKey())).as(one.getKey()).containsExactly(one.getValue());
 		}
 
-		assertThat(worked.get(HIM)).isEqualTo("2028 frozen M40-54 of 3/2: 12=3/2");
+		String his = "2028 frozen M40-54 of 3/2: 2=2/1 3=3/2 4=1/1 5=2/1 6=2/1 7=2/1 8=2/1 9=2/1 10=2/1 11=2/1 12=3/2";
 
-		scored(HIM, "2028-12-30", 12, 3000, 500);
+		assertThat(worked.get(HIM)).isEqualTo(his);
+
+		scored(HIM, "2028-01-30", 12, 3000, 500);
 		db.sql("delete from result where competitor_id = (select id from competitor where member_number = ?)")
 				.param(AHEAD).update();
 
-		assertThat(seasonsOf(HIM)).containsExactly("2028 frozen M40-54 of 3/2: 12=3/2");
-		assertThat(seasonsOf(AHEAD)).containsExactly("2028 frozen M25-39 of 3/1: 12=1/1");
+		assertThat(seasonsOf(HIM)).containsExactly(his);
+		assertThat(seasonsOf(AHEAD)).containsExactly(worked.get(AHEAD));
+
+		db.sql("delete from competitor where member_number = ?").param(AHEAD).update();
+
+		assertThat(seasonsOf(HIM)).as("the man ahead of him is gone, and the season is as it was")
+				.containsExactly(his);
+		assertThat(seasonsOf(AHEAD)).isEmpty();
+	}
+
+	@Test
+	void aRunApprovedLaterMovesTheMonthItWasRunInAndEveryMonthItStillDecides() throws Exception {
+		scored(OF_HIS_CATEGORY, "2028-02-29", 12, 3000, 21);
+
+		assertThat(seasonsOf(HIM)).containsExactly(
+				"2028 live M40-54 of 3/2: 2=3/2 3=3/2 4=1/1 5=2/1 6=2/1 7=2/1");
+	}
+
+	/** Two seasons of one member, with other months and other places, and a member whose first run was in December. */
+	@Test
+	void everyFrozenSeasonHasItsOwnMonthsFromTheMonthOfTheFirstRunOn() throws Exception {
+		memberOf(HIM, 2027, "2026-12-01 10:00:00+00");
+		scored(HIM, "2027-10-31", 12, 3000, 10);
+		scored(LAPSED, "2027-12-01", 12, 3000, 60);
+		scored(RAN_NOTHING_THIS_YEAR, "2028-12-05", 12, 3000, 45);
+		clock.moveTo(2029, 1, 1, 16, 0);
+
+		new ASeasonFreezes(db, clock, inOneTransaction, best, tables, followers).freeze();
+
+		assertThat(seasonsOf(HIM)).containsExactly("2027 frozen M40-54 of 2/2: 10=1/1 11=1/1 12=2/2",
+				"2028 frozen M40-54 of 4/3: 2=2/1 3=3/2 4=1/1 5=2/1 6=2/1 7=2/1 8=2/1 9=2/1 10=2/1 11=2/1 12=2/1");
+		assertThat(seasonsOf(LAPSED)).containsExactly("2027 frozen M40-54 of 2/2: 12=1/1");
+		assertThat(seasonsOf(RAN_NOTHING_THIS_YEAR)).containsExactly("2028 frozen M40-54 of 4/3: 12=3/2");
+	}
+
+	/**
+	 * THE ORDER IS THE ROUTE'S AND NOT THE ROWS'. The screen joins the months as they arrive and calls the last
+	 * one the final place (review of PR 1027, S1). A freeze writes them in order, so a case that reads what a
+	 * freeze wrote cannot tell the two apart: here the months lie from November back and the season of 2027 lies
+	 * behind that of 2028.
+	 */
+	@Test
+	void theSeasonsAndTheirMonthsAreAnsweredInOrderHoweverTheirRowsLie() throws Exception {
+		memberOf(HIM, 2027, "2026-12-01 10:00:00+00");
+		scored(HIM, "2027-10-31", 12, 3000, 10);
+		scored(LAPSED, "2027-12-01", 12, 3000, 60);
+		clock.moveTo(2029, 1, 1, 16, 0);
+		new ASeasonFreezes(db, clock, inOneTransaction, best, tables, followers).freeze();
+
+		/* Written again, under the same keys: every row of 2027 then lies behind those of 2028. */
+		db.sql("create temporary table months_as_written on commit drop as select * from season_competitor_month")
+				.update();
+		db.sql("create temporary table rows_of_2027 on commit drop as select * from season_competitor"
+				+ " where season = 2027").update();
+		db.sql("delete from season_competitor where season = 2027").update();
+		db.sql("insert into season_competitor select * from rows_of_2027").update();
+		db.sql("delete from season_competitor_month").update();
+		db.sql("insert into season_competitor_month select * from months_as_written order by month desc").update();
+
+		assertThat(db.sql("select h.season from season_competitor h join competitor c on c.id = h.competitor_id"
+						+ " where c.member_number = ? order by h.ctid").param(HIM).query(Integer.class).list())
+				.as("the rows lie out of order, or this case measures nothing").containsExactly(2028, 2027);
+
+		assertThat(seasonsOf(HIM)).containsExactly("2027 frozen M40-54 of 2/2: 10=1/1 11=1/1 12=2/2",
+				"2028 frozen M40-54 of 3/2: 2=2/1 3=3/2 4=1/1 5=2/1 6=2/1 7=2/1 8=2/1 9=2/1 10=2/1 11=2/1 12=2/1");
 	}
 
 	@Test
@@ -227,10 +293,11 @@ class CompetitorStandingApiTest {
 		new ASeasonFreezes(db, clock, inOneTransaction, best, tables, followers).freeze();
 
 		assertThat(seasonsOf(HIM)).hasSize(2);
-		assertThat(seasonsOf(HIM).getFirst()).isEqualTo("2027 frozen M40-54 of 2/2: 12=2/2");
+		assertThat(seasonsOf(HIM).getFirst()).isEqualTo("2027 frozen M40-54 of 2/2: 3=2/2 4=2/2 5=2/2 6=2/2 7=2/2"
+				+ " 8=2/2 9=2/2 10=2/2 11=2/2 12=2/2");
 		assertThat(seasonsOf(HIM).getLast()).startsWith("2028 live ");
 		assertThat(seasonsOf(LAPSED)).as("the season he held is his, the one he does not hold is not")
-				.containsExactly("2027 frozen M40-54 of 2/2: 12=1/1");
+				.containsExactly("2027 frozen M40-54 of 2/2: 3=1/1 4=1/1 5=1/1 6=1/1 7=1/1 8=1/1 9=1/1 10=1/1 11=1/1 12=1/1");
 	}
 
 	@Test

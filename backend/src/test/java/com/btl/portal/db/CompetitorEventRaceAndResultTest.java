@@ -773,6 +773,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"season_board.season_board_competitor_fk set null",
 				"season_board.season_board_race_fk set null",
 				"season_competitor.season_competitor_fk set null",
+				/* V136. The months of a member go only with his frozen row, which nothing deletes. */
+				"season_competitor_month.season_competitor_month_standing_fk cascade",
 				"season_league_cell.season_league_cell_column_fk cascade",
 				"season_league_cell.season_league_cell_standing_fk cascade",
 				"season_league_column.season_league_column_event_fk set null",

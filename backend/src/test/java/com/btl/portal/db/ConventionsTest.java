@@ -134,7 +134,7 @@ class ConventionsTest extends DatabaseTest {
 				"page_version_translation", "pair_invite", "parental_consent", "password_reset_token", "payment",
 				"photo", "place", "price_change", "price_row",
 				"race", "racing_pair", "result", "result_submission", "role", "season_award", "season_board",
-				"season_competitor", "season_frozen", "season_league_cell", "season_league_column",
+				"season_competitor", "season_competitor_month", "season_frozen", "season_league_cell", "season_league_column",
 				"season_league_standing", "season_pair", "season_pair_half", "season_points_at_freeze",
 				"season_team", "season_team_length", "season_team_member", "shared_card", "sponsor", "sponsor_logo_cut", "static_page", "static_page_include", "static_page_section",
 				"static_page_section_translation", "static_page_translation", "team", "team_application",
