@@ -32,7 +32,7 @@ export function reachOf(race: Race, slowest: number | null = null): Reach {
   if (raceKind(race.kind) === 'time') {
     const hours = race.limitSeconds / HOUR
 
-    const tenthsOrWhole = hours > 3 ? 1 : 0.1
+    const tenthsOrWhole = stepOf(race)
     const walk = Math.round(4 * hours ** 0.8)
     const past =
       slowest === null ? walk : toStep(Math.floor((slowest * (1 - A_LITTLE_PAST)) / tenthsOrWhole) * tenthsOrWhole, tenthsOrWhole)
@@ -44,13 +44,41 @@ export function reachOf(race: Race, slowest: number | null = null): Reach {
     }
   }
 
-  const step = race.distanceKm > 15 ? 30 : 10
+  const step = stepOf(race)
   const onStep = (seconds: number) => Math.round(seconds / step) * step
   const best = referenceSeconds(effectiveLengthKm(race.distanceKm, race.ascentM, race.descentM)) * 1.15
   const paced = onStep(race.distanceKm * (race.distanceKm > 30 ? 525 : 510) + race.ascentM * 2)
   const past = slowest === null ? paced : Math.ceil((slowest * (1 + A_LITTLE_PAST)) / step) * step
 
   return { low: Math.max(step, onStep(best)), high: Math.max(paced, past), step }
+}
+
+/** The stops of the line: half a minute over 15 km and ten seconds to there; a whole kilometre, or a tenth of one on a limit
+ *  of up to three hours. */
+function stepOf(race: Race): number {
+  if (raceKind(race.kind) === 'time') {
+    return race.limitSeconds > 3 * HOUR ? 1 : 0.1
+  }
+
+  return race.distanceKm > 15 ? 30 : 10
+}
+
+/** How much less and how much more than expected the line of a member holds: 95 of a hundred of our runs were within it. */
+const LESS = 0.75
+const MORE = 1.3
+
+/**
+ * THE LINE OF A MEMBER WHOSE RUNS SAY WHAT HE WILL DO (`expected.ts`): round that and nothing else, so it is neither held to
+ * the usual ends nor stretched for the runs of others (owner, 26.12.2026: „skala i njegova pozicija treba da budu u skladu
+ * sa nekim njegovim prethodnim rezultatima").
+ *
+ * Never less than one stop wide, nor begun at nought.
+ */
+export function reachRound(race: Race, expected: number): Reach {
+  const step = stepOf(race)
+  const low = toStep(Math.max(step, Math.floor((expected * LESS) / step) * step), step)
+
+  return { low, high: toStep(Math.max(low + step, Math.ceil((expected * MORE) / step) * step), step), step }
 }
 
 /** Where the circle stands before anybody has touched it: a little past the middle on the better side. */

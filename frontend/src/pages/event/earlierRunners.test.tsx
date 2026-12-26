@@ -93,11 +93,12 @@ const EDITIONS = [
   running(2028, [scored({ id: 281 })], [ran('000009', 281, 5900)]),
 ]
 const THIS_YEAR = { date: '2027-04-18' }
+const THE_RACES = [aRace({ id: 271 }), aRace({ id: 272, distanceKm: 10, category: 'short' })]
 const said = (them: EarlierRunner[]) => them.map((one) => [one.memberNumber, one.value])
 
 describe('who ran the course before', () => {
   it('is everybody with a number who ran its length in an earlier year, each with his latest run of it', () => {
-    expect(said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), []))).toEqual([
+    expect(said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES, []))).toEqual([
       ['000001', 6500],
       ['000002', 7100],
     ])
@@ -105,12 +106,12 @@ describe('who ran the course before', () => {
 
   it('is by kilometres on a limit, and by the same limit', () => {
     expect(
-      said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 }), [])),
+      said(earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 }), THE_RACES, [])),
     ).toEqual([['000005', 44]])
   })
 
   it('names him as the list of members does, and as his result does where the list has him no more', () => {
-    const [first, second] = earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), [
+    const [first, second] = earlierRunnersOf(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES, [
       { ...aCompetitor, memberNumber: '000099' },
       { ...aCompetitor, memberNumber: '000001', firstName: 'Vera', lastName: 'Nova' },
     ])
@@ -145,17 +146,17 @@ describe('the slowest run of the course before', () => {
   const timed = aRace({ kind: 'time', limitSeconds: 21600, distanceKm: 0 })
 
   it('is the most seconds on its length and the fewest kilometres on its limit, over every run of the earlier years', () => {
-    expect(slowestBefore(SLOWER, THIS_YEAR, aRace({ id: 271 }))).toBe(9000)
-    expect(slowestBefore(SLOWER, THIS_YEAR, timed)).toBe(20)
-    expect(earlierRunnersOf(SLOWER, THIS_YEAR, aRace({ id: 271 }), []).map((one) => one.value)).not.toContain(9000)
+    expect(slowestBefore(SLOWER, THIS_YEAR, aRace({ id: 271 }), THE_RACES)).toBe(9000)
+    expect(slowestBefore(SLOWER, THIS_YEAR, timed, THE_RACES)).toBe(20)
+    expect(earlierRunnersOf(SLOWER, THIS_YEAR, aRace({ id: 271 }), THE_RACES, []).map((one) => one.value)).not.toContain(9000)
   })
 
   it('counts a run that carries no name, and is nothing where nobody ran the course', () => {
-    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ id: 271 }))).toBe(7100)
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ id: 271 }), THE_RACES)).toBe(7100)
     expect(
-      slowestBefore([running(2026, [scored({ id: 261 })], [ran(null, 261, 8000)])], THIS_YEAR, aRace({ id: 271 })),
+      slowestBefore([running(2026, [scored({ id: 261 })], [ran(null, 261, 8000)])], THIS_YEAR, aRace({ id: 271 }), THE_RACES),
     ).toBe(8000)
-    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ distanceKm: 10 }))).toBeNull()
+    expect(slowestBefore(EDITIONS, THIS_YEAR, aRace({ distanceKm: 10 }), THE_RACES)).toBeNull()
   })
 })
 
