@@ -7,10 +7,12 @@ import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageText.Change;
 import com.btl.portal.domain.page.PageText.DateLine;
 import com.btl.portal.domain.page.PageText.Pair;
+import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.HttpServletResponse;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.exception.FlywayValidateException;
 import org.flywaydb.core.api.migration.JavaMigration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.Banner;
@@ -34,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -41,10 +44,14 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -63,8 +70,13 @@ import java.util.stream.Collectors;
  * English text is never marked as read unless what is sent says so of that very box.
  *
  * <p><b>Nothing is published that was not shown.</b> {@code review} puts what changes beside what stood, for the day it is
- * to come into force, and gives a code made of exactly that. {@code publish} works the same out again and asks for the
- * code, so another draft, another version under it or another day needs another review.
+ * to come into force, with the note and the mark that will be kept beside the version, and gives a code made of exactly
+ * that. {@code publish} works the same out again and asks for the code, so another draft, another version under it, another
+ * day or another note needs another review. The second half of the code is made of what a version keeps, so a
+ * {@code publish} that is repeated after it was interrupted is told that it is published and as which number.
+ *
+ * <p><b>A draft that stands is not taken over unsaid.</b> {@code open} names whose it is and since when and goes no
+ * further until it is told {@link #TAKE_OVER}; whose draft was written over stays beside the new one and in its review.
  *
  * <p><b>Who did it and on whose order</b> stands in the history beside every draft, version and withdrawal: the account is
  * the superadmin's, whom the installation names, and his name is followed by {@link #THROUGH_THE_COORDINATOR}.
@@ -92,6 +104,24 @@ class PagesOnOrder {
 
 	static final String THE_COMMAND_IS_NOT_KNOWN = "theCommandIsNotKnown";
 
+	/** {@code open} over a draft that stands, without being told to take it over. */
+	static final String THERE_IS_A_DRAFT = "thereIsADraft";
+
+	/** The word after the page of {@code open} that says the draft that stands is to be taken over. */
+	static final String TAKE_OVER = "take-over";
+
+	static final String IT_IS_ALREADY_PUBLISHED = "itIsAlreadyPublished";
+
+	/** No superadmin is named with a confirmed account, or more than one, so it is not known on whose order this is. */
+	static final String THE_OWNER_IS_NOT_NAMED_ONCE = "theOwnerIsNotNamedOnce";
+
+	static final String THE_SCHEMA_IS_NOT_OF_THIS_IMAGE = "theSchemaIsNotOfThisImage";
+
+	static final String THE_DATABASE_DOES_NOT_ANSWER = "theDatabaseDoesNotAnswer";
+
+	/** Anything else; what it was is in the errors beside the answer, and {@code versions} says what was written. */
+	static final String THE_COMMAND_FAILED = "theCommandFailed";
+
 	private static final String BOXES = "boxes";
 
 	/** A command comes over no session, and no row of one ever has this number. Nothing of the pages reads it. */
@@ -106,7 +136,16 @@ class PagesOnOrder {
 	private static final class NoSuchThing extends IOException {
 	}
 
+	private static final class NoOwner extends RuntimeException {
+
+		private NoOwner(String said) {
+			super(said);
+		}
+	}
+
 	private final PageWriteApi pages;
+
+	private final PageDrafts drafts;
 
 	private final PageTranslationApi translations;
 
@@ -116,8 +155,9 @@ class PagesOnOrder {
 
 	private final ObjectMapper json;
 
-	PagesOnOrder(PageWriteApi pages, PageTranslationApi translations, JdbcClient db,
+	PagesOnOrder(PageWriteApi pages, PageTranslationApi translations, PageDrafts drafts, JdbcClient db,
 			@Value("${btl.superadmin.email:}") String[] named, ObjectMapper json) {
+		this.drafts = drafts;
 		this.pages = pages;
 		this.translations = translations;
 		this.db = db;
@@ -131,24 +171,72 @@ class PagesOnOrder {
 		PrintStream out = System.out;
 		System.setOut(System.err);
 
+		try {
+			Printed printed;
+
+			try {
+				printed = run(args);
+			}
+			catch (Throwable failed) {
+				/* The portal did not start or the command broke off: that is said in the same place as a refusal. */
+				print(out, JsonMapper.builder().build(), new No(reasonOf(failed)));
+				throw failed;
+			}
+
+			out.writeBytes(printed.answer());
+			out.flush();
+
+			if (printed.status() >= 400) {
+				throw new IllegalStateException("refused, " + printed.status());
+			}
+		}
+		finally {
+			System.setOut(out);
+		}
+	}
+
+	private record Printed(int status, byte[] answer) {
+	}
+
+	private static Printed run(String[] args) throws IOException {
 		try (ConfigurableApplicationContext portal = new SpringApplicationBuilder(PagesOnOrder.class)
 				.web(WebApplicationType.NONE).bannerMode(Banner.Mode.OFF).logStartupInfo(false)
 				.properties("logging.level.root=warn", "spring.datasource.hikari.minimum-idle=0").run()) {
 			PagesOnOrder onOrder = portal.getBean(PagesOnOrder.class);
 			Answer answer = onOrder.answerTo(args, System.in);
 
-			/* Bytes, because a container has no locale and would print a question mark for every letter with a mark. */
-			out.writeBytes((onOrder.json.writerWithDefaultPrettyPrinter().writeValueAsString(answer.body()) + "\n")
-					.getBytes(StandardCharsets.UTF_8));
-			out.flush();
+			if (answer.said() != null) {
+				System.err.println(answer.said());
+			}
 
-			if (answer.status() >= 400) {
-				throw new IllegalStateException("refused, " + answer.status());
+			return new Printed(answer.status(), bytesOf(onOrder.json, answer.body()));
+		}
+	}
+
+	/* Bytes, because a container has no locale and would print a question mark for every letter with a mark. */
+	private static byte[] bytesOf(ObjectMapper json, Object answer) {
+		return (json.writerWithDefaultPrettyPrinter().writeValueAsString(answer) + "\n").getBytes(StandardCharsets.UTF_8);
+	}
+
+	private static void print(PrintStream out, ObjectMapper json, Object answer) {
+		out.writeBytes(bytesOf(json, answer));
+		out.flush();
+	}
+
+	/** Which of the reasons a failure is, by what stands anywhere under it. */
+	static String reasonOf(Throwable failed) {
+		for (Throwable one = failed; one != null; one = one.getCause()) {
+			if (one instanceof FlywayValidateException) {
+				return THE_SCHEMA_IS_NOT_OF_THIS_IMAGE;
+			}
+
+			/* A connection that was refused, a password, a database that is not there, a server that is going down. */
+			if (one instanceof SQLException refused && String.valueOf(refused.getSQLState()).matches("(08|28|3D|57).*")) {
+				return THE_DATABASE_DOES_NOT_ANSWER;
 			}
 		}
-		finally {
-			System.setOut(out);
-		}
+
+		return THE_COMMAND_FAILED;
 	}
 
 	@Bean
@@ -169,11 +257,22 @@ class PagesOnOrder {
 				.load().validate();
 	}
 
-	record Answer(int status, Object body) {
+	/** @param said what is printed with the errors, beside the answer and not in it; null where there is nothing */
+	record Answer(int status, Object body, String said) {
+
+		Answer(int status, Object body) {
+			this(status, body, null);
+		}
 	}
 
-	/** @param reason one of the reasons of the routes, or of the three above */
+	/** @param reason one of the reasons of the routes, or of those above */
 	record No(String reason) {
+	}
+
+	record ThereIsADraft(String reason, long revision, String savedBy, Instant savedAt) {
+	}
+
+	record AlreadyPublished(String reason, int number, LocalDate validFrom, Instant publishedAt, String publishedBy) {
 	}
 
 	/**
@@ -187,18 +286,23 @@ class PagesOnOrder {
 	/**
 	 * Everything that changes, with the words on both sides.
 	 *
+	 * @param savedAt         when the draft was saved, by {@code savedBy}
+	 * @param found           whose draft was written over from the server to make this one, or null
 	 * @param validFrom       the day it was looked at for, which one of the warnings depends on
+	 * @param note            what will be kept beside the version, as it was sent; null where this was not the review
+	 * @param material        likewise
 	 * @param code            what {@code publish} asks for; null where this was not the review
 	 * @param englishToReview the boxes whose English nobody has said he read, which is what publishing is refused for
 	 */
-	record Reviewed(String slug, long revision, int basedOn, int latest, String savedBy, LocalDate validFrom, String code,
-			Pair titleWas, Pair title, List<Difference> differences, Renumbered renumbered, List<DateLine> datesTakenOut,
-			List<String> englishToReview, List<Finding> refusals, int refusalsInAll, List<Finding> warnings,
-			int warningsInAll) {
+	record Reviewed(String slug, long revision, int basedOn, int latest, String savedBy, Instant savedAt,
+			PageDrafts.Found found, LocalDate validFrom, String note, Boolean material, String code, Pair titleWas, Pair title,
+			List<Difference> differences, Renumbered renumbered, List<DateLine> datesTakenOut, List<String> englishToReview,
+			List<Finding> refusals, int refusalsInAll, List<Finding> warnings, int warningsInAll) {
 
 		private Reviewed with(String code) {
-			return new Reviewed(slug, revision, basedOn, latest, savedBy, validFrom, code, titleWas, title, differences,
-					renumbered, datesTakenOut, englishToReview, refusals, refusalsInAll, warnings, warningsInAll);
+			return new Reviewed(slug, revision, basedOn, latest, savedBy, savedAt, found, validFrom, note, material, code,
+					titleWas, title, differences, renumbered, datesTakenOut, englishToReview, refusals, refusalsInAll, warnings,
+					warningsInAll);
 		}
 	}
 
@@ -206,22 +310,22 @@ class PagesOnOrder {
 	record Beside(String note, Boolean material) {
 	}
 
-	/** @param sent what the command is handed, which only {@code save} and {@code publish} read */
+	/** @param sent what the command is handed, which only {@code save}, {@code review} and {@code publish} read */
 	Answer answerTo(String[] args, InputStream sent) throws IOException {
 		try {
 			return switch (args.length == 0 ? "" : args[0] + " " + (args.length - 1)) {
 				case "standing 0" -> new Answer(200, pages.standing());
 				case "versions 1" -> of(pages.versionsOf(args[1], NOBODY));
 				case "version 2" -> of(pages.version(args[1], Integer.parseInt(args[2]), BOXES, NOBODY));
-				case "open 1" -> new Answer(200, toFillIn(draft(args[1], null)));
-				case "save 1" -> changed(pages.save(owner(), args[1], BOXES, new WhatWasSent<>(() -> sent, json,
-						PageWriteApi.TypedDraft.class), NOBODY));
+				case "open 1" -> opened(args[1], false);
+				case "open 2" -> TAKE_OVER.equals(args[2]) ? opened(args[1], true) : no(400, THE_COMMAND_IS_NOT_KNOWN);
+				case "save 1" -> saved(args[1], sent);
 				case "translate 3" -> of(translations.translate(owner(), args[1], BOXES, sent(new PageTranslationApi.ToTranslate(
 						Long.valueOf(args[2]), args[3]), PageTranslationApi.ToTranslate.class), NOBODY));
 				case "restore 3" -> changed(pages.restore(owner(), args[1], BOXES, sent(new PageWriteApi.Restored(
 						Long.valueOf(args[2]), Integer.valueOf(args[3])), PageWriteApi.Restored.class), NOBODY));
-				case "throw-away 2" -> of(pages.throwAway(args[1], Long.parseLong(args[2]), NOBODY));
-				case "review 3" -> reviewed(args[1], Long.parseLong(args[2]), LocalDate.parse(args[3]));
+				case "throw-away 2" -> thrownAway(args[1], Long.parseLong(args[2]));
+				case "review 3" -> reviewed(args[1], Long.parseLong(args[2]), LocalDate.parse(args[3]), sent);
 				case "publish 4" -> published(args[1], Long.parseLong(args[2]), LocalDate.parse(args[3]), args[4], sent);
 				case "withdraw 2" -> of(pages.withdraw(owner(), args[1], Integer.parseInt(args[2]), NOBODY));
 				default -> no(400, THE_COMMAND_IS_NOT_KNOWN);
@@ -229,6 +333,9 @@ class PagesOnOrder {
 		}
 		catch (NoSuchThing none) {
 			return no(404, THERE_IS_NO_SUCH_THING);
+		}
+		catch (NoOwner unknown) {
+			return new Answer(409, new No(THE_OWNER_IS_NOT_NAMED_ONCE), unknown.getMessage());
 		}
 		catch (NumberFormatException | DateTimeException misspelled) {
 			return no(400, THE_COMMAND_IS_NOT_KNOWN);
@@ -255,10 +362,47 @@ class PagesOnOrder {
 				.list().stream().filter(one -> one != null).toList();
 
 		if (owners.size() != 1) {
-			throw new IllegalStateException("this installation names " + owners.size() + " superadmins with an account");
+			throw new NoOwner("this installation names " + owners.size() + " superadmins with an account");
 		}
 
 		return owners.getFirst();
+	}
+
+	private Answer opened(String slug, boolean takeOver) throws IOException {
+		PageWriteApi.DraftInBoxes draft = draft(slug, null);
+
+		if (draft.revision() == 0) {
+			return new Answer(200, toFillIn(draft));
+		}
+
+		if (!takeOver) {
+			return new Answer(409, new ThereIsADraft(THERE_IS_A_DRAFT, draft.revision(), draft.savedBy(), draft.savedAt()));
+		}
+
+		return new Answer(200, toFillIn(draft), "taking over the draft " + draft.revision() + " that " + draft.savedBy()
+				+ " saved at " + draft.savedAt());
+	}
+
+	private Answer saved(String slug, InputStream sent) throws IOException {
+		WhoIsAsking.Member by = owner();
+		/* Read before the save, which writes it away; where the draft moves in between, the save is refused. */
+		Optional<PageDrafts.Found> found = db.sql("select id from static_page where slug = ?").param(slug).query(Long.class)
+				.optional().flatMap(page -> drafts.aboutToBeWrittenOver(page, THROUGH_THE_COORDINATOR));
+		ResponseEntity<?> answered = pages.save(by, slug, BOXES,
+				new WhatWasSent<>(() -> sent, json, PageWriteApi.TypedDraft.class), NOBODY);
+
+		if (answered.getBody() instanceof PageWriteApi.DraftInBoxes draft) {
+			found.ifPresent(one -> drafts.keepFound(draft.revision(), one));
+		}
+
+		return changed(answered);
+	}
+
+	/** Nothing keeps a trace of a draft that is deleted, and still it is deleted on somebody's order. */
+	private Answer thrownAway(String slug, long revision) throws IOException {
+		owner();
+
+		return of(pages.throwAway(slug, revision, NOBODY));
 	}
 
 	/** What a command says in its arguments, handed over as the body the route reads. */
@@ -280,10 +424,23 @@ class PagesOnOrder {
 	/** A draft that was kept now, shown as a review shows it but without the code of one. */
 	private Answer changed(ResponseEntity<?> answered) throws IOException {
 		return answered.getBody() instanceof PageWriteApi.DraftInBoxes draft
-				? new Answer(200, besideWhatStood(draft, null)) : of(answered);
+				? new Answer(200, besideWhatStood(draft, null, new Beside(null, null))) : of(answered);
 	}
 
-	private Answer reviewed(String slug, long revision, LocalDate validFrom) throws IOException {
+	private Answer reviewed(String slug, long revision, LocalDate validFrom, InputStream sent) throws IOException {
+		Beside beside = beside(sent);
+
+		return beside == null ? no(400, PageWriteApi.THE_FORM_IS_NOT_COMPLETE) : reviewed(slug, revision, validFrom, beside);
+	}
+
+	/** What is said beside a version, or null where it is not whole. */
+	private Beside beside(InputStream sent) throws IOException {
+		Beside beside = new WhatWasSent<>(() -> sent, json, Beside.class).read();
+
+		return beside == null || beside.material() == null ? null : beside;
+	}
+
+	private Answer reviewed(String slug, long revision, LocalDate validFrom, Beside beside) throws IOException {
 		PageWriteApi.DraftInBoxes draft = draft(slug, validFrom);
 
 		if (draft.revision() == 0 || draft.revision() != revision) {
@@ -291,9 +448,43 @@ class PagesOnOrder {
 					draft.latest(), null, null, null));
 		}
 
-		Reviewed reviewed = besideWhatStood(draft, validFrom);
+		Reviewed reviewed = besideWhatStood(draft, validFrom, beside);
 
-		return new Answer(200, reviewed.with(codeOf(json.writeValueAsString(reviewed))));
+		return new Answer(200, reviewed.with(codeOf(json.writeValueAsString(reviewed)) + "-"
+				+ codeOfWhatIsKept(slug, validFrom, beside.note(), beside.material(), draft.title(), draft.sections())));
+	}
+
+	/**
+	 * Of what a version keeps and nothing else, so that it can be worked out of a draft before it is published and of the
+	 * version afterwards: the page, the day, what is said beside it and the words as a reader gets them.
+	 */
+	private String codeOfWhatIsKept(String slug, LocalDate validFrom, String note, boolean material, Pair title,
+			List<Section> sections) {
+		List<Object> kept = new ArrayList<>(List.of(slug, String.valueOf(validFrom),
+				String.valueOf(PageWriteApi.noteOf(note)), material, title));
+		sections.forEach(section -> kept.add(
+				List.of(section.key(), String.valueOf(section.gallery()), section.sr(), section.en())));
+
+		return codeOf(json.writeValueAsString(kept));
+	}
+
+	/** The version that was published of what this code was made of, the last one first; a withdrawn one is none. */
+	private Optional<Answer> alreadyPublished(String slug, String code) throws IOException {
+		String kept = code.substring(code.indexOf('-') + 1);
+
+		for (Object one : (List<?>) pages.versionsOf(slug, NOBODY).getBody()) {
+			PageWriteApi.VersionInBrief brief = (PageWriteApi.VersionInBrief) one;
+			PageWriteApi.WholeVersion whole = (PageWriteApi.WholeVersion) pages.version(slug, brief.number(), null, NOBODY)
+					.getBody();
+
+			if (brief.withdrawnAt() == null && kept.equals(codeOfWhatIsKept(slug, brief.validFrom(), brief.note(),
+					brief.material(), whole.title(), whole.sections()))) {
+				return Optional.of(new Answer(409, new AlreadyPublished(IT_IS_ALREADY_PUBLISHED, brief.number(),
+						brief.validFrom(), brief.publishedAt(), brief.publishedBy())));
+			}
+		}
+
+		return Optional.empty();
 	}
 
 	/** Not a secret: it says which review this was, and is worked out again from what stands. */
@@ -301,13 +492,14 @@ class PagesOnOrder {
 		return SecretToken.hashOf(shown).substring(0, 12);
 	}
 
-	private Reviewed besideWhatStood(PageWriteApi.DraftInBoxes draft, LocalDate validFrom) throws IOException {
+	private Reviewed besideWhatStood(PageWriteApi.DraftInBoxes draft, LocalDate validFrom, Beside beside) throws IOException {
 		PageWriteApi.WholeVersionInBoxes from = (PageWriteApi.WholeVersionInBoxes) pages.version(draft.slug(), draft.basedOn(),
 				BOXES, NOBODY).getBody();
 		Map<String, PageWriteApi.Box> was = byKey(from.boxes());
 		Map<String, PageWriteApi.Box> is = byKey(draft.boxes());
 
-		return new Reviewed(draft.slug(), draft.revision(), draft.basedOn(), draft.latest(), draft.savedBy(), validFrom, null,
+		return new Reviewed(draft.slug(), draft.revision(), draft.basedOn(), draft.latest(), draft.savedBy(), draft.savedAt(),
+				drafts.foundBeside(draft.revision()).orElse(null), validFrom, beside.note(), beside.material(), null,
 				from.title(), draft.title(), draft.changes().stream()
 						.map(one -> new Difference(one.section(), one.heading(), one.what(), one.languages(),
 								was.get(one.section()), is.get(one.section()))).toList(),
@@ -321,23 +513,26 @@ class PagesOnOrder {
 	}
 
 	private Answer published(String slug, long revision, LocalDate validFrom, String code, InputStream sent) throws IOException {
-		Answer now = reviewed(slug, revision, validFrom);
+		Beside beside = beside(sent);
 
-		if (!(now.body() instanceof Reviewed reviewed)) {
-			return now;
-		}
-
-		if (!reviewed.code().equals(code)) {
-			return no(409, IT_WAS_NOT_REVIEWED);
-		}
-
-		Beside beside = new WhatWasSent<>(() -> sent, json, Beside.class).read();
-
-		if (beside == null || beside.material() == null) {
+		if (beside == null) {
 			return no(400, PageWriteApi.THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		return of(pages.publish(owner(), slug, BOXES, sent(new PageWriteApi.ToPublish(revision, validFrom, beside.note(),
-				beside.material()), PageWriteApi.ToPublish.class), NOBODY));
+		Answer now = reviewed(slug, revision, validFrom, beside);
+
+		if (now.body() instanceof Reviewed reviewed) {
+			if (!reviewed.code().equals(code)) {
+				return no(409, IT_WAS_NOT_REVIEWED);
+			}
+
+			now = of(pages.publish(owner(), slug, BOXES, sent(new PageWriteApi.ToPublish(revision, validFrom, beside.note(),
+					beside.material()), PageWriteApi.ToPublish.class), NOBODY));
+		}
+
+		/* The draft has moved on: it may be that this very publication is what moved it, before the answer got lost or while
+		   it waited for the row. */
+		return now.body() instanceof PageWriteApi.Refused refused && PageWriteApi.THE_DRAFT_HAS_MOVED_ON.equals(refused.reason())
+				? alreadyPublished(slug, code).orElse(now) : now;
 	}
 }

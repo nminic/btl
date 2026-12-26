@@ -1,6 +1,9 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.page.PageDraftChecks;
+import com.btl.portal.domain.page.PageText;
+import jakarta.servlet.http.HttpServletResponse;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.exception.FlywayValidateException;
 import org.flywaydb.core.api.migration.JavaMigration;
@@ -19,24 +22,30 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -70,6 +79,11 @@ class PagesOnOrderTest {
 
 	private static final String TODAY = "2027-05-04";
 
+	/** What is said beside a version where nothing is. */
+	private static final String PLAIN = "{\"material\": false}";
+
+	private static final String OWNER_SIGNS = "Petar Vlasnik, preko koordinatora";
+
 	/** Letters with marks, two spaces, quotation marks of both kinds, a table's bar and a space at the end of a line. */
 	private static final String HIS_WORDS = "Član  šalje „žalbu” \"odmah\", đak | ćuti. \n\n- prva\n- druga";
 
@@ -89,6 +103,24 @@ class PagesOnOrderTest {
 
 	@Autowired
 	private PageWriteApi pages;
+
+	@Autowired
+	private PageDrafts drafts;
+
+	@Autowired
+	private PageVersions versions;
+
+	@Autowired
+	private MemberOfAccount memberOfAccount;
+
+	@Autowired
+	private TransactionTemplate transaction;
+
+	@Autowired
+	private OneDraftAtATime drafting;
+
+	@Autowired
+	private PagesInBoxes inBoxes;
 
 	@Autowired
 	private PageTranslationApi translations;
@@ -147,12 +179,29 @@ class PagesOnOrderTest {
 
 	/** The page as it stands with other words in its third box, kept as a draft. */
 	private JsonNode savedWith(String page, String serbian, String english, String read) throws IOException {
-		JsonNode form = answer(200, "", "open", page);
+		JsonNode form = answer(200, "", "open", page, "take-over");
 		((ObjectNode) box(form, 2).path("sr")).put("body", serbian);
 		((ObjectNode) box(form, 2).path("en")).put("body", english);
 		box(form, 2).put("englishRead", read);
 
 		return answer(200, form.toString(), "save", page);
+	}
+
+	private JsonNode review(String page, String revision, String day, String beside) throws IOException {
+		return answer(200, beside, "review", page, revision, day);
+	}
+
+	private String codeOf(String page, String revision, String day, String beside) throws IOException {
+		return review(page, revision, day, beside).path("code").asString();
+	}
+
+	/** A draft of this page, saved, reviewed and published today. */
+	private String published(String page, String serbian, String day) throws IOException {
+		String revision = savedWith(page, serbian, "In English: " + serbian, "said").path("revision").asString();
+		String code = codeOf(page, revision, day, PLAIN);
+		answer(200, PLAIN, "publish", page, revision, day, code);
+
+		return code;
 	}
 
 	private static List<String> texts(JsonNode array) {
@@ -186,7 +235,10 @@ class PagesOnOrderTest {
 		JsonNode kept = savedWith(TERMS, HIS_WORDS, "In English.", "said");
 		String revision = kept.path("revision").asString();
 
-		JsonNode review = answer(200, "", "review", TERMS, revision, "2027-06-01");
+		String beside = "{\"note\": \"Odluka 7/2027.\", \"material\": true}";
+		JsonNode review = review(TERMS, revision, "2027-06-01", beside);
+		assertThat(review.path("note").asString()).isEqualTo("Odluka 7/2027.");
+		assertThat(review.path("material").asBoolean()).isTrue();
 		assertThat(review.path("differences")).hasSize(1);
 		JsonNode change = review.path("differences").get(0);
 		assertThat(change.path("section").asString()).isEqualTo(key);
@@ -200,7 +252,7 @@ class PagesOnOrderTest {
 		assertThat(review.path("titleWas")).isEqualTo(review.path("title")).isEqualTo(before.path("title"));
 
 		int last = lastVersion(TERMS);
-		JsonNode published = answer(200, "{\"note\": \"Odluka 7/2027.\", \"material\": true}", "publish", TERMS, revision,
+		JsonNode published = answer(200, beside, "publish", TERMS, revision,
 				"2027-06-01", review.path("code").asString());
 
 		assertThat(published.path("number").asInt()).isEqualTo(last + 1);
@@ -235,11 +287,12 @@ class PagesOnOrderTest {
 
 	@Test
 	void anEnglishTextNobodyReadIsNamedAndStopsThePublication() throws IOException {
+		String key = box(answer(200, "", "open", TERMS), 2).path("key").asString();
 		JsonNode kept = savedWith(TERMS, "Srpski.", "English.", "no");
 		String revision = kept.path("revision").asString();
-		assertThat(texts(kept.path("englishToReview"))).containsExactly(box(answer(200, "", "open", TERMS), 2).path("key").asString());
+		assertThat(texts(kept.path("englishToReview"))).containsExactly(key);
 
-		String code = answer(200, "", "review", TERMS, revision, TODAY).path("code").asString();
+		String code = codeOf(TERMS, revision, TODAY, PLAIN);
 		assertThat(refused(400, "{\"material\": false}", "publish", TERMS, revision, TODAY, code))
 				.isEqualTo(PageWriteApi.THE_DRAFT_CANNOT_BE_PUBLISHED);
 		assertThat(drafts()).isOne();
@@ -248,10 +301,10 @@ class PagesOnOrderTest {
 	@Test
 	void onlyWhatWasReviewedAsItStandsIsPublished() throws IOException {
 		String first = savedWith(TERMS, "Prvi.", "The first.", "said").path("revision").asString();
-		String codeOfTheFirst = answer(200, "", "review", TERMS, first, TODAY).path("code").asString();
+		String codeOfTheFirst = codeOf(TERMS, first, TODAY, PLAIN);
 		String second = savedWith(TERMS, "Drugi.", "The second.", "said").path("revision").asString();
-		String codeOfAnotherDay = answer(200, "", "review", TERMS, second, "2027-05-05").path("code").asString();
-		String now = "{\"material\": false}";
+		String codeOfAnotherDay = codeOf(TERMS, second, "2027-05-05", PLAIN);
+		String now = PLAIN;
 		int last = lastVersion(TERMS);
 
 		assertThat(refused(409, now, "publish", TERMS, first, TODAY, codeOfTheFirst)).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
@@ -259,8 +312,8 @@ class PagesOnOrderTest {
 		assertThat(refused(409, now, "publish", TERMS, second, TODAY, codeOfAnotherDay)).isEqualTo(PagesOnOrder.IT_WAS_NOT_REVIEWED);
 		assertThat(lastVersion(TERMS)).isEqualTo(last);
 
-		String code = answer(200, "", "review", TERMS, second, TODAY).path("code").asString();
-		assertThat(code).matches("[0-9a-f]{12}").isEqualTo(answer(200, "", "review", TERMS, second, TODAY).path("code").asString());
+		String code = codeOf(TERMS, second, TODAY, PLAIN);
+		assertThat(code).matches("[0-9a-f]{12}-[0-9a-f]{12}").isEqualTo(codeOf(TERMS, second, TODAY, PLAIN));
 		answer(200, now, "publish", TERMS, second, TODAY, code);
 		assertThat(lastVersion(TERMS)).isEqualTo(last + 1);
 	}
@@ -270,11 +323,11 @@ class PagesOnOrderTest {
 	void aDraftOfAnOlderVersionIsShownBesideThatVersion() throws IOException {
 		JsonNode older = answer(200, "", "open", TERMS);
 		String revision = savedWith(TERMS, "Novije.", "Newer.", "said").path("revision").asString();
-		String code = answer(200, "", "review", TERMS, revision, TODAY).path("code").asString();
-		answer(200, "{\"material\": false}", "publish", TERMS, revision, TODAY, code);
+		answer(200, PLAIN, "publish", TERMS, revision, TODAY, codeOf(TERMS, revision, TODAY, PLAIN));
 
 		JsonNode before = box(older, 2).path("sr").path("body");
 		((ObjectNode) box(older, 2).path("sr")).put("body", "Starije.");
+		((ObjectNode) older).put("revision", 0);
 		JsonNode kept = answer(200, older.toString(), "save", TERMS);
 
 		assertThat(kept.path("differences").get(0).path("was").path("sr").path("body").asString()).isEqualTo(before.asString());
@@ -283,21 +336,22 @@ class PagesOnOrderTest {
 
 	@Test
 	void aPageWithoutADraftHasNothingToReview() throws IOException {
-		assertThat(refused(409, "", "review", TERMS, "0", TODAY)).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
+		assertThat(refused(409, PLAIN, "review", TERMS, "0", TODAY)).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
 	}
 
 	@Test
 	void theRulebookInItsSeasonStillAsksForAReasonAndTheReviewSaysSoBefore() throws IOException {
 		String revision = savedWith(RULEBOOK, "Srpski.", "English.", "said").path("revision").asString();
-		JsonNode review = answer(200, "", "review", RULEBOOK, revision, TODAY);
-		String code = review.path("code").asString();
+		String blank = "{\"note\": \" \", \"material\": false}";
+		JsonNode review = review(RULEBOOK, revision, TODAY, blank);
 
 		assertThat(review.path("warnings").toString()).contains("theRulebookChangesDuringItsSeason");
-		assertThat(answer(200, "", "review", RULEBOOK, revision, "2028-01-01").path("warnings").toString())
+		assertThat(review(RULEBOOK, revision, "2028-01-01", blank).path("warnings").toString())
 				.as("looked at for the day it is asked about").doesNotContain("theRulebookChangesDuringItsSeason");
-		assertThat(refused(400, "{\"note\": \" \", \"material\": false}", "publish", RULEBOOK, revision, TODAY, code))
+		assertThat(refused(400, blank, "publish", RULEBOOK, revision, TODAY, review.path("code").asString()))
 				.isEqualTo(PageWriteApi.THE_RULEBOOK_NEEDS_A_REASON);
-		answer(200, "{\"note\": \"Ispravka greške.\", \"material\": false}", "publish", RULEBOOK, revision, TODAY, code);
+		String reason = "{\"note\": \"Ispravka greške.\", \"material\": false}";
+		answer(200, reason, "publish", RULEBOOK, revision, TODAY, codeOf(RULEBOOK, revision, TODAY, reason));
 		assertThat(answer(200, "", "versions", RULEBOOK).get(0).path("note").asString()).isEqualTo("Ispravka greške.");
 	}
 
@@ -306,8 +360,9 @@ class PagesOnOrderTest {
 	@ValueSource(strings = { "", "null", "{}", "{\"note\": \"Razlog.\"}", "{\"beleska\": \"Razlog.\", \"material\": false}", "Razlog." })
 	void whatIsSaidBesideAVersionIsReadStrictly(String beside) throws IOException {
 		String revision = savedWith(TERMS, "Srpski.", "English.", "said").path("revision").asString();
-		String code = answer(200, "", "review", TERMS, revision, TODAY).path("code").asString();
+		String code = codeOf(TERMS, revision, TODAY, PLAIN);
 
+		assertThat(refused(400, beside, "review", TERMS, revision, TODAY)).isEqualTo(PageWriteApi.THE_FORM_IS_NOT_COMPLETE);
 		assertThat(refused(400, beside, "publish", TERMS, revision, TODAY, code)).isEqualTo(PageWriteApi.THE_FORM_IS_NOT_COMPLETE);
 		assertThat(drafts()).isOne();
 	}
@@ -336,7 +391,7 @@ class PagesOnOrderTest {
 		String gone = box(form, 2).path("key").asString();
 		box(form, 2).put("key", "nov-boks").put("englishRead", "said");
 		String revision = answer(200, form.toString(), "save", TERMS).path("revision").asString();
-		JsonNode differences = answer(200, "", "review", TERMS, revision, TODAY).path("differences");
+		JsonNode differences = review(TERMS, revision, TODAY, PLAIN).path("differences");
 
 		assertThat(differences).hasSize(2);
 		assertThat(differences.get(0).path("section").asString()).isEqualTo("nov-boks");
@@ -364,8 +419,7 @@ class PagesOnOrderTest {
 	void aScheduledVersionIsWithdrawnAnEarlierOneRestoredAndADraftThrownAway() throws IOException {
 		int last = lastVersion(TERMS);
 		String revision = savedWith(TERMS, "Srpski.", "English.", "said").path("revision").asString();
-		String code = answer(200, "", "review", TERMS, revision, "2027-06-01").path("code").asString();
-		answer(200, "{\"material\": false}", "publish", TERMS, revision, "2027-06-01", code);
+		answer(200, PLAIN, "publish", TERMS, revision, "2027-06-01", codeOf(TERMS, revision, "2027-06-01", PLAIN));
 
 		answer(204, "", "withdraw", TERMS, Integer.toString(last + 1));
 		assertThat(answer(200, "", "versions", TERMS).get(0).path("withdrawnBy").asString()).isEqualTo("Petar Vlasnik, preko koordinatora");
@@ -383,11 +437,11 @@ class PagesOnOrderTest {
 	@ValueSource(strings = { "open nema", "versions nema", "version nema 1", "version uslovi-koriscenja 999", "throw-away uslovi-koriscenja 1",
 			"withdraw uslovi-koriscenja 999", "restore uslovi-koriscenja 0 999", "review nema 1 2027-05-04" })
 	void whatIsNotThereIsSaidToBeSo(String command) throws IOException {
-		assertThat(refused(404, "", command.split(" "))).isEqualTo(PagesOnOrder.THERE_IS_NO_SUCH_THING);
+		assertThat(refused(404, PLAIN, command.split(" "))).isEqualTo(PagesOnOrder.THERE_IS_NO_SUCH_THING);
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "objavi", "open", "open pravilnik 1", "version pravilnik prva", "review pravilnik 1 1.1.2027", "standing 1" })
+	@ValueSource(strings = { "objavi", "open", "open pravilnik 1", "open pravilnik take-over 1", "version pravilnik prva", "review pravilnik 1 1.1.2027", "standing 1" })
 	void aCommandThatIsNotOneIsRefused(String command) throws IOException {
 		assertThat(refused(400, "", command.split(" "))).isEqualTo(PagesOnOrder.THE_COMMAND_IS_NOT_KNOWN);
 	}
@@ -404,10 +458,221 @@ class PagesOnOrderTest {
 		account("nepotvrdjen-po-nalogu@primer.rs", "Petar", "Vlasnik");
 		db.sql("update account set email_confirmed_at = null where email = 'nepotvrdjen-po-nalogu@primer.rs'").update();
 		String form = answer(200, "", "open", TERMS).toString();
-		PagesOnOrder elsewhere = new PagesOnOrder(pages, translations, db, named.split(";"), json);
+		PagesOnOrder elsewhere = new PagesOnOrder(pages, translations, drafts, db, named.split(";"), json);
+		long standing = savedWith(RULEBOOK, "Srpski.", "English.", "said").path("revision").asLong();
 
-		assertThatThrownBy(() -> elsewhere.answerTo(new String[] { "save", TERMS }, bytes(form)))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("names " + owners + " superadmins");
+		for (String[] command : new String[][] { { "save", TERMS }, { "throw-away", RULEBOOK, Long.toString(standing) } }) {
+			PagesOnOrder.Answer refused = elsewhere.answerTo(command, bytes(form));
+
+			assertThat(refused.status()).isEqualTo(409);
+			assertThat(refused.body()).isEqualTo(new PagesOnOrder.No(PagesOnOrder.THE_OWNER_IS_NOT_NAMED_ONCE));
+			assertThat(refused.said()).contains("names " + owners + " superadmins");
+		}
+
+		assertThat(drafts()).isOne();
+		assertThat(db.sql("select revision from page_draft").query(Long.class).single()).isEqualTo(standing);
+	}
+
+	/** A draft is named, with whose it is and since when, and is taken over only where that is said. */
+	@Test
+	void aDraftThatStandsIsNotTakenOverUnsaidAndWhoseItWasStaysBesideIt() throws IOException {
+		JsonNode mine = savedWith(TERMS, "Sa ekrana.", "From the screen.", "said");
+		db.sql("update page_draft set saved_by_name = 'Marko Drugi'").update();
+
+		JsonNode named = answer(409, "", "open", TERMS);
+		assertThat(named.path("reason").asString()).isEqualTo(PagesOnOrder.THERE_IS_A_DRAFT);
+		assertThat(named.path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(named.path("savedAt").asString()).isEqualTo("2027-05-04T10:00:00Z");
+		assertThat(named.path("revision")).isEqualTo(mine.path("revision"));
+		assertThat(named.has("boxes")).isFalse();
+		assertThat(refused(400, "", "open", TERMS, "uzmi")).isEqualTo(PagesOnOrder.THE_COMMAND_IS_NOT_KNOWN);
+
+		PagesOnOrder.Answer taken = onOrder.answerTo(new String[] { "open", TERMS, "take-over" }, bytes(""));
+		assertThat(taken.status()).isEqualTo(200);
+		assertThat(taken.said()).contains("Marko Drugi", "2027-05-04T10:00:00Z", mine.path("revision").asString());
+
+		clock.moveTo(Instant.parse("2027-05-04T11:00:00Z"));
+		JsonNode form = json.readTree(json.writeValueAsString(taken.body()));
+		JsonNode kept = answer(200, form.toString(), "save", TERMS);
+		assertThat(kept.path("savedBy").asString()).isEqualTo(OWNER_SIGNS);
+		assertThat(kept.path("found").path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(kept.path("found").path("savedAt").asString()).isEqualTo("2027-05-04T10:00:00Z");
+
+		JsonNode review = review(TERMS, kept.path("revision").asString(), TODAY, PLAIN);
+		assertThat(review.path("found")).isEqualTo(kept.path("found"));
+		assertThat(review.path("savedAt").asString()).isEqualTo("2027-05-04T11:00:00Z");
+
+		JsonNode again = savedWith(TERMS, "Još jednom.", "Once more.", "said");
+		assertThat(again.path("found")).as("his own draft written over does not stand for the one he found")
+				.isEqualTo(kept.path("found"));
+
+		answer(204, "", "throw-away", TERMS, again.path("revision").asString());
+		assertThat(savedWith(TERMS, "Novo.", "New.", "said").path("found").isNull()).isTrue();
+	}
+
+	/** Umetnut jedan član: what the portal numbers otherwise by itself is as much a change as the box that was added. */
+	@Test
+	void theReviewShowsTheNumbersAndTheReferencesThatMoveWithANewArticle() throws IOException {
+		JsonNode form = answer(200, "", "open", RULEBOOK);
+		ArrayNode boxes = (ArrayNode) form.path("boxes");
+		int at = 0;
+
+		while (!"article".equals(boxes.get(at).path("level").asString())) {
+			at++;
+		}
+
+		ObjectNode added = (ObjectNode) boxes.get(at).deepCopy();
+		added.put("key", "umetnut-clan").put("englishRead", "said");
+		((ObjectNode) added.path("sr")).put("body", "Umetnut tekst.");
+		((ObjectNode) added.path("en")).put("body", "An inserted text.");
+		String next = boxes.get(at + 1).path("key").asString();
+		boxes.insert(at + 1, added);
+		long after = StreamSupport.stream(boxes.spliterator(), false).skip(at + 2)
+				.filter(one -> "article".equals(one.path("level").asString())).count();
+		String revision = answer(200, form.toString(), "save", RULEBOOK).path("revision").asString();
+
+		JsonNode renumbered = review(RULEBOOK, revision, TODAY, PLAIN).path("renumbered");
+
+		assertThat(renumbered.path("boxes")).hasSize((int) after).allSatisfy(
+				one -> assertThat(one.path("is").asInt()).isEqualTo(one.path("was").asInt() + 1));
+		assertThat(renumbered.path("boxes").get(0).path("key").asString()).isEqualTo(next);
+		assertThat(renumbered.path("references")).isNotEmpty().allSatisfy(
+				one -> assertThat(one.path("is").asInt()).isEqualTo(one.path("was").asInt() + 1));
+	}
+
+	@Test
+	void theNoteAndTheMarkAreShownAndAnotherOfEitherWasNotReviewed() throws IOException {
+		String revision = savedWith(TERMS, "Srpski.", "English.", "said").path("revision").asString();
+		String beside = "{\"note\": \"Prva.\", \"material\": false}";
+		String code = codeOf(TERMS, revision, TODAY, beside);
+
+		for (String other : new String[] { "{\"note\": \"Druga.\", \"material\": false}", "{\"note\": \"Prva.\", \"material\": true}",
+				PLAIN }) {
+			assertThat(refused(409, other, "publish", TERMS, revision, TODAY, code)).isEqualTo(PagesOnOrder.IT_WAS_NOT_REVIEWED);
+		}
+
+		assertThat(drafts()).isOne();
+		answer(200, beside, "publish", TERMS, revision, TODAY, code);
+	}
+
+	@Test
+	void aPublicationThatIsRepeatedIsToldWhichNumberItAlreadyIs() throws IOException {
+		int last = lastVersion(TERMS);
+		String revision = savedWith(TERMS, "Prva objava.", "First.", "said").path("revision").asString();
+		String code = codeOf(TERMS, revision, TODAY, PLAIN);
+		answer(200, PLAIN, "publish", TERMS, revision, TODAY, code);
+
+		JsonNode again = answer(409, PLAIN, "publish", TERMS, revision, TODAY, code);
+		assertThat(again.path("reason").asString()).isEqualTo(PagesOnOrder.IT_IS_ALREADY_PUBLISHED);
+		assertThat(again.path("number").asInt()).isEqualTo(last + 1);
+		assertThat(again.path("publishedBy").asString()).isEqualTo(OWNER_SIGNS);
+		assertThat(again.path("validFrom").asString()).isEqualTo(TODAY);
+		assertThat(lastVersion(TERMS)).isEqualTo(last + 1);
+
+		/* Another note, another day or a code nobody was given names no version. */
+		assertThat(refused(409, "{\"note\": \"Druga.\", \"material\": false}", "publish", TERMS, revision, TODAY, "x"))
+				.isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
+		assertThat(refused(409, PLAIN, "publish", TERMS, revision, TODAY, "bez-crte")).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
+
+		published(TERMS, "Druga objava.", "2027-06-01");
+		assertThat(answer(409, PLAIN, "publish", TERMS, revision, TODAY, code).path("number").asInt()).isEqualTo(last + 1);
+		answer(204, "", "withdraw", TERMS, Integer.toString(last + 2));
+		String draft = savedWith(TERMS, "Treća.", "Third.", "said").path("revision").asString();
+		String third = codeOf(TERMS, draft, "2027-06-02", PLAIN);
+		answer(200, PLAIN, "publish", TERMS, draft, "2027-06-02", third);
+		answer(204, "", "withdraw", TERMS, Integer.toString(last + 3));
+		assertThat(refused(409, PLAIN, "publish", TERMS, draft, "2027-06-02", third))
+				.as("a withdrawn version is not published").isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
+	}
+
+	/** The same words may be published more than once; the note, the mark and the day say which of the times it was. */
+	@Test
+	void theRepeatNamesThePublicationThatWasReviewedAndNotAnotherOfTheSameWords() throws IOException {
+		int last = lastVersion(TERMS);
+		String revision = savedWith(TERMS, "Ista.", "In English: Ista.", "said").path("revision").asString();
+		String first = codeOf(TERMS, revision, TODAY, PLAIN);
+		answer(200, PLAIN, "publish", TERMS, revision, TODAY, first);
+		int versions = 1;
+
+		for (String[] again : new String[][] { { "{\"note\": \"Vraćeno.\", \"material\": false}", TODAY },
+				{ "{\"material\": true}", TODAY }, { PLAIN, "2027-06-01" } }) {
+			published(TERMS, "Druga " + versions + ".", again[1].equals(TODAY) ? TODAY : "2027-05-04");
+			String draft = savedWith(TERMS, "Ista.", "In English: Ista.", "said").path("revision").asString();
+			answer(200, again[0], "publish", TERMS, draft, again[1], codeOf(TERMS, draft, again[1], again[0]));
+			versions += 2;
+
+			assertThat(answer(409, PLAIN, "publish", TERMS, revision, TODAY, first).path("number").asInt()).isEqualTo(last + 1);
+		}
+
+		assertThat(lastVersion(TERMS)).isEqualTo(last + versions);
+	}
+
+	/** The same command run twice at once: the second one reviews the draft and finds it gone when its turn comes. */
+	@Test
+	void aPublicationThatFindsItselfDoneWhileItWaitedSaysTheSame() throws IOException {
+		int last = lastVersion(TERMS);
+		String revision = savedWith(TERMS, "Uporedo.", "At once.", "said").path("revision").asString();
+		String code = codeOf(TERMS, revision, TODAY, PLAIN);
+		PageWriteApi twice = new PageWriteApi(db, versions, drafts, memberOfAccount, clock, transaction, drafting, inBoxes) {
+
+			@Override
+			ResponseEntity<?> publish(WhoIsAsking.Member asking, String slug, String as, WhatWasSent<ToPublish> sent,
+					HttpServletResponse response) throws IOException {
+				super.publish(asking, slug, as, sent, response);
+
+				return super.publish(asking, slug, as, sent, response);
+			}
+		};
+		PagesOnOrder overtaken = new PagesOnOrder(twice, translations, drafts, db, new String[] { THE_OWNER }, json);
+
+		PagesOnOrder.Answer answer = overtaken.answerTo(new String[] { "publish", TERMS, revision, TODAY, code }, bytes(PLAIN));
+
+		assertThat(answer.body()).isInstanceOfSatisfying(PagesOnOrder.AlreadyPublished.class,
+				one -> assertThat(one.number()).isEqualTo(last + 1));
+		assertThat(lastVersion(TERMS)).isEqualTo(last + 1);
+	}
+
+	@Test
+	void theReviewSaysWhatStopsThePublication() throws IOException {
+		JsonNode kept = savedWith(TERMS, "", "", "said");
+
+		JsonNode review = review(TERMS, kept.path("revision").asString(), TODAY, PLAIN);
+
+		assertThat(review.path("refusals").toString()).contains(PageDraftChecks.THE_SECTION_IS_EMPTY);
+		assertThat(review.path("refusalsInAll").asInt()).isPositive();
+	}
+
+	@Test
+	void theLineOfTheLastChangeThatGoesAwayIsShown() throws IOException {
+		JsonNode form = answer(200, "", "open", TERMS);
+		JsonNode kept = answer(200, form.toString(), "save", TERMS);
+
+		assertThat(kept.path("datesTakenOut").toString()).contains("Poslednja izmena: ");
+		assertThat(review(TERMS, kept.path("revision").asString(), TODAY, PLAIN).path("datesTakenOut"))
+				.isEqualTo(kept.path("datesTakenOut"));
+	}
+
+	@Test
+	void anEnglishThatAMachineWroteStaysMarkedAsItsWhenTheDraftIsOpened() throws IOException {
+		JsonNode form = answer(200, "", "open", TERMS);
+		((ObjectNode) box(form, 2).path("en")).put("body", "By a machine.");
+		box(form, 2).put("englishOrigin", PageText.BY_A_MACHINE);
+		answer(200, form.toString(), "save", TERMS);
+
+		assertThat(box(answer(200, "", "open", TERMS, "take-over"), 2).path("englishOrigin").asString())
+				.isEqualTo(PageText.BY_A_MACHINE);
+	}
+
+	/** The two rules of every body of the portal hold for what the command reads too. */
+	@Test
+	void aZeroCharacterAndANumberWithAPointAreRefused() throws IOException {
+		JsonNode form = answer(200, "", "open", TERMS);
+		((ObjectNode) box(form, 2).path("sr")).put("body", "Nula\u0000.");
+		assertThat(refused(400, form.toString(), "save", TERMS)).isEqualTo(PageWriteApi.THE_FORM_IS_NOT_COMPLETE);
+
+		((ObjectNode) box(form, 2).path("sr")).put("body", "Bez nule.");
+		((ObjectNode) form).put("revision", 0.5);
+		assertThat(refused(400, form.toString(), "save", TERMS)).isEqualTo(PageWriteApi.THE_FORM_IS_NOT_COMPLETE);
 		assertThat(drafts()).isZero();
 	}
 
@@ -445,12 +710,48 @@ class PagesOnOrderTest {
 		assertThat(json.readTree(answered).path("reason").asString()).isEqualTo(PagesOnOrder.THERE_IS_NO_SUCH_THING);
 	}
 
+	/** Whatever stands in the way of a command, standard output carries a reason and nothing else. */
+	@Test
+	void whatStandsInTheWayIsPrintedAsAReason() throws IOException {
+		assertThatThrownBy(() -> printed("there_is_none", "standing"));
+		assertThat(reasonPrinted()).isEqualTo(PagesOnOrder.THE_DATABASE_DOES_NOT_ANSWER);
+
+		PrintStream errors = System.err;
+		ByteArrayOutputStream said = new ByteArrayOutputStream();
+
+		try {
+			System.setErr(new PrintStream(said, true, StandardCharsets.UTF_8));
+			/* The accounts of these cases are not committed, so the process sees no superadmin. */
+			assertThatThrownBy(() -> printed(postgres.getDatabaseName(), "throw-away", TERMS, "1"))
+					.isInstanceOf(IllegalStateException.class);
+		}
+		finally {
+			System.setErr(errors);
+		}
+
+		assertThat(reasonPrinted()).isEqualTo(PagesOnOrder.THE_OWNER_IS_NOT_NAMED_ONCE);
+		assertThat(said.toString(StandardCharsets.UTF_8)).contains("names 0 superadmins");
+	}
+
+	private String reasonPrinted() {
+		return json.readTree(answered).path("reason").asString();
+	}
+
+	@Test
+	void aFailureIsNamedByWhatStandsUnderIt() {
+		assertThat(PagesOnOrder.reasonOf(new IllegalStateException(new SQLException("gone", "08006"))))
+				.isEqualTo(PagesOnOrder.THE_DATABASE_DOES_NOT_ANSWER);
+		assertThat(List.of(new SQLException("taken", "23505"), new SQLException("unsaid"), new IllegalStateException("other")))
+				.allSatisfy(one -> assertThat(PagesOnOrder.reasonOf(one)).isEqualTo(PagesOnOrder.THE_COMMAND_FAILED));
+	}
+
 	/** One that is behind is not migrated either: that is what a deploy does, and this is not one. */
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	void aSchemaThatIsBehindOrAheadOfThisCodeStopsTheCommand() throws IOException {
 		db.sql("create database behind").update();
 		assertThatThrownBy(() -> printed("behind", "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
+		assertThat(reasonPrinted()).isEqualTo(PagesOnOrder.THE_SCHEMA_IS_NOT_OF_THIS_IMAGE);
 
 		String history = flyway.getConfiguration().getTable();
 		db.sql("insert into " + history + " (installed_rank, version, description, type, script, checksum, installed_by,"
@@ -490,5 +791,45 @@ class PagesOnOrderTest {
 
 		assertThat(script).contains("-Dloader.main=" + PagesOnOrder.class.getName() + " ", "run --rm -T --no-deps --entrypoint java backend");
 		assertThat(script).doesNotContain("--service-ports", "--use-aliases", "--publish");
+	}
+
+	private record Ran(int code, String printed) {
+	}
+
+	/** The script as it is run on the server, with a docker in front of it that only says what it was asked. */
+	private static Ran script(String docker, String... words) throws Exception {
+		Path beside = Files.createTempDirectory("pages-sh");
+		Path fake = Files.writeString(beside.resolve("docker"), "#!/bin/sh\n" + docker + "\n");
+		assertThat(fake.toFile().setExecutable(true)).isTrue();
+		List<String> command = new ArrayList<>(List.of("sh", "../deploy/pages.sh"));
+		command.addAll(List.of(words));
+		ProcessBuilder starting = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD);
+		starting.environment().merge(starting.environment().keySet().stream().filter("path"::equalsIgnoreCase).findFirst()
+				.orElse("PATH"), beside.toString(), (path, first) -> first + File.pathSeparator + path);
+		Process running = starting.start();
+		String printed = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+
+		return new Ran(running.waitFor(), printed);
+	}
+
+	@Test
+	void theScriptTakesTheStackItIsToldAndNoOther() throws Exception {
+		for (String stack : new String[] { "prod", "qa" }) {
+			Ran ran = script("echo \"$@\"", stack, "standing");
+
+			assertThat(ran.code()).isZero();
+			assertThat(ran.printed()).startsWith("compose -f compose." + stack + ".yml run ").endsWith(" standing")
+					.containsOnlyOnce("compose." );
+		}
+	}
+
+	@Test
+	void theScriptAnswersWithAReasonAlsoWhereThePortalNeverRan() throws Exception {
+		assertThat(script("echo \"$@\"", "proba", "standing"))
+				.isEqualTo(new Ran(2, "{\"reason\": \"theFirstWordIsNotAStack\"}"));
+		assertThat(script("echo 'no password' >&2; exit 15", "qa", "standing"))
+				.isEqualTo(new Ran(15, "{\"reason\": \"theCommandDidNotRun\"}"));
+		assertThat(script("echo '{\"reason\": \"nothingIsDifferent\"}'; exit 1", "qa", "standing"))
+				.isEqualTo(new Ran(1, "{\"reason\": \"nothingIsDifferent\"}"));
 	}
 }
