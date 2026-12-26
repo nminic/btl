@@ -18,6 +18,8 @@ import {
   newRaceRow,
   RACE_CELLS,
   sentenceFor,
+  startingTogether,
+  takesACutoff,
   whyWrong,
   type RaceCell,
   type RaceRow,
@@ -238,6 +240,47 @@ export function EventRaces({
     }
 
     onRows(rows.map((row, index) => (index === at ? { ...row, ...over } : row)))
+  }
+
+  /**
+   * WHICH RACES TAKE THE START THAT IS BEING TYPED, settled when its box takes the focus (`startingTogether`).
+   *
+   * Then and not at every letter: a box that is emptied on the way to another hour holds for a moment what a race with
+   * no hour holds, and that race would follow it from there.
+   */
+  const together = useRef<string[]>([])
+
+  const start = (row: RaceRow, at: number) => {
+    const wrong = why(row, 'start') !== undefined
+
+    return field(row, at, 'start', false, (id) => (
+      <input
+        id={id}
+        className={heldControl(locked)}
+        aria-disabled={locked ? true : undefined}
+        readOnly={locked ? true : undefined}
+        type="text"
+        inputMode="decimal"
+        value={row.start}
+        aria-label={cellName('start', at)}
+        aria-required={false}
+        aria-invalid={wrong}
+        aria-describedby={wrong ? problemId(at, 'start') : undefined}
+        onFocus={() => {
+          together.current = startingTogether(rows, row)
+        }}
+        onChange={(event) => {
+          /* Held like every cell (`change`), which this one does not go through because it writes more than one row. */
+          if (!locked) {
+            onRows(
+              rows.map((one) =>
+                one === row || together.current.includes(one.place) ? { ...one, start: event.target.value } : one,
+              ),
+            )
+          }
+        }}
+      />
+    ))
   }
 
   /**
@@ -471,7 +514,7 @@ export function EventRaces({
            Vrsta, a onda u drugom redu: Ako je obeleženo Dužinska ili Slobodna, onda Dužina, Uspon,
            Spust". A race that runs to a clock draws one field on the second line, how long it
            lasts, which is what the owner chose between the outcomes he was offered, and a free
-           race has no second line at all (owner, 17.10.2026).
+           race draws no measure at all (owner, 17.10.2026).
 
            It was a table until then, with seven columns that scrolled sideways inside their box on
            every width below the widest (owner, 23.08.2026, chose that of three outcomes). It is a
@@ -557,13 +600,14 @@ export function EventRaces({
                   morning were refused until 23.08.2026; the owner said that day that a course
                   can genuinely be run twice over the same distance and the same climb, rarely
                   but really, and that the portal must not forbid it. */}
-              {/* A free race has none: nothing is asked of it, so there is no empty line
-                  (owner, 17.10.2026). */}
-              {measuresOf(row).length > 0 && (
-                <div className="race__row">
-                  {measuresOf(row).map((cell) => measure(row, at, cell))}
-                </div>
-              )}
+              {/* Then the start and, except on a timed race, how long the course is open (owner, 26.12.2026). A free
+                  race has only those two on this line: no length, no climb and no fall is asked of it (owner,
+                  17.10.2026). */}
+              <div className="race__row">
+                {measuresOf(row).map((cell) => measure(row, at, cell))}
+                {start(row, at)}
+                {takesACutoff(row) && measure(row, at, 'cutoffHours')}
+              </div>
 
               <div className="race__actions">
                 <ActionButton
@@ -630,7 +674,7 @@ export function EventRaces({
             return
           }
 
-          onRows([...rows, newRaceRow(eventName, eventDate)])
+          onRows([...rows, newRaceRow(eventName, eventDate, rows)])
         }}
       >
         {t('admin.form.new.races')}

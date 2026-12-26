@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.WhatAnEventCarries;
 import com.btl.portal.domain.event.WhenARaceRuns;
 import com.btl.portal.domain.event.ZoneOfACountry;
@@ -170,11 +171,11 @@ class CalendarApi {
 	 *                which is what stops an import matching on it
 	 * @param dots    the lengths the calendar draws for this race, worked out by
 	 *                {@link #DOTS} and by nothing on the screen
-	 * @param startTime     „09:00" by the clock of the place, or null where nobody wrote it
+	 * @param startTime     „09:00" by the clock of the place, or an empty text where nobody wrote it
 	 * @param cutoffSeconds how long the course is open, nought where there is no limit; what a timed race lasts is
 	 *                      {@code limitSeconds}
 	 * @param endsAt        „2027-05-09T15:00" by the same clock, worked out of the start and of whichever of the two
-	 *                      limits is the race's, or null where either is missing ({@link WhenARaceRuns#endsAt})
+	 *                      limits is the race's, or an empty text where either is missing ({@link WhenARaceRuns#endsAt})
 	 */
 	record Race(long id, long eventId, String name, boolean renamed, LocalDate date, String kind,
 			int limitSeconds, BigDecimal distanceKm, int ascentM, int descentM, String category,
@@ -252,7 +253,7 @@ class CalendarApi {
 						row.getString(7), row.getBoolean(8), row.getBoolean(9), row.getString(10),
 						row.getString(11), row.getObject(12) == null ? null : row.getLong(12),
 						/* An event that holds races has no hour of its own: each of them has. */
-						WhatAnEventCarries.holdsRaces(row.getString(7)) ? null : hour(row.getObject(13, LocalTime.class)),
+						WhatAnEventCarries.holdsRaces(row.getString(7)) ? AStart.NOT_WRITTEN : hour(row.getObject(13, LocalTime.class)),
 						lang == null ? null : TranslatedText.shown(row.getString(10), lang, row.getString(14),
 								row.getString(15), row.getBoolean(16))))
 				.list());
@@ -298,11 +299,11 @@ class CalendarApi {
 		return new Race(row.getLong(1), row.getLong(2), row.getString(3),
 				row.getBoolean(4), day, row.getString(6), row.getInt(7), row.getBigDecimal(8), row.getInt(9),
 				row.getInt(10), row.getString(11), List.of((String[]) row.getArray(12).getArray()), hour(start),
-				row.getInt(14), end == null ? null : end.toString());
+				row.getInt(14), end == null ? AStart.NOT_WRITTEN : end.toString());
 	}
 
-	/** „09:00", or null of no hour. */
+	/** „09:00", or the empty text of none, which is how it is sent as well ({@link AStart}). */
 	private static String hour(LocalTime start) {
-		return start == null ? null : start.toString();
+		return start == null ? AStart.NOT_WRITTEN : start.toString();
 	}
 }

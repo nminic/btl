@@ -1170,7 +1170,7 @@ describe('an event whose races wait', () => {
         await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
         await screen.findByText(sr.admin.eventSavedRacesRefused)
       },
-      dogadjaj.fields.map((one) => one.name),
+      dogadjaj.fields.filter((one) => one.showWhenOneOf === undefined).map((one) => one.name),
     )
   }, SLOW)
 
@@ -1193,7 +1193,7 @@ describe('an event whose races wait', () => {
         await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
         await screen.findByText(sr.admin.eventSavedRacesRefused)
       },
-      dogadjaj.fields.map((one) => one.name),
+      dogadjaj.fields.filter((one) => one.showWhenOneOf === undefined).map((one) => one.name),
     )
   }, SLOW)
 

@@ -939,10 +939,10 @@ describe('the reasons the server can name', () => {
        nebodovana trka: izmena prolazi bez prepreke, a njegove trke same izlaze iz lige”): that change is no longer
        refused. `aKindWithResultsDoesNotChange` is answered on the event form, so it does not stand in
        `NOT_YET_ON_ANY_SCREEN`. */
-    ['EventWriteApi.java', [WHEN_WRITING_AN_EVENT], 12],
+    ['EventWriteApi.java', [WHEN_WRITING_AN_EVENT], 14],
     /* Fifteen since 23.11.2026: `theRaceWouldMakeARunImpossible`, a race whose new figures would count a run at it
        over 999,99 points (PDL P4, 10.10.2026, „Nikad broj bodova nece biti veci nego trocifren uz jos dve decimale"). */
-    ['RaceWriteApi.java', [WHEN_WRITING_A_RACE], 15],
+    ['RaceWriteApi.java', [WHEN_WRITING_A_RACE], 17],
     /* THE LEAGUE'S OWN ENTRY OF RESULTS FROM THE EVENT PAGE, added 19.10.2026 with the screen that
        meets it (`event/EnterResults.tsx`, PDL P9, 18.10.2026). Eight constants and six reasons then, ten reasons now; the two
        that are not are in `NOT_A_REASON`. The route also answers with three words it borrows by name
@@ -1086,7 +1086,7 @@ describe('the reasons the server can name', () => {
     const withAdded = (line: string) => (file: string) =>
       file === 'EventWriteApi.java' ? answerableIn(file, `${event}\n${line}\n`) : answerableBy(file)
     const claimed = (line: string) =>
-      claimedBeyondTheirRoutes([['EventWriteApi.java', [leftBehind], 12]], withAdded(line))
+      claimedBeyondTheirRoutes([['EventWriteApi.java', [leftBehind], 14]], withAdded(line))
 
     expect(claimed('// LeagueWriteApi.THE_SEASON_IS_FROZEN')).toEqual(['EventWriteApi.java: theSeasonIsFrozen'])
     expect(claimed('/** {@link LeagueWriteApi#x} LeagueWriteApi.THE_SEASON_IS_FROZEN */')).toEqual([
@@ -1118,7 +1118,7 @@ describe('the reasons the server can name', () => {
     )
     expect(
       claimedBeyondTheirRoutes([
-        ['EventWriteApi.java', [leftBehind], 12],
+        ['EventWriteApi.java', [leftBehind], 14],
         ['LeagueWriteApi.java', [WHEN_WRITING_A_LEAGUE, WHEN_MODERATING_LEAGUE_RACES], 12],
       ]),
     ).toEqual(['EventWriteApi.java: anUnscoredRaceIsNotInALeague'])

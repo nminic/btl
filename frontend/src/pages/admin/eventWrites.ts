@@ -45,6 +45,9 @@ export type Upsert = {
   featured: boolean
   description: string
   link: string
+  /** „10:00" of a training or a gathering, and an empty string where nobody wrote it or the event holds races, whose
+   *  hour is on each race. */
+  startTime: string
 }
 
 /**
@@ -106,6 +109,7 @@ export function upsertFrom(values: Record<string, string | boolean>): Upsert {
     featured: text('featured') === 'yes',
     description: text('description'),
     link: text('link'),
+    startTime: text('startTime'),
   }
 }
 
@@ -156,6 +160,10 @@ export type RaceUpsert = {
   distanceKm: number | null
   ascentM: number
   descentM: number
+  /** „09:00", or an empty string. */
+  startTime: string
+  /** Nought of no limit, and of every timed race. */
+  cutoffSeconds: number
 }
 
 /**
@@ -200,6 +208,8 @@ export function raceUpsertFrom(row: RaceRow, eventId: string): RaceUpsert {
     distanceKm: asksLength(row) ? Number(stored.distanceKm) : null,
     ascentM: Number(stored.ascentM),
     descentM: Number(stored.descentM),
+    startTime: stored.startTime,
+    cutoffSeconds: Number(stored.cutoffSeconds),
   }
 }
 
@@ -262,10 +272,10 @@ export function raceWrittenIn(body: unknown): number | null {
 }
 
 /**
- * THE THIRTEEN REFUSALS AN EVENT BEING WRITTEN CAN MEET, each to a sentence in the dictionary.
+ * THE FIFTEEN REFUSALS AN EVENT BEING WRITTEN CAN MEET, each to a sentence in the dictionary.
  *
  * <p>`pages/account/refusals.test.ts` reads `EventWriteApi.java` and requires this table to
- * cover every `static final String` it declares, in both directions, so a fourteenth arrives as
+ * cover every `static final String` it declares, in both directions, so a sixteenth arrives as
  * a red gate rather than as a code somebody cannot read.
  *
  * <p><b>Two of these cannot be reached from the form and are answered all the same.</b>
@@ -292,13 +302,15 @@ export const WHEN_WRITING_AN_EVENT: Record<string, string> = {
      an event that has a result does not change between a scored and an unscored race. The screen stops the
      reader before he presses (`eventKindHeld.ts`); this is the server saying it to one that did not. */
   aKindWithResultsDoesNotChange: 'admin.eventSaveRefused.aKindWithResultsDoesNotChange',
+  theStartIsNotAnHour: 'admin.eventSaveRefused.theStartIsNotAnHour',
+  theStartBelongsToTheRaces: 'admin.eventSaveRefused.theStartBelongsToTheRaces',
   /* `anUnscoredRaceIsNotInALeague` stood here from 14.11.2026 until the owner's choice of 09.12.2026 (PDL,
      „Događaj koji postaje nebodovana trka: izmena prolazi bez prepreke, a njegove trke same izlaze iz lige”):
      the server no longer refuses the change, it takes the races out of their leagues. */
 }
 
 /**
- * AND THE FOURTEEN A RACE CAN MEET.
+ * AND THE SEVENTEEN A RACE CAN MEET.
  *
  * <p>Its own table and not folded into the one above, although one press meets both: they
  * are two files on the server and `refusals.test.ts` counts per file, so folded together a
@@ -333,4 +345,6 @@ export const WHEN_WRITING_A_RACE: Record<string, string> = {
      under an event that is still ahead, because the event would begin on it. */
   anEventStillAheadWouldMoveIntoTheYearJustEnded:
     'admin.raceSaveRefused.anEventStillAheadWouldMoveIntoTheYearJustEnded',
+  theStartIsNotAnHour: 'admin.raceSaveRefused.theStartIsNotAnHour',
+  theCutoffIsNotOfThisRace: 'admin.raceSaveRefused.theCutoffIsNotOfThisRace',
 }

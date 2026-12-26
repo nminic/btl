@@ -374,6 +374,7 @@
       "number": "Unesi broj.",
       "integer": "Unesi ceo broj.",
       "date": "Unesi datum u obliku dd/mm/gggg.",
+      "clock": "Upiši sat, na primer 9.00.",
       "matches": "Ne poklapa se sa prethodnim poljem.",
       "taken": "Ova vrednost je već zauzeta.",
       "countryMissing": "Izaberi državu uz mesto."
@@ -697,7 +698,11 @@
       "free": "slobodno",
       "today": "danas",
       "over": "održana",
-      "climb": "uspon {ascent} m, spust {descent} m"
+      "climb": "uspon {ascent} m, spust {descent} m",
+      "start": "Start {at}",
+      "startLimit": "Start {at}, limit {limit}, do {end}",
+      "startUntil": "Start {at}, do {end}",
+      "limit": "Limit {limit}"
     },
     "course": {
       "title": "Staza",
@@ -739,6 +744,7 @@
     },
     "nextDates": "Sledeći termini",
     "head": {
+      "at": "{day} u {at}",
       "twoDays": "{first} i {last}",
       "moreDays": "od {first} do {last}",
       "twoWeekdays": "{first} i {last}",
@@ -1664,7 +1670,8 @@
           "whole": "Upiši ceo broj, na primer 1200."
         },
         "notWhole": "Upiši ceo broj bez tačke i zareza: 1200, a ne 1.200.",
-        "outOfBounds": "Dozvoljene su vrednosti od {least} do {most}."
+        "outOfBounds": "Dozvoljene su vrednosti od {least} do {most}.",
+        "notAnHour": "Upiši sat, na primer 9.00."
       },
       "notSaved": "Trke koje nisu sačuvane",
       "notDeleted": "Trka {name} ({date}) nije obrisana"
@@ -1727,6 +1734,8 @@
       "raceName": "Trka",
       "distanceKm": "Dužina (km)",
       "limitHours": "Trajanje (h)",
+      "start": "Start",
+      "cutoffHours": "Limit (h)",
       "ascentM": "Uspon (m)",
       "descentM": "Spust (m)",
       "category": "Kategorija",
@@ -1805,7 +1814,9 @@
       "theAddressIsTaken": "Na toj adresi već stoji jedan događaj. Promeni naziv ili datum.",
       "theDateWouldMoveAResultToAnotherYear": "Datum ne može da pređe u drugu godinu dok je na trci ovog događaja upisan rezultat.",
       "theRaceCountsInALeagueOfItsSeason": "Trka ovog događaja se broji u ligi svoje sezone, pa datum ne sme da izađe iz te godine.",
-      "aKindWithResultsDoesNotChange": "Vrsta događaja ne može da se promeni između bodovane i nebodovane trke dok događaj ima rezultate. Ako je greška, obriši rezultate pa ih unesi ponovo."
+      "aKindWithResultsDoesNotChange": "Vrsta događaja ne može da se promeni između bodovane i nebodovane trke dok događaj ima rezultate. Ako je greška, obriši rezultate pa ih unesi ponovo.",
+      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9.00.",
+      "theStartBelongsToTheRaces": "Start se upisuje uz svaku trku, a ne uz događaj."
     },
     "raceSaveRefused": {
       "theFormIsNotComplete": "Redu trke nedostaje naziv ili događaj kome pripada.",
@@ -1822,7 +1833,9 @@
       "theDateWouldMoveAResultToAnotherYear": "Datum ne može da pređe u drugu godinu dok je na trci upisan rezultat.",
       "theKindCannotChangeOnceRunsAreCounted": "Vrsta trke ne može da se promeni dok na trci stoji odobren rezultat.",
       "theRaceWouldMakeARunImpossible": "Trka nije sačuvana: nemoguć rezultat.",
-      "anEventStillAheadWouldMoveIntoTheYearJustEnded": "Dan trke mora da bude u godini događaja."
+      "anEventStillAheadWouldMoveIntoTheYearJustEnded": "Dan trke mora da bude u godini događaja.",
+      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9.00.",
+      "theCutoffIsNotOfThisRace": "Limit je pozitivan broj sati. Trci na vreme limit je njeno trajanje, pa se posebno ne upisuje."
     },
     "eventGone": "Događaj je obrisan, sa svojim trkama i rezultatima.",
     "eventDeleteAsk": "Obriši događaj?",

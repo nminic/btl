@@ -1124,7 +1124,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   2027. portal trajno čuva mesto na kraju svakog meseca”). A new table and nothing read of what stands: the first
 			   season freezes on 1.1.2028. Pinned LAST, when the
 			   file was final (CLAUDE.md, section 9). */
-			new Applied("136", "V136__a_frozen_season_keeps_where_everybody_stood_month_by_month.sql", 1112263180));
+			new Applied("136", "V136__a_frozen_season_keeps_where_everybody_stood_month_by_month.sql", 1112263180),
+			/* V137. A race carries when it starts and how long its course is open, and a training or a gathering when it
+			   starts (owner, 26.12.2026). Three columns and nothing read of what stands; run over races, events and phones
+			   that stood before it (ARaceStartsAtAnHourOverRacesAlreadyThereTest). Pinned LAST, when the file was final
+			   (CLAUDE.md, section 9). */
+			new Applied("137", "V137__a_race_starts_at_an_hour.sql", 251436560));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

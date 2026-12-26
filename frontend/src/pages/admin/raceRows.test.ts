@@ -32,6 +32,9 @@ function race(id: number, date: string, distanceKm: number): Race {
     renamed: false,
     date,
     kind: 'length' as const,
+    startTime: '',
+    cutoffSeconds: 0,
+    endsAt: '',
     limitSeconds: 0,
     distanceKm,
     ascentM: 120,
@@ -52,6 +55,8 @@ const row = (over: Partial<RaceRow> = {}): RaceRow => ({
   distanceKm: '10',
   ascentM: '',
   descentM: '',
+  start: '',
+  cutoffHours: '',
   copied: false,
   ...over,
 })
@@ -217,7 +222,7 @@ describe('the races of an event while they are being entered', () => {
        Both halves. „It is one of the three" alone would pass on a row that opened
        as a timed race, and a table with no column for a limit would then refuse
        to save a race whose limit nobody can set. */
-    const fresh = newRaceRow('Događaj', '17/10/2026')
+    const fresh = newRaceRow('Događaj', '17/10/2026', [])
 
     expect(RACE_KINDS).toContain(fresh.kind)
     expect(fresh.kind).toBe('length')
@@ -227,8 +232,8 @@ describe('the races of an event while they are being entered', () => {
   it('gives every row a place of its own, which a copy of the row keeps and a saved identity does not change', () => {
     /* `place` is what the table keys a row by (`EventRaces.tsx`), so the press that hands a row its
        identity must not move it, and two rows of one table must not share it. */
-    const one = newRaceRow('Događaj', '17/10/2026')
-    const other = newRaceRow('Događaj', '17/10/2026')
+    const one = newRaceRow('Događaj', '17/10/2026', [])
+    const other = newRaceRow('Događaj', '17/10/2026', [])
     const served = rowsOf([race(3, '2026-10-17', 5), race(1, '2026-10-18', 21.1)], fieldDate)
 
     expect(new Set([one.place, other.place, ...served.map((each) => each.place)]).size).toBe(4)
@@ -294,6 +299,8 @@ describe('the races of an event while they are being entered', () => {
       distanceKm: '10',
       ascentM: '0',
       descentM: '0',
+      startTime: '',
+      cutoffSeconds: '0',
       category: 'short',
     })
     /* And what was typed, where something was. Read through `Number`, so „042" is
@@ -457,7 +464,16 @@ describe('what is wrong with one cell of a row', () => {
   })
 
   it('names every cell of the table, in the order it is drawn', () => {
-    expect(RACE_CELLS).toEqual(['name', 'date', 'distanceKm', 'limitHours', 'ascentM', 'descentM'])
+    expect(RACE_CELLS).toEqual([
+      'name',
+      'date',
+      'distanceKm',
+      'limitHours',
+      'ascentM',
+      'descentM',
+      'start',
+      'cutoffHours',
+    ])
   })
 })
 

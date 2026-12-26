@@ -573,6 +573,15 @@ export type Race = {
    * on a timed race it is the category of nought.
    */
   dots: readonly Dot[]
+  /** When it starts, „09:00" by the clock of the place, and an empty text where nobody wrote it (owner, 26.12.2026). No rule
+   *  about a day reads it: a result is entered on the day of the race or later whatever the hour. */
+  startTime: string
+  /** How long the course is open, in seconds, and nought where there is no limit. What a timed race lasts is
+   *  `limitSeconds`, so this is nought on one. */
+  cutoffSeconds: number
+  /** „2027-05-09T15:00" by the same clock, worked out by the server from the start and the limit, and an empty text
+   *  where either is missing. */
+  endsAt: string
 }
 
 export type BtlEvent = {
@@ -645,6 +654,8 @@ export type BtlEvent = {
    * unrelated "Novogodišnja trka" are not one race in two towns.
    */
   copiedFrom: number | null
+  /** When a training or a gathering starts, „10:00". An empty text on an event of races, whose hour is on each race. */
+  startTime: string
   /**
    * WHAT A READER OF THE LANGUAGE ASKED FOR IS SHOWN OF THE DESCRIPTION, and only in an answer asked for in a
    * language (`useEventsInTheReadersLanguage`, `CalendarApi.Event.descriptionShown`): absent from `/api/events`

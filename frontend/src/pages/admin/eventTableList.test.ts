@@ -37,6 +37,7 @@ const event = (id: number, date: string, name: string, more: Partial<BtlEvent> =
   highlighted: false,
   description: '',
   link: '',
+  startTime: '',
   copiedFrom: null,
   ...more,
 })
@@ -48,6 +49,9 @@ const race = (id: number, eventId: number, name: string): Race => ({
   renamed: false,
   date: '2026-01-01',
   kind: 'length',
+  startTime: '',
+  cutoffSeconds: 0,
+  endsAt: '',
   limitSeconds: 0,
   distanceKm: 10,
   ascentM: 0,
