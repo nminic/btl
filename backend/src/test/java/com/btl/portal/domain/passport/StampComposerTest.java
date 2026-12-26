@@ -173,6 +173,10 @@ class StampComposerTest {
 		assertThat(StampComposer.cost(stamp("RIM", "Langenzersdorfer Weihnachtsmarathon"), place(Form.OVAL, 6)))
 				.as("and in a high one").isZero();
 		assertThat(StampComposer.cost(stamp("RIM", "W".repeat(60)), oval)).isEqualTo(60);
+		assertThat(StampComposer.cost(stamp("RIM", "W".repeat(60)), circle)).as("one word, no lines to make of it")
+				.isEqualTo(60);
+		assertThat(StampComposer.cost(stamp("RIM", "Trka " + "W".repeat(40) + " Rim"), circle))
+				.as("three lines of which one has no room").isEqualTo(60);
 		assertThat(StampComposer.cost(stamp("W".repeat(60), "5K"), oval)).isEqualTo(100);
 		assertThat(StampComposer.cost(stamp("W".repeat(60), "W".repeat(60)), circle)).isEqualTo(164);
 	}
