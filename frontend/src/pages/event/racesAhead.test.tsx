@@ -524,7 +524,7 @@ describe('what it would bring', () => {
 
     await user.click(screen.getByRole('button', { name: 'leaves' }))
 
-    await waitFor(() => expect([chosenOf(course), chosenOf(plan)]).toEqual(['21,1\u00a0km', '21,1\u00a0km']))
+    expect([chosenOf(course), chosenOf(plan)]).toEqual(['21,1\u00a0km', '21,1\u00a0km'])
   }, SLOW)
 
   it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
