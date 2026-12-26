@@ -8,7 +8,7 @@
 #   sh pages.sh prod open <page> [take-over] > draft.json  what a draft would begin as, to be filled in. Where a draft
 #                                                          stands, it is named (whose, since when) and nothing more
 #                                                          is done without "take-over"
-#   sh pages.sh prod save <page> < draft.json              keeps it as the draft; publishes nothing
+#   sh pages.sh prod save <page> [take-over] < draft.json  keeps it as the draft; publishes nothing
 #   sh pages.sh prod translate <page> <revision> <box>     proposes the English of one box; keeps nothing
 #   sh pages.sh prod review <page> <revision> <day> < beside.json
 #                                                          what changes, old beside new, with what will be kept beside
@@ -16,8 +16,13 @@
 #   sh pages.sh prod publish <page> <revision> <day> <code> < beside.json
 #                                                          publishes what was reviewed. AFTER AN INTERRUPTION ask
 #                                                          "versions" first
-#   sh pages.sh prod restore <page> <revision> <number>    begins the draft again from an earlier version
-#   sh pages.sh prod throw-away <page> <revision>          deletes the draft
+#   sh pages.sh prod restore <page> <revision> <number> [take-over]
+#                                                          begins the draft again from an earlier version
+#   sh pages.sh prod throw-away <page> <revision> [take-over]
+#                                                          deletes the draft, and nothing of it is left
+#                                                          "save", "restore" and "throw-away" over a draft that was
+#                                                          not entered here name it, as "open" does, and do nothing
+#                                                          without "take-over"
 #   sh pages.sh prod withdraw <page> <number>              withdraws a version whose day has not come
 #
 # "qa" in the place of "prod" for QA, from the QA checkout. The answer is JSON on standard output; a refusal is
@@ -45,6 +50,10 @@ cd "$(dirname "$0")"
 # Docker that is not running) nothing was printed by the portal, and this says so in its place.
 answered=$(mktemp)
 trap 'rm -f "$answered"' EXIT
+# A lost connection, Ctrl-C or a kill ends the script through the line above too: the answer may hold a text nobody published.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 code=0
 docker compose -f "compose.$stack.yml" run --rm -T --no-deps --entrypoint java backend \
   -cp app.jar -Dloader.main=com.btl.portal.web.PagesOnOrder \

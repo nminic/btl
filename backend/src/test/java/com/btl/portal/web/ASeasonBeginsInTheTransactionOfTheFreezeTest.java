@@ -13,6 +13,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -95,14 +99,17 @@ class ASeasonBeginsInTheTransactionOfTheFreezeTest {
 
 	@Test
 	void aBeginningThatFailsLeavesTheSeasonUnfrozenAndTheMemberInHisTeam() {
+		AtomicInteger passes = new AtomicInteger();
 		ASeasonBegins failing = new ASeasonBegins(db, new ATeamGoesWithItsLastMember(db, photos) {
 			@Override
 			void takeAway(long team) {
+				passes.incrementAndGet();
 				throw new IllegalStateException("the team could not be taken away");
 			}
 		});
 
 		assertThatThrownBy(() -> freezeWith(failing)).hasMessage("the team could not be taken away");
+		assertThat(passes).as("only what was refused for a change beside it is run once more").hasValue(1);
 
 		assertThat(db.sql("select count(*) from season_frozen where season = 2027").query(Long.class).single())
 				.as("the row was kept, and no later run would drop anybody for the season it froze")
@@ -113,6 +120,36 @@ class ASeasonBeginsInTheTransactionOfTheFreezeTest {
 				+ " where c.member_number = '000951' and m.season_to is null").query(Long.class).single())
 				.as("the member was ended in his team before the failure and must be in it again")
 				.isOne();
+	}
+
+	/** A file cannot be taken back, so the mark of a team goes only when its going is kept. */
+	@Test
+	void theMarkOfATeamStaysOnTheDiskUntilItsGoingIsKept() throws IOException {
+		long logo = db.sql("insert into photo (media_type, byte_size, digest, crop_x, crop_y, crop_diameter)"
+				+ " values ('image/png', 10, ?, 0.5, 0.5, 1) returning id").param("7".repeat(64)).query(Long.class).single();
+		long team = db.sql("update team set logo_id = ? where slug = 'rollback-tim' returning id").param(logo)
+				.query(Long.class).single();
+		Path mark = Files.write(Files.createDirectories(Path.of(photos)).resolve(String.valueOf(logo)), new byte[] {1});
+		ATeamGoesWithItsLastMember teams = new ATeamGoesWithItsLastMember(db, photos);
+
+		try {
+			inOneTransaction.executeWithoutResult(undone -> {
+				teams.takeAway(team);
+				undone.setRollbackOnly();
+			});
+
+			assertThat(mark).as("the team still stands").exists();
+
+			inOneTransaction.executeWithoutResult(kept -> {
+				teams.takeAway(team);
+				assertThat(mark).as("not kept yet").exists();
+			});
+
+			assertThat(mark).doesNotExist();
+		}
+		finally {
+			Files.deleteIfExists(mark);
+		}
 	}
 
 	private void freezeWith(WhatFollowsTheFreeze follower) {

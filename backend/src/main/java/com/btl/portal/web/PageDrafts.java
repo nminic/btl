@@ -135,6 +135,15 @@ class PageDrafts {
 				.optional().flatMap(found -> found);
 	}
 
+	/** Whose the draft of this page is, without reading its words. */
+	record Whose(long revision, String savedBy, Instant savedAt) {
+	}
+
+	Optional<Whose> whose(long page) {
+		return db.sql("select revision, saved_by_name, saved_at from page_draft where page_id = ?").param(page)
+				.query((row, at) -> new Whose(row.getLong(1), row.getString(2), row.getTimestamp(3).toInstant())).optional();
+	}
+
 	/** Beside the draft of that revision, and of no other: one saved since is somebody else's and carries nothing. */
 	void keepFound(long revision, Found found) {
 		db.sql("update page_draft set content = jsonb_set(content, '{found}', ?::jsonb) where revision = ?")

@@ -4,6 +4,9 @@ import jakarta.mail.MessagingException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * WHAT A LOG MAY SAY ABOUT A LETTER THAT DID NOT GO OUT: the kind of the failure and the number the relay answered with,
  * and nothing either of them says. The words of the mail library, and of the relay, quote the address that could not be
@@ -25,7 +28,8 @@ public final class WhatFailed {
 		Throwable deepest = under;
 		Integer reply = null;
 
-		for (Throwable one = under; one != null; one = next(one)) {
+		/* A chain of the mail library's own is its causes too: getCause() answers the next exception. */
+		for (Throwable one = under; one != null; one = one.getCause()) {
 			deepest = one;
 			reply = reply == null ? replyOf(one) : reply;
 		}
@@ -35,12 +39,11 @@ public final class WhatFailed {
 				+ (reply == null ? "" : ", the relay answered " + reply);
 	}
 
-	/** The mail library chains by its own method, and everything else by the cause. */
-	private static Throwable next(Throwable one) {
-		Throwable chained = one instanceof MessagingException messaging ? messaging.getNextException() : null;
-
-		return chained != null ? chained : one.getCause();
-	}
+	/**
+	 * A reply's number where only the words carry it: the relay turned the connection or the login away, and the mail
+	 * library says so as „535 5.7.8 ..." or „..., response: 421 ...". Three digits are taken and nothing else.
+	 */
+	private static final Pattern IN_THE_WORDS = Pattern.compile("^([2-5]\\d\\d)[ -]|, response: ([2-5]\\d\\d)(?![0-9])");
 
 	/**
 	 * The number of the relay's reply, where the failure carries one. Asked by name, because the classes that carry it are
@@ -50,7 +53,13 @@ public final class WhatFailed {
 		try {
 			return (Integer) failure.getClass().getMethod("getReturnCode").invoke(failure);
 		} catch (ReflectiveOperationException itCarriesNone) {
-			return null;
+			if (!(failure instanceof MessagingException) || failure.getMessage() == null) {
+				return null;
+			}
+
+			Matcher said = IN_THE_WORDS.matcher(failure.getMessage().strip());
+
+			return said.find() ? Integer.valueOf(said.group(said.group(1) != null ? 1 : 2)) : null;
 		}
 	}
 }

@@ -493,7 +493,7 @@ class PagesOnOrderTest {
 
 		clock.moveTo(Instant.parse("2027-05-04T11:00:00Z"));
 		JsonNode form = json.readTree(json.writeValueAsString(taken.body()));
-		JsonNode kept = answer(200, form.toString(), "save", TERMS);
+		JsonNode kept = answer(200, form.toString(), "save", TERMS, "take-over");
 		assertThat(kept.path("savedBy").asString()).isEqualTo(OWNER_SIGNS);
 		assertThat(kept.path("found").path("savedBy").asString()).isEqualTo("Marko Drugi");
 		assertThat(kept.path("found").path("savedAt").asString()).isEqualTo("2027-05-04T10:00:00Z");
@@ -508,6 +508,116 @@ class PagesOnOrderTest {
 
 		answer(204, "", "throw-away", TERMS, again.path("revision").asString());
 		assertThat(savedWith(TERMS, "Novo.", "New.", "said").path("found").isNull()).isTrue();
+	}
+
+	/** Another writer's draft, entered on the screen: the name on it is what says so. */
+	private String heSavedOnTheScreen(String page, String words, String name) throws IOException {
+		String revision = savedWith(page, words, "In English: " + words, "said").path("revision").asString();
+		db.sql("update page_draft set saved_by_name = ? where revision = ?").params(name, Long.parseLong(revision)).update();
+
+		return revision;
+	}
+
+	private String wordsOfTheDraft(String page) throws IOException {
+		return box(answer(200, "", "open", page, "take-over"), 2).path("sr").path("body").asString();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "save", "restore", "throw-away" })
+	void anothersDraftIsNamedAndNeitherWrittenOverNorDeletedUntilThatIsSaid(String command) throws IOException {
+		String form = answer(200, "", "open", TERMS).toString();
+		String his = heSavedOnTheScreen(TERMS, "Markovo.", "Marko Drugi");
+		/* The right revision and a wrong one are both told whose it is. */
+		for (String revision : new String[] { his, "0" }) {
+			String[] bare = switch (command) {
+				case "save" -> new String[] { "save", TERMS };
+				case "restore" -> new String[] { "restore", TERMS, revision, "1" };
+				default -> new String[] { "throw-away", TERMS, revision };
+			};
+
+			JsonNode named = answer(409, form.replace("\"revision\":0", "\"revision\":" + revision), bare);
+
+			assertThat(named.path("reason").asString()).isEqualTo(PagesOnOrder.THERE_IS_A_DRAFT);
+			assertThat(named.path("savedBy").asString()).isEqualTo("Marko Drugi");
+			assertThat(named.path("savedAt").asString()).isEqualTo("2027-05-04T10:00:00Z");
+			assertThat(named.path("revision").asString()).isEqualTo(his);
+
+			List<String> wrongWord = new ArrayList<>(List.of(bare));
+			wrongWord.add("uzmi");
+			assertThat(refused(400, form, wrongWord.toArray(String[]::new))).isEqualTo(PagesOnOrder.THE_COMMAND_IS_NOT_KNOWN);
+		}
+
+		assertThat(wordsOfTheDraft(TERMS)).isEqualTo("Markovo.");
+
+		/* Told to take over a revision that does not stand, it still does not. */
+		String[] late = switch (command) {
+			case "save" -> new String[] { "save", TERMS, "take-over" };
+			case "restore" -> new String[] { "restore", TERMS, "0", "1", "take-over" };
+			default -> new String[] { "throw-away", TERMS, "0", "take-over" };
+		};
+		PagesOnOrder.Answer moved = onOrder.answerTo(late, bytes(form));
+		assertThat(moved.status()).isEqualTo(409);
+		assertThat(moved.body()).isInstanceOfSatisfying(PageWriteApi.Refused.class,
+				one -> assertThat(one.reason()).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON));
+		assertThat(moved.said()).as("nothing was taken over").isNull();
+
+		String[] taking = switch (command) {
+			case "save" -> new String[] { "save", TERMS, "take-over" };
+			case "restore" -> new String[] { "restore", TERMS, his, "1", "take-over" };
+			default -> new String[] { "throw-away", TERMS, his, "take-over" };
+		};
+		PagesOnOrder.Answer taken = onOrder.answerTo(taking,
+				bytes(form.replace("\"revision\":0", "\"revision\":" + his)));
+
+		assertThat(taken.status()).isEqualTo(command.equals("throw-away") ? 204 : 200);
+		assertThat(taken.said()).contains("Marko Drugi", "2027-05-04T10:00:00Z", his);
+
+		if (command.equals("throw-away")) {
+			assertThat(drafts()).isZero();
+		}
+		else {
+			assertThat(json.readTree(json.writeValueAsString(taken.body())).path("found").path("savedBy").asString())
+					.isEqualTo("Marko Drugi");
+		}
+	}
+
+	/** Restoring over his own draft keeps whose draft he had found, and asks no word for it. */
+	@Test
+	void aRestoreOverTheCoordinatorsDraftKeepsWhatWasFound() throws IOException {
+		String his = heSavedOnTheScreen(TERMS, "Markovo.", "Marko Drugi");
+		String mine = answer(200, "", "restore", TERMS, his, "1", "take-over").path("revision").asString();
+
+		PagesOnOrder.Answer again = onOrder.answerTo(new String[] { "restore", TERMS, mine, "1" }, bytes(""));
+
+		assertThat(again.status()).isEqualTo(200);
+		assertThat(again.said()).isNull();
+		assertThat(json.readTree(json.writeValueAsString(again.body())).path("found").path("savedBy").asString())
+				.isEqualTo("Marko Drugi");
+	}
+
+	/** Two pages with a draft each: what is asked and kept is of the page the command names and of no other. */
+	@Test
+	void whoseDraftStandsAndWhatWasFoundAreOfThatPageAlone() throws IOException {
+		String form = answer(200, "", "open", TERMS).toString();
+		String hers = heSavedOnTheScreen(RULEBOOK, "Anino.", "Ana Treća");
+		String mine = savedWith(TERMS, "Moje.", "Mine.", "said").path("revision").asString();
+
+		answer(204, "", "throw-away", TERMS, mine);
+		String his = heSavedOnTheScreen(TERMS, "Markovo.", "Marko Drugi");
+		JsonNode kept = answer(200, form.replace("\"revision\":0", "\"revision\":" + his), "save", TERMS, "take-over");
+
+		assertThat(kept.path("found").path("savedBy").asString()).isEqualTo("Marko Drugi");
+		assertThat(drafts.foundBeside(Long.parseLong(hers))).as("nothing was found on the rulebook").isEmpty();
+	}
+
+	/** The owner is the one the installation names, not whoever has the role. */
+	@Test
+	void anAccountWithTheRoleOfASuperadminIsNotTheOwner() throws IOException {
+		account("cetvrti-po-nalogu@primer.rs", "Uloga", "Super");
+		assertThat(db.sql("update account set role_id = (select id from role where code = 'superadmin')"
+				+ " where email = 'cetvrti-po-nalogu@primer.rs'").update()).isOne();
+
+		assertThat(savedWith(TERMS, "Srpski.", "English.", "no").path("savedBy").asString()).isEqualTo(OWNER_SIGNS);
 	}
 
 	/** Umetnut jedan član: what the portal numbers otherwise by itself is as much a change as the box that was added. */
@@ -566,6 +676,7 @@ class PagesOnOrderTest {
 		assertThat(again.path("reason").asString()).isEqualTo(PagesOnOrder.IT_IS_ALREADY_PUBLISHED);
 		assertThat(again.path("number").asInt()).isEqualTo(last + 1);
 		assertThat(again.path("publishedBy").asString()).isEqualTo(OWNER_SIGNS);
+		assertThat(again.path("standing").asString()).isEqualTo("inForce");
 		assertThat(again.path("validFrom").asString()).isEqualTo(TODAY);
 		assertThat(lastVersion(TERMS)).isEqualTo(last + 1);
 
@@ -583,6 +694,10 @@ class PagesOnOrderTest {
 		answer(204, "", "withdraw", TERMS, Integer.toString(last + 3));
 		assertThat(refused(409, PLAIN, "publish", TERMS, draft, "2027-06-02", third))
 				.as("a withdrawn version is not published").isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
+
+		published(TERMS, "Od danas druga.", TODAY);
+		assertThat(answer(409, PLAIN, "publish", TERMS, revision, TODAY, code).path("standing").asString())
+				.as("another one has been published since").isEqualTo("past");
 	}
 
 	/** The same words may be published more than once; the note, the mark and the day say which of the times it was. */
@@ -799,6 +914,10 @@ class PagesOnOrderTest {
 
 	/** The script as it is run on the server, with a docker in front of it that only says what it was asked. */
 	private static Ran script(String docker, String... words) throws Exception {
+		return script(Map.of(), docker, words);
+	}
+
+	private static Ran script(Map<String, String> settings, String docker, String... words) throws Exception {
 		Path beside = Files.createTempDirectory("pages-sh");
 		Path fake = Files.writeString(beside.resolve("docker"), "#!/bin/sh\n" + docker + "\n");
 		assertThat(fake.toFile().setExecutable(true)).isTrue();
@@ -807,6 +926,7 @@ class PagesOnOrderTest {
 		ProcessBuilder starting = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD);
 		starting.environment().merge(starting.environment().keySet().stream().filter("path"::equalsIgnoreCase).findFirst()
 				.orElse("PATH"), beside.toString(), (path, first) -> first + File.pathSeparator + path);
+		starting.environment().putAll(settings);
 		Process running = starting.start();
 		String printed = new String(running.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
 
@@ -821,6 +941,21 @@ class PagesOnOrderTest {
 			assertThat(ran.code()).isZero();
 			assertThat(ran.printed()).startsWith("compose -f compose." + stack + ".yml run ").endsWith(" standing")
 					.containsOnlyOnce("compose." );
+		}
+	}
+
+	/** The answer may hold a text nobody published, so a lost connection or a kill leaves nothing of it behind. */
+	@ParameterizedTest
+	@CsvSource({ "HUP,129", "TERM,143" })
+	void theScriptThatIsStoppedLeavesNoAnswerBehind(String signal, int code) throws Exception {
+		Path held = Files.createTempDirectory("pages-sh-held");
+
+		Ran ran = script(Map.of("TMPDIR", held.toString().replace('\\', '/')),
+				"echo tajni nacrt; [ -n \"$(ls \"$TMPDIR\")\" ] || exit 9; kill -" + signal + " $PPID", "prod", "standing");
+
+		assertThat(ran.code()).isEqualTo(code);
+		try (Stream<Path> left = Files.list(held)) {
+			assertThat(left).isEmpty();
 		}
 	}
 
