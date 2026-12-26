@@ -75,7 +75,7 @@ class RosterLetterApiTest {
 
 	private static final String THE_SUPERADMIN = "superadmin-pisma@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS = "moderator-uplate-pisma@primer.rs";
+	private static final String OVER_THE_EVENTS = "moderator-dogadjaji-pisma@primer.rs";
 
 	private static final String A_COMPETITOR = "takmicar-pisma@primer.rs";
 
@@ -190,7 +190,7 @@ class RosterLetterApiTest {
 		staff(THE_SENDER_WITH_A_NUMBER, "superadmin", null);
 		db.sql("update account set competitor_id = ? where email = ?")
 				.params(competitor(THE_SENDERS_NUMBER, "Posiljalac", "Pisma"), THE_SENDER_WITH_A_NUMBER).update();
-		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
+		staff(OVER_THE_EVENTS, "moderator", "entity:events");
 		staff(A_COMPETITOR, "competitor", null);
 	}
 
@@ -200,7 +200,7 @@ class RosterLetterApiTest {
 						.contentType(MediaType.APPLICATION_JSON).content("{\"kind\": \"reminder\", \"lastSent\": null}"))
 				.andReturn().getResponse().getStatus()).isEqualTo(401);
 
-		for (String refused : List.of(A_COMPETITOR, OVER_THE_PAYMENTS)) {
+		for (String refused : List.of(A_COMPETITOR, OVER_THE_EVENTS)) {
 			assertThat(send(refused, "sara", "reminder", null).getStatus()).as(refused).isEqualTo(404);
 		}
 

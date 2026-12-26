@@ -91,11 +91,11 @@ class MemberMembershipApiTest {
 
 	private static final String A_MODERATOR_WHO_IS_A_MEMBER = "moderator-clan-storno@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-storno@primer.rs";
+	private static final String ANOTHER_OVER_THE_MEMBERS = "moderator-clanovi-drugi-storno@primer.rs";
 
 	private static final String THE_MEMBERS_OWN = "clan-sopstveni-storno@primer.rs";
 
-	private static final String OVER_THE_PROFILES_ONLY = "moderator-profili-storno@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-storno@primer.rs";
 
 	private static final String A_TOWN_ABROAD = "(select id from place where rank = 1)";
 
@@ -167,10 +167,10 @@ class MemberMembershipApiTest {
 		ticked(OVER_THE_MEMBERS, "entity:members");
 		account(A_MODERATOR_WHO_IS_A_MEMBER, "moderator", theModeratorHimself, "Pera", "Sopstveni");
 		ticked(A_MODERATOR_WHO_IS_A_MEMBER, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null, "Kasa", "Uplatic");
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
-		account(OVER_THE_PROFILES_ONLY, "moderator", null, "Prof", "Ilic");
-		ticked(OVER_THE_PROFILES_ONLY, "queue:profiles");
+		account(ANOTHER_OVER_THE_MEMBERS, "moderator", null, "Kasa", "Uplatic");
+		ticked(ANOTHER_OVER_THE_MEMBERS, "entity:members");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null, "Prof", "Ilic");
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(THE_MEMBERS_OWN, "competitor", member, "Sam", "Clan");
 
 		assertThat(somebodyElse).isNotZero();
@@ -345,7 +345,7 @@ class MemberMembershipApiTest {
 	void anybodyWithoutTheRightOverTheMembersOrThePaymentsIsToldThereIsNothingHere() throws Exception {
 		HeldOn.season(db, member, 2028, "payment");
 
-		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PROFILES_ONLY)) {
+		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_EVENTS_ONLY)) {
 			assertThat(cancelled("000005", "payment", refused).getStatus()).as(refused).isEqualTo(404);
 			assertThat(changed("000005", "{\"from\": \"payment\", \"to\": \"feeExempt\"}", refused).getStatus())
 					.as(refused).isEqualTo(404);
@@ -1209,7 +1209,7 @@ class MemberMembershipApiTest {
 	void aGrantIsRefusedToAVisitorAndToAnybodyWithoutTheRight() throws Exception {
 		assertThat(granted("000005", "feeExempt", null).getStatus()).isEqualTo(401);
 
-		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_PROFILES_ONLY)) {
+		for (String refused : List.of(THE_MEMBERS_OWN, OVER_THE_EVENTS_ONLY)) {
 			assertThat(granted("000005", "feeExempt", refused).getStatus()).as(refused).isEqualTo(404);
 		}
 
@@ -2365,7 +2365,7 @@ class MemberMembershipApiTest {
 	 * payment nor another season answers this one. Either moderator who may deactivate may read it.
 	 */
 	@ParameterizedTest
-	@CsvSource({OVER_THE_MEMBERS, OVER_THE_PAYMENTS_ONLY, THE_SUPERADMIN})
+	@CsvSource({OVER_THE_MEMBERS, ANOTHER_OVER_THE_MEMBERS, THE_SUPERADMIN})
 	void theWindowOfADeactivationIsToldThePaymentSplitIntoTheMembershipAndTheCredit(String who) throws Exception {
 		aMemberWhoPaidOverAndSpentPartOfIt("000015", "d2");
 		HeldOn.season(db, member, 2028, "payment");
@@ -2451,7 +2451,7 @@ class MemberMembershipApiTest {
 		HeldOn.season(db, member, 2028, "payment");
 
 		assertThat(paymentOf("000005", "2028", null).getStatus()).isEqualTo(401);
-		assertThat(paymentOf("000005", "2028", OVER_THE_PROFILES_ONLY).getStatus()).isEqualTo(404);
+		assertThat(paymentOf("000005", "2028", OVER_THE_EVENTS_ONLY).getStatus()).isEqualTo(404);
 		assertThat(paymentOf("000005", "2028", THE_MEMBERS_OWN).getStatus()).isEqualTo(404);
 		assertThat(paymentOf("999999", "2028", OVER_THE_MEMBERS).getStatus()).isEqualTo(404);
 	}
@@ -2482,12 +2482,12 @@ class MemberMembershipApiTest {
 		assertThat(trail()).isEmpty();
 	}
 
-	/** The right over the payments deactivates as the right over the members does (owner, 19.12.2026). */
+	/** A second moderator over the members deactivates under his own name, and not under the first one's. */
 	@Test
-	void theModeratorOfThePaymentsDeactivatesAndIsNamed() throws Exception {
+	void anotherModeratorDeactivatesAndIsNamed() throws Exception {
 		HeldOn.season(db, member, 2028, "payment");
 
-		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, OVER_THE_PAYMENTS_ONLY).getStatus())
+		assertThat(deactivated("000005", 2028, "payment", "withdrawal", null, ANOTHER_OVER_THE_MEMBERS).getStatus())
 				.isEqualTo(200);
 		assertThat(db.sql("select decided_by_name from membership_change").query(String.class).single())
 				.isEqualTo("Kasa Uplatic");
@@ -2507,7 +2507,7 @@ class MemberMembershipApiTest {
 				.isEqualTo(200);
 		List<String> theBook = bookOf(member);
 
-		MockHttpServletResponse answer = grantedFor("000005", 2028, "payment", OVER_THE_PAYMENTS_ONLY);
+		MockHttpServletResponse answer = grantedFor("000005", 2028, "payment", ANOTHER_OVER_THE_MEMBERS);
 
 		assertThat(answer.getStatus()).isEqualTo(201);
 		assertThat(db.sql("select payment_id from membership where competitor_id = ? and season = 2028")
@@ -2691,7 +2691,7 @@ class MemberMembershipApiTest {
 		assertThat(before).as("the fixture already confirmed somebody").noneMatch(one -> one.endsWith(" true"));
 
 		MockHttpServletResponse answer = switch (road) {
-			case "payment" -> paidOnHisRow("000005", "33", OVER_THE_PAYMENTS_ONLY);
+			case "payment" -> paidOnHisRow("000005", "33", ANOTHER_OVER_THE_MEMBERS);
 			case "exemption" -> grantedFor("000005", 2028, "feeExempt", OVER_THE_MEMBERS);
 			default -> grantedFor("000005", 2028, "payment", OVER_THE_MEMBERS);
 		};

@@ -91,7 +91,7 @@ class MemberDataWriteApiTest {
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi-podaci@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-podaci@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-podaci@primer.rs";
 
 	private static final String AN_ACTIVE_MEMBER = "clan-podaci@primer.rs";
 
@@ -214,8 +214,8 @@ class MemberDataWriteApiTest {
 		account(THE_SUPERADMIN, "superadmin", theSuperadminHimself, "Super", "Admin", true);
 		account(OVER_THE_MEMBERS, "moderator", theModeratorHimself, "Mira", "Clanovic", true);
 		ticked(OVER_THE_MEMBERS, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null, "Kasa", "Uplatic", true);
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null, "Kasa", "Uplatic", true);
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(AN_ACTIVE_MEMBER, "competitor", first, "Prvi", "Clan", true);
 		account(HIS_ADDRESS, "competitor", corrected, "Ispravljani", "Clan", false);
 		account(HE_HAS_NONE, "competitor", withNoPassword, "Bezlozinke", "Clan", false, false);
@@ -391,7 +391,7 @@ class MemberDataWriteApiTest {
 
 		/* ADL A8: 404. The member asks about another member and about himself alike, and the moderator
 		   of the payments holds a right, only not this one. */
-		for (String refused : List.of(AN_ACTIVE_MEMBER, OVER_THE_PAYMENTS_ONLY, "upar@primer.rs")) {
+		for (String refused : List.of(AN_ACTIVE_MEMBER, OVER_THE_EVENTS_ONLY, "upar@primer.rs")) {
 			assertThat(read("000005", refused).getStatus()).as(refused).isEqualTo(404);
 			assertThat(corrected("000005", "{\"firstName\": \"Novo\"}", refused).getStatus()).as(refused)
 					.isEqualTo(404);

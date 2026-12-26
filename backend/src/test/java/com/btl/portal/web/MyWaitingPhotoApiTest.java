@@ -189,7 +189,7 @@ class MyWaitingPhotoApiTest {
 		account(SOMEBODY_ELSE, "competitor", "000802");
 		account(MAY_THE_PROFILES, "moderator", "000803");
 		account(WHOSE_FILE_IS_GONE, "competitor", "000804");
-		ticked(MAY_THE_PROFILES, "queue:profiles");
+		ticked(MAY_THE_PROFILES, "entity:members");
 
 		accountWithNoMember(RACES_FOR_NOBODY);
 

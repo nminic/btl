@@ -118,7 +118,7 @@ class StatementApiTest {
 	void aModeratorWhoMayWorkThePaymentsQueue() {
 		moderatorCookie = account(MODERATOR, "moderator", "Blagajnik", "Izvoda");
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:payments')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(MODERATOR).update();
 
 		noRightsCookie = account(NO_RIGHTS_MODERATOR, "moderator", "Bez", "Prava");

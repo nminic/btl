@@ -223,8 +223,8 @@ class ResultsByTheLeagueApiTest {
 		account(RESULTS_MODERATOR, "moderator", "Rezultat", "Rezultatic", null);
 		account(EVENTS_MODERATOR, "moderator", "Dogadjaj", "Dogadjajic", null);
 		account(THE_SUPERADMIN, "superadmin", "Sanja", "Simic", null);
-		ticked(MIRAS_ADDRESS, "queue:results");
-		ticked(RESULTS_MODERATOR, "queue:results");
+		ticked(MIRAS_ADDRESS, "entity:events");
+		ticked(RESULTS_MODERATOR, "entity:events");
 		ticked(EVENTS_MODERATOR, "entity:events");
 
 		db.sql("update account set mail_language = 'en' where email = ?").param(BOJANS_ADDRESS).update();

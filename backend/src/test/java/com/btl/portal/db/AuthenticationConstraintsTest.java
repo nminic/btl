@@ -72,7 +72,7 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 
 	private static final String GOOD_SESSION = session(AN_ACCOUNT + ", " + ANOTHER_TOKEN);
 	private static final String GOOD_RESET = reset(AN_ACCOUNT + ", " + ANOTHER_TOKEN);
-	private static final String GOOD_RIGHT = granted(AN_ACCOUNT + ", 'queue:results'");
+	private static final String GOOD_RIGHT = granted(AN_ACCOUNT + ", 'entity:teams'");
 
 	/**
 	 * One account with a password, one session, one reset link and one right already
@@ -179,7 +179,7 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 				Violation.of("account_admin_right_pk", granted(AN_ACCOUNT + ", " + A_RIGHT)),
 				Violation.notNull("account_admin_right_granted_at_not_null", "granted_at",
 						"insert into account_admin_right (account_id, right_code, granted_at) values ("
-								+ AN_ACCOUNT + ", 'queue:results', null)"));
+								+ AN_ACCOUNT + ", 'entity:teams', null)"));
 	}
 
 	@ParameterizedTest
@@ -416,7 +416,7 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 		List<String> his = db.sql("select right_code from account_admin_right where account_id = "
 				+ AN_ACCOUNT + " order by right_code").query(String.class).list();
 
-		assertThat(his).containsExactly("entity:members", "queue:results");
+		assertThat(his).containsExactly("entity:members", "entity:teams");
 
 		com.btl.portal.domain.rights.AdminRights rights = new com.btl.portal.domain.rights.AdminRights(
 				com.btl.portal.domain.rights.AdminRights.Mode.of(

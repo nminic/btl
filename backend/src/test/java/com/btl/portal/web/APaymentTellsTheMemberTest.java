@@ -79,7 +79,7 @@ class APaymentTellsTheMemberTest {
 
 	private static final String A_MODERATOR_WHO_IS_A_MEMBER = "moderator-clan-uplata@primer.rs";
 
-	private static final String OVER_THE_PAYMENTS_ONLY = "moderator-uplate-samo@primer.rs";
+	private static final String OVER_THE_EVENTS_ONLY = "moderator-dogadjaji-samo@primer.rs";
 
 	private static final String AN_ACTIVE_MEMBER = "clan-uplata@primer.rs";
 
@@ -150,8 +150,8 @@ class APaymentTellsTheMemberTest {
 		ticked(OVER_THE_MEMBERS, "entity:members");
 		account(A_MODERATOR_WHO_IS_A_MEMBER, "moderator", theModeratorHimself, "Pera", "Sopstveni");
 		ticked(A_MODERATOR_WHO_IS_A_MEMBER, "entity:members");
-		account(OVER_THE_PAYMENTS_ONLY, "moderator", null, "Kasa", "Uplatic");
-		ticked(OVER_THE_PAYMENTS_ONLY, "queue:payments");
+		account(OVER_THE_EVENTS_ONLY, "moderator", null, "Kasa", "Uplatic");
+		ticked(OVER_THE_EVENTS_ONLY, "entity:events");
 		account(AN_ACTIVE_MEMBER, "competitor", referrer, "Ana", "Clanica");
 	}
 
@@ -241,19 +241,15 @@ class APaymentTellsTheMemberTest {
 		assertThat(count("select count(*) from payment where season = 2028")).isZero();
 	}
 
-	/**
-	 * ADL A8: 404 to anybody who holds neither right, and either of the two books: „Članstvo i uplate menja svako ko
-	 * ima pravo nad Članovima ili pravo nad Uplatama” (owner, 19.12.2026).
-	 */
+	/** ADL A8: 404 to anybody without the right over the members, a member and a moderator over another section. */
 	@Test
-	void anybodyWithoutTheRightOverTheMembersOrThePaymentsIsToldThereIsNothingHere() throws Exception {
-		assertThat(paid("000005", "38", "paypal", AN_ACTIVE_MEMBER).getStatus()).isEqualTo(404);
+	void anybodyWithoutTheRightOverTheMembersIsToldThereIsNothingHere() throws Exception {
+		for (String refused : List.of(AN_ACTIVE_MEMBER, OVER_THE_EVENTS_ONLY)) {
+			assertThat(paid("000005", "38", "paypal", refused).getStatus()).as(refused).isEqualTo(404);
+		}
+
 		assertThat(count("select count(*) from payment where season = 2028")).isZero();
 		assertThat(messages()).isEmpty();
-
-		assertThat(paid("000005", "38", "paypal", OVER_THE_PAYMENTS_ONLY).getStatus()).isEqualTo(201);
-		assertThat(count("select count(*) from payment where season = 2028")).isOne();
-		assertThat(messages()).containsExactly(renewing + " " + THE_SUBJECT);
 	}
 
 	@Test

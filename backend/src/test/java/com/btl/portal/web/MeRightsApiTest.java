@@ -49,9 +49,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 class MeRightsApiTest {
 
-	private static final String HOLDS_RESULTS_AND_EVENTS = "prvi.moderator@primer.rs";
+	private static final String HOLDS_TEAMS_AND_EVENTS = "prvi.moderator@primer.rs";
 
-	private static final String HOLDS_PAYMENTS_AND_LEAGUES = "drugi.moderator@primer.rs";
+	private static final String HOLDS_MEMBERS_AND_LEAGUES = "drugi.moderator@primer.rs";
 
 	private static final String HOLDS_NOTHING = "treci.moderator@primer.rs";
 
@@ -88,8 +88,8 @@ class MeRightsApiTest {
 	 */
 	@BeforeEach
 	void sixPeopleWhoAreNotEachOther() {
-		account(HOLDS_RESULTS_AND_EVENTS, "moderator");
-		account(HOLDS_PAYMENTS_AND_LEAGUES, "moderator");
+		account(HOLDS_TEAMS_AND_EVENTS, "moderator");
+		account(HOLDS_MEMBERS_AND_LEAGUES, "moderator");
 		account(HOLDS_NOTHING, "moderator");
 		account(HOLDS_EVERY_BOX, "moderator");
 		account(EVERYTHING, "superadmin");
@@ -98,18 +98,18 @@ class MeRightsApiTest {
 		db.sql("update account set email_confirmed_at = ? where email = ?")
 				.params(Timestamp.from(Instant.now()), NAMED).update();
 
-		ticked(HOLDS_RESULTS_AND_EVENTS, "queue:results", "entity:events");
-		ticked(HOLDS_PAYMENTS_AND_LEAGUES, "queue:payments", "entity:leagues");
+		ticked(HOLDS_TEAMS_AND_EVENTS, "entity:teams", "entity:events");
+		ticked(HOLDS_MEMBERS_AND_LEAGUES, "entity:members", "entity:leagues");
 		ticked(HOLDS_EVERY_BOX, everyBoxThereIs().reversed().toArray(String[]::new));
-		ticked(EVERYTHING, "queue:results");
-		ticked(A_MEMBER, "queue:results");
-		ticked(NAMED, "queue:results");
+		ticked(EVERYTHING, "entity:events");
+		ticked(A_MEMBER, "entity:events");
+		ticked(NAMED, "entity:events");
 	}
 
 	@Test
 	void eachModeratorIsHandedHisOwnTicksAndNotTheOthers() throws Exception {
-		assertThat(rightsOf(HOLDS_RESULTS_AND_EVENTS)).containsExactly("entity:events", "queue:results");
-		assertThat(rightsOf(HOLDS_PAYMENTS_AND_LEAGUES)).containsExactly("entity:leagues", "queue:payments");
+		assertThat(rightsOf(HOLDS_TEAMS_AND_EVENTS)).containsExactly("entity:events", "entity:teams");
+		assertThat(rightsOf(HOLDS_MEMBERS_AND_LEAGUES)).containsExactly("entity:leagues", "entity:members");
 	}
 
 	@Test
@@ -124,7 +124,7 @@ class MeRightsApiTest {
 	/**
 	 * A MODERATOR WITH EVERY BOX IS HANDED EVERY BOX, AND THAT IS STILL NOT THE SUPERADMIN.
 	 *
-	 * <p>The twelve are read off {@code admin_right}, the one home of what a box is called, and the answer
+	 * <p>They are read off {@code admin_right}, the one home of what a box is called, and the answer
 	 * is compared with them whole. None of them is the ENTITY of moderators: PDL P28a, owner 13.08.2026,
 	 * „Ne treba ni da postoji kolona moderatori jer samo superadmin ima ta prava." So the list a moderator
 	 * is handed can never name the screen of moderators, and asking that screen's own route proves the
@@ -133,7 +133,7 @@ class MeRightsApiTest {
 	@Test
 	void aModeratorWithEveryBoxIsHandedEveryBoxAndStillNotTheModerators() throws Exception {
 		assertThat(rightsOf(HOLDS_EVERY_BOX)).containsExactlyElementsOf(everyBoxThereIs());
-		assertThat(everyBoxThereIs()).hasSize(12).noneMatch(code -> code.endsWith(":moderators"));
+		assertThat(everyBoxThereIs()).hasSize(7).noneMatch(code -> code.endsWith(":moderators"));
 		assertThat(asked("/api/moderators", HOLDS_EVERY_BOX).getStatus()).isEqualTo(404);
 	}
 

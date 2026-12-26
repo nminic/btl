@@ -724,7 +724,7 @@ class APictureTakenBackWhileItIsBeingDecidedOrSentTest {
 							+ " ('Probni', 'Probic', ?, (select id from role where code = 'moderator'))")
 					.param(THE_MODERATOR).update();
 			db.sql("insert into account_admin_right (account_id, right_code)"
-							+ " values ((select id from account where email = ?), 'queue:profiles')")
+							+ " values ((select id from account where email = ?), 'entity:members')")
 					.param(THE_MODERATOR).update();
 
 			SecretToken token = SecretToken.fresh();

@@ -291,7 +291,7 @@ class PricingWriteApiTest {
 		ticked(HOLDS_ANOTHER_TICK, "entity:leagues");
 
 		booksPaymentsCookie = account(BOOKS_PAYMENTS, "moderator");
-		ticked(BOOKS_PAYMENTS, "queue:payments");
+		ticked(BOOKS_PAYMENTS, "entity:members");
 
 		memberCookie = account(A_MEMBER, "competitor");
 

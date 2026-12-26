@@ -145,7 +145,7 @@ class MyMembershipApiTest {
 
 		account(THE_PAYMENTS_QUEUE, "moderator");
 		db.sql("insert into account_admin_right (account_id, right_code) values"
-						+ " ((select id from account where email = ?), 'queue:payments')")
+						+ " ((select id from account where email = ?), 'entity:members')")
 				.param(THE_PAYMENTS_QUEUE).update();
 
 		brought(BROUGHT_IN_EIGHT, 8);

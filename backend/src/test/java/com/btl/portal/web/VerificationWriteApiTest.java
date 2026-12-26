@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.db.TheQueuesOfTheSchema;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.TheEndOfTheTransaction;
 import com.btl.portal.domain.season.SeasonClock;
@@ -70,7 +71,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * is the axis that matters most and the one a fixture normally misses: with a plain
  * competitor as the only refused case, „may he moderate THIS tab" and „does he hold ANY tab"
  * answer alike on every request. {@link #aModeratorIsToldNothingAboutAnItemInATabHeDoesNotHold}
- * asks a man who genuinely holds {@code queue:comments} about a {@code profiles} row.
+ * asks a man who genuinely holds {@code entity:events} about a {@code profiles} row.
  * <li><b>TWO moderators hold the profiles tab</b>, so „somebody else is reading it" is a
  * state two people who may both decide can be in, rather than a state only an outsider
  * reaches.
@@ -151,16 +152,16 @@ class VerificationWriteApiTest {
 	/** And the season that is running then, which is the wrong answer. */
 	private static final int STILL_RUNNING = 2027;
 
-	/** Holds {@code queue:profiles} and nothing else. His account is a parent's. */
+	/** Holds {@code entity:members} and nothing else. His account is a parent's. */
 	private static final String PROFILES_MODERATOR = "profili@primer.rs";
 
-	/** Holds {@code queue:profiles} too, so „somebody else" is somebody who also may. */
+	/** Holds {@code entity:members} too, so „somebody else" is somebody who also may. */
 	private static final String THE_OTHER_PROFILES_MODERATOR = "profili2@primer.rs";
 
-	/** Holds {@code queue:comments} and nothing else, and is asked about a profiles row. */
+	/** Holds {@code entity:events} and nothing else, and is asked about a profiles row. */
 	private static final String COMMENTS_MODERATOR = "komentari@primer.rs";
 
-	/** Holds {@code queue:teams} and nothing else. */
+	/** Holds {@code entity:teams} and nothing else. */
 	private static final String TEAMS_MODERATOR = "timovi@primer.rs";
 
 	/** Every right, with no tick anywhere (V5's {@code rights_mode = 'all'}). */
@@ -170,7 +171,7 @@ class VerificationWriteApiTest {
 	private static final String A_COMPETITOR = "takmicar@primer.rs";
 
 	/**
-	 * Holds {@code queue:results} and nothing else, AND RACES: the account names {@link #MIRA}.
+	 * Holds {@code entity:events} and nothing else, AND RACES: the account names {@link #MIRA}.
 	 *
 	 * <p>Every other case of this tab is decided by the superadmin, who has no member row, so a
 	 * route that wrote the result to whoever DECIDED rather than to whoever RAN would fall over a
@@ -499,10 +500,10 @@ class VerificationWriteApiTest {
 		account(THE_SUPERADMIN, "superadmin", "Sanja", "Simic", null);
 		account(A_COMPETITOR, "competitor", "Tijana", "Takic", ANA);
 
-		ticked(PROFILES_MODERATOR, "queue:profiles");
-		ticked(THE_OTHER_PROFILES_MODERATOR, "queue:profiles");
-		ticked(COMMENTS_MODERATOR, "queue:comments");
-		ticked(TEAMS_MODERATOR, "queue:teams");
+		ticked(PROFILES_MODERATOR, "entity:members");
+		ticked(THE_OTHER_PROFILES_MODERATOR, "entity:members");
+		ticked(COMMENTS_MODERATOR, "entity:events");
+		ticked(TEAMS_MODERATOR, "entity:teams");
 
 		/* FOUR IN THE PROFILES TAB AND NOT ONE, so „this item" is never „the first item". */
 		waiting("profiles", BOJAN, "Biografija Bojana", "Trcim od 2019.", null);
@@ -607,7 +608,7 @@ class VerificationWriteApiTest {
 		   for a race to a limit. */
 		member(MIRA, "Mira", "Miric");
 		account(RESULTS_MODERATOR, "moderator", "Rezultat", "Rezultatic", MIRA);
-		ticked(RESULTS_MODERATOR, "queue:results");
+		ticked(RESULTS_MODERATOR, "entity:events");
 		theTimedRace = timedRace(theWeekendEvent, "Sestocasovna", SATURDAY, SIX_HOURS);
 		mirasRun = runWaitingFor(MIRA, theTimedRace, SATURDAY, MIRAS_KM, MIRAS_CLIMB, MIRAS_DROP,
 				SIX_HOURS, null);
@@ -5200,8 +5201,7 @@ class VerificationWriteApiTest {
 	 */
 	@Test
 	void everyTabIsEitherCarriedOutOrRefusedAndNoneIsQuietlyRecorded() throws Exception {
-		List<String> tabs = db.sql("select target from admin_right where scope = 'queue'"
-				+ " order by target").query(String.class).list();
+		List<String> tabs = TheQueuesOfTheSchema.of(db);
 
 		assertThat(tabs).hasSize(5);
 

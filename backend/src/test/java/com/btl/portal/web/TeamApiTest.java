@@ -521,11 +521,7 @@ class TeamApiTest {
 		   member" from being one question. */
 		account(RACES_FOR_NOBODY, "moderator");
 		/* AND HE HOLDS A RIGHT, just not this one, so what refuses him is the right this
-		   resource asks for rather than his holding nothing at all. The scope matters as
-		   much as the target here: `queue:teams` is a right over the teams SOMEBODY
-		   PROPOSED and would be the near miss, but it is measured by
-		   `theRightRefusedIsTheOneOverTheTeamsAndNotSomeOtherWord` rather than by this
-		   tick, which is deliberately about a different thing altogether. */
+		   resource asks for rather than his holding nothing at all. */
 		ticked(RACES_FOR_NOBODY, "entity:events");
 
 		/* AND THE OTHER HALF OF „Superadmin ili moderator sa pravom", who races for
@@ -2462,42 +2458,6 @@ class TeamApiTest {
 						+ " moderator is refused it and the superadmin is let through, because his"
 						+ " mode answers yes to any string there is")
 				.contains(TeamApi.OVER_THE_TEAMS);
-	}
-
-	/**
-	 * AND IT IS THE RIGHT OVER THE TEAMS THEMSELVES AND NOT THE ONE OVER THE TEAMS
-	 * SOMEBODY PROPOSED, which is the near miss the matrix is built to allow.
-	 *
-	 * <p>V5 writes {@code ('entity', 'teams')} and {@code ('queue', 'teams')} as two
-	 * rows, and {@code frontend/src/pages/admin/rights.ts} says why in as many words:
-	 * „Leagues and teams do, both of them, so &quot;teams&quot; on its own would mean
-	 * either editing the league or approving one somebody proposed, which are not
-	 * remotely the same permission." A moderator trusted to let a PROPOSED team through
-	 * is not thereby trusted with the teams that exist, and the screens that read this
-	 * field are the entity form's.
-	 *
-	 * <p><b>Measured as behaviour and not as a comparison of two strings.</b> The
-	 * moderator who holds the other one is answered the seat or he is not, and a
-	 * resource asking for the wrong scope answers him - which no assertion about
-	 * spelling would ever catch, because both words are in the matrix and both are
-	 * spelt right.
-	 */
-	@Test
-	void theRightRefusedIsTheOneOverTheTeamsAndNotSomeOtherWord() throws Exception {
-		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:teams')")
-				.param(RACES_FOR_NOBODY).update();
-
-		assertThat(db.sql("select count(*) from account_admin_right"
-						+ " where account_id = (select id from account where email = ?)")
-				.param(RACES_FOR_NOBODY).query(Integer.class).single())
-				.as("the ticks were not written, so this case measures nothing").isEqualTo(2);
-
-		assertThat(whole(RACES_FOR_NOBODY))
-				.as("a moderator holding the right over the QUEUE of proposed teams was told who"
-						+ " administers the teams that exist; the two are different permissions"
-						+ " and V5 writes them as two rows")
-				.isEqualTo(theVisitorsAnswerWithWhatHeIsOwedEmptied());
 	}
 
 	/**

@@ -819,7 +819,7 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 		memberOf.put(caller, member("993083", "M", false));
 		account(caller, "moderator", memberOf.get(caller));
 
-		for (String right : List.of("queue:teams", "entity:teams")) {
+		for (String right : List.of("entity:teams")) {
 			db.sql("insert into account_admin_right (account_id, right_code)"
 							+ " values ((select id from account where email = ?), ?)")
 					.params(emailOf(caller), right).update();

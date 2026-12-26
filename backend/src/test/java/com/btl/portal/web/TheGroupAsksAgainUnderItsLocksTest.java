@@ -104,7 +104,7 @@ class TheGroupAsksAgainUnderItsLocksTest {
 						+ " '{bcrypt}$2a$10$abcdefghijklmnopqrstuv', now(), now())")
 				.param(THE_ADMINISTRATION).update();
 		db.sql("insert into account_admin_right (account_id, right_code)"
-				+ " values ((select id from account where email = ?), 'queue:payments')").param(THE_ADMINISTRATION).update();
+				+ " values ((select id from account where email = ?), 'entity:members')").param(THE_ADMINISTRATION).update();
 
 		theAdministration = SecretToken.fresh();
 		db.sql("insert into account_session (account_id, token_hash) values ((select id from account where email = ?), ?)")

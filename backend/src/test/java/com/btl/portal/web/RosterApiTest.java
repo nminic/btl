@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,10 +52,6 @@ class RosterApiTest {
 	private static final String THE_SUPERADMIN = "superadmin@primer.rs";
 
 	private static final String OVER_THE_MEMBERS = "moderator-clanovi@primer.rs";
-
-	private static final String OVER_THE_PAYMENTS = "moderator-uplate@primer.rs";
-
-	private static final String OVER_THE_PROFILES = "moderator-profili@primer.rs";
 
 	private static final String OVER_THE_EVENTS = "moderator-dogadjaji@primer.rs";
 
@@ -181,8 +176,6 @@ class RosterApiTest {
 
 		staff(THE_SUPERADMIN, "superadmin", null);
 		staff(OVER_THE_MEMBERS, "moderator", "entity:members");
-		staff(OVER_THE_PAYMENTS, "moderator", "queue:payments");
-		staff(OVER_THE_PROFILES, "moderator", "queue:profiles");
 		staff(OVER_THE_EVENTS, "moderator", "entity:events");
 		staff(A_COMPETITOR, "competitor", null);
 	}
@@ -193,7 +186,7 @@ class RosterApiTest {
 	}
 
 	@Test
-	void whoeverHoldsNoneOfTheThreeRightsIsToldThereIsNothingHere() throws Exception {
+	void whoeverHoldsAnotherRightOrNoneIsToldThereIsNothingHere() throws Exception {
 		for (String refused : List.of(A_COMPETITOR, OVER_THE_EVENTS)) {
 			assertThat(http.perform(asking(refused)).andReturn().getResponse().getStatus()).as(refused).isEqualTo(404);
 		}
@@ -217,40 +210,16 @@ class RosterApiTest {
 		assertThat(Answers.fieldsOf(renewal)).isEqualTo(Answers.servedFieldsUnder("roster.json", "competitors"));
 	}
 
+	/**
+	 * THE RIGHT OVER THE MEMBERS IS THE WHOLE LIST (owner, 26.12.2026, PDL, „Moderatori treba da imaju pune pristupe
+	 * gornjim sekcijama”): what a moderator holding it is served is what the superadmin is, row by row, the work list
+	 * with the payments and the biography and the photograph that wait included.
+	 */
 	@Test
-	void eachRightIsServedItsOwnColumnsAndNoOther() throws Exception {
-		Set<String> always = Set.of("competitorId", "memberNumber", "firstName", "lastName", "gender", "registeredOn",
-				"categories", "tasks");
-		Set<String> money = Set.of("city", "country", "memberships", "payments", "changes", "currency", "expected",
-				"price", "balance", "referrals", "balanceHistory");
-		Set<String> picture = Set.of("bio", "photo");
-		/* AND THE COLUMN AKCIJE (phase 4): the reset and every last sending; the letter itself is absent on this row, a
-		   member with a number to whom no letter is offered (`RosterLetterApiTest` holds which row offers which). */
-		Set<String> members = Set.of("phone", "viber", "invitation", "emailConfirmed", "mayBeDeleted",
-				"aPaymentHoldsTheDeletion", "mayReset", "lastSent");
-
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PROFILES), "Olga Ostala")))
-				.containsExactlyInAnyOrderElementsOf(union(always, picture));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_PAYMENTS), "Olga Ostala")))
-				.containsExactlyInAnyOrderElementsOf(union(always, money));
-		assertThat(Answers.fieldsOf(row(rosterFor(OVER_THE_MEMBERS), "Olga Ostala")))
-				.containsExactlyInAnyOrderElementsOf(union(always, union(money, union(picture, members))));
-	}
-
-	@Test
-	void theWorkListOfEachReaderHoldsOnlyTheTasksOfHisRight() throws Exception {
-		assertThat(tasks(rosterFor(THE_SUPERADMIN))).isEqualTo(Map.of(
-				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22"),
-				"Sara Sveza", List.of("reminder 2027-11-24"),
-				"Uros Uzalud", List.of("unconfirmed 2027-11-17"),
-				"Milica Tasic", List.of("payment 2027-11-25")));
-		assertThat(tasks(rosterFor(OVER_THE_PROFILES))).isEqualTo(Map.of(
-				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22")));
-		assertThat(tasks(rosterFor(OVER_THE_PAYMENTS))).isEqualTo(Map.of(
-				"Milica Tasic", List.of("payment 2027-11-25")));
-		/* THE PAYMENT TO THE MEMBERS AS WELL (owner, 19.12.2026: „Članstvo i uplate menja svako ko ima pravo nad
-		   Članovima ili pravo nad Uplatama”; review of PR 930, S1). */
+	void theRightOverTheMembersIsServedTheWholeListTheSuperadminIs() throws Exception {
+		assertThat(rosterFor(OVER_THE_MEMBERS)).isEqualTo(rosterFor(THE_SUPERADMIN));
 		assertThat(tasks(rosterFor(OVER_THE_MEMBERS))).isEqualTo(Map.of(
+				"Rade Renic", List.of("bio 2027-11-20", "photo 2027-11-22"),
 				"Sara Sveza", List.of("reminder 2027-11-24"),
 				"Uros Uzalud", List.of("unconfirmed 2027-11-17"),
 				"Milica Tasic", List.of("payment 2027-11-25")));
@@ -329,15 +298,12 @@ class RosterApiTest {
 	}
 
 	@Test
-	void theBioAndThePhotoSayWhetherTheyWaitOnlyToTheProfiles() throws Exception {
-		JsonNode toTheProfiles = row(rosterFor(OVER_THE_PROFILES), "Rade Renic");
-		JsonNode toTheMembers = row(rosterFor(OVER_THE_MEMBERS), "Rade Renic");
+	void theBioAndThePhotoSayWhetherTheyWait() throws Exception {
+		JsonNode roster = rosterFor(OVER_THE_MEMBERS);
 
-		assertThat(toTheProfiles.path("bio").asString() + " " + toTheProfiles.path("photo").asString())
-				.isEqualTo("waiting waiting");
-		assertThat(toTheMembers.path("bio").asString() + " " + toTheMembers.path("photo").asString())
-				.isEqualTo("approved approved");
-		assertThat(row(rosterFor(OVER_THE_MEMBERS), "Sara Sveza").path("bio").asString()).isEqualTo("none");
+		assertThat(row(roster, "Rade Renic").path("bio").asString() + " "
+				+ row(roster, "Rade Renic").path("photo").asString()).isEqualTo("waiting waiting");
+		assertThat(row(roster, "Sara Sveza").path("bio").asString()).isEqualTo("none");
 	}
 
 	@Test
@@ -380,7 +346,6 @@ class RosterApiTest {
 		assertThat(rade.path("changes").toString()).isEqualTo("[{\"season\":2027,\"action\":\"cancelled\","
 				+ "\"basisBefore\":\"payment\",\"reason\":\"recordingError\",\"note\":\"uplata tudja\","
 				+ "\"decidedOn\":\"2027-11-03\",\"decidedBy\":\"Mira Clanovic\"}]");
-		assertThat(row(rosterFor(OVER_THE_PROFILES), "Rade Renic").has("payments")).isFalse();
 	}
 
 	@Test
@@ -447,7 +412,7 @@ class RosterApiTest {
 						+ " timestamptz '2026-10-19 10:00:00+00', 'Blagajnik Probni')")
 				.param(lina).update();
 
-		JsonNode roster = rosterFor(OVER_THE_PAYMENTS);
+		JsonNode roster = rosterFor(OVER_THE_MEMBERS);
 
 		/* 26.11.2027: 2028 is on sale at the row „early” (`PaymentOutsideTheWindowTest` walks the edges of the rows). */
 		java.math.BigDecimal euro = priceOf("early", "eur");
@@ -471,12 +436,6 @@ class RosterApiTest {
 	private java.math.BigDecimal priceOf(String key, String column) {
 		return db.sql("select " + column + " from price_row where key = ?").param(key)
 				.query(java.math.BigDecimal.class).single().stripTrailingZeros();
-	}
-
-	private static Set<String> union(Set<String> one, Set<String> other) {
-		Set<String> both = new java.util.HashSet<>(one);
-		both.addAll(other);
-		return both;
 	}
 
 	/**

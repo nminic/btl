@@ -116,7 +116,7 @@ class PaymentNumberConcurrencyTest {
 				.param(email).update();
 
 		db.sql("insert into account_admin_right (account_id, right_code)"
-						+ " values ((select id from account where email = ?), 'queue:payments')")
+						+ " values ((select id from account where email = ?), 'entity:members')")
 				.param(email).update();
 
 		SecretToken session = ASessionOfACase.openFor(db, email, clock.instant());
