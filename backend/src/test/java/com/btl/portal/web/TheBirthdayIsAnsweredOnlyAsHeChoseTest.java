@@ -143,6 +143,11 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	private static final String THE_CALENDAR = "/api/my-calendar/";
 
+	private static final String THE_ONE_WHO_SHOWS_THE_DATE = "datum@primer.rs";
+
+	/** Lines of a calendar that name the moment it was made or changed, which is today and nobody's birthday. */
+	private static final Pattern A_MOMENT_OF_THE_FILE = Pattern.compile("(?m)^(DTSTAMP|LAST-MODIFIED):.*$");
+
 	private static final Pattern A_VARIABLE = Pattern.compile("\\{([A-Za-z]+)(?::[^}]*)?}");
 
 	@Autowired
@@ -164,7 +169,7 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	private int issued;
 
-	/** What stands for {@code address}: the calendars two of these members took, as the portal gave them. */
+	/** What stands for {@code address}: the calendars three of these members took, as the portal gave them. */
 	private final List<String> calendars = new ArrayList<>();
 
 	@BeforeEach
@@ -213,9 +218,23 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		account(A_MODERATOR, "moderator", null);
 		account(THE_SUPERADMIN, "superadmin", null);
 		IS_HIMSELF.forEach((email, himself) -> account(email, "competitor", himself.last()));
+		account(THE_ONE_WHO_SHOWS_THE_DATE, "competitor", THE_DATE.last());
 		calendars.clear();
-		calendars.add(wholeCalendarOf(AN_ACTIVE_MEMBER));
+		calendars.add(wholeCalendarOf(THE_ONE_WHO_SHOWS_THE_DATE));
 		calendars.add(wholeCalendarOf(THE_ONE_WHO_HIDES_THE_DATE));
+		/* The lapsed member made his while his fee stood, and it has lapsed since. */
+		HeldOn.activeAt(db, idOf(LAPSED), ZonedDateTime.now(SeasonClock.ZONE));
+		calendars.add(wholeCalendarOf(THE_LAPSED));
+		db.sql("delete from membership where competitor_id = ? and season = ?")
+				.params(idOf(LAPSED), HeldOn.theSeasonThatCountsAt(ZonedDateTime.now(SeasonClock.ZONE))).update();
+
+		for (Subject one : List.of(THE_DATE, HIDES_THE_DATE, LAPSED)) {
+			db.sql("insert into attending (competitor_id, race_id) values (?, ?)").params(idOf(one), scored).update();
+		}
+	}
+
+	private long idOf(Subject one) {
+		return db.sql("select id from competitor where last_name = ?").param(one.last()).query(Long.class).single();
 	}
 
 	/** Made through the route a member makes it through, so what is asked for below is a calendar that opens. */
@@ -335,13 +354,44 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 						+ " missing from their answers is the member and not his date")
 				.contains(THE_LIST, "/api/results", "/api/unscored-results", "/api/frozen-tables/{season}",
 						CompetitorPreviewApi.ASKED_AT);
-		/* A calendar names no member, so what shows it was asked about is that it opens and has the event in it. */
-		for (String calendar : calendars) {
+		/* A calendar names no member, so what shows it was asked about is that it opens and has the event in it; the
+		   last of them is the lapsed member's, which is empty. */
+		for (String calendar : calendars.subList(0, calendars.size() - 1)) {
 			assertThat(said(null, THE_CALENDAR + calendar)).contains("BEGIN:VEVENT", "Proba bodovana");
 		}
 
 		/* The teams name to a visitor only who hides his profile, and by his number. */
 		assertThat(said(null, "/api/teams")).contains(HIDES_THE_DATE.number());
+	}
+
+	/**
+	 * A CALENDAR IN A PHONE SAYS NOBODY'S BIRTHDAY, whichever he chose to have in it and whether his fee stands: not
+	 * the date in any spelling, and not the day of the year as a day of the calendar, with any year before it.
+	 */
+	@Test
+	void noCalendarSaysAnybodysBirthdayInEitherChoice() throws Exception {
+		for (String contents : List.of("mine", "whole")) {
+			db.sql("update calendar_address set contents = ?").param(contents).update();
+
+			for (String calendar : calendars) {
+				boolean lapsed = calendar.equals(calendars.getLast());
+				String said = said(null, THE_CALENDAR + calendar);
+
+				assertThat(said).as("the calendar of %s", contents).contains("BEGIN:VCALENDAR");
+				assertThat(said.contains("Proba bodovana"))
+						.as("%s: a calendar whose fee stands has the race in it, a lapsed one is empty", contents)
+						.isEqualTo(!lapsed);
+
+				String read = A_MOMENT_OF_THE_FILE.matcher(said.replace("\r\n ", "")).replaceAll("");
+
+				for (Subject one : SUBJECTS) {
+					assertThat(datesIn(read, one.born())).as("%s: when %s was born", contents, one.last()).isEmpty();
+					assertThat(read).as("%s: the day %s has his birthday, in any year", contents, one.last())
+							.doesNotContainPattern("(?<![0-9])[0-9]{4}"
+									+ one.born().format(DateTimeFormatter.ofPattern("MMdd")) + "(?![0-9])");
+				}
+			}
+		}
 	}
 
 	/** The picture a profile is shared with is drawn from the list, and it does not draw the birthday. */
@@ -371,7 +421,8 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 	void theReadingFindsEverySpellingOfADateAndNotTheYearInsideAnotherNumber() {
 		LocalDate born = LocalDate.of(1933, 3, 23);
 
-		for (String spelling : List.of("\"1933-03-23\"", "23/03/1933", "23.3.1933.", ":1933,", "a1933b")) {
+		for (String spelling : List.of("\"1933-03-23\"", "23/03/1933", "23.3.1933.", ":1933,", "a1933b",
+				"DTSTART;VALUE=DATE:19330323")) {
 			assertThat(datesIn(spelling, born)).as(spelling).isNotEmpty();
 		}
 
@@ -480,7 +531,7 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	/** Every spelling of this date found in the text, the year alone included. */
 	private static List<String> datesIn(String text, LocalDate born) {
-		List<String> spellings = Stream.of("yyyy-MM-dd", "dd/MM/yyyy", "d.M.yyyy", "dd.MM.yyyy", "yyyy")
+		List<String> spellings = Stream.of("yyyy-MM-dd", "yyyyMMdd", "dd/MM/yyyy", "d.M.yyyy", "dd.MM.yyyy", "yyyy")
 				.map(shape -> born.format(DateTimeFormatter.ofPattern(shape))).toList();
 
 		return spellings.stream()
