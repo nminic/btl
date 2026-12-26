@@ -672,7 +672,92 @@
     }
   },
   "event": {
-    "raceDay": "Day",
+    "lanes": {
+      "atTheStart": "At the start",
+      "atTheStartToday": "At the start today",
+      "free": "free",
+      "today": "today",
+      "over": "finished",
+      "climb": "ascent {ascent} m, descent {descent} m"
+    },
+    "course": {
+      "title": "Course",
+      "choose": "Race",
+      "climb": {
+        "one": "The ascent is {ascent}, like {floors} floor up the stairs.",
+        "few": "The ascent is {ascent}, like {floors} floors up the stairs.",
+        "other": "The ascent is {ascent}, like {floors} floors up the stairs."
+      },
+      "scale": "On a scale from flatter to hillier: {percent} percent",
+      "flatter": "flatter",
+      "hillier": "hillier",
+      "laps": {
+        "one": "That is like {laps} lap of an athletics track.",
+        "few": "That is like {laps} laps of an athletics track.",
+        "other": "That is like {laps} laps of an athletics track."
+      },
+      "limit": "You run as far as you can in {limit}, and the kilometres are counted.",
+      "hours": {
+        "one": "{count} hour",
+        "few": "{count} hours",
+        "other": "{count} hours"
+      }
+    },
+    "plan": {
+      "title": "What would it bring you?",
+      "dragTime": "Drag your circle to the time you plan.",
+      "dragKilometres": "Drag your circle to the kilometres you plan.",
+      "brings": "brings",
+      "points": "points",
+      "timeOn": "Time in the race {race}",
+      "kilometresOn": "Kilometres in the race {race}",
+      "value": "{plan}, {points} points",
+      "hintTime": "Right arrow: a faster time and more points.",
+      "hintKilometres": "Right arrow: more kilometres and more points.",
+      "before": "Our members at earlier editions",
+      "paleTime": "The pale circles are our members from earlier editions, where their time stopped.",
+      "paleKilometres": "The pale circles are our members from earlier editions, where their kilometres stopped."
+    },
+    "nextDates": "Next dates",
+    "head": {
+      "twoDays": "{first} and {last}",
+      "moreDays": "from {first} to {last}",
+      "twoWeekdays": "{first} and {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "day to the start",
+        "few": "days to the start",
+        "other": "days to the start"
+      },
+      "daysToTraining": {
+        "one": "day to the training",
+        "few": "days to the training",
+        "other": "days to the training"
+      },
+      "daysToGathering": {
+        "one": "day to the gathering",
+        "few": "days to the gathering",
+        "other": "days to the gathering"
+      },
+      "today": "Today",
+      "raceDay": "is race day",
+      "trainingDay": "is training day",
+      "gatheringDay": "is the gathering",
+      "firstDay": "first day",
+      "secondDay": "second day",
+      "nthDay": "day {day}",
+      "lastDay": "last day",
+      "ran": {
+        "one": "of our members ran",
+        "few": "of our members ran",
+        "other": "of our members ran"
+      },
+      "tookPart": {
+        "one": "of our members took part",
+        "few": "of our members took part",
+        "other": "of our members took part"
+      }
+    },
     "place": "Town",
     "addComment": "Rate the event",
     "commentTitle": "Rating and comment",
@@ -697,15 +782,9 @@
     "organiserPage": "The organiser's page",
     "races": "Races",
     "competitor": "Competitor",
-    "distance": "Length",
-    "duration": "Duration",
-    "distanceOrDuration": "Length / duration",
     "raceKind": "Kind",
     "raceLimit": "Limit (h)",
-    "ascent": "Ascent",
-    "descent": "Descent",
     "category": "Category",
-    "raceName": "Race",
     "raceCategory": "Race category",
     "options": "Options",
     "enterResult": "Enter a result",
@@ -752,7 +831,79 @@
     "commentsForMembers": "Comments are seen by members whose fee is current.",
     "writeNeedsWords": "Write a message.",
     "writeFormIncomplete": "The message was not sent. Refresh the page and try again.",
-    "writeMemberUnknown": "This member is no longer on the portal."
+    "writeMemberUnknown": "This member is no longer on the portal.",
+    "after": {
+      "total": "The total of all our members",
+      "showAll": "Show all {count}",
+      "showLess": "Show fewer",
+      "timed": "Against the clock",
+      "free": "free",
+      "finish": {
+        "title": "Crossing the line",
+        "nobody": "No results of ours so far: {races}.",
+        "climb": "{ascent} m up, {descent} m down"
+      },
+      "worth": {
+        "title": "Worth remembering",
+        "record": "Personal best, {faster} faster than the one before",
+        "firstMarathon": "First marathon in the league",
+        "firstHalf": "First half marathon in the league",
+        "mostPoints": "The most points up to that day",
+        "mostPointsOfYear": "The most points in {year}",
+        "fasterHere": "{faster} faster than here in {year}",
+        "fartherHere": "{farther} farther than here in {year}",
+        "visit": {
+          "first": "First time here",
+          "second": "Second time here",
+          "third": "Third time here",
+          "fourth": "Fourth time here",
+          "fifth": "Fifth time here",
+          "sixth": "Sixth time here",
+          "seventh": "Seventh time here",
+          "eighth": "Eighth time here",
+          "ninth": "Ninth time here",
+          "later": "Time number {number} here"
+        },
+        "marathonHere": "First marathon here.",
+        "halfHere": "First half marathon here.",
+        "lengthHere": "First time over this distance here."
+      },
+      "club": {
+        "title": "Loyalty club",
+        "member": "Member",
+        "earlier": "Before",
+        "times": {
+          "one": "{count} time",
+          "few": "{count} times",
+          "other": "{count} times"
+        },
+        "going": "Going",
+        "goes": "going"
+      },
+      "visits": {
+        "title": "Turnout over the years",
+        "heard": "Results of our members by edition: {years}"
+      },
+      "day": {
+        "title": "Your day",
+        "points": "points",
+        "years": "You at this race over the years"
+      },
+      "entry": {
+        "ask": "Did you run here?",
+        "join": "Enter your time and join the others on this page.",
+        "first": "Nobody has entered a result yet, so you can be the first.",
+        "scored": "The points are worked out for you.",
+        "others": "Enter a result for a member who has not sent it in yet."
+      },
+      "again": {
+        "title": "See you again"
+      },
+      "all": "All",
+      "pointsShort": "pts",
+      "figures": "Time and points",
+      "unreadable": "The earlier editions cannot be read."
+    }
   },
   "category": {
     "rookieMale": "M Rookies",

@@ -29,8 +29,8 @@ export const UNSCORED_RESULTS = 'unscored-results'
  * Every write that drops `results` from the cache drops this name with it (`data/client.ts`,
  * `GO_WITH`).
  */
-export const useUnscoredResults = (): ResourceState<Result[]> =>
-  useLive(useResource<Result[]>('unscored-results'), UNSCORED_RESULTS, 'id')
+export const useUnscoredResults = (revision?: number): ResourceState<Result[]> =>
+  useLive(useResource<Result[]>('unscored-results', { revision }), UNSCORED_RESULTS, 'id')
 
 /**
  * EVERY RESULT, SCORED AND UNSCORED, FOR A QUESTION ABOUT A RUN THAT IS NOT ONE THE LEAGUE COUNTS.

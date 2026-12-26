@@ -672,7 +672,92 @@
     }
   },
   "event": {
-    "raceDay": "Dan",
+    "lanes": {
+      "atTheStart": "Na startu",
+      "atTheStartToday": "Danas na startu",
+      "free": "slobodno",
+      "today": "danas",
+      "over": "održana",
+      "climb": "uspon {ascent} m, spust {descent} m"
+    },
+    "course": {
+      "title": "Staza",
+      "choose": "Trka",
+      "climb": {
+        "one": "Uspon je {ascent}, kao {floors} sprat uz stepenice.",
+        "few": "Uspon je {ascent}, kao {floors} sprata uz stepenice.",
+        "other": "Uspon je {ascent}, kao {floors} spratova uz stepenice."
+      },
+      "scale": "Na skali od ravnije do brdovitije: {percent} odsto",
+      "flatter": "ravnije",
+      "hillier": "brdovitije",
+      "laps": {
+        "one": "To je kao {laps} krug na atletskoj stazi.",
+        "few": "To je kao {laps} kruga na atletskoj stazi.",
+        "other": "To je kao {laps} krugova na atletskoj stazi."
+      },
+      "limit": "Trčiš koliko možeš za {limit}, a broje se kilometri.",
+      "hours": {
+        "one": "{count} sat",
+        "few": "{count} sata",
+        "other": "{count} sati"
+      }
+    },
+    "plan": {
+      "title": "Koliko bi ti donela?",
+      "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
+      "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
+      "brings": "donosi",
+      "points": "bodova",
+      "timeOn": "Vreme na trci {race}",
+      "kilometresOn": "Kilometri na trci {race}",
+      "value": "{plan}, {points} bodova",
+      "hintTime": "Strelica desno: brže vreme i više bodova.",
+      "hintKilometres": "Strelica desno: više kilometara i više bodova.",
+      "before": "Naši članovi na prethodnim izdanjima",
+      "paleTime": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stalo vreme.",
+      "paleKilometres": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stao broj kilometara."
+    },
+    "nextDates": "Sledeći termini",
+    "head": {
+      "twoDays": "{first} i {last}",
+      "moreDays": "od {first} do {last}",
+      "twoWeekdays": "{first} i {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "dan do starta",
+        "few": "dana do starta",
+        "other": "dana do starta"
+      },
+      "daysToTraining": {
+        "one": "dan do treninga",
+        "few": "dana do treninga",
+        "other": "dana do treninga"
+      },
+      "daysToGathering": {
+        "one": "dan do skupa",
+        "few": "dana do skupa",
+        "other": "dana do skupa"
+      },
+      "today": "Danas",
+      "raceDay": "je dan trke",
+      "trainingDay": "je trening",
+      "gatheringDay": "je skup",
+      "firstDay": "prvi dan",
+      "secondDay": "drugi dan",
+      "nthDay": "{day}. dan",
+      "lastDay": "poslednji dan",
+      "ran": {
+        "one": "naš član je trčao",
+        "few": "naša člana su trčala",
+        "other": "naših članova je trčalo"
+      },
+      "tookPart": {
+        "one": "naš član je učestvovao",
+        "few": "naša člana su učestvovala",
+        "other": "naših članova je učestvovalo"
+      }
+    },
     "place": "Mesto",
     "addComment": "Oceni događaj",
     "commentTitle": "Ocena i komentar",
@@ -697,15 +782,9 @@
     "organiserPage": "Strana organizatora",
     "races": "Trke",
     "competitor": "Takmičar",
-    "distance": "Dužina",
-    "duration": "Trajanje",
-    "distanceOrDuration": "Dužina / trajanje",
     "raceKind": "Vrsta",
     "raceLimit": "Ograničenje (h)",
-    "ascent": "Uspon",
-    "descent": "Spust",
     "category": "Kategorija",
-    "raceName": "Trka",
     "raceCategory": "Kategorija trke",
     "options": "Opcije",
     "enterResult": "Unesi rezultat",
@@ -752,7 +831,79 @@
     "commentsForMembers": "Komentare vide članovi sa važećom članarinom.",
     "writeNeedsWords": "Napiši poruku.",
     "writeFormIncomplete": "Poruka nije poslata. Osveži stranu i pokušaj ponovo.",
-    "writeMemberUnknown": "Ovog člana više nema na portalu."
+    "writeMemberUnknown": "Ovog člana više nema na portalu.",
+    "after": {
+      "total": "Zbir svih naših članova",
+      "showAll": "Prikaži svih {count}",
+      "showLess": "Prikaži manje",
+      "timed": "Na vreme",
+      "free": "slobodno",
+      "finish": {
+        "title": "Ulazak u cilj",
+        "nobody": "Bez naših rezultata za sada: {races}.",
+        "climb": "uspon {ascent} m, spust {descent} m"
+      },
+      "worth": {
+        "title": "Vredi zapamtiti",
+        "record": "Lični rekord, {faster} brži od prethodnog",
+        "firstMarathon": "Prvi maraton upisan u ligi",
+        "firstHalf": "Prvi polumaraton upisan u ligi",
+        "mostPoints": "Najviše bodova do tog dana",
+        "mostPointsOfYear": "Najviše bodova u {year}",
+        "fasterHere": "{faster} brže nego ovde {year}",
+        "fartherHere": "{farther} više nego ovde {year}",
+        "visit": {
+          "first": "Prvi put ovde",
+          "second": "Drugi put ovde",
+          "third": "Treći put ovde",
+          "fourth": "Četvrti put ovde",
+          "fifth": "Peti put ovde",
+          "sixth": "Šesti put ovde",
+          "seventh": "Sedmi put ovde",
+          "eighth": "Osmi put ovde",
+          "ninth": "Deveti put ovde",
+          "later": "{number}. put ovde"
+        },
+        "marathonHere": "Prvi maraton ovde.",
+        "halfHere": "Prvi polumaraton ovde.",
+        "lengthHere": "Prvi put na ovoj dužini ovde."
+      },
+      "club": {
+        "title": "Klub lojalnosti",
+        "member": "Član",
+        "earlier": "Ranije",
+        "times": {
+          "one": "{count} put",
+          "few": "{count} puta",
+          "other": "{count} puta"
+        },
+        "going": "Ide",
+        "goes": "ide"
+      },
+      "visits": {
+        "title": "Istorijska poseta",
+        "heard": "Rezultati naših članova po izdanju: {years}"
+      },
+      "day": {
+        "title": "Tvoj dan",
+        "points": "bodova",
+        "years": "Ti na ovoj trci kroz godine"
+      },
+      "entry": {
+        "ask": "Trčao si ovde?",
+        "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
+        "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "scored": "Bodovi se računaju sami.",
+        "others": "Upiši rezultat u ime člana koji ga još nije poslao."
+      },
+      "again": {
+        "title": "Vidimo se opet"
+      },
+      "all": "Sve",
+      "pointsShort": "bod.",
+      "figures": "Vreme i bodovi",
+      "unreadable": "Ranija izdanja se ne mogu učitati."
+    }
   },
   "category": {
     "rookieMale": "Početnici",

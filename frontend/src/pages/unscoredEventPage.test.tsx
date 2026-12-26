@@ -6,9 +6,11 @@ import sr from '../i18n/sr.json'
 import { clearResourceCache, loadResource } from '../data/client'
 import type { Race, Result } from '../data/types'
 import { at } from '../test/at'
+import { onA } from '../test/band'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
+import { cellsOf } from '../test/theResults'
 import { whoRan } from '../test/whoRan'
 
 /**
@@ -108,19 +110,20 @@ describe('the page of an unscored event', () => {
   })
 
   it('draws the runs of its races from the list of unscored results, by race and then by time, with „–"', async () => {
+    onA('desk')
     renderAt(PAGE, 'visitor', undefined, undefined, TODAY)
 
     const table = await screen.findByRole('table', { name: sr.event.results }, { timeout: SLOW / 2 })
     const rows = within(table).getAllByRole('row').slice(1)
 
-    expect(rows.map((row) => at(within(row).getAllByRole('cell'), 5).textContent)).toEqual([
+    expect(rows.map((row) => at(cellsOf(row), 5))).toEqual([
       '2:13:20',
       '2:30:00',
       '50:00',
       '25:00',
     ])
-    expect(rows.map((row) => at(within(row).getAllByRole('cell'), 6).textContent)).toEqual(
-      RUNS.map(() => `–${sr.profile.noPoints}`),
+    expect(rows.map((row) => at(cellsOf(row), 6))).toEqual(
+      RUNS.map(() => sr.profile.noPoints),
     )
   }, SLOW)
 

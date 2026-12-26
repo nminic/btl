@@ -51,7 +51,8 @@ export async function theCellUnder(table: Locator, row: Locator, header: string)
 
   expect(at, `the table has no column "${header}", its columns are ${JSON.stringify(headers)}`).toBeGreaterThanOrEqual(0)
 
-  const cells = await saidBy(row.getByRole('cell'))
+  /* The cell that heads its row, where a table has one, is a cell of the row like the others. */
+  const cells = await saidBy(row.getByRole('cell').or(row.getByRole('rowheader')))
 
   expect(cells.length, `the row has ${cells.length} cells for ${headers.length} columns: ${JSON.stringify(cells)}`).toBe(headers.length)
 

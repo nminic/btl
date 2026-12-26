@@ -249,6 +249,9 @@ describe('a sentence with a value put into it', () => {
       /* A row of entered results says what a form says of a box of the clock, „Najveća dozvoljena vrednost je {max}.”: a
          figure after the sentence, with no noun to agree with it (review of PR 941, S3). */
       '? (EnterResults.tsx)',
+      /* „{day}. dan", which day of an event of more than two today is: a figure before its noun. The other names that
+         call may make take no value. */
+      '? (EventHead.tsx)',
       '? (EventRaces.tsx)',
       /* The screen „Događaji” (phase 1, 20.12.2026): a search that found nothing, and where it would find something,
          chosen by the period and by whether a year is chosen (`eventTable.noHit*`, `eventTable.hits*`). The values are
@@ -312,6 +315,12 @@ describe('a sentence with a value put into it', () => {
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
       '? (WhatTheServerSaid.tsx)',
+      /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
+         in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
+         here it is, a figure before its noun. None has a case to be wrong in. */
+      '? (said.ts)',
+      '? (said.ts) <- formatNumber, formatYear',
+      '? (said.ts) <- formatYear',
       /* The refusal a route named, looked up by the word the server sent rather than by
          a name written out here: `refusals[answer.reason]`. Which sentence that is
          cannot be read off the call at all, which is the case this row stands for.
@@ -442,12 +451,42 @@ describe('a sentence with a value put into it', () => {
          colon as they are written there, so they have no case to be wrong in (23.12.2026). */
       'editor.movedAfter',
       'editor.tableCell',
+      /* THE PAGE OF AN EVENT (26.12.2026). Every number here is a figure after its noun or before one that follows it
+         through the plural forms, and the race stands after a comma's worth of a name („Vreme na trci Pet 2027. (5,0
+         km)"), so none has a case to be wrong in. The two pairs of days are „12. i 13. decembra 2026." and „od 12. do
+         ...", both genitive, which is what `formatDayInSentence` makes; the two pairs of weekdays stand alone, „petak i
+         subota", in the nominative. */
+      /* The boxes of an event that is over (26.12.2026). Every number is a figure before its noun, which follows it through
+         the plural forms („3 puta") or is said with its unit („uspon 420 m"); the races nobody of ours ran and the
+         runnings of the history stand in a list after a colon. */
+      'event.after.club.times',
+      'event.after.finish.climb',
+      'event.after.finish.nobody',
+      'event.after.showAll',
+      'event.after.visits.heard',
+      'event.course.climb <- formatNumber',
+      'event.course.hours',
+      'event.course.laps',
+      'event.course.scale',
       'event.enterResultNamed',
       'event.fromEdition',
       /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
          every screen says it (`data/raceLabel.ts`), after „trku", where it stands as a name and has no case. */
       'event.goingOnRace',
       'event.goingTo',
+      'event.head.daysToGathering',
+      'event.head.daysToStart',
+      'event.head.daysToTraining',
+      'event.head.moreDays <- formatDayInSentence',
+      'event.head.moreWeekdays <- formatWeekday',
+      'event.head.ran',
+      'event.head.tookPart',
+      'event.head.twoDays <- formatDayInSentence',
+      'event.head.twoWeekdays <- formatWeekday',
+      'event.lanes.climb',
+      'event.plan.kilometresOn',
+      'event.plan.timeOn',
+      'event.plan.value',
       'event.ratedBy',
       'event.rating.stars',
       'event.writeTo',

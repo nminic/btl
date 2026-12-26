@@ -315,6 +315,18 @@ type Snapshot = {
   sheetsInThePage: number
 }
 
+/**
+ * Whether a rule reaches an element. The matcher here refuses the part of a control that Firefox alone names
+ * (`input::-moz-range-thumb`), and the same part named for Chrome it reads. A part is never the element itself, so the
+ * rule is asked of the control the part belongs to: where that is not this element, neither is the part any of it; where it
+ * is, the refusal stands and the rule is told as one nobody asked.
+ */
+function asked(element: Element, selector: string): boolean {
+  const control = selector.replace(/::-moz-[\w-]+$/, '')
+
+  return control !== selector && !element.matches(control) ? false : element.matches(selector)
+}
+
 /** Every stylesheet under `src`, with its path relative to it: the floor, read off the file
  *  system and not off a list somebody has to remember to extend. */
 function stylesheets(dir = SRC, prefix = ''): { path: string; text: string }[] {
@@ -492,7 +504,7 @@ function theHeaderAsItIs(): Promise<Snapshot> {
             }
 
             try {
-              if (element.matches(rule.selector)) {
+              if (asked(element, rule.selector)) {
                 reaches.push({ panel: name, open, role, rule, names })
               }
             } catch {

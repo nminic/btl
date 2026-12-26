@@ -2,6 +2,10 @@ import type { Competitor } from '../data/types'
 import { CutPicture } from './CutPicture'
 import './Portrait.css'
 
+/** What the circle is drawn from, and nothing more, so a member who is on no list and is named by his result alone has
+ *  one as well (`pages/event/RunnerFace.tsx`). */
+type Drawn = Pick<Competitor, 'firstName' | 'lastName' | 'photo' | 'crop' | 'smallPhoto'>
+
 /**
  * A competitor's face, in a circle: the approved photograph where there is one, and a
  * monogram on the one blue every such circle has where there is not.
@@ -56,7 +60,7 @@ import './Portrait.css'
  * An empty circle, for the places a board has but the league has not filled yet, so a
  * widget of ten slots is the same height whether the league has thirty members or three.
  */
-export function Portrait({ competitor, whole = false }: { competitor?: Competitor; whole?: boolean }) {
+export function Portrait({ competitor, whole = false }: { competitor?: Drawn; whole?: boolean }) {
   if (competitor === undefined) {
     return <span className="face-circle portrait portrait--empty" aria-hidden="true" />
   }

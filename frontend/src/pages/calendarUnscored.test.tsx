@@ -2,6 +2,7 @@ import { configure, screen, within } from '@testing-library/react'
 import { loadResource } from '../data/client'
 import type { BtlEvent, Race } from '../data/types'
 import sr from '../i18n/sr.json'
+import { everyLane, findTheLanes, measureOf, noLanes } from '../test/lanes'
 import { renderAt } from '../test/render'
 import { SLOW } from '../test/slow'
 
@@ -66,18 +67,18 @@ describe('an unscored race in the calendar', () => {
 })
 
 describe('the page of an unscored race', () => {
-  it('draws the table of its races, like the page of a scored one', async () => {
+  it('draws its races, like the page of a scored one', async () => {
     renderAt('/sr/kalendar/palicki-triatlon-2027', 'visitor', null, undefined, '2026-12-01')
 
     await screen.findByRole('heading', { level: 1, name: THE_EVENT })
 
-    const table = within(await screen.findByRole('table', { name: sr.event.races }))
+    const lanes = await findTheLanes()
 
-    expect(table.getByRole('cell', { name: THE_EVENT })).toBeVisible()
-    expect(table.getByRole('cell', { name: /51,50/ })).toBeVisible()
+    expect(within(lanes).getByText(THE_EVENT)).toBeVisible()
+    expect(everyLane(lanes).map(measureOf)).toEqual(['51,5 km'])
   }, SLOW)
 
-  it('draws no table of races for a training or a gathering', async () => {
+  it('draws no races for a training or a gathering', async () => {
     const events = await loadResource<BtlEvent[]>('events')
     const gathering = events.find((one) => one.kind === 'gathering')
 
@@ -86,6 +87,6 @@ describe('the page of an unscored race', () => {
     renderAt(`/sr/kalendar/${gathering?.slug ?? ''}`, 'visitor', null, undefined, '2026-12-01')
     await screen.findByRole('heading', { level: 1, name: gathering?.name })
 
-    expect(screen.queryByRole('table', { name: sr.event.races })).toBeNull()
+    expect(noLanes()).toBe(true)
   }, SLOW)
 })

@@ -6,6 +6,7 @@ import type { BtlEvent, EventComment } from '../../data/types'
 import { must } from '../../test/at'
 import { hisPageAsServed } from '../../test/hisPage'
 import { renderAt } from '../../test/render'
+import { findTheLanes } from '../../test/lanes'
 import { answeredWith, membersAsServed, serverThat } from '../../test/serverAnswers'
 import type { Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -178,7 +179,7 @@ describe('the comments under an event that has been run', () => {
         ).toBeVisible()
         /* The part beside the section, drawn and settled: the foot of the event was reached, so
            what is absent below is absent from a page and not from one that went dark. */
-        await screen.findByRole('heading', { name: /^Rezultati članova/ })
+        await screen.findByRole('region', { name: 'Ulazak u cilj' })
 
         expect(
           screen.queryByRole('list', { name: 'Komentari' }),
@@ -198,7 +199,7 @@ describe('the comments under an event that has been run', () => {
       renderAt(`/sr/kalendar/${RAN}`, reader.role, reader.number)
 
       await screen.findByRole('heading', { level: 1, name: 'Fruškogorski maraton' })
-      await screen.findByRole('heading', { name: /^Rezultati članova/ })
+      await screen.findByRole('region', { name: 'Ulazak u cilj' })
       /* Settled: either the list is drawn or the sentence is, so the part has made up its mind
          and a request it was going to send has been sent. */
       if (reader.reads) {
@@ -222,7 +223,7 @@ describe('an event still to be run', () => {
     it(`draws ${reader.name} no section, no sentence and no alarm`, async () => {
       renderAt(`/sr/kalendar/${AHEAD}`, reader.role, reader.number, undefined, BEFORE_AHEAD)
 
-      await screen.findByRole('table', { name: 'Trke' })
+      await findTheLanes()
       /* Given the time to be drawn if it were going to be, by settling what the list of members
          says first: a member's answer is not known until it has arrived. */
       await act(async () => {
@@ -267,7 +268,7 @@ describe('the boundary of the day, for somebody who is not drawn the comments', 
          answered by a page that was slow to draw it. */
       const before = renderAt(`/sr/kalendar/${AHEAD}`, reader.role, reader.number, undefined, dayBefore(day))
 
-      await screen.findByRole('table', { name: 'Trke' })
+      await findTheLanes()
       await act(async () => {
         await loadResource('competitors')
       })

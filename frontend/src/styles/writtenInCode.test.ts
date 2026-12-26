@@ -358,6 +358,10 @@ describe('what a screen says in its own voice', () => {
          which says which row or column goes. `components/markdownEditor/TableDialog.tsx` is the only thing that
          writes it. Same kind of name as `look` above. */
       'of',
+      /* WHERE TWO BOXES OF THE PAGE OF AN EVENT STAND, 26.12.2026, and it is machinery: a prop of `EarlierRunnings`
+         (`pages/event/EarlierRunnings.tsx`), „pair" beside the others or „under" them over the whole page, which decides
+         whether they are drawn there and never reaches the document. Same kind of name as `look` above. */
+      'place',
       /* HOW A DRAWING MEETS ITS BOX, 15.11.2026, and it is machinery rather than speech. It carries
          „none", which a reader never meets: the drawing is hidden from him as a whole. Written by
          `app/RaceInMotion.tsx` alone, on the lanes of the header, which are narrowed across to the
