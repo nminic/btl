@@ -42,3 +42,16 @@
  * failed, and no more.
  */
 export const SLOW = 20_000
+
+/**
+ * How long a case is given that asks the compiler what a name means, over the whole portal.
+ *
+ * The first such question in a file makes the compiler work out the types of every source there is, so the
+ * case grows with the portal and not with itself. Measured 26.12.2026 on the runner: 20,2 seconds
+ * (`data/aFailedReadIsSaid.test.ts`, which stopped the gate of PR 1049, whose branch touches nothing it reads)
+ * and 18,5 (`pages/account/theLockIsSaid.test.ts`).
+ *
+ * **It hides no hung case.** Such a case waits for nothing, so its clock can only be read once it has finished:
+ * a shorter one would not end it any sooner.
+ */
+export const OVER_THE_WHOLE_PROGRAM = SLOW * 3
