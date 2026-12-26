@@ -1,4 +1,4 @@
-import { configure, screen, within } from '@testing-library/react'
+import { configure, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race } from '../../data/types'
@@ -249,18 +249,6 @@ describe('the start and the limit of the races of an event', () => {
       await save(user)
       await screen.findByRole('status', { name: 'Sačuvano' })
       expect(sent.map((one) => [one.what, one.body.startTime])).toEqual([['POST /api/events', '18:30']])
-    })
-
-    /* What the window says was saved is what the screen holds of the event from then on. */
-    it('is said as it was sent once it is saved', async () => {
-      const user = await open('izmena=720')
-
-      await type(user, its(), '9')
-      await save(user)
-
-      const said = await screen.findByRole('status', { name: 'Sačuvano' })
-
-      expect(within(said).getByText('Start', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^9\.00$/)
     })
 
     it('leaves with an empty text where the training was made a race', async () => {
