@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { arrivedResource, clearResourceCache, loadResource } from '../../data/client'
 import { LOCALES } from '../../i18n/config'
+import english from '../../i18n/en.json'
+import serbian from '../../i18n/sr.json'
 import {
+  BOXES_AT_MOST,
   HEADING_AT_MOST,
   NOTE_AT_MOST,
   PROMISES_A_LETTER,
@@ -15,7 +18,9 @@ import {
   theDraftsHaveChanged,
   theRestoredOf,
   theTranslationOf,
+  thePublicationOf,
   theVersion,
+  theVersionInBoxes,
   theVersionsHaveChanged,
   theVersionsOf,
 } from './pageWrites'
@@ -34,11 +39,19 @@ describe('the limits of a draft', () => {
     ['A_HEADING_AT_MOST', HEADING_AT_MOST],
     ['A_SECTION_AT_MOST', SECTION_AT_MOST],
     ['SECTIONS_AT_MOST', SECTIONS_AT_MOST],
+    ['BOXES_AT_MOST', BOXES_AT_MOST],
     ['A_NOTE_AT_MOST', NOTE_AT_MOST],
   ])('%s is the server’s own', (name, here) => {
     const [, there] = new RegExp(`static final int ${name} = ([\\d_]+);`).exec(theWriting) ?? []
 
     expect(Number(there?.replaceAll('_', ''))).toBe(here)
+  })
+
+  it('and what is said of too many of them says those very numbers, in both languages', () => {
+    for (const { pageRefused } of [serbian, english]) {
+      expect(pageRefused.thereAreTooManySections.match(/\d+/g)?.map(Number)).toEqual([SECTIONS_AT_MOST, BOXES_AT_MOST])
+      expect(pageRefused.theHeadingIsTooLong).toContain(String(HEADING_AT_MOST))
+    }
   })
 
   it('and the rulebook is the page the server calls by that name', () => {
@@ -55,15 +68,19 @@ describe('the addresses a page is written at', () => {
       theRestoredOf('pravilnik'),
       theTranslationOf('pravilnik'),
       theVersionsOf('pravilnik'),
+      thePublicationOf('pravilnik'),
       theVersion('pravilnik', 4),
+      theVersionInBoxes('pravilnik', 4),
     ]).toEqual([
-      '/api/pages/pravilnik/draft',
-      '/api/pages/pravilnik/draft?validFrom=2028-01-01',
+      '/api/pages/pravilnik/draft?as=boxes',
+      '/api/pages/pravilnik/draft?as=boxes&validFrom=2028-01-01',
       '/api/pages/pravilnik/draft/7',
-      '/api/pages/pravilnik/draft/restored',
-      '/api/pages/pravilnik/draft/translated',
+      '/api/pages/pravilnik/draft/restored?as=boxes',
+      '/api/pages/pravilnik/draft/translated?as=boxes',
       '/api/pages/pravilnik/versions',
+      '/api/pages/pravilnik/versions?as=boxes',
       '/api/pages/pravilnik/versions/4',
+      '/api/pages/pravilnik/versions/4?as=boxes',
     ])
   })
 

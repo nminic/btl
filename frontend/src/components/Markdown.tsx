@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useI18n } from '../i18n/useI18n'
 import { blocksOf, breakOf, inlineOf, startOf, type Bare, type Block, type Inline } from './markdownText'
+import { heldApart, partsOf } from './references'
 import './Markdown.css'
 
 /* The written pages (rulebook, terms, privacy policy) are data, not code, and they run to
@@ -61,6 +62,27 @@ type Reading = {
   locale: string
   /** Whether a link to another site opens in a window of its own. */
   outward: boolean
+  /** How a reference to another box of the page is drawn, where the text may carry one. */
+  reference: Referring | undefined
+}
+
+/** Draws the place where a draft of a page refers to the box with that key. */
+export type Referring = (key: string) => ReactNode
+
+/** A line of the text in its pieces. */
+function piecesOf(text: string, addresses: Bare, { reference }: Reading): Inline[] {
+  return inlineOf(reference === undefined ? text : heldApart(text), addresses)
+}
+
+/** Words, with what the text refers to among them. */
+function wordsOf(text: string, key: number, { reference }: Reading): ReactNode {
+  return reference === undefined ? (
+    text
+  ) : (
+    <Fragment key={key}>
+      {partsOf(text).map((part, at) => ('to' in part ? <Fragment key={at}>{reference(part.to)}</Fragment> : part.words))}
+    </Fragment>
+  )
 }
 
 /**
@@ -87,7 +109,7 @@ function outsideLink(key: number, href: string, words: ReactNode, reading: Readi
 function inline(pieces: Inline[], reading: Reading): ReactNode[] {
   return pieces.map((piece, index) => {
     if (piece.kind === 'text') {
-      return piece.text
+      return wordsOf(piece.text, index, reading)
     }
 
     if (piece.kind === 'strong') {
@@ -105,7 +127,7 @@ function inline(pieces: Inline[], reading: Reading): ReactNode[] {
          page, and it has to keep looking like one rather than turning into quiet prose. */
       return (
         <code key={index} className={piece.text.startsWith('[TREBA POPUNITI') ? 'markdown__todo' : undefined}>
-          {piece.text}
+          {wordsOf(piece.text, 0, reading)}
         </code>
       )
     }
@@ -159,7 +181,7 @@ function Table({ rows, reading }: { rows: string[][]; reading: Reading }) {
             <tr>
               {head.map((cell, index) => (
                 <th key={index} scope="col">
-                  {inline(inlineOf(cell, false), reading)}
+                  {inline(piecesOf(cell, false, reading), reading)}
                 </th>
               ))}
             </tr>
@@ -169,7 +191,7 @@ function Table({ rows, reading }: { rows: string[][]; reading: Reading }) {
           {body.map((row, rowIndex) => (
             <tr key={rowIndex}>
               {row.map((cell, index) => (
-                <td key={index}>{inline(inlineOf(cell, false), reading)}</td>
+                <td key={index}>{inline(piecesOf(cell, false, reading), reading)}</td>
               ))}
             </tr>
           ))}
@@ -193,7 +215,7 @@ function block(
   if (item.kind === 'heading') {
     const Tag = headingTag(levelOf(item.hashes, under))
 
-    return <Tag key={key}>{inline(inlineOf(item.text, addresses), reading)}</Tag>
+    return <Tag key={key}>{inline(piecesOf(item.text, addresses, reading), reading)}</Tag>
   }
 
   if (item.kind === 'list') {
@@ -202,7 +224,7 @@ function block(
        carries neither, so it is drawn as it always was. */
     const items = item.items.map((text, index) => (
       <li key={index} value={breakOf(item.numbers, index)}>
-        {inline(inlineOf(text, addresses), reading)}
+        {inline(piecesOf(text, addresses, reading), reading)}
       </li>
     ))
 
@@ -227,7 +249,7 @@ function block(
   /* The lines of a paragraph are kept as they were written and broken by the style sheet, not by
      markup: an address and a signature need their breaks, and a paragraph that is one text node
      stays one string for the reader and for search. */
-  return <p key={key}>{inline(inlineOf(item.lines.join('\n'), addresses), reading)}</p>
+  return <p key={key}>{inline(piecesOf(item.lines.join('\n'), addresses, reading), reading)}</p>
 }
 
 /** Renders one body of written text. */
@@ -237,6 +259,7 @@ export function Markdown({
   addresses = false,
   outward = false,
   lang,
+  reference,
 }: {
   text: string
   /**
@@ -257,9 +280,11 @@ export function Markdown({
    * never inside it.
    */
   lang?: string
+  /** Asked for by the administration alone, whose drafts refer to a box by its key (`references.ts`). */
+  reference?: Referring
 }) {
   const { locale } = useI18n()
-  const reading = { locale, outward }
+  const reading = { locale, outward, reference }
 
   return (
     <div className="markdown" lang={lang}>

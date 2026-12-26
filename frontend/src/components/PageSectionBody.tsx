@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { PageSection } from '../data/types'
 import { DucatGallery } from './DucatGallery'
 import { PriceTable } from './PriceTable'
-import { Markdown } from './Markdown'
+import { Markdown, type Referring } from './Markdown'
 import { MARKER } from './markdownText'
 import './PageSectionBody.css'
 
@@ -110,6 +110,7 @@ export function PageSectionBody({
   section,
   language,
   instead,
+  reference,
 }: {
   section: PageSection
   /**
@@ -125,15 +126,17 @@ export function PageSectionBody({
   /** What stands in the place of the drawing where the drawing is not this text's own: an earlier version of a page says
    *  that the portal did not keep it, because today's prices under a text of last year would say that they were paid. */
   instead?: ReactNode
+  /** How a draft of the administration draws what its text refers to (`Markdown.tsx`). */
+  reference?: Referring
 }) {
   const { before, after } = around(section.body)
   const drawn = drawing(section.gallery)
 
   return (
     <div className="section-body">
-      {hasWords(before) && <Markdown text={before} lang={language} />}
+      {hasWords(before) && <Markdown text={before} lang={language} reference={reference} />}
       {drawn === undefined ? undefined : (instead ?? drawn)}
-      {hasWords(after) && <Markdown text={after} lang={language} />}
+      {hasWords(after) && <Markdown text={after} lang={language} reference={reference} />}
     </div>
   )
 }

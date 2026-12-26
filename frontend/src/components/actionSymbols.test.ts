@@ -257,7 +257,6 @@ const STAYS_A_WORD = new Map([
   ['pageTable.goOn', 'the same where there is one (the plan of 23.12.2026, „Nastavi nacrt”)'],
   ['pageTable.toReview', 'a word in the column Engleski, orange, that opens the writing at the English (the plan of 23.12.2026, „za pregled”)'],
   ['pageEditor.add', 'the button under the list of the sections (the plan of 23.12.2026, „Dodaj sekciju”)'],
-  ['pageEditor.back', 'a word under the open section (the plan of 23.12.2026, „Vrati sekciju na Verziju N”)'],
   ['pageEditor.delete', 'the red word under the open section (the plan of 23.12.2026, „Obriši sekciju”)'],
   ['pageEditor.discard', 'the red word at the end of the window (the plan of 23.12.2026, „Odbaci nacrt”)'],
   ['pageEditor.overwrite', 'an answer to a draft saved from elsewhere: his words stay'],
@@ -274,6 +273,25 @@ const STAYS_A_WORD = new Map([
   ['pageReview.whole', NOT_AN_ACTION],
   ['pageReview.onlyChanged', NOT_AN_ACTION],
   ['pageReview.openSection', 'the button of a finding that opens the section it is about'],
+  /* THE BOXES OF A PAGE (the plan of 25.12.2026, accepted by the owner with „Kreni”): each of these stands as a word in the
+     drawing of the plan, beside the heading of its box or in the sentence it answers. */
+  ['pageReview.openArticle', 'the same button where the finding is about an article (the plan of 25.12.2026, „Otvori član”)'],
+  ['pageEditor.edit', 'the word beside the heading of a box that is only read (the plan of 25.12.2026, „Izmeni”)'],
+  ['pageEditor.addIntro', 'a word under the heading of a section without one (the plan of 25.12.2026, „Dodaj uvodni tekst sekcije”)'],
+  ['pageEditor.moveElsewhere', 'a word under the open article, beside its two arrows (the plan of 25.12.2026, „Premesti u drugu sekciju”)'],
+  ['pageEditor.deleteArticle', 'the red word beside it (the plan of 25.12.2026, „Obriši član”)'],
+  ['pageEditor.tie', 'an answer in the sentence about a number typed by hand (the plan of 25.12.2026, „Veži za Član 14.”)'],
+  ['pageEditor.leaveAsText', 'the other answer (the plan of 25.12.2026, „Ostavi kao tekst”)'],
+  ['pageNumbers.takeBack', 'the word that ends the sentence about what was just added, moved or deleted (the plan of 25.12.2026, „Poništi”)'],
+  /* Which references say another number, unfolded and folded again: the reader's own view. */
+  ['pageNumbers.show', NOT_AN_ACTION],
+  ['pageNumbers.hide', NOT_AN_ACTION],
+  /* A reference to a box that is gone, standing in the text in the place of its number: it opens the text it stands in. */
+  ['editor.goneArticle', NOT_AN_ACTION],
+  ['editor.goneSection', NOT_AN_ACTION],
+  /* The other list to choose a reference from: nothing is done to the text by it. */
+  ['editor.referSectionInstead', NOT_AN_ACTION],
+  ['editor.referArticleInstead', NOT_AN_ACTION],
   ['leagueTable.newLeague', 'the button at the end of the row of the search (owner, PDL P28a, 30.07.2026, „Dugme „Nov [entitet]” stoji na kraju reda u kom je pretraga”), as „Nova liga” of the old screen'],
   ['leagueTable.allYears', 'a word under an empty year that chooses every year again (the plan of 21.12.2026, „Prazno za izabranu godinu”, uz vezu „Sve godine”)'],
   ['leagueTable.hitsElsewhere', 'a word under a search that found nothing in the year chosen, which says where it finds something (the plan of 21.12.2026, „istim obrascem kao ekran Događaji”)'],

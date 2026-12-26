@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aStorm, HAPPENS, typedInto, type Hand, type Tally } from '../../test/pageDraftStorm'
-import type { Draft, Section } from './pageAnswers'
+import type { Draft, Box } from './pageAnswers'
 import { runTheDraft } from './pageDraftRun'
 
 /** How many storms the module goes through on every pass, and how long each of them is. */
@@ -8,14 +8,14 @@ const STORMS = 1500
 const STEPS = 45
 
 /** The writer over the module alone: every section and both languages in sight at once. */
-function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => readonly Section[]): Promise<Hand> {
+function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => readonly Box[]): Promise<Hand> {
   const run = runTheDraft(slug, begins)
   const leave = run.open()
   const wait = async (ms: number) => void (await vi.advanceTimersByTimeAsync(ms))
   let step: 'writing' | 'looking' = 'writing'
   let busy = false
   const writes = () => step === 'writing' && !busy
-  const sectionOf = (key: string) => run.now().words.sections.find((one) => one.key === key)
+  const sectionOf = (key: string) => run.now().words.boxes.find((one) => one.key === key)
   const asking = (key: string) => run.now().proposing[key]?.asking != null
   const does = (may: boolean, what: () => void): boolean => {
     if (may) {
@@ -30,12 +30,12 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
       const { words, saving } = run.now()
 
       return {
-        words: words.sections.flatMap(({ key, sr, en }) => [
+        words: words.boxes.flatMap(({ key, sr, en }) => [
           { key, language: 'sr' as const, ...sr },
           { key, language: 'en' as const, ...en },
         ]),
         title: null,
-        toReview: Object.fromEntries(words.sections.map((one) => [one.key, !one.englishReviewed])),
+        toReview: Object.fromEntries(words.boxes.map((one) => [one.key, !one.englishReviewed])),
         saved: saving.at === 'saved',
         moved: saving.at === 'moved' && saving.by !== undefined,
       }
@@ -51,18 +51,18 @@ function overTheRun(slug: string, begins: Draft, inVersion: (number: number) => 
     },
     title: (language, token) =>
       does(writes(), () => run.does({ what: 'titled', language, title: `${run.now().words.title[language]}${token}` })),
-    add: () => does(writes(), () => run.does({ what: 'added', key: crypto.randomUUID() })),
+    add: () => does(writes(), () => run.does({ what: 'added', key: crypto.randomUUID(), level: 'section', place: run.now().words.boxes.length })),
     remove: (key) => does(writes(), () => run.does({ what: 'removed', key })),
     move: (key) => {
-      const at = run.now().words.sections.findIndex((one) => one.key === key)
+      const at = run.now().words.boxes.findIndex((one) => one.key === key)
 
       return does(writes() && at > 0, () => run.does({ what: 'movedTo', key, place: at - 1 }))
     },
     takeBack: (key) => {
       const { basedOn } = run.now().draft
-      const section = inVersion(basedOn).find((one) => one.key === key)
+      const box = inVersion(basedOn).find((one) => one.key === key)
 
-      return section !== undefined && does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, section })) ? basedOn : null
+      return box !== undefined && does(writes() && sectionOf(key) !== undefined, () => run.does({ what: 'takenBack', key, box })) ? basedOn : null
     },
     ask: (key) =>
       does(writes() && sectionOf(key) !== undefined && !asking(key), () => {
