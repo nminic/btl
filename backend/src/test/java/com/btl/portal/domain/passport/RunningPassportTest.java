@@ -250,6 +250,11 @@ class RunningPassportTest {
 		assertThat(ink(picture, new Rectangle(200, 110, 140, 40), red)).as("points of the band").isGreaterThan(1500);
 		/* The left side of the frame, which leans three degrees, below the band and above the stamp under it. */
 		assertThat(ink(picture, new Rectangle(50, 185, 20, 60), red)).as("points of the frame").isGreaterThan(120);
+		/* And it leans: its right side stands higher than its left by a twentieth of what is between them. */
+		assertThat(ink(picture, new Rectangle(440, 92, 30, 10), red)).as("the band at its right").isGreaterThan(150);
+		assertThat(ink(picture, new Rectangle(60, 92, 30, 10), red)).as("above the band at its left").isZero();
+		assertThat(ink(picture, new Rectangle(60, 156, 30, 10), red)).as("the band at its left").isGreaterThan(150);
+		assertThat(ink(picture, new Rectangle(440, 156, 30, 10), red)).as("below the band at its right").isLessThan(20);
 	}
 
 	private static long ink(BufferedImage picture, Rectangle in, Color ink) {
