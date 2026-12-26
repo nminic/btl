@@ -906,7 +906,6 @@
       "noPlace": "no place yet",
       "rank": "{place}",
       "linesStart": "The lines start after the first race of the {season} season.",
-      "onlyTheEnd": "Of a finished season, only the final place is kept.",
       "placesByMonth": "Place at the end of each month, {season} season",
       "month": "Month",
       "year": "Year",

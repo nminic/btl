@@ -272,7 +272,6 @@ function LinesOfPlaces({ season }: { season: SeasonStanding }) {
         </div>
         <MonthsUnderTheLines reached={Math.max(...season.months.map((one) => one.month))} />
       </div>
-      {season.frozen && <p className="progress__hint">{t('profile.progress.onlyTheEnd')}</p>}
       <div className="progress__heard">
         <table className="visually-hidden">
           <caption>{t('profile.progress.placesByMonth', { season: season.season })}</caption>

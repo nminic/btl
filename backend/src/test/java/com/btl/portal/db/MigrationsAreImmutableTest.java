@@ -1101,7 +1101,12 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   of PR 982, S3). A table of its own and nothing read of what stands; run over accounts that stood before it
 			   (PageTranslationRequestConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752));
+			new Applied("131", "V131__what_a_proposal_of_english_sends_is_counted.sql", -2118752),
+			/* V136. A frozen season keeps where everybody stood at the end of each month (owner, 26.12.2026, PDL „Od sezone
+			   2027. portal trajno čuva mesto na kraju svakog meseca”). A new table and nothing read of what stands: the first
+			   season freezes on 1.1.2028. The numbers 132 to 135 are held by branches not merged yet. Pinned LAST, when the
+			   file was final (CLAUDE.md, section 9). */
+			new Applied("136", "V136__a_frozen_season_keeps_where_everybody_stood_month_by_month.sql", 1112263180));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

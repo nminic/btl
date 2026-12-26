@@ -1,10 +1,9 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.web.PlacesByMonth.Place;
+import com.btl.portal.web.PlacesByMonth.Places;
 import com.btl.portal.web.SeasonTables.Member;
-import com.btl.portal.web.SeasonTables.Placed;
-import com.btl.portal.web.SeasonTables.Run;
-import com.btl.portal.web.SeasonTables.Standing;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,8 +13,11 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -26,16 +28,17 @@ import java.util.stream.Stream;
  * <p><b>A SEASON THAT IS NOT FROZEN IS PLACED BY THE LADDER THE FREEZE WILL USE, OVER THE READING IT WILL
  * USE.</b> Who stands and which runs count are read by {@link TheTablesOfASeason}, and the order is
  * {@link SeasonTables#standing}, held equal to the screen's own ladder by {@code SeasonTablesTest}. The
- * place at the end of a month is that ladder over the runs of the season up to its last day; the last month
- * answered is the one the league is in, so its place is the place of today.
+ * place at the end of a month is worked out by {@link PlacesByMonth}, which the freeze calls as well; the last
+ * month answered is the one the league is in, so its place is the place of today.
  *
  * <p><b>A FROZEN SEASON IS READ AND NEVER WORKED OUT</b> (PDL, 31.07.2026, „Zamrznuta sezona je
  * materijalizovan zapis, ne izračun", and P12, „Zamrznute tabele i rang liste su konstante koje se nikad ne
- * preračunavaju"): the place and the category are the row of {@code season_competitor}, answered as the
- * place of December and of no other month. The months before it are written nowhere, and {@code result} is
- * no source for them: a run may be entered, corrected and deleted after the freeze, and a place worked out
- * from it would move in a season that is over. Whether a season is frozen is its row in
- * {@code season_frozen} and never the clock, as in {@link FrozenSeasonApi}.
+ * preračunavaju"): the place of December and the category are the row of {@code season_competitor}, and the
+ * months before it are the rows of {@code season_competitor_month} under it, written by the same freeze (PDL,
+ * 26.12.2026, „portal trajno čuva mesto na kraju svakog meseca"; V136). {@code result} is no source for them: a
+ * run may be entered, corrected and deleted after the freeze, and a place worked out from it would move in a
+ * season that is over. Whether a season is frozen is its row in {@code season_frozen} and never the clock, as in
+ * {@link FrozenSeasonApi}.
  *
  * <p><b>A PERSONAL RECORD</b> is his fastest scored run of exactly 5, 10, 21.1 or 42.2 km (owner:
  * „Okrugo 5, 10, 21.1, 42.2"). Two halves of it are derived and are not his words: a run of a race of a set
@@ -47,7 +50,7 @@ import java.util.stream.Stream;
  * <p><b>NOTHING HERE TELLS A READER WHAT ANOTHER ADDRESS DOES NOT.</b> The runs are asked under
  * {@link ResultApi#aRunIsServed}, so the running season of a member whose fee has lapsed gives him neither a
  * place nor a record; the places follow from {@code /api/results} and {@code /api/frozen-tables}, which are
- * anybody's. No caller is taken, a member who hides his profile is answered as he is on those two (the
+ * anybody's, and the months of a frozen season are what this address said of it while it ran. No caller is taken, a member who hides his profile is answered as he is on those two (the
  * screen decides who reaches the page, {@code pages/profile/visible.ts}), and a number nobody holds, a
  * deleted member and a member with no run are one answer, never a 404, for the reason
  * {@link ResultApi#resultsOf} gives.
@@ -73,10 +76,6 @@ class CompetitorStandingApi {
 
 	/** @param result the key of the run, as {@code /api/results} answers it in {@code id} */
 	record PersonalRecord(BigDecimal distanceKm, long result) {
-	}
-
-	/** His two places at the end of a month, or today in the month that is running. */
-	record Place(int month, int overall, int category) {
 	}
 
 	/**
@@ -120,17 +119,32 @@ class CompetitorStandingApi {
 				.list();
 	}
 
+	/** One statement for all of it, so a freeze or a deletion that commits meanwhile cannot halve an answer. */
 	private List<Season> frozen(long competitor) {
-		return db.sql("select h.season, h.category, h.position, h.category_position, count(*),"
-						+ " count(*) filter (where o.category = h.category)"
+		Map<Integer, Season> seasons = new LinkedHashMap<>();
+
+		db.sql("select h.season, h.category, stood.overall_of, stood.category_of, m.month, m.position, m.category_position"
 						+ " from season_competitor h"
-						+ " join season_competitor o on o.season = h.season and o.gender = h.gender"
-						+ " where h.competitor_id = ?"
-						+ " group by h.id order by h.season")
+						+ " cross join lateral (select count(*) as overall_of,"
+						+ " count(*) filter (where o.category = h.category) as category_of"
+						+ " from season_competitor o where o.season = h.season and o.gender = h.gender) stood"
+						+ " join (select season_competitor_id, month, position, category_position from season_competitor_month"
+						+ " union all select id, " + DECEMBER + ", position, category_position from season_competitor) m"
+						+ " on m.season_competitor_id = h.id"
+						+ " where h.competitor_id = ? order by h.season, m.month")
 				.param(competitor)
-				.query((row, one) -> new Season(row.getInt(1), true, row.getString(2), row.getInt(5), row.getInt(6),
-						List.of(new Place(DECEMBER, row.getInt(3), row.getInt(4)))))
-				.list();
+				.query(row -> {
+					int season = row.getInt(1);
+
+					if (!seasons.containsKey(season)) {
+						seasons.put(season, new Season(season, true, row.getString(2), row.getInt(3), row.getInt(4),
+								new ArrayList<>()));
+					}
+
+					seasons.get(season).months().add(new Place(row.getInt(5), row.getInt(6), row.getInt(7)));
+				});
+
+		return List.copyOf(seasons.values());
 	}
 
 	/** The seasons he ran in that have no snapshot yet: the running one, and one just ended until it freezes. */
@@ -162,38 +176,16 @@ class CompetitorStandingApi {
 			return Optional.empty();
 		}
 
-		List<Run> runs = tables.runs(season, members);
-		String gender = him.get().gender();
 		String category = him.get().category();
-		List<Place> months = new ArrayList<>();
-		int overallOf = 0;
-		int categoryOf = 0;
+		Places places = PlacesByMonth.of(members, tables.runs(season, members), him.get().gender(), category,
+				monthsThatHaveCome(season, running));
 
-		for (YearMonth month = YearMonth.of(season, 1); month.getYear() == season && !month.isAfter(running);
-				month = month.plusMonths(1)) {
-			YearMonth upTo = month;
-			List<Run> soFar = runs.stream().filter(run -> !YearMonth.from(run.date()).isAfter(upTo)).toList();
-
-			if (soFar.stream().noneMatch(run -> run.member() == competitor)) {
-				continue;
-			}
-
-			List<Placed<Standing>> overall = SeasonTables.standing(members, soFar, gender, null);
-			List<Placed<Standing>> inHisCategory = SeasonTables.standing(members, soFar, gender, category);
-
-			months.add(new Place(month.getMonthValue(), placeOf(competitor, overall), placeOf(competitor, inHisCategory)));
-			overallOf = overall.size();
-			categoryOf = inHisCategory.size();
-		}
-
-		return Optional.of(new Season(season, false, category, overallOf, categoryOf, months));
+		return Optional.of(new Season(season, false, category, places.overallOf(), places.categoryOf(),
+				places.ofEach().getOrDefault(competitor, List.of())));
 	}
 
-	/** His place in a standing he is in: he has a run in it, which is the whole of what puts a member there. */
-	private static int placeOf(long competitor, List<Placed<Standing>> standing) {
-		return standing.stream()
-				.filter(placed -> placed.row().member().id() == competitor)
-				.mapToInt(Placed::position)
-				.sum();
+	/** Twelve of a season that is over, and none of one that has not begun. */
+	private static int monthsThatHaveCome(int season, YearMonth running) {
+		return Math.clamp(YearMonth.of(season, 1).until(running.plusMonths(1), ChronoUnit.MONTHS), 0, DECEMBER);
 	}
 }

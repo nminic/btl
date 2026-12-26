@@ -7,9 +7,9 @@ export type PersonalRecord = { distanceKm: number; result: number }
 export type MonthsPlaces = { month: number; overall: number; category: number }
 
 /**
- * One season he stands in. `months` runs from the month of his first scored run on, one after another; of a
- * FROZEN season it is December alone, because the places of the months before it are written nowhere and are
- * never worked out again (`CompetitorStandingApi`, PDL P12: „konstante koje se nikad ne preračunavaju").
+ * One season he stands in. `months` runs from the month of his first scored run on, one after another, and of a
+ * FROZEN season to December, read as the freeze wrote it and never worked out again (`CompetitorStandingApi`, PDL
+ * P12: „konstante koje se nikad ne preračunavaju", and 26.12.2026, „mesto na kraju svakog meseca").
  */
 export type SeasonStanding = {
   season: number

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Every constraint of the tables V84 and V85 add to the frozen season, each broken on purpose by a row that
+ * Every constraint of the tables V84, V85 and V136 add to the frozen season, each broken on purpose by a row that
  * breaks it and nothing else (the shape {@link FrozenSeasonConstraintsTest} has for V17's three).
  *
  * <p>A row is written as the good row of its table with one or two columns replaced, so every row
@@ -27,7 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FrozenTablesConstraintsTest extends DatabaseTest {
 
 	static final List<String> TABLES = List.of("season_team_member", "season_board", "season_pair",
-			"season_pair_half", "season_league_column", "season_league_cell", "season_award", "season_team_length");
+			"season_pair_half", "season_league_column", "season_league_cell", "season_award", "season_team_length",
+			"season_competitor_month");
 
 	record Violation(String constraint, String evidence, String sql) {
 
@@ -48,6 +49,8 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 			"(select id from season_league_standing where season = 2027 and position = 1)";
 	private static final String THE_COLUMN =
 			"(select id from season_league_column where season = 2027 and position = 1)";
+
+	private static final String HIS_ROW = "(select id from season_competitor where season = 2027 and position = 3)";
 
 	/** The good row of every table, column by column, as SQL. */
 	private static Map<String, Map<String, String>> good() {
@@ -74,6 +77,8 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 				"null"));
 
 		good.put("season_team_length", values("season_team_id", THE_TEAM, "length", "'half'", "races", "1"));
+		good.put("season_competitor_month", values("season_competitor_id", HIS_ROW, "month", "11", "position", "2",
+				"category_position", "2"));
 
 		return good;
 	}
@@ -176,6 +181,11 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 				.update();
 		db.sql("insert into season_team_length (season_team_id, length, races) values (" + THE_TEAM + ", 'short', 2)")
 				.update();
+		db.sql("insert into season_competitor (season, position, competitor_id, who, gender, category, points, races,"
+				+ " kilometers, ascent, descent, seconds, category_position) values (2027, 3, " + A_MEMBER
+				+ ", 'Prvi Zamrznuti', 'M', 'M40-54', 10, 1, 10, 0, 0, 3000, 1)").update();
+		db.sql("insert into season_competitor_month (season_competitor_id, month, position, category_position) values ("
+				+ HIS_ROW + ", 1, 4, 2)").update();
 	}
 
 	static List<Violation> violations() {
@@ -282,6 +292,17 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 		all.add(of("season_team_length_known", "season_team_length", "length", "'free'"));
 		all.add(of("season_team_length_races_positive", "season_team_length", "races", "0"));
 
+		/* WHERE A MEMBER STOOD MONTH BY MONTH (V136). */
+		all.addAll(notNulls("season_competitor_month", "season_competitor_id", "month", "position", "category_position"));
+		all.add(of("season_competitor_month_pk", "season_competitor_month", "month", "1"));
+		all.add(of("season_competitor_month_standing_fk", "season_competitor_month", "season_competitor_id", "999999"));
+		/* December is the row it hangs off, and is not written twice. */
+		all.add(of("season_competitor_month_before_december", "season_competitor_month", "month", "12"));
+		all.add(of("season_competitor_month_category_position_positive", "season_competitor_month",
+				"category_position", "0"));
+		all.add(of("season_competitor_month_category_within_overall", "season_competitor_month",
+				"category_position", "3"));
+
 		return all;
 	}
 
@@ -294,19 +315,20 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 	}
 
 	/**
-	 * The other half of four of the checks above, which a check written one way only would let through:
-	 * the kind that needs the column, without it.
+	 * The other half of five of the checks above, which a check written one way only would let through:
+	 * the kind that needs the column, without it, and a month before the first.
 	 */
 	static List<Violation> theOtherDirection() {
 		return List.of(of("season_board_length_only_by_length", "season_board", "board", "'byLength'"),
 				of("season_board_race_only_on_best_race", "season_board", "board", "'bestRace'"),
 				of("season_award_category_only_in_a_category", "season_award", "kind", "'category'"),
-				of("season_award_position_rewarded", "season_award", "kind", "'pair'"));
+				of("season_award_position_rewarded", "season_award", "kind", "'pair'"),
+				of("season_competitor_month_before_december", "season_competitor_month", "month", "0"));
 	}
 
 	@ParameterizedTest
 	@MethodSource("theOtherDirection")
-	void theKindThatNeedsAColumnIsRefusedWithoutIt(Violation violation) {
+	void theOtherHalfOfACheckIsRefusedAsWell(Violation violation) {
 		theConstraintRejectsTheRowThatBreaksIt(violation);
 	}
 
@@ -354,11 +376,23 @@ class FrozenTablesConstraintsTest extends DatabaseTest {
 		db.sql("delete from season_league_standing where position = 1").update();
 		db.sql("delete from season_team").update();
 		db.sql("delete from season_pair").update();
+		db.sql("delete from season_competitor").update();
 
 		assertThat(db.sql("select count(*) from season_league_cell").query(Long.class).single()).isZero();
 		assertThat(db.sql("select count(*) from season_team_member").query(Long.class).single()).isZero();
 		assertThat(db.sql("select count(*) from season_team_length").query(Long.class).single()).isZero();
 		assertThat(db.sql("select count(*) from season_pair_half").query(Long.class).single()).isZero();
+		assertThat(db.sql("select count(*) from season_competitor_month").query(Long.class).single()).isZero();
+	}
+
+	/** A member deleted after the freeze leaves his frozen row, and the months hung off it stay with it. */
+	@Test
+	void theMemberMayGoAndHisMonthsStayUnderHisFrozenRow() {
+		db.sql("delete from competitor where member_number = '001020'").update();
+
+		assertThat(db.sql("select m.month || ' ' || m.position || '/' || m.category_position || ' '"
+				+ " || coalesce(s.competitor_id::text, '-') from season_competitor_month m join season_competitor s"
+				+ " on s.id = m.season_competitor_id").query(String.class).single()).isEqualTo("1 4/2 -");
 	}
 
 	@Test
