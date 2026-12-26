@@ -133,6 +133,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('offers a moderator without the events neither of them', async () => {
+    beforeAnyRunIsIn()
     /* Rights are granular and this is the whole point of them: somebody trusted
        to judge results is not thereby trusted to delete a race weekend
        (rights.ts, PDL P21). */
@@ -168,6 +169,7 @@ describe('who is offered what on an event', () => {
   })
 
   it('draws no control box at all where there is nothing to press', async () => {
+    beforeAnyRunIsIn()
     /* Being signed in stopped being enough on 23.08.2026, when the report moved
        into the rows of the table. What the row beside the name can still hold is
        the administrator's pair and the rating, and the rating asks for a result of
