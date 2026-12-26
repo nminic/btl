@@ -17,8 +17,8 @@ import java.lang.annotation.Target;
  *
  * <p><b>The owner, 13.08.2026, in as many words: „Ne treba ni da postoji kolona
  * moderatori jer samo superadmin ima ta prava" (PDL P28a, 13.08.2026, „Moderatori nemaju
- * kolonu").</b> So the matrix has six entity columns against seven entities, and moderators are
- * the seventh. ADL A8 says the same fact as a technical rule: „Entitet koji nijedan moderator ne
+ * kolonu").</b> So moderators are the one
+ * entity with no column in the matrix. ADL A8 says the same fact as a technical rule: „Entitet koji nijedan moderator ne
  * sme da otvori nema kolonu u matrici" (ADL A8, 30.07.2026, „Entitet koji nijedan moderator ne
  * sme da otvori"), and it says what the column would have been - a box the superadmin could tick,
  * a row that then read one right more, and a moderator who got the same refusal as before.
@@ -49,7 +49,7 @@ import java.lang.annotation.Target;
  * prava, pa granularna prava ne bi značila ništa" (PDL P28a, 30.07.2026, „Ekran sa moderatorima
  * vidi samo Superadmin"). A guard that let a fully ticked moderator through would read as correct
  * in every fixture that happens to hold a moderator with something missing, so the case that
- * holds it ticks every row of {@code admin_right} rather than a list of twelve written by hand
+ * holds it ticks every row of {@code admin_right} rather than a list written by hand
  * ({@code ModeratorApiTest.aModeratorHoldingEveryTickThereIsIsStillRefused}).
  *
  * <p><b>The refusal is 404 and not 403, and it is not written here.</b> It goes down the

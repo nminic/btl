@@ -39,8 +39,8 @@ import java.util.function.Predicate;
  * <li><b>The text waits.</b> PDL P11: „Profil ima trkacku biografiju koju popunjava
  * takmicar, a administrator odobrava pre objave", and PDL P18: „Sva polja clan uredjuje
  * sam, administrator potvrdjuje." Nothing this route does touches {@code competitor.bio}.
- * What it writes is a row in {@code verification}, in the tab a moderator holding
- * {@code queue:profiles} works in.
+ * What it writes is a row in {@code verification}, in the tab a moderator over
+ * the members works in (V139).
  * <li><b>The switch takes effect at once.</b> PDL P11: „Clan sme da sakrije profil od
  * posetilaca koji nisu clanovi; od drugih clanova ne sme", and P23 calls it „jedno polje
  * na clanu". No decision anywhere puts it in front of anybody, and there is nothing about
@@ -305,7 +305,7 @@ import java.util.function.Predicate;
  * {@link TeamApi} answers a team's digest beside the three fractions of its crop. Only the
  * receiving half is left. This route takes no picture and prepares none.
  * <li><b>The decision.</b> Approving or refusing what waits here belongs to whoever holds
- * {@code queue:profiles} and is its own increment. Nothing here writes
+ * the right over the members and is its own increment. Nothing here writes
  * {@code competitor.bio}, sets {@code verification.state}, or names a moderator.
  * <li><b>A WITHDRAWAL OF A TEXT THAT IS WAITING.</b> Removing what STANDS is here; taking
  * back what a moderator is already holding is not, and the two are different things. See
@@ -496,10 +496,9 @@ class MeWriteApi {
 	/**
 	 * THE TAB THIS WAITS IN, and the only one it could wait in.
 	 *
-	 * <p>V5 carried six queues of the rights matrix and V31 (PDL P10a, 22.09.2026) took
-	 * one away, so the matrix carries five now; V9 generates {@code verification.right_code}
-	 * out of the tab and keys it to them, so a row cannot stand in a tab nobody has the
-	 * right to moderate. This is the tab PDL P28a,
+	 * <p>{@code verification.right_code} is generated out of the tab as the section it is
+	 * worked in (V139) and keyed to the rights, so a row cannot stand in a tab nobody has
+	 * the right to moderate. This is the tab PDL P28a,
 	 * 06.08.2026 calls „Profili: trkacke biografije i profilne slike".
 	 */
 	private static final String THE_PROFILES_TAB = "profiles";

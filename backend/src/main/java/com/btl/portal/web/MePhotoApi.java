@@ -302,7 +302,7 @@ import java.util.Optional;
  * public and {@code THE_PICTURE_A_DIGEST_NAMES} names no queue row, so „javan nosilac" still means
  * exactly {@code competitor.photo_id} and {@code team.logo_id} (ADL A60).
  * <li><b>The decision.</b> Approving or refusing belongs to whoever holds
- * {@code queue:profiles} and {@link VerificationWriteApi} already does it - on approval it
+ * the right over the members and {@link VerificationWriteApi} already does it - on approval it
  * runs {@code update competitor set photo_id = ?} and empties the queue row's own pointer,
  * which V9's {@code verification_decided_keeps_no_photo} requires. Nothing here touches that
  * branch.

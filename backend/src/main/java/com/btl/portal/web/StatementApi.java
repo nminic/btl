@@ -66,9 +66,8 @@ import java.util.Set;
  * knjiženja određuje sezonu”, and owner, 20.12.2026, phase 3 (d)): a line taken for a season that is no longer on
  * sale is never reliable.
  *
- * <p><b>Rights:</b> {@code queue:payments}, the tick the Payments screen is opened by, on every route here; a stranger
- * is 401 and a member without the tick 404 (ADL A8). Moderators do not exist (owner, 20.12.2026), so the tick is held
- * by the superadmin alone today.
+ * <p><b>Rights:</b> {@link CompetitorApi#OVER_THE_MEMBERS}, the section the payments are worked in (V139), on every route here; a stranger
+ * is 401 and a member without the tick 404 (ADL A8).
  */
 @RestController
 class StatementApi {
@@ -212,7 +211,7 @@ class StatementApi {
 	}
 
 	@PostMapping(path = "/api/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> take(@RequestPart(name = "statement", required = false) MultipartFile statement,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) throws IOException {
 
@@ -254,7 +253,7 @@ class StatementApi {
 	 * dugmetom „Nije članarina", pa se zatvara sa ko i kad."
 	 */
 	@GetMapping("/api/statements/lines")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<List<Line>> waiting() {
 		return ResponseEntity.ok(stillOpen());
 	}
@@ -340,7 +339,7 @@ class StatementApi {
 	 * kept is answered 404, as an address that does not exist.
 	 */
 	@PostMapping("/api/statements/lines/{id}/set-aside")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> setAside(@PathVariable long id, @AuthenticationPrincipal WhoIsAsking.Member asking) {
 		return inOneTransaction.execute(committing -> {
 			Optional<Boolean> settled = settledUnderLock(id);
@@ -381,7 +380,7 @@ class StatementApi {
 	 * payment it found (owner, 20.12.2026, 1d and 1e) hold here as they hold there.
 	 */
 	@PostMapping("/api/statements/lines/confirm-reliable")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> confirmReliable(@RequestBody Confirming typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		if (typed.lines() == null || typed.lines().isEmpty() || typed.lines().contains(null)) {
@@ -473,7 +472,7 @@ class StatementApi {
 	 * line that no longer names him, which is a refusal in order.
 	 */
 	@PostMapping("/api/statements/lines/{id}/unbind")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> unbind(@PathVariable long id, @RequestBody Whom typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		if (typed.competitorId() == null) {
@@ -536,7 +535,7 @@ class StatementApi {
 	 * <p>The locks are a booking's: the freeze, his row, the line ({@link PaymentApi}).
 	 */
 	@PostMapping("/api/statements/lines/{id}/to-the-balance")
-	@RightIsNeeded("queue:payments")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> toTheBalance(@PathVariable long id, @RequestBody Whom typed,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		if (typed.competitorId() == null) {

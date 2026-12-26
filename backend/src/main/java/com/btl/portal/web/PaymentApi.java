@@ -8,7 +8,6 @@ import com.btl.portal.domain.payment.RecordingAPayment.Outcome;
 import com.btl.portal.domain.pricing.Currency;
 import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.season.SeasonClock;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZonedDateTime;
@@ -42,8 +40,8 @@ import java.util.regex.Pattern;
  * uslove, regulise to van sistema. Jedino merilo je vlasnikova potvrda da je
  * clanarina izmirena, bez obzira na to da li je novac stvarno uplacen." A moderator
  * reads a statement or a PayPal notice with his own eyes and says so, and this route is
- * where he says it. {@code queue:payments} is the tick that lets him, the same right
- * {@link VerificationApi} already reads the waiting list under.
+ * where he says it. {@code entity:members} is the tick that lets him, the same right
+ * {@link VerificationApi} reads the waiting payments under (V139).
  *
  * <p><b>A sentence here said there was no bank integration and none was coming; that stopped
  * being true on 24.10.2026</b>, when the owner decided that the server reads the PDF statement
@@ -161,11 +159,10 @@ import java.util.regex.Pattern;
  * reasons for that are measured rather than tidy.</b> First, the set of bases is
  * growing, so a guard written as „refuse when the basis is {@code feeExempt}" would
  * hand the same 500 back on the day {@code 'balance'} arrived - the instance closed
- * and the class left open. Second, {@code queue:payments} is not
- * {@code entity:members}, and PDL 28.07.2026 („Osnov clanstva se nikad ne prikazuje
+ * and the class left open. Second, PDL 28.07.2026 („Osnov clanstva se nikad ne prikazuje
  * javno... Vide ga samo Superadmin i moderatori sa pravom nad clanovima", PDL
- * 20.09.2026 adding the member himself) means the moderator working this queue may
- * not be told HOW a membership is held. So the refusal names that the season is
+ * 20.09.2026 adding the member himself) let the moderator of the payments, while that was a
+ * right of its own (until V139), not be told HOW a membership is held. So the refusal names that the season is
  * already held and nothing more, which is both the safe answer and the complete one.
  *
  * <p><b>Refused rather than written over, and that is a decision with a named
@@ -348,11 +345,9 @@ class PaymentApi {
 	/**
 	 * THE SEASON IS ALREADY SOMEBODY'S, AND THE REASON SAYS NO MORE THAN THAT.
 	 *
-	 * <p>It deliberately does not say on what basis it is held. The tick that opens
-	 * this route is {@code queue:payments} and the basis is read under
-	 * {@code entity:members} ({@link CompetitorApi#OVER_THE_MEMBERS}, PDL
-	 * 28.07.2026), so a reason naming the basis would be this route handing over a
-	 * fact its own caller has no right to read.
+	 * <p>It does not say on what basis it is held: until V139 the right that opened this
+	 * route was not the one the basis is read under ({@link CompetitorApi#OVER_THE_MEMBERS},
+	 * PDL 28.07.2026). They are one right since, and the screen reads the basis on the row.
 	 */
 	static final String THE_MEMBERSHIP_IS_ALREADY_HELD = "theMembershipIsAlreadyHeld";
 
@@ -480,20 +475,17 @@ class PaymentApi {
 
 	private final CurrencyOfMember currencyOf;
 
-	private final WhatHeMayDo mayHe;
-
 	/** Asked for one thing: the referrer held before the member when his key is the smaller. */
 	private final BalanceBook book;
 
 	private final AnActivationConfirmsTheAddress confirming;
 
 	PaymentApi(BookingAPayment booking, TransactionTemplate inOneTransaction, JdbcClient db, Clock clock,
-			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf, WhatHeMayDo mayHe,
+			ABeginnersCategoryAMembershipMoves category, CurrencyOfMember currencyOf,
 			BalanceBook book, AnActivationConfirmsTheAddress confirming) {
 		this.booking = booking;
 		this.confirming = confirming;
 		this.book = book;
-		this.mayHe = mayHe;
 		this.inOneTransaction = inOneTransaction;
 		this.db = db;
 		this.clock = clock;
@@ -586,25 +578,9 @@ class PaymentApi {
 
 
 	@PostMapping("/api/payments")
-	@RightIsNeeded({CompetitorApi.OVER_THE_MEMBERS, RosterApi.PAYMENTS})
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<?> confirm(@RequestBody Confirm typed,
-			@AuthenticationPrincipal WhoIsAsking.Member asking, HttpServletResponse response) throws IOException {
-
-		/* A LINE OF A BANK STATEMENT IS THE PAYMENTS' ALONE, AND IT IS ASKED FIRST. The door opens this route to
-		   either right since 19.12.2026 („Članstvo i uplate menja svako ko ima pravo nad Članovima ili pravo nad
-		   Uplatama, kao danas”), and „kao danas” is the measure: the right over the members has never booked a
-		   line, nor read one (`StatementApi`, `queue:payments`), and the payments screen keeps its own route until
-		   the old screens go (owner, 19.12.2026, „stari ekran Uplate do tada koristi svoju rutu”). So a request
-		   that names a line from anybody without `queue:payments` is the address that is not there, down the road
-		   `RightsAtTheDoor` takes, and before anything about the line, the amount or the member is read: an
-		   answer that said whether the line exists, waits, or holds that amount would tell a moderator the lines
-		   he may not see. Without a line the route is open to both rights, as the door says. */
-		if (typed.statementLine() != null && !mayHe.may(asking, RosterApi.PAYMENTS)) {
-			response.sendError(HttpStatus.NOT_FOUND.value());
-
-			return null;
-		}
-
+			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		if (typed.competitorId() == null || typed.useTheBalance() == null
 				|| isNothing(typed.method())) {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);

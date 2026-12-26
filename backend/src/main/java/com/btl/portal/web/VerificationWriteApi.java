@@ -57,20 +57,20 @@ import java.util.Set;
  *
  * <p><b>THE RIGHT IS ASKED OF THE ROW AND NOT OF THE ROUTE, which is the one thing this
  * file inherits from {@link VerificationApi} and may not lose.</b> That class says why at
- * length: {@link RightIsNeeded} names ONE code, there are FIVE queues, and a single code on
- * the route „would either shut the route to four moderators out of five or open all five
- * queues to any one of them". So these routes carry no annotation either, they are named in
+ * length: {@link RightIsNeeded} names ONE code, the five queues are worked in THREE sections, and a
+ * single code on the route would either shut it to the other two moderators or open every
+ * queue to any one of them. So these routes carry no annotation either, they are named in
  * {@code RightsAtTheDoorTest.ANSWERS_WITHOUT_A_RIGHT} with that reason, and what opens an
- * item is {@code verification.right_code} - which V9 GENERATES as {@code 'queue:' || queue}
- * and keys to {@code admin_right(code)}, so the row itself carries the exact privilege that
+ * item is {@code verification.right_code} - which the schema GENERATES as the section its tab is
+ * worked in (V139) and keys to {@code admin_right(code)}, so the row itself carries the exact privilege that
  * opens it and nothing here re-derives it.
  *
  * <p><b>AND THE QUESTION IS „MAY HE MODERATE THIS ROW'S QUEUE", NEVER „DOES HE HOLD ANY
  * QUEUE AT ALL".</b> These are two sentences that behave identically against a fixture made
  * of a plain competitor, and they are the difference between a portal that works and one
- * where the moderator of comments decides payments. {@code aModeratorMayNotDecideAnItemInA
+ * where the moderator over the events decides payments. {@code aModeratorMayNotDecideAnItemInA
  * QueueHeDoesNotHold} is written with a moderator who genuinely holds {@code
- * queue:comments} and is answered about a {@code profiles} row, because that is the only
+ * entity:events} and is answered about a {@code profiles} row, because that is the only
  * shape in which the two sentences disagree.
  *
  * <p><b>THE REFUSAL IS 404 AND IT GOES DOWN {@code sendError}.</b> ADL A8, 13.09.2026: the
@@ -325,7 +325,7 @@ class VerificationWriteApi {
 	 * THE TABS AN APPROVAL HERE KNOWS WHAT TO DO WITH.
 	 *
 	 * <p>A written list, and the floor under it asks the DATABASE for every queue there is
-	 * ({@code admin_right where scope = 'queue'}) and requires each one to be either carried
+	 * (what {@code verification.right_code} is generated from) and requires each one to be either carried
 	 * out or refused with the reason below. A sixth tab, or a fifth that grows a
 	 * consequence, fails that case until somebody decides what it means - which is the
 	 * opposite of a list that quietly goes on being four-fifths right.
