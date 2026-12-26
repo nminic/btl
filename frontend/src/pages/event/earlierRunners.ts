@@ -3,7 +3,7 @@ import type { Edition } from '../../data/servedEditions'
 import type { BtlEvent, Competitor, Race, Result } from '../../data/types'
 import { openingPlan, toStep, type Reach } from './planned'
 
-/** One member's own result on this course from an earlier running, on the line of „Koliko bi ti donela?". */
+/** One member's own result on this course from an earlier running, on the line of „Koliko bodova očekuješ?". */
 export type EarlierRunner = {
   memberNumber: string
   firstName: string

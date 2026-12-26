@@ -14,8 +14,8 @@ import { RacesAhead } from './RacesAhead'
 import type { Going } from './GoingToEvent'
 
 /**
- * „STAZA" AND „KOLIKO BI TI DONELA?" (owner, 25.12.2026, the approved draft), which speak of one course chosen in the
- * first: what each says of it, what it opens on, and the circle that is dragged.
+ * „STAZA" AND „KOLIKO BODOVA OČEKUJEŠ?" (owner, 25.12.2026, the approved draft; 26.12.2026, each with its own choice of
+ * course): what each says of its course, what both open on, and the circle that is dragged.
  *
  * Every length has a climb of its own, and the race a case is about is neither the first nor the half marathon unless
  * the case is about that.
@@ -35,10 +35,15 @@ const BEFORE = '2027-01-01'
 const MEMBER = '000007'
 
 const course = () => screen.getByRole('region', { name: 'Staza' })
-const plan = () => screen.getByRole('region', { name: 'Koliko bi ti donela?' })
+const plan = () => screen.getByRole('region', { name: 'Koliko bodova očekuješ?' })
 const slider = () => within(plan()).getByRole<HTMLInputElement>('slider')
 const words = () => course().querySelector('.event-course__words')?.textContent
 const choose = (name: string) => within(course()).getByRole('button', { name: new RegExp(name) })
+const planned = (name: string) => within(plan()).getByRole('button', { name: new RegExp(name) })
+const chosenOf = (box: () => HTMLElement) =>
+  within(box())
+    .getByRole('button', { pressed: true })
+    .querySelector('[aria-hidden]')?.textContent
 
 describe('what stands beside the two boxes', () => {
   it.each([
@@ -61,7 +66,7 @@ describe('what stands beside the two boxes', () => {
 })
 
 describe('the course', () => {
-  it('opens on the half marathon, and both boxes follow another length when it is chosen', async () => {
+  it('opens both boxes on the half marathon, and each follows the length chosen in it and in it alone', async () => {
     const user = setupUser()
 
     await openEvent({ races: RACES, today: BEFORE })
@@ -77,13 +82,23 @@ describe('the course', () => {
     expect(course().querySelector('.event-course__what')).toHaveTextContent('21,1 km Polumaraton')
     expect(plan()).toHaveTextContent('21,1 km')
 
+    expect(within(course()).getByRole('group', { name: 'Trka' })).toBeVisible()
+    expect(within(plan()).getByRole('group', { name: 'Dužina za bodove' })).toBeVisible()
+
     await user.click(choose('Maraton'))
 
     expect(choose('Maraton')).toHaveAttribute('aria-pressed', 'true')
     expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'false')
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
-    expect(plan()).toHaveTextContent('42,2 km')
-    expect(slider()).toHaveAccessibleName(/Maraton/)
+    expect(chosenOf(plan)).toBe('21,1')
+    expect(slider()).toHaveAccessibleName(/Polumaraton/)
+
+    await user.click(planned('Pet'))
+
+    expect(slider()).toHaveAccessibleName(/Pet/)
+    expect(chosenOf(plan)).toBe('5')
+    expect(chosenOf(course)).toBe('42,2')
+    expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
   }, SLOW)
 
   it('opens on the race the reader is going to', async () => {
@@ -99,6 +114,20 @@ describe('the course', () => {
     })
 
     await waitFor(() => expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true'))
+    expect(planned('Pet')).toHaveAttribute('aria-pressed', 'true')
+  }, SLOW)
+
+  it.each([
+    ['another member is going to it', [{ raceId: 1, memberNumber: '000001', resultEntered: false }]],
+    ['his race there is one of another event', [{ raceId: 100, memberNumber: MEMBER, resultEntered: false }]],
+    ['his race has no course to speak of', [{ raceId: 5, memberNumber: MEMBER, resultEntered: false }]],
+  ])('opens on the half marathon where %s', async (_, going) => {
+    await openEvent({ races: RACES, going, as: 'competitor', member: MEMBER, today: BEFORE })
+    await screen.findByRole('region', { name: 'Staza' })
+
+    await waitFor(() => expect(document.querySelector('.event-page__pair--waiting')).toBeNull())
+    expect(chosenOf(course)).toBe('21,1')
+    expect(chosenOf(plan)).toBe('21,1')
   }, SLOW)
 
   it('is told in floors with its place among the others of its length, without a word of how many climb more', async () => {
@@ -155,15 +184,16 @@ describe('the course', () => {
 
     expect(within(course()).queryByRole('group')).toBeNull()
     expect(course()).toHaveTextContent('42,2 km')
-    /* The one length is said once: it is not repeated in the head of the plan. */
-    expect(plan().querySelector('.event-page__box-head b')).toBeNull()
+    /* The plan has no choice either, only the length it is of. */
+    expect(within(plan()).queryByRole('group')).toBeNull()
+    expect(plan().querySelector('.event-page__box-head b')).toHaveTextContent('42,2 km')
   }, SLOW)
 
   it('is gone with the plan once every race has been run, and where the only one has no measure', async () => {
     await openEvent({ races: RACES, today: '2027-04-19' })
     await screen.findByRole('region', { name: 'Trke' })
     expect(screen.queryByRole('region', { name: 'Staza' })).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Koliko bi ti donela?' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Koliko bodova očekuješ?' })).toBeNull()
   }, SLOW)
 
   it('is not drawn where the only race has no measure', async () => {
@@ -179,7 +209,7 @@ describe('what it would bring', () => {
 
   it('is a time on a length: to the right it is faster and brings more, by ten seconds, and it says so in words', async () => {
     await openEvent({ races: RACES.slice(0, 1), today: BEFORE })
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     expect(slider()).toHaveAccessibleName(/^Vreme na trci Pet /)
     expect(slider()).toHaveAccessibleDescription('Strelica desno: brže vreme i više bodova.')
@@ -201,7 +231,7 @@ describe('what it would bring', () => {
 
   it('is kilometres on a limit, by a whole one, and to the right they are more', async () => {
     await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     expect(slider()).toHaveAccessibleName(/^Kilometri na trci Šest sati /)
     expect(slider()).toHaveAccessibleDescription('Strelica desno: više kilometara i više bodova.')
@@ -224,7 +254,7 @@ describe('what it would bring', () => {
 
     try {
       await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
-      await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
       expect([...plan().querySelectorAll('.event-plan__tick')].map((one) => one.textContent)).toEqual([
         '17 km',
@@ -238,7 +268,7 @@ describe('what it would bring', () => {
 
   it('is by a tenth of a kilometre on a limit of an hour', async () => {
     await openEvent({ races: [aRace({ kind: 'time', distanceKm: 0, limitSeconds: 3600 })], today: BEFORE })
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     expect(said()[0]).toBe('9,5 km')
   }, SLOW)
@@ -248,16 +278,17 @@ describe('what it would bring', () => {
 
     await openEvent({ races: RACES, today: BEFORE })
     await screen.findByRole('region', { name: 'Staza' })
-    await user.click(choose('Pet'))
+    await user.click(planned('Pet'))
     fireEvent.change(slider(), { target: { value: slider().max } })
-    await user.click(choose('Maraton'))
-    await user.click(choose('Pet'))
+    await user.click(planned('Maraton'))
+    await user.click(planned('Pet'))
 
     expect(said()[0]).toBe('26:20')
   }, SLOW)
 
-  it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
-    /* What an answer that comes late brings: the reader is going to the five kilometres, which the page would open on. */
+  /* The page with a switch of „Idem" that the case presses, for the member it is opened by. */
+  function withASwitch() {
+    const nowhere: Going = { state: { status: 'ready', data: [[], []] }, changed: () => undefined }
     const onTheFive: Going = {
       state: { status: 'ready', data: [[{ memberNumber: MEMBER, raceId: 1, resultEntered: false }], []] },
       changed: () => undefined,
@@ -271,19 +302,12 @@ describe('what it would bring', () => {
           <button type="button" onClick={() => setOn(!on)}>
             later
           </button>
-          <RacesAhead
-            event={anEvent()}
-            races={RACES}
-            today={BEFORE}
-            going={on ? onTheFive : null}
-          >
+          <RacesAhead event={anEvent()} races={RACES} today={BEFORE} going={on ? onTheFive : nowhere}>
             <p />
           </RacesAhead>
         </>
       )
     }
-
-    const user = setupUser()
 
     renderWithI18n(
       <SessionProvider initialMemberNumber={MEMBER}>
@@ -292,27 +316,94 @@ describe('what it would bring', () => {
         </MemoryRouter>
       </SessionProvider>,
     )
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
-    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+  }
 
-    /* The control: with nothing dragged and nothing chosen the answer does move the page to the five kilometres. */
-    await user.click(screen.getByRole('button', { name: 'later' }))
-    expect(choose('Pet')).toHaveAttribute('aria-pressed', 'true')
-    await user.click(screen.getByRole('button', { name: 'later' }))
-    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+  const later = () => screen.getByRole('button', { name: 'later' })
+
+  it('moves both boxes to the race the reader says he is going to, and back when he takes it off', async () => {
+    const user = setupUser()
+
+    withASwitch()
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+    expect(chosenOf(course)).toBe('21,1')
+
+    await user.click(later())
+    expect(chosenOf(course)).toBe('5')
+    expect(chosenOf(plan)).toBe('5')
+
+    await user.click(later())
+    expect(chosenOf(course)).toBe('21,1')
+    expect(chosenOf(plan)).toBe('21,1')
+  }, SLOW)
+
+  it('leaves the box the reader chose in alone, and moves the other', async () => {
+    const user = setupUser()
+
+    withASwitch()
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+    await user.click(choose('Maraton'))
+    await user.click(later())
+
+    expect(chosenOf(course)).toBe('42,2')
+    expect(chosenOf(plan)).toBe('5')
+  }, SLOW)
+
+  it('leaves the plan the reader chose in alone, and moves the course', async () => {
+    const user = setupUser()
+
+    withASwitch()
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+    await user.click(planned('Maraton'))
+    await user.click(later())
+
+    expect(chosenOf(course)).toBe('5')
+    expect(chosenOf(plan)).toBe('42,2')
+  }, SLOW)
+
+  it('keeps the course and the time of a dragged circle when what opens the page changes under him', async () => {
+    const user = setupUser()
+
+    withASwitch()
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     fireEvent.change(slider(), { target: { value: slider().max } })
     const dragged = plan().querySelector('.event-plan__out > b')?.textContent
 
-    await user.click(screen.getByRole('button', { name: 'later' }))
+    await user.click(later())
 
-    expect(choose('Polumaraton')).toHaveAttribute('aria-pressed', 'true')
+    expect(chosenOf(course)).toBe('5')
+    expect(chosenOf(plan)).toBe('21,1')
     expect(plan().querySelector('.event-plan__out > b')?.textContent).toBe(dragged)
+  }, SLOW)
+
+  it.each<[string, Going['state'], boolean]>([
+    ['is on its way', { status: 'loading' }, true],
+    ['cannot be read', { status: 'error', error: new Error('no'), reading: false, readAgain: () => undefined }, false],
+    ['has arrived', { status: 'ready', data: [[], []] }, false],
+  ])('does not show a member the two boxes while who is going %s', async (_, state, waits) => {
+    renderWithI18n(
+      <SessionProvider initialMemberNumber={MEMBER}>
+        <MemoryRouter>
+          <RacesAhead
+            event={anEvent()}
+            races={RACES}
+            today={BEFORE}
+            going={{ state, changed: () => undefined }}
+          >
+            <p />
+          </RacesAhead>
+        </MemoryRouter>
+      </SessionProvider>,
+    )
+    const box = await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+    expect(box.parentElement?.classList.contains('event-page__pair--waiting')).toBe(waits)
+    expect(screen.getByRole('region', { name: 'Staza' }).parentElement).toBe(box.parentElement)
   }, SLOW)
 
   it("stands under the reader's own circle, his picture or his initials, and never „Ti”", async () => {
     await openEvent({ races: RACES, as: 'competitor', member: '000007', today: BEFORE })
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     const circle = must(plan().querySelector('.event-plan__me'), 'the circle')
 
@@ -323,7 +414,7 @@ describe('what it would bring', () => {
 
   it('is a person with no name for a visitor', async () => {
     await openEvent({ races: RACES, today: BEFORE })
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     expect(plan().querySelector('.event-plan__me svg')).not.toBeNull()
     expect(plan().querySelector('.event-plan__me')?.textContent).toBe('')
@@ -339,6 +430,6 @@ describe('what it would bring', () => {
 
     expect(words()).toMatch(/^Uspon je 105 m/)
     expect(within(course()).queryByRole('img')).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Koliko bi ti donela?' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Koliko bodova očekuješ?' })).toBeNull()
   }, SLOW)
 })

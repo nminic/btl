@@ -720,7 +720,8 @@
       }
     },
     "plan": {
-      "title": "Koliko bi ti donela?",
+      "title": "Koliko bodova očekuješ?",
+      "choose": "Dužina za bodove",
       "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
       "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
       "brings": "donosi",

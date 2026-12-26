@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import { PersonIcon } from '../../app/icons'
 import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
@@ -20,7 +20,7 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1]
 const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) => at % 2 === 0) : TICKS)
 
 /**
- * „KOLIKO BI TI DONELA?": the reader drags his own circle to the time he plans, or to the kilometres on a race to a limit, and
+ * „KOLIKO BODOVA OČEKUJEŠ?": the reader drags his own circle to the time he plans, or to the kilometres on a race to a limit, and
  * reads what it would bring by the formula of the league (owner, 25.12.2026, the approved draft).
  *
  * The control is the browser's own slider laid over the drawing, so the pointer, a finger, the arrows, Home and End are all
@@ -36,13 +36,14 @@ const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) 
  */
 export function PlanCard({
   course,
-  several,
+  choice,
   before,
   slowest,
   onMove,
 }: {
   course: Course
-  several: boolean
+  /** The buttons of its own course, or nothing where there is one and only its measure is said. */
+  choice: ReactNode
   before: EarlierRunner[]
   /** The slowest run of this course in an earlier year, which the line reaches (`slowestBefore`). */
   slowest: number | null
@@ -78,12 +79,12 @@ export function PlanCard({
   const points = formatPoints(pointsOfPlan(race, plan), locale)
 
   return (
-    <section className="profile__card" aria-labelledby={title}>
+    <section className="profile__card event-plan" aria-labelledby={title}>
       <div className="event-page__box-head">
         <h2 className="profile__card-title" id={title}>
           {t('event.plan.title')}
         </h2>
-        {several && <b>{course.measure}</b>}
+        {choice || <b>{course.measure}</b>}
       </div>
 
       <p className="event-page__note">{t(timed ? 'event.plan.dragKilometres' : 'event.plan.dragTime')}</p>

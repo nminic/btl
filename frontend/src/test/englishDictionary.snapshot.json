@@ -720,7 +720,8 @@
       }
     },
     "plan": {
-      "title": "What would it bring you?",
+      "title": "How many points do you expect?",
+      "choose": "Length for the points",
       "dragTime": "Drag your circle to the time you plan.",
       "dragKilometres": "Drag your circle to the kilometres you plan.",
       "brings": "brings",

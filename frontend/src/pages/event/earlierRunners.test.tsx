@@ -26,7 +26,7 @@ it('gives a wait half of the clock of a case', () => {
 })
 
 /**
- * WHO RAN THIS COURSE BEFORE, over the line of „Koliko bi ti donela?" (the approved draft, 26.12.2026), and where the
+ * WHO RAN THIS COURSE BEFORE, over the line of „Koliko bodova očekuješ?" (the approved draft, 26.12.2026), and where the
  * circle of the reader opens because of them.
  *
  * Every member of a case ran in more than one year or beside somebody who did, and every year has a second course, so
@@ -234,7 +234,7 @@ describe('the page of an event run before', () => {
     { ...aCompetitorWithNoPortrait, memberNumber: MEMBER, firstName: 'Sanja', lastName: 'Vuković' },
   ]
   const all = { event, events: [EARLIER], races: RACES, results: RESULTS, competitors, today: '2027-01-01' }
-  const plan = () => screen.getByRole('region', { name: 'Koliko bi ti donela?' })
+  const plan = () => screen.getByRole('region', { name: 'Koliko bodova očekuješ?' })
   const them = () => within(plan()).queryAllByRole('listitem').map((one) => one.textContent)
   const time = () => plan().querySelector('.event-plan__out > b')?.textContent
 
@@ -306,13 +306,13 @@ describe('the page of an event run before', () => {
     expect(within(plan()).getByRole('slider')).toHaveAttribute('min', '9')
   }, SLOW)
 
-  it('reaches the slowest run of the course that is chosen, and not of the one the page opened on', async () => {
+  it('reaches the slowest run of the course chosen in the plan, and not of the one the page opened on', async () => {
     const user = setupUser()
     const results = [...RESULTS, ran('000404', 52, 5000)]
 
     await openEvent({ ...all, results, races: RACES.filter((one) => one.kind !== 'time') })
     await screen.findByRole('list', { name: 'Naši članovi na prethodnim izdanjima' })
-    await user.click(within(screen.getByRole('region', { name: 'Staza' })).getByRole('button', { name: /Pet/ }))
+    await user.click(within(plan()).getByRole('button', { name: /Pet/ }))
     fireEvent.change(within(plan()).getByRole('slider'), { target: { value: within(plan()).getByRole<HTMLInputElement>('slider').min } })
 
     /* 5000 s and a twentieth more. */
@@ -353,7 +353,7 @@ describe('the page of an event run before', () => {
       },
     })
     await waitFor(() => expect(asked).toBeGreaterThan(0))
-    await screen.findByRole('region', { name: 'Koliko bi ti donela?' })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
     expect(them()).toEqual([])
     expect(plan()).not.toHaveTextContent(/Bledi/)
