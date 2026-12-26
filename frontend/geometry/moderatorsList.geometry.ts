@@ -211,6 +211,30 @@ for (const language of ['sr', 'en'] as const) {
   }
 }
 
+/* THE SAME TABLE IN THE LETTERS OF A COMPUTER WITHOUT OURS: Arial and Liberation Sans are of one width, the second is what the
+   runner draws in, and „Competitions" in them is wider than in Segoe UI. Asked by name, so it is measured on every machine and
+   not first on the runner; at the two places where the table has the least room. */
+for (const at of [
+  { width: 768, text: 100, height: 1024 },
+  { width: 1280, text: 150, height: 420 },
+] as const) {
+  test(`the headings and the names stand in their columns in the letters of Arial, en, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH_EN, ROWS, LONG)
+
+    await page.addStyleTag({ content: ':root { --sans: Arial, "Liberation Sans"; }' })
+
+    const seen = await measured(page)
+    const all = JSON.stringify(seen)
+
+    expect(seen.columns, all).toHaveLength(7)
+    expect(Math.min(...seen.room), all).toBeGreaterThanOrEqual(0)
+    expect(seen.headLines, all).toEqual(Array(9).fill(1))
+    expect(seen.said).toContain('Hadžiantonović')
+    expect(seen.broken).toEqual([])
+    expect(seen.inside, all).toBe(seen.outside)
+  })
+}
+
 /* AN OPEN ROW, where a telephone sets a moderator's rights. An address of one very long word, so a width at which it does
    not fit on one line is asked too: it then breaks where it must (an address is not a name) and is still all there. */
 const ADDRESS = 'konstantin.hadziantonovic.hadziantonovic@primer-hadziantonovic.rs'

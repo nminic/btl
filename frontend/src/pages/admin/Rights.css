@@ -69,16 +69,16 @@
    where the box has just the room of the table (a tablet), and as large as the draft draws them from 56em. */
 .table.moderators thead th {
   padding: var(--space-8) 0;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
 }
 
 /* SEVEN COLUMNS OF ONE WIDTH: a share of the box, and never narrower than the longest heading of the two languages
-   („Competitions"), so no heading touches the next. */
+   („Competitions"), in the letters of Windows and in the wider ones of Linux, so no heading touches the next. */
 .table.moderators thead th.moderators__right {
-  inline-size: max(4.5rem, 9.5cqi);
+  inline-size: max(4.65rem, 9.5cqi);
 }
 
 .table.moderators .moderators__right {
