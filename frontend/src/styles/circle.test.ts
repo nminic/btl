@@ -184,7 +184,19 @@ describe('the circle a face and a team mark share', () => {
     /* Measured and not assumed: the walk found the sheets and found the three, and the mark of the group review of „Timovi”
        (22.12.2026), where the logo now and the one asked for stand side by side to be judged: larger, and every team's alike. */
     expect(sheets.length).toBeGreaterThan(30)
-    expect(selectors.sort()).toEqual(['.face-circle', '.group-review__logos .team-mark', '.team-mark', '.team-mark.team-mark--logo'])
+    expect(selectors.sort()).toEqual([
+      '.face-circle',
+      '.group-review__logos .team-mark',
+      /* The logo in the head of a team's page (26.12.2026): larger, and every team's alike. Twice, the size it shares
+         with a member's face and its own type. */
+      '.profile__name--team > .team-mark',
+      '.profile__name--team > .team-mark',
+      '.team-mark',
+      '.team-mark.team-mark--logo',
+    ])
+    const profileSheet = readFileSync(join(process.cwd(), 'src/pages/Profile.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const inTheHead = [...profileSheet.matchAll(/\.profile__name--team > \.team-mark \{([^}]*)\}/g)].flatMap((found) => declaredIn(found[1] ?? ''))
+    expect(inTheHead.sort()).toEqual(['block-size', 'font-size', 'inline-size', 'margin-inline-end'])
     expect(
       declaredIn(bodyOf(readFileSync(join(process.cwd(), 'src/pages/admin/GroupReview.css'), 'utf-8'), '.group-review__logos .team-mark')),
     ).toEqual(['inline-size', 'block-size', 'margin-inline-end', 'font-size'])

@@ -315,25 +315,37 @@ class StatementApi {
 	 * beside him or a member who registers later under his name, and would read as {@link WhyALineWaits#RELIABLE} for
 	 * that man. The row is what keeps it out of the group confirmation ({@link #why}); a person may still confirm it.
 	 *
-	 * <p><b>Whom a line names is asked by the one reading that suggests them</b> ({@link #read}), and not through the word
-	 * a line waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2). A line
-	 * that a payment settles a moment later keeps its row and nothing reads it: only lines that are open are told why
-	 * they wait. Nothing is written for a man no line names, which is almost every deletion.
+	 * <p><b>A booked line too</b>, because a cancellation gives it back to the lines that wait
+	 * ({@code MemberMembershipApi}): booked onto a third man while it names two namesakes, one of them deleted, then
+	 * cancelled, it came back reliable for the other (review of e31b5ab2f, S1). Set aside and credited lines are left
+	 * out: no route gives either back.
+	 *
+	 * <p><b>And a line unbound from him</b>: whom a line names is asked here WITHOUT the unbindings (same review). The
+	 * row of an unbinding is emptied of the man when he goes ({@code on delete set null}, V127), so afterwards nothing
+	 * would hold the line away from a namesake, standing or new. A line with no unbinding reads the same either way; one
+	 * whose reference names a man and was unbound from him is written down when that man goes, and until then the
+	 * unbinding keeps it for a person.
+	 *
+	 * <p><b>Named at the moment he goes</b>: names are read and never kept, so a line that stopped naming him before
+	 * that, because he was renamed, is not written down.
+	 *
+	 * <p><b>Whom a line names is asked by the one rule that suggests them</b> ({@link #candidatesFor}), and not through
+	 * the word a line waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2).
+	 * A line that is settled keeps its row and nothing reads it unless it waits again: only lines that are open are told
+	 * why they wait. Nothing is written for a man no line names, which is almost every deletion.
 	 */
 	void writeDownTheLinesPairedWith(long gone) {
-		List<Stored> lines = open();
+		List<Stored> lines = openOrBooked();
 
 		if (lines.isEmpty()) {
 			return;
 		}
 
 		List<Known> known = known(everybody());
-		Map<Long, Set<Long>> unbound = unbound();
 		Timestamp now = Timestamp.from(clock.instant());
 
 		for (Stored one : lines) {
-			if (read(one, known, unbound).suggested().candidates().stream()
-					.anyMatch(named -> named.competitorId() == gone)) {
+			if (candidatesFor(one, known).candidates().stream().anyMatch(named -> named.competitorId() == gone)) {
 				db.sql("insert into bank_statement_line_man_gone (line_id, gone_at) values (?, ?)")
 						.params(one.id(), now).update();
 			}
@@ -718,6 +730,12 @@ class StatementApi {
 				.query(StatementApi::stored).list();
 	}
 
+	/** Every line that waits or may wait again: the open ones, and the booked ones a cancellation gives back. */
+	private List<Stored> openOrBooked() {
+		return db.sql(LINES + " where l.set_aside_at is null and l.credited_at is null")
+				.query(StatementApi::stored).list();
+	}
+
 	/**
 	 * Every man every line was unbound from (V127), and a line that was unbound from a man since deleted has its entry
 	 * with that man missing: the row stays when he goes, with his key emptied.
@@ -918,8 +936,9 @@ class StatementApi {
 			return WhyALineWaits.TWO_LINES;
 		}
 
-		/* NEVER RELIABLE ONCE A MAN IT NAMED WAS DELETED (review of PR 1062, N2). Asked last, so a line that has
-		   another reason to wait keeps saying that one. */
+		/* NEVER RELIABLE ONCE A MAN IT NAMED AT THE MOMENT OF HIS DELETION IS GONE (review of PR 1062, N2), whether
+		   it waited, was booked or was unbound from him then ({@link #writeDownTheLinesPairedWith}). Asked last, so a
+		   line that has another reason to wait keeps saying that one. */
 		if (one.pairedMemberLeft()) {
 			return WhyALineWaits.PAIRED_MEMBER_LEFT;
 		}

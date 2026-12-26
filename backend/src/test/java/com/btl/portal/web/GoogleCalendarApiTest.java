@@ -71,6 +71,7 @@ class GoogleCalendarApiTest extends AGoogleCalendarOfACase {
 
 	@Test
 	void whoeverHasNoneIsToldItCanBeMade() throws Exception {
+		assertThat(as(THE_ASKER, get("/api/me")).getContentAsString()).contains("\"googleCalendarOffered\":true");
 		assertThat(his()).isEqualTo("{\"available\":true,\"state\":\"none\",\"what\":\"all\",\"lastWritten\":null}");
 	}
 

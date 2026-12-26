@@ -43,7 +43,14 @@ const ON: GoogleCalendar = { available: true, state: 'on', what: 'mine', lastWri
 const BROKEN: GoogleCalendar = { ...ON, state: 'broken' }
 
 const WHO = {
-  standing: { role: 'competitor', account: 1, member: { ...aLapsedMembersPage, active: true } },
+  standing: {
+    role: 'competitor',
+    account: 1,
+    member: { ...aLapsedMembersPage, active: true },
+    googleCalendarOffered: true,
+  },
+  /* The same member on a server without the settings of Google. */
+  unconfigured: { role: 'competitor', account: 1, member: { ...aLapsedMembersPage, active: true } },
   lapsed: { role: 'competitor', account: 1, member: aLapsedMembersPage },
   /* An administration account with no member (PDL P21). */
   account: { role: 'moderator', account: 11 },
@@ -911,11 +918,55 @@ describe('where there is nothing to offer', () => {
     expect(await button('Dodaj u Google kalendar')).toBeVisible()
   }, SLOW)
 
-  it.each(['lapsed', 'account'] as const)('is drawn no box and nothing is asked for him: %s', async (who) => {
-    const asked = theServer(() => json(ON), {}, who)
-    renderAt(AT, 'visitor', null)
+  it.each([500, 429])('and none for a read that failed on a server without Google: %i', async (status) => {
+    const asked = theServer(() => answeredWith(status), {}, 'unconfigured')
+    renderAt(`${AT}?google=failed`, 'visitor', null)
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
+    await waitFor(() => {
+      expect(reads(asked)).toBe(1)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(document.getElementById('google-kalendar')).toBeNull()
+  }, SLOW)
+
+  it.each([
+    ['in the box goes to the page', true],
+    ['nowhere is not taken there', false],
+  ])('a box that goes leaves no keyboard behind: %s', async (_, inTheBoxStill) => {
+    const user = setupUser()
+    const { answer, letGo } = heldBack()
+    let found: Answers = () => answeredWith(500)
+    theServer(() => found())
+    renderAt(AT, 'visitor', null)
+
+    const again = await screen.findByRole('button', { name: 'Pokušaj ponovo: Google kalendar' })
+    found = answer
+    await user.click(again)
+    expect(again).toHaveFocus()
+
+    if (!inTheBoxStill) {
+      again.blur()
+    }
+
+    letGo(answeredWith(404))
+    await waitFor(() => {
+      expect(document.getElementById('google-kalendar')).toBeNull()
+    })
+    expect(inTheBoxStill ? screen.getByRole('main') : document.body).toHaveFocus()
+  }, SLOW)
+
+  it.each(['lapsed', 'account'] as const)('is drawn no box and nothing is asked for him: %s', async (who) => {
+    const asked = theServer(() => json(ON), {}, who)
+    const { router } = renderAt(`${AT}?google=failed`, 'visitor', null)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
+    /* Back from Google after the fee ended: the word goes from the address all the same. */
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('')
+    })
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })

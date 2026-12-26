@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { MEMBERSHIP_ADDRESS } from '../../app/routes'
+import { useFilterParams } from '../../app/useFilterParams'
 import { Resource } from '../../components/Resource'
 import type { Competitor } from '../../data/types'
 import { useCompetitors, type ResourceState } from '../../data/useResource'
@@ -93,6 +95,17 @@ export function Settings() {
   /* Above the early return, because a hook is: called after it, the order of
      hooks changes between a signed in reader and a signed out one. */
   const competitors = useCompetitors()
+  const [params, setParams] = useFilterParams()
+  const known = who.standing !== null
+
+  /* WHAT GOOGLE SENT HIM BACK WITH (`?google=`) LEAVES THE ADDRESS, so that a page opened again or sent to a friend does
+     not say it. Here and not in the box, which reads it as it is first drawn: a member whose fee ended while he was at
+     Google has no box (PDL, 26.12.2026, „Ostavi zatvoreno"). */
+  useEffect(() => {
+    if (known && params.has('google')) {
+      setParams({}, { replace: true })
+    }
+  }, [known, params, setParams])
 
   if (who.standing === null) {
     return who.instead

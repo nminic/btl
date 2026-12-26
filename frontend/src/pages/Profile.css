@@ -64,9 +64,16 @@
    360px a fixed 5rem circle takes a seventh of the width away from a name that
    already wraps. */
 .profile__head--person > .portrait {
+  font-size: clamp(1rem, 2.6vw, 1.45rem);
+}
+
+/* The one home of the size of the picture in the head of a profile: the face of a member, and the logo
+   or the initials of a team in the head of its page (owner, 26.12.2026, PDL „Logo je u naslovu strane
+   tima velik kao slika člana na profilu"). 80px on a desktop, 52px on a telephone. */
+.profile__head--person > .portrait,
+.profile__name--team > .team-mark {
   inline-size: clamp(3.25rem, 9vw, 5rem);
   block-size: clamp(3.25rem, 9vw, 5rem);
-  font-size: clamp(1rem, 2.6vw, 1.45rem);
 }
 
 .profile__meta {
@@ -241,6 +248,21 @@
   /* A forty character surname with no space in it must not push the page
      sideways. */
   overflow-wrap: anywhere;
+}
+
+/* The name of a team stands beside its logo, the two centred on each other, and a long name wraps beside
+   the logo and not under it. */
+.profile__name--team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+/* The gap is the step to the name here, so the mark's own margin would be a second one. The initials keep
+   to the circle: 0.36 of its side, as in the accepted drawing (18,7px in 52, 28,8px in 80). */
+.profile__name--team > .team-mark {
+  margin-inline-end: 0;
+  font-size: clamp(1.17rem, 3.24vw, 1.8rem);
 }
 
 /* The club, in the line under the name and after how long this person has been
