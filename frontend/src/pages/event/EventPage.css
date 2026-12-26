@@ -160,12 +160,18 @@
   }
 }
 
-/* THE HEAD: the leaf, the name with the line under it, and the figure of the moment at the end of the row. */
+/* THE HEAD: the leaf, the name with the line under it, and the figure of the moment at the end of the row. Where letters
+   twice as big leave the name less than ten of them beside the leaf, it goes under the leaf and has the whole row. */
 .event-head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-8) var(--head-gap);
   align-items: center;
+}
+
+.event-head__words {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
 }
 
 .event-head__title {
@@ -194,6 +200,8 @@
 .event-head__meta {
   margin: var(--space-6) 0 0;
   color: var(--text-muted);
+  /* A town is one word, and the letters may be big enough for it to be wider than the row. */
+  overflow-wrap: anywhere;
 }
 
 .event-head__meta b {
@@ -240,7 +248,6 @@
 
 @media (max-width: 34.99875em) {
   .event-head {
-    grid-template-columns: auto minmax(0, 1fr);
     row-gap: var(--space-10);
   }
 
@@ -251,7 +258,7 @@
   }
 
   .event-count {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -335,8 +342,9 @@
 
 .event-lane__way {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-10);
+  gap: var(--space-4) var(--space-10);
   min-inline-size: 0;
 }
 
@@ -348,6 +356,8 @@
   align-items: center;
   /* What is left of the row is for the words at the end of the lane: „42,2 km", „slobodno". */
   inline-size: max((100% - 5rem) * var(--share), min(100% - 5rem, var(--crowd) * 2.65rem + 2.9rem));
+  /* One face with what stands before and after it. Where the words at the end no longer fit beside that, they go under. */
+  min-inline-size: calc(2.25rem + var(--space-8) + var(--space-32) + 4px);
   min-block-size: 3rem;
   /* Past the finish, so no face stands on it; and past the start, so no ring of a face does. */
   padding: var(--space-6) var(--space-32) var(--space-6) var(--space-8);
@@ -393,6 +403,12 @@
   padding-inline-start: var(--space-16);
 }
 
+.event-lane__act > .button {
+  /* On two lines where the letters are big and the screen narrow, and on one everywhere else: the column is as wide as the
+     words while there is room for them. */
+  white-space: normal;
+}
+
 .event-lane > .going__said {
   grid-column: 1 / -1;
 }
@@ -402,15 +418,34 @@
   opacity: 0.5;
 }
 
-/* Under the width of two boxes a lane takes a line of its own, under the name and the control beside it. */
+/* Under the width of two boxes a lane takes a line of its own, under the name and the control beside it; and where the
+   letters are so big that the name has no eight of them beside the control, the control goes under it as well. */
 @media (max-width: 51.24875em) {
   .event-lanes {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: block;
+  }
+
+  .event-lane {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .event-lane__name {
+    flex: 1 1 8rem;
+  }
+
+  .event-lane__act {
+    margin-inline-start: auto;
   }
 
   .event-lane__way {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .event-lane > .going__said {
+    order: 2;
+    flex-basis: 100%;
   }
 }
 
@@ -514,10 +549,11 @@
   font-size: 0.82rem;
 }
 
+/* Like the stairs, the track takes the height the box beside this one leaves over. */
 .event-course__track {
+  flex: 1 1 9.4rem;
   inline-size: 100%;
-  max-inline-size: 20rem;
-  block-size: auto;
+  min-block-size: 0;
 }
 
 .event-course__track rect {
@@ -584,8 +620,52 @@
   --half: calc(1.25rem + 5px);
 
   position: relative;
-  block-size: 5.4rem;
+  /* The circle and its figures, and over them a row for every line of those who ran it before. */
+  block-size: calc(5.4rem + var(--rows) * 3.125rem);
   margin: auto var(--half) 0;
+}
+
+/* A stack of its own, so that the lines down pass behind the faces and the names they cross. */
+.event-plan__others {
+  position: relative;
+  z-index: 0;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Where somebody's time stopped: his circle with his name under it, and a line down to the place. */
+.event-plan__other {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: calc(5.5rem + var(--row) * 3.125rem);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.event-plan__who {
+  background: var(--surface);
+}
+
+.event-plan__other::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 100%;
+  block-size: calc(0.75rem + var(--row) * 3.125rem);
+  border-inline-start: 1px dashed var(--control-border);
+}
+
+.event-plan__other .portrait {
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  font-size: 0.68rem;
+  background: #24405f;
 }
 
 .event-plan__line {

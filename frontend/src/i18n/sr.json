@@ -708,7 +708,10 @@
       "kilometresOn": "Kilometri na trci {race}",
       "value": "{plan}, {points} bodova",
       "hintTime": "Strelica desno: brže vreme i više bodova.",
-      "hintKilometres": "Strelica desno: više kilometara i više bodova."
+      "hintKilometres": "Strelica desno: više kilometara i više bodova.",
+      "before": "Naši članovi na prethodnim izdanjima",
+      "paleTime": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stalo vreme.",
+      "paleKilometres": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stao broj kilometara."
     },
     "nextDates": "Sledeći termini",
     "head": {

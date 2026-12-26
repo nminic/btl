@@ -708,7 +708,10 @@
       "kilometresOn": "Kilometres in the race {race}",
       "value": "{plan}, {points} points",
       "hintTime": "Right arrow: a faster time and more points.",
-      "hintKilometres": "Right arrow: more kilometres and more points."
+      "hintKilometres": "Right arrow: more kilometres and more points.",
+      "before": "Our members at earlier editions",
+      "paleTime": "The pale circles are our members from earlier editions, where their time stopped.",
+      "paleKilometres": "The pale circles are our members from earlier editions, where their kilometres stopped."
     },
     "nextDates": "Next dates",
     "head": {

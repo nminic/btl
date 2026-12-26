@@ -1,0 +1,130 @@
+import { raceKind } from '../../data/raceKind'
+import type { Edition } from '../../data/servedEditions'
+import type { BtlEvent, Competitor, Race, Result } from '../../data/types'
+import { openingPlan, toStep, type Reach } from './planned'
+
+/** One member's own result on this course from an earlier running, on the line of „Koliko bi ti donela?". */
+export type EarlierRunner = {
+  memberNumber: string
+  firstName: string
+  lastName: string
+  /** Him in the list of members, where his face is; nobody where the list has him no more. */
+  member: Competitor | undefined
+  /** Seconds on a length, kilometres on a limit, as the plan is (`planned.ts`). */
+  value: number
+}
+
+/**
+ * WHO OF OUR MEMBERS HAS RUN THIS COURSE BEFORE, each with his latest run of it, the newest first (the approved draft,
+ * 26.12.2026). A course is the same one from year to year where its length is the same to sixty metres, or its limit is
+ * the same: names change with sponsors and lengths do not.
+ *
+ * He is named by the list of members, and by the name his result carries where the list has him no more (his fee has run
+ * out, PDL P11, 03.10.2026: „Ime ide uz stari rezultat člana kome je istekla članarina."). A run by somebody with no
+ * number carries no name either, so it is not here.
+ */
+export function earlierRunnersOf(
+  editions: readonly Edition[],
+  event: Pick<BtlEvent, 'date'>,
+  race: Race,
+  members: readonly Competitor[],
+): EarlierRunner[] {
+  const seen = new Map<string, EarlierRunner>()
+  const earlier = editions
+    .filter((one) => one.date < event.date)
+    .toSorted((left, right) => right.date.localeCompare(left.date))
+
+  for (const edition of earlier) {
+    const same = new Set(edition.races.filter((one) => sameCourse(one, race)).map((one) => one.id))
+
+    for (const result of edition.results.filter((one) => same.has(one.raceId))) {
+      const runner = asRunner(result, race, members)
+
+      if (runner !== null && !seen.has(runner.memberNumber)) {
+        seen.set(runner.memberNumber, runner)
+      }
+    }
+  }
+
+  return [...seen.values()]
+}
+
+function sameCourse(one: Race, race: Race): boolean {
+  if (raceKind(race.kind) === 'time') {
+    return raceKind(one.kind) === 'time' && one.limitSeconds === race.limitSeconds
+  }
+
+  return raceKind(one.kind) === 'length' && Math.abs(one.distanceKm - race.distanceKm) < 0.06
+}
+
+function asRunner(result: Result, race: Race, members: readonly Competitor[]): EarlierRunner | null {
+  const member = members.find((one) => one.memberNumber === result.memberNumber)
+  const who = member ?? result.runner
+
+  if (result.memberNumber === null || who === null) {
+    return null
+  }
+
+  return {
+    memberNumber: result.memberNumber,
+    firstName: who.firstName,
+    lastName: who.lastName,
+    member,
+    value: raceKind(race.kind) === 'time' ? result.distanceKm : result.seconds,
+  }
+}
+
+/** Those who stand on the line: a run off its ends has no place on it. */
+export function onTheLine(runners: readonly EarlierRunner[], reach: Reach): EarlierRunner[] {
+  return runners.filter((one) => one.value >= reach.low && one.value <= reach.high)
+}
+
+/**
+ * WHERE THE CIRCLE STANDS BEFORE ANYBODY HAS TOUCHED IT: on the reader's own last run of this course, or on the mean of
+ * those who ran it before him, or where a course nobody ran opens (`openingPlan`).
+ */
+export function planAfter(runners: readonly EarlierRunner[], me: string | null, reach: Reach): number {
+  const mine = me === null ? undefined : runners.find((one) => one.memberNumber === me)
+
+  if (mine !== undefined) {
+    return toStep(Math.min(reach.high, Math.max(reach.low, mine.value)), reach.step)
+  }
+
+  const drawn = onTheLine(runners, reach)
+
+  return drawn.length === 0
+    ? openingPlan(reach)
+    : toStep(drawn.reduce((sum, one) => sum + one.value, 0) / drawn.length, reach.step)
+}
+
+/** How wide a face with a short name under it is, in `rem`: two of them closer than this stand one over the other. */
+const A_FACE_REM = 5.4
+
+/** A line this wide, in `rem`, has room for seven of them, and a narrower one for four. */
+const ROOM_FOR_SEVEN_REM = 26
+
+/**
+ * WHERE EACH OF THEM STANDS: how far along the line, from nought to one, and in which row over it. The first row that is
+ * free at that place takes him, so nobody stands on anybody's name; a wide line draws the seven latest and a narrow one
+ * the four.
+ */
+export function placedOver(
+  runners: readonly EarlierRunner[],
+  placeOf: (value: number) => number,
+  lineRem: number,
+): { runner: EarlierRunner; at: number; row: number }[] {
+  const ends: number[] = []
+
+  return runners
+    .slice(0, lineRem >= ROOM_FOR_SEVEN_REM ? 7 : 4)
+    .map((runner) => ({ runner, at: placeOf(runner.value) }))
+    .toSorted((left, right) => left.at - right.at)
+    .map(({ runner, at }) => {
+      const free = ends.findIndex((end) => (at - end) * lineRem >= A_FACE_REM)
+      const row = free === -1 ? ends.length : free
+
+      ends[row] = at
+
+      return { runner, at, row }
+    })
+}

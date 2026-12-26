@@ -80,12 +80,17 @@ function extentOf(race: Race): number {
 }
 
 /**
- * THE COURSE THE PAGE OPENS ON: the one this reader said he is going to, or the half marathon, or the first (the approved
- * draft, 26.12.2026).
+ * THE COURSE THE PAGE OPENS ON: the one this reader said he is going to, or one he ran at an earlier running, or the half
+ * marathon, or the first (the approved draft, 26.12.2026).
  */
-export function openingCourse(courses: readonly Course[], goingTo: (race: Race) => boolean): Course | undefined {
+export function openingCourse(
+  courses: readonly Course[],
+  goingTo: (race: Race) => boolean,
+  ranBefore: (race: Race) => boolean,
+): Course | undefined {
   return (
     courses.find((one) => one.races.some(goingTo)) ??
+    courses.find((one) => ranBefore(one.race)) ??
     courses.find((one) => raceKind(one.race.kind) === 'length' && one.race.category === 'half') ??
     courses[0]
   )

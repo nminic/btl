@@ -95,7 +95,7 @@ function Track({ race }: { race: Race }) {
 
   return (
     <>
-      <svg className="event-course__track" viewBox="0 0 320 150" aria-hidden="true">
+      <svg className="event-course__track" viewBox="8 8 304 134" preserveAspectRatio="xMinYMid" aria-hidden="true">
         {LANES.map((lane) => (
           <rect
             key={lane}
