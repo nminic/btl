@@ -109,11 +109,11 @@ for (const [language, devices] of Object.entries(LANGUAGES)) {
         }
 
         if (device === 'iPhone') {
-          /* The sentence under „Dugme ne otvara kalendar?" stands off its question by the step of the steps. */
+          /* The sentence under „Dugme ne otvara kalendar?" stands off its question by the step of the steps, which grows with the text. */
           const summary = await boxOf(page, `${HOW} summary`)
           const under = await boxOf(page, `${HOW} summary + p`)
 
-          expect(Math.abs(under.top - summary.bottom - 8), `${device}: 8px between the question and its answer`).toBeLessThanOrEqual(SLACK)
+          expect(Math.abs(under.top - summary.bottom - (8 * at.text) / 100), `${device}: one step of 8px between the question and its answer`).toBeLessThanOrEqual(SLACK)
         }
 
         const panel = await boxOf(page, HOW)
