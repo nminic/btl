@@ -749,19 +749,20 @@ class PagesOnOrderTest {
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	void aSchemaThatIsBehindOrAheadOfThisCodeStopsTheCommand() throws IOException {
-		db.sql("create database behind").update();
-		assertThatThrownBy(() -> printed("behind", "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
-		assertThat(reasonPrinted()).isEqualTo(PagesOnOrder.THE_SCHEMA_IS_NOT_OF_THIS_IMAGE);
-
-		String history = flyway.getConfiguration().getTable();
-		db.sql("insert into " + history + " (installed_rank, version, description, type, script, checksum, installed_by,"
-				+ " execution_time, success) values (9999, '9999', 'later', 'SQL', 'V9999__later.sql', 1, 'x', 1, true)").update();
-
+		/* Nothing is rolled back here, so whatever fails, what this case and the ones before it wrote is taken away. */
 		try {
+			db.sql("create database behind").update();
+			assertThatThrownBy(() -> printed("behind", "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
+			assertThat(reasonPrinted()).isEqualTo(PagesOnOrder.THE_SCHEMA_IS_NOT_OF_THIS_IMAGE);
+
+			String history = flyway.getConfiguration().getTable();
+			db.sql("insert into " + history + " (installed_rank, version, description, type, script, checksum, installed_by,"
+					+ " execution_time, success) values (9999, '9999', 'later', 'SQL', 'V9999__later.sql', 1, 'x', 1, true)").update();
+
 			assertThatThrownBy(() -> printed(postgres.getDatabaseName(), "standing")).hasRootCauseInstanceOf(FlywayValidateException.class);
 		}
 		finally {
-			db.sql("delete from " + history + " where version = '9999'").update();
+			db.sql("delete from " + flyway.getConfiguration().getTable() + " where version = '9999'").update();
 			db.sql("delete from account where email like '%-po-nalogu@primer.rs'").update();
 		}
 	}
