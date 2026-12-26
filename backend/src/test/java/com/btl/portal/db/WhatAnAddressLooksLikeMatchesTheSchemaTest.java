@@ -131,7 +131,8 @@ class WhatAnAddressLooksLikeMatchesTheSchemaTest extends DatabaseTest {
 	 */
 	@ParameterizedTest
 	@ValueSource(strings = {"petar@primer.rs", "a@b", "PETAR@PRIMER.RS", "petar+btl@primer.rs",
-			"p.p@sub.domen.primer.rs", "petar-0123@primer.rs", "!#$%&'*+-/=?^_`{|}~@primer.rs"})
+			"p.p@sub.domen.primer.rs", "petar-0123@primer.rs", "!#$%&'*+-/=?^_`{|}~@primer.rs",
+			"petar@pri-mer.rs", "petar@xn--80ak6aa92e.rs"})
 	void everyAddressTheCodeTakesIsOneTheSchemaWouldStore(String address) {
 		bothAgreeThatItIs(address, true);
 	}

@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import java.util.Optional;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import jakarta.servlet.http.HttpServletResponse;
@@ -59,6 +60,7 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -121,6 +123,9 @@ class EmailChangeApiTest {
 
 	@MockitoSpyBean
 	private Postman postman;
+
+	@MockitoSpyBean
+	private AttemptsAtTheDoor door;
 
 	@Autowired
 	private EmailChangeRequestsExpire expiring;
@@ -743,6 +748,22 @@ class EmailChangeApiTest {
 		MockHttpServletResponse asked = ask(asksFrom, NEW, PASSWORD);
 
 		assertThat(gone.get()).startsWith("true 204 " + SessionCookie.NAME + "=" + newSecretOf(asked) + ";");
+	}
+
+	/**
+	 * A SESSION THAT IS OPEN IS NOT CALLED SIGNED OUT (finding N3 of the review of PR 1032): another request with the same
+	 * cookie may give the session a new secret after this one has been let in, here at the first thing the route asks.
+	 */
+	@Test
+	void aSessionGivenANewSecretWhileThisRequestWasBeingReadIsStillOpen() throws Exception {
+		doAnswer(asked -> {
+			db.sql("update account_session set token_hash = ? where token_hash = ?")
+					.params(SecretToken.fresh().hash(), SecretToken.hashOf(asksFrom)).update();
+			return Optional.empty();
+		}).when(door).aChangeOfAddress(anyLong(), any());
+
+		assertThat(ask(asksFrom, NEW, PASSWORD).getStatus()).isEqualTo(204);
+		assertThat(lettersWentTo()).containsExactly(NEW);
 	}
 
 	/** A request whose link has run out goes at the next pass, with the address it held; one with a minute left stays. */

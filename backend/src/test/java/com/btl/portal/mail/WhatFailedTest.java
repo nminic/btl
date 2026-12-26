@@ -1,5 +1,16 @@
 package com.btl.portal.mail;
 
+import java.nio.charset.StandardCharsets;
+import java.net.Socket;
+import java.net.ServerSocket;
+import java.io.PrintStream;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailException;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.MailSendException;
 
@@ -13,6 +24,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -30,6 +42,164 @@ class WhatFailedTest {
 		assertThat(WhatFailed.kindOf(new MailSendException("Illegal address petar@primer.rs",
 				new IllegalStateException("cannot send to petar@primer.rs"))))
 				.isEqualTo("MailSendException after IllegalStateException");
+	}
+
+	/**
+	 * THE SIX WAYS A RELAY WAS SEEN TO FAIL ALIKE (finding S2 of the review of PR 1032), each against a relay that
+	 * answers so, through the sender the portal sends with. Every reply carries an address, and none of it is told.
+	 */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"RCPT|550 5.1.1 petar@primer.rs: no such mailbox|SendFailedException after SMTPAddressFailedException, the relay answered 550",
+			"RCPT|450 4.2.1 petar@primer.rs: try later|SendFailedException after SMTPAddressFailedException, the relay answered 450",
+			"MAIL|553 5.7.1 liga@primer.rs: sender not allowed|SMTPSendFailedException after SMTPSenderFailedException, the relay answered 553",
+			"MAIL|452 4.5.3 petar@primer.rs: quota spent|SMTPSendFailedException, the relay answered 452",
+			"END|554 5.7.1 petar@primer.rs: refused as spam|SMTPSendFailedException, the relay answered 554",
+			"END||MessagingException after SocketTimeoutException"})
+	void aRefusalOfTheRelayIsToldByItsKindAndNumberAndNeverItsWords(String at, String answer, String said) throws Exception {
+		try (ARelayThatRefuses relay = new ARelayThatRefuses(at, answer)) {
+			JavaMailSenderImpl sender = new JavaMailSenderImpl();
+			sender.setHost("localhost");
+			sender.setPort(relay.port());
+			sender.getJavaMailProperties().put("mail.smtp.timeout", "1000");
+			SimpleMailMessage letter = new SimpleMailMessage();
+			letter.setFrom("liga@primer.rs");
+			letter.setTo("petar@primer.rs");
+			letter.setText("zdravo");
+
+			MailException failed = catchThrowableOfType(MailException.class, () -> sender.send(letter));
+
+			assertThat(WhatFailed.kindOf(failed)).isEqualTo("MailSendException after " + said);
+		}
+	}
+
+	/** A relay for one letter: it agrees to everything except at one step, where it says what it was given to say. */
+	private static final class ARelayThatRefuses implements AutoCloseable {
+
+		private final ServerSocket listening = new ServerSocket(0);
+
+		private final Thread serving;
+
+		ARelayThatRefuses(String at, String answer) throws IOException {
+			serving = new Thread(() -> {
+				try (Socket sender = listening.accept();
+						BufferedReader heard = new BufferedReader(new InputStreamReader(sender.getInputStream(),
+								StandardCharsets.US_ASCII))) {
+					PrintStream say = new PrintStream(sender.getOutputStream(), true, StandardCharsets.US_ASCII);
+					say.print("220 relay\r\n");
+
+					for (String line = heard.readLine(); line != null; line = heard.readLine()) {
+						if (line.startsWith("MAIL") && at.equals("MAIL") || line.startsWith("RCPT") && at.equals("RCPT")) {
+							say.print(answer + "\r\n");
+						} else if (line.startsWith("DATA")) {
+							say.print("354 go on\r\n");
+
+							while (!".".equals(heard.readLine())) {
+								/* the letter itself */
+							}
+
+							/* Nothing to say is a relay that has gone quiet: the sender's own wait ends it. */
+							if (answer != null) {
+								say.print(at.equals("END") ? answer + "\r\n" : "250 ok\r\n");
+							}
+						} else if (line.startsWith("QUIT")) {
+							say.print("221 bye\r\n");
+						} else {
+							say.print("250 ok\r\n");
+						}
+					}
+				} catch (IOException gone) {
+					/* The sender hung up, which ends the letter and the relay alike. */
+				}
+			});
+			serving.start();
+		}
+
+		int port() {
+			return listening.getLocalPort();
+		}
+
+		@Override
+		public void close() throws IOException, InterruptedException {
+			listening.close();
+			serving.join(5000);
+		}
+	}
+
+	/** What a line of the log may be handed beside its sentence in a class that sends letters. */
+	private static final Pattern MAY_BE_LOGGED = Pattern.compile(
+			/* the kind of a failure of the post, and of the column of a letter */
+			"WhatFailed\\.kindOf\\(\\w+\\)|kind\\.get\\(\\)\\.column\\(\\)"
+			/* a key or a number of an account or a member */
+			+ "|(\\w+\\.)?(account|member)(\\(\\))?|memberNumber"
+			/* a picture, the moment and the fault that is not the post's */
+			+ "|key|clock\\.instant\\(\\)|photo|notRemoved|theLetterFailed");
+
+	/**
+	 * NO ADDRESS STANDS BESIDE THE SENTENCE EITHER (finding N1 of the review of PR 1032): every line of the log in every
+	 * class that knows the postman is a written sentence and, beside it, only what {@link #MAY_BE_LOGGED} names. A new
+	 * argument fails here until it is named. <b>The bottom of it:</b> it reads the name and not the value, so an address
+	 * kept under one of those names would pass.
+	 */
+	@Test
+	void everyLineOfTheLogInAClassThatSendsNamesNoAddress() throws IOException {
+		List<String> handed = new ArrayList<>();
+		int sending = 0;
+
+		try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
+			for (Path source : sources.filter(Files::isRegularFile).toList()) {
+				String written = Files.readString(source);
+
+				if (!written.contains("Postman")) {
+					continue;
+				}
+
+				sending += written.contains("postman.send") ? 1 : 0;
+				Matcher line = Pattern.compile("\\b(?i:log|logger)\\s*\\.\\s*(trace|debug|info|warn|error)\\s*\\(")
+						.matcher(written);
+
+				while (line.find()) {
+					List<String> arguments = argumentsFrom(written, line.end());
+
+					if (!arguments.getFirst().matches("(\\s*\"([^\"\\\\]|\\\\.)*\"\\s*\\+?)+")) {
+						handed.add(source.getFileName() + " builds its sentence: " + arguments.getFirst());
+					}
+
+					arguments.stream().skip(1).map(String::strip).filter(one -> !MAY_BE_LOGGED.matcher(one).matches())
+							.forEach(one -> handed.add(source.getFileName() + " logs " + one));
+				}
+			}
+		}
+
+		assertThat(sending).as("classes that send letters").isGreaterThanOrEqualTo(14);
+		assertThat(handed).isEmpty();
+	}
+
+	/** The arguments of the call that opens just before {@code from}, split at its own commas. */
+	private static List<String> argumentsFrom(String written, int from) {
+		List<String> arguments = new ArrayList<>();
+		int start = from;
+		boolean inAString = false;
+
+		for (int at = from, open = 1; open > 0; at++) {
+			char one = written.charAt(at);
+
+			if (inAString) {
+				at += one == '\\' ? 1 : 0;
+				inAString = one != '"';
+				continue;
+			}
+
+			inAString = one == '"';
+			open += one == '(' ? 1 : one == ')' ? -1 : 0;
+
+			if (one == ',' && open == 1 || open == 0) {
+				arguments.add(written.substring(start, at).strip());
+				start = at + 1;
+			}
+		}
+
+		return arguments;
 	}
 
 	/** Every catch of the post in the portal, as the file it is in and what it does with what it caught. */
@@ -52,6 +222,11 @@ class WhatFailedTest {
 					String block = written.substring(caught.end(), end);
 					String name = caught.group(1);
 					String beside = block.replace("WhatFailed.kindOf(" + name + ")", "");
+
+					/* AND IT SAYS WHOM, so that a line about a letter that did not go out can be acted on. */
+					if (!Pattern.compile("(account|member)\\w*(\\(\\))?\\s*,", Pattern.CASE_INSENSITIVE).matcher(block).find()) {
+						uses.add(source.getFileName() + " does not say which account or member");
+					}
 
 					uses.add(source.getFileName() + (Pattern.compile("\\b" + name + "\\b").matcher(beside).find()
 							? " uses the exception itself" : " names its kind or nothing"));

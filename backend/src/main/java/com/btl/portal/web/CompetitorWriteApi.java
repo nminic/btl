@@ -1236,9 +1236,9 @@ class CompetitorWriteApi {
 					invitation.endsAt()), invitation.to());
 			letters.went(invitation.account(), TheLettersSent.Kind.INVITATION);
 		} catch (MailException theRelayDidNotTakeIt) {
-			LOG.warn("an invitation to somebody entered in a group did not go out; a password"
+			LOG.warn("an invitation to account {}, entered in a group, did not go out; a password"
 					+ " reset request at the same address is what gets him another link ({})",
-					WhatFailed.kindOf(theRelayDidNotTakeIt));
+					invitation.account(), WhatFailed.kindOf(theRelayDidNotTakeIt));
 		}
 	}
 

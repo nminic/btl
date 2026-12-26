@@ -152,6 +152,28 @@ describe('the link sent to a new address', () => {
     expect(sent()).toHaveLength(2)
   }, SLOW)
 
+  it('takes the sentence away while it tries again, so that the same one is announced again', async () => {
+    let tries = 0
+    let letGo = (): void => undefined
+    theRouteSays(() =>
+      ++tries === 1
+        ? answeredWith(503)
+        : new Promise<Response>((resolve) => {
+            letGo = () => resolve(answeredWith(503))
+          }),
+    )
+    renderAt(AT)
+    await setupUser().click(await screen.findByRole('button', { name: 'Potvrdi novu adresu' }))
+    const first = await screen.findByRole('alert')
+
+    await setupUser().click(button())
+    await screen.findByText('Potvrđujemo novu adresu, samo trenutak.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    letGo()
+    expect(await screen.findByRole('alert')).not.toBe(first)
+  }, SLOW)
+
   it('asks for nothing when the address carries no link', async () => {
     theRouteSays(did)
     renderAt('/sr/potvrda-nove-adrese')

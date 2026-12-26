@@ -41,6 +41,10 @@ import java.util.Optional;
  * keeps the answer silent: the fourth request for any address is refused with the same 429 whether
  * there is an account behind it or not, so the refusal says nothing that 204 did not.
  *
+ * <p><b>The one count that is not of attempts</b> is that of the letters to a new address (finding N2 of the review of PR
+ * 1022): it is taken only where such a letter is about to be written, so that wrong passwords cannot shut an address for
+ * whoever it belongs to. What it would tell is told only to somebody who has already proven his password.
+ *
  * <p><b>The numbers are settings, so QA meets what production meets</b> (owner, 21.11.2026: on QA the
  * same limit, through the settings). Neither stack overrides them, so both run with
  * {@code application.properties}.

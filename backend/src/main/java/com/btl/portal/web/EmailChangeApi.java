@@ -165,12 +165,7 @@ class EmailChangeApi {
 			return tooMany.orElseThrow();
 		}
 
-		/* WHICH SESSION THIS IS, by the key that outlives a change of its secret, read before the wait for the account. */
-		long session = db.sql("select id from account_session where account_id = ? and token_hash = ?")
-				.params(asking.account(), SecretToken.hashOf(carried)).query(Long.class).optional().orElse(0L);
-
-		Written done = inOneTransaction.execute(
-				committing -> write(asking.account(), session, carried, address, typed.password()));
+		Written done = inOneTransaction.execute(committing -> write(asking, carried, address, typed.password()));
 
 		if (done.refusal() != null) {
 			return done.refusal();
@@ -197,7 +192,8 @@ class EmailChangeApi {
 			MailLanguage language) {
 	}
 
-	private Written write(long account, long asked, String carried, String address, String password) {
+	private Written write(WhoIsAsking.Member asking, String carried, String address, String password) {
+		long account = asking.account();
 		Held stored = db.sql("select password_hash, email, failed_sign_ins, locked_until, email_confirmed_at, mail_language"
 						+ " from account where id = ? for update")
 				.param(account)
@@ -209,7 +205,7 @@ class EmailChangeApi {
 		/* SIGNED OUT WHILE THIS WAS ON ITS WAY: a new password, a correction by the administration or the member's own
 		   press of „Odjava" ended the session, so nothing is changed and no letter goes (finding N6 of the review of PR
 		   1022). A second request from the same cookie still finds it: only its secret has changed. */
-		if (db.sql("select id from account_session where id = ? for update").param(asked).query(Long.class).list().isEmpty()) {
+		if (db.sql("select id from account_session where id = ? for update").param(asking.session()).query(Long.class).list().isEmpty()) {
 			return refusal(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
 		}
 
