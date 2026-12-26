@@ -21,11 +21,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * WHAT ONLY SHOWS WHERE ROWS ARE COMMITTED: a run of its own thread, two runs at one instant, and a member who leaves while
@@ -51,6 +53,12 @@ class ACalendarIsWrittenOffTheRequestTest {
 
 	@Autowired
 	private GoogleCalendarsAreKept kept;
+
+	@Autowired
+	private GoogleCalendars google;
+
+	@Autowired
+	private RacesForGoogle races;
 
 	@Autowired
 	private Clock clock;
@@ -164,6 +172,18 @@ class ACalendarIsWrittenOffTheRequestTest {
 		assertThat(made()).isOne();
 		assertThat(GOOGLE.calendarsOf(ACCOUNT)).hasSize(1);
 		assertThat(state()).isEqualTo("on");
+	}
+
+	/** A server that is stopping starts no run, by the clock or for anybody. */
+	@Test
+	void aServerThatStopsStartsNoRun() {
+		GoogleCalendarsAreKept stopping = new GoogleCalendarsAreKept(db, google, settings, races, clock);
+
+		stopping.stop();
+		stopping.pass();
+
+		assertThatThrownBy(() -> stopping.now(member)).isInstanceOf(RejectedExecutionException.class);
+		assertThatThrownBy(stopping::someoneHasLeft).isInstanceOf(RejectedExecutionException.class);
 	}
 
 	/** Nobody else will ever know of that calendar, so the run that made it takes it away. */

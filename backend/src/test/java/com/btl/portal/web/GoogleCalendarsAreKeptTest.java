@@ -102,6 +102,23 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(GOOGLE.asked).as("nothing changed, and nobody is asked anything").isEmpty();
 	}
 
+	/** A training has an hour of its own; the hour of an event of races is said by its races, and here nobody wrote one. */
+	@Test
+	void anEventWithoutARaceStandsToo() {
+		long training = event("trening", "Zajednički trening", "2027-02-10");
+		long unwritten = event("bez-trka", "Trka bez spiska", "2027-02-11");
+		db.sql("update btl_event set kind = 'training' where id = ?").param(training).update();
+		db.sql("update btl_event set start_time = '18:30' where id in (?, ?)").params(training, unwritten).update();
+		connecting("all");
+
+		run();
+
+		assertThat(standingInHis().get(day(training, 1))).containsEntry("summary", "Zajednički trening")
+				.containsEntry("start", Map.of("dateTime", "2027-02-10T10:30:00Z", "timeZone", "Asia/Shanghai"));
+		assertThat(standingInHis().get(day(unwritten, 1))).containsEntry("summary", "Trka bez spiska")
+				.containsEntry("start", Map.of("date", "2027-02-11"));
+	}
+
 	@Test
 	void onlyWhatChangedIsSent() {
 		hisIsWritten("all");
