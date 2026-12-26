@@ -800,6 +800,15 @@ describe('a reference turned to another box', () => {
     expect(marked(english)).not.toContain('Sezona')
   })
 
+  it('is said by the heading of a box that is new in the second text, which the first one does not have', async () => {
+    const added = anArticle('nov', ['Zamrzavanje', 'Članarina može da se zamrzne.'], ['Freezing', 'The fee can be frozen.'])
+    const boxes = withBody(was, 'c3', 'Rok je po Članu [[#nov]].').map((one) => (one.key === 'c2' ? added : one))
+
+    await look(boxes, was)
+
+    expect(marked(await rowOf('2. Članarina · Član 3. Cena i rokovi'))).toContain('Zamrzavanje')
+  })
+
   it.each([
     ['another box of another number', 'Po Članu [[#c1]] i [[#c4]].'],
     ['the same box, whose number moved by itself', 'Sada po Članu [[#c2]] i [[#c4]].'],
