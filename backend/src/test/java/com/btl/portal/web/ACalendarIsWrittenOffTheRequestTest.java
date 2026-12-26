@@ -179,10 +179,7 @@ class ACalendarIsWrittenOffTheRequestTest {
 
 		assertThat(made()).isOne();
 		assertThat(GOOGLE.calendarsOf(ACCOUNT)).isEmpty();
-		assertThat(GOOGLE.permissions).as("until Google is told of it").containsOnlyKeys(PERMISSION);
-
-		kept.everything();
-		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(GOOGLE.permissions).as("the same run tells Google that he left").isEmpty();
 	}
 
 	/** He leaves after his hour of access is given and before anything is made: nothing is. */
