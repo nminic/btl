@@ -347,6 +347,17 @@ class MyCalendarApiTest extends ACalendarOfACase {
 				.isEqualTo("CANCELLED");
 	}
 
+	/** In the whole calendar the event stands without the race he was going to, so it is there once and confirmed. */
+	@Test
+	void theWholeCalendarKeepsAStandingEventWhoseRaceOfHisWasDeleted() throws Exception {
+		going(firstMorning, ASKER);
+		String whole = addressOf(THE_ASKER, "whole");
+
+		db.sql("delete from race where id = ?").param(firstMorning).update();
+
+		assertThat(AnotherReader.said(eventsAt(whole).get(twoDays), "STATUS")).isEqualTo("CONFIRMED");
+	}
+
 	/** And the same where he was told first and took the whole calendar after. */
 	@Test
 	void aDeletedRaceToldBeforeTheWholeCalendarIsNotToldAgainAfterIt() throws Exception {
