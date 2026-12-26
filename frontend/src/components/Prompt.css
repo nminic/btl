@@ -100,6 +100,22 @@
   flex: 1 1 auto;
 }
 
+/* THE WAY OUT OF A WINDOW THAT ASKS NOTHING (`Prompt.tsx`, `inTheCorner`): the square of the portal's symbols in the top corner,
+   level with the title, which keeps clear of it. */
+.prompt__sheet:has(> .prompt__corner) {
+  position: relative;
+}
+
+.prompt__sheet > .prompt__corner.action {
+  position: absolute;
+  inset-block-start: var(--space-16);
+  inset-inline-end: var(--space-16);
+}
+
+.prompt__title:has(+ .prompt__corner) {
+  padding-inline-end: calc(var(--row-control) + var(--space-8));
+}
+
 /*
  * THE SENTENCE THAT SAYS A REQUEST IS OUT, under the buttons.
  *

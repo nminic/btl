@@ -1,0 +1,199 @@
+/* The running passport of a member (`Passport.tsx`, `PassportWindow.tsx`), after the approved draft of 26.12.2026. */
+
+/* THE BUTTON, an item of the grid of the head (`Profile.css`, `.profile__top`): at the right of the name, level with it, and on a
+   telephone in a row of its own, as wide as the head, between what is known about him and the parts. The grid takes its third
+   column only where the button stands, so nobody else's head moves. */
+.profile__top:has(> .passport-open) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'portrait name pass'
+    'portrait meta meta'
+    'belt belt belt';
+}
+
+.passport-open {
+  grid-area: pass;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  /* The same distance under it as under the name, so the two are centred on one line. */
+  margin-block-end: var(--head-end, var(--space-6));
+  border-color: var(--gold-button);
+  background: transparent;
+  color: var(--gold-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.passport-open:hover {
+  background: var(--surface-hover);
+}
+
+.passport-open__symbol {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+@media (max-width: 43.74875em) {
+  .profile__top:has(> .passport-open) {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'portrait name'
+      'portrait meta'
+      'pass pass'
+      'belt belt';
+  }
+
+  .passport-open {
+    margin-block: var(--space-12) 0;
+  }
+}
+
+/* THE WINDOW. The picture is as wide as the sheet lets it and never taller than the screen leaves it beside the choice and the
+   buttons, so on a telephone all of it is seen at once; its place is the shape of the taller choice's frame, 4 by 5, for both, so
+   nothing moves when the other is chosen, and the narrow one stands in the middle of it. */
+.passport__which > .passport__ask {
+  margin: 0 0 var(--space-6);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.passport__which .seg {
+  margin: 0;
+}
+
+.passport__which .seg__b {
+  min-block-size: 2.25rem;
+  font-size: 0.8125rem;
+}
+
+.passport__picture {
+  --passport-room: calc(100dvh - 21.5rem);
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, max(12rem, var(--passport-room) * 0.8));
+  aspect-ratio: 4 / 5;
+  margin: var(--space-12) auto 0;
+}
+
+.passport__picture > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  object-fit: contain;
+}
+
+.passport__making {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+}
+
+.passport__acts {
+  display: grid;
+  gap: var(--space-8);
+  margin-block-start: var(--space-12);
+}
+
+.passport__acts > .button {
+  border-color: var(--control-border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.passport__acts > .button:hover {
+  background: var(--surface-hover);
+}
+
+/* The first of the two is the one the window is for: „Podeli" where the browser can, „Sačuvaj sliku" where it cannot. */
+.passport__acts > .button:first-child {
+  border-color: transparent;
+  background: var(--gold-button);
+  color: var(--gold-button-ink);
+}
+
+.passport__acts > .button:first-child:hover {
+  background: var(--gold-button-hover);
+}
+
+.passport__acts > .button[aria-disabled='true'],
+.passport__acts > .button[aria-disabled='true']:hover {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.passport__acts > .passport__said {
+  margin: 0;
+}
+
+/* Where there is room beside it the picture stands at the left and everything else at its right, the choice under the title and
+   the buttons at the foot. The body gives up its box, so the title and the parts of the body share one grid. */
+@media (min-width: 48.75em) {
+  .prompt__sheet:has(.passport__picture) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-24);
+    max-width: 46rem;
+  }
+
+  .prompt__sheet:has(.passport__picture) > .prompt__title,
+  .passport__which,
+  .passport__acts {
+    grid-column: 2;
+  }
+
+  .prompt__sheet:has(.passport__picture) > .prompt__title {
+    grid-row: 1;
+  }
+
+  .prompt__body:has(> .passport__picture) {
+    display: contents;
+  }
+
+  .passport__which {
+    grid-row: 2;
+    margin-block-start: var(--space-20);
+  }
+
+  .passport__picture {
+    --passport-room: calc(100dvh - 8rem);
+    grid-column: 1;
+    grid-row: 1 / 4;
+    inline-size: clamp(12rem, var(--passport-room) * 0.8, 25rem);
+    margin: 0;
+  }
+
+  .passport__acts {
+    grid-row: 3;
+    align-self: end;
+  }
+
+  /* One choice under the other, each a button of its own, as in the draft: beside the picture there is height and no width. */
+  .passport__which .seg {
+    flex-direction: column;
+    gap: var(--space-8);
+    padding: 0;
+    outline: 0;
+    border-radius: 0;
+  }
+
+  .passport__which .seg__b {
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-14);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-8);
+    font-size: 0.9375rem;
+    text-align: start;
+    white-space: normal;
+  }
+}

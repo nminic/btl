@@ -347,6 +347,7 @@ export function ProfileTop({
   seasons = [],
   season,
   acts,
+  passport,
 }: {
   competitor: Competitor
   team: Team | undefined
@@ -372,6 +373,10 @@ export function ProfileTop({
    * invitation is not a place.
    */
   acts?: ReactNode
+  /** THE BUTTON OF HIS RUNNING PASSPORT (26.12.2026, `profile/Passport.tsx`), handed by the same two parts as `acts`: at the
+   *  right of the name, and on a telephone in a row of its own under what is known about him. After the head and before the
+   *  belt in the document, which is the order the eye meets it in on a telephone. */
+  passport?: ReactNode
 }) {
   const { locale, t } = useI18n()
 
@@ -412,6 +417,7 @@ export function ProfileTop({
           </>
         }
       />
+      {passport}
       {/* THE PARTS ON THE LEFT AND THE SEASON ON THE RIGHT, ONE ROW AT EVERY WIDTH (owner, 21.11.2026, PDL
           „Zaglavlje profila: izbor „Godina” (podrazumevano „Sve”) stoji u redu sa karticama, desno, na svim
           uređajima"). On a telephone the word „Godina" is drawn no more and stays the name of the field for a
