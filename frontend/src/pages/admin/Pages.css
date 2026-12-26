@@ -688,6 +688,16 @@
   }
 }
 
+/* A telephone with its text enlarged: the sides of the frame go, and a word as long as „engleskog” stands whole. */
+@container (width < 16em) {
+  .page-box {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 .page-editor__step {
   display: inline-flex;
   flex: none;

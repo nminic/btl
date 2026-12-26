@@ -136,8 +136,15 @@ const past = (sheet: Locator): Promise<string[]> =>
 /** Two controls that lie over each other, named. */
 const met = (sheet: Locator): Promise<string[]> =>
   sheet.evaluate((dialog) => {
+    /* A row of the list that is scrolled out of its own box is drawn nowhere, whatever stands there. */
+    const inItsList = (one: HTMLElement): boolean => {
+      const list = one.closest('.page-editor__list')?.getBoundingClientRect()
+      const { top, bottom } = one.getBoundingClientRect()
+
+      return list === undefined || (bottom > list.top + 1 && top < list.bottom - 1)
+    }
     const boxes = [...dialog.querySelectorAll<HTMLElement>('button, input, textarea, a')]
-      .filter((one) => one.checkVisibility({ visibilityProperty: true }) && one.closest('.md-editor') === null)
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }) && one.closest('.md-editor') === null && inItsList(one))
       .map((one) => ({ box: one.getBoundingClientRect(), words: `${one.getAttribute('aria-label') ?? ''}${one.textContent ?? ''}`.trim(), one }))
 
     return boxes.flatMap((one, at) =>
@@ -331,8 +338,8 @@ for (const at of EVERY) {
     if (narrow) {
       await sheet.getByRole('combobox', { name: 'Otvorena sekcija' }).selectOption('c58')
     } else {
-      await answer(sheet.locator('.page-editor__one').filter({ hasText: '15.' }).first())
-      await answer(sheet.locator('.page-editor__one').filter({ hasText: '58.' }).first())
+      await answer(sheet.locator('.page-editor__one').filter({ hasText: '14. Nagrade' }).first())
+      await answer(sheet.locator('.page-editor__one').filter({ hasText: /^58\. / }).first())
     }
 
     await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
@@ -342,7 +349,7 @@ for (const at of EVERY) {
     const moves = sheetOf(page, /^Premesti: Član 58\./)
 
     await moves.getByRole('combobox', { name: 'Sekcija' }).selectOption('s4')
-    await expect(moves.getByText(/^Biće Član 15\./)).toBeVisible()
+    await expect(moves.getByText(/^Biće Član 14\./)).toBeVisible()
     await stands(moves, 'the window that moves an article')
     await picture(page, `premestanje-${named}`)
     await answer(moves.getByRole('button', { name: 'Odustani' }))
