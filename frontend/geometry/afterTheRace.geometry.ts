@@ -11,7 +11,8 @@ import type { Answers, At } from './support/harness.ts'
  * 1. **„alignment mora da bude pod konac"** (owner, 25.12.2026): the name beside a large face, and the name of the next
  *    running beside its leaf, begin on the pixel the name of the event begins on; in „Vidimo se opet" the name and the
  *    number stand on one baseline and the two lines under them on another; the faces of a list begin on one pixel and so
- *    do its names, and the gold ring of the reader's own does not stand out of the left edge of the box.
+ *    do its names, the first face of a list stands on the
+ *    line of the heading of its box, and the gold ring of the reader's own does not stand out of that line.
  * 2. **The finish**: the faster is further to the right, nobody stands on another's name, all of them inside the line, and
  *    a name and a time under every face for as many as have the room (14, 8 and 5) and for the only one.
  * 3. **The number of days stands under the place in a narrow box**, not beside it.
@@ -143,6 +144,20 @@ const read = (page: Page) =>
     const lists = ['.worth__list', '.club', '.ran-table'].flatMap((one) => {
       const list = document.querySelector(one)
       const box = list?.closest('.profile__card, .ran-results')
+      /* How far outside of its circle the gold of the reader's own is drawn: a shadow of a spread, or an outline. */
+      const out = (face: Element) => {
+        const circle = face.querySelector('.portrait')
+
+        if (!face.classList.contains('ran-face--me') || circle === null) {
+          return 0
+        }
+
+        const { boxShadow, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(circle)
+        const shadow = /0px 0px 0px (\d+(?:\.\d+)?)px/.exec(boxShadow)
+        const outline = outlineStyle === 'none' ? 0 : Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset)
+
+        return Math.max(0, outline, Number(shadow?.[1] ?? 0))
+      }
 
       return list === null || box === null || box === undefined
         ? []
@@ -152,7 +167,8 @@ const read = (page: Page) =>
               edge: left(box.querySelector('h2')),
               rows: [...list.querySelectorAll('.ran-face')].map((face) => ({
                 face: left(face),
-                ring: face.classList.contains('ran-face--me') ? 2 : 0,
+                mine: face.classList.contains('ran-face--me'),
+                ring: out(face),
                 name: left(face.nextElementSibling),
               })),
             },
@@ -223,9 +239,16 @@ for (const at of WIDTHS) {
       /* His own run is told in „Tvoj dan", so the ring is asked of the other two; and what is worth remembering is the one
          list that may stand in two columns. */
       expect(rows.length, `${one}: too few to agree`).toBeGreaterThanOrEqual(3)
-      expect(rows.some((row) => row.ring > 0), `${one}: his own ring`).toBe(one !== '.worth__list')
+      expect(rows.some((row) => row.mine), `${one}: his own ring`).toBe(one !== '.worth__list')
       expect(new Set(rows.map((row) => Math.round(row.face))).size, `${one}: the faces do not begin on one line`).toBeLessThanOrEqual(one === '.worth__list' ? 2 : 1)
       expect(new Set(rows.map((row) => Math.round(row.name - row.face))).size, `${one}: the names do not begin on one line`).toBe(1)
+
+      if (one !== '.ran-table') {
+        expect(
+          Math.abs(Math.min(...rows.map((row) => row.face)) - edge),
+          `${one}: the faces do not begin where the heading of the box does`,
+        ).toBeLessThanOrEqual(0.5)
+      }
 
       for (const row of rows) {
         expect(row.face - row.ring, `${one}: a ring stands out of the left edge`).toBeGreaterThanOrEqual(edge - 0.5)
