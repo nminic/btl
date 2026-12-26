@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { clockTheNextItem, inItsMoment, missedTheHalfSecond } from './support/moment.ts'
 
 /**
  * THE HALF SECOND OF A QUICK SECOND PRESS IS COUNTED FROM A NEW ITEM AND FROM NOTHING ELSE, ASKED OF CHROME IN THE THREE WORK LISTS
@@ -229,19 +230,31 @@ for (const at of SCREENS) {
   })
 
   test(`„Takmičari”: the half second runs from the card shown, not from the window put on the page, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
-    const sent = await decisionsOf(page)
-    const window = await takmicari(page)
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+      const sent = await decisionsOf(page)
+      const window = await takmicari(page)
 
-    await page.waitForTimeout(1000)
-    await page.keyboard.press('o')
-    await expect.poll(() => sent.length).toBe(1)
-    await expect.poll(() => window.locator('li[tabindex]').count()).toBe(3)
-    await page.evaluate(TWO_FRAMES)
-    await page.waitForTimeout(60)
-    await page.keyboard.press('o')
-    await page.waitForTimeout(400)
-    expect(sent).toHaveLength(1)
+      await page.waitForTimeout(1000)
+      await clockTheNextItem(page)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(1)
+      await expect.poll(() => window.locator('li[tabindex]').count()).toBe(3)
+      await page.evaluate(TWO_FRAMES)
+      await page.waitForTimeout(60)
+      await page.keyboard.press('o')
+      await page.waitForTimeout(400)
+
+      const missed = await missedTheHalfSecond(page)
+
+      if (missed !== null) {
+        return missed
+      }
+
+      expect(sent).toHaveLength(1)
+
+      return null
+    })
   })
 
   test(`„Timovi”: Tab to a card of a window that has stood for a while, then an O at once, decides it, at ${where}`, async ({ open }) => {
@@ -318,20 +331,32 @@ for (const at of SCREENS) {
   })
 
   test(`„Događaji”: the half second of the comments runs from the comment shown, not from the window put on the page, at ${where}`, async ({ open }) => {
-    const { page } = await open(at, DOGADJAJI, DOGADJAJI_READY, COMMENTS)
-    const sent = await decisionsOf(page)
-    const window = await comments(page)
+    await inItsMoment(async () => {
+      const { page } = await open(at, DOGADJAJI, DOGADJAJI_READY, COMMENTS)
+      const sent = await decisionsOf(page)
+      const window = await comments(page)
 
-    await window.locator('li[tabindex]').first().focus()
-    await page.waitForTimeout(1000)
-    await page.keyboard.press('o')
-    await expect.poll(() => sent.length).toBe(1)
-    await expect.poll(() => window.locator('li[tabindex]').count()).toBe(3)
-    await page.evaluate(TWO_FRAMES)
-    await page.waitForTimeout(60)
-    await page.keyboard.press('o')
-    await page.waitForTimeout(400)
-    expect(sent).toHaveLength(1)
+      await window.locator('li[tabindex]').first().focus()
+      await page.waitForTimeout(1000)
+      await clockTheNextItem(page)
+      await page.keyboard.press('o')
+      await expect.poll(() => sent.length).toBe(1)
+      await expect.poll(() => window.locator('li[tabindex]').count()).toBe(3)
+      await page.evaluate(TWO_FRAMES)
+      await page.waitForTimeout(60)
+      await page.keyboard.press('o')
+      await page.waitForTimeout(400)
+
+      const missed = await missedTheHalfSecond(page)
+
+      if (missed !== null) {
+        return missed
+      }
+
+      expect(sent).toHaveLength(1)
+
+      return null
+    })
   })
 
   test(`„Događaji”: another letter in the first moments of the next report is a press of its own, at ${where}`, async ({ open }) => {

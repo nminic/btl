@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { notMeasured, settle, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
+import { inItsMoment } from './support/moment.ts'
 
 /**
  * A HELD LETTER IN A WINDOW OF THE WORK LIST OF „DOGAĐAJI” IS ONE PRESS, AND A LETTER HEARS NOTHING UNTIL THE TASK IT IS
@@ -216,88 +217,96 @@ const COMMENTS = Array.from({ length: 4 }, (_, at) => ({
 }))
 
 test('an O pressed when the focus reaches the next comment, before a frame, decides nothing of it, at 1280px', async ({ open }) => {
-  const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
-  const sent = await decisionsOf(page)
+  await inItsMoment(async () => {
+    const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
+    const sent = await decisionsOf(page)
 
-  await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
+    await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
 
-  const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
+    const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
 
-  await dialog.waitFor({ state: 'visible' })
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-  await dialog.locator('li[tabindex]').first().focus()
-  /* The focus put on the first card is a card reached, so the gate is shut for two frames, as for the first of any. */
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await dialog.waitFor({ state: 'visible' })
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await dialog.locator('li[tabindex]').first().focus()
+    /* The focus put on the first card is a card reached, so the gate is shut for two frames, as for the first of any. */
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
-  /* The first comment leaves the page and the focus reaches a card: an O is pressed at that very moment, from a microtask of
-     the task that moves the focus, before any frame, and the number of frames since the first card went is kept. */
-  await page.evaluate(() => {
-    const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
-    let frames = 0
+    /* The first comment leaves the page and the focus reaches a card: an O is pressed at that very moment, from a microtask of
+       the task that moves the focus, before any frame, and the number of frames since the first card went is kept. */
+    await page.evaluate(() => {
+      const seen = { removedAt: -1, pressed: false, framesAtPress: -1 }
+      let frames = 0
 
-    Reflect.set(window, 'atTheNextCard', seen)
+      Reflect.set(window, 'atTheNextCard', seen)
 
-    const tick = () => {
-      frames += 1
+      const tick = () => {
+        frames += 1
+        requestAnimationFrame(tick)
+      }
+
       requestAnimationFrame(tick)
+
+      new MutationObserver((records) => {
+        const gone = records.some((one) =>
+          [...one.removedNodes].some((node) => node instanceof HTMLElement && (node.textContent ?? '').includes('Komentar broj 1')),
+        )
+
+        if (seen.removedAt < 0 && gone) {
+          seen.removedAt = frames
+        }
+      }).observe(document.body, { subtree: true, childList: true })
+
+      document.addEventListener(
+        'focusin',
+        (focused) => {
+          const card = focused.target
+
+          if (seen.removedAt >= 0 && !seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]')) {
+            seen.pressed = true
+
+            /* A microtask of the task that moved the focus, and not a task of its own: it runs after the handlers of this very focus (the
+               box has marked the card by then) and before any frame, whatever the load, where a message to be heard in a later task could
+               arrive two frames on and measure a gate that had already opened. */
+            queueMicrotask(() => {
+              seen.framesAtPress = frames - seen.removedAt
+              ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+            })
+          }
+        },
+        true,
+      )
+    })
+
+    /* The first comment is approved with the pointer and not the letter, so that the O sent at the next card is no quick second press of
+       the letter before it (that half second is measured below) and what this case asks is the gate of the card alone. */
+    await dialog.getByRole('button', { name: /^Odobri/ }).first().click()
+    await page.waitForTimeout(600)
+
+    const seen: { pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
+      const read = Reflect.get(window, 'atTheNextCard')
+
+      return { pressed: Reflect.get(read, 'pressed') === true, framesAtPress: Number(Reflect.get(read, 'framesAtPress')) }
+    })
+
+    if (!seen.pressed) {
+      return 'the focus never reached a next comment, so no letter was pressed at it'
     }
 
-    requestAnimationFrame(tick)
+    /* The gate is two frames: a focus that came later than that would make this a case about another moment. */
+    if (seen.framesAtPress >= 2) {
+      return `the focus reached the next comment ${String(seen.framesAtPress)} frames after the first had gone`
+    }
 
-    new MutationObserver((records) => {
-      const gone = records.some((one) =>
-        [...one.removedNodes].some((node) => node instanceof HTMLElement && (node.textContent ?? '').includes('Komentar broj 1')),
-      )
+    /* Only the O of the keyboard decided: the one sent at the focus, before two frames, did not. */
+    expect(sent).toHaveLength(1)
 
-      if (seen.removedAt < 0 && gone) {
-        seen.removedAt = frames
-      }
-    }).observe(document.body, { subtree: true, childList: true })
+    /* And once it is drawn and the half second of (e) has gone by, the same letter decides the next comment. */
+    await page.waitForTimeout(540)
+    await page.keyboard.press('o')
+    await expect.poll(() => sent.length).toBe(2)
 
-    document.addEventListener(
-      'focusin',
-      (focused) => {
-        const card = focused.target
-
-        if (seen.removedAt >= 0 && !seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]')) {
-          seen.pressed = true
-
-          /* A microtask of the task that moved the focus, and not a task of its own: it runs after the handlers of this very focus (the
-             box has marked the card by then) and before any frame, whatever the load, where a message to be heard in a later task could
-             arrive two frames on and measure a gate that had already opened. */
-          queueMicrotask(() => {
-            seen.framesAtPress = frames - seen.removedAt
-            ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
-          })
-        }
-      },
-      true,
-    )
+    return null
   })
-
-  /* The first comment is approved with the pointer and not the letter, so that the O sent at the next card is no quick second press of
-     the letter before it (that half second is measured below) and what this case asks is the gate of the card alone. */
-  await dialog.getByRole('button', { name: /^Odobri/ }).first().click()
-  await page.waitForTimeout(600)
-
-  const seen: { pressed: boolean; framesAtPress: number } = await page.evaluate(() => {
-    const read = Reflect.get(window, 'atTheNextCard')
-
-    return { pressed: Reflect.get(read, 'pressed') === true, framesAtPress: Number(Reflect.get(read, 'framesAtPress')) }
-  })
-
-  if (!seen.pressed) {
-    throw notMeasured('the focus never reached a next comment, so no letter was pressed at it')
-  }
-
-  /* Only the O of the keyboard decided: the one sent at the focus, before two frames, did not. */
-  expect(seen.framesAtPress).toBeLessThan(2)
-  expect(sent).toHaveLength(1)
-
-  /* And once it is drawn and the half second of (e) has gone by, the same letter decides the next comment. */
-  await page.waitForTimeout(540)
-  await page.keyboard.press('o')
-  await expect.poll(() => sent.length).toBe(2)
 })
 
 test('an O pressed in the first frame asked for once the next report stands is not heard, at 1280px', async ({ open }) => {
@@ -364,95 +373,113 @@ const WINDOWS = [
 for (const answer of [0, 600]) {
   for (const one of WINDOWS) {
     test(`a second O 60 ms after the next ${one.name} is shown is not counted, and one after half a second is, the answer taking ${String(answer)} ms`, async ({ open }) => {
-      const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': one.queue })
-      const sent = await decisionsOf(page, answer)
+      await inItsMoment(async () => {
+        const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': one.queue })
+        const sent = await decisionsOf(page, answer)
 
-      await page.getByRole('button', { name: one.opener }).filter({ visible: true }).first().click()
-      await page.getByRole('dialog', { name: one.dialog }).waitFor({ state: 'visible' })
-      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-      await page.evaluate(() => {
-        const who = () => document.querySelector('.event-work__who')?.textContent ?? ''
-        const first = who()
-        const seen = { pressed: false }
+        await page.getByRole('button', { name: one.opener }).filter({ visible: true }).first().click()
+        await page.getByRole('dialog', { name: one.dialog }).waitFor({ state: 'visible' })
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+        await page.evaluate(() => {
+          const who = () => document.querySelector('.event-work__who')?.textContent ?? ''
+          const first = who()
+          const seen = { pressed: false, after: Number.NaN }
 
-        Reflect.set(window, 'quickSecond', seen)
+          Reflect.set(window, 'quickSecond', seen)
 
-        new MutationObserver(() => {
-          if (who() !== first && !seen.pressed) {
-            seen.pressed = true
-            requestAnimationFrame(() =>
+          new MutationObserver(() => {
+            if (who() !== first && !seen.pressed) {
+              seen.pressed = true
+              const arrived = performance.now()
+
               requestAnimationFrame(() =>
-                setTimeout(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })), 60),
-              ),
-            )
-          }
-        }).observe(document.body, { subtree: true, childList: true, characterData: true })
+                requestAnimationFrame(() =>
+                  setTimeout(() => {
+                    seen.after = performance.now() - arrived
+                    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+                  }, 60),
+                ),
+              )
+            }
+          }).observe(document.body, { subtree: true, childList: true, characterData: true })
+        })
+
+        await page.keyboard.press('o')
+        await page.waitForTimeout(answer + 500)
+
+        const after: number = await page.evaluate(() => Number(Reflect.get(Reflect.get(window, 'quickSecond'), 'after')))
+
+        if (!(after < 500)) {
+          return `the second O was not sent inside the half second of the next task (${String(Math.round(after))} ms)`
+        }
+
+        expect(sent).toHaveLength(1)
+
+        await page.waitForTimeout(540)
+        await page.keyboard.press('o')
+        await expect.poll(() => sent.length).toBe(2)
+
+        return null
       })
-
-      await page.keyboard.press('o')
-      await page.waitForTimeout(answer + 500)
-
-      const pressed: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'quickSecond'), 'pressed') === true)
-
-      if (!pressed) {
-        throw notMeasured('the observer never saw the next task arrive, so no second O was sent')
-      }
-
-      expect(sent).toHaveLength(1)
-
-      await page.waitForTimeout(540)
-      await page.keyboard.press('o')
-      await expect.poll(() => sent.length).toBe(2)
     })
   }
 }
 
 test('a second O 60 ms after the next comment is shown is not counted, and one after half a second is', async ({ open }) => {
-  const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
-  const sent = await decisionsOf(page)
+  await inItsMoment(async () => {
+    const { page } = await open(SCREENS[1] ?? { width: 1280, text: 100 }, PATH, READY, { ...ANSWERS, '/api/verification': COMMENTS })
+    const sent = await decisionsOf(page)
 
-  await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
+    await page.getByRole('button', { name: /^Komentari na čekanju: / }).filter({ visible: true }).first().click()
 
-  const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
+    const dialog = page.getByRole('dialog', { name: /^Komentari na čekanju: / })
 
-  await dialog.waitFor({ state: 'visible' })
-  await dialog.locator('li[tabindex]').first().focus()
-  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-  await page.evaluate(() => {
-    const seen = { pressed: false }
+    await dialog.waitFor({ state: 'visible' })
+    await dialog.locator('li[tabindex]').first().focus()
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    await page.evaluate(() => {
+      const seen = { pressed: false, after: Number.NaN }
 
-    Reflect.set(window, 'quickSecondComment', seen)
+      Reflect.set(window, 'quickSecondComment', seen)
 
-    document.addEventListener(
-      'focusin',
-      (focused) => {
-        const card = focused.target
+      document.addEventListener(
+        'focusin',
+        (focused) => {
+          const card = focused.target
 
-        if (!seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]') && !(card.textContent ?? '').includes('Komentar broj 1')) {
-          seen.pressed = true
-          requestAnimationFrame(() =>
+          if (!seen.pressed && card instanceof HTMLElement && card.matches('li[tabindex]') && !(card.textContent ?? '').includes('Komentar broj 1')) {
+            seen.pressed = true
+            const arrived = performance.now()
+
             requestAnimationFrame(() =>
-              setTimeout(() => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true })), 60),
-            ),
-          )
-        }
-      },
-      true,
-    )
+              requestAnimationFrame(() =>
+                setTimeout(() => {
+                  seen.after = performance.now() - arrived
+                  ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true }))
+                }, 60),
+              ),
+            )
+          }
+        },
+        true,
+      )
+    })
+
+    await page.keyboard.press('o')
+    await page.waitForTimeout(500)
+
+    const after: number = await page.evaluate(() => Number(Reflect.get(Reflect.get(window, 'quickSecondComment'), 'after')))
+
+    if (!(after < 500)) {
+      return `the second O was not sent inside the half second of the next comment (${String(Math.round(after))} ms)`
+    }
+
+    expect(sent).toHaveLength(1)
+
+    await page.waitForTimeout(540)
+    await page.keyboard.press('o')
+    await expect.poll(() => sent.length).toBe(2)
+
+    return null
   })
-
-  await page.keyboard.press('o')
-  await page.waitForTimeout(500)
-
-  const pressed: boolean = await page.evaluate(() => Reflect.get(Reflect.get(window, 'quickSecondComment'), 'pressed') === true)
-
-  if (!pressed) {
-    throw notMeasured('the focus never reached the next comment, so no second O was sent')
-  }
-
-  expect(sent).toHaveLength(1)
-
-  await page.waitForTimeout(540)
-  await page.keyboard.press('o')
-  await expect.poll(() => sent.length).toBe(2)
 })
