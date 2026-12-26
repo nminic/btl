@@ -76,7 +76,9 @@ import java.util.stream.Collectors;
  * {@code publish} that is repeated after it was interrupted is told that it is published and as which number.
  *
  * <p><b>A draft that stands is not taken over unsaid.</b> {@code open} names whose it is and since when and goes no
- * further until it is told {@link #TAKE_OVER}; whose draft was written over stays beside the new one and in its review.
+ * further until it is told {@link #TAKE_OVER}. So do {@code save}, {@code restore} and {@code throw-away} over a draft
+ * that was not entered through this command, whatever revision they name. Whose draft was written over stays beside the
+ * new one and in its review; a draft that is thrown away leaves nothing behind.
  *
  * <p><b>Who did it and on whose order</b> stands in the history beside every draft, version and withdrawal: the account is
  * the superadmin's, whom the installation names, and his name is followed by {@link #THROUGH_THE_COORDINATOR}.
@@ -104,10 +106,10 @@ class PagesOnOrder {
 
 	static final String THE_COMMAND_IS_NOT_KNOWN = "theCommandIsNotKnown";
 
-	/** {@code open} over a draft that stands, without being told to take it over. */
+	/** A draft stands that the command would take over or delete, and it was not told to. */
 	static final String THERE_IS_A_DRAFT = "thereIsADraft";
 
-	/** The word after the page of {@code open} that says the draft that stands is to be taken over. */
+	/** The last word of a command that says the draft that stands is to be taken over. */
 	static final String TAKE_OVER = "take-over";
 
 	static final String IT_IS_ALREADY_PUBLISHED = "itIsAlreadyPublished";
@@ -272,7 +274,9 @@ class PagesOnOrder {
 	record ThereIsADraft(String reason, long revision, String savedBy, Instant savedAt) {
 	}
 
-	record AlreadyPublished(String reason, int number, LocalDate validFrom, Instant publishedAt, String publishedBy) {
+	/** @param standing how that version stands today: it may be a publication that another one has followed since */
+	record AlreadyPublished(String reason, int number, String standing, LocalDate validFrom, Instant publishedAt,
+			String publishedBy) {
 	}
 
 	/**
@@ -318,13 +322,15 @@ class PagesOnOrder {
 				case "versions 1" -> of(pages.versionsOf(args[1], NOBODY));
 				case "version 2" -> of(pages.version(args[1], Integer.parseInt(args[2]), BOXES, NOBODY));
 				case "open 1" -> opened(args[1], false);
-				case "open 2" -> TAKE_OVER.equals(args[2]) ? opened(args[1], true) : no(400, THE_COMMAND_IS_NOT_KNOWN);
-				case "save 1" -> saved(args[1], sent);
+				case "open 2" -> told(args[2], () -> opened(args[1], true));
+				case "save 1" -> saved(args[1], false, sent);
+				case "save 2" -> told(args[2], () -> saved(args[1], true, sent));
 				case "translate 3" -> of(translations.translate(owner(), args[1], BOXES, sent(new PageTranslationApi.ToTranslate(
 						Long.valueOf(args[2]), args[3]), PageTranslationApi.ToTranslate.class), NOBODY));
-				case "restore 3" -> changed(pages.restore(owner(), args[1], BOXES, sent(new PageWriteApi.Restored(
-						Long.valueOf(args[2]), Integer.valueOf(args[3])), PageWriteApi.Restored.class), NOBODY));
-				case "throw-away 2" -> thrownAway(args[1], Long.parseLong(args[2]));
+				case "restore 3" -> restored(args[1], Long.parseLong(args[2]), Integer.parseInt(args[3]), false);
+				case "restore 4" -> told(args[4], () -> restored(args[1], Long.parseLong(args[2]), Integer.parseInt(args[3]), true));
+				case "throw-away 2" -> thrownAway(args[1], Long.parseLong(args[2]), false);
+				case "throw-away 3" -> told(args[3], () -> thrownAway(args[1], Long.parseLong(args[2]), true));
 				case "review 3" -> reviewed(args[1], Long.parseLong(args[2]), LocalDate.parse(args[3]), sent);
 				case "publish 4" -> published(args[1], Long.parseLong(args[2]), LocalDate.parse(args[3]), args[4], sent);
 				case "withdraw 2" -> of(pages.withdraw(owner(), args[1], Integer.parseInt(args[2]), NOBODY));
@@ -376,20 +382,59 @@ class PagesOnOrder {
 		}
 
 		if (!takeOver) {
-			return new Answer(409, new ThereIsADraft(THERE_IS_A_DRAFT, draft.revision(), draft.savedBy(), draft.savedAt()));
+			return thereIsADraft(draft.revision(), draft.savedBy(), draft.savedAt());
 		}
 
-		return new Answer(200, toFillIn(draft), "taking over the draft " + draft.revision() + " that " + draft.savedBy()
-				+ " saved at " + draft.savedAt());
+		return new Answer(200, toFillIn(draft), takingOver(draft.revision(), draft.savedBy(), draft.savedAt()));
 	}
 
-	private Answer saved(String slug, InputStream sent) throws IOException {
-		WhoIsAsking.Member by = owner();
-		/* Read before the save, which writes it away; where the draft moves in between, the save is refused. */
-		Optional<PageDrafts.Found> found = db.sql("select id from static_page where slug = ?").param(slug).query(Long.class)
-				.optional().flatMap(page -> drafts.aboutToBeWrittenOver(page, THROUGH_THE_COORDINATOR));
-		ResponseEntity<?> answered = pages.save(by, slug, BOXES,
-				new WhatWasSent<>(() -> sent, json, PageWriteApi.TypedDraft.class), NOBODY);
+	private interface Command {
+
+		Answer answer() throws IOException;
+	}
+
+	/** A command with one word more than it needs, which may only be {@link #TAKE_OVER}. */
+	private static Answer told(String word, Command command) throws IOException {
+		return TAKE_OVER.equals(word) ? command.answer() : no(400, THE_COMMAND_IS_NOT_KNOWN);
+	}
+
+	private static Answer thereIsADraft(long revision, String savedBy, Instant savedAt) {
+		return new Answer(409, new ThereIsADraft(THERE_IS_A_DRAFT, revision, savedBy, savedAt));
+	}
+
+	private static String takingOver(long revision, String savedBy, Instant savedAt) {
+		return "taking over the draft " + revision + " that " + savedBy + " saved at " + savedAt;
+	}
+
+	/**
+	 * A command that writes over the draft of this page or deletes it. Where somebody else's stands it is named and
+	 * nothing is done until the command is told to take it over. The revision it names is still asked by the route, so
+	 * what is taken over is the draft that was named and no later one.
+	 */
+	private Answer overAnothers(String slug, boolean takeOver, Command write) throws IOException {
+		Optional<PageDrafts.Whose> another = pageAt(slug).flatMap(drafts::whose)
+				.filter(one -> !one.savedBy().endsWith(THROUGH_THE_COORDINATOR));
+
+		if (another.isPresent() && !takeOver) {
+			return thereIsADraft(another.get().revision(), another.get().savedBy(), another.get().savedAt());
+		}
+
+		Answer answered = write.answer();
+
+		return another.isPresent() && answered.status() < 300 ? new Answer(answered.status(), answered.body(),
+				takingOver(another.get().revision(), another.get().savedBy(), another.get().savedAt())) : answered;
+	}
+
+	private Optional<Long> pageAt(String slug) {
+		return db.sql("select id from static_page where slug = ?").param(slug).query(Long.class).optional();
+	}
+
+	/** A write of a new draft, with whose draft it was written over kept beside it. */
+	private Answer keepingWhatWasFound(String slug, Write write) throws IOException {
+		/* Read before the write, which writes it away; where the draft moves in between, the write is refused. */
+		Optional<PageDrafts.Found> found = pageAt(slug)
+				.flatMap(page -> drafts.aboutToBeWrittenOver(page, THROUGH_THE_COORDINATOR));
+		ResponseEntity<?> answered = write.answer();
 
 		if (answered.getBody() instanceof PageWriteApi.DraftInBoxes draft) {
 			found.ifPresent(one -> drafts.keepFound(draft.revision(), one));
@@ -398,11 +443,30 @@ class PagesOnOrder {
 		return changed(answered);
 	}
 
+	private interface Write {
+
+		ResponseEntity<?> answer() throws IOException;
+	}
+
+	private Answer saved(String slug, boolean takeOver, InputStream sent) throws IOException {
+		WhoIsAsking.Member by = owner();
+
+		return overAnothers(slug, takeOver, () -> keepingWhatWasFound(slug, () -> pages.save(by, slug, BOXES,
+				new WhatWasSent<>(() -> sent, json, PageWriteApi.TypedDraft.class), NOBODY)));
+	}
+
+	private Answer restored(String slug, long revision, int number, boolean takeOver) throws IOException {
+		WhoIsAsking.Member by = owner();
+
+		return overAnothers(slug, takeOver, () -> keepingWhatWasFound(slug, () -> pages.restore(by, slug, BOXES,
+				sent(new PageWriteApi.Restored(revision, number), PageWriteApi.Restored.class), NOBODY)));
+	}
+
 	/** Nothing keeps a trace of a draft that is deleted, and still it is deleted on somebody's order. */
-	private Answer thrownAway(String slug, long revision) throws IOException {
+	private Answer thrownAway(String slug, long revision, boolean takeOver) throws IOException {
 		owner();
 
-		return of(pages.throwAway(slug, revision, NOBODY));
+		return overAnothers(slug, takeOver, () -> of(pages.throwAway(slug, revision, NOBODY)));
 	}
 
 	/** What a command says in its arguments, handed over as the body the route reads. */
@@ -480,7 +544,7 @@ class PagesOnOrder {
 			if (brief.withdrawnAt() == null && kept.equals(codeOfWhatIsKept(slug, brief.validFrom(), brief.note(),
 					brief.material(), whole.title(), whole.sections()))) {
 				return Optional.of(new Answer(409, new AlreadyPublished(IT_IS_ALREADY_PUBLISHED, brief.number(),
-						brief.validFrom(), brief.publishedAt(), brief.publishedBy())));
+						brief.standing(), brief.validFrom(), brief.publishedAt(), brief.publishedBy())));
 			}
 		}
 
