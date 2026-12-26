@@ -1151,13 +1151,16 @@ describe('a hidden profile is reachable from nowhere, not even to a member whose
 
   /* THE ADDRESSES THAT DRAW SOMETHING ELSE FOR HIM, named rather than skipped. The heading is
      only the signal that the screen has been drawn, and two screens are not the member's own for
-     somebody the list does not carry: the page of ratings says who rates an event, and his own
+     somebody the list does not carry: the forms of a rating and of a result send him to the page he
+     renews on (PDL, 19.09.2026), and his own
      profile is HIS OWN - headed by his name, drawn from his own record. It sent him to the front
      page until 10.10.2026 and this map said so (PDL P8, 25.09.2026, „Treba da moze da otvori svoj
      profil dokle god postoji"; review of PR 488, who found that this case held the opposite of the
      decision). Both are still walked. */
   const WHAT_HE_MEETS_INSTEAD = new Map([
-    ['/sr/kalendar/fruskogorski-maraton-2010/ocena', 'Ovaj događaj ocenjuju oni koji su ga istrčali'],
+    ['/sr/kalendar/fruskogorski-maraton-2010/ocena', 'Moja članarina'],
+    ['/sr/kalendar/fruskogorski-maraton-2010/prijava?trka=396', 'Moja članarina'],
+    ['/sr/rezultat/novi', 'Moja članarina'],
     ['/sr/moj-profil', 'Vojislav Antonijević'],
     /* „Moji podaci" is every member's page since 07.11.2026 (PDL „Član svojim podacima pristupa iz glavnog
        menija”) but his whose fee has lapsed, whom the address sends to the page he renews on (owner,
