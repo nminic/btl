@@ -262,6 +262,7 @@ function whatMeAnswers(): Response {
        (`MeApi.WhoIAm.seasonsOpenForAReport`), so no row of the file carries them. A case about another
        window puts its own server in front. */
     seasonsOpenForAReport: theSeasonsNamed ?? whoIAm.seasonsOpenForAReport,
+    googleCalendarOffered: whoIAm.googleCalendarOffered,
     /* AND THE BOXES OF A MODERATOR, which the server answers a moderator and nobody else
        (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026). Answered here only where the case named them. */
     ...(whoTheCookieNames.rights === undefined ? {} : { rights: whoTheCookieNames.rights }),

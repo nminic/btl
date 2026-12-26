@@ -234,8 +234,11 @@ class MeApi {
 	private final ReportTesters testers;
 	private final WhatHeMayDo mayHe;
 
+	private final GoogleSettings google;
+
 	MeApi(JdbcClient db, MemberOfAccount memberOfAccount, Clock clock, CategoryOfASeason categories,
-			LeavingBeforeBecomingAMember leaving, ReportTesters testers, WhatHeMayDo mayHe) {
+			LeavingBeforeBecomingAMember leaving, ReportTesters testers, WhatHeMayDo mayHe, GoogleSettings google) {
+		this.google = google;
 		this.db = db;
 		this.memberOfAccount = memberOfAccount;
 		this.clock = clock;
@@ -287,10 +290,12 @@ class MeApi {
 	 *               who holds nothing whatever is ticked, so neither is answered anything they were not
 	 *               answered before. Only his own: the statement is asked of the account of the cookie
 	 *               and of nothing in the request
+	 * @param googleCalendarOffered whether this server has the settings of Google ({@link GoogleSettings#areSet}), said here
+	 *               too so that a screen whose read of the calendar failed knows whether there is anything it failed to read
 	 */
 	record WhoIAm(String role, long account,
 			@JsonInclude(JsonInclude.Include.NON_NULL) MyOwnRecord member, String mailLanguage,
-			List<Integer> seasonsOpenForAReport, boolean mayLeave,
+			List<Integer> seasonsOpenForAReport, boolean mayLeave, boolean googleCalendarOffered,
 			@JsonInclude(JsonInclude.Include.NON_NULL) List<String> rights) {
 	}
 
@@ -565,7 +570,7 @@ class MeApi {
 
 		return new WhoIAm(member.role(), member.account(), me == null ? null : recordOf(me, now),
 				mailLanguage, SeasonClock.seasonsOpenForAReport(now, tester),
-				me != null && leaving.may(me), mayHe.givenOneByOne(member));
+				me != null && leaving.may(me), google.areSet(), mayHe.givenOneByOne(member));
 	}
 
 	/**

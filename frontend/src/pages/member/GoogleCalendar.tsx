@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { SETTINGS_ADDRESS } from '../../app/routes'
 import { useFilterParams } from '../../app/useFilterParams'
@@ -7,6 +7,7 @@ import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
 import { formatMoment } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
+import { whatTheServerSaysOfGoogle } from '../../session/theServer'
 import { askTheServer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import {
@@ -38,6 +39,9 @@ import './GoogleCalendar.css'
  *
  * <p>Where the server cannot offer it, and until it has said that it can, there is no box and no room for one. A read that
  * failed is said in the box, with the button that asks again: a member who has the calendar would otherwise look for it.
+ * On a server without the settings of Google there is nothing he could be looking for, and the session says which server
+ * this is, so a box is not drawn there only to go when the next read is answered. Where a drawn box does go (the fee ended
+ * a moment ago) with the keyboard in it, the keyboard is put on the page.
  *
  * @param settled whether the boxes above it on a telephone are drawn, so whoever is brought to it is not left under them
  */
@@ -45,20 +49,34 @@ export function GoogleCalendar({ reader, settled }: { reader: string; settled: b
   const { t } = useI18n()
   const { hash } = useLocation()
   const heard = useHeldRead(readMyGoogleCalendar, reader, 'His Google calendar could not be read')
-  const [params, setParams] = useFilterParams()
+  /* Read once; the settings take it out of the address (`Settings.tsx`). */
+  const [params] = useFilterParams()
   const [returned] = useState(() => returnedWith(params.get('google')))
-  const box = useRef<HTMLElement>(null)
+  const box = useRef<HTMLElement | null>(null)
   const title = useId()
-  const drawn = heard.status === 'error' || (heard.status === 'ready' && heard.data.available)
+  const failed = heard.status === 'error'
+  const [offered, setOffered] = useState(false)
+  const drawn = failed ? offered : heard.status === 'ready' && heard.data.available
   /* From the calendar of the portal, or back from Google. */
   const broughtHere = returned !== null || hash === `#${GOOGLE_CALENDAR_BOX}`
 
-  /* Read once and taken out of the address, so that a page opened again or sent to a friend does not say it. */
   useEffect(() => {
-    if (params.has('google')) {
-      setParams({}, { replace: true })
+    if (failed) {
+      void whatTheServerSaysOfGoogle().then(setOffered)
     }
-  }, [params, setParams])
+  }, [failed])
+
+  /* The box as it stands and as it goes: called while it is still in the document, so the keyboard is not left on the
+     body. */
+  const held = useCallback((section: HTMLElement) => {
+    box.current = section
+
+    return () => {
+      if (section.contains(document.activeElement)) {
+        document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true })
+      }
+    }
+  }, [])
 
   /* The box is drawn after the answer, so no browser can do this for the address: the keyboard and whoever listens are
      put in it, and what came of Google is then said there. */
@@ -76,7 +94,7 @@ export function GoogleCalendar({ reader, settled }: { reader: string; settled: b
   }, [drawn, broughtHere, settled])
 
   return drawn ? (
-    <section ref={box} id={GOOGLE_CALENDAR_BOX} className="member__panel google" aria-labelledby={title} tabIndex={-1}>
+    <section ref={held} id={GOOGLE_CALENDAR_BOX} className="member__panel google" aria-labelledby={title} tabIndex={-1}>
       <h2 className="profile__section" id={title}>
         {t('googleCalendar.title')}
       </h2>

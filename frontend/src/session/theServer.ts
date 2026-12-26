@@ -625,6 +625,17 @@ export async function whatTheServerSaysOfMyLeaving(): Promise<boolean> {
 }
 
 /**
+ * WHETHER THE SERVER CAN PUT THE CALENDAR ON A GOOGLE ACCOUNT AT ALL (`MeApi.WhoIAm.googleCalendarOffered`), and `false`
+ * for anything that is not a plain yes: asked where the read of the calendar itself failed, so a server without the
+ * settings of Google draws no box for it.
+ */
+export async function whatTheServerSaysOfGoogle(): Promise<boolean> {
+  const body = await whatTheServerAnswersMe()
+
+  return body !== null && Reflect.get(body, 'googleCalendarOffered') === true
+}
+
+/**
  * HE DELETES HIS OWN ACCOUNT: `DELETE /api/me`, with no body the route reads (`MeLeavingApi`), through the
  * one function every write goes through, so the token goes with it.
  */

@@ -562,6 +562,9 @@ export const whoIAm = {
      never became a member may. The sample is a member with a number, so no; a case about the button puts its own
      server in front. */
   mayLeave: false,
+  /* Whether the server has the settings of Google (`MeApi.WhoIAm.googleCalendarOffered`). The sample has none, which is
+     the state of every server but the production one; a case about the box of the Google calendar says otherwise. */
+  googleCalendarOffered: false,
   /* The boxes the superadmin ticked for him (`MeApi.WhoIAm.rights`, owner PDL 06.12.2026), which the server
      answers a moderator alone and leaves out for every other role. The sample is a member, so the harness leaves
      it out of what it answers for him (`asAnswered` keeps only what the caller's answer carries); it stands here

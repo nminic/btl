@@ -21,6 +21,8 @@ class TheServerWithoutTheGoogleSettingsTest extends ACalendarOfACase {
 		assertThat(as(THE_ASKER, post("/api/me/google-calendar/start").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"what\":\"all\",\"language\":\"sr\"}")).getStatus()).isEqualTo(503);
 		assertThat(db.sql("select count(*) from google_calendar_start").query(Long.class).single()).isZero();
+		/* and the session says so, for a screen whose read of the calendar failed */
+		assertThat(as(THE_ASKER, get("/api/me")).getContentAsString()).contains("\"googleCalendarOffered\":false");
 	}
 
 	/** What is past its time is forgotten here too, and a calendar connected before the settings were lost is left as it is. */
