@@ -470,10 +470,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/RacesAhead.tsx',
     how: 'boundary',
-    why: 'MY REASONING: the earlier runnings and the list of members are read here for the pale circles over the line of „Koliko bodova očekuješ?” and for where the two boxes open. The course, its climb, the time and the points need neither, so where one of them is on its way or failed the boxes stand without the circles and without the sentence about them, and nothing says that nobody ran it. Held by `pages/event/earlierRunners.test.tsx`.',
+    why: 'MY REASONING: the earlier runnings and the list of members are read here for the pale circles over the line of „Koliko bodova očekuješ?” and for where the two boxes open. The course, its climb, the time and the points need neither, so where one of them is on its way or failed the boxes stand without the circles and without the sentence about them, and nothing says that nobody ran it. The results are read for where the circle of a signed in member opens: while they are on their way his two boxes keep their place and are not shown, and where they could not be read the plan is that of somebody with no run, a line and a circle he moves himself, and nothing says that he has none. Held by `pages/event/earlierRunners.test.tsx` and `pages/event/hisPlan.test.tsx`.',
     calls: [
       { shape: 'dataOr', call: 'dataOr(useEditions(event.slug), [])' },
       { shape: 'dataOr', call: 'dataOr(useCompetitors(), [])' },
+      { shape: 'dataOr', call: 'dataOr(results, [])' },
     ],
   },
   {

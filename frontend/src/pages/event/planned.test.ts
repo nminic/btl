@@ -1,6 +1,6 @@
 import { pointsOf } from '../../data/scoring'
 import { aRace } from '../../test/aRace'
-import { openingPlan, pointsOfPlan, reachOf, toStep } from './planned'
+import { openingPlan, pointsOfPlan, reachOf, reachRound, toStep } from './planned'
 
 const SIX_HOURS = aRace({ kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600 })
 
@@ -59,6 +59,54 @@ describe('how far the line goes for a slow run of ours', () => {
     expect(reachOf({ ...SIX_HOURS, limitSeconds: 3600 }, 3)).toEqual({ low: 2.8, high: 17, step: 0.1 })
     /* Nought kilometres is no stop of the line. */
     expect(reachOf(SIX_HOURS, 0.5).low).toBe(1)
+  })
+})
+
+describe('the line round what a member will do', () => {
+  it('goes from three quarters of it to a third more, outwards to the step, whatever the usual ends are', () => {
+    const race = aRace({ distanceKm: 108.2, ascentM: 4120, descentM: 4120 })
+
+    /* 71 948,3 and 124 710,4, by half a minute. */
+    expect(reachRound(race, 95931.1)).toEqual({ low: 71940, high: 124740, step: 30 })
+    /* A member faster than the usual line begins: 1,15 of the reference is 3960. */
+    expect(reachRound(aRace(), 3600)).toEqual({ low: 2700, high: 4680, step: 30 })
+    expect(reachRound(aRace({ distanceKm: 5 }), 1501)).toEqual({ low: 1120, high: 1960, step: 10 })
+  })
+
+  it('is kilometres on a limit', () => {
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 86400 }, 171.25)).toEqual({ low: 128, high: 223, step: 1 })
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 11.04)).toEqual({ low: 8.2, high: 14.4, step: 0.1 })
+  })
+
+  const DAY_AND_NIGHT = { ...SIX_HOURS, limitSeconds: 86400 }
+
+  it.each([
+    /* The owner's own example: his last a quarter from the start, what is expected a quarter from the end. */
+    ['weaker than what is expected', 76, 50, { low: 37, high: 89 }],
+    /* And the other way about: what is expected a quarter from the start. */
+    ['better than what is expected', 50, 76, { low: 37, high: 89 }],
+    /* 57 to 99 is the line of 76, so of 42 kilometres, and it stands round 75. */
+    ['so near that twice what parts them would be a narrow line', 76, 74, { low: 54, high: 96 }],
+    ['the very figure expected', 76, 76, { low: 55, high: 97 }],
+    /* Round 54 with 92 to each side: the start would be under nought. */
+    ['so far off that the line would begin before the first stop', 100, 8, { low: 1, high: 146 }],
+  ])('on a limit holds his last run beside what is expected, the last %s', (_, expected, last, line) => {
+    expect(reachRound(DAY_AND_NIGHT, expected, last)).toEqual({ ...line, step: 1 })
+  })
+
+  it('on a limit of an hour holds them by a tenth, with no stop lost in the division', () => {
+    /* 5 and 3,2: the line of 5 is from 3,7 to 6,5, and round 4,1 one of that width begins at 2,7; twice what parts them is
+       wider, from 2,3, which the division gives as a hair under 23 tenths. */
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 5, 3.2)).toEqual({ low: 2.3, high: 5.9, step: 0.1 })
+  })
+
+  it('is never narrower for the last run than without it, though the start is held to the first stop', () => {
+    /* 1 to 3 is the line of 2 kilometres, and round 1,75 a line of that width would begin under it. */
+    expect(reachRound(DAY_AND_NIGHT, 2, 1.5)).toEqual({ low: 1, high: 3, step: 1 })
+  })
+
+  it('never begins at nought and is never less than a stop wide', () => {
+    expect(reachRound(aRace({ distanceKm: 0.1 }), 7)).toEqual({ low: 10, high: 20, step: 10 })
   })
 })
 

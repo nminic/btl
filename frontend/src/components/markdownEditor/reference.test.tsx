@@ -438,6 +438,18 @@ describe('a reference in a table', () => {
     expect(within(box()).getByRole('cell', { name: 'kraj po 12 i 4' })).toBeVisible()
   })
 
+  it('says how a section is typed where a page of articles gets its word wrong', async () => {
+    const user = setupUser()
+    const { onChange } = draw({ value: TABLE })
+
+    await user.click(button('Izmeni tabelu'))
+    await user.clear(cell(2, 2))
+    await user.type(cell(2, 2), 'po {{sekciju 4}')
+    await user.click(button('Upiši u tekst'))
+    expect(screen.getByText('{sekciju 4} ne može tako da se upiše. Za sekciju upiši reč i broj, na primer {sekcija 4}.')).toBeVisible()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
   it('says which number nothing has, and writes nothing until it is put right', async () => {
     const user = setupUser()
     const { onChange } = draw({ value: TABLE, references: { ...SECTIONS, targets: [...SECTIONS.targets, { key: 'c7', number: 1, kind: 'section', title: 'Prva', within: '' }] } })

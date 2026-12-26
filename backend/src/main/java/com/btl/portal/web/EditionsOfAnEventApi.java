@@ -19,9 +19,9 @@ import java.util.List;
  *
  * <p><b>An edition is an event tied to another by {@code copied_from}, and never by its name.</b> Owner, PDL
  * 11.08.2026, „Kopiranje povezuje izdanja": the relation is made when an event is copied, so a race that changed
- * its name keeps its editions and two races of one name are not taken for one. Since 26.12.2026 an approval that
- * makes an event writes that link itself where the name and the town are the same ({@link TheEditionsOfAName}); this
- * still reads the link and nothing else.
+ * its name keeps its editions and two races of one name are not taken for one. Since 26.12.2026 an event nobody
+ * copied, made by an approval or entered in the administration, is given that link when it is made, where the name and
+ * the town are the same ({@link TheEditionsOfAName}); this still reads the link and nothing else.
  *
  * <p><b>THE LINKS ARE FOLLOWED BOTH WAYS, so every edition of one race gets the same answer.</b> {@code copied_from}
  * points at the past alone; followed only that way, the page of 2019 would know nothing of 2026. Two events copied

@@ -4,13 +4,13 @@ import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
 import type { Race } from '../../data/types'
 import { useCompetitors } from '../../data/useResource'
-import { formatDistance, formatDuration, formatNumber, formatPoints } from '../../i18n/format'
+import { formatDistance, formatDuration, formatPoints } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
 import { onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
 import { facing } from './GoingToEvent'
-import { pointsOfPlan, reachOf, toStep } from './planned'
+import { pointsOfPlan, reachOf, reachRound, toStep } from './planned'
 import { useWidthInLetters } from './widthInLetters'
 
 /** Five figures under the line, from one end to the other. */
@@ -31,14 +31,18 @@ const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) 
  * šablon kao za ostale učesnike"), and somebody the portal does not know is a person with no name.
  *
  * Over the line stand our members who ran this course before, each where his time or his kilometres stopped (the same
- * draft). The circle opens on the reader's own last run of it, or on the mean of theirs without the slowest ones
- * (`planAfter`), and follows them until he moves it, since they are read after the page is drawn.
+ * draft). For a member who has run anything the circle opens on what his runs say he will do here, and the line is round
+ * that (`expected.ts`), so those of them stand on it who ran about as he does. For everybody else it opens on the mean of
+ * theirs without the slowest ones (`planAfter`), and follows them until he moves it, since they are read after the page is
+ * drawn.
  */
 export function PlanCard({
   course,
   choice,
   before,
   slowest,
+  expected,
+  last,
   onMove,
 }: {
   course: Course
@@ -47,6 +51,10 @@ export function PlanCard({
   before: EarlierRunner[]
   /** The slowest run of this course in an earlier year, which the line reaches (`slowestBefore`). */
   slowest: number | null
+  /** What the reader's own runs say he will do on it (`expectedOn`), or nothing where he has none or is not signed in. */
+  expected: number | null
+  /** What he covered the last time he ran to this limit (`lastOnLimit`), which the line holds beside what is expected. */
+  last: number | null
   /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
   onMove: () => void
 }) {
@@ -57,11 +65,14 @@ export function PlanCard({
   const hint = useId()
   const race = course.race
   const timed = raceKind(race.kind) === 'time'
-  const reach = reachOf(race, slowest)
+  const reach = expected === null ? reachOf(race, slowest) : reachRound(race, expected, last)
   const axis = useRef<HTMLDivElement>(null)
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)
-  const plan = moved ?? planAfter(before, memberNumber, reach, reachOf(race))
+  const opening = expected === null ? planAfter(before, memberNumber, reach, reachOf(race)) : toStep(expected, reach.step)
+  /* Held to the line that is drawn: the line can change under a circle already dragged, when results that could not be
+     read are read at last, and a race of a hundred metres can be expected in less than the first stop of its line. */
+  const plan = Math.min(reach.high, Math.max(reach.low, moved ?? opening))
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 
@@ -146,7 +157,8 @@ export function PlanCard({
 
           return (
             <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(value) }}>
-              {tickOf(race, value, locale)}
+              {/* A limit is written under the line as it is over it, so an end says what the circle on it says. */}
+              {timed ? inWords(value) : tickOf(race, value)}
             </span>
           )
         })}
@@ -163,12 +175,8 @@ export function PlanCard({
   )
 }
 
-/** A figure under the line, as short as it can be: hours and minutes on a course over 15 km, whole kilometres on a limit. */
-function tickOf(race: Race, value: number, locale: string): string {
-  if (raceKind(race.kind) === 'time') {
-    return `${formatNumber(value, locale)} km`
-  }
-
+/** A time under the line, as short as it can be: hours and minutes on a course over 15 km. */
+function tickOf(race: Race, value: number): string {
   if (race.distanceKm > 15) {
     return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}`
   }

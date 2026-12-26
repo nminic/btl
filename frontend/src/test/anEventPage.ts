@@ -26,6 +26,8 @@ export function anEvent(over: Partial<BtlEvent> = {}): BtlEvent {
   }
 }
 
+type Held = { path: string; until: Promise<void> }
+
 const servers: (() => void)[] = []
 
 afterEach(() => {
@@ -64,9 +66,9 @@ export async function openEvent({
   editions?: () => Response
   /** The one address the server cannot answer, where a case is about that. */
   failing?: string
-  /** The one address whose answer waits until `until` is kept, where a case is about what the page is meanwhile. The page
-   *  is then handed back as it stands, with no heading waited for. */
-  held?: { path: string; until: Promise<void> }
+  /** The addresses whose answers wait until their `until` is kept, where a case is about what the page is meanwhile. The
+   *  page is then handed back as it stands, with no heading waited for. */
+  held?: Held | Held[]
   as?: Role
   member?: string | null
   today: string
@@ -112,7 +114,9 @@ export async function openEvent({
       const answer = () =>
         new Response(JSON.stringify(answers[name]), { status: 200, headers: { 'content-type': 'application/json' } })
 
-      return name === held?.path ? held.until.then(answer) : answer()
+      const waits = [held ?? []].flat().find((one) => one.path === name)
+
+      return waits === undefined ? answer() : waits.until.then(answer)
     }).stop,
   )
   renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)

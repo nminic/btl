@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -1716,6 +1718,274 @@ class EventWriteApiTest {
 
 		assertThat(answer.getStatus()).isEqualTo(200);
 		assertThat(copiedFromOf(acted)).isEqualTo(another);
+	}
+
+	/* ---- AN EVENT NOBODY COPIED AND THE OTHER EDITIONS OF ITS RACE (PDL, 26.12.2026, „Da, sam"). ------------ */
+
+	private static final String A_SERIES = "Jarkovačka staza";
+
+	/** An event of the series with no races, in the town of that rank. */
+	private long edition(String name, String day, int rank, String kind, Long after) {
+		return db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link,"
+						+ " copied_from) values ('izdanje-' || nextval('btl_event_id_seq'), ?, cast(? as date),"
+						+ " (select id from place where rank = ?), ?, false, '', '', ?) returning id")
+				.params(name, day, rank, kind, after).query(Long.class).single();
+	}
+
+	private long edition(String day, Long after) {
+		return edition(A_SERIES, day, 1, "race", after);
+	}
+
+	/** The event of 2028 as the form of the administration sends it: the town typed, with its country, and no source. */
+	private Form theSeriesOf2028() {
+		return aForm().withName(A_SERIES).withTypedTown(
+				db.sql("select name from place where rank = 1").query(String.class).single(),
+				db.sql("select country.code from place join country on country.id = place.country_id"
+						+ " where place.rank = 1").query(String.class).single());
+	}
+
+	/** Every event and what it was copied from. */
+	private List<String> everyLink() {
+		return db.sql("select id || '<' || coalesce(copied_from::text, '') from btl_event order by id")
+				.query(String.class).list();
+	}
+
+	/**
+	 * The event is entered before any race of it is, and so are the two it joins: it is tied all the same, and its page
+	 * serves the whole line.
+	 */
+	@Test
+	void anEventEnteredByHandFollowsTheLatestEditionOfItsNameAndTown() throws Exception {
+		long first = edition("2025-04-01", null);
+		long second = edition("JARKOVACKA  STAZA", "2026-04-01", 1, "unscored", first);
+
+		edition(A_SERIES, "2027-04-01", 2, "race", null);
+		edition("Druga staza", "2027-04-02", 1, "race", null);
+		edition(A_SERIES, "2027-04-03", 1, "training", null);
+		List<String> before = everyLink();
+
+		MockHttpServletResponse answer = add(theSeriesOf2028(), session);
+
+		assertThat(answer.getStatus()).isEqualTo(201);
+		assertThat(everyLink()).containsExactlyElementsOf(
+				Stream.concat(before.stream(), Stream.of(writtenId(answer) + "<" + second)).toList());
+
+		JsonNode editions = new ObjectMapper().readTree(
+				http.perform(get("/api/events/" + writtenSlug(answer) + "/editions")).andReturn().getResponse()
+						.getContentAsString());
+		assertThat(StreamSupport.stream(editions.spliterator(), false).map(one -> one.path("id").asLong()))
+				.containsExactly(first, second, writtenId(answer));
+	}
+
+	@Test
+	void anEventEnteredByHandGoesBetweenTheEditionBeforeItAndTheOneAfter() throws Exception {
+		long first = edition("2026-04-01", null);
+		long later = edition("2030-04-01", first);
+
+		long made = writtenId(add(theSeriesOf2028(), session));
+
+		assertThat(copiedFromOf(made)).isEqualTo(first);
+		assertThat(copiedFromOf(later)).isEqualTo(made);
+		assertThat(copiedFromOf(first)).isNull();
+	}
+
+	/** An unscored race is a race here; a training and a gathering are editions of none, whatever they are called. */
+	@ParameterizedTest
+	@CsvSource({"race,true", "unscored,true", "training,false", "gathering,false"})
+	void onlyAnEventThatHoldsRacesIsTied(String kind, boolean tied) throws Exception {
+		long earlier = edition("2027-04-01", null);
+
+		long made = writtenId(add(theSeriesOf2028().withKind(kind), session));
+
+		assertThat(copiedFromOf(made)).isEqualTo(tied ? earlier : null);
+	}
+
+	/** Where more than one answer fits, or none does, no link of the calendar moves. */
+	@ParameterizedTest
+	@ValueSource(strings = {"two lines", "an edition of the same year", "a renamed neighbour that moved"})
+	void anEventEnteredByHandIsLeftAloneWhereTheRuleDoesNotKnow(String calendar) throws Exception {
+		switch (calendar) {
+			case "two lines" -> {
+				edition("2026-04-01", null);
+				edition("2027-04-01", null);
+			}
+			case "an edition of the same year" -> edition("2028-02-01", edition("2027-04-01", null));
+			case "a renamed neighbour that moved" ->
+					edition("Nova staza", "2027-04-01", 2, "race", edition("2026-04-01", null));
+			default -> throw new IllegalArgumentException(calendar);
+		}
+
+		List<String> before = everyLink();
+		long made = writtenId(add(theSeriesOf2028(), session));
+
+		assertThat(everyLink()).containsExactlyElementsOf(
+				Stream.concat(before.stream(), Stream.of(made + "<")).toList());
+	}
+
+	/**
+	 * A COPY KEEPS THE EDITION IT NAMES, although another line stands under its name and in its town, and that line is not
+	 * touched. And a copy whose source was deleted while the form stood open is tied to none, as it was before.
+	 */
+	@Test
+	void aCopyIsTiedToItsSourceAndNeverToTheLineOfItsName() throws Exception {
+		edition("Novi maraton", "2027-04-01", 1, "race", null);
+		edition("Novi maraton", "2030-04-01", 1, "race", null);
+		db.sql("update btl_event set copied_from = (select id from btl_event where name = 'Novi maraton' and date ="
+				+ " date '2027-04-01') where name = 'Novi maraton' and date = date '2030-04-01'").update();
+		List<String> before = everyLink();
+
+		long made = writtenId(addCopyOf(another));
+
+		assertThat(everyLink()).containsExactlyElementsOf(
+				Stream.concat(before.stream(), Stream.of(made + "<" + another)).toList());
+
+		assertThat(remove(made).getStatus()).isEqualTo(204);
+		assertThat(remove(another).getStatus()).isEqualTo(204);
+
+		assertThat(copiedFromOf(writtenId(addCopyOf(another)))).isNull();
+	}
+
+	/** The rule is asked when an event is entered. Changing one onto the name, the town and the kind of a line does not. */
+	@Test
+	void anEventChangedIntoTheNameAndTownOfALineIsNotTiedToIt() throws Exception {
+		edition("2026-04-01", null);
+		List<String> before = everyLink();
+
+		assertThat(change(acted, theSeriesOf2028().withDay(ITS_DAY)).getStatus()).isEqualTo(200);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/** And changing a tied one out of the name and the town of its line does not untie it. */
+	@Test
+	void anEventTiedByItsNameKeepsTheLinkWhenItIsRenamedAndMoved() throws Exception {
+		long earlier = edition("2027-04-01", null);
+		long made = writtenId(add(theSeriesOf2028(), session));
+
+		assertThat(change(made, aForm().withName("Nova staza").withPlace(
+				db.sql("select geonames_id from place where rank = 2").query(Long.class).single())).getStatus())
+				.isEqualTo(200);
+
+		assertThat(copiedFromOf(made)).isEqualTo(earlier);
+	}
+
+	/**
+	 * A WRITE THAT IS REFUSED TIES NOTHING, whoever sends it: nobody signed in, a moderator without the right, and one
+	 * who holds it and meets a taken address.
+	 */
+	@Test
+	void aRefusedEventMovesNoLinkOfTheCalendar() throws Exception {
+		edition("2030-04-01", edition("2026-04-01", null));
+		db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values"
+				+ " ('jarkovacka-staza-2028', 'Druga', date '2028-01-01', " + ANOTHER_TOWN
+				+ ", 'race', false, '', '')").update();
+		List<String> before = everyLink();
+
+		assertThat(addWithNobodyAsking(theSeriesOf2028()).getStatus()).isEqualTo(401);
+		assertThat(add(theSeriesOf2028(), anotherSession).getStatus()).isEqualTo(404);
+		assertThat(add(theSeriesOf2028(), session).getStatus()).isEqualTo(409);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/* ---- AN EVENT TAKEN OUT OF A LINE OF EDITIONS (review of PR 1058, V1). ---------------------------------- */
+
+	/**
+	 * THE MISTAKE AND ITS UNDOING: an event of 2028 entered by hand goes between the two editions, is deleted, and the
+	 * two are tied as they were before it. The right one is then entered in its place and the line goes on.
+	 */
+	@Test
+	void aMistakenEditionTakenOutAgainLeavesTheLineAsItWas() throws Exception {
+		long first = edition("2026-04-01", null);
+		long later = edition("2030-04-01", first);
+		List<String> before = everyLink();
+
+		long mistaken = writtenId(add(theSeriesOf2028(), session));
+		assertThat(copiedFromOf(later)).isEqualTo(mistaken);
+
+		assertThat(remove(mistaken).getStatus()).isEqualTo(204);
+		assertThat(everyLink()).isEqualTo(before);
+
+		long right = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2027-04-18")), session));
+		assertThat(copiedFromOf(right)).isEqualTo(first);
+		assertThat(copiedFromOf(later)).isEqualTo(right);
+
+		long newest = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2031-04-18")), session));
+		assertThat(copiedFromOf(newest)).isEqualTo(later);
+	}
+
+	/**
+	 * WHEREVER THE EVENT STANDS IN THE LINE, and the one acted on carries races and results: in the middle its
+	 * follower takes its predecessor, the oldest leaves its follower with none, and the newest moves nothing.
+	 */
+	@ParameterizedTest
+	@CsvSource({"oldest", "middle", "newest"})
+	void deletingAnEditionClosesTheLineOverIt(String which) throws Exception {
+		long first = db.sql("select id from btl_event where slug = 'prvi-2027'").query(Long.class).single();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(first, acted).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(acted, another).update();
+
+		long deleted = switch (which) {
+			case "oldest" -> first;
+			case "middle" -> acted;
+			case "newest" -> another;
+			default -> throw new IllegalArgumentException(which);
+		};
+
+		assertThat(remove(deleted).getStatus()).isEqualTo(204);
+
+		assertThat(everyLink()).containsExactlyElementsOf(switch (which) {
+			case "oldest" -> List.of(acted + "<", another + "<" + acted);
+			case "middle" -> List.of(first + "<", another + "<" + first);
+			case "newest" -> List.of(first + "<", acted + "<" + first);
+			default -> throw new IllegalArgumentException(which);
+		});
+	}
+
+	/** Two copies of one event both take its predecessor, and a line beside them is not touched. */
+	@Test
+	void everyCopyOfADeletedEventFollowsWhatItFollowed() throws Exception {
+		long first = edition("2025-04-01", null);
+		long copied = edition("2026-04-01", first);
+		long one = writtenId(addCopyOf(copied));
+		long other = writtenId(add(aForm().withName("Drugi maraton").withPlace(aKnownTown()), session));
+		db.sql("update btl_event set copied_from = ? where id = ?").params(copied, other).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(acted, another).update();
+		assertThat(copiedFromOf(one)).isEqualTo(copied);
+
+		assertThat(remove(copied).getStatus()).isEqualTo(204);
+
+		assertThat(copiedFromOf(one)).isEqualTo(first);
+		assertThat(copiedFromOf(other)).isEqualTo(first);
+		assertThat(copiedFromOf(another)).isEqualTo(acted);
+		assertThat(copiedFromOf(first)).isNull();
+		assertThat(copiedFromOf(acted)).isNull();
+	}
+
+	/** A circle of two is a thing the table can hold, and either of the two can still be deleted. */
+	@Test
+	void anEventOfALineClosedIntoACircleIsStillDeleted() throws Exception {
+		db.sql("update btl_event set copied_from = ? where id = ?").params(another, acted).update();
+		db.sql("update btl_event set copied_from = ? where id = ?").params(acted, another).update();
+
+		assertThat(remove(acted).getStatus()).isEqualTo(204);
+
+		assertThat(copiedFromOf(another)).isNull();
+	}
+
+	/** A deletion that is refused moves no link: nobody signed in, and a moderator without the right. */
+	@Test
+	void aRefusedDeletionMovesNoLinkOfTheCalendar() throws Exception {
+		long first = edition("2025-04-01", null);
+		long middle = edition("2026-04-01", first);
+		edition("2027-04-01", middle);
+		List<String> before = everyLink();
+
+		assertThat(http.perform(delete("/api/events/" + middle).with(csrf())).andReturn().getResponse().getStatus())
+				.isEqualTo(401);
+		assertThat(remove(middle, anotherSession).getStatus()).isEqualTo(404);
+
+		assertThat(everyLink()).isEqualTo(before);
 	}
 
 	private MockHttpServletResponse addCopyOf(long source) throws Exception {

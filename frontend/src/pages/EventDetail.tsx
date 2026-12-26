@@ -112,9 +112,15 @@ function EventPage({
   const hasRaces = kindHasRaces(event.kind)
 
   /* On the last day of the event the runs say which page this is, so it is not drawn until they are in: drawn before them
-     it would be one page and then the other. On every other day the day alone says it and nothing waits. A read that
-     failed waits for nothing either: the page of the day is drawn and the results say that they could not be read. */
-  if (hasRaces && today === days.last && (races.status === 'loading' || results.status === 'loading')) {
+     it would be one page and then the other. Which day is the last the races say, so on a later day than the event's it is
+     not drawn either while neither is in: with the races first that day can turn out to be the last, and a page drawn
+     would be taken away. On every other day nothing waits, and neither does a read that failed: the page of the day is
+     drawn and the results say that they could not be read. */
+  const undecided =
+    (today === days.last && (races.status === 'loading' || results.status === 'loading')) ||
+    (today > event.date && races.status === 'loading' && results.status === 'loading')
+
+  if (hasRaces && undecided) {
     return <Loader inline={false} />
   }
 

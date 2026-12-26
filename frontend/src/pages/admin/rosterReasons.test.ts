@@ -77,6 +77,7 @@ describe('the payment of a season, as the window of a cancellation reads it', ()
     currency: 'EUR',
     takenBack: 0,
     takenBackCurrency: 'EUR',
+    creditToday: 0,
   }
 
   afterEach(() => {

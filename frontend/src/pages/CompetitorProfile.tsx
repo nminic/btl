@@ -406,9 +406,17 @@ function ProfileBody({
                           the race has no page of its own and the event does
                           (owner, 23.08.2026). */}
                       <Link to={`/${locale}/kalendar/${result.eventSlug}`}>{result.raceName}</Link>
+                      {isRecord({ result, unscored }) && (
+                        <>
+                          {' '}
+                          <span className="table__hide-phone record-mark">{t('profile.progress.record')}</span>
+                        </>
+                      )}
                       {/* On a telephone the day stands under the name, and „lični rekord" beside the day where the
                           two fit in one line, under it where they do not. Elsewhere the mark stands beside the
-                          name. Hidden by `display`, so a reader who hears the row hears each of the two once. */}
+                          name. Hidden by `display`, so a reader who hears the row hears each of the two once. It stands after
+                          the mark of the wider screen: between the link and that mark, hidden, it made Chrome drop the space
+                          and read „Kratkalični rekord". */}
                       <span className="table__phone-only profile__under-name">
                         {formatShortDate(result.date, locale)}
                         {isRecord({ result, unscored }) && (
@@ -418,12 +426,6 @@ function ProfileBody({
                           </>
                         )}
                       </span>
-                      {isRecord({ result, unscored }) && (
-                        <>
-                          {' '}
-                          <span className="table__hide-phone record-mark">{t('profile.progress.record')}</span>
-                        </>
-                      )}
                     </td>
                     <td className="table__points">
                       {/* The dot carries the length, and its name goes with it,

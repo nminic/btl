@@ -229,8 +229,29 @@ describe('the records', () => {
          name elsewhere. */
       const marks = within(row).getAllByText('lični rekord')
 
-      expect(marks.map((one) => one.className)).toEqual(['record-mark', 'table__hide-phone record-mark'])
-      expect(marks[0]?.parentElement).toHaveClass('table__phone-only')
+      expect(marks.map((one) => one.className)).toEqual(['table__hide-phone record-mark', 'record-mark'])
+      expect(marks[1]?.parentElement).toHaveClass('table__phone-only')
+    }
+  })
+
+  it('put nothing hidden between the name of a race and its mark on a wider screen', async () => {
+    served()
+    draw()
+
+    const table = await screen.findByRole('table', { name: 'Trke' })
+    const names = within(table)
+      .getAllByRole('row')
+      .filter((row) => row.textContent.includes('lični rekord'))
+      .map((row) => must(within(row).getAllByRole('link')[0], 'the name'))
+
+    expect(names).toHaveLength(2)
+
+    for (const name of names) {
+      /* The link, a space, the mark: Chrome drops the space where a box that is not drawn stands among them, and reads
+         „Kratkalični rekord" (review of PR 1053). */
+      expect(name.nextSibling?.textContent).toBe(' ')
+      expect(name.nextSibling?.nextSibling).toBe(within(must(name.parentElement, 'the cell')).getAllByText('lični rekord')[0])
+      expect(name.nextSibling?.nextSibling).toHaveClass('table__hide-phone')
     }
   })
 
