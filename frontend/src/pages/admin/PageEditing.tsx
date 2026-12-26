@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Prompt } from '../../components/Prompt'
 import type { References } from '../../components/references'
 import { readAs } from '../../data/shape'
@@ -160,10 +160,18 @@ export function PageEditing({
   const [aim, setAim] = useState<{ at: string } | null>(null)
 
   /* THE BOX THAT OPENS COMES INTO SIGHT, and its row in the list with it: the one that closed over it was as long as its text.
-     Before the focus, which is then where the eye already is. */
+     Before the focus, which is then where the eye already is. A window that has just come up at the first of them stays at its
+     top, where its title and the two languages are. */
   const opened = open?.key
+  const first = groups[0]
+  const seen = useRef(first === undefined ? undefined : entryOf(first))
 
   useEffect(() => {
+    if (seen.current === opened) {
+      return
+    }
+
+    seen.current = opened
     document.querySelector('.page-editor__sections [aria-current]')?.scrollIntoView?.({ block: 'nearest' })
     document.getElementById(OPEN_BOX)?.scrollIntoView?.({ block: 'nearest' })
   }, [opened])
@@ -583,12 +591,14 @@ export function PageEditing({
             {group !== undefined && open !== undefined && (
               <PagePicker groups={groups} outline={outline} group={group} marksOf={marksOf} onOpen={onPlace} />
             )}
-            {group !== undefined && open !== undefined && (
-              <PageList groups={groups} outline={outline} group={group} open={open.key} marksOf={marksOf} onOpen={onPlace} />
-            )}
-            <button type="button" id={ADD} className="page-table__action page-editor__add" onClick={() => add('section', boxes.length)}>
-              {t('pageEditor.add')}
-            </button>
+            <div className="page-editor__contents">
+              {group !== undefined && open !== undefined && (
+                <PageList groups={groups} outline={outline} group={group} open={open.key} marksOf={marksOf} onOpen={onPlace} />
+              )}
+              <button type="button" id={ADD} className="page-table__action page-editor__add" onClick={() => add('section', boxes.length)}>
+                {t('pageEditor.add')}
+              </button>
+            </div>
 
             {/* The last one is gone, and there is no box to say it over. */}
             {open === undefined && said(String(open))}

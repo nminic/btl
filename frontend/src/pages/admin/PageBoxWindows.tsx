@@ -55,42 +55,44 @@ export function MoveABox({
       decline={t('admin.form.keep')}
       onDecline={onClose}
     >
-      <div className="field">
-        <label className="field__label" htmlFor={SECTION}>
-          {t('pageMove.section')}
-        </label>
-        <select
-          id={SECTION}
-          className="field__control"
-          lang={language}
-          value={to}
-          onChange={({ target }) => {
-            const last = groupOf(groups, target.value)?.articles.at(-1)
-
-            setTo(target.value)
-            /* After the last of that section, which is where an article that comes from elsewhere is put most often. */
-            setAfter(last?.key ?? AT_THE_START)
-          }}
-        >
-          {groups.map(({ section }) => (
-            <option key={section.key} value={section.key}>
-              {nameIn(outline, section.key)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor={AFTER}>
-          {t('pageMove.place')}
-        </label>
-        <select id={AFTER} className="field__control" value={after} onChange={({ target }) => setAfter(target.value)}>
-          <option value={AT_THE_START}>{t('pageMove.atTheStart')}</option>
-          {articles.map((one) => (
-            <option key={one.key} value={one.key}>
-              {t('pageMove.after', { number: Number(outline.numbers.get(one.key)), title: one[language].heading.trim() || t('pageEditor.noHeading') })}
-            </option>
-          ))}
-        </select>
+      <div className="page-move">
+        <div className="field">
+          <label className="field__label" htmlFor={SECTION}>
+            {t('pageMove.section')}
+          </label>
+          <select
+            id={SECTION}
+            className="field__control"
+            lang={language}
+            value={to}
+            onChange={({ target }) => {
+              const last = groupOf(groups, target.value)?.articles.at(-1)
+  
+              setTo(target.value)
+              /* After the last of that section, which is where an article that comes from elsewhere is put most often. */
+              setAfter(last?.key ?? AT_THE_START)
+            }}
+          >
+            {groups.map(({ section }) => (
+              <option key={section.key} value={section.key}>
+                {nameIn(outline, section.key)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor={AFTER}>
+            {t('pageMove.place')}
+          </label>
+          <select id={AFTER} className="field__control" value={after} onChange={({ target }) => setAfter(target.value)}>
+            <option value={AT_THE_START}>{t('pageMove.atTheStart')}</option>
+            {articles.map((one) => (
+              <option key={one.key} value={one.key}>
+                {t('pageMove.after', { number: Number(outline.numbers.get(one.key)), title: one[language].heading.trim() || t('pageEditor.noHeading') })}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <p role="status">
         {stays ? (

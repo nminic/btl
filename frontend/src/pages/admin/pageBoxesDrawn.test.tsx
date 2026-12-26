@@ -101,6 +101,30 @@ async function typeText(user: ReturnType<typeof setupUser>, words: string): Prom
 }
 
 describe('the page in its boxes', () => {
+  it('comes up at its top, and brings a box that opens later into sight with its row', async () => {
+    const shown: string[] = []
+
+    /* jsdom scrolls nothing and has no such function. */
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        shown.push(this.textContent.slice(0, 12))
+      },
+    })
+
+    try {
+      const { user } = await write()
+
+      expect(shown).toEqual([])
+      await user.click(inTheList('2. Članarina'))
+      expect(shown).toHaveLength(2)
+      await user.click(inTheList('1. Opšte odredbe'))
+      expect(shown).toHaveLength(4)
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
+  })
+
   it('opens a section with all of its articles, and beside it the list with the numbers of every other', async () => {
     const { user, window } = await write()
 

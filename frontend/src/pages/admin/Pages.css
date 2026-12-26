@@ -302,32 +302,34 @@
 .page-editor {
   display: grid;
   grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: var(--space-12) var(--space-20);
+  gap: var(--space-20);
   align-items: start;
 }
 
-/* The list stays beside what is read however far down that is, and what does not fit in the window is in its own scroll: the
-   rulebook has nineteen sections, and an article of the last one is as near as one of the first. */
-.page-editor__list {
-  grid-column: 1;
+/* The list stays beside what is read however far down that is, with what adds a section under it, and what does not fit in the
+   window is in its own scroll: the rulebook has nineteen sections, and an article of the last one is as near as one of the
+   first. */
+.page-editor__contents {
   position: sticky;
   inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
   max-block-size: calc(100vh - 6rem);
+}
+
+.page-editor__list {
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-8);
 }
 
 .page-editor__add {
-  grid-column: 1;
-  grid-row: 2;
-  justify-self: start;
+  flex: none;
+  align-self: start;
 }
 
 .page-editor__section {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   min-inline-size: 0;
 }
 
@@ -570,9 +572,15 @@
   border-block-start: 1px solid var(--border);
 }
 
+/* The two questions of the window that moves an article. */
+.page-move {
+  display: grid;
+  gap: var(--space-12);
+}
+
 /* What the portal looked at and found in order. */
 .page-checked {
-  margin: 0;
+  margin: var(--space-8) 0;
   padding: 0;
   list-style: none;
 }
@@ -590,6 +598,50 @@
 
 .page-numbers__change {
   white-space: nowrap;
+}
+
+/* The box a reference stands in is words of the row and not the name of a column (`.table th`). */
+.table.page-numbers__table tbody th {
+  color: var(--text);
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.page-numbers__table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+/* Three columns do not fit a telephone: a row is then one under the other, the box, the two numbers and what they lead to. */
+@container (width < 30em) {
+  .page-numbers__table,
+  .page-numbers__table tbody {
+    display: block;
+  }
+
+  .page-numbers__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .page-numbers__table tbody tr {
+    display: grid;
+    gap: var(--space-4);
+    padding-block: var(--space-10);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .table.page-numbers__table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+}
+
+.prompt__body .page-numbers + .page-window__quiet {
+  margin-block-start: var(--space-16);
 }
 
 /* ON A TELEPHONE THE LIST IS ONE ROW that chooses among the sections and the articles (the group review does the same with its
@@ -619,13 +671,16 @@
     text-overflow: ellipsis;
   }
 
+  .page-editor__contents {
+    display: contents;
+  }
+
   .page-editor__list {
     display: none;
   }
 
   .page-editor__add {
     order: 1;
-    align-self: start;
   }
 
   .page-box {

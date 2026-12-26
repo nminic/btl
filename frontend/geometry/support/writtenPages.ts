@@ -63,6 +63,7 @@ const changes = [
 const LONG_LINK = `https://www.balkanskatrkackaliga.com/${'veoma-duga-adresa-bez-ijednog-razmaka-'.repeat(3)}`
 
 const draft = {
+  slug: 'pravilnik',
   revision: 7,
   basedOn: 4,
   latest: 4,
