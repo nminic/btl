@@ -250,6 +250,22 @@ class PagesOnOrderTest {
 		assertThat(lastVersion(TERMS)).isEqualTo(last + 1);
 	}
 
+	/** What a draft changes is of the version it was written from, and a newer one is not what its writer had before him. */
+	@Test
+	void aDraftOfAnOlderVersionIsShownBesideThatVersion() throws IOException {
+		JsonNode older = answer(200, "", "open", TERMS);
+		String revision = savedWith(TERMS, "Novije.", "Newer.", "said").path("revision").asString();
+		String code = answer(200, "", "review", TERMS, revision, TODAY).path("code").asString();
+		answer(200, "{\"material\": false}", "publish", TERMS, revision, TODAY, code);
+
+		JsonNode before = box(older, 2).path("sr").path("body");
+		((ObjectNode) box(older, 2).path("sr")).put("body", "Starije.");
+		JsonNode kept = answer(200, older.toString(), "save", TERMS);
+
+		assertThat(kept.path("differences").get(0).path("was").path("sr").path("body").asString()).isEqualTo(before.asString());
+		assertThat(kept.path("latest").asInt()).isEqualTo(kept.path("basedOn").asInt() + 1);
+	}
+
 	@Test
 	void aPageWithoutADraftHasNothingToReview() throws IOException {
 		assertThat(refused(409, "", "review", TERMS, "0", TODAY)).isEqualTo(PageWriteApi.THE_DRAFT_HAS_MOVED_ON);
