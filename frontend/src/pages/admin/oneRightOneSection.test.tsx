@@ -180,8 +180,8 @@ describe('one right', () => {
 /**
  * TWO PEOPLE AT ONE WINDOW, WITHOUT A RELOAD BETWEEN THEM. The list of „Takmičari” is one answer to everybody who may read it
  * since 26.12.2026, so it is no longer among the names the server answers by reader (`session/theCachesFollowTheReader.ts`). The
- * second person here holds „Lige” and no more: nothing of that list may be drawn to him on any screen that draws it to the first,
- * and it may not wait for him in the memory of the visit either.
+ * second person here holds „Lige” and no more, or is a member who opens the card of his own data, which draws the superadmin the
+ * row of that list: nothing of it may be drawn to either on any screen, and it may not wait for them in the memory of the visit.
  */
 describe('a person without „Takmičari” who signs in after the superadmin, in the same window', () => {
   /* A town, a number and a phone that stand in the list of „Takmičari” and in no other answer of the server. */
@@ -197,8 +197,23 @@ describe('a person without „Takmičari” who signs in after the superadmin, i
   const HIS_CARD = `/sr/takmicar/${THE_MEMBER.memberNumber}/podaci`
   const drawnOfTheList = () => ONLY_THERE.filter((one) => document.body.innerHTML.replace(/[\s.]/g, '').includes(one.replace(/[\s.]/g, '')))
 
-  it('is drawn nothing of that list, is not answered it, and it is not kept from before him', async () => {
-    let who: 'superadmin' | 'moderator' | null = 'superadmin'
+  it.each([
+    {
+      name: 'a moderator of the leagues',
+      second: { role: 'moderator', rights: ['entity:leagues'] },
+      walks: ['/sr/administracija/lige', '/sr/administracija/takmicari', HIS_CARD, `/sr/takmicar/${THE_MEMBER.memberNumber}`, '/sr/administracija'],
+      endsAt: '/sr/administracija/lige',
+      reads: '/api/leagues',
+    },
+    {
+      name: 'the member himself',
+      second: { role: 'competitor', member: { memberNumber: THE_MEMBER.memberNumber } },
+      walks: ['/sr/administracija/takmicari', `/sr/takmicar/${THE_MEMBER.memberNumber}`, HIS_CARD],
+      endsAt: '/sr/moji-podaci',
+      reads: '/api/me/photo',
+    },
+  ])('$name is drawn nothing of that list, is not answered it, and it is not kept from before him', async ({ second, walks, endsAt, reads }) => {
+    let who: 'superadmin' | 'second' | null = 'superadmin'
 
     refused.length = 0
     server = serverThat((path) => {
@@ -206,9 +221,9 @@ describe('a person without „Takmičari” who signs in after the superadmin, i
         case '/api/me':
           return who === null
             ? answeredWith(401)
-            : json({ role: who, account: who === 'superadmin' ? 1 : 7, mailLanguage: 'sr', seasonsOpenForAReport: [2027], mayLeave: false, ...(who === 'moderator' ? { rights: ['entity:leagues'] } : {}) })
+            : json({ account: who === 'second' ? 7 : 1, mailLanguage: 'sr', seasonsOpenForAReport: [2027], mayLeave: false, ...(who === 'second' ? second : { role: who }) })
         case '/api/sign-in':
-          who = 'moderator'
+          who = 'second'
 
           return did()
         case '/api/sign-out':
@@ -251,7 +266,7 @@ describe('a person without „Takmičari” who signs in after the superadmin, i
     const asked = must(server, 'the server').asked
     const before = asked.length
 
-    for (const to of ['/sr/administracija/lige', '/sr/administracija/takmicari', HIS_CARD, `/sr/takmicar/${THE_MEMBER.memberNumber}`, '/sr/administracija']) {
+    for (const to of walks) {
       await go(to)
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 400))
@@ -260,8 +275,8 @@ describe('a person without „Takmičari” who signs in after the superadmin, i
     }
 
     /* He did look at screens of his own, and none of them asked for the list. */
-    expect(router.state.location.pathname).toBe('/sr/administracija/lige')
-    expect(asked.slice(before).map((one) => one.path)).toContain('/api/leagues')
+    expect(router.state.location.pathname).toBe(endsAt)
+    expect(asked.slice(before).map((one) => one.path)).toContain(reads)
     expect(asked.slice(before).map((one) => one.path)).not.toContain('/api/roster')
     expect(refused).toEqual([])
     expect(arrivedResource('roster')).toBeUndefined()
