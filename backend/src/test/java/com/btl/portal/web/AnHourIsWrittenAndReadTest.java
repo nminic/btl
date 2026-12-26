@@ -158,6 +158,31 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		assertThat(storedOf(hisRace)).isEqualTo("none 720000");
 	}
 
+	/** And the least, the tenth of an hour: under it a limit is refused, where one is said at all. */
+	@ParameterizedTest
+	@CsvSource({"1", "359"})
+	void aCourseIsOpenNoShorterThanTheFormTakes(int cutoff) throws Exception {
+		assertThat(reasonIn(changesHisRace("", cutoff))).isEqualTo("theCutoffIsNotOfThisRace");
+		assertThat(reasonIn(sends(post("/api/races"), aRace("", cutoff)))).isEqualTo("theCutoffIsNotOfThisRace");
+		assertThat(storedOf(hisRace)).isEqualTo("none 0");
+
+		hisRaceIs("", 360);
+
+		assertThat(storedOf(hisRace)).isEqualTo("none 360");
+	}
+
+	/** A shorter one already written stays as it is, through an edit that does not move it, and is moved only to one the
+	 *  form takes. */
+	@Test
+	void aShortLimitAlreadyWrittenStays() throws Exception {
+		db.sql("update race set cutoff_seconds = 60 where id = ?").param(hisRace).update();
+
+		hisRaceIs("09:00", 60);
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
+		assertThat(reasonIn(changesHisRace("09:00", 61))).isEqualTo("theCutoffIsNotOfThisRace");
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
+	}
+
 	private String aTimedRace(int cutoff) {
 		return aRace("10:00", cutoff).replace("\"length\"", "\"time\"").replace("\"limitSeconds\": null", "\"limitSeconds\": 86400")
 				.replace("\"distanceKm\": 42.2", "\"distanceKm\": null");

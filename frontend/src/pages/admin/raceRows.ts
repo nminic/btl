@@ -154,7 +154,9 @@ export function newRaceRow(eventName: string, eventDate: string, rows: readonly 
     distanceKm: '',
     ascentM: '',
     descentM: '',
-    start: startOfTheDay(rows, eventDate),
+    /* The first race of its day and no other: where that one has been told no hour, another of the day speaks for
+       itself alone. */
+    start: rows.find((row) => isoDate(row.date) === isoDate(eventDate))?.start ?? '',
     startFollows: true,
     cutoffHours: '',
     copied: false,

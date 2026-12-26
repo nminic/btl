@@ -6,6 +6,7 @@ import { sayYes } from '../../test/deleteSheet'
 import { everyLane, findTheLanes, noLanes } from '../../test/lanes'
 import { aRace, aResult } from '../../test/raceHistory'
 import { serverThat } from '../../test/serverAnswers'
+import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
 
@@ -311,10 +312,12 @@ describe('a weekend whose first day is today, with a result of that day in', () 
 
   /* The leaf has its place from the start, so the name is not moved when the page comes, and what is written of the event
      does not wait for a read of the races that may hang. */
-  it('draws the head of an earlier day at once, keeps its name where it is, and the words once the results are in', async () => {
+  it('draws the head of an earlier day at once, keeps its name, and says the words ahead of races that are late', async () => {
     const races = kept()
     const results = kept()
 
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
     await open({
       ...weekend,
       today: '2026-12-28',
@@ -333,6 +336,12 @@ describe('a weekend whose first day is today, with a result of that day in', () 
       results.release()
       await new Promise((done) => setTimeout(done, 50))
     })
+    /* Not yet: the races that come in time are drawn over the words, which therefore do not stand there first. */
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS)
+    })
     expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
 
     await act(async () => {
@@ -342,6 +351,58 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     await club()
     expect(screen.getByRole('heading', { level: 1, name: today.name })).toBe(name)
     expect(screen.getAllByText('Trka uz reku.')).toHaveLength(1)
+  }, SLOW)
+
+  /* Only the first day is known until the races are in, so neither the number nor the day of the week is said. */
+  it.each([
+    ['an earlier weekend', '2026-12-28'],
+    ['a weekend still ahead', '2026-12-25'],
+  ])('keeps the place of the days of %s without naming the first alone, until the races are in', async (_what, on) => {
+    const races = kept()
+
+    await open({ ...weekend, today: on, held: [{ path: '/api/races', until: races.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    const leaf = () => must(head().querySelector('.event-leaf'), 'a leaf')
+    const weekday = () => head().querySelector('.event-head__awaited')
+
+    expect(leaf()).toHaveClass('event-leaf--awaited')
+    expect(weekday()).toHaveTextContent('subota')
+    expect(head().querySelector('.event-head__meta .visually-hidden')).toBeNull()
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await vi.waitFor(() => expect(leaf()).not.toHaveClass('event-leaf--awaited'))
+    expect(leaf()).toHaveTextContent('26–27')
+    expect(weekday()).toBeNull()
+    expect(head().querySelector('.event-head__meta .visually-hidden')).not.toBeNull()
+  }, SLOW)
+
+  /* What the results say and what is done with them keep their place, so the name stays where it is. */
+  it.each([
+    ['the scored', '/api/results'],
+    ['the unscored', '/api/unscored-results'],
+  ])('keeps the place of the figure and of the buttons while %s results are on their way', async (_what, path) => {
+    const results = kept()
+
+    await open({ today: '2026-12-28', as: 'superadmin', held: [{ path, until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await vi.waitFor(() => expect(head().querySelector('.event__actions')).not.toBeNull())
+
+    const waited = must(head().querySelector('.event-count'), 'the room of the figure')
+
+    expect(waited).toHaveClass('event-count--awaited')
+    expect(waited).toHaveAttribute('aria-hidden', 'true')
+    expect(head()).toHaveClass('event-head--awaiting')
+
+    await act(async () => {
+      results.release()
+      await results.until
+    })
+    await vi.waitFor(() => expect(figure()).toBe('1 naš član je trčao'))
+    expect(head().querySelector('.event-count--awaited')).toBeNull()
+    expect(head()).not.toHaveClass('event-head--awaiting')
   }, SLOW)
 
   /* On the day itself the races are what say there is a second one. */
