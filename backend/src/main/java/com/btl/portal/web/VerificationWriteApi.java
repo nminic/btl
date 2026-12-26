@@ -2761,8 +2761,10 @@ class VerificationWriteApi {
 	 * meets the race that one made.
 	 */
 	private Placed aRaceOnTheEvent(long id, CountedOn on, Figures counted, String kind) {
-		TheDayOfAnEvent.Standing event = TheDayOfAnEvent.theEventHeldForThisWrite(db, id)
-				.orElseThrow(() -> new TheCalendarMovedMeanwhile(THE_EVENT_IS_NOT_KNOWN));
+		/* IT IS THERE. An event chosen by its key is held since before the card ({@link #theEventOfADescribedRunIsHeld}),
+		   and one found or made by its name is reached under the turn of the links, which the deletion of an event
+		   takes as well ({@link TheEditionsOfAName#oneWriterOfTheLinksAtATime}). */
+		TheDayOfAnEvent.Standing event = TheDayOfAnEvent.theEventHeldForThisWrite(db, id).orElseThrow();
 
 		/* OF THE KIND THE MEMBER SENT THE RUN UNDER, asked again of the event as it is held: an event
 		   another writer made at this address in between, or one whose kind the administration changed,

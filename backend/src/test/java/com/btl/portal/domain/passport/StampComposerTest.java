@@ -251,6 +251,22 @@ class StampComposerTest {
 		assertThat(touched).isEmpty();
 	}
 
+	/**
+	 * A NAME WHOSE LINES TOUCH AND HAVE NO ROOM TO GO APART, at any size, distance or height, STAYS AS IT WAS SET:
+	 * every letter where the drawing has it. No name of the portal is like this one; it was found by drawing names at
+	 * random.
+	 */
+	@Test
+	void aCircleWithNoRoomToPartItsLinesStaysAsItWasSet() {
+		StampPlace place = circles(Format.FEED).stream().filter(one -> one.width() == 222).findFirst().orElseThrow();
+		Stamp stamp = stamp("KRAGUJEVAC", "W y\u017d((yqq qJ\u017dWgJ yg (j(/qW");
+		StampComposer.Set laid = StampComposer.laid(stamp, place);
+
+		assertThat(runTogether(laid.texts().stream().map(StampComposer.Text::drawn).toList()))
+				.as("the lines still touch, so there was no room").isTrue();
+		assertThat(laid).isEqualTo(StampComposer.set(stamp, place));
+	}
+
 	/** A name of thousands of letters is cut before it is set, and reads the same as one just too long. */
 	@Test
 	void aNameOfThousandsOfLettersCostsNoMoreThanOneThatJustFails() {

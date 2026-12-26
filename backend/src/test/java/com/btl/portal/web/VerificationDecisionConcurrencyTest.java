@@ -1071,6 +1071,50 @@ class VerificationDecisionConcurrencyTest {
 		}
 	}
 
+	/**
+	 * A CORRECTION WHOSE RESULT IS DELETED WHILE ITS APPROVAL WAITS IS ANSWERED AS A CARD SOMEBODY ANSWERED, since
+	 * the deletion takes the submission and the card with it. The approval holds the race and has found the card
+	 * waiting, and then waits for the member, whom this connection holds; the result goes meanwhile. Two approvals of
+	 * one card do not come this way: the second is turned away where it finds the card no longer waiting.
+	 */
+	@Test
+	void aCorrectionWhoseResultGoesWhileItsApprovalWaitsIsAnsweredAsAlreadyDecided() throws Exception {
+		aRunWaitsInTheResultsTab();
+
+		long counted = db.sql("insert into result (competitor_id, race_id, race_date, distance_km, ascent_m,"
+						+ " descent_m, seconds, points) values (?, ?, date '2026-09-05', 20.0000, 200, 100, 7000,"
+						+ " 10.00) returning id")
+				.params(founder, theRace).query(Long.class).single();
+
+		db.sql("update result_submission set amends_result_id = ? where id = ?").params(counted, theRun).update();
+
+		ExecutorService pool = Executors.newFixedThreadPool(1);
+
+		try {
+			Future<MockHttpServletResponse> held = holdingTheRow.execute(heldOpen -> {
+				db.sql("select 1 from competitor where id = ? for update").param(founder)
+						.query(Integer.class).single();
+
+				Future<MockHttpServletResponse> submitted = pool.submit(() -> answer(ONE_MODERATOR, runItem, true,
+						null));
+
+				theOneStoppedBehindThisHold();
+				db.sql("delete from result where id = ?").param(counted).update();
+
+				return submitted;
+			});
+
+			MockHttpServletResponse refused = held.get(30, TimeUnit.SECONDS);
+
+			assertThat(refused.getStatus()).isEqualTo(409);
+			assertThat(refused.getContentAsString(StandardCharsets.UTF_8)).contains("O stavci je već odlučeno.");
+			assertThat(db.sql("select count(*) from result where competitor_id = ?").param(founder)
+					.query(Integer.class).single()).isZero();
+		} finally {
+			pool.shutdownNow();
+		}
+	}
+
 	/** The approval the two cases about a taken address send, held up behind this connection. */
 	/**
 	 * TWO APPROVALS OF TWO YEARS OF ONE RACE AT ONE INSTANT make one line of editions (PDL, 26.12.2026): the second

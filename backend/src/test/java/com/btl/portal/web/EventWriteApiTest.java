@@ -1990,6 +1990,28 @@ class EventWriteApiTest {
 		assertThat(copiedFromOf(first)).isNull();
 	}
 
+	/**
+	 * THE LATEST EDITION NOT LATER THAN THE EVENT IS FOUND ACROSS BOTH BRANCHES. The line is walked from the oldest a
+	 * step at a time, so the far end of the one branch is met before the later steps of the other, whose days are
+	 * earlier: the event goes after that far one, and not after the last one met.
+	 */
+	@Test
+	void anEventMovedInAForkedLineGoesAfterTheLatestOfEitherBranch() throws Exception {
+		long first = edition("2023-04-01", null);
+		long far = edition("Daleka grana", "2030-04-01", 1, "race", first);
+		long near = edition("Bliza grana", "2024-04-01", 1, "race", first);
+		long deeper = edition("2025-04-01", near);
+		long mistaken = edition("2026-04-01", deeper);
+		long tail = edition("2027-04-01", mistaken);
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(LocalDate.parse("2033-04-18"))).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(mistaken)).isEqualTo(far);
+		assertThat(copiedFromOf(tail)).isEqualTo(deeper);
+		assertThat(copiedFromOf(far)).isEqualTo(first);
+		assertThat(copiedFromOf(near)).isEqualTo(first);
+	}
+
 	/** And where the line forks at the event moved, and it is the oldest, the two do not become two lines. */
 	@Test
 	void theOldestOfALineForkedAtItLeavesOneLineBehindIt() throws Exception {
