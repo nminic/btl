@@ -85,6 +85,24 @@ describe('the loyalty club', () => {
     expect(rowOf('Ime000001 Petrović').querySelector('.club__dot')).toHaveStyle({ '--tone': 'var(--length-marathon)' })
   })
 
+  it('says a race against the clock by the way run and a free one by its time, each under its own word', () => {
+    const event = anEvent(1, '2020-04-12')
+    const hours = aRace(1, event, { kind: 'time', distanceKm: 0, limitSeconds: 21_600 })
+    const free = aRace(2, event, { kind: 'free', distanceKm: 0 })
+    const again = anEvent(2, '2021-04-12')
+
+    draw([
+      aRunning(event, [hours, free], [
+        aResult(1, hours, event, '000001', { distanceKm: 61.07 }),
+        aResult(2, free, event, '000002', { seconds: 4000 }),
+      ]),
+      aRunning(again, [aRace(3, again)], [aResult(3, aRace(3, again), again, '000001')]),
+    ])
+
+    expect(heard(must(rowOf('Ime000001 Petrović').querySelector('td'), 'a cell'))).toBe('Na vreme, 61,1 km')
+    expect(heard(must(rowOf('Ime000002 Petrović').querySelector('td'), 'a cell'))).toBe('Bez zadate dužine, 1:06:40')
+  })
+
   it('marks the year of the page, the reader by his ring, and leads to a profile only where there is one', () => {
     draw(FOUR, { me: '000003' })
 

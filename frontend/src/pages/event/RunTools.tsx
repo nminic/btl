@@ -49,10 +49,10 @@ export function RunTools({ result, slug, me, deletion }: {
 
   return (
     <div className="run-tools">
-      {league ? (
-        <Pencil named={named} to={`/${locale}/kalendar/${slug}/rezultati?trka=${String(result.raceId)}&rezultat=${String(result.id)}`} />
+      {own && !league ? (
+        <OwnPencil result={result.id} named={named} me={me} />
       ) : (
-        <OwnPencil result={result.id} named={named} me={result.memberNumber ?? ''} />
+        <Pencil named={named} to={`/${locale}/kalendar/${slug}/rezultati?trka=${String(result.raceId)}&rezultat=${String(result.id)}`} />
       )}
       <DeleteSheet
         name={named}

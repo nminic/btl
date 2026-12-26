@@ -151,12 +151,11 @@ function TheDay({
   )
   const milestones = useMemo(() => {
     const byId = new Map(races.map((race) => [race.id, race]))
-    const itself = runnings.find((one) => one.id === event.id)
 
-    return (itself === undefined ? [] : runsOf(itself)).map((one) => ({
-      run: one,
-      milestone: milestoneOf(one, known ? runnings : null, scored, byId),
-    }))
+    return runnings
+      .filter((one) => one.id === event.id)
+      .flatMap(runsOf)
+      .map((one) => ({ run: one, milestone: milestoneOf(one, known ? runnings : null, scored, byId) }))
   }, [races, runnings, event, known, scored])
 
   const only = results.length === 1
@@ -164,18 +163,16 @@ function TheDay({
     <Counters totals={totalsOf(results)} races={false} row said={t('event.after.total')} scored={counts} />
   )
   const itsMilestone = (result: Result | undefined) => milestones.find((one) => one.run.result.id === result?.id)
-  const his = (memberNumber: string | null) => (memberNumber === null ? [] : runsOfMember(runnings, memberNumber))
+  const his = (memberNumber: string | null) => runsOfMember(runnings, memberNumber)
   const theOnly = only ? itsMilestone(results[0]) : undefined
   const myDay = only ? undefined : itsMilestone(mine[0])
 
+  /* Whose run has a box of its own is not told a second time beside it. */
+  const elsewhere = only ? results : myDay === undefined ? [] : mine
   const remembered = theRarest(
-    results.flatMap((one) => {
-      const { run: ran, milestone } = itsMilestone(one) ?? { run: undefined, milestone: null }
-
-      return ran === undefined || milestone === null || one.memberNumber === null || only || (myDay && mine.includes(one))
-        ? []
-        : [{ run: ran, milestone }]
-    }),
+    milestones.flatMap(({ run: ran, milestone }) =>
+      milestone === null || elsewhere.includes(ran.result) ? [] : [{ run: ran, milestone }],
+    ),
   )
   const worth = (first: number) => <WorthRemembering remembered={remembered} first={first} readers={readers} />
 

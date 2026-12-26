@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { afterTheRace, EARLIER, EVENT, EVENTS, FULL, HALF, LAST_YEAR, NEXT, RACES, RUNS } from '../../test/afterARace'
@@ -87,6 +87,26 @@ describe('the boxes of the page', () => {
     await waitFor(() => expect(tile(sr.home.kilometers)).toContain('42,20'))
     await waitFor(() => expect(tile(sr.home.points)).toContain('–'))
     expect(within(screen.getByRole('table', { name: 'Rezultati članova' })).getAllByText(sr.profile.noPoints)).toHaveLength(2)
+  })
+})
+
+describe('on the days of the event itself', () => {
+  it('has the table of what has come in, one run as well, and none of the boxes', async () => {
+    await afterTheRace({ today: '2026-12-13', runs: RUNS.slice(0, 1) })
+
+    expect(within(await screen.findByRole('table', { name: 'Rezultati članova' })).getAllByRole('row')).toHaveLength(2)
+    expect(noBox('Ulazak u cilj')).toBe(true)
+    expect(noBox('Ime000001 Petrović')).toBe(true)
+  })
+
+  it('says that there are none yet, and before the event nothing at all', async () => {
+    await afterTheRace({ today: '2026-12-12', runs: [] })
+    expect(await screen.findByText(sr.event.noResults)).toBeVisible()
+    cleanup()
+
+    await afterTheRace({ today: '2026-12-11', runs: [] })
+    await findBox('Klub lojalnosti')
+    expect(screen.queryByText(sr.event.noResults)).toBeNull()
   })
 })
 
@@ -375,9 +395,12 @@ describe('the only run of the day', () => {
   })
 
   it('of somebody with no number is a member it cannot name', async () => {
-    await afterTheRace({ runs: [aResult(1, HALF, EVENT, null)] })
+    await afterTheRace({ runs: [aResult(1, HALF, EVENT, null)], earlier: [...EARLIER, aResult(70, must(RACES[2], 'a half'), LAST_YEAR, null, { seconds: 9000 })] })
 
-    expect(await findBox('Član lige')).toBeVisible()
+    const nobody = await findBox('Član lige')
+
+    /* Another run with no number is not known to be his, so nothing is said of what this one was to him. */
+    expect(said(nobody.querySelector('.my-day__what'))).toBe('Bokeški polumaraton')
   })
 
   it('stands beside the way to report for a member who has none', async () => {
@@ -410,6 +433,14 @@ describe('the next running', () => {
     const again = await findBox((locale === 'sr' ? sr : en).event.after.again.title)
 
     expect(said(again.querySelector('.again__count'))).toBe(words)
+  })
+
+  it('says both days of a running of two, in words for a reader who cannot see the leaf', async () => {
+    await afterTheRace({ races: [...RACES, aRace(66, NEXT, { date: '2027-12-12' })] })
+
+    expect(said((await findBox('Vidimo se opet')).querySelector('.again__place'))).toBe(
+      '11. decembra 2027. i 12. decembra 2027., Kotor · subota i nedelja',
+    )
   })
 
   it('is not the event of the page nor a running that has passed, read off the page of last year', async () => {

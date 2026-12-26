@@ -97,6 +97,7 @@ function Line({
   const figureOf = (one: Result) => (timed ? one.distanceKm : one.seconds)
   const inOrder = ran.toSorted((left, right) => (figureOf(left) - figureOf(right)) * (timed ? -1 : 1))
   const drawn = finishLineOf(inOrder.map(figureOf), timed, width, band)
+  const standing = inOrder.flatMap((one, at) => drawn.places.slice(at, at + 1).map((place) => ({ one, place, at })))
   const said = (figure: number, decimals: number) =>
     timed ? `${formatNumber(figure, locale, decimals)} km` : formatDuration(figure)
   const climbs = race.ascentM > 0 || race.descentM > 0
@@ -144,8 +145,7 @@ function Line({
             ))}
           </div>
           <ol className="finish__line" aria-label={`${race.name}, ${measure}`}>
-            {inOrder.map((one, at) => {
-              const place = drawn.places[at]
+            {standing.map(({ one, place, at }) => {
               const person = one.memberNumber === null ? undefined : readers.people.get(one.memberNumber)
               const name = one.runner === null ? t('event.someMember') : nameOf(one.runner)
               const inside = (
@@ -166,8 +166,8 @@ function Line({
                   key={one.id}
                   className="finish__one"
                   style={{
-                    '--left': `${String((place?.left ?? 0) / 16)}rem`,
-                    '--bottom': `${String((place?.bottom ?? 0) / 16)}rem`,
+                    '--left': `${String(place.left / 16)}rem`,
+                    '--bottom': `${String(place.bottom / 16)}rem`,
                     '--place': at,
                   }}
                 >

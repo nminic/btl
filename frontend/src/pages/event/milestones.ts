@@ -41,7 +41,7 @@ const earlier = (one: { date: string; id: number }, than: { date: string; id: nu
 export const yearOf = (one: { date: string }): string => one.date.slice(0, 4)
 
 /**
- * @param run     the run, of a member with a number
+ * @param run     the run; of somebody with no number nothing can be said, because no other run is known to be his
  * @param history every running of the race, or null where they could not be read, and then nothing is said that
  *                needs them
  * @param scored  every scored run of the league
@@ -53,6 +53,10 @@ export function milestoneOf(
   scored: readonly Result[],
   races: ReadonlyMap<number, Race>,
 ): Milestone | null {
+  if (run.result.memberNumber === null) {
+    return null
+  }
+
   /* His own scored runs, this one among them. A race the league does not score sets no record and has no points. */
   const his = scored.filter((one) => one.memberNumber === run.result.memberNumber)
   const counts = his.some((one) => one.id === run.result.id)
@@ -117,7 +121,7 @@ function ofTheRace(run: Run, history: readonly Edition[]): Milestone | null {
 
 /** His runs on the runnings before the one this run was in. A later running is a running he had not been to yet. */
 export function visitsBefore(run: Run, history: readonly Edition[]): Run[] {
-  return runsOfMember(history, run.result.memberNumber ?? '').filter((one) => earlier(one.edition, run.edition))
+  return runsOfMember(history, run.result.memberNumber).filter((one) => earlier(one.edition, run.edition))
 }
 
 /** Whether it brought him more points than any other run of its year, the ones after it among them. */

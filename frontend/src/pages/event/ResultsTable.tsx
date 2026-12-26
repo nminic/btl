@@ -55,17 +55,7 @@ export function ResultsTable({
   const one = run.find((race) => String(race.id) === chosen)
   const listed = one === undefined ? results : results.filter((result) => result.raceId === one.id)
   const tools = league || (readers.me !== null && listed.some((result) => result.memberNumber === readers.me))
-  const measures = run.map((race) => raceMeasure(race, locale, 2, 0))
-  const wordFor = (race: Race, at: number) => {
-    const measure = measures[at] ?? ''
-
-    /* Two races of one length are told apart by their names, and so is one that has none. */
-    return measure === '' || measures.indexOf(measure) !== measures.lastIndexOf(measure) ? race.name : measure
-  }
-  const figures = (result: Result) =>
-    [result.distanceKm, result.ascentM, result.descentM].map((figure, at) =>
-      formatNumber(figure, locale, at === 0 ? 2 : 0),
-    )
+  const lengths = run.map((race) => ({ race, measure: raceMeasure(race, locale, 2, 0) }))
 
   return (
     <section className="ran-results" aria-labelledby="ran-results">
@@ -84,7 +74,14 @@ export function ResultsTable({
             }}
             options={[
               { key: 'all', content: t('event.after.all') },
-              ...run.map((race, at) => ({ key: String(race.id), content: wordFor(race, at) })),
+              /* Two races of one length are told apart by their names, and so is one that has none. */
+              ...lengths.map(({ race, measure }) => ({
+                key: String(race.id),
+                content:
+                  measure === '' || lengths.filter((other) => other.measure === measure).length > 1
+                    ? race.name
+                    : measure,
+              })),
             ]}
           />
         )}
@@ -128,7 +125,9 @@ export function ResultsTable({
             {listed.slice(0, all ? undefined : FIRST_ROWS).map((result) => {
               const mine = mineClass(result.memberNumber, readers.me)
               const race = races.find((of) => of.id === result.raceId)
-              const [length, ascent, descent] = figures(result)
+              const length = formatNumber(result.distanceKm, locale, 2)
+              const ascent = formatNumber(result.ascentM, locale)
+              const descent = formatNumber(result.descentM, locale)
               const climbs = result.ascentM > 0 || result.descentM > 0
               const time = formatDuration(result.seconds)
               const points = <Points run={{ result }} scored={scored} />
@@ -149,7 +148,7 @@ export function ResultsTable({
                         {band === 'phone' && (
                           <small>
                             {result.raceName}
-                            {race !== undefined && raceKind(race.kind) !== 'length' && `, ${length ?? ''} km`}
+                            {race !== undefined && raceKind(race.kind) !== 'length' && `, ${length} km`}
                           </small>
                         )}
                       </span>
@@ -170,12 +169,12 @@ export function ResultsTable({
                         {result.raceName}
                         {band === 'tablet' && (
                           <small>
-                            {`${length ?? ''} km`}
+                            {`${length} km`}
                             {climbs && (
                               <>
-                                <span aria-hidden="true">{` · +${ascent ?? ''} / −${descent ?? ''} m`}</span>
+                                <span aria-hidden="true">{` · +${ascent} / −${descent} m`}</span>
                                 <span className="visually-hidden">
-                                  {`, ${t('event.after.finish.climb', { ascent: ascent ?? '', descent: descent ?? '' })}`}
+                                  {`, ${t('event.after.finish.climb', { ascent, descent })}`}
                                 </span>
                               </>
                             )}

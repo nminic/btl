@@ -18,15 +18,11 @@ export function EntryWay({ event, races, league }: { event: BtlEvent; races: rea
   const [open, setOpen] = useState(false)
   const to = (race: Race) =>
     `/${locale}/kalendar/${event.slug}/${league ? 'rezultati' : 'prijava'}?trka=${String(race.id)}`
-  const [first] = races
+  const [only, ...others] = races
 
-  if (first === undefined) {
-    return null
-  }
-
-  if (races.length === 1) {
+  if (only !== undefined && others.length === 0) {
     return (
-      <Link className="button button--cta" to={to(first)}>
+      <Link className="button button--cta" to={to(only)}>
         {t('event.enterResult')}
       </Link>
     )

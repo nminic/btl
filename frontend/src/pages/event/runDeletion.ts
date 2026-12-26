@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { RESULTS } from '../../data/useResource'
 import { UNSCORED_RESULTS } from '../../data/unscoredResults'
 import type { Result } from '../../data/types'
@@ -26,7 +26,8 @@ export type RunDeletion = {
 /**
  * A RUN TAKEN AWAY ON THE PAGE OF ITS EVENT, asked once for the whole page and not on every place that offers it: the
  * run that is deleted takes with it the row, and where it was the only one the whole box, so what is said about it has to
- * stand outside both.
+ * stand outside both. One at a time, which is the question's own doing: it stays open while a deletion is on its way
+ * (`admin/DeleteSheet.tsx`).
  */
 export function useRunDeletion(unscored: boolean): RunDeletion {
   const { t } = useI18n()
@@ -34,8 +35,6 @@ export function useRunDeletion(unscored: boolean): RunDeletion {
   const [said, setSaid] = useState('')
   const [refused, setRefused] = useState<RunDeletion['refused']>(null)
   const [revision, setRevision] = useState(0)
-  /* One at a time: a second press while the first is on its way is not a second question. */
-  const outstanding = useRef(false)
   const filedUnder = unscored ? UNSCORED_RESULTS : RESULTS
 
   return {
@@ -45,16 +44,9 @@ export function useRunDeletion(unscored: boolean): RunDeletion {
     revision,
     forget: useCallback(() => setRefused(null), []),
     remove: async (result, asTheLeague) => {
-      if (outstanding.current) {
-        return
-      }
-
-      outstanding.current = true
       const answer = await (asTheLeague
         ? theLeagueDeleted(result.raceId, result.id)
         : theResultWasTakenBack(result.id))
-
-      outstanding.current = false
 
       if (answer.got === 'done') {
         /* Gone at once rather than on the next read; the served list really has lost it. */

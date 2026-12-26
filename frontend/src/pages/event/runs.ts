@@ -88,7 +88,8 @@ export function groupsIn(runs: readonly Run[]): Group[] {
   return GROUPS.filter((group) => runs.some((run) => groupOf(run.race) === group))
 }
 
-/** The runs of one member across the runnings, from the oldest. */
-export function runsOfMember(editions: readonly Edition[], memberNumber: string): Run[] {
-  return editions.flatMap(runsOf).filter((run) => run.result.memberNumber === memberNumber)
+/** The runs of one member across the runnings, from the oldest. Somebody with no number has none: two such runs are not
+ *  known to be one person's. */
+export function runsOfMember(editions: readonly Edition[], memberNumber: string | null): Run[] {
+  return memberNumber === null ? [] : editions.flatMap(runsOf).filter((run) => run.result.memberNumber === memberNumber)
 }
