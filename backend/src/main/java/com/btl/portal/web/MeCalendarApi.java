@@ -28,9 +28,12 @@ import java.util.Set;
  *
  * <p><b>WHO MAY: A MEMBER WHOSE FEE STANDS</b> (PDL: „Izvoz kalendara je benefit samo za članove. Neregistrovani i
  * neplaćeni ga nemaju"). Everybody else who is signed in is told the address is not there (ADL A8), with one
- * exception, for reading alone: a member whose fee has lapsed and who has a calendar is told that he has one, so the
- * screen can say why it is empty. He is not shown the address and may change nothing. A member who never paid is told
+ * exception, for reading alone: a member whose fee has lapsed is told whether he has a calendar, so „Moja članarina"
+ * can say why it is empty. He is not shown the address and may change nothing. A member who never paid is told
  * nothing.
+ *
+ * <p>MY REASONING AND NOT THE OWNER'S WORD, 26.12.2026: he is told that he has none as well. Until then that one case
+ * was a 404, which the browser wrote into its console on „Moja članarina" of every lapsed member without a calendar.
  *
  * <p><b>WHAT IS LEFT OUT (ADL A54).</b> The one field of the one body is what the write is about, so leaving it out is
  * a form that is not complete and never „leave it as it was".
@@ -103,7 +106,7 @@ class MeCalendarApi {
 	/**
 	 * His calendar as it stands.
 	 *
-	 * @param active           whether his fee stands; false only for a member who has a calendar, and it is empty
+	 * @param active           whether his fee stands; where it does not, his calendar is empty
 	 * @param contents         what he chose, or null where he has not made one yet
 	 * @param address          the address to add to the phone; null where he has none, where his fee has lapsed, and
 	 *                         where it cannot be shown because the secret of the server is gone or changed
@@ -130,8 +133,13 @@ class MeCalendarApi {
 			throw nothingIsHere();
 		}
 
-		return of(memberOfAccount.competitorId(asking.account()))
-				.map(one -> new Calendar(false, one.contents(), null, false))
+		/* ASKED OF THE MEMBER AND NOT OF THE CALENDAR ALONE, because `hasLapsed` answers yes for a member deleted
+		   meanwhile as well, and he is told there is nothing here (ADL A8). */
+		return db.sql("select m.contents from competitor c left join calendar_address m on m.competitor_id = c.id"
+						+ " where c.id = ?")
+				.param(memberOfAccount.competitorId(asking.account()))
+				.query((row, one) -> new Calendar(false, row.getString(1), null, false))
+				.optional()
 				.orElseThrow(MeCalendarApi::nothingIsHere);
 	}
 

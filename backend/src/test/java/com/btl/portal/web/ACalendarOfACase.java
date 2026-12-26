@@ -77,6 +77,9 @@ abstract class ACalendarOfACase {
 
 	static final String NEVER_PAID = "kalendar-nikad-placeno@primer.rs";
 
+	/** An account of the competitor's role that names no member. */
+	static final String A_GUEST = "kalendar-gost@primer.rs";
+
 	static final String A_MODERATOR = "kalendar-moderator@primer.rs";
 
 	@Autowired
@@ -128,6 +131,7 @@ abstract class ACalendarOfACase {
 		account(THE_ASKER, "competitor", idOf(ASKER));
 		account(THE_LAPSED, "competitor", idOf(LAPSED));
 		account(NEVER_PAID, "competitor", member(null, false));
+		account(A_GUEST, "competitor", null);
 		account(A_MODERATOR, "moderator", null);
 
 		aDayPasses();
