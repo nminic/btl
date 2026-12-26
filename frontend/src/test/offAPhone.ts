@@ -4,7 +4,7 @@
  * holds both sides of the query at once, and no reader ever hears the two together.
  */
 export function offAPhone(element: Element): string {
-  const copy = element.cloneNode(true) as Element
+  const copy = element.ownerDocument.importNode(element, true)
 
   copy.querySelectorAll('.table__phone-only').forEach((one) => one.remove())
 
