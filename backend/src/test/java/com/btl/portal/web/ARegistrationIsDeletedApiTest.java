@@ -327,7 +327,8 @@ class ARegistrationIsDeletedApiTest {
 	/**
 	 * A LINE UNBOUND FROM A MAN WHO THEN LEAVES KEEPS WHO UNBOUND IT AND WHEN (owner, 20.12.2026: „zapis ko i kad”;
 	 * review of PR 943, N3), and stays in „Ručna provera” with the word of the unbinding. The row is read off the table
-	 * with his key empty, and the word is read off the screen's list.
+	 * with his key empty, and the word is read off the screen's list. The line is written down as one that named him,
+	 * since the unbinding no longer says from whom once he is gone (review of e31b5ab2f, S1).
 	 */
 	@Test
 	void aLineUnboundFromAManWhoThenLeavesKeepsTheTraceOfWhoAndWhen() throws Exception {
@@ -344,14 +345,16 @@ class ARegistrationIsDeletedApiTest {
 				+ " where line_id = ? and competitor_id is null").param(line).query(String.class).list())
 				.as("the row of the unbinding, with his key empty").containsExactly("Probni|true");
 		assertThat(wordsOfTheLines()).containsEntry(line, "unbound");
-		assertThat(markedAsOneWhoseManWent()).as("it was not paired with him when he went").isEmpty();
+		assertThat(markedAsOneWhoseManWent()).as("it named him, unbound or not").containsExactly(line);
 	}
 
 	/**
 	 * A LINE UNBOUND FROM A MAN WHO WENT, WHILE ANOTHER OF THE SAME NAME STANDS, IS READ AS IT STANDS: it names the one
 	 * who stays, and only the trace of the unbinding outlives the other. Before he goes it is „odvezana” (the line was
 	 * unbound from one of two namesakes); after, the row has no man to hold the line away from, so it is the line of
-	 * the man who stays, as it was before the row outlived him (review of PR 943, N3).
+	 * the man who stays, as it was before the row outlived him (review of PR 943, N3). It is written down as one that
+	 * named the man who went, and so is never confirmed in a group for the other (review of e31b5ab2f, S1); the word it
+	 * is told with here is still the one that comes first.
 	 */
 	@Test
 	void aLineUnboundFromOneOfTwoNamesakesWhoThenLeavesNamesTheOneWhoStays() throws Exception {
@@ -370,7 +373,7 @@ class ARegistrationIsDeletedApiTest {
 
 		assertThat(wordsOfTheLines()).containsEntry(line, "noNumber");
 		assertThat(candidatesOfTheLines()).containsEntry(line, 1);
-		assertThat(markedAsOneWhoseManWent()).isEmpty();
+		assertThat(markedAsOneWhoseManWent()).containsExactly(line);
 	}
 
 	/** A line of a statement paid by the payer, naming whoever that name names, and nobody else. */

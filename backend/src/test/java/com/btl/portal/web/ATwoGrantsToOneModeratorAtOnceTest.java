@@ -12,11 +12,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import javax.sql.DataSource;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -24,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
@@ -31,6 +34,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * <p>A transaction of the case holds the moderator's account row, so both saves stand behind it before either writes a
  * box. Committed rows and a second transaction, so not {@code @Transactional}.
+ *
+ * <p><b>A save beside a taking away and beside the deletion of the moderator</b> (review of e31b5ab2f, N2), each in
+ * both orders. The first request is stopped on its first write of a box, by a hold of the table of the boxes that stops
+ * a write and no read, so it already holds whatever it holds of the moderator; the second is then sent and seen to stand
+ * behind the same hold, straight or through the first. A hold on anything but his account lets the second past it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -82,15 +90,88 @@ class ATwoGrantsToOneModeratorAtOnceTest {
 
 	/** The status, with a request that threw read as the 500 the server answers it with. */
 	private int given() {
+		return saved("[\"entity:events\", \"entity:teams\"]");
+	}
+
+	/** Every box taken off him. */
+	private int takenAway() {
+		return saved("[]");
+	}
+
+	private int saved(String rights) {
+		return status(put("/api/moderators/" + moderator).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"rights\": " + rights + "}"));
+	}
+
+	private int deleted() {
+		return status(delete("/api/moderators/" + moderator));
+	}
+
+	private int status(MockHttpServletRequestBuilder asks) {
 		try {
-			return http.perform(put("/api/moderators/" + moderator).with(csrf())
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("{\"rights\": [\"entity:events\", \"entity:teams\"]}")
-							.cookie(new Cookie(SessionCookie.NAME, session)))
+			return http.perform(asks.with(csrf()).cookie(new Cookie(SessionCookie.NAME, session)))
 					.andReturn().getResponse().getStatus();
 		} catch (Exception thrown) {
 			return 500;
 		}
+	}
+
+	/** The first request and the second behind it, both let go together; what each was answered. */
+	private List<Integer> oneThenTheOther(Callable<Integer> first, Callable<Integer> second) throws Exception {
+		ExecutorService pressing = Executors.newFixedThreadPool(2);
+		List<Future<Integer>> pressed = new ArrayList<>();
+
+		try {
+			try (AHeldTransaction holding = new AHeldTransaction(pool)) {
+				holding.db().sql("lock table account_admin_right in share mode").update();
+
+				pressed.add(pressing.submit(first));
+				holding.untilBehind(1, pressed);
+				pressed.add(pressing.submit(second));
+				holding.untilBehind(2, pressed);
+				holding.commit();
+			}
+
+			return List.of(pressed.get(0).get(30, TimeUnit.SECONDS), pressed.get(1).get(30, TimeUnit.SECONDS));
+		} finally {
+			pressing.shutdownNow();
+		}
+	}
+
+	private List<String> rights() {
+		return db.sql("select right_code from account_admin_right where account_id = ? order by right_code")
+				.param(moderator).query(String.class).list();
+	}
+
+	private void heldAlready(String right) {
+		db.sql("insert into account_admin_right (account_id, right_code) values (?, ?)").params(moderator, right)
+				.update();
+	}
+
+	@Test
+	void aSaveAndThenATakingAwayLeaveHimNoBox() throws Exception {
+		assertThat(oneThenTheOther(this::given, this::takenAway)).containsExactly(200, 200);
+		assertThat(rights()).isEmpty();
+	}
+
+	@Test
+	void aTakingAwayAndThenASaveLeaveWhatWasSaved() throws Exception {
+		heldAlready("entity:events");
+
+		assertThat(oneThenTheOther(this::takenAway, this::given)).containsExactly(200, 200);
+		assertThat(rights()).containsExactly("entity:events", "entity:teams");
+	}
+
+	@Test
+	void aSaveAndThenHisDeletionLeaveHimNoBox() throws Exception {
+		assertThat(oneThenTheOther(this::given, this::deleted)).containsExactly(200, 204);
+		assertThat(rights()).isEmpty();
+	}
+
+	@Test
+	void hisDeletionAndThenASaveFindNoModerator() throws Exception {
+		assertThat(oneThenTheOther(this::deleted, this::given)).containsExactly(204, 404);
+		assertThat(rights()).isEmpty();
 	}
 
 	@Test
