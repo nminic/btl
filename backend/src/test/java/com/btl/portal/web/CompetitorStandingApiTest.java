@@ -253,6 +253,38 @@ class CompetitorStandingApiTest {
 		assertThat(seasonsOf(RAN_NOTHING_THIS_YEAR)).containsExactly("2028 frozen M40-54 of 4/3: 12=3/2");
 	}
 
+	/**
+	 * THE ORDER IS THE ROUTE'S AND NOT THE ROWS'. The screen joins the months as they arrive and calls the last
+	 * one the final place (review of PR 1027, S1). A freeze writes them in order, so a case that reads what a
+	 * freeze wrote cannot tell the two apart: here the months lie from November back and the season of 2027 lies
+	 * behind that of 2028.
+	 */
+	@Test
+	void theSeasonsAndTheirMonthsAreAnsweredInOrderHoweverTheirRowsLie() throws Exception {
+		memberOf(HIM, 2027, "2026-12-01 10:00:00+00");
+		scored(HIM, "2027-10-31", 12, 3000, 10);
+		scored(LAPSED, "2027-12-01", 12, 3000, 60);
+		clock.moveTo(2029, 1, 1, 16, 0);
+		new ASeasonFreezes(db, clock, inOneTransaction, best, tables, followers).freeze();
+
+		/* Written again, under the same keys: every row of 2027 then lies behind those of 2028. */
+		db.sql("create temporary table months_as_written on commit drop as select * from season_competitor_month")
+				.update();
+		db.sql("create temporary table rows_of_2027 on commit drop as select * from season_competitor"
+				+ " where season = 2027").update();
+		db.sql("delete from season_competitor where season = 2027").update();
+		db.sql("insert into season_competitor select * from rows_of_2027").update();
+		db.sql("delete from season_competitor_month").update();
+		db.sql("insert into season_competitor_month select * from months_as_written order by month desc").update();
+
+		assertThat(db.sql("select h.season from season_competitor h join competitor c on c.id = h.competitor_id"
+						+ " where c.member_number = ? order by h.ctid").param(HIM).query(Integer.class).list())
+				.as("the rows lie out of order, or this case measures nothing").containsExactly(2028, 2027);
+
+		assertThat(seasonsOf(HIM)).containsExactly("2027 frozen M40-54 of 2/2: 10=1/1 11=1/1 12=2/2",
+				"2028 frozen M40-54 of 3/2: 2=2/1 3=3/2 4=1/1 5=2/1 6=2/1 7=2/1 8=2/1 9=2/1 10=2/1 11=2/1 12=2/1");
+	}
+
 	@Test
 	void theFrozenSeasonsComeFirstAndTheRunningOneAfterThem() throws Exception {
 		memberOf(HIM, 2027, "2026-12-01 10:00:00+00");
