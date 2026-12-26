@@ -56,7 +56,8 @@ import java.util.Optional;
  * <li><b>What a copy is made of.</b> PDL, 03.08.2026 gives copying its own screen and its own
  * rules, including that a copy is never featured (PDL, 11.08.2026), and none of it is
  * written here: a copy arrives as any other event being entered. The one thing this class
- * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}.
+ * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}. An event nobody copied is tied to the other
+ * editions of its race by {@link TheEditionsOfAName} (PDL, 26.12.2026).
  * <li><b>Leagues.</b> Which races count towards which league is {@code league_race} (V19),
  * and this class never puts a race into one: {@link LeagueWriteApi} does. It takes races OUT
  * in one case only, see {@link #change}: an event becoming an unscored race.
@@ -199,7 +200,8 @@ class EventWriteApi {
 	 *                made at the moment of copying, so {@link #add} is the only reader:
 	 *                {@link #change} leaves the column as it stands, whatever is sent, because a
 	 *                save of the form is not a second copying and must not take the older
-	 *                comments off the event
+	 *                comments off the event. For an event nobody copied {@link #add} finds the
+	 *                editions itself, see {@link TheEditionsOfAName}
 	 */
 	record Upsert(String name, LocalDate date, Long placeId, String city, String country,
 			String kind, Boolean featured, String description, String link, Long copiedFrom) {
@@ -250,6 +252,17 @@ class EventWriteApi {
 			Checked checked = checked(typed);
 			String address = EventAddress.of(typed.name(), typed.date());
 
+			/* AN EVENT NOBODY COPIED FINDS ITS EDITIONS BY ITS NAME AND TOWN, by the rule of an event an approval makes
+			   and with the same two holds, taken before anything is written. Owner, PDL, 26.12.2026, asked whether the
+			   portal does that for an event entered here: „Da, sam". A copy names its own edition and keeps it, and one
+			   whose source was deleted meanwhile is tied to none, as below. */
+			boolean nobodyCopiedIt = typed.copiedFrom() == null;
+
+			if (nobodyCopiedIt) {
+				TheEditionsOfAName.oneEventOfANameAtATime(db, typed.name().strip());
+				TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, typed.name().strip());
+			}
+
 			/* ASKED ONCE, BY THE INDEX ITSELF, which is the shape `RegistrationApi` uses
 			   for a taken address and the reason it gives: a `select` followed by an
 			   `insert` are two moments, and a second request arriving between them reads
@@ -271,6 +284,10 @@ class EventWriteApi {
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
 							checked.description(), checked.link(), typed.copiedFrom())
 					.query(Long.class).optional();
+
+			if (nobodyCopiedIt) {
+				written.ifPresent(id -> TheEditionsOfAName.tie(db, id));
+			}
 
 			/* THE OWNER'S OWN SENTENCE, 10.08.2026: „Isti naziv dvaput u istoj godini je
 			   sudar adresa i portal ga odbija uz poruku koja to kaze." The imported history
