@@ -12,6 +12,10 @@ import { useSession } from '../session/useSession'
 import { recordKey } from '../session/context'
 import { MEMBERS } from './admin/entityForms'
 
+/* The page of the calendar in the telephone is measured as though it were on the portal, which since 26.12.2026
+ * it is not (`app/phoneCalendarSwitch.ts`); the shut portal is measured by `member/phoneCalendarShut.test.tsx`. */
+vi.mock('../app/phoneCalendarSwitch', () => ({ PHONE_CALENDAR_ON: true }))
+
 /* What a member chooses to show, and to whom.
  *
  * The published privacy policy has promised both of these since it was written: hiding the

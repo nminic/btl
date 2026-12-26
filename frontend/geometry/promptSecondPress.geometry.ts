@@ -5,6 +5,7 @@ import { expect } from '@playwright/test'
 import type { Locator, Page, Request } from '@playwright/test'
 import { whoDraws } from '../src/test/whoDraws.ts'
 import { whoIAm } from '../src/test/theAnswer.ts'
+import { PHONE_CALENDAR_ON } from '../src/app/phoneCalendarSwitch.ts'
 import { answer, label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 import { THE_PAGES } from './support/writtenPages.ts'
@@ -150,6 +151,8 @@ type Sheet = {
   before?: (page: Page) => Promise<void>
   /** An address whose answer never comes, for a sheet that stands only while something is read. */
   neverAnswered?: string
+  /** Its page cannot be opened on the portal as it stands, so its cases are not run. */
+  shut?: boolean
   /** The screens it is asked on, where it is not on every one of them. */
   at?: At[]
   /** The name of the box of the editor of a written text the screen draws (`components/TextEditor.tsx`), whose code
@@ -532,6 +535,8 @@ const SHEETS: Sheet[] = [
   {
     /* „Kalendar u telefonu” (26.12.2026): the question before a new address, because the old one stops at once. */
     draws: 'pages/member/PhoneCalendar.tsx',
+    /* The row stays for the floor over the files that draw the sheet; its cases run again the day the page is back. */
+    shut: !PHONE_CALENDAR_ON,
     reaches: { width: 360, text: 200 },
     /* The button that sends, which is the one a second press must never answer; the way out is under no press there. */
     lands: ['Napravi novu'],
@@ -830,6 +835,7 @@ for (const sheet of SHEETS) {
       }) => {
         /* Up to three openings of the page's sheet for each of its buttons, with a wait of more than half a second. */
         test.setTimeout(90_000)
+        test.skip(sheet.shut === true, 'its page is taken off the portal')
 
         const { page } = await open(at, sheet.path, sheet.ready, sheet.answers)
         const writes = await writesOf(page)
