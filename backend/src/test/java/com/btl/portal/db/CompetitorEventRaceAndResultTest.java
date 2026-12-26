@@ -107,13 +107,17 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 		assertThat(columnsOf("btl_event")).containsExactlyInAnyOrder("id", "slug", "name", "date", "place_id",
 				"city", "country_id", "kind", "featured", "description", "link", "copied_from",
 				/* V134: when what a calendar in a phone shows of it last changed. */
-				"changed_at");
+				"changed_at",
+				/* V137: when a training or a gathering starts; of a race it is on the race (owner, 26.12.2026). */
+				"start_time");
 
 		/* `season` is V19 and is generated from the day, for one reason: it is half of the
 		   key that ties a league of one year to a race of that year, so the schema says the
 		   rule instead of somebody remembering it. */
 		assertThat(columnsOf("race")).containsExactlyInAnyOrder("id", "event_id", "name", "renamed", "date", "kind",
-				"limit_seconds", "distance_km", "ascent_m", "descent_m", "category", "season");
+				"limit_seconds", "distance_km", "ascent_m", "descent_m", "category", "season",
+				/* V137: when it starts and how long its course is open (owner, 26.12.2026). */
+				"start_time", "cutoff_seconds");
 
 		assertThat(columnsOf("result")).containsExactlyInAnyOrder("id", "competitor_id", "race_id", "race_date",
 				"distance_km", "ascent_m", "descent_m", "seconds", "points", "category",
@@ -950,9 +954,11 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				.query(String.class)
 				.list();
 
+		/* V137: `race.cutoff_seconds` is nought where nobody named it, because the server that ran before the column
+		   writes a race without knowing of it, and goes on doing so after a way back. */
 		/* V134: `btl_event.changed_at` carries the moment it was written, and no route says it. */
 		assertThat(withDefaults).containsExactly("attending.id", "btl_event.changed_at", "btl_event.id",
-				"competitor.birthday_shown", "competitor.id", "event_comment.id", "race.id", "result.id");
+				"competitor.birthday_shown", "competitor.id", "event_comment.id", "race.cutoff_seconds", "race.id", "result.id");
 
 		assertThat(db.sql("select column_default from information_schema.columns where table_schema ="
 				+ " current_schema() and table_name = 'competitor' and column_name = 'birthday_shown'")

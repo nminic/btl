@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.category.Category;
+import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.event.WhatARaceCarries;
 import com.btl.portal.domain.event.WhatARaceCarries.Figures;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -177,6 +179,13 @@ class RaceWriteApi {
 
 	static final String THE_ADDRESS_IS_TAKEN = "theAddressIsTaken";
 
+	/** Neither „09:00" nor the empty text that says there is none ({@link AStart}). */
+	static final String THE_START_IS_NOT_AN_HOUR = "theStartIsNotAnHour";
+
+	/** A limit below nought, or one beside a timed race, which IS its own limit: refused rather than dropped, as
+	 *  {@link #THE_LIMIT_BELONGS_TO_A_TIMED_RACE} is. */
+	static final String THE_CUTOFF_IS_NOT_OF_THIS_RACE = "theCutoffIsNotOfThisRace";
+
 	/**
 	 * PDL P9, owner, 06.11.2026 and 07.11.2026: a race of the year just ended is refused, at any time of
 	 * the year, on an event that is still ahead (today's included), because the event would begin on it and
@@ -289,9 +298,15 @@ class RaceWriteApi {
 	 * @param distanceKm    how long a race of a length is
 	 * @param ascentM       how much it climbs, and left out it is nought
 	 * @param descentM      and how much it falls
+	 * @param startTime     when it starts, „09:00" by the clock of its place, and the EMPTY text where nobody wrote it
+	 *                      ({@link AStart} says why the two are told apart). It decides no rule about a day: owner,
+	 *                      11.08.2026, „rezultat na trku moguće uneti na kalendarski dan te trke ili kasnije"
+	 * @param cutoffSeconds how long the course is open, in seconds, nought where there is no limit and always nought on
+	 *                      a timed race. Neither scored nor asked when a race is recognised
 	 */
 	record Upsert(Long eventId, String name, Boolean renamed, LocalDate date, String kind,
-			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM, String startTime,
+			Integer cutoffSeconds) {
 	}
 
 	/** Why a race could not be written. */
@@ -334,7 +349,8 @@ class RaceWriteApi {
 
 	/** A request that has already been judged good, with every default filled in. */
 	private record Checked(String name, boolean renamed, LocalDate date, String kind,
-			int limitSeconds, BigDecimal distanceKm, int ascentM, int descentM) {
+			int limitSeconds, BigDecimal distanceKm, int ascentM, int descentM, LocalTime start,
+			int cutoffSeconds) {
 	}
 
 	/** The race being changed, as it stood before the change: its name and its own day, which
@@ -387,11 +403,11 @@ class RaceWriteApi {
 			}
 
 			long written = db.sql("insert into race (event_id, name, renamed, date, kind,"
-							+ " limit_seconds, distance_km, ascent_m, descent_m)"
-							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
+							+ " limit_seconds, distance_km, ascent_m, descent_m, start_time, cutoff_seconds)"
+							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id")
 					.params(event.get().id(), checked.name(), checked.renamed(), checked.date(),
 							checked.kind(), checked.limitSeconds(), checked.distanceKm(),
-							checked.ascentM(), checked.descentM())
+							checked.ascentM(), checked.descentM(), checked.start(), checked.cutoffSeconds())
 					.query(Long.class).single();
 
 			TheDayOfAnEvent.theEventNowBeginsOn(db, event.get(), beginning, address);
@@ -558,9 +574,9 @@ class RaceWriteApi {
 	 * day" - and the whole suite passed on both. Two opposite behaviours that both pass is
 	 * a question about what the portal MEANS, not a fault in it, so it went to the owner.
 	 *
-	 * <p><b>Which fields, and why not all nine.</b> Everything {@link #checked} would
+	 * <p><b>Which fields, and why not all of them.</b> Everything {@link #checked} would
 	 * otherwise default: {@code name}, {@code renamed}, {@code date}, {@code kind},
-	 * {@code ascentM} and {@code descentM}. {@code eventId} is not one, because not naming
+	 * {@code ascentM}, {@code descentM}, {@code startTime} and {@code cutoffSeconds}. {@code eventId} is not one, because not naming
 	 * an event is the ordinary shape of this form (the event is the page above it) and
 	 * naming a DIFFERENT one has its own refusal. {@code limitSeconds} and
 	 * {@code distanceKm} are not either, and that is the older decision rather than an
@@ -679,10 +695,11 @@ class RaceWriteApi {
 			}
 
 			db.sql("update race set name = ?, renamed = ?, date = ?, kind = ?, limit_seconds = ?,"
-							+ " distance_km = ?, ascent_m = ?, descent_m = ? where id = ?")
+							+ " distance_km = ?, ascent_m = ?, descent_m = ?, start_time = ?, cutoff_seconds = ?"
+							+ " where id = ?")
 					.params(checked.name(), checked.renamed(), checked.date(), checked.kind(),
 							checked.limitSeconds(), checked.distanceKm(), checked.ascentM(),
-							checked.descentM(), id)
+							checked.descentM(), checked.start(), checked.cutoffSeconds(), id)
 					.update();
 
 			TheDayOfAnEvent.theEventNowBeginsOn(db, event.get(), beginning, address);
@@ -1106,6 +1123,15 @@ class RaceWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_CLIMB_OR_THE_FALL_IS_NEGATIVE);
 		}
 
+		if (typed.startTime() != null && !AStart.isShaped(typed.startTime())) {
+			return no(HttpStatus.BAD_REQUEST, THE_START_IS_NOT_AN_HOUR);
+		}
+
+		if (negative(typed.cutoffSeconds())
+				|| WhatARaceCarries.TO_A_LIMIT.equals(kind) && orNought(typed.cutoffSeconds()) > 0) {
+			return no(HttpStatus.BAD_REQUEST, THE_CUTOFF_IS_NOT_OF_THIS_RACE);
+		}
+
 		return null;
 	}
 
@@ -1143,6 +1169,12 @@ class RaceWriteApi {
 		if (typed.descentM() == null) {
 			missing.add("descentM");
 		}
+		if (typed.startTime() == null) {
+			missing.add("startTime");
+		}
+		if (typed.cutoffSeconds() == null) {
+			missing.add("cutoffSeconds");
+		}
 
 		return missing;
 	}
@@ -1164,7 +1196,9 @@ class RaceWriteApi {
 				typed.limitSeconds() == null ? NO_LIMIT : typed.limitSeconds(),
 				typed.distanceKm() == null ? NO_DISTANCE : typed.distanceKm(),
 				orNought(typed.ascentM()),
-				orNought(typed.descentM()));
+				orNought(typed.descentM()),
+				AStart.of(typed.startTime()),
+				orNought(typed.cutoffSeconds()));
 	}
 
 	/** Left out, a race is one of a length (owner's own screen, {@code raceRows.ts}). */

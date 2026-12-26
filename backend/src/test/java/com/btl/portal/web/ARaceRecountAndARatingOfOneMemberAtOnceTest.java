@@ -286,7 +286,7 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 	private int change(long race, String km) {
 		try {
 			Form typed = new Form(null, "Maraton", true, THE_MARATHONS_DAY, "length", null,
-					new BigDecimal(km), 300, 280);
+					new BigDecimal(km), 300, 280, "", 0);
 
 			return http.perform(put("/api/races/" + race).with(csrf())
 							.contentType(MediaType.APPLICATION_JSON)
@@ -302,6 +302,7 @@ class ARaceRecountAndARatingOfOneMemberAtOnceTest {
 
 	/** What the event screen sends for one race, every field of it (ADL A54). */
 	private record Form(Long eventId, String name, Boolean renamed, LocalDate date, String kind,
-			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM, String startTime,
+			Integer cutoffSeconds) {
 	}
 }

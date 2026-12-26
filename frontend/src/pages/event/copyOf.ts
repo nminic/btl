@@ -31,6 +31,9 @@ export function copyOf(event: BtlEvent): Record<string, string> & { date: string
        učitavaju iz prethodne godine, pa ih dalje mogu menjati po želji"). */
     description: event.description,
     link: event.link,
+    /* The hour of a training or a gathering, for „se prenosi kad kopiraš događaj za sledeću godinu" (owner,
+       26.12.2026). That of a race is on the race, and its row carries it. */
+    startTime: event.startTime,
     /* Not featured, whatever the one it was copied from was: being singled out is a
        choice about this running of the race and not a property the race carries
        (owner, 11.08.2026). */

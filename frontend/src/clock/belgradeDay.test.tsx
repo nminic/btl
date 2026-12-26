@@ -3,6 +3,7 @@ import { loadResource } from '../data/client'
 import { inYearlyWindow, seasonRunning } from '../data/season'
 import type { BtlEvent, Race } from '../data/types'
 import { ageOn } from '../forms/dateField'
+import { beforeAnyRunIsIn } from '../test/itsOwnDay'
 import { must } from '../test/at'
 import { renderAt } from '../test/render'
 import { ClockProvider } from './ClockProvider'
@@ -266,6 +267,8 @@ describe('the announcement of arrival on an event page, read on the real clock',
       /* And 20:00 UTC on the same day is 21:00 or 22:00 in Belgrade, the event's own day on
          both sources: the switch is offered, so the absence above is the day and not the page. */
       const evening = `${event.date}T20:00:00Z`
+      /* A run of that day would end the event the same evening, and this case is about the day alone. */
+      beforeAnyRunIsIn()
 
       vi.useFakeTimers({ toFake: ['Date'] })
 

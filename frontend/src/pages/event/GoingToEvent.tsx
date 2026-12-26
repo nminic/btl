@@ -215,7 +215,12 @@ export function useGoingSwitch({
    *  arrive before one answer does. */
   const outstanding = useRef(false)
 
-  if (going === null || going.state.status !== 'ready') {
+  /* Nothing to say for a race he has already run: his result on it is in. */
+  if (
+    going === null ||
+    going.state.status !== 'ready' ||
+    going.state.data[0].some((one) => one.raceId === raceId && one.memberNumber === me && one.resultEntered)
+  ) {
     return { button: null, said: null }
   }
 

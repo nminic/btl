@@ -192,7 +192,7 @@ class AWholeNumberIsWholeTest {
 
 		/* The floor under the sweep: it found the number the finding was about, and one inside each other shape. */
 		assertThat(all).extracting(Leaf::toString).contains("ResultsByTheLeagueApi$Rows.rows[].ascentM",
-				"RaceWriteApi$Upsert.limitSeconds", "StatementApi$Confirming.lines[]",
+				"RaceWriteApi$Upsert.limitSeconds", "RaceWriteApi$Upsert.cutoffSeconds", "StatementApi$Confirming.lines[]",
 				"VerificationWriteApi$Answered.raceId");
 		/* AND OF EACH OF THE FOUR TYPES, so none of the four is refused by nobody having asked. */
 		assertThat(all.stream().map(Leaf::type).distinct().toList())

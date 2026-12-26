@@ -99,6 +99,8 @@ describe('what a race being written carries', () => {
     distanceKm: '21.1',
     ascentM: '120',
     descentM: '110',
+    start: '',
+    cutoffHours: '',
     copied: false,
   }
 

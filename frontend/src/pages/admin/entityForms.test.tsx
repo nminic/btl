@@ -146,7 +146,9 @@ describe('every entity has a form for a record that does not exist yet', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: title })).toBeVisible()
 
-    for (const field of entity.form.fields) {
+    /* But for a field that waits for another answer: the hour of a training is not asked of a race, which is what a new
+       event opens as (`raceLines.test.tsx` asks where it stands and when). */
+    for (const field of entity.form.fields.filter((one) => one.showWhenOneOf === undefined)) {
       expect(control(field, title)).toBeInTheDocument()
     }
   })

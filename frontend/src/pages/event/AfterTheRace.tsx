@@ -102,6 +102,9 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
   }, [event, scored, unscored, competitors, races, me, today, league, seasons, active])
 }
 
+/** For a place that leaves the words where they are when it goes. */
+const keep = () => undefined
+
 /**
  * THE PAGE OF AN EVENT ONCE IT HAS BEEN RUN (owner, 25. and 26.12.2026, the approved draft): the total of the day, who came
  * in when, what of it is worth remembering, the reader's own day, everybody who ever came, and the next time.
@@ -233,7 +236,9 @@ function TheDay({
     <>
       {/* Where the only run stood: deleting it takes its box away, and what is said of that stands in its place, in
           front of whoever pressed (PDL, 24.10.2026). Always on the page, as a live region is (`DeletionSaid.tsx`). */}
-      <DeletionSaid inView said={deletion.saidAt === 'box' ? deletion.said : ''} clear={deletion.setSaid} />
+      {/* It does not take the words back when it goes: the page it stands on goes only with the event, or back to the page
+          of the day when the run deleted was the one that had ended it, and there the words are said under the boxes. */}
+      <DeletionSaid inView said={deletion.saidAt === 'box' ? deletion.said : ''} clear={keep} />
       {theOnly !== undefined && (
         <OnlyRun
           run={theOnly.run}
@@ -352,8 +357,9 @@ function TheRows({
     <>
       {/* First and in one place whatever stands under it: the one that said it is the one that takes it back when it goes
           (`DeletionSaid.tsx`), and the last run of the event takes the table with it. What was deleted from the box of
-          the only run is said where that box stood, above. */}
-      <DeletionSaid inView said={deletion.saidAt === 'rows' ? deletion.said : ''} clear={deletion.setSaid} />
+          the only run is said where that box stood, above, and here where it took those boxes with it: on the day of the
+          race the last run deleted turns the page back into the page of the day. */}
+      <DeletionSaid inView said={deletion.saidAt === 'rows' || !after ? deletion.said : ''} clear={deletion.setSaid} />
       {results.length > (after ? 1 : 0) ? (
         <ResultsTable
           results={results}

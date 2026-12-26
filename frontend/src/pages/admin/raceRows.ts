@@ -1,9 +1,11 @@
+import { readClock, storedClock } from '../../forms/clockField'
 import { isoDate } from '../../forms/dateField'
 import { trka } from '../../forms/definitions'
 import { isWhole, parseNumber } from '../../forms/numberField'
 import { categoryOf } from '../../data/raceCategory'
 import { raceKind } from '../../data/raceKind'
 import { inEventOrder } from '../../data/raceOrder'
+import { formatClock } from '../../i18n/format'
 import type { Race, RaceKind } from '../../data/types'
 
 /**
@@ -81,6 +83,12 @@ export type RaceRow = {
   distanceKm: string
   ascentM: string
   descentM: string
+  /** When the race starts, as it is typed: „9", „9.00" and „9:00" are one hour (`forms/clockField.ts`). Never asked for
+   *  (owner, 26.12.2026). */
+  start: string
+  /** How long the course is open, in hours like the limit of a timed race above. A fact of its own: what a timed race
+   *  lasts is scored and this is not, so a timed race carries none (`takesACutoff`). */
+  cutoffHours: string
   /**
    * WHETHER THE ROW IS A COPY OF A RACE OF ANOTHER EVENT (`AdminEvents.tsx`, `copiedRows`), which has no
    * identity until it is written and yet carries what a race on the server holds.
@@ -104,7 +112,7 @@ export type RaceOfRow = Pick<
   Race,
   'id' | 'name' | 'renamed' | 'date' | 'distanceKm' | 'ascentM' | 'descentM'
 > &
-  Pick<Race, 'kind' | 'limitSeconds'>
+  Pick<Race, 'kind' | 'limitSeconds' | 'startTime' | 'cutoffSeconds'>
 
 /** How many rows were opened in this visit, so that no two of them share a place (`RaceRow.place`). */
 let entered = 0
@@ -120,8 +128,11 @@ let entered = 0
  * A race entered by hand is a race of a length, because a length is the only thing
  * this table asks for; the day it asks for the kind as well, this is where the
  * answer comes from.
+ *
+ * It opens at the hour the first race of its day already starts at (owner, 26.12.2026: „Dok su starta ista, upišeš jednom
+ * i važi za sve trke tog dana.").
  */
-export function newRaceRow(eventName: string, eventDate: string): RaceRow {
+export function newRaceRow(eventName: string, eventDate: string, rows: readonly RaceRow[]): RaceRow {
   entered += 1
 
   return {
@@ -137,8 +148,29 @@ export function newRaceRow(eventName: string, eventDate: string): RaceRow {
     distanceKm: '',
     ascentM: '',
     descentM: '',
+    start: rows.find((row) => isoDate(row.date) === isoDate(eventDate))?.start ?? '',
+    cutoffHours: '',
     copied: false,
   }
+}
+
+/**
+ * WHICH ROWS TAKE THE START TYPED INTO THIS ONE, by their place: the races of the same day that start when it does,
+ * where it is the first of that day (owner, 26.12.2026: „Dok su starta ista, upišeš jednom i važi za sve trke tog dana.").
+ * Any other race of the day is typed into on its own, which is how one of them is given another hour.
+ */
+export function startingTogether(rows: readonly RaceRow[], typed: RaceRow): string[] {
+  const ofTheDay = rows.filter((row) => isoDate(row.date) === isoDate(typed.date))
+
+  return ofTheDay[0] === typed
+    ? ofTheDay.filter((row) => row !== typed && row.start === typed.start).map((row) => row.place)
+    : []
+}
+
+/** Seconds as the hours a box holds, and an empty box for none. Four decimals say every whole second and keep two hours
+ *  and twenty minutes from opening as 2.3333333333333335. */
+function hoursOf(seconds: number): string {
+  return seconds === 0 ? '' : String(Number((seconds / 3600).toFixed(4)))
 }
 
 export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): RaceRow[] {
@@ -152,10 +184,12 @@ export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): 
       renamed: race.renamed,
       date: fieldDate(race.date),
         kind: race.kind,
-      limitHours: race.limitSeconds === 0 ? '' : String(race.limitSeconds / 3600),
+      limitHours: hoursOf(race.limitSeconds),
       distanceKm: String(race.distanceKm),
       ascentM: String(race.ascentM),
       descentM: String(race.descentM),
+      start: formatClock(race.startTime),
+      cutoffHours: hoursOf(race.cutoffSeconds),
       copied: false,
     }))
 }
@@ -187,7 +221,7 @@ export function aKindChosen(row: Pick<RaceRow, 'id' | 'copied'>, kind: RaceKind)
 /** Every measure a row carries, in the order the table draws them. A list rather
  *  than the keys of `BOUNDS`, so it can be walked without an assertion and so a
  *  measure added there and forgotten here does not compile. */
-export const MEASURES = ['distanceKm', 'limitHours', 'ascentM', 'descentM'] as const
+export const MEASURES = ['distanceKm', 'limitHours', 'ascentM', 'descentM', 'cutoffHours'] as const
 
 export const BOUNDS: Record<(typeof MEASURES)[number], { least: number; most: number }> = {
   distanceKm: { least: 0.1, most: 1000 },
@@ -195,6 +229,7 @@ export const BOUNDS: Record<(typeof MEASURES)[number], { least: number; most: nu
      forms that ask a member for a time already agree on
      (`definitions/unos-rezultata.form.json`). */
   limitHours: { least: 0.1, most: 200 },
+  cutoffHours: { least: 0.1, most: 200 },
   ascentM: { least: 0, most: 30000 },
   descentM: { least: 0, most: 30000 },
 }
@@ -206,7 +241,7 @@ export const BOUNDS: Record<(typeof MEASURES)[number], { least: number; most: nu
  * Uspon, Spust").
  *
  * <p>A race of a length draws the length, the climb and the fall; a timed one draws how long it
- * lasts and nothing else; <b>a free one draws nothing, and has no second line</b> (owner,
+ * lasts and nothing else; <b>a free one draws nothing</b> (owner,
  * 17.10.2026, PDL „Odgovori vlasnika 17.10.2026 na pitanja posle izvođenja": „Zapravo za
  * slobodnu onda ne treba ukucavati ni jedno od tih polja, mozes izbaciti sve sto bi se dicalo
  * duzine, uspona, spusta, sati, minuta, ili sekundi."). That replaces the part of the sentence
@@ -234,6 +269,11 @@ export function measuresOf(row: Pick<RaceRow, 'kind'>): readonly (typeof MEASURE
   }
 
   return kind === 'time' ? ['limitHours'] : ['distanceKm', 'ascentM', 'descentM']
+}
+
+/** Whether a race of this kind has a limit beside what it is: every kind but a timed one, whose limit is what it lasts. */
+export function takesACutoff(row: Pick<RaceRow, 'kind'>): boolean {
+  return raceKind(row.kind) !== 'time'
 }
 
 /**
@@ -322,6 +362,7 @@ export function isBounded(row: Pick<RaceRow, 'kind'>, field: keyof typeof BOUNDS
      press is refused. */
   return (
     asksFor(row, field) ||
+    (field === 'cutoffHours' && takesACutoff(row)) ||
     ((field === 'ascentM' || field === 'descentM') && measuresOf(row).includes(field))
   )
 }
@@ -352,15 +393,22 @@ export function keptWhole(field: keyof typeof BOUNDS): boolean {
 
 /** Every cell of a row, in the order the table draws them, and the one list `RACE_CELLS` and the
  *  readers below walk, so a cell added to the table is asked about without anybody remembering to. */
-export type RaceCell = keyof typeof BOUNDS | 'date' | 'name'
+export type RaceCell = keyof typeof BOUNDS | 'date' | 'name' | 'start'
 
-/** The four ways one cell of this table can be wrong, which are the four things a reader is told
+/** The five ways one cell of this table can be wrong, which are the five things a reader is told
  *  to do something different about: write it, write a number, write a whole one, write one inside
- *  the range. */
-export type WhatIsWrong = 'missing' | 'notANumber' | 'notWhole' | 'outOfBounds'
+ *  the range, write an hour. */
+export type WhatIsWrong = 'missing' | 'notANumber' | 'notWhole' | 'outOfBounds' | 'notAnHour'
 
-/** Every cell of a row in the order the table draws them: the name, the day, then the measures. */
-export const RACE_CELLS: readonly RaceCell[] = ['name', 'date', ...MEASURES]
+/** Every cell of a row in the order the table draws them: the name, the day, what the race is, when it starts and how
+ *  long the course is open. */
+export const RACE_CELLS: readonly RaceCell[] = [
+  'name',
+  'date',
+  ...MEASURES.filter((one) => one !== 'cutoffHours'),
+  'start',
+  'cutoffHours',
+]
 
 /**
  * WHY ONE CELL OF ONE ROW IS WRONG, or nothing where it is not: the one home for the question.
@@ -400,16 +448,20 @@ export function whyWrong(row: RaceRow, field: RaceCell): WhatIsWrong | undefined
     return isoDate(row.date) === '' ? 'missing' : undefined
   }
 
+  if (field === 'start') {
+    return readClock(row.start) === null ? 'notAnHour' : undefined
+  }
+
   if (!isBounded(row, field)) {
     return undefined
   }
 
   const said = row[field]
 
-  /* An empty climb or fall is nought and is inside the range; an empty length or limit is not
-     a measure at all. */
+  /* An empty climb or fall is nought and is inside the range, and a course with no limit is the ordinary one; an empty
+     length or duration is not a measure at all. */
   if (said === '') {
-    return field === 'ascentM' || field === 'descentM' ? undefined : 'missing'
+    return asksFor(row, field) ? 'missing' : undefined
   }
 
   const number = parseNumber(said)
@@ -447,7 +499,7 @@ export function isWrong(row: RaceRow, field: RaceCell): boolean {
  * The key of the sentence that says what is wrong with one cell, built from the cell and the
  * reason and never written out per pair.
  *
- * <p>The name and the day have one sentence each, because for them there is one thing to say. A
+ * <p>The name, the day and the start have one sentence each, because for them there is one thing to say. A
  * measure has the four, and the one reason that is worded differently by cell is „not a number":
  * a cell that is kept whole is told a whole number and one that is not is told a number with a
  * comma, because the example in the sentence is what the administrator copies.
@@ -456,6 +508,10 @@ export function isWrong(row: RaceRow, field: RaceCell): boolean {
 export function sentenceFor(field: RaceCell, why: WhatIsWrong): string {
   if (field === 'name' || field === 'date') {
     return `admin.race.wrong.${field}`
+  }
+
+  if (field === 'start') {
+    return 'admin.race.wrong.notAnHour'
   }
 
   if (why === 'notANumber') {
@@ -475,7 +531,7 @@ export function sentenceFor(field: RaceCell, why: WhatIsWrong): string {
  * themselves. A cell with no bounds (the name and the day) answers nothing.
  */
 export function boundsOf(field: RaceCell, locale: string): Record<string, string> {
-  if (field === 'name' || field === 'date') {
+  if (field === 'name' || field === 'date' || field === 'start') {
     return {}
   }
 
@@ -553,7 +609,7 @@ export function allFinished(rows: RaceRow[]): boolean {
  * chance to work it out differently (ADL A31).
  */
 /**
- * THE TEN FIELDS A STORED RACE CARRIES, named rather than left as an index signature.
+ * THE TWELVE FIELDS A STORED RACE CARRIES, named rather than left as an index signature.
  *
  * <p>It answered `Record<string, string>` until 28.09.2026, which says nothing about WHICH
  * keys are there: under `noUncheckedIndexedAccess` every read of one is `string | undefined`,
@@ -571,6 +627,8 @@ export type StoredRace = {
   distanceKm: string
   ascentM: string
   descentM: string
+  startTime: string
+  cutoffSeconds: string
   category: string
 }
 
@@ -650,6 +708,10 @@ export function storedRow(row: RaceRow, eventId: string): StoredRace {
        (`WhatARaceCarries.figuresOf`), so nought is both accepted and harmless. */
     ascentM: String(climbOrFall(row, 'ascentM')),
     descentM: String(climbOrFall(row, 'descentM')),
+    startTime: storedClock(row.start),
+    /* Nought of an empty cell, and of a timed race whatever its cell held before the kind was changed. */
+    cutoffSeconds:
+      takesACutoff(row) && row.cutoffHours !== '' ? String(Math.round(read(row.cutoffHours) * 3600)) : '0',
     category: categoryOf(asksLength(row) ? distanceKm : 0),
   }
 }

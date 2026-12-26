@@ -4,6 +4,7 @@ import type { EventDays, EventMoment } from '../../data/eventDays'
 import { outsideLink } from '../../data/outsideLink'
 import type { BtlEvent, Result } from '../../data/types'
 import { daysBetween } from '../../forms/dateField'
+import { formatClock } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { CalendarLeaf } from './CalendarLeaf'
 import { daysInWords } from './daysInWords'
@@ -37,6 +38,7 @@ export function EventHead({
   const { locale, t } = useI18n()
   const link = outsideLink(event.link)
   const { said, weekday } = daysInWords(days, t, locale)
+  const at = formatClock(event.startTime)
 
   return (
     <header className="event-head">
@@ -56,7 +58,9 @@ export function EventHead({
           {event.country !== '' && `, ${countryName(event.country)}`}
           {' · '}
           <span className="visually-hidden">{said}, </span>
-          {weekday}
+          {/* The hour of a training or a gathering stands beside its day (owner, 26.12.2026), until the page takes the
+              look it has afterwards. An event of races has none of its own. */}
+          {at === '' || moment === 'after' ? weekday : t('event.head.at', { day: weekday, at })}
           {/* The words and nothing beside them (owner, 03.10.2026: „Nije potrebno da postoji i ispisan link
               organizatora, dovoljno je da postoji linkovan tekst „Strana organizatora"."). The address is asked of
               `outsideLink` again rather than taken on trust from the form that stored it: anything that is not an
