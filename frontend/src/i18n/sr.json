@@ -3915,7 +3915,7 @@
     },
     "choiceNote": {
       "mine": "Trke uz koje na portalu stoji tvoje \"Idem\". Dodaš novu ili odustaneš, i kalendar to prati.",
-      "whole": "Trke, treninzi i skupovi iz BTL kalendara, od poslednjih 12 meseci pa nadalje."
+      "whole": "Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi."
     },
     "make": "Napravi moj kalendar",
     "add": "Dodaj ga",
@@ -3954,7 +3954,7 @@
     "copied": "Adresa je kopirana.",
     "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
     "address": "Tvoja adresa",
-    "addressNote": "Ko ima tvoju adresu, vidi isto što i kalendar u tvom telefonu, a uz \"Trke na koje idem\" i na koje trke ideš. Zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
+    "addressNote": "Ko ima tvoju adresu, vidi sve što i ti u tom kalendaru, a uz \"Trke na koje idem\" i na koje trke ideš. Zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
     "newAddress": "Napravi novu adresu",
     "newAddressAsk": "Da napravimo novu adresu?",
     "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",

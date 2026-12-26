@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { MEMBERSHIP_ADDRESS } from '../../app/routes'
 import { CopyField } from '../../components/CopyField'
@@ -9,6 +9,7 @@ import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
+import { NewTabToSignIn } from '../account/SignedOutWhileSaving'
 import { useMemberScreen } from './memberScreen'
 import {
   asASubscription,
@@ -18,6 +19,7 @@ import {
   GOOGLE_CALENDAR,
   MY_CALENDAR,
   MY_CALENDARS_NEW_ADDRESS,
+  readMyCalendar,
   WHEN_SETTING_UP_THE_CALENDAR,
   WHEN_THE_CALENDAR_IS_NOT_HIS,
   whatTheServerSaysOfMyCalendar,
@@ -61,12 +63,14 @@ function HisCalendar({ reader }: { reader: string }) {
 }
 
 /** His fee does not stand: what that means for the calendar he has, or that it comes with the fee, and where he renews. */
-function WithoutTheFee({ said }: { said: string }) {
+function WithoutTheFee({ said, saidAt }: { said: string; saidAt: RefObject<HTMLParagraphElement | null> }) {
   const { locale, t } = useI18n()
 
   return (
     <>
-      <p className="member__note">{said}</p>
+      <p className="member__note" ref={saidAt} tabIndex={-1}>
+        {said}
+      </p>
       <p className="phone__act">
         <Link className="button button--primary" to={`/${locale}/${MEMBERSHIP_ADDRESS}`}>
           {t('nav.membership')}
@@ -81,11 +85,11 @@ type Write = 'make' | 'contents' | 'address'
 
 /** What a write came to: it holds, the server did nothing (asked and read back), or the server's own refusal. */
 type Outcome =
-  | { of: Write; said: 'done' | 'notDone' }
+  | { of: Write; said: 'done' | 'notDone'; checked: boolean }
   | { of: Write; said: 'refused'; answer: Exclude<Answer, { got: 'done' }> }
 
 /** A write whose answer says nothing about what stands: what it was to change, told by reading the calendar back. */
-type Doubt = { of: Write; holds: (read: Calendar | null) => boolean }
+type Doubt = { of: Write; holds: (read: Calendar | null) => boolean; signedOut: boolean }
 
 /**
  * Whether an answer leaves open what the server did with the write: none came, it came cut, or it is a failure of the
@@ -109,8 +113,14 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
   const writes = useRef(0)
   const howToAdd = useRef<HTMLHeadingElement>(null)
   const check = useRef<HTMLButtonElement>(null)
+  const announcer = useRef<HTMLParagraphElement>(null)
+  const lapsed = useRef<HTMLParagraphElement>(null)
+  const sentence = useId()
   const made = outcome?.of === 'make' && outcome.said === 'done'
   const unknown = doubt !== null
+  /* What a check came to, on the button or on the return to the tab: the line that says it stands before the words. */
+  const checked = outcome !== null && outcome.said !== 'refused' && outcome.checked ? outcome : null
+  const stands = calendar?.active === true
 
   /* The button he pressed is gone and the way to add the calendar is new on the page, so he is taken to it. */
   useEffect(() => {
@@ -126,49 +136,66 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
     }
   }, [unknown])
 
-  /* Another tab of his may have made a new address or changed the choice, so coming back to this one reads it again. A
-     read that fails keeps what is drawn. */
+  /* And when a check ends, its button is gone: to the way to add the calendar it made, else to what the check says. */
   useEffect(() => {
-    let stillHere = true
+    if (checked !== null) {
+      const made = checked.of === 'make' && checked.said === 'done' ? howToAdd.current : null
+      const to = stands ? (made ?? announcer.current) : lapsed.current
+      to?.focus()
+    }
+  }, [checked, stands])
 
+  /* Another tab of his may have made a new address or changed the choice, so coming back to this one reads it again.
+     Where the page does not know what holds, coming back is the check. A read that fails keeps what is drawn. */
+  useEffect(() => {
     function look(): void {
       if (document.visibilityState !== 'visible' || waiting.current) {
         return
       }
 
+      if (doubt !== null) {
+        checkAgain(doubt)
+        return
+      }
+
       const before = writes.current
 
-      void whatTheServerSaysOfMyCalendar().then((heard) => {
-        if (stillHere && heard !== null && writes.current === before) {
+      void readMyCalendar().then((heard) => {
+        if (heard !== null && heard !== 'signedOut' && writes.current === before) {
+          /* What was said of the last write is not said over another state. */
+          if (JSON.stringify(heard.calendar) !== JSON.stringify(calendar)) {
+            setOutcome(null)
+          }
+
           setCalendar(heard.calendar)
         }
       })
     }
 
+    /* Taken up again after every drawing, so that it sees what is drawn now. */
     document.addEventListener('visibilitychange', look)
 
     return () => {
-      stillHere = false
       document.removeEventListener('visibilitychange', look)
     }
-  }, [])
+  })
 
   /** Reads the calendar back after an answer that said nothing, and only then says what holds. */
-  async function readBack(of: Write, holds: Doubt['holds']): Promise<void> {
-    const heard = await whatTheServerSaysOfMyCalendar()
+  async function readBack(of: Write, holds: Doubt['holds'], checked: boolean): Promise<void> {
+    const heard = await readMyCalendar()
 
     waiting.current = false
     setOut(null)
     setAsking(false)
 
-    if (heard === null) {
-      setDoubt({ of, holds })
+    if (heard === null || heard === 'signedOut') {
+      setDoubt({ of, holds, signedOut: heard === 'signedOut' })
       return
     }
 
     setDoubt(null)
     setCalendar(heard.calendar)
-    setOutcome({ of, said: holds(heard.calendar) ? 'done' : 'notDone' })
+    setOutcome({ of, said: holds(heard.calendar) ? 'done' : 'notDone', checked })
   }
 
   async function write(of: Write, send: () => Promise<Answer>, holds: Doubt['holds']): Promise<void> {
@@ -186,13 +213,13 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
 
     if (now !== null) {
       setCalendar(now)
-      setOutcome({ of, said: 'done' })
+      setOutcome({ of, said: 'done', checked: false })
     } else {
       /* A yes with nothing in it that can be drawn is not a yes: what stands is not known. */
       const answer: Exclude<Answer, { got: 'done' }> = sent.got === 'done' ? { got: 'wrong', status: 200 } : sent
 
       if (saysNothingAboutTheWrite(answer)) {
-        await readBack(of, holds)
+        await readBack(of, holds, false)
         return
       }
 
@@ -210,21 +237,45 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
     }
 
     waiting.current = true
-    writes.current += 1
     setOut(of)
-    void readBack(of, holds)
+    void readBack(of, holds, true)
   }
 
+  /* Present in every state of the page, so that what a check comes to is put into a line already there. */
+  const announced = (words: string) => (
+    <p
+      ref={announcer}
+      tabIndex={-1}
+      className={`phone__said ${checked?.said === 'notDone' ? 'field__error' : 'member__note'}`}
+      role="status"
+    >
+      {words}
+    </p>
+  )
+  const inPage = (words: string, body: ReactNode) => (
+    <>
+      {announced(words)}
+      {body}
+    </>
+  )
+
   if (doubt !== null) {
-    return (
+    return inPage(
+      '',
       <>
         <Intro />
-        <p className="field__error" role="alert">
-          {t('pageOutcome.unknown')}
-        </p>
-        <p className="member__note phone__said" role="status">
-          {out === null ? '' : t('data.loading')}
-        </p>
+        {doubt.signedOut ? (
+          <>
+            <p id={sentence} className="field__error" role="alert">
+              {t('signIn.needed')}
+            </p>
+            <NewTabToSignIn describedBy={sentence} />
+          </>
+        ) : (
+          <p className="field__error" role="alert">
+            {t('pageOutcome.unknown')}
+          </p>
+        )}
         <p className="phone__act">
           <button
             ref={check}
@@ -238,15 +289,32 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
             {t('pageOutcome.check')}
           </button>
         </p>
-      </>
+        {/* Under the button, so that the button stays where it was pressed. */}
+        <p className="member__note phone__said" role="status">
+          {out === null ? '' : t('data.loading')}
+        </p>
+      </>,
     )
   }
 
+  const words =
+    checked === null
+      ? ''
+      : checked.said === 'notDone'
+        ? t('pageOutcome.notDone')
+        : checked.of === 'address'
+          ? t('phoneCalendar.newAddressMade')
+          : checked.of === 'contents'
+            ? t('account.saved')
+            : ''
+
   if (calendar?.active !== true) {
-    return (
+    return inPage(
+      words,
       <WithoutTheFee
         said={t((calendar?.contents ?? null) === null ? 'phoneCalendar.withTheFee' : 'phoneCalendar.emptied')}
-      />
+        saidAt={lapsed}
+      />,
     )
   }
 
@@ -271,7 +339,8 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
     )
 
   if (contents === null) {
-    return (
+    return inPage(
+      words,
       <>
         <Intro />
         <WhatGoesIn value={wanted} onChange={setWanted} />
@@ -292,11 +361,12 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
           <p className="member__note">{t('phoneCalendar.cannotBeMade')}</p>
         )}
         <Said out={out} outcome={outcome} of="make" />
-      </>
+      </>,
     )
   }
 
-  return (
+  return inPage(
+    words,
     <>
       <Intro />
       <div className="member__pair phone__pair">
@@ -359,7 +429,7 @@ function Standing({ found, reader }: { found: Calendar | null; reader: string })
           <p>{t('phoneCalendar.newAddressStops')}</p>
         </Prompt>
       )}
-    </>
+    </>,
   )
 }
 
@@ -388,7 +458,7 @@ function WhatGoesIn({
   const { t } = useI18n()
 
   return (
-    <section className="member__panel" aria-labelledby="phone-contents">
+    <section className="member__panel phone__contents" aria-labelledby="phone-contents">
       <h2 className="profile__section" id="phone-contents">
         {t('phoneCalendar.contents')}
       </h2>
@@ -411,7 +481,8 @@ function WhatGoesIn({
  */
 function Said({ out, outcome, of, done }: { out: Write | null; outcome: Outcome | null; of: Write; done?: string }) {
   const { t } = useI18n()
-  const mine = outcome?.of === of ? outcome : null
+  /* What a check came to is said by the line of the page and not here. */
+  const mine = outcome?.of === of && !(outcome.said !== 'refused' && outcome.checked) ? outcome : null
 
   return (
     <>

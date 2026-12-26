@@ -141,3 +141,42 @@ for (const [language, devices] of Object.entries(LANGUAGES)) {
     })
   }
 }
+
+/**
+ * WIDER LETTERS AND A NARROWER PAGE THAN THIS MACHINE DRAWS: the words of what goes in are the longest on the page, and
+ * on the runner they did not fit at 360px and 200% text while they did here (review of PR 1039, V1). A runner's sans is
+ * wider than the Windows one and its page is narrower by the scrollbar, so both are asked for by hand.
+ */
+const NARROWEST = 345
+
+const STATES = {
+  'with a calendar': ANSWERS,
+  'with none yet': { ...ANSWERS, '/api/me/calendar': { active: true, contents: null, address: null, canMakeAnAddress: true } },
+}
+
+for (const language of Object.keys(LANGUAGES)) {
+  for (const [state, answers] of Object.entries(STATES)) {
+    for (const font of ['Arial', 'Verdana']) {
+      test(`what goes in stays in its panel, ${language}, ${state}, ${font}, ${NARROWEST}px, text 200%`, async ({ open }) => {
+        const { page } = await open({ width: NARROWEST, text: 200 }, `/${language}/kalendar-u-telefonu`, CONTENTS, answers)
+
+        await page.addStyleTag({ content: `:root { --sans: ${font}; }` })
+        const past = await page.evaluate(() =>
+          [...document.querySelectorAll('main .member *:not(.visually-hidden)')]
+            .filter((one) => getComputedStyle(one).display !== 'inline' && one.scrollWidth > one.clientWidth + 1)
+            .map((one) => `${one.tagName} ${one.className}`),
+        )
+        const panel = await boxOf(page, CONTENTS)
+
+        for (const button of await page.locator(`${CONTENTS} button`).all()) {
+          const box = await button.boundingBox()
+
+          expect(box === null ? null : box.x + box.width, 'a choice ends inside its panel').toBeLessThanOrEqual(panel.right + SLACK)
+          expect(await button.evaluate((one) => one.scrollWidth - one.clientWidth), 'and holds its words').toBeLessThanOrEqual(1)
+        }
+
+        expect(past, 'nothing holds more than its own width').toEqual([])
+      })
+    }
+  }
+}

@@ -64,6 +64,13 @@ export function calendarIn(body: unknown): PhoneCalendar | null {
 /** Asks for it, and answers nothing where the server could not be heard or its answer could not be read. A session that
  *  ended under the page is one of those, as on every read of the portal. */
 export async function whatTheServerSaysOfMyCalendar(): Promise<HeardOfMyCalendar | null> {
+  const heard = await readMyCalendar()
+
+  return heard === 'signedOut' ? null : heard
+}
+
+/** The same, telling a session that ended apart, for the page that has to say it. */
+export async function readMyCalendar(): Promise<HeardOfMyCalendar | 'signedOut' | null> {
   let answer: Response
 
   try {
@@ -74,6 +81,10 @@ export async function whatTheServerSaysOfMyCalendar(): Promise<HeardOfMyCalendar
 
   if (answer.status === 404) {
     return { calendar: null }
+  }
+
+  if (answer.status === 401) {
+    return 'signedOut'
   }
 
   if (!answer.ok) {

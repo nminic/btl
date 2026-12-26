@@ -83,6 +83,8 @@ const written = (asked: Asked[]) =>
 const theTitle = () => screen.findByRole('heading', { level: 1, name: 'Kalendar u telefonu' })
 const choice = (name: string) => screen.findByRole('button', { name })
 const inThePage = () => within(screen.getByRole('main'))
+/** What the live lines of the page say, the empty ones left out. */
+const said = () => inThePage().getAllByRole('status').map((one) => one.textContent).filter((one) => one !== '')
 const theAddressOnThePage = () => screen.queryByText(/my-calendar/)?.textContent ?? null
 
 /** An answer a case lets go of when it wants it. */
@@ -143,7 +145,7 @@ describe('a member with no calendar yet', () => {
     renderAt(AT, 'visitor', null)
 
     await user.click(await choice('Ceo BTL kalendar'))
-    expect(screen.getByText('Trke, treninzi i skupovi iz BTL kalendara, od poslednjih 12 meseci pa nadalje.')).toBeVisible()
+    expect(screen.getByText('Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi.')).toBeVisible()
     expect(written(asked)).toEqual([])
 
     await user.click(await choice('Napravi moj kalendar'))
@@ -163,7 +165,7 @@ describe('a member with no calendar yet', () => {
     await user.click(make)
     await user.click(make)
     expect(make).toHaveAttribute('aria-disabled', 'true')
-    expect(inThePage().getByRole('status')).toHaveTextContent('Šalje se')
+    expect(said()).toEqual(['Šalje se'])
 
     letGo(json(HIS))
     await screen.findByRole('heading', { name: 'Dodaj ga' })
@@ -321,6 +323,16 @@ describe('a member who has one', () => {
   }, SLOW)
 })
 
+/** The reader leaves the tab, or comes back to it. */
+const show = async (state: 'visible' | 'hidden') => {
+  const looked = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  looked.mockRestore()
+}
+
 describe('an answer that says nothing about the write', () => {
   const DEAD: [string, Answers][] = [
     ['no answer comes', () => Promise.reject(new TypeError('Failed to fetch'))],
@@ -411,7 +423,7 @@ describe('an answer that says nothing about the write', () => {
     await user.click(await choice('Proveri'))
     await user.click(await choice('Proveri'))
     expect(await choice('Proveri')).toHaveAttribute('aria-disabled', 'true')
-    expect(inThePage().getByRole('status')).toHaveTextContent(/\S/)
+    expect(said()).toHaveLength(1)
 
     letGo(json(HIS))
     expect(await screen.findByText(/ništa nije urađeno/)).toBeVisible()
@@ -464,6 +476,139 @@ describe('an answer that says nothing about the write', () => {
     expect(await choice('Napravi moj kalendar')).toBeVisible()
   }, SLOW)
 
+  /** A write whose answer and first read both fail, and a calendar the read finds from then on. */
+  const inDoubt = async (
+    user: ReturnType<typeof setupUser>,
+    before: PhoneCalendar,
+    write: 'make' | 'contents' | 'address',
+  ) => {
+    const server: { back: () => Response } = { back: () => answeredWith(500) }
+    const asked = theServer('standing', reads(before, () => server.back()), {
+      put: () => answeredWith(504),
+      post: () => answeredWith(504),
+    })
+    renderAt(AT, 'visitor', null)
+
+    if (write === 'address') {
+      await makeNewAddress(user)
+    } else {
+      await user.click(await choice(write === 'make' ? 'Napravi moj kalendar' : 'Ceo BTL kalendar'))
+    }
+
+    await choice('Proveri')
+
+    return { server, asked }
+  }
+
+  it.each([
+    ['the choice was saved', HIS, 'contents', { ...HIS, contents: 'whole' }, 'Sačuvano.'],
+    ['the choice was not', HIS, 'contents', HIS, /ništa nije urađeno/],
+    ['the address was made', HIS, 'address', { ...HIS, address: NEW }, /^Nova adresa je napravljena/],
+    ['the address was not', HIS, 'address', HIS, /ništa nije urađeno/],
+    ['no calendar was made', NONE, 'make', NONE, /ništa nije urađeno/],
+  ] as const)(
+    'puts what the check came to in a line that was there, and the focus on it, when %s',
+    async (_what, before, write, after, words) => {
+      const user = setupUser()
+      const { server } = await inDoubt(user, before, write)
+      const line = inThePage().getAllByRole('status')[0]
+
+      expect(line).toBeEmptyDOMElement()
+      server.back = () => json(after)
+      await user.click(await choice('Proveri'))
+
+      await waitFor(() => {
+        expect(line).toHaveFocus()
+      })
+      expect(line).toHaveTextContent(words)
+      /* Said once on the page, and not beside what was pressed as well. */
+      expect(said()).toHaveLength(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    },
+    SLOW,
+  )
+
+  it.each([
+    ['the way to add the calendar that was made', HIS, () => screen.getByRole('heading', { name: 'Dodaj ga' })],
+    ['the line, where the calendar was made and its address cannot be shown', HIDDEN, () => inThePage().getAllByRole('status')[0]],
+  ] as const)('puts the focus on %s', async (_what, after, where) => {
+    const user = setupUser()
+    const { server } = await inDoubt(user, NONE, 'make')
+
+    server.back = () => json(after)
+    await user.click(await choice('Proveri'))
+
+    await waitFor(() => {
+      expect(where()).toHaveFocus()
+    })
+  }, SLOW)
+
+  it('puts the focus on what it says about the fee, when that ended', async () => {
+    const user = setupUser()
+    const { server } = await inDoubt(user, HIS, 'contents')
+
+    server.back = () => json(LAPSED)
+    await user.click(await choice('Proveri'))
+
+    await waitFor(() => {
+      expect(screen.getByText(/^Tvoj kalendar u telefonu je prazan/)).toHaveFocus()
+    })
+  }, SLOW)
+
+  it('keeps the button above the word that it is asking, so it does not move from under the pointer', async () => {
+    const user = setupUser()
+    const { answer, letGo } = heldBack()
+    let asked = 0
+    theServer('standing', () => (asked++ === 0 ? json(HIS) : asked === 2 ? answeredWith(500) : answer()), {
+      post: () => answeredWith(504),
+    })
+    renderAt(AT, 'visitor', null)
+    await makeNewAddress(user)
+
+    const check = await choice('Proveri')
+    await user.click(check)
+
+    const loading = inThePage().getAllByRole('status').find((one) => one.textContent !== '')
+    expect(loading && check.compareDocumentPosition(loading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(inThePage().getAllByRole('status')[0]).toBeEmptyDOMElement()
+    letGo(json(HIS))
+    expect(await screen.findByText(/ništa nije urađeno/)).toBeVisible()
+  }, SLOW)
+
+  it('is the check when the reader comes back to the tab', async () => {
+    const user = setupUser()
+    const { server, asked } = await inDoubt(user, HIS, 'address')
+
+    await show('visible')
+    expect(await choice('Proveri')).toBeVisible()
+
+    server.back = () => json({ ...HIS, address: NEW })
+    await show('visible')
+
+    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(theAddressOnThePage()).toBe(NEW)
+    expect(screen.queryByRole('button', { name: 'Proveri' })).not.toBeInTheDocument()
+    expect(written(asked)).toHaveLength(1)
+  }, SLOW)
+
+  it('tells a reader whose session ended that he has to sign in, and checks once he has', async () => {
+    const user = setupUser()
+    const { server } = await inDoubt(user, HIS, 'address')
+
+    server.back = () => answeredWith(401)
+    await user.click(await choice('Proveri'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Za ovo treba prijava')
+    expect(screen.getByRole('link', { name: 'Otvori prijavu u novoj kartici' })).toHaveAttribute('target', '_blank')
+    expect(screen.queryByText(/ništa nije sačuvano/i)).not.toBeInTheDocument()
+    expect(document.body.innerHTML).not.toContain('PRIMER')
+
+    server.back = () => json(HIS)
+    await user.click(await choice('Proveri'))
+    expect(await screen.findByText(/ništa nije urađeno/)).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Otvori prijavu u novoj kartici' })).not.toBeInTheDocument()
+  }, SLOW)
+
   it('tells a member whose fee ended meanwhile that it comes with the fee, once that is read', async () => {
     const user = setupUser()
     theServer('standing', reads(HIS, () => answeredWith(404)), { post: () => answeredWith(504) })
@@ -477,15 +622,6 @@ describe('an answer that says nothing about the write', () => {
 })
 
 describe('coming back to the tab', () => {
-  const show = async (state: 'visible' | 'hidden') => {
-    const looked = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
-
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-    looked.mockRestore()
-  }
-
   it('reads the calendar again, so an address another tab replaced is not left standing', async () => {
     let now: Answers = () => json(HIS)
     const asked = theServer('standing', () => now())
@@ -503,6 +639,41 @@ describe('coming back to the tab', () => {
     now = () => answeredWith(500)
     await show('visible')
     expect(theAddressOnThePage()).toBe(NEW)
+  }, SLOW)
+
+  it.each([
+    ['another address', { ...HIS, address: NEW }, false],
+    ['the same state', HIS, true],
+  ] as const)('keeps what it said of the last write only while the state is the one it was said of: %s', async (_what, later, kept) => {
+    const user = setupUser()
+    let now: PhoneCalendar = HIS
+    theServer('standing', () => json(now), { put: () => answeredWith(504) })
+    renderAt(AT, 'visitor', null)
+    await user.click(await choice('Ceo BTL kalendar'))
+    await screen.findByText(/ništa nije urađeno/)
+
+    now = later
+    await show('visible')
+
+    await waitFor(() => {
+      expect(theAddressOnThePage()).toBe(later.address)
+    })
+    expect(screen.queryByText(/ništa nije urađeno/) !== null).toBe(kept)
+  }, SLOW)
+
+  it('does not read while a write is out, so an older answer cannot come over it', async () => {
+    const user = setupUser()
+    const { answer, letGo } = heldBack()
+    const asked = theServer('standing', () => json(HIS), { put: answer })
+    renderAt(AT, 'visitor', null)
+    await screen.findByRole('link', { name: 'Dodaj u iPhone' })
+
+    await user.click(await choice('Ceo BTL kalendar'))
+    await show('visible')
+
+    expect(asked.filter((one) => one.path === MY_CALENDAR && one.init?.method === undefined)).toHaveLength(1)
+    letGo(json({ ...HIS, contents: 'whole' }))
+    await screen.findByText('Sačuvano.')
   }, SLOW)
 
   it('does not draw a read over what a write sent after it answered', async () => {
