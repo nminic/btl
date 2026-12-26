@@ -42,7 +42,7 @@ describe('what stands beside the two boxes', () => {
   it.each([
     ['with them', RACES],
     ['without them, where no race has a course to speak of', RACES.filter((one) => one.kind === 'free')],
-  ])('is drawn %s', async (_, races) => {
+  ])('is drawn %s', (_, races) => {
     renderWithI18n(
       <SessionProvider>
         <MemoryRouter>
@@ -53,7 +53,7 @@ describe('what stands beside the two boxes', () => {
       </SessionProvider>,
     )
 
-    expect((await screen.findByText('Ranija izdanja')).parentElement).toHaveClass('event-page__pair')
+    expect(screen.getByText('Ranija izdanja').parentElement).toHaveClass('event-page__pair')
     expect(screen.queryAllByRole('region', { name: 'Staza' })).toHaveLength(races === RACES ? 1 : 0)
   }, SLOW)
 })
