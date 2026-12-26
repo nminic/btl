@@ -229,7 +229,8 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 		String address = json.readTree(made.getContentAsString()).path("address").asString();
 
-		return address.substring(address.indexOf(THE_CALENDAR) + THE_CALENDAR.length(), address.lastIndexOf(".ics"));
+		/* THE WHOLE LAST PART, `.ics` included, because that is what the route takes for its variable. */
+		return address.substring(address.indexOf(THE_CALENDAR) + THE_CALENDAR.length());
 	}
 
 	/**
@@ -336,7 +337,7 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 						CompetitorPreviewApi.ASKED_AT);
 		/* A calendar names no member, so what shows it was asked about is that it opens and has the event in it. */
 		for (String calendar : calendars) {
-			assertThat(said(null, THE_CALENDAR + calendar + ".ics")).contains("BEGIN:VEVENT", "Proba bodovana");
+			assertThat(said(null, THE_CALENDAR + calendar)).contains("BEGIN:VEVENT", "Proba bodovana");
 		}
 
 		/* The teams name to a visitor only who hides his profile, and by his number. */
