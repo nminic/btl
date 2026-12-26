@@ -19,6 +19,12 @@ const SHEET = readFileSync(join(process.cwd(), 'src/pages/event', NAME), 'utf-8'
 const SHARED = readFileSync(join(process.cwd(), 'src/styles/table.css'), 'utf-8')
 const CELLS = '.ran-table th, .ran-table td'
 
+/** The rule for the two kinds of cell, which the sheet writes on two lines. */
+const cells = (property: string) =>
+  unconditionalRules(SHEET, NAME)
+    .find((rule) => rule.selectorText.replaceAll(/\s+/g, ' ') === CELLS)
+    ?.style.getPropertyValue(property)
+
 const placed = (property: string) =>
   unconditionalRules(SHEET, NAME)
     .filter((rule) => /\.ran-table/.test(rule.selectorText) && rule.style.getPropertyValue(property) !== '')
@@ -26,7 +32,7 @@ const placed = (property: string) =>
 
 describe('the sheet of the table of results', () => {
   it('puts every cell on one centre, and no cell anywhere else', () => {
-    expect(ruleFor(SHEET, CELLS, NAME).getPropertyValue('vertical-align')).toBe('middle')
+    expect(cells('vertical-align')).toBe('middle')
     expect(placed('vertical-align')).toEqual([CELLS])
   })
 
@@ -45,7 +51,7 @@ describe('the sheet of the table of results', () => {
   })
 
   it('reads every figure from the right and the words from the left', () => {
-    expect(ruleFor(SHEET, CELLS, NAME).getPropertyValue('text-align')).toBe('end')
+    expect(cells('text-align')).toBe('end')
     expect(placed('text-align')).toEqual([
       CELLS,
       '.ran-table tr > :first-child, .ran-table--desk tr > :nth-child(2), .ran-table--tablet tr > :nth-child(2)',
