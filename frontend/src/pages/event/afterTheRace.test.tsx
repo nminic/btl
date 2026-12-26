@@ -424,6 +424,15 @@ describe('the only run of the day', () => {
     expect(said(nobody.querySelector('.my-day__what'))).toBe('Bokeški polumaraton')
   })
 
+  /* 000001 ran the marathon here in 2024 and the reader has never been: the years behind the words are the runner's. */
+  it('of another member is told by his own years here, not by the reader’s', async () => {
+    await afterTheRace({ as: 'competitor', me: '000003', ...one('000001') })
+
+    expect(said((await findBox('Ime000001 Petrović')).querySelector('.my-day__what'))).toBe(
+      'Bokeški polumaraton. Prvi polumaraton ovde.',
+    )
+  })
+
   it('stands beside the way to report for a member who has none', async () => {
     await afterTheRace({ as: 'competitor', me: '000003', ...one('000001') })
 
