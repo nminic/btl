@@ -143,6 +143,39 @@ describe('the start and the limit of the races of an event', () => {
     expect(starts().at(-1)).toBe('7.45')
   })
 
+  const day = (n: number) => screen.getByRole<HTMLInputElement>('textbox', { name: `Datum, ${String(n)}. trka` })
+
+  it('follow the day of a new row until an hour is typed into it', async () => {
+    const user = await open('izmena=710')
+
+    await type(user, start(5), '10.30')
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    expect(start(6).value).toBe('9.00')
+
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('10.30')
+
+    await type(user, day(6), '20/04/2026')
+    expect(start(6).value).toBe('')
+
+    await type(user, start(6), '12')
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('12')
+  })
+
+  /* The hour that comes to a new row with its day was not typed into it, so it still goes where the row goes. */
+  it('follow the day of a new row whose hour was typed for the whole day', async () => {
+    const user = await open('izmena=710')
+
+    await type(user, start(5), '10.30')
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    await type(user, start(1), '8')
+    expect(start(6).value).toBe('8')
+
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('10.30')
+  })
+
   it('are taken away by emptying the box, and a limit is written with a comma', async () => {
     const user = await open('izmena=710')
 

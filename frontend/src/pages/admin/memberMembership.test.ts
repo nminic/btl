@@ -200,6 +200,7 @@ describe('the payment of a season, split into the membership and the credit', ()
     currency: 'RSD',
     takenBack: 1700,
     takenBackCurrency: 'EUR',
+    creditToday: 25,
   }
 
   it('reads the names the route declares', () => {
@@ -218,6 +219,7 @@ describe('the payment of a season, split into the membership and the credit', ()
       currency: 'RSD',
       takenBack: 1700,
       takenBackCurrency: 'EUR',
+      creditToday: 25,
     })
     expect(paymentOfTheSeasonIn({ ...ANSWER, currency: 'EUR' })?.currency).toBe('EUR')
   })
@@ -232,13 +234,14 @@ describe('the payment of a season, split into the membership and the credit', ()
       currency: null,
       takenBack: null,
       takenBackCurrency: null,
+      creditToday: null,
     }
 
     expect(paymentOfTheSeasonIn(empty)).toBeNull()
     expect(paymentOfTheSeasonIn(null)).toBeNull()
     expect(paymentOfTheSeasonIn('9000')).toBeNull()
 
-    for (const name of ['received', 'asMembership', 'credit', 'takenBack']) {
+    for (const name of ['received', 'asMembership', 'credit', 'takenBack', 'creditToday']) {
       expect(paymentOfTheSeasonIn({ ...ANSWER, [name]: '9000' }), name).toBeNull()
     }
 
@@ -257,6 +260,7 @@ describe('the payment of a season, split into the membership and the credit', ()
       currency: 'RSD',
       takenBack: 1700,
       takenBackCurrency: 'EUR',
+      creditToday: 25,
     })
 
     answer = () => new Response(null, { status: 404 })
