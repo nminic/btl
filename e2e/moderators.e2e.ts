@@ -61,8 +61,9 @@ const theList = (page: Page) => page.getByRole('table', { name: words('admin.mod
 /** The box of one right of one moderator, named by the moderator and by the word of its column. */
 const theBox = (page: Page, who: string, column: string) => page.getByRole('checkbox', { name: words('rights.box', { who, right: words(column) }), exact: true })
 
-/** The way into administration in the main navigation. */
-const theWayIn = (page: Page) => page.getByRole('link', { name: words('nav.admin'), exact: true })
+/** The way into administration in the main navigation, whose name goes on with how much waits behind it where anything does
+ *  („Administracija, 3 …”): a section with a queue gives a moderator that number. */
+const theWayIn = (page: Page) => page.getByRole('link', { name: new RegExp(`^${words('nav.admin')}(,|$)`) })
 
 /** What the page said that it should not have, a refusal of one address excepted (profile.e2e.ts, `quietBut`). */
 function quietBut(visit: Visit, what: string, path: string) {

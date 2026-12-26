@@ -490,7 +490,7 @@ describe('the way into administration', () => {
     })
   })
 
-  it('answers the front page where nothing waits and no screen is his', () => {
+  it('names no screen where nothing waits and none is his', () => {
     expect(whereAdministrationOpens([], [])).toBe('')
     expect(whereAdministrationOpens([{ queue: QUEUE.comments, count: 0 }], [])).toBe('')
   })

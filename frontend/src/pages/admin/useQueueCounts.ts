@@ -97,9 +97,10 @@ export function useQueueCounts(): QueueCounts {
  *
  * Where nothing waits, „Takmičari” with everybody in it, as the option the owner chose says („ako ništa ne čeka, na
  * Članove”, plan of 28.11.2026, O1-B; „Članovi” is that screen since its phase 5d). For somebody who may not open it, the
- * first screen he may, and the front page where he may open none: MY derivation from the decision of
+ * first screen he may: MY derivation from the decision of
  * 30.07.2026 („Njihove adrese otvaraju prvi red odnosno prvi entitet koji ta osoba sme, a naslovnu
- * kad ne sme nijedan"), and not the owner's words. „Takmičari” is the first of the records
+ * kad ne sme nijedan"), and not the owner's words. Whoever may open none is sent to the front page by the door
+ * (`needs.ts`) and never asks here. „Takmičari” is the first of the records
  * (`ENTITY_FORMS`), so it is the first one he may open whenever he may.
  */
 export function whereAdministrationOpens(counted: QueueCounts['counted'], entities: { path: string }[]): string {
