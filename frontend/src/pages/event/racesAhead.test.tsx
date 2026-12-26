@@ -399,7 +399,8 @@ describe('what it would bring', () => {
     )
     const box = await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
 
-    expect(box.parentElement?.classList.contains('event-page__pair--waiting')).toBe(waits)
+    /* The results a plan is worked out from are asked for here too, and are on their way for a moment. */
+    await waitFor(() => expect(box.parentElement?.classList.contains('event-page__pair--waiting')).toBe(waits))
     /* The sheet hides the two by these names (`eventPageStyle.test.ts`). */
     expect(box).toHaveClass('event-plan')
     expect(screen.getByRole('region', { name: 'Staza' })).toHaveClass('event-course')

@@ -2,6 +2,8 @@ import { useRef, type ReactNode } from 'react'
 import { evenRows, useHowManyFit } from './evenRows'
 import './Segmented.css'
 
+const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
+
 /**
  * One row of buttons, one of them pressed: the shape every filter of this kind has on the portal (owner,
  * 21.11.2026, PDL: „ostali filteri istog smisla na portalu dobijaju isti vizuelni oblik, istu komponentu").
@@ -42,7 +44,7 @@ export function Segmented<K extends string>({
   return (
     <div
       ref={group}
-      className={['seg', fit && 'seg--fit', rows && 'seg--even'].filter(Boolean).join(' ')}
+      className={classes('seg', fit && 'seg--fit', rows !== null && 'seg--even')}
       style={rows === null ? undefined : { '--columns': rows.columns }}
       role="group"
       aria-label={label}
@@ -52,7 +54,7 @@ export function Segmented<K extends string>({
         <button
           key={option.key}
           type="button"
-          className={['seg__b', option.key === value && 'seg__b--on', rows?.starts.has(at) && 'seg__b--first'].filter(Boolean).join(' ')}
+          className={classes('seg__b', option.key === value && 'seg__b--on', rows?.starts.has(at) && 'seg__b--first')}
           aria-pressed={option.key === value}
           onClick={() => onChange(option.key)}
         >

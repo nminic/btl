@@ -52,11 +52,7 @@ export function RacesAhead({
   /* Read by the page already, for its head and its buttons (`EventDetail.tsx`), so nothing more is asked of the server. */
   const results = useResults()
   const before = (race: Race) => earlierRunnersOf(editions, event, race, ofTheEvent, members)
-  const courses = coursesAhead(
-    ofTheEvent,
-    today,
-    locale,
-  )
+  const courses = coursesAhead(ofTheEvent, today, locale)
   const opening = openingCourse(
     courses,
     (race) => going !== null && isGoing(going, race.id, memberNumber),

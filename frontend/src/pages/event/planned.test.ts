@@ -1,6 +1,6 @@
 import { pointsOf } from '../../data/scoring'
 import { aRace } from '../../test/aRace'
-import { openingPlan, pointsOfPlan, reachOf, toStep } from './planned'
+import { openingPlan, pointsOfPlan, reachOf, reachRound, toStep } from './planned'
 
 const SIX_HOURS = aRace({ kind: 'time', distanceKm: 0, limitSeconds: 6 * 3600 })
 
@@ -59,6 +59,27 @@ describe('how far the line goes for a slow run of ours', () => {
     expect(reachOf({ ...SIX_HOURS, limitSeconds: 3600 }, 3)).toEqual({ low: 2.8, high: 17, step: 0.1 })
     /* Nought kilometres is no stop of the line. */
     expect(reachOf(SIX_HOURS, 0.5).low).toBe(1)
+  })
+})
+
+describe('the line round what a member will do', () => {
+  it('goes from three quarters of it to a third more, outwards to the step, whatever the usual ends are', () => {
+    const race = aRace({ distanceKm: 108.2, ascentM: 4120, descentM: 4120 })
+
+    /* 71 948,3 and 124 710,4, by half a minute. */
+    expect(reachRound(race, 95931.1)).toEqual({ low: 71940, high: 124740, step: 30 })
+    /* A member faster than the usual line begins: 1,15 of the reference is 3960. */
+    expect(reachRound(aRace(), 3600)).toEqual({ low: 2700, high: 4680, step: 30 })
+    expect(reachRound(aRace({ distanceKm: 5 }), 1501)).toEqual({ low: 1120, high: 1960, step: 10 })
+  })
+
+  it('is kilometres on a limit', () => {
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 86400 }, 171.25)).toEqual({ low: 128, high: 223, step: 1 })
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 11.04)).toEqual({ low: 8.2, high: 14.4, step: 0.1 })
+  })
+
+  it('never begins at nought and is never less than a stop wide', () => {
+    expect(reachRound(aRace({ distanceKm: 0.1 }), 7)).toEqual({ low: 10, high: 20, step: 10 })
   })
 })
 
