@@ -409,7 +409,8 @@ class AStatementLineIsConfirmedWhileItsMemberIsDeletedTest {
 
 		assertThat(came).as("no deadlock, no 500").isEqualTo(new Came("HTTP 204", "booked"));
 		assertThat(stands(him)).isFalse();
-		assertThat(writtenDownAsOneWhoseManWent(line)).as("booked before he went").isFalse();
+		assertThat(writtenDownAsOneWhoseManWent(line)).as("booked before he went, and a cancellation could give it back")
+				.isTrue();
 	}
 
 	@Test
@@ -446,12 +447,12 @@ class AStatementLineIsConfirmedWhileItsMemberIsDeletedTest {
 	}
 
 	@Test
-	void anUnbindingFirstAndTheDeletionAfterItLeavesTheTraceAndNothingWrittenDown() throws Exception {
+	void anUnbindingFirstAndTheDeletionAfterItLeavesTheTraceAndTheLineWrittenDown() throws Exception {
 		Came came = raced(this::deletingHim, () -> unbinding(line, him), false, line);
 
 		assertThat(came).as("no deadlock, no 500").isEqualTo(new Came("HTTP 204", "HTTP 204"));
 		assertThat(unbound(line)).isTrue();
-		assertThat(writtenDownAsOneWhoseManWent(line)).as("unbound before he went, so paired with nobody").isFalse();
+		assertThat(writtenDownAsOneWhoseManWent(line)).as("unbound before he went, and it named him").isTrue();
 		assertThat(wordOf(line)).isEqualTo("unbound");
 	}
 
@@ -501,6 +502,6 @@ class AStatementLineIsConfirmedWhileItsMemberIsDeletedTest {
 		assertThat(came).as("no deadlock, no 500").isEqualTo(new Came("HTTP 204", "HTTP 204"));
 		assertThat(stands(leaving)).isFalse();
 		assertThat(unbound(secondLine)).isTrue();
-		assertThat(writtenDownAsOneWhoseManWent(secondLine)).isFalse();
+		assertThat(writtenDownAsOneWhoseManWent(secondLine)).isTrue();
 	}
 }
