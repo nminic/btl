@@ -21,7 +21,7 @@ class CalendarFileTest {
 	private static final Instant CHANGED = Instant.parse("2026-12-25T18:30:05Z");
 
 	private static CalendarEntry named(String name) {
-		return new CalendarEntry(41, name, LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 5), CHANGED, false,
+		return new CalendarEntry(41, name, LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 5), null, CHANGED, false,
 				"Beograd, Srbija", "Prva: 10 km", "https://primer.rs/sr/kalendar/prva");
 	}
 
@@ -58,6 +58,19 @@ class CalendarFileTest {
 						""));
 	}
 
+	/** At its hour it is two moments in UTC, and no day is written beside them: the phone would show it twice. */
+	@Test
+	void anEventWithAnHourIsWrittenAsTwoMoments() {
+		CalendarEntry atNine = new CalendarEntry(41, "Prva trka", LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 5),
+				new HoursOfAnEntry(Instant.parse("2027-06-05T07:00:00Z"), Instant.parse("2027-06-06T01:30:00Z")), CHANGED,
+				false, "Beograd, Srbija", "Prva: start 9.00", "https://primer.rs/sr/kalendar/prva");
+		byte[] file = CalendarFile.of("BTL", List.of(atNine));
+
+		assertThat(linesOf(file)).contains("DTSTART:20270605T070000Z", "DTEND:20270606T013000Z", "TRANSP:TRANSPARENT",
+				"UID:dogadjaj-41@balkanskatrkackaliga.net").noneMatch(line -> line.contains("VALUE=DATE"));
+		assertThat(AnotherReader.said(AnotherReader.eventsIn(file).getFirst(), "DTSTART")).isEqualTo("20270605T070000Z");
+	}
+
 	@Test
 	void aCancelledOneSaysItsNameItsDaysAndThatItIsCancelled() {
 		List<String> lines = linesOf(CalendarFile.of("BTL", List.of(CalendarEntry.cancelled(7, "Druga",
@@ -79,7 +92,7 @@ class CalendarFileTest {
 			"Trka 🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃🏃 kraj"})
 	void anotherReaderReadsBackEveryTextAsItWasWritten(String said) {
 		VEvent read = AnotherReader.eventsIn(CalendarFile.of("BTL", List.of(new CalendarEntry(1, said,
-				LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 6), CHANGED, false, said, said,
+				LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 6), null, CHANGED, false, said, said,
 				"https://primer.rs/sr/kalendar/prva")))).getFirst();
 
 		assertThat(AnotherReader.said(read, "SUMMARY")).isEqualTo(said);

@@ -34,6 +34,8 @@ export function copiedRace(race: Race, event: string, by: number): Record<string
     distanceKm: String(race.distanceKm),
     ascentM: String(race.ascentM),
     descentM: String(race.descentM),
+    startTime: race.startTime,
+    cutoffSeconds: String(race.cutoffSeconds),
     /* Read off the length rather than carried, which is the same answer the table
        of races writes (`admin/raceRows.ts`) and for the same reason: the category
        is worked out from the length and is never given by hand

@@ -8,7 +8,9 @@
     "limitSeconds": null,
     "distanceKm": 21.1,
     "ascentM": 0,
-    "descentM": 0
+    "descentM": 0,
+    "startTime": "09:00",
+    "cutoffSeconds": 12600
   },
   "time": {
     "eventId": 713,
@@ -19,7 +21,9 @@
     "limitSeconds": 21600,
     "distanceKm": null,
     "ascentM": 0,
-    "descentM": 0
+    "descentM": 0,
+    "startTime": "10:30",
+    "cutoffSeconds": 0
   },
   "free": {
     "eventId": 713,
@@ -30,6 +34,8 @@
     "limitSeconds": null,
     "distanceKm": null,
     "ascentM": 0,
-    "descentM": 0
+    "descentM": 0,
+    "startTime": "",
+    "cutoffSeconds": 0
   }
 }

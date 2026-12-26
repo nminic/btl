@@ -557,7 +557,7 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	private int added(String name, LocalDate day, String km) {
-		Form typed = new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140);
+		Form typed = new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140, "", 0);
 
 		return answered(() -> http.perform(post("/api/races").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON)
@@ -580,7 +580,7 @@ class TwoWritesOfOneEventAtOnceTest {
 	private int written(String name, LocalDate day, Long source) {
 		long town = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
 		EventWriteApi.Upsert typed = new EventWriteApi.Upsert(name, day, town,
-				null, null, "race", false, "", "", source);
+				null, null, "race", false, "", "", source, "");
 
 		return answered(() -> http.perform(post("/api/events").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON)
@@ -591,10 +591,11 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	/** What the event screen sends for one race, every field of it (ADL A54). */
 	private record Form(Long eventId, String name, Boolean renamed, LocalDate date, String kind,
-			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM) {
+			Integer limitSeconds, BigDecimal distanceKm, Integer ascentM, Integer descentM,
+			String startTime, Integer cutoffSeconds) {
 	}
 
 	private static Form ofALength(String name, LocalDate day, String km) {
-		return new Form(null, name, true, day, "length", null, new BigDecimal(km), 300, 280);
+		return new Form(null, name, true, day, "length", null, new BigDecimal(km), 300, 280, "", 0);
 	}
 }

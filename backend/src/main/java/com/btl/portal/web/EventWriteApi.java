@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.event.WhatAnEventCarries;
 import org.springframework.http.HttpStatus;
@@ -124,6 +125,12 @@ class EventWriteApi {
 
 	static final String THE_ADDRESS_IS_TAKEN = "theAddressIsTaken";
 
+	/** Neither „10:00" nor the empty text that says there is none ({@link AStart}). */
+	static final String THE_START_IS_NOT_AN_HOUR = "theStartIsNotAnHour";
+
+	/** An hour sent for an event that holds races: each of them has its own, and one kept here would be read by nobody. */
+	static final String THE_START_BELONGS_TO_THE_RACES = "theStartBelongsToTheRaces";
+
 	/** PDL P10b: an event with a result already written may not be moved across 1 January
 	 *  on the race that result was run at. */
 	static final String THE_DATE_WOULD_MOVE_A_RESULT_TO_ANOTHER_YEAR =
@@ -202,9 +209,13 @@ class EventWriteApi {
 	 *                save of the form is not a second copying and must not take the older
 	 *                comments off the event. For an event nobody copied {@link #add} finds the
 	 *                editions itself, see {@link TheEditionsOfAName}
+	 * @param startTime when a training or a gathering starts (owner, 26.12.2026: „Trening i skup imaju jedno vreme"), „10:00"
+	 *                by the clock of its place and the EMPTY text for none. Left out on {@link #change} it is left as it
+	 *                stands, which is what ADL A54 allows a field left out to mean
 	 */
 	record Upsert(String name, LocalDate date, Long placeId, String city, String country,
-			String kind, Boolean featured, String description, String link, Long copiedFrom) {
+			String kind, Boolean featured, String description, String link, Long copiedFrom,
+			String startTime) {
 	}
 
 	/** Why an event could not be written. */
@@ -274,14 +285,14 @@ class EventWriteApi {
 			   then the copy is entered with no link and not as a broken key under a form that is
 			   filled in correctly. */
 			Optional<Long> written = db.sql("insert into btl_event (slug, name, date, place_id,"
-							+ " city, country_id, kind, featured, description, link, copied_from)"
-							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+							+ " city, country_id, kind, featured, description, link, start_time, copied_from)"
+							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
 							+ " (select id from btl_event where id = ? for key share))"
 							+ " on conflict (slug) do nothing"
 							+ " returning id")
 					.params(address, typed.name().strip(), typed.date(), checked.placeKey(),
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
-							checked.description(), checked.link(), typed.copiedFrom())
+							checked.description(), checked.link(), AStart.of(typed.startTime()), typed.copiedFrom())
 					.query(Long.class).optional();
 
 			if (nobodyCopiedIt) {
@@ -436,11 +447,13 @@ class EventWriteApi {
 			}
 
 			db.sql("update btl_event set slug = ?, name = ?, date = ?, place_id = ?, city = ?,"
-							+ " country_id = ?, kind = ?, featured = ?, description = ?, link = ?"
+							+ " country_id = ?, kind = ?, featured = ?, description = ?, link = ?,"
+							+ " start_time = case when ? then start_time else ? end"
 							+ " where id = ?")
 					.params(address, typed.name().strip(), typed.date(), checked.placeKey(),
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
-							checked.description(), checked.link(), id)
+							checked.description(), checked.link(), startIsLeftAsItStands(typed),
+							AStart.of(typed.startTime()), id)
 					.update();
 
 			db.sql("update race set date = date + cast(? as int) where event_id = ?")
@@ -571,7 +584,20 @@ class EventWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_LINK_IS_NOT_SHAPED);
 		}
 
+		if (typed.startTime() != null && !AStart.isShaped(typed.startTime())) {
+			return no(HttpStatus.BAD_REQUEST, THE_START_IS_NOT_AN_HOUR);
+		}
+
+		if (AStart.of(typed.startTime()) != null && WhatAnEventCarries.holdsRaces(kindOf(typed))) {
+			return no(HttpStatus.BAD_REQUEST, THE_START_BELONGS_TO_THE_RACES);
+		}
+
 		return whatIsWrongWithTheTown(typed);
+	}
+
+	/** Left out by a form that does not know it, and there is one to keep: an event becoming a race keeps none. */
+	private static boolean startIsLeftAsItStands(Upsert typed) {
+		return typed.startTime() == null && !WhatAnEventCarries.holdsRaces(kindOf(typed));
 	}
 
 	/**

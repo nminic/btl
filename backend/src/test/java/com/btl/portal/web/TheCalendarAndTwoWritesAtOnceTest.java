@@ -311,7 +311,7 @@ class TheCalendarAndTwoWritesAtOnceTest {
 			Future<Integer> edit = sending.submit(() -> http.perform(put("/api/races/" + run).with(csrf()).cookie(editor)
 					.contentType(MediaType.APPLICATION_JSON).content("{\"eventId\":" + event + ",\"name\":\"Istovremena\","
 							+ "\"renamed\":false,\"date\":\"2099-05-05\",\"kind\":\"length\",\"limitSeconds\":null,"
-							+ "\"distanceKm\":12,\"ascentM\":0,\"descentM\":0}")).andReturn().getResponse().getStatus());
+							+ "\"distanceKm\":12,\"ascentM\":0,\"descentM\":0,\"startTime\":\"\",\"cutoffSeconds\":0}")).andReturn().getResponse().getStatus());
 			activation.untilBehind(1, List.of(edit));
 			Future<Integer> announcement = sending.submit(() -> says(HttpMethod.PUT, other));
 			activation.untilBehind(2, List.of(edit, announcement));

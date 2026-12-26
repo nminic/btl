@@ -1,4 +1,6 @@
 import { countryName } from '../data/countryName'
+import { formatClock } from '../i18n/format'
+import { storedClock } from './clockField'
 import { fieldDate, storedDate } from './dateField'
 import { storedNumber } from './numberField'
 import type { FieldDef, FieldOption, FormDef, FormValues } from './types'
@@ -59,6 +61,8 @@ export function valuesFor(form: FormDef, record: Record<string, unknown>): FormV
       values[field.name] = value ? 'yes' : 'no'
     } else if (field.type === 'date') {
       values[field.name] = fieldDate(String(value ?? ''))
+    } else if (field.type === 'clock') {
+      values[field.name] = formatClock(String(value ?? ''))
     } else {
       values[field.name] = value === null || value === undefined ? '' : String(value)
     }
@@ -129,6 +133,21 @@ export function storedNumbers(form: FormDef, values: FormValues): FormValues {
 
     if (field.type === 'number' && typeof value === 'string') {
       stored[field.name] = storedNumber(value)
+    }
+  }
+
+  return stored
+}
+
+/** AND EVERY HOUR, as the server keeps one, through the same door (`clockField.ts`). */
+export function storedClocks(form: FormDef, values: FormValues): FormValues {
+  const stored: FormValues = { ...values }
+
+  for (const field of form.fields) {
+    const value = values[field.name]
+
+    if (field.type === 'clock' && typeof value === 'string') {
+      stored[field.name] = storedClock(value)
     }
   }
 
@@ -353,6 +372,10 @@ export function shownValue(
      the one shape the portal never shows a date in (PDL P8). Empty stays empty. */
   if (field.type === 'date') {
     return fieldDate(value)
+  }
+
+  if (field.type === 'clock') {
+    return formatClock(value)
   }
 
   return optionsFor(field, supplied).find((one) => one.value === value)?.labelKey ?? value

@@ -1,5 +1,9 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.event.AStart;
+import com.btl.portal.domain.event.WhatAnEventCarries;
+import com.btl.portal.domain.event.WhenARaceRuns;
+import com.btl.portal.domain.event.ZoneOfACountry;
 import com.btl.portal.domain.season.SeasonClock;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.ResponseEntity;
@@ -9,8 +13,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.HashMap;
@@ -115,7 +123,7 @@ class CalendarApi {
 	 */
 	record Event(long id, String slug, String name, LocalDate date, String city, String country,
 			String kind, boolean featured, boolean highlighted, String description, String link,
-			Long copiedFrom,
+			Long copiedFrom, String startTime,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown descriptionShown) {
 	}
 
@@ -163,10 +171,15 @@ class CalendarApi {
 	 *                which is what stops an import matching on it
 	 * @param dots    the lengths the calendar draws for this race, worked out by
 	 *                {@link #DOTS} and by nothing on the screen
+	 * @param startTime     „09:00" by the clock of the place, or an empty text where nobody wrote it
+	 * @param cutoffSeconds how long the course is open, nought where there is no limit; what a timed race lasts is
+	 *                      {@code limitSeconds}
+	 * @param endsAt        „2027-05-09T15:00" by the same clock, worked out of the start and of whichever of the two
+	 *                      limits is the race's, or an empty text where either is missing ({@link WhenARaceRuns#endsAt})
 	 */
 	record Race(long id, long eventId, String name, boolean renamed, LocalDate date, String kind,
 			int limitSeconds, BigDecimal distanceKm, int ascentM, int descentM, String category,
-			List<String> dots) {
+			List<String> dots, String startTime, int cutoffSeconds, String endsAt) {
 	}
 
 	/**
@@ -229,7 +242,7 @@ class CalendarApi {
 		return ResponseEntity.ok(db.sql("select e.id, e.slug, e.name, e.date,"
 						+ " " + ITS_TOWN_AND_COUNTRY + ","
 						+ " e.kind, e.featured, " + HIGHLIGHTED + " as highlighted,"
-						+ " e.description, e.link, e.copied_from"
+						+ " e.description, e.link, e.copied_from, e.start_time"
 						+ (lang == null ? "" : ", " + description.joinedColumns())
 						+ " from btl_event e" + JOINED_TO_ITS_TOWN
 						+ (lang == null ? "" : description.joinedOver("e"))
@@ -239,8 +252,10 @@ class CalendarApi {
 						row.getDate(4).toLocalDate(), row.getString(5), row.getString(6),
 						row.getString(7), row.getBoolean(8), row.getBoolean(9), row.getString(10),
 						row.getString(11), row.getObject(12) == null ? null : row.getLong(12),
-						lang == null ? null : TranslatedText.shown(row.getString(10), lang, row.getString(13),
-								row.getString(14), row.getBoolean(15))))
+						/* An event that holds races has no hour of its own: each of them has. */
+						WhatAnEventCarries.holdsRaces(row.getString(7)) ? AStart.NOT_WRITTEN : hour(row.getObject(13, LocalTime.class)),
+						lang == null ? null : TranslatedText.shown(row.getString(10), lang, row.getString(14),
+								row.getString(15), row.getBoolean(16))))
 				.list());
 	}
 
@@ -261,8 +276,9 @@ class CalendarApi {
 	private List<Race> races(String which, List<?> asked) {
 		return db.sql("select r.id, r.event_id, r.name, r.renamed, r.date, r.kind,"
 						+ " r.limit_seconds, r.distance_km, r.ascent_m, r.descent_m, r.category,"
-						+ " " + DOTS + " as dots"
-						+ " from race r"
+						+ " " + DOTS + " as dots, r.start_time, r.cutoff_seconds, "
+						+ " coalesce(town_country.code, typed_country.code) as country"
+						+ " from race r join btl_event e on e.id = r.event_id" + JOINED_TO_ITS_TOWN
 						/* The lengths run at each race, joined by the race and never by its
 						   event: two timed races of one event are two answers. */
 						+ " left join (select res.race_id,"
@@ -270,10 +286,24 @@ class CalendarApi {
 						+ " from result res group by res.race_id) ran on ran.race_id = r.id"
 						+ which + " order by r.date, r.id")
 				.params(asked)
-				.query((row, one) -> new Race(row.getLong(1), row.getLong(2), row.getString(3),
-						row.getBoolean(4), row.getDate(5).toLocalDate(), row.getString(6),
-						row.getInt(7), row.getBigDecimal(8), row.getInt(9), row.getInt(10),
-						row.getString(11), List.of((String[]) row.getArray(12).getArray())))
+				.query((row, one) -> raceOf(row))
 				.list();
+	}
+
+	private static Race raceOf(ResultSet row) throws SQLException {
+		LocalDate day = row.getDate(5).toLocalDate();
+		LocalTime start = row.getObject(13, LocalTime.class);
+		LocalDateTime end = WhenARaceRuns.endsAt(day, start, WhenARaceRuns.limitOf(row.getInt(7), row.getInt(14)),
+				ZoneOfACountry.of(row.getString(15)));
+
+		return new Race(row.getLong(1), row.getLong(2), row.getString(3),
+				row.getBoolean(4), day, row.getString(6), row.getInt(7), row.getBigDecimal(8), row.getInt(9),
+				row.getInt(10), row.getString(11), List.of((String[]) row.getArray(12).getArray()), hour(start),
+				row.getInt(14), end == null ? AStart.NOT_WRITTEN : end.toString());
+	}
+
+	/** „09:00", or the empty text of none, which is how it is sent as well ({@link AStart}). */
+	private static String hour(LocalTime start) {
+		return start == null ? AStart.NOT_WRITTEN : start.toString();
 	}
 }

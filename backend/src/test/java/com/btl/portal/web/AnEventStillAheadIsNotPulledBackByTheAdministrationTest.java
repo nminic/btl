@@ -173,7 +173,7 @@ class AnEventStillAheadIsNotPulledBackByTheAdministrationTest {
 	private static String form(Long event, String name, String day) {
 		return "{" + (event == null ? "" : "\"eventId\":" + event + ",") + "\"name\":\"" + name
 				+ "\",\"renamed\":true,\"date\":\"" + day + "\",\"kind\":\"length\","
-				+ "\"distanceKm\":10.00,\"ascentM\":0,\"descentM\":0}";
+				+ "\"distanceKm\":10.00,\"ascentM\":0,\"descentM\":0,\"startTime\":\"\",\"cutoffSeconds\":0}";
 	}
 
 	private MockHttpServletResponse add(String session, long under, String day) throws Exception {

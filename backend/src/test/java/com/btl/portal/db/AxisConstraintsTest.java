@@ -464,6 +464,8 @@ class AxisConstraintsTest extends DatabaseTest {
 				   all, and a space inside. */
 				Violation.of("btl_event_link_shape", eventWithLink("'primer.rs/trka'")),
 				Violation.of("btl_event_link_shape", eventWithLink("'https://primer.rs/dve reci'")),
+				Violation.of("btl_event_start_is_a_whole_minute", eventStartingAt("'10:00:30'")),
+				Violation.of("btl_event_start_is_a_whole_minute", eventStartingAt("'24:00'")),
 				Violation.of("btl_event_town_is_from_the_codebook_or_typed",
 						"insert into btl_event (" + EVENT_COLUMNS + ") values ('treca-proba-2027', 'Treca proba',"
 								+ " date '2027-05-05', null, null, null, 'race', false, '', '', null)"),
@@ -552,6 +554,12 @@ class AxisConstraintsTest extends DatabaseTest {
 				Violation.of("race_only_a_timed_race_has_a_limit",
 						race(PROBE_EVENT + ", 'Treca probna trka', false, " + PROBE_RACE_DAY
 								+ ", 'time', 0, 0.00, 0, 0")),
+				/* V137: a second that no clock of a race carries, and the midnight at the end of a day, which
+				   `time` holds beside the one at its start. */
+				Violation.of("race_start_is_a_whole_minute", raceCarrying("start_time", "'09:00:30'")),
+				Violation.of("race_start_is_a_whole_minute", raceCarrying("start_time", "'24:00'")),
+				Violation.of("race_cutoff_not_negative", raceCarrying("cutoff_seconds", "-1")),
+				Violation.notNull("race_cutoff_seconds_not_null", "cutoff_seconds", raceCarrying("cutoff_seconds", "null")),
 				Violation.of("race_distance_not_negative",
 						race(PROBE_EVENT + ", 'Treca probna trka', false, " + PROBE_RACE_DAY
 								+ ", 'free', 0, -1.00, 0, 0")),
@@ -775,6 +783,18 @@ class AxisConstraintsTest extends DatabaseTest {
 	private static String eventWithLink(String link) {
 		return "insert into btl_event (" + EVENT_COLUMNS + ") values ('treca-proba-2027', 'Treca proba',"
 				+ " date '2027-05-05', " + A_TOWN + ", null, null, 'race', false, '', " + link + ", null)";
+	}
+
+	/** A gathering that differs from a good event in its hour alone (V137). */
+	private static String eventStartingAt(String hour) {
+		return "insert into btl_event (" + EVENT_COLUMNS + ", start_time) values ('treca-proba-2027', 'Treca proba',"
+				+ " date '2027-05-05', " + A_TOWN + ", null, null, 'gathering', false, '', '', null, " + hour + ")";
+	}
+
+	/** And a good race with one of the columns V137 brought. */
+	private static String raceCarrying(String column, String value) {
+		return "insert into race (" + RACE_COLUMNS + ", " + column + ") values (" + PROBE_EVENT
+				+ ", 'Treca probna trka', false, " + PROBE_RACE_DAY + ", 'length', 0, 5.00, 0, 0, " + value + ")";
 	}
 
 	private static String race(String values) {

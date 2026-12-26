@@ -33,6 +33,7 @@ const event = (id: number, year: number, copiedFrom: number | null) => ({
   description: '',
   link: 'https://primer.rs',
   copiedFrom,
+  startTime: '',
   featured: false,
   highlighted: false,
 })
@@ -44,6 +45,10 @@ const race = (id: number, of: ReturnType<typeof event>) => ({
   date: of.date,
   kind: 'length',
   limitSeconds: 0,
+  /* Written, so that what stands on this page after the race stands without them (owner, 26.12.2026). */
+  startTime: '09:00',
+  cutoffSeconds: 12600,
+  endsAt: `${of.date}T12:30`,
   distanceKm: 21.1,
   ascentM: 14,
   descentM: 14,

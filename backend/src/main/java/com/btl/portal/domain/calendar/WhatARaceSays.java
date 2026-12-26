@@ -1,10 +1,12 @@
 package com.btl.portal.domain.calendar;
 
+import com.btl.portal.domain.event.WhenARaceRuns;
 import com.btl.portal.domain.mail.MailLanguage;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,18 +14,23 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * A RACE AS ONE LINE OF THE DESCRIPTION: „Mrazaton: 10 km, uspon 42 m".
+ * A RACE AS ONE LINE OF THE DESCRIPTION: „Mrazaton: start 10.00, 10 km, uspon 42 m, limit 2 h".
  *
  * <p>What it fixes is what it says (V7): a race of a length its length, a race to a limit its limit, a free race
- * nothing. An ascent of nought is not said, because nought is also what a race whose ascent nobody typed carries.
+ * nothing. An ascent of nought is not said, because nought is also what a race whose ascent nobody typed carries. The
+ * start is said by the clock of the place, which is what a member abroad and a member whose entry stands over the whole
+ * day have it from.
  *
  * @param name         what the race is called
  * @param day          the day it is run
+ * @param start        when it starts, or null where nobody wrote it
  * @param distanceKm   nought where the race fixes no length
  * @param ascentM      nought where it is not known
  * @param limitSeconds nought where the race fixes no time
+ * @param cutoffSeconds how long the course is open, nought where there is no limit; not read on a race that fixes a time
  */
-public record WhatARaceSays(String name, LocalDate day, BigDecimal distanceKm, int ascentM, int limitSeconds) {
+public record WhatARaceSays(String name, LocalDate day, LocalTime start, BigDecimal distanceKm, int ascentM,
+		int limitSeconds, int cutoffSeconds) {
 
 	private static final DateTimeFormatter IN_SERBIAN = DateTimeFormatter.ofPattern("d.M.", Locale.ROOT);
 
@@ -47,19 +54,32 @@ public record WhatARaceSays(String name, LocalDate day, BigDecimal distanceKm, i
 		return String.join("\n", lines);
 	}
 
+	/** How long it takes in a phone: until its limit runs out, or a guess where it has none. */
+	Duration forAPhone() {
+		return WhenARaceRuns.forAPhone(WhenARaceRuns.limitOf(limitSeconds, cutoffSeconds), distanceKm, ascentM);
+	}
+
 	private String line(boolean withItsDay, CalendarWords words) {
 		List<String> facts = new ArrayList<>();
+
+		if (start != null) {
+			facts.add(words.start(start));
+		}
 
 		if (distanceKm.signum() > 0) {
 			facts.add(number(words.language()) + " km");
 		}
 
 		if (limitSeconds > 0) {
-			facts.add(limit());
+			facts.add(inWords(limitSeconds));
 		}
 
 		if (ascentM > 0) {
 			facts.add(words.ascent(ascentM));
+		}
+
+		if (limitSeconds == 0 && cutoffSeconds > 0) {
+			facts.add(words.limit(inWords(cutoffSeconds)));
 		}
 
 		String called = withItsDay ? name + " (" + shortDay(words.language()) + ")" : name;
@@ -80,8 +100,8 @@ public record WhatARaceSays(String name, LocalDate day, BigDecimal distanceKm, i
 	}
 
 	/** „6 h", „1 h 30 min": the parts that are not nought. */
-	private String limit() {
-		Duration whole = Duration.ofSeconds(limitSeconds);
+	private static String inWords(int seconds) {
+		Duration whole = Duration.ofSeconds(seconds);
 		List<String> parts = new ArrayList<>();
 
 		add(parts, whole.toHours(), " h");

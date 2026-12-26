@@ -98,6 +98,38 @@ class TheProxyInFrontOfThePortalTest {
 
 	private static GenericContainer<?> portal;
 
+	/**
+	 * THE SAME PROXY WITH THE CALENDAR OF THE TELEPHONE BROUGHT BACK. Since 26.12.2026 the portal has it off (owner;
+	 * {@code frontend/src/app/phoneCalendarSwitch.ts}), and the shipped file answers its addresses with a
+	 * {@code return 404;} of its own. The cases about its limits, its logs and its compression are asked of this one,
+	 * which is the shipped file without those lines, so what stands under them is still measured and is what a member is
+	 * behind the day they are taken out. While the switch is on the two files are the same.
+	 */
+	private static GenericContainer<?> broughtBack;
+
+	private static final Pattern THE_SWITCH = Pattern.compile("(?m)^export const PHONE_CALENDAR_ON: boolean = (true|false)$");
+
+	private static final Pattern A_SHUT_LINE = Pattern.compile(
+			"(location (?:/api/my-calendar/|/api/me/calendar) \\{[^}]*?)\n[ \t]*return 404;");
+
+	private static boolean theCalendarIsOn() throws IOException {
+		Matcher declared = THE_SWITCH.matcher(text(FRONTEND.resolve("src/app/phoneCalendarSwitch.ts")));
+
+		assertThat(declared.find()).as("phoneCalendarSwitch.ts declares no switch").isTrue();
+
+		return Boolean.parseBoolean(declared.group(1));
+	}
+
+	/** The shipped file with the two lines that shut the calendar taken out, and nothing else touched. */
+	private static byte[] withTheCalendarBack() throws IOException {
+		String shipped = text(FRONTEND.resolve("nginx.conf"));
+
+		assertThat(A_SHUT_LINE.matcher(shipped).results().count()).as("lines of nginx.conf that shut the calendar")
+				.isEqualTo(theCalendarIsOn() ? 0 : 2);
+
+		return A_SHUT_LINE.matcher(shipped).replaceAll("$1").getBytes(StandardCharsets.UTF_8);
+	}
+
 	private static final HttpClient HTTP = HttpClient.newHttpClient();
 
 	private static int nextVisitor;
@@ -115,9 +147,15 @@ class TheProxyInFrontOfThePortalTest {
 				.waitingFor(Wait.forListeningPort());
 		backend.start();
 
-		portal = new GenericContainer<>(DockerImageName.parse(NGINX))
+		portal = theProxy(lf(FRONTEND.resolve("nginx.conf")));
+		broughtBack = theProxy(withTheCalendarBack());
+	}
+
+	@SuppressWarnings("resource")
+	private static GenericContainer<?> theProxy(byte[] conf) throws IOException {
+		GenericContainer<?> proxy = new GenericContainer<>(DockerImageName.parse(NGINX))
 				.withNetwork(network)
-				.withCopyToContainer(Transferable.of(lf(FRONTEND.resolve("nginx.conf"))), "/etc/nginx/conf.d/default.conf")
+				.withCopyToContainer(Transferable.of(conf), "/etc/nginx/conf.d/default.conf")
 				.withCopyToContainer(Transferable.of(lf(FRONTEND.resolve("nginx-to-backend.conf"))),
 						"/etc/nginx/nginx-to-backend.conf")
 				.withCopyToContainer(Transferable.of(lf(FRONTEND.resolve("index.html"))), "/usr/share/nginx/html/index.html")
@@ -125,12 +163,14 @@ class TheProxyInFrontOfThePortalTest {
 				.withCopyToContainer(Transferable.of("%PDF-1.4"), "/usr/share/nginx/html/BTL Statut.pdf")
 				.withExposedPorts(80)
 				.waitingFor(Wait.forHttp("/").forStatusCode(200));
-		portal.start();
+		proxy.start();
+
+		return proxy;
 	}
 
 	@AfterAll
 	static void stopThem() {
-		for (GenericContainer<?> one : new GenericContainer<?>[] {portal, backend}) {
+		for (GenericContainer<?> one : new GenericContainer<?>[] {portal, broughtBack, backend}) {
 			if (one != null) {
 				one.stop();
 			}
@@ -141,13 +181,22 @@ class TheProxyInFrontOfThePortalTest {
 		}
 	}
 
+	private static String text(Path file) throws IOException {
+		return Files.readString(file, StandardCharsets.UTF_8).replace("\r\n", "\n");
+	}
+
 	private static byte[] lf(Path file) throws IOException {
-		return Files.readString(file, StandardCharsets.UTF_8).replace("\r\n", "\n").getBytes(StandardCharsets.UTF_8);
+		return text(file).getBytes(StandardCharsets.UTF_8);
 	}
 
 	private static HttpResponse<String> ask(String method, String path, Map<String, String> headers) {
+		return ask(portal, method, path, headers);
+	}
+
+	private static HttpResponse<String> ask(GenericContainer<?> proxy, String method, String path,
+			Map<String, String> headers) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(
-						URI.create("http://" + portal.getHost() + ":" + portal.getMappedPort(80) + path))
+						URI.create("http://" + proxy.getHost() + ":" + proxy.getMappedPort(80) + path))
 				.method(method, HttpRequest.BodyPublishers.noBody());
 
 		headers.forEach(request::header);
@@ -283,17 +332,18 @@ class TheProxyInFrontOfThePortalTest {
 	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
 			"/api/my-calendar/x, b5"})
 	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
+		GenericContainer<?> proxy = path.startsWith("/api/my-") ? broughtBack : portal;
 		int refused = 0;
 
 		for (int one = 1; one <= 130; one++) {
 			/* A calendar is counted by its own address as well, so each is another one. */
-			refused += ask("GET", path + (path.startsWith("/api/my-") ? one : ""),
+			refused += ask(proxy, "GET", path + (path.startsWith("/api/my-") ? one : ""),
 					fromTheEdge(CLOUDFLARE, "2001:db8:" + network + ":1::" + Integer.toHexString(one))).statusCode() == 429
 					? 1 : 0;
 		}
 
 		assertThat(refused).isPositive();
-		assertThat(ask("GET", path, fromTheEdge(CLOUDFLARE, "2001:db8:" + network + ":2::1")).statusCode())
+		assertThat(ask(proxy, "GET", path, fromTheEdge(CLOUDFLARE, "2001:db8:" + network + ":2::1")).statusCode())
 				.as("the next network").isEqualTo(200);
 	}
 
@@ -320,6 +370,27 @@ class TheProxyInFrontOfThePortalTest {
 
 	// ---------------------------------------------------- the calendar, whose address is its secret
 
+	/** On the file as it ships: shut while the portal has the calendar off, and passed on while it has it on. */
+	@Test
+	void theCalendarIsShutOnThePortalAsItShipsExactlyWhileItIsOff() throws IOException {
+		int expected = theCalendarIsOn() ? 200 : 404;
+		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		assertThat(ask("GET", "/api/my-calendar/shipped-HIDDEN.ics", caller).statusCode()).isEqualTo(expected);
+		assertThat(ask("GET", "/api/me/calendar", caller).statusCode()).isEqualTo(expected);
+		assertThat(ask("PUT", "/api/me/calendar", caller).statusCode()).isEqualTo(expected);
+		assertThat(ask("POST", "/api/me/calendar/address", caller).statusCode()).isEqualTo(expected);
+		/* The connecting of a member's Google calendar is another thing under a like name, and it stays open. */
+		assertThat(ask("GET", "/api/me/google-calendar", caller).statusCode()).isEqualTo(200);
+		assertThat(ask("GET", "/api/google-calendar/return", caller).statusCode()).isEqualTo(200);
+		assertThat(ask("GET", "/api/places?LOGGED-shipped", caller).statusCode()).isEqualTo(200);
+
+		assertThat(portal.getLogs())
+				.contains("LOGGED-shipped")
+				.doesNotContain("HIDDEN")
+				.doesNotContain("my-calendar");
+	}
+
 	/**
 	 * THE ADDRESS OF A CALENDAR IS IN NO LOG OF THE PROXY, whatever becomes of the request: answered, refused by the
 	 * limit (which nginx writes to the error log with the whole request in it), and not answered by the backend
@@ -330,25 +401,25 @@ class TheProxyInFrontOfThePortalTest {
 	void theAddressOfACalendarIsInNoLogWhateverBecomesOfTheRequest() {
 		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
 
-		assertThat(ask("GET", "/api/my-calendar/answered-SECRET.ics", caller).statusCode()).isEqualTo(200);
-		assertThat(ask("GET", "/api/my-calendar/unanswered-SECRET.ics", caller).statusCode()).isEqualTo(502);
+		assertThat(ask(broughtBack, "GET", "/api/my-calendar/answered-SECRET.ics", caller).statusCode()).isEqualTo(200);
+		assertThat(ask(broughtBack, "GET", "/api/my-calendar/unanswered-SECRET.ics", caller).statusCode()).isEqualTo(502);
 
 		int refused = 0;
 
 		for (int one = 0; one < 10; one++) {
-			refused += ask("GET", "/api/my-calendar/refused-SECRET.ics?from=SECRET", caller).statusCode() == 429 ? 1 : 0;
+			refused += ask(broughtBack, "GET", "/api/my-calendar/refused-SECRET.ics?from=SECRET", caller).statusCode() == 429 ? 1 : 0;
 		}
 
 		assertThat(refused).as("the limit of one address").isPositive();
 
-		assertThat(ask("GET", "/api/places?LOGGED-answered", caller).statusCode()).isEqualTo(200);
-		assertThat(ask("GET", "/api/unanswered/LOGGED-unanswered", caller).statusCode()).isEqualTo(502);
+		assertThat(ask(broughtBack, "GET", "/api/places?LOGGED-answered", caller).statusCode()).isEqualTo(200);
+		assertThat(ask(broughtBack, "GET", "/api/unanswered/LOGGED-unanswered", caller).statusCode()).isEqualTo(502);
 
 		for (int one = 0; one < 25; one++) {
-			ask("GET", "/api/cards/LOGGED-refused", caller);
+			ask(broughtBack, "GET", "/api/cards/LOGGED-refused", caller);
 		}
 
-		assertThat(portal.getLogs())
+		assertThat(broughtBack.getLogs())
 				.contains("LOGGED-answered")
 				.containsPattern("upstream prematurely closed.*LOGGED-unanswered")
 				.containsPattern("limiting requests.*LOGGED-refused")
@@ -361,14 +432,14 @@ class TheProxyInFrontOfThePortalTest {
 		/* Twelve a minute with a burst of five: six at once, and the seventh is refused, each time from another
 		   caller. The other address, asked by the last of them, is let through. */
 		for (int one = 1; one <= 6; one++) {
-			assertThat(ask("GET", "/api/my-calendar/counted.ics", fromTheEdge(CLOUDFLARE, aFreshVisitor())).statusCode())
+			assertThat(ask(broughtBack, "GET", "/api/my-calendar/counted.ics", fromTheEdge(CLOUDFLARE, aFreshVisitor())).statusCode())
 					.as("attempt %d", one).isEqualTo(200);
 		}
 
 		Map<String, String> last = fromTheEdge(CLOUDFLARE, aFreshVisitor());
 
-		assertThat(ask("GET", "/api/my-calendar/counted.ics", last).statusCode()).isEqualTo(429);
-		assertThat(ask("GET", "/api/my-calendar/another.ics", last).statusCode()).isEqualTo(200);
+		assertThat(ask(broughtBack, "GET", "/api/my-calendar/counted.ics", last).statusCode()).isEqualTo(429);
+		assertThat(ask(broughtBack, "GET", "/api/my-calendar/another.ics", last).statusCode()).isEqualTo(200);
 	}
 
 	@Test
@@ -378,14 +449,14 @@ class TheProxyInFrontOfThePortalTest {
 		Map<String, String> google = fromTheEdge(CLOUDFLARE, aFreshVisitor());
 
 		for (int one = 1; one <= 60; one++) {
-			assertThat(ask("GET", "/api/my-calendar/member-" + one + ".ics", google).statusCode())
+			assertThat(ask(broughtBack, "GET", "/api/my-calendar/member-" + one + ".ics", google).statusCode())
 					.as("calendar %d", one).isEqualTo(200);
 		}
 
 		int refused = 0;
 
 		for (int one = 1; one <= 60; one++) {
-			refused += ask("GET", "/api/my-calendar/invented-" + one + ".ics", google).statusCode() == 429 ? 1 : 0;
+			refused += ask(broughtBack, "GET", "/api/my-calendar/invented-" + one + ".ics", google).statusCode() == 429 ? 1 : 0;
 		}
 
 		assertThat(refused).isPositive();
@@ -397,7 +468,7 @@ class TheProxyInFrontOfThePortalTest {
 
 		caller.put("Accept-Encoding", "gzip");
 
-		assertThat(ask("GET", "/api/my-calendar/compressed.ics", caller).headers().allValues("Content-Encoding"))
+		assertThat(ask(broughtBack, "GET", "/api/my-calendar/compressed.ics", caller).headers().allValues("Content-Encoding"))
 				.containsExactly("gzip");
 	}
 

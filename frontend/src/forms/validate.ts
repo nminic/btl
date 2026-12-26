@@ -1,3 +1,4 @@
+import { readClock } from './clockField'
 import { ageOn, parseDate } from './dateField'
 import { isWhole, parseNumber } from './numberField'
 import type { FieldDef, FieldError, FormDef, FormValues } from './types'
@@ -100,6 +101,10 @@ export function validateField(field: FieldDef, value: string | boolean): FieldEr
     return { key: 'form.errors.date' }
   }
 
+  if (field.type === 'clock' && readClock(text) === null) {
+    return { key: 'form.errors.clock' }
+  }
+
   if (field.type === 'number') {
     /* Read through the one reader a number box has (`numberField.ts`), which takes the
        comma Serbian writes a decimal with as well as the dot (owner, 02.10.2026). Read with
@@ -143,6 +148,12 @@ export function validateField(field: FieldDef, value: string | boolean): FieldEr
  */
 export function isVisible(field: FieldDef, values: FormValues, today: Date): boolean {
   if (field.showWhenEmpty !== undefined && String(values[field.showWhenEmpty] ?? '') !== '') {
+    return false
+  }
+
+  const among = field.showWhenOneOf
+
+  if (among !== undefined && !among.values.some((one) => one === values[among.field])) {
     return false
   }
 

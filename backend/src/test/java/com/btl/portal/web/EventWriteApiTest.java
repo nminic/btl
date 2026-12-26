@@ -263,7 +263,7 @@ class EventWriteApiTest {
 
 		EventWriteApi.Upsert typed() {
 			return new EventWriteApi.Upsert(name, date, placeId, city, country, kind, featured,
-					description, link, null);
+					description, link, null, null);
 		}
 
 		Form withPlace(long fromTheCodebook) {
@@ -1998,7 +1998,7 @@ class EventWriteApiTest {
 
 		return new ObjectMapper().writeValueAsString(new EventWriteApi.Upsert(form.name(), form.date(),
 				form.placeId(), form.city(), form.country(), form.kind(), form.featured(), form.description(),
-				form.link(), source));
+				form.link(), source, null));
 	}
 
 	private Long copiedFromOf(long event) {

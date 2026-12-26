@@ -11,9 +11,11 @@ import java.util.List;
 /**
  * THE FILE A PHONE READS: iCalendar, RFC 5545, as bytes.
  *
- * <p><b>ONE ENTRY AN EVENT, over the whole day</b> ({@code VALUE=DATE}): the portal holds no hour of a start, so an
- * hour would be invented. {@code DTEND} is the day AFTER the last one, which is what the format means by it. The entry
- * does not make the member busy ({@code TRANSP:TRANSPARENT}) and rings nothing.
+ * <p><b>ONE ENTRY AN EVENT.</b> Where the hour of its start is known it stands at that hour ({@link HoursOfAnEntry}),
+ * written as a moment in UTC: the phone turns it into the clock its owner lives by, a race abroad included, and the
+ * file needs no definition of any zone. Where it is not known the entry stands over the whole day ({@code VALUE=DATE})
+ * and an hour is not invented; {@code DTEND} is then the day AFTER the last one, which is what the format means by it.
+ * Neither makes the member busy ({@code TRANSP:TRANSPARENT}) or rings.
  *
  * <p><b>THE UID NEVER CHANGES</b> (PDL: „Svaki događaj zadržava isti `UID` kroz sve izmene"). It is made of the key of
  * the event and not of its address, because the address moves with the name and the day.
@@ -88,8 +90,16 @@ public final class CalendarFile {
 		line("DTSTAMP:" + A_MOMENT.format(one.changed()));
 		line("LAST-MODIFIED:" + A_MOMENT.format(one.changed()));
 		line("SEQUENCE:" + sequenceOf(one.changed()));
-		line("DTSTART;VALUE=DATE:" + day(one.first()));
-		line("DTEND;VALUE=DATE:" + day(one.last().plusDays(1)));
+
+		if (one.hours() == null) {
+			line("DTSTART;VALUE=DATE:" + day(one.first()));
+			line("DTEND;VALUE=DATE:" + day(one.last().plusDays(1)));
+		}
+		else {
+			line("DTSTART:" + A_MOMENT.format(one.hours().from()));
+			line("DTEND:" + A_MOMENT.format(one.hours().to()));
+		}
+
 		line("SUMMARY:" + text(one.name()));
 
 		if (!one.cancelled()) {

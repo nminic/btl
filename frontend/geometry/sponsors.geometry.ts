@@ -88,6 +88,7 @@ function ahead(day: string) {
       description: '',
       link: '',
       copiedFrom: null,
+      startTime: '',
     }
   })
 }

@@ -36,7 +36,7 @@ import { DatePicker } from './DatePicker'
 import { theOneNamedExactly } from './exactName'
 import { PlaceField } from './PlaceField'
 import { Suggesting } from './Suggesting'
-import { optionsFor, storedDates, storedNumbers } from './records'
+import { optionsFor, storedClocks, storedDates, storedNumbers } from './records'
 import {
   asAsked,
   emptyValues,
@@ -375,6 +375,10 @@ function holds(value: string | boolean | undefined): boolean {
  * invites the refusal.
  */
 function boxFor(field: FieldDef): { type: string; inputMode: 'decimal' | 'numeric' | undefined } {
+  if (field.type === 'clock') {
+    return { type: 'text', inputMode: 'decimal' }
+  }
+
   if (field.type !== 'number') {
     return { type: field.type, inputMode: undefined }
   }
@@ -1075,7 +1079,8 @@ const Field = memo(function Field({
         (field.type === 'text' ||
           field.type === 'email' ||
           field.type === 'password' ||
-          field.type === 'number') && (
+          field.type === 'number' ||
+          field.type === 'clock') && (
           <input
             {...shared}
             readOnly={locked ? true : undefined}
@@ -1513,7 +1518,7 @@ export function FormRenderer({
          typed, so the door cannot stand in front of them; it stands here, where nothing on
          this side of the form reads the values again. */
       const sent = (all: FormValues): FormValues =>
-        storedNumbers(form, storedDates(form, trimValues(form, all)))
+        storedClocks(form, storedNumbers(form, storedDates(form, trimValues(form, all))))
 
       onSubmit(sent(onScreen(filled)), sent(agreeing(filled)))
     }

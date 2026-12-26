@@ -193,7 +193,7 @@ export const EVENTS: EntityDef & ListedEntity = {
      that count it (owner, PDL 24.11.2026, „Istakni događaje"), and the form asks only the own choice. A record
      made here is drawn in the administration's list and nowhere gold; the calendar reads the server again,
      because the save drops `/api/events`. */
-  blank: { copiedFrom: null, description: '', link: '', highlighted: false },
+  blank: { copiedFrom: null, description: '', link: '', startTime: '', highlighted: false },
   /* What a new event opens holding, and every one of the three is the answer
      nearly every event gives (owner, 10. and 11.08.2026): it is a race, it is
      not featured, and it is run in Serbia. A required field whose answer is the
