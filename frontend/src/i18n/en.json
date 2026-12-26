@@ -1104,7 +1104,7 @@
   "confirmNewAddress": {
     "title": "Confirming the new address",
     "working": "We are confirming the new address, just a moment.",
-    "ask": "Press the button for the new address to take effect. From then on you sign in with it, and your other devices are signed out.",
+    "ask": "Press the button for the new address to take effect.",
     "submit": "Confirm new address",
     "done": "The new address applies from now on. You sign in with it, and your password has stayed the same.",
     "noToken": "Open the link in the message the portal sent you.",
