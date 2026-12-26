@@ -6,7 +6,7 @@ import type { BtlEvent, Race } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import type { Going } from './GoingToEvent'
-import { LoyaltyClub } from './LoyaltyClub'
+import { columnApart, LoyaltyClub } from './LoyaltyClub'
 import { hasAPast, runningsShown, takesTheWholePage, type Band } from './loyalty'
 import { PastVisits } from './PastVisits'
 import type { Readers } from './RunnerFace'
@@ -41,7 +41,7 @@ export function PastCards({
   }
 
   const shown = runningsShown(runnings, going === undefined ? here : 0)
-  const whole = takesTheWholePage(shown.length + (going === undefined ? 0 : 1), band)
+  const whole = takesTheWholePage(shown.length + (columnApart(shown, going?.edition) === undefined ? 0 : 1), band)
 
   if (whole !== (place === 'under')) {
     return null

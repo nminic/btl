@@ -34,7 +34,8 @@ export function yearOnTop(edition: Edition, among: readonly Edition[], short: bo
  * The first seven, and the rest on the same place.
  *
  * @param going the running still ahead and the numbers of those who are going to it, where the reader is shown them: a
- *              column of its own, „Ide", before the race
+ *              column of its own, „Ide", before the race. A running that has a column already, since somebody's run of it
+ *              is in, gets no second one: who is going and has no run stands in that column (owner, 26.12.2026)
  */
 export function LoyaltyClub({
   shown,
@@ -57,6 +58,7 @@ export function LoyaltyClub({
   const club = theClub(shown)
   const { before, columns } = columnsOf(shown, band)
   const short = band !== 'desk' || shown.length > YEARS_IN_FULL
+  const apart = columnApart(shown, going?.edition)
 
   return (
     <EventCard
@@ -84,7 +86,7 @@ export function LoyaltyClub({
               {columns.map((edition) => (
                 <Year key={edition.id} {...yearOnTop(edition, shown, short, locale)} here={edition.id === here} />
               ))}
-              {going !== undefined && <Year {...yearOnTop(going.edition, shown, short, locale)} here />}
+              {apart !== undefined && <Year {...yearOnTop(apart, shown, short, locale)} here />}
             </tr>
           </thead>
           <tbody>
@@ -116,20 +118,19 @@ export function LoyaltyClub({
                   {columns.map((edition) => {
                     const run = member.runs.get(edition.id)
 
-                    return <td key={edition.id}>{run === undefined ? <Nothing /> : <Dot run={run} />}</td>
+                    return (
+                      <td key={edition.id}>
+                        {run !== undefined ? (
+                          <Dot run={run} />
+                        ) : going?.edition.id === edition.id && going.members.has(member.memberNumber) ? (
+                          <Goes />
+                        ) : (
+                          <Nothing />
+                        )}
+                      </td>
+                    )
                   })}
-                  {going !== undefined && (
-                    <td>
-                      {going.members.has(member.memberNumber) ? (
-                        <>
-                          <i className="club__dot club__dot--goes" aria-hidden="true" />
-                          <span className="visually-hidden">{t('event.after.club.goes')}</span>
-                        </>
-                      ) : (
-                        <Nothing />
-                      )}
-                    </td>
-                  )}
+                  {apart !== undefined && <td>{going?.members.has(member.memberNumber) ? <Goes /> : <Nothing />}</td>}
                 </tr>
               )
             })}
@@ -138,6 +139,22 @@ export function LoyaltyClub({
       </div>
       {club.length > FIRST_OF_THE_CLUB && <ShowAll count={club.length} all={all} onChange={setAll} />}
     </EventCard>
+  )
+}
+
+/** The running of the column „Ide" alone, where the running has no column among the runs. */
+export function columnApart(shown: readonly Edition[], going: Edition | undefined): Edition | undefined {
+  return shown.some((one) => one.id === going?.id) ? undefined : going
+}
+
+function Goes() {
+  const { t } = useI18n()
+
+  return (
+    <>
+      <i className="club__dot club__dot--goes" aria-hidden="true" />
+      <span className="visually-hidden">{t('event.after.club.goes')}</span>
+    </>
   )
 }
 

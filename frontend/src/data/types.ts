@@ -95,9 +95,9 @@ export type Attending = {
   /**
    * Whether a result of HIS on THIS race is in, as far as the reader may know (`AttendanceApi.Attendance`):
    * a counted one for every reader, and one still waiting only for the member himself and the administration.
-   * Read by the profile alone (`going.ts`, `plannedBy`): the owner, 07.12.2026, „Planirana trka nestaje sa
-   * liste planiranih", is about the list on the profile, so the page of an event and the calendar still draw
-   * the row.
+   * Read by the profile (`going.ts`, `plannedBy`; owner, 07.12.2026, „Planirana trka nestaje sa liste
+   * planiranih") and by the page of an event (`going.ts`, `goingTo`; owner, 26.12.2026). The calendar still
+   * counts the row.
    */
   resultEntered: boolean
 }

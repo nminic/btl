@@ -2,6 +2,7 @@ import { slugify } from './rulebookToc'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache, loadResource } from '../data/client'
 import type { BtlEvent, League, Race } from '../data/types'
+import { beforeAnyRunIsIn } from '../test/itsOwnDay'
 import { at, first, last, must } from '../test/at'
 import { findTheLanes, noLanes } from '../test/lanes'
 import { onA } from '../test/band'
@@ -316,6 +317,7 @@ describe('EventDetail, the results of the league members who ran it', () => {
     )
 
     cleanup()
+    beforeAnyRunIsIn()
     renderAt(`/sr/kalendar/${race.slug}`, 'visitor', null, undefined, race.date)
 
     expect(await findTheLanes()).toBeVisible()

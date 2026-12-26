@@ -1,0 +1,231 @@
+import { act, configure, getConfig, screen, within } from '@testing-library/react'
+import sr from '../../i18n/sr.json'
+import { anEvent, openEvent } from '../../test/anEventPage'
+import { must } from '../../test/at'
+import { sayYes } from '../../test/deleteSheet'
+import { everyLane, findTheLanes, noLanes } from '../../test/lanes'
+import { aRace, aResult } from '../../test/raceHistory'
+import { serverThat } from '../../test/serverAnswers'
+import { SLOW } from '../../test/slow'
+import { setupUser } from '../../test/user'
+
+/* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
+   clock of the case (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
+
+it('gives a wait half of the clock of a case', () => {
+  expect(getConfig().asyncUtilTimeout).toBe(SLOW / 2)
+})
+
+/**
+ * THE DAY OF THE EVENT IS OVER ONCE A RUN OF ITS LAST DAY IS IN (owner, 26.12.2026, over the page of a race read on its
+ * day with two columns „2026" in the club: „Meni uneto vreme, a ovde vidi šta stoji!!!! Dve 2026. Čim mi je uneto vreme to
+ * znači da se događaj završio!"), and a member whose run is in is not also one who is going.
+ *
+ * The postavka is the one of his picture: the same race in 2023, 2024 and 2025, today the day of the fourth running, he
+ * with a result on it and an announcement, and another member who is going and has none.
+ */
+const TODAY = '2026-12-26'
+const ME = '000007'
+const OTHER = '000002'
+
+const earlier = [2023, 2024, 2025].map((year, at) =>
+  anEvent({ id: at + 1, slug: `resolution-${String(year)}`, date: `${String(year)}-12-26`, copiedFrom: at === 0 ? null : at }),
+)
+const today = anEvent({ id: 4, slug: 'resolution-2026', name: 'Resolution Run', date: TODAY, copiedFrom: 3 })
+
+const earlierRaces = earlier.map((event) => aRace(event.id * 10, event, { name: `Trka ${String(event.id)}` }))
+const earlierRuns = earlier.map((event, at) => aResult(100 + at, must(earlierRaces[at], 'a race'), event, ME))
+
+/* The race of today, and the two of a weekend that begins today. */
+const theRace = aRace(40, today, { name: 'Desetka' })
+const tomorrows = aRace(41, today, { name: 'Sutrašnji polumaraton', date: '2026-12-27' })
+const mineToday = aResult(400, theRace, today, ME)
+
+const going = (raceId: number, memberNumber: string, resultEntered = false) => ({ raceId, memberNumber, resultEntered })
+
+const open = (more: Partial<Parameters<typeof openEvent>[0]> = {}) =>
+  openEvent({
+    event: today,
+    events: earlier,
+    races: [...earlierRaces, theRace],
+    results: [...earlierRuns, mineToday],
+    going: [going(theRace.id, ME, true), going(theRace.id, OTHER)],
+    as: 'competitor',
+    member: ME,
+    today: TODAY,
+    ...more,
+  })
+
+const head = () => must(screen.getByRole('heading', { level: 1 }).closest('header'), 'the head')
+const figure = () => head().querySelector('.event-count')?.textContent ?? null
+const club = () => screen.findByRole('table', { name: 'Klub lojalnosti' })
+const columns = async () => within(await club()).getAllByRole('columnheader').map((one) => one.querySelector('.visually-hidden')?.textContent)
+const cellsOf = async (name: RegExp) =>
+  [...must(within(await club()).getByRole('rowheader', { name }).closest('tr'), 'a row').querySelectorAll('td')].map(
+    (one) => one.querySelector('.visually-hidden')?.textContent ?? '',
+  )
+
+describe('the day of the race once a result is in', () => {
+  it('is the page after the race: one column of this year, and nobody said to be going', async () => {
+    await open()
+
+    expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
+    expect(figure()).toBe('1 naš član je trčao')
+    expect(await columns()).toEqual(['Član', '2023', '2024', '2025', '2026'])
+    expect(await cellsOf(/Ime000007/)).toEqual(Array(4).fill('Polumaraton, 1:40:00'))
+    expect(screen.queryByText(sr.event.after.club.going)).toBeNull()
+    expect(screen.queryByText(sr.event.head.today)).toBeNull()
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
+    expect(screen.getByRole('link', { name: sr.event.addComment })).toBeInTheDocument()
+  }, SLOW)
+
+  it.each([
+    ['nobody has a result yet', earlierRuns],
+    ['the only run of the day is on another event', [...earlierRuns, { ...mineToday, raceId: 10, eventSlug: 'resolution-2023' }]],
+  ])('stays the page of the day where %s', async (_what, results) => {
+    await open({ results, going: [going(theRace.id, OTHER)] })
+
+    await club()
+    expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.raceDay}`)
+    expect(await columns()).toEqual(['Član', '2023', '2024', '2025', '2026'])
+    expect(await findTheLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+  }, SLOW)
+
+  it("is over on anybody's run, not only the reader's", async () => {
+    await open({ results: [...earlierRuns, aResult(401, theRace, today, OTHER)], going: [] })
+
+    expect(await screen.findByText('naš član je trčao')).toBeInTheDocument()
+    expect(figure()).toBe('1 naš član je trčao')
+    expect(noLanes()).toBe(true)
+  }, SLOW)
+
+  it('is over for an event the league does not score as well', async () => {
+    const unscored = { ...today, kind: 'unscored' as const }
+
+    await open({
+      event: unscored,
+      results: earlierRuns,
+      unscoredResults: [{ ...mineToday, points: 0 }],
+      going: [],
+    })
+
+    expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
+    expect(figure()).toBe('1 naš član je učestvovao')
+  }, SLOW)
+
+  it('is not drawn as one page and then the other: nothing of it stands until the results are in', async () => {
+    let answer = (): void => undefined
+    const until = new Promise<void>((done) => {
+      answer = done
+    })
+
+    await open({ held: { path: '/api/results', until } })
+
+    /* The events and the races have arrived by now, and the page still waits for the runs. */
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+
+    await act(async () => {
+      answer()
+      await until
+    })
+    expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
+  }, SLOW)
+
+  it.each([
+    ['the day before', '2026-12-25'],
+    ['the day after', '2026-12-27'],
+  ])('waits for no results on %s', async (_what, on) => {
+    await open({ today: on, held: { path: '/api/results', until: new Promise<void>(() => undefined) } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+  }, SLOW)
+
+  it('waits for no results on the day of a training, which has none to wait for', async () => {
+    const training = { ...today, kind: 'training' as const }
+
+    await open({ event: training, held: { path: '/api/results', until: new Promise<void>(() => undefined) } })
+
+    expect(await screen.findByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+  }, SLOW)
+
+  it('is the page of the day where the results cannot be read, and says so', async () => {
+    await open({ failing: '/api/results' })
+
+    expect(await findTheLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    expect(await screen.findByRole('alert')).toHaveTextContent(sr.data.error)
+  }, SLOW)
+
+  it('goes back to the page of the day when the only run of it is deleted, and says that it was', async () => {
+    const user = setupUser()
+
+    await open()
+    const day = await screen.findByRole('region', { name: sr.event.after.day.title })
+    const sent: string[] = []
+    const server = serverThat((path, init) =>
+      init?.method === 'DELETE' ? (sent.push(path), new Response(null, { status: 204 })) : null,
+    )
+
+    await user.click(within(day).getByRole('button', { name: /^Obriši:/ }))
+    await sayYes(user, sr.results.deleteAsk)
+
+    expect(await screen.findByText(sr.results.deleted)).toBeVisible()
+    expect(sent).toEqual(['/api/results/400'])
+    expect(await findTheLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    server.stop()
+  }, SLOW)
+})
+
+describe('a weekend whose first day is today, with a result of that day in', () => {
+  const weekend = {
+    races: [...earlierRaces, theRace, tomorrows],
+    going: [going(theRace.id, ME, true), going(theRace.id, OTHER), going(tomorrows.id, ME), going(tomorrows.id, OTHER)],
+  }
+
+  it('is still the page of the event, with one column of this year: a dot for who ran and a circle for who is going', async () => {
+    await open({ ...weekend, results: [...earlierRuns, mineToday, aResult(402, theRace, today, '000032')] })
+
+    expect(await findTheLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    expect(await columns()).toEqual(['Član', '2023', '2024', '2025', '2026'])
+    expect(await cellsOf(/Ime000007/)).toEqual(Array(4).fill('Polumaraton, 1:40:00'))
+    expect(await cellsOf(/Ime000032/)).toEqual(['', '', '', 'Polumaraton, 1:40:00'])
+  }, SLOW)
+
+  it('draws the circle in that column for who is going and has no run on it', async () => {
+    await open({
+      ...weekend,
+      results: [...earlierRuns, aResult(403, must(earlierRaces[0], 'a race'), must(earlier[0], 'an event'), OTHER), mineToday],
+    })
+
+    expect(await columns()).toEqual(['Član', '2023', '2024', '2025', '2026'])
+    expect(await cellsOf(/Ime000002/)).toEqual(['Polumaraton, 1:40:00', '', '', 'ide'])
+  }, SLOW)
+
+  it('does not stand him among those going to the race he ran, and leaves him on the one he has not', async () => {
+    await open(weekend)
+    await findTheLanes()
+    await screen.findByRole('button', { name: /^Idem na trku/ })
+
+    const [run, ahead] = everyLane()
+    const faces = (lane: HTMLElement | undefined) => within(must(lane, 'a lane')).queryAllByRole('link', { name: /./ }).map((one) => one.getAttribute('aria-label')).filter((name) => name !== null && !name.startsWith('Unesi'))
+
+    expect(faces(run)).toHaveLength(1)
+    expect(faces(ahead)).toHaveLength(2)
+    expect(within(must(run, 'the run race')).queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
+    expect(within(must(ahead, 'the race ahead')).getByRole('button', { name: /^Idem na trku/ })).toHaveAttribute('aria-pressed', 'true')
+  }, SLOW)
+
+  it.each([
+    ['a run of Saturday alone leaves Sunday the page of the event', [mineToday], false],
+    ['a run of Sunday ends it', [mineToday, aResult(404, tomorrows, today, OTHER)], true],
+  ])('%s', async (_what, runs, over) => {
+    await open({ ...weekend, results: [...earlierRuns, ...runs], today: '2026-12-27' })
+
+    await club()
+    expect(figure()).toBe(over ? '2 naša člana su trčala' : `${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+})

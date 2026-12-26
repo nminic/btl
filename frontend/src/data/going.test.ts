@@ -85,12 +85,14 @@ describe('who is going', () => {
     expect(plannedBy(RESULTED, RACES, '000005', '2027-01-01').map((one) => one.id)).toEqual([21, 11])
   })
 
-  it('leaves the page of an event and the calendar as they were when a result is in', () => {
-    /* The decision is about the list on the profile; who is going to a race and how many to an event are not. */
-    expect(goingTo(RESULTED, 11)).toEqual(['000002', '000005'])
+  it('takes him off who is going to that race once his result is in, and leaves the count of the calendar', () => {
+    /* Owner, 26.12.2026: a member whose result on a race is in is not also one who is going to it. */
+    expect(goingTo(RESULTED, 11)).toEqual(['000005'])
+    /* On another race of the same event he still is. */
+    expect(goingTo(RESULTED, 12)).toEqual(['000002'])
     expect(membersGoingByEvent(RESULTED, RACES).get(1)).toBe(2)
     /* And where the result is on the only road a member has to the event: he is still counted. */
     expect(membersGoingByEvent(RESULTED_ONLY_WAY, RACES).get(1)).toBe(2)
-    expect(goingTo(RESULTED_ONLY_WAY, 11)).toEqual(['000002', '000005'])
+    expect(goingTo(RESULTED_ONLY_WAY, 11)).toEqual(['000002'])
   })
 })
