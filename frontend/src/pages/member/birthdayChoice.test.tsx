@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache } from '../../data/client'
 import type { BirthdayShown } from '../../data/types'
 import { must } from '../../test/at'
@@ -83,8 +83,17 @@ const chosen = async () =>
     .filter((one) => one instanceof HTMLInputElement && one.checked)
     .map((one) => one.getAttribute('value'))
 
-const press = async (wanted: BirthdayShown) => {
+const mark = async (wanted: BirthdayShown) => {
   await setupUser().click((await group()).getByRole('radio', { name: WORDS[wanted] }))
+}
+
+const saveButton = async (): Promise<HTMLElement> =>
+  (await inThePanel()).getByRole('button', { name: 'Sačuvaj' })
+
+/** Marks a choice and presses „Sačuvaj", which is the one thing that sends it. */
+const press = async (wanted: BirthdayShown) => {
+  await mark(wanted)
+  await setupUser().click(await saveButton())
 }
 
 const underHisName = (): string =>
@@ -141,7 +150,7 @@ describe('the choice of what a profile shows of a birthday', () => {
         await screen.findByRole('heading', { level: 1, name: 'Strahinja Vukićević' })
         expect(underHisName().includes('1983')).toBe(from !== 'none')
 
-        await router.navigate('/sr/podesavanja')
+        await act(() => router.navigate('/sr/podesavanja'))
         await press(to)
 
         const saved = await (await inThePanel()).findByText(sr.account.saved)
@@ -171,6 +180,164 @@ describe('the choice of what a profile shows of a birthday', () => {
     SLOW,
   )
 
+  it('sends what the row holds where the button is pressed with nothing newly marked', async () => {
+    const { asked, stop } = theServer('year', () => saying({ birthdayShown: 'year' }))
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await setupUser().click(await saveButton())
+
+      await (await inThePanel()).findByText(sr.account.saved)
+      expect(writes(asked)).toEqual([{ birthdayShown: 'year' }])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('takes what was said of the last press away while the next one is out', async () => {
+    let presses = 0
+    const answers: ((one: Response) => void)[] = []
+    const { asked, stop } = theServer('none', () => {
+      presses += 1
+
+      return presses === 1 ? answeredWith(500) : new Promise<Response>((resolve) => answers.push(resolve))
+    })
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('year')
+      expect(await (await inThePanel()).findByRole('alert')).toHaveTextContent('500')
+
+      await setupUser().click(await saveButton())
+
+      await waitFor(() => expect(writes(asked)).toHaveLength(2))
+      expect((await inThePanel()).queryByRole('alert')).not.toBeInTheDocument()
+
+      await act(async () => answers.forEach((answer) => answer(saying({ birthdayShown: 'year' }))))
+      await (await inThePanel()).findByText(sr.account.saved)
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('sends nothing for marking, by hand or by the arrows, and sends what is marked on the button', async () => {
+    const { asked, stop } = theServer('none', () => saying({ birthdayShown: 'year' }))
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      const user = setupUser()
+
+      await mark('full')
+      await mark('none')
+      ;(await group()).getByRole('radio', { name: WORDS.none }).focus()
+      /* The arrow that published the whole date before the button. */
+      await user.keyboard('{ArrowUp}')
+
+      expect(await chosen()).toEqual(['year'])
+      expect(writes(asked)).toEqual([])
+
+      await user.click(await saveButton())
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      expect(writes(asked)).toEqual([{ birthdayShown: 'year' }])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('sends one request for two presses before the screen has drawn the first', async () => {
+    const waiting: ((answer: Response) => void)[] = []
+    const { asked, stop } = theServer(
+      'none',
+      () =>
+        new Promise<Response>((answer) => {
+          waiting.push(answer)
+        }),
+    )
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await mark('year')
+
+      const button = await saveButton()
+
+      act(() => {
+        button.click()
+        button.click()
+      })
+
+      /* The request leaves a tick later, once the token is read; both presses have had theirs by then. */
+      await waitFor(() => {
+        expect(writes(asked)).not.toEqual([])
+      })
+      expect(writes(asked)).toEqual([{ birthdayShown: 'year' }])
+      expect(button).toHaveAttribute('aria-disabled', 'true')
+      /* Told off and not switched off, so it keeps the focus of whoever pressed it. */
+      expect(button).toBeEnabled()
+
+      must(waiting[0], 'the request')(saying({ birthdayShown: 'year' }))
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      expect(button).toHaveAttribute('aria-disabled', 'false')
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('keeps the unsaved mark after a refusal and takes the sentence with the next mark', async () => {
+    let refuses = true
+    const { asked, stop } = theServer('year', () =>
+      refuses ? answeredWith(500) : saying({ birthdayShown: 'full' }),
+    )
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('full')
+      await (await inThePanel()).findByText(/greška 500/)
+
+      expect(await chosen()).toEqual(['full'])
+
+      await mark('none')
+
+      expect((await inThePanel()).queryByText(/greška 500/)).not.toBeInTheDocument()
+
+      await mark('full')
+      refuses = false
+      await setupUser().click(await saveButton())
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      expect(writes(asked)).toEqual([{ birthdayShown: 'full' }, { birthdayShown: 'full' }])
+      expect(await chosen()).toEqual(['full'])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('takes back „Sačuvano." with the next mark, and the mark follows the row once saved', async () => {
+    const { stop } = theServer('none', () => saying({ birthdayShown: 'year' }))
+
+    try {
+      renderAt('/sr/podesavanja', 'competitor', ME)
+
+      await press('full')
+      await (await inThePanel()).findByText(sr.account.saved)
+
+      expect(await chosen()).toEqual(['year'])
+
+      await mark('none')
+
+      expect((await inThePanel()).queryByText(sr.account.saved)).not.toBeInTheDocument()
+      expect(await chosen()).toEqual(['none'])
+    } finally {
+      stop()
+    }
+  }, SLOW)
+
   it('shows what the row now holds, and not what was pressed', async () => {
     const { stop } = theServer('none', () => saying({ birthdayShown: 'year' }))
 
@@ -193,7 +360,7 @@ describe('the choice of what a profile shows of a birthday', () => {
     ['the answer names a choice the portal does not know', () => saying({ birthdayShown: 'month' }), /greška 200/],
     ['the answer is not a record', () => saying('full'), /greška 200/],
     ['the answer is nothing', () => saying(null), /greška 200/],
-  ])('stays where it was and says why when %s', async (_, answer, why) => {
+  ])('keeps the unsaved mark and says why when %s', async (_, answer, why) => {
     const { stop } = theServer('year', answer)
 
     try {
@@ -202,7 +369,8 @@ describe('the choice of what a profile shows of a birthday', () => {
       await press('full')
 
       expect(await (await inThePanel()).findByText(why)).toBeVisible()
-      expect(await chosen()).toEqual(['year'])
+      /* The row did not move, and the mark that was not saved stays where he put it. */
+      expect(await chosen()).toEqual(['full'])
       expect((await inThePanel()).queryByText(sr.account.saved)).not.toBeInTheDocument()
     } finally {
       stop()
@@ -229,7 +397,7 @@ describe('the choice of what a profile shows of a birthday', () => {
       }
       /* The box above it is another question with another answer, and stays open. */
       expect((await inThePanel()).getByRole('checkbox')).toBeEnabled()
-      expect(await chosen(), 'the choice moved before the server said anything').toEqual(['none'])
+      expect(await chosen(), 'what he marked stays while the request is out').toEqual(['year'])
 
       must(waiting[0], 'the first request')(saying({ birthdayShown: 'year' }))
       await (await inThePanel()).findByText(sr.account.saved)

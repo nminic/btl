@@ -17,7 +17,7 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 
 const NEW = 'nova@primer.rs'
 const PASSWORD = 'trcim.kroz.sumu.2027'
-const SENT = `Na ${NEW} šaljemo poruku za potvrdu. Nova adresa važi tek kad otvoriš vezu iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.`
+const SENT = `Na ${NEW} šaljemo poruku za potvrdu. Nova adresa važi tek kad je potvrdiš preko veze iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.`
 
 let server: { asked: Asked[]; stop: () => void } | null = null
 
@@ -53,7 +53,7 @@ describe('asking to move the address one signs in with', () => {
     renderAt('/sr/podesavanja', 'competitor', '000001')
 
     expect(await button()).toHaveAccessibleDescription(
-      'Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne otvoriš, prijavljuješ se starom adresom. Kad je otvoriš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.',
+      'Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne potvrdiš, prijavljuješ se starom adresom. Kad je potvrdiš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.',
     )
     expect(await box()).toHaveAttribute('autocomplete', 'email')
     expect(await passwordBox()).toHaveAttribute('type', 'password')
@@ -74,6 +74,8 @@ describe('asking to move the address one signs in with', () => {
     await setupUser().click(await button())
     await waitFor(async () => expect(await button()).toHaveAttribute('aria-disabled', 'true'))
     await setupUser().click(await button())
+    /* Typed after the press: the sentence names what was sent, not what stands in the box. */
+    await setupUser().type(await box(), 'x')
     letGo()
 
     const said = await (await panel()).findByRole('status')
@@ -94,24 +96,39 @@ describe('asking to move the address one signs in with', () => {
     await setupUser().click(await (await panel()).findByRole('button', { name: 'Upiši drugu adresu' }))
 
     expect(await box()).toHaveValue('')
+    expect(await box()).toHaveFocus()
     expect(await passwordBox()).toHaveValue('')
     expect((await panel()).queryByRole('status')).not.toBeInTheDocument()
   }, SLOW)
 
   it.each([
-    ['theFormIsNotComplete', 400, 'Nova adresa i lozinka moraju da budu popunjene.'],
-    ['theAddressIsNotOne', 400, 'Nova adresa nije ispravna adresa elektronske pošte.'],
-    ['thePasswordIsWrong', 400, 'Lozinka nije tačna. Pokušaj ponovo.'],
-    ['theAddressIsAlreadyHis', 400, 'Ovo je već adresa tvog naloga.'],
-    ['theAddressIsTaken', 409, 'Ova adresa je već registrovana na drugom nalogu. Upiši drugu.'],
-    ['tooManyAttempts', 429, 'Previše pokušaja. Pokušaj ponovo za sat vremena.'],
-  ])('says why it was refused and leaves the form as it was typed: %s', async (reason, status, words) => {
+    ['theFormIsNotComplete', 400, 'Nova adresa i lozinka moraju da budu popunjene.', 'form'],
+    ['theAddressIsNotOne', 400, 'Nova adresa nije ispravna adresa elektronske pošte.', 'address'],
+    ['thePasswordIsWrong', 400, 'Lozinka nije tačna. Pokušaj ponovo.', 'password'],
+    ['theAddressIsAlreadyHis', 400, 'Ovo je već adresa tvog naloga.', 'address'],
+    ['theAddressIsTaken', 409, 'Ova adresa je već registrovana na drugom nalogu. Upiši drugu.', 'address'],
+    ['tooManyAttempts', 429, 'Previše pokušaja. Pokušaj ponovo za sat vremena.', 'form'],
+  ])('says why it was refused, beside the box it is about: %s', async (reason, status, words, about) => {
     theRouteSays(() => refused(reason, status))
     renderAt('/sr/podesavanja', 'competitor', '000001')
     await filled()
     await setupUser().click(await button())
 
     expect(await (await panel()).findByRole('alert')).toHaveTextContent(words)
+
+    for (const [one, name] of [
+      [await box(), 'address'],
+      [await passwordBox(), 'password'],
+    ] as const) {
+      expect(one, name).toHaveAttribute('aria-invalid', String(about === name))
+
+      if (about === name) {
+        expect(one, name).toHaveAccessibleDescription(words)
+      } else {
+        expect(one, name).not.toHaveAccessibleDescription()
+      }
+    }
+
     expect(await box()).toHaveValue(NEW)
     expect(await passwordBox()).toHaveValue(PASSWORD)
     expect(await button()).toHaveAttribute('aria-disabled', 'false')

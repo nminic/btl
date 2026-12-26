@@ -317,11 +317,11 @@ class CommentApiTest {
 		account(A_MEMBER, "competitor");
 		belongsTo(A_MEMBER, READING_MEMBER);
 
-		/* A ROW OF ANOTHER SEASON IS NOT THE FACT BEING ASKED: this reader holds a row of 2028, which
-		   does not count today, and is not active, so reading „has he a membership row", for any season,
+		/* A ROW OF ANOTHER SEASON IS NOT THE FACT BEING ASKED: this reader holds a row of a season
+		   that does not count today, and is not active, so reading „has he a membership row", for any season,
 		   answers him the wrong way round. */
 		member("'" + LAPSED_READERS_NUMBER + "'", "Istekao", "Clanarinic", "M", false);
-		exemptFor(LAPSED_READERS_NUMBER, 2028);
+		exemptFor(LAPSED_READERS_NUMBER, HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now()));
 		account(LAPSED_READER, "competitor");
 		belongsTo(LAPSED_READER, LAPSED_READERS_NUMBER);
 
@@ -792,13 +792,13 @@ class CommentApiTest {
 				+ " from account a join competitor c on c.id = a.competitor_id where a.email = ?";
 
 		assertThat(facts(rows, LAPSED_READER))
-				.as("the lapsed reader does not hold a row of 2028 alone, so a row of another season"
+				.as("the lapsed reader does not hold a row of the season after alone, so a row of another season"
 						+ " cannot be told from the season that counts by him")
-				.isEqualTo("2028");
+				.isEqualTo(String.valueOf(HeldOn.aSeasonThatDoesNotCountAt(ZonedDateTime.now())));
 		assertThat(facts(rows, A_MEMBER))
 				.as("the reading member does not hold the season that counts alone, so the"
 						+ " lapsed reader's season is not the only difference between the two")
-				.isEqualTo("2027");
+				.isEqualTo(String.valueOf(HeldOn.theSeasonThatCountsAt(ZonedDateTime.now())));
 		assertThat(facts("select c.member_number is null, exists(select 1 from membership m"
 				+ " where m.competitor_id = c.id)"
 				+ " from account a join competitor c on c.id = a.competitor_id where a.email = ?", NEVER_PAID))
@@ -824,7 +824,7 @@ class CommentApiTest {
 						+ " decided for the request cannot be told from the row's")
 				.isEqualTo("true");
 		assertThat(facts("select c.profile_hidden, exists(select 1 from membership m where m.competitor_id = c.id"
-				+ " and m.season = 2027) from account a join competitor c"
+				+ " and m.season = " + HeldOn.theSeasonThatCountsAt(ZonedDateTime.now()) + ") from account a join competitor c"
 				+ " on c.id = a.competitor_id where a.email = ?", THE_ONE_WHO_HIDES))
 				.as("the hiding reader does not hide, or is not active")
 				.isEqualTo("true true");

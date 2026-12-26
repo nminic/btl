@@ -60,12 +60,12 @@ const headingOf = (visit: Visit) => visit.page.locator('h1').first().innerText()
  * THE ANSWER A SCREEN OF A LETTER WAITS ON, by the address the letter links to: the screen of a confirmation posts its token as it
  * is drawn and says what the server answered (`pages/account/ConfirmAddress.tsx`), so it is not what the address ends on until the route has
  * answered (PENDING, „Nestabilan e2e tok: potvrda adrese vezom iz mejla": this case fell twice on 10.12.2026, on 2027-11-22 and on
- * 2026-09-30, when the reading came before the answer, as `stack.e2e.ts` had before C6 of PR 909). The addresses that post nothing as
- * they are drawn are not in it.
+ * 2026-09-30, when the reading came before the answer, as `stack.e2e.ts` had before C6 of PR 909). The screen of a new address posts
+ * on a press of its button (`press`) and not as it is drawn. The addresses that post nothing at all are not in it.
  */
-const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, { route: string; drawn: string }> = {
+const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, { route: string; drawn: string; press?: string }> = {
   '/potvrda-adrese': { route: '/api/email-confirmation', drawn: 'confirmAddress.done' },
-  '/potvrda-nove-adrese': { route: '/api/email-change', drawn: 'confirmNewAddress.done' },
+  '/potvrda-nove-adrese': { route: '/api/email-change', drawn: 'confirmNewAddress.done', press: 'confirmNewAddress.submit' },
 }
 
 /**
@@ -75,7 +75,7 @@ const THE_ROUTE_THE_SCREEN_WAITS_ON: Record<string, { route: string; drawn: stri
  * screen draws one heading in all three of its states, so the heading proves nothing about the answer, PENDING, PR 915, medium 2) and
  * again for the page to stop talking, so what the screen draws from the answer is read, and heard, once drawn.
  */
-async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waitedOn: { route: string; drawn: string } | undefined): Promise<void> {
+async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waitedOn: { route: string; drawn: string; press?: string } | undefined): Promise<void> {
   const route = waitedOn?.route
   const answered =
     waitedOn === undefined
@@ -88,6 +88,10 @@ async function openWhereTheAnswerIsAwaited(visit: Visit, address: string, waited
   /* A wait nobody reaches because the opening threw is a handled one, so it cannot end the process after the case has ended. */
   void answered?.catch(() => undefined)
   await open(visit, address)
+
+  if (waitedOn?.press !== undefined) {
+    await visit.page.getByRole('button', { name: words(waitedOn.press) }).click()
+  }
 
   if (answered !== undefined && waitedOn !== undefined) {
     const answer = await answered
@@ -160,8 +164,8 @@ for (const written of THE_ADDRESSES_THE_SERVER_POSTS) {
   test(`the link ${written}?token=… of a letter, with no language, ends where it ends with one, token and all`, async ({ browser }) => {
     /* THE READER THE LINK WAS WRITTEN FOR: a visitor opens the addresses a visitor opens, and a member, with
        his session, the ones that are behind a door. And a TOKEN THE SERVER ISSUED, one for each opening,
-       because the screen of a confirmation posts it as it is drawn and a token nobody issued is rightly
-       answered 400, which the console would say; a link out of a letter carries one that was. */
+       because the screen of a confirmation posts it (as it is drawn, or on its button) and a token nobody
+       issued is rightly answered 400, which the console would say; a link out of a letter carries one that was. */
     const reader = isBehindADoor(written.slice(1), router) ? 'standing' : undefined
     /* A link of one kind opens nothing on the route of another, so a new address is asked for where that is the screen. */
     const aToken = written === '/potvrda-nove-adrese' ? aTokenOfANewAddress : aTokenTheServerIssued
