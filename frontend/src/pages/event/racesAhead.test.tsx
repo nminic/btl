@@ -103,6 +103,23 @@ describe('the course', () => {
     expect(course().querySelector('.event-course__what')).toHaveTextContent('42,2 km Maraton')
   }, SLOW)
 
+  /* How they break is `components/evenRows.test.tsx`'s; here it is that both of them ask for it. */
+  it('breaks the choice of both boxes evenly where a row does not hold it', async () => {
+    /* Nothing has a width in jsdom, so a room narrower than nothing is one that holds not even that. */
+    const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0.5)
+
+    try {
+      await openEvent({ races: RACES, today: BEFORE })
+      await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+      for (const box of [course, plan]) {
+        expect(within(box()).getByRole('group')).toHaveClass('seg--even')
+      }
+    } finally {
+      room.mockRestore()
+    }
+  }, SLOW)
+
   it('opens on the race the reader is going to', async () => {
     await openEvent({
       races: RACES,

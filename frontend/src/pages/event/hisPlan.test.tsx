@@ -124,6 +124,43 @@ describe('the plan of a member who has runs', () => {
     await open({ results: [later, ...ALL.map((one) => one.run)] })
     await waitFor(() => expect(said()).toBe('26:39:00'))
   })
+
+  /* A plan is of the day of its race and not of the day it is read: what he ran the day before counts. */
+  it('is told by what he ran the day before too, read on that very day', async () => {
+    const eve = over(65, 94, '2027-04-23', 50, 2000, 60000)
+
+    await open({
+      today: '2027-04-23',
+      races: [...THIS_YEAR, eve.race, ...ALL.map((one) => one.race)],
+      results: [eve.run, ...ALL.map((one) => one.run)],
+    })
+    await waitFor(() => expect(said()).toBe('32:40:00'))
+  })
+})
+
+describe('three lengths of one year near one another', () => {
+  /* The run was over 32,7 km, which is within two hundredths of two of them and nearest the first. */
+  const NEAR = [
+    aRace({ id: 1, name: 'Trideset tri', date: DAY, distanceKm: 33.1, ascentM: 1186, descentM: 1186 }),
+    aRace({ id: 2, name: 'Trideset dva', date: DAY, distanceKm: 32.2, ascentM: 1186, descentM: 1186 }),
+    aRace({ id: 3, name: 'Trideset jedan', date: DAY, distanceKm: 31, ascentM: 1186, descentM: 1186 }),
+  ]
+  const hers = over(53, 5, '2016-04-23', 32.7, 1186, 36000, HER)
+
+  it('have her run and the line made longer for it on the nearest alone', async () => {
+    await open({ as: 'visitor', member: null, races: [...NEAR, hers.race], results: [hers.run] })
+    await choose(/Trideset tri/)
+    await waitFor(() => expect(others()).toEqual(['IPIme000009 P. 10:00:00']))
+    /* Her ten hours and a twentieth. */
+    expect(ends()).toContain('10:30')
+
+    for (const name of [/Trideset dva/, /Trideset jedan/]) {
+      await choose(name)
+      expect(others()).toEqual([])
+      expect(ends()).not.toContain('10:30')
+      expect(ends()).not.toContain('9:59')
+    }
+  })
 })
 
 describe('the plan of anybody else', () => {
