@@ -276,11 +276,14 @@ among the global options at the top of its Caddyfile (measured on Caddy 2.11.9 o
 {
 	log default {
 		format filter {
-			request>uri regexp (?i)/api/my-calendar/[^?]* /api/my-calendar/-
+			request>uri regexp (?i)(/api/my-calendar/|/api/google-calendar/return).* $1-
 		}
 	}
 }
 ```
+
+The way back from Google (`/api/google-calendar/return`) stands in it for the same reason: its address
+carries the one-time code of Google and the state of the attempt.
 
 It covers a site that says a bare `log`, whose lines go through the default log. A site whose `log`
 names an output of its own needs the same `format filter` there.
