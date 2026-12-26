@@ -135,6 +135,21 @@
 			<artifactId>spring-boot-testcontainers</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Another reader of the iCalendar format, for the calendar a member carries in his phone: a case
+		     that read our own escaping back with our own idea of it would agree with itself whatever we
+		     wrote. Tests only. Groovy is what its builder for scripts needs and nothing here is one. -->
+		<dependency>
+			<groupId>org.mnode.ical4j</groupId>
+			<artifactId>ical4j</artifactId>
+			<version>4.2.5</version>
+			<scope>test</scope>
+			<exclusions>
+				<exclusion>
+					<groupId>org.codehaus.groovy</groupId>
+					<artifactId>groovy</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<!-- A YAML parser, so that the case reading the deploy file reads VALUES and not
 		     text. A security round on 12.09.2026 proved the text search green while
 		     lying in both directions: `true` without quotes slipped past it, and a line

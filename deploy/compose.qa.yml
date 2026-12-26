@@ -230,6 +230,12 @@ services:
       # stack. Unset, Translator is off and TextsAreTranslated does nothing.
       BTL_TRANSLATOR_KEY: ${QA_TRANSLATOR_KEY:-}
       BTL_TRANSLATOR_REGION: ${QA_TRANSLATOR_REGION:-}
+      # THE SECRET THE ADDRESSES OF THE MEMBERS' CALENDARS ARE MADE OF (PDL, owner,
+      # 25.12.2026, „kalendar u telefonu"), from /opt/btl-qa/deploy/.env. A value of
+      # this stack's own, never the other's. Empty by default and never `:?`, for
+      # the relay's reason: unset, the portal comes up, no calendar address can be
+      # made or shown, and those already in phones go on answering (CalendarSecret).
+      BTL_CALENDAR_SECRET: ${QA_CALENDAR_SECRET:-}
       # The JVM sizes the heap from the cgroup limit below, not from the host's
       # 3.7 GB, so this is what keeps it from taking a quarter of the machine.
       # SerialGC is what a 2 vCPU box would pick anyway and costs the least in

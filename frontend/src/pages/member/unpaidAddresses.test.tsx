@@ -72,6 +72,7 @@ const SHUT_TO_HIM = [
   '/sr/kalendar/fruskogorski-maraton-2010/rezultati',
   '/sr/takmicar/000021/podaci',
   '/sr/novi-tim',
+  '/sr/kalendar-u-telefonu',
   '/sr/tim/dunavski-trkaci/izmena',
   '/sr/moj-profil',
   '/sr/moji-rezultati',
@@ -165,7 +166,7 @@ describe('an address that is shut to somebody who has not paid', () => {
  * to him, in any of its spellings.
  */
 const LEADS_TO_A_SHUT_DOOR = [
-  /^\/sr\/(moj-profil|moji-rezultati|podesavanja|rezultat\/novi|novi-tim)$/,
+  /^\/sr\/(moj-profil|moji-rezultati|podesavanja|rezultat\/novi|novi-tim|kalendar-u-telefonu)$/,
   /^\/sr\/poruke(\/[^/]+)?$/,
   /^\/sr\/administracija(\/.*)?$/,
   /^\/sr\/kalendar\/[^/]+\/(prijava|ocena|rezultati)$/,

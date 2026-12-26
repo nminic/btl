@@ -54,6 +54,7 @@ export const SCREENS: Record<string, Load> = {
   takmicari: of(() => import('../pages/Competitors'), (m) => <m.Competitors />),
   timovi: of(() => import('../pages/Teams'), (m) => <m.Teams />),
   'novi-tim': of(() => import('../pages/member/ProposeTeam'), (m) => <m.ProposeTeam />),
+  'kalendar-u-telefonu': of(() => import('../pages/member/PhoneCalendar'), (m) => <m.PhoneCalendar />),
   lige: of(() => import('../pages/Leagues'), (m) => <m.Leagues />),
   registracija: of(() => import('../pages/Registration'), (m) => <m.Registration />),
   prijava: of(() => import('../pages/member/SignIn'), (m) => <m.SignIn />),
