@@ -6,7 +6,8 @@ import type { PageInBrief } from '../../data/types'
 import type { ResourceState } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
 import type { Draft, Finding, Language, WholeVersion } from './pageAnswers'
-import { LanguageSwitch, PageAsRead, PageDifferences } from './PageReading'
+import { hasArticles, isNumbered, numbersOf } from './pageBoxes'
+import { headingOf, LanguageSwitch, PageAsRead, PageDifferences, RenumberedCard } from './PageReading'
 
 /** The line that says what the draft is measured against, where the focus goes when the button that had it is gone. */
 export const WHAT_IT_IS_READ_AGAINST = 'page-read-against'
@@ -32,7 +33,7 @@ export function PageReview({
   language: Language
   onLanguage: (language: Language) => void
   onCompare: () => void
-  /** Opens the section a finding is about, in the language it is about. */
+  /** Opens the box a finding is about, in the language it is about. */
   onOpen: (section: string, language: Language) => void
   onNext: () => void
   onBack: () => void
@@ -42,7 +43,10 @@ export function PageReview({
   const { changes, basedOn, latest } = draft
   const behind = basedOn !== latest
   const touched = new Set(changes.map((one) => one.section))
-  const unchanged = draft.sections.filter((one) => !touched.has(one.key)).length
+  const { slug } = page
+  const articles = hasArticles(slug)
+  /* On the rulebook the articles are what is counted, as on its row in the list of the pages. */
+  const unchanged = draft.boxes.filter((one) => !touched.has(one.key) && (one.level === 'article' || !articles)).length
   const ready = changes.length > 0 && !behind && draft.refusalsInAll === 0
 
   return (
@@ -101,6 +105,7 @@ export function PageReview({
               draft={draft}
               onOpen={onOpen}
             />
+            <Checked slug={slug} refusals={draft.refusals} />
             {draft.refusalsInAll === 0 && <p className="page-window__quiet">{t('pageReview.allClear')}</p>}
           </>
         )}
@@ -111,9 +116,12 @@ export function PageReview({
           changes.length > 0 && (
             <>
               <Resource state={base} inline label={t('pageVersions.compare')}>
-                {(before) => <PageDifferences before={before} after={draft} changes={changes} language={language} />}
+                {(before) => <PageDifferences slug={slug} before={before} after={draft} changes={changes} language={language} />}
               </Resource>
-              {unchanged > 0 && <p className="page-window__quiet">{t('pageReview.unchanged', { count: unchanged })}</p>}
+              <RenumberedCard slug={slug} before={null} after={draft} renumbered={draft.renumbered} language={language} />
+              {unchanged > 0 && (
+                <p className="page-window__quiet">{t(articles ? 'pageReview.unchangedArticles' : 'pageReview.unchanged', { count: unchanged })}</p>
+              )}
             </>
           )
         )}
@@ -124,6 +132,36 @@ export function PageReview({
 
 /** Which drawing a finding is about: the one it names, or the place in the text where one of them would stand. */
 const DRAWINGS: Record<string, string> = { prices: 'pageFinding.prices', ducats: 'pageFinding.ducats' }
+
+/** The findings that say that something the portal draws is not where it belongs, once. */
+const OF_A_DRAWING = ['theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage', 'theSectionHasTwoDrawings']
+
+/** What the portal looked at and found in order, so that a writer need not count the articles again after he moved one. */
+function Checked({ slug, refusals }: { slug: string; refusals: Finding[] }) {
+  const { t } = useI18n()
+  const found = (what: string): boolean => refusals.some((one) => one.what === what)
+  const lines = [
+    ...(isNumbered(slug) && !found('theReferenceLeadsNowhere')
+      ? [t(hasArticles(slug) ? 'pageReview.everyReference' : 'pageReview.everyReferenceSection')]
+      : []),
+    ...(hasArticles(slug) && !OF_A_DRAWING.some(found) ? [t('pageReview.drawingsOnce')] : []),
+  ]
+
+  return (
+    lines.length > 0 && (
+      <ul className="page-checked">
+        {lines.map((one) => (
+          <li key={one}>
+            <span className="page-checked__mark" aria-hidden="true">
+              ✓
+            </span>{' '}
+            {one}
+          </li>
+        ))}
+      </ul>
+    )
+  )
+}
 
 /** What the portal found, and under it how many more there are than are shown (the server names the first of each kind). */
 function Findings({
@@ -147,6 +185,8 @@ function Findings({
     return null
   }
 
+  const numbers = numbersOf(draft.slug, draft.boxes)
+
   const words = ({ what, detail }: Finding): string =>
     t(`pageFinding.${what}`, { detail: detail ?? '', drawing: t(DRAWINGS[detail ?? ''] ?? 'pageFinding.anyDrawing') })
 
@@ -155,13 +195,13 @@ function Findings({
       <h3 className="page-findings__title">{title}</h3>
       <ul className="page-findings__list">
         {findings.map((one, at) => {
-          const section = draft.sections.find(({ key }) => key === one.section)
+          const box = draft.boxes.find(({ key }) => key === one.section)
           const language: Language = one.language === 'en' ? 'en' : 'sr'
-          const heading = section?.[language].heading || t('pageEditor.noHeading')
+          const heading = box === undefined ? '' : headingOf(box, language, numbers, t('pageEditor.noHeading'))
 
           return (
             <li key={at}>
-              {section !== undefined && (
+              {box !== undefined && (
                 <span className="page-findings__place">
                   {one.language === null
                     ? heading
@@ -172,14 +212,14 @@ function Findings({
                 </span>
               )}{' '}
               {words(one)}{' '}
-              {section !== undefined && (
+              {box !== undefined && (
                 <button
                   type="button"
                   className="page-table__action"
-                  aria-label={t('pageFinding.openNamed', { section: heading })}
-                  onClick={() => onOpen(section.key, language)}
+                  aria-label={t(box.level === 'article' ? 'pageFinding.openArticleNamed' : 'pageFinding.openNamed', { section: heading })}
+                  onClick={() => onOpen(box.key, language)}
                 >
-                  {t('pageReview.openSection')}
+                  {t(box.level === 'article' ? 'pageReview.openArticle' : 'pageReview.openSection')}
                 </button>
               )}
             </li>

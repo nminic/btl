@@ -51,12 +51,12 @@ export function runTheDraft(slug: string, first: Draft) {
   /** One save; whether the loop below may go on. */
   async function put(basedOn: number): Promise<boolean> {
     const sent = toSend(state)
-    const { sections } = sent
+    const { boxes } = sent
     const { title } = sent.words
 
     tell({ what: 'sending' })
 
-    const answer = await askTheServer(theDraftOf(slug), { revision: state.draft.revision, basedOn, title, sections }, 'PUT')
+    const answer = await askTheServer(theDraftOf(slug), { revision: state.draft.revision, basedOn, title, boxes }, 'PUT')
 
     if (answer.got === 'done' && isDraft(answer.body)) {
       tell({ what: 'saved', sent, said: answer.body })
@@ -193,7 +193,7 @@ export function runTheDraft(slug: string, first: Draft) {
       return stands ? by !== null : null
     },
 
-    /** Asks for the English of a section, made of the saved draft; what stops the saving is said by the saving. */
+    /** Asks for the English of a box, made of the saved draft; what stops the saving is said by the saving. */
     propose: async (key: string) => {
       const id = (asked += 1)
       const end = (said: ProposalSaid | null) => tell({ what: 'notProposed', key, id, said })

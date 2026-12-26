@@ -169,7 +169,7 @@ describe('the table of the written pages', () => {
     open({}, 'en')
 
     expect(await screen.findByRole('button', { name: 'Pravilnik lige' })).toHaveAttribute('lang', 'sr')
-    expect((await cellsOf('Pravilnik lige'))[3]).toBe('3 sections to review|in the draft')
+    expect((await cellsOf('Pravilnik lige'))[3]).toBe('3 to review|in the draft')
   })
 
   it.each([

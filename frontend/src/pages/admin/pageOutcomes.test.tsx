@@ -33,8 +33,8 @@ afterEach(() => {
 })
 
 const CHANGED = aDraft({
-  sections: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Nagrade se dodeljuju u februaru.' } })),
-  changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+  boxes: withOne('nagrade', (was) => ({ ...was, sr: { ...was.sr, body: 'Nagrade se dodeljuju u februaru.' } })),
+  changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }],
 })
 const IN_THE_LIST = { savedAt: '2027-02-09T18:30:00Z', savedBy: 'Mila Petrović', basedOn: 2, behind: false, changed: 1, englishToReview: 0 }
 const NOT_DONE = 'Odgovor servera nije stigao. Portal je proverio: ništa nije urađeno. Pokušaj ponovo.'
@@ -73,7 +73,7 @@ async function publishing(more: Partial<Pages> = {}) {
 /** What the server does with a write, done, whatever is heard of it. */
 function published(): void {
   pages().versions[RULEBOOK] = [aVersion(3, { standing: 'inForce', validFrom: THE_DAY }), { ...VERSION_2, standing: 'past' }, VERSION_1]
-  pages().texts[3] = CHANGED.sections
+  pages().texts[3] = CHANGED.boxes
   delete pages().drafts[RULEBOOK]
 }
 
@@ -234,7 +234,7 @@ describe('an answer that was lost', () => {
   it('is not told as published by the same words in a version that was withdrawn', async () => {
     const { asks, press } = await publishing({
       versions: { [RULEBOOK]: [aVersion(3, { standing: 'withdrawn', validFrom: '2027-03-01', withdrawnAt: '2027-02-01T10:00:00Z' }), VERSION_2, VERSION_1] },
-      texts: { 3: CHANGED.sections },
+      texts: { 3: CHANGED.boxes },
       answering: (_path, init) => (init?.method === 'POST' ? lost() : null),
     })
 
@@ -304,7 +304,7 @@ describe('an answer that was lost', () => {
         /* Past midnight, and after two that were withdrawn meanwhile. */
         published()
         pages().versions[RULEBOOK] = [aVersion(5, { standing: 'scheduled', validFrom: '2027-02-11' }), VERSION_2, VERSION_1]
-        pages().texts[5] = CHANGED.sections
+        pages().texts[5] = CHANGED.boxes
 
         return lost()
       },
@@ -426,7 +426,7 @@ describe('an answer that was lost', () => {
         }
 
         if (done) {
-          pages().drafts[RULEBOOK] = { ...CHANGED, revision: 8, sections: must(pages().texts[1], 'the first text') }
+          pages().drafts[RULEBOOK] = { ...CHANGED, revision: 8, boxes: must(pages().texts[1], 'the first text') }
         }
 
         return heard()
@@ -470,7 +470,7 @@ describe('an answer that was lost', () => {
     const user = open({
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
       /* Its draft reads as the first version does already, and nothing became of the press. */
-      texts: { 1: CHANGED.sections },
+      texts: { 1: CHANGED.boxes },
       answering: (path) => (path.endsWith('/restored') ? lost() : null),
     })
     const window = await toTheVersions(user)

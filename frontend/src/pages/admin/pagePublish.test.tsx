@@ -25,7 +25,7 @@ import { renderAt, renderWithI18n } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import type { Draft, Finding, Section } from './pageAnswers'
+import type { Draft, Finding, Box } from './pageAnswers'
 import { PageDifferences } from './PageReading'
 
 /**
@@ -54,8 +54,8 @@ afterEach(() => {
 })
 
 const CHANGED = aDraft({
-  sections: withOne('nagrade', (was) => ({ ...was, sr: { heading: '4. Nagrade', body: 'Nagrade se dodeljuju u februaru.' } })),
-  changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+  boxes: withOne('nagrade', (was) => ({ ...was, sr: { heading: 'Nagrade', body: 'Nagrade se dodeljuju u februaru.' } })),
+  changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }],
 })
 const finding = (what: string, more: Partial<Finding> = {}): Finding => ({ what, section: null, language: null, detail: null, ...more })
 
@@ -123,13 +123,13 @@ describe('the look at a draft', () => {
   })
 
   it('begins with what changed, says how much did not, and shows the whole section where that is asked for', async () => {
-    const saying = (one: string) => (was: Section): Section => ({
+    const saying = (one: string) => (was: Box): Box => ({
       ...was,
       sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.\n\nMiran četiri.\n\nMiran pet.` },
       en: { ...was.en, body: `Calm one.\n\nCalm two.\n\n${one}` },
     })
     const { user, window } = await look(
-      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
+      aDraft({ boxes: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
       { texts: { 2: withOne('nagrade', saying('Stara')) } },
     )
     const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
@@ -160,9 +160,9 @@ describe('the look at a draft', () => {
   })
 
   it('keeps the button that unfolds a section where it was on the screen, with what stood over it', async () => {
-    const saying = (one: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body: `Miran jedan.\n\nMiran dva.\n\n${one}` } })
+    const saying = (one: string) => (was: Box): Box => ({ ...was, sr: { ...was.sr, body: `Miran jedan.\n\nMiran dva.\n\n${one}` } })
     const { user, window } = await look(
-      aDraft({ sections: withOne('nagrade', saying('Nova.')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }] }),
+      aDraft({ boxes: withOne('nagrade', saying('Nova.')), changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }] }),
       { texts: { 2: withOne('nagrade', saying('Stara.')) } },
     )
     const button = await within(window).findByRole('button', { name: /^Prikaži celu sekciju/ })
@@ -178,9 +178,9 @@ describe('the look at a draft', () => {
   })
 
   it('says that rows of a table were left out where no paragraph was, and unfolds them outside of a window too', async () => {
-    const page = (last: string) => ({ title: { sr: '', en: '' }, sections: [{ ...at(SECTIONS, 0), sr: { heading: '', body: `| Podatak | Rok |\n|---|---|\n| Ime | 1 |\n| Slika | ${last} |` } }] })
+    const page = (last: string) => ({ title: { sr: '', en: '' }, boxes: [{ ...at(SECTIONS, 0), sr: { heading: '', body: `| Podatak | Rok |\n|---|---|\n| Ime | 1 |\n| Slika | ${last} |` } }] })
     const { container } = renderWithI18n(
-      <PageDifferences before={page('30')} after={page('60')} changes={[{ section: at(SECTIONS, 0).key, heading: '', what: 'changed', languages: ['sr'] }]} language="sr" />,
+      <PageDifferences slug={POLICY} before={page('30')} after={page('60')} changes={[{ section: at(SECTIONS, 0).key, heading: '', what: 'changed', languages: ['sr'] }]} language="sr" />,
     )
     const words = must(container.querySelector('.page-diff__words'), 'the words')
 
@@ -190,11 +190,11 @@ describe('the look at a draft', () => {
   })
 
   it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
-    const saying = (body: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body } })
+    const saying = (body: string) => (was: Box): Box => ({ ...was, sr: { ...was.sr, body } })
     const { window } = await look(
       aDraft({
-        sections: withOne('nagrade', saying('### Isti\n### Postao\nPrestao\n## Drugi\n### Nov red')),
-        changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+        boxes: withOne('nagrade', saying('### Isti\n### Postao\nPrestao\n## Drugi\n### Nov red')),
+        changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }],
       }),
       { texts: { 2: withOne('nagrade', saying('### Isti\nPostao\n### Prestao\n### Drugi')) } },
     )
@@ -233,8 +233,8 @@ describe('the look at a draft', () => {
       aDraft({
         changes: [
           { section: 'uzrast', heading: '', what: 'new', languages: ['sr', 'en'] },
-          { section: 'nagrade', heading: '4. Nagrade', what: 'moved', languages: [] },
-          { section: 'cene', heading: '3. Članarina', what: 'drawing', languages: [] },
+          { section: 'nagrade', heading: 'Nagrade', what: 'moved', languages: [] },
+          { section: 'cene', heading: 'Članarina', what: 'drawing', languages: [] },
           { section: 'stara', heading: 'Stara', what: 'deleted', languages: ['sr', 'en'] },
         ],
       }),
@@ -623,7 +623,7 @@ describe('publishing', () => {
 
     /* It was done, and what came back is no answer of the server's. */
     pages().versions[RULEBOOK] = [aVersion(3, { standing: 'inForce', validFrom: THE_DAY }), { ...VERSION_2, standing: 'past' }, VERSION_1]
-    pages().texts[3] = CHANGED.sections
+    pages().texts[3] = CHANGED.boxes
     await act(async () => letGo(saidBy({})))
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
   })

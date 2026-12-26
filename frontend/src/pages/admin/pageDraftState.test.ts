@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { aDraft, withOne } from '../../test/pagesOnTheServer'
-import type { Proposal, Section } from './pageAnswers'
+import type { Proposal, Box } from './pageAnswers'
 import { after, begun, toSend, type DraftEvent, type DraftState } from './pageDraftState'
 
 /**
@@ -24,12 +24,12 @@ const ASKED: DraftEvent[] = [
   { what: 'askedOver', key: 'nagrade', id: 1 },
 ]
 const COMES: DraftEvent = { what: 'proposed', key: 'nagrade', id: 1, proposal: PROPOSAL }
-const through = (...events: DraftEvent[]): DraftState => events.reduce(after, begun(aDraft({ sections: STALE })))
-const english = ({ words }: DraftState): Section['en'] => must(words.sections.find((one) => one.key === 'nagrade'), 'the section').en
+const through = (...events: DraftEvent[]): DraftState => events.reduce(after, begun(aDraft({ boxes: STALE })))
+const english = ({ words }: DraftState): Box['en'] => must(words.boxes.find((one) => one.key === 'nagrade'), 'the section').en
 
 describe('the draft of another', () => {
   it('is loaded once: a second press that comes back late takes nothing he typed since', () => {
-    const his = aDraft({ revision: 12, sections: STALE })
+    const his = aDraft({ revision: 12, boxes: STALE })
     const now = through(
       { what: 'overtaken' },
       { what: 'otherRead', by: null },
@@ -46,11 +46,11 @@ describe('the draft of another', () => {
 const typed = (language: 'sr' | 'en', body: string, key = 'nagrade'): DraftEvent => ({ what: 'typed', key, language, words: { body } })
 const READ: DraftEvent = { what: 'reviewed', key: 'nagrade' }
 /** The section as the next save carries it, and as the window shows it. */
-const sent = (now: DraftState, key = 'nagrade') => toSend(now).sections.find((one) => one.key === key)
-const shown = ({ words }: DraftState, key = 'nagrade') => words.sections.find((one) => one.key === key)
+const sent = (now: DraftState, key = 'nagrade') => toSend(now).boxes.find((one) => one.key === key)
+const shown = ({ words }: DraftState, key = 'nagrade') => words.boxes.find((one) => one.key === key)
 const ANOTHER: DraftEvent[] = [{ what: 'overtaken' }, { what: 'otherRead', by: aDraft({ revision: 12 }) }, { what: 'overwritten' }]
 /** The section as it stands in the version the draft is based on. */
-const PUBLISHED: Section = must(aDraft().sections.find((one) => one.key === 'nagrade'), 'the section')
+const PUBLISHED: Box = must(aDraft().boxes.find((one) => one.key === 'nagrade'), 'the section')
 
 describe('an English is said to be read', () => {
   it('over the very words he pressed it over, and again in every save while they stand', () => {
@@ -77,7 +77,7 @@ describe('an English is said to be read', () => {
   })
 
   it('by nobody where a letter goes into a section that was published as read, or a new one is begun', () => {
-    const now = through(typed('en', 'By hand.', 'kraj'), { what: 'added', key: 'nova' })
+    const now = through(typed('en', 'By hand.', 'kraj'), { what: 'added', key: 'nova', level: 'section', place: 5 })
 
     expect(['kraj', 'nova'].map((key) => [shown(now, key)?.englishReviewed, sent(now, key)?.englishRead])).toEqual([
       [false, 'no'],
@@ -90,7 +90,7 @@ describe('an English is said to be read', () => {
 
     expect(sent(after(over, { what: 'keptTheOld', key: 'nagrade', old: PUBLISHED }))).toMatchObject({ en: PUBLISHED.en, englishOrigin: 'person', englishRead: 'said' })
 
-    const back = after(over, { what: 'takenBack', key: 'nagrade', section: PUBLISHED })
+    const back = after(over, { what: 'takenBack', key: 'nagrade', box: PUBLISHED })
 
     expect(sent(back)).toMatchObject({ sr: PUBLISHED.sr, en: PUBLISHED.en, englishRead: 'no' })
     expect(shown(back)?.englishReviewed).toBe(true)
@@ -99,8 +99,8 @@ describe('an English is said to be read', () => {
   it('over the draft of another only where he pressed it in this window, and the rest is for the server to say', () => {
     const now = ANOTHER.reduce(after, through(READ))
 
-    expect(toSend(now).sections.map((one) => one.englishRead)).toEqual(['no', 'no', 'no', 'said', 'no'])
-    expect(now.words.sections.map((one) => one.englishReviewed)).toEqual([false, false, false, true, false])
+    expect(toSend(now).boxes.map((one) => one.englishRead)).toEqual(['no', 'no', 'no', 'said', 'no'])
+    expect(now.words.boxes.map((one) => one.englishReviewed)).toEqual([false, false, false, true, false])
   })
 })
 
@@ -150,9 +150,9 @@ describe('a proposal', () => {
     const now = through(
       ...ASKED,
       { what: 'overtaken' },
-      { what: 'otherRead', by: aDraft({ revision: 12, sections: STALE }) },
+      { what: 'otherRead', by: aDraft({ revision: 12, boxes: STALE }) },
       { what: 'reading', id: 1 },
-      { what: 'loaded', id: 1, by: aDraft({ revision: 12, sections: STALE }) },
+      { what: 'loaded', id: 1, by: aDraft({ revision: 12, boxes: STALE }) },
       COMES,
     )
 

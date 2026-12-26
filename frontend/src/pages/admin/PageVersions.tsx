@@ -8,14 +8,15 @@ import { dictionaryLocale } from '../../i18n/config'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer } from '../account/askTheServer'
 import { useHeldRead } from '../member/useHeldRead'
-import { isDraft, isVersions, isWholeVersion, type Language, type Version, type WholeVersion } from './pageAnswers'
+import { isDraft, isVersionAsRead, isVersions, isWholeVersion, type Language, type Version, type WholeVersion } from './pageAnswers'
 import { changesBetween } from './pageDiff'
-import { LanguageSwitch, PageAsRead, PageDifferences } from './PageReading'
+import { LanguageSwitch, PageAsRead, PageDifferences, renumberedBetween, RenumberedCard } from './PageReading'
 import {
   theDraftOf,
   theDraftsHaveChanged,
   theRestoredOf,
   theVersion,
+  theVersionInBoxes,
   theVersionsHaveChanged,
   theVersionsOf,
   WHEN_REPLACING_A_DRAFT,
@@ -287,9 +288,9 @@ function useStanding(version: Version): string {
   }
 }
 
-/** One version, read whole the moment it is asked for: a list of twenty does not carry twenty texts. */
-function useWholeVersion(slug: string, number: number) {
-  const read = useCallback(() => readAs(theVersion(slug, number), isWholeVersion), [slug, number])
+/** One version as it was published, read the moment it is asked for: a list of twenty does not carry twenty texts. */
+function useVersionAsRead(slug: string, number: number) {
+  const read = useCallback(() => readAs(theVersion(slug, number), isVersionAsRead), [slug, number])
 
   return useHeldRead(read, `${slug} ${String(number)}`, 'A version of a page could not be read')
 }
@@ -311,7 +312,7 @@ function OverTheList({ title, children, onClose }: { title: string; children: Re
 
 function LookAtAVersion({ page, version, onClose }: { page: PageInBrief; version: Version; onClose: () => void }) {
   const { locale, t } = useI18n()
-  const state = useWholeVersion(page.slug, version.number)
+  const state = useVersionAsRead(page.slug, version.number)
   const [language, setLanguage] = useState(useFirstLanguage())
   const applies = useStanding(version)
   /* The prices and the ducats are drawn as they are today, which is true of the text in force and of one still to come. */
@@ -363,8 +364,8 @@ function CompareVersions({
   const { slug } = page
   const read = useCallback(async (): Promise<{ was: WholeVersion; now: WholeVersion } | null> => {
     const [was, now] = await Promise.all([
-      readAs(theVersion(slug, before.number), isWholeVersion),
-      readAs(theVersion(slug, version.number), isWholeVersion),
+      readAs(theVersionInBoxes(slug, before.number), isWholeVersion),
+      readAs(theVersionInBoxes(slug, version.number), isWholeVersion),
     ])
 
     return was === null || now === null ? null : { was, now }
@@ -379,7 +380,10 @@ function CompareVersions({
       </div>
       <Resource state={state} inline label={t('pageVersions.compare')}>
         {({ was, now }) => (
-          <PageDifferences before={was} after={now} changes={changesBetween(was, now)} language={language} />
+          <>
+            <PageDifferences slug={slug} before={was} after={now} changes={changesBetween(was, now)} language={language} />
+            <RenumberedCard slug={slug} before={was} after={now} renumbered={renumberedBetween(slug, was, now)} language={language} />
+          </>
         )}
       </Resource>
     </OverTheList>
@@ -454,7 +458,7 @@ function RestoreAVersion({
     stands: async () => {
       const [said, whole] = await Promise.all([
         readAs(theDraftOf(slug), isDraft),
-        readAs(theVersion(slug, number), isWholeVersion),
+        readAs(theVersionInBoxes(slug, number), isWholeVersion),
       ])
 
       return said === null || whole === null ? null : said.revision !== revision && changesBetween(whole, said).length === 0

@@ -19,7 +19,7 @@ import { mailOf } from '../../pages/league/mailsIn'
 import { fromMarkdown, isBlank, NEITHER, read, toMarkdown, type Can } from './convert'
 import { canOf, guarded, keeping, withRoom, writtenOf } from './keep'
 import { mailsShown } from './mails'
-import { linkableAddress, schema } from './schema'
+import { linkableAddress, schema, targetIn } from './schema'
 import { asOwnStep, endingOwnSteps, ownStep } from './step'
 import { holdsWhole, meetsWhole, towardsTable } from './table'
 import { asCell } from './tableText'
@@ -405,6 +405,30 @@ export function removeLink(state: EditorState, existing: Mark): Transaction {
   const range = empty ? aroundCursor(state, existing) : { from, to }
 
   return state.tr.removeMark(range.from, range.to, schema.marks.link)
+}
+
+/* ------------------------------------------------ a reference to another box */
+
+/** Whether a reference can stand where the cursor is: not inside a block kept as written, and not in the place of a table. */
+export function referable({ selection: { $from } }: EditorState): boolean {
+  return $from.parent.inlineContent && $from.parent.type !== schema.nodes.kept
+}
+
+/** The box the selected reference is to, or nothing where none is selected. */
+export function referredTo({ selection }: EditorState): string | undefined {
+  return selection instanceof NodeSelection && selection.node.type === schema.nodes.reference ? targetIn(selection.node) : undefined
+}
+
+/** A reference to that box where the cursor is, or in the place of what is selected. After a word it gets a blank of its own,
+ *  because the button is pressed with „članom” just typed. */
+export function putReference(state: EditorState, to: string): Transaction {
+  const { $from, from } = state.selection
+  const behindAWord = /[\p{L}\p{N}]$/u.test($from.parent.textBetween(0, $from.parentOffset, ' ', ' '))
+  const marks = state.storedMarks ?? $from.marks()
+  const node = schema.nodes.reference.create({ to }, null, marks)
+  const tr = state.tr.replaceSelectionWith(node, false)
+
+  return ownStep(behindAWord ? tr.insert(from, schema.text(' ', marks)) : tr).scrollIntoView()
 }
 
 /** What a paste of plain text is read as: Markdown, the way a text is kept, so a text copied out

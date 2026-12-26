@@ -23,6 +23,9 @@ import {
   marked,
   paste,
   putLink,
+  putReference,
+  referable,
+  referredTo,
   removeLink,
   sizeOf,
   stateFor,
@@ -32,7 +35,9 @@ import {
 import { hrefOf, schema, sourceOf } from './schema'
 import { DRAWING_STAYED, guarded, writtenOf } from './keep'
 import type { Can } from './convert'
+import { targetOf } from '../references'
 import { LinkDialog } from './LinkDialog'
+import { ReferenceDialog } from './ReferenceDialog'
 import type { EditorProps } from './props'
 import { putTable, roomToWrite, selectedTable, takeTable, wholeBetween } from './table'
 import { TableDialog } from './TableDialog'
@@ -114,7 +119,7 @@ function attributesOf(props: EditorProps): Record<string, string> {
 
 /** The blocks a screen asked for. */
 function canOf(props: EditorProps): Can {
-  return { tables: props.tables === true, drawing: props.drawing !== undefined }
+  return { tables: props.tables === true, drawing: props.drawing !== undefined, references: props.references !== undefined }
 }
 
 /** What stands in the place of each drawing. */
@@ -223,12 +228,15 @@ function Controls({
   id,
   locked,
   onTable,
+  refer,
 }: {
   view: EditorView
   id: string
   locked: boolean
   /** Opens the window of a new table, where the screen asked for tables. */
   onTable: (() => void) | undefined
+  /** What the button that chooses what the text refers to says, and what opens its window, where the screen asked for it. */
+  refer: { words: string; open: () => void } | undefined
 }) {
   const { t } = useI18n()
   const [linking, setLinking] = useState<Linking | null>(null)
@@ -341,6 +349,23 @@ function Controls({
             <TableIcon className="md-editor__icon" />
           </button>
         )}
+
+        {refer !== undefined && (
+          <button
+            type="button"
+            className="md-editor__tool md-editor__act md-editor__refer"
+            aria-haspopup="dialog"
+            aria-disabled={locked || !referable(state) ? true : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              if (!locked && referable(view.state)) {
+                refer.open()
+              }
+            }}
+          >
+            {refer.words}
+          </button>
+        )}
       </div>
 
       {linking !== null && (
@@ -397,6 +422,8 @@ export default function MarkdownEditor(props: EditorProps) {
   const [, redraw] = useReducer((count: number) => count + 1, 0)
   const [lost, setLost] = useState(0)
   const [writing, setWriting] = useState<Writing | null>(null)
+  /* Whether the window that chooses what the text refers to is open. */
+  const [referring, setReferring] = useState(false)
   /* What happened to a drawing or to a table that was moved, said to whoever cannot see it. Numbered, so the same sentence said
      twice is said twice. */
   const [said, setSaid] = useState({ words: '', times: 0 })
@@ -417,6 +444,11 @@ export default function MarkdownEditor(props: EditorProps) {
       made.dispatch(made.state.tr.setSelection(NodeSelection.create(made.state.doc, at)))
       made.focus()
       setWriting({ at, source, cell })
+    }, () => {
+      /* The press has selected it already, as it selects any piece of the text. */
+      if (latest.current.locked !== true) {
+        setReferring(true)
+      }
     })
     /* One wait after a focus at a time, and none for an editor that is gone. */
     let waiting: ReturnType<typeof setTimeout> | undefined
@@ -513,6 +545,12 @@ export default function MarkdownEditor(props: EditorProps) {
           selectionRead()
         }
 
+        if (event.key === 'Enter' && referredTo(into.state) !== undefined && latest.current.locked !== true) {
+          setReferring(true)
+
+          return true
+        }
+
         const at = event.key === 'Enter' ? selectedTable(into.state) : null
         const table = at === null ? null : into.state.doc.nodeAt(at)
 
@@ -564,6 +602,7 @@ export default function MarkdownEditor(props: EditorProps) {
       blocks.current?.show({
         t,
         drawing: props.drawing === undefined ? '' : `${t(DRAWN[props.drawing])} ${t('editor.drawingStays')}`,
+        references: props.references,
       })
     }
   })
@@ -579,6 +618,7 @@ export default function MarkdownEditor(props: EditorProps) {
       view.updateState(stateFor(value, () => latest.current.maxLength, canOf(latest.current)))
       /* The table whose window is open is not in this text. */
       setWriting(null)
+      setReferring(false)
       redraw()
     }
   }, [view, value])
@@ -606,6 +646,16 @@ export default function MarkdownEditor(props: EditorProps) {
     setWriting({ at: null, source: NEW_TABLE, cell: { row: 0, column: 0 } })
   }
 
+  /* Closed by any road, the cursor goes back to the text. */
+  const closeReference = () => {
+    setReferring(false)
+    view?.focus()
+  }
+
+  const { references } = props
+  const leads = view === null || references === undefined ? undefined : referredTo(view.state)
+  const target = leads === undefined || references === undefined ? undefined : targetOf(references, leads)
+
   /* Deleting is offered for a table that is in the text. */
   const removing = (at: number | null) =>
     at === null
@@ -623,6 +673,26 @@ export default function MarkdownEditor(props: EditorProps) {
           id={props.id}
           locked={props.locked === true}
           onTable={props.tables === true ? newTable : undefined}
+          refer={
+            references === undefined
+              ? undefined
+              : {
+                  words: t(references.kind === 'article' ? 'editor.refer' : 'editor.referToSection'),
+                  open: () => setReferring(true),
+                }
+          }
+        />
+      )}
+
+      {view !== null && references !== undefined && referring && (
+        <ReferenceDialog
+          references={references}
+          chosen={leads}
+          onChoose={(key) => {
+            view.dispatch(putReference(view.state, key))
+            closeReference()
+          }}
+          onClose={closeReference}
         />
       )}
 
@@ -631,6 +701,7 @@ export default function MarkdownEditor(props: EditorProps) {
           id={props.id}
           source={writing.source}
           maxLength={props.maxLength}
+          references={references}
           cell={writing.cell}
           onKeep={(source) => {
             const tr = putTable(view.state, writing.at, source)
@@ -654,6 +725,14 @@ export default function MarkdownEditor(props: EditorProps) {
       {(props.drawing !== undefined || props.tables === true) && (
         <p className="visually-hidden" role="status">
           <span key={said.times}>{said.words}</span>
+        </p>
+      )}
+
+      {/* Where the selected number leads, said under the text so that nothing in it moves when one is selected. */}
+      {references !== undefined && (
+        <p className="md-editor__leads" role="status">
+          {target !== undefined &&
+            t(target.kind === 'article' ? 'editor.leadsToArticle' : 'editor.leadsToSection', { number: target.number, title: target.title })}
         </p>
       )}
 

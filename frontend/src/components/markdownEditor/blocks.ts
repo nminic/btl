@@ -2,9 +2,10 @@ import { DOMSerializer, type Node } from 'prosemirror-model'
 import type { EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view'
 import type { Translate } from '../../i18n/context'
+import { referencesOf, targetOf, type References } from '../references'
 import '../../styles/table.css'
 import { canMove, move } from './keep'
-import { sourceOf } from './schema'
+import { sourceOf, targetIn } from './schema'
 import { holdsWhole, isWhole } from './table'
 import { drawnTable, type CellAt } from './tableText'
 
@@ -18,12 +19,15 @@ import { drawnTable, type CellAt } from './tableText'
  */
 
 /** What the screen says of the blocks when it draws: how their words are said, and the sentence that stands in
- *  the place of its drawing. */
-type Shown = { t: Translate; drawing: string }
+ *  the place of its drawing, and what the text may refer to. */
+type Shown = { t: Translate; drawing: string; references: References | undefined }
 
 /** Opens the window of the table that stands `at`, with the cursor in the field of a cell where one was
  *  pressed. */
 type Write = (at: number, source: string, cell: CellAt | null) => void
+
+/** Opens the window that chooses what a place of the text refers to. */
+type Refer = () => void
 
 /** The blocks of one editor: how ProseMirror makes them, and how what is on them is written. */
 type Blocks = { nodeViews: Record<string, NodeViewConstructor>; show: (shown: Shown) => void }
@@ -118,7 +122,7 @@ function wordsBefore(doc: Node, at: number): string {
 }
 
 /** The blocks of an editor. `t` and `say` are asked when something is said, and not kept. */
-export function blocksShown(t: () => Translate, say: (sentence: string) => void, write: Write): Blocks {
+export function blocksShown(t: () => Translate, say: (sentence: string) => void, write: Write, refer: Refer): Blocks {
   /* Every block that stands in the text now, by what writes its words. */
   const drawn = new Set<(shown: Shown) => void>()
 
@@ -171,6 +175,9 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
   const table: NodeViewConstructor = (first, view, getPos) => {
     /* The table as it stands now: the view of it outlives every change of its lines. */
     let now = first
+    /* What each place of it that refers to a box is drawn as, by the box: known once the screen has said it. */
+    let numbers: ((key: string) => string) | undefined
+    let said = ''
     const dom = element('div', 'md-editor__table')
     const box = element('div', 'table-scroll')
     const open = (cell: CellAt | null) => {
@@ -182,14 +189,29 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
     const arrows = arrowsOf(view, () => Number(getPos()))
     const under = element('div', 'md-editor__under')
     const draw = () => {
-      const drawn = DOMSerializer.renderSpec(document, drawnTable(sourceOf(now))).dom
+      const drawn = DOMSerializer.renderSpec(document, drawnTable(sourceOf(now), numbers)).dom
 
       /* A link of the table is drawn and is not one: a press on it opens the window, as anywhere else on
          the table, and Tab does not stop on it. */
       box.replaceChildren(drawn)
       box.querySelectorAll('a').forEach((link) => link.removeAttribute('href'))
     }
-    const show = ({ t: named }: Shown) => {
+    const show = ({ t: named, references }: Shown) => {
+      if (references !== undefined) {
+        const numberOf = (key: string) => String(targetOf(references, key)?.number ?? '?')
+        const saying = referencesOf(sourceOf(now))
+          .map(({ to }) => numberOf(to))
+          .join(' ')
+
+        numbers = numberOf
+
+        /* Drawn anew only where a number in it is another one, for the reason `update` gives. */
+        if (saying !== said) {
+          said = saying
+          draw()
+        }
+      }
+
       put(edit, named('editor.editTable'))
       hold(edit, !view.editable)
       arrows.show(named)
@@ -247,8 +269,33 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
     }
   }
 
+  /* THE NUMBER A PLACE OF THE TEXT SAYS, and the title of what it leads to where a pointer rests on it. A box that is no more
+     is said in words, and a press on them chooses another. */
+  const reference: NodeViewConstructor = (node) => {
+    const dom = element('span', 'page-reference')
+    let gone = false
+    const show = ({ t: named, references }: Shown) => {
+      const target = references === undefined ? undefined : targetOf(references, targetIn(node))
+
+      gone = target === undefined
+      put(dom, target === undefined ? named(references?.kind === 'section' ? 'editor.goneSection' : 'editor.goneArticle') : String(target.number))
+      dom.classList.toggle('page-reference--gone', gone)
+      dom.title = target === undefined ? named('editor.referAgain') : target.title
+    }
+
+    dom.contentEditable = 'false'
+    dom.addEventListener('click', () => {
+      if (gone) {
+        refer()
+      }
+    })
+    drawn.add(show)
+
+    return { dom, destroy: () => drawn.delete(show) }
+  }
+
   return {
-    nodeViews: { table, drawing },
+    nodeViews: { table, drawing, reference },
     show: (shown) => {
       for (const one of drawn) {
         one(shown)

@@ -1,5 +1,5 @@
 import { blocksOf } from '../../components/markdownText'
-import { aSection } from '../../test/pagesOnTheServer'
+import { aBox } from '../../test/pagesOnTheServer'
 import { at } from '../../test/at'
 import { changesBetween, differences, linesOfPieces, paragraphsIn, stretchesOf, type Piece } from './pageDiff'
 
@@ -325,8 +325,8 @@ describe('an item of a list in a compared text', () => {
 })
 
 describe('what one version changed in another', () => {
-  const words = (sections: ReturnType<typeof aSection>[], title = { sr: 'Strana', en: 'Page' }) => ({ title, sections })
-  const one = (key: string) => aSection(key, [`Naslov ${key}`, `Tekst ${key}.`], [`Heading ${key}`, `Text ${key}.`])
+  const words = (boxes: ReturnType<typeof aBox>[], title = { sr: 'Strana', en: 'Page' }) => ({ title, boxes })
+  const one = (key: string) => aBox(key, [`Naslov ${key}`, `Tekst ${key}.`], [`Heading ${key}`, `Text ${key}.`])
   const [a, b, c] = [one('a'), one('b'), one('c')]
 
   it('is nothing between two that are the same', () => {
