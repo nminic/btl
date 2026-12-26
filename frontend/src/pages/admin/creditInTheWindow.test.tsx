@@ -15,10 +15,10 @@ import { RosterDeactivate } from './RosterWindows'
  */
 const ANSWER = { season: 2027, basis: 'payment', received: 9000, asMembership: 6000, credit: 3000, currency: 'RSD' }
 
-function window(takenBack: number, locale: 'sr' | 'en') {
+function window(takenBack: number, locale: 'sr' | 'en', today: 'RSD' | 'EUR' = 'RSD', creditToday: number = ANSWER.credit) {
   const server = serverThat((path) =>
     path === '/api/members/000027/membership?season=2027'
-      ? new Response(JSON.stringify({ ...ANSWER, takenBack, takenBackCurrency: 'RSD' }), { status: 200 })
+      ? new Response(JSON.stringify({ ...ANSWER, takenBack, takenBackCurrency: today, creditToday }), { status: 200 })
       : null,
   )
   renderWithI18n(
@@ -64,6 +64,28 @@ describe('the credit „Greška u evidenciji” cancels, and what really comes o
         expect(screen.getByRole('dialog').textContent, other).not.toContain(other)
       }
     }
+
+    server.stop()
+  }, SLOW)
+
+  /* A member who paid in dinars and has moved: the 3,000 RSD of the credit are 25 EUR today. */
+  it.each([
+    [25, 25, 'sr', /^Greška u evidenciji/, 'Kredit od 3.000 RSD se skida sa balansa.'],
+    [10, 25, 'sr', /^Greška u evidenciji/, 'Kredit od 3.000 RSD se poništava; sa balansa se skida 10 EUR, koliko je od njega ostalo.'],
+    [25, 25, 'en', /^Recording error/, 'The credit of 3,000 RSD is taken off the balance.'],
+  ] as const)('takes %s EUR of a credit worth %s EUR, said in %s', async (takenBack, creditToday, locale, reason, sentence) => {
+    const server = window(takenBack, locale, 'EUR', creditToday)
+
+    await saidBeside(reason, sentence)
+
+    server.stop()
+  }, SLOW)
+
+  /* The same number in two currencies is not the same money: 3,000 EUR off is not the credit of 3,000 RSD. */
+  it('does not take an equal number in another currency for the whole credit', async () => {
+    const server = window(3000, 'sr', 'EUR', 25)
+
+    await saidBeside(/^Greška u evidenciji/, 'sa balansa se skida 3.000 EUR, koliko je od njega ostalo.')
 
     server.stop()
   }, SLOW)

@@ -328,8 +328,8 @@ class MemberMembershipApi {
 	 * WHAT THE WINDOW OF A DEACTIVATION SAYS BEFORE IT IS CONFIRMED, about the payment a season stands on: „Prozor pre
 	 * potvrde pokazuje oba iznosa (primer R4: „Članstvo za 2027. se gasi. Od uplate od 6.000 RSD stornira se samo
 	 * članarina od 4.800 RSD. Kredit od 1.200 RSD ostaje evidentiran. Trenutni balans se ne menja.”)” (owner,
-	 * 20.12.2026). The three amounts are in the money of the payment, and are all null for a season that does not
-	 * stand on a payment.
+	 * 20.12.2026). The first three amounts are in the money of the payment; all of them are null for a season that
+	 * does not stand on a payment.
 	 *
 	 * @param received     what arrived: „uplata od 6.000 RSD”
 	 * @param asMembership what of it was booked as the membership: „članarina od 4.800 RSD”
@@ -337,9 +337,12 @@ class MemberMembershipApi {
 	 * @param takenBack    what „Greška u evidenciji” would take off the balance now, in {@code takenBackCurrency}:
 	 *                     „Kredit od 1.200 RSD se poništava; sa balansa se skida 700 RSD, koliko je od njega ostalo”
 	 *                     (owner, 20.12.2026), nought when nothing would come off
+	 * @param creditToday  {@code credit} in {@code takenBackCurrency}, translated as the book translates it. A member
+	 *                     who changed country since he paid has the two in different money, and only an amount in one
+	 *                     money says whether all of the credit comes off
 	 */
 	record ThePaymentOfTheSeason(int season, String basis, BigDecimal received, BigDecimal asMembership,
-			BigDecimal credit, String currency, BigDecimal takenBack, String takenBackCurrency) {
+			BigDecimal credit, String currency, BigDecimal takenBack, String takenBackCurrency, BigDecimal creditToday) {
 	}
 
 	/** What the season holds, read under the lock. */
@@ -397,7 +400,7 @@ class MemberMembershipApi {
 
 		if (held.isEmpty() || held.get().paymentId() == null) {
 			return ResponseEntity.ok(new ThePaymentOfTheSeason(asked, held.map(Held::basis).orElse(null), null, null,
-					null, null, null, null));
+					null, null, null, null, null));
 		}
 
 		/* WHAT „GREŠKA U EVIDENCIJI” WOULD TAKE OFF THE BALANCE, asked of the very function its cancellation writes the
@@ -412,7 +415,8 @@ class MemberMembershipApi {
 
 		return ResponseEntity.ok(thePaymentOf(held.get().paymentId(), (received, credit, currency) ->
 				new ThePaymentOfTheSeason(asked, held.get().basis(), received, received.subtract(credit), credit,
-						currency, takenBack, today.name())));
+						currency, takenBack, today.name(),
+						Balance.translated(new Balance.Money(credit, Currency.valueOf(currency)), today).amount())));
 	}
 
 	private interface ASplit<T> {

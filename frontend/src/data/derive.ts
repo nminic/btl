@@ -373,7 +373,8 @@ export function totalsOf(results: Result[]): Totals {
  * the recommendation: „Gradovi se broje kako ih je član upisao (Zemun odvojeno od Beograda)"): no
  * merging of a town into the city around it, and no reading of what is a city. What is counted is the
  * distinct pairs of town and country on the records, so one town name in two countries is two, and
- * nothing is counted where no town was written.
+ * nothing is counted where no town was written. One town is one however it was typed: capitals and the
+ * spaces around the name make no second one, and nothing else is folded („Niš” and „Nis” stay two).
  *
  * It takes the list the tile of members counts and no other (`members` and `cities` are two readings
  * of one list), so the two tiles cannot disagree about who is in the league.
@@ -385,7 +386,7 @@ export function citiesOf(competitors: readonly Pick<Competitor, 'city' | 'countr
     const town = one.city.trim()
 
     if (town !== '') {
-      places.add(`${town}\u0000${one.country}`)
+      places.add(`${town.toLocaleLowerCase('sr')}\u0000${one.country}`)
     }
   }
 

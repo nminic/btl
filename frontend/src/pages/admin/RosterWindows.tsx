@@ -439,13 +439,15 @@ export function RosterDeactivate({
   /* THE CREDIT AND WHAT REALLY COMES OFF THE BALANCE, which is never more than the balance holds (19.10.2026): „Kredit
      od 1.200 RSD se poništava; sa balansa se skida 700 RSD, koliko je od njega ostalo.” When all of it is spent:
      „Kredit od 1.200 RSD je već potrošen, pa se sa balansa ništa ne skida.” When none of it is: „Kredit od 1.200 RSD
-     se skida sa balansa.” (owner, 20.12.2026). The amount taken is the server's, from the function that takes it. */
+     se skida sa balansa.” (owner, 20.12.2026). The amount taken is the server's, from the function that takes it, and whether it is all of the credit
+     is asked of the credit in the same money. */
   const creditSays = (one: PaymentOfTheSeason): string => {
     if (one.takenBack === 0) {
       return t('rosterScreen.creditAlreadySpent', { credit: `${money(one.credit, locale)} ${one.currency}` })
     }
 
-    return one.takenBack === one.credit
+    /* Both in the money he is billed in today: a member who changed country paid in the other one. */
+    return one.takenBack === one.creditToday
       ? t('rosterScreen.creditTakenBack', { credit: `${money(one.credit, locale)} ${one.currency}` })
       : t('rosterScreen.creditCancelledPartly', {
           credit: `${money(one.credit, locale)} ${one.currency}`,
