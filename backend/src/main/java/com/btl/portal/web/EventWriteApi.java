@@ -58,7 +58,7 @@ import java.util.Optional;
  * rules, including that a copy is never featured (PDL, 11.08.2026), and none of it is
  * written here: a copy arrives as any other event being entered. The one thing this class
  * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}. An event nobody copied is tied to the other
- * editions of its race by {@link TheEditionsOfAName} (PDL, 26.12.2026).
+ * editions of its race by {@link TheEditionsOfAName} (PDL, 26.12.2026), which also says what an edit does to the link.
  * <li><b>Leagues.</b> Which races count towards which league is {@code league_race} (V19),
  * and this class never puts a race into one: {@link LeagueWriteApi} does. It takes races OUT
  * in one case only, see {@link #change}: an event becoming an unscored race.
@@ -211,7 +211,7 @@ class EventWriteApi {
 	 *                događaj za narednu godinu, među njima treba da se napravi takva relacija da
 	 *                se povuku na novi događaj i svi komentari iz prethodnih izdanja." The link is
 	 *                made at the moment of copying, so {@link #add} is the only reader:
-	 *                {@link #change} leaves the column as it stands, whatever is sent, because a
+	 *                {@link #change} does not read it, whatever is sent, because a
 	 *                save of the form is not a second copying and must not take the older
 	 *                comments off the event. For an event nobody copied {@link #add} finds the
 	 *                editions itself, see {@link TheEditionsOfAName}
@@ -269,15 +269,21 @@ class EventWriteApi {
 			Checked checked = checked(typed);
 			String address = EventAddress.of(typed.name(), typed.date());
 
-			/* AN EVENT NOBODY COPIED FINDS ITS EDITIONS BY ITS NAME AND TOWN, by the rule of an event an approval makes
-			   and with the same two holds, taken before anything is written. Owner, PDL, 26.12.2026, asked whether the
-			   portal does that for an event entered here: „Da, sam". A copy names its own edition and keeps it, and one
-			   whose source was deleted meanwhile is tied to none, as below. */
-			boolean nobodyCopiedIt = typed.copiedFrom() == null;
+			/* THE EVENT IT WAS COPIED FROM, READ RATHER THAN TAKEN ON TRUST, and held until the commit: the form may stand
+			   open while somebody else deletes the source. A deletion under way is waited for in the turn of the links, so
+			   the source is either there and handed on by a deletion that comes later, or gone for good. */
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(db);
 
-			if (nobodyCopiedIt) {
-				TheEditionsOfAName.oneEventOfANameAtATime(db, typed.name().strip());
-				TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, typed.name().strip());
+			Optional<Long> source = db.sql("select id from btl_event where id = ? for key share")
+					.param(typed.copiedFrom()).query(Long.class).optional();
+
+			/* AN EVENT WITH NO SOURCE FINDS ITS EDITIONS BY ITS NAME AND TOWN, by the rule of an event an approval makes
+			   and with the same hold, taken before anything is written. Owner, PDL, 26.12.2026, asked whether the
+			   portal does that for an event entered here: „Da, sam". A copy names its own edition and keeps it. One whose
+			   source is gone names nothing any more, and is asked about as an event nobody copied: left alone, it and the
+			   line its source was in were two for good (review of PR 1058, round 2, N3). */
+			if (source.isEmpty()) {
+				TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, typed.name().strip(), null);
 			}
 
 			/* ASKED ONCE, BY THE INDEX ITSELF, which is the shape `RegistrationApi` uses
@@ -286,22 +292,17 @@ class EventWriteApi {
 			   the same empty answer, writes, and leaves the first to collide with
 			   `btl_event_slug_unique`. A collision inside a transaction aborts it, so the
 			   409 this method wants to answer with could not be written from there. */
-			/* AND THE EVENT IT WAS COPIED FROM, READ RATHER THAN TAKEN ON TRUST, and held until
-			   the commit. The form may stand open while somebody else deletes the source, and
-			   then the copy is entered with no link and not as a broken key under a form that is
-			   filled in correctly. */
 			Optional<Long> written = db.sql("insert into btl_event (slug, name, date, place_id,"
 							+ " city, country_id, kind, featured, description, link, start_time, copied_from)"
-							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-							+ " (select id from btl_event where id = ? for key share))"
+							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 							+ " on conflict (slug) do nothing"
 							+ " returning id")
 					.params(address, typed.name().strip(), typed.date(), checked.placeKey(),
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
-							checked.description(), checked.link(), AStart.of(typed.startTime()), typed.copiedFrom())
+							checked.description(), checked.link(), AStart.of(typed.startTime()), source.orElse(null))
 					.query(Long.class).optional();
 
-			if (nobodyCopiedIt) {
+			if (source.isEmpty()) {
 				written.ifPresent(id -> TheEditionsOfAName.tie(db, id));
 			}
 
@@ -353,6 +354,11 @@ class EventWriteApi {
 
 		List<Long> moved = new ArrayList<>();
 		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
+			/* ITS LINE AND THE LINES OF THE NAME TYPED, HELD BEFORE ANYTHING ELSE AND BY THEIR KEYS, because the day, the name
+			   or the town typed may move it among them, see the end of this method. */
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(db);
+			TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, typed.name().strip(), id);
+
 			Optional<Standing> before = db.sql(
 							/* HELD FROM HERE TO THE COMMIT, in the mode every write of a race or a result
 							   under this event holds it ({@link TheDayOfAnEvent#theEventHeldForThisWrite}),
@@ -452,6 +458,8 @@ class EventWriteApi {
 						.update();
 			}
 
+			TheEditionsOfAName.Edition stood = TheEditionsOfAName.asItStands(db, id);
+
 			db.sql("update btl_event set slug = ?, name = ?, date = ?, place_id = ?, city = ?,"
 							+ " country_id = ?, kind = ?, featured = ?, description = ?, link = ?,"
 							+ " start_time = case when ? then start_time else ? end"
@@ -465,6 +473,9 @@ class EventWriteApi {
 			db.sql("update race set date = date + cast(? as int) where event_id = ?")
 					.params(deltaDays, id)
 					.update();
+
+			/* A MISTYPED TOWN OR YEAR PUT RIGHT IS PUT RIGHT IN THE LINE OF ITS EDITIONS TOO (review of PR 1058, S1 and N1). */
+			TheEditionsOfAName.afterAnEdit(db, stood);
 
 			/* EVERY MEMBER WITH A RUN AT ONE OF ITS RACES: the day just moved every run with its race, and
 			   the town or the country typed is the country a ducat of countries counts the run in. */
@@ -514,7 +525,10 @@ class EventWriteApi {
 			   AND WITH IT EVERY EVENT THAT WAS COPIED FROM IT, all of them by their keys: the delete takes its name out
 			   of their rows (`btl_event_copied_from_fk`, on delete set null), and taken only then, a later running was
 			   wanted by a deletion that held a member who rated both, against an approval or an edit of a race that held
-			   the later running and wanted him (review of PR 998, S1). */
+			   the later running and wanted him (review of PR 998, S1). They are all of them that there are: nobody else
+			   writes a link before this commits. */
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(db);
+
 			if (!db.sql("select id from btl_event where id = ? or copied_from = ? order by id for no key update")
 					.params(id, id).query(Long.class).list().contains(id)) {
 				return no(HttpStatus.NOT_FOUND, null);

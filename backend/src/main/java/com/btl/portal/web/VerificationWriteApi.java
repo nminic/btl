@@ -1662,10 +1662,10 @@ class VerificationWriteApi {
 					} else if (!isNothing(asked.eventName())) {
 						String name = asked.eventName().strip();
 
-						TheEditionsOfAName.oneEventOfANameAtATime(db, name);
+						TheEditionsOfAName.oneWriterOfTheLinksAtATime(db);
 						TheDayOfAnEvent.theEventAt(db, EventAddress.of(name, day)).ifPresentOrElse(
 								there -> TheDayOfAnEvent.theEventHeldForThisWrite(db, there.id()),
-								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name));
+								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name, null));
 					}
 				});
 	}
