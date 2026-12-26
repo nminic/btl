@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.BackendApplication;
 import com.btl.portal.domain.page.PageBoxesChecks.Renumbered;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageText.Change;
@@ -9,6 +10,7 @@ import com.btl.portal.domain.rights.TheNamedSuperadmin;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.HttpServletResponse;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.migration.JavaMigration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
@@ -24,6 +26,8 @@ import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration
 import org.springframework.boot.transaction.autoconfigure.TransactionAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -73,6 +77,9 @@ import java.util.stream.Collectors;
 @Import({ NoTextHoldsAZero.class, AWholeNumberIsWhole.class, PageWriteApi.class, PageTranslationApi.class,
 		PageVersions.class, PageDrafts.class, PagesInBoxes.class, OneDraftAtATime.class, Translator.class,
 		PageTranslationAllowance.class, AttemptsAtTheDoor.class })
+/* The migrations that are written in Java are beans, and without them the schema of every server would read as ahead. */
+@ComponentScan(basePackageClasses = BackendApplication.class, useDefaultFilters = false,
+		includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = JavaMigration.class))
 class PagesOnOrder {
 
 	/** Written after the owner's name, and read by whoever may edit the pages: who entered it, beside whose order it was. */

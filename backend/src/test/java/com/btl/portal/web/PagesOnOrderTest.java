@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
 import org.flywaydb.core.api.exception.FlywayValidateException;
+import org.flywaydb.core.api.migration.JavaMigration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,6 +103,9 @@ class PagesOnOrderTest {
 
 	@Autowired
 	private PostgreSQLContainer postgres;
+
+	@Autowired
+	private List<JavaMigration> migrations;
 
 	@BeforeEach
 	void theDayAndThePeople() {
@@ -422,6 +427,19 @@ class PagesOnOrderTest {
 		finally {
 			db.sql("delete from flyway_schema_history where version = '9999'").update();
 			db.sql("delete from account where email like '%-po-nalogu@primer.rs'").update();
+		}
+	}
+
+	/**
+	 * Found on a stack that the portal had migrated and not here: the schema of these cases is made by this context, so a
+	 * migration in Java it does not know is missing on both sides.
+	 */
+	@Test
+	void theCommandKnowsEveryMigrationThatIsWrittenInJava() throws IOException {
+		try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
+			assertThat(migrations).extracting(one -> one.getClass().getSimpleName() + ".java").isNotEmpty()
+					.containsExactlyInAnyOrderElementsOf(sources.map(file -> file.getFileName().toString())
+							.filter(name -> name.matches("V[0-9]+__.*\\.java")).toList());
 		}
 	}
 
