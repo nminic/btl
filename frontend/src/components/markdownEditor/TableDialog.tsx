@@ -67,7 +67,7 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
   const [grid, setGrid] = useState(() => gridIn(source))
   const [asking, setAsking] = useState<Question | null>(null)
   const [fault, setFault] = useState<
-    'editor.tableEmpty' | 'editor.tableTooLong' | 'editor.tableUnknown' | 'editor.tableMiswritten' | null
+    'editor.tableEmpty' | 'editor.tableTooLong' | 'editor.tableUnknown' | 'editor.tableMiswritten' | 'editor.tableMiswrittenSection' | null
   >(null)
   /* Where the cursor was last, and where the focus goes once what was asked for is drawn. */
   const last = useRef(cell)
@@ -123,7 +123,9 @@ export function TableDialog({ id, source: kept, maxLength, references, cell, onK
       setFault('editor.tableEmpty')
     } else if ('unknown' in said) {
       setUnknown({ said: said.unknown, example: said.instead ?? '' })
-      setFault(said.instead === undefined ? 'editor.tableUnknown' : 'editor.tableMiswritten')
+      const miswritten = said.ofSection ? 'editor.tableMiswrittenSection' : 'editor.tableMiswritten'
+
+      setFault(said.instead === undefined ? 'editor.tableUnknown' : miswritten)
     } else if (!onKeep(said.source)) {
       setFault('editor.tableTooLong')
     }

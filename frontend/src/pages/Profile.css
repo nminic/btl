@@ -670,7 +670,7 @@
     display: none;
   }
 
-  /* The heads of a telephone break at their spaces and the cells keep 8px, as before 29.11.2026. */
+  /* The heads of a telephone break at their spaces, as before 29.11.2026. */
   .profile__results .table th {
     white-space: normal;
   }

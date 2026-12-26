@@ -52,8 +52,9 @@ export const targetOf = ({ targets }: References, key: string): Target | undefin
 export type InFields = {
   shown: (source: string) => string
   /** The same lines as they are kept, or the first pair of brackets that leads nowhere. `instead` is there only where the
-   *  brackets are not written as a field keeps a box: what may be typed in their place. */
-  kept: (written: string) => { source: string } | { unknown: string; instead?: string }
+   *  brackets are not written as a field keeps a box and there is something to type in their place, and `ofSection` says
+   *  that it is the form of a section on a page of articles. */
+  kept: (written: string) => { source: string } | { unknown: string; instead?: string; ofSection?: true }
 }
 
 /* The words a box is called by in a text, in all their cases, in both languages: what `pageBoxes.ts` reads as typed by
@@ -62,14 +63,16 @@ export const ARTICLE_WORDS = 'član(?:a|u|om|ovi|ova|ove|ovima)?|articles?'
 export const SECTION_WORDS = 'sekcij(?:a|e|i|u|o|om|ama)|odelj(?:ak|ka|ku|kom|ci|ke|aka|cima)|sections?'
 const BRACED = /\{[^{}]*\}/g
 
-/** The reference a field is shown by in the hint under a table, and in place of one there is no number for. */
-export const EXAMPLE_IN_A_FIELD = '{5}'
+/** The number of the example, where a box has it; and the reference a field is shown by in the hint under a table. */
+const EXAMPLE_NUMBER = 5
+export const EXAMPLE_IN_A_FIELD = `{${EXAMPLE_NUMBER}}`
 const IN_A_FIELD = /^\{\s*([\p{L}]+\s*)?(\?|[0-9]{1,4})([0-9]{0,2})\s*\}$/iu
 
 /* WHAT CLEARLY MEANS A BOX AND IS NOT WRITTEN AS A FIELD KEEPS IT, which is refused and never read into a reference: a
    word for a box without its marks or cut short, a „br.” after it, a full stop after the number, and two numbers in one
    pair of brackets (review of PR 1042). */
-const MEANT_WORDS = `${ARTICLE_WORDS}|${SECTION_WORDS}|clan(?:a|u|om|ovi|ova|ove|ovima)?|[cč]lanak|[cč]lane|[cč]l|art`
+const ARTICLE_MEANT = `${ARTICLE_WORDS}|clan(?:a|u|om|ovi|ova|ove|ovima)?|[cč]lanak|[cč]lane|[cč]l|art`
+const MEANT_WORDS = `${ARTICLE_MEANT}|${SECTION_WORDS}`
 const A_NUMBER = '(?:\\?[0-9]{0,2}|[0-9]{1,6})\\.?'
 const MEANS_A_BOX = new RegExp(
   `^\\{\\s*(?:(?:${MEANT_WORDS})\\s*[.:]?\\s*(?:(?:br\\.?|broj)\\s*)?)?${A_NUMBER}(?:\\s*(?:,|-|–|i|and)\\s*${A_NUMBER})*\\s*\\}$`,
@@ -78,20 +81,28 @@ const MEANS_A_BOX = new RegExp(
 
 /**
  * WHAT MAY BE TYPED INSTEAD OF BRACKETS THAT ARE NOT WRITTEN AS A FIELD KEEPS A BOX (owner, 26.12.2026: „{član 5} ne može
- * tako da se upiše. Upiši samo broj, na primer {5}."): the number that was typed, where it is one and a box of the kind of
- * the page has it, and otherwise the example of the hint. A word for the other kind says that the number is not one of
- * this kind, so it is not offered.
+ * tako da se upiše. Upiši samo broj, na primer {5}."). On a page of articles a word for a section has a form of its own,
+ * `{sekcija 4}`, and that is offered, since `{4}` would lead to article 4. What is offered always leads to a box that is
+ * there: the number that was typed, where a box of the wanted kind has it, then the number of the hint, then the first one.
+ * A number typed after a word for a kind the page has none of was not meant for a box of its kind, so it is not offered.
  */
-function insteadOf({ kind, targets }: References, said: string): string {
+function insteadOf({ kind, targets }: References, section: string, said: string): { instead?: string; ofSection?: true } {
   const [number, ...more] = said.includes('?') ? [] : [...said.matchAll(/[0-9]+/g)].map(String)
-  const other = kind === 'article' ? SECTION_WORDS : ARTICLE_WORDS
-  const meant =
-    number !== undefined &&
-    more.length === 0 &&
-    !new RegExp(`^\\{\\s*(?:${other})(?![\\p{L}])`, 'iu').test(said) &&
-    targets.some((one) => one.kind === kind && one.number === Number(number))
+  const typed = more.length === 0 ? Number(number) : Number.NaN
+  const other = kind === 'article' ? SECTION_WORDS : ARTICLE_MEANT
+  const otherKind = new RegExp(`^\\{\\s*(?:${other})(?![\\p{L}])`, 'iu').test(said)
+  const ofSection = otherKind && kind === 'article'
+  const wanted = ofSection ? 'section' : kind
+  const numbers = targets
+    .filter((one) => one.kind === wanted && (ofSection || !otherKind || one.number !== typed))
+    .map((one) => one.number)
+  const meant = numbers.find((one) => one === typed) ?? numbers.find((one) => one === EXAMPLE_NUMBER) ?? numbers[0]
 
-  return meant ? `{${Number(number)}}` : EXAMPLE_IN_A_FIELD
+  if (meant === undefined) {
+    return {}
+  }
+
+  return ofSection ? { instead: `{${section} ${meant}}`, ofSection } : { instead: `{${meant}}` }
 }
 
 export function inFields(references: References, section: string, source: string): InFields {
@@ -111,7 +122,7 @@ export function inFields(references: References, section: string, source: string
       }),
     kept: (written) => {
       let unknown: string | undefined
-      let instead: string | undefined
+      let offer: ReturnType<typeof insteadOf> = {}
       const lines = written.replace(BRACED, (said: string) => {
         const [, word, first, rest] = IN_A_FIELD.exec(said) ?? []
         const named = word?.trim().toLocaleLowerCase()
@@ -120,7 +131,7 @@ export function inFields(references: References, section: string, source: string
           /* „{član 5}” leads nowhere and a visitor would read the brackets, so it is refused; „{iznos 5}” is words. */
           if (unknown === undefined && MEANS_A_BOX.test(said)) {
             unknown = said
-            instead = insteadOf(references, said)
+            offer = insteadOf(references, section, said)
           }
 
           return said
@@ -140,7 +151,7 @@ export function inFields(references: References, section: string, source: string
         return key === undefined ? said : referenceTo(key)
       })
 
-      return unknown === undefined ? { source: lines } : { unknown, instead }
+      return unknown === undefined ? { source: lines } : { unknown, ...offer }
     },
   }
 }
