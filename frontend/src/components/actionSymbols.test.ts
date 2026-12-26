@@ -306,6 +306,13 @@ const STAYS_A_WORD = new Map([
   ['myProfile.signOut', LISTED],
   ['myResults.add', LISTED],
   ['nav.login', NOT_AN_ACTION],
+  /* „Kalendar u telefonu” (26.12.2026). The way to the page he renews on is a link to another screen, like `nav.login`; the
+     other three are drawn with their words in the drawing the owner approved (25.12.2026, `kalendar-telefon-v1.html`), under
+     a choice or a paragraph that asks for them. Derived from the reason of a form, not a new decision. */
+  ['nav.membership', NOT_AN_ACTION],
+  ['phoneCalendar.make', FORM],
+  ['phoneCalendar.newAddress', FORM],
+  ['phoneCalendar.iphone.add', FORM],
   ['newPassword.sending', FORM],
   ['newPassword.submit', FORM],
   ['newResult.another', NOT_AN_ACTION],
