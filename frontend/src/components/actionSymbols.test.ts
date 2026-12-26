@@ -160,6 +160,10 @@ const NOT_AN_ACTION =
 /** THE BUTTONS THAT KEEP THEIR WORD, each with its reason. */
 const STAYS_A_WORD = new Map([
   ['account.passwordSubmit', FORM],
+  /* The two of moving the address one signs in with (25.12.2026): the button of that form, and the one that brings
+     the form back once its message has gone. */
+  ['account.emailSubmit', FORM],
+  ['account.emailAnother', FORM],
   ['admin.addRace', FORM],
   /* „Dodaj člana” under a team in the administration (PDL P13, 23.11.2026): the button of the box that asks for the
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */

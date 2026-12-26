@@ -76,6 +76,7 @@ const MEMBERS: Competitor[] = [
     teamSince: 2019,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     photo: null,
     smallPhoto: null,
     crop: null,

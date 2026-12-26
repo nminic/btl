@@ -455,6 +455,8 @@ class MePasswordApi {
 				.params(account, SecretToken.hashOf(carried))
 				.update();
 
+		EmailChangeApi.forget(db, account);
+
 		/* AND THE ONE SESSION THAT SURVIVES GETS A NEW SECRET, and the member stays signed in on
 		   it. The owner, 30.10.2026, choosing between the outcomes put to him after the security
 		   review of PR 656 (with my recommendation): changing the password gives the current

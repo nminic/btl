@@ -39,6 +39,7 @@ export function person(
     teamSince: null,
     profileHidden: false,
     birthdayShown: 'none',
+    birthday: null,
     bio: '',
     photo: null,
     smallPhoto: null,

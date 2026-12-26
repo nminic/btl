@@ -333,6 +333,33 @@ class WhatANoticeSaysTest {
 				.isInstanceOf(NullPointerException.class);
 	}
 
+	/** To the old address (owner, 10.10.2026: „stara adresa dobija obaveštenje"), and the new one is not named. */
+	@Test
+	void theNoticeOfAMovedAddressSaysExactlyThis() {
+		assertThat(WhatANoticeSays.about(Notice.THE_ADDRESS_HAS_CHANGED, MailLanguage.SERBIAN, "24.09.2026. 16:35"))
+				.isEqualTo(new Said("Adresa na tvom nalogu je promenjena", String.join("\n",
+						"Adresa elektronske pošte na tvom nalogu u Balkanskoj trkačkoj ligi promenjena je"
+								+ " 24.09.2026. 16:35. Od sada se prijavljuješ novom adresom, a na ovu više ne"
+								+ " šaljemo poruke.",
+						"",
+						"Nalog je odjavljen sa svih ostalih uređaja.",
+						"",
+						"Ako ovo nije tvoja promena, neko drugi zna tvoju lozinku. Odmah nam se javi na"
+								+ " info@balkanskatrkackaliga.net.",
+						"")));
+		assertThat(WhatANoticeSays.about(Notice.THE_ADDRESS_HAS_CHANGED, MailLanguage.ENGLISH,
+				"24 September 2026 at 16:35"))
+				.isEqualTo(new Said("The address of your account has changed", String.join("\n",
+						"The e-mail address of your BTL account was changed on 24 September 2026 at 16:35. From now on"
+								+ " you sign in with the new address, and we no longer send messages to this one.",
+						"",
+						"You have been signed out of all other devices.",
+						"",
+						"If this was not you, somebody else knows your password. Write to us at once at"
+								+ " info@balkanskatrkackaliga.net.",
+						"")));
+	}
+
 	/** The floor over that dictionary: the notice's keys and the notice's holes, nothing else. */
 	@Test
 	void theWordsOfAnAccountThatNamesNoMemberAreTheNoticesKeysWithTheSameHoles() {

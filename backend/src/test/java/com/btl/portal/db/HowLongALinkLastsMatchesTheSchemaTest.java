@@ -52,7 +52,8 @@ class HowLongALinkLastsMatchesTheSchemaTest extends DatabaseTest {
 			/* AND SO DOES THE MEMBER'S, FOR THE SAME REASON. Three messages naming two tables
 			   is therefore the expected shape here, and the biconditional below is what keeps
 			   that from meaning „any two may collide". */
-			Message.INVITED_AS_A_MEMBER, "password_reset_token");
+			Message.INVITED_AS_A_MEMBER, "password_reset_token",
+			Message.CONFIRM_THE_NEW_ADDRESS, "email_change_token");
 
 	/**
 	 * WHOSE DEFAULT EACH MESSAGE'S PROMISE IS HELD TO, which is the row it lives in for every
@@ -71,7 +72,8 @@ class HowLongALinkLastsMatchesTheSchemaTest extends DatabaseTest {
 			Message.CONFIRM_THE_ADDRESS, "email_verification_token",
 			Message.SET_A_NEW_PASSWORD, "password_reset_token",
 			Message.INVITED_AS_A_MODERATOR, "password_reset_token",
-			Message.INVITED_AS_A_MEMBER, "email_verification_token");
+			Message.INVITED_AS_A_MEMBER, "email_verification_token",
+			Message.CONFIRM_THE_NEW_ADDRESS, "email_change_token");
 
 	/** How long the column's own default actually gives, asked of PostgreSQL. */
 	private Duration whatTheSchemaGives(String table) {

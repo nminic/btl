@@ -42,6 +42,14 @@ export const WHEN_CONFIRMING_AN_ADDRESS: Record<string, string> = {
   theLinkIsNotValid: 'confirmAddress.linkIsNotValid',
 }
 
+/** `EmailChangeApi`, where the link sent to a new address is opened: the link is no good, or somebody took the
+ *  address while it waited, which only another address mends. What it answers the form in the settings is
+ *  `WHEN_CHANGING_MY_ADDRESS` (`pages/member/myAccount.ts`). */
+export const WHEN_MOVING_TO_A_NEW_ADDRESS: Record<string, string> = {
+  theLinkIsNotValid: 'confirmNewAddress.linkIsNotValid',
+  theAddressIsTaken: 'confirmNewAddress.addressIsTaken',
+}
+
 /**
  * `RegistrationApi`, which names three, and one of them arrives under 409 rather than
  * 400.

@@ -5,7 +5,7 @@
  */
 import { aFreshAddress, linksIn, theLetterTo } from './mailbox.ts'
 import { Person } from './portal.ts'
-import { register } from './seed.ts'
+import { aConfirmedMember, register, thePasswordOfThisProcess } from './seed.ts'
 import { notMeasured, type State } from './stack.ts'
 
 export async function aTokenTheServerIssued(state: State): Promise<string> {
@@ -17,6 +17,23 @@ export async function aTokenTheServerIssued(state: State): Promise<string> {
     throw notMeasured(`the registration that asks for a letter answered ${registered.status}: ${registered.text}`)
   }
 
+  return theTokenSentTo(state, email)
+}
+
+/** And the token of the link that goes to a NEW address (PDL P28b): a member asks to move his account there. */
+export async function aTokenOfANewAddress(state: State): Promise<string> {
+  const { person } = await aConfirmedMember({ day: state.day, backend: state.backend, mailbox: state.mailbox }, 'moving')
+  const email = aFreshAddress('moved')
+  const asked = await person.send('PUT', '/api/me/email', { email, password: thePasswordOfThisProcess() })
+
+  if (asked.status !== 204) {
+    throw notMeasured(`asking to move an address answered ${asked.status}: ${asked.text}`)
+  }
+
+  return theTokenSentTo(state, email)
+}
+
+async function theTokenSentTo(state: State, email: string): Promise<string> {
   const [link] = linksIn(await theLetterTo(state.mailbox, email))
   const token = link === undefined ? null : new URL(link).searchParams.get('token')
 

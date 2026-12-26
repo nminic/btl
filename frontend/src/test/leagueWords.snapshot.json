@@ -134,6 +134,10 @@
       "title": "Nova lozinka",
       "description": "Postavljanje nove lozinke preko veze koju je portal poslao na adresu elektronske pošte."
     },
+    "confirmNewAddress": {
+      "title": "Potvrda nove adrese",
+      "description": "Potvrda nove adrese elektronske pošte preko veze iz poruke koju portal pošalje kad član zatraži promenu."
+    },
     "confirmAddress": {
       "title": "Potvrda adrese",
       "description": "Potvrda adrese elektronske pošte preko veze iz poruke koju portal pošalje po registraciji."
@@ -236,7 +240,7 @@
     },
     "rateEvent": {
       "title": "Ocena događaja",
-      "description": "Oceni organizaciju, vrednost za novac i ambijent događaja."
+      "description": "Oceni organizaciju, vrednost za novac i stazu događaja."
     },
     "competitorData": {
       "title": "Podaci takmičara",
