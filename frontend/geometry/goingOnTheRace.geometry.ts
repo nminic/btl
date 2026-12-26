@@ -5,14 +5,14 @@ import { SLACK, label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /*
- * WHO IS GOING TO A RACE, AS CIRCLES IN THE ROW OF THE RACE, MEASURED WITH THIRTY OF THEM (owner, 28.11.2026, PDL
- * P6: „u redu trke se pojavljuju kružići sa slikama ili inicijalima članova ko dolazi na tu trku"; „stoje svi
- * kružići, prelamaju se u više redova kad ih je mnogo").
+ * WHO IS GOING TO A RACE, AS CIRCLES AT THE START OF ITS LANE, MEASURED WITH THIRTY OF THEM (owner, 28.11.2026, PDL
+ * P6: „stoje svi kružići, prelamaju se u više redova kad ih je mnogo"; and 26.12.2026, the approved draft of the page of
+ * an event, where they stand on the lane of their race).
  *
  * What is measured at 360, 768 and 1280: the page never scrolls sideways; the circles wrap onto more than one line
- * inside the row and never past the edge of the table's box; every circle is a target of at least 24px (WCAG 2.2
- * SC 2.5.8); and on a telephone the row of who is going stands under its race and not beside it. And the tile of
- * the calendar carries the small number of members going, inside its own day.
+ * inside the lane, between its start and its finish; every circle is a target of at least 24px (WCAG 2.2 SC 2.5.8);
+ * and every lane of the event begins on one line. And the tile of the calendar carries the small number of members
+ * going, inside its own day.
  */
 
 test.use({ theDay: '2026-08-01' })
@@ -55,90 +55,68 @@ const ANSWERS: Answers = {
 const WIDTHS = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
-  /* The narrowest screen the table shape is drawn at (`Profile.css`, 51.25em), where the column of who is going
-     has the least room the figures leave it. */
+  /* The narrowest screen a lane stands in one row with its name and its switch at (`event/EventPage.css`, 51.25em). */
   { width: 820, text: 100 },
   { width: 1280, text: 100 },
-  /* And the largest text the portal is measured at, where the figures take the most of the box. */
+  /* And the largest text the portal is measured at, where the words take the most of the box. */
+  { width: 360, text: 200 },
   { width: 1280, text: 200 },
   { width: 1700, text: 200 },
 ] satisfies At[]
 
-/** From this width up the table is a table and who is going stands in the row of its race (owner, 28.11.2026:
- *  „Na desktopu u istom redu, na mobilnom ispod"). */
-const THE_TABLE_SHAPE = 820
-
 for (const at of WIDTHS) {
-  test(`thirty circles wrap inside the row of their race and the page does not move sideways, ${label(at)}`, async ({ open }) => {
+  test(`thirty circles wrap on the lane of their race and the page does not move sideways, ${label(at)}`, async ({ open }) => {
     if (THIRTY.length < 30 || READER === undefined) {
       throw notMeasured(`the generated list has ${String(EVERYBODY.length)} active members, fewer than thirty`)
     }
 
     /* Short enough that the page scrolls, which is what a desktop reader has and what the harness asks for. */
-    /* Ready by the table, and the circles waited for as being there and not as being seen: a column squeezed to
-       nothing draws circles nobody sees, and that is a finding of the measurements below and not a page that did
-       not load. */
-    const { page, probe } = await open({ ...at, height: 480 }, '/sr/kalendar/beogradski-maraton-2027', '.table--races', ANSWERS)
+    const { page, probe } = await open({ ...at, height: 480 }, '/sr/kalendar/beogradski-maraton-2027', '.event-lanes', ANSWERS)
 
     await page.locator('.going__faces').first().waitFor({ state: 'attached', timeout: 10_000 })
+    await page.waitForFunction(() => document.getAnimations().length === 0)
 
     const seen = await page.evaluate(() => {
-      const box = document.querySelector('.event-races')?.getBoundingClientRect()
-      const lists = [...document.querySelectorAll('.going__faces')]
-      const crowded = lists.find((one) => one.children.length >= 30)
-      const faces = [...(crowded?.querySelectorAll('.going__face') ?? [])].map((one) => one.getBoundingClientRect())
-      const cell = crowded?.closest('td')?.getBoundingClientRect()
-      const name = crowded?.closest('tr')?.querySelector('.event-races__name')?.getBoundingClientRect()
-      const table = document.querySelector('.table--races')?.getBoundingClientRect()
+      const lanes = [...document.querySelectorAll('.event-lane')].map((lane) => {
+        const track = lane.querySelector('.event-lane__track')?.getBoundingClientRect()
+        const faces = [...lane.querySelectorAll('.going__face')].map((one) => one.getBoundingClientRect())
 
-      return {
-        box: box === undefined ? null : { left: box.left, right: box.right },
-        count: faces.length,
-        lines: new Set(faces.map((one) => Math.round(one.top))).size,
-        smallest: Math.min(...faces.map((one) => Math.min(one.width, one.height))),
-        listWidth: crowded?.getBoundingClientRect().width ?? 0,
-        left: Math.min(...faces.map((one) => one.left)),
-        right: Math.max(...faces.map((one) => one.right)),
-        cell: cell === undefined ? null : { top: cell.top, bottom: cell.bottom, left: cell.left },
-        name: name === undefined ? null : { top: name.top, bottom: name.bottom, right: name.right },
-        tableRight: table?.right ?? null,
-        switches: document.querySelectorAll('button[aria-pressed]').length,
-      }
+        return {
+          start: track?.left ?? Number.NaN,
+          finish: (track?.right ?? Number.NaN) - 16,
+          top: track?.top ?? Number.NaN,
+          bottom: track?.bottom ?? Number.NaN,
+          faces: faces.map(({ left, right, top, bottom }) => ({ left, right, top, bottom })),
+        }
+      })
+
+      return { lanes, switches: document.querySelectorAll('.event-lane button[aria-pressed]').length }
     })
+    const crowded = seen.lanes.find((lane) => lane.faces.length >= 30)
 
-    if (seen.box === null || seen.count === 0 || seen.cell === null || seen.name === null || seen.tableRight === null) {
-      throw notMeasured(`the race table drew ${String(seen.count)} circles in a box of ${JSON.stringify(seen.box)}`)
+    if (crowded === undefined || seen.lanes.length < 2) {
+      throw notMeasured(`the lanes drew ${seen.lanes.map((lane) => String(lane.faces.length)).join(', ')} circles`)
     }
 
-    /* The break is in `em`, so at 200% text it moves to twice the width and a 1280px screen draws blocks. */
-    const tableShape = at.width >= (THE_TABLE_SHAPE * at.text) / 100
+    expect(crowded.faces.length, 'every one of the thirty is drawn').toBe(30)
+    expect(
+      new Set(crowded.faces.map((one) => Math.round(one.top))).size,
+      'thirty circles stand on one line, so they did not wrap',
+    ).toBeGreaterThan(1)
 
-    expect(seen.count, 'every one of the thirty is drawn').toBe(30)
-    expect(seen.lines, 'thirty circles stand on one line, so they did not wrap').toBeGreaterThan(1)
-    expect(seen.smallest, 'a circle is smaller than the 24px a target owes').toBeGreaterThanOrEqual(24)
-    expect(seen.left, 'a circle stands left of the box of the table').toBeGreaterThanOrEqual(seen.box.left - SLACK)
+    for (const lane of seen.lanes) {
+      expect(lane.start, 'one lane begins on another line than the rest').toBeCloseTo(crowded.start, 0)
 
-    /* WHAT THIS DOES NOT HOLD, and it is the table's own boundary and not this column's: at 200% text in the
-       table shape the figures' floors alone are wider than the box (`Profile.css`, „at 200% text a member's
-       table is wider than its box … inside the box and with the page still, which PDL P24 allows"), so the
-       column of who is going has no room left and its circles stand past the box inside the table's own scroll
-       box. The page itself does not move, which is asked below of every width. */
-    if (!(tableShape && at.text === 200)) {
-      /* Room for at least two circles side by side, or the column was squeezed to nothing. */
-      expect(seen.listWidth, 'the circles have no room in their cell').toBeGreaterThanOrEqual(2 * seen.smallest)
-      expect(seen.right, 'a circle stands right of the box of the table').toBeLessThanOrEqual(seen.box.right + SLACK)
-      expect(seen.tableRight, 'the table runs past its box').toBeLessThanOrEqual(seen.box.right + SLACK)
+      for (const face of lane.faces) {
+        expect(Math.min(face.right - face.left, face.bottom - face.top), 'smaller than a target owes').toBeGreaterThanOrEqual(24)
+        /* Two more on every side for the ring round a face. */
+        expect(face.left - 2, 'a circle stands over the start').toBeGreaterThanOrEqual(lane.start - SLACK)
+        expect(face.right + 2, 'a circle stands on the finish').toBeLessThanOrEqual(lane.finish + SLACK)
+        expect(face.top - 2, 'a circle stands above its lane').toBeGreaterThanOrEqual(lane.top - SLACK)
+        expect(face.bottom + 2, 'a circle stands under its lane').toBeLessThanOrEqual(lane.bottom + SLACK)
+      }
     }
 
-    if (tableShape) {
-      /* In the same row: the cell of who is going is level with the name of its race and right of it. */
-      expect(seen.cell.top, 'who is going does not stand in the row of its race').toBeLessThan(seen.name.bottom)
-      expect(seen.cell.bottom, 'who is going does not stand in the row of its race').toBeGreaterThan(seen.name.top)
-      expect(seen.cell.left, 'who is going stands left of the name of its race').toBeGreaterThanOrEqual(seen.name.right - SLACK)
-    } else {
-      /* Under it: the cell starts below the name of its race. */
-      expect(seen.cell.top, 'who is going does not stand under its race').toBeGreaterThanOrEqual(seen.name.bottom - SLACK)
-    }
     /* One switch per race still ahead, and the event has two. */
     expect(seen.switches).toBe(2)
     expect(probe.sideways).toBe(0)

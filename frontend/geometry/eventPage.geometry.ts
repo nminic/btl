@@ -1,0 +1,223 @@
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { SLACK, label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/*
+ * THE PAGE OF AN EVENT BEFORE THE RACE (owner, 26.12.2026, „Kreni sa izradom strane događaja", from the approved draft).
+ *
+ * What is measured at 360, 768 and 1280, and with the text at 200%:
+ *
+ * 1. **One line for every name** (owner, 25.12.2026: „alignment mora da bude pod konac"): a name in a box, laid out in
+ *    the columns the page gives it, begins on the pixel the name of the event begins on, and the boxes begin on the pixel
+ *    the leaf does.
+ * 2. **The circle is where the hand is**: dragged, it stands under the pointer; and the arrows, Home and End move it.
+ * 3. **Those who ran it before stand on nobody**: over the line, inside the box, none on the name of another, with the
+ *    foot of the line of each at the place of his time.
+ * 4. **The page does not scroll sideways.**
+ */
+
+test.use({ theDay: '2027-02-01' })
+
+const event = (over: Record<string, unknown>) => ({
+  id: 10,
+  slug: 'nasa-trka-2027',
+  name: 'Beogradski polumaraton na savskom keju',
+  date: '2027-04-18',
+  city: 'Beograd',
+  country: 'RS',
+  kind: 'race',
+  description: '',
+  link: 'https://primer.rs',
+  copiedFrom: 5,
+  featured: false,
+  highlighted: false,
+  ...over,
+})
+const race = (id: number, eventId: number, date: string) => ({
+  id,
+  eventId,
+  name: 'Polumaraton',
+  renamed: false,
+  date,
+  kind: 'length',
+  limitSeconds: 0,
+  distanceKm: 21.1,
+  ascentM: 14,
+  descentM: 14,
+  category: 'half',
+  dots: ['half'],
+})
+/* Seven of last year, four of them within ten minutes of one another, and one at the slow end of the line. */
+const SECONDS = [5400, 6000, 6150, 6300, 6600, 8000, 9000]
+const ANSWERS: Answers = {
+  '/api/events': [event({}), event({ id: 5, slug: 'nasa-trka-2026', date: '2026-04-19', copiedFrom: null })],
+  '/api/races': [race(1, 10, '2027-04-18'), race(2, 5, '2026-04-19')],
+  '/api/results': SECONDS.map((seconds, at) => ({
+    id: at + 1,
+    memberNumber: `0000${String(at + 10)}`,
+    raceId: 2,
+    raceName: 'Polumaraton',
+    eventName: 'Naša trka',
+    eventSlug: 'nasa-trka-2026',
+    date: '2026-04-19',
+    distanceKm: 21.1,
+    ascentM: 14,
+    descentM: 14,
+    seconds,
+    points: 10,
+    category: 'half',
+    inItsSeason: false,
+    inItsStanding: false,
+    runner: { firstName: 'Aleksandra', lastName: 'Primerović', gender: 'F', ageBand: null, beginner: null },
+  })),
+  '/api/unscored-results': [],
+  '/api/competitors': [],
+  '/api/comments': [],
+  '/api/frozen-seasons': [],
+  '/api/attendance': [],
+}
+const PATH = '/sr/kalendar/nasa-trka-2027'
+
+const WIDTHS = [
+  { width: 360, text: 100 },
+  { width: 768, text: 100 },
+  { width: 1280, text: 100 },
+  { width: 360, text: 200 },
+  { width: 1280, text: 200 },
+] satisfies At[]
+
+/** Where the circle stands and where the line it moves on begins and ends, by their centres. */
+const theCircle = (page: Page) =>
+  page.evaluate(() => {
+    const centre = (one: Element | null | undefined) => {
+      const box = one?.getBoundingClientRect()
+
+      return box === undefined ? Number.NaN : box.left + box.width / 2
+    }
+    const ticks = [...document.querySelectorAll('.event-plan__tick')]
+
+    return { at: centre(document.querySelector('.event-plan__me')), left: Math.min(...ticks.map(centre)), right: Math.max(...ticks.map(centre)) }
+  })
+
+for (const at of WIDTHS) {
+  test(`a name in a box begins under the name of the event, ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, PATH, '.event-plan__other', ANSWERS)
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.event-page__stack .profile__card')
+
+      if (box === null) {
+        return null
+      }
+
+      /* A row as a box of the page lays one out: a face and a name. */
+      const row = document.createElement('div')
+
+      row.style.cssText = 'display:grid;grid-template-columns:var(--face-column) minmax(0,1fr);column-gap:var(--face-gap)'
+      row.append(document.createElement('i'), document.createElement('b'))
+      box.append(row)
+
+      const left = (one: Element | null | undefined) => one?.getBoundingClientRect().left ?? Number.NaN
+      const read = {
+        name: left(row.lastElementChild),
+        h1: left(document.querySelector('.event-head h1')),
+        meta: left(document.querySelector('.event-head__meta')),
+        leaf: left(document.querySelector('.event-leaf')),
+        boxes: [...document.querySelectorAll('.event-page__stack > .profile__card, .event-page__pair > :first-child')].map(left),
+      }
+
+      row.remove()
+
+      return read
+    })
+
+    if (seen === null || seen.boxes.length < 2) {
+      throw notMeasured('the page drew no boxes')
+    }
+
+    /* Twice the letters on a telephone leave the name no room beside the leaf, so it stands under it. */
+    const beside = !(at.width === 360 && at.text === 200)
+
+    expect(Math.abs((beside ? seen.name : seen.leaf) - seen.h1), 'a name does not begin on the line of the names').toBeLessThanOrEqual(0.5)
+    expect(seen.meta).toBeCloseTo(seen.h1, 1)
+    seen.boxes.forEach((box) => expect(box).toBeCloseTo(seen.leaf, 1))
+    expect(probe.sideways).toBe(0)
+  })
+
+  test(`those who ran it before stand over the line and on nobody, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH, '.event-plan__other', ANSWERS)
+    const seen = await page.evaluate(() => {
+      const card = document.querySelector('.event-plan')?.getBoundingClientRect()
+      const line = document.querySelector('.event-plan__line')?.getBoundingClientRect()
+      const out = document.querySelector('.event-plan__out')?.getBoundingClientRect()
+      const drop = (one: Element) => Number.parseFloat(getComputedStyle(one, '::after').blockSize)
+
+      return {
+        card: { left: card?.left ?? Number.NaN, right: card?.right ?? Number.NaN },
+        line: { top: line?.top ?? Number.NaN, bottom: line?.bottom ?? Number.NaN },
+        out: out?.bottom ?? Number.NaN,
+        them: [...document.querySelectorAll('.event-plan__other')].map((one) => {
+          const { left, right, top, bottom } = one.getBoundingClientRect()
+
+          return { left, right, top, bottom, foot: bottom + drop(one) }
+        }),
+      }
+    })
+
+    expect(seen.them.length).toBe(at.width === 360 ? 4 : 7)
+
+    seen.them.forEach((one, place) => {
+      expect(one.left, 'one of them stands out of the box').toBeGreaterThanOrEqual(seen.card.left - SLACK)
+      expect(one.right, 'one of them stands out of the box').toBeLessThanOrEqual(seen.card.right + SLACK)
+      expect(one.top, 'one of them stands on the figures').toBeGreaterThanOrEqual(seen.out - SLACK)
+      expect(one.foot, 'his line does not reach the line of the times').toBeGreaterThanOrEqual(seen.line.top - (24 * at.text) / 100)
+      expect(one.foot, 'his line runs past the line of the times').toBeLessThanOrEqual(seen.line.bottom + SLACK)
+
+      for (const other of seen.them.slice(place + 1)) {
+        const apart = one.right <= other.left + SLACK || other.right <= one.left + SLACK || one.bottom <= other.top + SLACK || other.bottom <= one.top + SLACK
+
+        expect(apart, 'two of them stand on one another').toBe(true)
+      }
+    })
+  })
+
+  test(`the circle stands under the hand and answers the keys, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH, '.event-plan__other', ANSWERS)
+    const slider = page.getByRole('slider')
+    const said = () => slider.getAttribute('aria-valuetext')
+
+    await slider.scrollIntoViewIfNeeded()
+
+    const before = await theCircle(page)
+    const box = await slider.boundingBox()
+
+    if (box === null || !(before.right > before.left)) {
+      throw notMeasured('the line was not drawn')
+    }
+
+    const level = box.y + box.height / 2
+    const target = before.left + (before.right - before.left) * 0.8
+
+    await page.mouse.move(before.at, level)
+    await page.mouse.down()
+    await page.mouse.move(target, level, { steps: 5 })
+
+    /* A step of the line is the most it may be off by. */
+    expect(Math.abs((await theCircle(page)).at - target), 'the circle is not under the pointer').toBeLessThanOrEqual(3)
+    await page.mouse.up()
+
+    const dragged = await said()
+
+    await page.keyboard.press('ArrowRight')
+    expect((await theCircle(page)).at, 'an arrow to the right does not move it to the right').toBeGreaterThan(before.at)
+    expect(await said()).not.toBe(dragged)
+
+    await page.keyboard.press('ArrowLeft')
+    expect(await said()).toBe(dragged)
+
+    await page.keyboard.press('Home')
+    expect((await theCircle(page)).at).toBeCloseTo(before.left, 0)
+    await page.keyboard.press('End')
+    expect((await theCircle(page)).at).toBeCloseTo(before.right, 0)
+  })
+}
