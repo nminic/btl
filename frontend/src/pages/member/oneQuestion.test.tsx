@@ -818,7 +818,8 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
   /**
    * THE SCREENS THAT SEND HIM ON, written by hand and held on both sides like the two of somebody who has not paid: his
    * data (PDL 07.11.2026), and the screens of what the server takes from a member whose fee stands alone - a result, a
-   * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine").
+   * rating, the inbox and the team (PDL 19.09.2026, „samo strani za obnovu clanarine"), and the list of his results (PDL
+   * 26.12.2026, „Zatvori i nju").
    */
   const SENT_ON = [
     'pages/event/RateEvent.tsx',
@@ -828,6 +829,7 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     'pages/member/Messages.tsx',
     'pages/member/ProposeTeam.tsx',
     'pages/member/MyData.tsx',
+    'pages/member/MyResults.tsx',
     'pages/member/NewResult.tsx',
   ]
   const lapsed = () =>
@@ -838,9 +840,9 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
       seasonsOpenForAReport: [2027],
     })
 
-  it('walks the eight that send him on and the rest that do not', () => {
+  it('walks the nine that send him on and the rest that do not', () => {
     expect(WALKED.filter((one) => SENT_ON.includes(one.screen))).toHaveLength(SENT_ON.length)
-    expect(WALKED.length - SENT_ON.length).toBe(4)
+    expect(WALKED.length - SENT_ON.length).toBe(3)
   })
 
   it.each(WALKED.filter((one) => !SENT_ON.includes(one.screen)))(
@@ -879,8 +881,8 @@ describe('every screen of the member area, to a member whose fee has lapsed', ()
     ['moderator', 'sr'],
     ['superadmin', 'sr'],
     ['competitor', 'en'],
-  ])('sends a lapsed %s on from the inbox and the team forms, in %s', async (role, locale) => {
-    for (const at of ['poruke', 'poruke/41', 'novi-tim', 'tim/dunavski-trkaci/izmena']) {
+  ])('sends a lapsed %s on from the inbox, the team forms and his results, in %s', async (role, locale) => {
+    for (const at of ['poruke', 'poruke/41', 'novi-tim', 'tim/dunavski-trkaci/izmena', 'moji-rezultati']) {
       aServerAnswering({ role, account: 107, rights: [], member: { memberNumber: '000032', active: false } })
       const { router, unmount } = renderAt(`/${locale}/${at}`, 'visitor', null)
 

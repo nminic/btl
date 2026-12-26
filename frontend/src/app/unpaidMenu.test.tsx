@@ -451,7 +451,8 @@ function ApprovesHim() {
 describe('the menu of a member whose fee has lapsed', () => {
   /* Owner, 07.11.2026 (PDL, „nema stavku „Moji podaci” u meniju”): „Član kome je istekla članarina nema stavku
      „Moji podaci” u meniju, a adresa ga šalje na „Moja članarina”, kao do sada". */
-  it('holds every entry of a member but „Moji podaci"', async () => {
+  /* Nor „Moji rezultati” since 26.12.2026 (owner, PDL: „Zatvori i nju”). */
+  it('holds every entry of a member but „Moji podaci" and „Moji rezultati"', async () => {
     const user = setupUser()
 
     stand(hisPageAsServed())
@@ -468,7 +469,6 @@ describe('the menu of a member whose fee has lapsed', () => {
           .map((one) => one.getAttribute('href')),
       ).toEqual([
         '/sr/takmicar/000032-vojislav-antonijevic',
-        '/sr/moji-rezultati',
         '/sr/moja-clanarina',
         '/sr/podesavanja',
       ]),
