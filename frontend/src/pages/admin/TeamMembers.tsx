@@ -92,8 +92,8 @@ export function TeamMembers({
   /** Whether a „Dodaj člana” is out: one at a time, held by a ref because two presses of one event see one render. */
   const adding = useRef(false)
   const [addingNow, setAddingNow] = useState(false)
-  /** Every member taken out since the list was last read, with where he stood in it: he stands there until it is read again. */
-  const takenOut = useRef(new Map<string, number>())
+  /** Every member taken out since the list was last read, with who stood after him: he stands there until it is read again. */
+  const takenOut = useRef(new Map<string, readonly string[]>())
   const boxId = `team-${String(team.id)}-member`
   const notChosenId = `${boxId}-not-chosen`
   const offered: Suggestion[] = free.map((one) => ({
@@ -123,7 +123,9 @@ export function TeamMembers({
 
   /* HIS „IZBACI” LEAVES WITH HIS ROW, and the focus the question handed back to it with it, out of a window that still
      stands (review of PR 1004, Z1). Once the list is read without him, the focus that fell goes to the „Izbaci” of the
-     one who took his place, or of the last one where he was the last; a reader who has moved keeps his place.
+     one who took his place, or of the last one where he was the last; a reader who has moved keeps his place. Who took
+     his place is read by member number, off who stood after him: the list may have been read again while the question
+     stood, and more than one of those above him may be gone (review of PR 1011, ZAT1 and ZAT2).
 
      THE LIST READ AGAIN IS WHO IS IN THE TEAM, so what was remembered is forgotten with it: one it still holds was put
      back by somebody else and can be taken out again (review of PR 1008, N2). */
@@ -137,16 +139,18 @@ export function TeamMembers({
     }
 
     if (document.activeElement === document.body) {
-      const left = [...document.querySelectorAll<HTMLElement>(`[data-team-members="${String(team.id)}"] li button`)]
+      const left = [...document.querySelectorAll<HTMLElement>(`[data-team-members="${String(team.id)}"] li`)]
+      const took = left.find((row) => last[1].includes(row.dataset.member ?? '')) ?? left.at(-1)
 
-      left.slice(0, last[1] + 1).slice(-1).forEach((button) => button.focus())
+      took?.querySelector('button')?.focus()
     }
   }, [list, team.id])
 
   /** „Da”: the member goes, once, and the question closes with the answer. */
   async function takeOut(one: Competitor): Promise<void> {
     setWorking(true)
-    const at = members.indexOf(one)
+    const after = members.map((member) => member.memberNumber)
+    const stoodAfter = after.slice(after.indexOf(one.memberNumber) + 1)
 
     try {
       if (
@@ -155,7 +159,7 @@ export function TeamMembers({
           t('admin.teamMemberTakenOut'),
         )
       ) {
-        takenOut.current.set(one.memberNumber, at)
+        takenOut.current.set(one.memberNumber, stoodAfter)
       }
     } finally {
       setAsking(null)
@@ -207,7 +211,7 @@ export function TeamMembers({
       ) : (
         <ul className="leagues__event-races">
           {members.map((one) => (
-            <li key={one.memberNumber} className="leagues__counted-race">
+            <li key={one.memberNumber} data-member={one.memberNumber} className="leagues__counted-race">
               <span>{labelOf(one)}</span>
               <ActionButton
                 symbol={SYMBOL.cross}

@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { timesDropped } from '../../data/client'
 import sr from '../../i18n/sr.json'
@@ -22,6 +22,7 @@ import { OVER_THE_MEMBERS } from './whoReadsTheData'
 configure({ asyncUtilTimeout: SLOW / 2 })
 
 const SOMEBODY = '000001'
+const ANOTHER = '000002'
 
 const stops: (() => void)[] = []
 
@@ -70,6 +71,14 @@ function theServer(standing: CategoryAnswered, written?: () => Response): Asked[
     if (path === '/api/me/category') {
       /* The reader's OWN category, a different answer, so a box that read it would show it. */
       return answeringCategory({ ...standing, firstSeason: true, category: 'M R' })
+    }
+
+    if (path === `/api/members/${ANOTHER}/data`) {
+      return json({ ...data, memberNumber: ANOTHER })
+    }
+
+    if (path === `/api/members/${ANOTHER}/category`) {
+      return answeringCategory(standing)
     }
 
     if (path !== `/api/members/${SOMEBODY}/category`) {
@@ -184,6 +193,7 @@ describe('the choice of a member’s category on his card', () => {
       expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
       expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
       expect(within(box).getByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeVisible()
+      expect(within(box).queryByRole('status')).toBeNull()
       /* Who has no right is told why beside the deadline; who has it is told nothing more. */
       expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12')) !== null).toBe(
         !firstSeasonAllowed,
@@ -213,9 +223,48 @@ describe('the choice of a member’s category on his card', () => {
     await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
 
     expect(await within(box).findByText(sr.membership.choiceRefused)).toHaveAttribute('role', 'status')
+    expect(within(box).getByText(sr.membership.choiceRefused)).toHaveFocus()
+    expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12'))).toBeNull()
     expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeChecked()
     expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
     expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
+  }, SLOW)
+
+  it('says a refusal that is not about the deadline as itself, and leaves the box open', async () => {
+    theServer(AGE_BAND, () => refused('theFormIsNotComplete'))
+    const user = setupUser()
+
+    asTheAdministration()
+
+    const box = await theBox()
+    const beginners = within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })
+
+    await user.click(beginners)
+
+    expect(await within(box).findByRole('alert')).toHaveTextContent('theFormIsNotComplete')
+    expect(within(box).queryByText(sr.membership.choiceRefused)).toBeNull()
+    expect(beginners).toBeEnabled()
+    expect(beginners).toHaveFocus()
+  }, SLOW)
+
+  /* What one card was refused for is not said on the next one, which the address changes to without a reload. */
+  it('starts over on another member’s card', async () => {
+    const asked = theServer(AGE_BAND, () => refused('theChoiceIsShut', 409))
+    const user = setupUser()
+
+    const { router } = asTheAdministration()
+    const box = await theBox()
+
+    await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
+    await within(box).findByText(sr.membership.choiceRefused)
+
+    await act(() => router.navigate(`/sr/takmicar/${ANOTHER}/podaci`))
+
+    await waitFor(() => expect(asked.some((one) => one.path === `/api/members/${ANOTHER}/category`)).toBe(true))
+    await waitFor(() => {
+      expect(screen.queryByText(sr.membership.choiceRefused)).toBeNull()
+      expect(screen.getByRole('radio', { name: sr.registration.categoryByAge })).toBeEnabled()
+    })
   }, SLOW)
 
   it('says the error of the server when the press fails, and leaves the box open', async () => {
