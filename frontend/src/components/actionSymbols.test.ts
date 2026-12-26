@@ -164,6 +164,7 @@ const STAYS_A_WORD = new Map([
      the form back once its message has gone. */
   ['account.emailSubmit', FORM],
   ['account.emailAnother', FORM],
+  ['confirmNewAddress.submit', FORM],
   ['admin.addRace', FORM],
   /* „Dodaj člana” under a team in the administration (PDL P13, 23.11.2026): the button of the box that asks for the
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */
