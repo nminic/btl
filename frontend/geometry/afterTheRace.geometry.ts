@@ -335,3 +335,25 @@ for (const at of WIDTHS) {
     })
   }
 }
+
+for (const at of WIDTHS) {
+  test(`what a deletion has not yet said takes no room between the boxes, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH, '.only-run', answers(1, '000001'))
+    const read = await page.locator('.event-page__stack').evaluate((stack) => {
+      const drawn = [...stack.children].filter((one) => !one.matches('[role="status"]:empty'))
+      const [head, next] = drawn.map((one) => one.getBoundingClientRect())
+
+      return {
+        waiting: stack.querySelectorAll(':scope > [role="status"]:empty').length,
+        gap: (next?.top ?? Number.NaN) - (head?.bottom ?? Number.NaN),
+        set: Number.parseFloat(getComputedStyle(stack).rowGap),
+      }
+    })
+
+    if (read.waiting !== 1) {
+      throw notMeasured('the place where a deletion is said is not on the page')
+    }
+
+    expect(Math.abs(read.gap - read.set), 'an empty place stands between the head and the first box').toBeLessThanOrEqual(0.5)
+  })
+}
