@@ -57,10 +57,11 @@ export function ResultsTable({
   const one = run.find((race) => String(race.id) === chosen)
   const listed = one === undefined ? results : results.filter((result) => result.raceId === one.id)
   const { signedIn } = useSession()
-  /* The column stands where a row has something in it (`RunTools.tsx`): for the league always, and for a member on a
-     run of his own while his fee stands. */
+  const drawn = listed.slice(0, all ? undefined : FIRST_ROWS)
+  /* The column stands where a row that is drawn has something in it (`RunTools.tsx`): for the league always, and for a
+     member on a run of his own while his fee stands. */
   const tools =
-    league || (isActiveMember(signedIn) && readers.me !== null && listed.some((result) => result.memberNumber === readers.me))
+    league || (isActiveMember(signedIn) && readers.me !== null && drawn.some((result) => result.memberNumber === readers.me))
   const lengths = run.map((race) => ({ race, measure: raceMeasure(race, locale, 2, 0) }))
 
   return (
@@ -128,7 +129,7 @@ export function ResultsTable({
             </tr>
           </thead>
           <tbody>
-            {listed.slice(0, all ? undefined : FIRST_ROWS).map((result) => {
+            {drawn.map((result) => {
               const mine = mineClass(result.memberNumber, readers.me)
               const race = races.find((of) => of.id === result.raceId)
               const length = formatNumber(result.distanceKm, locale, 2)

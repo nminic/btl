@@ -15,7 +15,7 @@ import { useSend, useSent } from '../sent'
 import { MEMBERS, recordsOf, TEAMS } from '../admin/entityForms'
 import { useOverlay } from '../admin/overlay'
 import { addressesIn, addressOf, nameError } from '../admin/teamProposal'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import { TeamLogo } from './TeamLogo'
 import './Member.css'
 
@@ -70,7 +70,7 @@ const IZMENA_TIMA = {
 export function EditTeam() {
   const { locale, t } = useI18n()
   const { slug } = useParams()
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
   const overlay = useOverlay()
   const state = combinePair(useCompetitors(), useTeams())
   /* Held by the address rather than by the screen, so the way back from this

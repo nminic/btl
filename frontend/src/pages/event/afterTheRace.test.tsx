@@ -1011,6 +1011,148 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     ]).toEqual([count, count])
   }, SLOW)
 
+  /* A rating is taken from a member whose fee stands and from nobody else (`CommentWriteApi`, `activeMember`), whatever
+     else he is. The way in stands in his day, or in the box of the only run. */
+  it.each([
+    ['a member whose fee stands', 'competitor', true, [], 1],
+    ['a member whose fee has lapsed', 'competitor', false, [], 0],
+    ['a moderator with the right, his fee standing', 'moderator', true, ['queue:results'], 1],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, ['queue:results'], 0],
+    ['the superadmin, his fee lapsed', 'superadmin', false, [], 0],
+  ] as const)('who is offered to rate the event: %s', async (_who, as, active, rights, count) => {
+    for (const runs of [RUNS, RUNS.filter((run) => run.memberNumber === '000003').slice(0, 1)]) {
+      const server = await afterTheRace({
+        ...competitor,
+        me: '000003',
+        as,
+        moderator: as === 'moderator' ? moderatorWith([...rights]) : undefined,
+        runs,
+        answers: feeOf(as, active, rights),
+      })
+      const day = await findBox('Tvoj dan')
+
+      await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+      await act(async () => {
+        await new Promise((later) => {
+          setTimeout(later, 50)
+        })
+      })
+
+      expect(screen.queryAllByRole('link', { name: sr.event.addComment })).toHaveLength(count)
+      expect(within(day).queryAllByRole('link', { name: sr.event.addComment })).toHaveLength(count)
+
+      server.stop()
+      cleanup()
+      clearResourceCache()
+    }
+  }, SLOW)
+
+  /* On the days of the event the way in stands beside its name (`EventActions.tsx`), and asks the same. */
+  it.each([
+    ['a member whose fee stands', 'competitor', true, 1],
+    ['a member whose fee has lapsed', 'competitor', false, 0],
+    ['a moderator with the right, his fee lapsed', 'moderator', false, 0],
+    ['the superadmin, his fee lapsed', 'superadmin', false, 0],
+  ] as const)('who is offered to rate it beside its name on its own day: %s', async (_who, as, active, count) => {
+    const rights = as === 'moderator' ? ['queue:results'] : []
+    const server = await afterTheRace({
+      ...competitor,
+      me: '000003',
+      as,
+      moderator: as === 'moderator' ? moderatorWith([...rights]) : undefined,
+      today: EVENT.date,
+      answers: feeOf(as, active, rights),
+    })
+
+    await screen.findByRole('heading', { level: 1, name: EVENT.name })
+    await screen.findByRole('table', { name: 'Rezultati članova' })
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    expect(noBox('Tvoj dan')).toBe(true)
+    expect(screen.queryAllByRole('link', { name: sr.event.addComment })).toHaveLength(count)
+  }, SLOW)
+
+  /* THE COLUMN OF THE OPTIONS STANDS WHERE A ROW THAT IS DRAWN HAS SOMETHING IN IT (review of PR 1047). */
+  it('draws no column of options to a member who has no run here', async () => {
+    onA('desk')
+    const server = await afterTheRace({ ...competitor, me: '000003', runs: RUNS.filter((run) => run.memberNumber !== '000003'), answers: feeOf('competitor', true) })
+
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    const table = within(screen.getByRole('table', { name: 'Rezultati članova' }))
+
+    expect(table.getAllByRole('row').length).toBeGreaterThan(1)
+    expect(table.queryByRole('columnheader', { name: sr.event.options })).toBeNull()
+  }, SLOW)
+
+  /* And the rows are those of the race that is chosen: his row under the twelfth of the whole table is the first of his. */
+  it('draws the column of options once the race he ran is chosen', async () => {
+    onA('desk')
+    const user = setupUser()
+    const one = must(RUNS.find((run) => run.memberNumber === '000003'), 'his run')
+    const another = must(RUNS.find((run) => run.memberNumber === '000001'), 'somebody else')
+    const runs = [...Array.from({ length: 13 }, (_, at) => ({ ...another, id: 900 + at, seconds: 5000 + at })), one]
+    const server = await afterTheRace({ ...competitor, me: '000003', runs, answers: feeOf('competitor', true) })
+
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    const table = () => within(screen.getByRole('table', { name: 'Rezultati članova' }))
+
+    expect(table().queryByRole('columnheader', { name: sr.event.options })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^42,2/ }))
+    expect(table().getByRole('columnheader', { name: sr.event.options })).toBeInTheDocument()
+    expect(table().getAllByRole('button', { name: /^Obriši: / })).toHaveLength(1)
+  }, SLOW)
+
+  it.each([
+    ['twelfth', 12, true],
+    ['thirteenth', 13, false],
+  ])('draws the column of options where his row is drawn: %s of fourteen', async (_where, place, atOnce) => {
+    onA('desk')
+    const user = setupUser()
+    const one = must(RUNS.find((run) => run.memberNumber === '000003'), 'his run')
+    const another = must(RUNS.find((run) => run.memberNumber !== '000003'), 'somebody else')
+    /* The table stands by race and then by time, so all fourteen are of his race and his place is said by his time. */
+    const others = { ...one, memberNumber: another.memberNumber, runner: another.runner }
+    const runs = Array.from({ length: 14 }, (_, at) => ({ ...(at + 1 === place ? one : { ...others, id: 900 + at }), seconds: 5000 + at }))
+    const server = await afterTheRace({ ...competitor, me: '000003', runs, answers: feeOf('competitor', true) })
+
+    await findBox('Klub lojalnosti')
+    await waitFor(() => expect(server.asked.map((asked) => asked.path)).toContain('/api/me'))
+    await act(async () => {
+      await new Promise((later) => {
+        setTimeout(later, 50)
+      })
+    })
+
+    const table = () => within(screen.getByRole('table', { name: 'Rezultati članova' }))
+    const offered = () => [
+      table().queryByRole('columnheader', { name: sr.event.options }) !== null,
+      table().queryAllByRole('button', { name: /^Obriši: / }).length,
+    ]
+
+    expect(offered()).toEqual(atOnce ? [true, 1] : [false, 0])
+    await user.click(screen.getByRole('button', { name: /^Prikaži svih/ }))
+    expect(offered()).toEqual([true, 1])
+  }, SLOW)
+
   it('says that there are no results to whoever checks them, of an event nobody has entered a race for', async () => {
     await afterTheRace({ as: 'superadmin', me: null, runs: [], races: RACES.filter((one) => one.eventId !== EVENT.id) })
 
