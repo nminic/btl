@@ -151,10 +151,9 @@ export function isVisible(field: FieldDef, values: FormValues, today: Date): boo
     return false
   }
 
-  if (
-    field.showWhenOneOf !== undefined &&
-    !field.showWhenOneOf.values.includes(String(values[field.showWhenOneOf.field] ?? ''))
-  ) {
+  const among = field.showWhenOneOf
+
+  if (among !== undefined && !among.values.some((one) => one === values[among.field])) {
     return false
   }
 
