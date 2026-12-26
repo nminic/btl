@@ -57,7 +57,8 @@ import java.util.Optional;
  * <li><b>What a copy is made of.</b> PDL, 03.08.2026 gives copying its own screen and its own
  * rules, including that a copy is never featured (PDL, 11.08.2026), and none of it is
  * written here: a copy arrives as any other event being entered. The one thing this class
- * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}.
+ * knows of it is WHICH event it was copied from, {@link Upsert#copiedFrom}. An event nobody copied is tied to the other
+ * editions of its race by {@link TheEditionsOfAName} (PDL, 26.12.2026).
  * <li><b>Leagues.</b> Which races count towards which league is {@code league_race} (V19),
  * and this class never puts a race into one: {@link LeagueWriteApi} does. It takes races OUT
  * in one case only, see {@link #change}: an event becoming an unscored race.
@@ -212,7 +213,8 @@ class EventWriteApi {
 	 *                made at the moment of copying, so {@link #add} is the only reader:
 	 *                {@link #change} leaves the column as it stands, whatever is sent, because a
 	 *                save of the form is not a second copying and must not take the older
-	 *                comments off the event
+	 *                comments off the event. For an event nobody copied {@link #add} finds the
+	 *                editions itself, see {@link TheEditionsOfAName}
 	 * @param startTime when a training or a gathering starts (owner, 26.12.2026: „Trening i skup imaju jedno vreme"), „10:00"
 	 *                by the clock of its place and the EMPTY text for none. Left out on {@link #change} it is left as it
 	 *                stands, which is what ADL A54 allows a field left out to mean
@@ -267,6 +269,17 @@ class EventWriteApi {
 			Checked checked = checked(typed);
 			String address = EventAddress.of(typed.name(), typed.date());
 
+			/* AN EVENT NOBODY COPIED FINDS ITS EDITIONS BY ITS NAME AND TOWN, by the rule of an event an approval makes
+			   and with the same two holds, taken before anything is written. Owner, PDL, 26.12.2026, asked whether the
+			   portal does that for an event entered here: „Da, sam". A copy names its own edition and keeps it, and one
+			   whose source was deleted meanwhile is tied to none, as below. */
+			boolean nobodyCopiedIt = typed.copiedFrom() == null;
+
+			if (nobodyCopiedIt) {
+				TheEditionsOfAName.oneEventOfANameAtATime(db, typed.name().strip());
+				TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, typed.name().strip());
+			}
+
 			/* ASKED ONCE, BY THE INDEX ITSELF, which is the shape `RegistrationApi` uses
 			   for a taken address and the reason it gives: a `select` followed by an
 			   `insert` are two moments, and a second request arriving between them reads
@@ -275,9 +288,8 @@ class EventWriteApi {
 			   409 this method wants to answer with could not be written from there. */
 			/* AND THE EVENT IT WAS COPIED FROM, READ RATHER THAN TAKEN ON TRUST, and held until
 			   the commit. The form may stand open while somebody else deletes the source, and
-			   then the copy is entered with no link, which is the very state the same deletion a
-			   second later would leave (`btl_event_copied_from_fk` is `on delete set null`), and
-			   not a broken key under a form that is filled in correctly. */
+			   then the copy is entered with no link and not as a broken key under a form that is
+			   filled in correctly. */
 			Optional<Long> written = db.sql("insert into btl_event (slug, name, date, place_id,"
 							+ " city, country_id, kind, featured, description, link, start_time, copied_from)"
 							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
@@ -288,6 +300,10 @@ class EventWriteApi {
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
 							checked.description(), checked.link(), AStart.of(typed.startTime()), typed.copiedFrom())
 					.query(Long.class).optional();
+
+			if (nobodyCopiedIt) {
+				written.ifPresent(id -> TheEditionsOfAName.tie(db, id));
+			}
 
 			/* THE OWNER'S OWN SENTENCE, 10.08.2026: „Isti naziv dvaput u istoj godini je
 			   sudar adresa i portal ga odbija uz poruku koja to kaze." The imported history
@@ -472,6 +488,9 @@ class EventWriteApi {
 	 * the only action there is. One statement does the whole of it, for the reason written
 	 * at the top of this class.
 	 *
+	 * <p><b>The other editions of its race stay tied to one another</b>, see the statement above the delete. It is the
+	 * one road of the portal that deletes an event.
+	 *
 	 * <p><b>Nobody is told.</b> Owner, 11.08.2026, asked whether a member is notified when
 	 * his result disappears with a deleted race, answering in one word: „Ne." So nothing
 	 * here writes a row into {@code message}, and that is a decision rather than a thing
@@ -511,6 +530,17 @@ class EventWriteApi {
 					.param(id).query(Long.class).list();
 
 			gone.addAll(whoRanAt(id));
+
+			/* AND THE LINE OF ITS EDITIONS CLOSES OVER IT: whatever followed this event follows what it followed, or
+			   nothing where it was the oldest. An event entered by mistake between two editions takes the later one to
+			   itself ({@link TheEditionsOfAName#tie}), so left to `on delete set null`, deleting it parted the two for
+			   good: no screen ties them again (review of PR 1058, V1). A statement of its own, after every hold, so
+			   that it reads what a deletion it waited for has written. In a line closed into a circle of two the other
+			   one is left to the key, since no event is copied from itself. */
+			db.sql("update btl_event later set copied_from = gone.copied_from from btl_event gone"
+							+ " where gone.id = ? and later.copied_from = gone.id"
+							+ " and later.id is distinct from gone.copied_from")
+					.param(id).update();
 			db.sql("delete from btl_event where id = ?").param(id).update();
 
 			return ResponseEntity.noContent().build();

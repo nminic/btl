@@ -142,11 +142,20 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 	}
 
 	@ParameterizedTest
-	@CsvSource({"9.00, 0, theStartIsNotAnHour", "24:00, 0, theStartIsNotAnHour", "'', -1, theCutoffIsNotOfThisRace"})
+	@CsvSource({"9.00, 0, theStartIsNotAnHour", "24:00, 0, theStartIsNotAnHour", "'', -1, theCutoffIsNotOfThisRace",
+			"'', 720001, theCutoffIsNotOfThisRace"})
 	void whatIsNoHourAndWhatIsNoLimitIsRefusedAndNothingIsWritten(String start, int cutoff, String reason) throws Exception {
 		assertThat(reasonIn(changesHisRace(start, cutoff))).isEqualTo(reason);
 		assertThat(storedOf(hisRace)).isEqualTo("none 0");
 		assertThat(reasonIn(sends(post("/api/races"), aRace(start, cutoff)))).isEqualTo(reason);
+	}
+
+	/** The most the form takes, two hundred hours, is taken here too. */
+	@Test
+	void aCourseMayBeOpenTwoHundredHours() throws Exception {
+		hisRaceIs("", 720000);
+
+		assertThat(storedOf(hisRace)).isEqualTo("none 720000");
 	}
 
 	private String aTimedRace(int cutoff) {
@@ -160,6 +169,15 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		assertThat(sends(put("/api/races/" + hisRace), aTimedRace(0)).getStatus()).isEqualTo(200);
 		readsBeside(hisRace, "10:00", 0, "2027-03-04T10:00");
 		assertThat(reasonIn(sends(put("/api/races/" + hisRace), aTimedRace(1)))).isEqualTo("theCutoffIsNotOfThisRace");
+	}
+
+	/** As the server before V137 leaves a race with a limit that it has turned into a timed one. */
+	@Test
+	void aLimitLeftOnATimedRaceIsNotSent() throws Exception {
+		assertThat(sends(put("/api/races/" + hisRace), aTimedRace(0)).getStatus()).isEqualTo(200);
+		db.sql("update race set cutoff_seconds = 3600 where id = ?").param(hisRace).update();
+
+		readsBeside(hisRace, "10:00", 0, "2027-03-04T10:00");
 	}
 
 	@Test
@@ -187,6 +205,19 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		assertThat(startOf(entered)).isEqualTo("07:00:00");
 		assertThat(sends(put("/api/events/" + entered), anEvent(kind, "")).getStatus()).isEqualTo(200);
 		assertThat(startOf(entered)).isEqualTo("none");
+	}
+
+	/** The words of the entry are read by the kind, so a change of the kind alone brings the entry again. */
+	@Test
+	void theKindChangedAloneMovesTheNumberOfTheEntry() throws Exception {
+		String address = addressOf(THE_ASKER, "whole");
+		long entered = enteredTraining("training", "18:30");
+		aDayPasses();
+		int number = numberOf(eventsAt(address).get(entered));
+
+		assertThat(sends(put("/api/events/" + entered), anEvent("gathering", "18:30")).getStatus()).isEqualTo(200);
+
+		assertThat(numberOf(eventsAt(address).get(entered))).isGreaterThan(number);
 	}
 
 	@Test

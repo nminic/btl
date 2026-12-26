@@ -224,6 +224,9 @@ class RaceWriteApi {
 
 	private static final int NO_LIMIT = 0;
 
+	/** How long a course may be said to stay open, in seconds: the two hundred hours the form takes (`raceRows.BOUNDS`). */
+	private static final int THE_LONGEST_A_COURSE_IS_OPEN = 200 * 60 * 60;
+
 	private final JdbcClient db;
 
 	private final DucatsFollowTheResults ducats;
@@ -1127,7 +1130,7 @@ class RaceWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_START_IS_NOT_AN_HOUR);
 		}
 
-		if (negative(typed.cutoffSeconds())
+		if (negative(typed.cutoffSeconds()) || orNought(typed.cutoffSeconds()) > THE_LONGEST_A_COURSE_IS_OPEN
 				|| WhatARaceCarries.TO_A_LIMIT.equals(kind) && orNought(typed.cutoffSeconds()) > 0) {
 			return no(HttpStatus.BAD_REQUEST, THE_CUTOFF_IS_NOT_OF_THIS_RACE);
 		}

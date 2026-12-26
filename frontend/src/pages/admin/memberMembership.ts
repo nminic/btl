@@ -103,6 +103,8 @@ export type PaymentOfTheSeason = {
   /** What „Greška u evidenciji” would take off the balance now, from the function that takes it (owner, 20.12.2026). */
   takenBack: number
   takenBackCurrency: 'RSD' | 'EUR'
+  /** `credit` in `takenBackCurrency`: the two currencies differ for a member who changed country since he paid. */
+  creditToday: number
 }
 
 /** Where the window reads it: the address of the acts of the row, with the season asked as a parameter. */
@@ -111,7 +113,7 @@ export function paymentOfTheSeasonAt(memberNumber: string, season: number): stri
 }
 
 /**
- * The six fields, narrowed by looking at them; null for a season that stands on no payment, which the route answers
+ * The seven fields, narrowed by looking at them; null for a season that stands on no payment, which the route answers
  * with the four empty, and for anything else that is not this answer.
  */
 export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
@@ -125,6 +127,7 @@ export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
   const currency: unknown = Reflect.get(body, 'currency')
   const takenBack: unknown = Reflect.get(body, 'takenBack')
   const takenBackCurrency: unknown = Reflect.get(body, 'takenBackCurrency')
+  const creditToday: unknown = Reflect.get(body, 'creditToday')
 
   if (
     typeof received !== 'number' ||
@@ -132,12 +135,13 @@ export function paymentOfTheSeasonIn(body: unknown): PaymentOfTheSeason | null {
     typeof credit !== 'number' ||
     (currency !== 'RSD' && currency !== 'EUR') ||
     typeof takenBack !== 'number' ||
-    (takenBackCurrency !== 'RSD' && takenBackCurrency !== 'EUR')
+    (takenBackCurrency !== 'RSD' && takenBackCurrency !== 'EUR') ||
+    typeof creditToday !== 'number'
   ) {
     return null
   }
 
-  return { received, asMembership, credit, currency, takenBack, takenBackCurrency }
+  return { received, asMembership, credit, currency, takenBack, takenBackCurrency, creditToday }
 }
 
 /** The read itself: null for whatever is not the answer, so the window says nothing it was not told. */

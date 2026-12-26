@@ -1662,7 +1662,7 @@ class VerificationWriteApi {
 					} else if (!isNothing(asked.eventName())) {
 						String name = asked.eventName().strip();
 
-						TheEditionsOfAName.oneApprovalOfANameAtATime(db, name);
+						TheEditionsOfAName.oneEventOfANameAtATime(db, name);
 						TheDayOfAnEvent.theEventAt(db, EventAddress.of(name, day)).ifPresentOrElse(
 								there -> TheDayOfAnEvent.theEventHeldForThisWrite(db, there.id()),
 								() -> TheEditionsOfAName.theEventsItCouldJoinAreHeld(db, name));

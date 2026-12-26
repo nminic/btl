@@ -237,6 +237,36 @@ class ARegistrationIsDeletedApiTest {
 	}
 
 	/**
+	 * A LINE „VEĆ EVIDENTIRANO” WHOSE MEMBER THE ADMINISTRATION DELETES is for a person too, and not „Verovatno nije
+	 * članarina”: it named him when he went.
+	 *
+	 * <p><b>The sources are told apart:</b> two members hold the season of their lines and only one is deleted, and a
+	 * third line never named anybody. The other member's line stays „already recorded” and unmarked.
+	 */
+	@Test
+	void aLineAlreadyRecordedOfAMemberTheAdministrationDeletesIsForAPersonAndNotProbablyNoFee() throws Exception {
+		long leaving = competitorNamed("099802", "Zivadin", "Jedinstven");
+		HeldOn.season(db, leaving, 2027, "feeExempt");
+		long staying = competitorNamed("099803", "Mirko", "Preostali");
+		HeldOn.season(db, staying, 2027, "feeExempt");
+
+		long his = aLineOf("N5", "ZIVADIN JEDINSTVEN");
+		long others = aLineOf("N6", "MIRKO PREOSTALI");
+		long nobody = aLineOf("N7", "KOMUNALNO PREDUZECE");
+
+		assertThat(statesOfTheLines()).containsEntry(his, "alreadyRecorded").containsEntry(others, "alreadyRecorded")
+				.containsEntry(nobody, "waiting");
+
+		assertThat(sent(delete("/api/competitors/099802?account=delete").with(csrf()), OVER_THE_MEMBERS).getStatus()).isEqualTo(204);
+
+		assertThat(stands(leaving)).isFalse();
+		assertThat(statesOfTheLines()).containsEntry(his, "waiting").containsEntry(others, "alreadyRecorded");
+		assertThat(wordsOfTheLines()).containsEntry(his, "pairedMemberLeft").containsEntry(nobody, "nobodyNamed");
+		assertThat(candidatesOfTheLines()).containsEntry(his, 0);
+		assertThat(markedAsOneWhoseManWent()).containsExactly(his);
+	}
+
+	/**
 	 * HIS LEAVING WRITES NO LINE (review of PR 943, round 3): which line was paired with him is written down in a table of
 	 * its own, so the row of every line is the very row it was, read by where it stands ({@code ctid}, which every write
 	 * of a row moves; {@code xmin} would not tell, the case being one transaction). And a line taken AFTER he went, by
@@ -371,6 +401,16 @@ class ARegistrationIsDeletedApiTest {
 		}
 
 		return words;
+	}
+
+	private Map<Long, String> statesOfTheLines() throws Exception {
+		Map<Long, String> states = new LinkedHashMap<>();
+
+		for (JsonNode line : theLines()) {
+			states.put(line.get("id").asLong(), line.get("state").asText());
+		}
+
+		return states;
 	}
 
 	private Map<Long, Integer> candidatesOfTheLines() throws Exception {

@@ -17,11 +17,18 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * AN EVENT AN APPROVAL MAKES IS TIED TO THE OTHER EDITIONS OF ITS RACE BY ITSELF.
+ * AN EVENT NOBODY COPIED IS TIED TO THE OTHER EDITIONS OF ITS RACE BY ITSELF, whether an approval makes it or the form of
+ * the administration.
  *
  * <p>Owner, PDL, 26.12.2026, chosen among what he was offered: „Kad su ime i mesto isti". The words he read beside it:
  * „Bez tvog posla za večinu trka. Ako se ime ili mesto razlikuju, ostaju razdvojene, pa se ne može pogrešno spojiti."
- * The link is {@code btl_event.copied_from}, the one a copy made in the administration writes (PDL, 11.08.2026).
+ * The link is {@code btl_event.copied_from}, the one a copy made in the administration writes (PDL, 11.08.2026). Asked the
+ * same day whether it does this for an event entered in the administration and not copied, he answered „Da, sam".
+ *
+ * <p><b>It is asked once, when the event is made.</b> A copy is tied to the event it was copied from and to nothing found
+ * here ({@link EventWriteApi#add}), and an event given another name, town, day or kind later keeps the link it has or has
+ * not. The event needs no races yet: it is its kind that says whether it holds them, since the form enters the event
+ * first and its races after.
  *
  * <p><b>The same name is the name the address is built from</b> ({@link EventAddress#written}): capitals, diacritics,
  * the script and the punctuation do not tell two apart, a year or a number of the running does. A name in an alphabet
@@ -68,10 +75,10 @@ final class TheEditionsOfAName {
 	}
 
 	/**
-	 * TWO APPROVALS OF ONE NAME TAKE TURNS, held until the commit: each makes its event where the other cannot see it,
-	 * and both would tie theirs to the same edition. Taken before any row is, so whoever waits here holds nothing.
+	 * TWO EVENTS OF ONE NAME ARE MADE IN TURNS, held until the commit: each is made where the other cannot see it, and
+	 * both would be tied to the same edition. Taken before any row is, so whoever waits here holds nothing.
 	 */
-	static void oneApprovalOfANameAtATime(JdbcClient db, String name) {
+	static void oneEventOfANameAtATime(JdbcClient db, String name) {
 		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
 				.param("event-editions:" + keyOf(name))
 				.query(String.class).single();
@@ -80,7 +87,7 @@ final class TheEditionsOfAName {
 	/**
 	 * THE LINES OF THE EVENTS OF THIS NAME HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and
 	 * before anything is written: {@link #tie} names one and writes another, either of which may have another name, and a
-	 * deletion of the first holds both, so an approval that came to them one at a time would wait for it while it waited
+	 * deletion of the first holds both, so a writer that came to them one at a time would wait for it while it waited
 	 * back.
 	 */
 	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name) {
@@ -102,14 +109,14 @@ final class TheEditionsOfAName {
 	/**
 	 * THE NEW EVENT PUT INTO THE LINE OF ITS EDITIONS, BY THE DAY: after the latest, between two, or before the oldest.
 	 * The one that followed its predecessor follows it now, so the line neither forks nor closes into a circle, and
-	 * every edition still reaches what it reached before.
+	 * every edition still reaches what it reached before. An event that holds no races is an edition of none.
 	 */
 	static void tie(JdbcClient db, long made) {
 		Map<Long, Edition> all = everyEvent(db);
 		Edition it = all.remove(made);
 		List<Edition> same = all.values().stream().filter(edition -> edition.isAnEditionOf(it)).toList();
 
-		if (same.isEmpty()) {
+		if (!WhatAnEventCarries.holdsRaces(it.kind) || same.isEmpty()) {
 			return;
 		}
 
