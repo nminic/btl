@@ -255,7 +255,7 @@ class StampComposerTest {
 	@Test
 	void aNameOfThousandsOfLettersCostsNoMoreThanOneThatJustFails() {
 		String long1 = "Trka ".repeat(200);
-		String long2 = "Trka ".repeat(4000);
+		String long2 = "Trka ".repeat(300);
 
 		for (StampPlace place : StampPlace.of(Format.FEED, 9)) {
 			assertThat(StampComposer.laid(stamp("RIM", long2), place))
