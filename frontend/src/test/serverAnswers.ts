@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { addressOf, ONE_EVENTS_DOOR, ONE_MEMBERS_DOORS, RESOURCE_NAMES } from '../data/client'
+import { editionsFrom } from './editionsFrom'
 import { aCompetitor, asAnswered, myOwnRow } from './theAnswer'
 
 /**
@@ -101,7 +102,7 @@ export function serverThat(
 
     asked.push({ path, init })
 
-    return answers(withoutTheReadersLanguage(path), init) ?? disc(input, init)
+    return answers(withoutTheReadersLanguage(path), init) ?? itsEditions(path, answers, disc) ?? disc(input, init)
   }
 
   return {
@@ -110,6 +111,48 @@ export function serverThat(
       globalThis.fetch = disc
     },
   }
+}
+
+/**
+ * EVERY RUNNING OF ONE RACE (`GET /api/events/{slug}/editions`), put together out of the four doors a case answers, so
+ * that a page of an event a case wrote does not meet the history of the disc. A door the case leaves alone is the disc's,
+ * and a case that leaves all four alone is answered by the disc whole.
+ *
+ * @returns null where the address is another one, or where none of the four is the case's own
+ */
+function itsEditions(
+  path: string,
+  answers: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null,
+  disc: typeof globalThis.fetch,
+): Promise<Response> | null {
+  const slug = /^\/api\/events\/([^/]+)\/editions$/.exec(path)?.[1]
+
+  if (slug === undefined) {
+    return null
+  }
+
+  const doors = ['events', 'races', 'results', 'unscored-results'].map((name) => ({
+    name,
+    own: answers(`/api/${name}`, undefined) ?? answers(`/api/${name}?lang=sr`, undefined),
+  }))
+
+  if (doors.every((one) => one.own === null)) {
+    return null
+  }
+
+  return Promise.all(
+    doors.map(async ({ name, own }) => {
+      const answer = await own
+
+      return (answer !== null && answer.ok ? answer : await disc(`/api/${name}`)).json()
+    }),
+  ).then(([events, races, results, unscored]) => {
+    const answer = editionsFrom(decodeURIComponent(slug), events, races, results, unscored)
+
+    return answer === null
+      ? new Response(null, { status: 404 })
+      : new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+  })
 }
 
 /**

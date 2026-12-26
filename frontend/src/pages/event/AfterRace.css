@@ -427,6 +427,19 @@
   font-weight: 700;
 }
 
+/* With the text twice its size a telephone has no room for the four beside each other: the time and the points go under
+   the race. */
+.my-day {
+  container-type: inline-size;
+}
+
+@container (max-width: 14rem) {
+  .my-day__years li {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
 /* THE ONLY RUN OF THE EVENT. His name begins under the name of the event (`EventPage.css`). */
 .only-run__who {
   display: flex;
@@ -454,6 +467,12 @@
   margin: 0;
   font-size: 1.35rem;
   line-height: 1.3;
+}
+
+.only-run__acts .button--cta,
+.my-day .button--cta {
+  max-inline-size: 100%;
+  white-space: normal;
 }
 
 .only-run__acts {
@@ -741,6 +760,10 @@
 .ran-results__head .profile__section,
 .ran-results__head .seg {
   margin: 0;
+}
+
+.ran-results .event-more {
+  margin-block-start: var(--space-8);
 }
 
 .ran-table {
