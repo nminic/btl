@@ -79,7 +79,7 @@ const MORE = 1.3
  * rezultat nađe na četvrtini skale sa jedne strane, a očekivani na četvrtini skale sa druge strane"): the line is twice as
  * wide as what parts them, round the middle of the two. Where they are close that would be a narrow line, so it is never
  * narrower than the one above, round the same middle. Where the start of it would fall under the first stop it begins
- * there, and ends no sooner than it would have.
+ * there, and its end stays where it was.
  *
  * @param last what he covered the last time he ran to this limit (`lastOnLimit`), or nothing
  */
@@ -98,7 +98,7 @@ export function reachRound(race: Race, expected: number, last: number | null = n
   const from = toStep(Math.max(step, Math.floor((middle - half) / step + TAIL) * step), step)
   const to = Math.ceil((middle + half) / step - TAIL) * step
 
-  return { low: from, high: toStep(Math.max(from + (high - low), to), step), step }
+  return { low: from, high: toStep(to, step), step }
 }
 
 /** Far less than a stop, and far more than what is lost in a division. */

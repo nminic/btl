@@ -95,8 +95,9 @@ describe('the line round what a member will do', () => {
   })
 
   it('on a limit of an hour holds them by a tenth, with no stop lost in the division', () => {
-    /* 11,3 and 6,9: 4,4 apart, round 9,1, so from 4,7, which the division gives as a hair under 47 tenths. */
-    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 11.3, 6.9)).toEqual({ low: 4.7, high: 13.5, step: 0.1 })
+    /* 5 and 3,2: the line of 5 is from 3,7 to 6,5, and round 4,1 one of that width begins at 2,7; twice what parts them is
+       wider, from 2,3, which the division gives as a hair under 23 tenths. */
+    expect(reachRound({ ...SIX_HOURS, limitSeconds: 3600 }, 5, 3.2)).toEqual({ low: 2.3, high: 5.9, step: 0.1 })
   })
 
   it('is never narrower for the last run than without it, though the start is held to the first stop', () => {

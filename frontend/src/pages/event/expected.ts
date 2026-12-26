@@ -34,10 +34,7 @@ export function lastOnLimit(
   memberNumber: string,
   race: Race,
 ): number | null {
-  if (raceKind(race.kind) !== 'time') {
-    return null
-  }
-
+  /* A race of a length has no limit, so it finds no race to the same one. */
   const same = new Set(
     races.filter((one) => raceKind(one.kind) === 'time' && one.limitSeconds === race.limitSeconds).map((one) => one.id),
   )
