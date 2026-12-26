@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
-import { aDraft, withOne } from '../../test/pagesOnTheServer'
+import { ARTICLES, aDraft, withOne } from '../../test/pagesOnTheServer'
 import type { Proposal, Box } from './pageAnswers'
 import { after, begun, toSend, type DraftEvent, type DraftState } from './pageDraftState'
 
@@ -45,6 +45,7 @@ describe('the draft of another', () => {
 
 const typed = (language: 'sr' | 'en', body: string, key = 'nagrade'): DraftEvent => ({ what: 'typed', key, language, words: { body } })
 const READ: DraftEvent = { what: 'reviewed', key: 'nagrade' }
+const READ_C4: DraftEvent = { what: 'reviewed', key: 'c4' }
 /** The section as the next save carries it, and as the window shows it. */
 const sent = (now: DraftState, key = 'nagrade') => toSend(now).boxes.find((one) => one.key === key)
 const shown = ({ words }: DraftState, key = 'nagrade') => words.boxes.find((one) => one.key === key)
@@ -131,6 +132,37 @@ describe('the draft of another that is being read for him', () => {
 
     expect(kept.words).toBe(reading.words)
     expect(kept.saving).toMatchObject({ at: 'moved', by: null })
+  })
+})
+
+describe('a section with its articles', () => {
+  const begin = begun(aDraft({ boxes: [...ARTICLES] }))
+  const its = ARTICLES.slice(3, 7)
+  const gone = after(begin, { what: 'removed', key: 'clanarina' })
+
+  it('goes with them, and comes back as it was, to where it was', () => {
+    expect(gone.words.boxes.map((one) => one.key)).toEqual(['uvod', 'c1', 'c2', 'kraj', 'c6'])
+
+    const back = after(gone, { what: 'putBack', boxes: its, place: 3 })
+
+    expect(back.words.boxes).toEqual(ARTICLES)
+    expect(toSend(back).boxes.map(({ englishRead }) => englishRead)).not.toContain('said')
+  })
+
+  it('comes back with what he pressed of its English, for the words are the same', () => {
+    const pressed = [READ_C4, { what: 'removed', key: 'clanarina' }, { what: 'putBack', boxes: its, place: 3 }] satisfies DraftEvent[]
+
+    expect(sent(pressed.reduce(after, begin), 'c4')?.englishRead).toBe('said')
+  })
+
+  it('takes the proposals for any of them with it, and no other', () => {
+    const asked = [
+      { what: 'asked', key: 'c4', id: 1 },
+      { what: 'asked', key: 'c1', id: 2 },
+      { what: 'removed', key: 'clanarina' },
+    ] satisfies DraftEvent[]
+
+    expect(Object.keys(asked.reduce(after, begin).proposing)).toEqual(['c1'])
   })
 })
 

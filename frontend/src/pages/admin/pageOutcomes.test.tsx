@@ -264,7 +264,7 @@ describe('an answer that was lost', () => {
 
   it.each([
     ['the versions', (path: string) => path.endsWith('/versions')],
-    ['the text of the last one', (path: string) => path.endsWith('/versions/3')],
+    ['the text of the last one', (path: string) => path.endsWith('/versions/3?as=boxes')],
   ])('is not known where %s cannot be read, and the press asks instead of publishing twice', async (_named, unread) => {
     let off = false
     const { asks, press } = await publishing({
@@ -421,7 +421,7 @@ describe('an answer that was lost', () => {
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
       texts: { 1: withOne('kraj', (was) => ({ ...was, sr: { ...was.sr, body: 'Iz prve verzije.' } })) },
       answering: (path) => {
-        if (!path.endsWith('/restored')) {
+        if (!path.endsWith('/restored?as=boxes')) {
           return null
         }
 
@@ -450,7 +450,7 @@ describe('an answer that was lost', () => {
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
       texts: { 1: withOne('kraj', (was) => ({ ...was, sr: { ...was.sr, body: 'Iz prve verzije.' } })) },
       answering: (path) => {
-        if (!path.endsWith('/restored')) {
+        if (!path.endsWith('/restored?as=boxes')) {
           return null
         }
 
@@ -471,7 +471,7 @@ describe('an answer that was lost', () => {
       pages: [aPage(RULEBOOK, { draft: { revision: 7, ...IN_THE_LIST } })],
       /* Its draft reads as the first version does already, and nothing became of the press. */
       texts: { 1: CHANGED.boxes },
-      answering: (path) => (path.endsWith('/restored') ? lost() : null),
+      answering: (path) => (path.endsWith('/restored?as=boxes') ? lost() : null),
     })
     const window = await toTheVersions(user)
 
@@ -485,7 +485,7 @@ describe('an answer that was lost', () => {
     let off = false
     const user = open({
       answering: (path) => {
-        off ||= path.endsWith('/restored')
+        off ||= path.endsWith('/restored?as=boxes')
 
         return off && path.includes('/draft') ? answeredWith(502) : null
       },

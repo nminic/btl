@@ -44,7 +44,7 @@ export function PageReview({
   const behind = basedOn !== latest
   const touched = new Set(changes.map((one) => one.section))
   const { slug } = page
-  const articles = hasArticles(slug)
+  const articles = draft.boxes.some((one) => one.level === 'article')
   /* On the rulebook the articles are what is counted, as on its row in the list of the pages. */
   const unchanged = draft.boxes.filter((one) => !touched.has(one.key) && (one.level === 'article' || !articles)).length
   const ready = changes.length > 0 && !behind && draft.refusalsInAll === 0

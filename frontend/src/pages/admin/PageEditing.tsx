@@ -71,7 +71,7 @@ export const LOADS = 'page-load'
 type Done = {
   words: string
   consequence: Consequence
-  /** The box it is said over. */
+  /** The box it is said over, and `undefined` in words where the page has none left. */
   over: string
   /** What takes it back, and which box is open then. */
   back: { does: DraftEvent; opens: string }
@@ -148,6 +148,12 @@ export function PageEditing({
   const group = groupOf(groups, place) ?? groups[0]
   const open = boxes.find((one) => one.key === place) ?? (group === undefined ? undefined : boxes.find((one) => one.key === entryOf(group)))
   const at = open === undefined ? 0 : placeOf(boxes, open.key)
+
+  /* A section whose words before its articles are taken out keeps the box they were in while it is open. */
+  if (open !== undefined && open.level === 'section' && intro !== open.key && (open.sr.body.trim() !== '' || open.en.body.trim() !== '')) {
+    setIntro(open.key)
+  }
+
   /* WHERE THE FOCUS GOES ONCE THE WINDOW IS DRAWN AGAIN, when what had it is gone or has moved. */
   /* State and not a ref: it is drawn together with what it points at, and an effect left over from the drawing before
      could take a ref for its own and look for what is not there yet. */
@@ -311,15 +317,15 @@ export function PageEditing({
     /* The one after it of its own kind, else the one before it, which for the only article of a section is the section. */
     const beside = after[to]?.level === gone.level ? after[to] : after[to - 1]
     const group = groupOf(groupsOf(after), beside?.key ?? null)
-    const opens = beside === undefined || group === undefined ? null : gone.level === 'article' ? beside.key : entryOf(group)
+    const opens = beside === undefined || group === undefined ? undefined : gone.level === 'article' ? beside.key : entryOf(group)
 
     arrange({ what: 'removed', key: gone.key }, after, {
       said: named('removed', gone.key, boxes),
       over: String(opens),
       back: { does: { what: 'putBack', boxes: its, place: to }, opens: gone.level === 'article' ? gone.key : String(opened) },
     })
-    onPlace(opens)
-    setAim({ at: opens === null ? ADD : HEADING })
+    onPlace(opens ?? null)
+    setAim({ at: opens === undefined ? ADD : HEADING })
   }
 
   function takeBack({ does, opens }: Done['back']): void {
@@ -583,6 +589,9 @@ export function PageEditing({
             <button type="button" id={ADD} className="page-table__action page-editor__add" onClick={() => add('section', boxes.length)}>
               {t('pageEditor.add')}
             </button>
+
+            {/* The last one is gone, and there is no box to say it over. */}
+            {open === undefined && said(String(open))}
 
             {group !== undefined && (
               <div className="page-editor__section">

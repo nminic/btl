@@ -444,9 +444,10 @@ export default function MarkdownEditor(props: EditorProps) {
       made.dispatch(made.state.tr.setSelection(NodeSelection.create(made.state.doc, at)))
       made.focus()
       setWriting({ at, source, cell })
-    }, () => {
-      /* The press has selected it already, as it selects any piece of the text. */
+    }, (at) => {
+      /* The one that was pressed is what the chosen one takes the place of, whatever the press itself selected. */
       if (latest.current.locked !== true) {
+        made.dispatch(made.state.tr.setSelection(NodeSelection.create(made.state.doc, at)))
         setReferring(true)
       }
     })

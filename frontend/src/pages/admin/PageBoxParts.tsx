@@ -76,10 +76,10 @@ export const ClosedBox = memo(function ClosedBox({
   return (
     <article className="page-box">
       <div className="page-box__head">
-        <h4 className="page-box__name">
+        <h3 className="page-box__name">
           <span lang={language}>{title}</span>
           {marks !== '' && <span className="page-editor__mark"> · {marks}</span>}
-        </h4>
+        </h3>
         <button type="button" className="page-table__action" aria-label={t('pageEditor.editNamed', { name: title })} onClick={() => onOpen(box.key)}>
           {t('pageEditor.edit')}
         </button>

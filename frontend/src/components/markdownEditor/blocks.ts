@@ -26,8 +26,8 @@ type Shown = { t: Translate; drawing: string; references: References | undefined
  *  pressed. */
 type Write = (at: number, source: string, cell: CellAt | null) => void
 
-/** Opens the window that chooses what a place of the text refers to. */
-type Refer = () => void
+/** Opens the window that chooses what the reference at that place of the text is to. */
+type Refer = (at: number) => void
 
 /** The blocks of one editor: how ProseMirror makes them, and how what is on them is written. */
 type Blocks = { nodeViews: Record<string, NodeViewConstructor>; show: (shown: Shown) => void }
@@ -271,7 +271,7 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
 
   /* THE NUMBER A PLACE OF THE TEXT SAYS, and the title of what it leads to where a pointer rests on it. A box that is no more
      is said in words, and a press on them chooses another. */
-  const reference: NodeViewConstructor = (node) => {
+  const reference: NodeViewConstructor = (node, _view, placeOf) => {
     const dom = element('span', 'page-reference')
     let gone = false
     const show = ({ t: named, references }: Shown) => {
@@ -285,8 +285,10 @@ export function blocksShown(t: () => Translate, say: (sentence: string) => void,
 
     dom.contentEditable = 'false'
     dom.addEventListener('click', () => {
-      if (gone) {
-        refer()
+      const at = placeOf()
+
+      if (gone && at !== undefined) {
+        refer(at)
       }
     })
     drawn.add(show)

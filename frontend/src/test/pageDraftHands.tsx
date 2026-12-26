@@ -144,13 +144,13 @@ export function handsOver(Work: ComponentType<WorkProps>): (slug: string) => Pro
 
         return true
       },
-      remove: (key) => open(key, language()) && press(/^Obriši sekciju$/) && press(/^Obriši$/),
+      remove: (key) => open(key, language()) && press(/^Obriši sekciju$/) && press(/^Obriši sekciju$/),
       move: (key) => {
         if (!open(key, language())) {
           return false
         }
 
-        fireEvent.click(must(box('page-section-up') ?? undefined, 'the arrow'))
+        fireEvent.click(must(box('page-box-up') ?? undefined, 'the arrow'))
 
         return true
       },

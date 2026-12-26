@@ -335,7 +335,7 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
       return saidBy([])
     }
 
-    const found = /^\/api\/pages\/([a-z-]+)\/(draft|versions)(?:\/(\w+))?$/.exec(path)
+    const found = /^\/api\/pages\/([a-z-]+)\/(draft|versions)(?:\/(\w+))?(\?as=boxes)?$/.exec(path)
     const writer = writers.get(String(found?.[1]))
 
     if (found === null) {
@@ -343,6 +343,10 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     }
 
     const method = init?.method ?? 'GET'
+
+    if (found[4] === undefined && method !== 'DELETE') {
+      miss(`asked in the old form: ${method} ${path}`)
+    }
 
     /* Read as it leaves the window, and not as it lands. */
     if (method === 'PUT' && writer !== undefined) {
@@ -813,7 +817,9 @@ export async function aStorm(seed: number, steps: number, opens: Opens, tally: T
     another.saves(`${next()}first`)
   }
 
-  await sits('pravilnik')
+  /* Pages whose boxes are sections and nothing else: what articles do to one another is no matter of time, and has its own
+     cases (`pageBoxes.test.ts`, `pageBoxesDrawn.test.tsx`). */
+  await sits('politika-privatnosti')
 
   if (chance(kind === 1 ? 70 : 25)) {
     await sits('uslovi-koriscenja')

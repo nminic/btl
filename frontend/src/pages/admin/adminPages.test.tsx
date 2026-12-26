@@ -90,7 +90,7 @@ describe('the table of the written pages', () => {
       'Pravilnik lige|/sr/pravilnik',
       'Verzija 4|Verzija 5 od 1. 3. 2027.',
       'Nastavi nacrt|2 izmene',
-      '3 sekcije za pregled|u nacrtu',
+      '3 za pregled|u nacrtu',
       '19 sekcija|67 članova',
     ])
     expect((await cellsOf('Uslovi')).slice(0, 5)).toEqual(['Uslovi|/sr/uslovi-koriscenja', 'Verzija 2|važi od 5. 1. 2027.', 'Nastavi nacrt|polazi od druge verzije', 'usklađen', '11 sekcija'])
@@ -355,7 +355,7 @@ describe('the versions of a page', () => {
       ['Razlike između Verzije 3 i Verzije 2', 'Šta je promenila Verzija 3: Pravilnik lige'],
       ['Razlike između Verzije 5 i Verzije 3', 'Šta je promenila Verzija 5: Pravilnik lige'],
     ] as const) {
-      failing = '/versions/3'
+      failing = '/versions/3?as=boxes'
       await user.click(within(window).getByRole('button', { name }))
 
       const two = await screen.findByRole('dialog', { name: title })
@@ -426,7 +426,7 @@ describe('the versions of a page', () => {
     await user.click(within(asks).getByRole('button', { name: 'Napravi nacrt od Verzije 2' }))
 
     expect(await screen.findByRole('dialog', { name: 'Pregled i razlike: Pravilnik lige' })).toBeVisible()
-    expect(writesOf(asked(), 'POST')).toEqual([{ path: '/api/pages/pravilnik/draft/restored', sent: { revision: 7, number: 2 } }])
+    expect(writesOf(asked(), 'POST')).toEqual([{ path: '/api/pages/pravilnik/draft/restored?as=boxes', sent: { revision: 7, number: 2 } }])
     expect(screen.queryByRole('dialog', { name: 'Verzije: Pravilnik lige' })).toBeNull()
   })
 

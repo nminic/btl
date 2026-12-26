@@ -272,6 +272,12 @@ describe('a sentence with a value put into it', () => {
          deletion of 31.08.2026. The value it takes is the one number this portal has for
          the length of a password (`pages/account/passwordRule.ts`). */
       '? (NewPassword.tsx)',
+      /* THE BOXES OF A WRITTEN PAGE (25.12.2026): a sentence chosen by the level of the box, article or section. The value is a
+         number in figures, or the whole name of a box after a colon, so there is no case to be wrong in. */
+      '? (PageBoxParts.tsx)',
+      '? (PageBoxWindows.tsx)',
+      '? (PageEditing.tsx)',
+      '? (PageReading.tsx)',
       /* What the portal found in a draft of a page, by the name the server gives it (`pageFinding.*`): the words quoted from the
          text stand in quotation marks, and the drawing is one of three whole phrases. */
       '? (PageReview.tsx)',
@@ -302,6 +308,8 @@ describe('a sentence with a value put into it', () => {
          value: a year, in figures, so no case to be wrong in. The same sentence is the one
          `teams.joinWhenPaid` below is made with where its key is written out. */
       '? (ServedTeamInvite.tsx)',
+      /* What a field of a table writes for an article, with the first number of the page as the example, in figures. */
+      '? (TableDialog.tsx)',
       /* The screen „Timovi” (20.12.2026) names a column, a kind, a ground, a field and a title of moderation by
          the key of a closed list (`teamTableList.ts`), words of the portal and never a number. */
       '? (TeamTable.tsx)',
@@ -437,8 +445,13 @@ describe('a sentence with a value put into it', () => {
       'editor.deleteRow',
       /* „Pomereno posle: {words}": the first words of the block a drawing now stands after, quoted after a
          colon as they are written there, so they have no case to be wrong in (23.12.2026). */
+      /* Where a reference leads: its number, and its title after it in the nominative. */
+      'editor.leadsToArticle',
+      'editor.leadsToSection',
       'editor.movedAfter',
       'editor.tableCell',
+      'editor.tableHintArticle',
+      'editor.tableHintSection',
       'event.enterResultNamed',
       'event.fromEdition',
       /* The switch of one race and the circles of who is going to it (owner, 28.11.2026): the race said the way
@@ -678,15 +691,20 @@ describe('a sentence with a value put into it', () => {
          named after a colon and a section inside quotation marks, both in the nominative; a version is a number after its own
          noun; a day stands after „od”, „do” or a participle, where the genitive of the month is what is wanted in a sentence
          (`formatDayInSentence`) and figures everywhere else; and a count takes one of the three forms Serbian has for it. */
-      'pageEditor.back',
+      /* WHAT A BOX IS CALLED, „Član 12. Povraćaj”, stands after a colon or after „za”, whose accusative is as the nominative, and
+         after „iza člana” the number stands in figures (25.12.2026). */
+      'pageDelete.place',
+      'pageDelete.referEnglish',
+      'pageDelete.referOnlyEnglish',
+      'pageDelete.title',
+      'pageDelete.withArticles',
+      'pageEditor.addAfter',
+      'pageEditor.addAtStart',
       'pageEditor.backSays',
-      'pageEditor.backTitle',
       'pageEditor.basedOn',
       'pageEditor.basedOnScheduled <- formatShortDate',
-      'pageEditor.deleteSays',
       'pageEditor.discarded',
-      'pageEditor.down',
-      'pageEditor.moved',
+      'pageEditor.editNamed',
       'pageEditor.movedOn <- formatMoment',
       'pageEditor.movedPublished',
       'pageEditor.nextNamed',
@@ -694,11 +712,19 @@ describe('a sentence with a value put into it', () => {
       'pageEditor.overwriteNone',
       'pageEditor.proposedRows',
       'pageEditor.savedAt <- formatMoment',
+      'pageEditor.tie',
       'pageEditor.title',
-      'pageEditor.up',
+      'pageEditor.typedByHand',
       'pageEditor.withoutVersion',
+      'pageFinding.openArticleNamed',
       'pageFinding.openNamed',
       'pageFinding.theRulebookChangesDuringItsSeason',
+      'pageMove.after',
+      'pageMove.title',
+      'pageMove.willBe',
+      'pageNumbers.change',
+      'pageNumbers.references',
+      'pageNumbers.referencesAlike',
       'pagePublish.done',
       'pagePublish.doneLater <- formatShortDate',
       'pagePublish.kept',
@@ -716,6 +742,7 @@ describe('a sentence with a value put into it', () => {
       'pageReview.same',
       'pageReview.title',
       'pageReview.unchanged',
+      'pageReview.unchangedArticles',
       'pageReview.wholeNamed',
       'pageTable.articles',
       'pageTable.changes',

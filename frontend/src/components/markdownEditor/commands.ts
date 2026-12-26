@@ -419,14 +419,25 @@ export function referredTo({ selection }: EditorState): string | undefined {
   return selection instanceof NodeSelection && selection.node.type === schema.nodes.reference ? targetIn(selection.node) : undefined
 }
 
+/** What stands in a paragraph between two places, with a digit for each reference: it is drawn as a number. */
+function readBetween(parent: Node, from: number, to: number): string {
+  return parent.textBetween(from, to, ' ', (leaf) => (leaf.type === schema.nodes.reference ? '0' : ' '))
+}
+
 /** A reference to that box where the cursor is, or in the place of what is selected. After a word it gets a blank of its own,
- *  because the button is pressed with „članom” just typed. */
+ *  because the button is pressed with „članom” just typed, and before a number too: two numbers with nothing between them
+ *  read as one, and the server puts out no such text. */
 export function putReference(state: EditorState, to: string): Transaction {
-  const { $from, from } = state.selection
-  const behindAWord = /[\p{L}\p{N}]$/u.test($from.parent.textBetween(0, $from.parentOffset, ' ', ' '))
+  const { $from, $to, from } = state.selection
+  const behindAWord = /[\p{L}\p{N}]$/u.test(readBetween($from.parent, 0, $from.parentOffset))
+  const beforeANumber = /^\p{N}/u.test(readBetween($to.parent, $to.parentOffset, $to.parent.content.size))
   const marks = state.storedMarks ?? $from.marks()
   const node = schema.nodes.reference.create({ to }, null, marks)
   const tr = state.tr.replaceSelectionWith(node, false)
+
+  if (beforeANumber) {
+    tr.insert(from + node.nodeSize, schema.text(' ', marks))
+  }
 
   return ownStep(behindAWord ? tr.insert(from, schema.text(' ', marks)) : tr).scrollIntoView()
 }
