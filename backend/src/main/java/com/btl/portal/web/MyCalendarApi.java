@@ -9,6 +9,8 @@ import com.btl.portal.domain.season.SeasonClock;
 import com.btl.portal.domain.token.SecretToken;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -89,7 +91,13 @@ class MyCalendarApi {
 		return portal + AN_ADDRESS_OF_A_CALENDAR.replace("{address}", lastPart);
 	}
 
-	/** Whose calendar it is and how he set it. */
+	/**
+	 * Whose calendar it is and how he set it.
+	 *
+	 * @param changed the moment of his own that a number of a change may be made of: in his own races, when one of them
+	 *                or the choice last changed; in the whole calendar, when he chose it, because what he says he is
+	 *                going to changes nothing in it
+	 */
 	private record His(long member, boolean whole, Instant changed, boolean active, MailLanguage language) {
 	}
 
@@ -104,6 +112,9 @@ class MyCalendarApi {
 
 		return ResponseEntity.ok()
 				.contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+				/* SAID HERE, or Spring says it for an address that ends so and names the file „f.txt". */
+				.header(HttpHeaders.CONTENT_DISPOSITION,
+						ContentDisposition.inline().filename("btl.ics").build().toString())
 				/* NOBODY ON THE WAY KEEPS IT, and whoever reads it asks every time whether it changed. */
 				.cacheControl(CacheControl.noCache().cachePrivate())
 				/* OF THE BYTES, so everything that changes them changes it, the name of a town included, and Spring
@@ -114,7 +125,8 @@ class MyCalendarApi {
 
 	private byte[] theFileAt(String address) {
 		ZonedDateTime now = ZonedDateTime.now(clock);
-		His his = db.sql("select m.competitor_id, m.contents = 'whole', m.changed_at, "
+		His his = db.sql("select m.competitor_id, m.contents = 'whole',"
+						+ " case when m.contents = 'whole' then m.contents_since else m.changed_at end, "
 						+ AMemberIsActive.of("m.competitor_id", now) + ", a.mail_language"
 						+ " from calendar_address m join account a on a.competitor_id = m.competitor_id"
 						+ " where m.token_hash = ?")
@@ -239,7 +251,9 @@ class MyCalendarApi {
 	}
 
 	/**
-	 * The later of two moments, one of the event and one of his own. Each of the two moves by a second at least (V134),
+	 * The later of two moments, one of the event and one of his own. In his own races his moment is one for all of
+	 * them, so a change of one moves the number of every other: the schema holds no moment an event of his last changed
+	 * FOR HIM, and a race he takes back leaves no row to work one out of. Each of the two moves by a second at least (V134),
 	 * so the number made of this grows with every change except where both changed within one second and a phone read
 	 * the calendar in between; the bytes and their {@code ETag} still differ then.
 	 */

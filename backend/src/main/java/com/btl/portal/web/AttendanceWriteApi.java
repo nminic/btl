@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -68,6 +69,12 @@ import java.util.function.BiConsumer;
  * {@link AttendanceApi}), so this refusal is reachable from the screen only by a page left open
  * across midnight, before the clock's next look, and is said in words there.
  *
+ * <p><b>AND HIS ROW IS HELD AS A KEY BEFORE ANYTHING IS WRITTEN</b>, until the write is done. The row of an
+ * announcement and the row of his calendar both name him, and a deletion of him holds his row first and reaches them
+ * after. Written in the other order, the two stood each behind the other: the calendar taken here and then his key, his
+ * row taken there and then the calendar. Behind a deletion that is confirmed there is no row to hold, which is answered
+ * as an address that is not there (ADL A8) and not as the broken foreign key it was.
+ *
  * <p><b>THE ORDER OF THE QUESTIONS IS PART OF THE ANSWER.</b> The member first, so somebody this
  * address is not for learns nothing about any race from it; then whether the race exists, which
  * is the same 404 an address that maps nothing gives; then the day. Races are public
@@ -97,6 +104,15 @@ class AttendanceWriteApi {
 	private static final String HIS_CALENDAR_CHANGES = " update calendar_address set changed_at = "
 			+ MeCalendarApi.hisCalendarChangesNow() + " where competitor_id in (select competitor_id from said)";
 
+	/**
+	 * AND WHAT HIS CALENDAR WAS TOLD OF A RACE OF THIS EVENT THAT WAS DELETED IS FORGOTTEN, because the event stands in
+	 * it again. Kept, it would come back as cancelled the day he takes this announcement back, about an event that is
+	 * run: a deletion is told of only while nothing of the event stands for him.
+	 */
+	private static final String HIS_DELETED_RACE_OF_THIS_EVENT_IS_FORGOTTEN = ", forgotten as (delete from"
+			+ " calendar_cancelled g using said, race r where r.id = said.race_id and g.event_id = r.event_id"
+			+ " and g.competitor_id = said.competitor_id)";
+
 	private final JdbcClient db;
 
 	private final Clock clock;
@@ -120,10 +136,12 @@ class AttendanceWriteApi {
 	 * @param asking read off the session, never off anything the caller sent
 	 */
 	@PutMapping("/api/attendance/{id}")
+	@Transactional
 	ResponseEntity<?> going(@PathVariable AKey id, @AuthenticationPrincipal WhoIsAsking.Member asking) {
 		return said(id, asking, (race, member) -> db.sql("with said as (insert into attending (race_id, competitor_id)"
 						+ " values (?, ?) on conflict (race_id, competitor_id) do nothing"
-						+ " returning competitor_id)" + HIS_CALENDAR_CHANGES)
+						+ " returning race_id, competitor_id)" + HIS_DELETED_RACE_OF_THIS_EVENT_IS_FORGOTTEN
+						+ HIS_CALENDAR_CHANGES)
 				.params(race, member)
 				.update());
 	}
@@ -135,6 +153,7 @@ class AttendanceWriteApi {
 	 * @param asking read off the session, never off anything the caller sent
 	 */
 	@DeleteMapping("/api/attendance/{id}")
+	@Transactional
 	ResponseEntity<?> notGoing(@PathVariable AKey id,
 			@AuthenticationPrincipal WhoIsAsking.Member asking) {
 		return said(id, asking, (race, member) -> db.sql("with said as (delete from attending"
@@ -157,6 +176,11 @@ class AttendanceWriteApi {
 	private ResponseEntity<?> said(AKey id, WhoIsAsking.Member asking,
 			BiConsumer<Long, Long> writing) {
 		long member = readers.activeMember(asking).orElseThrow(AttendanceWriteApi::nothingIsHere);
+
+		/* Only his key, so what writes his row does not wait (the shape of `MyMembershipApi.mine`). */
+		db.sql("select id from competitor where id = ? for key share").param(member).query(Long.class)
+				.optional().orElseThrow(AttendanceWriteApi::nothingIsHere);
+
 		boolean ahead = stillAhead(id.value()).orElseThrow(AttendanceWriteApi::nothingIsHere);
 
 		if (!ahead) {
