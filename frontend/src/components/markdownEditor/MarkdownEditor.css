@@ -354,6 +354,12 @@
   display: none;
 }
 
+/* The line for why a choice was not put in the text is empty until then, and takes no room. Taken out of the flow and not
+   out of the page, so that it is heard when there is something in it. */
+.md-editor__full:empty {
+  position: absolute;
+}
+
 /* What a text may refer to: as many rows as half a telephone shows, and the rest under them. */
 .md-editor__targets {
   max-block-size: 18rem;

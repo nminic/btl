@@ -2,6 +2,8 @@ import { SYMBOL } from '../../app/actionSymbol'
 import { ActionLink } from '../../components/ActionButton'
 import type { Result } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
+import { useSession } from '../../session/useSession'
 import { ServerSaid } from '../account/ServerSaid'
 import { DeleteSheet } from '../admin/DeleteSheet'
 import { useMay } from '../admin/rights'
@@ -26,6 +28,10 @@ export function useEntersForOthers(): boolean {
  * takmičara želim dva ekonomična dugmeta za edit (olovka) i brisanje (x)"), and on his own for a member (PDL P9,
  * 27.08.2026: he changes it through a correction a moderator decides, and deletes it himself). Nothing for anybody else.
  *
+ * <p>His own only while his fee stands: the server takes a change and a deletion from nobody else
+ * (`ResultWriteApi`, `activeMember`, asked first of both; no season of the run is asked), and the owner keeps a member
+ * whose fee has lapsed to renewing and to his profile (PDL, 11.10.2026). The league's way does not ask his fee.
+ *
  * Each goes the way that action already goes elsewhere on the portal: the league's through the form of the race and the
  * route of the race, the member's through his own form and his own route, and a member who checks results goes the
  * league's way on his own run too.
@@ -38,7 +44,8 @@ export function RunTools({ result, slug, me, deletion }: {
 }) {
   const { locale, t } = useI18n()
   const league = useEntersForOthers()
-  const own = me !== null && result.memberNumber === me
+  const { signedIn } = useSession()
+  const own = isActiveMember(signedIn) && me !== null && result.memberNumber === me
 
   if (!league && !own) {
     return null

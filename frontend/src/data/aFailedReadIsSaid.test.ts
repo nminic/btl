@@ -1,7 +1,7 @@
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { SLOW } from '../test/slow'
+import { OVER_THE_WHOLE_PROGRAM, SLOW } from '../test/slow'
 import { sources, WHOLE_PORTAL } from '../test/sources'
 
 /**
@@ -738,13 +738,13 @@ describe('a read that failed', () => {
       'a row names a file that no longer opens a read that failed: delete the row',
     ).toEqual([])
     expect(new Set(rows).size, 'a file has two rows').toBe(rows.length)
-  }, SLOW)
+  }, OVER_THE_WHOLE_PROGRAM)
 
   it('still sees the two homes of the state open it, which is what shows the question reaches the portal', () => {
     const files = new Set(openingsIn(portal(), SRC, underSrc).map((one) => one.file))
 
     expect(HOMES.filter((one) => !files.has(one))).toEqual([])
-  }, SLOW)
+  }, OVER_THE_WHOLE_PROGRAM)
 
   it('is never drawn as an empty list unless a row names the place', () => {
     const found = sources().flatMap(({ path, code }) => findingsIn(named(path), code))

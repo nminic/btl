@@ -1,7 +1,7 @@
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
-import { SLOW } from '../../test/slow'
+import { OVER_THE_WHOLE_PROGRAM, SLOW } from '../../test/slow'
 import { sources, WHOLE_PORTAL } from '../../test/sources'
 
 /**
@@ -732,7 +732,7 @@ describe('a write the site is locked against', () => {
       'a row names a file that no longer opens what the server answered: delete the row',
     ).toEqual([])
     expect(new Set(rows).size, 'a file has two rows').toBe(rows.length)
-  }, SLOW)
+  }, OVER_THE_WHOLE_PROGRAM)
 
   it('is said, where a row says it is, by a file that can say it', () => {
     const program = portal()

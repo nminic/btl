@@ -24,6 +24,9 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 const AT = '/sr/kalendar-u-telefonu'
 const OLD = 'https://primer.rs/api/my-calendar/PRIMER-stara.ics'
 const NEW = 'https://primer.rs/api/my-calendar/PRIMER-nova.ics'
+/* The whole of what is said after a new address, so a sentence that only begins the same is not it (26.12.2026). */
+const MADE =
+  'Nova adresa je napravljena. Stari kalendar prvo ukloni iz telefona, pa dodaj nov. Tako uradi na svakom svom uređaju.'
 
 const NONE: PhoneCalendar = { active: true, contents: null, address: null, canMakeAnAddress: true }
 const HIS: PhoneCalendar = { active: true, contents: 'mine', address: OLD, canMakeAnAddress: true }
@@ -105,9 +108,11 @@ describe('a member with no calendar yet', () => {
     await theTitle()
     expect(await choice('Trke na koje idem')).toHaveAttribute('aria-pressed', 'true')
     expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByText(/^Trke uz koje na portalu stoji tvoje "Idem"/)).toBeVisible()
-    expect(screen.getByText(/pretplata na kalendar, bez ikakve aplikacije/)).toBeVisible()
-    expect(screen.getByText(/obično za dan ili dva/)).toBeVisible()
+    /* The owner's sentences of 26.12.2026, each whole: a clause added back after any of them is not the same text. */
+    expect(screen.getByText('Trke uz koje na portalu stoji tvoje "Idem".')).toBeVisible()
+    expect(screen.getByText('Dodaj BTL kalendar u svoj telefon i prati promene i novosti.')).toBeVisible()
+    /* One sentence above the choice and nothing else: no second paragraph, no word of a subscription. */
+    expect(inThePage().queryByText(/pretplat|bez ikakve aplikacije|za dan ili dva/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Dodaj ga' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Tvoja adresa' })).not.toBeInTheDocument()
   }, SLOW)
@@ -145,7 +150,7 @@ describe('a member with no calendar yet', () => {
     renderAt(AT, 'visitor', null)
 
     await user.click(await choice('Ceo BTL kalendar'))
-    expect(screen.getByText('Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi.')).toBeVisible()
+    expect(screen.getByText('Sve trke, treninzi i skupovi iz BTL kalendara.')).toBeVisible()
     expect(written(asked)).toEqual([])
 
     await user.click(await choice('Napravi moj kalendar'))
@@ -361,7 +366,7 @@ describe('an answer that says nothing about the write', () => {
 
     await makeNewAddress(user)
 
-    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(await screen.findByText(MADE)).toBeVisible()
     expect(theAddressOnThePage()).toBe(NEW)
     expect(document.body.innerHTML).not.toContain('PRIMER-stara')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -403,7 +408,7 @@ describe('an answer that says nothing about the write', () => {
 
     back = { ...HIS, address: NEW }
     await user.click(await choice('Proveri'))
-    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(await screen.findByText(MADE)).toBeVisible()
     expect(theAddressOnThePage()).toBe(NEW)
     expect(written(asked)).toHaveLength(1)
   }, SLOW)
@@ -503,7 +508,7 @@ describe('an answer that says nothing about the write', () => {
   it.each([
     ['the choice was saved', HIS, 'contents', { ...HIS, contents: 'whole' }, 'Sačuvano.'],
     ['the choice was not', HIS, 'contents', HIS, /ništa nije urađeno/],
-    ['the address was made', HIS, 'address', { ...HIS, address: NEW }, /^Nova adresa je napravljena/],
+    ['the address was made', HIS, 'address', { ...HIS, address: NEW }, MADE],
     ['the address was not', HIS, 'address', HIS, /ništa nije urađeno/],
     ['no calendar was made', NONE, 'make', NONE, /ništa nije urađeno/],
   ] as const)(
@@ -585,7 +590,7 @@ describe('an answer that says nothing about the write', () => {
     server.back = () => json({ ...HIS, address: NEW })
     await show('visible')
 
-    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(await screen.findByText(MADE)).toBeVisible()
     expect(theAddressOnThePage()).toBe(NEW)
     expect(screen.queryByRole('button', { name: 'Proveri' })).not.toBeInTheDocument()
     expect(written(asked)).toHaveLength(1)
@@ -751,7 +756,7 @@ describe('a new address', () => {
     await user.click(await choice('Napravi novu adresu'))
     await user.click(await choice('Napravi novu'))
 
-    expect(await screen.findByText(/^Nova adresa je napravljena/)).toBeVisible()
+    expect(await screen.findByText(MADE)).toBeVisible()
     expect(theAddressOnThePage()).toBe(NEW)
     /* What the answer says is chosen, which another tab may have changed. */
     expect(await choice('Ceo BTL kalendar')).toHaveAttribute('aria-pressed', 'true')

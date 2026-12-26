@@ -14,7 +14,7 @@ import { ServedPairInvite } from './ServedPairInvite'
 import { ServedTeamInvite } from './ServedTeamInvite'
 import { NotFound } from '../NotFound'
 import { Resource } from '../../components/Resource'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import { theServerHasSeenThisOpened } from './inboxRead'
 import './Member.css'
 
@@ -30,7 +30,7 @@ import './Member.css'
  * into whatever a shared screen shows. The generic name for this address is set
  * once, in EXTRA_ADDRESSES in src/app/routes.ts. */
 export function MessageDetail() {
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
 
   /* The gate before the asking, for the reason written over `Messages.tsx`: an account that
      races for nobody is told `/api/inbox` is not there, so asking first would spend a refused

@@ -204,7 +204,8 @@ export const ACCOUNT_ROUTES: RouteDef[] = [
     notToTheLapsed: true,
     unfinishedLabelKey: 'nav.completeData',
   },
-  { path: 'moji-rezultati', labelKey: 'nav.myResults', seoKey: 'myResults' },
+  /* Not drawn to a member whose fee has lapsed, whom the address sends to the page he renews on (owner, 26.12.2026). */
+  { path: 'moji-rezultati', labelKey: 'nav.myResults', seoKey: 'myResults', notToTheLapsed: true },
   { path: MEMBERSHIP_ADDRESS, labelKey: 'nav.membership', seoKey: 'membership', unpaidToo: true },
   /* Not drawn in the menu behind the picture (owner, 23.08.2026): the envelope
      in the header opens the inbox and „Sve poruke" stands at the foot of it,

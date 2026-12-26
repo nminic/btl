@@ -21,6 +21,11 @@ import { eventsKept } from '../test/eventsKept'
 import { openTheDataOf, openTheFirstEvent, showTheEvent, theWayOutOfTheWindow, theWindowOfTheEvent } from '../test/theScreenOfEvents'
 import { setupUser, type Pressing } from '../test/user'
 import { touchEveryRace } from '../test/touchEveryRace'
+import { vi } from 'vitest'
+
+/* Several cases here draw a whole screen and walk it: up to 3,5 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /* The screens behind Podaci: the races inside their event, the teams, the
  * leagues and the written pages. Each is checked for what it is there to show,

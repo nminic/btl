@@ -6,6 +6,11 @@ import { serverThat } from '../test/serverAnswers'
 import { theTableOfEvents } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
 import { fakeQueue } from '../test/fakeQueue'
+import { vi } from 'vitest'
+
+/* Several cases here draw a whole screen and walk it: up to 2,5 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /* THE SERVER'S TEAMS ARE IN FRONT OF EVERY CASE HERE since 23.11.2026, because the screens of teams
  * speak to routes (`POST /api/teams/direct`, `PUT` and `DELETE /api/teams/{id}`) and read the lists

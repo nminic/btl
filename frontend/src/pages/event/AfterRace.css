@@ -80,6 +80,11 @@
   margin-block-start: auto;
 }
 
+/* Nothing to do beside the run, as for a member whose fee has lapsed: no room is kept for it. */
+.event-acts:empty {
+  display: none;
+}
+
 .event-more {
   align-self: start;
   justify-self: start;

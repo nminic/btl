@@ -1,5 +1,11 @@
 import ts from 'typescript'
 import { sources } from '../test/sources'
+import { SLOW } from '../test/slow'
+import { vi } from 'vitest'
+
+/* Several cases here read the whole portal or every page of it: up to 3,8 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /**
  * No screen says a word in its own voice: every word a reader sees comes from the

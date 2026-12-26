@@ -2,6 +2,11 @@ import ts from 'typescript'
 import { join, relative, sep } from 'node:path'
 import { sources, WHOLE_PORTAL } from '../test/sources'
 import { SLOW } from '../test/slow'
+import { vi } from 'vitest'
+
+/* Several cases here read the whole portal or every page of it: up to 3,9 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /**
  * THE CIRCLE OF A MEMBER HAS ONE HOME, and this is what holds it there.

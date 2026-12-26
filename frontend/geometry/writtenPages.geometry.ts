@@ -441,6 +441,19 @@ for (const at of EVERY) {
     await refers.waitFor()
     await stands(refers, 'the window that chooses what the text refers to')
     await areOfOneHeight(refers)
+
+    /* The line for why a choice was not put in takes no room while there is nothing to say: between the list and what
+       stands under it there is the one gap of the window (review of PR 1042). */
+    const under = await refers.evaluate((sheet) => {
+      const top = sheet.querySelector('.md-editor__other')?.getBoundingClientRect().top
+      const list = sheet.querySelector('.md-editor__targets')?.getBoundingClientRect().bottom
+      const body = sheet.querySelector('.md-editor__fields')
+
+      return { between: Math.round((top ?? 0) - (list ?? 0)), gap: body === null ? 0 : Math.round(parseFloat(getComputedStyle(body).rowGap)) }
+    })
+
+    expect(under.gap).toBeGreaterThan(0)
+    expect(under.between).toBe(under.gap)
     await picture(page, `pozivanje-${named}`)
     await answer(refers.getByRole('button', { name: 'Otkaži' }))
 
