@@ -934,7 +934,7 @@ describe('where there is nothing to offer', () => {
 
   it.each([
     ['in the box goes to the page', true],
-    ['elsewhere stays where it is', false],
+    ['nowhere is not taken there', false],
   ])('a box that goes leaves no keyboard behind: %s', async (_, inTheBoxStill) => {
     const user = setupUser()
     const { answer, letGo } = heldBack()
@@ -946,17 +946,16 @@ describe('where there is nothing to offer', () => {
     found = answer
     await user.click(again)
     expect(again).toHaveFocus()
-    const elsewhere = screen.getByRole('link', { name: 'Preskoči na sadržaj' })
 
     if (!inTheBoxStill) {
-      elsewhere.focus()
+      again.blur()
     }
 
     letGo(answeredWith(404))
     await waitFor(() => {
       expect(document.getElementById('google-kalendar')).toBeNull()
     })
-    expect(inTheBoxStill ? screen.getByRole('main') : elsewhere).toHaveFocus()
+    expect(inTheBoxStill ? screen.getByRole('main') : document.body).toHaveFocus()
   }, SLOW)
 
   it.each(['lapsed', 'account'] as const)('is drawn no box and nothing is asked for him: %s', async (who) => {
