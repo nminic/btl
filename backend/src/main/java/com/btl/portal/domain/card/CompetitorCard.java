@@ -449,7 +449,7 @@ public final class CompetitorCard {
 	 * glyph for, every run of white space one space, and no more than {@value #AT_MOST_CODE_POINTS}
 	 * characters, which is more than any column holds at the smallest size.
 	 */
-	static String printable(String text) {
+	public static String printable(String text) {
 		StringBuilder kept = new StringBuilder();
 
 		text.codePoints().limit(AT_MOST_CODE_POINTS).forEach(point -> {
@@ -486,7 +486,7 @@ public final class CompetitorCard {
 	 * memory is declared rather than caught, as {@code IpsPicture} declares it: the caller draws this
 	 * inside {@code SmallPictures}, which already answers whatever goes wrong while a picture is made.
 	 */
-	private static byte[] written(BufferedImage card) throws IOException {
+	public static byte[] written(BufferedImage card) throws IOException {
 		ImageWriter jpeg = ImageIO.getImageWritersByFormatName("jpeg").next();
 		ImageWriteParam squeeze = jpeg.getDefaultWriteParam();
 		squeeze.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -510,7 +510,7 @@ public final class CompetitorCard {
 	 * @throws IllegalStateException when the file is not there or is not a font, which is a portal
 	 *                               built wrong and never anything a request did
 	 */
-	static Font fontAt(String resource) {
+	public static Font fontAt(String resource) {
 		try (InputStream in = CompetitorCard.class.getResourceAsStream(resource)) {
 			if (in == null) {
 				throw new IllegalStateException(resource + " is not on the class path");

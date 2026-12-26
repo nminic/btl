@@ -148,7 +148,8 @@ public enum WhatACardSays {
 		return declined(Objects.requireNonNull(kinds.get(kind), kind), count);
 	}
 
-	private String declined(Forms forms, long count) {
+	/** The form of a word a count takes, for a word that is not this card's own (the running passport). */
+	public String declined(Forms forms, long count) {
 		String form = formOf(count);
 
 		if (form.equals("one")) {
@@ -166,6 +167,11 @@ public enum WhatACardSays {
 	/** Kilometres with two decimals, rounded half away from nought as {@code Intl} rounds. */
 	public String kilometres(BigDecimal kilometres) {
 		return format("#,##0.00").format(kilometres.setScale(2, RoundingMode.HALF_UP));
+	}
+
+	/** Kilometres with one decimal where there is one to write, and none where there is not. */
+	public String kilometresInShort(BigDecimal kilometres) {
+		return format("#,##0.#").format(kilometres);
 	}
 
 	private DecimalFormat format(String pattern) {
