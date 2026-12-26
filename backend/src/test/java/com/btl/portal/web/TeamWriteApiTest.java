@@ -1755,6 +1755,13 @@ class TeamWriteApiTest {
 				.as("the team's logo row survived even though its file could not be removed"
 						+ " from disk")
 				.isFalse();
+
+		// The file waits for the commit, and this case is rolled back: what waits is run here by hand, so
+		// that the fault is met and swallowed inside this case and not nowhere.
+		TransactionSynchronizationUtils.triggerAfterCommit();
+		assertThat(blocked)
+				.as("the file was removable after all, so this case forced no fault")
+				.exists();
 	}
 
 	/**

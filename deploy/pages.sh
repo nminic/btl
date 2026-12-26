@@ -50,8 +50,9 @@ cd "$(dirname "$0")"
 # Docker that is not running) nothing was printed by the portal, and this says so in its place.
 answered=$(mktemp)
 trap 'rm -f "$answered"' EXIT
-# A lost connection or a kill ends the script through the line above too: the answer may hold a text nobody published.
+# A lost connection, Ctrl-C or a kill ends the script through the line above too: the answer may hold a text nobody published.
 trap 'exit 129' HUP
+trap 'exit 130' INT
 trap 'exit 143' TERM
 code=0
 docker compose -f "compose.$stack.yml" run --rm -T --no-deps --entrypoint java backend \
