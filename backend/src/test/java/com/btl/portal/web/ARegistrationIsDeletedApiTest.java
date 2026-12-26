@@ -259,7 +259,7 @@ class ARegistrationIsDeletedApiTest {
 		assertThat(statesOfTheLines()).containsEntry(his, "alreadyRecorded").containsEntry(others, "alreadyRecorded")
 				.containsEntry(nobody, "waiting");
 
-		assertThat(sent(delete("/api/competitors/099802").with(csrf()), OVER_THE_MEMBERS).getStatus()).isEqualTo(200);
+		assertThat(sent(delete("/api/competitors/099802?account=delete").with(csrf()), OVER_THE_MEMBERS).getStatus()).isEqualTo(204);
 
 		assertThat(stands(leaving)).isFalse();
 		assertThat(statesOfTheLines()).containsEntry(his, "waiting").containsEntry(others, "alreadyRecorded");
