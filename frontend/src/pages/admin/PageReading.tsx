@@ -396,8 +396,7 @@ export function PageDifferences({
       const target = named.has(to) ? from.boxes.find((one) => one.key === to) : undefined
       const number = String(numbers.get(to) ?? '?')
 
-      /* The heading is put among words that are read as Markdown, so its own marks are not. */
-      return target === undefined ? number : `${number} (${headingOf(target, language, numbers, empty).replace(/[*_`|[\]]/g, '\\$&')})`
+      return target === undefined ? number : `${number} (${headingOf(target, language, numbers, empty)})`
     }
 
     return box === undefined ? { heading: '', body: '' } : { heading: box[language].heading, body: withReferences(box[language].body, said) }

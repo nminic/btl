@@ -14,7 +14,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { MEMBERS, recordsOf, TEAMS } from '../admin/entityForms'
 import { useOverlay } from '../admin/overlay'
 import { addressesIn, nameError } from '../admin/teamProposal'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { WHEN_PROPOSING_A_TEAM } from '../account/refusals'
 import { ServerSaid } from '../account/ServerSaid'
@@ -86,7 +86,7 @@ function WhenTheSeasonIsOwed({
 
 export function ProposeTeam() {
   const { locale, t } = useI18n()
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
   const today = useToday()
   const overlay = useOverlay()
   /* The teams as well, for one rule: a name already in the league cannot be

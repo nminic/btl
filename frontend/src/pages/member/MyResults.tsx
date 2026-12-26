@@ -18,7 +18,7 @@ import { DeleteSheet } from '../admin/DeleteSheet'
 import { DeletionSaid } from '../admin/DeletionSaid'
 import type { SubmissionStatus } from '../../session/context'
 import { useSession } from '../../session/useSession'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import { useAReportIsOpen } from './reportingOpen'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -33,7 +33,7 @@ import { ActionLink } from '../../components/ActionButton'
  * in any table until it is approved (PDL P9), so this screen is the only place
  * where a pending one is visible at all. */
 export function MyResults() {
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
 
   if (who.memberNumber === null) {
     return who.instead

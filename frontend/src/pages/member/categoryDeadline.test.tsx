@@ -1,4 +1,4 @@
-import { act, cleanup, configure, screen, within } from '@testing-library/react'
+import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { neverPaidAsServed } from '../../test/neverPaid'
@@ -239,8 +239,24 @@ describe('the sentence under the choice of category', () => {
 
     await setupUser().click(beginners)
     act(() => beginners.blur())
+
+    /* Where the focus is in the very moment the sentence is drawn, and not only once everything has settled. */
+    const focusedAsDrawn: (Element | null)[] = []
+    const drawing = new MutationObserver(() => {
+      if (focusedAsDrawn.length === 0 && box.queryByText(PASSED) !== null) {
+        focusedAsDrawn.push(document.activeElement)
+      }
+    })
+
+    drawing.observe(document.body, { childList: true, subtree: true })
     act(() => release())
 
-    expect(await box.findByText(PASSED)).toHaveFocus()
+    const sentence = await box.findByText(PASSED)
+
+    await waitFor(() => expect(focusedAsDrawn).toHaveLength(1))
+    drawing.disconnect()
+
+    expect(focusedAsDrawn[0]).toBe(sentence)
+    expect(sentence).toHaveFocus()
   }, SLOW)
 })

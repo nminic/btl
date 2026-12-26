@@ -95,6 +95,7 @@ function useTheDay(event: BtlEvent, [scored, unscored, competitors, races]: Read
       enters: league ? ('league' as const) : open.length > 0 && mine.length === 0 ? ('himself' as const) : null,
       /* The races an entry may be made on: every one run for the league, the open ones for a member himself. */
       enterable: league ? run : open,
+      active,
       /* The races he has no result on, for a member who has one on another of the same event. */
       left: league || mine.length === 0 ? [] : open.filter((race) => mine.every((one) => one.raceId !== race.id)),
     }
@@ -153,7 +154,7 @@ function TheDay({
   const band = useBand()
   const today = useToday()
   const [scored, , , races] = read
-  const { counts, own, results, mine, readers, enters, enterable, left } = useTheDay(event, read)
+  const { counts, own, results, mine, readers, enters, enterable, left, active } = useTheDay(event, read)
   const known = editions.status === 'ready'
   const runnings = useMemo(
     () => runningsOf(known ? editions.data : [], event, races, results),
@@ -191,7 +192,8 @@ function TheDay({
   /* What he can do beside his own run, in either of the two boxes it may have. */
   const hisWays = (
     <>
-      <RateIt slug={event.slug} />
+      {/* A rating, like a result, is taken from a member whose fee stands alone (`CommentWriteApi`, `activeMember`). */}
+      {active && <RateIt slug={event.slug} />}
       {left.length > 0 && <EntryWay event={event} races={left} league={false} besides={own} />}
     </>
   )

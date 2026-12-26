@@ -15,6 +15,12 @@ import type { BtlEvent, Competitor, EventComment, PendingItem } from '../../data
 
 import { overall, rated } from './overall'
 import { THE_WINDOW } from '../../test/theWindowOfModeration'
+import { SLOW } from '../../test/slow'
+import { vi } from 'vitest'
+
+/* Several cases here draw a whole screen and walk it: up to 5,2 of the five seconds a case has by default,
+   on the runner of 26.12.2026 (`test/slow.ts`). */
+vi.setConfig({ testTimeout: SLOW })
 
 /* EVERY CASE HERE HAS A SERVER IN FRONT OF IT FOR `POST /api/comments`, BECAUSE SINCE
  * 22.09.2026 `RateEvent.tsx` SENDS TO ONE.

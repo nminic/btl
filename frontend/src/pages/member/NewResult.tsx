@@ -29,7 +29,7 @@ import { useSeasonsOpenForAReport } from './useSeasonsOpenForAReport'
 import { WhileAReportIsOpen } from './WhileAReportIsOpen'
 import { figuresAsked } from '../admin/amendFields'
 import { useI18n } from '../../i18n/useI18n'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { aCorrectionWaitsOn } from './correctionWaits'
@@ -258,7 +258,7 @@ function heldByTheRace(kind: RaceKind): string[] {
 }
 
 export function NewResult() {
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
 
   if (who.memberNumber === null) {
     return who.instead

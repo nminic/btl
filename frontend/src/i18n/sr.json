@@ -217,7 +217,7 @@
     },
     "phoneCalendar": {
       "title": "BTL kalendar u telefonu",
-      "description": "Pretplata na BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
+      "description": "BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "shell": {
@@ -3918,8 +3918,7 @@
   },
   "phoneCalendar": {
     "title": "Kalendar u telefonu",
-    "intro": "Dodaj BTL kalendar u svoj telefon i trke će ti stizati same. Kad se neka pomeri ili otpadne, promeniće se i kod tebe, obično za dan ili dva. Pred put ipak pogledaj stranu trke.",
-    "noApp": "Ovo je pretplata na kalendar, bez ikakve aplikacije: dovoljan je kalendar koji već imaš u telefonu.",
+    "intro": "Dodaj BTL kalendar u svoj telefon i prati promene i novosti.",
     "contents": "Šta ulazi",
     "contentsChoice": "Šta ulazi u kalendar",
     "choice": {
@@ -3927,8 +3926,8 @@
       "whole": "Ceo BTL kalendar"
     },
     "choiceNote": {
-      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\". Dodaš novu ili odustaneš, i kalendar to prati.",
-      "whole": "Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi."
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\".",
+      "whole": "Sve trke, treninzi i skupovi iz BTL kalendara."
     },
     "make": "Napravi moj kalendar",
     "add": "Dodaj ga",
@@ -3973,7 +3972,7 @@
     "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",
     "newAddressYes": "Napravi novu",
     "newAddressNo": "Odustani",
-    "newAddressMade": "Nova adresa je napravljena. Dodaj kalendar ponovo na svakom svom uređaju.",
+    "newAddressMade": "Nova adresa je napravljena. Stari kalendar prvo ukloni iz telefona, pa dodaj nov. Tako uradi na svakom svom uređaju.",
     "notShown": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu više ne možemo da prikažemo. Ako ti treba za još jedan uređaj, napravi novu.",
     "notShownNow": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu trenutno ne možemo da prikažemo. Probaj malo kasnije.",
     "cannotBeMade": "Adresa za tvoj kalendar trenutno ne može da se napravi. Probaj malo kasnije.",

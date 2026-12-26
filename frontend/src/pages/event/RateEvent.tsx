@@ -16,7 +16,7 @@ import { LongBox } from '../../forms/LongBox'
 import { limitOf } from '../../forms/records'
 import { useI18n } from '../../i18n/useI18n'
 import { useSend, useSent } from '../sent'
-import { useMemberScreen } from '../member/memberScreen'
+import { useActiveMemberScreen } from '../member/memberScreen'
 import { NotRunYet } from './NotRunYet'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { WHEN_RATING_AN_EVENT } from '../account/refusals'
@@ -102,7 +102,7 @@ function RateOne({ given }: { given: EventComment[] }) {
   const { locale, t } = useI18n()
   const { slug } = useParams()
   const today = useToday()
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
   /* THREE RESOURCES AND NOT FOUR, since 22.09.2026: the competitor list was read only
      to put a display name on the local proposal this screen used to write. The name a
      moderator sees now comes off `verification.competitor_id`, read live by

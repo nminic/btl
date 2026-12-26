@@ -48,6 +48,9 @@ export function useRunDeletion(unscored: boolean): RunDeletion {
     revision,
     forget: useCallback(() => setRefused(null), []),
     remove: async (result, asTheLeague, from = 'rows') => {
+      /* What the deletion before this one said goes first: said again in the same words it is otherwise no change, so
+         neither brought into sight nor read out (`DeletionSaid.tsx`). */
+      setSaid('')
       const answer = await (asTheLeague
         ? theLeagueDeleted(result.raceId, result.id)
         : theResultWasTakenBack(result.id))

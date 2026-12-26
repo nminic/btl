@@ -4,6 +4,7 @@ import { useToday } from '../../clock/useClock'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { WHEN_WRITING_AN_EVENT } from '../admin/eventWrites'
@@ -57,7 +58,7 @@ export function EventActions({
 }) {
   const { locale, t } = useI18n()
   const may = useMay()
-  const { memberNumber } = useSession()
+  const { memberNumber, signedIn } = useSession()
   const navigate = useNavigate()
   const today = useToday()
   /** Why the deletion did not happen, where the route refused it. */
@@ -186,12 +187,16 @@ export function EventActions({
   const mayAct = memberNumber !== null && event.date <= today
 
   /* And rating asks for one thing more: a result of their own on this event
-     (owner, 11.08.2026), which the form asks again for itself (ran.ts).
+     (owner, 11.08.2026), which the form asks again for itself (ran.ts), and for a fee that stands, as the server does.
      Whoever is signed in comes first, so the number handed to `ran` is a
      number: written the other way round it needed a stand-in for nobody that
      nothing could ever pass. */
   const mayRate =
-    rates && memberNumber !== null && mayAct && ran(results, races, event.id, memberNumber)
+    rates &&
+    isActiveMember(signedIn) &&
+    memberNumber !== null &&
+    mayAct &&
+    ran(results, races, event.id, memberNumber)
 
   /* Nothing here for somebody with nothing to press. Since the report went into
      the table of races, being signed in is no longer enough on its own: the two

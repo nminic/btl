@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { formatShortDate } from '../../i18n/format'
 import { useInbox } from '../../data/useResource'
 import { Resource } from '../../components/Resource'
-import { useMemberScreen } from './memberScreen'
+import { useActiveMemberScreen } from './memberScreen'
 import './Member.css'
 
 /* The inbox lives on the portal, not only in email: a member has to be able to
@@ -16,7 +16,7 @@ import './Member.css'
  * read the message, signed out and in, and it was gone. `data/useResource.ts` says what the
  * list is made of now. */
 export function Messages({ only }: { only?: string[] } = {}) {
-  const who = useMemberScreen()
+  const who = useActiveMemberScreen()
 
   /* **THE GATE STANDS BEFORE THE ASKING, AND THAT IS THE ONE THING THIS SCREEN DOES NOT
      COPY FROM ITS NEIGHBOURS.** `Membership.tsx` and `MyResults.tsx` call their resource
