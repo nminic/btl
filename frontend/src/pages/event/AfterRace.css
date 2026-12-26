@@ -32,7 +32,7 @@
   display: inline-block;
   inline-size: 0.62rem;
   block-size: 0.62rem;
-  margin-inline-end: 0.4em;
+  margin-inline-end: var(--space-6);
   border-radius: 50%;
   background: var(--tone);
 }
@@ -117,7 +117,6 @@
 
 .finish__name {
   display: grid;
-  gap: 1px;
   min-inline-size: 0;
 }
 
@@ -164,22 +163,22 @@
   inset-block: 0;
   inset-inline-end: 0;
   inline-size: 16px;
-  border-start-end-radius: 3px;
-  border-end-end-radius: 3px;
+  border-start-end-radius: var(--radius-4);
+  border-end-end-radius: var(--radius-4);
 }
 
 /* The figures under a line whose faces stand without their names. */
 .finish__track--axis {
-  margin-block-end: 1.6rem;
+  margin-block-end: var(--space-24);
 }
 
 .finish__track--axis + .finish__end {
-  margin-block-end: 1.6rem;
+  margin-block-end: var(--space-24);
 }
 
 .finish__trail {
   position: absolute;
-  inset-inline: var(--left) 16px;
+  inset-inline: var(--left) var(--space-16);
   inset-block-end: var(--bottom);
   block-size: 2px;
   background: #ffffffa6;
@@ -187,7 +186,7 @@
 
 .finish__tick {
   position: absolute;
-  inset-block-start: calc(100% + 8px);
+  inset-block-start: calc(100% + var(--space-8));
   inset-inline-start: var(--left);
   translate: -50% 0;
   color: var(--text-muted);
@@ -199,7 +198,7 @@
 .finish__tick::before {
   content: '';
   position: absolute;
-  inset-block-end: calc(100% + 2px);
+  inset-block-end: calc(100% + var(--space-2));
   inset-inline-start: 50%;
   block-size: 6px;
   border-inline-start: 1px solid var(--text-muted);
@@ -249,8 +248,8 @@
 
 /* Through the tape. */
 .finish__face::after {
-  inset-block-start: -4px;
-  inset-inline-end: -6px;
+  inset-block-start: calc(-1 * var(--space-4));
+  inset-inline-end: calc(-1 * var(--space-6));
   inline-size: 15px;
   block-size: 15px;
   border-radius: 50%;
@@ -264,7 +263,7 @@
 .finish__said {
   display: grid;
   justify-items: center;
-  margin-block-start: 3px;
+  margin-block-start: var(--space-4);
   color: var(--text);
   font-size: 0.8rem;
   line-height: 1.15;
@@ -278,7 +277,7 @@
 /* Without the room for names each is shown over its face while the face is pointed at or reached by the keyboard. */
 .finish__track--axis .finish__said {
   position: absolute;
-  inset-block-end: calc(100% + 6px);
+  inset-block-end: calc(100% + var(--space-6));
   inset-inline-end: 0;
   padding: var(--space-4) var(--space-8);
   border: 1px solid var(--control-border);
@@ -342,7 +341,7 @@
   gap: var(--space-12);
   align-items: center;
   padding-block: var(--space-8);
-  padding-inline-start: 2px;
+  padding-inline-start: var(--space-2);
   border-block-start: 1px solid var(--border);
 }
 
@@ -437,9 +436,9 @@
 }
 
 .only-run__who > .ran-face {
-  --face: calc(var(--face-column) - 6px);
+  --face: calc(var(--face-column) - 2 * var(--space-4));
 
-  margin: 3px;
+  margin: var(--space-4);
 }
 
 .only-run__who > .ran-face--me .portrait {
@@ -609,7 +608,7 @@
 
 /* In by the width of the gold ring, and no further. */
 .club tr > :first-child {
-  padding-inline-start: 2px;
+  padding-inline-start: var(--space-2);
 }
 
 .club tr > :last-child {
@@ -682,7 +681,7 @@
 }
 
 .visits__year b {
-  margin-block-end: 3px;
+  margin-block-end: var(--space-2);
   color: var(--text);
 }
 
@@ -707,8 +706,8 @@
 }
 
 .visits__column i:last-child {
-  border-start-start-radius: 4px;
-  border-start-end-radius: 4px;
+  border-start-start-radius: var(--radius-4);
+  border-start-end-radius: var(--radius-4);
 }
 
 .visits__when {
@@ -759,7 +758,6 @@
   font-size: 0.7rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .ran-table tr > :first-child,
@@ -770,6 +768,24 @@
 
 .ran-table tbody th {
   font-weight: 400;
+}
+
+/* THE FIGURES ARE ONE WIDTH AND THE TWO COLUMNS OF WORDS TAKE WHAT IS LEFT (owner, 20.10.2026: „Ove ostale kolone desno od
+   toga slozi ekonomicno i jednakih sirina"), the pencil and the x included. A share of the table: 9% of the widest is the
+   96px the two buttons and „Dužina (km)" stand in side by side, and on a tablet, with three of them, 14% of the narrowest.
+   Every cell of a row is on one centre (owner, 20.10.2026: „Red sa rezultatom člana nije centriran"), which the rule for
+   every cell above says. */
+.ran-table__figure {
+  width: 9%;
+}
+
+.ran-table--tablet .ran-table__figure {
+  width: 14%;
+}
+
+.ran-table--desk tr > :nth-child(n + 3),
+.ran-table--tablet tr > :nth-child(n + 3) {
+  padding-inline: var(--space-4);
 }
 
 .ran-table .table__mine {

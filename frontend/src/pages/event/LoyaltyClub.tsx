@@ -1,3 +1,4 @@
+import '../../styles/table.css'
 import { useState } from 'react'
 import type { Edition } from '../../data/servedEditions'
 import { formatDate, formatShortMonth } from '../../i18n/format'
@@ -71,68 +72,70 @@ export function LoyaltyClub({
         </GroupKey>
       }
     >
-      <table className={whole ? 'club club--whole' : 'club'}>
-        <caption className="visually-hidden">{t('event.after.club.title')}</caption>
-        <thead>
-          <tr>
-            <th scope="col">
-              <span className="visually-hidden">{t('event.after.club.member')}</span>
-            </th>
-            {before.length > 0 && <th scope="col">{t('event.after.club.earlier')}</th>}
-            {columns.map((edition) => (
-              <Year key={edition.id} {...yearOnTop(edition, shown, short, locale)} here={edition.id === here} />
-            ))}
-            {going !== undefined && <Year {...yearOnTop(going.edition, shown, short, locale)} here />}
-          </tr>
-        </thead>
-        <tbody>
-          {club.slice(0, all ? undefined : FIRST_OF_THE_CLUB).map((member) => {
-            const earlier = before.filter((one) => member.runs.has(one.id)).length
+      <div className="table-scroll">
+        <table className={whole ? 'club club--whole' : 'club'}>
+          <caption className="visually-hidden">{t('event.after.club.title')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="visually-hidden">{t('event.after.club.member')}</span>
+              </th>
+              {before.length > 0 && <th scope="col">{t('event.after.club.earlier')}</th>}
+              {columns.map((edition) => (
+                <Year key={edition.id} {...yearOnTop(edition, shown, short, locale)} here={edition.id === here} />
+              ))}
+              {going !== undefined && <Year {...yearOnTop(going.edition, shown, short, locale)} here />}
+            </tr>
+          </thead>
+          <tbody>
+            {club.slice(0, all ? undefined : FIRST_OF_THE_CLUB).map((member) => {
+              const earlier = before.filter((one) => member.runs.has(one.id)).length
 
-            return (
-              <tr key={member.memberNumber}>
-                <th scope="row">
-                  <span className="club__who">
-                    <RunnerFace runner={member.runner} memberNumber={member.memberNumber} readers={readers} />
-                    <RunnerName memberNumber={member.memberNumber} readers={readers}>
-                      {nameOf(member.runner)}
-                    </RunnerName>
-                  </span>
-                </th>
-                {before.length > 0 && (
-                  <td>
-                    {earlier === 0 ? (
-                      <Nothing />
-                    ) : (
-                      <>
-                        <b aria-hidden="true">{`${String(earlier)}×`}</b>
-                        <span className="visually-hidden">{t('event.after.club.times', { count: earlier })}</span>
-                      </>
-                    )}
-                  </td>
-                )}
-                {columns.map((edition) => {
-                  const run = member.runs.get(edition.id)
+              return (
+                <tr key={member.memberNumber}>
+                  <th scope="row">
+                    <span className="club__who">
+                      <RunnerFace runner={member.runner} memberNumber={member.memberNumber} readers={readers} />
+                      <RunnerName memberNumber={member.memberNumber} readers={readers}>
+                        {nameOf(member.runner)}
+                      </RunnerName>
+                    </span>
+                  </th>
+                  {before.length > 0 && (
+                    <td>
+                      {earlier === 0 ? (
+                        <Nothing />
+                      ) : (
+                        <>
+                          <b aria-hidden="true">{`${String(earlier)}×`}</b>
+                          <span className="visually-hidden">{t('event.after.club.times', { count: earlier })}</span>
+                        </>
+                      )}
+                    </td>
+                  )}
+                  {columns.map((edition) => {
+                    const run = member.runs.get(edition.id)
 
-                  return <td key={edition.id}>{run === undefined ? <Nothing /> : <Dot run={run} />}</td>
-                })}
-                {going !== undefined && (
-                  <td>
-                    {going.members.has(member.memberNumber) ? (
-                      <>
-                        <i className="club__dot club__dot--goes" aria-hidden="true" />
-                        <span className="visually-hidden">{t('event.after.club.goes')}</span>
-                      </>
-                    ) : (
-                      <Nothing />
-                    )}
-                  </td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                    return <td key={edition.id}>{run === undefined ? <Nothing /> : <Dot run={run} />}</td>
+                  })}
+                  {going !== undefined && (
+                    <td>
+                      {going.members.has(member.memberNumber) ? (
+                        <>
+                          <i className="club__dot club__dot--goes" aria-hidden="true" />
+                          <span className="visually-hidden">{t('event.after.club.goes')}</span>
+                        </>
+                      ) : (
+                        <Nothing />
+                      )}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
       {club.length > FIRST_OF_THE_CLUB && <ShowAll count={club.length} all={all} onChange={setAll} />}
     </EventCard>
   )

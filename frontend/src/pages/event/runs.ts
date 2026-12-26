@@ -66,9 +66,19 @@ export function groupOf(race: Race): Group {
 
 export const GROUPS: readonly Group[] = ['short', 'half', 'long', 'marathon', 'ultra', 'timed', 'free']
 
-/** The two that fix no length share the colour the calendar gives them. */
+/* The two that fix no length share the colour the calendar gives them. */
+const COLOUR: Record<Group, string> = {
+  short: 'var(--length-short)',
+  half: 'var(--length-half)',
+  long: 'var(--length-long)',
+  marathon: 'var(--length-marathon)',
+  ultra: 'var(--length-ultra)',
+  timed: 'var(--length-unmeasured)',
+  free: 'var(--length-unmeasured)',
+}
+
 export function lengthColour(group: Group): string {
-  return `var(--length-${group === 'timed' || group === 'free' ? 'unmeasured' : group})`
+  return COLOUR[group]
 }
 
 /**

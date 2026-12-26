@@ -231,6 +231,9 @@ const REACHED_FROM = [
   'pages/Home.css: portrait x6',
   'pages/Profile.css: portrait x2',
   'pages/Rankings.css: plate__faces x1',
+  /* THE PAGE OF AN EVENT, since 26.12.2026: one size, the gold ring of the reader's own, and the same two rings on the line of
+     the finish and in the box of an only run. */
+  'pages/event/AfterRace.css: portrait x5',
 ]
 
 /** A sheet with its prose and its empty lines gone: what is left is what acts. `trimEnd` also takes

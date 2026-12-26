@@ -1,3 +1,4 @@
+import '../../styles/table.css'
 import { useState, type ReactNode } from 'react'
 import { rowClass, mineClass } from '../../components/mine'
 import { Segmented } from '../../components/Segmented'
@@ -90,106 +91,117 @@ export function ResultsTable({
         {entry}
       </div>
 
-      <table className={`ran-table ran-table--${band}`}>
-        <caption className="visually-hidden">{t('event.results')}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('event.competitor')}</th>
-            {band === 'phone' ? (
-              <th scope="col">{t('event.after.figures')}</th>
-            ) : (
-              <>
-                <th scope="col">{t('profile.columns.race')}</th>
-                {band === 'desk' &&
-                  ['length', 'ascent', 'descent'].map((column) => (
-                    <th scope="col" key={column}>
-                      {t(`profile.columns.${column}`)}
-                    </th>
-                  ))}
-                <th scope="col">{t('profile.columns.time')}</th>
-                <th scope="col">{t('profile.columns.points')}</th>
-                {tools && <th scope="col">{t('event.options')}</th>}
-              </>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {listed.slice(0, all ? undefined : FIRST_ROWS).map((result) => {
-            const mine = mineClass(result.memberNumber, readers.me)
-            const race = races.find((of) => of.id === result.raceId)
-            const [length, ascent, descent] = figures(result)
-            const climbs = result.ascentM > 0 || result.descentM > 0
-            const time = formatDuration(result.seconds)
-            const points = <Points run={{ result }} scored={scored} />
-            const options = <RunTools result={result} slug={slug} me={readers.me} deletion={deletion} />
+      <div className="table-scroll">
+        <table className={`ran-table ran-table--${band}`}>
+          <caption className="visually-hidden">{t('event.results')}</caption>
+          {band !== 'phone' && (
+            <colgroup>
+              <col />
+              <col />
+              {Array.from({ length: (band === 'desk' ? 5 : 2) + (tools ? 1 : 0) }, (_, at) => (
+                <col key={at} className="ran-table__figure" />
+              ))}
+            </colgroup>
+          )}
+          <thead>
+            <tr>
+              <th scope="col">{t('event.competitor')}</th>
+              {band === 'phone' ? (
+                <th scope="col">{t('event.after.figures')}</th>
+              ) : (
+                <>
+                  <th scope="col">{t('profile.columns.race')}</th>
+                  {band === 'desk' &&
+                    ['length', 'ascent', 'descent'].map((column) => (
+                      <th scope="col" key={column}>
+                        {t(`profile.columns.${column}`)}
+                      </th>
+                    ))}
+                  <th scope="col">{t('profile.columns.time')}</th>
+                  <th scope="col">{t('profile.columns.points')}</th>
+                  {tools && <th scope="col">{t('event.options')}</th>}
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {listed.slice(0, all ? undefined : FIRST_ROWS).map((result) => {
+              const mine = mineClass(result.memberNumber, readers.me)
+              const race = races.find((of) => of.id === result.raceId)
+              const [length, ascent, descent] = figures(result)
+              const climbs = result.ascentM > 0 || result.descentM > 0
+              const time = formatDuration(result.seconds)
+              const points = <Points run={{ result }} scored={scored} />
+              const options = <RunTools result={result} slug={slug} me={readers.me} deletion={deletion} />
 
-            return (
-              <tr key={result.id} className={rowClass(mine)}>
-                <th scope="row">
-                  <span className="ran-table__who">
-                    <RunnerFace runner={result.runner} memberNumber={result.memberNumber} readers={readers} />
-                    <span>
-                      {/* An unlisted member is his name in words, and a run of somebody with no number is nobody's:
-                          `memberOf` in `data/derive.ts` says why the two are not one question. */}
-                      <RunnerName memberNumber={result.memberNumber} readers={readers}>
-                        {result.runner === null ? t('event.someMember') : nameOf(result.runner)}
-                      </RunnerName>
-                      {mine !== undefined && <span className="visually-hidden"> {t('rankings.myRow')}</span>}
-                      {band === 'phone' && (
-                        <small>
-                          {result.raceName}
-                          {race !== undefined && raceKind(race.kind) !== 'length' && `, ${length ?? ''} km`}
-                        </small>
-                      )}
+              return (
+                <tr key={result.id} className={rowClass(mine)}>
+                  <th scope="row">
+                    <span className="ran-table__who">
+                      <RunnerFace runner={result.runner} memberNumber={result.memberNumber} readers={readers} />
+                      <span>
+                        {/* An unlisted member is his name in words, and a run of somebody with no number is nobody's:
+                            `memberOf` in `data/derive.ts` says why the two are not one question. */}
+                        <RunnerName memberNumber={result.memberNumber} readers={readers}>
+                          {result.runner === null ? t('event.someMember') : nameOf(result.runner)}
+                        </RunnerName>
+                        {mine !== undefined && <span className="visually-hidden"> {t('rankings.myRow')}</span>}
+                        {band === 'phone' && (
+                          <small>
+                            {result.raceName}
+                            {race !== undefined && raceKind(race.kind) !== 'length' && `, ${length ?? ''} km`}
+                          </small>
+                        )}
+                      </span>
                     </span>
-                  </span>
-                </th>
-                {band === 'phone' ? (
-                  <td>
-                    <span className="ran-table__time">{time}</span>
-                    <span className="ran-table__points">
-                      <b>{points}</b>
-                      {scored && ` ${t('event.after.pointsShort')}`}
-                    </span>
-                    {options}
-                  </td>
-                ) : (
-                  <>
-                    <td className="ran-table__race">
-                      {result.raceName}
-                      {band === 'tablet' && (
-                        <small>
-                          {`${length ?? ''} km`}
-                          {climbs && (
-                            <>
-                              <span aria-hidden="true">{` · +${ascent ?? ''} / −${descent ?? ''} m`}</span>
-                              <span className="visually-hidden">
-                                {`, ${t('event.after.finish.climb', { ascent: ascent ?? '', descent: descent ?? '' })}`}
-                              </span>
-                            </>
-                          )}
-                        </small>
+                  </th>
+                  {band === 'phone' ? (
+                    <td>
+                      <span className="ran-table__time">{time}</span>
+                      <span className="ran-table__points">
+                        <b>{points}</b>
+                        {scored && ` ${t('event.after.pointsShort')}`}
+                      </span>
+                      {options}
+                    </td>
+                  ) : (
+                    <>
+                      <td className="ran-table__race">
+                        {result.raceName}
+                        {band === 'tablet' && (
+                          <small>
+                            {`${length ?? ''} km`}
+                            {climbs && (
+                              <>
+                                <span aria-hidden="true">{` · +${ascent ?? ''} / −${descent ?? ''} m`}</span>
+                                <span className="visually-hidden">
+                                  {`, ${t('event.after.finish.climb', { ascent: ascent ?? '', descent: descent ?? '' })}`}
+                                </span>
+                              </>
+                            )}
+                          </small>
+                        )}
+                      </td>
+                      {band === 'desk' && (
+                        <>
+                          <td>{length}</td>
+                          <td>{ascent}</td>
+                          <td>{descent}</td>
+                        </>
                       )}
-                    </td>
-                    {band === 'desk' && (
-                      <>
-                        <td>{length}</td>
-                        <td>{ascent}</td>
-                        <td>{descent}</td>
-                      </>
-                    )}
-                    <td>{time}</td>
-                    <td className="ran-table__points">
-                      <b>{points}</b>
-                    </td>
-                    {tools && <td>{options}</td>}
-                  </>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                      <td>{time}</td>
+                      <td className="ran-table__points">
+                        <b>{points}</b>
+                      </td>
+                      {tools && <td>{options}</td>}
+                    </>
+                  )}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {listed.length > FIRST_ROWS && <ShowAll count={listed.length} all={all} onChange={setAll} />}
     </section>
