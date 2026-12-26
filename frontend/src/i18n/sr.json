@@ -907,7 +907,7 @@
       "finalStanding": "Konačan plasman {season}.",
       "overall": "Generalno",
       "category": "Kategorija",
-      "place": "{place}. mesto od {total}",
+      "place": "{place}. mesto, članova sa trkom: {total}",
       "noPlace": "još nema mesta",
       "rank": "{place}.",
       "linesStart": "Linije kreću posle prve trke u sezoni {season}.",

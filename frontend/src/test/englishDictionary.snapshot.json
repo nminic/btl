@@ -907,7 +907,7 @@
       "finalStanding": "Final standing, {season}",
       "overall": "Overall",
       "category": "Category",
-      "place": "place {place} of {total}",
+      "place": "place {place}, members with a race: {total}",
       "noPlace": "no place yet",
       "rank": "{place}",
       "linesStart": "The lines start after the first race of the {season} season.",
