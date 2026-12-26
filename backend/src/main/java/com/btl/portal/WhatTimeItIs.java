@@ -125,7 +125,7 @@ import java.util.regex.Pattern;
  * {@code SeasonClock} already carries about freezing a season, and it is written down once.
  */
 @Configuration
-class WhatTimeItIs {
+public class WhatTimeItIs {
 
 	private static final Logger LOG = LoggerFactory.getLogger(WhatTimeItIs.class);
 
