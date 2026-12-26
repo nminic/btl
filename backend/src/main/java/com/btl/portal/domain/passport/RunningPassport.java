@@ -255,9 +255,10 @@ public final class RunningPassport {
 	}
 
 	/**
-	 * THE NAME, WHICH IS NEVER CUT: the first on one line and the last on the next, as large as they fit. Where that
+	 * THE NAME, WHICH NOBODY'S IS LONG ENOUGH TO BE CUT: the first on one line and the last on the next, as large as they fit. Where that
 	 * would be under 52 pixels, they are broken at their spaces and hyphens too, and one word that still does not fit
-	 * is divided between two of its letters.
+	 * is divided between two of its letters. What fits in no number of lines at 30 pixels, some sixty wide letters, is
+	 * two small lines and is cut at the edge of the column.
 	 */
 	static Lettering.Lines name(List<String> names, double wide, double high) {
 		Lettering.Lines best = new Lettering.Lines(names, largest(names, wide, high));
@@ -280,13 +281,14 @@ public final class RunningPassport {
 			}
 		}
 
-		return best;
+		return new Lettering.Lines(best.texts().stream().map(line -> HEADING.cut(line, best.size(), wide, 0)).toList(),
+				best.size());
 	}
 
 	/** The largest size these lines fit at, both ways, and never under 20. */
 	private static double largest(List<String> lines, double wide, double high) {
 		double lowest = lines.getLast().matches(".*[gjpqy].*") ? 0.13 : 0;
-		double most = Math.min(104, (high - 4) / (0.76 + 0.95 * (lines.size() - 1) + lowest));
+		double most = Math.clamp((high - 4) / (0.76 + 0.95 * (lines.size() - 1) + lowest), 20, 104);
 
 		return lines.stream().mapToDouble(line -> HEADING.fit(line, most, 20, wide, 0)).min().orElseThrow();
 	}

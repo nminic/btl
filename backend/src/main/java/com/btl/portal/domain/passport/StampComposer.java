@@ -103,11 +103,13 @@ final class StampComposer {
 	private static Set circle(Stamp stamp, StampPlace place) {
 		double k = place.scale();
 		double radius = place.width() / 2;
+		/* A heading that goes far down the sides of the circle, where wide or many lines would run into it. */
+		boolean far = HEADING.width(stamp.heading(), 34 * k, 2 * k) > radius * 1.9;
 		Lines race = PLAIN.wrapped(stamp.race(), (place.width() > 400 ? 40 : 34) * k, SMALLEST, radius * 1.24,
-				radius * 1.36);
-		double cost = 0;
+				radius * (far ? 1.15 : 1.36));
+		double cost = far ? 4 : 0;
 
-		if (race.cut()) {
+		if (race.cut() && !far) {
 			List<String> three = PLAIN.filled(Arrays.asList(stamp.race().split(" ")), SMALLEST, radius * 1.5);
 			Lines asThree = new Lines(three, SMALLEST);
 
@@ -132,8 +134,7 @@ final class StampComposer {
 
 		texts.add(new Text(VALUE, stamp.day(), day, DAY_SPACED,
 				first + (lines - 1) * line + day * 1.1 + (lines > 1 ? 0 : 4 * k)));
-		cost += (shown.equals(stamp.heading()) ? 0 : 100) + (race.cut() ? 60 : 0)
-				+ (HEADING.width(stamp.heading(), 34 * k, 2 * k) > radius * 1.9 ? 4 : 0);
+		cost += (shown.equals(stamp.heading()) ? 0 : 100) + (race.cut() ? 60 : 0);
 
 		return new Set(new Text(HEADING, shown, heading, 2 * k, -(radius - 19 * k - heading * 0.7)), texts, 0, cost);
 	}
@@ -182,9 +183,12 @@ final class StampComposer {
 				name -= 0.5;
 			}
 
+			/* In the middle of the band by its capitals, and lower where one has a mark that would reach the frame. */
+			double top = HEADING.drawn(shown, heading, HEADING_SPACED, 0, 0, Anchor.MIDDLE).getBounds2D().getMinY();
 			double first = -high / 2 + band + (left - inABanner(name, lines, day)) / 2 + name * 0.72 + 2 * k;
 
-			return new Set(new Text(HEADING, shown, heading, HEADING_SPACED, -high / 2 + band / 2 + heading * 0.37),
+			return new Set(new Text(HEADING, shown, heading, HEADING_SPACED,
+					-high / 2 + Math.max(band / 2 + heading * 0.37, 8 - top)),
 					withTheDay(stamp, race, name, first, day * 1.06, day), band, cost);
 		}
 
@@ -198,10 +202,10 @@ final class StampComposer {
 		}
 
 		double line = name * 1.02;
-		double top = -(heading * 0.72 + lines * line + day * 1.04) / 2 + heading * 0.72;
+		double highest = -(heading * 0.72 + lines * line + day * 1.04) / 2 + heading * 0.72;
 
-		return new Set(new Text(HEADING, shown, heading, HEADING_SPACED, top),
-				withTheDay(stamp, race, name, top + line * 1.02, day * 1.04, day), 0, cost);
+		return new Set(new Text(HEADING, shown, heading, HEADING_SPACED, highest),
+				withTheDay(stamp, race, name, highest + line * 1.02, day * 1.04, day), 0, cost);
 	}
 
 	private static double inABanner(double name, int lines, double day) {

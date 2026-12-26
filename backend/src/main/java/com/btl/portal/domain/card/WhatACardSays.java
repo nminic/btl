@@ -169,9 +169,9 @@ public enum WhatACardSays {
 		return format("#,##0.00").format(kilometres.setScale(2, RoundingMode.HALF_UP));
 	}
 
-	/** Kilometres with one decimal where there is one to write, and none where there is not. */
+	/** Kilometres with one decimal where there is one to write, and none where there is not, rounded the same way. */
 	public String kilometresInShort(BigDecimal kilometres) {
-		return format("#,##0.#").format(kilometres);
+		return format("#,##0.#").format(kilometres.setScale(1, RoundingMode.HALF_UP));
 	}
 
 	private DecimalFormat format(String pattern) {
