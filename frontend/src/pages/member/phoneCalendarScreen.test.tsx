@@ -399,7 +399,7 @@ describe('everybody else at the address', () => {
     renderAt(AT, 'visitor', null)
 
     await theTitle()
-    expect(screen.getByText(/^Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu/)).toBeVisible()
+    expect(await screen.findByText(/^Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu/)).toBeVisible()
     expect(inThePage().getByRole('link', { name: 'Moja članarina' })).toHaveAttribute('href', '/sr/moja-clanarina')
     expect(screen.queryByRole('button', { name: 'Ceo BTL kalendar' })).not.toBeInTheDocument()
   }, SLOW)
@@ -409,7 +409,7 @@ describe('everybody else at the address', () => {
     renderAt(AT, 'visitor', null)
 
     await theTitle()
-    expect(screen.getByText('Kalendar u telefonu ide uz važeću članarinu.')).toBeVisible()
+    expect(await screen.findByText('Kalendar u telefonu ide uz važeću članarinu.')).toBeVisible()
     expect(inThePage().getByRole('link', { name: 'Moja članarina' })).toBeVisible()
   }, SLOW)
 
