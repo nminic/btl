@@ -1,4 +1,4 @@
-import { configure, screen } from '@testing-library/react'
+import { configure, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { BtlEvent, Race } from '../../data/types'
@@ -143,6 +143,39 @@ describe('the start and the limit of the races of an event', () => {
     expect(starts().at(-1)).toBe('7.45')
   })
 
+  const day = (n: number) => screen.getByRole<HTMLInputElement>('textbox', { name: `Datum, ${String(n)}. trka` })
+
+  it('follow the day of a new row until an hour is typed into it', async () => {
+    const user = await open('izmena=710')
+
+    await type(user, start(5), '10.30')
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    expect(start(6).value).toBe('9.00')
+
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('10.30')
+
+    await type(user, day(6), '20/04/2026')
+    expect(start(6).value).toBe('')
+
+    await type(user, start(6), '12')
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('12')
+  })
+
+  /* The hour that comes to a new row with its day was not typed into it, so it still goes where the row goes. */
+  it('follow the day of a new row whose hour was typed for the whole day', async () => {
+    const user = await open('izmena=710')
+
+    await type(user, start(5), '10.30')
+    await user.click(screen.getByRole('button', { name: 'Nova trka' }))
+    await type(user, start(1), '8')
+    expect(start(6).value).toBe('8')
+
+    await type(user, day(6), '19/04/2026')
+    expect(start(6).value).toBe('10.30')
+  })
+
   it('are taken away by emptying the box, and a limit is written with a comma', async () => {
     const user = await open('izmena=710')
 
@@ -216,6 +249,18 @@ describe('the start and the limit of the races of an event', () => {
       await save(user)
       await screen.findByRole('status', { name: 'Sačuvano' })
       expect(sent.map((one) => [one.what, one.body.startTime])).toEqual([['POST /api/events', '18:30']])
+    })
+
+    /* What the window says was saved is what the screen holds of the event from then on. */
+    it('is said as it was sent once it is saved', async () => {
+      const user = await open('izmena=720')
+
+      await type(user, its(), '9')
+      await save(user)
+
+      const said = await screen.findByRole('status', { name: 'Sačuvano' })
+
+      expect(within(said).getByText('Start', { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^9\.00$/)
     })
 
     it('leaves with an empty text where the training was made a race', async () => {
