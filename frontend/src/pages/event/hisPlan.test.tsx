@@ -146,11 +146,13 @@ describe('three lengths of one year near one another', () => {
     aRace({ id: 3, name: 'Trideset jedan', date: DAY, distanceKm: 31, ascentM: 1186, descentM: 1186 }),
   ]
   const hers = over(53, 5, '2016-04-23', 32.7, 1186, 36000, HER)
+  /* Of five hours, which is on the usual line of all three. */
+  const his = over(53, 5, '2016-04-23', 32.7, 1186, 18000)
 
-  it('have her run and the line made longer for it on the nearest alone', async () => {
-    await open({ as: 'visitor', member: null, races: [...NEAR, hers.race], results: [hers.run] })
+  it('have the runs and the line made longer for them on the nearest alone', async () => {
+    await open({ as: 'visitor', member: null, races: [...NEAR, hers.race], results: [hers.run, { ...his.run, id: 54 }] })
     await choose(/Trideset tri/)
-    await waitFor(() => expect(others()).toEqual(['IPIme000009 P. 10:00:00']))
+    await waitFor(() => expect(others()).toEqual(['IPIme000009 P. 10:00:00', 'IPIme000007 P. 5:00:00']))
     /* Her ten hours and a twentieth. */
     expect(ends()).toContain('10:30')
 
