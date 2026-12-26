@@ -2,6 +2,8 @@ package com.btl.portal.domain.calendar;
 
 import com.btl.portal.domain.mail.MailLanguage;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -16,9 +18,16 @@ public record CalendarWords(MailLanguage language) {
 
 	private static final String WORDS = "calendar/";
 
+	/** „9.00" and „16.30", as the portal writes an hour in both languages („1. januara u 10.00"). */
+	private static final DateTimeFormatter AN_HOUR = DateTimeFormatter.ofPattern("H.mm", Locale.ROOT);
+
 	static final String NAME = "name";
 
 	static final String ASCENT = "ascent";
+
+	static final String START = "start";
+
+	static final String LIMIT = "limit";
 
 	/** What the calendar is called in the list of calendars on the phone. */
 	public String name() {
@@ -28,6 +37,16 @@ public record CalendarWords(MailLanguage language) {
 	/** „uspon 42 m". */
 	String ascent(int metres) {
 		return said(ASCENT).replace("{0}", String.valueOf(metres));
+	}
+
+	/** „start 9.00", by the clock of the place. */
+	String start(LocalTime at) {
+		return said(START).replace("{0}", at.format(AN_HOUR));
+	}
+
+	/** „limit 6 h". */
+	String limit(String howLong) {
+		return said(LIMIT).replace("{0}", howLong);
 	}
 
 	private String said(String key) {
