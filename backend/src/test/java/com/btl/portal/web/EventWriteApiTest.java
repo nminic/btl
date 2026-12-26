@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Timestamp;
@@ -25,10 +26,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -258,7 +261,7 @@ class EventWriteApiTest {
 
 		EventWriteApi.Upsert typed() {
 			return new EventWriteApi.Upsert(name, date, placeId, city, country, kind, featured,
-					description, link);
+					description, link, null);
 		}
 
 		Form withPlace(long fromTheCodebook) {
@@ -1648,5 +1651,88 @@ class EventWriteApiTest {
 
 	private String kindOfTheEvent(long event) {
 		return db.sql("select kind from btl_event where id = ?").param(event).query(String.class).single();
+	}
+
+	/**
+	 * A COPY REMEMBERS WHICH EVENT IT CAME OUT OF, and the event it names is neither the first nor the last written.
+	 *
+	 * <p>Owner, PDL 11.08.2026, „Kopiranje povezuje izdanja": „Kad kopiram događaj za narednu godinu, među njima
+	 * treba da se napravi takva relacija da se povuku na novi događaj i svi komentari iz prethodnih izdanja." Read
+	 * back off the row and off the answer the comments are walked by ({@code /api/events}), and then off the
+	 * editions, which is the other reader of the same link.
+	 */
+	@Test
+	void aCopyIsTiedToTheEventItWasCopiedFrom() throws Exception {
+		MockHttpServletResponse answer = addCopyOf(acted);
+
+		assertThat(answer.getStatus()).isEqualTo(201);
+		assertThat(copiedFromOf(writtenId(answer))).isEqualTo(acted);
+
+		JsonNode calendar = new ObjectMapper().readTree(
+				http.perform(get("/api/events")).andReturn().getResponse().getContentAsString());
+		assertThat(StreamSupport.stream(calendar.spliterator(), false)
+				.filter(one -> one.path("slug").asString().equals("novi-maraton-2028"))
+				.map(one -> one.path("copiedFrom").asLong()))
+				.containsExactly(acted);
+
+		JsonNode editions = new ObjectMapper().readTree(
+				http.perform(get("/api/events/novi-maraton-2028/editions")).andReturn().getResponse()
+						.getContentAsString());
+		assertThat(StreamSupport.stream(editions.spliterator(), false).map(one -> one.path("slug").asString()))
+				.containsExactly("drugi-2027", "novi-maraton-2028");
+	}
+
+	@Test
+	void anEventNobodyCopiedIsTiedToNone() throws Exception {
+		assertThat(copiedFromOf(writtenId(add(aForm().withPlace(aKnownTown()), session)))).isNull();
+	}
+
+	/** The form of a copy stands open while somebody deletes the event it was copied from. */
+	@Test
+	void aCopyOfAnEventDeletedMeanwhileIsWrittenAndTiedToNone() throws Exception {
+		assertThat(remove(acted).getStatus()).isEqualTo(204);
+
+		MockHttpServletResponse answer = addCopyOf(acted);
+
+		assertThat(answer.getStatus()).isEqualTo(201);
+		assertThat(copiedFromOf(writtenId(answer))).isNull();
+	}
+
+	/**
+	 * CHANGING A COPY IS NOT COPYING IT AGAIN: the tie stands when the form does not mention it, which is what the
+	 * portal's own form sends, and when a request names another event.
+	 */
+	@Test
+	void anEditLeavesTheTieToTheEarlierEditionAsItStands() throws Exception {
+		db.sql("update btl_event set copied_from = ? where id = ?").params(another, acted).update();
+
+		assertThat(change(acted, aForm().withPlace(aKnownTown()).withDay(ITS_DAY)).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(acted)).isEqualTo(another);
+
+		long third = event("cetvrti-2027", "2027-10-10", A_TOWN);
+		MockHttpServletResponse answer = http.perform(put("/api/events/" + acted).with(csrf())
+				.cookie(new Cookie(SessionCookie.NAME, session)).contentType(MediaType.APPLICATION_JSON)
+				.content(aCopyOf(third, ITS_DAY))).andReturn().getResponse();
+
+		assertThat(answer.getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(acted)).isEqualTo(another);
+	}
+
+	private MockHttpServletResponse addCopyOf(long source) throws Exception {
+		return http.perform(post("/api/events").with(csrf()).cookie(new Cookie(SessionCookie.NAME, session))
+				.contentType(MediaType.APPLICATION_JSON).content(aCopyOf(source, LocalDate.parse("2028-06-04")))).andReturn().getResponse();
+	}
+
+	private String aCopyOf(long source, LocalDate day) {
+		Form form = aForm().withPlace(aKnownTown()).withDay(day);
+
+		return new ObjectMapper().writeValueAsString(new EventWriteApi.Upsert(form.name(), form.date(),
+				form.placeId(), form.city(), form.country(), form.kind(), form.featured(), form.description(),
+				form.link(), source));
+	}
+
+	private Long copiedFromOf(long event) {
+		return db.sql("select copied_from from btl_event where id = ?").param(event)
+				.query((row, one) -> row.getObject(1, Long.class)).list().getFirst();
 	}
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { raceUpsertFrom, raceWrittenIn, upsertFrom, writtenIn } from './eventWrites'
+import { creationFrom, raceUpsertFrom, raceWrittenIn, upsertFrom, writtenIn } from './eventWrites'
 import type { RaceRow } from './raceRows'
 
 /**
@@ -67,6 +67,23 @@ describe('what an event being written carries', () => {
     expect(sent.description).toBe('')
     expect(sent.link).toBe('')
     expect(sent.name).toBe('')
+  })
+})
+
+describe('what an event being entered carries over one being changed', () => {
+  it('names the event it is a copy of by a number, and nobody where nothing was copied', () => {
+    /* A form keeps text and flags, so the identity `copyOf` puts there is text. The empty string is
+       not the event numbered nought. */
+    expect(creationFrom({ name: 'Trka', copiedFrom: '1060' }).copiedFrom).toBe(1060)
+    expect(creationFrom({ name: 'Trka' }).copiedFrom).toBeNull()
+    expect(creationFrom({ name: 'Trka', copiedFrom: '' }).copiedFrom).toBeNull()
+  })
+
+  it('carries everything else a change carries, and a change names no source at all', () => {
+    const values = { name: 'Trka', date: '2027-01-16', city: 'Novi Sad', country: 'RS', copiedFrom: '1060' }
+
+    expect(creationFrom(values)).toEqual({ ...upsertFrom(values), copiedFrom: 1060 })
+    expect(upsertFrom(values)).not.toHaveProperty('copiedFrom')
   })
 })
 

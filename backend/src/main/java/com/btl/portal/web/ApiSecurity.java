@@ -140,6 +140,10 @@ class ApiSecurity {
 			   anybody with his number on them, so anybody's on the terms the ducats above are. */
 			"/api/competitors/{memberNumber}/results",
 			"/api/competitors/{memberNumber}/unscored-results",
+			/* The editions of one event with their races and their runs, named by its address
+			   (EditionsOfAnEventApi): the rows /api/events, /api/races and the two lists of results
+			   already serve to anybody, so anybody's on the same terms. */
+			EditionsOfAnEventApi.ASKED_AT,
 			/* The card a profile is shared with, named by the member number and a digest of what it
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
