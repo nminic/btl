@@ -53,7 +53,7 @@ import { useMyMailLanguage } from './useMyMailLanguage'
  *
  * <h2>WHILE THE REQUEST IS OUT</h2>
  *
- * <p>Both radios are `disabled`, which is `ProfileVisibility.tsx`'s and `RightsMatrix.tsx`'s shape
+ * <p>Both radios are `disabled`, which is `ProfileVisibility.tsx`'s and `admin/AdminModerators.tsx`'s shape
  * for a control that writes with no button beside it: a browser changes a radio whatever
  * `aria-disabled` says, so a second press would send a second request and the two answers would
  * land in an order nobody chose. A control disabled under a reader's own finger loses the focus, so

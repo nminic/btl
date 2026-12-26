@@ -219,6 +219,23 @@ describe('filters together and values within one', () => {
     expect(offeredOf('place', towns, 2027)).toEqual(['Beograd', 'Čačak', 'Šabac', 'Zrenjanin'])
   })
 
+  it('one town however it is typed, offered in the spelling written most often and met by either', () => {
+    const towns = [
+      row({ competitorId: 1, city: 'beograd' }),
+      row({ competitorId: 2, city: ' Beograd ' }),
+      row({ competitorId: 3, city: 'Beograd' }),
+      row({ competitorId: 4, city: '   ' }),
+      row({ competitorId: 5, city: 'Niš' }),
+      row({ competitorId: 6, city: 'Nis' }),
+    ]
+
+    expect(offeredOf('place', towns, 2027)).toEqual(['Beograd', 'Nis', 'Niš'])
+    const met = (chosen: string) => ids(towns.filter((one) => meetsFilters(one, only({ place: [chosen] }), 2027)))
+    expect(met('Beograd')).toEqual([1, 2, 3])
+    expect(met('BEOGRAD ')).toEqual([1, 2, 3])
+    expect(met('Niš')).toEqual([5])
+  })
+
   it('the categories offered in the order of the panel, only those the chosen season holds', () => {
     const many = [
       row({ competitorId: 1, gender: 'F', categories: [{ season: 2027, ageBand: '25-39', beginner: false }] }),

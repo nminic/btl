@@ -284,6 +284,28 @@ describe('the panel „Filteri”', () => {
     server.stop()
   }, SLOW)
 
+  it('takes a town the address spells otherwise for the same town, and offers and takes it no second time', async () => {
+    const server = serving(sample())
+    const user = setupUser()
+    renderAt(`${ADDRESS}?prikaz=svi&mesto=NI%C5%A0`, 'superadmin', null, undefined, '2026-12-19')
+
+    const drawn = await table()
+
+    await user.click(screen.getByRole('button', { name: /^Filteri/ }))
+
+    const field = within(filterBox('Mesto')).getByRole('combobox', { name: 'Upiši mesto' })
+
+    expect(namesIn(drawn)).toEqual(['Stevan Ilić'])
+    expect(filterBox('Mesto').querySelector('datalist option[value="Niš"]')).toBeNull()
+    await user.type(field, 'niš{Enter}')
+    expect(within(filterBox('Mesto')).getAllByRole('button', { name: /^Ukloni mesto/ })).toHaveLength(1)
+    await user.clear(field)
+    await user.type(field, ' NOVI sad {Enter}')
+    expect(within(filterBox('Mesto')).getByRole('button', { name: 'Ukloni mesto Novi Sad' })).toBeInTheDocument()
+
+    server.stop()
+  }, SLOW)
+
   it('takes the days of registration, both of them included', async () => {
     const server = serving(sample())
     const user = setupUser()

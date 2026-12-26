@@ -292,12 +292,12 @@ class ARegistrationIsDeletedApiTest {
 	}
 
 	/**
-	 * WRITTEN DOWN IS WHAT WAS PAIRED WITH HIM WHEN HE WENT, by the one function that pairs, and not every line that
-	 * names him: a line naming two namesakes is paired with nobody, so the first who leaves leaves it naming the other,
-	 * and only when the other leaves too is it a line whose man went (owner, 20.12.2026, phase 3 (a)).
+	 * WRITTEN DOWN IS EVERY LINE THAT NAMED HIM WHEN HE WENT, beside a namesake too (review of PR 1062, N2): the first
+	 * who leaves leaves it naming the other, and it keeps the word it waits with; only when the other leaves too does it
+	 * say that its man went (owner, 20.12.2026, phase 3 (a)).
 	 */
 	@Test
-	void aLineOfTwoNamesakesIsWrittenDownOnlyWhenTheOneItIsPairedWithLeaves() throws Exception {
+	void aLineOfTwoNamesakesIsWrittenDownAsEitherLeavesAndSaysSoWhenNobodyIsLeft() throws Exception {
 		long first = competitorNamed(null, "Zivadin", "Jedinstven");
 		account("zivadin@primer.rs", "competitor", first);
 		long second = competitorNamed(null, "Zivadin", "Jedinstven");
@@ -309,7 +309,7 @@ class ARegistrationIsDeletedApiTest {
 
 		assertThat(sent(delete("/api/me").with(csrf()), "zivadin@primer.rs").getStatus()).isEqualTo(204);
 
-		assertThat(markedAsOneWhoseManWent()).as("it named two when the first went").isEmpty();
+		assertThat(markedAsOneWhoseManWent()).as("it named him when he went").containsExactly(line);
 		assertThat(wordsOfTheLines()).containsEntry(line, "noNumber");
 		assertThat(candidatesOfTheLines()).containsEntry(line, 1);
 

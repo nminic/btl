@@ -236,4 +236,6 @@ function dropWhatDependsOnTheReader(): void {
      draws it to whoever may not. But it is the towns, phones and balances of everybody, and the memory of a window where
      somebody else has signed in is no place to leave them. */
   clearResourceCache('roster')
+  /* And the moderators, their names, addresses and rights, which one person alone may read (review of PR 1067, N1). */
+  clearResourceCache('moderators')
 }
