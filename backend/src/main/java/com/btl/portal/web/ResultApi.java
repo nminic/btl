@@ -286,7 +286,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/results")
 	List<Result> results() {
-		return served("scored_race", true, "", List.of());
+		return served(read(), "scored_race", true, "", List.of());
 	}
 
 	/**
@@ -301,7 +301,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/unscored-results")
 	List<Result> unscoredResults() {
-		return served("unscored_race", false, "", List.of());
+		return served(read(), "unscored_race", false, "", List.of());
 	}
 
 	/**
@@ -325,7 +325,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/competitors/{memberNumber}/results")
 	List<Result> resultsOf(@PathVariable String memberNumber) {
-		return served("scored_race", true, OF_ONE_MEMBER, List.of(memberNumber));
+		return served(read(), "scored_race", true, OF_ONE_MEMBER, List.of(memberNumber));
 	}
 
 	/**
@@ -336,7 +336,7 @@ class ResultApi {
 	 */
 	@GetMapping("/api/competitors/{memberNumber}/unscored-results")
 	List<Result> unscoredResultsOf(@PathVariable String memberNumber) {
-		return served("unscored_race", false, OF_ONE_MEMBER, List.of(memberNumber));
+		return served(read(), "unscored_race", false, OF_ONE_MEMBER, List.of(memberNumber));
 	}
 
 	/**
@@ -347,9 +347,10 @@ class ResultApi {
 	 */
 	List<Result> resultsAt(List<Long> events) {
 		List<?> asked = Collections.singletonList(events.toArray(new Long[0]));
-		List<Result> all = new ArrayList<>(served("scored_race", true, AT_THESE_EVENTS, asked));
+		Read read = read();
+		List<Result> all = new ArrayList<>(served(read, "scored_race", true, AT_THESE_EVENTS, asked));
 
-		all.addAll(served("unscored_race", false, AT_THESE_EVENTS, asked));
+		all.addAll(served(read, "unscored_race", false, AT_THESE_EVENTS, asked));
 
 		return all;
 	}
@@ -360,14 +361,11 @@ class ResultApi {
 	/** The races of these events and of no other: likewise. */
 	private static final String AT_THESE_EVENTS = " and ra.event_id = any(?)";
 
-	/**
-	 * @param races        the view of races the runs are joined to: {@code scored_race} or
-	 *                     {@code unscored_race}, written by this class and never by a caller
-	 * @param counted      whether a season may count these runs at all
-	 * @param narrowed     one of the conditions above, or nothing for every run there is
-	 * @param asked        what that condition compares with, and nothing where there is none
-	 */
-	private List<Result> served(String races, boolean counted, String narrowed, List<?> asked) {
+	/** What is read once for a whole answer, whether it is one question or the scored and the unscored together. */
+	private record Read(ZonedDateTime now, CategoryOfASeason.Book book, Map<Held, Timestamp> activations) {
+	}
+
+	private Read read() {
 		/* THE CLOCK, read once for the whole answer: the year withheld and whose fee stands are one
 		   moment. */
 		ZonedDateTime now = ZonedDateTime.now(clock);
@@ -384,6 +382,22 @@ class ResultApi {
 				.query(row -> {
 					activations.put(new Held(row.getLong(1), row.getInt(2)), row.getTimestamp(3));
 				});
+
+		return new Read(now, book, activations);
+	}
+
+	/**
+	 * @param read         what {@link #read} read for this answer
+	 * @param races        the view of races the runs are joined to: {@code scored_race} or
+	 *                     {@code unscored_race}, written by this class and never by a caller
+	 * @param counted      whether a season may count these runs at all
+	 * @param narrowed     one of the conditions above, or nothing for every run there is
+	 * @param asked        what that condition compares with, and nothing where there is none
+	 */
+	private List<Result> served(Read read, String races, boolean counted, String narrowed, List<?> asked) {
+		ZonedDateTime now = read.now();
+		CategoryOfASeason.Book book = read.book();
+		Map<Held, Timestamp> activations = read.activations();
 
 		return db.sql("select r.id, c.member_number, r.race_id, ra.name as race_name,"
 						+ " e.name as event_name, e.slug as event_slug, r.race_date,"

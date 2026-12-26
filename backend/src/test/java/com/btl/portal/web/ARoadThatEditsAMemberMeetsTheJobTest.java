@@ -250,6 +250,9 @@ class ARoadThatEditsAMemberMeetsTheJobTest {
 		}
 
 		assertThat(stoppedWhenTheJobWentOn.get()).as("the edit was not stopped behind the job").isZero();
+		/* The road is sent once in every pass, and a refused season is run again over a picture in which the edit
+		   already stands: without this a job the edit did stop would pass all the same. */
+		assertThat(request).as("the season was frozen in one pass").hasSize(1);
 		assertThat(db.sql("select first_name || '|' || address || '|' || profile_hidden from competitor where id = ?")
 				.param(her).query(String.class).single()).as("and it is written")
 				.isEqualTo("Borka|Ulica 2|true");

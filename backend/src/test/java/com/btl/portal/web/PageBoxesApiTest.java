@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.page.EditsOfBoxes;
@@ -336,6 +337,30 @@ class PageBoxesApiTest {
 		JsonNode kept = answer(200, HttpMethod.PUT, RULEBOOK + "/draft" + BOXES, form(boxes));
 		assertThat(kept.path("boxes").size()).isEqualTo(88);
 		assertThat(texts(kept.path("boxes"), "key")).isEqualTo(texts(boxes.path("boxes"), "key"));
+	}
+
+	/** Whichever form it was written in and whichever it is opened in, what nobody read stays unread and stops it. */
+	@ParameterizedTest
+	@ValueSource(booleans = { false, true })
+	void anEnglishNobodyReadIsStillUnreadInTheOtherForm(boolean writtenInBoxes) throws Exception {
+		String written = TERMS + "/draft" + (writtenInBoxes ? BOXES : "");
+		String opened = TERMS + "/draft" + (writtenInBoxes ? "" : BOXES);
+		ObjectNode form = form(draft(written));
+		ObjectNode third = (ObjectNode) form.path(writtenInBoxes ? "boxes" : "sections").get(2);
+		((ObjectNode) third.path("en")).put("body", "An English nobody has read.");
+		third.put("englishRead", "no");
+		answer(200, HttpMethod.PUT, written, form);
+
+		JsonNode other = draft(opened);
+		JsonNode its = other.path(writtenInBoxes ? "sections" : "boxes");
+
+		assertThat(IntStream.range(0, its.size()).filter(at -> !its.get(at).path("englishReviewed").asBoolean())
+				.mapToObj(at -> its.get(at).path("key").asString()).toList())
+				.containsExactly(third.path("key").asString());
+
+		JsonNode refused = answer(400, HttpMethod.POST, TERMS + "/versions" + (writtenInBoxes ? "" : BOXES), publication(other));
+		assertThat(refused.path("refusals").toString()).contains(PageDraftChecks.THE_ENGLISH_WAS_NOT_REVIEWED,
+				third.path("key").asString());
 	}
 
 	/** The screen of today opens, saves and publishes what somebody wrote in boxes, and the articles keep their keys. */
