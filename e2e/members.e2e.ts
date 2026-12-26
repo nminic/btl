@@ -22,7 +22,7 @@
  * </ul>
  *
  * <p><b>The right over the members is `entity:members`</b> (`CompetitorApi.OVER_THE_MEMBERS`): a moderator made with it
- * corrects the data here, and the seed's moderator, who holds `queue:results` only, is the reader without it, answered
+ * corrects the data here, and the seed's moderator, who holds `entity:events` only, is the reader without it, answered
  * 404 like an address that is not there (ADL A8).
  *
  * <p><b>What these cases do not reach, written here as a boundary:</b> the fields of the card that move a category or

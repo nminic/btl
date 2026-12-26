@@ -15,9 +15,12 @@
  *       prava moderatora." (25.10.2026).</li>
  * </ul>
  *
- * <p><b>Three moderators with three different rights</b>, so that a right read off another moderator, or off every
- * moderator at once, is told from the right of the one asking: the new one (`entity:events`), a second one made for
- * this case (`entity:leagues`), and the seed's (`queue:results`).
+ * <p><b>A right is a section since 26.12.2026</b> („Moderatori treba da imaju pune pristupe gornjim sekcijama, tako da je
+ * potrebno da imaju ukupno 7 kolona sa pravima"): the box of a section opens its screen and everything on it.
+ *
+ * <p><b>Three moderators, and the one asking is told from the other two</b>, so that a right read off another moderator, or
+ * off every moderator at once, is seen: the new one (`entity:events`), a second one made for this case (`entity:leagues`),
+ * and the seed's (`entity:events` as well), who keeps his when the new one loses his.
  *
  * <p><b>THE SESSION AFTER A RIGHT IS TAKEN AWAY IS NOT ASSERTED.</b> No decision says whether a moderator stays signed
  * in when a box is unticked (coordinator, 08.12.2026, a boundary written into the pull request), so what is held there
@@ -55,8 +58,8 @@ const password = () => state.password
 /** The list of moderators on the superadmin's screen. */
 const theList = (page: Page) => page.getByRole('table', { name: words('admin.moderators'), exact: true })
 
-/** The box of one right of one moderator, in the matrix the screen draws from 1000px. */
-const theBox = (page: Page, who: string, right: string) => page.getByRole('checkbox', { name: words('rights.box', { who, action: words(right) }), exact: true })
+/** The box of one right of one moderator, named by the moderator and by the word of its column. */
+const theBox = (page: Page, who: string, column: string) => page.getByRole('checkbox', { name: words('rights.box', { who, right: words(column) }), exact: true })
 
 /** The way into administration in the main navigation. */
 const theWayIn = (page: Page) => page.getByRole('link', { name: words('nav.admin'), exact: true })
@@ -266,7 +269,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
 
     expect(await whatTheServerSays(him), 'what the server says of him before he is given a right').toEqual({ status: 200, role: 'moderator', rights: [] })
 
-    /* THE SECOND MODERATOR, WITH ANOTHER RIGHT, and the seed's with a third. Made only now, through the routes: made before
+    /* THE SECOND MODERATOR, WITH ANOTHER RIGHT, beside the seed's. Made only now, through the routes: made before
        him, a fault of the invitation would stop the case in its setting instead of at the assertion about HIS letter. */
     const second = await aModeratorWith(state, 'entity:leagues')
 
@@ -276,10 +279,10 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
     await open(his, `${state.portal}/sr/administracija/dogadjaji`)
     expect(whereItEnded(his), 'a moderator with no right was let into the screen of events').toBe('/sr')
 
-    /* THE SUPERADMIN TICKS „uređivanje događaja" FOR HIM, AND FOR NOBODY ELSE. */
+    /* THE SUPERADMIN TICKS „Događaji" FOR HIM, AND FOR NOBODY ELSE. */
     const [ticked] = await Promise.all([
       adminVisit.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/moderators/${String(id)}` && one.request().method() === 'PUT'),
-      press(theBox(adminVisit.page, who, 'rights.action.entity.events')),
+      press(theBox(adminVisit.page, who, 'rights.column.entity.events')),
     ])
 
     expect(ticked.status(), 'what PUT /api/moderators/{id} answered to the box').toBe(200)
@@ -289,31 +292,35 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
 
     expect(await whatTheServerSays(him), 'what the server says of him once he is given a right').toEqual({ status: 200, role: 'moderator', rights: ['entity:events'] })
 
-    /* WITH IT: the way in, the routes of the events, and not the screen of leagues. The way in is still shown to him (CI,
-       22.12.2026), and the screen of the events is not his since phase 4 of „Događaji” (the boundary below). */
+    /* WITH IT: the way in, the screen „Događaji” whole, and neither the screen of leagues nor the list of moderators. */
     await open(his, `${state.portal}/sr`)
     await expect(theWayIn(his.page).first(), 'a moderator with a right is not shown the way into administration').toBeAttached()
     await open(his, `${state.portal}/sr/administracija/lige`)
     expect(whereItEnded(his), 'a moderator over the events was let into the screen of leagues').toBe('/sr')
-    /* A BOUNDARY SINCE PHASE 4 OF „DOGAĐAJI” (21.12.2026), written down and not decided: the address of the events is the
-       screen „Događaji”, the superadmin's alone until the rights are carried over by page (the plan of 20.12.2026, „Jedno pravo
-       po strani”), so the box opens the routes below and not the screen. There are no moderators (owner, 20.12.2026). */
+    await open(his, `${state.portal}/sr/administracija/moderatori`)
+    expect(whereItEnded(his), 'a moderator was let into the list of moderators, which is the superadmin\'s alone').toBe('/sr')
     await open(his, `${state.portal}/sr/administracija/dogadjaji`)
-    expect(whereItEnded(his), 'a moderator over the events was let into the screen „Događaji”, which is the superadmin\'s alone').toBe('/sr')
+    expect(whereItEnded(his), 'a moderator over the events was not let into the screen „Događaji”').toBe('/sr/administracija/dogadjaji')
+    await shown(his.page.getByRole('searchbox', { name: words('eventTable.search'), exact: true }), 'the screen „Događaji” does not draw its table to a moderator over the events')
+
+    /* HIS SECTION AND NO OTHER in the strip of administration, by the addresses its links carry. */
+    const strip = his.page.getByRole('navigation', { name: words('admin.sectionNav', { name: words('entities.title') }), exact: true })
+    const ways = await strip.getByRole('link').evaluateAll((all) => all.map((one) => new URL(one.getAttribute('href') ?? '', location.href).pathname))
+
+    expect(ways, 'the sections in the strip of a moderator over the events').toEqual(['/sr/administracija/dogadjaji'])
 
     /* HE WRITES WHAT HE MAY, AND NOT WHAT HE MAY NOT; THE OTHER TWO THE OTHER WAY ROUND. */
     expect((await him.send('POST', '/api/events', anEventNamed(`E2e Adva njegov ${mark}`))).status, 'the moderator over the events could not make an event').toBe(201)
     expect((await aLeagueBy(him, `${mark}a`)).status, 'the moderator over the events made a league').toBe(404)
     expect((await second.person.send('POST', '/api/events', anEventNamed(`E2e Adva drugi ${mark}`))).status, 'the moderator over the leagues made an event').toBe(404)
     expect((await aLeagueBy(second.person, `${mark}b`)).status, 'the moderator over the leagues could not make a league').toBe(201)
-    expect((await seeds.send('POST', '/api/events', anEventNamed(`E2e Adva treci ${mark}`))).status, 'the moderator over the queue of results made an event').toBe(404)
+    expect((await aLeagueBy(seeds, `${mark}c`)).status, 'the moderator of the seed, who is over the events, made a league').toBe(404)
 
-    /* THE RIGHT IS TAKEN AWAY WHILE HE IS SIGNED IN. Until phase 4 of „Događaji” he had the form of a new event open on his
-       screen and saved it after; that screen is the superadmin's since (the boundary above), so what he sends after is
-       sent by his session, and refused the same. */
+    /* THE RIGHT IS TAKEN AWAY WHILE HE IS SIGNED IN, with the screen of the events open before him. What he asks for after is
+       sent by his session. */
     const [untick] = await Promise.all([
       adminVisit.page.waitForResponse((one) => new URL(one.url()).pathname === `/api/moderators/${String(id)}` && one.request().method() === 'PUT'),
-      press(theBox(adminVisit.page, who, 'rights.action.entity.events')),
+      press(theBox(adminVisit.page, who, 'rights.column.entity.events')),
     ])
 
     expect(untick.status(), 'what PUT /api/moderators/{id} answered to the box taken off').toBe(200)
@@ -344,7 +351,7 @@ test('A2: the superadmin names a moderator, his letter sets his password, he wor
        case green). He is read before and after, so that a seed that held nothing would not pass for a right that was kept. */
     const seedsBefore = await whatTheServerSays(seeds)
 
-    expect(seedsBefore, 'the moderator of the seed does not hold the one right the case relies on').toEqual({ status: 200, role: 'moderator', rights: ['queue:results'] })
+    expect(seedsBefore, 'the moderator of the seed does not hold the one right the case relies on').toEqual({ status: 200, role: 'moderator', rights: ['entity:events'] })
     await open(adminVisit, `${state.portal}/sr/administracija/moderatori`)
     await press(adminVisit.page.getByRole('button', { name: words('admin.form.deleteNamed', { name: second.name }), exact: true }))
 

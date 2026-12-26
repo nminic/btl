@@ -112,8 +112,8 @@ const theWordsPanel = (page: Page) => page.getByRole('region', { name: words('bi
  * (`RosterModeration`, which draws the very `PendingQueue` the screen was), so the window is opened again each time the case
  * wants the page read afresh.
  *
- * <p>The screen is the superadmin's alone, so the one who decides here is the superadmin; what the moderator who holds only
- * `queue:profiles` reads and is refused is asked of the routes below, which the screen does not change.
+ * <p>The one who decides here is the superadmin; what a moderator who holds only `entity:members`, whose screen this is as
+ * well since 26.12.2026, reads and is refused is asked of the routes below.
  */
 async function opensHisCard(visit: Visit, member: Member, kind: 'photo' | 'bio'): Promise<Locator> {
   const table = await theRosterScreen(visit, state, member.name)
@@ -358,7 +358,7 @@ test('D2: a picture waits, three readers see three things, a second send and a m
 
   const member = await aPaidMember(state, 'Slika')
   const before = await aPaidMember(state, 'Ranija')
-  const moderator = await aModeratorWith(state, 'queue:profiles')
+  const moderator = await aModeratorWith(state, 'entity:members')
   const withoutTheRight = theModeratorWithoutTheRight(state)
   const pictures = [aPictureOfNoise(400, 400), aPictureOfNoise(420, 400), aPictureOfNoise(400, 420), aPictureOfNoise(440, 400)]
   const [first, second, third, fourth] = pictures
@@ -408,11 +408,11 @@ test('D2: a picture waits, three readers see three things, a second send and a m
     const [row] = await theProfileRowsOf(moderator.person, member.memberNumber, 'photo')
 
     if (row === undefined) {
-      throw new Error('his picture is not in the queue of the moderator who holds queue:profiles')
+      throw new Error('his picture is not in the queue of the moderator who holds entity:members')
     }
 
     expect((await moderator.person.send('GET', `/api/verification/${String(row.id)}/photo`)).status).toBe(200)
-    expect(await theProfileRowsOf(withoutTheRight, member.memberNumber, 'photo'), 'a moderator without queue:profiles is served the row').toEqual([])
+    expect(await theProfileRowsOf(withoutTheRight, member.memberNumber, 'photo'), 'a moderator without entity:members is served the row').toEqual([])
     expect((await withoutTheRight.send('GET', `/api/verification/${String(row.id)}/photo`)).status, 'a moderator without the right is served the picture').toBe(404)
 
     const order = await theQueueOrderOf(moderator.person)
@@ -536,7 +536,7 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
 
   const member = await aPaidMember(state, 'Reci')
   const before = await aPaidMember(state, 'Ranije')
-  const moderator = await aModeratorWith(state, 'queue:profiles')
+  const moderator = await aModeratorWith(state, 'entity:members')
   const withoutTheRight = theModeratorWithoutTheRight(state)
   const mark = aMark()
   const [t1, t2, t3, hers] = [`Prvi tekst ${mark}.`, `Ispravljen tekst ${mark}.`, `Treći tekst ${mark}.`, `Njen tekst ${mark}.`]
@@ -577,8 +577,8 @@ test('D3: his words wait in the queue, a correction overwrites them, the profile
 
     const [row] = await theProfileRowsOf(moderator.person, member.memberNumber, 'bio')
 
-    expect(row?.body, 'his words are not in the queue of the moderator who holds queue:profiles').toBe(t1)
-    expect(await theProfileRowsOf(withoutTheRight, member.memberNumber, 'bio'), 'a moderator without queue:profiles is served his words').toEqual([])
+    expect(row?.body, 'his words are not in the queue of the moderator who holds entity:members').toBe(t1)
+    expect(await theProfileRowsOf(withoutTheRight, member.memberNumber, 'bio'), 'a moderator without entity:members is served his words').toEqual([])
 
     /* A CORRECTION BEFORE THE DECISION: one row, holding the corrected words (measured; see the head of this file). */
     await writes(t2)

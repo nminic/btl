@@ -128,7 +128,7 @@ export class Journey {
     return composeWith(this.project, theFileOf(this.stage), ...args)
   }
 
-  /** The journey's stack brought up at its first stage, with a superadmin and a moderator who holds `queue:results`. */
+  /** The journey's stack brought up at its first stage, with a superadmin and a moderator who holds `entity:events`. */
   static async begin(images: Images): Promise<Journey> {
     const journey = new Journey(images)
 
@@ -169,7 +169,7 @@ export class Journey {
     const read: unknown = invited.json()
     const id: unknown = typeof read === 'object' && read !== null && 'id' in read ? read.id : null
 
-    made('giving the moderator queue:results', await admin.send('PUT', `/api/moderators/${String(id)}`, { rights: ['queue:results'] }))
+    made('giving the moderator entity:events', await admin.send('PUT', `/api/moderators/${String(id)}`, { rights: ['entity:events'] }))
 
     journey.state.people.moderator = { email, name: 'E2e Putnik' }
     journey.state.people.superadmin = { email: SUPERADMIN, name: 'E2eSuperadmin Etoetović' }

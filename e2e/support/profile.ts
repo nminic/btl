@@ -5,7 +5,7 @@
  * says of a member.
  *
  * <p><b>A moderator is made per case and never taken from the seed</b>, the way the seed makes its own (invited by
- * the superadmin, his password set from the letter, one right ticked): the seed's moderator holds `queue:results`
+ * the superadmin, his password set from the letter, one right ticked): the seed's moderator holds `entity:events`
  * and nothing else, which is the reader with NO right over a racing profile or a member's card, and the cases use
  * him as exactly that. Like everything of this package, made through the portal's own routes (ADL A33).
  */
@@ -30,7 +30,7 @@ export type Moderator = { person: Person; session: string; name: string; email: 
 /**
  * A MODERATOR WITH ONE RIGHT, the seed's shape (`seed.ts`): the superadmin invites him, he sets the run's password
  * through the link of his letter, the superadmin ticks the right, and he signs in. The right is a code of the
- * rights matrix (`queue:profiles`, `entity:members`), and a code the route does not know is refused there, which
+ * rights matrix (`entity:members`, `entity:teams`), one per section, and a code the route does not know is refused there, which
  * is „not measured".
  */
 export async function aModeratorWith(state: State, right: string): Promise<Moderator> {
@@ -75,7 +75,7 @@ export async function aModeratorWith(state: State, right: string): Promise<Moder
   return { person, session, name: `E2e ${lastName}`, email }
 }
 
-/** The seed's moderator, who holds `queue:results` and no right over a profile or a member's card. */
+/** The seed's moderator, who holds `entity:events` and no right over a profile or a member's card. */
 export function theModeratorWithoutTheRight(state: State): Person {
   const file = state.roles.moderator
 

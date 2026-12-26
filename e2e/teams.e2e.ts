@@ -153,7 +153,7 @@ if (teamMayBeMade) {
     const third = await aPaidMember(state, 'Neupucen')
     const earlier = await aPaidMember(state, 'Raniji')
     const later = await aPaidMember(state, 'Kasniji')
-    const checker = await aModeratorWith(state, 'queue:teams')
+    const checker = await aModeratorWith(state, 'entity:teams')
     const withoutTheRight = theModeratorWithoutTheRight(state)
     const name = aTeamName('Predlog')
     const bio = `Opis tima ${aMark()}`
@@ -220,7 +220,7 @@ if (teamMayBeMade) {
 
       expect(
         (await withoutTheRight.send('POST', `/api/verification/${String(itemId)}/decision`, { approved: true, reason: '' })).status,
-        'a moderator without queue:teams decided a proposal of a team',
+        'a moderator without entity:teams decided a proposal of a team',
       ).toBe(404)
 
       /* THE APPROVAL, IN THE WINDOW OF THE PROPOSAL OVER THE SCREEN „TIMOVI”. */
