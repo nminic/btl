@@ -32,6 +32,9 @@ public final class EditsOfBoxes {
 
 	private static final Pattern A_NOTED_REFERENCE = Pattern.compile("(\\d+) \\{([^}]*)}");
 
+	/** A reference and a digit or another reference right beside it, said of a text in which every reference is one mark. */
+	private static final Pattern RUNS_INTO_A_NUMBER = Pattern.compile("[0-9@]@|@[0-9@]");
+
 	private static final ObjectMapper JSON = new ObjectMapper();
 
 	private final Random random;
@@ -97,12 +100,13 @@ public final class EditsOfBoxes {
 	private void one() {
 		int at = random.nextInt(boxes.size());
 
-		switch (random.nextInt(7)) {
+		switch (random.nextInt(8)) {
 			case 0 -> add(hasArticles() ? 1 + random.nextInt(boxes.size()) : random.nextInt(boxes.size() + 1), hasArticles());
 			case 1 -> add(placeOfASection(), false);
 			case 2 -> takeOut(at);
 			case 3, 4 -> move(at);
 			case 5 -> refer(at, random.nextInt(boxes.size()));
+			case 6 -> say(at, "Zbijeno: " + besideEachOther(), "Close: " + besideEachOther());
 			default -> say(at, "Po članu " + (1 + random.nextInt(90)) + " Statuta i sekciji " + random.nextInt(30) + ".",
 					"Under Article " + (1 + random.nextInt(90)) + " of the Statute.");
 		}
@@ -167,6 +171,18 @@ public final class EditsOfBoxes {
 		}
 	}
 
+	/** References with little or nothing between them, a digit and a letter among it, whatever a hurried hand leaves there. */
+	private String besideEachOther() {
+		StringBuilder said = new StringBuilder();
+
+		for (int many = 2 + random.nextInt(3); many > 0; many--) {
+			said.append(List.of("", "", "0", "7", "12", "a", " ", ".").get(random.nextInt(8)))
+					.append("[[#").append(boxes.get(random.nextInt(boxes.size())).key()).append("]]");
+		}
+
+		return said.append(List.of("", "3", "b", ".").get(random.nextInt(4))).toString();
+	}
+
 	private void say(int at, String serbian, String english) {
 		Section box = boxes.get(at);
 		boolean before = random.nextBoolean();
@@ -196,8 +212,18 @@ public final class EditsOfBoxes {
 		assertThat(again.numbers()).as(which).isEqualTo(page.numbers());
 		assertThat(again.boxes().composed()).as(which).isEqualTo(composed);
 
+		assertThatWhatRunsTogetherIsRefused(page, which);
 		assertThatOnlyWhatWasDoneIsSaid(page, which);
 		assertThatTheSameIsFoundInTheTextAlone(page, composed.text(), which);
+	}
+
+	private static void assertThatWhatRunsTogetherIsRefused(PageBoxes page, String which) {
+		Set<String> run = page.text().sections().stream().filter(box -> PageText.LANGUAGES.stream().anyMatch(language ->
+						RUNS_INTO_A_NUMBER.matcher(PageBoxes.A_REFERENCE.matcher(box.in(language).body().replace("@", " ")).replaceAll("@")).find()))
+				.map(Section::key).collect(Collectors.toSet());
+
+		assertThat(PageBoxesChecks.refusals(page).first().stream().filter(one -> one.what().equals("theReferenceRunsIntoANumber"))
+				.map(PageDraftChecks.Finding::section).collect(Collectors.toSet())).as(which).isSubsetOf(run).matches(some -> run.isEmpty() || !some.isEmpty());
 	}
 
 	/** Numbers from one on in the headings, and beside every note the number of the heading it names. */

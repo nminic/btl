@@ -167,6 +167,70 @@ class PageBoxesTest {
 		});
 	}
 
+	/**
+	 * Whatever stands right beside a reference, its key takes the place of its own digits and of no other. Twelve sections, so
+	 * the ninth has a digit more once one is put before it, and the tenth a digit more than the first.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "[[#s5]][[#s6]]", "[[#s5]]0", "0[[#s5]]", "[[#s10]][[#s1]][[#s11]]", "[[#s9]]9 [[#s9]]", "a[[#s9]]b", "[[#s1]][[#s1]]",
+			"[[#s5]][[#s6]]\n\n[[#s12]]1" })
+	void aReferenceIsReadBackAsItsOwnDigitsWhateverStandsBesideIt(String body) {
+		List<Section> boxes = new ArrayList<>(IntStream.rangeClosed(1, 12)
+				.mapToObj(at -> box("s" + at, "Odeljak " + at, at == 3 ? body : "Tekst.", at == 3 ? "x" + body : "Text.")).toList());
+
+		for (int more = 0; more < 2; more++) {
+			PageBoxes page = page(TERMS, Set.of(), boxes.toArray(Section[]::new));
+			PageBoxes.Composed composed = page.composed();
+
+			assertThat(PageBoxes.of(TERMS, composed.text(), composed.outlines(), null).boxes()).isEqualTo(page);
+			boxes.addFirst(box("nov", "Nov", "Nov tekst.", "New text."));
+		}
+	}
+
+	/** What was typed whole may be numbered as somebody left it: from three on, and otherwise in the other language. */
+	@Test
+	void aReferenceIsFoundByTheNumberItsOwnLanguageSays() {
+		PageText text = text(new Section("a", null, new Words("3. Prva", "Vidi sekcija 7 i sekcija 3."), new Words("4. One", "See Section 12 and Section 4."), true, PageText.BY_A_PERSON),
+				new Section("b", null, new Words("7. Druga", "Tekst."), new Words("12. Two", "Text."), true, PageText.BY_A_PERSON));
+		Section first = PageBoxes.of(TERMS, text, null, null).boxes().text().sectionOf("a");
+
+		assertThat(first.sr().body()).isEqualTo("Vidi sekcija [[#b]] i sekcija [[#a]].");
+		assertThat(first.en().body()).isEqualTo("See Section [[#b]] and Section [[#a]].");
+	}
+
+	/** Nobody can change what is remembered of a version, so what of it is not so is a number that stays typed. */
+	@Test
+	void aPlaceThatIsNotOfItsNumberIsLeftAsItIsTyped() {
+		PageText text = text(box("s1", "1. Prva", "Vidi 2 i 2, pa 7.", "See 2."), box("s2", "2. Druga", "Tekst.", "Text."));
+		PageOutline nothing = new PageOutline(List.of(), List.of(), List.of());
+
+		for (List<Reference> wrong : List.of(List.of(new Reference(5, "s1")), List.of(new Reference(14, "s2")), List.of(new Reference(5, "nema")),
+				List.of(new Reference(4, "s2")), List.of(new Reference(-1, "s2")), List.of(new Reference(400, "s2")))) {
+			assertThat(PageBoxes.of(TERMS, text, List.of(new PageOutline(List.of(), wrong, wrong), nothing), null).boxes().text().sectionOf("s1").sr().body())
+					.as("%s", wrong).isEqualTo("Vidi 2 i 2, pa 7.");
+		}
+
+		List<Reference> twice = List.of(new Reference(9, "s2"), new Reference(9, "s2"), new Reference(5, "s2"));
+		assertThat(PageBoxes.of(TERMS, text, List.of(new PageOutline(List.of(), twice, List.of()), nothing), null).boxes().text().sectionOf("s1").sr().body())
+				.isEqualTo("Vidi 2 i [[#s2]], pa 7.");
+	}
+
+	/** One section too few, and an article whose heading is not there in one of the languages: then the text is read alone. */
+	@Test
+	void whatIsRememberedOfAnotherTextIsNotAsked() {
+		PageText text = text(new Section("s1", null, new Words("1. Prva", "### Član 1. Jedan\n\nA."), new Words("1. One", "Text."), true, PageText.BY_A_PERSON),
+				box("s2", "2. Druga", "Vidi član 1.", "Text."));
+		PageOutline nothing = new PageOutline(List.of(), List.of(), List.of());
+		PageBoxes alone = PageBoxes.of(RULEBOOK, text, null, null).boxes();
+
+		assertThat(alone.text().sectionOf("s2").sr().body()).isEqualTo("Vidi član [[#clan-1]].");
+		assertThat(PageBoxes.of(RULEBOOK, text, List.of(nothing), null).boxes()).isEqualTo(alone);
+		assertThat(PageBoxes.of(RULEBOOK, text, List.of(new PageOutline(List.of(new PageOutline.Article("drugi", null)), List.of(), List.of()), nothing), null)
+				.boxes()).isEqualTo(alone);
+		assertThat(keysOf(PageBoxes.of(RULEBOOK, text, List.of(new PageOutline(List.of(new PageOutline.Article("drugi", "sr")), List.of(), List.of()), nothing), null)
+				.boxes())).containsExactly("s1", "drugi", "s2");
+	}
+
 	/** A number that was typed is a number, and the next draft does not take it for one of ours. */
 	@Test
 	void aTypedNumberStaysTypedBecauseTheOutlineDoesNotNameIt() {

@@ -10,7 +10,13 @@
   align-items: stretch;
   gap: var(--space-2) 0;
   padding: var(--space-2);
-  border: 1px solid var(--control-border);
+  /* THE LINE IS THE OUTLINE'S, THE ROOM FOR IT IS THE BORDER'S. The line is that of every outlined pill (`--line-pill`,
+     `tokens.css`), so it reads as heavy round the ends as along the sides at 150%. Written as a border it would make the
+     control taller and wider there; an outline takes no room, so the clear border keeps every box where it stood.
+     `geometry/pillLine.geometry.ts` reads the line as Chrome draws it. */
+  border: 1px solid transparent;
+  outline: var(--line-pill) solid var(--control-border);
+  outline-offset: calc(-1 * var(--line-pill));
   border-radius: var(--radius-round);
   margin-bottom: var(--space-4);
 }
@@ -31,6 +37,12 @@
   white-space: nowrap;
   text-align: center;
   cursor: pointer;
+}
+
+/* The line of the group is an outline, which Chrome paints over what stands in the group; a positioned button is
+   painted after it, so the ring of focus stays whole on top of the line. */
+.seg__b:focus-visible {
+  position: relative;
 }
 
 .seg__b:hover {
