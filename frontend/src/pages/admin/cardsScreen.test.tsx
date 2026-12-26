@@ -297,7 +297,7 @@ describe('the text on a card', () => {
 
       expect(cardOf('Mrazaton').getByText('Andrija Pavlović · 000017 · 20. 9. 2026.')).toBeVisible()
       /* The three marks in one line, each said in words. */
-      expect(cardOf('Mrazaton').getByRole('img', { name: 'Ambijent: 5 od 5' })).toBeVisible()
+      expect(cardOf('Mrazaton').getByRole('img', { name: 'Staza: 5 od 5' })).toBeVisible()
 
       /* The proposals are cards in the windows of the screen „Timovi” since phase 3 of it, which is the superadmin's alone. */
 
