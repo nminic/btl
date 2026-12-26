@@ -1,10 +1,15 @@
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
 import { SLOW } from '../../test/slow'
 import { listed } from '../../test/renderBox'
 import { clearResourceCache } from '../../data/client'
+
+/* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
+   clock of the case (btl/CLAUDE.md, section 25). */
+configure({ asyncUtilTimeout: SLOW / 2 })
+vi.setConfig({ testTimeout: SLOW })
 
 /**
  * THE RACES OF AN EVENT AS LANES (owner, 25.12.2026, „Start i cilj"), as they are written: which they are and in which
