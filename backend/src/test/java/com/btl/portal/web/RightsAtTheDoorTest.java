@@ -606,6 +606,10 @@ class RightsAtTheDoorTest {
 					   member whose fee stands is refused 404 by the controller, and `MeCalendarApiTest` holds that
 					   half. The feed itself is open by name (ApiSecurity) and so is not on this list. */
 					"GET /api/me/calendar", "PUT /api/me/calendar", "POST /api/me/calendar/address",
+					/* THE RUNNING PASSPORT, ADDED 26.12.2026, for the calendar's reason: it is the caller's own, no address
+					   names a member and no box the superadmin ticks decides it. Whoever has none is refused 404 by the
+					   controller, and `MePassportApiTest` holds that half. */
+					"GET /api/me/passport/{format}/{language}.jpg",
 					/* A MEMBER'S OWN CHOICE OF THE LANGUAGE OF HIS MAIL, ADDED 17.10.2026 WITH
 					   V59, for the category's reason: no box the superadmin ticks decides it,
 					   because it is the member's own setting (owner, PDL P18, 03.10.2026, „član u

@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
  * THE CARD A PROFILE IS SHARED WITH, 1200 BY 630, DRAWN AS A JPEG.
@@ -450,12 +451,19 @@ public final class CompetitorCard {
 	 * characters, which is more than any column holds at the smallest size.
 	 */
 	static String printable(String text) {
+		/* Both faces, and with `&` rather than `&&`: a glyph the regular face has and the bold one
+		   lacks would be an empty box in the name. */
+		return printable(text, point -> REGULAR.canDisplay(point) & BOLD.canDisplay(point));
+	}
+
+	/** The same rule for a picture set in another font: what of a text it may draw is what that font has. */
+	public static String printable(String text, IntPredicate has) {
 		StringBuilder kept = new StringBuilder();
 
 		text.codePoints().limit(AT_MOST_CODE_POINTS).forEach(point -> {
 			if (Character.isWhitespace(point) || Character.isSpaceChar(point)) {
 				kept.append(' ');
-			} else if (drawable(point)) {
+			} else if (drawable(point, has)) {
 				kept.appendCodePoint(point);
 			}
 		});
@@ -470,13 +478,11 @@ public final class CompetitorCard {
 	 * face of this font has a glyph for any of them, and are named so that a font that does is still
 	 * refused them.
 	 */
-	private static boolean drawable(int point) {
+	private static boolean drawable(int point, IntPredicate has) {
 		return switch (Character.getType(point)) {
 			case Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE,
 					Character.UNASSIGNED -> false;
-			/* Both faces, and with `&` rather than `&&`: a glyph the regular face has and the bold one
-			   lacks would be an empty box in the name. */
-			default -> REGULAR.canDisplay(point) & BOLD.canDisplay(point);
+			default -> has.test(point);
 		};
 	}
 
@@ -486,7 +492,7 @@ public final class CompetitorCard {
 	 * memory is declared rather than caught, as {@code IpsPicture} declares it: the caller draws this
 	 * inside {@code SmallPictures}, which already answers whatever goes wrong while a picture is made.
 	 */
-	private static byte[] written(BufferedImage card) throws IOException {
+	public static byte[] written(BufferedImage card) throws IOException {
 		ImageWriter jpeg = ImageIO.getImageWritersByFormatName("jpeg").next();
 		ImageWriteParam squeeze = jpeg.getDefaultWriteParam();
 		squeeze.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -510,7 +516,7 @@ public final class CompetitorCard {
 	 * @throws IllegalStateException when the file is not there or is not a font, which is a portal
 	 *                               built wrong and never anything a request did
 	 */
-	static Font fontAt(String resource) {
+	public static Font fontAt(String resource) {
 		try (InputStream in = CompetitorCard.class.getResourceAsStream(resource)) {
 			if (in == null) {
 				throw new IllegalStateException(resource + " is not on the class path");

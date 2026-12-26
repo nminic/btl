@@ -462,6 +462,8 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		values.put("digest", List.of("73".repeat(32)));
 		values.put("circle", List.of("0-0-1"));
 		values.put("address", calendars);
+		values.put("format", List.of("feed"));
+		values.put("language", List.of("sr"));
 
 		return values;
 	}
