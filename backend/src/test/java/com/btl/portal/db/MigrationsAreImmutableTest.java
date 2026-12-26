@@ -1106,9 +1106,23 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   P28b). A table of its own and nothing read of what stands; run over accounts that stood before it
 			   (EmailChangeTokenConstraintsTest). Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("132", "V132__a_member_moves_his_own_address.sql", 148975984),
+			/* Which article is which in a version: a column beside the words, null for the versions that stood before it.
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("133", "V133__a_version_remembers_which_articles_its_sections_hold.sql", -1693983503),
+			/* V134. The calendar a member carries in his phone (owner, 25.12.2026).
+			   Run over events, races and announcements that stood before it
+			   (TheCalendarInAPhoneArrivesOverEventsAlreadyThereTest). Pinned LAST, when the file was final (CLAUDE.md,
+			   section 9). */
+			new Applied("134", "V134__a_member_carries_the_calendar_in_his_phone.sql", 864427274),
+			/* V135. An event restored by hand under its key can be deleted again (review of PR 1017, R-S3), and what was
+			   told of its deletion is forgotten once it is back (review of PR 1025, S1). One function replaced, one added
+			   with its trigger, and no row touched; run over the rows of an earlier deletion
+			   (AnEventPutBackIsDeletedAgainTest). Changed in place on 26.12.2026, before any database had run it.
+			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("135", "V135__an_event_brought_back_can_be_deleted_again.sql", 395886621),
 			/* V136. A frozen season keeps where everybody stood at the end of each month (owner, 26.12.2026, PDL „Od sezone
 			   2027. portal trajno čuva mesto na kraju svakog meseca”). A new table and nothing read of what stands: the first
-			   season freezes on 1.1.2028. The numbers 132 to 135 are held by branches not merged yet. Pinned LAST, when the
+			   season freezes on 1.1.2028. Pinned LAST, when the
 			   file was final (CLAUDE.md, section 9). */
 			new Applied("136", "V136__a_frozen_season_keeps_where_everybody_stood_month_by_month.sql", 1112263180));
 

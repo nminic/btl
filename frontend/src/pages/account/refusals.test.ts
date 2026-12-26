@@ -44,6 +44,7 @@ import {
 import { WHEN_MOVING_THE_CIRCLE_OF_A_PICTURE, WHEN_SENDING_A_PICTURE } from '../member/photoWrites'
 import { WHEN_LETTING_MYSELF_IN } from '../member/fromTheBalance'
 import { WHEN_CHOOSING_THE_LANGUAGE_OF_MAIL } from '../member/mailLanguage'
+import { WHEN_SETTING_UP_THE_CALENDAR } from '../member/calendarInThePhone'
 import { WHEN_CHANGING_MY_ADDRESS } from '../member/myAccount'
 import { WHEN_DELETING_A_MEMBER } from '../admin/memberWrites'
 import { WHEN_ANSWERING_A_PAIR_INVITE, WHEN_INVITING_INTO_A_PAIR } from '../member/pairWrites'
@@ -670,6 +671,9 @@ describe('the reasons the server can name', () => {
        body with no language, or one the portal does not write in. Counted over the file like every
        row above, so a second reason arrives as a red gate with the number in the message. */
     ['MeMailLanguageApi.java', [WHEN_CHOOSING_THE_LANGUAGE_OF_MAIL], 1],
+    /* THE CALENDAR IN A MEMBER'S PHONE, added 26.12.2026 with the page that meets it (`member/PhoneCalendar.tsx`): a
+       choice that is not one of the two, and a server with no secret to make an address of. */
+    ['MeCalendarApi.java', [WHEN_SETTING_UP_THE_CALENDAR], 2],
     /* THE EIGHTH, ADDED 26.09.2026 WITH THE SCREEN THAT MEETS HALF OF IT. `CompetitorWriteApi`
        declared fourteen constants, which was the largest number on this list and the first
        where all three categories appear at once: five that were not refusals

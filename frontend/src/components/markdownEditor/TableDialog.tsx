@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } fro
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionSymbolIcon } from '../../app/icons'
 import { useI18n } from '../../i18n/useI18n'
+import { inFields, type References } from '../references'
 import { Prompt } from '../Prompt'
 import {
   addColumn,
@@ -26,6 +27,8 @@ type TableDialogProps = {
   source: string
   /** The limit of the whole text, so of a field too: what one field alone may hold is counted with the rest. */
   maxLength: number | undefined
+  /** What a field may refer to, `{5}`, where the text refers to anything. */
+  references?: References
   /** The cell whose field the cursor goes to, or nothing where the window is read from its heading. */
   cell: CellAt | null
   /** Puts the table in the text, and says whether there was room for it. */
@@ -55,11 +58,15 @@ type Question = { title: string; says: string; yes: string; no: string; onYes: (
  * What it hands back goes into the text and not to the server, which is why its button does not say that
  * it saves.
  */
-export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onClose }: TableDialogProps) {
+export function TableDialog({ id, source: kept, maxLength, references, cell, onKeep, onDelete, onClose }: TableDialogProps) {
   const { t } = useI18n()
+  /* THE NUMBERS AS THEY WERE WHEN THE WINDOW OPENED, and nothing can move a box while it is open. */
+  const [fields] = useState(() => (references === undefined ? undefined : inFields(references, t('editor.sectionInAField'), kept)))
+  const source = fields === undefined ? kept : fields.shown(kept)
+  const [unknown, setUnknown] = useState('')
   const [grid, setGrid] = useState(() => gridIn(source))
   const [asking, setAsking] = useState<Question | null>(null)
-  const [fault, setFault] = useState<'editor.tableEmpty' | 'editor.tableTooLong' | null>(null)
+  const [fault, setFault] = useState<'editor.tableEmpty' | 'editor.tableTooLong' | 'editor.tableUnknown' | null>(null)
   /* Where the cursor was last, and where the focus goes once what was asked for is drawn. */
   const last = useRef(cell)
   const next = useRef(cell === null ? null : fieldOf(id, cell))
@@ -106,12 +113,16 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
 
   const keep = () => {
     const written = writeGrid(grid)
+    const said = fields === undefined ? { source: written } : fields.kept(written)
 
     if (onDelete !== undefined && written === source) {
       onClose()
     } else if (isEmpty(grid)) {
       setFault('editor.tableEmpty')
-    } else if (!onKeep(written)) {
+    } else if ('unknown' in said) {
+      setUnknown(said.unknown)
+      setFault('editor.tableUnknown')
+    } else if (!onKeep(said.source)) {
       setFault('editor.tableTooLong')
     }
   }
@@ -138,7 +149,13 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
         decline={t('editor.cancel')}
         onDecline={decline}
       >
-        <p>{t('editor.tableHint')}</p>
+        <p>
+          {t('editor.tableHint')}
+          {references !== undefined && ` ${t(references.kind === 'article' ? 'editor.tableHintArticle' : 'editor.tableHintSection', {
+              example: '{5}',
+              section: `{${t('editor.sectionInAField')} 5}`,
+            })}`}
+        </p>
 
         <div className="md-editor__grid">
           {grid.rows.map((line, row) => (
@@ -193,7 +210,7 @@ export function TableDialog({ id, source, maxLength, cell, onKeep, onDelete, onC
 
         {/* On the sheet from the start and empty until there is something to say, so it is heard when there is. */}
         <p className="field__error" role="alert">
-          {fault !== null && t(fault)}
+          {fault !== null && t(fault, { said: unknown })}
         </p>
 
         <div className="md-editor__strip">

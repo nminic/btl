@@ -5,6 +5,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.token.SecretToken;
+import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -138,8 +139,8 @@ class MemberInvitationApi {
 					decided.sex(), decided.endsAt()), decided.address());
 		} catch (MailException theRelayDidNotTakeIt) {
 			/* An account and never an address in the log: an address is a personal datum (ADL A12). */
-			LOG.warn("a new invitation to member {} did not go out; pressing again writes another",
-					memberNumber, theRelayDidNotTakeIt);
+			LOG.warn("a new invitation to member {} did not go out; pressing again writes another ({})",
+					memberNumber, WhatFailed.kindOf(theRelayDidNotTakeIt));
 			letters.forget(decided.claim());
 
 			return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)

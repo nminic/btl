@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,18 @@ import java.util.Map;
 class CalendarApi {
 
 	private final JdbcClient db;
+
+	/**
+	 * THE TOWN AND THE COUNTRY OF AN EVENT, whichever of the two ways it was entered in, and the one home of
+	 * that choice: {@link EditionsOfAnEventApi} answers the same two fields and reads them from here.
+	 */
+	static final String ITS_TOWN_AND_COUNTRY = "coalesce(town.name, e.city) as city,"
+			+ " coalesce(town_country.code, typed_country.code) as country";
+
+	/** What {@link #ITS_TOWN_AND_COUNTRY} is read from, joined to {@code btl_event e}. */
+	static final String JOINED_TO_ITS_TOWN = " left join place town on town.id = e.place_id"
+			+ " left join country town_country on town_country.id = town.country_id"
+			+ " left join country typed_country on typed_country.id = e.country_id";
 
 	/** The server's one clock ({@code WhatTimeItIs}), which is what the day a league becomes public is read off. */
 	private final Clock clock;
@@ -214,15 +227,11 @@ class CalendarApi {
 		WhatIsTranslated description = WhatIsTranslated.EVENT_DESCRIPTION;
 
 		return ResponseEntity.ok(db.sql("select e.id, e.slug, e.name, e.date,"
-						+ " coalesce(town.name, e.city) as city,"
-						+ " coalesce(town_country.code, typed_country.code) as country,"
+						+ " " + ITS_TOWN_AND_COUNTRY + ","
 						+ " e.kind, e.featured, " + HIGHLIGHTED + " as highlighted,"
 						+ " e.description, e.link, e.copied_from"
 						+ (lang == null ? "" : ", " + description.joinedColumns())
-						+ " from btl_event e"
-						+ " left join place town on town.id = e.place_id"
-						+ " left join country town_country on town_country.id = town.country_id"
-						+ " left join country typed_country on typed_country.id = e.country_id"
+						+ " from btl_event e" + JOINED_TO_ITS_TOWN
 						+ (lang == null ? "" : description.joinedOver("e"))
 						+ " order by e.date, e.id")
 				.params(theyAreAskedWith(lang))
@@ -237,6 +246,19 @@ class CalendarApi {
 
 	@GetMapping("/api/races")
 	List<Race> races() {
+		return races("", List.of());
+	}
+
+	/**
+	 * THE RACES OF THESE EVENTS AND OF NO OTHERS, in the shape and the order of {@link #races()} because it is
+	 * the same query with one condition more. {@link EditionsOfAnEventApi} asks it, so that a race is answered
+	 * there exactly as it is answered here.
+	 */
+	List<Race> racesOf(List<Long> events) {
+		return races(" where r.event_id = any(?)", Collections.singletonList(events.toArray(new Long[0])));
+	}
+
+	private List<Race> races(String which, List<?> asked) {
 		return db.sql("select r.id, r.event_id, r.name, r.renamed, r.date, r.kind,"
 						+ " r.limit_seconds, r.distance_km, r.ascent_m, r.descent_m, r.category,"
 						+ " " + DOTS + " as dots"
@@ -246,7 +268,8 @@ class CalendarApi {
 						+ " left join (select res.race_id,"
 						+ " array_agg(distinct res.category order by res.category) as lengths"
 						+ " from result res group by res.race_id) ran on ran.race_id = r.id"
-						+ " order by r.date, r.id")
+						+ which + " order by r.date, r.id")
+				.params(asked)
 				.query((row, one) -> new Race(row.getLong(1), row.getLong(2), row.getString(3),
 						row.getBoolean(4), row.getDate(5).toLocalDate(), row.getString(6),
 						row.getInt(7), row.getBigDecimal(8), row.getInt(9), row.getInt(10),

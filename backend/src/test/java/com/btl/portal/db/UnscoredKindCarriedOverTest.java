@@ -61,6 +61,11 @@ class UnscoredKindCarriedOverTest extends DatabaseTest {
 					+ " race r join btl_event e on e.id = r.event_id where c.member_number = '000998'"
 					+ " and e.slug = 'zatecena-trka-" + day + "'").update();
 		}
+
+		/* Rows that stood before a migration are COMMITTED ones, and what a commit checks has been checked. A race
+		   written here also writes on its event (V134), which leaves V29's check waiting, and a table with a check
+		   waiting takes no ALTER. */
+		jdbc.execute("set constraints all immediate");
 	}
 
 	private List<String> rowsOf(String table) {

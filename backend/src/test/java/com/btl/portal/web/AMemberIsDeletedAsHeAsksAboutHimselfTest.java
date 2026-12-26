@@ -37,6 +37,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -284,6 +286,27 @@ class AMemberIsDeletedAsHeAsksAboutHimselfTest {
 
 		assertThat(deletion.get()).isEqualTo("waits");
 		assertThat(answered).isEqualTo("HTTP 200 ");
+	}
+
+	/**
+	 * Only his key is held. So a write of his row that is under way is not waited for, and two such requests about one
+	 * member do not wait for each other; a stronger hold would be refused nothing and only stand in a line.
+	 */
+	@ParameterizedTest
+	@EnumSource(names = {"HIS_CATEGORY", "HIS_FIRST_LOOK_AT_HIS_FEE"})
+	void aWriteOfHisRowThatIsUnderWayIsNotWaitedFor(Write write) throws Exception {
+		ExecutorService pressing = Executors.newSingleThreadExecutor();
+
+		try (AHeldTransaction editing = new AHeldTransaction(pool)) {
+			editing.db().sql("select id from competitor where id = ? for no key update").param(him).query(Long.class)
+					.single();
+
+			assertThat(CompletableFuture.supplyAsync(() -> sent(through(write)), pressing))
+					.succeedsWithin(Duration.ofSeconds(10)).isEqualTo("HTTP 200 ");
+		}
+		finally {
+			pressing.shutdownNow();
+		}
 	}
 
 	private String takingHisRow() throws Exception {

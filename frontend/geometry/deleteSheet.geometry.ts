@@ -125,7 +125,7 @@ const SCREENS: Screen[] = [
     asks: 'Obriši rezultat?',
     gone: 'Rezultat je obrisan.',
     answers: { ...everyAnswer(), ...NONE_FROZEN, '/api/me': ME },
-    ready: 'tbody td.table__points',
+    ready: '.ran-table tbody tr',
   },
   {
     name: 'the results of a member',

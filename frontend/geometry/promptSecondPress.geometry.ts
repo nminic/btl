@@ -181,7 +181,7 @@ const A_WRITTEN_PAGE = 'table.two-lines__table tbody tr .page-table__link'
 async function writeTheRulebook(page: Page): Promise<void> {
   await page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first().click()
   /* The list of the sections stands beside the text where there is room for both, and one row to choose from where there is not. */
-  await page.locator('.page-editor__open, .page-editor__pick').filter({ visible: true }).first().waitFor()
+  await page.locator('.page-editor__one, .page-editor__pick').filter({ visible: true }).first().waitFor()
   await expect(page.locator('.md-editor--waiting')).toHaveCount(0)
   await page.waitForTimeout(LATER_THAN_THE_SECOND_PRESS)
 }
@@ -410,9 +410,9 @@ const SHEETS: Sheet[] = [
     asks: 'Obriši ligu?',
     opener: (page) => page.getByRole('button', { name: /^Obriši ligu / }).filter({ visible: true }).first(),
   },
-  /* THE SCREEN „STATIČNE STRANE” (23.12.2026), five files that draw a sheet, each asked over the rulebook of the sample. The
-     window of writing itself is not the sheet asked of `PageEditing.tsx`: it holds a button for each of nineteen sections,
-     and three openings for each would outlast the case; the question over it is drawn by the same file. */
+  /* THE SCREEN „STATIČNE STRANE” (23.12.2026), six files that draw a sheet, each asked over the rulebook of the sample. The
+     window of writing itself is not the sheet asked of `PageEditing.tsx`: it holds a button for each of nineteen sections and
+     more, and three openings for each would outlast the case; the question over it is drawn by the same file. */
   {
     draws: 'pages/admin/PageEditing.tsx',
     path: THE_WRITTEN_PAGES,
@@ -421,6 +421,16 @@ const SHEETS: Sheet[] = [
     before: async (page) => writeTheRulebook(page),
     asks: 'Odbaci nacrt?',
     opener: (page) => page.getByRole('button', { name: 'Odbaci nacrt', exact: true }).last(),
+  },
+  {
+    /* „Obriši sekciju” (25.12.2026), whose button stands at the top of the window, beside the heading of the section. */
+    draws: 'pages/admin/PageBoxWindows.tsx',
+    path: THE_WRITTEN_PAGES,
+    ready: A_WRITTEN_PAGE,
+    answers: THE_PAGES,
+    before: async (page) => writeTheRulebook(page),
+    asks: /^Obriši: 1\. /,
+    opener: (page) => page.getByRole('button', { name: 'Obriši sekciju', exact: true }).first(),
   },
   {
     draws: 'pages/admin/PageReview.tsx',
@@ -467,7 +477,7 @@ const SHEETS: Sheet[] = [
     path: THE_WRITTEN_PAGES,
     ready: A_WRITTEN_PAGE,
     answers: THE_PAGES,
-    neverAnswered: '**/api/pages/pravilnik/draft',
+    neverAnswered: '**/api/pages/pravilnik/draft?as=boxes',
     asks: /^Uređivanje/,
     opener: (page) => page.getByRole('button', { name: /^Opšti pravilnik/ }).filter({ visible: true }).first(),
     loaded: NOTHING_IT_DRAWS,
@@ -518,6 +528,18 @@ const SHEETS: Sheet[] = [
     asks: 'Obriši nalog?',
     /* The first of its name: the sheet's own way of saying yes is called the same and stands after it. */
     opener: (page) => page.getByRole('button', { name: 'Obriši nalog', exact: true }).first(),
+  },
+  {
+    /* „Kalendar u telefonu” (26.12.2026): the question before a new address, because the old one stops at once. */
+    draws: 'pages/member/PhoneCalendar.tsx',
+    reaches: { width: 360, text: 200 },
+    /* The button that sends, which is the one a second press must never answer; the way out is under no press there. */
+    lands: ['Napravi novu'],
+    path: '/sr/kalendar-u-telefonu',
+    ready: 'section[aria-labelledby="phone-address"]',
+    answers: { ...everyAnswer(), '/api/me': whoIAm },
+    asks: 'Da napravimo novu adresu?',
+    opener: (page) => page.getByRole('button', { name: 'Napravi novu adresu', exact: true }),
   },
 ]
 

@@ -1,9 +1,13 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.page.PageBoxes;
+import com.btl.portal.domain.page.PageBoxesChecks;
+import com.btl.portal.domain.page.PageBoxesChecks.Renumbered;
 import com.btl.portal.domain.page.PageDraft;
 import com.btl.portal.domain.page.PageDraftChecks;
 import com.btl.portal.domain.page.PageDraftChecks.Finding;
 import com.btl.portal.domain.page.PageDraftChecks.Findings;
+import com.btl.portal.domain.page.PageOutline;
 import com.btl.portal.domain.page.PageText;
 import com.btl.portal.domain.page.PageText.Change;
 import com.btl.portal.domain.page.PageText.DateLine;
@@ -11,6 +15,7 @@ import com.btl.portal.domain.page.PageText.Pair;
 import com.btl.portal.domain.page.PageText.Section;
 import com.btl.portal.domain.page.PageText.Undated;
 import com.btl.portal.domain.page.PageText.Words;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -67,6 +72,10 @@ import java.util.stream.Collectors;
  * moment that is written down from it. Read twice, the two could stand on the two sides of midnight, and V129 refuses a
  * version that comes into force on a day before the one it was published on.
  *
+ * <p><b>Box by box, since 25.12.2026.</b> With {@code ?as=boxes} a draft and a version are read, saved and published as
+ * {@link PageBoxes}: an article of the rulebook is a box, and the portal writes the numbers and the signature. Without it
+ * everything is as it was, and the two forms open each other's drafts ({@link PagesInBoxes}).
+ *
  * <p><b>The words of a draft are in no log.</b> Everything PostgreSQL would refuse is refused before it is sent there,
  * because its message quotes the row it refused. The routes are behind the right over the pages: 401 for a visitor and
  * 404 for a member without it (ADL A8).
@@ -119,6 +128,9 @@ class PageWriteApi {
 
 	static final int SECTIONS_AT_MOST = 60;
 
+	/** The rulebook has 87, the sections among them, of which there are no more than above. */
+	static final int BOXES_AT_MOST = 300;
+
 	/** Of both languages together, so that a whole page fits under {@link NoBodyIsLargerThan} in any letters. */
 	static final int A_PAGE_AT_MOST = 200_000;
 
@@ -147,8 +159,11 @@ class PageWriteApi {
 
 	private final TransactionTemplate transaction;
 
+	private final PagesInBoxes inBoxes;
+
 	PageWriteApi(JdbcClient db, PageVersions versions, PageDrafts drafts, MemberOfAccount memberOfAccount,
-			Clock clock, TransactionTemplate transaction, OneDraftAtATime drafting) {
+			Clock clock, TransactionTemplate transaction, OneDraftAtATime drafting, PagesInBoxes inBoxes) {
+		this.inBoxes = inBoxes;
 		this.drafting = drafting;
 		this.transaction = transaction;
 		this.db = db;
@@ -179,12 +194,49 @@ class PageWriteApi {
 	record TypedSection(String key, String gallery, Words sr, Words en, String englishRead, String englishOrigin) {
 	}
 
+	/** What a box is. An article belongs to the last section before it. */
+	enum Level {
+
+		@JsonProperty("section")
+		SECTION,
+
+		@JsonProperty("article")
+		ARTICLE
+	}
+
+	/** A box as the screen sends it: a section or an article without its number, and in the text a reference as a key. */
+	record TypedBox(String key, Level level, String gallery, Words sr, Words en, String englishRead, String englishOrigin) {
+
+		private TypedSection words() {
+			return new TypedSection(key, gallery, sr, en, englishRead, englishOrigin);
+		}
+	}
+
 	/**
 	 * @param revision the draft this was written from, 0 where there was none
 	 * @param basedOn  the number of the version it was written from. Any version of the page may be named: a text written
 	 *                 from an older one is kept, and only publishing it asks for the last
+	 * @param sections section by section, with every number typed
+	 * @param boxes    box by box, where the draft is sent so
 	 */
-	record TypedDraft(Long revision, Integer basedOn, Pair title, List<TypedSection> sections) {
+	record TypedDraft(Long revision, Integer basedOn, Pair title, List<TypedSection> sections, List<TypedBox> boxes) {
+
+		/** The draft as it is asked for; of one that is sent section by section the boxes are not looked at. */
+		private TypedDraft in(boolean asBoxes) {
+			return asBoxes ? withBoxesAsSections() : new TypedDraft(revision, basedOn, title, sections, null);
+		}
+
+		/** The same draft with a box in the place of a section, or null where it has something that is neither. */
+		private TypedDraft withBoxesAsSections() {
+			boolean whole = boxes != null && boxes.stream().allMatch(box -> box != null && box.level() != null)
+					&& (boxes.isEmpty() || boxes.getFirst().level() == Level.SECTION);
+
+			return whole ? new TypedDraft(revision, basedOn, title, boxes.stream().map(TypedBox::words).toList(), boxes) : null;
+		}
+
+		private Set<String> articles() {
+			return boxes.stream().filter(box -> box.level() == Level.ARTICLE).map(TypedBox::key).collect(Collectors.toSet());
+		}
 	}
 
 	record Restored(Long revision, Integer number) {
@@ -228,6 +280,30 @@ class PageWriteApi {
 			int refusalsInAll, List<Finding> warnings, int warningsInAll, LocalDate suggestedFrom) {
 	}
 
+	/** @param number the one the portal writes for it, or null on a page without numbers */
+	record Box(String key, Level level, Integer number, String gallery, Words sr, Words en, boolean englishReviewed,
+			String englishOrigin) {
+
+		private static List<Box> of(PageBoxes page) {
+			Map<String, Integer> numbers = page.numbers();
+
+			return page.text().sections().stream().map(box -> new Box(box.key(),
+					page.isAnArticle(box.key()) ? Level.ARTICLE : Level.SECTION, numbers.get(box.key()), box.gallery(), box.sr(),
+					box.en(), box.englishReviewed(), box.englishOrigin())).toList();
+		}
+	}
+
+	/**
+	 * The same draft box by box. What is found and what is changed is said of a box by its key.
+	 *
+	 * @param sections   the page as a reader would get it, put together: the numbers, the references and the signature in it
+	 * @param renumbered what has another number than in the version, by itself
+	 */
+	record DraftInBoxes(String slug, long revision, int basedOn, int latest, Instant savedAt, String savedBy, Pair title,
+			List<Box> boxes, List<Section> sections, List<DateLine> datesTakenOut, List<Change> changes, Renumbered renumbered,
+			List<Finding> refusals, int refusalsInAll, List<Finding> warnings, int warningsInAll, LocalDate suggestedFrom) {
+	}
+
 	record PublishedVersion(int number, LocalDate validFrom, List<Finding> warnings, int warningsInAll) {
 	}
 
@@ -237,6 +313,9 @@ class PageWriteApi {
 	}
 
 	record WholeVersion(VersionInBrief version, Pair title, List<Section> sections) {
+	}
+
+	record WholeVersionInBoxes(VersionInBrief version, Pair title, List<Box> boxes) {
 	}
 
 	/** The four pages and how each of them stands. */
@@ -252,10 +331,11 @@ class PageWriteApi {
 		PageVersions.Version inForce = versions.inForce(page);
 		PageText text = versions.textOf(inForce.id());
 		DraftInBrief draft = drafts.of(page, turn).map(one -> {
-			PageText from = versions.textOf(one.basedOn().id());
+			int changed = one.articles() == null ? one.text().changesFrom(versions.textOf(one.basedOn().id())).size()
+					: PageBoxesChecks.changesFrom(inBoxes.of(slug, one.basedOn()).boxes(), PagesInBoxes.boxesOf(slug, one)).size();
 
 			return new DraftInBrief(one.revision(), one.savedAt(), one.savedBy(), one.basedOn().number(),
-					one.basedOn().number() != latest.number(), one.text().changesFrom(from).size(),
+					one.basedOn().number() != latest.number(), changed,
 					(int) one.text().sections().stream().filter(section -> !section.englishReviewed()).count());
 		}).orElse(null);
 
@@ -271,31 +351,66 @@ class PageWriteApi {
 	 * The draft of a page, or, where there is none, what one would begin with.
 	 *
 	 * @param validFrom the day the writer is thinking of, which one of the warnings depends on; today where none is asked
+	 * @param as        {@code boxes} for the draft box by box
 	 */
 	@GetMapping("/api/pages/{slug}/draft")
 	@RightIsNeeded("entity:pages")
 	ResponseEntity<?> draft(@PathVariable String slug,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate validFrom,
-			HttpServletResponse response) throws IOException {
+			@RequestParam(required = false) String as, HttpServletResponse response) throws IOException {
 		Long page = pageAt(slug, "");
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 
 		return page == null ? away(response)
-				: ResponseEntity.ok(drafting.inTurn(turn -> draftOf(slug, standsAs(page, turn), null, validFrom, versions.today())));
+				: ResponseEntity.ok(drafting.inTurn(turn -> draftOf(slug, standsAs(slug, page, boxes, turn), null, validFrom, versions.today())));
 	}
 
-	/** Where a draft stands, before anything is asked of its text. */
-	private record Stands(PageVersions.Version latest, PageDrafts.Saved saved, PageText from) {
+	/**
+	 * Where a draft stands, before anything is asked of its text.
+	 *
+	 * @param from    the version it is written from
+	 * @param inBoxes the same version taken apart, where the draft is in boxes, and otherwise null
+	 */
+	private record Stands(PageVersions.Version latest, PageDrafts.Saved saved, PageText from, PageBoxes.Published inBoxes) {
 	}
 
-	private Stands standsAs(long page, OneDraftAtATime.Turn turn) {
+	private Stands standsAs(String slug, long page, boolean boxes, OneDraftAtATime.Turn turn) {
 		PageVersions.Version latest = versions.latest(page);
-		PageDrafts.Saved saved = drafts.of(page, turn).orElseGet(() -> new PageDrafts.Saved(0, latest,
-				PageDraft.begun(versions.textOf(latest.id()).undated().text()), null, null));
+		PageDrafts.Saved saved = drafts.of(page, turn).map(draft -> inBoxes.as(boxes, slug, draft)).orElseGet(() -> {
+			Begins begins = beginsWith(slug, latest, boxes);
 
-		return new Stands(latest, saved, versions.textOf(saved.basedOn().id()));
+			return new PageDrafts.Saved(0, latest, PageDraft.begun(begins.text()), begins.articles(), null, null);
+		});
+
+		return standsAs(slug, latest, saved);
 	}
 
-	private static Draft draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
+	private Stands standsAs(String slug, PageVersions.Version latest, PageDrafts.Saved saved) {
+		return new Stands(latest, saved, versions.textOf(saved.basedOn().id()),
+				saved.articles() == null ? null : inBoxes.of(slug, saved.basedOn()));
+	}
+
+	/** What a draft of this version begins as, without the line of its last change, and in boxes without what the portal
+	 *  writes: with any of it, the last section of the draft would never say what the published one does, and its English
+	 *  would pass for one that somebody has just written. */
+	private record Begins(PageText text, Set<String> articles) {
+	}
+
+	private Begins beginsWith(String slug, PageVersions.Version version, boolean boxes) {
+		if (!boxes) {
+			return new Begins(versions.textOf(version.id()).undated().text(), null);
+		}
+
+		PageBoxes apart = inBoxes.of(slug, version).boxes();
+
+		return new Begins(apart.text(), apart.articles());
+	}
+
+	private static Object draftOf(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
+		if (stands.inBoxes() != null) {
+			return inBoxes(slug, stands, datesTakenOut, validFrom, today);
+		}
+
 		PageDrafts.Saved saved = stands.saved();
 		PageText text = saved.text();
 		Findings refusals = PageDraftChecks.refusals(slug, text);
@@ -308,18 +423,37 @@ class PageWriteApi {
 				PageDraftChecks.suggestedFrom(slug, stands.from(), text, today, stands.latest().validFrom()));
 	}
 
+	private static DraftInBoxes inBoxes(String slug, Stands stands, List<DateLine> datesTakenOut, LocalDate validFrom, LocalDate today) {
+		PageDrafts.Saved saved = stands.saved();
+		PageBoxes boxes = PagesInBoxes.boxesOf(slug, saved);
+		PageBoxes from = stands.inBoxes().boxes();
+		PageText composed = boxes.composed().text();
+		Findings refusals = PageBoxesChecks.refusals(boxes);
+		Findings warnings = PageBoxesChecks.warnings(from, boxes, validFrom == null ? today : validFrom);
+
+		return new DraftInBoxes(slug, saved.revision(), saved.basedOn().number(), stands.latest().number(), saved.savedAt(),
+				saved.savedBy(), saved.text().title(), Box.of(boxes), composed.sections(),
+				datesTakenOut == null ? stands.from().datesMissingFrom(composed) : datesTakenOut,
+				PageBoxesChecks.changesFrom(from, boxes), PageBoxesChecks.renumbered(stands.inBoxes(), boxes),
+				refusals.first(), refusals.inAll(), warnings.first(), warnings.inAll(),
+				PageBoxesChecks.suggestedFrom(from, boxes, today, stands.latest().validFrom()));
+	}
+
 	/** Keeps the draft, whatever state it is in: unfinished is what a draft is. Only its size and its shape are asked. */
 	@PutMapping("/api/pages/{slug}/draft")
 	@RightIsNeeded("entity:pages")
 	ResponseEntity<?> save(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
-			WhatWasSent<TypedDraft> sent, HttpServletResponse response) throws IOException {
+			@RequestParam(required = false) String as, WhatWasSent<TypedDraft> sent, HttpServletResponse response)
+			throws IOException {
 		Long page = pageAt(slug, "");
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 
 		if (page == null) {
 			return away(response);
 		}
 
-		TypedDraft typed = sent.read();
+		TypedDraft read = sent.read();
+		TypedDraft typed = read == null ? null : read.in(boxes);
 		String wrong = whatIsWrongWith(typed);
 
 		if (wrong != null) {
@@ -332,13 +466,51 @@ class PageWriteApi {
 			return no(THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		/* Without the line of its last change, as the draft begins: with it, the last section of the draft would never say
-		   what the published one does, and its English would pass for one that somebody has just written. */
-		PageText published = versions.textOf(from.get().id()).undated().text();
+		Begins begins = beginsWith(slug, from.get(), boxes);
+
+		if (boxes && !areBoxesOf(slug, page, begins, typed)) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		PageText published = begins.text();
 
 		return kept(slug, page, typed.revision(), asking.account(), from.get(),
-				before -> before.map(PageDrafts.Saved::draft).orElseGet(() -> PageDraft.begun(published)).saved(new PageDraft.Sent(textOf(typed), saidOf(typed)), published),
-				null);
+				before -> before.map(draft -> inBoxes.as(boxes, slug, draft).draft()).orElseGet(() -> PageDraft.begun(published))
+						.saved(new PageDraft.Sent(textOf(typed), saidOf(typed)), published),
+				boxes ? typed.articles() : null, null);
+	}
+
+	/**
+	 * Whether these are boxes this page may have. Only the rulebook has articles, and a box that is in the version is what it
+	 * is there. A key like {@code clan-58} says that this is the 58th article of the days before an article had a key, and
+	 * two rules are held by such keys ({@link PageBoxesChecks}); so it is taken from a version that has it and never given
+	 * to a new one.
+	 */
+	private boolean areBoxesOf(String slug, long page, Begins version, TypedDraft typed) {
+		Set<String> articles = typed.articles();
+		Set<String> unknown = new HashSet<>();
+
+		if (!articles.isEmpty() && !PageBoxes.mayHaveArticles(slug)) {
+			return false;
+		}
+
+		for (TypedBox box : typed.boxes()) {
+			boolean stood = version.text().sectionOf(box.key()) != null;
+
+			if (stood && version.articles().contains(box.key()) != articles.contains(box.key())) {
+				return false;
+			}
+
+			if (!stood && PageBoxesChecks.isOfAnOldArticle(box.key())) {
+				unknown.add(box.key());
+			}
+		}
+
+		for (PageVersions.Version one : unknown.isEmpty() ? List.<PageVersions.Version>of() : versions.all(page)) {
+			unknown.removeAll(inBoxes.of(slug, one).boxes().articles());
+		}
+
+		return unknown.isEmpty();
 	}
 
 	/**
@@ -346,10 +518,11 @@ class PageWriteApi {
 	 * what is kept is worked out before it, from the revision he names, and written only where that one still stands.
 	 *
 	 * @param from          the version it is written from, or null for the last one there is
+	 * @param articles      which of its boxes are articles, or null where it is kept section by section
 	 * @param datesTakenOut the lines of a last change that were taken off now, or null for those the draft is without
 	 */
 	private ResponseEntity<?> kept(String slug, long page, long revision, long by, PageVersions.Version from,
-			Function<Optional<PageDrafts.Saved>, PageDraft> draft, List<DateLine> datesTakenOut) {
+			Function<Optional<PageDrafts.Saved>, PageDraft> draft, Set<String> articles, List<DateLine> datesTakenOut) {
 		Optional<PageDraft> worked = worked(page, revision, draft);
 
 		if (worked.isEmpty()) {
@@ -364,8 +537,8 @@ class PageWriteApi {
 			}
 
 			PageVersions.Version latest = versions.latest(page);
-			PageDrafts.Saved kept = drafts.keep(page, from == null ? latest : from, worked.get(), by);
-			Stands stands = new Stands(latest, kept, versions.textOf(kept.basedOn().id()));
+			PageDrafts.Saved kept = drafts.keep(page, from == null ? latest : from, worked.get(), articles, by);
+			Stands stands = standsAs(slug, latest, kept);
 
 			return () -> ResponseEntity.ok(draftOf(slug, stands, datesTakenOut, null, versions.today()));
 		});
@@ -392,8 +565,10 @@ class PageWriteApi {
 	@PostMapping("/api/pages/{slug}/draft/restored")
 	@RightIsNeeded("entity:pages")
 	ResponseEntity<?> restore(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
-			WhatWasSent<Restored> sent, HttpServletResponse response) throws IOException {
+			@RequestParam(required = false) String as, WhatWasSent<Restored> sent, HttpServletResponse response)
+			throws IOException {
 		Long page = pageAt(slug, "");
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 
 		if (page == null) {
 			return away(response);
@@ -412,8 +587,10 @@ class PageWriteApi {
 		}
 
 		Undated text = versions.textOf(earlier.get().id()).undated();
+		Begins begins = beginsWith(slug, earlier.get(), boxes);
 
-		return kept(slug, page, typed.revision(), asking.account(), null, before -> PageDraft.begun(text.text()), text.takenOut());
+		return kept(slug, page, typed.revision(), asking.account(), null, before -> PageDraft.begun(begins.text()),
+				begins.articles(), text.takenOut());
 	}
 
 	@DeleteMapping("/api/pages/{slug}/draft/{revision}")
@@ -446,8 +623,10 @@ class PageWriteApi {
 	@PostMapping("/api/pages/{slug}/versions")
 	@RightIsNeeded("entity:pages")
 	ResponseEntity<?> publish(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable String slug,
-			WhatWasSent<ToPublish> sent, HttpServletResponse response) throws IOException {
+			@RequestParam(required = false) String as, WhatWasSent<ToPublish> sent, HttpServletResponse response)
+			throws IOException {
 		Long page = pageAt(slug, "");
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 
 		if (page == null) {
 			return away(response);
@@ -473,18 +652,42 @@ class PageWriteApi {
 			return movedOn(page);
 		}
 
-		PageDrafts.Saved draft = read.get().get();
-		Findings refusals = PageDraftChecks.refusals(slug, draft.text());
+		PageDrafts.Saved kept = read.get().get();
+		/* What is kept in boxes is published from them, whoever asks: section by section it would lose which article is which. */
+		PageDrafts.Saved draft = boxes ? inBoxes.as(true, slug, kept) : kept;
+		ToRead toRead = toReadOf(slug, draft);
 
-		return answered(() -> publishedAs(page, slug, typed, asking.account(), draft, refusals));
+		return answered(() -> publishedAs(page, slug, typed, asking.account(), draft, toRead));
+	}
+
+	/**
+	 * A draft as a reader would get it.
+	 *
+	 * @param boxes    the boxes it was put together from, or null where it is kept section by section
+	 * @param outlines what is remembered of each section
+	 */
+	private record ToRead(PageText text, PageBoxes boxes, List<PageOutline> outlines, Findings refusals) {
+	}
+
+	private ToRead toReadOf(String slug, PageDrafts.Saved draft) {
+		if (draft.articles() == null) {
+			return new ToRead(draft.text(), null, PageOutline.of(slug, draft.text(), inBoxes.of(slug, draft.basedOn())),
+					PageDraftChecks.refusals(slug, draft.text()));
+		}
+
+		PageBoxes boxes = PagesInBoxes.boxesOf(slug, draft);
+		PageBoxes.Composed composed = boxes.composed();
+
+		return new ToRead(composed.text(), boxes, composed.outlines(), PageBoxesChecks.refusals(boxes));
 	}
 
 	/**
 	 * @param draft    the one the writer names, read before the row was held: no other ever has its revision
-	 * @param refusals what its text was refused
+	 * @param toRead   what a reader would get of it, and what of that was refused
 	 */
 	private Supplier<ResponseEntity<?>> publishedAs(long page, String slug, ToPublish typed, long by,
-			PageDrafts.Saved draft, Findings refusals) {
+			PageDrafts.Saved draft, ToRead toRead) {
+		Findings refusals = toRead.refusals();
 		hold(page);
 
 		if (drafts.revisionOf(page) != typed.revision()) {
@@ -522,21 +725,25 @@ class PageWriteApi {
 		}
 
 		/* The line of the last change is not a difference: a draft that only lost it is what every draft begins as. */
-		if (draft.text().undated().text().saysTheSameAs(from.undated().text())) {
+		if (toRead.text().undated().text().saysTheSameAs(from.undated().text())) {
 			return told(no(NOTHING_IS_DIFFERENT));
 		}
 
-		if (noteOf(typed) == null && PageDraftChecks.changesDuringItsSeason(slug, from, draft.text(), validFrom)) {
+		PageBoxes before = toRead.boxes() == null ? null : inBoxes.of(slug, latest).boxes();
+
+		if (noteOf(typed) == null && (before == null ? PageDraftChecks.changesDuringItsSeason(slug, from, draft.text(), validFrom)
+				: PageBoxesChecks.changesDuringItsSeason(before, toRead.boxes(), validFrom))) {
 			return told(no(THE_RULEBOOK_NEEDS_A_REASON));
 		}
 
-		int number = versions.write(page, draft.text(), new PageVersions.Published(now, by,
+		int number = versions.write(page, toRead.text(), toRead.outlines(), new PageVersions.Published(now, by,
 				memberOfAccount.nameOf(by), validFrom, noteOf(typed), Boolean.TRUE.equals(typed.material())));
 
 		drafts.delete(page);
 
 		return () -> {
-			Findings warnings = PageDraftChecks.warnings(slug, from, draft.text(), validFrom);
+			Findings warnings = before == null ? PageDraftChecks.warnings(slug, from, draft.text(), validFrom)
+					: PageBoxesChecks.warnings(before, toRead.boxes(), validFrom);
 
 			return ResponseEntity.ok(new PublishedVersion(number, validFrom, warnings.first(), warnings.inAll()));
 		};
@@ -544,8 +751,13 @@ class PageWriteApi {
 
 	/** A note in which nothing is seen is none: neither a space of any width nor a mark that is not drawn is a reason. */
 	private static String noteOf(ToPublish typed) {
-		return typed.note() == null || typed.note().codePoints().allMatch(one -> Character.isWhitespace(one)
-				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : typed.note().strip();
+		return noteOf(typed.note());
+	}
+
+	/** A note as it is kept beside a version. */
+	static String noteOf(String note) {
+		return note == null || note.codePoints().allMatch(one -> Character.isWhitespace(one)
+				|| Character.isSpaceChar(one) || Character.getType(one) == Character.FORMAT) ? null : note.strip();
 	}
 
 	/** Every version of a page, the last one first, the withdrawn ones among them. */
@@ -564,13 +776,20 @@ class PageWriteApi {
 	/** One version, whole, in both languages: what a draft is compared with and what is read before it is restored. */
 	@GetMapping("/api/pages/{slug}/versions/{number}")
 	@RightIsNeeded("entity:pages")
-	ResponseEntity<?> version(@PathVariable String slug, @PathVariable int number, HttpServletResponse response)
-			throws IOException {
+	ResponseEntity<?> version(@PathVariable String slug, @PathVariable int number, @RequestParam(required = false) String as,
+			HttpServletResponse response) throws IOException {
 		Long page = pageAt(slug, "");
+		boolean boxes = PagesInBoxes.isAskedAs(as);
 		Optional<PageVersions.Version> version = page == null ? Optional.empty() : versions.numbered(page, number);
 
 		if (version.isEmpty()) {
 			return away(response);
+		}
+
+		if (boxes) {
+			PageBoxes apart = inBoxes.of(slug, version.get()).boxes();
+
+			return ResponseEntity.ok(new WholeVersionInBoxes(brief(page, version.get()), apart.text().title(), Box.of(apart)));
 		}
 
 		PageText text = versions.textOf(version.get().id());
@@ -650,7 +869,8 @@ class PageWriteApi {
 			return THE_FORM_IS_NOT_COMPLETE;
 		}
 
-		if (typed.sections().size() > SECTIONS_AT_MOST) {
+		if (typed.boxes() == null ? typed.sections().size() > SECTIONS_AT_MOST : typed.boxes().size() > BOXES_AT_MOST
+				|| typed.boxes().size() - typed.articles().size() > SECTIONS_AT_MOST) {
 			return THERE_ARE_TOO_MANY_SECTIONS;
 		}
 

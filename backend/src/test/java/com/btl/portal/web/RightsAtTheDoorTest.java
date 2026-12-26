@@ -601,6 +601,11 @@ class RightsAtTheDoorTest {
 					   deadline of 1 January 10:00 has passed with 409. `MeCategoryApiTest` and
 					   `MeCategoryWriteApiTest` hold those halves. */
 					"GET /api/me/category", "PUT /api/me/category",
+					/* THE CALENDAR IN A MEMBER'S PHONE, ADDED 25.12.2026 WITH V134, for the category's reason: it is
+					   his own and no box the superadmin ticks decides it. No address names a member. Whoever is no
+					   member whose fee stands is refused 404 by the controller, and `MeCalendarApiTest` holds that
+					   half. The feed itself is open by name (ApiSecurity) and so is not on this list. */
+					"GET /api/me/calendar", "PUT /api/me/calendar", "POST /api/me/calendar/address",
 					/* A MEMBER'S OWN CHOICE OF THE LANGUAGE OF HIS MAIL, ADDED 17.10.2026 WITH
 					   V59, for the category's reason: no box the superadmin ticks decides it,
 					   because it is the member's own setting (owner, PDL P18, 03.10.2026, „član u
@@ -1263,7 +1268,7 @@ class RightsAtTheDoorTest {
 				.query(Long.class).single();
 
 		SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-				new WhoIsAsking.Member(member, "competitor"), null, List.of()));
+				new WhoIsAsking.Member(member, "competitor", 0), null, List.of()));
 
 		try {
 			for (Annotation kind : kinds.values()) {

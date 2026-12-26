@@ -114,7 +114,7 @@ describe('the category I choose, in the two states a screen cannot reach', () =>
       /* And it is not reported as a refusal either, because it was not one: 200 is a write that
          happened. A version that set a reason here would put a sentence about the deadline on
          the screen over a choice the server accepted. */
-      expect(result.current.refusal).toBeNull()
+      expect(result.current.shut).toBe(false)
       expect(result.current.choosing).toBe(false)
     } finally {
       stop()

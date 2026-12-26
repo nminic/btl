@@ -13,6 +13,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 /**
@@ -70,14 +71,21 @@ import java.util.List;
  */
 final class WhatWasSent<T> {
 
-	private final HttpServletRequest request;
+	/** Where the bytes are, opened when they are read: the request, or for {@link PagesOnOrder} what it was handed. */
+	@FunctionalInterface
+	interface Source {
+
+		InputStream open() throws IOException;
+	}
+
+	private final Source source;
 
 	private final ObjectMapper json;
 
 	private final Class<T> type;
 
-	WhatWasSent(HttpServletRequest request, ObjectMapper json, Class<T> type) {
-		this.request = request;
+	WhatWasSent(Source source, ObjectMapper json, Class<T> type) {
+		this.source = source;
 		this.json = json;
 		this.type = type;
 	}
@@ -107,7 +115,7 @@ final class WhatWasSent<T> {
 	 */
 	T read() throws IOException {
 		try {
-			return json.readValue(request.getInputStream(), type);
+			return json.readValue(source.open(), type);
 		}
 		catch (JacksonException cannot) {
 			return null;
@@ -144,7 +152,7 @@ final class WhatWasSent<T> {
 		@Override
 		public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer container,
 				NativeWebRequest asked, WebDataBinderFactory binders) {
-			return new WhatWasSent<>(asked.getNativeRequest(HttpServletRequest.class), json,
+			return new WhatWasSent<>(asked.getNativeRequest(HttpServletRequest.class)::getInputStream, json,
 					ResolvableType.forMethodParameter(parameter).getGeneric(0).toClass());
 		}
 	}

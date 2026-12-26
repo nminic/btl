@@ -1,0 +1,173 @@
+import { useId, useRef, useState } from 'react'
+import { PersonIcon } from '../../app/icons'
+import { Portrait } from '../../components/Portrait'
+import { raceKind } from '../../data/raceKind'
+import type { Race } from '../../data/types'
+import { useCompetitors } from '../../data/useResource'
+import { formatDistance, formatDuration, formatNumber, formatPoints } from '../../i18n/format'
+import { useI18n } from '../../i18n/useI18n'
+import { useSession } from '../../session/useSession'
+import { colourOf, type Course } from './courseChoice'
+import { onTheLine, placedOver, planAfter, type EarlierRunner } from './earlierRunners'
+import { facing } from './GoingToEvent'
+import { pointsOfPlan, reachOf, toStep } from './planned'
+import { useWidthInLetters } from './widthInLetters'
+
+/** Five figures under the line, from one end to the other. */
+const TICKS = [0, 0.25, 0.5, 0.75, 1]
+
+/** Every other of them where the letters are so big that five would stand on one another: a line of under twelve `rem`. */
+const ticksOn = (line: number) => (line > 0 && line < 12 ? TICKS.filter((_, at) => at % 2 === 0) : TICKS)
+
+/**
+ * „KOLIKO BI TI DONELA?": the reader drags his own circle to the time he plans, or to the kilometres on a race to a limit, and
+ * reads what it would bring by the formula of the league (owner, 25.12.2026, the approved draft).
+ *
+ * The control is the browser's own slider laid over the drawing, so the pointer, a finger, the arrows, Home and End are all
+ * the browser's: to the right is always the better run. It says its value in words, and the figures over it are the same
+ * two for the eye; they are not announced as well, or every press of an arrow would be read twice.
+ *
+ * His circle is the one he has everywhere else, his picture or his initials (owner, 26.12.2026: „Nemoj da piše Ti, nego isti
+ * šablon kao za ostale učesnike"), and somebody the portal does not know is a person with no name.
+ *
+ * Over the line stand our members who ran this course before, each where his time or his kilometres stopped (the same
+ * draft). The circle opens on the reader's own last run of it, or on the mean of theirs, and follows them until he moves
+ * it, since they are read after the page is drawn.
+ */
+export function PlanCard({
+  course,
+  several,
+  before,
+  onMove,
+}: {
+  course: Course
+  several: boolean
+  before: EarlierRunner[]
+  /** That the reader has dragged his circle, so this course is now the one he chose (`RacesAhead.tsx`). */
+  onMove: () => void
+}) {
+  const { locale, t } = useI18n()
+  const { memberNumber } = useSession()
+  const competitors = useCompetitors()
+  const title = useId()
+  const hint = useId()
+  const race = course.race
+  const timed = raceKind(race.kind) === 'time'
+  const reach = reachOf(race)
+  const axis = useRef<HTMLDivElement>(null)
+  const line = useWidthInLetters(axis)
+  const [moved, setMoved] = useState<number | null>(null)
+  const plan = moved ?? planAfter(before, memberNumber, reach)
+  const me =
+    competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
+
+  /* The slider runs from the left end to the right one whatever it measures, and on a length the better run is the shorter
+     time, so there it is read from the other end. Its own opposite: the same sum turns the one into the other. */
+  const turned = (value: number) => (timed ? value : reach.low + reach.high - value)
+  const along = (value: number) => (turned(value) - reach.low) / (reach.high - reach.low)
+  const percent = (part: number) => `${(part * 100).toFixed(2)}%`
+  const place = (value: number) => percent(along(value))
+  const inWords = (value: number) => (timed ? formatDistance(value, locale, reach.step < 1 ? 1 : 0) : formatDuration(value))
+  const others = placedOver(onTheLine(before, reach), along, line)
+  const rows = Math.max(0, ...others.map((one) => one.row + 1))
+
+  const said = inWords(plan)
+  const points = formatPoints(pointsOfPlan(race, plan), locale)
+
+  return (
+    <section className="profile__card" aria-labelledby={title}>
+      <div className="event-page__box-head">
+        <h2 className="profile__card-title" id={title}>
+          {t('event.plan.title')}
+        </h2>
+        {several && <b>{course.measure}</b>}
+      </div>
+
+      <p className="event-page__note">{t(timed ? 'event.plan.dragKilometres' : 'event.plan.dragTime')}</p>
+
+      <p className="event-plan__out">
+        <b>{said}</b> <span>{t('event.plan.brings')}</span> <b className="event-plan__points">{points}</b>{' '}
+        <span>{t('event.plan.points')}</span>
+      </p>
+
+      <div
+        ref={axis}
+        className="event-plan__axis"
+        style={{ '--lane': colourOf(race), '--at': place(plan), '--rows': rows }}
+      >
+        <span className="event-plan__line" />
+        {others.length > 0 && (
+          <ul className="event-plan__others" aria-label={t('event.plan.before')}>
+            {others.map(({ runner, at, row }) => (
+              <li key={runner.memberNumber} className="event-plan__other" style={{ '--at': percent(at), '--row': row }}>
+                {runner.member === undefined ? (
+                  <span className="face-circle portrait" aria-hidden="true">
+                    {runner.firstName.slice(0, 1)}
+                    {runner.lastName.slice(0, 1)}
+                  </span>
+                ) : (
+                  <Portrait competitor={facing(runner.member)} />
+                )}
+                <span className="event-plan__who">{`${runner.firstName} ${runner.lastName.slice(0, 1)}.`}</span>
+                <span className="visually-hidden">{` ${inWords(runner.value)}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input
+          type="range"
+          min={reach.low}
+          max={reach.high}
+          step={reach.step}
+          value={turned(plan)}
+          aria-label={t(timed ? 'event.plan.kilometresOn' : 'event.plan.timeOn', { race: course.label })}
+          aria-valuetext={t('event.plan.value', { plan: said, points })}
+          aria-describedby={hint}
+          onChange={(event) => {
+            setMoved(toStep(turned(Number(event.target.value)), reach.step))
+            onMove()
+          }}
+        />
+        <span className="event-plan__me event-face event-face--me" aria-hidden="true">
+          {me === undefined ? (
+            <span className="face-circle portrait">
+              <PersonIcon className="event-plan__nobody" />
+            </span>
+          ) : (
+            <Portrait competitor={facing(me)} />
+          )}
+        </span>
+        {ticksOn(line).map((at) => {
+          const value = reach.low + (reach.high - reach.low) * at
+
+          return (
+            <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(value) }}>
+              {tickOf(race, value, locale)}
+            </span>
+          )
+        })}
+      </div>
+
+      {others.length > 0 && (
+        <p className="event-page__note">{t(timed ? 'event.plan.paleKilometres' : 'event.plan.paleTime')}</p>
+      )}
+
+      <p id={hint} className="visually-hidden">
+        {t(timed ? 'event.plan.hintKilometres' : 'event.plan.hintTime')}
+      </p>
+    </section>
+  )
+}
+
+/** A figure under the line, as short as it can be: hours and minutes on a course over 15 km, whole kilometres on a limit. */
+function tickOf(race: Race, value: number, locale: string): string {
+  if (raceKind(race.kind) === 'time') {
+    return `${formatNumber(value, locale)} km`
+  }
+
+  if (race.distanceKm > 15) {
+    return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}`
+  }
+
+  return formatDuration(value)
+}

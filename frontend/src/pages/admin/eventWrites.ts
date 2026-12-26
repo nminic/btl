@@ -18,8 +18,9 @@ import { asksLength, asksLimit, storedRow } from './raceRows'
  */
 
 /**
- * WHAT `POST /api/events` AND `PUT /api/events/{id}` TAKE, which is
- * `EventWriteApi.Upsert` and nothing besides.
+ * WHAT `PUT /api/events/{id}` TAKES, which is `EventWriteApi.Upsert` without the one field of it
+ * a change leaves alone: the event it was copied from, which `POST /api/events` alone reads
+ * ({@link Creation}).
  *
  * <p><b>The whole record travels on every save.</b> `EventWriteApi.change` writes one
  * `update` naming every column, so a field left out is a field blanked rather than a field
@@ -106,6 +107,26 @@ export function upsertFrom(values: Record<string, string | boolean>): Upsert {
     description: text('description'),
     link: text('link'),
   }
+}
+
+/**
+ * WHAT `POST /api/events` TAKES: the event, and the one it is a copy of.
+ *
+ * <p>Owner, PDL 11.08.2026, „Kopiranje povezuje izdanja": „Kad kopiram događaj za narednu godinu,
+ * među njima treba da se napravi takva relacija da se povuku na novi događaj i svi komentari iz
+ * prethodnih izdanja." The link is made at the moment of copying, so it goes with the request that
+ * enters the event and with no later one: sent with a change as well, it would be a field that looks
+ * settable there and is not (`EventWriteApi.change` never touches it).
+ *
+ * <p>`copyOf` (`event/copyOf.ts`) writes it among the values of the form, where it is the one value
+ * with no field on the screen; an event nobody copied has none, and goes over as null.
+ */
+export type Creation = Upsert & { copiedFrom: number | null }
+
+export function creationFrom(values: Record<string, string | boolean>): Creation {
+  const source = values.copiedFrom ?? ''
+
+  return { ...upsertFrom(values), copiedFrom: source === '' ? null : Number(source) }
 }
 
 /**

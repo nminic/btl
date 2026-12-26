@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Seventeen names, and no value of any of them belongs in this repository or in any
+Eighteen names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -254,6 +254,33 @@ message:
 | `PROD_FACEBOOK_APP_SECRET` | that application's secret; written by the owner's `facebook/upisi-facebook-aplikaciju.cmd` | not to START; without it nothing is sent to Facebook |
 | `PROD_TRANSLATOR_KEY` | key of the Azure Translator resource, which translates the text a visitor reads (PDL P18, 25.11.2026); **written only once the privacy policy that names Microsoft is on production** | not to START; without it nothing is sent to Microsoft and every text is shown as written |
 | `PROD_TRANSLATOR_REGION` | the region that resource was made in, a European one | not to START; without it the translator is off |
+| `PROD_CALENDAR_SECRET` | what the addresses of the members' calendars are made of (PDL, 25.12.2026), at least 32 characters, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; without it no calendar address can be made or shown |
+
+**The secret of the calendars is written once and not changed.** Each member's address is worked out
+of it and of his own row, and only a hash of the address is kept. With another value, or with none,
+every calendar already in a phone goes on being read, but no member can be shown the address he has
+and is offered a new one, which he then has to add to his phone again. Change it only if it leaked,
+and then the old addresses have to be ended as well, because they do not end by themselves:
+`delete from calendar_address`. The address is a secret worth as much as a password to what it opens,
+so it is in no log of this portal: `frontend/nginx.conf` writes nothing at all for
+`/api/my-calendar/`. The edge proxy in front of it is outside this repository and **neither its access
+log nor its error log may carry that path**. Leaving the path out of the access log (`log_skip`) is not
+enough: while `frontend` is being recreated by a deploy, Caddy answers 502 and writes the whole address
+into its error log, with or without an access log. What closes both is a filter on the default log,
+among the global options at the top of its Caddyfile (measured on Caddy 2.11.9 on 26.12.2026):
+
+```
+{
+	log default {
+		format filter {
+			request>uri regexp (?i)/api/my-calendar/[^?]* /api/my-calendar/-
+		}
+	}
+}
+```
+
+It covers a site that says a bare `log`, whose lines go through the default log. A site whose `log`
+names an output of its own needs the same `format filter` there.
 
 **The two mail variables are the pair that fails quietly.** They are empty by default ON PURPOSE:
 a missing relay key must never keep the public site down, so the stack starts without them. What it
@@ -566,6 +593,18 @@ after a lost host it needs the stack raised (see "Deploying a new version") and 
 first - the passphrase from the password manager. On start the backend applies whatever migrations
 are newer than the copy.
 
+### Bringing a deleted event back by hand from a copy
+
+The event goes back under the key it had, with its races and announcements, in one transaction. Two things
+to do with it (review of PR 1046):
+
+- **If the transaction fails, run it again.** A member who was going to the event may be being deleted at
+  that moment, and the two can then stand each behind the other; one of them is undone whole.
+- **Before the commit, move the number of a change to now:**
+  `update btl_event set changed_at = clock_timestamp() where id = <key>;`. Without it an event with no race,
+  a training or a gathering, carries a lower number than its cancellation did, and a phone may leave it
+  crossed out.
+
 ## The contract with the edge proxy
 
 Three things must stay true. Two of them break loudly, with a 502. **The first
@@ -683,14 +722,28 @@ the database are reachable **inside the `qa_default` network and nowhere else**,
 which is also how the frontend reaches them, so the edge proxy needs no change
 for either of them.
 
+### A copy of the production database on QA
+
+The addresses of members' mail are replaced in such a copy, and **in the same step the calendars are
+taken out of it**:
+
+```sql
+delete from calendar_address;
+```
+
+A calendar is looked up by the hash of its address alone, so another `QA_CALENDAR_SECRET` does not
+keep a production address from opening on QA. A member who replaced an address that leaked would
+still have it open there, on the races of the day of the copy.
+
 ### Secrets
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the nine `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other two are
+deploy command runs from, and that is `deploy/`. Copy the ten `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other three are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
-empty (QA then shows every text as it was written):
+empty (QA then shows every text as it was written), and `QA_CALENDAR_SECRET`, a value of QA's own
+as long as production's (without it no calendar address can be made on QA):
 
 ```bash
 cd /opt/btl-qa/deploy
@@ -903,6 +956,43 @@ key.
 The same hard rules apply as in production: never bind ports 80 or 443, and
 never run `docker compose down`, because it deletes the network the edge proxy
 is attached to.
+
+## Changing a written page from the server
+
+The rulebook, the terms, the privacy policy and the president's word are edited on the screen „Strane”, and the
+owner keeps changing them through the coordinator as well (owner, 23.12.2026). `pages.sh` is that road: one
+container that lives as long as one command, from the image of the backend, with no port, no route and no key of its
+own. It calls the same code the screen calls, so the draft, the checks, the refusals and the history are the same.
+
+```bash
+sh pages.sh prod open pravilnik > form.json                          # what a draft would begin as
+sh pages.sh prod save pravilnik < form.json                          # keeps it; publishes nothing
+sh pages.sh prod review pravilnik <revision> 2027-01-01 < beside.json   # old beside new, and the code of this review
+sh pages.sh prod publish pravilnik <revision> 2027-01-01 <code> < beside.json
+```
+
+- **The owner sees the review before anything is published.** The code is made of what the review showed: another
+  draft, another version under it, another day, another note or another mark needs another review. It is not a secret.
+- `beside.json` is `{"note": "...", "material": false}`, the same file for `review` and `publish`. The rulebook during
+  its season asks for the reason in `note`.
+- **A draft that stands is not taken over unsaid.** `open` then answers `thereIsADraft` with whose it is and since when
+  (in `form.json`, where the output was sent), and `open <page> take-over` is what takes it. Whose draft was written
+  over stays in the review as `found`.
+- **The same holds for `save`, `restore` and `throw-away` over a draft that was not entered through this command.** They
+  answer `thereIsADraft` and do nothing until `take-over` is their last word (`save <page> take-over`), so a form taken
+  with `open <page> take-over` is saved that way. A draft that is thrown away is gone, with whose it was.
+- **After an interruption (a lost `ssh`, a closed window) ask `versions` first.** The command goes on by itself in its
+  container and may have published. A `publish` that is repeated answers `itIsAlreadyPublished` with the number
+  and with how that version stands: `past` says that another one has been published since.
+- In the draft `englishRead` is `"no"` for every box. It becomes `"said"` only for a box whose English somebody read
+  beside its Serbian; a page with an unread box is not published.
+- The history says the name of the superadmin `BTL_SUPERADMIN_EMAIL` names, followed by „, preko koordinatora”.
+- The files are read and written where the command is typed. From another machine they go through `ssh` as they are
+  (`ssh ... 'sh .../pages.sh ...' < draft.json`), from a shell that passes bytes: Windows PowerShell 5.1 turns every
+  letter with a mark into a question mark on the way.
+- It takes about eight seconds and up to 640 MB for as long as it runs (measured 26.12.2026 over the rulebook: 183 MB),
+  so not during a build. It never migrates: with a schema that is behind or ahead of the image it stops.
+- `docker compose run` takes the image as it was last built. After a build that was not raised yet, raise it first.
 
 ## Known gaps
 

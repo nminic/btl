@@ -107,6 +107,9 @@ export const schema = new Schema({
      *  (`keep.ts`). Drawn by `blocks.ts`, which knows its words. */
     drawing: { group: 'block', atom: true, toDOM: () => ['div'] },
     text: { group: 'inline' },
+    /** A place that refers to another box of the page, by its key and not by its number (`references.ts`): drawn by
+     *  `blocks.ts`, which is told the numbers. One piece, chosen and deleted whole, so no key can change half of a number. */
+    reference: { attrs: { to: {} }, inline: true, group: 'inline', atom: true, toDOM: () => ['span', '?'] },
     /** A line break inside a paragraph, which a written text keeps (an address, a signature). */
     hard_break: {
       inline: true,
@@ -200,6 +203,11 @@ export function hashesOf(node: Node): number {
 /** Where a link leads, read the same way. */
 export function hrefOf(mark: Mark): string {
   return String(mark.attrs.href)
+}
+
+/** The box a reference is to, read the same way. */
+export function targetIn(node: Node): string {
+  return String(node.attrs.to)
 }
 
 /** The lines of a table, read the same way. */

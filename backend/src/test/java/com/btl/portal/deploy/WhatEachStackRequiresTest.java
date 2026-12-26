@@ -217,6 +217,9 @@ class WhatEachStackRequiresTest {
 				   without a value on purpose, for the relay's reason: a portal that shows an original where a
 				   translation would stand is a smaller failure than one that will not come up. */
 				Map.entry("PROD_TRANSLATOR_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				/* THE SECRET OF THE CALENDARS (PDL, 25.12.2026), deploying without a value for the same reason: a
+				   server raised before the secret is written there must come up (CalendarSecret). */
+				Map.entry("PROD_CALENDAR_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("PROD_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		table.put("compose.qa.yml", Map.ofEntries(
@@ -235,6 +238,8 @@ class WhatEachStackRequiresTest {
 				/* The translator's pair on this stack, QA_-prefixed like every value of it, for the reason the
 				   production pair gives (PDL P18, 25.11.2026: QA is switched on with the same free key). */
 				Map.entry("QA_TRANSLATOR_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				/* And the calendars' own secret of this stack, for the reason the production one gives. */
+				Map.entry("QA_CALENDAR_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("QA_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		/* The development stack in the repository root, which CLAUDE.md tells a developer

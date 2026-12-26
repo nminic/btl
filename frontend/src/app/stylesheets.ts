@@ -49,6 +49,9 @@ import '../components/Segmented.css'
 import '../components/LengthFilter.css'
 import '../components/Markdown.css'
 import '../pages/event/GoingToEvent.css'
+import '../pages/event/EventPage.css'
+/* After the race and the runnings before this one (26.12.2026): every selector its own, after the measures it reads. */
+import '../pages/event/AfterRace.css'
 import '../components/Stars.css'
 import '../pages/event/EventComments.css'
 import '../components/NamePlate.css'
@@ -112,6 +115,9 @@ import '../pages/admin/GroupReview.css'
 import '../pages/admin/Pages.css'
 /* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
 import '../pages/admin/Pricing.css'
+/* „Kalendar u telefonu” (26.12.2026): every selector its own (`phone__`). It stands after `Member.css`, whose pair it gives
+   two rows. */
+import '../pages/member/PhoneCalendar.css'
 import '../components/Toast.css'
 /* The records, the standing and the bars of a profile (25.12.2026): placed last, so it wins the one tie it is in, the
    space under `.seg` in a title of its cards; every other selector is its own (`progress`, `records`, `places`, `bars`,

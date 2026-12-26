@@ -214,6 +214,10 @@
     "earlierVersion": {
       "title": "Verzija pisane strane",
       "description": "Tekst jedne verzije pravilnika, uslova korišćenja ili politike privatnosti, onako kako je objavljen."
+    },
+    "phoneCalendar": {
+      "title": "BTL kalendar u telefonu",
+      "description": "Pretplata na BTL kalendar: trke stižu u kalendar telefona same, na iPhone-u, Androidu i računaru."
     }
   },
   "shell": {
@@ -436,7 +440,22 @@
     "ducatsHere": "Ovde portal prikazuje dukate.",
     "drawingStays": "Možeš da pomeriš ovaj deo, ali ne i da ga obrišeš.",
     "movedToStart": "Pomereno na početak teksta.",
-    "movedAfter": "Pomereno posle: {words}"
+    "movedAfter": "Pomereno posle: {words}",
+    "refer": "Pozovi se na član",
+    "referToSection": "Pozovi se na sekciju",
+    "referSearch": "Traži po broju ili naslovu",
+    "referNone": "Nema nijednog sa tim brojem ili rečima.",
+    "referSectionInstead": "Sekcija umesto člana",
+    "referArticleInstead": "Član umesto sekcije",
+    "referAgain": "Klikni da izabereš drugi.",
+    "leadsToArticle": "Vodi na Član {number}. {title}",
+    "leadsToSection": "Vodi na sekciju {number}. {title}",
+    "goneArticle": "obrisan član",
+    "goneSection": "obrisana sekcija",
+    "sectionInAField": "sekcija",
+    "tableHintArticle": "Broj člana u vitičastim zagradama, na primer {example}, prati taj član kad mu se broj promeni. Za broj sekcije piši {section}.",
+    "tableHintSection": "Broj sekcije u vitičastim zagradama, na primer {example}, prati tu sekciju kad joj se broj promeni.",
+    "tableUnknown": "{said} ne vodi nigde, jer tog broja nema. Ispravi ga ili obriši zagrade."
   },
   "registration": {
     "title": "Registracija",
@@ -672,7 +691,92 @@
     }
   },
   "event": {
-    "raceDay": "Dan",
+    "lanes": {
+      "atTheStart": "Na startu",
+      "atTheStartToday": "Danas na startu",
+      "free": "slobodno",
+      "today": "danas",
+      "over": "održana",
+      "climb": "uspon {ascent} m, spust {descent} m"
+    },
+    "course": {
+      "title": "Staza",
+      "choose": "Trka",
+      "climb": {
+        "one": "Uspon je {ascent}, kao {floors} sprat uz stepenice.",
+        "few": "Uspon je {ascent}, kao {floors} sprata uz stepenice.",
+        "other": "Uspon je {ascent}, kao {floors} spratova uz stepenice."
+      },
+      "scale": "Na skali od ravnije do brdovitije: {percent} odsto",
+      "flatter": "ravnije",
+      "hillier": "brdovitije",
+      "laps": {
+        "one": "To je kao {laps} krug na atletskoj stazi.",
+        "few": "To je kao {laps} kruga na atletskoj stazi.",
+        "other": "To je kao {laps} krugova na atletskoj stazi."
+      },
+      "limit": "Trčiš koliko možeš za {limit}, a broje se kilometri.",
+      "hours": {
+        "one": "{count} sat",
+        "few": "{count} sata",
+        "other": "{count} sati"
+      }
+    },
+    "plan": {
+      "title": "Koliko bi ti donela?",
+      "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
+      "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
+      "brings": "donosi",
+      "points": "bodova",
+      "timeOn": "Vreme na trci {race}",
+      "kilometresOn": "Kilometri na trci {race}",
+      "value": "{plan}, {points} bodova",
+      "hintTime": "Strelica desno: brže vreme i više bodova.",
+      "hintKilometres": "Strelica desno: više kilometara i više bodova.",
+      "before": "Naši članovi na prethodnim izdanjima",
+      "paleTime": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stalo vreme.",
+      "paleKilometres": "Bledi kružići su naši članovi sa prethodnih izdanja, tamo gde im je stao broj kilometara."
+    },
+    "nextDates": "Sledeći termini",
+    "head": {
+      "twoDays": "{first} i {last}",
+      "moreDays": "od {first} do {last}",
+      "twoWeekdays": "{first} i {last}",
+      "moreWeekdays": "{first} – {last}",
+      "daysToStart": {
+        "one": "dan do starta",
+        "few": "dana do starta",
+        "other": "dana do starta"
+      },
+      "daysToTraining": {
+        "one": "dan do treninga",
+        "few": "dana do treninga",
+        "other": "dana do treninga"
+      },
+      "daysToGathering": {
+        "one": "dan do skupa",
+        "few": "dana do skupa",
+        "other": "dana do skupa"
+      },
+      "today": "Danas",
+      "raceDay": "je dan trke",
+      "trainingDay": "je trening",
+      "gatheringDay": "je skup",
+      "firstDay": "prvi dan",
+      "secondDay": "drugi dan",
+      "nthDay": "{day}. dan",
+      "lastDay": "poslednji dan",
+      "ran": {
+        "one": "naš član je trčao",
+        "few": "naša člana su trčala",
+        "other": "naših članova je trčalo"
+      },
+      "tookPart": {
+        "one": "naš član je učestvovao",
+        "few": "naša člana su učestvovala",
+        "other": "naših članova je učestvovalo"
+      }
+    },
     "place": "Mesto",
     "addComment": "Oceni događaj",
     "commentTitle": "Ocena i komentar",
@@ -697,15 +801,9 @@
     "organiserPage": "Strana organizatora",
     "races": "Trke",
     "competitor": "Takmičar",
-    "distance": "Dužina",
-    "duration": "Trajanje",
-    "distanceOrDuration": "Dužina / trajanje",
     "raceKind": "Vrsta",
     "raceLimit": "Ograničenje (h)",
-    "ascent": "Uspon",
-    "descent": "Spust",
     "category": "Kategorija",
-    "raceName": "Trka",
     "raceCategory": "Kategorija trke",
     "options": "Opcije",
     "enterResult": "Unesi rezultat",
@@ -752,7 +850,79 @@
     "commentsForMembers": "Komentare vide članovi sa važećom članarinom.",
     "writeNeedsWords": "Napiši poruku.",
     "writeFormIncomplete": "Poruka nije poslata. Osveži stranu i pokušaj ponovo.",
-    "writeMemberUnknown": "Ovog člana više nema na portalu."
+    "writeMemberUnknown": "Ovog člana više nema na portalu.",
+    "after": {
+      "total": "Zbir svih naših članova",
+      "showAll": "Prikaži svih {count}",
+      "showLess": "Prikaži manje",
+      "timed": "Na vreme",
+      "free": "slobodno",
+      "finish": {
+        "title": "Ulazak u cilj",
+        "nobody": "Bez naših rezultata za sada: {races}.",
+        "climb": "uspon {ascent} m, spust {descent} m"
+      },
+      "worth": {
+        "title": "Vredi zapamtiti",
+        "record": "Lični rekord, {faster} brži od prethodnog",
+        "firstMarathon": "Prvi maraton upisan u ligi",
+        "firstHalf": "Prvi polumaraton upisan u ligi",
+        "mostPoints": "Najviše bodova do tog dana",
+        "mostPointsOfYear": "Najviše bodova u {year}",
+        "fasterHere": "{faster} brže nego ovde {year}",
+        "fartherHere": "{farther} više nego ovde {year}",
+        "visit": {
+          "first": "Prvi put ovde",
+          "second": "Drugi put ovde",
+          "third": "Treći put ovde",
+          "fourth": "Četvrti put ovde",
+          "fifth": "Peti put ovde",
+          "sixth": "Šesti put ovde",
+          "seventh": "Sedmi put ovde",
+          "eighth": "Osmi put ovde",
+          "ninth": "Deveti put ovde",
+          "later": "{number}. put ovde"
+        },
+        "marathonHere": "Prvi maraton ovde.",
+        "halfHere": "Prvi polumaraton ovde.",
+        "lengthHere": "Prvi put na ovoj dužini ovde."
+      },
+      "club": {
+        "title": "Klub lojalnosti",
+        "member": "Član",
+        "earlier": "Ranije",
+        "times": {
+          "one": "{count} put",
+          "few": "{count} puta",
+          "other": "{count} puta"
+        },
+        "going": "Ide",
+        "goes": "ide"
+      },
+      "visits": {
+        "title": "Istorijska poseta",
+        "heard": "Rezultati naših članova po izdanju: {years}"
+      },
+      "day": {
+        "title": "Tvoj dan",
+        "points": "bodova",
+        "years": "Ti na ovoj trci kroz godine"
+      },
+      "entry": {
+        "ask": "Trčao si ovde?",
+        "join": "Upiši svoje vreme i pridruži se ostalima na ovoj strani.",
+        "first": "Još niko nije upisao rezultat, pa možeš da budeš prvi.",
+        "scored": "Bodovi se računaju sami.",
+        "others": "Upiši rezultat u ime člana koji ga još nije poslao."
+      },
+      "again": {
+        "title": "Vidimo se opet"
+      },
+      "all": "Sve",
+      "pointsShort": "bod.",
+      "figures": "Vreme i bodovi",
+      "unreadable": "Ranija izdanja se ne mogu učitati."
+    }
   },
   "category": {
     "rookieMale": "Početnici",
@@ -907,7 +1077,7 @@
       "finalStanding": "Konačan plasman {season}.",
       "overall": "Generalno",
       "category": "Kategorija",
-      "place": "{place}. mesto od {total}",
+      "place": "{place}. mesto, članova sa trkom: {total}",
       "noPlace": "još nema mesta",
       "rank": "{place}.",
       "linesStart": "Linije kreću posle prve trke u sezoni {season}.",
@@ -1143,6 +1313,8 @@
   "confirmNewAddress": {
     "title": "Potvrda nove adrese",
     "working": "Potvrđujemo novu adresu, samo trenutak.",
+    "ask": "Pritisni dugme da nova adresa počne da važi.",
+    "submit": "Potvrdi novu adresu",
     "done": "Nova adresa važi od sada. Prijavljuješ se njom, a lozinka je ostala ista.",
     "noToken": "Otvori vezu iz poruke koju ti je portal poslao.",
     "linkIsNotValid": "Veza je istekla ili je već iskorišćena. Prijavi se i zatraži novu u Podešavanjima.",
@@ -2228,9 +2400,9 @@
     "emailTitle": "Adresa elektronske pošte",
     "emailNew": "Nova adresa",
     "emailPassword": "Tvoja lozinka",
-    "emailUntilConfirmed": "Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne otvoriš, prijavljuješ se starom adresom. Kad je otvoriš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.",
+    "emailUntilConfirmed": "Na novu adresu stiže poruka sa vezom za potvrdu. Dok je ne potvrdiš, prijavljuješ se starom adresom. Kad je potvrdiš, odjavljuju se svi uređaji osim ovog, a na staru adresu stiže obaveštenje.",
     "emailSubmit": "Promeni adresu",
-    "emailSent": "Na {email} šaljemo poruku za potvrdu. Nova adresa važi tek kad otvoriš vezu iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.",
+    "emailSent": "Na {email} šaljemo poruku za potvrdu. Nova adresa važi tek kad je potvrdiš preko veze iz nje. Ako ne stigne za nekoliko minuta, pogledaj i neželjenu poštu.",
     "emailAnother": "Upiši drugu adresu",
     "emailFormIsNotComplete": "Nova adresa i lozinka moraju da budu popunjene.",
     "emailIsNotOne": "Nova adresa nije ispravna adresa elektronske pošte.",
@@ -3215,9 +3387,9 @@
     "behind": "polazi od druge verzije",
     "agrees": "usklađen",
     "toReview": {
-      "one": "{count} sekcija za pregled",
-      "few": "{count} sekcije za pregled",
-      "other": "{count} sekcija za pregled"
+      "one": "{count} za pregled",
+      "few": "{count} za pregled",
+      "other": "{count} za pregled"
     },
     "toReviewNamed": "Engleski za pregled: {page}",
     "inTheDraft": "u nacrtu",
@@ -3270,8 +3442,8 @@
     "language": "Jezik teksta",
     "serbian": "Srpski",
     "english": "Engleski",
-    "nextToReview": "Sledeća za pregled ({count})",
-    "nextNamed": "Sledeća za pregled: {section}",
+    "nextToReview": "Sledeće za pregled ({count})",
+    "nextNamed": "Sledeće za pregled: {section}",
     "savedAt": "Nacrt je sačuvan {when} ({name}).",
     "notStarted": "Nacrt još ne postoji. Nastaje sa prvom izmenom.",
     "basedOn": "Polazi od Verzije {number}.",
@@ -3279,9 +3451,9 @@
     "whoSees": "Vidi ga samo administracija.",
     "saving": "Nacrt se čuva…",
     "notSaved": "Nacrt nije sačuvan. Portal pokušava ponovo.",
-    "sections": "Sekcije",
+    "listOfSections": "Sekcije",
     "heading": "Naslov sekcije",
-    "headingHint": "Promena naslova menja i direktnu vezu na ovu sekciju.",
+    "headingHint": "U direktnoj vezi ka sekciji stoje njen broj i naslov. Zato se veza menja kad promeniš naslov, a i kad ispred sekcije dodaš, obrišeš ili premestiš drugu.",
     "text": "Tekst sekcije",
     "changed": "izmenjeno",
     "new": "nova",
@@ -3289,19 +3461,20 @@
     "noHeading": "(bez naslova)",
     "up": "Pomeri gore: {section}",
     "down": "Pomeri dole: {section}",
-    "moved": "Sekcija \"{section}\" je sada {place}. po redu.",
     "add": "Dodaj sekciju",
     "open": "Otvorena sekcija",
     "previous": "Prethodna sekcija",
     "next": "Sledeća sekcija",
-    "move": "Pomeri",
     "delete": "Obriši sekciju",
-    "deleteTitle": "Obriši sekciju?",
-    "deleteSays": "Sekcija \"{section}\" se briše iz nacrta, na oba jezika. Važeći tekst se ne menja dok ne objaviš.",
-    "deleteDrawing": "U ovoj sekciji stoji deo koji portal prikazuje sam. Bez njega nacrt ne može da se objavi.",
-    "back": "Vrati sekciju na Verziju {number}",
-    "backTitle": "Vrati sekciju na Verziju {number}?",
-    "backSays": "Izmene u sekciji \"{section}\" nestaju, na oba jezika.",
+    "back": {
+      "article": "Vrati član na Verziju {number}",
+      "section": "Vrati sekciju na Verziju {number}"
+    },
+    "backTitle": {
+      "article": "Vrati član na Verziju {number}?",
+      "section": "Vrati sekciju na Verziju {number}?"
+    },
+    "backSays": "Tvoje izmene nestaju, na oba jezika: {section}",
     "backYes": "Vrati",
     "discard": "Odbaci nacrt",
     "discardTitle": "Odbaci nacrt?",
@@ -3319,13 +3492,19 @@
     "overwriteSays": "\"Sačuvaj moj tekst\" zamenjuje sačuvani nacrt tvojim. \"Učitaj sačuvano\" baca tvoje poslednje izmene.",
     "overwriteNone": "\"Sačuvaj moj tekst\" pravi nov nacrt od tvog teksta. \"Učitaj sačuvano\" baca tvoje poslednje izmene i otvara tekst Verzije {number}.",
     "load": "Učitaj sačuvano",
-    "unread": "Engleski ove sekcije još nije pregledan.",
+    "unread": {
+      "article": "Engleski ovog člana još nije pregledan.",
+      "section": "Engleski ove sekcije još nije pregledan."
+    },
     "readIt": "Kad ga pročitaš uz srpski, pritisni \"Pregledano\" ispod teksta.",
-    "serbianText": "Srpski tekst ove sekcije",
+    "serbianText": {
+      "article": "Srpski tekst ovog člana",
+      "section": "Srpski tekst ove sekcije"
+    },
     "propose": "Predloži prevod",
     "proposing": "Predlog prevoda se čeka…",
     "proposed": "Ovo je predlog mašinskog prevoda samo izmenjenih pasusa. Ostali engleski pasusi nisu dirani. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\" ispod teksta.",
-    "proposedOfMore": "Ovo je predlog engleskog za ovu sekciju. U spisku uz svaki red piše odakle je. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\" ispod teksta.",
+    "proposedOfMore": "Ovo je predlog engleskog za ovo mesto. U spisku uz svaki red piše odakle je. Pročitaj ga i ispravi ako treba, pa pritisni \"Pregledano\" ispod teksta.",
     "proposedRows": "Šta se menja u engleskom ({count})",
     "from": {
       "translated": "mašinski prevod",
@@ -3339,14 +3518,141 @@
     "keepOld": "Ostavi stari engleski",
     "reviewed": "Pregledano",
     "away": "Više nemaš pravo na pisane strane, pa poslednje izmene nisu sačuvane. Prekopiraj tekst pre nego što zatvoriš prozor.",
-    "proposalLate": "U međuvremenu je promenjena sekcija, učitan drugi nacrt ili otvoren pregled, pa predlog prevoda nije upisan. Ako ti i dalje treba, zatraži ga ponovo.",
+    "proposalLate": "U međuvremenu je ovaj tekst promenjen, učitan drugi nacrt ili otvoren pregled, pa predlog prevoda nije upisan. Ako ti i dalje treba, zatraži ga ponovo.",
     "movedUnread": "Nacrt je u međuvremenu promenjen sa drugog mesta, a portal trenutno ne može da pročita šta u njemu stoji. Tvoj tekst je i dalje u ovom prozoru, ali nije sačuvan.",
-    "movedReading": "Čita se sačuvani nacrt. Ako nastaviš da pišeš ili pritisneš drugo dugme, ostaje tvoj tekst."
+    "movedReading": "Čita se sačuvani nacrt. Ako nastaviš da pišeš ili pritisneš drugo dugme, ostaje tvoj tekst.",
+    "sectionsAndArticles": "Sekcije i članovi",
+    "articleHeading": "Naslov člana",
+    "articleText": "Tekst člana",
+    "introText": "Uvodni tekst sekcije",
+    "newArticle": "nov",
+    "leadsNowhere": "poziva se na obrisano",
+    "edit": "Izmeni",
+    "editNamed": "Izmeni: {name}",
+    "addIntro": "Dodaj uvodni tekst sekcije",
+    "addArticleHere": "Dodaj član ovde",
+    "addSectionHere": "Dodaj sekciju ovde",
+    "addAtStart": "{add}, na početak",
+    "addAfter": "{add}, posle: {name}",
+    "rangeSays": "Članovi:",
+    "rangeSaysOne": "Član:",
+    "rangeHint": "Brojevi desno su članovi u sekciji.",
+    "signatureSays": "Potpis dodaje portal, na oba jezika.",
+    "moveElsewhere": "Premesti u drugu sekciju",
+    "deleteArticle": "Obriši član",
+    "typedByHand": "\"{said}\" je otkucano i neće pratiti promene brojeva.",
+    "tie": "Veži za {name}",
+    "leaveAsText": "Ostavi kao tekst"
+  },
+  "pageNumbers": {
+    "title": "Brojevi",
+    "article": {
+      "one": {
+        "are": "Član {from} je sada Član {nowFrom}.",
+        "will": "Član {from} postaje Član {nowFrom}."
+      },
+      "many": {
+        "are": "Članovi od {from} do {to} su sada od {nowFrom} do {nowTo}.",
+        "will": "Članovi od {from} do {to} postaju {nowFrom} do {nowTo}."
+      }
+    },
+    "section": {
+      "one": {
+        "are": "Sekcija {from} je sada sekcija {nowFrom}.",
+        "will": "Sekcija {from} postaje sekcija {nowFrom}."
+      },
+      "many": {
+        "are": "Sekcije od {from} do {to} su sada od {nowFrom} do {nowTo}.",
+        "will": "Sekcije od {from} do {to} postaju {nowFrom} do {nowTo}."
+      }
+    },
+    "references": "Pozivanja sa novim brojem: {sr}, a na engleskom {en}.",
+    "referencesAlike": "Pozivanja sa novim brojem: {sr}, i na engleskom isto toliko.",
+    "added": {
+      "article": "Dodat je Član {number}.",
+      "section": "Dodata je sekcija {number}.",
+      "plain": "Dodata je nova sekcija."
+    },
+    "moved": {
+      "article": "Premešten je Član {number}. {title}.",
+      "section": "Premeštena je sekcija {number}. {title}.",
+      "plain": "Premeštena je sekcija {title}."
+    },
+    "removed": {
+      "article": "Obrisan je Član {number}. {title}.",
+      "section": "Obrisana je sekcija {number}. {title}.",
+      "plain": "Obrisana je sekcija {title}."
+    },
+    "takeBack": "Poništi",
+    "takenBack": "Poništeno.",
+    "noChange": "Sam pomeren broj nije izmena člana, pa se ovde ne prikazuje i engleski se zbog njega ne čita ponovo.",
+    "noChangeSections": "Sam pomeren broj nije izmena sekcije, pa se ovde ne prikazuje i engleski se zbog njega ne čita ponovo.",
+    "show": "Prikaži ih",
+    "hide": "Sakrij ih",
+    "rows": "Pozivanja koja su dobila nov broj",
+    "where": "Gde piše",
+    "reference": "Pozivanje",
+    "leadsTo": "Vodi na",
+    "change": "bilo {was}, sada {is}"
+  },
+  "pageMove": {
+    "title": "Premesti: {name}",
+    "yes": "Premesti",
+    "section": "Sekcija",
+    "place": "Mesto",
+    "atTheStart": "na početak sekcije",
+    "after": "iza člana {number}. {title}",
+    "willBe": "Biće Član {number}.",
+    "stays": "Član je već na tom mestu."
+  },
+  "pageDelete": {
+    "title": "Obriši: {name}?",
+    "yes": {
+      "article": "Obriši član",
+      "section": "Obriši sekciju"
+    },
+    "withArticles": {
+      "one": "Sa sekcijom se briše i {count} član koji je u njoj.",
+      "few": "Sa sekcijom se brišu i {count} člana koja su u njoj.",
+      "other": "Sa sekcijom se briše i {count} članova koji su u njoj."
+    },
+    "refer": {
+      "article": {
+        "one": "Na ovaj član se tekst poziva na {count} mestu:",
+        "few": "Na ovaj član se tekst poziva na {count} mesta:",
+        "other": "Na ovaj član se tekst poziva na {count} mesta:"
+      },
+      "section": {
+        "one": "Na ovu sekciju se tekst poziva na {count} mestu:",
+        "few": "Na ovu sekciju se tekst poziva na {count} mesta:",
+        "other": "Na ovu sekciju se tekst poziva na {count} mesta:"
+      },
+      "within": {
+        "one": "Na sekciju i njene članove se ostatak teksta poziva na {count} mestu:",
+        "few": "Na sekciju i njene članove se ostatak teksta poziva na {count} mesta:",
+        "other": "Na sekciju i njene članove se ostatak teksta poziva na {count} mesta:"
+      }
+    },
+    "sameInEnglish": "Na engleskom su to ista mesta.",
+    "referEnglish": {
+      "one": "Na engleskom je to {count} mesto:",
+      "few": "Na engleskom su to {count} mesta:",
+      "other": "Na engleskom je to {count} mesta:"
+    },
+    "referOnlyEnglish": {
+      "one": "Poziva se samo engleski tekst, na {count} mestu:",
+      "few": "Poziva se samo engleski tekst, na {count} mesta:",
+      "other": "Poziva se samo engleski tekst, na {count} mesta:"
+    },
+    "place": "{name}: \"{quote}\"",
+    "stopsPublishing": "Posle brisanja ta mesta ostaju obeležena crveno, i nacrt ne može da se objavi dok ih ne ispraviš.",
+    "drawing": "Ovde stoji deo koji portal prikazuje sam. Bez njega nacrt ne može da se objavi.",
+    "inForce": "Važeći tekst se ne menja dok ne objaviš."
   },
   "pageReview": {
     "calm": "Pasusa bez izmene: {count}",
-    "whole": "Prikaži celu sekciju",
-    "wholeNamed": "Prikaži celu sekciju: {section}",
+    "whole": "Prikaži ceo tekst",
+    "wholeNamed": "Prikaži ceo tekst: {section}",
     "onlyChanged": "Prikaži samo izmene",
     "onlyChangedNamed": "Prikaži samo izmene: {section}",
     "title": "Pregled i razlike: {page}",
@@ -3379,15 +3685,27 @@
     "inEnglish": "engleski",
     "toEditing": "Nazad na uređivanje",
     "next": "Dalje: objava",
-    "openSection": "Otvori sekciju"
+    "openSection": "Otvori sekciju",
+    "newArticle": "nov član",
+    "movedArticle": "premešten član",
+    "deletedArticle": "obrisan član",
+    "unchangedArticles": {
+      "one": "Nepromenjenih članova: {count}.",
+      "few": "Nepromenjenih članova: {count}.",
+      "other": "Nepromenjenih članova: {count}."
+    },
+    "everyReference": "Svako pozivanje vodi na član ili sekciju koji postoje.",
+    "everyReferenceSection": "Svako pozivanje vodi na sekciju koja postoji.",
+    "drawingsOnce": "Cenovnik i dukati stoje tačno jednom.",
+    "openArticle": "Otvori član"
   },
   "pageFinding": {
     "theTitleIsEmpty": "Naslov strane je prazan.",
     "thePageHasNoSections": "Strana nema nijednu sekciju.",
-    "theSectionIsEmpty": "Nedostaje naslov ili tekst sekcije.",
+    "theSectionIsEmpty": "Nedostaje naslov ili tekst.",
     "theDrawingIsMissing": "Nedostaje mesto za {drawing}.",
     "theDrawingIsThereTwice": "Strana sme da ima {drawing} samo jednom.",
-    "theDrawingIsNotOfThisPage": "Ova sekcija ne sme da ima {drawing}.",
+    "theDrawingIsNotOfThisPage": "Ovde ne sme da stoji {drawing}.",
     "theLinkIsNotAllowed": "Veza {detail} nije ispravna.",
     "thePortalHasNoSuchAddress": "Veza {detail} ne vodi nigde.",
     "theTextCarriesHtml": "U tekstu stoji HTML oznaka {detail}, a portal HTML ne prima.",
@@ -3402,7 +3720,15 @@
     "prices": "tabelu cena",
     "ducats": "prikaz dukata",
     "anyDrawing": "mesto za tabelu cena ili dukate",
-    "openNamed": "Otvori sekciju {section}"
+    "openNamed": "Otvori sekciju {section}",
+    "theReferenceLeadsNowhere": "Tekst se poziva na član ili sekciju kojih više nema. Izaberi drugi ili izbriši taj deo rečenice.",
+    "anArticleIsTypedInTheText": "U tekstu je otkucan naslov člana ({detail}). Svaki član ima svoj boks, pa ga dodaj na \"Dodaj član ovde\".",
+    "theSectionHasTwoDrawings": "U ovoj sekciji su dva dela koja portal prikazuje sam, a sekcija sme da ima samo jedan. Premesti jedan od ta dva člana u drugu sekciju.",
+    "theReferenceRunsIntoANumber": "Pozivanje stoji tik uz drugi broj. Stavi razmak, zarez ili \"i\" između.",
+    "theNumberIsTyped": "\"{detail}\" je otkucano, pa neće pratiti promene brojeva. Ako misliš na mesto u ovom tekstu, izaberi ga dugmetom u alatima.",
+    "theSignatureIsTyped": "Potpis \"{detail}\" je otkucan u tekstu, a portal ga dodaje sam.",
+    "theLanguagesReferToDifferentBoxes": "Srpski i engleski se ovde ne pozivaju na ista mesta.",
+    "openArticleNamed": "Otvori: {section}"
   },
   "pagePublish": {
     "title": "Objavi Verziju {number}: {page}",
@@ -3430,8 +3756,8 @@
   "pageRefused": {
     "theFormIsNotComplete": "Portal nije prihvatio ono što je poslato, pa ništa nije upisano. Ako imaš nesačuvan tekst, prekopiraj ga, pa osveži stranu.",
     "theHeadingIsTooLong": "Naslov je predugačak. Može da ima najviše 150 znakova.",
-    "theSectionIsTooLong": "Tekst sekcije je predugačak. Podeli je na dve sekcije.",
-    "thereAreTooManySections": "Strana može da ima najviše 60 sekcija.",
+    "theSectionIsTooLong": "Tekst je predugačak. Podeli ga na dva dela.",
+    "thereAreTooManySections": "Strana može da ima najviše 60 sekcija, odnosno 300 zajedno sa članovima.",
     "thePageIsTooLong": "Strana je predugačka. Skrati tekst.",
     "theNoteIsTooLong": "Beleška je predugačka. Može da ima najviše 300 znakova.",
     "theDirectionOfTheTextIsTurned": "U belešci je nevidljiv znak koji okreće smer pisanja. Otkucaj belešku ponovo.",
@@ -3444,8 +3770,8 @@
     "aLaterVersionIsScheduled": "Za kasniji dan je već zakazana jedna verzija. Izaberi taj dan ili neki posle njega, ili je prvo povuci u prozoru \"Verzije\".",
     "anotherVersionStandsAfterIt": "Posle ove verzije je objavljena još jedna. Prvo povuci nju.",
     "theVersionIsInForce": "Ova verzija je već stupila na snagu, pa ne može da se povuče.",
-    "thereIsNothingToTranslate": "Srpski tekst ove sekcije je prazan, pa nema šta da se prevede.",
-    "thereIsTooMuchToTranslate": "Sekcija je prevelika za predlog prevoda. Engleski otkucaj ručno.",
+    "thereIsNothingToTranslate": "Srpski tekst je prazan, pa nema šta da se prevede.",
+    "thereIsTooMuchToTranslate": "Tekst je prevelik za predlog prevoda. Engleski otkucaj ručno.",
     "theTranslatorDidNotAnswer": "Predlog prevoda nije stigao. Pokušaj ponovo ili otkucaj engleski ručno.",
     "theTranslationQuotaIsSpent": "Predloga prevoda za sada nema. Engleski otkucaj ručno.",
     "tooManyProposals": "Previše predloga za kratko vreme. Pokušaj ponovo za sat vremena ili otkucaj engleski ručno.",
@@ -3576,5 +3902,70 @@
     "name": "Naziv: \"{before}\" → \"{after}\"",
     "none": "Za ovaj red još nema zabeleženih izmena. Istorija se beleži od svog uvođenja, pa ranijih izmena u njoj nema.",
     "note": "Upisuje se i promena naziva. Istorija se samo čita; stara cena se vraća novom izmenom."
+  },
+  "phoneCalendar": {
+    "title": "Kalendar u telefonu",
+    "intro": "Dodaj BTL kalendar u svoj telefon i trke će ti stizati same. Kad se neka pomeri ili otpadne, promeniće se i kod tebe, obično za dan ili dva. Pred put ipak pogledaj stranu trke.",
+    "noApp": "Ovo je pretplata na kalendar, bez ikakve aplikacije: dovoljan je kalendar koji već imaš u telefonu.",
+    "contents": "Šta ulazi",
+    "contentsChoice": "Šta ulazi u kalendar",
+    "choice": {
+      "mine": "Trke na koje idem",
+      "whole": "Ceo BTL kalendar"
+    },
+    "choiceNote": {
+      "mine": "Trke uz koje na portalu stoji tvoje \"Idem\". Dodaš novu ili odustaneš, i kalendar to prati.",
+      "whole": "Trke, treninzi i skupovi iz BTL kalendara: poslednjih 12 meseci i sve što tek dolazi."
+    },
+    "make": "Napravi moj kalendar",
+    "add": "Dodaj ga",
+    "device": "Na šta dodaješ kalendar",
+    "devices": {
+      "iphone": "iPhone",
+      "android": "Android",
+      "computer": "Računar"
+    },
+    "iphone": {
+      "open": "Otvori ovu stranu na svom iPhone-u i pritisni dugme.",
+      "add": "Dodaj u iPhone",
+      "confirm": "Potvrdi da želiš da dodaš kalendar.",
+      "account": "Kad te pita za nalog, izaberi iCloud. Tako će ti kalendar biti i na iPadu i na Macu.",
+      "notOpening": "Dugme ne otvara kalendar?",
+      "byHand": "Kopiraj adresu. U aplikaciji Kalendar otvori \"Calendars\", pa \"Add Calendar\", pa \"Add Subscription Calendar\", i nalepi je. Zatim pritisni \"Find\" (na starijem iPhone-u \"Subscribe\"), izaberi iCloud i potvrdi kvačicom (na starijem \"Add\")."
+    },
+    "android": {
+      "why": "Google Kalendar na telefonu ne ume sam da doda ovakav kalendar, pa ti jednom treba računar. Posle toga trke stižu i u telefon.",
+      "copy": "Otvori ovu stranu na računaru i kopiraj svoju adresu.",
+      "open": "Pritisni \"Otvori Google Kalendar\". Prijavi se istim nalogom koji koristiš na telefonu.",
+      "paste": "Nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "notSeen": "Ne vidiš trke u telefonu? U meniju aplikacije Google Kalendar označi \"{name}\"."
+    },
+    "computer": {
+      "copy": "Kopiraj svoju adresu, pa je nalepi u kalendar koji koristiš.",
+      "google": "Google Kalendar",
+      "googleHow": "{open}, nalepi adresu i pritisni \"Dodaj kalendar\".",
+      "mac": "Kalendar na Macu",
+      "macHow": "\"File\", pa \"New Calendar Subscription\". Nalepi adresu i pritisni \"Subscribe\". Zatim kod \"Location\" izaberi iCloud i pritisni \"OK\", inače kalendar ostaje samo na tom računaru.",
+      "outlook": "Outlook",
+      "outlookHow": "\"Add calendar\", pa \"Subscribe from web\". Nalepi adresu i pritisni \"Import\". Na nalogu sa posla ili iz škole pritisni još \"Save\"."
+    },
+    "openGoogle": "Otvori Google Kalendar",
+    "copy": "Kopiraj adresu kalendara",
+    "copied": "Adresa je kopirana.",
+    "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
+    "address": "Tvoja adresa",
+    "addressNote": "Ko ima tvoju adresu, vidi sve što i ti u tom kalendaru, a uz \"Trke na koje idem\" i na koje trke ideš. Zato je ne deli. Ako je ipak stigla do nekog, napravi novu.",
+    "newAddress": "Napravi novu adresu",
+    "newAddressAsk": "Da napravimo novu adresu?",
+    "newAddressStops": "Stara adresa odmah prestaje da radi. Zato kalendar posle toga dodaj ponovo na svakom svom uređaju.",
+    "newAddressYes": "Napravi novu",
+    "newAddressNo": "Odustani",
+    "newAddressMade": "Nova adresa je napravljena. Dodaj kalendar ponovo na svakom svom uređaju.",
+    "notShown": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu više ne možemo da prikažemo. Ako ti treba za još jedan uređaj, napravi novu.",
+    "notShownNow": "Kalendar koji već imaš u telefonu radi i dalje, ali njegovu adresu trenutno ne možemo da prikažemo. Probaj malo kasnije.",
+    "cannotBeMade": "Adresa za tvoj kalendar trenutno ne može da se napravi. Probaj malo kasnije.",
+    "notChosen": "Izaberi šta ulazi u kalendar.",
+    "withTheFee": "Kalendar u telefonu ide uz važeću članarinu.",
+    "emptied": "Tvoj kalendar u telefonu je prazan dok ne obnoviš članarinu. Kad je obnoviš, trke se vraćaju same, obično za dan ili dva."
   }
 }

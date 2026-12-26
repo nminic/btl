@@ -45,7 +45,8 @@ class AnUnconfirmedRegistrationStaysTest {
 	 * Every job the server runs without being asked, by its class, and none of them deletes an account whose address
 	 * is not confirmed: the freeze of a season, the ducats at night, Facebook's reading of a card, the old pictures,
 	 * the pictures folder, the translations and the expiry of questions to a team on 1 April
-	 * ({@link QuestionsToATeamExpire}, which deletes applications and invitations and never an account) touch no
+	 * ({@link QuestionsToATeamExpire}, which deletes applications and invitations and never an account) and what the
+	 * calendars were told of deleted events ({@link OldCancellationsAreForgotten}) touch no
 	 * account, {@link PageTranslationAllowance} deletes what it counted thirty days ago and no account, and {@link ProfilesPastTheirKeepingAreDeleted} asks only of a confirmed one (measured below).
 	 */
 	@Test
@@ -58,7 +59,8 @@ class AnUnconfirmedRegistrationStaysTest {
 				.collect(Collectors.toSet());
 
 		assertThat(jobs).containsExactlyInAnyOrder("ASeasonFreezes", "DucatsAreReconciledAtNight",
-				"FacebookIsAskedToReadAChangedCard", "OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
+				"EmailChangeRequestsExpire", "FacebookIsAskedToReadAChangedCard", "OldCancellationsAreForgotten",
+				"OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
 				"QuestionsToATeamExpire", "TextsAreTranslated", "ThePicturesFolderIsSwept");
 	}
 

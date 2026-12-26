@@ -105,7 +105,9 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"viber_community_at");
 
 		assertThat(columnsOf("btl_event")).containsExactlyInAnyOrder("id", "slug", "name", "date", "place_id",
-				"city", "country_id", "kind", "featured", "description", "link", "copied_from");
+				"city", "country_id", "kind", "featured", "description", "link", "copied_from",
+				/* V134: when what a calendar in a phone shows of it last changed. */
+				"changed_at");
 
 		/* `season` is V19 and is generated from the day, for one reason: it is half of the
 		   key that ties a league of one year to a race of that year, so the schema says the
@@ -587,6 +589,9 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				   it is, because a merged migration is not rewritten (ADL A2). */
 				"btl_event.btl_event_country_fk restrict",
 				"btl_event.btl_event_place_fk restrict",
+				/* V134. The calendar in his phone is his alone and goes with him. What it was told of a deleted event has
+				   no key at all, and its trigger takes it away (the head of V134). */
+				"calendar_address.calendar_address_competitor_fk cascade",
 				/* V81. The category a member wants is part of his profile and no bookkeeping, so it
 				   goes with him; V79 keeps only the rows of money. The frozen category of a season
 				   stays in `season_competitor.category`, which loses only its pointer. */
@@ -945,8 +950,9 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				.query(String.class)
 				.list();
 
-		assertThat(withDefaults).containsExactly("attending.id", "btl_event.id", "competitor.birthday_shown",
-				"competitor.id", "event_comment.id", "race.id", "result.id");
+		/* V134: `btl_event.changed_at` carries the moment it was written, and no route says it. */
+		assertThat(withDefaults).containsExactly("attending.id", "btl_event.changed_at", "btl_event.id",
+				"competitor.birthday_shown", "competitor.id", "event_comment.id", "race.id", "result.id");
 
 		assertThat(db.sql("select column_default from information_schema.columns where table_schema ="
 				+ " current_schema() and table_name = 'competitor' and column_name = 'birthday_shown'")

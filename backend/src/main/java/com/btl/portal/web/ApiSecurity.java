@@ -140,6 +140,10 @@ class ApiSecurity {
 			   anybody with his number on them, so anybody's on the terms the ducats above are. */
 			"/api/competitors/{memberNumber}/results",
 			"/api/competitors/{memberNumber}/unscored-results",
+			/* The editions of one event with their races and their runs, named by its address
+			   (EditionsOfAnEventApi): the rows /api/events, /api/races and the two lists of results
+			   already serve to anybody, so anybody's on the same terms. */
+			EditionsOfAnEventApi.ASKED_AT,
 			/* His places month by month and his personal records (CompetitorStandingApi says what it is
 			   worked out from): both follow from the runs above and from the tables of a season, which are
 			   anybody's, so this is too. */
@@ -148,6 +152,10 @@ class ApiSecurity {
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
 			CompetitorCards.ASKED_AT,
+			/* The calendar in a member's phone, named by a secret only he was given (MyCalendarApi, PDL,
+			   25.12.2026). Anybody who has the address, because the application that reads it cannot sign
+			   in; an address nobody was given is a 404. */
+			MyCalendarApi.AN_ADDRESS_OF_A_CALENDAR,
 			/* What a network shows for the address of a profile, named by the member number and the
 			   language (CompetitorPreviewApi). Anybody, because nginx asks it for whoever opens the
 			   profile, and it says what a visitor is answered and the address of the card above. */

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
@@ -32,7 +32,9 @@ import { myOwnRecordFromMe, whoIAm } from '../../test/theAnswer'
 
 const MEMBER = '000007'
 const PRODUCTION_TESTER = '000002'
-const EVENT = '/sr/kalendar/maraton-maratona-2015'
+/** Four of our members ran it and he is not one of them: the page of an event asks only whoever has no result there. */
+const EVENT = '/sr/kalendar/novosadski-polumaraton-2014'
+const EVENT_OF_2026 = '/sr/kalendar/srebrno-jezero-2026'
 const NEW = '/sr/rezultat/novi'
 const SOON = { timeout: SLOW / 2 }
 
@@ -131,6 +133,21 @@ async function theAnswerHasArrived(): Promise<void> {
   })
 }
 
+/** The box that offers a member the report of his own run, on the page of an event that is over. */
+const ASKED = 'Trčao si ovde?'
+
+/** The ways in a box of the event page offers, one for every race: the event of these cases has several, so they open on
+ *  the spot (`event/EntryBox.tsx`). */
+async function theWaysInOf(box: string): Promise<HTMLElement[]> {
+  const [offered] = await screen.findAllByRole('button', { name: 'Unesi rezultat' }, SOON)
+  const theBox = within(await screen.findByRole('region', { name: box }, SOON))
+
+  expect(theBox.getByRole('button', { name: 'Unesi rezultat' })).toBe(offered)
+  fireEvent.click(must(offered, 'the way in'))
+
+  return theBox.findAllByRole('link', { name: /^Unesi rezultat: / }, SOON)
+}
+
 const theWaysInOnTheEvent = () => screen.queryAllByRole('link', { name: /^Unesi rezultat: / })
 const theNewResult = () => screen.queryByRole('link', { name: 'Unesi rezultat' })
 const theSendingAgain = () => screen.queryByRole('link', { name: /^Ispravi i pošalji ponovo/ })
@@ -154,16 +171,17 @@ describe('a member who is not a tester, at 23:59 on 31.12.2026', () => {
     theServerSays(MEMBER, BEFORE_THE_LEAGUE)
     renderAt(EVENT, 'competitor', MEMBER)
 
-    await screen.findByRole('table', { name: 'Trke' }, SOON)
+    await screen.findByRole('region', { name: 'Ulazak u cilj' }, SOON)
     await theAnswerHasArrived()
 
+    expect(screen.queryByRole('region', { name: ASKED })).toBeNull()
     expect(theWaysInOnTheEvent()).toEqual([])
   }, SLOW)
 
   it.each([
     ['the form for a new result', NEW],
     ['a run sent again', `${NEW}?ponovo=77`],
-    ['the form on the event', `${EVENT}/prijava?trka=683`],
+    ['the form on the event', `${EVENT}/prijava?trka=843`],
     ['a correction naming nothing of his', `${NEW}?ispravka=1`],
   ])('is not drawn %s when the address is typed', async (_what, address) => {
     theServerSays(MEMBER, BEFORE_THE_LEAGUE)
@@ -205,18 +223,31 @@ describe('a tester, at 23:59 on 31.12.2026', () => {
     expect(await screen.findByRole('link', { name: /^Ispravi i pošalji ponovo/ }, SOON)).toBeVisible()
   }, SLOW)
 
-  it('is offered the way in on the event page', async () => {
+  it('is offered the way in on the page of an event of that year', async () => {
+    theServerSays(MEMBER, A_TESTERS_YEAR)
+    renderAt(EVENT_OF_2026, 'competitor', MEMBER)
+
+    /* One race, so the way leads straight to the form of it. */
+    const box = within(await screen.findByRole('region', { name: ASKED }, SOON))
+    const way = await box.findByRole('link', { name: /^Unesi rezultat/ }, SOON)
+
+    expect(way.getAttribute('href')).toMatch(/srebrno-jezero-2026\/prijava\?trka=1176$/)
+  }, SLOW)
+
+  it('is offered none on an event of an earlier year, which the server would turn back', async () => {
     theServerSays(MEMBER, A_TESTERS_YEAR)
     renderAt(EVENT, 'competitor', MEMBER)
 
-    const table = await screen.findByRole('table', { name: 'Trke' }, SOON)
+    await screen.findByRole('region', { name: 'Ulazak u cilj' }, SOON)
+    await theAnswerHasArrived()
 
-    expect((await within(table).findAllByRole('link', { name: /^Unesi rezultat: / }, SOON)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('region', { name: ASKED })).toBeNull()
+    expect(theWaysInOnTheEvent()).toEqual([])
   }, SLOW)
 
   it.each([
     ['the form for a new result', NEW],
-    ['the form on the event', `${EVENT}/prijava?trka=683`],
+    ['the form on the event', `${EVENT}/prijava?trka=843`],
   ])('is drawn %s', async (_what, address) => {
     theServerSays(MEMBER, A_TESTERS_YEAR)
     renderAt(address, 'competitor', MEMBER)
@@ -354,8 +385,7 @@ describe('a moderator who enters results, before the league', () => {
     server = serverThat(() => null)
     renderAt(EVENT, 'moderator', null, moderatorWith(['queue:results']))
 
-    const table = await screen.findByRole('table', { name: 'Trke' }, SOON)
-    const ways = await within(table).findAllByRole('link', { name: /^Unesi rezultat: / }, SOON)
+    const ways = await theWaysInOf('Rezultati članova')
 
     expect(ways.length).toBeGreaterThan(0)
     expect(must(ways[0], 'his way in').getAttribute('href')).toMatch(/\/rezultati\?trka=/)

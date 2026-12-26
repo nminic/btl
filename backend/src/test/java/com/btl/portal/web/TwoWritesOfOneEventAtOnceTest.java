@@ -83,6 +83,8 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	private static final String THE_ADDRESS = "dve-trke-odjednom-2027";
 
+	private static final String THE_COPY = "maraton-dve-trke-2028";
+
 	private static final LocalDate THE_MARATHONS_DAY = LocalDate.parse("2027-05-09");
 
 	/** A week before it, in the same year, so the event's address does not move with its day. */
@@ -172,7 +174,7 @@ class TwoWritesOfOneEventAtOnceTest {
 		db.sql("delete from message where to_id = ?").param(runner).update();
 		db.sql("delete from result where competitor_id = ?").param(runner).update();
 		db.sql("delete from race where event_id = ?").param(event).update();
-		db.sql("delete from btl_event where id = ?").param(event).update();
+		db.sql("delete from btl_event where id = ? or slug = ?").params(event, THE_COPY).update();
 		db.sql("delete from competitor where id = ?").param(runner).update();
 		db.sql("delete from account_session where account_id = (select id from account where email = ?)")
 				.param(THE_MODERATOR).update();
@@ -300,6 +302,34 @@ class TwoWritesOfOneEventAtOnceTest {
 		}
 	}
 
+	/**
+	 * A COPY SAVED WHILE THE EVENT IT WAS COPIED FROM IS BEING DELETED IS WRITTEN WITH NO TIE, and is not a 500.
+	 * The deletion has taken the row and has not committed, so the write that names it waits; read without the
+	 * hold, the row would still be there to name and its key would be gone by the time the tie is checked.
+	 */
+	@Test
+	void aCopyOfAnEventBeingDeletedIsWrittenAndTiedToNothing() throws Exception {
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theDeletion = new AHeldTransaction(pool)) {
+			theDeletion.db().sql("delete from btl_event where id = ?").param(event).update();
+
+			submitted.add(requests.submit(() -> copied(event)));
+			theDeletion.untilBehind(1, submitted);
+			theDeletion.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("the source was gone when the copy got to it; what the database said: " + thrown)
+					.isEqualTo(201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(db.sql("select count(*) from btl_event where slug = ? and copied_from is null").param(THE_COPY)
+				.query(Long.class).single()).isOne();
+	}
+
 	/** The event row held {@code FOR NO KEY UPDATE}, which is how an approval holds it. */
 	private void holdTheEvent(AHeldTransaction by) {
 		by.db().sql("select 1 from btl_event where id = ? for no key update").param(event)
@@ -416,6 +446,19 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	private int deleted(long race) {
 		return answered(() -> http.perform(delete("/api/races/" + race).with(csrf())
+						.cookie(new Cookie(SessionCookie.NAME, cookie)))
+				.andReturn().getResponse());
+	}
+
+	/** The copy of an event for the next season, as the form „Kopiranje događaja" enters it. */
+	private int copied(long source) {
+		long town = db.sql("select geonames_id from place where rank = 1").query(Long.class).single();
+		EventWriteApi.Upsert typed = new EventWriteApi.Upsert("Maraton dve trke", LocalDate.parse("2028-05-07"), town,
+				null, null, "race", false, "", "", source);
+
+		return answered(() -> http.perform(post("/api/events").with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(new ObjectMapper().writeValueAsString(typed))
 						.cookie(new Cookie(SessionCookie.NAME, cookie)))
 				.andReturn().getResponse());
 	}

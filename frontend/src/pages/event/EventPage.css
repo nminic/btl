@@ -1,0 +1,790 @@
+/* THE PAGE OF AN EVENT (owner, 26.12.2026, „Kreni sa izradom strane događaja", from the approved draft): the measures its
+   boxes share, the stack they stand in, and its head. Every selector here is its own (`event-page`, `event-head`,
+   `event-count`, `event-leaf`) but two about what the head is handed, which name the head as well and win on weight. */
+
+/* ONE LINE FOR EVERY NAME ON THE PAGE (owner, 26.12.2026: „alignment mora da bude pod konac"). The name of the event
+   begins past the leaf and the space beside it; a name in a box under the head begins on that same line, past whatever
+   face or leaf stands before it. A box starts one hairline and one padding in from the page, so what is left for its
+   first column is the leaf less that padding, and for the space beside it the space of the head less that hairline.
+
+   A box that puts a face before a name lays its row out as `var(--face-column) minmax(0, 1fr)` with a gap of
+   `var(--face-gap)`, and draws no ring around that face: a ring would stand out of the left edge of the box. These are
+   `--lik` and `--raz` of the draft. */
+.event-page {
+  --leaf: 5.6rem;
+  --head-gap: 1.25rem;
+  --face-column: calc(var(--leaf) - var(--space-16));
+  --face-gap: calc(var(--head-gap) - 1px);
+}
+
+@media (max-width: 34.99875em) {
+  .event-page {
+    --leaf: 4.4rem;
+    --head-gap: 0.875rem;
+  }
+}
+
+/* Every box one under the other, one distance between them. The results and the comments stand under it and keep the
+   headings and the distances they have on every other page. */
+.event-page__stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+
+/* Two boxes in a row where there is room for two, and the last of an odd number over the whole row. */
+.event-page__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: inherit;
+}
+
+@media (min-width: 35em) {
+  .event-page__stack {
+    gap: var(--space-20);
+  }
+}
+
+@media (min-width: 51.25em) {
+  .event-page__pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .event-page__pair > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The heading of a box and what stands at its end (a choice, a legend), on one line while the line holds both. */
+.event-page__box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6) var(--space-16);
+  min-block-size: 1.9rem;
+}
+
+.event-page__box-head .profile__card-title {
+  line-height: 1.5;
+}
+
+.event-page__box-head .seg {
+  margin: 0;
+}
+
+/* An event of many lengths breaks the choice of „Staza" into rows, and the round ends of a pill would cut the buttons in
+   its corners. The corner is about that of a button and the room round it, and still a half of the height of a single row,
+   which stays the pill it was. */
+.event-course .seg {
+  border-radius: var(--space-20);
+}
+
+/* What a deletion says stands among the boxes (`AfterTheRace.tsx`); while it says nothing it takes no place in the stack,
+   and no gap either. */
+.event-page__stack > .entity-gone {
+  margin: 0;
+}
+
+.event-page__stack > .entity-gone:empty {
+  position: absolute;
+}
+
+/* THE LEAF OF THE CALENDAR. White on both ends of its blue band is measured in `event/eventPageStyle.test.ts`. */
+.event-leaf {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  inline-size: var(--leaf);
+  block-size: var(--leaf);
+  border-radius: var(--radius-14);
+  overflow: hidden;
+  background: #f4f7fc;
+  color: #0b1c38;
+  text-align: center;
+  box-shadow: 0 0 0 1px #ffffff26;
+}
+
+.event-leaf b {
+  background: linear-gradient(#2272c6, #1666bd);
+  color: var(--white);
+  font-size: 0.8rem;
+  line-height: 1.55rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.event-leaf > span {
+  align-self: center;
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.event-leaf--several > span {
+  font-size: 1.6rem;
+}
+
+/* The same leaf inside a box, where it stands in the column of the faces. */
+.event-leaf--small {
+  inline-size: var(--face-column);
+  block-size: var(--face-column);
+}
+
+.event-leaf--small b {
+  font-size: 0.68rem;
+  line-height: 1.3rem;
+  letter-spacing: 0.03em;
+}
+
+.event-leaf--small > span {
+  font-size: 1.7rem;
+}
+
+.event-leaf--small.event-leaf--several > span {
+  font-size: 1.3rem;
+}
+
+@media (max-width: 34.99875em) {
+  .event-leaf b {
+    font-size: 0.7rem;
+    line-height: 1.3rem;
+    letter-spacing: 0.03em;
+  }
+
+  .event-leaf > span {
+    font-size: 1.7rem;
+  }
+
+  .event-leaf--several > span {
+    font-size: 1.22rem;
+  }
+
+  .event-leaf--small b {
+    font-size: 0.6rem;
+    line-height: 1.1rem;
+    letter-spacing: 0;
+  }
+
+  .event-leaf--small > span {
+    font-size: 1.35rem;
+  }
+
+  .event-leaf--small.event-leaf--several > span {
+    font-size: 1rem;
+  }
+}
+
+/* THE HEAD: the leaf, the name with the line under it, and the figure of the moment at the end of the row. Where letters
+   twice as big leave the name less than ten of them beside the leaf, it goes under the leaf and has the whole row. */
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--head-gap);
+  align-items: center;
+}
+
+.event-head__words {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.event-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-14);
+}
+
+.event-head__title > h1 {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: clamp(1.6rem, 3.6vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* What the head is handed carries the distance it keeps in a head of the older shape; here the row has a gap. */
+.event-head .comments__mark,
+.event-head .event__actions {
+  margin: 0;
+}
+
+.event-head__meta {
+  margin: var(--space-6) 0 0;
+  color: var(--text-muted);
+  /* A town is one word, and the letters may be big enough for it to be wider than the row. */
+  overflow-wrap: anywhere;
+}
+
+.event-head__meta b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The dot before the way to the organiser's page stands only where the two share a line: drawn by the sheet and said to
+   nobody, so a telephone, which gives that link a line of its own, has nothing to take away. */
+@media (min-width: 35em) {
+  .event-head__link::before {
+    content: '· ' / '';
+    display: inline-block;
+    white-space: pre;
+    color: var(--text-muted);
+  }
+}
+
+.event-count {
+  margin: 0;
+  text-align: end;
+  line-height: 1;
+}
+
+.event-count > b {
+  display: block;
+  font-size: 3.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.event-count > .event-count__word {
+  font-size: 2rem;
+}
+
+.event-count > span {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 34.99875em) {
+  .event-head {
+    row-gap: var(--space-10);
+  }
+
+  /* The way to the organiser's page is a line of its own, with nothing before it. */
+  .event-head__link {
+    display: block;
+    inline-size: fit-content;
+  }
+
+  .event-count {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-8);
+    text-align: start;
+  }
+
+  .event-count > b {
+    font-size: 2.1rem;
+  }
+
+  .event-count > .event-count__word {
+    font-size: 1.5rem;
+  }
+
+  .event-count > span {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+/* A FACE ON THE PAGE, one size wherever it stands, and the reader's own in gold. */
+.event-face .portrait {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  font-size: 0.76rem;
+}
+
+.event-face--me .portrait {
+  background: var(--gold-button);
+  color: var(--gold-button-ink);
+}
+
+/* A quiet line about what stands under it. */
+.event-page__note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+/* THE LANES OF THE RACES. One grid for all of them, so every start stands on one line and every switch at one edge
+   whatever the names and the words on the controls are. */
+.event-lanes {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-lane {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: var(--space-6) 0;
+  align-items: center;
+  padding-block: var(--space-10);
+}
+
+.event-lane + .event-lane {
+  border-block-start: 1px solid var(--border);
+}
+
+.event-lane__name {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding-inline-end: var(--space-16);
+}
+
+.event-lane__name b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.event-lane__name small,
+.event-lane__over {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.event-lane__way {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-10);
+  min-inline-size: 0;
+}
+
+/* As long as its race is against the longest, and never shorter than the faces standing on it, up to six in a row. */
+.event-lane__track {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  /* What is left of the row is for the words at the end of the lane: „42,2 km", „slobodno". */
+  inline-size: max((100% - 5rem) * var(--share), min(100% - 5rem, var(--crowd) * 2.65rem + 2.9rem));
+  /* One face with what stands before and after it. Where the words at the end no longer fit beside that, they go under. */
+  min-inline-size: calc(2.25rem + var(--space-8) + var(--space-32) + 4px);
+  min-block-size: 3rem;
+  /* Past the finish, so no face stands on it; and past the start, so no ring of a face does. */
+  padding: var(--space-6) var(--space-32) var(--space-6) var(--space-8);
+  border-inline-start: 4px solid var(--white);
+  border-radius: var(--radius-4);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--lane) 42%, var(--surface)),
+    color-mix(in srgb, var(--lane) 12%, var(--surface))
+  );
+}
+
+/* The finish. */
+.event-lane__track::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 16px;
+  border-start-end-radius: var(--radius-4);
+  border-end-end-radius: var(--radius-4);
+  background: repeating-conic-gradient(var(--white) 0 25%, #0b1220 0 50%) 0 0 / 8px 8px;
+}
+
+.event-lane__track li {
+  display: flex;
+}
+
+.event-lane__track .portrait {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.event-lane__end {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-lane__act {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-6);
+  padding-inline-start: var(--space-16);
+}
+
+.event-lane__act > .button {
+  /* On two lines where the letters are big and the screen narrow, and on one everywhere else: the column is as wide as the
+     words while there is room for them. */
+  white-space: normal;
+}
+
+.event-lane > .going__said {
+  grid-column: 1 / -1;
+}
+
+/* A race of the weekend that has been run. The lane fades and its words do not. */
+.event-lane--over .event-lane__track {
+  opacity: 0.5;
+}
+
+/* Under the width of two boxes a lane takes a line of its own, under the name and the control beside it; and where the
+   letters are so big that the name has no eight of them beside the control, the control goes under it as well. */
+@media (max-width: 51.24875em) {
+  .event-lanes {
+    display: block;
+  }
+
+  .event-lane {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .event-lane__name {
+    flex: 1 1 8rem;
+  }
+
+  .event-lane__act {
+    margin-inline-start: auto;
+  }
+
+  .event-lane__way {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .event-lane > .going__said {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
+/* On a telephone there is no width left to tell one length from another by, so every lane is as long as the box. */
+@media (max-width: 34.99875em) {
+  .event-lane__track {
+    inline-size: calc(100% - 4.6rem);
+  }
+}
+
+/* They come to the start one after another, once, where the reader has not asked for less motion. */
+@keyframes event-face-in {
+  from {
+    opacity: 0;
+    translate: -1.5rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-lane__track li {
+    animation: event-face-in 0.5s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation-delay: calc(var(--place) * 35ms);
+  }
+}
+
+/* „STAZA". The stairs take whatever height the box beside this one leaves over. */
+.event-course {
+  display: flex;
+  flex-direction: column;
+}
+
+.event-course__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-24);
+  margin: 0;
+}
+
+.event-course__what > b {
+  font-size: 2.6rem;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+
+.event-course__what > span {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.event-course__words {
+  margin: 0;
+}
+
+.event-course__stairs {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+  flex: 1 1 3.6rem;
+  min-block-size: 3.6rem;
+}
+
+.event-course__stairs > i {
+  flex: 1;
+  block-size: var(--height);
+  background: #2c5c96;
+  border-radius: 2px 2px 0 0;
+}
+
+.event-course__scale {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.event-course__bar {
+  position: relative;
+  block-size: 0.7rem;
+  border-radius: var(--radius-round);
+  background: linear-gradient(90deg, #1c3558, #3987e5);
+}
+
+/* Where this course stands. Half of it is taken back, and at either end it stays on the bar. */
+.event-course__bar::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(-1 * var(--space-6));
+  inset-inline-start: clamp(0px, var(--at) - 0.725rem, 100% - 1.45rem);
+  inline-size: 1.45rem;
+  box-sizing: border-box;
+  border: 3px solid var(--surface);
+  border-radius: var(--radius-round);
+  background: var(--gold-text);
+}
+
+.event-course__ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Like the stairs, the track takes the height the box beside this one leaves over. */
+.event-course__track {
+  flex: 1 1 9.4rem;
+  inline-size: 100%;
+  min-block-size: 0;
+}
+
+.event-course__track rect {
+  fill: none;
+  stroke: #ffffff73;
+  stroke-width: 1.2;
+}
+
+.event-course__track rect:first-of-type {
+  fill: #2c5c96;
+  stroke: none;
+}
+
+.event-course__track rect:last-of-type {
+  fill: var(--surface);
+  stroke: none;
+}
+
+.event-course__track path {
+  stroke: var(--white);
+  stroke-width: 4;
+}
+
+.event-course__track circle {
+  fill: var(--gold-text);
+  stroke: var(--surface);
+  stroke-width: 2.5;
+}
+
+/* „KOLIKO BI TI DONELA?". */
+.event-plan__out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-10);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-plan__out > b {
+  font-size: 2.2rem;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--white);
+}
+
+.event-plan__out > .event-plan__points {
+  color: var(--gold-text);
+}
+
+.event-plan__out > span {
+  color: var(--text-muted);
+}
+
+@media (max-width: 34.99875em) {
+  .event-plan__out > b {
+    font-size: 1.6rem;
+  }
+}
+
+/* The line and what stands over and under it, all of it placed along the line by `--at`. The line is as much longer at both
+   ends as half of the circle with its ring is, so that the circle stands inside the box at either end. */
+.event-plan__axis {
+  --half: calc(1.25rem + 5px);
+
+  position: relative;
+  /* The circle and its figures, and over them a row for every line of those who ran it before. */
+  block-size: calc(5.4rem + var(--rows) * 3.125rem);
+  margin: auto var(--half) 0;
+}
+
+/* A stack of its own, so that the lines down pass behind the faces and the names they cross. */
+.event-plan__others {
+  position: relative;
+  z-index: 0;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Where somebody's time stopped: his circle with his name under it, and a line down to the place. */
+.event-plan__other {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: calc(5.5rem + var(--row) * 3.125rem);
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.event-plan__who {
+  background: var(--surface);
+}
+
+.event-plan__other::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 100%;
+  block-size: calc(0.75rem + var(--row) * 3.125rem);
+  border-inline-start: 1px dashed var(--control-border);
+}
+
+.event-plan__other .portrait {
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  font-size: 0.68rem;
+  background: #24405f;
+}
+
+.event-plan__line {
+  position: absolute;
+  inset-inline: calc(-1 * var(--half));
+  inset-block-end: 3.35rem;
+  block-size: 0.6rem;
+  border-radius: var(--radius-round);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lane) 25%, transparent), color-mix(in srgb, var(--lane) 85%, transparent));
+}
+
+/* The browser's own slider, over the line and seen through: its thumb is as wide as the circle, so the circle is under the
+   finger from one end to the other. */
+.event-plan__axis > input {
+  position: absolute;
+  inset-inline: calc(-1 * var(--half));
+  inset-block-end: 2.35rem;
+  z-index: 2;
+  inline-size: calc(100% + 2 * var(--half));
+  block-size: 2.6rem;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: grab;
+}
+
+.event-plan__axis > input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: calc(2 * var(--half));
+  block-size: 2.6rem;
+}
+
+.event-plan__axis > input::-moz-range-thumb {
+  box-sizing: border-box;
+  inline-size: calc(2 * var(--half));
+  block-size: 2.6rem;
+}
+
+.event-plan__me {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: 2.4rem;
+  translate: -50% 0;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.event-plan__me .portrait {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  font-size: 0.82rem;
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--gold-text);
+}
+
+.event-plan__axis > input:focus-visible ~ .event-plan__me .portrait {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 7px var(--white);
+}
+
+.event-plan__nobody {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+.event-plan__tick {
+  position: absolute;
+  inset-inline-start: var(--at);
+  inset-block-end: var(--space-10);
+  translate: -50% 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* „SLEDEĆI TERMINI": four on a telephone and six from there up. */
+.event-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-dates > [aria-current] .event-leaf {
+  box-shadow: 0 0 0 3px var(--gold-button);
+}
+
+/* A drawing made of colours keeps them where the reader has chosen his own: without them a lane, a stair and a scale are
+   empty boxes. */
+@media (forced-colors: active) {
+  .event-leaf,
+  .event-lane__track,
+  .event-course__stairs,
+  .event-course__bar,
+  .event-course__track,
+  .event-plan__line {
+    forced-color-adjust: none;
+  }
+}

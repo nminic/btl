@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { timesDropped } from '../../data/client'
 import sr from '../../i18n/sr.json'
@@ -22,6 +22,7 @@ import { OVER_THE_MEMBERS } from './whoReadsTheData'
 configure({ asyncUtilTimeout: SLOW / 2 })
 
 const SOMEBODY = '000001'
+const ANOTHER = '000002'
 
 const stops: (() => void)[] = []
 
@@ -60,7 +61,7 @@ const data = {
  * The administration's server for one member: his data, and his category as given. A write is answered
  * with what is then held, the way `MemberCategoryApi` answers, unless `written` says otherwise.
  */
-function theServer(standing: CategoryAnswered, written?: () => Response): Asked[] {
+function theServer(standing: CategoryAnswered, written?: () => Response | Promise<Response>): Asked[] {
   let held = standing
   const { asked, stop } = serverThat((path, init) => {
     if (path === `/api/members/${SOMEBODY}/data`) {
@@ -70,6 +71,14 @@ function theServer(standing: CategoryAnswered, written?: () => Response): Asked[
     if (path === '/api/me/category') {
       /* The reader's OWN category, a different answer, so a box that read it would show it. */
       return answeringCategory({ ...standing, firstSeason: true, category: 'M R' })
+    }
+
+    if (path === `/api/members/${ANOTHER}/data`) {
+      return json({ ...data, memberNumber: ANOTHER })
+    }
+
+    if (path === `/api/members/${ANOTHER}/category`) {
+      return answeringCategory(standing)
     }
 
     if (path !== `/api/members/${SOMEBODY}/category`) {
@@ -97,7 +106,7 @@ function theServer(standing: CategoryAnswered, written?: () => Response): Asked[
 }
 
 const asTheAdministration = () =>
-  renderAt(`/sr/takmicar/${SOMEBODY}/podaci`, 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
+  renderAt(`/sr/takmicar/${SOMEBODY}-vladan-durisic/podaci`, 'moderator', null, moderatorWith([OVER_THE_MEMBERS]))
 
 const theBox = async () =>
   screen.findByRole('group', { name: sr.memberData.categoryFor.replace('{season}', '2027') })
@@ -172,18 +181,38 @@ describe('the choice of a member’s category on his card', () => {
     expect(within(box).getByText(/član se takmiči u kategoriji/)).not.toHaveTextContent(sr.category.rookieMale)
   }, SLOW)
 
-  it('holds both once the deadline has passed', async () => {
-    theServer({ ...AGE_BAND, open: false })
+  it.each([true, false])(
+    'holds both once the deadline has passed and says so, the right held %s',
+    async (firstSeasonAllowed) => {
+      theServer({ ...AGE_BAND, firstSeasonAllowed, open: false })
+
+      asTheAdministration()
+
+      const box = await theBox()
+
+      expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
+      expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
+      expect(within(box).getByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeVisible()
+      expect(within(box).queryByRole('status')).toBeNull()
+      /* Who has no right is told why beside the deadline; who has it is told nothing more. */
+      expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12')) !== null).toBe(
+        !firstSeasonAllowed,
+      )
+    },
+    SLOW,
+  )
+
+  it('says nothing of the deadline while it is open', async () => {
+    theServer(AGE_BAND)
 
     asTheAdministration()
 
     const box = await theBox()
 
-    expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
-    expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
+    expect(within(box).queryByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeNull()
   }, SLOW)
 
-  it('says the deadline when the server refuses for it, and the error of the server when it fails', async () => {
+  it('holds the box and says the deadline once when the server refuses for it', async () => {
     theServer(AGE_BAND, () => refused('theChoiceIsShut', 409))
     const user = setupUser()
 
@@ -193,15 +222,80 @@ describe('the choice of a member’s category on his card', () => {
 
     await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
 
-    expect(await within(box).findByText(sr.membership.choiceRefused)).toBeVisible()
+    expect(await within(box).findByText(sr.membership.choiceRefused)).toHaveAttribute('role', 'status')
+    expect(within(box).getByText(sr.membership.choiceRefused)).toHaveFocus()
+    expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12'))).toBeNull()
     expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeChecked()
+    expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
+    expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
+  }, SLOW)
 
-    stops.pop()?.()
+  it('says a refusal that is not about the deadline as itself, and leaves the box open', async () => {
+    theServer(AGE_BAND, () => refused('theFormIsNotComplete'))
+    const user = setupUser()
+
+    asTheAdministration()
+
+    const box = await theBox()
+    const beginners = within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })
+
+    await user.click(beginners)
+
+    expect(await within(box).findByRole('alert')).toHaveTextContent('theFormIsNotComplete')
+    expect(within(box).queryByText(sr.membership.choiceRefused)).toBeNull()
+    expect(beginners).toBeEnabled()
+    expect(beginners).toHaveFocus()
+  }, SLOW)
+
+  /* What one card was refused for is not said on the next one, which the address changes to without a reload. */
+  it('starts over on another member’s card', async () => {
+    const asked = theServer(AGE_BAND, () => refused('theChoiceIsShut', 409))
+    const user = setupUser()
+
+    const { router } = asTheAdministration()
+    const box = await theBox()
+
+    await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
+    await within(box).findByText(sr.membership.choiceRefused)
+
+    await act(() => router.navigate(`/sr/takmicar/${ANOTHER}-relja-momcilovic/podaci`))
+
+    await waitFor(() => expect(asked.some((one) => one.path === `/api/members/${ANOTHER}/category`)).toBe(true))
+    await waitFor(() => {
+      expect(screen.queryByText(sr.membership.choiceRefused)).toBeNull()
+      expect(screen.getByRole('radio', { name: sr.registration.categoryByAge })).toBeEnabled()
+    })
+  }, SLOW)
+
+  /* While the request is out the box is only marked, so the focus stays on the radio. */
+  it('keeps the focus while the request is out', async () => {
+    theServer(AGE_BAND, () => new Promise<Response>(() => undefined))
+    const user = setupUser()
+
+    asTheAdministration()
+
+    const box = await theBox()
+    const beginners = within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })
+
+    await user.click(beginners)
+
+    expect(beginners).toHaveAttribute('aria-disabled', 'true')
+    expect(beginners).toBeEnabled()
+    expect(beginners).toHaveFocus()
+  }, SLOW)
+
+  it('says the error of the server when the press fails, and leaves the box open', async () => {
     theServer(AGE_BAND, () => new Response(null, { status: 500 }))
+    const user = setupUser()
+
+    asTheAdministration()
+
+    const box = await theBox()
 
     await user.click(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason }))
 
-    await waitFor(() => expect(within(box).queryByText(sr.membership.choiceRefused)).toBeNull())
-    expect(within(box).getByText(/500/)).toBeVisible()
+    expect(await within(box).findByText(/500/)).toBeVisible()
+    expect(within(box).queryByText(sr.membership.choiceRefused)).toBeNull()
+    expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeEnabled()
   }, SLOW)
 })

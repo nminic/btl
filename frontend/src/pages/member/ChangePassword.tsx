@@ -42,6 +42,17 @@ import { WHEN_CHANGING_MY_PASSWORD } from './myAccount'
  * screen, and only for it). The three controls are the only copy the browser has of any of them,
  * and a save unmounts all three.
  */
+/** Which boxes each refusal is about, and under which of them its sentence stands; a refusal that is about no box
+ *  stands under the form. „Not complete" is about the two new ones: an empty box never leaves this screen. */
+const ABOUT_THE_BOXES: Record<string, { boxes: string[]; under: string }> = {
+  theOldPasswordIsWrong: { boxes: ['account-old-password'], under: 'account-old-password' },
+  thePasswordHasLeaked: { boxes: ['account-new-password'], under: 'account-new-password' },
+  theFormIsNotComplete: {
+    boxes: ['account-new-password', 'account-repeat-password'],
+    under: 'account-repeat-password',
+  },
+}
+
 export function ChangePassword() {
   const { t } = useI18n()
   const [old, setOld] = useState('')
@@ -57,6 +68,20 @@ export function ChangePassword() {
 
   const done = answer !== null && answer.got === 'done'
   const refusal = answer !== null && answer.got !== 'done' ? answer : null
+  const at = refusal?.got === 'refused' ? ABOUT_THE_BOXES[refusal.reason] : undefined
+  const refused = (box: string) => at?.boxes.includes(box) === true
+  const saidBy = (box: string) =>
+    owed.includes(box) ? `${box}-error` : refused(box) ? 'account-password-refused' : undefined
+  const saidUnder = (box: string) =>
+    refusal !== null && at?.under === box ? (
+      <div id="account-password-refused">
+        <ServerSaid
+          answer={refusal}
+          refusals={WHEN_CHANGING_MY_PASSWORD}
+          params={{ count: SHORTEST_PASSWORD }}
+        />
+      </div>
+    ) : null
   /* Nothing to send while any of the three is empty. The server says the same thing and is
      still what decides; this only keeps a member from spending a request on a form that is
      not filled in, and a press on it names each empty box with the portal's one sentence for
@@ -151,10 +176,8 @@ export function ChangePassword() {
             autoComplete="current-password"
             value={old}
             aria-required="true"
-            aria-invalid={owed.includes('account-old-password')}
-            aria-describedby={
-              owed.includes('account-old-password') ? 'account-old-password-error' : undefined
-            }
+            aria-invalid={owed.includes('account-old-password') || refused('account-old-password')}
+            aria-describedby={saidBy('account-old-password')}
             onChange={(event) => {
               setAnswer(null)
               setOwed(owed.filter((id) => id !== 'account-old-password'))
@@ -166,6 +189,7 @@ export function ChangePassword() {
               {t(REQUIRED_KEY)}
             </p>
           )}
+          {saidUnder('account-old-password')}
         </div>
 
         <div className="rankings__field">
@@ -176,10 +200,8 @@ export function ChangePassword() {
             autoComplete="new-password"
             value={fresh}
             aria-required="true"
-            aria-invalid={owed.includes('account-new-password')}
-            aria-describedby={
-              owed.includes('account-new-password') ? 'account-new-password-error' : undefined
-            }
+            aria-invalid={owed.includes('account-new-password') || refused('account-new-password')}
+            aria-describedby={saidBy('account-new-password')}
             onChange={(event) => {
               setAnswer(null)
               setOwed(owed.filter((id) => id !== 'account-new-password'))
@@ -191,6 +213,7 @@ export function ChangePassword() {
               {t(REQUIRED_KEY)}
             </p>
           )}
+          {saidUnder('account-new-password')}
         </div>
 
         <div className="rankings__field">
@@ -201,10 +224,8 @@ export function ChangePassword() {
             autoComplete="new-password"
             value={repeated}
             aria-required="true"
-            aria-invalid={owed.includes('account-repeat-password')}
-            aria-describedby={
-              owed.includes('account-repeat-password') ? 'account-repeat-password-error' : undefined
-            }
+            aria-invalid={owed.includes('account-repeat-password') || refused('account-repeat-password')}
+            aria-describedby={saidBy('account-repeat-password')}
             onChange={(event) => {
               setAnswer(null)
               setOwed(owed.filter((id) => id !== 'account-repeat-password'))
@@ -216,6 +237,7 @@ export function ChangePassword() {
               {t(REQUIRED_KEY)}
             </p>
           )}
+          {saidUnder('account-repeat-password')}
         </div>
 
         {/* BEFORE THE BUTTON, AND NAMED BY IT. The owner asked for exactly this order on
@@ -238,7 +260,7 @@ export function ChangePassword() {
         </p>
       </form>
 
-      {refusal !== null && (
+      {refusal !== null && at === undefined && (
         <ServerSaid
           answer={refusal}
           refusals={WHEN_CHANGING_MY_PASSWORD}

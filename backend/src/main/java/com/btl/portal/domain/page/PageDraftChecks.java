@@ -63,7 +63,7 @@ public final class PageDraftChecks {
 	}
 
 	/** Gathers {@link Findings}, and never holds what it will not name. */
-	private static final class Gathered {
+	static final class Gathered {
 
 		private final List<Finding> first = new ArrayList<>();
 
@@ -163,7 +163,13 @@ public final class PageDraftChecks {
 	/** Everything that stops this text from being published as this page. */
 	public static Findings refusals(String slug, PageText text) {
 		Gathered found = new Gathered();
+		addRefusals(found, slug, text, Set.of());
 
+		return found.all();
+	}
+
+	/** @param headings the keys of those that may hold a heading and no text of their own */
+	static void addRefusals(Gathered found, String slug, PageText text, Set<String> headings) {
 		for (String language : PageText.LANGUAGES) {
 			String title = PageText.SERBIAN.equals(language) ? text.title().sr() : text.title().en();
 
@@ -183,7 +189,7 @@ public final class PageDraftChecks {
 			for (String language : PageText.LANGUAGES) {
 				Words words = section.in(language);
 
-				if (words.heading().isBlank() || words.body().isBlank()) {
+				if (words.heading().isBlank() || (words.body().isBlank() && !headings.contains(section.key()))) {
 					found.add(THE_SECTION_IS_EMPTY, section.key(), language, null);
 				}
 
@@ -199,8 +205,6 @@ public final class PageDraftChecks {
 		}
 
 		addDrawings(found, slug, text);
-
-		return found.all();
 	}
 
 	/** The first of it, in words that are read together: a tag may be broken over two lines of a paragraph, and two signs
@@ -284,7 +288,16 @@ public final class PageDraftChecks {
 	 */
 	public static Findings warnings(String slug, PageText before, PageText text, LocalDate validFrom) {
 		Gathered found = new Gathered();
+		addTitleAndDates(found, before, text);
 
+		if (THE_RULEBOOK.equals(slug)) {
+			addArticles(found, before, text, validFrom);
+		}
+
+		return found.all();
+	}
+
+	static void addTitleAndDates(Gathered found, PageText before, PageText text) {
 		if (!text.title().sr().equals(before.title().sr()) && text.title().en().equals(before.title().en())) {
 			found.add(THE_ENGLISH_TITLE_WAS_NOT_CHANGED, null, PageText.ENGLISH, null);
 		}
@@ -297,14 +310,7 @@ public final class PageDraftChecks {
 					found.add(THE_DATE_IS_TYPED_IN_THE_TEXT, section.key(), language, typed.group().strip());
 				}
 			}
-
 		}
-
-		if (THE_RULEBOOK.equals(slug)) {
-			addArticles(found, before, text, validFrom);
-		}
-
-		return found.all();
 	}
 
 	private record Article(String section, int number, String title, String words) {
@@ -386,8 +392,12 @@ public final class PageDraftChecks {
 	 * Serbian binds, so a better English is not a change of the rulebook.
 	 */
 	public static boolean changesDuringItsSeason(String slug, PageText before, PageText text, LocalDate validFrom) {
-		return THE_RULEBOOK.equals(slug) && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1
-				&& !whatBindsIn(before).equals(whatBindsIn(text));
+		return isDuringASeason(slug, validFrom) && !whatBindsIn(before).equals(whatBindsIn(text));
+	}
+
+	/** Whether a change of this page from this day would be one of the rulebook while its season lasts. */
+	static boolean isDuringASeason(String slug, LocalDate validFrom) {
+		return THE_RULEBOOK.equals(slug) && validFrom.getYear() >= SeasonClock.FIRST_SEASON && validFrom.getDayOfYear() != 1;
 	}
 
 	/**
@@ -397,7 +407,11 @@ public final class PageDraftChecks {
 	 * @param latest the day the last version comes into force, or null; none is published to come before it
 	 */
 	public static LocalDate suggestedFrom(String slug, PageText before, PageText text, LocalDate today, LocalDate latest) {
-		LocalDate from = changesDuringItsSeason(slug, before, text, today) ? LocalDate.of(today.getYear() + 1, 1, 1) : today;
+		return suggestedFrom(changesDuringItsSeason(slug, before, text, today), today, latest);
+	}
+
+	static LocalDate suggestedFrom(boolean changesDuringItsSeason, LocalDate today, LocalDate latest) {
+		LocalDate from = changesDuringItsSeason ? LocalDate.of(today.getYear() + 1, 1, 1) : today;
 
 		return latest != null && latest.isAfter(from) ? latest : from;
 	}

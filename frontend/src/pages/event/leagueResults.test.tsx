@@ -3,10 +3,13 @@ import { join } from 'node:path'
 import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import type { Race, Result } from '../../data/types'
 import { must } from '../../test/at'
+import { findTheLanes } from '../../test/lanes'
 import { sayYes } from '../../test/deleteSheet'
+import { onA } from '../../test/band'
 import { expectFrontPage, moderatorWith, renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { findTheResults } from '../../test/theResults'
 import { setupUser } from '../../test/user'
 
 /**
@@ -160,10 +163,14 @@ async function choose(user: ReturnType<typeof setupUser>, row: number, typed: st
 }
 
 describe('the ways in, on the page of an event', () => {
-  it('lead a moderator who checks results to the entry of several members, from every race', async () => {
-    renderAt(`/sr/kalendar/${EVENT}`, 'moderator', null, CHECKS_RESULTS)
+  /* On the day itself the ways in stand on the lanes; once it is over they are in the box of the entry
+     (`afterTheRace.test.tsx`). */
+  const ON_THE_DAY = '2015-03-14'
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
+  it('lead a moderator who checks results to the entry of several members, from every race', async () => {
+    renderAt(`/sr/kalendar/${EVENT}`, 'moderator', null, CHECKS_RESULTS, ON_THE_DAY)
+
+    const table = await findTheLanes()
     const ways = within(table).getAllByRole('link', { name: /^Unesi rezultat/ })
 
     expect(ways).toHaveLength(4)
@@ -178,9 +185,9 @@ describe('the ways in, on the page of an event', () => {
     ['a moderator who is a member too', 'moderator' as const, CHECKS_RESULTS],
     ['the superadmin who is a member too', 'superadmin' as const, undefined],
   ])('lead %s to the entry of several members and not to his own report', async (_, role, moderator) => {
-    renderAt(`/sr/kalendar/${EVENT}`, role, '000001', moderator)
+    renderAt(`/sr/kalendar/${EVENT}`, role, '000001', moderator, ON_THE_DAY)
 
-    const table = await screen.findByRole('table', { name: 'Trke' })
+    const table = await findTheLanes()
     const ways = within(table).getAllByRole('link', { name: /^Unesi rezultat/ })
 
     expect(ways).toHaveLength(4)
@@ -190,9 +197,10 @@ describe('the ways in, on the page of an event', () => {
   }, SLOW)
 
   it('draw a pencil and an x on every result for whoever checks results, named by whose run it is', async () => {
+    onA('desk')
     renderAt(`/sr/kalendar/${WITH_RESULTS}`, 'moderator', null, CHECKS_RESULTS)
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
 
     expect(within(table).getByRole('columnheader', { name: 'Opcije' })).toBeInTheDocument()
 
@@ -217,7 +225,7 @@ describe('the ways in, on the page of an event', () => {
   ])('draw neither for %s', async (_, role, who, moderator) => {
     renderAt(`/sr/kalendar/${WITH_RESULTS}`, role, who, moderator)
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
 
     expect(within(table).queryByRole('columnheader', { name: 'Opcije' })).toBeNull()
     expect(within(table).queryAllByRole('link', { name: /^Izmeni rezultat: / })).toEqual([])
@@ -1148,7 +1156,7 @@ describe('the pencil and the x', () => {
 
     renderAt(`/sr/kalendar/${WITH_RESULTS}`, 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
 
     expect(within(table).getByRole('link', { name: 'Izmeni rezultat: Član lige' })).toBeVisible()
     expect(within(table).getByRole('button', { name: 'Obriši: Član lige' })).toBeVisible()
@@ -1200,7 +1208,7 @@ describe('the pencil and the x', () => {
 
     const { router } = renderAt(`/sr/kalendar/${WITH_RESULTS}`, 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
     const row = must(within(table).getAllByRole('row').slice(1)[1], 'the second row')
     const ask = within(row).getByRole('button', { name: /^Obriši: / })
 
@@ -1229,7 +1237,7 @@ describe('the pencil and the x', () => {
     await router.navigate('/sr/kalendar')
     expect(await screen.findByRole('heading', { level: 1, name: 'Kalendar' })).toBeVisible()
     await router.navigate(`/sr/kalendar/${WITH_RESULTS}`)
-    await screen.findByRole('table', { name: 'Rezultati članova' })
+    await findTheResults()
     await waitFor(() => {
       expect(askedAfterTheWrite(server.asked, 'DELETE')).toEqual(expect.arrayContaining(EVERY_READER_OF_A_RESULT))
     })
@@ -1248,7 +1256,7 @@ describe('the pencil and the x', () => {
 
     renderAt(`/sr/kalendar/${WITH_RESULTS}`, 'superadmin')
 
-    const table = await screen.findByRole('table', { name: 'Rezultati članova' })
+    const table = await findTheResults()
     const row = must(within(table).getAllByRole('row').slice(1)[1], 'the second row')
     const ask = within(row).getByRole('button', { name: /^Obriši: / })
 

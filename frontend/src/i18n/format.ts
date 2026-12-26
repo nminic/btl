@@ -32,9 +32,9 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
   return made
 }
 
-/** The four shapes of date this portal shows, named rather than repeated. A
+/** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -60,9 +60,14 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
      "2027." with the full stop that makes it an ordinal, English writes "2027".
      Formatted rather than printed, so neither language has to be special. */
   year: { year: 'numeric', timeZone: 'UTC' },
+  /* The three the page of an event writes (26.12.2026): „subota" in its head, „sub 12." beside a race of an event of
+     more than one day, and „dec" on the leaf of the calendar. */
+  weekday: { weekday: 'long', timeZone: 'UTC' },
+  weekdayAndDay: { weekday: 'short', day: 'numeric', timeZone: 'UTC' },
+  monthShort: { month: 'short', timeZone: 'UTC' },
 }
 
-/** What the four shapes are, for a guard that has to say every one of them still
+/** What the shapes are, for a guard that has to say every one of them still
  *  reads its date the same way whoever is looking. */
 export const DATE_SHAPE_OPTIONS: Readonly<Record<string, Intl.DateTimeFormatOptions>> = DATE_SHAPES
 
@@ -263,6 +268,21 @@ export function formatDayInSentence(isoDate: string, locale: Locale): string {
   return day.replace(/\p{L}+/u, (month) =>
     month.endsWith('bar') ? `${month.slice(0, -3)}bra` : `${month}a`,
   )
+}
+
+/** „subota", the day of the week on its own. */
+export function formatWeekday(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'weekday').format(new Date(isoDate))
+}
+
+/** „sub 12.", a day told apart from the other days of one event. */
+export function formatWeekdayAndDay(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'weekdayAndDay').format(new Date(isoDate))
+}
+
+/** „dec", the month as a leaf of a calendar has it. */
+export function formatShortMonth(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'monthShort').format(new Date(isoDate))
 }
 
 export function formatShortDate(isoDate: string, locale: string): string {

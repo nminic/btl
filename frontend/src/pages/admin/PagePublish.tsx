@@ -17,7 +17,8 @@ import {
   NOTE_AT_MOST,
   PROMISES_A_LETTER,
   theDraftFor,
-  theVersion,
+  thePublicationOf,
+  theVersionInBoxes,
   theVersionsHaveChanged,
   theVersionsOf,
   THE_RULEBOOK,
@@ -103,7 +104,7 @@ export function PagePublish({
   const ahead = day > today
   const { working, told, press } = useKnownWrite({
     send: () =>
-      askTheServer(theVersionsOf(slug), {
+      askTheServer(thePublicationOf(slug), {
         revision: draft.revision,
         validFrom: when === 'now' ? null : day,
         note: says(note) ? note.trim() : null,
@@ -119,7 +120,7 @@ export function PagePublish({
         return versions === null ? null : false
       }
 
-      const whole = await readAs(theVersion(slug, newest.number), isWholeVersion)
+      const whole = await readAs(theVersionInBoxes(slug, newest.number), isWholeVersion)
 
       return whole === null
         ? null

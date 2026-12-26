@@ -39,7 +39,7 @@ import { intlTag } from './intlTag'
  * left 2297 tests green while Chrome in `America/New_York` headed a race of
  * 2019-01-05 „Mrazijada 2018. (6,4 km)".
  *
- * So the zone is moved instead, and the four writers are asked what they write
+ * So the zone is moved instead, and the writers are asked what they write
  * from there.
  */
 describe('what a date is on this portal', () => {
@@ -84,24 +84,27 @@ describe('what a date is on this portal', () => {
 
     const format = await import('./format')
 
-    /* All four shapes, each on a day where the reader's zone would change the
+    /* Every shape, each on a day where the reader's zone would change the
        answer: the fifth becomes the fourth, and the first of January becomes the
        thirty first of December, which moves the month and the year with it. */
     expect(format.formatShortDate('2019-01-05', 'sr'), 'the short date').toBe('5. 1. 2019.')
     expect(format.formatDate('2019-01-05', 'sr'), 'the long date').toBe('5. januar 2019.')
     expect(format.formatMonth('2019-01', 'sr'), 'the month').toBe('januar 2019.')
     expect(format.formatYear('2019-01-01', 'sr'), 'the year').toBe('2019.')
+    expect(format.formatWeekday('2019-01-05', 'sr'), 'the day of the week').toBe('subota')
+    expect(format.formatWeekdayAndDay('2019-01-05', 'sr'), 'the day of one event among others').toBe('sub 5.')
+    expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
   })
 
-  it('has four shapes, so a fifth cannot be added past the case above', () => {
-    /* What the case above cannot say: it names the four writers there are, so a
-       fifth shape added tomorrow would be measured by nobody. This one fails the
+  it('has seven shapes, so an eighth cannot be added past the case above', () => {
+    /* What the case above cannot say: it names the seven writers there are, so an
+       eighth shape added tomorrow would be measured by nobody. This one fails the
        day the table grows, and whoever grows it has to give the new shape a case
        of its own. The option is read here as well, because a shape with no writer
        yet has nothing else to be read by. */
     const shapes = Object.entries(DATE_SHAPE_OPTIONS)
 
-    expect(shapes.length, 'the portal no longer has four shapes of date').toBe(4)
+    expect(shapes.length, 'the portal no longer has seven shapes of date').toBe(7)
 
     for (const [name, options] of shapes) {
       expect(options.timeZone, `the ${name} date reads in the browser's own zone`).toBe('UTC')

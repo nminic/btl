@@ -196,9 +196,9 @@ describe('every form definition in the portal', () => {
       'components/markdownEditor/TableDialog.tsx',
       'forms/FormRenderer.tsx',
       'forms/LongBox.tsx',
-      /* The text of a section of a written page (23.12.2026): no form, and the limit is the server's own,
+      /* The text of a box of a written page (23.12.2026, a box since 25.12.2026): no form, and the limit is the server's own,
          held to it by `pageWrites.test.ts`. */
-      'pages/admin/PageEditing.tsx',
+      'pages/admin/PageBoxFields.tsx',
       'pages/admin/PendingQueue.tsx',
       /* The note of a deactivation of a membership (owner, 19.12.2026, „Uz svaki napomena po želji”), limited by its
          own definition through `limitOf`, the shape of the note to a member below. */

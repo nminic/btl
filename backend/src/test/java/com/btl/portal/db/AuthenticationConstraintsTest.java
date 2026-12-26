@@ -243,10 +243,19 @@ class AuthenticationConstraintsTest extends DatabaseTest {
 	 * one clock ({@code WhatTimeItIs}) and the hour their letter names, rather than leaving it to
 	 * this default, which is the database's clock. The default stays, so the hour is written twice,
 	 * and the two are held to one number here in both directions.
+	 *
+	 * <p><b>The days are counted on the wall of the zone they were added in.</b> {@code + interval
+	 * '30 days'} is thirty dates of the connection's zone, and the suite pins that zone to
+	 * America/Los_Angeles (backend/pom.xml), where one of those days is an hour short every March.
+	 * Two instants taken from each other are then 29 days and 23 hours, so this case read 29 on any
+	 * day whose thirty dates cross that night: from 12 February to 14 March in 2027. Measured on a
+	 * machine whose clock stood on 15 February 2027.
 	 */
 	@Test
 	void aSessionLastsThirtyDaysAndAResetLinkOneHour() {
-		int howLongASessionLasts = db.sql("select extract(day from expires_at - created_at)::integer"
+		int howLongASessionLasts = db.sql("select extract(day from"
+				+ " (expires_at at time zone current_setting('TimeZone'))"
+				+ " - (created_at at time zone current_setting('TimeZone')))::integer"
 				+ " from account_session where token_hash = " + A_TOKEN).query(Integer.class).single();
 
 		assertThat(howLongASessionLasts)

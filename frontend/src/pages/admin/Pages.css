@@ -298,42 +298,61 @@
   color: var(--text-muted);
 }
 
-/* THE SECTIONS AND THE ONE THAT IS OPEN, side by side where the window has room for both. */
+/* THE WHOLE PAGE AND THE PART OF IT THAT IS OPEN, side by side where the window has room for both. */
 .page-editor {
   display: grid;
-  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
   gap: var(--space-20);
   align-items: start;
 }
 
-.page-editor__sections {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-12);
+/* The list stays beside what is read however far down that is, with what adds a section under it, and what does not fit in the
+   window is in its own scroll: the rulebook has nineteen sections, and an article of the last one is as near as one of the
+   first. */
+.page-editor__contents {
+  position: sticky;
+  inset-block-start: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  max-block-size: calc(100vh - 6rem);
+}
+
+.page-editor__list {
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+}
+
+.page-editor__add {
+  flex: none;
+  align-self: start;
+}
+
+.page-editor__section {
+  min-inline-size: 0;
+}
+
+.page-editor__sections,
+.page-editor__articles {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.page-editor__sections > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
 .page-editor__one {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-8);
-  padding-inline: var(--space-8);
-  border-inline-start: 3px solid transparent;
-  border-radius: var(--radius-6);
-}
-
-.page-editor__one--open {
-  border-inline-start-color: var(--accent);
-  background: var(--surface-hover);
-}
-
-.page-editor__open {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  padding-block: var(--space-6);
-  padding-inline: 0;
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: var(--space-6) var(--space-10);
   border: 0;
+  border-inline-start: 3px solid transparent;
   background: none;
   color: var(--text);
   font: inherit;
@@ -342,8 +361,50 @@
   cursor: pointer;
 }
 
-.page-editor__one--open .page-editor__open {
+.page-editor__one:hover {
+  background: var(--surface-hover);
+}
+
+.page-editor__one:focus-visible {
+  outline-offset: -2px;
+}
+
+.page-editor__one--open {
+  border-inline-start-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+/* The name of an article begins where the name of its section does: after the row's own edge, the mark that says a section
+   is open and the blank behind it. The mark has a width of its own, so the sum does not hang on the font. */
+.page-editor__turn {
+  inline-size: var(--space-12);
+}
+
+.page-editor__articles .page-editor__one {
+  padding-inline-start: calc(var(--space-10) + var(--space-12) + var(--space-8));
+}
+
+.page-editor__name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.page-editor__name--open,
+.page-editor__one--open .page-editor__name {
   font-weight: 600;
+}
+
+.page-editor__turn,
+.page-editor__range,
+.page-editor__hint {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.prompt__body .page-editor__hint {
+  padding: var(--space-8) var(--space-10);
+  border-block-start: 1px solid var(--border);
 }
 
 .page-editor__mark {
@@ -363,14 +424,17 @@
   min-block-size: 24px;
 }
 
-.page-editor__section > * + * {
-  margin-block-start: var(--space-16);
+/* The button is wider than what is drawn in it, so it reaches out by as much and the drawing stands on the edge the other
+   controls of the box stand on. In pixels, because the button and the drawing are: neither grows with the text. */
+:is(.page-editor__acts, .page-section__acts) > .page-editor__arrows:first-child {
+  margin-inline-start: -8px;
 }
 
-.page-editor__acts {
+.page-editor__acts,
+.page-section__acts {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-8) var(--space-16);
 }
 
@@ -378,27 +442,254 @@
   cursor: pointer;
 }
 
-/* ON A TELEPHONE THE LIST IS ONE ROW that chooses among the sections (the group review does the same with its groups, owner,
-   22.12.2026), so the text of a section stands right under it whichever is open. Of the list only what moves the open
-   section and what adds one stay, under the text. */
-.page-editor__pick,
-.page-editor__marks,
-.page-editor__move {
+.page-editor__item + .page-editor__item,
+.page-section + * {
+  margin-block-start: var(--space-8);
+}
+
+/* THE SECTION OF THE RULEBOOK WHOSE ARTICLES ARE UNDER IT: its number, its heading and what is done to it whole. */
+.page-section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-16);
+}
+
+.page-section > .page-heading {
+  flex: 1 1 16rem;
+}
+
+.page-section__acts {
+  min-block-size: 2.75rem;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  min-inline-size: 0;
+}
+
+.page-heading__number {
+  flex: none;
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.page-heading > .page-heading__words {
+  flex: 1 1 10rem;
+  inline-size: auto;
+  min-inline-size: 0;
+  font-weight: 700;
+}
+
+.page-heading > .field__label,
+.page-heading__hint {
+  flex: 1 1 100%;
+}
+
+/* ONE BOX: read, and with a button that opens it; or open, in the colour of what is being worked on. */
+.page-box {
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.page-box--open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  background: var(--surface);
+}
+
+.page-box--new {
+  border-color: var(--attention);
+  box-shadow: 0 0 0 1px var(--attention);
+}
+
+.page-box--open > * + * {
+  margin-block-start: var(--space-16);
+}
+
+/* The line that will say what became of a proposal takes no room over the heading while it says nothing. */
+.page-box--open > [role='status']:first-child:empty + * {
+  margin-block-start: 0;
+}
+
+.prompt__body .page-box__new {
+  margin: 0;
+}
+
+.page-box__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-16);
+}
+
+.page-box__name {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.page-box__text {
+  margin-block-start: var(--space-8);
+}
+
+/* WHERE A NEW ONE CAN BE PUT: a line between every two, and the words on it. */
+.page-adder {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--text-muted);
+}
+
+.page-adder::before,
+.page-adder::after {
+  content: '';
+  flex: 1 1 0;
+  border-block-start: 1px dashed var(--control-border);
+}
+
+.page-adder__button {
+  flex: 0 1 auto;
+  min-block-size: 2.25rem;
+  padding: 0 var(--space-8);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.page-adder__button:hover {
+  text-decoration: underline;
+}
+
+.page-moved {
+  margin-block-end: var(--space-8);
+}
+
+/* What the portal writes under the last box, in the frame of what cannot be typed. */
+.page-signature {
+  padding: var(--space-12) var(--space-16);
+  border: 1px dashed var(--attention);
+  border-radius: var(--radius-8);
+}
+
+.page-signature__line {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+/* The two questions of the window that moves an article. */
+.page-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
+/* What the portal looked at and found in order. */
+.page-checked {
+  margin: var(--space-8) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-checked__mark {
+  color: var(--up);
+  font-weight: 700;
+}
+
+.page-numbers {
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-8);
+}
+
+.page-numbers__change {
+  white-space: nowrap;
+}
+
+/* The box a reference stands in is words of the row and not the name of a column (`.table th`). */
+.table.page-numbers__table tbody th {
+  color: var(--text);
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+.page-numbers__table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+/* The table begins and ends where the title and the sentence over it do. */
+.table.page-numbers__table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.table.page-numbers__table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+/* Three columns do not fit a telephone: a row is then one under the other, the box, the two numbers and what they lead to. */
+@container (width < 30em) {
+  .page-numbers__table,
+  .page-numbers__table tbody {
+    display: block;
+  }
+
+  .page-numbers__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .page-numbers__table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-block: var(--space-10);
+    border-block-end: 1px solid var(--border);
+  }
+
+  .table.page-numbers__table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+}
+
+.prompt__body .page-numbers + .page-window__quiet {
+  margin-block-start: var(--space-16);
+}
+
+/* ON A TELEPHONE THE LIST IS ONE ROW that chooses among the sections and the articles (the group review does the same with its
+   groups, owner, 22.12.2026), so the text stands right under it whichever is open. */
+.page-editor__pick {
   display: none;
 }
 
 @container (width < 44em) {
   .page-editor {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-12) var(--space-16);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-12);
   }
 
   .page-editor__pick {
     display: flex;
-    flex: 1 1 100%;
     align-items: stretch;
     gap: var(--space-8);
     min-inline-size: 0;
@@ -410,43 +701,30 @@
     text-overflow: ellipsis;
   }
 
-  .page-editor__section {
-    flex: 1 1 100%;
-    min-inline-size: 0;
-  }
-
-  .page-editor__list,
-  .page-editor__sections,
-  .page-editor__one--open {
+  .page-editor__contents {
     display: contents;
   }
 
-  .page-editor__one:not(.page-editor__one--open),
-  .page-editor__open {
+  .page-editor__list {
     display: none;
   }
 
-  .page-editor__arrows,
-  .page-editor__list > .page-table__action {
+  .page-editor__add {
     order: 1;
   }
 
-  .page-editor__arrows {
-    align-items: center;
-    gap: var(--space-8);
-  }
-
-  .page-editor__move {
-    display: inline;
+  .page-box {
+    padding: var(--space-10) var(--space-12);
   }
 }
 
-/* Where the choice cuts its words, what waits in the open section is said under it. */
-@container (width < 30em) {
-  .prompt__body .page-editor__marks {
-    display: block;
-    flex: 1 1 100%;
-    margin: calc(-1 * var(--space-6)) 0 0;
+/* A telephone with its text enlarged: the sides of the frame go, and a word as long as „engleskog” stands whole. */
+@container (width < 16em) {
+  .page-box {
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 }
 

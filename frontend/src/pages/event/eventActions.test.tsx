@@ -1,10 +1,10 @@
 import { SLOW } from '../../test/slow'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { at, first, inputElement, must } from '../../test/at'
 import { moderatorWith, renderAt } from '../../test/render'
+import { theSeasonsOpenAre } from '../../test/setup'
 import { setupUser } from '../../test/user'
+import { everyLane, findTheLanes, theLanes } from '../../test/lanes'
 import { touchEveryRace } from '../../test/touchEveryRace'
 import { loadResource } from '../../data/client'
 import type { BtlEvent, Race, Result } from '../../data/types'
@@ -38,6 +38,9 @@ const SEVERAL_SCREENS = SLOW * 2
 
 /** An event with races on it, by the address the calendar links to. */
 const EVENT = '/sr/kalendar/maraton-maratona-2015'
+/** The day it was run, on which its races are still lanes with their ways in and the rating stands beside its name. Once
+ *  the day is over the page is another one (`afterTheRace.test.tsx`). */
+const ON_THE_DAY = '2015-03-14'
 /** The same event, named for what it is where that matters, and one that runs over
  *  two mornings. The second is what the day column is drawn for. */
 const ONE_DAY = EVENT
@@ -49,7 +52,7 @@ const TWELVE_RACES = '/sr/kalendar/btl-dezorijentiring-2018'
 
 /** The table of races, which is the one named after them. */
 function races(): HTMLElement {
-  return screen.getByRole('table', { name: 'Trke' })
+  return theLanes()
 }
 
 /**
@@ -77,21 +80,18 @@ async function openEvent(
   member: string | null = null,
   moderator?: Parameters<typeof renderAt>[3],
   where: string = EVENT,
+  day: string = ON_THE_DAY,
 ) {
-  const rendered = renderAt(where, role, member, moderator)
+  const rendered = renderAt(where, role, member, moderator, day)
   await screen.findByRole('heading', { level: 1 })
 
   return rendered
 }
 
-/** The sheet that decides what an empty control box costs, read rather than
- *  quoted: the rule below turns on the name of a class, and a guard that writes
- *  that name by hand goes quiet the day the class is renamed. */
-const rankingsCss = readFileSync(join(process.cwd(), 'src/pages/Rankings.css'), 'utf-8')
-
 describe('who is offered what on an event', () => {
-  it('offers a visitor nothing at all, and no column to put it in', async () => {
+  it('offers a visitor nothing at all, and no box to put it in', async () => {
     await openEvent('visitor')
+    await findTheLanes()
 
     for (const name of ['Kopiranje', await theDeletion()]) {
       expect(screen.queryByRole('button', { name })).toBeNull()
@@ -99,29 +99,26 @@ describe('who is offered what on an event', () => {
 
     expect(screen.queryByRole('link', { name: 'Oceni događaj' })).toBeNull()
     expect(screen.queryByRole('link', { name: /^Unesi rezultat/ })).toBeNull()
-    /* And the table is four columns rather than five with an empty one: „tabela
-       ostaje kraca za tu kolonu" (owner, 23.08.2026). */
-    expect(
-      within(races()).getAllByRole('columnheader').map((one) => one.textContent),
-    ).toEqual(['Trka', 'Dužina', 'Uspon', 'Spust'])
+    /* And no lane keeps a place for it: „tabela ostaje kraca za tu kolonu" (owner, 23.08.2026), said of the table the
+       lanes took the place of. */
+    expect(everyLane().length).toBeGreaterThan(1)
+    expect(races().querySelector('.event-lane__act')).toBeNull()
   })
 
-  it('names each race in the first column, not only the category it falls in', async () => {
+  it('names each race on its lane, not only the category it falls in', async () => {
     /* Owner, 23.08.2026: „u opisu događaja gde su izlistane trke nedostaje naziv trke
        u prvoj koloni." A race carries a name since isporuka 121, and this table was
-       the one place that still read a race by the category it falls in.
+       the one place that still read a race by the category it falls in. The lanes that took its place on 25.12.2026
+       are held to the same.
 
        Measured on the one race in the data that carries a name of its own,
        „Mrazijada, polumaraton" under the event „Mrazijada": every other race is named
        after its event, so a table drawing the wrong one of the two looks right. */
-    await openEvent('visitor', null, undefined, '/sr/kalendar/mrazijada-2020')
-
-    const table = within(await screen.findByRole('table', { name: 'Trke' }))
-    const first = must(table.getAllByRole('row')[1], 'the first race')
+    await openEvent('visitor', null, undefined, '/sr/kalendar/mrazijada-2020', '2020-01-05')
 
     expect(
-      must(within(first).getAllByRole('cell')[0], 'the first cell').textContent,
-      'the first column is not the name of the race',
+      must(first(everyLane(await findTheLanes())).querySelector('.event-lane__name b'), 'a name').textContent,
+      'the lane is not named by the race',
     ).toBe('Mrazijada, polumaraton')
   })
 
@@ -142,18 +139,19 @@ describe('who is offered what on an event', () => {
     expect(screen.queryByRole('button', { name: await theDeletion() })).toBeNull()
   })
 
-  it('offers a signed-in member the way in, once per race, in the table', async () => {
+  it('offers a signed-in member the way in, once per race, on its lane', async () => {
     /* It stood over the table until 23.08.2026 and asked which race afterwards.
        The owner had it moved into the rows, where the race is already decided,
        and the button over the table went with the question.
 
        Every row and not merely one: a column drawn with a button in the first
        row alone reads as a table where only the first race can be reported. */
+    theSeasonsOpenAre([2015])
     await openEvent('competitor', '000007')
     /* His way in is drawn once the server has named a season open for his report (PDL P9, 24.11.2026). */
-    await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ })
 
-    const rows = within(races()).getAllByRole('row').slice(1)
+    const rows = everyLane()
 
     expect(rows.length).toBeGreaterThan(1)
 
@@ -171,53 +169,18 @@ describe('who is offered what on an event', () => {
        the administrator's pair and the rating, and the rating asks for a result of
        one's own on this event.
 
-       An empty box is not nothing: `.rankings--tooled:has(> .rankings__head-tool)`
-       turns the head into a grid of `1fr auto` with a gap, so the heading loses
-       16px to a control nobody can see. Measured on 23.08.2026 with the condition
-       written as „signed in": the box was drawn with no children and the `h1` came
-       out 1052px wide against 1068. */
+       An empty box is not nothing: the row of the name has a gap, so the box would take it out of a line that a long
+       name wants. */
     /* A member who did not run this one. `000007` did, so the rating is offered to
        them and there is a box to hold it; the reading that says anything is the one
        where a signed-in member has nothing at all. */
     await openEvent('competitor', '000001', undefined, ONE_DAY)
 
-    const head = must(
-      screen.getByRole('heading', { level: 1 }).closest('.rankings--tooled'),
-      'the head of the event',
-    )
+    const row = must(screen.getByRole('heading', { level: 1 }).parentElement, 'the row of the name')
 
-    expect(
-      head.querySelector('.rankings__head-tool'),
-      'a control box is drawn for a member with nothing to press',
-    ).toBeNull()
-
-    /* And the same thing asked of the rule that really charges for it, because
-       the line above cannot fail on its own: it passes when the box is absent and
-       it passes just as quietly when the class is renamed and the box is drawn
-       under the new name. Measured on 28.08.2026 by renaming it in
-       `EventActions.tsx`: the line above stayed green while the empty box was in
-       the head.
-
-       The name is read out of the stylesheet rather than written here, so the two
-       cannot drift apart. `Rankings.css` charges the sixteen pixels through
-       `.rankings--tooled:has(> .X)`, so whatever `X` is there today is what has to
-       be absent here, and a rename that reaches both places is measured while a
-       rename that reaches only one takes the charge away with it.
-
-       An earlier version of this asked instead for „no empty child", which was
-       wrong in both directions and a review measured both: an empty child that is
-       not the control box failed it while the stylesheet charged nothing, and a
-       box under another name with one empty child inside it passed while the head
-       carried one. */
-    const charged = must(
-      /\.rankings--tooled:has\(>\s*\.([\w-]+)\)/.exec(rankingsCss)?.[1],
-      'the class the head is charged for',
-    )
-
-    expect(
-      head.querySelector(`.${charged}`),
-      'the box the stylesheet charges sixteen pixels for is drawn',
-    ).toBeNull()
+    /* The name and what everybody thought of the event, and nothing under any class at all, so a box that was given
+       another name is seen as well. */
+    expect([...row.children].filter((one) => one.tagName !== 'H1' && !one.matches('.comments__mark'))).toEqual([])
   })
 
   it('offers nothing on a race that has not been run yet', async () => {
@@ -231,21 +194,18 @@ describe('who is offered what on an event', () => {
        This is the reading that says otherwise, and it needs a weekend to say it:
        one morning of an event cannot tell whether the decision reads the day at
        all. */
+    theSeasonsOpenAre([2021])
     renderAt(TWO_DAYS, 'competitor', '000007', undefined, '2021-09-17')
 
     await screen.findByRole('heading', { level: 1 })
-    await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ })
+    await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ })
 
-    const rows = within(races()).getAllByRole('row').slice(1)
+    const rows = everyLane()
     const offered = rows.map((row) => within(row).queryByRole('link', { name: /^Unesi rezultat/ }))
 
     /* Two races on the Friday and two on the Saturday after it. */
     expect(offered.filter(Boolean)).toHaveLength(2)
     expect(offered.filter((one) => one === null)).toHaveLength(2)
-    /* And the column is still drawn, because some race on this event can be
-       reported: what is empty is the cell, not the table. */
-    expect(within(races()).getAllByRole('columnheader').map((one) => one.textContent))
-      .toContain('Opcije')
   })
 
   it('offers an administrator who is also a member all three', async () => {
@@ -256,7 +216,7 @@ describe('who is offered what on an event', () => {
     expect(screen.getByRole('button', { name: await theDeletion() })).toBeVisible()
     /* A link, because it leads to another screen, and in the table because that
        is where the race is (EventDetail.tsx). */
-    expect(within(races()).getAllByRole('link', { name: /^Unesi rezultat/ }).length)
+    expect(within(await findTheLanes()).getAllByRole('link', { name: /^Unesi rezultat/ }).length)
       .toBeGreaterThan(0)
   })
 })
@@ -273,11 +233,12 @@ describe('reporting a result from the event', () => {
 
        This event because it is the hardest one in the file: twelve races, one name,
        one morning, and four lengths that agree once written the ordinary way. */
-    renderAt(TWELVE_RACES, 'competitor', '000007')
+    theSeasonsOpenAre([2018])
+    renderAt(TWELVE_RACES, 'competitor', '000007', undefined, '2018-12-23')
 
     await screen.findByRole('heading', { level: 1 })
 
-    const named = (await within(races()).findAllByRole('link', { name: /^Unesi rezultat/ }))
+    const named = (await within(await findTheLanes()).findAllByRole('link', { name: /^Unesi rezultat/ }))
       .map((link) => must(link.getAttribute('aria-label'), 'what the row calls the race'))
 
     expect(named.length, 'the file no longer holds the event this is about').toBe(12)
@@ -286,9 +247,10 @@ describe('reporting a result from the event', () => {
 
   it('carries the race into the form, so it asks neither which event nor which race', async () => {
     const user = setupUser()
+    theSeasonsOpenAre([2015])
     const { router } = await openEvent('competitor', '000007')
 
-    const row = must(within(races()).getAllByRole('row')[1], 'the first race')
+    const row = first(everyLane(await findTheLanes()))
 
     await user.click(await within(row).findByRole('link', { name: /^Unesi rezultat/ }))
 
@@ -445,9 +407,7 @@ describe('deleting an event', () => {
         events.find((one) => one.slug === EVENT.slice(EVENT.lastIndexOf('/') + 1)),
         'the event being deleted',
       )
-      const drawn = within(await screen.findByRole('table', { name: /Trke|trke/ }))
-        .getAllByRole('row')
-        .slice(1).length
+      const drawn = everyLane(await findTheLanes()).length
 
       /* More than one race, so „one request" is a claim with something to be wrong
          about: on a single race event it would be the same number either way. */
@@ -676,9 +636,7 @@ describe('copying an event', () => {
 
     await openEvent('superadmin', null, undefined)
 
-    const races = within(await screen.findByRole('table', { name: 'Trke' }))
-      .getAllByRole('row')
-      .slice(1).length
+    const races = everyLane(await findTheLanes()).length
 
     expect(races).toBeGreaterThan(1)
 
@@ -772,6 +730,15 @@ describe('copying an event', () => {
       )
 
       expect(made, 'one press of Sačuvaj is one event').toHaveLength(1)
+      /* AND IT SAYS WHICH EVENT IT IS A COPY OF, which no field of the form shows (owner, PDL
+         11.08.2026, „Kopiranje povezuje izdanja"): the event whose page the button is on, by its
+         own identity and as a number. */
+      const source = must(
+        (await loadResource<BtlEvent[]>('events')).find((one) => one.slug === 'maraton-maratona-2015'),
+        'the event copied',
+      )
+
+      expect(JSON.parse(String(made[0]?.init?.body)).copiedFrom).toBe(source.id)
       /* And the races went under the identity that came back, never under one counted
          on this side: `/api/races/-1` is the address the old overlay would have built,
          since `admin/raceIds.ts` counts DOWN from nought. */
@@ -845,9 +812,7 @@ describe('copying an event', () => {
     const user = setupUser()
     await openEvent('superadmin', null, undefined)
 
-    const races = within(await screen.findByRole('table', { name: 'Trke' }))
-      .getAllByRole('row')
-      .slice(1).length
+    const races = everyLane(await findTheLanes()).length
 
     expect(races).toBeGreaterThan(1)
 
@@ -1087,7 +1052,7 @@ describe('changing an event', () => {
    * that has some, once the results are here and the competitors beside them.
    */
   async function untilTheRowIsSettled(): Promise<HTMLElement> {
-    await screen.findByRole('table', { name: 'Trke' })
+    await findTheLanes()
     await screen.findByRole('table', { name: 'Rezultati članova' })
 
     return must(screen.getByRole('heading', { level: 1 }).parentElement, 'the head of the event')
@@ -1259,7 +1224,6 @@ describe('changing an event', () => {
       'Kopiranje',
       'Obriši',
     ])
-    expect(box, 'the box is not the shared row of controls').toHaveClass('rankings__head-tool')
   }, SEVERAL_SCREENS)
 
   it('offers it on an event still ahead too, where the rating is not offered', async () => {

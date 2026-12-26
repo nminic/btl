@@ -378,7 +378,10 @@ describe('which fields the portal serves', () => {
     /* **One path more since 25.12.2026, `birthday` on a member, and it IS about how old he is** (`CompetitorApi`): as much of his
        date of birth as he chose to show on his profile, and null for everybody who chose nothing, which is everybody until he
        does. Added to the snapshot by hand; what it may hold is asked member by member below, never of the path alone. */
-    expect(Object.keys(served)).toHaveLength(28)
+    /* **Twenty-nine since „Kalendar u telefonu” (26.12.2026): `me/calendar.json`** (`MeCalendarApi`), which the route answers to the
+       member alone: what goes into his calendar, whether his fee stands, and the secret address of it, a made up one in the
+       file. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(29)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
