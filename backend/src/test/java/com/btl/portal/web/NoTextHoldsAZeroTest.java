@@ -215,6 +215,8 @@ class NoTextHoldsAZeroTest {
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("DucatAwardApi#heldBy:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("EditionsOfAnEventApi#editions:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#resultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("CompetitorStandingApi#standingOf:memberNumber (path)",

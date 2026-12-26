@@ -772,6 +772,15 @@ describe('copying an event', () => {
       )
 
       expect(made, 'one press of Sačuvaj is one event').toHaveLength(1)
+      /* AND IT SAYS WHICH EVENT IT IS A COPY OF, which no field of the form shows (owner, PDL
+         11.08.2026, „Kopiranje povezuje izdanja"): the event whose page the button is on, by its
+         own identity and as a number. */
+      const source = must(
+        (await loadResource<BtlEvent[]>('events')).find((one) => one.slug === 'maraton-maratona-2015'),
+        'the event copied',
+      )
+
+      expect(JSON.parse(String(made[0]?.init?.body)).copiedFrom).toBe(source.id)
       /* And the races went under the identity that came back, never under one counted
          on this side: `/api/races/-1` is the address the old overlay would have built,
          since `admin/raceIds.ts` counts DOWN from nought. */

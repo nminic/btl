@@ -42,6 +42,7 @@ import {
   WHEN_WRITING_A_RACE,
   raceUpsertFrom,
   raceWrittenIn,
+  creationFrom,
   upsertFrom,
   writtenIn,
 } from './eventWrites'
@@ -259,13 +260,10 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
    * beneath it, moved by the same number of days. Nothing exists anywhere until Sačuvaj,
    * which is what the reader already believed was happening.
    *
-   * <p><b>What this loses, and it is written down rather than quietly dropped:</b> a copy
-   * no longer records which event it came out of. `copyOf` fills `copiedFrom` and
-   * `EventWriteApi.Upsert` has no such field - the route says so in as many words, „no
-   * {@code copiedFrom}, which belongs to a screen this increment does not build" - so the
-   * chain `data/editions.ts` walks is not written by this path. It was not written before
-   * either: a session creation never reached a public screen, which is the only place that
-   * chain is read.
+   * <p><b>And the copy records which event it came out of</b> (owner, PDL 11.08.2026,
+   * „Kopiranje povezuje izdanja"): `copyOf` fills `copiedFrom`, no field of the form shows it,
+   * and the request that enters the event carries it (`eventWrites.ts`, `creationFrom`). It is
+   * the chain `data/editions.ts` walks for the comments of the earlier editions.
    */
   const copiedFrom = params.get('kopija')
   /**
@@ -786,7 +784,7 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
                 : null
             const answer = await askTheServer(
               standing === null ? '/api/events' : `/api/events/${String(standing)}`,
-              upsertFrom(values),
+              standing === null ? creationFrom(values) : upsertFrom(values),
               standing === null ? 'POST' : 'PUT',
             )
 
