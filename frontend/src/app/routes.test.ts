@@ -190,10 +190,10 @@ describe('ACCOUNT_ROUTES', () => {
 
   /* Owner, 07.11.2026 (PDL, „nema stavku „Moji podaci” u meniju”): „Član kome je istekla članarina nema
      stavku „Moji podaci” u meniju, a adresa ga šalje na „Moja članarina”". */
-  it('draws a member whose fee has lapsed the same list without „Moji podaci"', () => {
+  /* And without „Moji rezultati” since 26.12.2026 (owner, PDL: „Zatvori i nju”). */
+  it('draws a member whose fee has lapsed the same list without „Moji podaci" and „Moji rezultati"', () => {
     expect(accountMenuFor('lapsed').map((route) => route.path)).toEqual([
       'moj-profil',
-      'moji-rezultati',
       'moja-clanarina',
       'podesavanja',
     ])
