@@ -808,6 +808,13 @@ describe('whom the box of the entry is offered to, by the season of the race', (
     }
   })
 
+  it('says that there are no results to whoever checks them, of an event nobody has entered a race for', async () => {
+    await afterTheRace({ as: 'superadmin', me: null, runs: [], races: RACES.filter((one) => one.eventId !== EVENT.id) })
+
+    expect(await screen.findByText(sr.event.noResults)).toBeVisible()
+    expect(noBox(league)).toBe(true)
+  })
+
   /* A running over the night between two years: what decides is the day of the race and not of the event. */
   const night = anEvent(20, '2027-12-31', { name: 'Noćna trka' })
   const before = aRace(21, night, { name: 'Stara godina' })
