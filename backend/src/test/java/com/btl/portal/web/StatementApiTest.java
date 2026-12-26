@@ -798,7 +798,7 @@ class StatementApiTest {
 	}
 
 	/**
-	 * A LINE OF A STATEMENT IS BOOKED BY THE RIGHT OVER THE MEMBERS, AND ITS REFUSALS DO NOT REACH ANYBODY ELSE (V139). A
+	 * A LINE OF A STATEMENT IS BOOKED BY THE RIGHT OVER THE MEMBERS, AND ITS REFUSALS DO NOT REACH ANYBODY ELSE (V138). A
 	 * moderator over another section who names a line is told what somebody asking for an address that is not there
 	 * is: the same 404 with an empty body whether the amount is wrong, right for a member who pays in euro, the line
 	 * unknown or no line named at all, and nothing is written. The moderator over the members, sent the very same

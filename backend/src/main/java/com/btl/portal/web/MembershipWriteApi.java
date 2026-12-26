@@ -42,13 +42,13 @@ import java.util.Optional;
  * ili [oslobodjenje], cime clan dobija clanski broj i postaje punopravan... Radi je vlasnik
  * ili moderator sa pravom nad redom 'Uplate i aktivacija clanova' (P28a)." Freeing somebody
  * of the fee is the second of the two grounds in that very sentence, so it is the same tick
- * that opens {@link PaymentApi}: {@code entity:members} since V139. The superadmin passes by holding every right there is.
+ * that opens {@link PaymentApi}: {@code entity:members} since V138. The superadmin passes by holding every right there is.
  *
  * <p><b>WHAT THE ANSWER DELIBERATELY DOES NOT CARRY, AND THIS IS A PRIVACY RULE RATHER THAN
  * A PREFERENCE.</b> The basis of a membership is read under {@code entity:members}
  * ({@link CompetitorApi#OVER_THE_MEMBERS}; PDL:810, 28.07.2026: „Osnov clanstva se nikad ne
  * prikazuje javno... Vide ga samo Superadmin i moderatori sa pravom nad clanovima", widened
- * on 20.09.2026 to the member's own basis on his own screen). Until V139 the tick that
+ * on 20.09.2026 to the member's own basis on his own screen). Until V138 the tick that
  * opened THIS route was another one, so the answer was written not to hand the basis back; they
  * are one right since, and the answer has stayed as it was. {@link Granted} carries
  * the season and the member number and never the basis, and the case that holds it reads the
@@ -183,7 +183,7 @@ class MembershipWriteApi {
 	 * <p>The same word {@link PaymentApi#THE_MEMBERSHIP_IS_ALREADY_HELD} carries, because it is the
 	 * same fact reported from the other door, and silent about WHICH ground for the reason
 	 * {@link GrantingAMembership.Outcome#THE_SEASON_IS_ALREADY_HELD} sets out: the two were
-	 * read under two rights until V139.
+	 * read under two rights until V138.
 	 */
 	static final String THE_MEMBERSHIP_IS_ALREADY_HELD = "theMembershipIsAlreadyHeld";
 

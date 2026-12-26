@@ -40,7 +40,7 @@ import java.util.function.Predicate;
  * takmicar, a administrator odobrava pre objave", and PDL P18: „Sva polja clan uredjuje
  * sam, administrator potvrdjuje." Nothing this route does touches {@code competitor.bio}.
  * What it writes is a row in {@code verification}, in the tab a moderator over
- * the members works in (V139).
+ * the members works in (V138).
  * <li><b>The switch takes effect at once.</b> PDL P11: „Clan sme da sakrije profil od
  * posetilaca koji nisu clanovi; od drugih clanova ne sme", and P23 calls it „jedno polje
  * na clanu". No decision anywhere puts it in front of anybody, and there is nothing about
@@ -497,7 +497,7 @@ class MeWriteApi {
 	 * THE TAB THIS WAITS IN, and the only one it could wait in.
 	 *
 	 * <p>{@code verification.right_code} is generated out of the tab as the section it is
-	 * worked in (V139) and keyed to the rights, so a row cannot stand in a tab nobody has
+	 * worked in (V138) and keyed to the rights, so a row cannot stand in a tab nobody has
 	 * the right to moderate. This is the tab PDL P28a,
 	 * 06.08.2026 calls „Profili: trkacke biografije i profilne slike".
 	 */

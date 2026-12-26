@@ -145,7 +145,7 @@ public final class GrantingAMembership {
 		 * <p><b>It is silent about which ground, and that is a privacy rule rather than
 		 * brevity.</b> PDL, 28.07.2026: „Osnov clanstva se nikad ne prikazuje javno... Vide ga
 		 * samo Superadmin i moderatori sa pravom nad clanovima", widened on 20.09.2026 to the
-		 * member's own. Until V139 the right that opened this route was another
+		 * member's own. Until V138 the right that opened this route was another
 		 * one, so telling its caller apart „free of the fee" from „in on his own balance"
 		 * would have handed him a fact he might not read. They are one right since, and the
 		 * answer has stayed as it was.

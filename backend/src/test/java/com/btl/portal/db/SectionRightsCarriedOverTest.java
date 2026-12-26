@@ -10,7 +10,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * WHAT V139 DOES TO THE ACCOUNTS AND THE QUEUE THAT ARE THERE, run against a real database: the shape before it is put
+ * WHAT V138 DOES TO THE ACCOUNTS AND THE QUEUE THAT ARE THERE, run against a real database: the shape before it is put
  * back, the rows a real database holds are written, and then the migration itself is executed
  * ({@link DatabaseTest#migrationSql}).
  *
@@ -30,7 +30,7 @@ class SectionRightsCarriedOverTest extends DatabaseTest {
 
 	/** Twelve rights, and a row of the queue that names the right its own tab was. */
 	@BeforeEach
-	void theMatrixAsItWasBeforeV139() {
+	void theMatrixAsItWasBeforeV138() {
 		jdbc.execute("alter table admin_right drop constraint admin_right_scope_known");
 		jdbc.execute("alter table admin_right add constraint admin_right_scope_known check (scope in ('entity', 'queue'))");
 		THE_FIVE.forEach(queue -> db.sql("insert into admin_right (scope, target) values ('queue', ?)").param(queue)
@@ -87,7 +87,7 @@ class SectionRightsCarriedOverTest extends DatabaseTest {
 
 		moderator("bez-prava");
 
-		jdbc.execute(migrationSql("139"));
+		jdbc.execute(migrationSql("138"));
 
 		assertThat(holds("samo-payments")).containsExactly("entity:members " + EARLIER);
 		assertThat(holds("samo-profiles")).containsExactly("entity:members " + EARLIER);
@@ -118,7 +118,7 @@ class SectionRightsCarriedOverTest extends DatabaseTest {
 					.param(queue).update();
 		}
 
-		jdbc.execute(migrationSql("139"));
+		jdbc.execute(migrationSql("138"));
 
 		for (String state : List.of("ceka", "odobreno", "odbijeno")) {
 			assertThat(db.sql("select queue || ' ' || right_code from verification where subject = ? order by queue")

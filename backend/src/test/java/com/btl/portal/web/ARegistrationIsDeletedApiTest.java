@@ -683,7 +683,7 @@ class ARegistrationIsDeletedApiTest {
 	/**
 	 * THE OFFER IS THE SERVER'S AND NOT THE SCREEN'S (owner, 24.11.2026, PDL „Sitnice iz recenzije PR-a 815
 	 * i 811 i panela tima": „server ne šalje oznaku da prijava sme da se obriše moderatoru koji nema pravo nad
-	 * članovima"). Since V139 the whole list is the right over the members, so whoever may not delete is not served
+	 * članovima"). Since V138 the whole list is the right over the members, so whoever may not delete is not served
 	 * the list the offer stands on.
 	 */
 	@Test

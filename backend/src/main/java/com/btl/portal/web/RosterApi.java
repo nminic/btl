@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
  * <p><b>THE WHOLE OF EVERY ROW, TO WHOEVER HOLDS THE RIGHT OVER THE MEMBERS</b>, and nothing to anybody else: 401
  * from the chain, 404 at the door ({@link RightIsNeeded}, ADL A8). From 19.12.2026 to 26.12.2026 three rights opened
  * it, each its own columns; the owner made them one on 26.12.2026 („Moderatori treba da imaju pune pristupe gornjim
- * sekcijama”, V139), so there is no reader any more who may see a part of a row.
+ * sekcijama”, V138), so there is no reader any more who may see a part of a row.
  *
  * <p><b>No paging</b> (owner, 19.12.2026: „Mislim da nam nije potrebna serverska paginacija.”): the whole
  * list in one answer, and the screen filters, sorts and counts over all of it.

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * THE TABS OF THE VERIFICATION QUEUE AND THE SECTION EACH IS WORKED IN, read off the schema.
  *
- * <p>Since V139 no right carries the name of a tab, so the one place that lists the tabs is the expression
+ * <p>Since V138 no right carries the name of a tab, so the one place that lists the tabs is the expression
  * {@code verification.right_code} is generated from. A case that has to go over every tab asks here, so a tab added
  * to the schema is a tab every such case meets.
  */

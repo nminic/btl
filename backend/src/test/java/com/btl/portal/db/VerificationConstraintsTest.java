@@ -218,7 +218,7 @@ class VerificationConstraintsTest extends DatabaseTest {
 				   whole of what makes the five a floor rather than a list: it is not
 				   refused because a CHECK names five words, it is refused because
 				   the five tabs name sections of the rights matrix and any other tab names
-				   a right that is not there (V139). */
+				   a right that is not there (V138). */
 				Violation.of("verification_queue_fk",
 						row("'sponsors', " + A_MEMBER + ", 'Naslov', '', null, 'waiting', null, null, null, null")),
 				Violation.of("verification_competitor_fk",
@@ -716,7 +716,7 @@ class VerificationConstraintsTest extends DatabaseTest {
 	 *
 	 * <p>This is the half the foreign key cannot say by itself: the key refuses a
 	 * sixth tab, but it would go on refusing it if the rights matrix had shrunk to
-	 * one. So the tabs are read out of what {@code right_code} is generated from (V139), and
+	 * one. So the tabs are read out of what {@code right_code} is generated from (V138), and
 	 * each has to go in.
 	 */
 	@Test

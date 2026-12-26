@@ -66,7 +66,7 @@ import java.util.Set;
  * knjiženja određuje sezonu”, and owner, 20.12.2026, phase 3 (d)): a line taken for a season that is no longer on
  * sale is never reliable.
  *
- * <p><b>Rights:</b> {@link CompetitorApi#OVER_THE_MEMBERS}, the section the payments are worked in (V139), on every route here; a stranger
+ * <p><b>Rights:</b> {@link CompetitorApi#OVER_THE_MEMBERS}, the section the payments are worked in (V138), on every route here; a stranger
  * is 401 and a member without the tick 404 (ADL A8).
  */
 @RestController

@@ -741,7 +741,7 @@ class MembershipWriteApiTest {
 	 * THE ANSWER NEVER CARRIES THE BASIS, AND THAT IS A PRIVACY RULE RATHER THAN A PREFERENCE.
 	 *
 	 * <p>PDL:810, 28.07.2026: „Osnov clanstva se nikad ne prikazuje javno... Vide ga samo
-	 * Superadmin i moderatori sa pravom nad clanovima." Until V139 the tick that opened this route
+	 * Superadmin i moderatori sa pravom nad clanovima." Until V138 the tick that opened this route
 	 * was another one; they are one since, and the answer has stayed as it was.
 	 *
 	 * <p>Read over the whole body rather than field by field, so it refuses the word however it

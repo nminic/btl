@@ -130,7 +130,7 @@ class RightsAtTheDoorTest {
 	 * <p><b>AND {@code /api/verification} IS THE SIXTH, AND IT IS HERE FOR A REASON
 	 * NEITHER OF THE OTHER TWO HAS: THE PRIVILEGE IS DECIDED BY THE ROW AND NOT BY THE
 	 * ROUTE.</b> {@link RightIsNeeded} names ONE code, and the verification screen has FIVE
-	 * queues worked in three sections (PDL P28a; V139). The question that
+	 * queues worked in three sections (PDL P28a; V138). The question that
 	 * resource answers is not „may he" but „which of them may he", because a moderator
 	 * holding {@code entity:events} and nothing else must be served the results and the comments and must not
 	 * learn that a payments queue exists (owner, 30.07.2026, PDL P28a,
@@ -362,7 +362,7 @@ class RightsAtTheDoorTest {
 	 * ROW.</b> Taking a hold on an item, letting one go and answering an item are the writing
 	 * half of that same resource, and they ask the same question it does - not „may he" but
 	 * „may he moderate the tab THIS row stands in". {@code verification.right_code} is what
-	 * carries it, generated as the section the tab is worked in (V139) and keyed to
+	 * carries it, generated as the section the tab is worked in (V138) and keyed to
 	 * {@code admin_right(code)}, so the answer is the row's and one code written on the route
 	 * could only ever be one of the three.
 	 *

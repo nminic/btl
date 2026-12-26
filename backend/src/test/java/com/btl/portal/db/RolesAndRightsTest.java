@@ -171,7 +171,7 @@ class RolesAndRightsTest extends DatabaseTest {
 
 	/**
 	 * FIVE QUEUES AND NOT SIX (PDL P10a: „Redova je pet, ne šest."), each worked in the section the owner's
-	 * decision of 26.12.2026 puts it in (V139), and no right over a queue left in the matrix.
+	 * decision of 26.12.2026 puts it in (V138), and no right over a queue left in the matrix.
 	 */
 	@Test
 	void theFiveQueuesAreWorkedInTheirSectionsAndNoneIsARight() {

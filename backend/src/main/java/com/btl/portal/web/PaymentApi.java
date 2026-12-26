@@ -41,7 +41,7 @@ import java.util.regex.Pattern;
  * clanarina izmirena, bez obzira na to da li je novac stvarno uplacen." A moderator
  * reads a statement or a PayPal notice with his own eyes and says so, and this route is
  * where he says it. {@code entity:members} is the tick that lets him, the same right
- * {@link VerificationApi} reads the waiting payments under (V139).
+ * {@link VerificationApi} reads the waiting payments under (V138).
  *
  * <p><b>A sentence here said there was no bank integration and none was coming; that stopped
  * being true on 24.10.2026</b>, when the owner decided that the server reads the PDF statement
@@ -162,7 +162,7 @@ import java.util.regex.Pattern;
  * and the class left open. Second, PDL 28.07.2026 („Osnov clanstva se nikad ne prikazuje
  * javno... Vide ga samo Superadmin i moderatori sa pravom nad clanovima", PDL
  * 20.09.2026 adding the member himself) let the moderator of the payments, while that was a
- * right of its own (until V139), not be told HOW a membership is held. So the refusal names that the season is
+ * right of its own (until V138), not be told HOW a membership is held. So the refusal names that the season is
  * already held and nothing more, which is both the safe answer and the complete one.
  *
  * <p><b>Refused rather than written over, and that is a decision with a named
@@ -345,7 +345,7 @@ class PaymentApi {
 	/**
 	 * THE SEASON IS ALREADY SOMEBODY'S, AND THE REASON SAYS NO MORE THAN THAT.
 	 *
-	 * <p>It does not say on what basis it is held: until V139 the right that opened this
+	 * <p>It does not say on what basis it is held: until V138 the right that opened this
 	 * route was not the one the basis is read under ({@link CompetitorApi#OVER_THE_MEMBERS},
 	 * PDL 28.07.2026). They are one right since, and the screen reads the basis on the row.
 	 */

@@ -832,7 +832,7 @@ class VerificationApiTest {
 	}
 
 	/**
-	 * THE SECTIONS THE DOOR ASKS ABOUT ARE THE ONES THE SCHEMA PUTS THE TABS IN (V139). The list is written in the
+	 * THE SECTIONS THE DOOR ASKS ABOUT ARE THE ONES THE SCHEMA PUTS THE TABS IN (V138). The list is written in the
 	 * resource, because a moderator of a section with nothing waiting is still let in, and this is its floor: a tab
 	 * the schema moved to a fourth section would be shut to whoever works in it.
 	 */
@@ -854,7 +854,7 @@ class VerificationApiTest {
 	 * each of them a list containing what he expected and this would pass. Crossed, the same
 	 * query hands each of them the other's tabs as well and both halves fail.
 	 *
-	 * <p><b>And a section opens every tab of it and none of another</b> (V139): the payments and the
+	 * <p><b>And a section opens every tab of it and none of another</b> (V138): the payments and the
 	 * profiles are worked by the right over the members.
 	 */
 	@Test

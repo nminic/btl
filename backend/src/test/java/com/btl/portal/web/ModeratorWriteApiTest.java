@@ -1198,7 +1198,7 @@ class ModeratorWriteApiTest {
 	 * {@code account_admin_right_right_fk} would refuse it anyway (V18), as a 500 reaching
 	 * the superadmin after he had filled the screen in.
 	 *
-	 * <p><b>The two that name a queue are what a right was called until V139</b>, so a screen that still sends the old
+	 * <p><b>The two that name a queue are what a right was called until V138</b>, so a screen that still sends the old
 	 * code is told so rather than quietly answered.
 	 *
 	 * <p><b>Two rows mix a good code with a bad one</b>, which is the shape that

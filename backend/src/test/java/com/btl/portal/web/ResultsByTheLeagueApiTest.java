@@ -262,7 +262,7 @@ class ResultsByTheLeagueApiTest {
 
 	/**
 	 * THE RIGHT THAT CHECKS RESULTS OPENS IT AND NO OTHER (PDL P9, 18.10.2026, „otvara pravo provere
-	 * rezultata"), which since V139 is the right over the events, 401 and 404 for the rest (ADL A8).
+	 * rezultata"), which since V138 is the right over the events, 401 and 404 for the rest (ADL A8).
 	 */
 	@Test
 	void onlyTheRightThatChecksResultsOpensTheRoad() throws Exception {

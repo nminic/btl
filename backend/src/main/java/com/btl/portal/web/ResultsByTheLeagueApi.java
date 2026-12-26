@@ -58,7 +58,7 @@ import java.util.Optional;
  *
  * <p><b>WHO MAY.</b> „[izabrao uz moju preporuku, 18.10.2026] Unos rezultata sa strane događaja
  * otvara pravo provere rezultata, isto pravo koje danas odobrava rezultate članova." Since 26.12.2026
- * that right is the one over the events, the section the results wait in (V139), so every route here
+ * that right is the one over the events, the section the results wait in (V138), so every route here
  * carries {@link RightIsNeeded} with it and the door answers everybody else: 401 to somebody not
  * signed in, 404 to a member or a moderator without it (ADL A8). The superadmin holds every right.
  * A moderator acting on his OWN result is let through like anybody else, which is my reading of

@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * WHAT WAITS IN A SECTION IS WORKED BY WHOEVER HOLDS THAT SECTION AND BY NOBODY ELSE (owner, 26.12.2026, PDL,
- * „Moderatori treba da imaju pune pristupe gornjim sekcijama”; V139).
+ * „Moderatori treba da imaju pune pristupe gornjim sekcijama”; V138).
  *
  * <p>The half of the rights {@code RightsAtTheDoorTest} cannot sweep, because on these routes the privilege is decided
  * by the row. One moderator per right the matrix holds, each holding that one alone, and one row waiting in every tab

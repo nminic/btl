@@ -213,7 +213,7 @@ class AttendanceApi {
 	 * računa", from the decision of 30.07.2026, „Moderator vidi samo redove i entitete za koje ima
 	 * pravo" (owner: „Ne treba ni da budu svesni moderatori da postoje akcije koje im nisu
 	 * dodeljene"). So a moderator without the right over the events, the section the results wait in
-	 * (V139), is told what another member is told. A run sent back ({@code rejected}) is not a
+	 * (V138), is told what another member is told. A run sent back ({@code rejected}) is not a
 	 * result and does not count.
 	 */
 	record Attendance(long raceId, String memberNumber, boolean resultEntered) {

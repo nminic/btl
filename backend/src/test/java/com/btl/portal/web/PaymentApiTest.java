@@ -444,7 +444,7 @@ class PaymentApiTest {
 	 *
 	 * <p><b>The refusal says the season is held and never on what ground, and that is
 	 * asserted over the whole body rather than over the reason.</b> Until
-	 * V139 the tick that opened this route was not the one the basis is read under (PDL
+	 * V138 the tick that opened this route was not the one the basis is read under (PDL
 	 * 28.07.2026), and the answer has stayed as it was. Reading the raw text
 	 * refuses it however it might be spelt or whatever field it arrived in.
 	 *
@@ -1220,7 +1220,7 @@ class PaymentApiTest {
 	}
 
 	/**
-	 * THE PAYMENTS ARE WORKED IN THE SECTION OF THE MEMBERS (V139): its right opens this route, and the one over the
+	 * THE PAYMENTS ARE WORKED IN THE SECTION OF THE MEMBERS (V138): its right opens this route, and the one over the
 	 * teams does not.
 	 */
 	@Test

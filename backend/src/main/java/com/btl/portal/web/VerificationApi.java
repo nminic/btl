@@ -29,7 +29,7 @@ import java.util.List;
  * then five; PDL P10a, 22.09.2026, „Redova je pet, ne šest" - the schedule tab left rather than
  * a seventh arriving) and every row carries the right that opens it, {@code verification.right_code},
  * which the schema generates out of the tab: since 26.12.2026 the section of the administration the
- * tab is worked in (V139, „pune pristupe gornjim sekcijama"), so a row cannot exist in a tab nobody
+ * tab is worked in (V138, „pune pristupe gornjim sekcijama"), so a row cannot exist in a tab nobody
  * has the right to moderate.
  *
  * <p><b>THIS RESOURCE HAS LEAKED ONCE ALREADY, AND IT WAS THE WORST LEAK OF THE
@@ -687,7 +687,7 @@ class VerificationApi {
 						   (V31) - so there is nothing left to read live off `btl_event.date` or
 						   to leave captured for history. */
 						+ " from verification v"
-						/* A row carries the exact right that opens it (`right_code`, V139), so nothing here
+						/* A row carries the exact right that opens it (`right_code`, V138), so nothing here
 						   says which tab is whose. An item is what a moderator works on, so a tab with
 						   nothing waiting contributes nothing; the nought the owner asked for (29.08.2026)
 						   is drawn by the screen, off the rights. */

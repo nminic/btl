@@ -143,7 +143,7 @@ import java.util.Set;
  *
  * <p><b>WHO MAY</b>: „Ko sme: superadmin i moderator sa pravom nad članovima, uz trag ko i kada” (18.10.2026),
  * widened on 19.12.2026 to „svako ko ima pravo nad Članovima ili pravo nad Uplatama”, which
- * are one right since V139, {@link CompetitorApi#OVER_THE_MEMBERS}; anybody else signed in is answered 404
+ * are one right since V138, {@link CompetitorApi#OVER_THE_MEMBERS}; anybody else signed in is answered 404
  * (ADL A8). On his own row as well („Moderator i superadmin smeju da rade na sopstvenom
  * redu, uz trag koji ih imenuje”), so nothing compares the account with the member.
  *

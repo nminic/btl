@@ -62,7 +62,7 @@ import java.util.Set;
  * queue to any one of them. So these routes carry no annotation either, they are named in
  * {@code RightsAtTheDoorTest.ANSWERS_WITHOUT_A_RIGHT} with that reason, and what opens an
  * item is {@code verification.right_code} - which the schema GENERATES as the section its tab is
- * worked in (V139) and keys to {@code admin_right(code)}, so the row itself carries the exact privilege that
+ * worked in (V138) and keys to {@code admin_right(code)}, so the row itself carries the exact privilege that
  * opens it and nothing here re-derives it.
  *
  * <p><b>AND THE QUESTION IS „MAY HE MODERATE THIS ROW'S QUEUE", NEVER „DOES HE HOLD ANY

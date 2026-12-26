@@ -108,7 +108,7 @@ class EventWriteApi {
 
 	/**
 	 * The right over the events, which since 26.12.2026 is the whole section: the events and their races, the results
-	 * entered beside them, and the results and the comments that wait (V139).
+	 * entered beside them, and the results and the comments that wait (V138).
 	 */
 	static final String OVER_THE_EVENTS = "entity:events";
 

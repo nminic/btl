@@ -558,7 +558,7 @@ class PhotoApi {
 	 * reason for: the superadmin holds every right with no tick anywhere (V5's
 	 * {@code rights_mode = 'all'}), so a condition over the ticks written into this SQL
 	 * would refuse him his own portal. The schema GENERATES the column as the section the
-	 * tab is worked in (V139) and keys it to {@code admin_right(code)}, so the row carries the exact privilege that
+	 * tab is worked in (V138) and keys it to {@code admin_right(code)}, so the row carries the exact privilege that
 	 * opens it and nothing here re-derives which tab is which.
 	 */
 	private static final String THE_WAITING_PICTURE_OF_A_ROW =
