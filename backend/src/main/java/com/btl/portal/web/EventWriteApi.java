@@ -271,9 +271,8 @@ class EventWriteApi {
 			   409 this method wants to answer with could not be written from there. */
 			/* AND THE EVENT IT WAS COPIED FROM, READ RATHER THAN TAKEN ON TRUST, and held until
 			   the commit. The form may stand open while somebody else deletes the source, and
-			   then the copy is entered with no link, which is the very state the same deletion a
-			   second later would leave (`btl_event_copied_from_fk` is `on delete set null`), and
-			   not a broken key under a form that is filled in correctly. */
+			   then the copy is entered with no link and not as a broken key under a form that is
+			   filled in correctly. */
 			Optional<Long> written = db.sql("insert into btl_event (slug, name, date, place_id,"
 							+ " city, country_id, kind, featured, description, link, copied_from)"
 							+ " values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
@@ -470,6 +469,9 @@ class EventWriteApi {
 	 * the only action there is. One statement does the whole of it, for the reason written
 	 * at the top of this class.
 	 *
+	 * <p><b>The other editions of its race stay tied to one another</b>, see the statement above the delete. It is the
+	 * one road of the portal that deletes an event.
+	 *
 	 * <p><b>Nobody is told.</b> Owner, 11.08.2026, asked whether a member is notified when
 	 * his result disappears with a deleted race, answering in one word: „Ne." So nothing
 	 * here writes a row into {@code message}, and that is a decision rather than a thing
@@ -509,6 +511,17 @@ class EventWriteApi {
 					.param(id).query(Long.class).list();
 
 			gone.addAll(whoRanAt(id));
+
+			/* AND THE LINE OF ITS EDITIONS CLOSES OVER IT: whatever followed this event follows what it followed, or
+			   nothing where it was the oldest. An event entered by mistake between two editions takes the later one to
+			   itself ({@link TheEditionsOfAName#tie}), so left to `on delete set null`, deleting it parted the two for
+			   good: no screen ties them again (review of PR 1058, V1). A statement of its own, after every hold, so
+			   that it reads what a deletion it waited for has written. In a line closed into a circle of two the other
+			   one is left to the key, since no event is copied from itself. */
+			db.sql("update btl_event later set copied_from = gone.copied_from from btl_event gone"
+							+ " where gone.id = ? and later.copied_from = gone.id"
+							+ " and later.id is distinct from gone.copied_from")
+					.param(id).update();
 			db.sql("delete from btl_event where id = ?").param(id).update();
 
 			return ResponseEntity.noContent().build();

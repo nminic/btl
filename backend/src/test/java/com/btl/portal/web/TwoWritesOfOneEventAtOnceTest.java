@@ -398,6 +398,42 @@ class TwoWritesOfOneEventAtOnceTest {
 				.param(later).query(String.class).single()).isEqualTo("staza-dva-unosa-2028");
 	}
 
+	/**
+	 * TWO NEIGHBOURS OF ONE LINE DELETED AT ONCE: the second waits for the first and then closes the line over what the
+	 * first one handed to it, so the newest still reaches the oldest. The first deletion is the three statements
+	 * {@code EventWriteApi.remove} makes of it, held uncommitted.
+	 */
+	@Test
+	void twoNeighboursDeletedAtOnceLeaveTheRestOfTheLineTied() throws Exception {
+		long oldest = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long earlier = anEdition(db, A_NEW_SERIES, "2027-05-02", oldest);
+		long later = anEdition(db, A_NEW_SERIES, "2028-05-07", earlier);
+		long newest = anEdition(db, A_NEW_SERIES, "2029-05-06", later);
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			theOther.db().sql("select id from btl_event where id = ? or copied_from = ? order by id"
+					+ " for no key update").params(later, later).query(Long.class).list();
+			theOther.db().sql("update btl_event set copied_from = ? where id = ?").params(earlier, newest).update();
+			theOther.db().sql("delete from btl_event where id = ?").param(later).update();
+
+			submitted.add(requests.submit(() -> answered(() -> http.perform(delete("/api/events/" + earlier)
+							.with(csrf()).cookie(new Cookie(SessionCookie.NAME, cookie)))
+					.andReturn().getResponse())));
+			theOther.untilBehind(1, submitted);
+			theOther.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(204);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(db.sql("select copied_from from btl_event where id = ?").param(newest)
+				.query((row, one) -> row.getObject(1, Long.class)).list().getFirst()).isEqualTo(oldest);
+	}
+
 	/** An event of the calendar in the first town, with no races. */
 	private static long anEdition(JdbcClient by, String name, String day, Long after) {
 		return by.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link,"
