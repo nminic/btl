@@ -63,7 +63,8 @@ function stepOf(race: Race): number {
   return race.distanceKm > 15 ? 30 : 10
 }
 
-/** How much less and how much more than expected the line of a member holds: 95 of a hundred of our runs were within it. */
+/** How much less and how much more than expected the line of a member holds: of our runs, 95 of a hundred of a length were
+ *  within it and 80 of a hundred to a limit (measured 26.12.2026). */
 const LESS = 0.75
 const MORE = 1.3
 

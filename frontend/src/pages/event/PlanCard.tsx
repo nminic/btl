@@ -4,7 +4,7 @@ import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
 import type { Race } from '../../data/types'
 import { useCompetitors } from '../../data/useResource'
-import { formatDistance, formatDuration, formatNumber, formatPoints } from '../../i18n/format'
+import { formatDistance, formatDuration, formatPoints } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
@@ -67,7 +67,9 @@ export function PlanCard({
   const line = useWidthInLetters(axis)
   const [moved, setMoved] = useState<number | null>(null)
   const opening = expected === null ? planAfter(before, memberNumber, reach, reachOf(race)) : toStep(expected, reach.step)
-  const plan = moved ?? opening
+  /* Held to the line that is drawn: the line can change under a circle already dragged, when results that could not be
+     read are read at last, and a race of a hundred metres can be expected in less than the first stop of its line. */
+  const plan = Math.min(reach.high, Math.max(reach.low, moved ?? opening))
   const me =
     competitors.status === 'ready' ? competitors.data.find((one) => one.memberNumber === memberNumber) : undefined
 
@@ -152,7 +154,8 @@ export function PlanCard({
 
           return (
             <span key={at} className="event-plan__tick" aria-hidden="true" style={{ '--at': place(value) }}>
-              {tickOf(race, value, locale)}
+              {/* A limit is written under the line as it is over it, so an end says what the circle on it says. */}
+              {timed ? inWords(value) : tickOf(race, value)}
             </span>
           )
         })}
@@ -169,12 +172,8 @@ export function PlanCard({
   )
 }
 
-/** A figure under the line, as short as it can be: hours and minutes on a course over 15 km, whole kilometres on a limit. */
-function tickOf(race: Race, value: number, locale: string): string {
-  if (raceKind(race.kind) === 'time') {
-    return `${formatNumber(value, locale)} km`
-  }
-
+/** A time under the line, as short as it can be: hours and minutes on a course over 15 km. */
+function tickOf(race: Race, value: number): string {
   if (race.distanceKm > 15) {
     return `${Math.floor(value / 3600)}:${String(Math.floor(value / 60) % 60).padStart(2, '0')}`
   }

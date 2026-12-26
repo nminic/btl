@@ -4,6 +4,7 @@ import { useEditions } from '../../data/servedEditions'
 import type { BtlEvent, Race } from '../../data/types'
 import { dataOr, useCompetitors, useResults } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
+import { useServerIsStillBeingAsked } from '../../session/useServerIsStillBeingAsked'
 import { useSession } from '../../session/useSession'
 import { CourseCard } from './CourseCard'
 import { coursesAhead, openingCourse, type Course } from './courseChoice'
@@ -21,9 +22,11 @@ import { PlanCard } from './PlanCard'
  * his circle is a choice of the plan's course as much as its button is, so neither takes the course and the time from under
  * him. An event the league does not score has no points to plan, and a course with no race ahead of it draws neither box.
  *
- * Who is going is read after the races are, and so are the results a member's plan is worked out from. Where either is on
- * its way the two boxes keep their place and are not shown, so a member is never shown one length and then another, nor his
- * circle in one place and then another. Results that cannot be read leave the plan as it is for somebody without any.
+ * Who is reading is the server's to say, and after it who is going and the results a member's plan is worked out from. While
+ * any of the three is on its way the two boxes keep their place and are not shown: shown before them, they would be taken
+ * from under the reader, and his keyboard with them. The earlier runnings and the list of members are not waited for, so
+ * the opening course and the circle can still move when those come. Results that cannot be read leave the plan as it is for
+ * somebody without any.
  */
 export function RacesAhead({
   event,
@@ -42,6 +45,7 @@ export function RacesAhead({
 }) {
   const { locale, t } = useI18n()
   const { memberNumber } = useSession()
+  const asking = useServerIsStillBeingAsked()
   const [pickedCourse, setPickedCourse] = useState<string | null>(null)
   const [pickedPlan, setPickedPlan] = useState<string | null>(null)
   /* Who ran it before is an addition to the two boxes, so neither waits for it nor says that it could not be read: the pale
@@ -63,7 +67,7 @@ export function RacesAhead({
   const planned = chosen(pickedPlan)
   const scored = event.kind !== 'unscored'
   const waiting =
-    memberNumber !== null && (going?.state.status === 'loading' || (scored && results.status === 'loading'))
+    asking || (memberNumber !== null && (going?.state.status === 'loading' || (scored && results.status === 'loading')))
 
   if (course === undefined || planned === undefined) {
     return <div className="event-page__pair">{children}</div>
@@ -93,10 +97,10 @@ export function RacesAhead({
   return (
     <div className={waiting ? 'event-page__pair event-page__pair--waiting' : 'event-page__pair'}>
       <CourseCard course={course} all={races} compared={scored} choice={choiceOf(t('event.course.choose'), course, setPickedCourse)} />
-      {/* A plan is about its course, so another course is another plan and begins where that one opens. */}
+      {/* A plan is about its course and its reader: another of either is another plan and begins where that one opens. */}
       {scored && (
         <PlanCard
-          key={planned.key}
+          key={`${planned.key}|${memberNumber}`}
           course={planned}
           choice={choiceOf(t('event.plan.choose'), planned, setPickedPlan)}
           before={before(planned.race)}
