@@ -64,7 +64,7 @@ export function PlanCard({ course, several, before }: { course: Course; several:
   const points = formatPoints(pointsOfPlan(race, plan), locale)
 
   return (
-    <section className="profile__card event-plan" aria-labelledby={title}>
+    <section className="profile__card" aria-labelledby={title}>
       <div className="event-page__box-head">
         <h2 className="profile__card-title" id={title}>
           {t('event.plan.title')}

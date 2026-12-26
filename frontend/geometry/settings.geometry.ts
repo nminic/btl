@@ -21,6 +21,8 @@ import type { Answers, At } from './support/harness.ts'
  * password, the privacy, the mail</b> (the UI standard of the repository, `CLAUDE.md`). Beside is asked as the
  * same top and the first's right edge not past the second's left; under as the same left edge and the second's
  * top not above the first's bottom; as tall as each other as the same bottom.
+ * <li><b>And under the password the address he signs in with, since 25.12.2026</b> (PDL P28b), for a member whose
+ * fee stands and who is not the superadmin.
  * <li><b>The three readers this screen has, each in his own arrangement</b>: a member whose fee stands (the
  * three boxes); an administration account with no member (no privacy, so the mail stands beside the password);
  * and a member whose fee has lapsed (no password either, so the mail is alone and takes the whole row).
@@ -105,6 +107,7 @@ const A_LAPSED_MEMBER: Answers = {
 
 const PANELS = {
   password: 'section[aria-labelledby="account-password"]',
+  address: 'section[aria-labelledby="account-address"]',
   privacy: 'section[aria-labelledby="settings-privacy"]',
   mail: 'section[aria-labelledby="settings-mail"]',
   picture: 'section[aria-labelledby="settings-picture"]',
@@ -226,6 +229,28 @@ const open = async (
   answers: Answers,
 ) => opener(at, '/sr/podesavanja', READY, answers)
 
+/* THE SENTENCE THAT THE LINK WENT OUT NAMES THE ADDRESS, and an address has no space to break at. */
+for (const at of [...UNDER, ...BESIDE]) {
+  test(`the sentence that the link went out to a long address stays in its column, ${label(at)}`, async ({ open: opener }) => {
+    const { page } = await open(opener, at, A_MEMBER)
+    const address = page.locator(PANELS.address)
+
+    await page.route('**/api/me/email', (route) => route.fulfill({ status: 204 }))
+    await address.locator('input[type="email"]').fill(`${'a'.repeat(64)}@${'b'.repeat(60)}.rs`)
+    await address.locator('input[type="password"]').fill('trcim.kroz.sumu.2027')
+    await address.locator('button').click()
+
+    const said = address.locator('[role="status"]')
+
+    await said.waitFor({ state: 'visible' })
+    expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sentence runs out of its box').toBeLessThanOrEqual(0)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      'the page scrolls sideways',
+    ).toBeLessThanOrEqual(0)
+  })
+}
+
 for (const [columns, widths] of [
   [2, BESIDE],
   [1, UNDER],
@@ -241,9 +266,12 @@ for (const [columns, widths] of [
       if (columns === 2) {
         await expectBeside(page, PANELS.password, PANELS.privacy, 'the password and the privacy')
         await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail right under the privacy')
-        await expectSameBottom(page, PANELS.password, PANELS.mail, 'the password and the column of the privacy and the mail')
+        /* Under the password the address he signs in with, since 25.12.2026 (PDL P28b). */
+        await expectUnder(page, PANELS.password, PANELS.address, 'the address right under the password')
+        await expectSameBottom(page, PANELS.address, PANELS.mail, 'the column of the password and the address, and the column of the privacy and the mail')
       } else {
-        await expectUnder(page, PANELS.password, PANELS.privacy, 'the privacy under the password')
+        await expectUnder(page, PANELS.password, PANELS.address, 'the address under the password')
+        await expectUnder(page, PANELS.address, PANELS.privacy, 'the privacy under the address')
         await expectUnder(page, PANELS.privacy, PANELS.mail, 'the mail under the privacy')
       }
 
@@ -281,6 +309,7 @@ for (const [columns, widths] of [
 
       expect(await pairsAreTwoColumns(page), 'the width reads the arrangement it was chosen for').toBe(columns)
       expect(await page.locator(PANELS.privacy).count(), 'an account with no member has no profile to hide').toBe(0)
+      expect(await page.locator(PANELS.address).count(), 'and moves no address').toBe(0)
 
       if (columns === 2) {
         await expectBeside(page, PANELS.password, PANELS.mail, 'the password and the mail')

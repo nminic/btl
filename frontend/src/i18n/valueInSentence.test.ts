@@ -329,6 +329,9 @@ describe('a sentence with a value put into it', () => {
          event's press did not save can say it without an alert per race
          (`admin/EventRaces.tsx`); `ServerSaid` calls it and has no such call left. */
       '? (serverWords.ts)',
+      /* „Na {email} šaljemo poruku za potvrdu." (PDL P28b, 25.12.2026): the address as it was typed, which has no
+         case to be wrong in. */
+      'account.emailSent',
       /* „Izbaci trku {race} iz lige": the race is named by `raceLabel`, which writes the
          race's own name and adds what parts it from the races beside it. No case to be
          wrong in - it stands after „trku" as the thing being named, and a proper name in

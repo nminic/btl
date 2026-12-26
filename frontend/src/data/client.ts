@@ -219,8 +219,8 @@ export const RESOURCE_NAMES = [
 
 export type ResourceName = (typeof RESOURCE_NAMES)[number]
 
-/** What the visit's cache can be asked for: a name above, or a door of one member that is no name of its own
- *  (`standing`, see {@link ONE_MEMBERS_DOORS}). */
+/** What the visit's cache can be asked for: a name above, a door of one member that is no name of its own
+ *  (`standing`, see {@link ONE_MEMBERS_DOORS}), or the door of one event (see {@link ONE_EVENTS_DOOR}). */
 export type ReadableName = ResourceName | OneMembersDoor | OneEventsDoor
 
 /**

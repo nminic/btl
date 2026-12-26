@@ -106,7 +106,8 @@ class EveryTextColumnIsClassifiedTest {
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",
-				"ducat_kind.code", "email_verification_token.token_hash", "league.slug", "membership.basis",
+				"ducat_kind.code", "email_change_token.session_hash", "email_change_token.token_hash",
+				"email_verification_token.token_hash", "league.slug", "membership.basis",
 				"membership_change.action", "membership_change.basis_after", "membership_change.basis_before",
 				"membership_change.reason",
 				"page_version_section.gallery", "page_version_section.key", "page_version_section_translation.language",
@@ -127,7 +128,7 @@ class EveryTextColumnIsClassifiedTest {
 				"text_translation.source_digest", "text_translation.source_language", "text_translation_asked.field",
 				"text_translation_asked.source_digest");
 
-		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "balance_entry.reason", "bank_statement_line.payer",
+		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "email_change_token.new_email", "balance_entry.reason", "bank_statement_line.payer",
 				"bank_statement_line.purpose", "comment_submission.body",
 				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
 				"membership_change.note", "message.from_name", "message.subject", "page_version.note", "result_submission.comment",

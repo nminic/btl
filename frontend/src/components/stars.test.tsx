@@ -91,7 +91,7 @@ describe('a rating being given', () => {
   })
 
   it('marks the one that was chosen, and only it', () => {
-    draw(<Stars name="ambience" label="Ambijent" value={4} onChange={() => undefined} />)
+    draw(<Stars name="ambience" label="Staza" value={4} onChange={() => undefined} />)
 
     const chosen = screen.getAllByRole('radio').filter((one) => inputElement(one).checked)
 
@@ -148,9 +148,9 @@ describe('a rating that is read rather than given', () => {
     /* Nought is not "nought out of five": it is a comment that carries no
        rating at all, which the record allows for anything written before the
        ratings existed. */
-    draw(<Stars label="Ambijent" value={0} />)
+    draw(<Stars label="Staza" value={0} />)
 
-    expect(screen.getByRole('img', { name: 'Ambijent: Bez ocene' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Staza: Bez ocene' })).toBeInTheDocument()
   })
 })
 

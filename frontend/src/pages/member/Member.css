@@ -99,13 +99,21 @@
   align-items: stretch;
 }
 
+/* A SENTENCE THAT CARRIES AN ADDRESS SOMEBODY TYPED (`ChangeAddress.tsx`): up to 320 characters with no space in
+   them, broken where the line ends instead of widening the page. */
+.member__note--address {
+  overflow-wrap: anywhere;
+}
+
 /* THE RIGHT COLUMN OF THE SETTINGS: THE PRIVACY, AND THE MAIL RIGHT UNDER IT (owner, 24.11.2026, PDL „Portal
    ima samo tamnu temu; svetla se izbacuje": „boks iz priloga prebaci odmah ispod sekcije Privatnosti (a desno
    od promene šifre)"). One cell of the pair, so the row still holds two boxes and the column stands beside
    the password from 51.25em and under it on a telephone, by the rule above. The gap between the two is the
    gap of the page (`.member`), so the mail is as far under the privacy as one box of the page is under the
    next. The last box takes what is left of the column, so its bottom is the bottom of the password beside
-   it, which is what the two boxes of a row of the settings have done since 23.10.2026 (`.member__row`). */
+   it, which is what the two boxes of a row of the settings have done since 23.10.2026 (`.member__row`).
+   THE LEFT COLUMN IS THE SAME ONE for a member who may move his address, since 25.12.2026 (PDL P28b): the password
+   and the address he signs in with under it, so what is said of the last box holds of both columns. */
 .member__column {
   display: flex;
   flex-direction: column;
