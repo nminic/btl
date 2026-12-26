@@ -1,6 +1,7 @@
 import { blocksOf } from '../../components/markdownText'
 import type { Answer } from '../account/askTheServer'
-import type { Draft, Language, PageWords, Proposal, Section, SentSection, Words } from './pageAnswers'
+import type { Box, Draft, Language, PageWords, Proposal, SentBox, Words } from './pageAnswers'
+import { leftWithout, movedTo, newBox, putIn, type Level } from './pageBoxes'
 
 /**
  * THE DRAFT OF A PAGE WHILE SOMEBODY WRITES IT, as a state and what happens to it (the review of PR 985): nothing here
@@ -39,19 +40,19 @@ export type Row = { was: string; now: string; from: 'translated' | 'person' | 'v
 /** What became of the last proposal asked for, where it did not take its place. */
 export type ProposalSaid = { at: 'nothing' } | { at: 'late' } | { at: 'refused'; answer: Refusal }
 
-/** A section in both of its languages, word for word. */
+/** A box in both of its languages, word for word. */
 type Pair = { sr: Words; en: Words }
 
 export type Proposing = {
-  /** The one on its way: `over` is the section it is made of, once the draft it is made of is saved. */
-  asking: { id: number; over: Section | null } | null
+  /** The one on its way: `over` is the box it is made of, once the draft it is made of is saved. */
+  asking: { id: number; over: Box | null } | null
   said: ProposalSaid | null
-  /** The one that stands in the box until it is read: the section as it was before, and what the proposal was made of. */
-  taken: { old: Section; rows: Row[]; sr: Words; en: Words } | null
+  /** The one that stands in the box until it is read: the box as it was before, and what the proposal was made of. */
+  taken: { old: Box; rows: Row[]; sr: Words; en: Words } | null
 }
 
-/** A save as it was sent: the words of the window, and their sections as they went. */
-export type Sent = { words: PageWords; sections: readonly SentSection[] }
+/** A save as it was sent: the words of the window, and their boxes as they went. */
+export type Sent = { words: PageWords; boxes: readonly SentBox[] }
 
 export type DraftState = {
   /** The draft as the server said it last. */
@@ -63,8 +64,8 @@ export type DraftState = {
   saving: Saving
   /** Saves that got no answer since the last that did: any of them may have been taken. */
   lost: readonly Sent[]
-  /** The sections whose English he pressed that he has read in this window, as they stood under his press. */
-  pressed: readonly Section[]
+  /** The boxes whose English he pressed that he has read in this window, as they stood under his press. */
+  pressed: readonly Box[]
   proposing: Readonly<Record<string, Proposing>>
   /** The draft is being thrown away, or the window was left without it: nothing is sent. */
   paused: boolean
@@ -74,11 +75,13 @@ export type DraftEvent =
   | { what: 'titled'; language: Language; title: string }
   | { what: 'typed'; key: string; language: Language; words: Partial<Words> }
   | { what: 'reviewed'; key: string }
-  | { what: 'keptTheOld'; key: string; old: Section }
-  | { what: 'takenBack'; key: string; section: Section }
-  | { what: 'added'; key: string }
+  | { what: 'keptTheOld'; key: string; old: Box }
+  | { what: 'takenBack'; key: string; box: Box }
+  /* `place` is where in the whole list of the boxes, and for one that moves where in the list the others make. */
+  | { what: 'added'; key: string; level: Level; place: number }
   | { what: 'movedTo'; key: string; place: number }
   | { what: 'removed'; key: string }
+  | { what: 'putBack'; boxes: readonly Box[]; place: number }
   | { what: 'sending' }
   | { what: 'saved'; sent: Sent; said: Draft }
   | { what: 'failed'; sent: Sent; saving: Saving; mayStand: boolean }
@@ -99,7 +102,6 @@ export type DraftEvent =
   | { what: 'paused' }
   | { what: 'resumed' }
 
-const EMPTY = { heading: '', body: '' }
 const NOBODY: Proposing = { asking: null, said: null, taken: null }
 
 export const begun = (first: Draft): DraftState => ({
@@ -125,11 +127,15 @@ const sameWords = (one: Words, other: Words): boolean => one.heading === other.h
 
 const samePair = (one: Pair, other: Pair): boolean => sameWords(one.sr, other.sr) && sameWords(one.en, other.en)
 
-const sectionOf = (words: PageWords, key: string): Section | undefined => words.sections.find((one) => one.key === key)
+const boxOf = (words: PageWords, key: string): Box | undefined => words.boxes.find((one) => one.key === key)
 
 /** What of a page is written by hand, for asking whether two of them are one text. */
-const textOf = ({ title, sections }: PageWords): string =>
-  JSON.stringify([title.sr, title.en, sections.map(({ key, gallery, sr, en }) => [key, gallery, sr.heading, sr.body, en.heading, en.body])])
+const textOf = ({ title, boxes }: PageWords): string =>
+  JSON.stringify([
+    title.sr,
+    title.en,
+    boxes.map(({ key, level, gallery, sr, en }) => [key, level, gallery, sr.heading, sr.body, en.heading, en.body]),
+  ])
 
 const without = <T,>(all: Readonly<Record<string, T>>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(all).filter(([one]) => one !== key))
@@ -143,8 +149,8 @@ const notLoading = (was: Saving): Saving => (was.at === 'moved' && was.reading !
 /** The writer changed something. */
 const changed = (was: DraftState, words: PageWords): DraftState => ({ ...was, words, saving: notLoading(onItsWay(was.saving)) })
 
-const withSection = (was: DraftState, key: string, how: (section: Section) => Section): DraftState =>
-  changed(was, { ...was.words, sections: was.words.sections.map((one) => (one.key === key ? how(one) : one)) })
+const withBox = (was: DraftState, key: string, how: (box: Box) => Box): DraftState =>
+  changed(was, { ...was.words, boxes: was.words.boxes.map((one) => (one.key === key ? how(one) : one)) })
 
 /** The proposals once what they were made of is there no more: one on its way is late, and the rest are of nothing. */
 const letGo = (all: Readonly<Record<string, Proposing>>, only?: string): Record<string, Proposing> =>
@@ -167,17 +173,17 @@ const askingOf = (was: DraftState, key: string, id: number) => {
 }
 
 /** Whether he pressed that he has read this English beside this Serbian. */
-const isPressed = ({ pressed }: DraftState, one: Section): boolean => pressed.some((its) => its.key === one.key && samePair(its, one))
-const letGoOf = (pressed: readonly Section[], key: string): Section[] => pressed.filter((one) => one.key !== key)
+const isPressed = ({ pressed }: DraftState, one: Box): boolean => pressed.some((its) => its.key === one.key && samePair(its, one))
+const letGoOf = (pressed: readonly Box[], key: string): Box[] => pressed.filter((one) => one.key !== key)
 
-/** He pressed it over the section as it stands now. */
+/** He pressed it over the box as it stands now. */
 const pressedOver = (was: DraftState, key: string): DraftState => {
-  const now = withSection(was, key, (one) => ({ ...one, englishReviewed: true }))
+  const now = withBox(was, key, (one) => ({ ...one, englishReviewed: true }))
 
   return {
     ...now,
     proposing: without(now.proposing, key),
-    pressed: [...letGoOf(now.pressed, key), ...now.words.sections.filter((one) => one.key === key)],
+    pressed: [...letGoOf(now.pressed, key), ...now.words.boxes.filter((one) => one.key === key)],
   }
 }
 
@@ -185,26 +191,26 @@ const pressedOver = (was: DraftState, key: string): DraftState => {
  *  again in every save while the words are the same, so one that did not get through loses nothing of it. */
 export const toSend = (was: DraftState): Sent => ({
   words: was.words,
-  sections: was.words.sections.map((one) => {
-    const { key, gallery, sr, en, englishOrigin } = one
+  boxes: was.words.boxes.map((one) => {
+    const { key, level, gallery, sr, en, englishOrigin } = one
 
-    return { key, gallery, sr, en, englishOrigin, englishRead: isPressed(was, one) ? 'said' : 'no' }
+    return { key, level, gallery, sr, en, englishOrigin, englishRead: isPressed(was, one) ? 'said' : 'no' }
   }),
 })
 
-/** A save the server took, with what it says of every section: whether its English is reviewed, and whose it is. A section
+/** A save the server took, with what it says of every box: whether its English is reviewed, and whose it is. A box
  *  changed since is told about by the next save. */
 function saved(was: DraftState, sent: Sent, said: Draft): DraftState {
-  const sections = was.words.sections.map((one) => {
-    const now = sectionOf(said, one.key)
+  const boxes = was.words.boxes.map((one) => {
+    const now = boxOf(said, one.key)
 
     return now === undefined ||
-      sectionOf(sent.words, one.key) !== one ||
+      boxOf(sent.words, one.key) !== one ||
       (one.englishReviewed === now.englishReviewed && one.englishOrigin === now.englishOrigin)
       ? one
       : { ...one, englishReviewed: now.englishReviewed, englishOrigin: now.englishOrigin }
   })
-  const words = { ...was.words, sections }
+  const words = { ...was.words, boxes }
   const stood = was.words === sent.words
 
   return { ...was, draft: said, words, kept: stood ? words : sent.words, saving: { at: stood ? 'saved' : 'saving' }, lost: [] }
@@ -222,7 +228,7 @@ const overwritten = (was: DraftState, by: Draft | null | undefined): DraftState 
   draft: by == null ? was.draft : { ...by, basedOn: was.draft.basedOn },
   /* What the server holds now, and never the very same words: his go over them also where they are alike. */
   kept: by ?? was.kept,
-  words: { ...was.words, sections: was.words.sections.map((one) => ({ ...one, englishReviewed: isPressed(was, one) })) },
+  words: { ...was.words, boxes: was.words.boxes.map((one) => ({ ...one, englishReviewed: isPressed(was, one) })) },
   saving: { at: 'saving' },
   lost: [],
 })
@@ -250,11 +256,11 @@ export function rowsOf({ en, headingChanged, changed: rows, dropped }: Proposal)
   ]
 }
 
-function proposed(was: DraftState, key: string, over: Section | null, proposal: Proposal): DraftState {
-  const section = sectionOf(was.words, key)
+function proposed(was: DraftState, key: string, over: Box | null, proposal: Proposal): DraftState {
+  const box = boxOf(was.words, key)
 
   /* NOT OVER WORDS IT WAS NOT MADE OF: the Serbian or the English went on while it was on its way. */
-  if (section === undefined || over === null || !sameWords(over.sr, section.sr) || !sameWords(over.en, section.en)) {
+  if (box === undefined || over === null || !sameWords(over.sr, box.sr) || !sameWords(over.en, box.en)) {
     return withProposing(was, key, { asking: null, said: { at: 'late' } })
   }
 
@@ -267,12 +273,12 @@ function proposed(was: DraftState, key: string, over: Section | null, proposal: 
   const { en, englishOrigin } = proposal
   const before = was.proposing[key]?.taken
   /* A second one over a first that nobody corrected: what he can go back to is still the English from before both. */
-  const old = before != null && sameWords(before.en, section.en) ? before.old : section
+  const old = before != null && sameWords(before.en, box.en) ? before.old : box
 
   return withProposing(
-    withSection(was, key, (one) => ({ ...one, en, englishOrigin, englishReviewed: false })),
+    withBox(was, key, (one) => ({ ...one, en, englishOrigin, englishReviewed: false })),
     key,
-    { asking: null, said: null, taken: { old, rows, sr: section.sr, en } },
+    { asking: null, said: null, taken: { old, rows, sr: box.sr, en } },
   )
 }
 
@@ -285,7 +291,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
        press along with it. */
     case 'typed':
       return {
-        ...withSection(was, event.key, (one) => ({
+        ...withBox(was, event.key, (one) => ({
           ...one,
           [event.language]: { ...one[event.language], ...event.words },
           englishReviewed: false,
@@ -300,30 +306,31 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
     case 'keptTheOld': {
       const { en, englishOrigin } = event.old
 
-      return pressedOver(withSection(was, event.key, (one) => ({ ...one, en, englishOrigin })), event.key)
+      return pressedOver(withBox(was, event.key, (one) => ({ ...one, en, englishOrigin })), event.key)
     }
 
     case 'takenBack':
-      return { ...withSection(was, event.key, () => event.section), proposing: letGo(was.proposing, event.key) }
+      return { ...withBox(was, event.key, () => event.box), proposing: letGo(was.proposing, event.key) }
 
     case 'added':
-      return changed(was, {
-        ...was.words,
-        sections: [...was.words.sections, { key: event.key, gallery: null, sr: EMPTY, en: EMPTY, englishReviewed: false, englishOrigin: 'person' }],
-      })
+      return changed(was, { ...was.words, boxes: putIn(was.words.boxes, [newBox(event.key, event.level)], event.place) })
 
-    case 'movedTo': {
-      const others = was.words.sections.filter((one) => one.key !== event.key)
-      const it = was.words.sections.filter((one) => one.key === event.key)
+    case 'movedTo':
+      return changed(was, { ...was.words, boxes: movedTo(was.words.boxes, event.key, event.place) })
 
-      return changed(was, { ...was.words, sections: [...others.slice(0, event.place), ...it, ...others.slice(event.place)] })
+    /* A section goes with its articles, and so do the proposals for any of them. */
+    case 'removed': {
+      const boxes = leftWithout(was.words.boxes, event.key)
+      const left = new Set(boxes.map((one) => one.key))
+
+      return {
+        ...changed(was, { ...was.words, boxes }),
+        proposing: Object.fromEntries(Object.entries(was.proposing).filter(([key]) => left.has(key))),
+      }
     }
 
-    case 'removed':
-      return {
-        ...changed(was, { ...was.words, sections: was.words.sections.filter((one) => one.key !== event.key) }),
-        proposing: without(was.proposing, event.key),
-      }
+    case 'putBack':
+      return changed(was, { ...was.words, boxes: putIn(was.words.boxes, event.boxes, event.place) })
 
     case 'sending':
       return { ...was, saving: onItsWay(was.saving) }
@@ -374,7 +381,7 @@ export function after(was: DraftState, event: DraftEvent): DraftState {
       return withProposing(was, event.key, { asking: { id: event.id, over: null }, said: null })
 
     case 'askedOver': {
-      const over = sectionOf(was.words, event.key) ?? null
+      const over = boxOf(was.words, event.key) ?? null
 
       return askingOf(was, event.key, event.id) === null ? was : withProposing(was, event.key, { asking: { id: event.id, over } })
     }

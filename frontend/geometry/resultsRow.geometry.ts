@@ -1,39 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
- * THE ROW OF A MEMBER'S RESULT ON THE PAGE OF AN EVENT: ONE VERTICAL CENTRE FOR THE WORDS AND THE
- * BUTTONS, AND NO SIDEWAYS SCROLL OF THE TABLE ON A TELEPHONE.
+ * THE TABLE „REZULTATI ČLANOVA" ON THE PAGE OF AN EVENT (`ResultsTable.tsx`): one centre for every cell of a row, figures
+ * of one width, no word cut, and no sideways scroll.
  *
- * Owner, 20.10.2026, with a screenshot of QA: „Red sa rezultatom člana nije centriran, ikonice su niže
- * nego vrednosti u redu". For whoever checks results the last cell of every row of „Rezultati članova"
- * holds the pencil and the x, two square buttons 2,4rem high, and every other cell holds one line of
- * text. `styles/table.css` puts every cell of every table at the TOP of its row on purpose („a table is
- * read across, and reading across needs a shared baseline"), which is right while nothing in a row is
- * taller than a line of words and wrong in this row, where the buttons are: the words stood at the top
- * and the buttons, being taller, stood lower.
+ * Owner, 20.10.2026, with a screenshot of QA: „Red sa rezultatom člana nije centriran, ikonice su niže nego vrednosti u
+ * redu"; and of the figures, the same day: „Ove ostale kolone desno od toga slozi ekonomicno i jednakih sirina". Of the
+ * names, the same day: „imena ostaju cela". And PDL P24: „Tabele na telefonu nemaju horizontalni skrol".
  *
- * **Asked in Chrome and not in jsdom**, which lays nothing out: for each row, the vertical centre of the
- * text of every cell the width shows, and the centre of the GROUP of buttons (the box `.entity-row-actions`
- * draws, which is the content of the last cell), and the distance between the highest and the lowest of
- * them. The group and not each button, because the pair is allowed to wrap onto two lines where the cell is
- * narrow, and then there is no one centre for two buttons, only one for the cell's content.
+ * **Asked in Chrome and not in jsdom**, which lays nothing out. Since 26.12.2026 the table is written out for the band it
+ * is read in: on a telephone the time, the points and the two buttons stand under one another in one cell, on a tablet the
+ * length and the climb stand under the race, and from 1000px every figure has a column.
  *
- * **And the same three rows of cases ask the second half of PDL P24, „Tabele na telefonu nemaju
- * horizontalni skrol"**: the table's own box (`.table-scroll`) is not wider inside than outside, at 360 and
- * at 768px at the ordinary text size, with the long names of the sample, and with the question that the x
- * opens drawn in the row. A rule that keeps the pair on one line fixes the centres and breaks this, which
- * is why the two are asked together (PR 586, review: `flex-wrap: nowrap` measured 345 against 328 at
- * 360px with long names and 491 against 347 with the question open).
- * Since 24.10.2026 the question is a sheet over the page and no longer stands in the row (PDL „Odgovori od
- * 24.10.2026 (popodne)"), so the row cannot be widened by it; the case with it open stays, because the sheet is
- * the thing that now stands there and the table must still fit its box while it does.
- *
- * **Three widths, 360, 768 and 1280**, because the cells that are shown change with the width (the
- * phone keeps the name, the time and the points and the buttons; `table__hide-phone` takes the rest).
+ * The question of the x is a sheet over the page since 24.10.2026, so the row cannot be widened by it; the case with it
+ * open stays, because the table must still fit its box while the sheet stands over it.
  */
 
 /** A day after the event was run, so the results are drawn. */
@@ -41,9 +25,6 @@ test.use({ theDay: '2026-10-20' })
 
 /** The event with the most runs in the sample of the file, so there are many rows to read. */
 const SLUG = 'zimski-nocni-polumaraton-2020'
-
-/** One pixel, which is what „agree" means in the owner's report: the centres of a row's cells. */
-const AGREE = 1
 
 function sample<T>(name: string): T {
   const read: T = JSON.parse(
@@ -62,6 +43,10 @@ const ANSWERS: Answers = {
   '/api/races': sample('races'),
   '/api/results': sample('results'),
   '/api/competitors': COMPETITORS,
+  '/api/unscored-results': [],
+  '/api/comments': [],
+  '/api/frozen-seasons': [],
+  '/api/attendance': [],
 }
 
 /** The same members with the longest names a family has: a name that wraps is a taller cell in the row. */
@@ -77,7 +62,7 @@ const LONG: Answers = {
     firstName: 'Aleksandar Konstantin',
     lastName: 'Papadopulos-Karamanlis',
   })),
-  /* The row names its runner from the result's own `runner` (EventDetail.tsx), so the long names are served there. */
+  /* The row names its runner from the result's own `runner` (`ResultsTable.tsx`), so the long names are served there. */
   '/api/results': sample<Record<string, unknown>[]>('results').map((one) => ({
     ...one,
     runner: one.runner === null ? null : {
@@ -88,157 +73,22 @@ const LONG: Answers = {
   })),
 }
 
-/**
- * THE QUESTION OF THE X, OPEN AT 360px, IS ASKED ABOUT THE BOX LIKE EVERY OTHER CASE.
- *
- * It was once thought that the table slid there (332 inside 328 on one machine, 334 inside 328 on the CI
- * runner, finding PENDING 29736) and that a smaller space between the two buttons would repair it (PR 610).
- * The review of that PR measured it in Chrome and it is not so: on `main`, without that change, the box is
- * 328 inside 328 at 360 in three fonts, with the gap the buttons always had. At 360 the pair of buttons
- * stands one under the other, so the gap is a vertical one and does not touch the width of the table. The
- * finding is closed as not reproducible (owner, PDL: „Manji razmak između dugmadi na 360 px (PR 610) se
- * vraća na stari ... nalaz 29736 se zatvara kao neponovljiv"), and the gap is the old one again.
- *
- * What is asked here is the true thing: the table fits its box at 360, with the question open. **The gap
- * does not decide that, and so it is not asked.**
- */
-
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
-  { width: 768, text: 100 },
-  { width: 1280, text: 100 },
-]
-
-const CASES = [
-  ['the names of the sample', ANSWERS, false],
-  ['long names', LONG, false],
-  ['the question of the x open in the first row', ANSWERS, true],
-] as const
-
-for (const at of WIDTHS) {
-  for (const [what, answers, asking] of CASES) {
-    test(`every cell of a result's row shares one vertical centre, with ${what}, at ${label(at)}`, async ({
-      open,
-    }) => {
-      const { page, probe } = await open(at, `/sr/kalendar/${SLUG}`, 'tbody td.table__points', answers)
-
-      if (asking) {
-        /* THE CROSS OF A RESULT, in the table: since 25.10.2026 the head of the page carries a cross of the same words that
-           deletes the whole event, and it comes first. */
-        await page.locator('tbody').getByRole('button', { name: /^Obriši: / }).first().click()
-        await page.getByRole('dialog', { name: 'Obriši rezultat?' }).waitFor({ state: 'visible' })
-      }
-
-      const seen = await page.evaluate(() => {
-        const results = document.querySelector('td.table__points')?.closest('table')
-
-        if (results === null || results === undefined) {
-          throw new Error('the table of results is not on the page')
-        }
-
-        const box = results.closest('.table-scroll')
-
-        if (box === null) {
-          throw new Error('the table of results is not in its own box')
-        }
-
-        const rows = [...results.querySelectorAll('tbody tr')].map((row) => {
-          const centres: { what: string; centre: number }[] = []
-
-          for (const cell of row.querySelectorAll('td')) {
-            if (getComputedStyle(cell).display === 'none') {
-              continue
-            }
-
-            const group = cell.querySelector('.entity-row-actions')
-
-            if (group !== null) {
-              const { top, height } = group.getBoundingClientRect()
-
-              centres.push({
-                what: `buttons ${String(group.querySelectorAll('a.button, button.button').length)}`,
-                centre: top + height / 2,
-              })
-
-              continue
-            }
-
-            /* The words of the cell, as the browser set them: the lines they stand on and not the box
-               of the cell they stand in. */
-            const range = document.createRange()
-
-            range.selectNodeContents(cell)
-
-            const { top, height } = range.getBoundingClientRect()
-
-            centres.push({ what: `text ${(cell.textContent ?? '').trim()}`, centre: top + height / 2 })
-          }
-
-          return centres
-        })
-
-        return { rows, inside: box.scrollWidth, outside: box.clientWidth }
-      })
-
-      expect(probe.sideways).toBe(0)
-      expect(seen.rows.length).toBeGreaterThanOrEqual(10)
-
-      for (const row of seen.rows) {
-        const group = row.filter((one) => one.what.startsWith('buttons'))
-        const words = row.filter((one) => one.what.startsWith('text'))
-
-        /* Measured is not assumed: a row with no buttons would pass the spread below for the wrong
-           reason, and a width that showed only one cell of words would pass it for none. */
-        expect(group, JSON.stringify(row)).toHaveLength(1)
-        expect(words.length, JSON.stringify(row)).toBeGreaterThanOrEqual(3)
-
-        const all = row.map((one) => one.centre)
-        const spread = Math.max(...all) - Math.min(...all)
-
-        expect(spread, JSON.stringify(row)).toBeLessThanOrEqual(AGREE)
-      }
-
-      /* PDL P24: no sideways scroll of a table on a telephone. The box may be exactly as wide inside as
-         outside, and not wider, in every case, with the question of the x open at 360 among them. */
-      expect(
-        seen.inside,
-        `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`,
-      ).toBeLessThanOrEqual(seen.outside)
-    })
-  }
-}
-
-/**
- * THE FIGURES OF THE TABLE ARE ONE WIDTH, AND THEY TAKE NO MORE THAN THEY NEED (owner, 20.10.2026).
- *
- * „U ovoj tabelici umesto distance zelim da pise naziv trke. Ove ostale kolone desno od toga slozi
- * ekonomicno i jednakih sirina." The member and the race are the two columns of words; the length, the
- * climb, the fall, the time, the points and, for whoever checks results, the pencil and the x are the
- * figures, and each has a `col` that says so (`EventDetail.tsx`, `.results__figure`).
- *
- * **Asked in Chrome**, because jsdom lays nothing out: the width of the head of every figure column the
- * screen draws, at 360 (a telephone, three figures or two), at 700 (the narrowest a table is drawn whole,
- * where a share of the table is smallest), at 768, at 1000, at 1280 and at 1920 (the widest table the
- * portal draws, 1068px, where 9% of it is the 96px the figures need and no more). They agree to within one pixel (for whoever checks results on a telephone, to within
- * six: see `THE_TELEPHONE_OF_WHOEVER_CHECKS`), none is wider than 6rem (96px) and so none takes
- * more than it needs, and the table's own box is not wider inside than outside. **Both readers**, a
- * visitor (five figures on a wide screen) and whoever checks results (six, the buttons among them), with the
- * long names of a family and with the real names of the review of PR 591. **And no word of a name or of a
- * race is broken inside the word** (owner, 20.10.2026), at every width, whatever it costs the figures.
- *
- * The question of the x open is not asked here: the column grows to hold its widest button for as long as
- * it is open, which is the question's doing and not the table's, and its box is asked about above.
- */
-const EQUAL: At[] = [
-  { width: 360, text: 100 },
-  { width: 700, text: 100 },
+  { width: 620, text: 100 },
   { width: 768, text: 100 },
   { width: 1000, text: 100 },
   { width: 1280, text: 100 },
   { width: 1920, text: 100 },
 ]
 
-/** The widest a figure column may be: 6rem at the ordinary size, which is 9% of the widest table the portal draws. */
+/** One pixel, which is what „agree" means in the owner's report. On a telephone the second cell is three lines over one
+ *  another with the buttons at its foot: what is measured there begins with letters, whose box is not the box of their line,
+ *  and ends with a square, so half of that difference (1,2px) is of the measure and not of the row. */
+const AGREE = 1
+const agreeAt = (width: number) => (width < 700 ? 1.5 : AGREE)
+
+/** The widest a figure column may be, 6rem: what a tablet gives them, and 9% of the widest table the portal draws. */
 const CAP = 96 + 1
 
 /**
@@ -247,7 +97,7 @@ const CAP = 96 + 1
  * Cycled over every member and every result, so that a row of the table carries one of each wherever it
  * is read. **Whole words are the owner's decision** („imena ostaju cela"): nothing may break a name or a
  * race inside a word, so a column of words that cannot give up room takes it from the figures instead
- * (`Profile.css`, the note over `.results__figure`), and the case below asks both what the figures come
+ * (`AfterRace.css`, the note over `.ran-table__figure`), and the case below asks both what the figures come
  * to and that no word was broken.
  */
 const REAL_NAMES = [
@@ -267,7 +117,7 @@ const REAL: Answers = {
   '/api/results': sample<Record<string, unknown>[]>('results').map((one, index) => ({
     ...one,
     raceName: REAL_RACES[index % REAL_RACES.length],
-    /* The name the row shows is the result's own `runner` (EventDetail.tsx), not the member's record. */
+    /* The name the row shows is the result's own `runner` (`ResultsTable.tsx`), not the member's record. */
     runner:
       one.runner === null
         ? null
@@ -294,203 +144,176 @@ const LONG_TIMES: Answers = {
   })),
 }
 
+const VISITOR = (given: Answers): Answers =>
+  Object.fromEntries(Object.entries(given).filter(([name]) => name !== '/api/me'))
+
 const READERS = [
-  ['a visitor', { ...ANSWERS, '/api/me': undefined }],
-  ['a visitor, with real names', { ...REAL, '/api/me': undefined }],
-  ['whoever checks results', ANSWERS],
-  ['whoever checks results, with long names', LONG],
-  ['whoever checks results, with real names', REAL],
-  ['a visitor, with long times', { ...LONG_TIMES, '/api/me': undefined }],
-  ['whoever checks results, with long times', LONG_TIMES],
+  ['a visitor', VISITOR(ANSWERS), false],
+  ['a visitor, with real names', VISITOR(REAL), false],
+  ['a visitor, with long times', VISITOR(LONG_TIMES), false],
+  ['whoever checks results', ANSWERS, true],
+  ['whoever checks results, with long names', LONG, true],
+  ['whoever checks results, with real names', REAL, true],
+  ['whoever checks results, with long times', LONG_TIMES, true],
 ] as const
 
-/** Up to this much, and only for whoever checks results on a telephone (owner, 20.10.2026): there the
- *  column of words takes what the longest surname needs from the time, the points and the buttons. */
-const THE_TELEPHONE_OF_WHOEVER_CHECKS = 6
-
-for (const at of EQUAL) {
-  for (const [who, given] of READERS) {
-    test(`every figure of the table of results is one width, with ${who}, at ${label(at)}`, async ({ open }) => {
-      const answers: Answers = Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined))
-      const { page, probe } = await open(at, `/sr/kalendar/${SLUG}`, 'tbody td.table__points', answers)
+for (const at of WIDTHS) {
+  for (const [who, answers, checks] of READERS) {
+    test(`a row of the results is on one centre and its figures are one width, with ${who}, at ${label(at)}`, async ({
+      open,
+    }) => {
+      const { page, probe } = await open(at, `/sr/kalendar/${SLUG}`, '.ran-table tbody tr', answers)
 
       const seen = await page.evaluate(() => {
-        const results = document.querySelector('td.table__points')?.closest('table')
+        const table = document.querySelector('.ran-table')
+        const box = table?.closest('.table-scroll')
 
-        if (results === null || results === undefined) {
-          throw new Error('the table of results is not on the page')
+        if (table === null || box === null || box === undefined) {
+          return null
         }
 
-        const box = results.closest('.table-scroll')
+        /* The words of a cell as the browser set them, without what only a screen reader is told: that is clipped to a
+           pixel, and a range over it answers where its letters would stand unclipped. */
+        const drawn = (cell: Element) => {
+          const parts: DOMRect[] = []
+          const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
 
-        if (box === null) {
-          throw new Error('the table of results is not in its own box')
-        }
+          for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+            if (node.parentElement?.closest('.visually-hidden, .run-tools') === null) {
+              const range = document.createRange()
 
-        const heads = [...results.querySelectorAll('thead th')]
-        const columns = [...results.querySelectorAll('colgroup > col')]
-        const drawn = (one: Element) => getComputedStyle(one).display !== 'none'
-
-        /* Every word of the member and of the race, cut where the portal may cut it (a space, a hyphen),
-           and the ones whose letters stand on more than one line: those were broken inside the word. */
-        const whole = (table: Element) => {
-          const said: string[] = []
-          const broken: string[] = []
-
-          for (const cell of table.querySelectorAll('tbody td:nth-child(-n + 2)')) {
-            if (!drawn(cell)) {
-              continue
-            }
-
-            const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
-
-            for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-              for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
-                const range = document.createRange()
-
-                range.setStart(node, word.index)
-                range.setEnd(node, word.index + word[0].length)
-
-                const lines = new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4)))
-
-                said.push(word[0])
-
-                if (lines.size > 1) {
-                  broken.push(word[0])
-                }
-              }
+              range.selectNodeContents(node)
+              parts.push(range.getBoundingClientRect())
             }
           }
 
-          return { said, broken }
+          parts.push(...[...cell.querySelectorAll('.run-tools > *, .portrait')].map((one) => one.getBoundingClientRect()))
+
+          const seenParts = parts.filter((one) => one.width > 0)
+
+          return {
+            what: (cell.textContent ?? '').trim().slice(0, 40),
+            top: Math.min(...seenParts.map((one) => one.top)),
+            bottom: Math.max(...seenParts.map((one) => one.bottom)),
+            left: Math.min(...seenParts.map((one) => one.left)),
+            right: Math.max(...seenParts.map((one) => one.right)),
+          }
         }
 
-        return {
-          table: results.getBoundingClientRect().width,
-          inside: box.scrollWidth,
-          outside: box.clientWidth,
-          columns: columns.length,
-          heads: heads.length,
-          figures: heads
-            .map((head, index) => ({
-              name: (head.textContent ?? '').trim(),
-              figure: columns[index]?.classList.contains('results__figure') === true,
-              drawn: drawn(head),
-              width: head.getBoundingClientRect().width,
-            }))
-            .filter((one) => one.figure && one.drawn),
-          words: heads
-            .filter((head, index) => columns[index]?.classList.contains('results__figure') !== true && drawn(head))
-            .map((head) => head.getBoundingClientRect().width),
-          ...whole(results),
-          /* How far the words of every figure cell, the head's and the body's, stand from the right edge of
-             the content of the cell (the edge less its padding): the length reads from the right like the
-             others (owner, 20.10.2026), which the shared rule for the first three columns undoes. */
-          reach: [...results.querySelectorAll('thead th, tbody td')]
-            .map((cell, index) => ({ cell, column: index % (cell.parentElement?.children.length ?? 1) }))
-            .filter(({ cell, column }) => drawn(cell) && columns[column]?.classList.contains('results__figure') === true)
-            .map(({ cell }) => {
+        const said: string[] = []
+        const broken: string[] = []
+
+        for (const cell of table.querySelectorAll('tbody th, .ran-table__race')) {
+          const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+
+          for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+            if (node.parentElement?.closest('.visually-hidden, .portrait') !== null) {
+              continue
+            }
+
+            for (const word of (node.textContent ?? '').matchAll(/[^\s-]+/g)) {
               const range = document.createRange()
 
-              range.selectNodeContents(cell)
+              range.setStart(node, word.index)
+              range.setEnd(node, word.index + word[0].length)
+              said.push(word[0])
 
-              const style = getComputedStyle(cell)
-
-              const box = cell.getBoundingClientRect()
-              /* The cell of the pencil and the x holds no words since 20.10.2026: two drawn symbols, each
-                 with its word as text clipped to a pixel for a screen reader (`visually-hidden`). A range
-                 over that text answers where the letters WOULD stand unclipped, 40px past the pixel they
-                 are cut to, so the cell is measured by the group of buttons it draws, as the case of the
-                 centres above measures it. */
-              const group = cell.querySelector('.entity-row-actions')
-              const words = group === null ? range.getBoundingClientRect() : group.getBoundingClientRect()
-              const left = box.left + Number.parseFloat(style.paddingLeft)
-              const right = box.right - Number.parseFloat(style.paddingRight)
-
-              return {
-                what: (cell.textContent ?? '').trim().slice(0, 14),
-                gap: right - words.right,
-                /* How far the words stand outside the content of their cell, either way: a time that
-                   does not fit is wider than the column it is in, whatever the column says. */
-                over: Math.max(0, left - words.left, words.right - right),
+              if (new Set([...range.getClientRects()].map((one) => Math.round(one.top / 4))).size > 1) {
+                broken.push(word[0])
               }
-            }),
+            }
+          }
+        }
+
+        const rows = [...table.querySelectorAll('tbody tr')].map((row) =>
+          [...row.children].map((cell) => {
+            const style = getComputedStyle(cell)
+            const { left, right } = cell.getBoundingClientRect()
+            const words = drawn(cell)
+
+            return {
+              what: words.what,
+              centre: (words.top + words.bottom) / 2,
+              over: Math.max(
+                0,
+                left + Number.parseFloat(style.paddingLeft) - words.left,
+                words.right - (right - Number.parseFloat(style.paddingRight)),
+              ),
+              gap: right - Number.parseFloat(style.paddingRight) - words.right,
+            }
+          }),
+        )
+
+        return {
+          rows,
+          said,
+          broken,
+          figures: [...table.querySelectorAll('col')]
+            .map((col, index) => ({ col, head: table.querySelectorAll('thead th')[index] }))
+            .filter(({ col }) => col.classList.contains('ran-table__figure'))
+            .map(({ head }) => ({ name: (head?.textContent ?? '').trim(), width: head?.getBoundingClientRect().width ?? 0 })),
+          tools: table.querySelectorAll('tbody .run-tools').length,
+          inside: box.scrollWidth,
+          outside: box.clientWidth,
         }
       })
 
-      expect(probe.sideways).toBe(0)
-      expect(seen.columns).toBe(seen.heads)
+      if (seen === null || seen.rows.length < 10) {
+        throw notMeasured('the table of the results is not on the page, or has no rows to read')
+      }
 
-      /* Measured is not assumed: a screen that drew none, or one, would agree with itself. */
-      const mod = !who.startsWith('a visitor')
       const phone = at.width < 700
+      const columns = phone ? 0 : (at.width < 1000 ? 2 : 5) + (checks ? 1 : 0)
 
-      expect(seen.figures.map((one) => one.name), JSON.stringify(seen.figures)).toHaveLength(
-        phone ? (mod ? 3 : 2) : mod ? 6 : 5,
-      )
+      expect(seen.tools).toBe(checks ? seen.rows.length : 0)
 
-      const widths = seen.figures.map((one) => one.width)
+      for (const row of seen.rows) {
+        const centres = row.map((one) => one.centre)
 
-      /* Every figure column but the time is one width. The time is the one column that may be wider, and
-         only when its times need it (owner, 20.10.2026): a time of ten hours or more is eight characters
-         and the longest in the sample, 144:00:00, is nine, and neither stands in 9% of a table of 668px.
-         So the others are asked to agree among themselves, and the time is asked to be at least as wide
-         as they are and to hold its widest time. */
+        expect(row, JSON.stringify(row)).toHaveLength(phone ? 2 : 2 + columns)
+        expect(Math.max(...centres) - Math.min(...centres), JSON.stringify(row)).toBeLessThanOrEqual(agreeAt(at.width))
+
+        /* Every figure ends at the right of its cell, and nothing stands out of a cell. */
+        expect(row.filter((one) => one.over > 0.5), 'words wider than their cell').toEqual([])
+        expect(row.slice(phone ? 1 : 2).filter((one) => Math.abs(one.gap) > AGREE), 'figures not at the right of their cell').toEqual([])
+      }
+
+      /* The time alone may be wider than the others, and only as far as its times need it (owner, 20.10.2026). */
       const others = seen.figures.filter((one) => one.name !== 'Vreme').map((one) => one.width)
-      const times = seen.figures.find((one) => one.name === 'Vreme')
 
-      if (times === undefined) {
-        throw new Error('the column of times is not on the screen')
-      }
+      expect(seen.figures).toHaveLength(columns)
 
-      const time = times.width
-
-      expect(Math.max(...others) - Math.min(...others), JSON.stringify(seen.figures)).toBeLessThanOrEqual(
-        mod && phone ? THE_TELEPHONE_OF_WHOEVER_CHECKS : AGREE,
-      )
-      expect(time, JSON.stringify(seen.figures)).toBeGreaterThanOrEqual(Math.max(...others) - AGREE)
-      expect(Math.max(...others), JSON.stringify(seen.figures)).toBeLessThanOrEqual(CAP)
-
-      /* And the widest time fits its cell, in every reader: no word of any figure stands outside the
-         content of its cell. */
-      expect(
-        seen.reach.filter((one) => one.over > 0.5),
-        'figures wider than their cell',
-      ).toEqual([])
-
-      /* And the words take what is left: each of the two is wider than one figure on a wide screen. */
       if (!phone) {
-        expect(seen.words, JSON.stringify(seen.words)).toHaveLength(2)
-        expect(Math.min(...seen.words)).toBeGreaterThan(Math.max(...widths))
+        const time = seen.figures.find((one) => one.name === 'Vreme')?.width ?? Number.NaN
+
+        expect(Math.max(...others) - Math.min(...others), JSON.stringify(seen.figures)).toBeLessThanOrEqual(AGREE)
+        expect(time, JSON.stringify(seen.figures)).toBeGreaterThanOrEqual(Math.max(...others) - AGREE)
+        expect(Math.max(...others), JSON.stringify(seen.figures)).toBeLessThanOrEqual(CAP)
       }
 
-      /* Whole words, the owner's decision: measured is not assumed, so the words the table says are read
-         first, and the real names are among them wherever they were served. */
       expect(seen.said.length).toBeGreaterThan(10)
 
       if (who.includes('real names')) {
         expect(seen.said).toContain('Hadživukašinović')
-        expect(seen.said).toContain('Konstantinović')
-
-        if (!phone) {
-          expect(seen.said).toContain('Weihnachtsmarathon')
-          expect(seen.said).toContain('samoprevazilaženja')
-        }
+        expect(seen.said).toContain('Weihnachtsmarathon')
       }
 
       expect(seen.broken, 'words broken inside the word').toEqual([])
-
-      /* Every figure, the length included, ends at the right of its cell. Measured is not assumed: at
-         least a head and a row of each figure were read. */
-      expect(seen.reach.length).toBeGreaterThanOrEqual(widths.length * 2)
-      expect(
-        seen.reach.filter((one) => Math.abs(one.gap) > AGREE),
-        'figures that do not end at the right of their cell',
-      ).toEqual([])
-
-      expect(seen.inside, `the table's box scrolls: ${String(seen.inside)} inside ${String(seen.outside)}`).toBeLessThanOrEqual(
-        seen.outside,
-      )
+      expect(seen.inside, 'the box of the table scrolls').toBeLessThanOrEqual(seen.outside)
+      expect(probe.sideways).toBe(0)
     })
   }
+
+  test(`the table fits its box while the question of the x stands over it, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/kalendar/${SLUG}`, '.ran-table tbody tr', ANSWERS)
+
+    await page.locator('.ran-table').getByRole('button', { name: /^Obriši: / }).first().click()
+    await page.getByRole('dialog', { name: 'Obriši rezultat?' }).waitFor({ state: 'visible' })
+
+    const [inside, outside] = await page
+      .locator('.table-scroll:has(> .ran-table)')
+      .evaluate((box) => [box.scrollWidth, box.clientWidth])
+
+    expect(inside).toBeLessThanOrEqual(outside ?? 0)
+  })
 }

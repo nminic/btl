@@ -4,7 +4,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { ROW_HEIGHT, TWO_LINES } from '../src/components/twoLinesMeasures.ts'
 import { answer, label, SLACK, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
-import { A_SECTION, BEHIND, CHANGED_PAGES, IN_SEASON, offering, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
+import { A_HEADING, AN_ARTICLE, BEHIND, CHANGED_PAGES, IN_SEASON, offering, THE_LONGEST, THE_PAGES, WITH_FINDINGS } from './support/writtenPages.ts'
 
 /**
  * THE SCREEN „STATIČNE STRANE”, ITS WINDOWS AND WHAT A VISITOR SEES OF THE VERSIONS, MEASURED WHERE THEY ARE DRAWN (the plan
@@ -136,9 +136,16 @@ const past = (sheet: Locator): Promise<string[]> =>
 /** Two controls that lie over each other, named. */
 const met = (sheet: Locator): Promise<string[]> =>
   sheet.evaluate((dialog) => {
+    /* A row of the list is drawn only as far as the list goes: the rest of it is in the list's own scroll. */
+    const drawn = (one: HTMLElement): { left: number; right: number; top: number; bottom: number } => {
+      const list = one.closest('.page-editor__list')?.getBoundingClientRect()
+      const { left, right, top, bottom } = one.getBoundingClientRect()
+
+      return list === undefined ? { left, right, top, bottom } : { left, right, top: Math.max(top, list.top), bottom: Math.min(bottom, list.bottom) }
+    }
     const boxes = [...dialog.querySelectorAll<HTMLElement>('button, input, textarea, a')]
       .filter((one) => one.checkVisibility({ visibilityProperty: true }) && one.closest('.md-editor') === null)
-      .map((one) => ({ box: one.getBoundingClientRect(), words: `${one.getAttribute('aria-label') ?? ''}${one.textContent ?? ''}`.trim(), one }))
+      .map((one) => ({ box: drawn(one), words: `${one.getAttribute('aria-label') ?? ''}${one.textContent ?? ''}`.trim(), one }))
 
     return boxes.flatMap((one, at) =>
       boxes.slice(at + 1).flatMap((other) => {
@@ -151,6 +158,28 @@ const met = (sheet: Locator): Promise<string[]> =>
   })
 
 const sheetOf = (page: Page, name: RegExp) => page.getByRole('dialog', { name })
+
+/** How far under the edge of the open box its heading begins: nothing that is empty may push it down. */
+const headingUnderTheEdge = (sheet: Locator): Promise<number> =>
+  sheet.locator('.page-box--open').evaluate((box) => {
+    const heading = box.querySelector('.page-heading')?.getBoundingClientRect().top ?? NaN
+
+    return Math.round(heading - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingBlockStart))
+  })
+
+/** That every box of a window is of the height the portal shares, whatever the size of the text. */
+async function areOfOneHeight(sheet: Locator): Promise<void> {
+  const { tall, shared } = await sheet.evaluate((dialog) => ({
+    tall: [...dialog.querySelectorAll('.field input, .field select')].map((one) => one.getBoundingClientRect().height),
+    shared: parseFloat(getComputedStyle(document.documentElement).fontSize) * 3,
+  }))
+
+  expect(tall.length).toBeGreaterThan(0)
+
+  for (const one of tall) {
+    expect(one, 'a box of the window is not the shared height').toBeCloseTo(shared, 0)
+  }
+}
 
 async function stands(sheet: Locator, what: string): Promise<void> {
   await sheet.waitFor({ state: 'visible' })
@@ -205,9 +234,10 @@ for (const at of EVERY) {
 
     const sheet = sheetOf(page, /^Uređivanje/)
 
-    await sheet.getByRole('textbox', { name: 'Tekst sekcije' }).waitFor()
+    await sheet.getByRole('textbox', { name: 'Uvodni tekst sekcije' }).waitFor()
     await stands(sheet, 'the window of writing')
-    expect(await sheet.locator('.page-editor__open').count()).toBe(19)
+    /* Nineteen sections, and the five articles of the one that is open. */
+    expect(await sheet.locator('.page-editor__one').count()).toBe(24)
     await picture(page, `uredjivanje-${named}`)
 
     /* The corner of the box of the two languages goes round the button in it and not across it, one row or two. */
@@ -222,7 +252,7 @@ for (const at of EVERY) {
 
     const section = sheet.locator('.page-editor__section')
 
-    const all = sheet.locator('.page-editor__open')
+    const all = sheet.locator('.page-editor__one')
     const row = sheet.getByRole('combobox', { name: 'Otvorena sekcija' })
 
     /* ON A TELEPHONE ONE ROW THAT CHOOSES, side by side with the list where there is room for both; the text is there always. */
@@ -230,8 +260,16 @@ for (const at of EVERY) {
     await expect(all.first()).toBeVisible({ visible: !narrow })
     await expect(row).toBeVisible({ visible: narrow })
 
+    /* In English, over an article that waits for nothing, the line that says what became of a proposal is empty. */
+    await answer(sheet.getByRole('button', { name: /^Engleski/ }))
+    await answer(sheet.locator('.page-box').getByRole('button', { name: /^Izmeni: / }).first())
+    await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
+    await expect(sheet.getByRole('button', { name: 'Predloži prevod' })).toHaveCount(0)
+    expect(await headingUnderTheEdge(sheet), 'something empty stands over the heading').toBeLessThanOrEqual(1)
+    await answer(sheet.getByRole('button', { name: /^Srpski/ }))
+
     if (narrow) {
-      await row.selectOption('s3')
+      await row.selectOption(AN_ARTICLE)
 
       const one = await sheet.locator('.page-editor__pick').evaluate((line) => {
         const parts = [...line.children].map((part) => part.getBoundingClientRect())
@@ -242,12 +280,24 @@ for (const at of EVERY) {
       expect(one.rows, 'the choice of a section is not one row').toBe(1)
       expect(one.least, 'a part of it is smaller than a finger').toBeGreaterThanOrEqual(24)
     } else {
-      await answer(all.filter({ hasText: A_SECTION }).first())
+      await answer(all.filter({ hasText: '4. Članarina' }).first())
+      await answer(all.filter({ hasText: A_HEADING }).first())
     }
 
-    await expect(sheet.getByRole('textbox', { name: 'Naslov sekcije' })).toHaveValue(A_SECTION)
-    await stands(sheet, 'an open section')
-    await picture(page, `uredjivanje-sekcija-${named}`)
+    await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toHaveValue(A_HEADING)
+    await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
+    await stands(sheet, 'an open article')
+    await expect(sheet.locator('#page-box-open')).toBeInViewport()
+    await picture(page, `uredjivanje-clan-${named}`)
+
+    /* „Dodaj član ovde” before the first, between every two and after the last: three articles, four places, each for a finger. */
+    const adders = await sheet.locator('.page-adder__button').evaluateAll((every) => every.map((one) => one.getBoundingClientRect().height))
+
+    expect(adders).toHaveLength((await sheet.locator('.page-box').count()) + 1)
+
+    for (const one of adders) {
+      expect(one, 'a place to add at is smaller than a finger').toBeGreaterThanOrEqual(24)
+    }
 
     /* The controls of a field are one height, and the two marks of the arrows can be pressed by a finger. */
     const tall = await sheet.evaluate((dialog) => {
@@ -269,7 +319,7 @@ for (const at of EVERY) {
 
     await answer(sheet.getByRole('button', { name: /^Engleski/ }))
     await sheet.getByRole('button', { name: 'Predloži prevod' }).waitFor()
-    await stands(sheet, 'the English of a section')
+    await stands(sheet, 'the English of an article')
     await picture(page, `uredjivanje-engleski-${named}`)
 
     /* What a suggestion changes, row by row, and the button that says it was read. */
@@ -302,9 +352,71 @@ for (const at of EVERY) {
 
     /* Read, and in the place of that button the way on to the next one that waits. */
     await sheet.getByRole('button', { name: 'Pregledano', exact: true }).click()
-    await expect(sheet.getByRole('button', { name: /^Sledeća za pregled: / })).toBeFocused()
+    await expect(sheet.getByRole('button', { name: /^Sledeće za pregled: / })).toBeFocused()
     await stands(sheet, 'an English that is read, with the next one offered')
     await picture(page, `uredjivanje-pregledano-${named}`)
+  })
+
+  test(`the windows over an article: where it goes, what is lost with it and what the text refers to, at ${label(at)}`, async ({ open }) => {
+    const { page } = await begin(open, THE_PAGES)
+
+    await openThe(page, /^Opšti pravilnik/)
+
+    const sheet = sheetOf(page, /^Uređivanje/)
+
+    /* The article another one refers to, so the question has a place to name. */
+    if (narrow) {
+      await sheet.getByRole('combobox', { name: 'Otvorena sekcija' }).selectOption('c58')
+    } else {
+      await answer(sheet.locator('.page-editor__one').filter({ hasText: '14. Nagrade' }).first())
+      await answer(sheet.locator('.page-editor__one').filter({ hasText: /^58\. / }).first())
+    }
+
+    await sheet.getByRole('textbox', { name: 'Tekst člana' }).waitFor()
+
+    await answer(sheet.getByRole('button', { name: 'Premesti u drugu sekciju' }))
+
+    const moves = sheetOf(page, /^Premesti: Član 58\./)
+
+    await moves.getByRole('combobox', { name: 'Sekcija' }).selectOption('s4')
+    await expect(moves.getByText(/^Biće Član 14\./)).toBeVisible()
+    await stands(moves, 'the window that moves an article')
+    await areOfOneHeight(moves)
+    await picture(page, `premestanje-${named}`)
+    await answer(moves.getByRole('button', { name: 'Odustani' }))
+
+    await answer(sheet.getByRole('button', { name: 'Obriši član' }))
+
+    const deletes = sheetOf(page, /^Obriši: Član 58\./)
+
+    await expect(deletes.getByText(/^Član 67\. /)).toBeVisible()
+    await stands(deletes, 'the question before an article is deleted')
+    await picture(page, `brisanje-${named}`)
+    await answer(deletes.getByRole('button', { name: 'Odustani' }))
+
+    await answer(sheet.getByRole('button', { name: 'Pozovi se na član' }))
+
+    const refers = sheetOf(page, /^Pozovi se na/)
+
+    await refers.waitFor()
+    await stands(refers, 'the window that chooses what the text refers to')
+    await areOfOneHeight(refers)
+    await picture(page, `pozivanje-${named}`)
+    await answer(refers.getByRole('button', { name: 'Otkaži' }))
+
+    /* An article added after it: the numbers said beside it, and what takes it back. */
+    await answer(sheet.getByRole('button', { name: /^Dodaj član ovde, posle: Član 58\./ }))
+    await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toBeFocused()
+    await expect(sheet.locator('.page-moved')).toContainText('Dodat je Član 59.')
+    await expect(sheet.getByRole('textbox', { name: /Naslov člana$/ })).toBeInViewport()
+
+    /* At twice the text the two are taller than the screen, and the one with the focus is the one that is seen. */
+    if (at.text === 100) {
+      await expect(sheet.locator('.page-moved')).toBeInViewport()
+    }
+
+    await stands(sheet, 'an article that was added')
+    await picture(page, `dodat-clan-${named}`)
   })
 
   test(`the look at a draft, what stops it and what is different, at ${label(at)}`, async ({ open }) => {
@@ -320,7 +432,7 @@ for (const at of EVERY) {
     await picture(page, `pregled-${named}`)
 
     /* Unfolded, a section grows above its button: the button stays where it was, with the focus, and nothing runs out. */
-    const button = sheet.getByRole('button', { name: /^Prikaži (celu sekciju|samo izmene): / }).first()
+    const button = sheet.getByRole('button', { name: /^Prikaži (ceo tekst|samo izmene): / }).first()
     const itStands = async () => {
       await page.waitForFunction(() => document.getAnimations().length === 0)
 
@@ -349,6 +461,12 @@ for (const at of EVERY) {
     await page.keyboard.press('Enter')
     await expect(button).toHaveAttribute('aria-expanded', 'false')
     expect(Math.abs((await itStands()).top - folded.top), 'the button went away when the section was folded').toBeLessThan(2)
+
+    /* Which references say another number now: three columns, and one under the other where they have no room. */
+    await answer(sheet.getByRole('region', { name: 'Brojevi' }).getByRole('button', { name: 'Prikaži ih' }))
+    await expect(sheet.getByRole('region', { name: 'Brojevi' }).locator('tbody tr')).toHaveCount(1)
+    await stands(sheet, 'the numbers that moved')
+    await picture(page, `pregled-brojevi-${named}`)
     await answer(sheet.getByRole('button', { name: 'Kako će izgledati' }))
     await stands(sheet, 'the page as it will be read')
     await picture(page, `pregled-strana-${named}`)
@@ -456,24 +574,24 @@ test('the findings of a draft stand in its window on a telephone at twice the te
 
   const sheet = sheetOf(page, /^Pregled i razlike/)
 
-  await sheet.getByText('i još 9').waitFor()
+  await sheet.getByText('i još 8').waitFor()
   await stands(sheet, 'the findings')
 })
 
 /**
- * TYPING IN THE RULEBOOK, NINETEEN SECTIONS OF IT, ON A SLOW MACHINE („kucanje bez kašnjenja”, the coordinator, 23.12.2026,
+ * TYPING IN THE RULEBOOK, NINETEEN SECTIONS AND SIXTY-EIGHT ARTICLES OF IT, ON A SLOW MACHINE („kucanje bez kašnjenja”, the coordinator, 23.12.2026,
  * reasoning and not an owner's number). The processor is slowed four times, and what is read is the browser's own time from
  * the key to the picture that shows it (Event Timing). Under 200 ms is what the web calls good (INP). Nine in ten, and not the
  * slowest: a slow window is slow at every key (56 to 64 ms on 23.12.2026), and one pause of a machine busy with other
  * measurements (208 ms, once) says nothing about it.
  */
-test('a key typed in the nineteen sections of the rulebook is drawn at once on a slow machine', async ({ open }) => {
+test('a key typed in the eighty-seven boxes of the rulebook is drawn at once on a slow machine', async ({ open }) => {
   const { page } = await open({ width: 360, text: 100, height: 740 }, '/sr/administracija/strane', READY, THE_PAGES)
 
   await openThe(page, /^Opšti pravilnik/)
-  await page.getByRole('combobox', { name: 'Otvorena sekcija' }).selectOption('s3')
+  await page.getByRole('combobox', { name: 'Otvorena sekcija' }).selectOption(AN_ARTICLE)
 
-  const text = page.getByRole('textbox', { name: 'Tekst sekcije' })
+  const text = page.getByRole('textbox', { name: 'Tekst člana' })
 
   await text.waitFor()
 
@@ -496,7 +614,7 @@ test('a key typed in the nineteen sections of the rulebook is drawn at once on a
     }).observe(looking)
   })
 
-  for (const box of [text, page.getByRole('textbox', { name: 'Naslov sekcije' })]) {
+  for (const box of [text, page.getByRole('textbox', { name: /Naslov člana$/ })]) {
     await box.click()
     await page.keyboard.type('Rečenica koja se kuca.', { delay: 60 })
   }

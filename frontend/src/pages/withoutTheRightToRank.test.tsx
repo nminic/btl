@@ -117,7 +117,7 @@ describe('a member without the right to rank, in public', () => {
     /* The page first, then his name, each on half the clock of the case, so a run that is not drawn
        fails on this sentence and never on the clock (CLAUDE.md §25). */
     await screen.findByRole('heading', { level: 1 }, { timeout: SLOW / 2 })
-    expect(await screen.findByText(/Đurišić/, undefined, { timeout: SLOW / 4 })).toBeInTheDocument()
+    expect((await screen.findAllByRole('link', { name: /Đurišić/ }, { timeout: SLOW / 4 })).length).toBeGreaterThan(0)
 
     server.stop()
   }, SLOW)

@@ -134,7 +134,7 @@
 
    Written against this table by name and on the body only: the head is a line of words per column and
    stays where the shared rule puts it. The precedents are `.rankings__table tbody td` (`Rankings.css`,
-   owner, 28.09.2026) and `.table--results tbody td` (`Profile.css`, owner, 20.10.2026), and the weight
+   owner, 28.09.2026), and the weight
    is the same arithmetic as theirs: one class and two elements, `(0,2,2)`, against `.table td` at
    `(0,1,1)`, so it wins wherever the bundler leaves this sheet (`styles/cellSpecificity.test.ts` weighs
    a selector the same way). It is every board that is a table, not the one of the screenshot: they are

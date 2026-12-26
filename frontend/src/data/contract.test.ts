@@ -360,15 +360,13 @@ describe('the screens that draw a section of a written page', () => {
 
   /* The files that reach for the field itself, each for a reason that is not drawing
      the record of a page: one says what a page shows, one counts the sections for the
-     table of the administrator, and since 23.12.2026 the windows work on a DRAFT or on
-     a VERSION, which is one text of a page with nothing taken in: what is written,
-     compared and published is that text's own sections and no other's. The page of an
-     earlier version is one of those texts. */
+     table of the administrator, and two draw a VERSION as it was published, which is
+     one text of a page with nothing taken in. What is written, compared and published in
+     the administration is boxes since 25.12.2026, and reads no section at all. */
   const ALLOWED = [
     join('data', 'pages.ts'),
-    ...['AdminPages.tsx', 'PageEditing.tsx', 'PageReading.tsx', 'PageReview.tsx', 'PageWork.tsx', 'pageDiff.ts', 'pageDraftRun.ts', 'pageDraftState.ts', 'usePageDraft.ts'].map(
-      (one) => join('pages', 'admin', one),
-    ),
+    join('pages', 'admin', 'AdminPages.tsx'),
+    join('pages', 'admin', 'PageReading.tsx'),
     join('pages', 'EarlierVersions.tsx'),
   ]
 

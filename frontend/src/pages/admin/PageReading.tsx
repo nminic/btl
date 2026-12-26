@@ -2,9 +2,22 @@ import { useId, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { PageSectionBody } from '../../components/PageSectionBody'
 import { Segmented } from '../../components/Segmented'
-import { withoutItsDay } from '../../data/lastChange'
 import { useI18n } from '../../i18n/useI18n'
-import type { Change, Language, PageWords, Section } from './pageAnswers'
+import '../../styles/table.css'
+import { LANGUAGES, type Box, type Change, type Language, type PageRead, type PageWords, type Renumbered } from './pageAnswers'
+import {
+  AN_ARTICLE,
+  groupOf,
+  groupsOf,
+  hasArticles,
+  levelsOf,
+  numbersOf,
+  referencesIn,
+  runsBetween,
+  withNumbers,
+  type Consequence,
+  type Numbers,
+} from './pageBoxes'
 import { differences, linesOfPieces, paragraphsIn, stretchesOf, type Line, type Piece } from './pageDiff'
 
 /** The two languages of a page, one of them being looked at. The words of the two may be the caller's own. */
@@ -32,7 +45,7 @@ export function LanguageSwitch({
 }
 
 /** A TEXT AS A VISITOR WILL READ IT, in one of its languages, drawn by the component every written page is drawn by. */
-export function PageAsRead({ words, language, instead }: { words: PageWords; language: Language; instead?: ReactNode }) {
+export function PageAsRead({ words, language, instead }: { words: PageRead; language: Language; instead?: ReactNode }) {
   return (
     <div className="page page-window__page">
       <p className="page-window__name" lang={language}>
@@ -163,40 +176,218 @@ function ChangedText({ pieces, language, section }: { pieces: Piece[]; language:
   )
 }
 
-/** What a row says of a section beside its heading; a section whose words changed says it by showing them. */
-const SAYS: Partial<Record<Change['what'], string>> = {
-  new: 'pageReview.new',
-  moved: 'pageReview.moved',
-  drawing: 'pageReview.drawing',
-  deleted: 'pageReview.deleted',
+/** What a row says of a box beside its heading; one whose words changed says it by showing them. */
+const SAYS: Partial<Record<Change['what'], Record<Box['level'], string>>> = {
+  new: { section: 'pageReview.new', article: 'pageReview.newArticle' },
+  moved: { section: 'pageReview.moved', article: 'pageReview.movedArticle' },
+  drawing: { section: 'pageReview.drawing', article: 'pageReview.drawing' },
+  deleted: { section: 'pageReview.deleted', article: 'pageReview.deletedArticle' },
+}
+
+/** „Član 12. Povraćaj” or „4. Članarina”, as the page says it in that language; a page that numbers nothing says the
+ *  heading alone. */
+export function headingOf(box: Box, language: Language, numbers: Numbers, empty: string): string {
+  const number = numbers.get(box.key)
+  const heading = box[language].heading.trim() || empty
+
+  return number === undefined ? heading : box.level === 'article' ? `${AN_ARTICLE[language]} ${number}. ${heading}` : `${number}. ${heading}`
+}
+
+/** The same with the section an article is in before it, for a list whose rows are of the whole page. */
+export function placeInPage(boxes: readonly Box[], key: string, language: Language, numbers: Numbers, empty: string): string {
+  const group = groupOf(groupsOf(boxes), key)
+
+  /* In the order of the page, where a section stands before what is in it. */
+  return boxes
+    .filter((one) => one.key === key || one.key === group?.section.key)
+    .map((one) => headingOf(one, language, numbers, empty))
+    .join(' · ')
 }
 
 /**
- * WHAT IS DIFFERENT BETWEEN TWO TEXTS, section by section, in one language. Which sections and why is the caller's list
- * (the server's own for a draft, `pageDiff.ts` for two versions); the words are compared here.
+ * THE NUMBERS THAT MOVED BY THEMSELVES, in sentences: which articles are others, and in how many places the text says it. Of
+ * what is about to be done (`will`) and of what was.
+ */
+export function NumbersMoved({ runs, references, will = false }: Consequence & { will?: boolean }) {
+  const { t } = useI18n()
+  const { sr, en } = references
+  const when = will ? 'will' : 'are'
+
+  return (
+    <>
+      {runs.map(({ level, was, is }) => (
+        <span key={`${level} ${was[0]}`}>
+          {t(`pageNumbers.${level}.${was[0] === was[1] ? 'one' : 'many'}.${when}`, { from: was[0], to: was[1], nowFrom: is[0], nowTo: is[1] })}{' '}
+        </span>
+      ))}
+      {sr + en > 0 && t(sr === en ? 'pageNumbers.referencesAlike' : 'pageNumbers.references', { sr, en })}
+    </>
+  )
+}
+
+/** What the portal numbers otherwise in one version than in another, as the server says it of a draft
+ *  (`PageBoxesChecks.renumbered`). */
+export function renumberedBetween(slug: string, before: PageWords, after: PageWords): Renumbered {
+  const was = numbersOf(slug, before.boxes)
+  const is = numbersOf(slug, after.boxes)
+  const boxes = after.boxes.flatMap(({ key }) => {
+    const [then, now] = [was.get(key), is.get(key)]
+
+    return then === undefined || now === undefined || then === now ? [] : [{ key, was: then, is: now }]
+  })
+  const moved = new Map(boxes.map((one) => [one.key, one]))
+  const references = after.boxes.flatMap((box) => {
+    const old = before.boxes.find((one) => one.key === box.key)
+
+    return old === undefined
+      ? []
+      : LANGUAGES.flatMap((language) => {
+          const then = new Set(referencesIn(old[language].body))
+
+          return [...new Set(referencesIn(box[language].body))].flatMap((to) => {
+            const its = then.has(to) ? moved.get(to) : undefined
+
+            return its === undefined ? [] : [{ section: box.key, language, to, was: its.was, is: its.is }]
+          })
+        })
+  })
+
+  return { boxes, references }
+}
+
+/**
+ * „BROJEVI” (the plan of 25.12.2026): what has another number only because something was put in, moved or taken out before it.
+ * It is no change of those articles, so none of them is among the changes and the English of none is to be read again; every
+ * place that says a new number can be looked at one by one.
+ */
+export function RenumberedCard({
+  slug,
+  before,
+  after,
+  renumbered,
+  language,
+}: {
+  slug: string
+  before: PageWords | null
+  after: PageWords
+  renumbered: Renumbered
+  language: Language
+}) {
+  const { t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const { boxes, references } = renumbered
+  const empty = t('pageEditor.noHeading')
+  const numbers = numbersOf(slug, after.boxes)
+  const said = (one: Language): number => references.filter((row) => row.language === one).length
+  /* One place in both languages is one row, and one that is in a single language says in which. */
+  const rows = references.filter(
+    (row, at) => references.findIndex((one) => one.section === row.section && one.to === row.to) === at,
+  )
+  const isIn = (row: (typeof rows)[number], one: Language) =>
+    references.some((its) => its.section === row.section && its.to === row.to && its.language === one)
+  const names = new Map(after.boxes.map((one) => [one.key, headingOf(one, language, numbers, empty)]))
+
+  if (boxes.length === 0) {
+    return null
+  }
+
+  /* The numbers of the boxes that stand in both, so the runs are the ones between what is compared. */
+  const was = new Map(boxes.map((one) => [one.key, one.was]))
+  const is = new Map(boxes.map((one) => [one.key, one.is]))
+
+  return (
+    <section className="page-numbers" aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="page-findings__title">
+        {t('pageNumbers.title')}
+      </h3>
+      <p>
+        <NumbersMoved runs={runsBetween(was, is, levelsOf([...(before?.boxes ?? []), ...after.boxes]))} references={{ sr: said('sr'), en: said('en') }} />{' '}
+        {t(hasArticles(slug) ? 'pageNumbers.noChange' : 'pageNumbers.noChangeSections')}{' '}
+        {rows.length > 0 && (
+          <button type="button" className="page-table__action" aria-expanded={open} aria-controls={`${id}-rows`} onClick={() => setOpen(!open)}>
+            {t(open ? 'pageNumbers.hide' : 'pageNumbers.show')}
+          </button>
+        )}
+      </p>
+      <div id={`${id}-rows`}>
+        {open && (
+          <div className="table-scroll">
+            <table className="table page-numbers__table">
+              <caption className="visually-hidden">{t('pageNumbers.rows')}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('pageNumbers.where')}</th>
+                  <th scope="col">{t('pageNumbers.reference')}</th>
+                  <th scope="col">{t('pageNumbers.leadsTo')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={`${row.section} ${row.to}`}>
+                    <th scope="row">
+                      <span lang={language}>{names.get(row.section)}</span>
+                      {!isIn(row, 'en') && ` (${t('pageReview.inSerbian')})`}
+                      {!isIn(row, 'sr') && ` (${t('pageReview.inEnglish')})`}
+                    </th>
+                    <td className="page-numbers__change">
+                      <span aria-hidden="true">
+                        {row.was} → {row.is}
+                      </span>
+                      <span className="visually-hidden">{t('pageNumbers.change', { was: row.was, is: row.is })}</span>
+                    </td>
+                    <td lang={language}>{names.get(row.to)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * WHAT IS DIFFERENT BETWEEN TWO TEXTS, box by box, in one language. Which boxes and why is the caller's list
+ * (the server's own for a draft, `pageDiff.ts` for two versions); the words are compared here. What either of them refers to
+ * is said by the number it has now, so that a number the portal moved by itself is not shown as a word somebody changed.
  */
 export function PageDifferences({
+  slug,
   before,
   after,
   changes,
   language,
 }: {
+  slug: string
   before: PageWords
   after: PageWords
   changes: Change[]
   language: Language
 }) {
   const { t } = useI18n()
-  const nothing = { heading: '', body: '' }
-  const wordsIn = (from: PageWords, key: string | null): Section['sr'] =>
-    from.sections.find((one) => one.key === key)?.[language] ?? nothing
+  const empty = t('pageEditor.noHeading')
+  const were = numbersOf(slug, before.boxes)
+  const are = numbersOf(slug, after.boxes)
+  /* One that is only in the first is said by the number it had there. */
+  const known = new Map([...were, ...are])
+  const wordsIn = (from: PageWords, key: string | null, numbers: Numbers) => {
+    const box = from.boxes.find((one) => one.key === key)
+
+    return box === undefined ? { heading: '', body: '' } : { heading: box[language].heading, body: withNumbers(box[language].body, numbers) }
+  }
 
   return (
     <ul className="page-diff">
       {changes.map((change) => {
-        const says = SAYS[change.what]
-        const was = change.section === null ? { heading: before.title[language], body: '' } : wordsIn(before, change.section)
-        const now = change.section === null ? { heading: after.title[language], body: '' } : wordsIn(after, change.section)
+        const stays = after.boxes.some((one) => one.key === change.section)
+        const box = (stays ? after : before).boxes.find((one) => one.key === change.section)
+        const says = SAYS[change.what]?.[box?.level === 'article' ? 'article' : 'section']
+        const place =
+          change.section === null ? '' : placeInPage((stays ? after : before).boxes, change.section, 'sr', stays ? are : were, empty)
+        const was = change.section === null ? { heading: before.title[language], body: '' } : wordsIn(before, change.section, known)
+        const now = change.section === null ? { heading: after.title[language], body: '' } : wordsIn(after, change.section, are)
 
         return (
           <li key={`${String(change.section)} ${change.what}`} className="page-diff__row">
@@ -204,7 +395,7 @@ export function PageDifferences({
               {change.section === null ? (
                 t('admin.field.pageTitle')
               ) : (
-                <span lang="sr">{change.heading === '' ? t('pageEditor.noHeading') : change.heading}</span>
+                <span lang="sr">{place}</span>
               )}
               {says !== undefined && <span className="page-diff__what"> · {t(says)}</span>}
             </h3>
@@ -216,9 +407,9 @@ export function PageDifferences({
                   </p>
                   <ChangedText
                     key={language}
-                    pieces={differences(withoutItsDay(was.body), withoutItsDay(now.body))}
+                    pieces={differences(was.body, now.body)}
                     language={language}
-                    section={change.heading === '' ? t('pageEditor.noHeading') : change.heading}
+                    section={place}
                   />
                 </div>
               ) : (

@@ -25,7 +25,7 @@ import { renderAt, renderWithI18n } from '../../test/render'
 import { answeredWith, refused } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
-import type { Draft, Finding, Section } from './pageAnswers'
+import type { Draft, Finding, Box } from './pageAnswers'
 import { PageDifferences } from './PageReading'
 
 /**
@@ -54,8 +54,8 @@ afterEach(() => {
 })
 
 const CHANGED = aDraft({
-  sections: withOne('nagrade', (was) => ({ ...was, sr: { heading: '4. Nagrade', body: 'Nagrade se dodeljuju u februaru.' } })),
-  changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+  boxes: withOne('nagrade', (was) => ({ ...was, sr: { heading: 'Nagrade', body: 'Nagrade se dodeljuju u februaru.' } })),
+  changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }],
 })
 const finding = (what: string, more: Partial<Finding> = {}): Finding => ({ what, section: null, language: null, detail: null, ...more })
 
@@ -123,28 +123,28 @@ describe('the look at a draft', () => {
   })
 
   it('begins with what changed, says how much did not, and shows the whole section where that is asked for', async () => {
-    const saying = (one: string) => (was: Section): Section => ({
+    const saying = (one: string) => (was: Box): Box => ({
       ...was,
       sr: { ...was.sr, body: `### Prvi član\n\nMiran jedan.\n\nMiran dva.\n\n### Drugi član\n\n- ${one} stavka\n\nMiran tri.\n\nMiran četiri.\n\nMiran pet.` },
       en: { ...was.en, body: `Calm one.\n\nCalm two.\n\n${one}` },
     })
     const { user, window } = await look(
-      aDraft({ sections: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
+      aDraft({ boxes: withOne('nagrade', saying('Nova')), changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr', 'en'] }] }),
       { texts: { 2: withOne('nagrade', saying('Stara')) } },
     )
     const row = must((await within(window).findByRole('heading', { name: '4. Nagrade' })).closest('li'), 'the row of the section')
     const words = () => must(row.querySelector('.page-diff__words'), 'the words')
 
     await waitFor(() => expect(row.querySelector('ins')).not.toBeNull())
-    expect(words()).toHaveTextContent(/^4\. Nagrade ?Pasusa bez izmene: 2 ?Drugi član • obrisano: Staradodato: Nova stavka ?Pasusa bez izmene: 3 ?Prikaži celu sekciju$/)
+    expect(words()).toHaveTextContent(/^Nagrade ?Pasusa bez izmene: 2 ?Drugi član • obrisano: Staradodato: Nova stavka ?Pasusa bez izmene: 3 ?Prikaži ceo tekst$/)
 
     expect(must(row.querySelector('ins'), 'the new word').parentElement).toHaveClass('page-diff__item')
 
-    const unfold = within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade', expanded: false })
+    const unfold = within(row).getByRole('button', { name: 'Prikaži ceo tekst: 4. Nagrade', expanded: false })
 
     expect(document.getElementById(must(unfold.getAttribute('aria-controls'), 'what it unfolds'))).toHaveTextContent('Drugi član')
     await user.click(unfold)
-    expect(words()).toHaveTextContent(/^4\. Nagrade ?Prvi član Miran jedan\. Miran dva\. Drugi član • obrisano: Staradodato: Nova stavka Miran tri\. Miran četiri\. Miran pet\. ?Prikaži samo izmene$/)
+    expect(words()).toHaveTextContent(/^Nagrade ?Prvi član Miran jedan\. Miran dva\. Drugi član • obrisano: Staradodato: Nova stavka Miran tri\. Miran četiri\. Miran pet\. ?Prikaži samo izmene$/)
     const back = within(row).getByRole('button', { name: 'Prikaži samo izmene: 4. Nagrade', expanded: true })
 
     expect(back).toHaveFocus()
@@ -152,20 +152,20 @@ describe('the look at a draft', () => {
     expect(words()).not.toHaveTextContent('Miran jedan')
 
     /* What was unfolded is unfolded in the language it was read in. */
-    await user.click(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' }))
+    await user.click(within(row).getByRole('button', { name: 'Prikaži ceo tekst: 4. Nagrade' }))
     await user.click(within(window).getByRole('button', { name: 'Engleski' }))
-    expect(words()).toHaveTextContent(/Pasusa bez izmene: 2 ?obrisano: Staradodato: Nova ?Prikaži celu sekciju$/)
+    expect(words()).toHaveTextContent(/Pasusa bez izmene: 2 ?obrisano: Staradodato: Nova ?Prikaži ceo tekst$/)
     /* The section is named as over it, in Serbian, whatever language is read. */
-    expect(within(row).getByRole('button', { name: 'Prikaži celu sekciju: 4. Nagrade' })).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Prikaži ceo tekst: 4. Nagrade' })).toBeVisible()
   })
 
   it('keeps the button that unfolds a section where it was on the screen, with what stood over it', async () => {
-    const saying = (one: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body: `Miran jedan.\n\nMiran dva.\n\n${one}` } })
+    const saying = (one: string) => (was: Box): Box => ({ ...was, sr: { ...was.sr, body: `Miran jedan.\n\nMiran dva.\n\n${one}` } })
     const { user, window } = await look(
-      aDraft({ sections: withOne('nagrade', saying('Nova.')), changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }] }),
+      aDraft({ boxes: withOne('nagrade', saying('Nova.')), changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }] }),
       { texts: { 2: withOne('nagrade', saying('Stara.')) } },
     )
-    const button = await within(window).findByRole('button', { name: /^Prikaži celu sekciju/ })
+    const button = await within(window).findByRole('button', { name: /^Prikaži ceo tekst/ })
     const sheet = must(button.closest('.prompt'), 'what scrolls')
 
     /* jsdom lays nothing out: 300 px down the screen while it is folded, 900 once it is not (`geometry/writtenPages`). */
@@ -178,23 +178,23 @@ describe('the look at a draft', () => {
   })
 
   it('says that rows of a table were left out where no paragraph was, and unfolds them outside of a window too', async () => {
-    const page = (last: string) => ({ title: { sr: '', en: '' }, sections: [{ ...at(SECTIONS, 0), sr: { heading: '', body: `| Podatak | Rok |\n|---|---|\n| Ime | 1 |\n| Slika | ${last} |` } }] })
+    const page = (last: string) => ({ title: { sr: '', en: '' }, boxes: [{ ...at(SECTIONS, 0), sr: { heading: '', body: `| Podatak | Rok |\n|---|---|\n| Ime | 1 |\n| Slika | ${last} |` } }] })
     const { container } = renderWithI18n(
-      <PageDifferences before={page('30')} after={page('60')} changes={[{ section: at(SECTIONS, 0).key, heading: '', what: 'changed', languages: ['sr'] }]} language="sr" />,
+      <PageDifferences slug={POLICY} before={page('30')} after={page('60')} changes={[{ section: at(SECTIONS, 0).key, heading: '', what: 'changed', languages: ['sr'] }]} language="sr" />,
     )
     const words = must(container.querySelector('.page-diff__words'), 'the words')
 
-    expect(words).toHaveTextContent(/^\| Podatak \| Rok \| ?… ?\| Slika \| obrisano: 30dodato: 60 \| ?Prikaži celu sekciju$/)
-    await setupUser().click(screen.getByRole('button', { name: 'Prikaži celu sekciju: (bez naslova)' }))
+    expect(words).toHaveTextContent(/^\| Podatak \| Rok \| ?… ?\| Slika \| obrisano: 30dodato: 60 \| ?Prikaži ceo tekst$/)
+    await setupUser().click(screen.getByRole('button', { name: 'Prikaži ceo tekst: 1. (bez naslova)' }))
     expect(words).toHaveTextContent('| Ime | 1 |')
   })
 
   it('draws a heading as one, and says in words where a paragraph became one, stopped being one or changed its rank', async () => {
-    const saying = (body: string) => (was: Section): Section => ({ ...was, sr: { ...was.sr, body } })
+    const saying = (body: string) => (was: Box): Box => ({ ...was, sr: { ...was.sr, body } })
     const { window } = await look(
       aDraft({
-        sections: withOne('nagrade', saying('### Isti\n### Postao\nPrestao\n## Drugi\n### Nov red')),
-        changes: [{ section: 'nagrade', heading: '4. Nagrade', what: 'changed', languages: ['sr'] }],
+        boxes: withOne('nagrade', saying('### Isti\n### Postao\nPrestao\n## Drugi\n### Nov red')),
+        changes: [{ section: 'nagrade', heading: 'Nagrade', what: 'changed', languages: ['sr'] }],
       }),
       { texts: { 2: withOne('nagrade', saying('### Isti\nPostao\n### Prestao\n### Drugi')) } },
     )
@@ -231,10 +231,11 @@ describe('the look at a draft', () => {
   it('names a section that is new, moved, drawn otherwise or gone, and one with no heading', async () => {
     const { window } = await look(
       aDraft({
+        boxes: withOne('uzrast', (was) => ({ ...was, sr: { ...was.sr, heading: '' } })),
         changes: [
           { section: 'uzrast', heading: '', what: 'new', languages: ['sr', 'en'] },
-          { section: 'nagrade', heading: '4. Nagrade', what: 'moved', languages: [] },
-          { section: 'cene', heading: '3. Članarina', what: 'drawing', languages: [] },
+          { section: 'nagrade', heading: 'Nagrade', what: 'moved', languages: [] },
+          { section: 'cene', heading: 'Članarina', what: 'drawing', languages: [] },
           { section: 'stara', heading: 'Stara', what: 'deleted', languages: ['sr', 'en'] },
         ],
       }),
@@ -242,10 +243,10 @@ describe('the look at a draft', () => {
     )
 
     expect((await within(window).findAllByRole('heading', { level: 3 })).map((one) => one.textContent)).toEqual([
-      '(bez naslova) · nova sekcija',
+      '2. (bez naslova) · nova sekcija',
       '4. Nagrade · premeštena sekcija',
       '3. Članarina · promenjen deo koji portal prikazuje sam',
-      'Stara · obrisana sekcija',
+      '6. Stara · obrisana sekcija',
     ])
     await waitFor(() => expect(within(window).getByText('Nestaje.')).toBeVisible())
   })
@@ -272,7 +273,7 @@ describe('the look at a draft', () => {
       '4. Nagrade (srpski) Veza javascript:x nije ispravna. Otvori sekciju',
       'Nedostaje mesto za tabelu cena.',
       'Strana sme da ima prikaz dukata samo jednom.',
-      '5. Završne odredbe Ova sekcija ne sme da ima mesto za tabelu cena ili dukate. Otvori sekciju',
+      '5. Završne odredbe Ovde ne sme da stoji mesto za tabelu cena ili dukate. Otvori sekciju',
       '2. Categories (engleski) Engleski nije pregledan. Pročitaj ga uz srpski, pa pritisni "Pregledano". Otvori sekciju',
       'Srpski naslov strane je izmenjen, a engleski nije.',
     ])
@@ -285,9 +286,9 @@ describe('the look at a draft', () => {
     /* A finding opens its own section, in its own language. */
     await user.click(within(window).getByRole('button', { name: 'Otvori sekciju 2. Categories' }))
     expect(screen.queryByRole('dialog', { name: /^Pregled i razlike/ })).toBeNull()
-    expect(inputElement(screen.getByRole('textbox', { name: 'Naslov sekcije' }))).toHaveValue('2. Categories')
+    expect(inputElement(screen.getByRole('textbox', { name: /Naslov sekcije$/ }))).toHaveValue('Categories')
     /* Where its writing begins: nothing waits to be read in this one, so in its heading. */
-    expect(screen.getByRole('textbox', { name: 'Naslov sekcije' })).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: /Naslov sekcije$/ })).toHaveFocus()
   })
 
   it('has a sentence for everything the server finds, and shows no reader a name out of the code', async () => {
@@ -295,6 +296,7 @@ describe('the look at a draft', () => {
       'theTitleIsEmpty', 'thePageHasNoSections', 'theSectionIsEmpty', 'theDrawingIsMissing', 'theDrawingIsThereTwice', 'theDrawingIsNotOfThisPage',
       'theLinkIsNotAllowed', 'thePortalHasNoSuchAddress', 'theTextCarriesHtml', 'theDirectionOfTheTextIsTurned', 'theDateIsTypedInTheText',
       'theEnglishWasNotReviewed', 'theEnglishTitleWasNotChanged', 'theArticlesAreNotNumberedInOrder', 'theArticleReferredToDoesNotExist', 'thePortalComputesThisArticle', 'theRulebookChangesDuringItsSeason',
+      'theReferenceLeadsNowhere', 'theReferenceRunsIntoANumber', 'anArticleIsTypedInTheText', 'theSectionHasTwoDrawings', 'theNumberIsTyped', 'theSignatureIsTyped', 'theLanguagesReferToDifferentBoxes',
     ]
     const { window } = await look({ ...CHANGED, refusals: all.map((one) => finding(one, { detail: 'X9' })), refusalsInAll: all.length })
 
@@ -302,6 +304,8 @@ describe('the look at a draft', () => {
 
     expect(words.length).toBeGreaterThanOrEqual(all.length)
     expect(words.filter((one) => /pageFinding|the[A-Z]|\{/.test(one))).toEqual([])
+    /* And no two of them are said by one sentence. */
+    expect(new Set(words).size).toBe(words.length)
   })
 
   it('has nothing to publish where the draft says what the version says', async () => {
@@ -321,7 +325,7 @@ describe('the look at a draft', () => {
     await user.click(within(window).getByRole('button', { name: 'Uporedi sa Verzijom 3' }))
     expect(await within(window).findByRole('button', { name: 'Dalje: objava' })).toBeVisible()
     expect(at(writesOf(pages().asked, 'PUT'), 0).sent).toMatchObject({ revision: 7, basedOn: 3 })
-    await waitFor(() => expect(pages().asked.map((one) => one.path)).toContain('/api/pages/pravilnik/versions/3'))
+    await waitFor(() => expect(pages().asked.map((one) => one.path)).toContain('/api/pages/pravilnik/versions/3?as=boxes'))
   })
 
   it('goes back to the writing, which says why, where that could not be done', async () => {
@@ -333,7 +337,7 @@ describe('the look at a draft', () => {
   })
 
   it('says that the version cannot be read where the differences would stand', async () => {
-    const { window } = await look(CHANGED, { answering: (path) => (path.endsWith('/versions/2') ? answeredWith(500) : null) })
+    const { window } = await look(CHANGED, { answering: (path) => (path.endsWith('/versions/2?as=boxes') ? answeredWith(500) : null) })
 
     expect(await within(window).findByText('Podaci se ne mogu učitati.')).toBeVisible()
   })
@@ -343,7 +347,7 @@ describe('publishing', () => {
   const IN_SEASON = finding('theRulebookChangesDuringItsSeason', { detail: '2027' })
   /** The server's word about a day: a rulebook in force before the next season changes in this one. */
   const inSeason = (path: string): Response | null => {
-    const day = /\?validFrom=(.*)$/.exec(path)?.[1]
+    const day = /&validFrom=(.*)$/.exec(path)?.[1]
 
     return day === undefined ? null : saidBy(day < '2028-01-01' ? { ...CHANGED, warnings: [IN_SEASON], warningsInAll: 1 } : CHANGED)
   }
@@ -392,7 +396,7 @@ describe('publishing', () => {
 
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
     expect(sent()).toEqual([{ revision: 7, validFrom: null, note: 'Odluka 3/2027.', material: false }])
-    expect(at(writesOf(pages().asked, 'POST'), 0).path).toBe('/api/pages/pravilnik/versions')
+    expect(at(writesOf(pages().asked, 'POST'), 0).path).toBe('/api/pages/pravilnik/versions?as=boxes')
     expect(screen.queryByRole('dialog')).toBeNull()
     /* What a visitor reads, and the days under it, are asked for again. */
     expect(timesDropped('pages')).toBeGreaterThan(at(visitors, 0))
@@ -441,12 +445,12 @@ describe('publishing', () => {
   it('asks for no reason for another warning than that of the season', async () => {
     const { asks, user, note, tick, press } = await publish({
       answering: (path) =>
-        path.includes('?validFrom=')
+        path.includes('&validFrom=')
           ? saidBy({ ...CHANGED, warnings: [finding('thePortalComputesThisArticle', { section: 'nagrade', language: 'sr', detail: 'Član 12' })], warningsInAll: 1 })
           : null,
     })
 
-    await waitFor(() => expect(pages().asked.some((one) => one.path.includes('?validFrom='))).toBe(true))
+    await waitFor(() => expect(pages().asked.some((one) => one.path.includes('&validFrom='))).toBe(true))
     await user.click(tick())
     expect(note()).toHaveAttribute('aria-required', 'false')
     expect(within(asks).queryByText(/^Pravilnik se menja dok traje/)).toBeNull()
@@ -489,7 +493,7 @@ describe('publishing', () => {
     let read = 0
     const { user, asks, note, tick, press } = await publish({
       answering: (path, init) => {
-        if (path.includes('?validFrom=')) {
+        if (path.includes('&validFrom=')) {
           read += 1
 
           return answeredWith(500)
@@ -515,7 +519,7 @@ describe('publishing', () => {
     const { asks } = await publish({}, slug)
 
     expect(asks).toHaveTextContent('Portal taj mejl još ne šalje sam, pa ga pošalji posebno.')
-    expect(pages().asked.filter((one) => one.path.includes('?validFrom='))).toEqual([])
+    expect(pages().asked.filter((one) => one.path.includes('&validFrom='))).toEqual([])
   })
 
   it('promises no day on the word of the president, which says none', async () => {
@@ -568,7 +572,7 @@ describe('publishing', () => {
     await user.click(tick())
     await press()
     await within(asks).findByText(/^Nacrt je u međuvremenu promenjen/)
-    await waitFor(() => expect(pages().asked.filter((one) => one.path.endsWith('/draft')).length).toBeGreaterThan(1))
+    await waitFor(() => expect(pages().asked.filter((one) => one.path.endsWith('/draft?as=boxes')).length).toBeGreaterThan(1))
     await press()
     await waitFor(() => expect(sent()).toHaveLength(2))
     expect(sent().map((one) => one.revision)).toEqual([7, 7])
@@ -623,7 +627,7 @@ describe('publishing', () => {
 
     /* It was done, and what came back is no answer of the server's. */
     pages().versions[RULEBOOK] = [aVersion(3, { standing: 'inForce', validFrom: THE_DAY }), { ...VERSION_2, standing: 'past' }, VERSION_1]
-    pages().texts[3] = CHANGED.sections
+    pages().texts[3] = CHANGED.boxes
     await act(async () => letGo(saidBy({})))
     expect(await screen.findByText(`${TITLE.sr}: Verzija 3 je objavljena.`)).toBeVisible()
   })

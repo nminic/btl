@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { clearResourceCache, loadResource } from '../../data/client'
 import { raceLabel } from '../../data/raceLabel'
+import { everyLane, findTheLanes } from '../../test/lanes'
 import { membersAsServed, refused, serverThat, type Asked } from '../../test/serverAnswers'
 import type { Attending, BtlEvent, Competitor, Race } from '../../data/types'
 import { must } from '../../test/at'
@@ -13,13 +14,14 @@ import { setupUser } from '../../test/user'
 import { profilePath } from '../profileAddress'
 
 /**
- * WHO IS GOING TO EACH RACE OF AN EVENT, IN THE ROW OF THE RACE, AND THE SWITCH THAT SAYS SO.
+ * WHO IS GOING TO EACH RACE OF AN EVENT, ON THE START OF ITS LANE, AND THE SWITCH THAT SAYS SO.
  *
  * Owner, 28.11.2026 (PDL P6): „Želim da se takmicari prijavljuju ubuduće na nivou trke, a ne događaja", and the
  * same day, between offered outcomes: the switch „Idem" and who is going stand beside every race, each race its
  * own switch; and „u redu trke se pojavljuju kružići sa slikama ili inicijalima članova ko dolazi na tu trku",
  * each circle leading to the profile, all of them standing, a hidden profile never its picture. The readers are
- * those of 03.10.2026: active members and the administration.
+ * those of 03.10.2026: active members and the administration. The row is a lane since 25.12.2026 (owner, „Start i
+ * cilj"), and the rest of it stands.
  *
  * <p><b>THE TWO AXES THIS FILE PARTS, and the data is chosen for them.</b> `Beogradski maraton` is an event of
  * two races on two mornings, and the file has different people on the two (000001 on both, 000032 on the short
@@ -42,7 +44,7 @@ const THE_LONG_ONE = 126
 
 const THE_BUSIEST = 'topla-voda-trail-2027'
 
-/** The race of an event and how the table names it. */
+/** The race of an event and how its lane names it to whoever hears it. */
 async function raceOf(id: number): Promise<{ race: Race; label: string }> {
   const races = await loadResource<Race[]>('races')
   const race = must(races.find((one) => one.id === id), `race ${String(id)}`)
@@ -161,7 +163,7 @@ describe('who is going to a race', () => {
 
     renderAt(`/sr/kalendar/${event.slug}`, 'visitor', null, undefined, DAY)
 
-    await screen.findByRole('table', { name: 'Trke' })
+    await findTheLanes()
     expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
     expect(readsOfTheList()).toBe(asked)
@@ -288,7 +290,8 @@ describe('who is going to a race', () => {
 
     renderAt(`/sr/kalendar/${past.slug}`, 'competitor', ME)
 
-    await screen.findByRole('table', { name: 'Trke' })
+    /* The first box of an event that is over, drawn from the read every one of them waits for. */
+    await screen.findByRole('region', { name: 'Ulazak u cilj' })
     expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
     expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
   })
@@ -303,7 +306,7 @@ describe('who is going to a race', () => {
     try {
       renderAt(`/sr/kalendar/${event.slug}`, 'visitor', null, undefined, DAY)
 
-      await screen.findByRole('table', { name: 'Trke' })
+      await findTheLanes()
       await untilTheSessionHasAnswered(session.asked)
 
       expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
@@ -332,7 +335,7 @@ describe('who is going to a race', () => {
 
   it('is read by the superadmin, who has no switch and is shown nothing at all where nobody is going', async () => {
     /* Owner, 28.11.2026: „Ne vidi ništa, ništa ne piše". The long race has nobody, the short one has its people,
-       so the empty cell is an empty cell and not a page that drew nothing anywhere. */
+       so the empty lane is an empty lane and not a page that drew nothing anywhere. */
     const event = await eventCalled(TWO_RACES)
     const short = await raceOf(THE_SHORT_ONE)
 
@@ -343,36 +346,36 @@ describe('who is going to a race', () => {
     expect(await screen.findByRole('list', { name: `Na trku ${short.label} idu` })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Idem na trku/ })).toBeNull()
 
-    const cells = [...document.querySelectorAll('td.event-races__going')]
+    const tracks = everyLane().map((one) => must(one.querySelector('.event-lane__track'), 'a track'))
 
-    expect(cells).toHaveLength(2)
-    expect(cells.filter((one) => one.childNodes.length === 0)).toHaveLength(1)
+    expect(tracks).toHaveLength(2)
+    expect(tracks.filter((one) => one.childNodes.length === 0)).toHaveLength(1)
     expect(screen.queryByText('Još se niko nije prijavio.')).toBeNull()
   })
 
-  it('draws the administration no column and no heading on an event nobody is going to', async () => {
+  it('draws the administration nothing of it on an event nobody is going to', async () => {
     /* Owner, 28.11.2026: „Ne vidi ništa, ništa ne piše". Nobody is going to either race, and the administration has
-       no switch, so there is nothing for the column to hold: no heading „Ko ide" over empty cells, and the table
-       keeps the half of its box it has without it. Asked once both lists have been read, and then at once, so a
-       column drawn anyway fails on this and not on the clock of the case. */
+       no switch, so the lanes are drawn as a visitor has them. Asked once both lists have been read, and then at
+       once, so a list drawn anyway fails on this and not on the clock of the case. */
     const event = await eventCalled(TWO_RACES)
 
     kept = kept.filter((one) => one.raceId !== THE_SHORT_ONE && one.raceId !== THE_LONG_ONE)
 
     renderAt(`/sr/kalendar/${event.slug}`, 'superadmin', null, undefined, DAY)
 
-    await screen.findByRole('table', { name: 'Trke' })
+    await findTheLanes()
     await waitFor(() => expect(readsOfTheList()).toBeGreaterThan(0))
     await act(async () => {
       await loadResource<Attending[]>('attendance')
       await loadResource<Competitor[]>('competitors')
     })
 
-    expect(document.querySelector('th.event-races__going')).toBeNull()
-    expect(document.querySelector('td.event-races__going')).toBeNull()
+    expect(everyLane()).toHaveLength(2)
+    expect(document.querySelector('.going__faces')).toBeNull()
+    expect(document.querySelector('.event-lane__act')).toBeNull()
   })
 
-  it('draws a member with a switch the column on an event nobody is going to, since the switch is in it', async () => {
+  it('draws a member the switch of every race on an event nobody is going to', async () => {
     const event = await eventCalled(TWO_RACES)
     const long = await raceOf(THE_LONG_ONE)
 
@@ -381,14 +384,14 @@ describe('who is going to a race', () => {
     renderAt(`/sr/kalendar/${event.slug}`, 'competitor', ME, undefined, DAY)
 
     expect(await screen.findByRole('button', { name: `Idem na trku ${long.label}` })).toBeVisible()
-    expect(screen.getByRole('columnheader', { name: 'Ko ide' })).toHaveClass('event-races__going')
+    expect(screen.getAllByRole('button', { name: /^Idem na trku/ })).toHaveLength(2)
     expect(screen.queryByRole('list', { name: /^Na trku/ })).toBeNull()
   })
 
   it('offers no switch beside a race that has been run, on an event whose other race is still ahead', async () => {
     /* Owner, 28.11.2026: „ne može se prijaviti na trke u prošlosti". Read on the Sunday of the weekend: the short
        race of Saturday has been run, the long race of Sunday is run today and is still ahead (07.11.2026). The
-       short one has people in the file, so its empty cell is the day and not an empty race. */
+       short one has people in the file, so its empty lane is the day and not an empty race. */
     const event = await eventCalled(TWO_RACES)
     const short = await raceOf(THE_SHORT_ONE)
     const long = await raceOf(THE_LONG_ONE)

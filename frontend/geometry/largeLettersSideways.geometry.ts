@@ -55,7 +55,7 @@ const SCREENS = [
   { name: 'the front page', path: '/sr', ready: 'main .scoreboard', answers: VISITOR },
   { name: 'the sheet of the leagues', path: '/sr/lige?sezona=2027', ready: '.leagues__event-tile', answers: VISITOR },
   { name: 'the sheet of the leagues, as the administration', path: '/sr/lige?sezona=2027', ready: '.leagues__event-tile', answers: ADMINISTRATION },
-  { name: 'the results of an event, as the administration', path: '/sr/kalendar/fruskogorski-maraton-2010', ready: 'tbody td.table__points', answers: ADMINISTRATION },
+  { name: 'the results of an event, as the administration', path: '/sr/kalendar/zimski-nocni-polumaraton-2020', ready: '.ran-table tbody tr', answers: ADMINISTRATION },
 ] as const
 
 const LARGE: At[] = [
@@ -268,7 +268,7 @@ for (const at of [
   })
 
   test(`the marks of an event stand on one line each, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, '/sr/kalendar/fruskogorski-maraton-2010', 'tbody td.table__points', ADMINISTRATION)
+    const { page } = await open(at, '/sr/kalendar/fruskogorski-maraton-2010', '.only-run', ADMINISTRATION)
 
     const rows = await page.evaluate(() =>
       [...document.querySelectorAll('.comments__mark, .comments__overall')].map((row) => {
