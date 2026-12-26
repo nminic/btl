@@ -131,6 +131,13 @@
      stopped, and the legend draws the same dot on a third. */
   --length-unmeasured: #b98ae0;
 
+  /* The two lines of a member's standing on his profile, overall and in his category, and the bars beside them
+     (owner, 25.12.2026, the approved drawing). On `--surface` they stand at 4,77, 5,66 and 3,98 to 1, over the 3 to 1
+     a graphic needs (WCAG 2.2 SC 1.4.11), and none of them is a colour of words. */
+  --standing-overall: #3987e5;
+  --standing-category: #c98500;
+  --standing-bar: #1f7ad6;
+
   /* How wide a dot is drawn, in one place, because the calendar's ceiling on a
      row of them is written from it: a row may be as wide as five dots and the
      four gaps between them and no wider, which is what a day was measured to
@@ -343,6 +350,15 @@
   --radius-12: 12px;
   --radius-14: 14px;
   --radius-round: 999px;
+
+  /* THE LINE OF AN OUTLINED PILL (owner, 25.12.2026, on a chip of a chosen filter: „Ovo se graficki raspada, provali
+     razliku u debljini okvira”). A `1px` border is snapped by Chrome to ONE device pixel at 100%, 125% and 150% of the
+     screen, and one device pixel on a curve is smeared over two at half strength, so the round ends of a pill read thinner
+     and dimmer than its straight sides (measured at 150%: the straight line peaks at full strength, the diagonal of the
+     end at 0,6). At `1.5px` the line is two device pixels at 150% and three at 200%, and the ends read as heavy as the
+     sides. At 100% and 125% it is still one device pixel, the same as `1px`. `geometry/pillLine.geometry.ts` holds it,
+     on the line as Chrome draws it. */
+  --line-pill: 1.5px;
   /* Widths at which the portal changes shape.
    *
    * NOT tokens, and they cannot be: a custom property is not allowed in a media

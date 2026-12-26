@@ -265,9 +265,9 @@ const UNLISTED_ROUTES: RouteDef[] = [
   { path: TEAMS_ADDRESS, labelKey: 'nav.teams', seoKey: 'teams' },
   { path: 'registracija', labelKey: 'nav.register', seoKey: 'register' },
   { path: 'prijava', labelKey: 'nav.login', seoKey: 'signIn' },
-  /* The two addresses the SERVER writes, and the only two on this list that are
-     not ours to rename: `WhatTheMessageSays.Message` hangs `/nova-lozinka` and
-     `/potvrda-adrese` on the portal's own address and posts them, so every message
+  /* The addresses the SERVER writes, and the only three on this list that are
+     not ours to rename: `WhatTheMessageSays.Message` hangs `/nova-lozinka`,
+     `/potvrda-adrese` and `/potvrda-nove-adrese` on the portal's own address and posts them, so every message
      already sent carries one of them. Reached from a link in a message and from
      nowhere on the portal, which is why they are here and not in the navigation.
 
@@ -282,6 +282,8 @@ const UNLISTED_ROUTES: RouteDef[] = [
      segment that is not a language is sent on to `/sr` with the query intact. */
   { path: 'nova-lozinka', labelKey: 'nav.newPassword', seoKey: 'newPassword' },
   { path: 'potvrda-adrese', labelKey: 'nav.confirmAddress', seoKey: 'confirmAddress' },
+  /* The third of them, since 25.12.2026: the link sent to the address a member asked to move to. */
+  { path: 'potvrda-nove-adrese', labelKey: 'nav.confirmNewAddress', seoKey: 'confirmNewAddress' },
   /* Where a forgotten password is asked about, which is the near end of the road the
      two addresses above are the far end of. Unlike them, THIS ONE IS OURS TO NAME: the
      server posts no link to it, so nothing already sent carries it and it is not in

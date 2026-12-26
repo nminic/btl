@@ -131,11 +131,10 @@ export type BirthdayShown = (typeof BIRTHDAY_SHOWN)[number]
  * right way round for a database and the wrong way round here: every field on
  * this record that is not behind the question of who is asking is public to
  * anybody who asks for the address, signed in or not (ADL A8), and the band is
- * not one of the three that are (`/api/competitors`). Section 3 of the privacy policy
- * says the date of birth „se nikada ne prikazuje, ni u
- * punom ni u skraćenom obliku. Javna je samo kategorija koja iz njega
- * proizlazi", and a year is the short form. So the portal now carries the
- * thing that is public and not the thing it was derived from.
+ * not one of the three that are (`/api/competitors`). The category is public and the
+ * date of birth is not, unless the member himself chose to show it on his profile, whole
+ * or as the year alone (`birthday`, section 3 of the privacy policy). So the portal
+ * carries the thing that is public and not the thing it was derived from.
  *
  * **What that costs, measured rather than guessed.** The band moves with the
  * calendar and this field does not: it is the band for `SEASON`. Counted over
@@ -319,28 +318,21 @@ export type Competitor = {
    * the question, and the default is „none" because section 3 of the policy already says the
    * exception is off unless chosen.
    *
-   * **No value of this shows anything at all, and since 13.09.2026 there is nothing left for
-   * one to show.** It was already so on the 12th, when the owner had the exception struck from
-   * the rulebook (then its Article 74) and from the privacy policy rather than rewritten: the birthday list it existed for
-   * was abolished on 06.09.2026, so the exception named a thing that did not exist. What stands
-   * is the rule with nothing beside it, „Datum rođenja se nikada ne prikazuje, ni u punom ni u
-   * skraćenom obliku", and `profile/profile.test.tsx` holds the card to it.
-   *
-   * This used to add that `full` would show the year, since the record held `birthYear` and
-   * nothing finer. It holds neither now. The year left the record on 13.09.2026 for the reason
-   * written on `ageBand`, and `birthDate` was never here: it is one of the thirteen registration
-   * fields with nowhere to live until the backend.
-   *
-   * **So why it is still a field.** The choice is a member's own and the portal has been asking
-   * for it since 06.09.2026; throwing the answers away would mean asking everybody again. It is
-   * also what makes the guard on the card mean anything: two members ask for a birthday to be
-   * shown, and the case can only measure „nothing is drawn" against a record that asked for
-   * something. What it must never become is a reason to put the data back.
-   *
-   * It hid the day, never the category: „Javna je samo kategorija koja iz njega proizlazi"
-   * (section 3 of the privacy policy). That half is now the whole of what the record carries — see `ageBand`.
+   * It is the choice and never the date: what it lets a reader see is {@link birthday}, which the
+   * server answers and no screen works out. It hides the date, never the category, which is public
+   * whatever is chosen here.
    */
   birthdayShown: BirthdayShown
+  /**
+   * As much of his date of birth as he chose to show and this reader may see: the whole date
+   * (`1961-04-17`), the year (`1961`), or null for everything else.
+   *
+   * **Null is the ordinary case**: a member who chose nothing, which is everybody until he does, and a
+   * member who hides his profile from this reader (`CompetitorApi.Competitor.birthday`). The two read
+   * alike on purpose. Drawn in one place, the line under the name on his own profile (owner,
+   * 06.09.2026: „služi za to šta će biti vidljivo na njegovom / njenom profilu, i ni za šta više").
+   */
+  birthday: string | null
   /**
    * The team of the membership that has not ended, or null for a member in none - AND, since
    * 02.10.2026, for a member who hides his profile when the reader may not read a hidden profile.
@@ -1318,7 +1310,8 @@ export type EventComment = {
 }
 
 /* The three marks an event is rated on (PDL P6). The names are the owner's, with
-   "okruženje" renamed to "ambijent" on 07.08.2026.
+   "okruženje" renamed to "ambijent" on 07.08.2026,
+   and that one to "staza" on 26.12.2026. The key keeps its first name.
 
    A list with the shape derived from it, rather than the shape alone. Both the
    form that asks and the card that shows walk them, and both wrote the list out

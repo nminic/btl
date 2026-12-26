@@ -127,6 +127,7 @@ export const THE_VISITOR_OPENS = [
   'prijava',
   'nova-lozinka',
   'potvrda-adrese',
+  'potvrda-nove-adrese',
   'zaboravljena-lozinka',
   'takmicar/:memberNumber',
   'takmicar/:memberNumber/priznanja',

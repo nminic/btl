@@ -8,13 +8,14 @@ import { SLOW } from '../test/slow'
 
 /**
  * Nothing the portal serves carries a year of birth or an age, in any file, under
- * any name.
+ * any name, except in the one field that is for it and only for a member who chose so
+ * (`birthday`, owner, 06.09.2026: „ceo datum rođenja, samo godinu ili ništa").
  *
  * **Why this exists, and why it is a guard rather than a note.** Everything under
  * `public/mock` is a static file handed to anybody who asks for its address, signed
  * in or not (ADL A8). Until 13.09.2026 `competitors.json` carried `birthYear` for all
  * thirty two members, one of them a minor. Section 3 of the published privacy policy
- * says the date of birth „se nikada ne prikazuje, ni u punom ni u skraćenom
+ * said that day that the date of birth „se nikada ne prikazuje, ni u punom ni u skraćenom
  * obliku. Javna je samo kategorija koja iz njega proizlazi", and a year is the short
  * form. The field is gone and the age band is served in its place.
  *
@@ -374,6 +375,9 @@ describe('which fields the portal serves', () => {
     /* **Twenty-eight since the written pages are edited in the portal (23.12.2026): `page-days.json` and `pages/standing.json`**
        (`PageApi`, `PageWriteApi`). A page is about nobody: its address, its title, two counts, and the number, the days and the
        publisher of its versions, whose days are days of the text and not of a person. Added to the snapshot by hand. */
+    /* **One path more since 25.12.2026, `birthday` on a member, and it IS about how old he is** (`CompetitorApi`): as much of his
+       date of birth as he chose to show on his profile, and null for everybody who chose nothing, which is everybody until he
+       does. Added to the snapshot by hand; what it may hold is asked member by member below, never of the path alone. */
     /* **Twenty-nine since „Kalendar u telefonu” (26.12.2026): `me/calendar.json`** (`MeCalendarApi`), which the route answers to the
        member alone: what goes into his calendar, whether his fee stands, and the secret address of it, a made up one in the
        file. Added to the snapshot by hand. */
@@ -466,6 +470,11 @@ describe('what the portal serves about how old somebody is', () => {
    * that intolerable is `id`: it is an identity in ten files and a quantity in none.
    */
   const MAY_HOLD_A_YEAR = [
+    /* **THE ONE YEAR OF BIRTH THERE IS, since 25.12.2026**, and only because the member asked for it: „Izbor
+       privatnosti da li član želi da prikaže ceo datum rođenja, samo godinu ili ništa" (owner, 06.09.2026). The
+       path is permitted here and the VALUE is not left to that: `serves of a birthday only what that member
+       chose` below reads every one of them beside the choice it stands with. */
+    'competitors.json:birthday',
     /* TWO SEASONS AND NOT A YEAR OF BIRTH, since 30.10.2026: the season the category on his card is
        the category OF, and the season of each category he stands in a table under (`CompetitorApi`,
        PDL, owner, 30.10.2026, „Kategorija se čuva po sezoni"). Both are seasons he holds a membership
@@ -555,6 +564,27 @@ describe('what the portal serves about how old somebody is', () => {
     const year = asWholeNumber(one.value)
 
     return year !== null && year >= 1900 && year <= 2027 ? [{ ...one, year }] : []
+  })
+
+  it('serves of a birthday only what that member chose', () => {
+    /* The shape each choice allows, and nothing else in the field: a whole date under „year", or anything at
+       all under „none", is a date of birth its owner did not show. All three choices are in the file, so none
+       of the three questions is asked of nobody. */
+    const ALLOWED: Record<string, RegExp> = {
+      none: /^null$/,
+      year: /^"\d{4}"$/,
+      full: /^"\d{4}-\d{2}-\d{2}"$/,
+    }
+    const members: { memberNumber: string; birthdayShown: string; birthday: string | null }[] = JSON.parse(
+      readFileSync(join(MOCK, 'competitors.json'), 'utf-8'),
+    )
+
+    expect([...new Set(members.map((one) => one.birthdayShown))].sort()).toEqual(Object.keys(ALLOWED).sort())
+    expect(
+      members
+        .filter((one) => ALLOWED[one.birthdayShown]?.test(JSON.stringify(one.birthday)) !== true)
+        .map((one) => `${one.memberNumber}: ${one.birthdayShown}, ${JSON.stringify(one.birthday)}`),
+    ).toEqual([])
   })
 
   it('holds the list of fields that may carry a year to the files themselves', () => {

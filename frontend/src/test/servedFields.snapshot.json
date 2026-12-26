@@ -19,6 +19,7 @@
   "competitors.json": [
     "active",
     "bio",
+    "birthday",
     "birthdayShown",
     "categories",
     "categories.ageBand",

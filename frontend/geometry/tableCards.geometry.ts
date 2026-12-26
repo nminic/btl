@@ -73,6 +73,7 @@ function signedInAs(memberNumber: string): Answers {
         bio: '',
         profileHidden: false,
         birthdayShown: 'none',
+        birthday: null,
         address: '',
         phone: '',
         shirtSize: 'L',

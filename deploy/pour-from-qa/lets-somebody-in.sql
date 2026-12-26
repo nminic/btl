@@ -14,7 +14,8 @@
 -- WHAT COUNTS AS LETTING SOMEBODY IN, and the second half of this was missed until a security
 -- round measured it on 29.09.2026.
 --
---   `token_hash`    - account_session, password_reset_token, email_verification_token. The
+--   `token_hash`    - account_session, password_reset_token, email_verification_token,
+--                     email_change_token (whose link moves the address of an account). The
 --                     portal keeps the SHA-256 of a secret the holder was given and signs in
 --                     whoever presents a secret that hashes to a stored row.
 --

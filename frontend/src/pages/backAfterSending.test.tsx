@@ -55,7 +55,7 @@ describe('the way back from a confirmation', () => {
 
     await user.type(await screen.findByLabelText(/^Komentar/), 'Staza je bila jasno obeležena.')
 
-    for (const name of ['Organizacija', 'Vrednost za novac', 'Ambijent']) {
+    for (const name of ['Organizacija', 'Vrednost za novac', 'Staza']) {
       await user.click(at(within(screen.getByRole('radiogroup', { name })).getAllByRole('radio'), 4))
     }
 

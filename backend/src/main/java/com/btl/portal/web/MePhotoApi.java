@@ -617,6 +617,12 @@ class MePhotoApi {
 		   another way, and why the turn ends with the transaction. */
 		oneSendOfAMemberAtATime(db, me);
 
+		/* AND HIS OWN ROW BEFORE THE CARD, the order a removal, a decision and his deletion keep. A deletion confirmed
+		   since the question above leaves no row to hold, and nothing of this send is written. */
+		if (!theMemberIsHeld(db, me)) {
+			return away(response);
+		}
+
 		/* ASKED BEFORE THE BYTES ARE LOOKED AT, which is the order this class already kept for
 		   the refusal that used to live here: what is waiting decides whether this send opens a
 		   row or repoints one, and neither needs five megabytes hashed first.
@@ -930,7 +936,8 @@ class MePhotoApi {
 			return away(response);
 		}
 
-		return ResponseEntity.ok(db
+		/* NO ROW IS A MEMBER DELETED SINCE THE QUESTION ABOVE: nothing is held for a read. */
+		Optional<MyPictures> his = db
 				.sql("select waiting.digest, waiting.crop_x, waiting.crop_y,"
 						+ " waiting.crop_diameter, standing.digest, standing.crop_x,"
 						+ " standing.crop_y, standing.crop_diameter"
@@ -946,11 +953,9 @@ class MePhotoApi {
 								row.getBigDecimal(2), row.getBigDecimal(3), row.getBigDecimal(4)),
 						pictureAt(A_PUBLISHED_PICTURE_IS_ASKED_FOR_AT, row.getString(5),
 								row.getBigDecimal(6), row.getBigDecimal(7), row.getBigDecimal(8))))
-				/* ONE ROW, AND IT IS HIS. `account.competitor_id` is ON DELETE RESTRICT (V23) -
-				   „the member cannot be deleted while this column still names him" - so a value
-				   that is not null names a row that is there, which is the reasoning `MeApi`
-				   writes out for the identical read. */
-				.single());
+				.optional();
+
+		return his.isPresent() ? ResponseEntity.ok(his.get()) : away(response);
 	}
 
 	/**
@@ -1072,7 +1077,11 @@ class MePhotoApi {
 		   deletion ({@link VerificationWriteApi}, finding N2 of the review of PR 975). Taken after the card, as it was
 		   until 23.12.2026, he was the other half of a cycle with either. Read under the hold, so the picture taken
 		   down is the one that stands once an approval that came first has committed. */
-		Optional<Long> standing = db.sql("select photo_id from competitor where id = ? for no key update")
+		if (!theMemberIsHeld(db, me)) {
+			return away(response);
+		}
+
+		Optional<Long> standing = db.sql("select photo_id from competitor where id = ?")
 				.param(me)
 				.query(Long.class)
 				.optional();
@@ -1189,6 +1198,20 @@ class MePhotoApi {
 				.param("profile-picture:" + me)
 				.query(String.class)
 				.single();
+	}
+
+	/**
+	 * HOLDS THE MEMBER'S ROW BEFORE ANYTHING OF HIS THAT WAITS IS TOUCHED, at the strength his own row is written at,
+	 * for the doors here and the administration's ({@link MemberPictureAndWordsApi}).
+	 *
+	 * @return false where there is no row to hold: he was deleted before this or while it waited for him
+	 */
+	static boolean theMemberIsHeld(JdbcClient db, long me) {
+		return db.sql("select id from competitor where id = ? for no key update")
+				.param(me)
+				.query(Long.class)
+				.optional()
+				.isPresent();
 	}
 
 	/**

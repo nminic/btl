@@ -219,6 +219,10 @@ export const RESOURCE_NAMES = [
 
 export type ResourceName = (typeof RESOURCE_NAMES)[number]
 
+/** What the visit's cache can be asked for: a name above, or a door of one member that is no name of its own
+ *  (`standing`, see {@link ONE_MEMBERS_DOORS}). */
+export type ReadableName = ResourceName | OneMembersDoor
+
 /**
  * What the server calls the parameter, held once so the address and every case that reads it
  * are one text rather than two that have to be kept equal.
@@ -262,7 +266,7 @@ const THE_LANGUAGE_ASKED_FOR = 'lang'
  * cannot change anything for `sr` or `en`, but this signature does not promise it will only
  * ever be handed one of those.
  */
-export function addressOf(name: ResourceName, language?: string, member?: string): string {
+export function addressOf(name: ReadableName, language?: string, member?: string): string {
   if (member !== undefined) {
     return `${BASE}/competitors/${encodeURIComponent(member)}/${name}`
   }
@@ -282,13 +286,18 @@ export function addressOf(name: ResourceName, language?: string, member?: string
  * number on them, so whatever makes the league's answer out of date makes his out of date as well. That is
  * why {@link clearResourceCache} drops every member's answer of a name together with the name, and why
  * nothing that writes a result has to know that the profile reads it this way.
+ *
+ * <p><b>`standing` IS THE ONE THAT HAS NO LEAGUE'S ANSWER BESIDE IT</b> (`CompetitorStandingApi`, owner,
+ * 25.12.2026): his places month by month and his personal records are worked out from the results and are
+ * asked of one member at a time, so there is no `/api/standing` and the name is not in
+ * {@link RESOURCE_NAMES}. It is dropped with `results`, which it follows from ({@link GO_WITH}).
  */
-export const ONE_MEMBERS_DOORS = ['results', 'unscored-results'] as const
+export const ONE_MEMBERS_DOORS = ['results', 'unscored-results', 'standing'] as const
 
 /** One of {@link ONE_MEMBERS_DOORS}: the only names a member number may be handed with. */
 export type OneMembersDoor = (typeof ONE_MEMBERS_DOORS)[number]
 
-async function request<T>(name: ResourceName, language?: string, member?: string): Promise<T> {
+async function request<T>(name: ReadableName, language?: string, member?: string): Promise<T> {
   const response = await fetch(addressOf(name, language, member))
 
   if (!response.ok) {
@@ -334,10 +343,10 @@ const arrived = new Map<string, unknown>()
 /* THE ADDRESSES OF ONE MEMBER'S ANSWERS, by the name each narrows (`ONE_MEMBERS_DOORS`), so that a drop
  * of the name can find them: they are keyed in the two maps above by an address with a number in it,
  * which the name alone cannot build. */
-const oneMembersAnswers = new Map<ResourceName, Set<string>>()
+const oneMembersAnswers = new Map<ReadableName, Set<string>>()
 
 /** The addresses filed under one name, made on first use so that no caller needs a branch for none. */
-function oneMembersAnswersOf(name: ResourceName): Set<string> {
+function oneMembersAnswersOf(name: ReadableName): Set<string> {
   let addresses = oneMembersAnswers.get(name)
 
   if (addresses === undefined) {
@@ -387,7 +396,7 @@ function oneMembersAnswersOf(name: ResourceName): Set<string> {
  * then: the stored value wraps the indexed type in a promise, and TypeScript
  * refuses the correlated write.
  */
-export function loadResource<T>(name: ResourceName, language?: string, member?: string): Promise<T> {
+export function loadResource<T>(name: ReadableName, language?: string, member?: string): Promise<T> {
   const at = addressOf(name, language, member)
   const cached = inFlight.get(at)
 
@@ -446,7 +455,7 @@ export function loadResource<T>(name: ResourceName, language?: string, member?: 
  */
 export function isTheReadHeld(
   read: Promise<unknown>,
-  name: ResourceName,
+  name: ReadableName,
   language?: string,
   member?: string,
 ): boolean {
@@ -459,7 +468,7 @@ export function isTheReadHeld(
  * Read while rendering, which is the whole point of it: absence here means the
  * screen has to wait, and that is a fact about the visit rather than a failure.
  */
-export function arrivedResource<T>(name: ResourceName, language?: string, member?: string): T | undefined {
+export function arrivedResource<T>(name: ReadableName, language?: string, member?: string): T | undefined {
   const known = arrived.get(addressOf(name, language, member))
 
   // oxlint-disable-next-line typescript/consistent-type-assertions
@@ -518,7 +527,7 @@ export function clearResourceCache(name?: ResourceName, language?: string): void
 }
 
 /** Every address of a name asked for in a language that the two caches hold now, whatever the language. */
-function everyLanguageOf(name: ResourceName): string[] {
+function everyLanguageOf(name: ReadableName): string[] {
   const inALanguage = `${addressOf(name)}?${THE_LANGUAGE_ASKED_FOR}=`
 
   return [...new Set([...inFlight.keys(), ...arrived.keys()])].filter((at) => at.startsWith(inALanguage))
@@ -535,9 +544,12 @@ function everyLanguageOf(name: ResourceName): string[] {
  * finding of the review of PR 728, „Nijedno zatečeno brisanje ne briše keš `unscored-results`”, on six
  * of them). The other way round is not said: what moves only an unscored result (none does yet) has no
  * reason to drop the scored list.
+ *
+ * <p>**And what one member's places and records are worked out from is the scored results**, so his `standing` goes
+ * with them as well; the unscored ones enter neither.
  */
-const GO_WITH: Partial<Record<ResourceName, readonly ResourceName[]>> = {
-  results: ['unscored-results'],
+const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
+  results: ['unscored-results', 'standing'],
 }
 
 /**
@@ -561,13 +573,13 @@ const GO_WITH: Partial<Record<ResourceName, readonly ResourceName[]>> = {
  * <p>A full clear (the tests' own, which every case starts with) counts for every name, and a
  * clear narrowed to a language counts for its name: nothing that is dropped goes uncounted.
  */
-const drops = new Map<ResourceName, number>()
+const drops = new Map<ReadableName, number>()
 
 /** Everybody who wants to know that something was dropped. A `Set`, so that unsubscribing is by
  *  identity and the same listener twice is one. */
 const whoWatchesTheDrops = new Set<() => void>()
 
-function wasDropped(name: ResourceName): void {
+function wasDropped(name: ReadableName): void {
   drops.set(name, (drops.get(name) ?? 0) + 1)
 }
 

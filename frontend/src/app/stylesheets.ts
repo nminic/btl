@@ -116,3 +116,7 @@ import '../pages/admin/Pricing.css'
    two rows. */
 import '../pages/member/PhoneCalendar.css'
 import '../components/Toast.css'
+/* The records, the standing and the bars of a profile (25.12.2026): placed last, so it wins the one tie it is in, the
+   space under `.seg` in a title of its cards; every other selector is its own (`progress`, `records`, `places`, `bars`,
+   `record-mark`). */
+import '../pages/profile/Progress.css'

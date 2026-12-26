@@ -721,6 +721,9 @@ class MemberDataWriteApi {
 			db.sql("delete from password_reset_token where account_id ="
 							+ " (select id from account where competitor_id = ?)")
 					.param(member).update();
+			db.sql("delete from email_change_token where account_id ="
+							+ " (select id from account where competitor_id = ?)")
+					.param(member).update();
 
 			/* AND A NEW LINK, AT ONCE, TO THE CORRECTED ADDRESS (owner, PDL 22.10.2026: „portal odmah
 			   šalje novu vezu za potvrdu na ispravljenu adresu"). Written under the same hold, so no

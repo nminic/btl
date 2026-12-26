@@ -1,0 +1,626 @@
+/* THE THREE CARDS BETWEEN THE FIRST ROW OF A PROFILE AND THE PLANNED RACES: the personal records, the standing
+   and the bars (owner, 25.12.2026, PDL „profil takmičara", over the approved drawing).
+
+   WHAT CHANGES WITH THE ROOM ASKS THE CARD AND NOT THE WINDOW. The same bars stand in half a page on a desk and
+   across the whole of a tablet, so how wide the window is says nothing about how much room they have. The one
+   question put to the window is where two cards stand beside each other, the width the first row of the profile
+   changes at.
+
+   Nothing here moves, so there is nothing to hold still for a reader who asked for less motion. */
+
+.progress {
+  display: grid;
+  gap: var(--space-20);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 62.5em) {
+  .progress:not(.progress--one) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.profile__card.progress__card {
+  container-type: inline-size;
+  position: relative;
+}
+
+/* The box around the table a reader hears in place of the lines or the bars. The table itself is as wide as its
+   longest row whatever the recipe that hides it says, so what holds it is a positioned box that clips
+   (`styles/hiddenTableIsHeld.test.ts`). Out of the flow, so it takes no room between the parts of the card. */
+.progress__heard {
+  position: absolute;
+  overflow: clip;
+  inline-size: 1px;
+  block-size: 1px;
+}
+
+/* The title, and to the right of it at its own height what belongs to it: the two names of the standing (owner:
+   „gore desno kao legenda u visini naslova"), or the choice of what the bars show. Under it where the two do
+   not fit beside each other. */
+.progress__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6) var(--space-16);
+  min-block-size: 1.5rem;
+}
+
+/* Taller than a title, and taken out of the height of the row, so the titles of the two cards beside each other
+   stand on one line whichever of them has it. */
+.progress__top .seg {
+  margin: calc(-1 * var(--space-6)) 0;
+}
+
+.progress__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.progress__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin: 0;
+}
+
+.progress__key dt {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.progress__colour {
+  display: inline-block;
+  inline-size: 0.62rem;
+  block-size: 0.62rem;
+  margin-inline-end: var(--space-6);
+  border-radius: 50%;
+}
+
+.progress__colour--overall {
+  background: var(--standing-overall);
+}
+
+.progress__colour--category {
+  background: var(--standing-category);
+}
+
+/* The mark beside a run that is one of his records. */
+.record-mark {
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-round);
+  padding: 0 var(--space-6);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.record-mark.table__phone-only {
+  inline-size: fit-content;
+  margin-block-start: var(--space-4);
+}
+
+/* THE RECORDS: a length to a row, and never more than one line of it (owner: „slozi u jedan red... nema razloga
+   da prelazi u dva"). The name of the race is what gives way. */
+.records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.records li {
+  display: grid;
+  grid-template-columns: 4.3rem 3.9rem minmax(0, 1fr) auto;
+  gap: var(--space-10);
+  align-items: center;
+  padding-block: var(--space-10);
+  border-block-start: 1px solid var(--border);
+}
+
+.records li:first-child {
+  border-block-start: 0;
+  padding-block-start: var(--space-4);
+}
+
+.records__length {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.records__time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.records__race {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+
+.records__race--none {
+  color: var(--text-muted);
+}
+
+.records__day {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.records__whole-day {
+  display: none;
+}
+
+@container (width >= 32em) {
+  .records__whole-day {
+    display: inline;
+  }
+
+  .records__year {
+    display: none;
+  }
+}
+
+/* Two beside each other across a desk. */
+@container (width >= 56em) {
+  .records {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-40);
+  }
+
+  .records li:nth-child(2) {
+    border-block-start: 0;
+    padding-block-start: var(--space-4);
+  }
+}
+
+/* THE STANDING: two lines over the twelve months, the first place on top. */
+.places {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 13.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The room over it and under it is for the numbers of the dots that stand on its edges, and the room before it
+   for the numbers of the lines across. */
+.places__box {
+  position: relative;
+  flex: 1;
+  margin: var(--space-24) 0 var(--space-32) var(--space-24);
+}
+
+.places__box svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+.places__line {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.places__line--overall {
+  stroke: var(--standing-overall);
+}
+
+.places__line--category {
+  stroke: var(--standing-category);
+}
+
+.places__across {
+  position: absolute;
+  inset-inline: 0;
+  block-size: 1px;
+  background: var(--border);
+}
+
+.places__across em {
+  position: absolute;
+  inset-inline-end: calc(100% + var(--space-4));
+  inset-block-start: 0;
+  translate: 0 -50%;
+  font-style: normal;
+  font-size: 0.7rem;
+  line-height: 1.1rem;
+  color: var(--text-muted);
+}
+
+/* A dot is a point of no size, with the circle and the number placed around it. */
+.places__dot {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.places__dot i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  translate: -50% -50%;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.places__dot--overall i {
+  background: var(--standing-overall);
+}
+
+.places__dot--category i {
+  background: var(--standing-category);
+}
+
+/* One place in both: a dot of two colours, the smaller inside the larger. */
+.places__dot--shared.places__dot--overall i {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.places__dot--shared.places__dot--category i {
+  inline-size: 6px;
+  block-size: 6px;
+  box-shadow: none;
+}
+
+.places__dot b {
+  position: absolute;
+  inset-inline-start: 0;
+  translate: calc(-50% + var(--aside)) 0;
+  font-size: 0.78rem;
+  line-height: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  /* So that a line passing under a number does not run through its strokes. */
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 3px var(--surface),
+    0 0 3px var(--surface),
+    0 0 3px var(--surface);
+}
+
+.places__dot--overall b {
+  inset-block-start: var(--space-8);
+}
+
+.places__dot--category b {
+  inset-block-end: var(--space-8);
+}
+
+.places__dot--last b {
+  font-size: 1.05rem;
+  line-height: 1.25rem;
+  font-weight: 800;
+  color: var(--heading);
+}
+
+/* In a narrow card twelve months stand closer than twelve numbers of three digits are wide, so every second one
+   goes; the last always stays, and all of them are in the table for the reader who hears it. */
+@container (width < 26em) {
+  .places__dot b {
+    translate: calc(-50% + var(--aside) * 0.4) 0;
+  }
+
+  .places--hundreds .places__dot--other b {
+    display: none;
+  }
+}
+
+.places__months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-inline-start: var(--space-24);
+  color: var(--text);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.places__ahead {
+  color: var(--text-muted);
+}
+
+.places--empty p {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  block-size: fit-content;
+  padding-inline: var(--space-12);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+/* THE BARS. In a narrow card a month is a row and its bar lies; the months that have not come are left out,
+   since a row each would be half a screen of nothing. */
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars__one {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1fr) 1.9rem;
+  gap: var(--space-6);
+  align-items: center;
+  padding-block: var(--space-6);
+  border-block-start: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+
+.bars--places .bars__one {
+  grid-template-columns: 2.3rem minmax(0, 1fr) 1.9rem 1.9rem 1.9rem;
+}
+
+.bars__one--head {
+  border-block-start: 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.bars__name {
+  color: var(--text-muted);
+}
+
+.bars__races,
+.bars__place {
+  text-align: right;
+}
+
+.bars__track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.bars__bar {
+  flex: none;
+  /* The longest leaves room for its number after it. */
+  inline-size: calc(var(--share) * (100% - 3.1rem));
+  min-inline-size: 2px;
+  block-size: 0.95rem;
+  border-radius: 0 var(--radius-4) var(--radius-4) 0;
+  background: var(--standing-bar);
+}
+
+.bars__value {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bars__one--none .bars__bar {
+  display: none;
+}
+
+.bars__one--none .bars__value {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.bars__one--ahead {
+  display: none;
+}
+
+.bars__long {
+  display: none;
+}
+
+/* From here a month is a column and its bar stands, the twelve of them beside each other with the ones that have
+   not come. */
+@container (width >= 26em) {
+  .bars {
+    --rows: 2;
+    flex: 1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 2.1rem;
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .bars--places {
+    --rows: 4;
+  }
+
+  .bars .bars__one,
+  .bars .bars__one--ahead {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(9rem, 1fr) repeat(var(--rows), auto);
+    display: grid;
+    gap: 0;
+    align-items: stretch;
+    padding: 0;
+    border: 0;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .bars .bars__one > * {
+    padding-block: var(--space-4);
+    text-align: center;
+  }
+
+  .bars .bars__one > .bars__track {
+    grid-row: 1;
+    flex-direction: column-reverse;
+    justify-content: flex-start;
+    gap: var(--space-4);
+    padding-block: 0;
+    border-block-end: 1px solid var(--control-border);
+  }
+
+  .bars__name {
+    grid-row: 2;
+    font-weight: 600;
+  }
+
+  .bars__one--ahead .bars__name {
+    font-weight: 400;
+  }
+
+  .bars .bars__races {
+    grid-row: 3;
+  }
+
+  .bars .bars__races,
+  .bars .bars__place {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .bars__bar {
+    inline-size: min(2.6rem, 78%);
+    block-size: calc(var(--share) * (100% - 2rem));
+    min-inline-size: 0;
+    min-block-size: 2px;
+    border-radius: var(--radius-4) var(--radius-4) 0 0;
+  }
+
+  .bars .bars__one--head > *,
+  .bars .bars__one--head > .bars__races {
+    text-align: start;
+  }
+
+  /* What the bars show is said by the pressed button over them, and there is no column of numbers to head. */
+  .bars .bars__one--head > .bars__track,
+  .bars .bars__one--head > .bars__name {
+    visibility: hidden;
+  }
+}
+
+/* More years than twelve with enlarged text: a year and its number are read upwards, since a column is narrower
+   than either of them is long. */
+@container (width >= 26em) and (width < 40em) {
+  .bars--many .bars__one:not(.bars__one--head) :is(.bars__name, .bars__value) {
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+    justify-self: center;
+    line-height: 1.2;
+  }
+
+  .bars--many .bars__bar {
+    block-size: calc(var(--share) * (100% - 3.5rem));
+  }
+}
+
+/* And with a whole page, or a whole tablet, the rows are named in full. More years than twelve are given that
+   room only across a desk. */
+@container (width >= 40em) {
+  .bars:not(.bars--many) {
+    grid-template-columns: 5.6rem;
+    column-gap: var(--space-6);
+  }
+
+  .bars:not(.bars--many) .bars__one {
+    grid-template-rows: 11.5rem repeat(var(--rows), auto);
+    font-size: 0.88rem;
+  }
+
+  .bars:not(.bars--many) .bars__one > :not(.bars__track) {
+    padding-block: var(--space-6);
+  }
+
+  .bars:not(.bars--many) .bars__short {
+    display: none;
+  }
+
+  .bars:not(.bars--many) .bars__long {
+    display: inline;
+  }
+}
+
+@container (width >= 56em) {
+  .bars.bars {
+    grid-template-columns: 7rem;
+    column-gap: var(--space-12);
+  }
+
+  .bars.bars .bars__one {
+    font-size: 0.88rem;
+  }
+
+  .bars.bars .bars__short {
+    display: none;
+  }
+
+  .bars.bars .bars__long {
+    display: inline;
+  }
+}
+
+/* A CARD ON A TELEPHONE OF A READER WHO DOUBLED HIS TEXT (WCAG 2.2 SC 1.4.4), and no other: a telephone at the
+   usual size gives the card over 18em. A record takes a second line or a third, a bar goes under its own row, and of the
+   numbers over the lines the last one stays; every one of them is in the table that is heard. */
+@container (width < 15em) {
+  .progress__top .seg {
+    margin: 0;
+  }
+
+  .records li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--space-2);
+  }
+
+  .records__race {
+    flex: 1 1 50%;
+  }
+
+  .records__race--none {
+    white-space: normal;
+  }
+
+  .places__dot:not(.places__dot--last) b {
+    display: none;
+  }
+
+  .places__months {
+    justify-items: center;
+  }
+
+  .places__months span:not(:nth-child(4n + 1)) {
+    visibility: hidden;
+  }
+
+  .bars .bars__one:not(.bars__one--ahead) {
+    grid-template-columns: minmax(0, 1fr) 1.5rem;
+    column-gap: var(--space-2);
+  }
+
+  .bars.bars--places .bars__one {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 1.5rem);
+  }
+
+  .bars .bars__track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .bars__one--head .bars__track {
+    display: none;
+  }
+}
