@@ -5,6 +5,7 @@ import { aRace, aResult, aRunner, anEvent } from './raceHistory'
 import { renderAt } from './render'
 import { listed } from './renderBox'
 import { runsAtBothDoors, serverThat, type Asked } from './serverAnswers'
+import { theSeasonsOpenAre } from './setup'
 
 /**
  * AN EVENT THAT HAS BEEN RUN, with the runnings before and after it, for the cases about what its page draws.
@@ -71,6 +72,7 @@ export async function afterTheRace({
   today = '2026-12-26',
   locale = 'sr',
   answers = () => null,
+  seasons = [2026],
 }: {
   event?: typeof EVENT
   events?: (typeof EVENT)[]
@@ -84,9 +86,14 @@ export async function afterTheRace({
   me?: string | null
   today?: string
   locale?: 'sr' | 'en'
+  /** The seasons the server names open for a report: by default the year of the event, so that a member is offered the
+   *  form on it (before 2027 the server names it to a tester alone, `reportingOpen.ts`). */
+  seasons?: readonly number[]
   /** What the case answers before everything else. */
   answers?: (path: string, init: RequestInit | undefined) => Response | Promise<Response> | null
 } = {}): Promise<{ asked: Asked[] }> {
+  theSeasonsOpenAre(seasons)
+
   const doors: Record<string, unknown> = {
     '/api/events': events,
     '/api/races': races,

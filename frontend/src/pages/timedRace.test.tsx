@@ -7,6 +7,7 @@ import { formatPoints } from '../i18n/format'
 import type { Race } from '../data/types'
 import { first, must } from '../test/at'
 import { renderAt } from '../test/render'
+import { theSeasonsOpenAre } from '../test/setup'
 import { openTheFirstEvent } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
 
@@ -109,6 +110,7 @@ describe('a race that fixes no length', () => {
       cleanup()
       clearResourceCache()
       globalThis.fetch = servingRaces(real, shaped)
+      theSeasonsOpenAre([2017])
       renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
       const box = await findTheLanes()
@@ -494,6 +496,7 @@ describe('a race that fixes no length', () => {
     globalThis.fetch = servingRaces(real, (one) => ({ ...one, kind: 'ludilo', distanceKm: 33.3 }))
 
     try {
+      theSeasonsOpenAre([2017])
       renderAt(`/sr/kalendar/${EVENT}`, 'competitor', '000001', undefined, ON_THE_DAY)
 
       const row = first(everyLane(await findTheLanes()))

@@ -34,6 +34,7 @@ const MEMBER = '000007'
 const PRODUCTION_TESTER = '000002'
 /** Four of our members ran it and he is not one of them: the page of an event asks only whoever has no result there. */
 const EVENT = '/sr/kalendar/novosadski-polumaraton-2014'
+const EVENT_OF_2026 = '/sr/kalendar/srebrno-jezero-2026'
 const NEW = '/sr/rezultat/novi'
 const SOON = { timeout: SLOW / 2 }
 
@@ -222,11 +223,26 @@ describe('a tester, at 23:59 on 31.12.2026', () => {
     expect(await screen.findByRole('link', { name: /^Ispravi i pošalji ponovo/ }, SOON)).toBeVisible()
   }, SLOW)
 
-  it('is offered the way in on the event page', async () => {
+  it('is offered the way in on the page of an event of that year', async () => {
+    theServerSays(MEMBER, A_TESTERS_YEAR)
+    renderAt(EVENT_OF_2026, 'competitor', MEMBER)
+
+    /* One race, so the way leads straight to the form of it. */
+    const box = within(await screen.findByRole('region', { name: ASKED }, SOON))
+    const way = await box.findByRole('link', { name: /^Unesi rezultat/ }, SOON)
+
+    expect(way.getAttribute('href')).toMatch(/srebrno-jezero-2026\/prijava\?trka=1176$/)
+  }, SLOW)
+
+  it('is offered none on an event of an earlier year, which the server would turn back', async () => {
     theServerSays(MEMBER, A_TESTERS_YEAR)
     renderAt(EVENT, 'competitor', MEMBER)
 
-    expect((await theWaysInOf(ASKED)).length).toBeGreaterThan(0)
+    await screen.findByRole('region', { name: 'Ulazak u cilj' }, SOON)
+    await theAnswerHasArrived()
+
+    expect(screen.queryByRole('region', { name: ASKED })).toBeNull()
+    expect(theWaysInOnTheEvent()).toEqual([])
   }, SLOW)
 
   it.each([
