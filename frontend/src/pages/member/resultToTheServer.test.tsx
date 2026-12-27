@@ -890,6 +890,7 @@ function aRun(id: number, over: Partial<SentRun> = {}): SentRun {
     eventId: null,
     eventName: 'Prijavljeni događaj',
     eventKind: 'race',
+    hasPicture: false,
     ...over,
   }
 }

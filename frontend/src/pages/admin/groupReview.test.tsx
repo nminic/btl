@@ -86,6 +86,7 @@ function run(over: Served): Served {
     ascentM: 50,
     descentM: 50,
     eventKind: 'race',
+    runSentAt: null,
     photoId: null,
     ...over,
   }

@@ -118,6 +118,7 @@ function run(over: Served): Served {
     ascentM: 50,
     descentM: 50,
     eventKind: 'race',
+    runSentAt: null,
     ...over,
   }
 }
@@ -1340,7 +1341,7 @@ describe('the windows of a run, further', () => {
   it('sends nothing for „Odobri” pressed before the picture is seen, and names the picture it saw once it is', async () => {
     /* Told off and not switched off, so the press reaches the decision, which refuses it (`runDecision.ts`, `decide`):
        the owner's „I odobravanje slike traži viđenu sliku.” And once seen, the approval names the picture by its key
-       (`verificationWrites.ts`, `namingTheProof`), so a picture that moved on is refused by the route. Asked of the
+       (`verificationWrites.ts`, `namingWhatHeSaw`), so a picture that moved on is refused by the route. Asked of the
        window of a report since phase 4 of „Događaji”, where the queue of results that asked it went. */
     const user = setupUser()
     const server = theServer([{ ...A, photoId: 77 }, B])
@@ -1363,6 +1364,27 @@ describe('the windows of a run, further', () => {
     expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({
       approved: true,
       seenPhotoId: 77,
+    })
+  }, SLOW)
+
+  it('names the moment of the run it read, for the approval of its window as it came from the server', async () => {
+    /* Two runs with two moments, and the second one decided, so the moment of another row is another value
+       (`verificationWrites.ts`, `namingWhatHeSaw`; `pending.ts`, `runFrom`). */
+    const user = setupUser()
+    const server = theServer([
+      { ...B, runSentAt: '2027-01-05T08:00:00.000001Z' },
+      { ...A, runSentAt: '2027-01-06T10:20:30.123456Z' },
+    ])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).getByRole('button', { name: 'Odobri (O)' }))
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toEqual({
+      approved: true,
+      reason: '',
+      seenRunSentAt: '2027-01-06T10:20:30.123456Z',
     })
   }, SLOW)
 

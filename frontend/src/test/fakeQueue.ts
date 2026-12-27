@@ -663,4 +663,5 @@ const NO_RUN: WaitingRunFields = {
   eventId: null,
   eventName: null,
   eventKind: null,
+  runSentAt: null,
 }

@@ -12,6 +12,9 @@ import {
   theResultAt,
   theResultWasTakenBack,
   theRunWasSentIn,
+  theSentRunAt,
+  theWaitingRunWasChanged,
+  theWaitingRunWasTakenBack,
   WHEN_A_RESULT_IS_WRITTEN,
   type ACorrection,
   type ARunDescribed,
@@ -136,21 +139,22 @@ describe('every reason the result routes can name', () => {
    * 999,99 points was refused when it is sent (`theRunIsImpossible`, PDL P4, 10.10.2026), and to
    * eleven on 28.11.2026, when a picture came with a run and could be too large or not a picture
    * (`thePictureIsTooBig`, `thisIsNotAPicture`), and to twelve the same day, when a fourth picture waiting
-   * was refused (`threePicturesWait`, the owner, 28.11.2026). A twenty-first reason added to that class fails here
+   * was refused (`threePicturesWait`, the owner, 28.11.2026), and to thirteen on 27.12.2026, when a run that waits could
+   * be changed and be answered in the meantime (`theRunIsAlreadyDecided`). A twenty-second reason added to that class fails here
    * with the number in the message, and somebody decides once what its sentence is.
    */
   it('is found by all three readers, and none of them has gone quiet', () => {
     const ours = declaredIn(java('ResultWriteApi.java'))
 
-    expect([...ours.values()], 'ResultWriteApi declares no constant at all').toHaveLength(14)
+    expect([...ours.values()], 'ResultWriteApi declares no constant at all').toHaveLength(15)
     expect(
       [...ours.values()].filter((one) => !NOT_A_REASON.includes(one)),
       'the declared refusals of ResultWriteApi',
-    ).toHaveLength(12)
-    expect(declaredHere(), 'the declared refusals').toHaveLength(12)
+    ).toHaveLength(13)
+    expect(declaredHere(), 'the declared refusals').toHaveLength(13)
     expect(borrowedForTheTown(), 'the town reasons borrowed from EventWriteApi').toHaveLength(5)
     expect(forTheProof(), 'the reasons the proof rule names').toHaveLength(3)
-    expect(everyReasonTheRouteCanName(), 'every reason across the three readers').toHaveLength(20)
+    expect(everyReasonTheRouteCanName(), 'every reason across the three readers').toHaveLength(21)
   })
 
   /**
@@ -416,6 +420,26 @@ describe('where each of the three writes goes', () => {
     }
   })
 
+  it('writes a run that waits over, and takes it back, at the address of the submission and not of a result', async () => {
+    const { asked, stop } = serverThat(() => did())
+
+    try {
+      await theWaitingRunWasChanged(91, DESCRIBED)
+      await theWaitingRunWasTakenBack(92)
+
+      const sent = asked.filter((one) => one.path.startsWith(theSentRunAt(9))).map((one) => [one.path, one.init?.method])
+
+      expect(sent).toEqual([
+        ['/api/me/result-submissions/91', 'PUT'],
+        ['/api/me/result-submissions/92', 'DELETE'],
+      ])
+      expect(bodyOf(first(asked))).toEqual(DESCRIBED)
+      expect(theSentRunAt(91)).toBe('/api/me/result-submissions/91')
+    } finally {
+      stop()
+    }
+  })
+
   /* The address is built from the number rather than written out, so this is the one place
      that says what it looks like. A result and a submission are different rows in different
      tables, and only the first has an address at all. */
@@ -503,6 +527,8 @@ describe('what each act leaves stale', () => {
       ['results'],
     ],
     ['a result is taken back', async () => theResultWasTakenBack(41), []],
+    ['a run that waits is changed', async () => theWaitingRunWasChanged(91, { raceId: 7, distanceKm: 21.1, ascentM: 0, descentM: 0, seconds: 5400, link: 'https://x.example/1', comment: '' }), ['results']],
+    ['a run that waits is taken back', async () => theWaitingRunWasTakenBack(91), ['results']],
   ])('keeps %s', async (_what, act, kept) => {
     const { stop } = serverThat(() => did())
 
@@ -553,6 +579,8 @@ describe('what each act leaves stale', () => {
         }),
     ],
     ['a deletion was refused', async () => theResultWasTakenBack(41)],
+    ['a change of a run that waits was refused', async () => theWaitingRunWasChanged(91, { raceId: 7, distanceKm: 21.1, ascentM: 0, descentM: 0, seconds: 5400, link: 'https://x.example/1', comment: '' })],
+    ['a withdrawal was refused', async () => theWaitingRunWasTakenBack(91)],
   ])('drops nothing where %s', async (_what, act) => {
     const { stop } = serverThat(() => refused('theFormIsNotComplete'))
 
@@ -610,6 +638,25 @@ describe('what each act leaves stale', () => {
     /* `attendance` goes with them: a result that is not there is a planned race that is back on the
        list of the profile (`AttendanceApi`, `resultEntered`). */
     expect(stillHeld()).toEqual(['verification', 'inbox'])
+  })
+
+  /* A RUN THAT NO LONGER WAITS is one a moderator answered, or one that is gone. An approval wrote a counted result and a
+     message to him, so nothing any of these lists held can be trusted. */
+  it.each([
+    ['changed', 'decided', async () => theWaitingRunWasChanged(91, { raceId: 7, distanceKm: 21.1, ascentM: 0, descentM: 0, seconds: 5400, link: 'https://x.example/1', comment: '' }), () => refused('theRunIsAlreadyDecided')],
+    ['changed', 'gone', async () => theWaitingRunWasChanged(91, { raceId: 7, distanceKm: 21.1, ascentM: 0, descentM: 0, seconds: 5400, link: 'https://x.example/1', comment: '' }), () => answeredWith(404)],
+    ['taken back', 'decided', async () => theWaitingRunWasTakenBack(91), () => refused('theRunIsAlreadyDecided')],
+    ['taken back', 'gone', async () => theWaitingRunWasTakenBack(91), () => answeredWith(404)],
+  ])('drops every list where a run that waited is %s and is told it is %s', async (_act, _why, act, answer) => {
+    const { stop } = serverThat(answer)
+
+    try {
+      await act()
+    } finally {
+      stop()
+    }
+
+    expect(stillHeld()).toEqual([])
   })
 
   /* AND ONLY THAT ANSWER, ON ONLY THOSE TWO ROADS. A 403, a 5xx and an answer that never came say

@@ -558,6 +558,7 @@ const aSentRunThatWaits = {
   eventId: 1118,
   eventName: 'Mala Sveta gora',
   eventKind: 'race',
+  hasPicture: false,
 }
 
 /** A run on a race the calendar does not hold, sent back: no race, and the kind and the town
@@ -583,6 +584,7 @@ const aDescribedRunSentBack = {
   eventId: null,
   eventName: 'Palićki krug',
   eventKind: 'race',
+  hasPicture: false,
 }
 
 /** A correction of a counted result, sent back: the race is the counted result's, and
@@ -607,6 +609,7 @@ const aCorrectionSentBack = {
   eventId: 291,
   eventName: 'Tron polumaraton',
   eventKind: 'race',
+  hasPicture: false,
 }
 
 const readAsSentRunThatWaits: SentRun = aSentRunThatWaits

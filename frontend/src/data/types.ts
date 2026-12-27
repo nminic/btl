@@ -1698,6 +1698,11 @@ export type WaitingRunFields = {
    *  race, `unscored` for an unscored one; the kind the member sent a described run under. Shown to the
    *  moderator as a fact and never offered to change (PDL, 15.11.2026, „moderator vrstu ne menja"). */
   eventKind: string | null
+  /** The moment the run was sent or last changed by its member (`VerificationApi.Waiting.runSentAt`), and
+   *  nothing on a row that holds no run. Never drawn: a decision names it (`Answered.seenRunSentAt`), so a
+   *  run changed while the moderator read it is not decided by what it was. Kept as the text the server
+   *  wrote, since a `Date` would lose what is under a millisecond. */
+  runSentAt: string | null
 }
 
 /** One run waiting in the results tab, as the screen reads it: a waiting item and its run. */
@@ -2189,6 +2194,9 @@ export type SentRun = {
   /** The kind of that event (`MyResultSubmissionsApi.Sent.eventKind`, V101): `race` or `unscored`, the one
    *  he sent a described run under. A run of an unscored race is listed with no points. */
   eventKind: string
+  /** Whether a picture of his waits on it as its proof (`MyResultSubmissionsApi.Sent.hasPicture`). The
+   *  picture itself is not answered; the form that changes the run says that it stays. */
+  hasPicture: boolean
 }
 
 /**

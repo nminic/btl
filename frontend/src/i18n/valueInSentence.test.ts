@@ -737,6 +737,7 @@ describe('a sentence with a value put into it', () => {
       'membership.transferOpen',
       'messages.unread',
       'myResults.changeNamed',
+      'myResults.correctionOf',
       'myResults.sendAgainNamed',
       'newResult.again',
       /* `newResult.donePoints` stood here until 28.09.2026, when the confirmation of a
