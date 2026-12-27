@@ -49,6 +49,24 @@ describe('translate', () => {
     expect(translate(dictionary, 'sr', 'races', { count: 25 })).toBe('25 trka')
   })
 
+  it('chooses by the decimals the number is written with, where it is told how many', () => {
+    const points: Dictionary = { points: { one: 'bod', few: 'boda', other: 'bodova' } }
+    const chosen = (count: number, decimals?: number) =>
+      translate(points, 'sr', 'points', decimals === undefined ? { count } : { count, decimals })
+
+    expect(chosen(2)).toBe('boda')
+    expect(chosen(2, 2)).toBe('bodova')
+    expect(chosen(21)).toBe('bod')
+    expect(chosen(21, 2)).toBe('bodova')
+    /* Asked again without them after with them, so the two cannot share one set of rules. */
+    expect(chosen(2)).toBe('boda')
+    /* Rounded as the figure is rounded. */
+    expect(chosen(2.234, 2)).toBe('boda')
+    expect(chosen(2.234, 1)).toBe('boda')
+    expect(chosen(2.205, 1)).toBe('boda')
+    expect(chosen(2.205, 2)).toBe('bod')
+  })
+
   it('falls back to the other form when the category is missing', () => {
     expect(translate(dictionary, 'sr', 'onlyOther', { count: 1 })).toBe('nešto')
   })

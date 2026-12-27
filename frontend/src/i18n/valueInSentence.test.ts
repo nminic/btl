@@ -609,6 +609,8 @@ describe('a sentence with a value put into it', () => {
       /* „Grupa {at} od {of}: {kind}”: two figures and the name of a kind after a colon. */
       'groupReview.where',
       'home.place',
+      /* The words under the points of a widget of totals, „BTL poen" or „BTL poena" by the number beside them. */
+      'home.pointsUnit',
       /* The heading of the counters on the front page: „Sezona {season}.". The year is a
          figure after a noun in the nominative, so it has no case to be wrong in. It was
          chosen out of two keys until 16.10.2026, the other one „Sezona {season}, probni
@@ -1187,8 +1189,12 @@ describe('a sentence with a value put into it', () => {
       /* The races a pair ran together, under the points they scored on them (owner, 04.08.2026).
          A plural, so the number decides which of the three Serbian forms the sentence takes. */
       'topBoards.sharedRaces',
-      'units.btlPoints <- formatPoints',
+      'units.btlPoints <- pointsSaid',
       'units.memberCount <- formatNumber',
+      /* „bod", „boda", „bodova", the word alone beside a figure drawn on its own (owner, 27.12.2026): asked with the
+         number, which is what chooses it. */
+      'units.pointsWord',
+      'units.pointsWord <- pointsSaid',
       /* NOT A SENTENCE, and written here because the guard reads names and cannot tell: the queue
          of results (R3b, `useWaitingRuns`) and the queue of cards (after a refusal of a decision about
          a picture, OS, `usePending`) are each read again with a revision

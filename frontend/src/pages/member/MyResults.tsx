@@ -12,7 +12,7 @@ import {
   useResults,
 } from '../../data/useResource'
 import { UNSCORED_RESULTS, useUnscoredResults } from '../../data/unscoredResults'
-import { formatDuration, formatNumber, formatPoints, formatShortDate } from '../../i18n/format'
+import { formatDuration, formatNumber, formatPoints, formatShortDate, pointsSaid } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { DeleteSheet } from '../admin/DeleteSheet'
 import { DeletionSaid } from '../admin/DeletionSaid'
@@ -213,8 +213,9 @@ function Mine({ me }: { me: string }) {
                               all before a moderator decides is a question still before the owner
                               (PENDING, 29.09.2026), so the list keeps it as it was. */}
                           {one.eventKind !== 'unscored' &&
-                            t('units.btlPoints', {
-                              value: formatPoints(
+                            t(
+                              'units.btlPoints',
+                              pointsSaid(
                                 pointsOf(
                                   one.distanceKm,
                                   one.ascentM,
@@ -224,7 +225,7 @@ function Mine({ me }: { me: string }) {
                                 ),
                                 locale,
                               ),
-                            })}
+                            )}
                         </p>
                         {/* And the caveat beside it: the count is settled at verification, and
                             until then it is what the figures as they stand work out to (PDL,

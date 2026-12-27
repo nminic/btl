@@ -6,8 +6,14 @@ import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -395,6 +401,37 @@ class WhatAResultChangeSaysTest {
 		assertThat(WhatAResultChangeSays.inWords(ANOTHER_RUN))
 				.isEqualTo("Kratka trka, 09.11.2026, 9,50 km, uspon 12 m, spust 7 m,"
 						+ " vreme 0:44:05, 8,10 bodova");
+	}
+
+	/**
+	 * THE NOUN AGREES WITH THE TWO DECIMALS (owner, 27.12.2026: „Mislim da treba da piše 2.23 boda. Obrati pažnju na
+	 * gramatiku."), over the thirteen numbers the proofreader judged. The table is the screen's own file, so the letter
+	 * and the page cannot be held to two.
+	 */
+	@Test
+	void theNounBesideThePointsAgreesWithTheirTwoDecimals() throws IOException {
+		JsonNode cases = new ObjectMapper().readTree(Files.readString(
+				Path.of("..", "frontend", "src", "i18n", "pointsForms.cases.json"), StandardCharsets.UTF_8));
+
+		assertThat(cases).hasSize(13);
+		cases.forEach(one -> {
+			Run run = new Run("Dugi maraton", LocalDate.of(2027, 5, 5), BigDecimal.TEN, 0, 0, 3600,
+					one.get("points").decimalValue());
+
+			assertThat(WhatAResultChangeSays.inWords(run)).endsWith(
+					" vreme 1:00:00, " + one.get("written").asString() + " " + one.get("bod").asString());
+			assertThat(WhatAResultChangeSays.inWords(run, MailLanguage.ENGLISH))
+					.endsWith(one.get("written").asString().replace(',', '.') + " points");
+		});
+	}
+
+	/** The noun agrees with the figure that is written, not with the number before it was rounded. */
+	@Test
+	void theNounReadsTheFigureAsItIsWritten() {
+		Run run = new Run("Dugi maraton", LocalDate.of(2027, 5, 5), BigDecimal.TEN, 0, 0, 3600,
+				new BigDecimal("2.205"));
+
+		assertThat(WhatAResultChangeSays.inWords(run)).endsWith(", 2,21 bod");
 	}
 
 	/** „6:00:00" and „0:01:01": the hours are however many there are and the rest is padded,

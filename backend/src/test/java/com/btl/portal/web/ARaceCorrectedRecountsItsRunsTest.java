@@ -1699,11 +1699,12 @@ class ARaceCorrectedRecountsItsRunsTest {
 				.singleElement().satisfies(line -> {
 					assertThat(line.subject()).isEqualTo(RECOUNTED);
 					assertThat(line.body()).contains("Stara vrednost:\nPlivanje,").contains("Nova vrednost:\nPlivanje,")
-							.doesNotContainPattern("[0-9] bodova");
+							.doesNotContainPattern("[0-9] bod");
 				});
 		assertThat(linesTo(third)).filteredOn(line -> line.body().contains("Desetka"))
 				.singleElement().satisfies(line -> assertThat(line.body())
-						.containsPattern("Stara vrednost:\\nDesetka,[^\\n]*[0-9] bodova\\n")
-						.containsPattern("Nova vrednost:\\nDesetka,[^\\n]*[0-9] bodova"));
+						/* Each line with the noun its own two decimals ask for (owner, 27.12.2026). */
+						.containsPattern("Stara vrednost:\\nDesetka,[^\\n]* 12,34 boda\\n")
+						.containsPattern("Nova vrednost:\\nDesetka,[^\\n]* 19,76 bodova"));
 	}
 }
