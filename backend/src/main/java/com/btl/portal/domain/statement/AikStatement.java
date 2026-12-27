@@ -18,7 +18,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * A BANK STATEMENT OF AIK BANKA, READ OFF THE PAGE.
@@ -37,16 +39,30 @@ import java.util.regex.Pattern;
  * purpose in a line of its own. Which column an amount stands in is read off its right edge against
  * the right edges of the two heads, because the amounts are right aligned under them.
  *
- * <p><b>WHERE THE REFERENCE STANDS IS AN ASSUMPTION, AND A WRITTEN BOUNDARY.</b> The first statement
- * carries no payment with a poziv na broj, so nothing measured says how this bank prints one. It is
- * read as a labelled field „Poziv na broj:" on a line of fields of the item, a line that begins with a
- * label in the column of labels, the way the other fields are printed ({@code THE_VALUES}), and only
- * from there: a reference written into the purpose, ten digits or the whole label with them, is not
- * read as one, because the decision names the reference and not the purpose, and the purpose is what
- * the payer wrote. If the bank
- * prints it otherwise, the line has no reference here and goes to the manual confirmation, which is
- * the safe direction; nothing is booked on a guess. The first statement that carries one confirms or
- * corrects this paragraph (coordinator, 25.10.2026, writing it as a boundary).
+ * <p><b>THE REFERENCE is the receiver's one, and the bank prints it as „Poziv na br.(odobrenja):"</b> (measured
+ * 27.12.2026 on the real statements), under the purpose, the model first: „99 -" with nothing after it, which is
+ * no reference, or the model, a dash and the number. The model and the dashes are taken off, so ten digits are
+ * ours and anything else is a number nobody knows, which waits for a person like every unknown one, but two.
+ * A number of nothing but zeros is no reference. And the portal's QR code writes its own number with no model in
+ * front, so a bank may print its first two digits as one, „20 - 27000001": a model that makes ten digits
+ * beginning with „20" together with a number that has fewer is part of the number. „Poziv na
+ * br.(zaduženja):" is the payer's own number and is never read. Both lines stay in the purpose too, where the
+ * owner has seen them so far. „Poziv na broj:", which no real statement has shown, is read as well and stays
+ * out of the purpose. A reference is read only from a line that begins with a label in the column of labels
+ * ({@code THE_MARGIN} to {@code THE_VALUES}): one written into the purpose, or printed in the margin, is what
+ * somebody wrote.
+ *
+ * <p><b>AN ITEM THE PAGE BREAKS IN TWO</b> is put together from both, or the file is refused. Every statement seen
+ * so far is one page, so how the bank breaks a long one is not measured, and what is asked holds however it does:
+ * only the last item of a page whose totals are not on it can go on; it ends with its line of dates
+ * („Datum izvršenja:"), on its own page or on a later one before the next item or the totals; a line of fields
+ * under those dates refuses the file, so nothing about a payment is left behind unread, and a line there that names
+ * no field is left out, being a footer or the top of the next page, as is the heading of a later page. A line between the top of a later page and the
+ * dates is left out only when it is surely the heading: down to the two column heads, or printed on another page
+ * too. Any other stays with the item, so the purpose of a broken one may carry words of a heading; what a payment
+ * is, its amount, payer, account, order and reference, is never read from such a line.
+ * Measured 27.12.2026: read as far as the foot of its page, an item cut before its poziv na broj was read without
+ * it, and the totals cannot say so.
  *
  * <p><b>THE PAGE CHECKS ITSELF, and that is what makes a misreading a refusal rather than a wrong
  * booking.</b> The statement prints how many items it has on each side and what they add up to
@@ -120,6 +136,9 @@ public final class AikStatement {
 	 */
 	private static final float THE_VALUES = 85f;
 
+	/** Where nothing of an item begins any more: its labels start at 60.2 to 77.3, its purpose at 87.5. */
+	private static final float PAST_AN_ITEM = 90f;
+
 	private static final Pattern AN_ORDINAL = Pattern.compile("^([0-9]{1,4})\\.$");
 
 	/** As the statement prints money: „4,200.00". Up to 999 999 999.99, then the column is asked. */
@@ -135,12 +154,22 @@ public final class AikStatement {
 	private static final DateTimeFormatter A_DAY = DateTimeFormatter.ofPattern("dd.MM.uuuu")
 			.withResolverStyle(ResolverStyle.STRICT);
 
+	/** The model the bank prints in front of its two numbers, „97 -", „99 -" or a dash alone. */
+	private static final Pattern A_BANKS_MODEL = Pattern.compile("^([0-9]{0,2}) ?-");
+
+	/** Ten digits beginning with the century of a season, as the portal's own reference does. */
+	private static final Pattern OURS_WITH_ITS_YEAR = Pattern.compile("^20[0-9]{8}$");
+
+	private static final Pattern NOTHING_BUT_ZEROS = Pattern.compile("^0*$");
+
 	/** The labels of an item's fields, each as the words it is printed in. */
 	private static final List<List<String>> LABELS = List.of(
 			List.of("Račun:"),
 			List.of("Nalog:"),
 			List.of("Šifra", "pl.:"),
 			List.of("Poziv", "na", "broj:"),
+			List.of("Poziv", "na", "br.(odobrenja):"),
+			List.of("Poziv", "na", "br.(zaduženja):"),
 			List.of("Datum", "izvršenja:"),
 			List.of("Datum", "prijema:"),
 			List.of("Datum", "obrade:"));
@@ -279,24 +308,29 @@ public final class AikStatement {
 		List<Credit> credits = new ArrayList<>();
 		List<BigDecimal> debits = new ArrayList<>();
 		List<Word> ordinals = ordinalsOf(words);
+		Word end = theEndOf(lines);
 
 		for (int i = 0; i < ordinals.size(); i++) {
 			Word ordinal = ordinals.get(i);
 			int item = i + 1;
-			float end = i + 1 < ordinals.size() && ordinals.get(i + 1).page() == ordinal.page()
-					? ordinals.get(i + 1).y()
-					: endOfItemsOn(words, ordinal.page());
+			boolean lastOfItsPage = i + 1 == ordinals.size() || ordinals.get(i + 1).page() != ordinal.page();
+			float below = !lastOfItsPage ? ordinals.get(i + 1).y()
+					: end.page() == ordinal.page() ? end.y() : Float.MAX_VALUE;
 			List<Line> block = lines.stream()
 					.filter(line -> line.page() == ordinal.page() && line.y() > ordinal.y() - ONE_LINE
-							&& line.y() < end - ONE_LINE)
+							&& line.y() < below - ONE_LINE)
 					.toList();
 
 			Line opening = block.stream().filter(line -> line.words().contains(ordinal)).findFirst()
-					.orElseThrow();
+					.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "item " + item + " is under the totals"));
 			Word amountWord = opening.words().reversed().stream()
 					.filter(word -> AN_AMOUNT.matcher(word.text()).matches()).findFirst()
 					.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "item " + item + " has no amount"));
 			BigDecimal amount = amountOf(amountWord.text());
+
+			if (lastOfItsPage && end.page() != ordinal.page()) {
+				block = withWhatIsCarriedOver(item, block, opening, lines, ordinals, end, debitHead, creditHead);
+			}
 
 			boolean isCredit = Math.abs(amountWord.right() - creditHead.right())
 					< Math.abs(amountWord.right() - debitHead.right());
@@ -329,16 +363,46 @@ public final class AikStatement {
 			credits.add(credit);
 		}
 
-		Word end = words.stream()
-				.filter(word -> word.x() < THE_MARGIN && word.text().equals("UKUPNO"))
-				.min(Comparator.comparingInt(Word::page).thenComparingDouble(Word::y))
-				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no UKUPNO ZA IZVOD"));
-
 		checkedAgainstItsTotals(lines, end, "potražuje:", creditHead,
 				credits.stream().map(Credit::amount).toList());
 		checkedAgainstItsTotals(lines, end, "duguje:", debitHead, debits);
 
 		return new Read(account, number, dated, List.copyOf(credits));
+	}
+
+	/** How many lines at the top of a later page are its heading and nothing of the item that goes on. */
+	private static int underTheHeading(List<Line> onIt, List<Line> lines, Word debitHead, Word creditHead) {
+		int from = 0;
+
+		for (int i = 0; i < onIt.size(); i++) {
+			if (onIt.get(i).has(debitHead) && onIt.get(i).has(creditHead)
+					&& onIt.subList(0, i).stream().noneMatch(Line::isALineOfFields)) {
+				from = i + 1;
+			}
+		}
+
+		while (from < onIt.size() && !onIt.get(from).isInTheColumnsOfAnItem()
+				&& onIt.get(from).isPrintedOnAnotherPageToo(lines, true)) {
+			from++;
+		}
+
+		return from;
+	}
+
+	/**
+	 * WHERE THE ITEMS STOP AND THE TOTALS BEGIN: the last line that opens with „UKUPNO" in the margin and says
+	 * „IZVOD" after it. A „UKUPNO" alone is not it (a total of a page, or a word of a purpose), and the last one is
+	 * asked because a purpose stands above the totals and may say the whole of it. Measured 27.12.2026 by the
+	 * review: with any „UKUPNO" taken as the end, a total of a page cut a broken item short, its reference was
+	 * lost and the sums could not say so.
+	 */
+	private static Word theEndOf(List<Line> lines) throws NotTaken {
+		return lines.stream()
+				.filter(line -> line.has("IZVOD"))
+				.map(line -> line.words().getFirst())
+				.filter(word -> word.x() < THE_MARGIN && word.text().equals("UKUPNO"))
+				.reduce((earlier, later) -> later)
+				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no UKUPNO ZA IZVOD"));
 	}
 
 	/**
@@ -350,13 +414,13 @@ public final class AikStatement {
 	private static void checkedAgainstItsTotals(List<Line> lines, Word end, String side, Word head,
 			List<BigDecimal> read) throws NotTaken {
 		/* ONLY UNDER „UKUPNO ZA IZVOD" IN THE MARGIN, where the bank prints its totals: the same words in a
-		   purpose, above it, are what a payer wrote. */
+		   purpose, above it, are what a payer wrote. The totals may run on to a later page. */
 		Line totals = lines.stream()
-				.filter(line -> line.page() == end.page() && line.y() >= end.y())
-				.filter(line -> line.hasRun(List.of("Ukupno", "stavki", side)))
+				.filter(line -> line.page() > end.page() || line.page() == end.page() && line.y() >= end.y())
+				.filter(line -> line.totalOf(side) >= 0)
 				.findFirst()
 				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no total for " + side));
-		int count = Integer.parseInt(totals.after(List.of("Ukupno", "stavki", side), A_COUNT)
+		int count = Integer.parseInt(totals.countOf(side)
 				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no count for " + side)));
 
 		/* THE TOTAL OF A SIDE WITH NO ITEM may be printed as nothing at all, so it is asked for only
@@ -397,13 +461,62 @@ public final class AikStatement {
 				&& credit.orderNumber().length() <= 100;
 	}
 
-	/** Where the items of a page stop: „UKUPNO ZA IZVOD" when it is on that page, the end of it otherwise. */
-	private static float endOfItemsOn(List<Word> words, int page) {
-		return words.stream()
-				.filter(word -> word.page() == page && word.x() < THE_MARGIN && word.text().equals("UKUPNO"))
-				.map(Word::y)
-				.min(Float::compare)
-				.orElse(Float.MAX_VALUE);
+	/**
+	 * The lines of the last item of a page that the totals are not on, down to its line of dates on this page or a
+	 * later one, before the next item or the totals (the head of this class says what is left out and what refused).
+	 *
+	 * <p>At the foot of a page the item goes on from and at the head of a page it goes on to, a line outside the
+	 * columns of an item is left out as a heading or a footer only when the same line stands at the same place on
+	 * another page: a purpose does print outside those columns (one of 42 real items has a line at x=31). At the head
+	 * the column heads say where the heading ends, unless a line of fields stands above them.
+	 */
+	private static List<Line> withWhatIsCarriedOver(int item, List<Line> block, Line opening, List<Line> lines,
+			List<Word> ordinals, Word end, Word debitHead, Word creditHead) throws NotTaken {
+		Word stop = ordinals.stream().filter(word -> word.page() > opening.page()).findFirst().orElse(end);
+		NotTaken broken = new NotTaken(Refusal.NOT_A_STATEMENT,
+				"item " + item + " is broken over pages and does not add up");
+		List<Line> own = new ArrayList<>(List.of(opening));
+		boolean closed = false;
+
+		for (int page = opening.page(); page <= stop.page(); page++) {
+			int here = page;
+			List<Line> onIt = (page == opening.page() ? block : lines).stream()
+					.filter(line -> line != opening && line.page() == here
+							&& (here < stop.page() || line.y() < stop.y() - ONE_LINE))
+					.toList();
+			/* The heading of a later page is nobody's field, whether or not the item goes on under it. */
+			int from = page > opening.page() ? underTheHeading(onIt, lines, debitHead, creditHead) : 0;
+
+			if (!closed) {
+				int dates = 0;
+
+				while (dates < onIt.size() && !onIt.get(dates).closesAnItem()) {
+					dates++;
+				}
+
+				closed = dates < onIt.size();
+				int to = closed ? dates + 1 : onIt.size();
+
+				while (!closed && to > from && !onIt.get(to - 1).isInTheColumnsOfAnItem()
+						&& onIt.get(to - 1).isPrintedOnAnotherPageToo(lines, false)) {
+					to--;
+				}
+
+				own.addAll(onIt.subList(from, to));
+				from = closed ? to : onIt.size();
+			}
+
+			/* Under the dates nothing of this item can stand, so a field printed there belongs to nobody. */
+			if (onIt.subList(from, onIt.size()).stream().anyMatch(Line::isALineOfFields)) {
+				throw broken;
+			}
+		}
+
+		if (!closed) {
+			throw broken;
+		}
+
+		return own;
 	}
 
 	/**
@@ -443,9 +556,14 @@ public final class AikStatement {
 			/* A LINE OF FIELDS BEGINS WITH A LABEL IN THE COLUMN OF LABELS, and only such a line is read for
 			   labels at all; every other line is the purpose, read as words. A purpose that says „Nalog:" or
 			   „Poziv na broj:" is the payer's text and says nothing about the payment. */
-			if (line.words().getFirst().x() >= THE_VALUES || labelAt(line.words(), 0) == null) {
+			if (!line.isALineOfFields()) {
 				purpose.add(joined(line.words()));
 				continue;
+			}
+
+			/* The bank's two numbers are printed under the purpose and have been part of it all along. */
+			if (labelAt(line.words(), 0).getLast().startsWith("br.(")) {
+				purpose.add(joined(line.words()));
 			}
 
 			for (Labelled one : labelledIn(line)) {
@@ -458,10 +576,12 @@ public final class AikStatement {
 				/* AND THE FIRST PLACE A FIELD STANDS IS ITS PLACE: a second line of fields naming it again
 				   does not overwrite it. */
 				switch (one.label().getFirst()) {
-					case "Račun:" -> account = account == null ? one.value().getFirst().text() : account;
+					/* The league's own account is printed in the heading and is nobody's who paid into it. */
+					case "Račun:" -> account = account == null && !THE_ACCOUNT.equals(one.value().getFirst().text())
+							? one.value().getFirst().text() : account;
 					case "Nalog:" -> order = order == null ? value : order;
 					case "Šifra" -> code = code == null ? one.value().getFirst().text() : code;
-					case "Poziv" -> reference = reference == null ? referenceOf(value) : reference;
+					case "Poziv" -> reference = reference == null ? numberUnder(one.label().getLast(), value) : reference;
 					default -> {
 						/* The dates, which nothing here keeps. */
 					}
@@ -470,6 +590,26 @@ public final class AikStatement {
 		}
 
 		return new Fields(account, order, code, reference, String.join(" ", purpose).strip());
+	}
+
+	/** The receiver's number under the label it stands by, or null: the payer's own is never ours. */
+	private static String numberUnder(String label, String value) {
+		return switch (label) {
+			case "broj:" -> referenceOf(value);
+			case "br.(odobrenja):" -> {
+				Matcher model = A_BANKS_MODEL.matcher(value);
+				boolean modelled = model.find();
+				String number = referenceOf(modelled ? value.substring(model.end()) : value).replace("-", "");
+				String together = modelled ? model.group(1) + number : number;
+
+				if (OURS_WITH_ITS_YEAR.matcher(together).matches()) {
+					yield together;
+				}
+
+				yield NOTHING_BUT_ZEROS.matcher(number).matches() ? null : number;
+			}
+			default -> null;
+		};
 	}
 
 	/** The reference without its spaces and without a model in parentheses in front of it. */
@@ -608,8 +748,88 @@ public final class AikStatement {
 			return new Line(words.getFirst().page(), words.getFirst().y(), leftToRight);
 		}
 
+		/**
+		 * Where „Ukupno stavki" followed by the label of a side stands on this line, or -1. The label is asked
+		 * as the start of its word and not as the whole of it: see {@link #countOf}.
+		 */
+		int totalOf(String side) {
+			int at = indexOf(List.of("Ukupno", "stavki"));
+
+			return at >= 0 && at + 2 < words.size() && words.get(at + 2).text().startsWith(side) ? at + 2 : -1;
+		}
+
+		/**
+		 * The count of items the statement prints beside the label of a side, asked only of a line that has
+		 * the label ({@link #totalOf}).
+		 *
+		 * <p><b>It may be one word with the label.</b> The count is right aligned at about 214 points and the
+		 * label „potražuje:" ends at 199.84 on the real statements; a count of three digits begins at 199.8,
+		 * with no gap, so PDFBox reads „potražuje:100" as one word. Read only as the next word, every
+		 * statement of a hundred items or more was refused whole. The count read is still compared with
+		 * the items read.
+		 */
+		Optional<String> countOf(String side) {
+			int at = totalOf(side);
+			String glued = words.get(at).text().substring(side.length());
+
+			if (!glued.isEmpty()) {
+				return A_COUNT.matcher(glued).matches() ? Optional.of(glued) : Optional.empty();
+			}
+
+			return at + 1 < words.size() && A_COUNT.matcher(words.get(at + 1).text()).matches()
+					? Optional.of(words.get(at + 1).text())
+					: Optional.empty();
+		}
+
+		/**
+		 * The same words at the same place on another page, and there too over every line of an item (a heading)
+		 * or under every one (a footer): the same words inside an item are its own.
+		 */
+		boolean isPrintedOnAnotherPageToo(List<Line> lines, boolean heading) {
+			return lines.stream().anyMatch(other -> other.page() != page && Math.abs(other.y() - y) <= ONE_LINE
+					&& Math.abs(other.words().getFirst().x() - words.getFirst().x()) <= ONE_LINE
+					&& other.asPrintedOnEveryPage().equals(asPrintedOnEveryPage())
+					&& lines.stream().noneMatch(line -> line.page() == other.page()
+							&& (heading ? line.y() < other.y() : line.y() > other.y())
+							&& line.isInTheColumnsOfAnItem()));
+		}
+
+		/**
+		 * The words, and on the line of the page number without the numbers, which is all that may differ between
+		 * two pages: two purposes that differ only in a number are two purposes.
+		 */
+		private String asPrintedOnEveryPage() {
+			String text = words.stream().map(Word::text).collect(Collectors.joining(" "));
+
+			return words.stream().anyMatch(word -> word.text().equals("Strana:")) ? text.replaceAll("[0-9]+", "0") : text;
+		}
+
+		boolean isInTheColumnsOfAnItem() {
+			float x = words.getFirst().x();
+
+			return x >= THE_MARGIN && x < PAST_AN_ITEM;
+		}
+
+		/** A line that begins with a label in the column of labels, the only kind read for fields. */
+		boolean isALineOfFields() {
+			float x = words.getFirst().x();
+
+			return x >= THE_MARGIN && x < THE_VALUES && labelAt(words, 0) != null;
+		}
+
+		/** The line of dates, which is the last line of every item. */
+		boolean closesAnItem() {
+			return isALineOfFields() && List.of("Datum", "izvršenja:").equals(labelAt(words, 0));
+		}
+
 		boolean has(String text) {
 			return words.stream().anyMatch(word -> word.text().equals(text));
+		}
+
+		/** The same word at the same place across, as a column head printed again stands. */
+		boolean has(Word head) {
+			return words.stream().anyMatch(word -> word.text().equals(head.text())
+					&& Math.abs(word.x() - head.x()) <= ONE_LINE);
 		}
 
 		boolean hasRun(List<String> run) {
