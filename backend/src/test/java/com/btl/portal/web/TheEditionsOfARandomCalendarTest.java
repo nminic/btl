@@ -292,13 +292,16 @@ class TheEditionsOfARandomCalendarTest {
 
 	/**
 	 * WHAT SOMEBODY TIED IS NOT PARTED AND WHAT HE LEFT APART IS NOT JOINED. An event is tied to editions that stood without
-	 * it when it is made, or when it stood alone and its name or its town is changed, and then beside its own town only. A
-	 * line is parted in one case: its oldest is deleted, and more than one followed it.
+	 * it when it is made, or when it stood alone and its name or its town is changed, and then beside its own town only. One
+	 * that stood alone in a year another edition of its race had is tied by being moved to another year too, since nobody
+	 * could have tied it where it stood. A line is parted in one case: its oldest is deleted, and more than one followed it.
 	 */
 	private static List<String> tiesNobodyMeant(Map<Long, Row> before, Map<Long, Row> after, Step step) {
 		List<String> what = new ArrayList<>();
-		boolean mayBeTied = step.event() == 0 || List.of("named", "moved").contains(step.name())
-				&& before.containsKey(step.event()) && standsAlone(before.get(step.event()), before);
+		boolean mayBeTied = step.event() == 0 || before.containsKey(step.event())
+				&& standsAlone(before.get(step.event()), before) && (List.of("named", "moved").contains(step.name())
+						|| "dated".equals(step.name()) && after.get(step.event()).date().getYear() != before.get(step.event())
+								.date().getYear() && itsYearWasTaken(before.get(step.event()), before));
 		boolean mayPart = "deleted".equals(step.name()) && before.containsKey(step.event())
 				&& before.get(step.event()).follows() == null
 				&& before.values().stream().filter(row -> Long.valueOf(step.event()).equals(row.follows())).count() > 1;
@@ -330,6 +333,12 @@ class TheEditionsOfARandomCalendarTest {
 		}
 
 		return what;
+	}
+
+	private static boolean itsYearWasTaken(Row row, Map<Long, Row> calendar) {
+		return calendar.values().stream().anyMatch(other -> other.id() != row.id() && other.town().equals(row.town())
+				&& EventAddress.written(other.name()).equals(EventAddress.written(row.name()))
+				&& other.date().getYear() == row.date().getYear());
 	}
 
 	private static boolean inOneLine(Row one, Row other, Map<Long, Row> calendar) {

@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -2104,6 +2105,87 @@ class EventWriteApiTest {
 				() -> assertThat(change(one, form).getStatus()).isEqualTo(200));
 
 		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/**
+	 * A RACE THAT MOVES ITS EVENT'S DAY PUTS THE EVENT WHERE THAT DAY BELONGS IN ITS LINE, as an edit of the event's day
+	 * does, whether the race is added, put on another day or deleted.
+	 */
+	@ParameterizedTest
+	@CsvSource({"added, 2021 2022 2023, 2020 2021 2023", "changed, 2021 2022 2023, 2021 2023 2024",
+			"deleted, 2020 2021 2023, 2021 2023 2024"})
+	void aDayMovedThroughARacePutsItsEventWhereThatDayBelongs(String how, String before, String after)
+			throws Exception {
+		long moved;
+		long early;
+
+		if (how.equals("deleted")) {
+			moved = edition("2020-05-02", null);
+			early = edition("2021-05-02", moved);
+			edition("2023-05-02", early);
+			race(moved, "Prva", "2020-05-02");
+			race(moved, "Druga", "2024-05-02");
+		} else {
+			early = edition("2021-05-02", null);
+			moved = edition("2022-05-02", early);
+			edition("2023-05-02", moved);
+			race(moved, "Prva", "2022-05-02");
+		}
+
+		assertThat(theLineOf(early)).isEqualTo(before);
+		long first = db.sql("select id from race where event_id = ? order by date limit 1").param(moved)
+				.query(Long.class).single();
+
+		MockHttpServletRequestBuilder request = switch (how) {
+			case "added" -> post("/api/races").content(aRaceOf(moved, "Treća", "2020-05-02"));
+			case "changed" -> put("/api/races/" + first).content(aRaceOf(moved, "Prva", "2024-05-02"));
+			default -> delete("/api/races/" + first);
+		};
+		MockHttpServletResponse answer = http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.cookie(new Cookie(SessionCookie.NAME, session))).andReturn().getResponse();
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isBetween(200, 204);
+		assertThat(theLineOf(early)).isEqualTo(after);
+	}
+
+	private static String aRaceOf(long event, String name, String day) {
+		return "{\"eventId\": " + event + ", \"name\": \"" + name + "\", \"renamed\": true, \"date\": \"" + day
+				+ "\", \"kind\": \"length\", \"limitSeconds\": null, \"distanceKm\": 10, \"ascentM\": 0,"
+				+ " \"descentM\": 0, \"startTime\": \"\", \"cutoffSeconds\": 0}";
+	}
+
+	/**
+	 * AN EVENT ENTERED UNDER A YEAR ANOTHER EDITION HAS IS TIED TO NOTHING, and is tied once the year is put right. A day
+	 * moved inside that year leaves it as it was.
+	 */
+	@Test
+	void anEventWhoseWrongYearWasTakenIsTiedOnceTheYearIsPutRight() throws Exception {
+		long earlier = edition("2027-04-01", null);
+		long made = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2027-04-10")), session));
+
+		assertThat(change(made, theSeriesOf2028().withDay(LocalDate.parse("2027-04-20"))).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(made)).isNull();
+
+		assertThat(change(made, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(made)).isEqualTo(earlier);
+	}
+
+	/**
+	 * OF TWO EDITIONS OF ONE DAY THAT A FORK OFFERS, the one of the higher key is the further down the line, and an event
+	 * moved past both follows that one.
+	 */
+	@Test
+	void anEventMovedPastAForkOfOneDayFollowsTheOneEnteredLater() throws Exception {
+		long moved = edition("2019-04-01", null);
+		long stem = edition("2021-04-01", moved);
+
+		edition("2022-04-01", stem);
+		long later = edition("2022-04-01", stem);
+
+		assertThat(change(moved, theSeriesOf2028().withDay(LocalDate.parse("2023-04-01"))).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(moved)).isEqualTo(later);
+		assertThat(copiedFromOf(stem)).isNull();
 	}
 
 	/** The years of a line from its oldest on, each found by what it follows. */

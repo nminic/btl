@@ -372,7 +372,8 @@ class RaceWriteApi {
 			return no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		return inOneTransaction.execute(committing -> {
+		List<TheEditionsOfAName.Edition> stood = new ArrayList<>();
+		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
 			/* THE EVENT, HELD FOR THIS WRITE FROM THE FIRST QUESTION; `theEventOfTheRaceHeldForThisWrite`
 			   says why, and that an addition does the same. */
 			Optional<TheDayOfAnEvent.Standing> event =
@@ -417,11 +418,15 @@ class RaceWriteApi {
 							checked.ascentM(), checked.descentM(), checked.start(), checked.cutoffSeconds())
 					.query(Long.class).single();
 
-			TheDayOfAnEvent.theEventNowBeginsOn(db, event.get(), beginning, address);
+			theEventBeginsOn(event.get(), beginning, address, stood);
 
 			return ResponseEntity.status(HttpStatus.CREATED)
 					.body(new Written(written, beginning, address));
 		});
+
+		theLineFollowsTheDay(stood);
+
+		return answer;
 	}
 
 	/**
@@ -615,6 +620,7 @@ class RaceWriteApi {
 		}
 
 		List<Long> moved = new ArrayList<>();
+		List<TheEditionsOfAName.Edition> stood = new ArrayList<>();
 		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
 			Optional<TheDayOfAnEvent.Standing> event = theEventOfTheRaceHeldForThisWrite(id);
 
@@ -709,7 +715,7 @@ class RaceWriteApi {
 							checked.descentM(), checked.start(), checked.cutoffSeconds(), id)
 					.update();
 
-			TheDayOfAnEvent.theEventNowBeginsOn(db, event.get(), beginning, address);
+			theEventBeginsOn(event.get(), beginning, address, stood);
 
 			recountItsRunsIfWhatItFixesMoved(id, before, checked);
 
@@ -724,6 +730,7 @@ class RaceWriteApi {
 		/* AND THEIR DUCATS AFTER THE COMMIT. What is told of it is {@link AwardingDucats}' (PDL, 12.11.2026:
 		   only a ducat a result brought in from the start of awarding carried over). A refusal above wrote
 		   nothing and named nobody. */
+		theLineFollowsTheDay(stood);
 		ducats.follow(moved);
 
 		return answer;
@@ -931,6 +938,7 @@ class RaceWriteApi {
 	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	ResponseEntity<?> remove(@PathVariable long id) {
 		List<Long> gone = new ArrayList<>();
+		List<TheEditionsOfAName.Edition> stood = new ArrayList<>();
 		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
 			Optional<TheDayOfAnEvent.Standing> event = theEventOfTheRaceHeldForThisWrite(id);
 
@@ -951,7 +959,7 @@ class RaceWriteApi {
 
 			db.sql("delete from race where id = ?").param(id).update();
 
-			TheDayOfAnEvent.theEventNowBeginsOn(db, event.get(), beginning, address);
+			theEventBeginsOn(event.get(), beginning, address, stood);
 
 			return ResponseEntity.noContent().build();
 		});
@@ -959,9 +967,26 @@ class RaceWriteApi {
 		/* AND THEIR DUCATS AFTER THE COMMIT: the owner, 11.08.2026, „Ne.” to telling anybody of the deletion,
 		   and 08.11.2026, no message of its own for a ducat taken away. A ducat this run writes is told by
 		   {@link AwardingDucats} by the rule of 12.11.2026, as the run that should have written it would. */
+		theLineFollowsTheDay(stood);
 		ducats.follow(gone);
 
 		return answer;
+	}
+
+	/** The day and the address of the event written, and the event as it stood kept where the day moves. */
+	private void theEventBeginsOn(TheDayOfAnEvent.Standing event, LocalDate beginning, String address,
+			List<TheEditionsOfAName.Edition> stood) {
+		if (!beginning.equals(event.date())) {
+			stood.add(TheEditionsOfAName.asItStands(db, event.id()));
+		}
+
+		TheDayOfAnEvent.theEventNowBeginsOn(db, event, beginning, address);
+	}
+
+	/** AFTER THE COMMIT, the link of an event whose day moved ({@link TheEditionsOfAName#afterTheDayMoved}). */
+	private void theLineFollowsTheDay(List<TheEditionsOfAName.Edition> stood) {
+		stood.forEach(was -> inOneTransaction.executeWithoutResult(
+				committing -> TheEditionsOfAName.afterTheDayMoved(db, was)));
 	}
 
 	/**

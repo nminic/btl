@@ -180,7 +180,8 @@ class TwoWritesOfOneEventAtOnceTest {
 	void andNothingOfItIsLeftBehind() {
 		db.sql("delete from message where to_id = ?").param(runner).update();
 		db.sql("delete from result where competitor_id = ?").param(runner).update();
-		db.sql("delete from race where event_id = ?").param(event).update();
+		db.sql("delete from race where event_id = ? or event_id in (select id from btl_event where name in (?, upper(?)))")
+				.params(event, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from btl_event where id = ? or slug = ? or name in (?, upper(?))")
 				.params(event, THE_COPY, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from competitor where id = ?").param(runner).update();
@@ -455,6 +456,56 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	/**
+	 * TWO RACES THAT MOVE THE DAYS OF TWO EDITIONS OF ONE LINE AT ONCE are both written, and each then waits for its turn
+	 * of the links holding nothing: both races are there to be seen and every event of the line can be taken from under
+	 * them while the turn is held. The line is in the order of its days once both have had it.
+	 */
+	@Test
+	void twoRacesThatMoveDaysOfOneLineAreWrittenAndThenTakeTurnsAtTheLink() throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2020-05-02", null);
+		long second = anEdition(db, A_NEW_SERIES, "2021-05-02", first);
+		long third = anEdition(db, A_NEW_SERIES, "2022-05-07", second);
+		ExecutorService requests = Executors.newFixedThreadPool(2);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theTurn = new AHeldTransaction(pool)) {
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(theTurn.db());
+
+			submitted.add(requests.submit(() -> addedTo(third, "Prva", LocalDate.parse("2019-05-05"))));
+			submitted.add(requests.submit(() -> addedTo(second, "Druga", LocalDate.parse("2021-06-06"))));
+			theTurn.untilBehind(2, submitted);
+
+			assertThat(theTurn.db().sql("select count(*) from race where event_id in (?, ?)").params(second, third)
+					.query(Long.class).single()).isEqualTo(2);
+			assertThatNoException().isThrownBy(() -> theTurn.db()
+					.sql("select id from btl_event where id in (?, ?, ?) for update nowait")
+					.params(first, second, third).query(Long.class).list());
+			theTurn.commit();
+
+			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS), submitted.get(1).get(30, TimeUnit.SECONDS)))
+					.as("what the database said: " + thrown).containsExactly(201, 201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows(third)).isNull();
+		assertThat(whatItFollows(first)).isEqualTo(third);
+		assertThat(whatItFollows(second)).isEqualTo(first);
+	}
+
+	/** And an event deleted before the race that moved its day had its turn is an answered race all the same. */
+	@Test
+	void anEventDeletedBeforeItsRaceHadItsTurnAtTheLinkLeavesTheRaceAnswered() throws Exception {
+		long edition = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+
+		assertThat(answerBehind(by -> TheEditionsOfAName.oneWriterOfTheLinksAtATime(by),
+				() -> addedTo(edition, "Prva", LocalDate.parse("2019-05-05")), by -> {
+					by.sql("delete from race where event_id = ?").param(edition).update();
+					by.sql("delete from btl_event where id = ?").param(edition).update();
+				})).as("what the database said: " + thrown).isEqualTo(201);
+	}
+
+	/**
 	 * WHOEVER WRITES A LINK WAITS FOR HIS TURN AND HOLDS NOTHING WHILE HE WAITS (review of PR 1058, round 2, N1). A deletion
 	 * that had held its event and what followed it came late for an event handed to it meanwhile, and closed a circle with
 	 * the writer who held that one. The turn is held here and nothing else is, and every event of the line is then taken
@@ -481,8 +532,8 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	/**
 	 * AN EDITION PUT ON ITS RIGHT DAY WHILE A RACE OF ANOTHER ONE MOVES THAT ONE'S DAY goes to its place among the days that
-	 * stand once both are written. A write of a race does not write links and takes no turn of theirs, so the whole line is
-	 * held before a day of it is read, the event's own line too, which no event of the name typed is in.
+	 * stand once both are written. A write of a race moves the day before it takes the turn of the links, so the whole line
+	 * is held before a day of it is read, the event's own line too, which no event of the name typed is in.
 	 */
 	@Test
 	void anEditionPutOnItsDayWhileAnotherOnesDayIsMovedReadsTheDayItIsMovedTo() throws Exception {
@@ -732,7 +783,14 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	private int added(String name, LocalDate day, String km) {
-		Form typed = new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140, "", 0);
+		return posted(new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140, "", 0));
+	}
+
+	private int addedTo(long another, String name, LocalDate day) {
+		return posted(new Form(another, name, true, day, "length", null, new BigDecimal("10"), 0, 0, "", 0));
+	}
+
+	private int posted(Form typed) {
 
 		return answered(() -> http.perform(post("/api/races").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON)

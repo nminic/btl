@@ -3351,6 +3351,31 @@ class VerificationWriteApiTest {
 	}
 
 	/**
+	 * AND AN EVENT AN APPROVAL MOVES BEFORE THE EDITION IT FOLLOWS is put before it in the line, as an edit of its day
+	 * would put it.
+	 */
+	@Test
+	void anEventAnApprovalMovesBeforeTheEditionItFollowsIsPutBeforeIt() throws Exception {
+		long stands = event("novogodisnja-jutarnja-2027", "Novogodišnja trka", LocalDate.of(2027, 1, 1));
+		long newYear = event("novogodisnja-trka-2027", "Novogodišnja trka", LocalDate.of(2027, 1, 2));
+
+		db.sql("update btl_event set copied_from = ? where id = ?").params(stands, newYear).update();
+		race(newYear, "Novogodišnja desetka", LocalDate.of(2027, 1, 2), "10.0000", 20, 20);
+		long run = describedRun(ANA, "Silvestarska", "length", LocalDate.of(2026, 12, 31), "5.0000", 10, 10, 1500);
+
+		theMemberNamed(run, theWeekendEvent, null);
+
+		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceOn(newYear, "Silvestarska petica"))
+				.getStatus()).isEqualTo(200);
+
+		assertThat(db.sql("select id || '<' || coalesce(copied_from::text, '') from btl_event where id in (?, ?)")
+				.params(stands, newYear).query(String.class).list())
+				.containsExactlyInAnyOrder(newYear + "<", stands + "<" + newYear);
+
+		TheEndOfTheTransaction.broughtForward(db);
+	}
+
+	/**
 	 * A RACE ON A LATER DAY THAN THE EVENT'S OWN FIRST RACE LEAVES THE EVENT'S DAY AND ITS ADDRESS
 	 * WHERE THEY ARE, on the event the moderator chose: the other half of the rule the case above
 	 * holds the earlier half of.
