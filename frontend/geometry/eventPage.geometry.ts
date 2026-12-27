@@ -472,6 +472,8 @@ for (const at of SCREENS) {
             return {
               x: box?.left ?? Number.NaN,
               y: (box?.top ?? Number.NaN) + window.scrollY,
+              /* What is left to the name, which a figure of another width would take from it or give it. */
+              wide: document.querySelector('.event-head__words')?.getBoundingClientRect().width ?? Number.NaN,
               over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             }
           })
@@ -490,6 +492,23 @@ for (const at of SCREENS) {
         const come = await where()
 
         expect(come.over).toBeLessThanOrEqual(0)
+
+        /* Whatever the figure turned out to be, it takes from the row what was kept for it, and stands in the middle of
+           the head where it is beside the name. */
+        expect(Math.abs(come.wide - waiting.wide), `the room of the name changed: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
+
+        const off = await page.evaluate(() => {
+          const box = (q: string) => document.querySelector(q)?.getBoundingClientRect()
+          const figure = box('.event-head .event-count:not(.event-count--room, .event-count--nobody)')
+          const words = box('.event-head__words')
+          const head = box('.event-head')
+
+          return figure !== undefined && words !== undefined && head !== undefined && figure.left >= words.right
+            ? Math.abs((figure.top + figure.bottom - head.top - head.bottom) / 2)
+            : 0
+        })
+
+        expect(off, 'the figure beside the name is not in the middle of the head').toBeLessThanOrEqual(1)
 
         /* No empty row is left where nobody of ours ran: the head ends with the leaf or the words beside it. */
         if (of === 'nobody of the league ran' && ends === 'comes') {
