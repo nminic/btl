@@ -251,6 +251,9 @@ services:
       # BTL_PHOTOS_FOLDER gives. Without this line no map is drawn, and a course shows
       # its line and its heights with nothing under them (CourseMapsAreDrawn).
       BTL_MAPS_OVERPASS: https://overpass-api.de/api/interpreter
+      # Whether visits are counted: `true` counts, anything else does not. Turned on together with the
+      # sentence of the privacy policy that says so, and never before it.
+      BTL_VISITS_COUNTING: ${QA_VISITS_COUNTING:-false}
       # The JVM sizes the heap from the cgroup limit below, not from the host's
       # 3.7 GB, so this is what keeps it from taking a quarter of the machine.
       # SerialGC is what a 2 vCPU box would pick anyway and costs the least in

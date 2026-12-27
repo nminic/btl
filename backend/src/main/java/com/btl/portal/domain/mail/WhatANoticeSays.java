@@ -253,7 +253,7 @@ public final class WhatANoticeSays {
 				/* MessageFormat and not concatenation, the same as the other bundle: the words
 				   decide where a fact goes, because they are edited by somebody reading them as
 				   prose. */
-				MessageFormat.format(words.getString(notice.key() + ".body"), (Object[]) facts));
+				MessageFormat.format(words.getString(notice.key() + ".body"), (Object[]) facts), WhatItIsAbout.ACCOUNT);
 	}
 
 	/**

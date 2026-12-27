@@ -1,4 +1,7 @@
 import { useI18n } from '../../../i18n/useI18n'
+import { HealthBlock } from './HealthBlock'
+import { MailBlock } from './MailBlock'
+import { NotesBlock } from './NotesBlock'
 import { SeasonBlock } from './SeasonBlock'
 import { WaitingBlock } from './WaitingBlock'
 import './Panel.css'
@@ -18,6 +21,9 @@ export function Panel() {
       <h1 className="visually-hidden">{t('admin.title')}</h1>
       <WaitingBlock />
       <SeasonBlock />
+      <MailBlock />
+      <HealthBlock />
+      <NotesBlock />
     </div>
   )
 }

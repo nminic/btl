@@ -63,3 +63,9 @@ export function belgradeDay(instant: Date): string {
 export function realToday(): string {
   return belgradeDay(new Date())
 }
+
+/** The instant the same clock stands on, for the one thing the portal counts in seconds (`useSecondsTo.ts`). Here and
+ *  nowhere else, for the reason above. */
+export function realNow(): number {
+  return Date.now()
+}

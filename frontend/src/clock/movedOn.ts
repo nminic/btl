@@ -15,7 +15,7 @@ const ON_THE_WALL = new Intl.DateTimeFormat('sv-SE', {
 const A_DAY = 24 * 60 * 60 * 1000
 
 /** How far the clocks of Belgrade are from the world's at an instant. */
-function ahead(instant: number): number {
+export function ahead(instant: number): number {
   return Date.parse(`${ON_THE_WALL.format(new Date(instant)).replace(' ', 'T')}Z`) - instant
 }
 

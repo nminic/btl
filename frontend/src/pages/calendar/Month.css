@@ -1,0 +1,777 @@
+/* THE MONTH OF THE CALENDAR, as a grid of weeks and as a list of days (owner, 27.12.2026: „Kreni sa izradom sređene mreže,
+   sa satom i mestom"). The measures are the approved draft's. The page of one day and the front page draw their own.
+   The colours that say what is featured are pointed in `Calendar.css`, one rule for this tile and for the one-line one. */
+
+/* ---- The grid ---- */
+
+/* The seven columns, the same in the row of names and in every week, so they cannot come apart. A weekday is never under
+   six letters wide, which is what its names were measured in, and the weekend, where the races are, has what is left. */
+.month__weekdays,
+.month__week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(6rem, 1fr)) repeat(2, minmax(0, 2.1fr));
+}
+
+.month__weekday {
+  padding: 0 var(--space-10) var(--space-8);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.month__weekday:nth-child(n + 6) {
+  color: var(--gold-text);
+}
+
+/* The number, the lines of the bars, and what is left, which is where a day keeps its own events. What a day needs beyond
+   the bars goes to the last row alone, so a long day does not push the bars of its week apart. A week with no bar has one
+   empty line, because a sheet cannot repeat a row no times. */
+.month__week {
+  grid-template-rows: auto repeat(var(--lanes), auto) minmax(var(--space-4), 1fr);
+}
+
+/* A day is where its parts stand and has no box of its own: a bar that begins in it runs over the days beside it. */
+.day {
+  display: contents;
+}
+
+.day__ground {
+  grid-column: var(--column);
+  grid-row: 1 / -1;
+  min-block-size: 5.1rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.day--weekend .day__ground {
+  background: var(--surface);
+}
+
+.day--weekend + .day--weekend .day__ground {
+  border-inline-start: 1px solid var(--border);
+}
+
+.day--today .day__ground {
+  border-radius: var(--radius-6);
+  box-shadow: inset 0 0 0 2px var(--gold-text);
+}
+
+.day__number {
+  position: relative;
+  grid-column: var(--column);
+  grid-row: 1;
+  padding: var(--space-8) var(--space-10) var(--space-2);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.day--past .day__number {
+  opacity: 0.75;
+}
+
+.day--held .day__number {
+  color: var(--text);
+  opacity: 1;
+}
+
+.day--weekend .day__number {
+  font-size: 1.05rem;
+  color: var(--gold-text);
+  opacity: 1;
+}
+
+.month__bar {
+  grid-column: var(--column) / span var(--across);
+  grid-row: calc(var(--lane) + 2);
+  margin: 0 var(--space-4) var(--space-4);
+  container-type: inline-size;
+}
+
+.day__events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.day > .day__events {
+  grid-column: var(--column);
+  grid-row: calc(var(--over) + 2) / -1;
+  margin: 0 var(--space-4) var(--space-8);
+}
+
+/* A weekday has the least room to give away. */
+.day:not(.day--weekend) > .day__events {
+  margin-inline: var(--space-2);
+}
+
+/* A way in, always there and quiet until the day is pointed at. */
+.day__add {
+  position: relative;
+  grid-column: var(--column);
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  margin: var(--space-6) var(--space-6) 0;
+  display: grid;
+  place-items: center;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: var(--radius-round);
+  color: var(--text-muted);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+
+.day:hover .day__add,
+.day__add:hover,
+.day__add:focus-visible {
+  background: var(--tile-race-hover);
+  color: var(--text);
+}
+
+.day__more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  padding-inline: var(--space-8);
+  color: var(--tile-note);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.day__more:hover {
+  color: var(--text);
+}
+
+/* ---- One event ---- */
+
+/* The name with its lengths on the right, and under it the hour and the place with the number of members under the
+   lengths. The edge a featured one carries is its kind's, read here so that `Calendar.css` points it once. */
+.tile {
+  --tile-edge: var(--kind-race-edge);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-8);
+  align-content: center;
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-6);
+  background: var(--tile-race);
+  color: var(--white);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background var(--fast);
+}
+
+.tile:hover {
+  background: var(--tile-race-hover);
+}
+
+.tile--training {
+  --tile-edge: var(--kind-training-edge);
+
+  background: var(--tile-training);
+  color: var(--kind-training-ink);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--tile-training-line);
+}
+
+.tile--training:hover {
+  background: var(--tile-training-hover);
+}
+
+.tile--gathering,
+.tile--gathering:hover {
+  --tile-edge: var(--kind-gathering-edge);
+
+  background: var(--kind-gathering-face);
+  color: var(--kind-gathering-ink);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+
+.tile--unscored,
+.tile--unscored:hover {
+  --tile-edge: var(--kind-unscored-edge);
+
+  background: var(--kind-unscored-face);
+  color: var(--kind-unscored-ink);
+  box-shadow: inset 0 0 0 1px var(--tile-edge);
+}
+
+/* The reader is going: the blue of his own rows, a frame and a tick, and the words for whoever sees none of the three. */
+.tile--mine,
+.tile--mine:hover {
+  background: var(--mine-surface);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tile--featured {
+  background: var(--featured-face);
+  color: var(--featured-ink);
+  box-shadow: inset 3px 0 0 var(--tile-edge);
+}
+
+.tile--featured:hover {
+  background: var(--featured-hover);
+  color: var(--featured-ink);
+  box-shadow: inset 3px 0 0 var(--tile-edge);
+}
+
+.tile--featured.tile--mine {
+  box-shadow: inset 0 0 0 2px var(--featured-edge-race);
+}
+
+.tile__name {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  /* Between words, always; a single word wider than the tile is the only one that breaks, so nothing runs out of it. */
+  overflow-wrap: break-word;
+}
+
+.tile__note {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--tile-note);
+  font-size: 0.76rem;
+  font-weight: 500;
+  /* The dot between the hour and the place stands before the place, and where the place goes to a line of its own the dot
+     falls outside the edge this cuts at. */
+  margin-inline-start: -0.75em;
+  clip-path: inset(0 0 0 0.75em);
+}
+
+.tile--featured .tile__note {
+  color: var(--featured-note);
+}
+
+.tile__at,
+.tile__place {
+  position: relative;
+  padding-inline-start: 0.75em;
+}
+
+.tile__at + .tile__place::before {
+  content: '·';
+  position: absolute;
+  inset-inline-start: 0.24em;
+}
+
+.tile__lengths {
+  grid-area: 1 / 2;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--dot-gap);
+  block-size: 1lh;
+}
+
+/* A line of letters stands a little under the middle of its box, and the dots go with the letters. */
+.tile__lengths .length-dot {
+  position: relative;
+  inset-block-start: 1px;
+}
+
+.tile__going {
+  grid-area: 2 / 2;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  block-size: 1lh;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.person-mark {
+  flex: none;
+  inline-size: 0.78em;
+  block-size: 0.78em;
+}
+
+.tile--no-lengths .tile__name,
+.tile--no-count .tile__note {
+  grid-column: 1 / -1;
+}
+
+.going-tick {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  margin-inline-end: var(--space-4);
+  vertical-align: -0.22em;
+}
+
+.going-tick__disc {
+  fill: var(--accent);
+}
+
+.going-tick__line {
+  stroke: var(--accent-contrast);
+}
+
+.tile--featured .going-tick__disc {
+  fill: var(--featured-edge-race);
+}
+
+.tile--featured .going-tick__line {
+  stroke: var(--white);
+}
+
+/* A NARROW ONE: a weekday, and a day of the weekend while the grid is under 900px. The name has the whole width, and under
+   it the hour with the lengths, then the place with the number of members (owner, 27.12.2026). Asked of the column and not
+   of the window, so letters twice the size turn it as well. */
+@container (width < 12.4em) {
+  .tile {
+    grid-auto-flow: row dense;
+    --tile-pad: var(--space-6);
+
+    column-gap: var(--space-4);
+    padding-inline: var(--tile-pad);
+  }
+
+  /* A name whose longest word is wider than its room takes the padding at the end of the tile as well: a reader's letters
+     may be wider than this machine's, and „Novogodišnji” in a weekday column was then broken in the middle. As wide as its
+     room otherwise, so where the words fit nothing is wrapped any differently. */
+  .tile .tile__name {
+    grid-column: 1 / -1;
+    inline-size: min-content;
+    min-inline-size: 100%;
+    max-inline-size: calc(100% + var(--tile-pad));
+  }
+
+  .tile__note {
+    display: contents;
+  }
+
+  .tile__at,
+  .tile__place {
+    grid-column: 1;
+    padding-inline-start: 0;
+  }
+
+  .tile__at + .tile__place::before {
+    content: none;
+  }
+
+  .tile__lengths,
+  .tile__going {
+    grid-area: auto / 2;
+    block-size: auto;
+    min-block-size: 1.3em;
+    font-size: 0.76rem;
+    justify-self: end;
+    align-self: start;
+  }
+
+  /* The lengths over the whole line of the hour, so how many there are takes nothing from the place under them. */
+  .tile:not(.tile--no-hour) .tile__at {
+    grid-row: 2;
+  }
+
+  .tile:not(.tile--no-hour) .tile__lengths {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .tile:not(.tile--no-hour) .tile__place,
+  .tile:not(.tile--no-hour) .tile__going {
+    grid-row: 3;
+  }
+
+  /* More of them than fit beside an hour go on under one another, so the hour keeps its room. */
+  .tile__lengths {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+    max-inline-size: 45cqi;
+  }
+
+  .tile__lengths .length-dot {
+    inset-block-start: -0.4px;
+    margin-block: calc((1.3em - var(--length-dot-size)) / 2);
+  }
+
+  /* Nothing beside the place, so it has the width; and nothing beside either, so they stand in one line as they do where
+     there is room. */
+  .tile--no-count:not(.tile--no-hour) .tile__place {
+    grid-column: 1 / -1;
+  }
+
+  .tile--no-count.tile--no-lengths .tile__note {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+
+  .tile--no-count.tile--no-lengths .tile__at,
+  .tile--no-count.tile--no-lengths .tile__place {
+    padding-inline-start: 0.75em;
+  }
+
+  .tile--no-count.tile--no-lengths .tile__at + .tile__place::before {
+    content: '·';
+  }
+}
+
+/* ---- The list of days ---- */
+
+/* The gutter of the page, so what passes under it does not show at its sides (`.shell__main`, `app/Shell.css`). */
+.calendar--agenda .calendar__bar {
+  flex-wrap: wrap;
+  inline-size: auto;
+  margin-inline: calc(-1 * var(--space-16));
+  padding: var(--space-8) var(--space-16);
+  background: var(--bg);
+}
+
+.calendar--agenda .calendar__month {
+  margin-inline-end: auto;
+}
+
+.calendar--agenda .calendar__step {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.calendar--agenda .calendar__today {
+  min-block-size: 2.75rem;
+}
+
+/* The month and its arrows stay in reach over a list that is long, where the window has the height to give them: at twice
+   the letters they would take a third of it. What the keyboard reaches is never under them (WCAG 2.2 SC 2.4.11). */
+@media (min-height: 35em) {
+  .calendar--agenda .calendar__bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+
+  .agenda a {
+    scroll-margin-block-start: 5rem;
+  }
+}
+
+.agenda {
+  container: agenda / inline-size;
+}
+
+.agenda__day {
+  display: grid;
+  grid-template-columns: 2.9rem minmax(0, 1fr);
+  gap: var(--space-8);
+  padding: var(--space-8);
+  border-block-start: 1px solid var(--border);
+}
+
+.agenda__day:has(> .day__add) {
+  grid-template-columns: 2.9rem minmax(0, 1fr) 2.25rem;
+}
+
+.agenda__group:first-child > .agenda__day,
+.agenda__weekend > .agenda__day:first-child,
+.agenda__weekend + .agenda__group > .agenda__day {
+  border-block-start: 0;
+}
+
+.agenda__weekend {
+  margin-block: var(--space-8);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+}
+
+.agenda__day--today {
+  border-radius: var(--radius-10);
+  box-shadow: inset 0 0 0 2px var(--gold-text);
+}
+
+.agenda__date {
+  position: relative;
+  padding-block-start: var(--space-4);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-muted);
+}
+
+.agenda__number {
+  display: block;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.agenda__day--weekend .agenda__date,
+.agenda__day--weekend .agenda__number {
+  color: var(--gold-text);
+}
+
+.agenda .day__events {
+  justify-content: center;
+}
+
+.agenda__today {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.agenda .tile {
+  --tile-pad: var(--space-10);
+
+  min-block-size: 2.75rem;
+  padding: var(--space-8) var(--space-10);
+  font-size: 0.95rem;
+}
+
+.agenda .tile__note {
+  font-size: 0.84rem;
+}
+
+.agenda .tile__going {
+  font-size: 0.84rem;
+}
+
+.agenda .tile__lengths .length-dot {
+  inset-block-start: -0.4px;
+}
+
+.agenda .day__more {
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-10);
+  font-size: 0.9rem;
+}
+
+.agenda .day__add {
+  grid-area: auto;
+  margin: 0;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+}
+
+/* At twice the letters on a telephone there is no room for a day beside its events, so it stands over them and no word is
+   broken. */
+@container agenda (width < 16em) {
+  .agenda__day,
+  .agenda__day:has(> .day__add) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .agenda__day .day__events {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .agenda__number {
+    display: inline;
+  }
+
+  .agenda .tile {
+    --tile-pad: var(--space-8);
+
+    padding-inline: var(--tile-pad);
+  }
+}
+
+.calendar__following {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  margin-block-start: var(--space-14);
+  padding: var(--space-8) var(--space-16);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-10);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--fast);
+}
+
+.calendar__following:hover {
+  background: var(--surface-hover);
+}
+
+.calendar__following-month {
+  display: inline-block;
+}
+
+.calendar__following-month::first-letter {
+  text-transform: uppercase;
+}
+
+/* ---- The box with the whole timetable ---- */
+
+.timetable {
+  position: fixed;
+  z-index: 40;
+  inline-size: max-content;
+  min-inline-size: min(18rem, calc(100vw - var(--space-16)));
+  max-inline-size: min(32rem, calc(100vw - var(--space-16)));
+  max-block-size: calc(100vh - var(--space-16));
+  overflow: auto;
+  padding: var(--space-14) var(--space-16);
+  border: 1px solid var(--timetable-line);
+  border-radius: var(--radius-12);
+  background: var(--timetable-face);
+  color: var(--text);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 65%);
+  font-size: 0.88rem;
+}
+
+.timetable__name {
+  display: block;
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+
+.timetable__said {
+  display: block;
+  color: var(--tile-note);
+}
+
+.timetable__going {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-weight: 600;
+}
+
+/* Each begins with a capital, the first word of a line: a weekday, or the number of members going. */
+.timetable__name::first-letter,
+.timetable__said::first-letter,
+.timetable__weekday::first-letter,
+.timetable__sentence::first-letter {
+  text-transform: uppercase;
+}
+
+.timetable__sentence {
+  display: inline-block;
+}
+
+/* One set of columns for every day of the event, so the hours stand under one another through all of them. */
+.timetable__rows {
+  display: grid;
+  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  column-gap: var(--space-8);
+  margin-block-start: var(--space-8);
+}
+
+.timetable__rows--day {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+
+.timetable__day {
+  display: contents;
+}
+
+.timetable__weekday {
+  grid-column: 1 / -1;
+  margin-block: var(--space-10) var(--space-2);
+  font-size: 0.84rem;
+}
+
+.timetable__day:first-child .timetable__weekday {
+  margin-block-start: var(--space-2);
+}
+
+.timetable__row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding-block: var(--space-2);
+  line-height: 1.35;
+}
+
+.timetable__at {
+  text-align: end;
+}
+
+.timetable__measure {
+  white-space: nowrap;
+}
+
+/* In the middle of the FIRST line of the words beside it, also where the name of the race takes two. */
+.timetable__dots {
+  display: flex;
+  align-items: center;
+  gap: var(--dot-gap);
+  block-size: 1lh;
+}
+
+.timetable__dots .length-dot {
+  position: relative;
+  inset-block-start: 0.5px;
+}
+
+.timetable .going-tick {
+  margin-inline: var(--space-4) 0;
+}
+
+/* ---- What the marks mean, under the month ---- */
+
+/* From the left edge of the month and in upright letters: it is as long as the month is wide and is read across. */
+.legend--month {
+  justify-content: flex-start;
+  margin-block-start: var(--space-20);
+  font-size: 0.84rem;
+  font-style: normal;
+}
+
+/* The swatches in the colours the tiles of the month have. */
+.legend--month .legend__tile {
+  border-inline-start-width: 1px;
+  background: var(--tile-race);
+  box-shadow: none;
+}
+
+.legend--month .legend__tile--training {
+  border-color: var(--kind-training-edge);
+  background: var(--tile-training);
+}
+
+.legend--month .legend__tile--gathering {
+  border-color: var(--kind-gathering-edge);
+  background: var(--kind-gathering-face);
+}
+
+.legend--month .legend__tile--unscored {
+  border-color: var(--kind-unscored-edge);
+  background: var(--kind-unscored-face);
+}
+
+.legend--month .length-dot {
+  position: relative;
+  inset-block-start: 1.4px;
+}
+
+.legend--month .going-tick {
+  margin: 0;
+}
+
+.legend--month .person-mark {
+  inline-size: 0.85rem;
+  block-size: 0.85rem;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .day__add,
+  .calendar__following {
+    transition: none;
+  }
+}

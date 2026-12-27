@@ -1,5 +1,6 @@
 package com.btl.portal.domain.registration;
 
+import com.btl.portal.domain.mail.WhatItIsAbout;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 
 import java.text.MessageFormat;
@@ -92,7 +93,7 @@ public final class WhatADataCorrectionSays {
 
 		return new Said(words.getString(CORRECTED + ".subject"),
 				new MessageFormat(words.getString(CORRECTED + ".body"), ONE_SET_OF_WORDS)
-						.format(new Object[] {named}));
+						.format(new Object[] {named}), WhatItIsAbout.ACCOUNT);
 	}
 
 	static ResourceBundle words() {

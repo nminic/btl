@@ -138,27 +138,24 @@
   --standing-category: #c98500;
   --standing-bar: #1f7ad6;
 
+  /* What a letter is about, in the columns of the block „Mejlovi” of the panel of the administration (owner, 27.12.2026,
+     the approved drawing). On `--surface` they stand at 4,77, 5,66 and 4,61 to 1, over the 3 to 1 a graphic needs, two
+     neighbours are told apart by a reader who does not see red or green, and none of them is a colour of words. */
+  --mail-account: #3987e5;
+  --mail-payment: #c98500;
+  --mail-result: #9b6fd0;
+
   /* How wide a dot is drawn, in one place, because the calendar's ceiling on a
      row of them is written from it: a row may be as wide as five dots and the
      four gaps between them and no wider, which is what a day was measured to
      hold (`pages/Calendar.css`). Written twice, the two would part company and
      the ceiling would stop describing anything. */
   --length-dot-size: 0.55rem;
-  /* What stands between two of those dots. Here rather than on the row that draws
-     them, because two rules read it and they are not in one subtree: the row itself
-     (`.chip__lengths`, in the grid of the calendar and on the page of a single day)
-     and the floor under a day of the grid, which is five dots and four of these
-     wide. Declared on the row, the floor could only read `--space-4` again, and the
-     two would be one fact in two homes: measured 05.09.2026, raising the dot alone
-     took the row out of the day it is drawn in. */
+  /* What stands between two of those dots, in every row of them: on the page of a day (`.chip__lengths`), on a tile of the
+     month and in its timetable (`pages/calendar/Month.css`). */
   --dot-gap: var(--space-4);
-  /* How wide a full row of them is: five dots and the four gaps between them. Five,
-     because that is what a day of the calendar holds and what the floor under a day
-     is measured for; a sixth wraps (`pages/Calendar.css`). Here rather than in that
-     sheet because **two** rules are that width: the ceiling over the row itself and
-     the floor under the day it is drawn in. Written out in both, „five and four" was
-     one fact in two hands, and a review measured the two coming apart with the whole
-     gate green (05.09.2026). */
+  /* How wide a full row of them is on the page of a day: five dots and the four gaps between them; a sixth wraps
+     (`pages/Calendar.css`). */
   --length-dots-row: calc(5 * var(--length-dot-size) + 4 * var(--dot-gap));
 
   /* An event that is not a race, on the tile it gets in the calendar.
@@ -186,6 +183,19 @@
   --kind-unscored-ink: #fbdcec;
   --kind-unscored-face: #46162f;
   --kind-unscored-edge: #e48ab8;
+
+  /* The tiles of the month (owner, 27.12.2026, the approved draft; `pages/calendar/Month.css`): plain faces with no edge, so
+     what is seen is the name. Names of their own and not the faces above, which the page of one day and the leagues draw. */
+  --tile-race: #1a2a47;
+  --tile-race-hover: #233860;
+  --tile-training: #0a2a30;
+  --tile-training-hover: #0e383f;
+  --tile-training-line: #1f6068;
+  /* The second line of a tile: the hour and the place. */
+  --tile-note: #bccae0;
+  /* The box that opens over a tile with its whole timetable. */
+  --timetable-face: #1a2844;
+  --timetable-line: #4c6ea6;
 
   /* A featured event, on the tile it gets in the calendar (owner, 12.11.2026: „Kad su
    * istaknuti događaji prikazani u kalendaru, neka cela pločica bude zlatna, a onda
@@ -219,6 +229,8 @@
    * (SC 1.4.1). */
   --featured-face: var(--gold-300);
   --featured-ink: var(--gold-band-ink);
+  --featured-hover: #f6d768;
+  --featured-note: #4a3806;
   --featured-edge-race: var(--blue-700);
   --featured-edge-gathering: #4a2790;
   --featured-edge-training: #0d626b;

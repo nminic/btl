@@ -49,6 +49,11 @@ vi.mock('../clock/context', async (whatItReallyIs) => {
       THE_CLOCKS_OWN_TESTS.test(expect.getState().testPath ?? '')
         ? actual.realToday()
         : theDayTheSuiteIsReadAs(),
+    /* And the hour of it: ten by the world's clock, noon or eleven in Belgrade, and it stands. */
+    realNow: (): number =>
+      THE_CLOCKS_OWN_TESTS.test(expect.getState().testPath ?? '')
+        ? actual.realNow()
+        : Date.parse(`${theDayTheSuiteIsReadAs()}T10:00:00Z`),
   }
 })
 

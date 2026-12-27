@@ -37,7 +37,7 @@ const A_NAME_OR_A_PHRASE = `
 
 /** A year, a day, a period or a length of time written out. */
 const A_DATE_OR_A_TIME = `
-  pair.brokenBody calendar.spanDays event.head.at event.head.twoDays event.head.moreDays event.head.twoWeekdays
+  pair.brokenBody calendar.kindAt calendar.spanDays event.head.at event.head.twoDays event.head.moreDays event.head.twoWeekdays
   event.after.worth.record event.after.worth.fasterHere event.after.worth.fartherHere event.after.worth.timeHere
   profile.inTeam teams.joinDoneBody teams.joinWhenPaid teams.inviteBody teams.inviteAccepted
   teams.inviteAcceptedFemale membership.categoryYouRunIn membership.feeExemptNoRenewal membership.paidFor
@@ -58,7 +58,7 @@ const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
   pageEditor.withoutVersion pagePublish.kept pagePublish.done pageNumbers.article.one.are
   pageNumbers.article.one.will pageNumbers.article.many.are pageNumbers.article.many.will
   pageNumbers.section.one.are pageNumbers.section.one.will pageNumbers.section.many.are
-  pageNumbers.section.many.will
+  pageNumbers.section.many.will panelMail.meter panelMail.spent
 `
 
 /** An abbreviation of a unit or of a currency, „odsto", or an amount that already carries its own. */
@@ -70,6 +70,7 @@ const AN_ABBREVIATION_OR_AN_AMOUNT = `
   rosterScreen.creditCancelledPartly rosterScreen.creditAlreadySpent rosterScreen.creditTakenBack
   rosterScreen.creditStays rosterScreen.reactivateSays rosterScreen.historyBasisChanged rosterScreen.creditProposal
   sponsorTable.now sponsorTable.nowBoxOnly sponsorTable.nowStripOnly priceWindow.fixed priceWindow.rate
+  panelHealth.copy.size panelHealth.disk.free
 `
 
 /** A number the portal fixes, whose form is the one written: 12 points, 12 characters, 240 pixels, and the longest

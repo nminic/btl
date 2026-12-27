@@ -273,7 +273,7 @@ export function ruleInMedia(
   named: string,
 ): CSSStyleDeclaration {
   const found = rulesInMedia(css, condition, named).filter(
-    (rule) => rule.selectorText === selector,
+    (rule) => onOneLine(rule.selectorText) === onOneLine(selector),
   )
 
   expect(found.length, `${selector} is not one rule of ${condition} in ${named}`).toBe(1)
@@ -324,7 +324,7 @@ export function ruleInContainer(
   named: string,
 ): CSSStyleDeclaration {
   const found = rulesInContainer(css, condition, named).filter(
-    (rule) => rule.selectorText === selector,
+    (rule) => onOneLine(rule.selectorText) === onOneLine(selector),
   )
 
   expect(found.length, `${selector} is not one rule of ${condition} in ${named}`).toBe(1)
@@ -332,10 +332,13 @@ export function ruleInContainer(
   return must(found[0], `the rule ${selector}`).style
 }
 
+/** A list of selectors as one line, however the sheet breaks it. */
+const onOneLine = (selectors: string) => selectors.replaceAll(/\s+/g, ' ')
+
 /** The one unconditional rule written for exactly this selector, and a failure
  *  naming it where there is none or more than one. */
 export function ruleFor(css: string, selector: string, named: string): CSSStyleDeclaration {
-  const found = unconditionalRules(css, named).filter((rule) => rule.selectorText === selector)
+  const found = unconditionalRules(css, named).filter((rule) => onOneLine(rule.selectorText) === onOneLine(selector))
 
   expect(found.length, `${selector} is not one unconditional rule of ${named}`).toBe(1)
 

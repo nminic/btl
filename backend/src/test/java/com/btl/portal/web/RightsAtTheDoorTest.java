@@ -472,6 +472,9 @@ class RightsAtTheDoorTest {
 					   A8). Unauthenticated is 401 from the chain: `/api/results` is opened for
 					   GET, HEAD and OPTIONS alone, so these three never reach `permitAll`. */
 					"POST /api/results", "PUT /api/results/{id}", "DELETE /api/results/{id}",
+					/* AND THE SAME RUN WHILE IT WAITS (owner, 27.12.2026), for the same reason and behind the same
+					   two answers: whose it is stands in the `where`, and a visitor is told 401 by the chain. */
+					"PUT /api/me/result-submissions/{id}", "DELETE /api/me/result-submissions/{id}",
 					"POST /api/pairs", "PUT /api/pairs/{id}", "DELETE /api/pairs/{id}",
 					"DELETE /api/teams/{id}/membership",
 					/* GETTING INTO A TEAM THAT ALREADY EXISTS, ALL FIVE ROUTES, ADDED WITH
@@ -616,6 +619,10 @@ class RightsAtTheDoorTest {
 					   naming no member included (PDL, „Odgovori vlasnika 17.10.2026, jezik pošte").
 					   `MeMailLanguageApiTest` holds that half. */
 					"PUT /api/me/mail-language",
+					/* SAYING THAT A PAGE WAS OPENED, ADDED 27.12.2026 WITH V145. Everybody does, a visitor before
+					   anybody else, so it is open by name (ApiSecurity) and no right could be asked. It adds one to
+					   a total and says nothing of anybody; `VisitCountApiTest` holds what it takes and refuses. */
+					"POST /api/visits",
 					"ANY /error");
 
 	private static final String HOLDS_THE_FIRST = "prvo-pravo@primer.rs";

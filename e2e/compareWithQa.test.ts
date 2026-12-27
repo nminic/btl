@@ -72,6 +72,7 @@ const NAMED: Record<string, string> = {
   'backend.environment.SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH': 'the mail catcher asks for nobody',
   'backend.environment.SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE': 'the mail catcher speaks plain SMTP inside the project network',
   'backend.environment.SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED': 'the mail catcher speaks plain SMTP inside the project network',
+  'backend.environment.BTL_VISITS_COUNTING': 'off in every run; QA reads its switch from .env, and an e2e stack reads no .env',
   'backend.environment.BTL_PORTAL_ADDRESS': 'outside the league domain, where the server refuses a pinned clock (ADL, 06.12.2026)',
   'backend.environment.BTL_SUPERADMIN_EMAIL': 'the superadmin of the run, on the suite own domain, read from no .env',
   'backend.environment.BTL_TRANSLATOR_KEY': 'no outside service from a run',

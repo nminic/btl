@@ -821,7 +821,7 @@ describe('what the owner asked for on 04.08.2026', () => {
  * because jsdom applies no stylesheet and works out no colour.
  */
 describe('the marks on a day of the calendar', () => {
-  const css = () => read('src/pages/Calendar.css')
+  const css = () => read('src/pages/calendar/Month.css')
 
   it('puts the gold on the number of a weekend and the ring on today', () => {
     /* Owner, 04.08.2026, in his own words: "obojiš boju dana u zlatno kao što je
@@ -829,7 +829,10 @@ describe('the marks on a day of the calendar', () => {
        vikend, tad da ima i zlatni broj)". Two marks that said one thing between
        them now say two, so a reader can tell a Saturday from today. */
     expect(bodyOf(css(), '.day--weekend .day__number')).toMatch(/color:\s*var\(--gold-text\)/)
-    expect(bodyOf(css(), '.day--today')).toMatch(/border-color:\s*var\(--gold-text\)/)
+    expect(bodyOf(css(), '.day--today .day__ground')).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--gold-text\)/)
+    /* And the same two in the list of days on a telephone. */
+    expect(bodyOf(css(), '.agenda__day--weekend .agenda__number')).toMatch(/color:\s*var\(--gold-text\)/)
+    expect(bodyOf(css(), '.agenda__day--today')).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--gold-text\)/)
     // And today's number is not gold on its own account any more.
     expect(css()).not.toContain('.day--today .day__number')
   })
@@ -961,8 +964,13 @@ describe('the row above the month grid', () => {
     expect(bodyOf(css(), '.calendar__bar')).toMatch(/gap:\s*var\(--space-8\)/)
   })
 
-  it('names the days over the middle of their columns', () => {
-    expect(bodyOf(css(), '.calendar__weekday')).toMatch(/text-align:\s*center/)
+  it('names the days over the numbers under them, by the same step from the edge of the column', () => {
+    /* Over the middle until 27.12.2026, when the owner took the draft where the number stands at the left of its day. */
+    const month = read('src/pages/calendar/Month.css')
+
+    expect(bodyOf(month, '.month__weekday')).toMatch(/padding:\s*0 var\(--space-10\)/)
+    expect(bodyOf(month, '.day__number')).toMatch(/padding:\s*var\(--space-8\) var\(--space-10\)/)
+    expect(bodyOf(month, '.month__weekday')).not.toMatch(/text-align/)
   })
 })
 

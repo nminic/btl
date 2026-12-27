@@ -8,6 +8,7 @@ import {
   WARM_UP,
   type SeasonView,
 } from './season'
+import { byStart, onTheDay } from './startOrder'
 import { DOTS } from './types'
 import type {
   BtlEvent,
@@ -1175,6 +1176,9 @@ export function monthGrid(year: number, month: number): (number | null)[] {
  *  it is run on, and nothing else it happens to carry. */
 type Dated = { eventId: number; date: string }
 
+/** And as a day needs it, which is put in order by the starts as well. */
+type Started = Dated & Pick<Race, 'startsAt'>
+
 /**
  * The first and the last day an event is run on (PDL P35, 21.09.2026).
  *
@@ -1281,6 +1285,10 @@ export type Drawn =
  * 1 to 2 June, so on the 2nd the upper lane is empty and Palić must stay where it
  * was on the 1st.
  *
+ * **The single days go by the moment of their start** (owner, 27.12.2026, `startOrder.ts`), so what
+ * the cap below sends to the page of the day is what is run last. The bars stand above them whatever
+ * their hour: a bar keeps its line across its days, and a line cannot follow the hour of each.
+ *
  * **The cap counts LINES and not events**, which is the rule the day already had
  * (owner, 31.07.2026: a day shows five and sends the rest to a page of its own) read
  * over what is now drawn. A hollow lane is a line, so no day is taller than it was
@@ -1289,7 +1297,7 @@ export type Drawn =
  */
 export function monthDrawing(
   events: BtlEvent[],
-  races: Dated[],
+  races: Started[],
   year: number,
   month: number,
   perDay: number,
@@ -1329,9 +1337,12 @@ export function monthDrawing(
   const spans = events
     .map((event) => ({ event, ...eventSpan(event, races) }))
     .filter((one) => one.from <= shuts && opens <= one.to)
+    .map((one) => ({ ...one, starting: onTheDay(one.event, races, one.from) }))
+    .sort((left, right) => byStart(left.starting, right.starting))
 
   /* Longest first among those that start together, so a bar that will cross more days
-     takes the upper lane and the shorter ones settle under it. Then by identity, so
+     takes the upper lane and the shorter ones settle under it. Then by the start of their
+     first morning, which is the order they arrive here in, and then by identity, so
      two events of the same shape are laid out the same way on every reading. */
   const scales = spans
     .filter((one) => one.from < one.to)
@@ -1339,6 +1350,7 @@ export function monthDrawing(
       (left, right) =>
         left.from.localeCompare(right.from) ||
         right.to.localeCompare(left.to) ||
+        byStart(left.starting, right.starting) ||
         left.event.id - right.event.id,
     )
 
@@ -1409,13 +1421,20 @@ export function monthDrawing(
  * same arithmetic: a grid that sends a day to a page of its own promises that the
  * page holds what the day could not, and the two reading the range differently is
  * that promise broken on exactly the days this rule exists for.
+ *
+ * In the order they are run in ON THAT DAY (owner, 27.12.2026, `startOrder.ts`), so the second
+ * morning of a weekend goes by the starts of the second morning.
  */
-export function eventsOnDay(events: BtlEvent[], races: Dated[], date: string): BtlEvent[] {
-  return events.filter((event) => {
-    const { from, to } = eventSpan(event, races)
+export function eventsOnDay(events: BtlEvent[], races: Started[], date: string): BtlEvent[] {
+  return events
+    .filter((event) => {
+      const { from, to } = eventSpan(event, races)
 
-    return from <= date && date <= to
-  })
+      return from <= date && date <= to
+    })
+    .map((event) => ({ event, starting: onTheDay(event, races, date) }))
+    .sort((left, right) => byStart(left.starting, right.starting))
+    .map(({ event }) => event)
 }
 
 export type SeriesEntry = {
@@ -1455,9 +1474,9 @@ export function upcomingSeries(
   const ahead = events
     .filter((event) => event.date >= today && event.kind === 'race')
     .filter((event) => within === undefined || dotsAt(event, within.races).includes(within.length))
-    .sort((left, right) => left.date.localeCompare(right.date))
+    .sort((left, right) => byStart(left, right))
 
-  /* One row per name, and it is the first run of it: `ahead` is in date order,
+  /* One row per name, and it is the first run of it: `ahead` is in the order they are run in,
      so that is the next one. The later runs of the same name are not counted
      and not mentioned (owner, 08.11.2026: „ne zanima korisnika ima li jos neki
      datum nekad (ako je trka kopirana)"). */
@@ -1469,9 +1488,8 @@ export function upcomingSeries(
     }
   }
 
-  return [...byName.values()]
-    .sort((left, right) => left.next.date.localeCompare(right.next.date))
-    .slice(0, limit)
+  /* A map keeps the order its names came in, which is that same order. */
+  return [...byName.values()].slice(0, limit)
 }
 
 /** How many races of each length there are among these results. The ring on a

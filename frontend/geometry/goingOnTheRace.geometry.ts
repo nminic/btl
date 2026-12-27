@@ -125,15 +125,15 @@ for (const at of WIDTHS) {
   })
 
   test(`the tile of the calendar carries the number of members going inside its own day, ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, '/sr/kalendar?mesec=2027-04', '.chip__going', ANSWERS)
+    const { page, probe } = await open(at, '/sr/kalendar?mesec=2027-04', '.tile__going', ANSWERS)
 
     const seen = await page.evaluate(() => {
-      const number = [...document.querySelectorAll('.chip__going')].find((one) => one.getBoundingClientRect().width > 0)
-      const chip = number?.closest('.chip')?.getBoundingClientRect()
+      const number = [...document.querySelectorAll('.tile__going')].find((one) => one.getBoundingClientRect().width > 0)
+      const chip = number?.closest('.tile')?.getBoundingClientRect()
       const drawn = number?.getBoundingClientRect()
 
       return {
-        text: number?.querySelector('[aria-hidden="true"]')?.textContent ?? null,
+        text: number?.querySelector('span[aria-hidden="true"]')?.textContent ?? null,
         inside: chip !== undefined && drawn !== undefined && drawn.left >= chip.left - 0.5 && drawn.right <= chip.right + 0.5,
       }
     })

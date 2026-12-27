@@ -38,7 +38,7 @@ import type { RaceKind } from '../../data/types'
  * (`PendingQueue.tsx`, `WhatTheServerSaid`).
  */
 
-import type { Crop } from '../../data/types'
+import type { Crop, WaitingRun } from '../../data/types'
 import { asTheColumnHolds } from '../member/photoWrites'
 
 /**
@@ -95,6 +95,14 @@ export type Answered = {
    * without its key.
    */
   seenCrop?: Crop
+  /**
+   * THE MOMENT OF THE RUN THE ROW DREW, on a decision about a run and nowhere else
+   * (`VerificationWriteApi.Answered.seenRunSentAt`). It is `WaitingRunFields.runSentAt`, sent back exactly as
+   * it arrived. A member may change a run that waits, on the row it waits on, so the key of the row does not
+   * say which figures were read: the moment does, and the route answers 409 „Prijava je promenjena, pogledaj
+   * je ponovo." where the run has been changed since, for a refusal as much as for an approval.
+   */
+  seenRunSentAt?: string
   /**
    * THE CIRCLE AS THE MODERATOR LEFT IT, on an approval of a picture whose circle he moved and nowhere
    * else (`VerificationWriteApi.Answered.crop`; owner, 23.11.2026, PDL „Administracija sama podešava krug
@@ -413,17 +421,22 @@ export function aRefusalOfThePicture(reason: string, seenPhotoId: number, seenCr
 }
 
 /**
- * A DECISION ABOUT A RUN, NAMING THE PICTURE SENT AS ITS PROOF WHERE THE ROW HOLDS ONE.
+ * A DECISION ABOUT A RUN, NAMING THE RUN AS IT WAS READ AND THE PICTURE SENT AS ITS PROOF WHERE THE ROW HOLDS ONE.
  *
  * <p>The route asks it of every row that holds a picture, whichever tab it stands in
  * (`VerificationWriteApi.whyThePictureIsNotNamedRight`; PDL, 10.10.2026: „Odobrava se samo slika koju je
  * moderator video", and „I odbijanje slike traži viđenu sliku."), and a run sent with a picture is such a row
  * since 28.11.2026 (owner: „Odradi i sliku kao dokaz uz rezultat"). Its circle is the whole picture, which
- * nothing moves (`ResultWriteApi.queue`), so it is named as the queue served it and never chosen here.
+ * nothing moves (`ResultWriteApi.queue`), so it is named as the queue served it and never chosen here. The run is
+ * named by its moment ({@link Answered.seenRunSentAt}), with a picture or without one.
  *
  * <p><b>One function for every door of the results queue</b> - its own Odobri, the figures set first, the race
  * named first, the refusal and the sweep - so none of them can spell the decision its own way.
  */
-export function namingTheProof(answered: Answered, photoId: number | null, crop: Crop): Answered {
-  return photoId === null ? answered : { ...answered, seenPhotoId: photoId, seenCrop: crop }
+export function namingWhatHeSaw(answered: Answered, run: Pick<WaitingRun, 'photoId' | 'crop' | 'runSentAt'>): Answered {
+  return {
+    ...answered,
+    ...(run.photoId === null ? {} : { seenPhotoId: run.photoId, seenCrop: run.crop }),
+    ...(run.runSentAt === null ? {} : { seenRunSentAt: run.runSentAt }),
+  }
 }

@@ -129,18 +129,19 @@ class ConventionsTest extends DatabaseTest {
 				"bank_statement_line", "bank_statement_line_man_gone", "bank_statement_line_unbound", "btl_event",
 				"calendar_address", "calendar_cancelled", "category_wish",
 				"comment_submission",
-				"competitor", "competitor_document", "country", "course", "course_point", "ducat", "ducat_award", "ducat_kind", "email_change_token", "email_verification_token", "event_comment", "event_map", "event_map_picture",
-				"google_calendar", "google_calendar_entry", "google_calendar_leaving", "google_calendar_start", "league", "league_race", "letter_sent", "membership", "membership_change", "message",
+				"competitor", "competitor_document", "competitor_note", "country", "course", "course_point", "ducat", "ducat_award", "ducat_kind", "email_change_token", "email_verification_token", "event_comment", "event_map", "event_map_picture",
+				"google_calendar", "google_calendar_entry", "google_calendar_leaving", "google_calendar_start", "league", "league_race", "letter_sent", "mail_count", "membership", "membership_change", "message",
 				"message_read", "page_draft", "page_translation_request", "page_version", "page_version_section", "page_version_section_translation",
 				"page_version_translation", "pair_invite", "parental_consent", "password_reset_token", "payment",
 				"photo", "place", "price_change", "price_row",
 				"race", "racing_pair", "result", "result_submission", "role", "season_award", "season_board",
 				"season_competitor", "season_competitor_month", "season_frozen", "season_league_cell", "season_league_column",
 				"season_league_standing", "season_pair", "season_pair_half", "season_points_at_freeze",
-				"season_team", "season_team_length", "season_team_member", "shared_card", "shirt_given", "sponsor", "sponsor_logo_cut", "static_page", "static_page_include", "static_page_section",
+				"season_team", "season_team_length", "season_team_member", "server_error", "shared_card", "shirt_given", "sponsor", "sponsor_logo_cut", "static_page", "static_page_include", "static_page_section",
 				"static_page_section_translation", "static_page_translation", "team", "team_application",
 				"team_invitation", "team_membership", "team_proposal", "text_translation", "text_translation_asked",
-				"verification", "verification_lock");
+				"verification", "verification_lock", "visit_day", "visit_hour", "visit_page_day", "visit_post_day",
+				"visit_post_name", "visit_registration_day");
 	}
 
 	/**

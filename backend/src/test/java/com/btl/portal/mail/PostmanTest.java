@@ -1,6 +1,7 @@
 package com.btl.portal.mail;
 
 import com.btl.portal.domain.mail.MailLanguage;
+import com.btl.portal.domain.mail.WhatItIsAbout;
 import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
@@ -30,10 +31,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /**
  * THE PORTAL'S MAIL, MEASURED BY SPEAKING SMTP TO A REAL SERVER.
@@ -54,6 +58,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 		"spring.mail.port=3330",
 		"spring.mail.properties.mail.smtp.auth=false"})
 class PostmanTest {
+
+	/** What every letter is counted in. The table behind it is measured in {@code MailTallyTest}. */
+	@MockitoBean
+	private MailTally tally;
 
 	/**
 	 * A SERVER OF THIS CLASS'S OWN, ON ITS OWN PORT AND WITH TIME TO COME UP.
@@ -258,7 +266,7 @@ class PostmanTest {
 						+ " class is measuring a value of its own")
 				.isEqualTo(configured);
 
-		postman.send(new Said("Naslov", "Telo"), "clan@primer.rs");
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		assertThat(theAddressOfTheSender(waitForOne()))
 				.as("the message left with an address other than the configured one")
@@ -286,12 +294,12 @@ class PostmanTest {
 	 */
 	@Test
 	void theSenderIsNamedAfterTheLeagueAndTheAddressIsStillTheConfiguredOne() throws Exception {
-		postman.send(new Said("Naslov", "Telo"), "clan@primer.rs");
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 		MimeMessage plain = waitForOne();
 
 		SMTP.purgeEmailFromAllMailboxes();
 
-		postman.sendWith(new Said("Naslov", "Telo"), "clan@primer.rs", aSlip("Telo", () -> new byte[]{1}));
+		postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs", aSlip("Telo", () -> new byte[]{1}));
 		MimeMessage withFile = waitForOne();
 
 		for (MimeMessage arrived : List.of(plain, withFile)) {
@@ -361,8 +369,8 @@ class PostmanTest {
 	 */
 	@Test
 	void theAddressTravelsFromTheSettingAndNotFromTheCode() throws Exception {
-		new Postman(relay, "drugacija@primer.rs", league, "", "", false)
-				.send(new Said("Naslov", "Telo"), "clan@primer.rs");
+		new Postman(relay, "drugacija@primer.rs", league, "", "", false, tally)
+				.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		assertThat(theAddressOfTheSender(waitForOne()))
 				.as("the portal wrote from an address of its own rather than from the one it"
@@ -405,7 +413,7 @@ class PostmanTest {
 						+ " sender would pass every assertion below")
 				.isNotEqualTo(from);
 
-		postman.send(new Said("Naslov", "Telo"), "clan@primer.rs");
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		MimeMessage arrived = waitForOne();
 
@@ -434,7 +442,7 @@ class PostmanTest {
 	 */
 	@Test
 	void theAskIsOnBothCopiesOfAMessageWithABlindCopy() throws Exception {
-		postman.send(new Said("Naslov", "Telo"), "clan@primer.rs", "arhiva@primer.rs");
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs", "arhiva@primer.rs");
 
 		assertThat(SMTP.waitForIncomingEmail(5000, 2))
 				.as("the message and its blind copy did not both arrive")
@@ -454,7 +462,7 @@ class PostmanTest {
 	/** And where the blind copy goes to the league itself, which is how a record travels. */
 	@Test
 	void theAskIsThereWhereTheBlindCopyGoesToTheLeagueItself() throws Exception {
-		postman.send(new Said("Naslov", "Telo"), "clan@primer.rs", league);
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs", league);
 
 		assertThat(SMTP.waitForIncomingEmail(5000, 2)).isTrue();
 
@@ -477,8 +485,8 @@ class PostmanTest {
 	 */
 	@Test
 	void theAddressToAnswerToTravelsFromTheSettingAndNotFromTheCode() throws Exception {
-		new Postman(relay, "drugacija@primer.rs", "druga-liga@primer.rs", "", "", false)
-				.send(new Said("Naslov", "Telo"), "clan@primer.rs");
+		new Postman(relay, "drugacija@primer.rs", "druga-liga@primer.rs", "", "", false, tally)
+				.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		assertThat(waitForOne().getHeader("Reply-To"))
 				.as("the portal asked for replies to an address of its own rather than to the one"
@@ -497,7 +505,7 @@ class PostmanTest {
 	@Test
 	void ourLettersArriveAsOurLetters() throws Exception {
 		postman.send(new Said("Potvrdite svoju adresu",
-				"Dobrodošli u Balkansku trkačku ligu. Veza važi 24 sata."), "clan@primer.rs");
+				"Dobrodošli u Balkansku trkačku ligu. Veza važi 24 sata.", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		MimeMessage arrived = waitForOne();
 
@@ -557,8 +565,8 @@ class PostmanTest {
 	void thePictureIsInTheBodyUnderItsContentIdAndNoPartOfTheLetterIsAnAttachment() throws Exception {
 		byte[] drawn = {(byte) 0x89, 'P', 'N', 'G', 0, 1, 2, 3};
 
-		postman.sendWith(new Said("Uplatnica za članarinu", "Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>"),
-				"clan@primer.rs", aSlip("Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>\n\n"
+		postman.sendWith(new Said("Uplatnica za članarinu", "Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>",
+				WhatItIsAbout.PAYMENT), "clan@primer.rs", aSlip("Hvala što ste potvrdili svoju adresu.\n\nPrimalac: A & B <c>\n\n"
 						+ com.btl.portal.domain.mail.WhatTheWelcomeSays.THE_PICTURE + "\n\nKraj", () -> drawn));
 
 		MimeMessage arrived = waitForOne();
@@ -639,7 +647,7 @@ class PostmanTest {
 	 */
 	@Test
 	void aPictureThatCannotBeDrawnFailsTheLetterAsTheRelayWould() {
-		assertThatThrownBy(() -> postman.sendWith(new Said("Naslov", "Telo"), "clan@primer.rs",
+		assertThatThrownBy(() -> postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs",
 				aSlip("Telo", () -> {
 					throw new java.io.IOException("could not be drawn");
 				})))
@@ -663,7 +671,7 @@ class PostmanTest {
 	 */
 	@Test
 	void aPortalThatWouldSendItsKeyInTheClearDoesNotStart() {
-		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "kljuc", false))
+		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "kljuc", false, tally))
 				.as("the portal carries a key and does not require TLS")
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("starttls.required");
@@ -674,9 +682,9 @@ class PostmanTest {
 		   question: Jakarta Mail sends AUTH LOGIN whenever credentials are present and
 		   the server offers AUTH, whatever that switch says. Either half being set is
 		   an installation that means to authenticate. */
-		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "", false))
+		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "", false, tally))
 				.isInstanceOf(IllegalStateException.class);
-		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "", "kljuc", false))
+		assertThatThrownBy(() -> new Postman(anywhere(), from, league, "", "kljuc", false, tally))
 				.isInstanceOf(IllegalStateException.class);
 
 		/* A SINGLE SPACE IS A CREDENTIAL, and a third round on 12.09.2026 found this
@@ -684,17 +692,17 @@ class PostmanTest {
 		   library a space is a value: it opens the connection, sends AUTH LOGIN, and
 		   the space travels in Base64. Somebody typing a stray space into
 		   `deploy/.env` is all it takes. */
-		assertThatThrownBy(() -> new Postman(anywhere(), from, league, " ", " ", false))
+		assertThatThrownBy(() -> new Postman(anywhere(), from, league, " ", " ", false, tally))
 				.as("a space is nothing to us and a credential to the library")
 				.isInstanceOf(IllegalStateException.class);
 
-		assertThatCode(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "kljuc", true))
+		assertThatCode(() -> new Postman(anywhere(), from, league, "brevo-korisnik", "kljuc", true, tally))
 				.as("signing in over required TLS is the arrangement QA and production use")
 				.doesNotThrowAnyException();
-		assertThatCode(() -> new Postman(anywhere(), from, league, "", "", false))
+		assertThatCode(() -> new Postman(anywhere(), from, league, "", "", false, tally))
 				.as("development signs in to nothing and must keep working")
 				.doesNotThrowAnyException();
-		assertThatCode(() -> new Postman(anywhere(), from, league, "", "", true))
+		assertThatCode(() -> new Postman(anywhere(), from, league, "", "", true, tally))
 				.doesNotThrowAnyException();
 	}
 
@@ -715,8 +723,8 @@ class PostmanTest {
 		insisting.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
 		insisting.getJavaMailProperties().setProperty("mail.smtp.starttls.required", "true");
 
-		assertThatThrownBy(() -> new Postman(insisting, from, league, "", "", true)
-				.send(new Said("Naslov", "Telo"), "clan@primer.rs"))
+		assertThatThrownBy(() -> new Postman(insisting, from, league, "", "", true, tally)
+				.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs"))
 				.as("the message went to a server offering no STARTTLS")
 				.isInstanceOf(org.springframework.mail.MailException.class);
 
@@ -741,16 +749,16 @@ class PostmanTest {
 		   invisible, and a reader cannot tell it from a line somebody wrapped. */
 		String fold = "" + (char) 13 + (char) 10;
 
-		assertThatThrownBy(() -> postman.send(new Said("Naslov", "Telo"),
+		assertThatThrownBy(() -> postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT),
 				"clan@primer.rs" + fold + "Bcc: haker@zlo.rs"))
 				.as("a second recipient was folded into the address")
 				.isInstanceOf(org.springframework.mail.MailException.class);
-		assertThatThrownBy(() -> postman.send(new Said("Naslov", "Telo"),
+		assertThatThrownBy(() -> postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT),
 				"clan@primer.rs,haker@zlo.rs"))
 				.as("two addresses were accepted where one was asked for")
 				.isInstanceOf(org.springframework.mail.MailException.class);
 
-		postman.send(new Said("Naslov" + fold + "X-Ubaceno: da", "Telo"), "clan@primer.rs");
+		postman.send(new Said("Naslov" + fold + "X-Ubaceno: da", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
 
 		MimeMessage arrived = waitForOne();
 
@@ -855,7 +863,7 @@ class PostmanTest {
 
 	@Test
 	void aMessageWithNowhereToGoIsNotSent() {
-		Said said = new Said("Naslov", "Telo");
+		Said said = new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT);
 
 		assertThatThrownBy(() -> postman.send(null, "clan@primer.rs"))
 				.isInstanceOf(NullPointerException.class).hasMessage("said");
@@ -888,9 +896,52 @@ class PostmanTest {
 		nowhere.setPort(1);
 		nowhere.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "2000");
 
-		assertThatThrownBy(() -> new Postman(nowhere, from, league, "", "", false).send(new Said("Naslov", "Telo"),
+		assertThatThrownBy(() -> new Postman(nowhere, from, league, "", "", false, tally).send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT),
 				"clan@primer.rs"))
 				.as("a message that could not be sent was reported as sent")
 				.isInstanceOf(org.springframework.mail.MailException.class);
+	}
+
+	/**
+	 * EVERY LETTER THE RELAY TOOK IS COUNTED ONCE, UNDER WHAT IT IS ABOUT, AND A BLIND COPY WITH THE ONE LETTER THAT CARRIED IT
+	 * (ADL, 11.08.2026, „Portal broji poslato po danu i to se vidi u administraciji”). Three letters by the three ways there are,
+	 * each about another thing, so none of the counts could have come from another.
+	 */
+	@Test
+	void aLetterThatWentIsCountedUnderWhatItIsAboutAndSoIsItsBlindCopy() {
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs", league);
+		postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.PAYMENT), "clan@primer.rs", aSlip("Telo", () -> new byte[]{1}));
+
+		verify(tally).went(WhatItIsAbout.ACCOUNT, false);
+		verify(tally).went(WhatItIsAbout.RESULT, true);
+		verify(tally).went(WhatItIsAbout.PAYMENT, false);
+		verifyNoMoreInteractions(tally);
+	}
+
+	/**
+	 * AND ONE THAT DID NOT GO IS COUNTED AS REFUSED AND NEVER AS GONE, whether nobody answered or there was nothing to give, and
+	 * its blind copy did not go either.
+	 */
+	@Test
+	void aLetterThatDidNotGoIsCountedAsRefusedAndStillThrown() {
+		JavaMailSenderImpl nowhere = new JavaMailSenderImpl();
+
+		nowhere.setHost("127.0.0.1");
+		nowhere.setPort(1);
+		nowhere.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "2000");
+
+		assertThatThrownBy(() -> new Postman(nowhere, from, league, "", "", false, tally)
+				.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs", league))
+				.isInstanceOf(org.springframework.mail.MailSendException.class);
+		assertThatThrownBy(() -> postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.PAYMENT), "clan@primer.rs",
+				aSlip("Telo", () -> {
+					throw new java.io.IOException("could not be drawn");
+				})))
+				.isInstanceOf(org.springframework.mail.MailPreparationException.class);
+
+		verify(tally).refused(WhatItIsAbout.RESULT);
+		verify(tally).refused(WhatItIsAbout.PAYMENT);
+		verifyNoMoreInteractions(tally);
 	}
 }

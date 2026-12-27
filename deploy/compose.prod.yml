@@ -252,6 +252,9 @@ services:
       BTL_GOOGLE_CLIENT_ID: ${PROD_GOOGLE_CLIENT_ID:-}
       BTL_GOOGLE_CLIENT_SECRET: ${PROD_GOOGLE_CLIENT_SECRET:-}
       BTL_GOOGLE_TOKEN_KEY: ${PROD_GOOGLE_TOKEN_KEY:-}
+      # Whether visits are counted: `true` counts, anything else does not. Turned on together with the
+      # sentence of the privacy policy that says so, and never before it.
+      BTL_VISITS_COUNTING: ${PROD_VISITS_COUNTING:-false}
       # AND WHERE THE PICTURES LIVE, which is the mount right below this block.
       #
       # This stack had neither this line nor the mount until 20.09.2026, and a
@@ -273,6 +276,9 @@ services:
       # files. Compose prefixes the volume with the project name, so the two
       # stacks cannot reach each other's copies through a shared path.
       BTL_PHOTOS_FOLDER: /var/lib/btl/photos
+      # WHERE THE BACKUP WRITES HOW IT WENT, for the panel of the administration. QA has no backup and does not set it,
+      # and its panel says that it is not known.
+      BTL_BACKUP_RECORDS_FOLDER: /var/lib/btl/backup
       # THE TESTERS WHO MAY REPORT A RUN OF 2026 UNTIL 1 JANUARY 2027, by member number
       # (PDL P9, owner, 21.11.2026: „sada samo 000002, Marko Jovičić"). Written out and not
       # taken from deploy/.env, for the reason BTL_PHOTOS_FOLDER gives: it is not a secret,
@@ -305,6 +311,9 @@ services:
       # that one command and read only: it is declared on no other service here,
       # so it stays "montiran samo u bekend".
       - photos:/var/lib/btl/photos
+      # Two small files the host writes (deploy/backup/record.sh), READ ONLY: this service may read when the last copy
+      # was made and can change nothing there. Docker makes the folder on the host where it does not exist yet.
+      - /var/lib/btl-backup:/var/lib/btl/backup:ro
     mem_limit: 640m
     healthcheck:
       # /actuator/health is the one endpoint Spring Boot exposes by default and

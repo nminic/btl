@@ -271,6 +271,11 @@ class MyResultSubmissionsApiTest {
 		/* And sent as a run of an unscored race (V101), so the kind is not the same in every record. */
 		db.sql("update result_submission set event_kind = 'unscored' where id = ?")
 				.param(waitingDescribed).update();
+		/* And with a picture as its proof, which no other run of mine holds. */
+		db.sql("with added as (insert into photo (digest, media_type, byte_size, crop_x, crop_y, crop_diameter)"
+						+ " values (repeat('a7', 32), 'image/jpeg', 40960, 0.5, 0.5, 1) returning id)"
+						+ " update verification set photo_id = (select id from added) where result_submission_id = ?")
+				.param(waitingDescribed).update();
 		/* The chosen one carries no town of its own (V67): it is the event's, which is answered. */
 		db.sql("update result_submission set event_id = (select event_id from race where id = ?),"
 						+ " place_id = null, city = null, country_id = null where id = ?")
@@ -579,7 +584,7 @@ class MyResultSubmissionsApiTest {
 				.containsExactlyInAnyOrder("id", "state", "raceId", "raceName", "raceDate",
 						"raceKind", "city", "country", "distanceKm", "ascentM", "descentM",
 						"seconds", "link", "comment", "reason", "amendsResultId", "eventId", "eventName",
-						"eventKind");
+						"eventKind", "hasPicture");
 	}
 
 	/** NO FIELD OF IT IS THE SAME IN EVERY RECORD, so no field could be answered by a constant. */

@@ -38,6 +38,7 @@ import {
   theCorrectionWasSentIn,
   thePictureTheFormHolds,
   theRunWasSentIn,
+  theWaitingRunWasChanged,
   WHEN_A_RESULT_IS_WRITTEN,
 } from './resultWrites'
 import './Member.css'
@@ -118,7 +119,7 @@ function filledFromCounted(one: Result): FormValues {
 }
 
 /**
- * A run a moderator sent back, written back into the fields it was entered in.
+ * A run a moderator sent back, or one that still waits, written back into the fields it was entered in.
  *
  * The other way round from `fromBoxes` (`forms/clock.ts`): the form asks for hours, minutes and
  * seconds and the record keeps one number, and a member correcting a link is not to be made to
@@ -185,9 +186,8 @@ function filledFrom(one: SentRun): FormValues {
 /**
  * A run a moderator sent back WITH the reason he gave, which is the only kind `?ponovo=` opens.
  *
- * <p>Waiting runs are not opened here, by the owner's choice of 10.10.2026 among the outcomes
- * offered, in the record's wording: „„Izmeni" i „Obriši" na prijavi koja čeka se skrivaju do
- * zasebnog posla". A run sent back carries its reason by the route's own answer (a refusal
+ * <p>A run that waits is not sent again, it is changed where it waits, by its own word in the
+ * address (`?izmena=`, below). A run sent back carries its reason by the route's own answer (a refusal
  * names one), and asking for it here is what lets the note below say it without a fallback.
  */
 type SentBack = SentRun & { state: 'rejected'; reason: string }
@@ -295,7 +295,12 @@ function TheForm({ me }: { me: string }) {
      same way `pages/sent.ts` reads it. */
   const confirmed = useSent()
   const done =
-    confirmed === undefined ? null : { again: Reflect.get(Object(confirmed), 'again') === true }
+    confirmed === undefined
+      ? null
+      : {
+          again: Reflect.get(Object(confirmed), 'again') === true,
+          changed: Reflect.get(Object(confirmed), 'changed') === true,
+        }
   const confirm = useSend()
   /* What the server answered, where it answered anything but „done". A result that went
      through leaves this screen for the confirmation, so the only answer this ever holds is
@@ -379,6 +384,9 @@ function TheForm({ me }: { me: string }) {
      `ponovo` names a run a moderator sent back, this names a result that has been
      counted. */
   const fixing = params.get('ispravka')
+  /* And the third: a run of his that still waits, changed on the row it waits on (owner, 27.12.2026: „Zasto to ne
+     bi odmah radio?"). */
+  const changing = params.get('izmena')
   /* The asker's runs that nobody has counted, once they are here. The form is not drawn on
      either road that names one until they are (`Resource` below), so nothing here decides
      anything off a list that has not arrived. */
@@ -392,6 +400,11 @@ function TheForm({ me }: { me: string }) {
   const correcting = mine
     ?.filter(isSentBack)
     .find((one) => String(one.id) === again && !aCorrectionWaitsOn(mine, one.amendsResultId))
+  /* The run that waits and is being changed. One that is not on his list, or that a moderator has answered, opens
+     nothing, as on the two other roads. */
+  const waitingOne = mine?.find((one) => one.state === 'waiting' && String(one.id) === changing)
+  /* A run of his own the form opens filled with, whichever of the two it is. */
+  const reopened = correcting ?? waitingOne
   /* And the counted one this is a correction of, read against the member signed in: an
      identity out of the address opens nobody else's result. Read through the overlay, so a
      result taken back a moment ago is not offered for changing. */
@@ -411,20 +424,20 @@ function TheForm({ me }: { me: string }) {
     : counted.find((one) => String(one.id) === fixing && one.memberNumber === me)
   /* Whichever of the two this is, when it is either: whether the form was opened on a record at
      all, which is what the confirmation asks. */
-  const named = correcting ?? fixingOne
+  const named = reopened ?? fixingOne
   /* Whether this form corrects a result that is already COUNTED, on either road in: the counted
-     result itself (`?ispravka=`), or a correction of it that a moderator sent back and the member
-     sends again (`?ponovo=`). One fact that decides three things - which form is drawn, which of
+     result itself (`?ispravka=`), a correction of it that a moderator sent back and the member
+     sends again (`?ponovo=`), or one that still waits (`?izmena=`). One fact that decides three things - which form is drawn, which of
      its boxes are held, and which route takes it - and written once so the three cannot drift
      apart. */
-  const corrects = fixingOne?.id ?? correcting?.amendsResultId ?? null
+  const corrects = fixingOne?.id ?? reopened?.amendsResultId ?? null
   const correctsACountedResult = corrects !== null
 
   /* What this form has to wait for before it can be drawn, which is only what the road in names:
      the counted results and the runs sent (a correction must know whether one already waits),
      the runs sent alone, or nothing. */
   const waitFor: ResourceState<unknown> =
-    fixing !== null ? combineResources(results, unscored, sent) : again !== null ? sent : NOTHING_TO_WAIT_FOR
+    fixing !== null ? combineResources(results, unscored, sent) : again !== null || changing !== null ? sent : NOTHING_TO_WAIT_FOR
   /* WHETHER THE RUN THIS FORM SENDS IS ONE OF A SCORED RACE: the counted result's own list, the kind a
      run sent back was sent under, or the kind in the box. */
   /* **ON AN EVENT OF THE CALENDAR THE KIND IS THE EVENT'S KIND AS IT STANDS NOW**, which is what the server
@@ -446,8 +459,8 @@ function TheForm({ me }: { me: string }) {
   const scored =
     fixingOne !== undefined
       ? !(unscored.status === 'ready' && unscored.data.some((one) => one.id === fixingOne.id))
-      : kindInTheBoxes === null && correcting !== undefined
-        ? correcting.eventKind !== 'unscored'
+      : kindInTheBoxes === null && reopened !== undefined
+        ? reopened.eventKind !== 'unscored'
         : kindInTheBoxes !== 'unscored'
 
   /**
@@ -467,6 +480,8 @@ function TheForm({ me }: { me: string }) {
    * nothing else about it, and a race the calendar does not hold goes by the name in the box.
    * <li><b>A new run</b> goes by whether the member picked a race out of the list, which is the
    * one thing that puts an id in the values (`racesToOffer.ts`).
+   * <li><b>A run that still waits</b> carries the body of the kind it is, a fresh run's or a correction's, to
+   * its own address, and is written over where it waits.
    * </ul>
    *
    * <p><b>Built by road rather than by sending one record everywhere, and that is the whole of a
@@ -489,7 +504,9 @@ function TheForm({ me }: { me: string }) {
     const proofPicture = thePictureTheFormHolds(values, picture.current)
 
     if (corrects !== null) {
-      return theCorrectionWasSentIn(corrects, { ...figures, ...proof }, proofPicture)
+      return waitingOne === undefined
+        ? theCorrectionWasSentIn(corrects, { ...figures, ...proof }, proofPicture)
+        : theWaitingRunWasChanged(waitingOne.id, { ...figures, ...proof }, proofPicture)
     }
 
     /* The race is the one the member chose from the list, which is the one thing that puts an id in
@@ -523,7 +540,7 @@ function TheForm({ me }: { me: string }) {
             country: String(values.country),
           }
 
-    return theRunWasSentIn(
+    const run =
       raceId === null
         ? {
             raceName: String(values.raceName),
@@ -537,9 +554,11 @@ function TheForm({ me }: { me: string }) {
             ...figures,
             ...proof,
           }
-        : { raceId, ...figures, ...proof },
-      proofPicture,
-    )
+        : { raceId, ...figures, ...proof }
+
+    return waitingOne === undefined
+      ? theRunWasSentIn(run, proofPicture)
+      : theWaitingRunWasChanged(waitingOne.id, run, proofPicture)
   }
 
   /**
@@ -583,7 +602,9 @@ function TheForm({ me }: { me: string }) {
     if (answer.got !== 'done') {
       setRefusal(answer)
 
-      if (saysTheResultIsGone(answer)) {
+      /* Not on the road of a run that waits: read again, the form would no longer know which run it changes, and
+         the next press would send what is in the boxes as a new one. */
+      if (waitingOne === undefined && saysTheResultIsGone(answer)) {
         setRevision((were) => were + 1)
       }
 
@@ -593,7 +614,10 @@ function TheForm({ me }: { me: string }) {
     /* Where the member is taken once it has really gone, and it carries the one thing the
        comment on `done` above says cannot be worked out afterwards. Not what the run is worth:
        nothing prints that any more (owner, 28.09.2026). */
-    confirm(`/${locale}/moji-rezultati`, { again: named !== undefined })
+    confirm(`/${locale}/moji-rezultati`, {
+      again: named !== undefined && waitingOne === undefined,
+      changed: waitingOne !== undefined,
+    })
   }
 
   function onSubmit(values: FormValues) {
@@ -609,7 +633,7 @@ function TheForm({ me }: { me: string }) {
   if (done !== null) {
     return (
       <div className="member" role="status">
-        <h1>{t('newResult.doneTitle')}</h1>
+        <h1>{t(done.changed ? 'newResult.changedTitle' : 'newResult.doneTitle')}</h1>
         {/* What happens next, and not what the run is worth. This said the number
             the browser had worked out, and then took it back in the next breath,
             „Račun nije konačan" - because the administration settles the kind and
@@ -624,7 +648,13 @@ function TheForm({ me }: { me: string }) {
             bodova dobiti, neka se igra kalkulatorom na naslovnoj strani portala."
             The caveat went with the number, there being nothing left for it to
             stand beside. */}
-        <p>{done.again ? t('newResult.againDone') : t('newResult.doneWaiting')}</p>
+        <p>
+          {done.changed
+            ? t('newResult.changedWaiting')
+            : done.again
+              ? t('newResult.againDone')
+              : t('newResult.doneWaiting')}
+        </p>
         <p className="member__actions">
           <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
             {t('newResult.toMine')}
@@ -647,11 +677,13 @@ function TheForm({ me }: { me: string }) {
      24.11.2026, „Sakrij i formu članovima"; `reportingOpen.tsx`), on every road but one: the
      correction of a counted result of his own, which the owner chose the same day to leave as it was
      („Izmeni" and `?ispravka=` stay), and of which the server asks no season (`ResultWriteApi.change`).
+     A change of a correction that waits is that same correction, so it stands as well, while a fresh run that
+     waits is changed only while one may be sent (`ResultWriteApi.changeWhatWaits` holds both).
      Asked of `fixingOne` and not of the word in the address, and only once what the address names is
      known (inside `Resource` below): `?ispravka=` naming nothing of his opens the form for a NEW
      result, so the word alone would be a way in. */
   const onlyWhereItIsOpen = (form: ReactElement) =>
-    fixingOne === undefined ? <WhileAReportIsOpen asked={me}>{form}</WhileAReportIsOpen> : form
+    fixingOne === undefined && (waitingOne?.amendsResultId ?? null) === null ? <WhileAReportIsOpen asked={me}>{form}</WhileAReportIsOpen> : form
 
   return (
     <div className="member">
@@ -672,7 +704,14 @@ function TheForm({ me }: { me: string }) {
                it and the page began without a heading at all (owner, 01.09.2026;
                same shape as the proposal of a team). */
             above={
-              correcting === undefined && fixingOne === undefined ? (
+              waitingOne !== undefined ? (
+                /* What this road does: the run goes on waiting, at the end of the queue, and a picture he sent stays
+                   where he sends no other, which the empty box for one would otherwise say the opposite of. */
+                <p className="member__note">
+                  {t('newResult.changing')}
+                  {waitingOne.hasPicture && ` ${t('newResult.changingKeepsPicture')}`}
+                </p>
+              ) : correcting === undefined && fixingOne === undefined ? (
                 /* NOTHING ABOVE THE FIELDS OF A NEW RESULT since 17.10.2026. The sentence that stood
                    here said the result enters the boards only once an administrator approves it;
                    the owner took it off the page (PDL „Odgovori vlasnika 17.10.2026 na pitanja
@@ -728,8 +767,8 @@ function TheForm({ me }: { me: string }) {
                the member would be refused for not answering a question they were
                never asked. */
             initial={
-              correcting !== undefined
-                ? filledFrom(correcting)
+              reopened !== undefined
+                ? filledFrom(reopened)
                 : fixingOne === undefined
                   ? /* And on „Bodovana trka" (PDL, 14.11.2026, (4): „podrazumevano Bodovana"). */
                     { raceKind: 'length', eventKind: 'race' }
@@ -756,7 +795,7 @@ function TheForm({ me }: { me: string }) {
                not look like one it will. The owner's decision names the six fields a correction
                changes (PDL 04.09.2026) and the day is not among them. */
             fixed={correctsACountedResult ? ['eventName', 'raceName', 'date'] : undefined}
-            startsLinked={correcting === undefined || correctsACountedResult ? undefined : linksAtTheStart(correcting)}
+            startsLinked={reopened === undefined || correctsACountedResult ? undefined : linksAtTheStart(reopened)}
             /* THE DAY IS HELD TO THE SEASONS OPEN FOR A REPORT, on the screen as the server holds it
                (`theRaceIsOutsideTheSeason`), in the owner's approved words (PDL P9, 19.10.2026,
                „Reči forme člana i moderatorovog ekrana": „Datum mora da bude u tekućoj sezoni.").

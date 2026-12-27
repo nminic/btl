@@ -25,9 +25,8 @@ import { serverThat } from '../test/serverAnswers'
  *   because a guard split into two halves that never asserts what binds them reads as
  *   though it works (`CLAUDE.md`, 28.09.2026).
  *
- * **Every path that draws a tile, and never the featured one alone.** A one-day tile
- * and every piece of a bar are drawn by two components, and the page of one day draws
- * the first of them again; each gets its featured and its plain neighbour on the same
+ * **Every path that draws a tile, and never the featured one alone.** A one-day tile,
+ * a bar, and the page of one day, which draws a tile of its own; each gets its featured and its plain neighbour on the same
  * screen, so „every tile is gold" and „no tile is gold" both fail. The featured events
  * are not the first of their list, so a tile that read the first event's flag instead of
  * its own is told apart as well.
@@ -57,6 +56,7 @@ const anEvent = (id: number, name: string, kind: EventKind, gold: Gold): BtlEven
   description: '',
   link: '',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
   featured: gold === 'byHand',
   highlighted: gold !== 'plain',
@@ -71,6 +71,7 @@ const aRace = (id: number, eventId: number, date: string): Race => ({
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   date,
   distanceKm: 10,
@@ -130,7 +131,7 @@ const tilesOf = (name: string) =>
   screen.getAllByRole('link', { name: (said: string) => said.startsWith(name) })
 
 function isGold(link: HTMLElement): boolean {
-  return link.classList.contains('chip--featured')
+  return link.classList.contains('tile--featured') || link.classList.contains('chip--featured')
 }
 
 function saysItIsFeatured(link: HTMLElement): boolean {
@@ -184,17 +185,17 @@ describe('a featured event in the month', () => {
          the kind is spoken as well. */
       const [gathering] = tilesOf(FEATURED_GATHERING.name)
 
-      expect(gathering?.className).toBe('chip chip--gathering chip--featured')
+      expect(gathering).toHaveClass('tile--gathering', 'tile--featured')
       expect(gathering?.textContent).toContain(sr.event.kind.gathering)
 
       const [training] = tilesOf(FEATURED_TRAINING.name)
 
-      expect(training?.className).toBe('chip chip--training chip--featured')
+      expect(training).toHaveClass('tile--training', 'tile--featured')
       expect(training?.textContent).toContain(sr.event.kind.training)
 
       const [race] = tilesOf(FEATURED_RACE.name)
 
-      expect(race?.className).toBe('chip chip--featured')
+      expect(race).toHaveClass('tile', 'tile--featured')
     } finally {
       stop()
     }
@@ -208,15 +209,15 @@ describe('a featured event in the month', () => {
 
     try {
       expect(
-        screen.getByRole('link', { name: `${FEATURED_RACE.name}, ${SAID}${sr.category.short}` }),
+        screen.getByRole('link', { name: `${FEATURED_RACE.name}, ${SAID} Niš, Srbija ${sr.category.short}` }),
       ).toBeVisible()
-      expect(screen.getByRole('link', { name: `${PLAIN_RACE.name}${sr.category.short}` })).toBeVisible()
+      expect(screen.getByRole('link', { name: `${PLAIN_RACE.name} Niš, Srbija ${sr.category.short}` })).toBeVisible()
     } finally {
       stop()
     }
   })
 
-  it('draws every piece of a featured bar gold, and no piece of a plain one', async () => {
+  it('draws a featured bar gold, and not a plain one', async () => {
     const { stop } = serving(SHOWN, RACES)
     renderAt('/sr/kalendar?mesec=2027-07')
 
@@ -226,16 +227,16 @@ describe('a featured event in the month', () => {
       const featured = tilesOf(FEATURED_BAR.name)
       const plain = tilesOf(PLAIN_BAR.name)
 
-      /* Two days, one piece each: a bar and not a tile of one day. */
-      expect(featured).toHaveLength(2)
-      expect(plain).toHaveLength(2)
+      /* Two days, one bar. */
+      expect(featured).toHaveLength(1)
+      expect(plain).toHaveLength(1)
       for (const piece of featured) {
-        expect(piece.classList.contains('chip--scale')).toBe(true)
+        expect(piece.closest('.month__bar') !== null).toBe(true)
         expect(isGold(piece)).toBe(true)
         expect(saysItIsFeatured(piece)).toBe(true)
       }
       for (const piece of plain) {
-        expect(piece.classList.contains('chip--scale')).toBe(true)
+        expect(piece.closest('.month__bar') !== null).toBe(true)
         expect(isGold(piece)).toBe(false)
         expect(saysItIsFeatured(piece)).toBe(false)
       }
@@ -276,7 +277,7 @@ describe('the featured events the portal serves', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'januar 2027.' })
 
-    const tiles = screen.getAllByRole('link').filter((link) => link.classList.contains('chip'))
+    const tiles = screen.getAllByRole('link').filter((link) => link.classList.contains('tile'))
     const gold = tiles.filter(isGold)
 
     expect(gold.length).toBeGreaterThan(0)

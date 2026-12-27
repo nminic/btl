@@ -76,6 +76,10 @@ const GUARDS: Record<string, { file: string; title: string }> = {
     file: 'src/pages/member/resultWrites.test.ts',
     title: "'a correction is sent in'",
   },
+  'PUT /api/me/result-submissions/{id}': {
+    file: 'src/pages/member/resultWrites.test.ts',
+    title: "'a run that waits is changed'",
+  },
 }
 
 /** Every `POST` or `PUT` mapping of every class that inserts into the queue. */

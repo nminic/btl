@@ -59,6 +59,9 @@ export const SYMBOL = {
   /* „Verzije” in the column Akcije of the screen „Statične strane”, for what the text was before, and „Istorija izmena” in the
      same column of the screen „Cenovnik”, for what the price was before (the plans of 23.12.2026): the face of a clock. */
   versions: 'versions',
+  /* „Beleške” in the column Akcije of the screen „Takmičari” (27.12.2026): a sheet with two lines written on it. The drawing
+     is a choice of this increment, not of the owner. */
+  note: 'note',
 } as const
 
 export type ActionSymbol = (typeof SYMBOL)[keyof typeof SYMBOL]

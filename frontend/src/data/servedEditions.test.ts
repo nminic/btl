@@ -57,6 +57,7 @@ describe('every running of a race', () => {
       date,
       copiedFrom,
       startTime: '',
+      startsAt: '',
       kind: 'race',
       city: 'Kotor',
       country: 'ME',

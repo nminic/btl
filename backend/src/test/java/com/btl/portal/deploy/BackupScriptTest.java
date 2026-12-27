@@ -70,7 +70,7 @@ class BackupScriptTest {
 		}
 	}
 
-	private static List<String> code(Path file) {
+	static List<String> code(Path file) {
 		return PouringFromQaScriptTest.code(text(file));
 	}
 
@@ -89,7 +89,8 @@ class BackupScriptTest {
 
 	/** The host scripts, and the two helpers they source: everything that runs on the host itself. */
 	private static List<Path> onTheHost() {
-		return List.of(BACKUP_SH, RESTORE_SH, FOLDER.resolve("stack.sh"), FOLDER.resolve("in-memory.sh"));
+		return List.of(BACKUP_SH, RESTORE_SH, FOLDER.resolve("stack.sh"), FOLDER.resolve("in-memory.sh"),
+				FOLDER.resolve("record.sh"));
 	}
 
 	/** Every shell script of the backup, on the host and in a container. */
@@ -224,7 +225,7 @@ class BackupScriptTest {
 				.as("a file written somewhere other than under \"$WORK/\", which is memory and is removed on the way out")
 				.isEmpty();
 
-		for (Path script : List.of(BACKUP_SH, RESTORE_SH, FOLDER.resolve("stack.sh"))) {
+		for (Path script : List.of(BACKUP_SH, RESTORE_SH, FOLDER.resolve("stack.sh"), FOLDER.resolve("record.sh"))) {
 			List<String> code = code(script);
 			assertThat(with(code, "mktemp")).as("%s makes a folder the helper does not know about", script).isEmpty();
 			assertThat(with(code, "trap ")).as("%s sets a trap over the helper's", script).isEmpty();

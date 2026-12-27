@@ -345,6 +345,12 @@ class ApiSecurity {
 						   the secret in it is what lets him in. Asking for that link is `/api/me/email`, which is
 						   not opened. */
 						.requestMatchers("/api/email-change").permitAll()
+						/* THE COUNT OF VISITS, which has to be told of a page by whoever opened it. For writing and in
+						   no other method, so that reading the totals, at the same address, stays shut. It takes words
+						   of closed lists, and how often one caller may ask is `frontend/nginx.conf`'s. The CSRF token
+						   is asked for as everywhere: a visitor is handed one by any read of the portal
+						   (`askTheServer.ts`). */
+						.requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
 						/* WHERE GOOGLE SENDS A MEMBER BACK TO. His session is not with him there (its cookie is
 						   SameSite=Strict), so it is open for reading and for nothing else; who he is, is said by a
 						   secret that went through Google and another that stayed in his browser, both together

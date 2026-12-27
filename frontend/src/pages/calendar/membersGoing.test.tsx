@@ -9,7 +9,8 @@ import { renderAt } from '../../test/render'
 import { serverThat, type Asked } from '../../test/serverAnswers'
 
 /**
- * THE SMALL NUMBER BEFORE THE DOTS OF A TILE: HOW MANY MEMBERS ARE GOING (owner, 28.11.2026, PDL P6).
+ * THE SMALL NUMBER ON A TILE: HOW MANY MEMBERS ARE GOING (owner, 28.11.2026, PDL P6), under the dots since 27.12.2026
+ * („Može li broj ljudi ispod tačkica, u redu gde su vreme i mesto? Taman se prištedi prostor").
  *
  * Chosen between offered outcomes the same day: seen by active members only, and not by the administration as
  * such; counting DIFFERENT members going to any race of the event; nothing where nobody is going.
@@ -56,7 +57,7 @@ async function tile(): Promise<HTMLElement> {
 }
 
 describe('the number of members going, on the calendar', () => {
-  it('counts the different members going to any race of the event, before the dots', async () => {
+  it('counts the different members going to any race of the event, after the dots', async () => {
     const file: Attending[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'test', 'mock', 'attendance.json'), 'utf-8'))
 
     /* The setting, asked before it is used: four rows, three members, over the event's two races. */
@@ -66,14 +67,28 @@ describe('the number of members going, on the calendar', () => {
 
     const chip = await tile()
 
+    await waitFor(() => expect(chip.querySelector('.tile__going')).not.toBeNull())
+
+    const going = must(chip.querySelector('.tile__going'), 'the number')
+
+    expect(going.textContent).toBe('3idu 3 člana')
+    expect(going.previousElementSibling?.classList.contains('tile__lengths')).toBe(true)
+  })
+
+  it('stands before the dots on the page of the day, which keeps the one line it had', async () => {
+    renderAt('/sr/kalendar/dan/2027-04-03', 'competitor', ME)
+
+    const chip = await tile()
+
     await waitFor(() => expect(chip.querySelector('.chip__going')).not.toBeNull())
 
     const going = must(chip.querySelector('.chip__going'), 'the number')
 
     expect(going.textContent).toBe('3idu 3 člana, ')
-    /* Before the dots, in the row of the dots. */
-    expect(going.parentElement?.classList.contains('chip__lengths')).toBe(true)
     expect(going.nextElementSibling?.classList.contains('length-dot')).toBe(true)
+    /* And nothing of the month came with it: no hour, no place, no box. */
+    expect(chip.className).toBe('chip chip--featured')
+    expect(chip).not.toHaveTextContent('Beograd,')
   })
 
   it('draws nothing on a tile nobody is going to', async () => {
@@ -81,15 +96,15 @@ describe('the number of members going, on the calendar', () => {
 
     const chip = await tile()
 
-    await waitFor(() => expect(chip.querySelector('.chip__going')).not.toBeNull())
+    await waitFor(() => expect(chip.querySelector('.tile__going')).not.toBeNull())
 
-    const others = [...document.querySelectorAll('a.chip')].filter(
+    const others = [...document.querySelectorAll('a.tile')].filter(
       (one) => one.getAttribute('href') !== '/sr/kalendar/beogradski-maraton-2027',
     )
 
     /* Never the only tile of the month: the number stands on the one event somebody is going to. */
     expect(others.length).toBeGreaterThan(0)
-    expect(others.filter((one) => one.querySelector('.chip__going') !== null)).toEqual([])
+    expect(others.filter((one) => one.querySelector('.tile__going') !== null)).toEqual([])
   })
 
   it('is not drawn to a visitor, and nothing is asked for him', async () => {
@@ -97,7 +112,7 @@ describe('the number of members going, on the calendar', () => {
 
     const chip = await tile()
 
-    expect(chip.querySelector('.chip__going')).toBeNull()
+    expect(chip.querySelector('.tile__going')).toBeNull()
     expect(readsOfIt()).toBe(0)
   })
 
@@ -106,7 +121,7 @@ describe('the number of members going, on the calendar', () => {
 
     const chip = await tile()
 
-    expect(chip.querySelector('.chip__going')).toBeNull()
+    expect(chip.querySelector('.tile__going')).toBeNull()
     expect(readsOfIt()).toBe(0)
   })
 
@@ -125,7 +140,7 @@ describe('the number of members going, on the calendar', () => {
         })
       })
 
-      expect(chip.querySelector('.chip__going')).toBeNull()
+      expect(chip.querySelector('.tile__going')).toBeNull()
       expect(readsOfIt()).toBe(0)
     } finally {
       session.stop()
@@ -137,6 +152,6 @@ describe('the number of members going, on the calendar', () => {
 
     const chip = await tile()
 
-    await waitFor(() => expect(chip.querySelector('.chip__going')).not.toBeNull())
+    await waitFor(() => expect(chip.querySelector('.tile__going')).not.toBeNull())
   })
 })

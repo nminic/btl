@@ -235,6 +235,7 @@ function aRunWith(link: string, body = ''): ServedPendingItem {
     eventId: null,
     eventName: null,
     eventKind: null,
+    runSentAt: null,
   }
 }
 

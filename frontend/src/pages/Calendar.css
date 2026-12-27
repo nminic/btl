@@ -22,17 +22,17 @@
 
 .calendar__month {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   text-transform: capitalize;
 }
 
 .calendar__step {
   font: inherit;
-  /* An arrow and nothing else (owner, 01.08.2026). Square and two rem across, so
+  /* An arrow and nothing else (owner, 01.08.2026). Square, so
      the pair reads as two steps of one control and so a finger finds them: SC
-     2.5.8 asks for 24 by 24 and this is 32. */
-  inline-size: 2rem;
-  block-size: 2rem;
+     2.5.8 asks for 24 by 24 and this is 36. */
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
   display: grid;
   place-items: center;
   line-height: 1;
@@ -58,16 +58,8 @@
 }
 
 /* The way into the phone, between the month and its days (`kalendar-telefon-v1.html`). */
-.calendar__phone,
-.calendar__google {
+.calendar__phone {
   margin: 0 0 var(--space-12);
-}
-
-/* A small link on a line of its own, 24 tall for a finger (WCAG 2.5.8). */
-.calendar__google a {
-  display: inline-block;
-  padding-block: var(--space-4);
-  font-size: 0.9rem;
 }
 
 /* At twice the text its words are wider than a telephone, so they may break there (WCAG 1.4.10). */
@@ -78,228 +70,6 @@
 
 .calendar__phone svg {
   flex: none;
-}
-
-/* On a phone the month grid is unreadable, so the days stack. The grid appears
-   from tablet width up. */
-.calendar__grid {
-  display: grid;
-  gap: var(--space-8);
-  /* **[UKLONJENO 22.09.2026] `overflow-x: clip` i `overflow-clip-margin` su stajali ovde
-     i pravili su tacno ono sto `ADL.md` A26 zabranjuje.** They were written to bound a
-     bar's name, which until then ran as far as the letters took it; measured at 1440px
-     on 200% text, March 2022, they took **eight day boxes** off the screen behind the
-     cut, every Sunday whole (236px lost out of a box 168px wide), with **nought** of
-     page scroll and nothing anywhere saying a day was missing. A26, 23.08.2026: „Strana
-     se ne pomera, pa nista na ekranu ne kaze da je nesto odseceno. To je tacno ono sto
-     PDL P24 zabranjuje."
-
-     **What bounds the name instead is the name's own bar**, which is where the owner put
-     the bound on 22.09.2026: „Ime pocinje na levom kraju trake i sme da tece preko
-     narednih dana, ali se zaustavlja tamo gde pocinju tacke, sa trotackom ako je
-     predugo." A name that stops at the end of its own bar cannot leave the month at all,
-     so there is nothing left for a cut to bound (see the run's two lengths below).
-
-     What is left over is `PDL.md` P24's own entry, the month pushing the page sideways
-     at 200% text because a day may not shrink under its floor. That is older than this
-     branch, is recorded there as known and unfixed, and is not made worse by taking
-     these two away: with them the page did not move and the content was gone. */
-  /* HOW LONG A BAR IS, IN THE TOKENS THE GRID IS BUILT OUT OF, and named here because
-     two rules count with it and they are not in one subtree: the reach of a continuing
-     piece and the width of the name written across the run. Written out in both, they
-     are one fact in two hands and come apart with the suite green, which is the lesson
-     `--length-dots-row` and `--dot-gap` were moved for (`styles/tokens.css`,
-     05.09.2026). Here rather than in the tokens because both readers are inside this
-     grid and nothing outside it counts days of a bar. */
-  /* From the content edge of one day leftwards to the content edge of the one before
-     it: this day's padding, this day's border, the gap between them, the other day's
-     border, the other day's padding. Three gaps and two borders. */
-  --bar-reach: calc(3 * var(--space-8) + 2px);
-  /* And what one further day of a bar adds to the room its NAME has. The name is ink let
-     out of its own tile, so over each further day it gets that day's whole tile: the
-     reach above, plus the tile's own left edge and its padding at both ends, none of
-     which holds a name on a piece that continues a run. */
-  --bar-day: calc(var(--bar-reach) + 3px + 2 * var(--space-8));
-  /* Every day of a row is as tall as the tallest day in it (owner, 31.07.2026).
-     Written as `start` first, which is the opposite: each box took only its own
-     height, so one Saturday with two races stood tall beside six short weekdays
-     and the row looked broken rather than full. Stretch is the default and is
-     what the rule asks for; the rule is about the row, not about the box. */
-}
-
-.calendar__weekday {
-  display: none;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  font-weight: 700;
-  color: var(--text-muted);
-  padding-bottom: var(--space-4);
-  /* Over the middle of the column it names (owner, 03.08.2026), not against its
-     left edge.
-
-     The letter-spacing above puts a gap after the last letter as well as between
-     them, so the word is drawn about half a pixel left of true centre at this
-     size. Left alone: half a pixel is not worth a length that belongs to no
-     scale, and the scale is checked (src/styles/scale.test.ts). */
-  text-align: center;
-}
-
-.day {
-  /* What the shortcut in the corner is placed against (owner, 12.08.2026). */
-  position: relative;
-  /* And it may be narrower than the longest name in it, down to what it carries
-     and no further.
-
-     A grid item refuses to shrink under its own `min-content` unless it is told to,
-     so the longest event name of a month set the width of every day: at 200% text
-     on a 360px phone that made the column 407,94px inside a box of 296 and **the
-     page itself** scrolled sideways by 80px, which is the one thing the portal
-     never does (WCAG 2.2 SC 1.4.10). Without a floor at all the page scrolls on 266
-     of 480 measured combinations of width, zoom and month, and at 1560px on 200%
-     text by as much as 548px.
-
-     296 and not 328: that box is `360 - 2 x 32`, the padding being in `rem`, so at
-     200% text it grows with the letters. 328 is the same box at the default size,
-     and mixing the two is how the first version of this said „407,94 in a box of
-     281, scrolled 95px", which is a desk window of 345px with its scrollbar left in
-     (ADL A26).
-
-     **A floor and not nought.** With `0` a day may be narrower than the tile inside
-     it, and neither the name nor the dots wrap: July 2015 at 1440px and 150% text
-     had no page scroll at all, and nought pushed five dots 20,42px past the edge of
-     their day; at 1560px on 200% seven days overflowed, the worst by 65,80px.
-
-     **`calc(5.125rem + 4px)` and not a round number of `rem`, and that is measured
-     rather than chosen.** What has to fit is five dots and the gap before them,
-     which are drawn in the reader's letters, **plus four pixels that are not**: one
-     of the day's own border and three of the tile's. A floor written wholly in
-     `rem` is therefore right at exactly one size of text. Measured at 780/100%, the
-     overflow of the fullest day by floor: `0rem` 11,52px, `4rem` 11,52px (it does
-     not even bind there), `5rem` 5,98px, `5,25rem` 1,98px, `5,5rem` 0.
-
-     **Four, and it stayed four when the tiles of a gathering and a training took a
-     wider edge on 24.08.2026.** It was raised to seven for a day, because a border
-     of six pixels makes the tile three wider and the day under it three wider again.
-     Measured, that cost more than it bought: at 1560px on 200% text the page began
-     to scroll sideways by 3px, which is the very thing this floor exists to prevent,
-     and seven columns of three pixels is where it came from. The wider edge is
-     painted inside the tile instead (`box-shadow: inset` on `.chip--gathering` and
-     `.chip--training`), so the tile keeps the width it always had and this number
-     goes on describing it.
-
-     And too much is its own fault, which is the correction of 23.08.2026: `5.5rem`
-     removed the overflow and **brought the page scroll back**, 38px at 1560px on
-     200% text, on every one of the 216 months in the data. The grid never gets the
-     screen; it gets `.shell__main`, whose `max-width: 1100px` is in **pixels** and
-     does not grow with the letters (`app/Shell.css`), so at 200% the box is 1036px
-     while seven columns of 5,5rem plus six gaps of `--space-8` ask for 1328. The
-     arithmetic written here before was wrong twice over: it added six gaps of 1rem
-     where `--space-8` is 0,5rem, and it compared the sum against the screen instead
-     of against that box. With `calc(5.125rem + 4px)` neither fault appears: zero
-     page scroll and zero overflow across all 216 months at 1560/200%, and across 72
-     further combinations of width, zoom and month. */
-  /* **[ISPRAVLJENO 05.09.2026] Read off the tokens it describes, not written out.**
-     The number was `calc(5.125rem + 4px)` and the paragraph above says what it is
-     made of: five dots, four gaps between them, the gap inside the tile and the
-     day's own padding on both sides, plus four pixels of borders. None of those four
-     tokens was read from here, so raising `--length-dot-size` to `0.9rem` left the
-     floor where it was and pushed the row of dots some 12px out of its day, with the
-     whole suite green (review, 30.08.2026). The arithmetic is the same to the
-     hundredth at today's values, which is what makes this a rewrite and not a
-     change: 5 × 0,55 + 4 × 0,25 + 0,375 + 2 × 0,5 = 5,125rem. */
-  min-inline-size: calc(var(--length-dots-row) + var(--space-6) + 2 * var(--space-8) + 4px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-8);
-  padding: var(--space-8);
-  background: var(--surface);
-}
-
-/* The way into a new event on this very day, for the two people who build the
-   calendar (Calendar.tsx). In the corner and out of the flow, so a day with it
-   is exactly as tall as a day without it and the grid does not change shape for
-   whoever is signed in.
- *
-   Quiet, and quiet by colour rather than by fading: it stands in `--text-muted`
-   while the eye is on the races and gains a ground and the plain text colour
-   once the pointer is on the day. It was `opacity: 0.35` until the pointer came,
-   which put it at 1,8 to 1 against the day behind it, under the 3 to 1 that
-   WCAG 2.2 SC 1.4.11 asks of a control and far under the 4,5 this portal holds
-   itself to. On a telephone there is no pointer to lift it, so that is where it
-   would have stayed. Muted and whole it is 7,7 to 1 in the light theme and 7,9
-   in the dark.
-
-   It is a target for a finger as well, so it holds 24 by 24 even though the sign
-   inside it is smaller (WCAG 2.2 SC 2.5.8). */
-.day__add {
-  position: absolute;
-  inset-block-start: var(--space-4);
-  inset-inline-end: var(--space-4);
-  display: grid;
-  place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border-radius: var(--radius-round);
-  color: var(--text-muted);
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
-  transition:
-    background var(--fast),
-    color var(--fast);
-}
-
-.day:hover .day__add,
-.day__add:focus-visible {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-/* And it is never invisible to the keyboard: opacity is not focus, and a control
-   that only appears under a pointer is a control a keyboard cannot find. */
-.day__add:focus-visible {
-  outline: 2px solid var(--gold-500);
-  outline-offset: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .day__add {
-    transition: none;
-  }
-}
-
-.day__number {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-/* Saturday and Sunday, in the gold that today's number used to wear (owner,
-   04.08.2026, and it is his own proposal: "obojiš boju dana u zlatno kao što je
-   na Danas, a da današnji dan bude samo zaokružen zlatnim"). The two marks then
-   say two different things instead of one saying both: a ring is today, gold ink
-   is a weekend, and a weekend that is also today wears both.
-
-   Drawn on the gold that flips with the theme, like the ring below: it is text
-   and owes 4,5:1, which gold-500 does not clear on a white card. */
-.day--weekend .day__number {
-  color: var(--gold-text);
-}
-
-/* Today, and the only day that is ringed, so the ring says one thing (owner,
-   31.07.2026). Two pixels of gold rather than a fill, because a fill would have
-   to be light enough for the chips to stay readable on it and would then be too
-   faint to find. The word is also spoken beside the number, since a colour
-   cannot be the only way to know which day it is (WCAG 2.2 SC 1.4.1).
-
-   The ring is drawn on the gold that flips with the theme, not on gold-500:
-   gold-500 measures 2,98:1 against a white card and 2,75:1 against the page, and
-   a graphic somebody needs in order to read the screen owes 3:1 (SC 1.4.11).
-   This one is 5,53:1 on the light theme and 10,88:1 on the dark. */
-.day--today {
-  border-color: var(--gold-text);
-  box-shadow: inset 0 0 0 1px var(--gold-text);
 }
 
 .chip {
@@ -333,12 +103,7 @@
    whole difference. It is deeper now, and the edge says the same thing again in
    another way (WCAG 2.2 SC 1.4.1).
  *
-   Drawn inside the tile rather than added to its border, and that is measured. A
-   border of six pixels makes the tile three pixels wider, the day under it three
-   wider again, and seven of those across the grid: the floor was raised to match
-   and the page began to scroll sideways by 3px at 1560px on 200% text, which is the
-   very thing the floor exists to prevent. Painted inward the tile keeps the width it
-   always had, the floor stays where it was measured, and the edge looks the same. */
+   Drawn inside the tile and not added to its border, so a tile of every kind is as wide as any other. */
 .chip--gathering {
   background: var(--kind-gathering-face);
   color: var(--kind-gathering-ink);
@@ -373,11 +138,9 @@
    of the kind, race, skup or trening (owner, the same evening).
 
    **Said by re-pointing the tokens the tile already reads, not by painting over it.**
-   Every rule above and below, the kind's wider edge, the bar's pieces that drop
-   their edge and the dots in the table sheet, goes on drawing exactly what it drew,
-   from these values instead. A rule that painted the gold over them would have had
-   to repeat each of them here, and the first one forgotten is a continuing piece of a
-   bar wearing an edge in the middle of the bar, which `.chip--continues` takes away.
+   Every rule above and below, the kind's wider edge and the dots in the table sheet,
+   goes on drawing exactly what it drew, from these values instead. The tile of the
+   month (`calendar/Month.css`) reads the edge and the dots from here too.
 
    The edge is the kind's own, in its colour and as wide as the kind made it, three
    pixels on a race and six on a skup or a trening. Each kind is pointed at its own
@@ -385,7 +148,8 @@
    the dark theme's edges measure 1,29 to 1,77 to 1 on it. The values, and what each
    measures on the gold, are in `styles/tokens.css`; the tokens do not flip, so neither
    theme has anything to override here. */
-.chip--featured {
+.chip--featured,
+.tile--featured {
   --kind-race-face: var(--featured-face);
   --kind-race-ink: var(--featured-ink);
   --kind-race-edge: var(--featured-edge-race);
@@ -410,45 +174,6 @@
   transform: translateX(2px);
 }
 
-/* And a bar does not, which is the one thing the lift had to give up. A scale is
-   several pieces in several days and only the one under the pointer would move, so
-   the bar would break in the middle on the way past it. */
-.chip--scale:hover {
-  transform: none;
-}
-
-/* **[UKLONJENO 22.09.2026] `.chip:focus-visible` stajao je ovde i nije trebalo da
-   postoji.** It drew a ring in `--gold-text` on every tile, and the portal already
-   draws one on everything it can focus (`index.css`, `:focus-visible`, in
-   `--accent`). So it did not add a ring where there was none; it put a SECOND colour
-   of focus inside one day box, beside the one the shortcut in the corner wears, and
-   the PR that added it described the portal as having had no ring at all. Measured on
-   a running portal after taking it away: `solid 2px` in the accent, on a bar and on a
-   one-day tile alike. */
-
-/* A lane held open under a bar, so the bar below keeps the line it had in the day
-   before (`data/derive.ts`). It is a tile with one space in it and nothing painted:
-   made of the tile itself, so it is exactly one tile tall and stays that way when the
-   tile changes, and there is no height written anywhere that could fall out of step.
-
-   **Drawn only where there are lanes to hold open, which is the grid** (measured
-   22.09.2026). Below 780px the month is one column of days and a held lane is an
-   empty band the width of the page with nothing above or below it to line up with;
-   on 2 June 2019 that is exactly what it was. It says nothing to anybody at any
-   width, so taking it away here removes no label and no control: it is the one thing
-   in the tile that A7 allows to be removed rather than moved out of sight. */
-.chip--hollow {
-  display: none;
-}
-
-/* The space that holds a stump of the bar as tall as a tile, and nothing else. Out of
-   the way wherever the bar is not a stump, which is every width below the grid: there
-   a continuing piece is the whole tile, name and dots and all, and this would only
-   widen it by a space. It carries no word, so nothing is lost by taking it away. */
-.chip__hold {
-  display: none;
-}
-
 /* The name gives way and the dots do not: the dots are the part somebody scans
    for, and a name cut with an ellipsis still says which race it is once the
    whole of it is in the title and on the day's own page. */
@@ -462,82 +187,9 @@
 
 .chip__lengths {
   display: flex;
-  /* **[ISPRAVLJENO 05.09.2026] The gap is named in `styles/tokens.css`, not here.**
-     Two rules are the width of a full row: the ceiling below and the floor under the
-     day this row is drawn in, and they are not in one subtree, so the name has to be
-     above both. Put back on this rule, `--dot-gap` is undefined where the floor reads
-     it, the whole `min-inline-size` is invalid, and the day has no floor at all —
-     measured in a browser on 05.09.2026, `auto` instead of 86px, with the whole gate
-     green. This paragraph said the opposite until then.
-
-     Why the name exists at all: a number counted from a token written twice is a
-     number that comes apart. With the ceiling saying `4 x --space-4` and this saying
-     `--space-8`,
-     five dots ask 76px of a ceiling of 60 and break into two lines, which is the
-     outcome this rule exists to prevent. Measured in review, 30.08.2026, with the
-     whole suite green.
-
-     Named once, **these two declarations** cannot disagree, which is narrower
-     than „cannot disagree at all" and is deliberately written so: a `column-gap`
-     written under this `gap` in this very rule, a `gap` set for this class in a
-     media query, or one in another sheet, each wins over this one while the
-     ceiling stays where it is, and the row breaks into two lines again. The first
-     of the three is the one that lives exactly where somebody would write the
-     change (review, 31.08.2026); the full three are named in
-     `styles/lengthDots.test.ts`, which is where the drafts of a check over them
-     were measured. That
-     was measured in a real browser on 30.08.2026, and it is why no test asserts
-     this: five drafts of one tried, and a cascade beat every one of them
-     (`styles/lengthDots.test.ts`). Whoever spaces this row from somewhere else
-     moves the ceiling with it, and measures the day at 360, 780, 1440 and 1560
-     pixels and at **100% and 200%** text, as ADL A26 and the header of
-     `styles/lengthDots.test.ts` both record. Not 200% alone: the overflow of
-     12,78px this rule exists for was measured at 780/**100%**, eight lines below
-     in this same file (review, 31.08.2026). */
   gap: var(--dot-gap);
-  /* Wrapping, and shrinking only as far as wrapping needs, since 30.08.2026.
-     A day could hold five dots and no more, and the floor of a day above is
-     measured for exactly that: five dots and the gap before them. A race that
-     fixes no length brought a sixth, and a day carrying all six pushed 12,78px
-     past its own edge at 780/100% (measured in a browser, since jsdom lays
-     nothing out, ADL A33).
-
-     Raising the floor is the answer this looks like and it is the wrong one:
-     `5.5rem` was measured on 23.08.2026 and it removed the overflow by bringing
-     back the sideways scroll of the whole page, 38px at 1560px on 200% text.
-     The width of a day is spoken for; its height is not.
-
-     **A ceiling and not a shrink.** `flex-shrink: 1` also makes the wrap
-     reachable and it reaches too far: the row then yields whenever the line is
-     tight, and five dots that had always stood in one line broke into two at
-     780px on 200% text (measured 30.08.2026, against this same page with the
-     rule as it was). `flex-shrink: 0` stays for the reason it was there, and
-     the wrap is reached by a ceiling, which binds only where it is met.
-
-     **And the ceiling is five dots, not a share of the box.** Both of the
-     obvious ceilings were measured and both were wrong. Plain `100%` is the
-     tile's content box and is too tight by the tile's own padding. At 780/200%
-     five dots ask 119,95px of a content box of 102, so they have always stood
-     out over that padding and ended level with the edge of the day, which is
-     the razor fit the floor above describes, and `100%` broke them into two
-     lines. `100% + 2 x --space-8` gives them their line back and lets the row's
-     box out 5px past the day at 780/100%, since where the row starts is not the
-     tile's content edge once it is overflowing.
-
-     What a day was measured to hold is five dots and the four gaps between
-     them, so that is what is written: an absolute width, in the token the dots
-     are drawn from, owing nothing to where the row happens to begin. Five dots
-     meet it exactly and keep the single line they have always had; a sixth
-     cannot fit under it at any size of letter and wraps. The day is therefore
-     asked for no more room than it was asked for before this existed.
-
-     Packed from the start of the row and not from its end. `flex-end` is what
-     it looks like it should be, the dots sitting against the right edge as they
-     do now, and it moved the fullest day from 0,03px inside its own edge to
-     0,97 outside it: a row wider than its box is pushed by the whole of that
-     difference when it is aligned to the end. Where the row is not overflowing
-     nothing moves, since it is the last thing in a tile whose name takes all
-     the room there is. */
+  /* Five on a line and a sixth under them, at any size of letters: a ceiling of five dots and their four gaps, in the token
+     the dots are drawn from (ADL A26; measured by `geometry/lengthDots.geometry.ts`). */
   flex-wrap: wrap;
   max-inline-size: var(--length-dots-row);
   flex-shrink: 0;
@@ -555,31 +207,6 @@
   line-height: var(--length-dot-size);
   align-self: center;
   font-variant-numeric: tabular-nums;
-}
-
-.day__more {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-6);
-  padding: var(--space-4);
-  cursor: pointer;
-  background: transparent;
-  border: 1px dashed var(--control-border);
-  border-radius: var(--radius-6);
-  color: var(--text-muted);
-  font: 700 0.75rem/1.2 inherit;
-  /* A link now, not a button, so it has to be told the two things a button knew
-     by itself. */
-  text-align: center;
-  text-decoration: none;
-  transition:
-    border-color var(--fast),
-    color var(--fast);
-}
-
-.day__more:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 .calendar__today {
@@ -710,188 +337,4 @@
 .day-list .chip {
   font-size: 0.9rem;
   padding: var(--space-10) var(--space-12);
-}
-
-/* Seven hundred and eighty, not the eight hundred and twenty the rest of the
-   portal switches at. Its content sets it: below this the month is one column of
-   days, and moving it to 820 took the grid, the weekday headings and the ring on
-   today away from every window between 780 and 819, which is a tablet held
-   upright. A calendar that is not a grid is not a calendar. */
-@media (min-width: 48.75em) {
-  /* Working days are all the same width and the weekend is wider. The widths
-     stay the same from month to month, so they are learned once. */
-  .calendar__grid {
-    grid-template-columns: repeat(5, 1fr) 2.1fr 2.1fr;
-  }
-
-  .calendar__weekday {
-    display: block;
-  }
-
-  .day {
-    min-height: 5.75rem;
-  }
-
-  /* Where the first of the month goes, and only here: below this width the days
-     stack in one column and there is no grid for a column six to be in. Placing
-     it anyway grew the implicit grid to six columns and pushed the month a
-     thousand pixels off the side of a telephone. */
-  .day--first {
-    grid-column-start: var(--day-start);
-  }
-
-  /* WHAT MAKES THE PIECES ONE BAR, AND ONLY WHERE THERE IS A ROW FOR A BAR TO CROSS
-     (PDL P35, 21.09.2026).
-
-     Below this width the month is one column of days, one under another, and a scale
-     across columns means nothing there: every piece is left as the tile it already is,
-     with its name and its lengths, which is what a list of days wants. So the whole of
-     the bar is in these three rules and nothing outside them changes for a telephone.
-
-     **What is drawn changes with the width; what is SAID never does.** Exactly one
-     piece of a scale is a link and carries the range in words, and that is decided in
-     the markup (`calendar/DayChips.tsx`). A reader with their ears therefore meets the
-     same one event at every width, and these rules cannot make it two or none. */
-
-  /* And where there IS a grid, a held lane takes its line back and is merely
-     unpainted. `visibility` rather than `opacity`, since an invisible tile must not
-     be a target for a pointer either. */
-  .chip--hollow {
-    display: flex;
-    visibility: hidden;
-  }
-
-  /* A piece that does not start the bar: it reaches back into the day before it and
-     loses the end it would otherwise draw there.
-
-     **The reach is counted, not chosen**, and it is counted once: `--bar-reach` on the
-     grid, out of the very tokens the padding and the gap are set from, so moving either
-     moves this and the width of a bar's name together.
-
-     **It never reaches out of the grid**, and that is what makes the week break cost
-     nothing: the first column of every row is either a Monday or the first of the
-     month, and a piece on either of those opens instead of continuing
-     (`data/derive.ts`). Rajac trek 2020 runs Sunday the 27th to Wednesday the 30th and
-     is the one event in the served file that does this; it ends the row on the Sunday
-     and starts again on the Monday.
-
-     **The left border goes rather than turning transparent.** It is the three pixels
-     that say where a tile begins, and the face is what a bar is made of; the margin
-     places the border box either way, so taking the border away lets the background
-     fill those three pixels and the run is unbroken. The inset edge a gathering and a
-     training wear is the same mark by another method and goes with it. */
-  .chip--continues {
-    /* What the body is moved out of sight against, below. */
-    position: relative;
-    margin-inline-start: calc(-1 * var(--bar-reach));
-    border-inline-start-width: 0;
-    box-shadow: none;
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-  }
-
-  /* ONE NAME AND ONE ROW OF DOTS FOR THE WHOLE RUN, at its two ends (owner,
-   * 22.09.2026: „naziv pise preko cele strafte, dok su tacke skroz na desnom kraju
-   * iste").
-   *
-   * The name belongs to the piece that OPENS the run and the dots to the piece that
-   * ENDS it, so each of the two is moved out of sight exactly where it is not that
-   * piece: the name on everything that continues, the dots on everything that runs on.
-   * A run of one piece is neither, and is drawn as the tile it looks like.
-   *
-   * **MOVED OUT OF SIGHT, NEVER TAKEN AWAY, and these are the very declarations
-   * `.visually-hidden` carries** (`index.css`; `ADL.md` A7, 31.07.2026: „Skrivanje se
-   * radi pomeranjem van vidnog polja (ista pravila koja nosi `visually-hidden`), nikad
-   * uklanjanjem"). These rules said `visibility: hidden` until 22.09.2026, which is
-   * removal: the name went out of the accessibility tree at exactly the widths where
-   * the piece was a stump, and stayed in it at the widths where the piece was a whole
-   * tile that could not be tapped. One rule, opposite fault at each end.
-   *
-   * Written out rather than borrowed, because a class cannot be added by a media
-   * query; that they say the same thing is held by a case that reads both rules off
-   * disc (`calendarStyle.test.ts`). */
-  .chip--continues .chip__name,
-  .chip--runs-on .chip__lengths {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  /* „Tacke skroz na desnom kraju iste." On the piece that ends the run the name is out
-     of the flow, so without this the dots would sit against its LEFT edge, which is the
-     middle of the bar. */
-  .chip--continues .chip__lengths {
-    margin-inline-start: auto;
-  }
-
-  /* „Naziv pise preko cele strafte." The head of a run that goes on is the only place
-     the name is drawn, and it is let out of its own day to run over the pieces that
-     follow it: they are the same bar.
-
-     **AND IT STOPS WHERE ITS OWN BAR STOPS** (owner, 22.09.2026): „Ime pocinje na levom
-     kraju trake i sme da tece preko narednih dana, ali se **zaustavlja tamo gde pocinju
-     tacke**, sa trotackom ako je predugo."
-
-     **What stood here until then was `overflow: visible` with no width at all, and the
-     edge of the month was its only bound.** Measured at 1024px on the served calendar
-     with a name of 120 characters, which is what the form allows
-     (`forms/definitions/admin-dogadjaj.form.json`): the ink ended **282,67px past the
-     end of its own bar**, straight across the tile of an unrelated event two days
-     later, and a click 20px inside that tile opened the WRONG event
-     (`document.elementFromPoint` at the tile's own middle answered this name). A name
-     that stops at its bar cannot reach a tile that is not part of it.
-
-     **The width is the run's, counted out of the grid's own tokens.** `--run-days` is
-     how many days of this row the bar covers and is handed over by the markup, which is
-     the only place that knows it (`calendar/DayChips.tsx`, `data/derive.ts`). `100%` is
-     one tile's content, `--bar-day` is what each further day of the bar adds, and what
-     comes off the end is the row of dots and the gap before it, since the dots are drawn
-     against the right edge of the piece that ends the run and the name stops where they
-     begin. Five dots is the widest that row ever is, so a bar carrying fewer leaves a
-     little air rather than running under them.
-
-     **Never more than the bar, at any size of text.** A weekend column is 2,1fr against
-     a weekday's 1fr, so a day further along a row is never narrower than this one, and
-     `--run-days` times this tile is therefore never wider than the run. Where the
-     columns are all at their floor instead, which is what 200% text does, they are equal
-     and the count is exact.
-
-     `flex: none` because the name is `flex: 1` in the tile it lives in, and a flex item
-     with a basis of nought takes the room the tile has and no more: a width written
-     beside that basis is a ceiling on something that never grows to meet it. The
-     `overflow: hidden` and the ellipsis come back from `.chip__name` itself, which is
-     where the portal already says what a name does when it does not fit.
-
-     **Above the pieces and not under them.** A day is `position: relative` with no
-     z-index, so it opens no stacking context of its own; a later day would otherwise
-     paint its ground over the name, because later in the document is later in the
-     paint. One step of z-index on the name is enough and is the smallest thing that
-     works. */
-  .chip--scale.chip--runs-on:not(.chip--continues) .chip__name {
-    position: relative;
-    z-index: 1;
-    flex: none;
-    inline-size: calc(
-      var(--run-days) * (100% + var(--bar-day)) - var(--bar-day) - var(--length-dots-row) -
-        var(--space-6)
-    );
-  }
-
-  /* With the name out of the flow, this is what is left holding the line, so the bar
-     keeps the height of a tile all the way along itself. */
-  .chip--continues > .chip__hold {
-    display: inline;
-  }
-
-  /* A piece that does not end the bar: it runs into the next day, so it draws no end. */
-  .chip--runs-on {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-  }
 }

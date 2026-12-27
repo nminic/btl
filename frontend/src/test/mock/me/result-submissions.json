@@ -18,7 +18,8 @@
     "amendsResultId": null,
     "eventId": 1118,
     "eventName": "Mala Sveta gora",
-    "eventKind": "race"
+    "eventKind": "race",
+    "hasPicture": false
   },
   {
     "id": 40,
@@ -39,7 +40,8 @@
     "amendsResultId": null,
     "eventId": null,
     "eventName": "Palićki krug",
-    "eventKind": "race"
+    "eventKind": "race",
+    "hasPicture": false
   },
   {
     "id": 38,
@@ -60,7 +62,8 @@
     "amendsResultId": 2,
     "eventId": 291,
     "eventName": "Tron polumaraton",
-    "eventKind": "race"
+    "eventKind": "race",
+    "hasPicture": false
   },
   {
     "id": 37,
@@ -81,6 +84,7 @@
     "amendsResultId": 3,
     "eventId": 301,
     "eventName": "Kruševački polumaraton",
-    "eventKind": "race"
+    "eventKind": "race",
+    "hasPicture": false
   }
 ]

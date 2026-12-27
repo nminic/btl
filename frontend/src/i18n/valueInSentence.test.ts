@@ -267,6 +267,9 @@ describe('a sentence with a value put into it', () => {
       '? (EventTableWindows.tsx)',
       '? (EventTableWork.tsx)',
       '? (FormRenderer.tsx)',
+      /* The block „Mejlovi” of the panel (27.12.2026): how many letters were refused, chosen by the period, with a count in
+         the form its number asks for and a day in figures in brackets. The other names those calls make take no value. */
+      '? (MailBlock.tsx)',
       /* The rule beside the password, whose name is declared as a `hintKey` on the
          screen rather than written into the call: `t(PASSWORD_FIELD.hintKey, { count })`.
          That shape is not an accident and is not avoidable either. `forms/fieldHint.test.tsx`
@@ -433,6 +436,8 @@ describe('a sentence with a value put into it', () => {
       'calendar.dayTitle <- formatDate',
       /* How many members are going, on a tile of the calendar (owner, 28.11.2026): a count, whose word follows
          the number through the plural forms of the dictionary. */
+      /* „Trening u 18:00": the hour stands after „u", which takes it as it is written, and the kind in the nominative. */
+      'calendar.kindAt',
       'calendar.membersGoing',
       'calendar.more',
       /* „od {from} do {to}", the range a bar across several days says out loud
@@ -759,6 +764,7 @@ describe('a sentence with a value put into it', () => {
       'membership.transferOpen',
       'messages.unread',
       'myResults.changeNamed',
+      'myResults.correctionOf',
       'myResults.sendAgainNamed',
       'newResult.again',
       /* `newResult.donePoints` stood here until 28.09.2026, when the confirmation of a
@@ -886,6 +892,25 @@ describe('a sentence with a value put into it', () => {
       'panel.season.payments',
       'panel.season.recent',
       'panel.season.title',
+      'panelHealth.copy.oldSince',
+      'panelHealth.copy.size <- formatNumber',
+      'panelHealth.disk.free',
+      'panelHealth.errors.last <- formatMoment',
+      'panelHealth.errors.lastWas <- formatMoment',
+      'panelHealth.errors.some',
+      'panelHealth.errors.times',
+      'panelHealth.google.broken',
+      'panelHealth.google.failing',
+      'panelHealth.google.last <- formatMoment',
+      'panelHealth.google.linked',
+      'panelHealth.lastGood',
+      'panelHealth.neverGood',
+      'panelHealth.proof.oldSince',
+      /* The letters of a day against the limit, and of one day altogether: every value a count in figures after „od”,
+         „potrošeno”, „najviše” or „ukupno”, with no noun behind it. */
+      'panelMail.meter',
+      'panelMail.spent',
+      'panelMail.total <- formatNumber',
       'passport.alt',
       'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
@@ -995,6 +1020,13 @@ describe('a sentence with a value put into it', () => {
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
+      'rosterNotes.actionWith',
+      'rosterNotes.deleteOf',
+      'rosterNotes.editOf',
+      'rosterNotes.edited <- formatNumericDate',
+      'rosterNotes.editing',
+      'rosterNotes.title',
+      'rosterNotes.written',
       'rosterScreen.actionOf',
       'rosterScreen.activateTitle',
       /* AND OF PHASE 5b: the windows „Preporuke” and „Istorija balansa”, the season, the name, the amount of today and

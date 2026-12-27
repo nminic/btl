@@ -26,7 +26,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { Person } from './portal.ts'
+import { Person, type Answer } from './portal.ts'
 import { aConfirmedMember, theDueOf, type Registering } from './seed.ts'
 import { notMeasured, sessionsFolder, type State } from './stack.ts'
 
@@ -249,20 +249,28 @@ export async function anEvent(state: State, name: string, date: string, races: A
   return { id, slug, name, date, races: made_races }
 }
 
-/** The submission of a member on a race that waits in the queue of results, as the moderator is served it. */
-export async function theWaitingRunOf(state: State, member: Member, raceId: number): Promise<number> {
+/** The submission of a member on a race that waits in the queue of results, as the moderator is served it: its key and the moment it was sent. */
+export async function theWaitingRunOf(state: State, member: Member, raceId: number): Promise<{ id: number; sentAt: string }> {
   const read: unknown = (await theModerator(state).send('GET', '/api/verification')).json()
   const found = (Array.isArray(read) ? read : []).find(
     (one: unknown) =>
       typeof one === 'object' && one !== null && 'memberNumber' in one && one.memberNumber === member.memberNumber && 'raceId' in one && one.raceId === raceId,
   )
   const id: unknown = typeof found === 'object' && found !== null && 'id' in found ? found.id : undefined
+  const sentAt: unknown = typeof found === 'object' && found !== null && 'runSentAt' in found ? found.runSentAt : undefined
 
-  if (typeof id !== 'number') {
-    throw notMeasured(`no run of ${member.name} on the race ${raceId} waits in the queue of results`)
+  if (typeof id !== 'number' || typeof sentAt !== 'string') {
+    throw notMeasured(`no run of ${member.name} on the race ${raceId} waits in the queue of results with the moment it was sent`)
   }
 
-  return id
+  return { id, sentAt }
+}
+
+/** The moderator approving that submission as he was served it, naming the moment of the run he read, as the screen does. */
+export async function approvingTheRunOf(state: State, member: Member, raceId: number): Promise<Answer> {
+  const run = await theWaitingRunOf(state, member, raceId)
+
+  return theModerator(state).send('POST', `/api/verification/${String(run.id)}/decision`, { approved: true, reason: '', seenRunSentAt: run.sentAt })
 }
 
 /**
@@ -279,7 +287,7 @@ export async function aCountedResult(state: State, member: Member, raceId: numbe
     )
     expectMade(
       `approving the report of ${member.name}`,
-      await theModerator(state).send('POST', `/api/verification/${String(await theWaitingRunOf(state, member, raceId))}/decision`, { approved: true, reason: '' }),
+      await approvingTheRunOf(state, member, raceId),
     )
   } else if (THE_LEAGUE_ENTERS_ON[state.day] === true) {
     expectMade(

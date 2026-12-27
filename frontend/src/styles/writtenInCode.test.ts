@@ -368,6 +368,9 @@ describe('what a screen says in its own voice', () => {
          choose the words by it, out of the dictionary, and it is itself never drawn. Machinery. */
       'level',
       'look',
+      /* WHICH SIGN STANDS BEFORE A LINE of the block „Zdravlje sistema”, 27.12.2026: „good”, „attention” or „unknown”, which
+         becomes a class and a drawing hidden from the reader. What he hears is the sentence beside it. Machinery. */
+      'mark',
       'name',
       /* WHAT A CROSS IN THE WINDOW OF A TABLE DELETES, 23.12.2026, and it is machinery rather than speech. It carries
          „row" or „column", which becomes a class and never a word: what a reader hears is the name of the button,
@@ -435,6 +438,9 @@ describe('what a screen says in its own voice', () => {
          name of the button, „Pomeri gore: Volt", out of the dictionary. `admin/AdminSponsors.tsx` is the
          only thing that writes it. */
       'way',
+      /* WHICH OF THE TWO, the copy or its proof, a line of „Zdravlje sistema” is about, 27.12.2026: it chooses the words out of
+         the dictionary and is never drawn. Machinery. */
+      'which',
       'why',
       'width',
       /* The other half of `unknown` above: the key of the sentence where the number is known. */
