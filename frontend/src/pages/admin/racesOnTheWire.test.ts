@@ -4,6 +4,7 @@ import { RACE_KINDS, type RaceKind } from '../../data/types'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { emptyTime, timeField, typeTime } from '../../test/timeField'
 import { setupUser } from '../../test/user'
 import { raceUpsertFrom } from './eventWrites'
 import type { RaceRow } from './raceRows'
@@ -58,8 +59,8 @@ const ROWS: Record<RaceKind, RaceRow> = {
     distanceKm: '21,1',
     ascentM: '',
     descentM: '',
-    start: '9',
-    cutoffHours: '3,5',
+    start: '9:',
+    cutoffHours: '3:30',
     copied: false,
   },
   time: {
@@ -208,10 +209,8 @@ describe('what the screen sends when it saves the table of mornings', () => {
         const box = (cell: string) => screen.getByRole('textbox', { name: `${cell}, ${which}` })
         const measures: [string, string][] = [
           ['Dužina (km)', row.distanceKm],
-          ['Trajanje (h)', row.limitHours],
           ['Uspon (m)', row.ascentM],
           ['Spust (m)', row.descentM],
-          ['Limit (h)', row.cutoffHours],
         ]
 
         await user.click(screen.getByRole('button', { name: 'Nova trka' }))
@@ -228,10 +227,16 @@ describe('what the screen sends when it saves the table of mornings', () => {
         await user.type(box('Datum'), digitsOf(row.date))
 
         /* A row opens at the hour the first race of its day starts at, so the hour is taken out before another is typed. */
-        await user.clear(box('Start'))
+        await emptyTime(user, timeField(`Start, ${which}`))
 
-        if (row.start !== '') {
-          await user.type(box('Start'), row.start)
+        for (const [field, said] of [
+          ['Start', row.start],
+          ['Trajanje', row.limitHours],
+          ['Limit', row.cutoffHours],
+        ] as const) {
+          if (said !== '') {
+            await typeTime(user, timeField(`${field}, ${which}`), said)
+          }
         }
 
         for (const [cell, said] of measures) {

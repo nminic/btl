@@ -396,6 +396,8 @@ describe('a sentence with a value put into it', () => {
          ostaje, trke čekaju"). The name is the race's own and stands as the subject, in the
          nominative its name is written in, so it has no case to be wrong in; and the day is
          written in figures, inside the brackets, with no word for the month. */
+      'admin.race.endsLater',
+      'admin.race.endsNextDay',
       'admin.race.notDeleted <- formatShortDate',
       'admin.racesOf',
       'admin.referralSettled',

@@ -421,10 +421,9 @@
 }
 
 /* THE THREE BOXES OF THE TIME are small, as the event's page has them: two or three digits each. */
-.event-table__figure--hours input,
-.event-table__figure--minutes input,
-.event-table__figure--seconds input {
-  inline-size: 4.5rem;
+.event-table__clock {
+  inline-size: 13.5rem;
+  max-inline-size: 100%;
 }
 
 .event-table__figure-word {
@@ -755,6 +754,10 @@
 
   .event-table__figure input {
     inline-size: 100%;
+  }
+
+  .event-table__clock {
+    inline-size: auto;
   }
 
   .event-table__figure-word {
