@@ -169,7 +169,7 @@ describe('one right', () => {
     cleanup()
     theServerNames('superadmin', [])
     renderAt(where)
-    await waitFor(() => expect(document.querySelectorAll('nav.adminsection__sector a')).toHaveLength(8))
+    await waitFor(() => expect(document.querySelectorAll('nav.adminsection__sector a')).toHaveLength(9))
     await settled()
 
     expect(his.length).toBeGreaterThan(0)
