@@ -4163,14 +4163,17 @@
     "refused": {
       "14": {
         "one": "{number} e-mail was refused on sending in the last 14 days.",
+        "few": "{number} e-mails were refused on sending in the last 14 days.",
         "other": "{number} e-mails were refused on sending in the last 14 days."
       },
       "30": {
         "one": "{number} e-mail was refused on sending in the last 30 days.",
+        "few": "{number} e-mails were refused on sending in the last 30 days.",
         "other": "{number} e-mails were refused on sending in the last 30 days."
       },
       "since": {
         "one": "{number} e-mail has been refused on sending since the counting began ({day}).",
+        "few": "{number} e-mails have been refused on sending since the counting began ({day}).",
         "other": "{number} e-mails have been refused on sending since the counting began ({day})."
       }
     }
