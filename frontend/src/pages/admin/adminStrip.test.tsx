@@ -321,6 +321,8 @@ describe('the box with the name beside an icon', () => {
      of Tab), and the box follows the focus the browser shows. */
 })
 
+/* A MODERATOR'S, since 27.12.2026: the administrator is opened the panel (`panel/panel.test.tsx`), and what leads on is asked of
+   somebody who holds every box, so what decides is what waits and not a right he has not. */
 describe('the way into administration', () => {
   /** The whole address the reader ends on, so a right screen with the wrong choice is said. */
   const endsAt = (router: ReturnType<typeof renderAt>['router']) => `${router.state.location.pathname}${router.state.location.search}`
@@ -328,7 +330,7 @@ describe('the way into administration', () => {
   it('opens the first queue with something waiting in it, not the first queue', async () => {
     /* Nothing waits among the results and the teams, which stand before the profiles, and a comment waits after them. */
     server = serve(waitingOf(0, 2, 1), peopleWithWork(2))
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija&vrsta=bio%2Cphoto')
@@ -337,7 +339,7 @@ describe('the way into administration', () => {
 
   it('opens „Takmičari”, everybody, where nothing is waiting', async () => {
     server = serve([], [])
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=svi')
@@ -352,7 +354,7 @@ describe('the way into administration', () => {
     async (kind) => {
       const one = must(SERVED_ROSTER.competitors[0], 'a competitor of the sample')
       server = serve([], [{ ...one, tasks: [{ kind, since: '2026-12-16' }] }])
-      const { router } = renderAt('/sr/administracija', 'superadmin')
+      const { router } = renderAt('/sr/administracija', 'moderator')
 
       await waitFor(() => {
         expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija')
@@ -363,7 +365,7 @@ describe('the way into administration', () => {
   /* The place of the payments among the queues: behind the results and before the teams. */
   it('opens the work of „Takmičari” before the teams where both wait', async () => {
     server = serve(waitingOf(2, 0, 0))
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=akcija')
@@ -376,7 +378,7 @@ describe('the way into administration', () => {
     expect(payments.length, 'the sample holds none, so nothing is measured').toBeGreaterThan(0)
 
     server = serve(payments, [])
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/takmicari?prikaz=svi')
@@ -389,7 +391,7 @@ describe('the way into administration', () => {
       letGo = resolve
     })
     server = serve([], SERVED_ROSTER.competitors, Promise.resolve(), held)
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
     await new Promise((resolve) => setTimeout(resolve, 200))
@@ -422,7 +424,7 @@ describe('the way into administration', () => {
 
   it('opens the comments of „Događaji” where only they wait', async () => {
     server = serve(waitingOf(0, 0, 1), [])
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await waitFor(() => {
       expect(endsAt(router)).toBe('/sr/administracija/dogadjaji?prikaz=akcija&vrsta=komentari')
@@ -475,7 +477,7 @@ describe('the way into administration', () => {
       letGo = resolve
     })
     server = serve(waitingOf(3, 0, 0), [], held)
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     await screen.findByRole('navigation', { name: 'Odeljak Podaci' })
     await new Promise((resolve) => setTimeout(resolve, 200))

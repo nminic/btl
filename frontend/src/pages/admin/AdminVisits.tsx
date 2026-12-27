@@ -9,7 +9,7 @@ import { Toast } from '../../components/Toast'
 import { useToast } from '../../components/useToast'
 import type { Locale } from '../../i18n/config'
 import {
-  formatDayAndMonthInSentence,
+  formatDayOfTheYearInSentence,
   formatDayAndShortMonth,
   formatDayInSentence,
   formatNumber,
@@ -159,14 +159,14 @@ function Lead({ span, visits }: { span: Span; visits: Visits }) {
   const { t, locale } = useI18n()
   const from = countedFrom(visits)
   const season = seasonNamed(span, visits.to)
-  const first = from.slice(0, 4) === visits.to.slice(0, 4) ? formatDayAndMonthInSentence(from, locale) : formatDayInSentence(from, locale)
+  const first = from.slice(0, 4) === visits.to.slice(0, 4) ? formatDayOfTheYearInSentence(from, locale) : formatDayInSentence(from, locale)
 
   return (
     <p className="visits__lead">
       <b>
         {season === null
           ? t('visits.lead', { from: first, to: formatDayInSentence(visits.to, locale) })
-          : t('visits.leadSeason', { season, from: first, to: formatDayAndMonthInSentence(visits.to, locale) })}
+          : t('visits.leadSeason', { season, from: first, to: formatDayOfTheYearInSentence(visits.to, locale) })}
       </b>{' '}
       {t('visits.todaySoFar', { count: visits.today, number: formatNumber(visits.today, locale) })}
     </p>
@@ -250,7 +250,7 @@ function useNameOf(): (post: VisitPost) => string {
   const { t, locale } = useI18n()
 
   return (post) => {
-    const day = formatDayAndMonthInSentence(post.day, locale)
+    const day = formatDayOfTheYearInSentence(post.day, locale)
     const place = placeInItsDay(post.post)
 
     return post.name ?? (place === 1 ? t('visits.posts.unnamed', { day }) : t('visits.posts.unnamedNext', { day, number: place }))
@@ -265,8 +265,8 @@ function Charts({ byWeek, visits }: { byWeek: boolean; visits: Visits }) {
   const each = byWeek ? 'weeks' : 'days'
   const titleOf = (one: Bucket) =>
     byWeek
-      ? t('visits.chart.range', { from: formatDayAndMonthInSentence(one.from, locale), to: formatDayAndMonthInSentence(one.to, locale) })
-      : `${formatWeekday(one.from, locale)}, ${formatDayAndMonthInSentence(one.from, locale)}`
+      ? t('visits.chart.range', { from: formatDayOfTheYearInSentence(one.from, locale), to: formatDayOfTheYearInSentence(one.to, locale) })
+      : `${formatWeekday(one.from, locale)}, ${formatDayOfTheYearInSentence(one.from, locale)}`
   const barOf = (one: Bucket, quiet: number, marked: number, note: string): Bar => ({
     key: one.from,
     title: titleOf(one),

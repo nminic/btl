@@ -1,8 +1,8 @@
 import {
   DATE_SHAPE_OPTIONS,
+  formatDayOfTheYearInSentence,
   formatCourseTime,
   formatDate,
-  formatDayAndMonthInSentence,
   formatDayAndShortMonth,
   formatDayInSentence,
   formatDistance,
@@ -96,13 +96,11 @@ describe('what a date is on this portal', () => {
     expect(format.formatWeekday('2019-01-05', 'sr'), 'the day of the week').toBe('subota')
     expect(format.formatWeekdayAndDay('2019-01-05', 'sr'), 'the day of one event among others').toBe('sub 5.')
     expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
-    expect(format.formatDayAndMonthInSentence('2019-01-01', 'sr'), 'the day and month in a sentence').toBe('1. januara')
+    expect(format.formatMonthAlone('2019-01', 'sr'), 'the month of a table of one year').toBe('januar')
     expect(format.formatDayAndShortMonth('2019-01-01', 'sr'), 'the day and month under a bar').toBe('1. jan')
   })
 
-  it('writes a day without its year in both languages, and in a sentence the month in its case', () => {
-    expect(formatDayAndMonthInSentence('2027-03-14', 'sr')).toBe('14. marta')
-    expect(formatDayAndMonthInSentence('2027-03-14', 'en')).toBe('14 March')
+  it('writes a day and its short month under a bar in both languages', () => {
     expect(formatDayAndShortMonth('2027-03-14', 'sr')).toBe('14. mar')
     expect(formatDayAndShortMonth('2027-03-14', 'en')).toBe('14 Mar')
   })
@@ -126,6 +124,11 @@ describe('what a date is on this portal', () => {
 describe('format', () => {
   it('formats numbers in the Serbian locale', () => {
     expect(formatNumber(1234, 'sr')).toBe('1.234')
+  })
+
+  it('writes a day inside a sentence without its year, in both languages', () => {
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'sr')).toBe('31. oktobra')
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'en')).toBe('31 October')
   })
 
   it('shows BTL points with two decimals', () => {

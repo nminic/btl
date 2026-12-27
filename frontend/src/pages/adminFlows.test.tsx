@@ -105,14 +105,10 @@ describe('the panel', () => {
     expect(await screen.findByRole('link', { name: 'Lige', current: 'page' })).toBeVisible()
   })
 
-  it('carries no content of its own, and sends on to the work beside it', async () => {
-    /* Four counts and three links stood here, and every one of them said again
-       what the navigation beside it says (owner, 06.08.2026). Since 28.11.2026 the
-       address sends on to the first queue with something waiting in it (O1), so
-       there is still nothing of its own: what is held is where it sends, and that
-       the navigation stands beside the work there. The choice
-       itself is held in `admin/adminStrip.test.tsx`. */
-    const { router } = renderAt('/sr/administracija', 'superadmin')
+  it('sends a moderator on to the work beside it, and carries nothing of its own for him', async () => {
+    /* The administrator is opened the panel since 27.12.2026 (`admin/panel/panel.test.tsx`), and a moderator is sent on to the first
+       queue with something waiting in it as before (O1, owner, 28.11.2026). The choice itself is held in `admin/adminStrip.test.tsx`. */
+    const { router } = renderAt('/sr/administracija', 'moderator')
 
     /* The results in the sample are all decided, so the first queue with something waiting is the one of the payments,
        which is counted off „Takmičari” (a payment, an unconfirmed address and a reminder wait there): what is held is
@@ -457,7 +453,9 @@ describe('verification', () => {
     const served = globalThis.fetch
     // An empty league has nothing to approve, and a zero beside a name is noise.
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
-      Response.json(String(input).endsWith('/api/roster') ? { seasonOnSale: 2027, competitors: [] } : []),
+      String(input).endsWith('/api/panel/season')
+        ? served(input)
+        : Response.json(String(input).endsWith('/api/roster') ? { seasonOnSale: 2027, competitors: [] } : []),
     )
 
     try {

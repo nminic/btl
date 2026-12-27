@@ -19,8 +19,8 @@ import { entityRight, type Right } from './rights'
  * and a test says so (guard.test.tsx).
  */
 export type Need =
-  /** Administration itself: anything at all inside it. The address draws no content of its own, so somebody who may open
-   *  nothing there has nothing to arrive at. */
+  /** Administration itself: anything at all inside it. The address draws the panel for the administrator alone and sends
+   *  everybody else on, so somebody who may open nothing there has nothing to arrive at. */
   | { of: 'anything' }
   /** The superadmin alone, for the one entity no tick can ever open (PDL P21). */
   | { of: 'superadmin' }
