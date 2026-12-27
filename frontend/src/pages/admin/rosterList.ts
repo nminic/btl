@@ -321,19 +321,20 @@ export function seasonsOffered(first: number, onSale: number): number[] {
  * column that carries an action (owner, 19.12.2026).
  */
 export const COLUMN_WIDTHS = {
-  who: 13.7,
-  /* WIDE ENOUGH FOR THE AGE OF AN UNCONFIRMED REGISTRATION, „Nepotvrđena · 14 d.”, in its second line (owner,
-     20.12.2026). */
-  registered: 10.75,
-  location: 10,
-  phone: 10.42,
-  membership: 16.6,
-  referrals: 8.36,
-  profile: 11.2,
-  /* As narrow as „☐ XXL” and its head „Majica ↓” ask (owner, 27.12.2026), its room taken from the columns that had some
-     to spare at 1280px. */
-  shirt: 6.55,
-  actions: 12.42,
+  /* WHAT THE NAME AND THE PLACE MAY LOSE, THE OTHERS NEED. A name, a number and a town may be cut, with the whole of it
+     in the box; an action, a telephone and the age of a registration never. So every other column is as wide as two
+     measures ask (the owner's „Akcioni linkovi se nikad ne skraćuju”, 19.12.2026): nothing of those is cut in the
+     narrowest table (a window of 1160px), and at 1280px every action keeps 8px to spare even in letters as wide as
+     Verdana, which stands in for the wider letters of other systems. */
+  who: 9.5,
+  registered: 11.65,
+  location: 7.4,
+  phone: 11.05,
+  membership: 19.15,
+  referrals: 9.15,
+  profile: 13,
+  shirt: 6.4,
+  actions: 12.7,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
