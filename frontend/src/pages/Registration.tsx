@@ -147,10 +147,15 @@ function theBody(
 }
 
 /** The moment the form was opened, as it is being asked for, and whether it has already arrived. */
-type Moment = { stamp: Promise<string>; here: boolean }
+type Moment = {
+  stamp: Promise<string>
+  here: boolean
+  /** Set by the first press that found it on its way: over once it has been here long enough to be sent. */
+  old?: Promise<void>
+}
 
 function asked(stamp: Promise<string>): Moment {
-  const moment = { stamp, here: false }
+  const moment: Moment = { stamp, here: false }
 
   void stamp.then(() => {
     moment.here = true
@@ -158,6 +163,9 @@ function asked(stamp: Promise<string>): Moment {
 
   return moment
 }
+
+/** A press that sent nothing although the reader did not ask it to stop, in the words the portal has for that. */
+const CALLED_OFF = { got: 'refused', reason: 'registrationNotSent', status: 400 } as const
 
 /** What stands on the form at one instant, as it would be posted. */
 type Posting = { body: object; formCheck: string; email: string }
@@ -281,6 +289,7 @@ export function Registration() {
         flight.current = null
         outstanding.current = false
         setSending(false)
+        setRefusal(CALLED_OFF)
       }
     },
     [pathname],
@@ -439,9 +448,12 @@ export function Registration() {
     outstanding.current = false
     setSending(false)
 
-    /* Nothing was sent: the reader has left, or what stands on the form by now does not pass its own
-       rules, and the form has said which field. */
+    /* Nothing was sent: the reader has gone to another address, or what stands on the form by now does
+       not pass its own rules and the form has marked the field. Said all the same, because the mark can
+       go with the very next letter he types and then nothing on the screen told him. */
     if (ended === null) {
+      setRefusal(CALLED_OFF)
+
       return
     }
 
@@ -465,7 +477,7 @@ export function Registration() {
 
   /**
    * WHAT IS ON THE FORM NOW, or nothing where it does not pass the form's own rules, in which case the
-   * form marks the field and takes the cursor to it as on any press.
+   * form marks the field, and takes the cursor to it unless the reader is in a box (`cursorStays`).
    *
    * <p>Asked of the form itself, by handing it the event a press hands it, so that there is one home
    * for what may be sent. A press can be seconds older than the request it leads to, and what goes is
@@ -528,16 +540,20 @@ export function Registration() {
     }
 
     const moment = opened.current
-    const early = !moment.here
+
+    /* Kept on the moment and not on this press: a press that was called off leaves the holding to the
+       one after it, which would otherwise find the moment „already here" and send it too soon. */
+    if (!moment.here) {
+      moment.old ??= moment.stamp.then(untilOldEnough)
+    }
+
     const stamp = await moment.stamp
 
     if (stamp === '') {
       return again()
     }
 
-    if (early) {
-      await untilOldEnough()
-    }
+    await moment.old
 
     const ended = await posted(stamp)
 
@@ -600,6 +616,11 @@ export function Registration() {
            svakako bude default u prijavi"): `beginner: 'no'` is the age category and the choice stays the
            member's to change. */
         initial={{ viberCommunity: true, beginner: 'no' }}
+        /* A reading of the form before a request leaves is not a press, so it may not take the cursor
+           from under somebody who is typing (review of PR 1075). */
+        cursorStays={() =>
+          reading.current !== null && document.activeElement?.matches('input, select') === true
+        }
         /* THE FIELD NOBODY SEES. Not drawn for the eye, out of the order of the keyboard and hidden from
            a reader working by ear; a machine that fills in every box of the form fills this one too. Its
            name says nothing a browser or a password manager fills by itself, and the last three
