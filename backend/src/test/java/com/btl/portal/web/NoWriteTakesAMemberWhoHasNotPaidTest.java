@@ -371,7 +371,11 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 			entry("POST /api/email-change", new Before("„adresu pošte\"; the link sent to the new one, open by name",
 					null)),
 			entry("POST /api/password-reset", new Before("„lozinku\"; open by name", null)),
-			entry("POST /api/password-reset/request", new Before("„lozinku\"; open by name", null)));
+			entry("POST /api/password-reset/request", new Before("„lozinku\"; open by name", null)),
+			/* NOT ON P8's LIST, and nothing of his: a page he opened added to the totals of the day (PDL, „Statistika
+			   poseta se pravi po predlogu"), whoever he is. */
+			entry("POST /api/visits", new Before("not on P8's list; PDL, 27.12.2026, the count of visits, open by name",
+					null)));
 
 	/** What no member does as a member: the right is read off the row (ADL A8, 18.09.2026). */
 	static final Map<String, String> THE_ADMINISTRATIONS_ON_THE_ROW = Map.of(

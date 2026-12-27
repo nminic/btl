@@ -94,7 +94,7 @@ class EveryTextColumnIsClassifiedTest {
 				"season_award.who", "season_board.race_name", "season_board.who", "season_competitor.who",
 				"season_league_column.name", "season_league_standing.league_name", "season_league_standing.who",
 				"season_pair_half.who", "season_team.name", "season_team_member.who", "sponsor.name", "team.city",
-				"team.name", "verification.decided_by_name");
+				"team.name", "verification.decided_by_name", "visit_post_name.name");
 
 		put(kinds, Kind.NOT_PROSE, "account.mail_language", "account.password_hash", "account_admin_right.right_code",
 				"account_session.token_hash", "admin_right.code", "admin_right.scope", "admin_right.target",
@@ -105,6 +105,9 @@ class EveryTextColumnIsClassifiedTest {
 				"letter_sent.kind",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */
 				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
+				/* V145: words of closed lists, and the mark of a post. */
+				"visit_day.first_page", "visit_day.source", "visit_page_day.page", "visit_post_day.post",
+				"visit_post_name.post", "visit_registration_day.source",
 				/* V139: words of the code, secrets kept as hashes or sealed, and names only Google reads. */
 				"google_calendar.calendar_id", "google_calendar.contents", "google_calendar.sealed_grant",
 				"google_calendar.state", "google_calendar_entry.google_id", "google_calendar_entry.sent_sha256",

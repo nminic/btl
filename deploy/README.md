@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Twenty-one names, and no value of any of them belongs in this repository or in any
+Twenty-two names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -258,6 +258,7 @@ message:
 | `PROD_GOOGLE_CLIENT_ID` | the OAuth client Google knows the portal as (PDL, 26.12.2026), from the Google Cloud console | not to START; without it the calendar on a Google account is not offered |
 | `PROD_GOOGLE_CLIENT_SECRET` | that client's secret | not to START; the same |
 | `PROD_GOOGLE_TOKEN_KEY` | the key the members' permissions are sealed under, exactly 32 bytes, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; the same |
+| `PROD_VISITS_COUNTING` | `true` to count visits, as totals only (PDL, 27.12.2026); **written only on the day the sentence of the privacy policy that says so is on production** | not to START; without it nothing is counted |
 
 **The secret of the calendars is written once and not changed.** Each member's address is worked out
 of it and of his own row, and only a hash of the address is kept. With another value, or with none,
@@ -768,13 +769,14 @@ deleted from Google.
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the thirteen `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other six are
+deploy command runs from, and that is `deploy/`. Copy the fourteen `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other seven are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
 empty (QA then shows every text as it was written), `QA_CALENDAR_SECRET`, a value of QA's own
 as long as production's (without it no calendar address can be made on QA), and
 `QA_GOOGLE_CLIENT_ID`, `QA_GOOGLE_CLIENT_SECRET` and `QA_GOOGLE_TOKEN_KEY`, the last again a value of
-QA's own (without any one of them the calendar on a Google account is not offered):
+QA's own (without any one of them the calendar on a Google account is not offered), and
+`QA_VISITS_COUNTING`, where `true` counts visits and anything else does not:
 
 ```bash
 cd /opt/btl-qa/deploy

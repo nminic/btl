@@ -407,7 +407,8 @@ class ConstraintsTest extends DatabaseTest {
 						CategoryWishConstraintsTest.TABLES, PointsAtTheFreezeConstraintsTest.TABLES,
 						SharedCardConstraintsTest.TABLES, SponsorConstraintsTest.TABLES,
 						TextTranslationConstraintsTest.TABLES, LetterSentConstraintsTest.TABLES,
-						EmailChangeTokenConstraintsTest.TABLES, GoogleCalendarConstraintsTest.TABLES)
+						EmailChangeTokenConstraintsTest.TABLES, GoogleCalendarConstraintsTest.TABLES,
+						VisitConstraintsTest.TABLES)
 				.flatMap(List::stream)
 				.toList();
 

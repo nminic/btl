@@ -224,7 +224,9 @@ class WhatEachStackRequiresTest {
 				Map.entry("PROD_GOOGLE_CLIENT_ID", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("PROD_GOOGLE_CLIENT_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("PROD_GOOGLE_TOKEN_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
-				Map.entry("PROD_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
+				Map.entry("PROD_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				/* WHETHER VISITS ARE COUNTED (PDL, 27.12.2026), and without a value nothing is, which is the point of it. */
+				Map.entry("PROD_VISITS_COUNTING", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		table.put("compose.qa.yml", Map.ofEntries(
 				Map.entry("QA_POSTGRES_DB", asked(Asking.DEPLOYS_WITHOUT_IT, 3)),
@@ -247,7 +249,8 @@ class WhatEachStackRequiresTest {
 				Map.entry("QA_GOOGLE_CLIENT_ID", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("QA_GOOGLE_CLIENT_SECRET", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
 				Map.entry("QA_GOOGLE_TOKEN_KEY", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
-				Map.entry("QA_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
+				Map.entry("QA_TRANSLATOR_REGION", asked(Asking.DEPLOYS_WITHOUT_IT, 1)),
+				Map.entry("QA_VISITS_COUNTING", asked(Asking.DEPLOYS_WITHOUT_IT, 1))));
 
 		/* The development stack in the repository root, which CLAUDE.md tells a developer
 		   to run as `docker compose up -d postgres`. Its password is required too, and it
@@ -867,11 +870,12 @@ class WhatEachStackRequiresTest {
 	 */
 	private static final List<String> NUMBER_WORDS = List.of("zero", "one", "two", "three",
 			"four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
-			"fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one");
+			"fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one",
+			"twenty-two", "twenty-three");
 
 	private static String numberWord(int count) {
 		assertThat(count)
-				.as("this case only knows how to spell counts up to twenty-one in words; %d is"
+				.as("this case only knows how to spell counts up to twenty-three in words; %d is"
 						+ " outside that range, so extend NUMBER_WORDS rather than trust a"
 						+ " mismatch it cannot report", count)
 				.isLessThan(NUMBER_WORDS.size());

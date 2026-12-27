@@ -313,6 +313,8 @@ class RegistrationApi {
 
 	private final FormStamp stamp;
 
+	private final VisitCounter visits;
+
 	/**
 	 * @param stamp   what reads the moment the form was opened
 	 * @param address where the portal lives, which is what the link in the message hangs
@@ -329,8 +331,10 @@ class RegistrationApi {
 	 */
 	RegistrationApi(JdbcClient db, Postman postman, Clock clock,
 			TransactionTemplate inOneTransaction, ATownFromTheCodebookOrTyped towns, AttemptsAtTheDoor door,
-			FormStamp stamp, @Value("${btl.portal.address}") String address, TheLettersSent letters) {
+			FormStamp stamp, @Value("${btl.portal.address}") String address, TheLettersSent letters,
+			VisitCounter visits) {
 
+		this.visits = visits;
 		this.db = db;
 		this.postman = postman;
 		this.letters = letters;
@@ -414,13 +418,17 @@ class RegistrationApi {
 	 *                V106). Nothing is sent to Viber: „Vodi se ručno" (P22)
 	 * @param formOpened what {@link RegistrationFormApi} handed out when the form was opened
 	 * @param formCheck the field nobody sees ({@code Registration.tsx}); a person leaves it empty
+	 * @param visitSource where the visit this was sent from came from, for the totals of the day and for nothing
+	 *                else: it is not written beside the member or the account ({@link VisitCounter}), and one nobody
+	 *                says or nobody knows is „unknown" and never a refusal
+	 * @param visitPost the mark of the Facebook post that visit came through, on the same terms
 	 */
 	record Typed(String firstName, String lastName, String fatherName, String birthDate,
 			String gender, Boolean beginner, String email, String password,
 			String passwordRepeat, String address, Long placeId, String city, String country,
 			String idNumber, String phone, String shirtSize, Boolean healthStatement,
 			String parentConsent, String parentRelation, String referredBy, String mailLanguage,
-			Boolean viberCommunity, String formOpened, String formCheck) {
+			Boolean viberCommunity, String formOpened, String formCheck, String visitSource, String visitPost) {
 	}
 
 	/** Why a registration was refused, and never which field. */
@@ -629,6 +637,7 @@ class RegistrationApi {
 				committing -> write(typed, language, born, town, address, today, asking));
 
 		if (made.link() != null) {
+			visits.aRegistration(typed.visitSource(), typed.visitPost());
 			send(made);
 		}
 
