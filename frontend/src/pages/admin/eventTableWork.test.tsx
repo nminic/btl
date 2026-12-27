@@ -1754,9 +1754,13 @@ describe('a run its member changes under the open window', () => {
     await readAgain(list)
     expect(panel(), 'the correction went though the run is the same').not.toBeNull()
 
+    const refuse = within(screen.getByRole('dialog')).getByRole('button', { name: 'Odbij, uz razlog (V)' })
+
+    act(() => refuse.focus())
     list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
     await readAgain(list)
     await waitFor(() => expect(panel()).toBeNull())
+    expect(refuse, 'the focus was taken off a button that is still there').toHaveFocus()
   }, SLOW)
 
   it('keeps what he typed while the list is read again with the run unchanged, and lets go of it once the run is another', async () => {
