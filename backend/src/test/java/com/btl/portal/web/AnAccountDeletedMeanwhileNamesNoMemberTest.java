@@ -115,6 +115,8 @@ class AnAccountDeletedMeanwhileNamesNoMemberTest {
 			"GET | /api/inbox | -",
 			"GET | /api/me/membership | -",
 			"DELETE | /api/results/1 | -",
+			"DELETE | /api/me/result-submissions/1 | -",
+			"PUT | /api/me/result-submissions/1 | {\"raceId\": 1}",
 			"POST | /api/comments | {\"eventId\": 1, \"organisation\": 4, \"value\": 4, \"ambience\": 4, \"body\": \"Lepo\"}"})
 	void heIsToldWhatAnAccountThatNamesNobodyIsTold(String method, String path, String body) throws Exception {
 		MockHttpServletResponse nobody = answered(method, path, body, namesNobody);

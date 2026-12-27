@@ -472,6 +472,9 @@ class RightsAtTheDoorTest {
 					   A8). Unauthenticated is 401 from the chain: `/api/results` is opened for
 					   GET, HEAD and OPTIONS alone, so these three never reach `permitAll`. */
 					"POST /api/results", "PUT /api/results/{id}", "DELETE /api/results/{id}",
+					/* AND THE SAME RUN WHILE IT WAITS (owner, 27.12.2026), for the same reason and behind the same
+					   two answers: whose it is stands in the `where`, and a visitor is told 401 by the chain. */
+					"PUT /api/me/result-submissions/{id}", "DELETE /api/me/result-submissions/{id}",
 					"POST /api/pairs", "PUT /api/pairs/{id}", "DELETE /api/pairs/{id}",
 					"DELETE /api/teams/{id}/membership",
 					/* GETTING INTO A TEAM THAT ALREADY EXISTS, ALL FIVE ROUTES, ADDED WITH

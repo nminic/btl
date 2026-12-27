@@ -481,6 +481,12 @@ matches its file, and it is no older than 26 hours. It then writes a proof under
 no member) and keeps the proven copy under `monthly/`. The files in `backup/` say why each step is
 the way it is.
 
+**Every run leaves how it went for the panel of the administration**: `/var/lib/btl-backup/copy` and
+`/var/lib/btl-backup/prove` on the host, four lines each (when the run began, whether it passed, when the last good one
+began and how large its copy was; `backup/record.sh`). The backend has that folder mounted read only and shows a copy
+older than 26 hours, or a proof older than 32 days, as a problem whatever the file says. Until the first run after the
+folder exists, the panel says that it does not know.
+
 **Nothing of it is in plain text outside memory.** The dump, the passphrase and the keys live in a
 folder under `/dev/shm`, which the script refuses to use unless the filesystem says tmpfs, and which
 it removes on every way out a shell can catch, a second signal during the way out included (below).

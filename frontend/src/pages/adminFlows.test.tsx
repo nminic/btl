@@ -453,7 +453,8 @@ describe('verification', () => {
     const served = globalThis.fetch
     // An empty league has nothing to approve, and a zero beside a name is noise.
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
-      String(input).endsWith('/api/panel/season')
+      /* The blocks of the front page answer objects and not lists: they are the file's. */
+      String(input).includes('/api/panel/')
         ? served(input)
         : Response.json(String(input).endsWith('/api/roster') ? { seasonOnSale: 2027, competitors: [] } : []),
     )

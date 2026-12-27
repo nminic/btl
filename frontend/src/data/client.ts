@@ -165,9 +165,18 @@ export const RESOURCE_NAMES = [
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
   'pairs',
+  /* HOW THE SYSTEM IS, on the panel of the administration (`PanelHealthApi`, 27.12.2026): one answer, not a list, and 404 to
+     everybody but the administrator. */
+  'panel/health',
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',
+  /* THE BLOCK „Mejlovi” OF THE PANEL OF THE ADMINISTRATION (`PanelMailApi`, 27.12.2026): how many letters went and were
+     refused each day. To the administrator alone, 404 to the rest, and the same to every administrator. */
+  'panel/mail',
+  /* THE LAST THREE NOTES OF THE ADMINISTRATION ABOUT ANY COMPETITOR (`CompetitorNotesApi`, 27.12.2026), the administrator's
+     alone. They go with `roster`, since a deleted competitor takes his notes with him. */
+  'panel/notes',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
      10.08.2026). The codebook is 1300 KB, which is why it is a resource and not
@@ -197,6 +206,9 @@ export const RESOURCE_NAMES = [
      The same list, whole, to everybody who holds `entity:members`, and 404 to the rest (26.12.2026). A change of
      reader drops it all the same (`session/theCachesFollowTheReader.ts`). */
   'roster',
+  /* WHO HAS A NOTE AND HOW MANY (`CompetitorNotesApi`, 27.12.2026), the administrator's alone and so an address of its own:
+     `roster` is answered to a moderator as well, who may not learn that there is one. */
+  'roster/notes',
   /* THE SPONSOR OF THE DAY AND THE STRIP OF THE FRONT PAGE (`SponsorApi`, PDL 24.11.2026, „Strana za
      upravljanje sponzorima"), public as the front page is, and the second name on this list that asks in
      a LANGUAGE (after `pages`): the description is the reader's, and Serbian where no English is written,
@@ -572,7 +584,8 @@ const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
   results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
   events: [ONE_EVENTS_DOOR],
   races: [ONE_EVENTS_DOOR],
-  roster: ['panel/season'],
+  roster: ['panel/season', 'roster/notes', 'panel/notes'],
+  'roster/notes': ['panel/notes'],
 }
 
 /**

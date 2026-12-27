@@ -38,6 +38,7 @@ const event = (id: number, date: string, name: string, more: Partial<BtlEvent> =
   description: '',
   link: '',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
   ...more,
 })
@@ -52,6 +53,7 @@ const race = (id: number, eventId: number, name: string): Race => ({
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   distanceKm: 10,
   ascentM: 0,
@@ -217,6 +219,7 @@ describe('the search', () => {
       eventId,
       eventName: null,
       eventKind: 'race',
+      runSentAt: null,
     })
     const found = search(EVENTS, RACES, [], RUNNERS, '000008', [
       waiting(41, null, '000008'),

@@ -1,6 +1,7 @@
 import { PER_PAGE } from '../../components/pageOf'
 import { editionsOf } from '../../data/editions'
 import { inEventOrder } from '../../data/raceOrder'
+import { byStart } from '../../data/startOrder'
 import { kindHasRaces, type BtlEvent, type EventComment, type Race, type Result, type Runner, type WaitingRun } from '../../data/types'
 import type { ResourceState } from '../../data/useResource'
 
@@ -81,7 +82,8 @@ export function yearOf(event: BtlEvent): number {
 /**
  * The events of one period and one year (or of every year), in the period's own order: „Prošli” from the newest,
  * „Predstojeći” from the nearest (owner, 19.12.2026: „Prethodni sortirani po datumu DESC, a nakon toga buduci po datumu
- * ASC”). Two events of one day keep a fixed order by their name, then by their key, so a page never shuffles.
+ * ASC”). Two events of one day go by their starts, the way the days of the period go (owner, 27.12.2026,
+ * `data/startOrder.ts`), and then keep a fixed order by their name and their key, so a page never shuffles.
  */
 export function inPeriod(events: readonly BtlEvent[], period: Period, year: number | null, today: string): BtlEvent[] {
   const chosen = events.filter(
@@ -91,7 +93,7 @@ export function inPeriod(events: readonly BtlEvent[], period: Period, year: numb
 
   return chosen.toSorted(
     (left, right) =>
-      sign * left.date.localeCompare(right.date) || left.name.localeCompare(right.name) || left.id - right.id,
+      byStart(left, right, sign) || left.name.localeCompare(right.name) || left.id - right.id,
   )
 }
 

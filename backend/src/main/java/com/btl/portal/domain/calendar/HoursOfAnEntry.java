@@ -51,7 +51,7 @@ public record HoursOfAnEntry(Instant from, Instant to) {
 	}
 
 	private static HoursOfAnEntry lasting(LocalDate day, LocalTime start, ZoneId zone, Duration howLong) {
-		Instant from = day.atTime(start).atZone(zone).toInstant();
+		Instant from = WhenARaceRuns.startsAt(day, start, zone);
 
 		return new HoursOfAnEntry(from, from.plus(howLong));
 	}

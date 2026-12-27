@@ -104,8 +104,9 @@ describe('what a button that acts on one thing says', () => {
        „Nova trka" on the table of events. Fifteen since 21.12.2026, with „Pogledaj na naslovnoj" on the table of the
        sponsors. Thirteen since phase 5d of „Takmičari” (21.12.2026): the arrow of „Storniraj” and the banknote went
        with the row of the old screen „Članovi”. Fourteen since 23.12.2026, with the clock of what was before, on the table of
-       the prices and on the one of the written pages. */
-    expect(symbols).toHaveLength(14)
+       the prices and on the one of the written pages. Fifteen since 27.12.2026, with the sheet of „Beleške” in the row
+       of a competitor. */
+    expect(symbols).toHaveLength(15)
 
     for (const one of symbols) {
       const drawing = must(screen.getByRole('button', { name: one }).querySelector('svg'), one)

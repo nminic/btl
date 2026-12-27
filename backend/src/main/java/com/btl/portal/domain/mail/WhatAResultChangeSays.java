@@ -423,7 +423,7 @@ public final class WhatAResultChangeSays {
 		String body = reader == null ? Gender.wordsOfNoOne(words, woman, bodyKey)
 				: reader.words(words, woman, bodyKey);
 
-		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(values));
+		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(values), WhatItIsAbout.RESULT);
 	}
 
 	/** The words a woman reads where they differ; none for English, which has no participle to agree. */

@@ -432,7 +432,9 @@ for (const at of [...WIDTHS, { width: 1920, text: 100 }, { width: 1220, text: 10
 
   for (const path of ['/sr', '/sr/pravilnik', '/sr/kalendar']) {
     test(`the route and the dot touch no word on ${path} at ${label(at)}`, async ({ open }) => {
-      const { page } = await open(at, path, 'header .brand', ANSWERS)
+      /* The month of the calendar is shorter than a window of 900px (owner, 27.12.2026, PR 1098), and the harness asks a
+         desktop for its scrollbar. */
+      const { page } = await open(path === '/sr/kalendar' ? { ...at, height: 500 } : at, path, 'header .brand', ANSWERS)
       const seen = await routeTouches(page)
 
       expect(seen.points, 'the route was sampled').toBeGreaterThan(100)

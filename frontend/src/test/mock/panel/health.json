@@ -1,0 +1,15 @@
+{
+  "errors": {
+    "lastDay": 2,
+    "last": "2026-12-27T10:42:00Z",
+    "kinds": [
+      { "at": "2026-12-27T10:42:00Z", "place": "CompetitorPreviewApi.preview", "kind": "SocketTimeoutException", "times": 1 },
+      { "at": "2026-12-27T02:15:00Z", "place": "PaymentApi.record", "kind": "PSQLException", "times": 1 }
+    ]
+  },
+  "builtAt": "2026-12-27T15:05:00Z",
+  "copy": { "state": "good", "run": "2026-12-27T03:00:08Z", "good": "2026-12-27T03:00:08Z", "bytes": 33817217 },
+  "proof": { "state": "good", "run": "2026-12-02T04:00:13Z", "good": "2026-12-02T04:00:13Z", "bytes": 21817217 },
+  "disk": { "state": "good", "free": 14358896640, "total": 39964635136 },
+  "calendars": { "offered": true, "linked": 1, "failing": 0, "broken": 0, "lastWritten": "2026-12-27T16:16:52Z" }
+}

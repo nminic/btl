@@ -238,4 +238,5 @@ function dropWhatDependsOnTheReader(): void {
   clearResourceCache('roster')
   /* And the moderators, their names, addresses and rights, which one person alone may read (review of PR 1067, N1). */
   clearResourceCache('moderators')
+  clearResourceCache('panel/health')
 }

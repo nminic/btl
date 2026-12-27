@@ -29,6 +29,7 @@ const RACES = [
     startTime: '09:00',
     cutoffSeconds: 21600,
     endsAt: `${SUNDAY}T15:00`,
+    startsAt: '',
   }),
   aRace({ id: 4, name: 'Samo limit', date: SUNDAY, cutoffSeconds: 12600 }),
   aRace({
@@ -40,6 +41,7 @@ const RACES = [
     date: SATURDAY,
     startTime: '12:00',
     endsAt: `${SUNDAY}T12:00`,
+    startsAt: '',
   }),
   aRace({ id: 6, name: 'Šest sati', kind: 'time', distanceKm: 0, limitSeconds: 21600, date: SUNDAY, startTime: '08:15', endsAt: `${SUNDAY}T14:15` }),
 ]
@@ -135,22 +137,43 @@ describe('the hour of a training and of a gathering', () => {
   })
 })
 
-/* „Samo na strani događaja" (owner, 26.12.2026): the calendar and every other list of races ahead do not show the start.
-   Read off the sources, so a screen that begins to is met here. */
-it('is read by the page of the event, by the form of the administration and by no other screen', () => {
+/* „Samo na strani događaja" (owner, 26.12.2026), and the month of the calendar since the next day, by his own order for it
+   („Kreni sa izradom sređene mreže, sa satom i mestom", 27.12.2026): the hour on a tile (`data/startClock.ts`) and the
+   timetable that opens beside it. The page of one day, the home page and every other list of races ahead still do not show
+   the start. Read off the sources, so a screen that begins to is met here. */
+it('is read by the page of the event, by the month of the calendar, by the form of the administration and by no other screen', () => {
   const readers = globSync('src/**/*.{ts,tsx}')
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => !/\.test\.|^src\/test\//.test(file) && /\b(startTime|endsAt|cutoffSeconds)\b/.test(readFileSync(file, 'utf-8')))
 
   expect(readers.sort()).toEqual([
+    'src/data/startClock.ts',
     'src/data/types.ts',
     'src/pages/admin/EventForm.tsx',
     'src/pages/admin/entityForms.ts',
     'src/pages/admin/eventWrites.ts',
     'src/pages/admin/raceRows.ts',
+    'src/pages/calendar/Timetable.tsx',
     'src/pages/event/EventHead.tsx',
     'src/pages/event/StartLanes.tsx',
     'src/pages/event/copiedRace.ts',
     'src/pages/event/copyOf.ts',
+  ])
+})
+
+/* And the moment of a start is what a list is put in order by and what the head of the page counts down to (27.12.2026),
+   never what is shown: it is not the clock of the place. `entityForms.ts` leaves it empty on a record just made, where the
+   server has not said it yet. */
+it('and its moment is read where the order is decided, where it is counted down to, and nowhere else', () => {
+  const readers = globSync('src/**/*.{ts,tsx}')
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => !/\.test\.|^src\/test\//.test(file) && /\bstartsAt\b/.test(readFileSync(file, 'utf-8')))
+
+  expect(readers.sort()).toEqual([
+    'src/data/derive.ts',
+    'src/data/startOrder.ts',
+    'src/data/types.ts',
+    'src/pages/admin/entityForms.ts',
+    'src/pages/event/EventHead.tsx',
   ])
 })

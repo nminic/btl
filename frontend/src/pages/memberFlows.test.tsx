@@ -2132,6 +2132,7 @@ function aServerThatKeepsWhatIsSent(): {
           eventId: typeof run.eventId === 'number' ? run.eventId : null,
           eventName: typeof run.eventName === 'string' ? run.eventName : null,
           eventKind: typeof run.eventKind === 'string' ? run.eventKind : 'race',
+          hasPicture: false,
         },
         ...held,
       ]

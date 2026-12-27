@@ -134,6 +134,17 @@ const SCREENS: Screen[] = [
     gone: 'Rezultat je obrisan.',
     answers: { ...everyAnswer(), ...NONE_FROZEN, '/api/me': member('000021') },
     ready: 'tbody td.table__points',
+    /* Past the two runs that wait, which stand above the table with a cross of their own since 27.12.2026: the second
+       of the counted ones. */
+    which: 3,
+  },
+  {
+    name: 'the runs a member has sent',
+    path: '/sr/moji-rezultati',
+    asks: 'Obriši prijavu rezultata?',
+    gone: 'Prijava rezultata je obrisana.',
+    answers: { ...everyAnswer(), ...NONE_FROZEN, '/api/me': member('000021') },
+    ready: 'tbody td.table__points',
   },
   {
     name: 'the rating of a member',

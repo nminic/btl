@@ -20,6 +20,7 @@ export function anEvent(over: Partial<BtlEvent> = {}): BtlEvent {
     link: '',
     copiedFrom: null,
     startTime: '',
+    startsAt: '',
     featured: false,
     highlighted: false,
     ...over,

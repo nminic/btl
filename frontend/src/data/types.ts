@@ -582,6 +582,9 @@ export type Race = {
   /** „2027-05-09T15:00" by the same clock, worked out by the server from the start and the limit, and an empty text
    *  where either is missing. */
   endsAt: string
+  /** The moment of its start, „2027-05-09T07:00:00Z", and an empty text where the server does not know it. What two lists of
+   *  one day are put in order by (`startOrder.ts`) and never shown: what is shown is `startTime`, the clock of the place. */
+  startsAt: string
 }
 
 export type BtlEvent = {
@@ -656,6 +659,8 @@ export type BtlEvent = {
   copiedFrom: number | null
   /** When a training or a gathering starts, „10:00". An empty text on an event of races, whose hour is on each race. */
   startTime: string
+  /** The moment of the first start on the day the event begins, of its races or its own, as a race says it. */
+  startsAt: string
   /**
    * WHAT A READER OF THE LANGUAGE ASKED FOR IS SHOWN OF THE DESCRIPTION, and only in an answer asked for in a
    * language (`useEventsInTheReadersLanguage`, `CalendarApi.Event.descriptionShown`): absent from `/api/events`
@@ -1172,6 +1177,28 @@ export type Moderator = {
   lastName: string
   email: string
   rights: string[]
+}
+
+/** What a run of the backup left of itself (`WhatTheBackupLeft`): a good one past its age is `old`, never `good`. */
+export type BackupRecord = {
+  state: 'good' | 'failed' | 'old' | 'unknown'
+  run: string | null
+  good: string | null
+  bytes: number | null
+}
+
+/** How the system is, for the administrator (`PanelHealthApi`). */
+export type SystemHealth = {
+  errors: {
+    lastDay: number
+    last: string | null
+    kinds: { at: string; place: string; kind: string; times: number }[]
+  }
+  builtAt: string | null
+  copy: BackupRecord
+  proof: BackupRecord
+  disk: { state: 'good' | 'low' | 'unknown'; free: number | null; total: number | null }
+  calendars: { offered: boolean; linked: number; failing: number; broken: number; lastWritten: string | null }
 }
 
 export type PageSection = {
@@ -1698,6 +1725,11 @@ export type WaitingRunFields = {
    *  race, `unscored` for an unscored one; the kind the member sent a described run under. Shown to the
    *  moderator as a fact and never offered to change (PDL, 15.11.2026, „moderator vrstu ne menja"). */
   eventKind: string | null
+  /** The moment the run was sent or last changed by its member (`VerificationApi.Waiting.runSentAt`), and
+   *  nothing on a row that holds no run. Never drawn: a decision names it (`Answered.seenRunSentAt`), so a
+   *  run changed while the moderator read it is not decided by what it was. Kept as the text the server
+   *  wrote, since a `Date` would lose what is under a millisecond. */
+  runSentAt: string | null
 }
 
 /** One run waiting in the results tab, as the screen reads it: a waiting item and its run. */
@@ -2189,6 +2221,9 @@ export type SentRun = {
   /** The kind of that event (`MyResultSubmissionsApi.Sent.eventKind`, V101): `race` or `unscored`, the one
    *  he sent a described run under. A run of an unscored race is listed with no points. */
   eventKind: string
+  /** Whether a picture of his waits on it as its proof (`MyResultSubmissionsApi.Sent.hasPicture`). The
+   *  picture itself is not answered; the form that changes the run says that it stays. */
+  hasPicture: boolean
 }
 
 /**
@@ -2451,6 +2486,27 @@ export type RosterReferrals = {
   balance: { amount: number; currency: 'RSD' | 'EUR' }
 }
 
+/** What a letter is about, in the three words the server counts the post by (`WhatItIsAbout.java`), in the order they are drawn. */
+export const MAIL_KINDS = ['account', 'payment', 'result'] as const
+
+export type MailKind = (typeof MAIL_KINDS)[number]
+
+/** One day of the post (`PanelMailApi.Day`). `spent` is how much of the limit it took: a blind copy is one more. */
+export type MailDay = {
+  day: string
+  sent: Record<MailKind, number>
+  refused: number
+  spent: number
+}
+
+/** The answer of `GET /api/panel/mail`: every day from the one the counting began, thirty at the most, today the last. */
+export type PanelMail = {
+  today: string
+  since: string
+  limit: number
+  days: MailDay[]
+}
+
 /** The five reasons of a line of the book (`BookLine.Reason`, `balance_entry_reason_known`). */
 export const BOOK_REASONS = ['referral', 'membership', 'overpayment', 'conversion', 'reversal'] as const
 
@@ -2479,6 +2535,23 @@ export type RosterBook = {
 export type Roster = {
   seasonOnSale: number
   competitors: RosterRow[]
+}
+
+/** The answer of `GET /api/roster/notes` (`CompetitorNotesApi`): how many notes the administration keeps about whom. */
+export type RosterNotesCounts = { competitors: { competitorId: number; notes: number }[] }
+
+/** The answer of `GET /api/panel/notes`: the last three notes written, the newest first. */
+export type PanelNotes = {
+  notes: {
+    id: number
+    competitorId: number
+    /** Null for a registration that never got a number. */
+    memberNumber: string | null
+    firstName: string
+    lastName: string
+    body: string
+    writtenOn: string
+  }[]
 }
 
 /** One row of the table „Po mesecima” of the panel (`PanelSeasonApi.Period`): a month, or everything before the first. */
