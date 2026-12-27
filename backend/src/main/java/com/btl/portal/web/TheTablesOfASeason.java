@@ -1,7 +1,6 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.event.WhenARaceRuns;
-import com.btl.portal.domain.event.ZoneOfACountry;
 import com.btl.portal.web.SeasonTables.BestRace;
 import com.btl.portal.web.SeasonTables.Event;
 import com.btl.portal.web.SeasonTables.League;
@@ -364,8 +363,9 @@ class TheTablesOfASeason {
 		Map<Long, Event> events = new HashMap<>();
 
 		db.sql("select ra.id, e.id, e.date, e.name, " + CalendarApi.THE_FIRST_START_OF_ITS_RACES + ", "
-						+ CalendarApi.ITS_TOWN_AND_COUNTRY + " from race ra join btl_event e on e.id = ra.event_id"
-						+ CalendarApi.JOINED_TO_ITS_TOWN + " where ra.season = ?")
+						+ CalendarApi.ITS_TOWN_AND_COUNTRY + ", " + CalendarApi.ITS_TOWNS_NUMBER
+						+ " from race ra join btl_event e on e.id = ra.event_id" + CalendarApi.JOINED_TO_ITS_TOWN
+						+ " where ra.season = ?")
 				.param(season)
 				.query(row -> {
 					eventOfRace.put(row.getLong(1), row.getLong(2));
@@ -373,7 +373,7 @@ class TheTablesOfASeason {
 					LocalDate day = row.getDate(3).toLocalDate();
 
 					events.put(row.getLong(2), new Event(row.getLong(2), day, WhenARaceRuns.startsAt(day,
-							row.getObject(5, LocalTime.class), ZoneOfACountry.of(row.getString("country"))), row.getString(4)));
+							row.getObject(5, LocalTime.class), CalendarApi.zoneOf(row)), row.getString(4)));
 				});
 
 		List<League> leagues = db.sql("select id, name from league where season = ? order by id")

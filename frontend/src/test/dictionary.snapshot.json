@@ -810,6 +810,10 @@
         "few": "dana do skupa",
         "other": "dana do skupa"
       },
+      "toStart": "do starta",
+      "toTraining": "do treninga",
+      "toGathering": "do skupa",
+      "dayLetter": "d",
       "today": "Danas",
       "raceDay": "je dan trke",
       "trainingDay": "je trening",

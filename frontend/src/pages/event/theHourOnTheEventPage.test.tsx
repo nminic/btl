@@ -161,9 +161,10 @@ it('is read by the page of the event, by the month of the calendar, by the form 
   ])
 })
 
-/* And the moment of a start is what a list is put in order by, never what is shown: it is not the clock of the place.
-   `entityForms.ts` leaves it empty on a record just made, where the server has not said it yet. */
-it('and its moment is read where the order is decided and nowhere else', () => {
+/* And the moment of a start is what a list is put in order by and what the head of the page counts down to (27.12.2026),
+   never what is shown: it is not the clock of the place. `entityForms.ts` leaves it empty on a record just made, where the
+   server has not said it yet. */
+it('and its moment is read where the order is decided, where it is counted down to, and nowhere else', () => {
   const readers = globSync('src/**/*.{ts,tsx}')
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => !/\.test\.|^src\/test\//.test(file) && /\bstartsAt\b/.test(readFileSync(file, 'utf-8')))
@@ -173,5 +174,6 @@ it('and its moment is read where the order is decided and nowhere else', () => {
     'src/data/startOrder.ts',
     'src/data/types.ts',
     'src/pages/admin/entityForms.ts',
+    'src/pages/event/EventHead.tsx',
   ])
 })
