@@ -20,6 +20,7 @@ export const NIGDINA: BtlEvent = {
   link: 'https://primer.rs',
   copiedFrom: null,
   startTime: '',
+  startsAt: '2027-01-16T05:00:00Z',
   featured: false,
   highlighted: false,
 }
@@ -40,6 +41,8 @@ const race = (id: number, name: string, distanceKm: number, category: Race['cate
   startTime,
   cutoffSeconds: 0,
   endsAt: '',
+  /* Black Sea in January, an hour ahead of UTC. */
+  startsAt: new Date(`${NIGDINA.date}T${startTime}:00+01:00`).toISOString().replace('.000Z', 'Z'),
 })
 
 export const NIGDINAS_RACES: Race[] = [
