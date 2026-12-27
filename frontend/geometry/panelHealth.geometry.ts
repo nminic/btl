@@ -73,11 +73,15 @@ for (const at of WIDTHS) {
         measured: lines.length,
         past: card === undefined ? NaN : Math.max(...lines.map((one) => one.right - card.right)),
         sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        wide: [...document.querySelectorAll('body *')]
+          .filter((one) => one.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+          .map((one) => `${one.tagName}.${one.getAttribute('class') ?? ''}`)
+          .slice(0, 12),
       }
     })
 
     expect(out.measured).toBeGreaterThan(20)
     expect(out.past).toBeLessThanOrEqual(SLACK)
-    expect(out.sideways).toBe(0)
+    expect(out.sideways, out.wide.join(', ')).toBe(0)
   })
 }
