@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ShirtGivenConstraintsTest extends DatabaseTest {
 
+	/** Read by the floor of {@code ConstraintsTest}: the tables this class claims. */
+	static final List<String> TABLES = List.of("shirt_given");
+
 	record Violation(String constraint, String evidence, String sql) {
 
 		static Violation of(String constraint, String values) {
