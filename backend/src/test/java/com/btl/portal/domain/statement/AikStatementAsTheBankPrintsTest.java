@@ -167,14 +167,12 @@ class AikStatementAsTheBankPrintsTest {
 		assertThat(AikStatement.of(with(with(with(cut, 2, 30.7f, 20f, "dodatak"), 2, 418.3f, 30f, "Duguje"), 2,
 				130f, 30f, "Potražuje")).credits().getFirst().purpose()).contains("dodatak");
 
-		/* And heads under a field of the item end no heading: the field is read, not left out. */
-		float under = yOf(endless, endless.lines().size() - 1);
-		int dates = lineOfTheItem(endless, "2.") - 1;
-		List<AikStatement.Word> low = with(with(cut, 2, 418.3f, under, "Duguje"), 2, 512.4f, under, "Potražuje");
+		/* And heads under a field of the item end no heading: the fields above them are read, not left out. */
+		List<AikStatement.Word> under = endless.cutBefore(Set.of(1), AikStatementPageBreakTest.Heading.NONE, false);
+		float order = 60f + yOf(endless, 2) - yOf(endless, 1) + 5f;
 
-		assertThat(dates).isGreaterThanOrEqualTo(5);
-		assertThat(money(AikStatement.of(with(with(low, 2, 61.4f, 40f, "Šifra"), 2, 80f, 40f, "pl.:"))))
-				.isEqualTo(money(whole));
+		assertThat(money(AikStatement.of(with(with(under, 2, 418.3f, order, "Duguje"), 2, 512.4f, order,
+				"Potražuje")))).isEqualTo(money(whole));
 	}
 
 	/** Only the line of dates itself closes an item: not the same words in its purpose, nor in the margin. */
