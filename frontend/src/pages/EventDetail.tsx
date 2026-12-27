@@ -154,7 +154,10 @@ function EventPage({
         <EventHead
           event={event}
           days={days}
-          moment={waits ? 'after' : moment}
+          /* Waited for, the figure keeps the height of the one the page will most likely say, which on a day of the
+             event is that it is today: on a telephone it has a row of its own, and what stands under it moves by what
+             the two differ. */
+          moment={waits ? (today > days.last ? 'after' : 'during') : moment}
           today={today}
           results={results.status === 'ready' ? results.data : null}
           held={waits}

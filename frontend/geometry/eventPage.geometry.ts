@@ -592,3 +592,31 @@ for (const at of SCREENS) {
     expect(Math.abs((await ring()) - before), 'the circle moved').toBeLessThanOrEqual(SLACK)
   })
 }
+
+/* On the day itself with no run in, what stands under the head is drawn while the runs are waited for, once they are late:
+   the head is as tall then as on the page they turn out to leave, so none of it moves when they come. */
+for (const at of SCREENS) {
+  test(`the head of the day is as tall while the runs are waited for as after them, ${label(at)}`, async ({ open }) => {
+    const { page } = await open({ ...at, height: 400 }, PATH, 'h1', TODAY)
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    await page.route('**/api/results*', async (route) => {
+      await until
+
+      return route.fallback()
+    })
+    await page.goto(page.url().replace('nasa-trka-2027', 'danas-2027'))
+    await page.locator('.event-head--held .event-count').first().waitFor({ state: 'attached' })
+
+    const tall = () => page.evaluate(() => document.querySelector('.event-head')?.getBoundingClientRect().height ?? Number.NaN)
+    const before = await tall()
+
+    release()
+    await page.locator('.event-head:not(.event-head--held) .event-count').first().waitFor({ state: 'attached' })
+
+    expect(Math.abs((await tall()) - before), 'the head changed its height').toBeLessThanOrEqual(SLACK)
+  })
+}
