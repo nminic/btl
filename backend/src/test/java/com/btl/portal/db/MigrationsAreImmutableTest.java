@@ -1138,7 +1138,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			/* V139. The calendar on a member's own Google account (owner, 26.12.2026): four new tables and the two triggers
 			   that write down a permission that is over. Nothing that stands is read or changed. Pinned LAST, when the file was final
 			   (CLAUDE.md, section 9). */
-			new Applied("139", "V139__the_calendar_on_a_members_google_account.sql", -937497366));
+			new Applied("139", "V139__the_calendar_on_a_members_google_account.sql", -937497366),
+			/* V148. How many letters went and were refused each day (owner, 27.12.2026): one new table with the day the counting
+			   began in it. Nothing that stands is read or changed. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("148", "V148__how_many_letters_went_and_were_refused_each_day.sql", 1861296368));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

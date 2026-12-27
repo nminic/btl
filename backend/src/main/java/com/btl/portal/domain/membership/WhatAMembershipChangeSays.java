@@ -4,6 +4,7 @@ import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.category.Category;
 import com.btl.portal.domain.mail.Gender;
 import com.btl.portal.domain.mail.MailLanguage;
+import com.btl.portal.domain.mail.WhatItIsAbout;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.mail.WhatTheWelcomeSays;
 
@@ -223,7 +224,7 @@ public final class WhatAMembershipChangeSays {
 		String body = reader == null ? Gender.wordsOfNoOne(words, woman, bodyKey)
 				: reader.words(words, woman, bodyKey);
 
-		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(values));
+		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(values), WhatItIsAbout.PAYMENT);
 	}
 
 	/** The words a woman reads where they differ from {@link #words()}. */

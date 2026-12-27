@@ -5,6 +5,7 @@ import com.btl.portal.domain.mail.WhatTheWelcomeSays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.mail.javamail.MimeMessagePreparator;
 import org.springframework.stereotype.Component;
 
 import jakarta.mail.internet.InternetAddress;
@@ -72,6 +73,8 @@ public class Postman {
 
 	private final String league;
 
+	private final MailTally tally;
+
 	/**
 	 * @param from        the address the portal writes from. Configured rather than
 	 *                    written here, because QA and production are two
@@ -83,12 +86,14 @@ public class Postman {
 	 * @param name        the name the relay is given, empty when there is none
 	 * @param key         the key that goes with it
 	 * @param insistsOnTls whether STARTTLS is required rather than merely offered
+	 * @param tally       what every letter is counted in, gone or refused
 	 */
 	Postman(JavaMailSender relay, @Value("${btl.mail.from}") String from,
 			@Value("${btl.mail.league}") String league,
 			@Value("${spring.mail.username:}") String name,
 			@Value("${spring.mail.password:}") String key,
-			@Value("${spring.mail.properties.mail.smtp.starttls.required:false}") boolean insistsOnTls) {
+			@Value("${spring.mail.properties.mail.smtp.starttls.required:false}") boolean insistsOnTls,
+			MailTally tally) {
 
 		/* A KEY IS NEVER SENT DOWN A CONNECTION THAT MIGHT NOT BE ENCRYPTED, and
 		   this refuses to start rather than trusting anybody to remember.
@@ -136,6 +141,7 @@ public class Postman {
 		this.relay = relay;
 		this.from = from;
 		this.league = league;
+		this.tally = tally;
 	}
 
 	/** Sends what was said to one address, with nobody copied in. */
@@ -173,7 +179,7 @@ public class Postman {
 		Objects.requireNonNull(said, "said");
 		Objects.requireNonNull(to, "to");
 
-		relay.send(message -> {
+		handOver(said, blindCopy != null, message -> {
 			MimeMessageHelper letter = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
 
 			letter.setFrom(theLeagueWritingFrom());
@@ -196,6 +202,24 @@ public class Postman {
 			letter.setSubject(said.subject());
 			letter.setText(said.body());
 		});
+	}
+
+	/**
+	 * THE ONE LINE OF THIS SERVER THAT GIVES THE RELAY A LETTER, AND EVERY LETTER IS COUNTED AT IT (ADL, 11.08.2026, „Portal broji
+	 * poslato po danu i to se vidi u administraciji”). {@code NoLetterGoesUncountedTest} holds that no other line of the portal
+	 * sends one. A refusal is counted and thrown on, exactly as it came: whoever asked for the letter decides what to say of
+	 * it, and {@link MailTally} never throws, so nothing about the count reaches him.
+	 */
+	private void handOver(Said said, boolean copied, MimeMessagePreparator letter) {
+		try {
+			relay.send(letter);
+		} catch (RuntimeException refused) {
+			tally.refused(said.about());
+
+			throw refused;
+		}
+
+		tally.went(said.about(), copied);
 	}
 
 	/**
@@ -275,7 +299,7 @@ public class Postman {
 		Objects.requireNonNull(to, "to");
 		Objects.requireNonNull(slip, "slip");
 
-		relay.send(message -> {
+		handOver(said, false, message -> {
 			MimeMessageHelper letter = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
 					StandardCharsets.UTF_8.name());
 

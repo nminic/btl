@@ -489,6 +489,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"a surrogate key: the row outlives the man it was made for (his key empties, review of PR 943, N3)"),
 			new Key("bank_statement_line_unbound_one_man_once", false,
 					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"),
+			new Key("mail_count_pk", false,
+					"one count a day of what one kind of letter came to, so the next letter adds to it and never writes a second"),
 			new Key("letter_sent_pk", false,
 					"the key of one sending (V128), which a window sends back so that a newer sending is refused"),
 			new Key("price_change_pk", false,

@@ -103,6 +103,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
 				/* V128: which of four letters went, a word of the code. */
 				"letter_sent.kind",
+				/* V148: one of three words of the code. */
+				"mail_count.kind",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */
 				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
 				/* V139: words of the code, secrets kept as hashes or sealed, and names only Google reads. */

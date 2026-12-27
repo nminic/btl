@@ -1,5 +1,6 @@
 package com.btl.portal.domain.registration;
 
+import com.btl.portal.domain.mail.WhatItIsAbout;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 
 import java.util.Locale;
@@ -57,7 +58,8 @@ public final class WhatAProfileChangeSays {
 	public static Said about(Change change) {
 		ResourceBundle words = words();
 
-		return new Said(words.getString(change.word() + ".subject"), words.getString(change.word() + ".body"));
+		return new Said(words.getString(change.word() + ".subject"), words.getString(change.word() + ".body"),
+				WhatItIsAbout.ACCOUNT);
 	}
 
 	static ResourceBundle words() {

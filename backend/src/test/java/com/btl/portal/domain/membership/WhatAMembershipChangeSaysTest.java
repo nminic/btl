@@ -3,6 +3,7 @@ package com.btl.portal.domain.membership;
 import java.util.ResourceBundle;
 import com.btl.portal.domain.balance.Balance;
 import com.btl.portal.domain.mail.Gender;
+import com.btl.portal.domain.mail.WhatItIsAbout;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
 import com.btl.portal.domain.membership.WhatAMembershipChangeSays.Told;
 import com.btl.portal.domain.pricing.Currency;
@@ -78,39 +79,39 @@ class WhatAMembershipChangeSaysTest {
 				"Evidentirana je tvoja uplata članarine",
 				"Za sezonu 2028 evidentirana je tvoja uplata članarine.\n\n"
 						+ "Za sezonu 2028 si član lige.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.basisChanged(SEASON, Basis.FEE_EXEMPT)).isEqualTo(new Said(
 				"Promenjen je osnov tvog članstva",
 				"Za sezonu 2028 promenjen je osnov tvog članstva.\n\n"
 						+ "Za sezonu 2028 si i dalje član lige, a osnov tvog članstva je sada:"
 						+ " oslobođenje od članarine.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.cancelled(SEASON)).isEqualTo(new Said(
 				"Stornirano je tvoje članstvo",
 				"Za sezonu 2028 stornirano je tvoje članstvo.\n\n"
 						+ "Za sezonu 2028 više nisi član lige.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.beginnersCategoryMoved(false, SEASON, 2029, Gender.MAN)).isEqualTo(new Said(
 				"Početnička kategorija ti je zatvorena",
 				"Početnička kategorija ti je zatvorena za sezonu 2029, jer si u sezoni 2028 prešao prag od 12"
 						+ " bodova.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.beginnersCategoryMoved(true, SEASON, 2029, Gender.MAN)).isEqualTo(new Said(
 				"Početnička kategorija ti je ponovo otvorena",
 				"Početnička kategorija ti je ponovo otvorena za sezonu 2029, jer je članstvo za sezonu 2028"
 						+ " poništeno.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.referralThanked("Ime Prezime", SEASON,
 				new Balance.Money(new BigDecimal("4200.00"), Currency.RSD), Gender.MAN)).isEqualTo(new Said(
 				"Hvala na preporuci",
 				"Osoba koju si preporučio, Ime Prezime, postala je deo lige za sezonu 2028, pa smo ti na"
 						+ " balans upisali 4.200,00 RSD. Hvala ti na preporuci.\n\n"
-						+ "Balkanska trkačka liga"));
+						+ "Balkanska trkačka liga", WhatItIsAbout.PAYMENT));
 	}
 
 	/**
@@ -246,10 +247,10 @@ class WhatAMembershipChangeSaysTest {
 	void aWomanReadsTheFeminineAndAManTheMasculineInTheThreeNoticesThatHaveBoth() {
 		assertThat(WhatAMembershipChangeSays.exemptionGranted(SEASON, Gender.WOMAN)).isEqualTo(new Said(
 				"Oslobođena si članarine",
-				"Za sezonu 2028 oslobođena si plaćanja članarine i član si lige.\n\nBalkanska trkačka liga"));
+				"Za sezonu 2028 oslobođena si plaćanja članarine i član si lige.\n\nBalkanska trkačka liga", WhatItIsAbout.PAYMENT));
 		assertThat(WhatAMembershipChangeSays.exemptionGranted(SEASON, Gender.MAN)).isEqualTo(new Said(
 				"Oslobođen si članarine",
-				"Za sezonu 2028 oslobođen si plaćanja članarine i član si lige.\n\nBalkanska trkačka liga"));
+				"Za sezonu 2028 oslobođen si plaćanja članarine i član si lige.\n\nBalkanska trkačka liga", WhatItIsAbout.PAYMENT));
 
 		assertThat(WhatAMembershipChangeSays.beginnersCategoryMoved(false, SEASON, 2029, Gender.WOMAN).body())
 				.contains("jer si u sezoni 2028 prešla prag").doesNotContain("prešao");
