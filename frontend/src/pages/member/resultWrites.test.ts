@@ -427,13 +427,13 @@ describe('where each of the three writes goes', () => {
       await theWaitingRunWasChanged(91, DESCRIBED)
       await theWaitingRunWasTakenBack(92)
 
-      const sent = asked.filter((one) => one.path.startsWith(theSentRunAt(9))).map((one) => [one.path, one.init?.method])
+      const sent = asked.filter((one) => one.path.startsWith(theSentRunAt(9)))
 
-      expect(sent).toEqual([
+      expect(sent.map((one) => [one.path, one.init?.method])).toEqual([
         ['/api/me/result-submissions/91', 'PUT'],
         ['/api/me/result-submissions/92', 'DELETE'],
       ])
-      expect(bodyOf(first(asked))).toEqual(DESCRIBED)
+      expect(bodyOf(first(sent))).toEqual(DESCRIBED)
       expect(theSentRunAt(91)).toBe('/api/me/result-submissions/91')
     } finally {
       stop()
