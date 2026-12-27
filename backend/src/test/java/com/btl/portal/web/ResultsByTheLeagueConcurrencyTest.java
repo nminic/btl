@@ -389,7 +389,7 @@ class ResultsByTheLeagueConcurrencyTest {
 		return http.perform(post("/api/verification/" + item + "/decision").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(email)))
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"approved\":true,\"raceId\":" + race + "}"))
+						.content(TheRunHeSaw.beside(db, item, "{\"approved\":true,\"raceId\":" + race + "}")))
 				.andReturn().getResponse();
 	}
 
