@@ -87,6 +87,9 @@ let server: { asked: Asked[]; stop: () => void } | null = null
  *  says otherwise: the button is only on the screen after a registration was taken. */
 let resendAnswer: (init: RequestInit | undefined) => Response | Promise<Response> = () => did()
 
+/** The address the moment is asked at, with the number that keeps two askings apart (`formOpened.ts`). */
+const A_QUESTION_ABOUT_THE_MOMENT = /^\/api\/registration\/form\?[0-9a-z]+$/
+
 /** What the server hands out as the moment the form was opened, the next stamp on each asking. */
 let openings = 0
 let openedForm: () => Response | Promise<Response> = () =>
@@ -104,7 +107,7 @@ function registrationAnswered(
       return answer(init)
     }
 
-    if (path === '/api/registration/form') {
+    if (A_QUESTION_ABOUT_THE_MOMENT.test(path)) {
       return openedForm()
     }
 
@@ -167,7 +170,7 @@ describe('what tells a machine from a person', () => {
   const bodies = () => whatWasSent().map((one): unknown => JSON.parse(String(one.init?.body)))
 
   const openingsAsked = () =>
-    (server?.asked ?? []).filter((one) => one.path === '/api/registration/form')
+    (server?.asked ?? []).filter((one) => A_QUESTION_ABOUT_THE_MOMENT.test(one.path))
 
   it('draws the field for nobody: out of the order of the keyboard, hidden from a reader, asked to be left alone', () => {
     renderForm()
@@ -369,7 +372,7 @@ describe('what tells a machine from a person', () => {
     })
     expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
     expect(screen.queryByText(sr.registration.sending)).toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent(sr.registration.notSent)
     expect(bodies()).toHaveLength(1)
 
     await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
@@ -377,6 +380,52 @@ describe('what tells a machine from a person', () => {
 
     expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
     expect(bodies()[1]).toEqual(expect.objectContaining({ firstName: 'Vladimir' }))
+  }, SLOW)
+
+  it.each([
+    ['a box he types into', /Poštanska adresa za slanje/],
+    ['a list he chooses from', /Veličina majice/],
+  ])('leaves the cursor in %s where a change made another field wrong, and says so', async (_, label) => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await pressedAndWaiting(user)
+    const name = screen.getByLabelText(/^Ime$/)
+    fireEvent.change(name, { target: { value: '' } })
+    act(() => {
+      screen.getByLabelText(label).focus()
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(sr.registration.notSent)
+    expect(name).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(label)).toHaveFocus()
+    expect(bodies()).toHaveLength(1)
+  }, SLOW)
+
+  it('takes the cursor to the wrong field where the reader has stayed on the button', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await pressedAndWaiting(user)
+    expect(screen.getByRole('button', { name: SEND })).toHaveFocus()
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: '' } })
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
+    })
+  }, SLOW)
+
+  it('takes the cursor to the wrong field on a press of Enter from another box', async () => {
+    const user = setupUser()
+    renderForm()
+
+    await user.type(screen.getByLabelText(/^Prezime$/), 'Đurišić{Enter}')
+
+    expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
   }, SLOW)
 
   it('holds a moment that arrives after the press until it is old enough', async () => {
@@ -447,6 +496,24 @@ describe('what tells a machine from a person', () => {
     expect(openingsAsked()).toHaveLength(2)
   }, SLOW)
 
+  it('goes on holding a late moment for the press after the one that was called off', async () => {
+    const { posted } = watched([() => did()])
+    const arrive = heldBack()
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+
+    const arrived = performance.now()
+    arrive()
+    await act(() => router.navigate('/en/registracija'))
+    await user.click(screen.getByRole('button', { name: en.registration.submit }))
+
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(1)
+    })
+    expect(must(posted[0], 'the posting') - arrived).toBeGreaterThan(3000)
+  }, SLOW)
+
   async function onTheRealRoute(user: ReturnType<typeof setupUser>) {
     const { router } = renderAt('/sr/registracija', 'visitor', null, undefined, OPEN)
     await screen.findByRole('heading', { level: 1, name: 'Registracija' })
@@ -482,6 +549,7 @@ describe('what tells a machine from a person', () => {
     await act(() => router.navigate('/en/registracija'))
 
     expect(screen.queryByText(en.registration.sending)).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent(en.registration.notSent)
     await act(longerThanTheHold)
     expect(bodies()).toHaveLength(1)
     expect(router.state.location.pathname).toBe('/en/registracija')
@@ -554,7 +622,7 @@ describe('what tells a machine from a person', () => {
 
     expect(bodies()).toHaveLength(1)
     expect(openingsAsked()).toHaveLength(1)
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent(en.registration.notSent)
   }, SLOW)
 })
 
