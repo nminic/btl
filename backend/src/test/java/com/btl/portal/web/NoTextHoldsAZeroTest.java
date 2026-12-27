@@ -327,7 +327,9 @@ class NoTextHoldsAZeroTest {
 			Map.entry("SignOutApi#signOut:" + SessionCookie.NAME + " (cookie)",
 					"hashed before it is used"),
 			Map.entry("CompetitorPreviewApi#preview:User-Agent (header)",
-					"only asked whether it carries the name of Facebook's crawler, and never written anywhere"));
+					"only asked whether it carries the name of Facebook's crawler, and never written anywhere"),
+			Map.entry("VisitCountApi#count:User-Agent (header)",
+					"only asked whether it is a machine and whether it is a phone, and never written anywhere"));
 
 	@Autowired
 	private ObjectMapper mapper;
