@@ -1,0 +1,231 @@
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useToday } from '../../../clock/useClock'
+import { Unreadable } from '../../../components/Unreadable'
+import { countryNameIn } from '../../../data/countryName'
+import { plannedBy } from '../../../data/going'
+import type { HisMap } from '../../../data/hisMap'
+import type { Result } from '../../../data/types'
+import { useAttendance, useEvents, useRaces, type Settled } from '../../../data/useResource'
+import { useI18n } from '../../../i18n/useI18n'
+import { isActiveMemberOrAdministration } from '../../../roles/activeMemberOrAdministration'
+import { useRole } from '../../../roles/useRole'
+import { useSession } from '../../../session/useSession'
+import { atlasOf, type Atlas, type Planned } from './atlas'
+import { coloursOn } from './colours'
+import { CountryList } from './CountryList'
+import { loadOutlines } from './outlines'
+import { BackButton, FarJourneys, TipBox, YearShown } from './OverTheMap'
+import { painterOn } from './paint'
+import { Stage } from './stage'
+import { Figures, Years } from './Years'
+import './RaceMap.css'
+
+type His = {
+  memberNumber: string
+  /** Where he ran, or the read that did not bring it. */
+  map: Settled<HisMap>
+  scored: Result[]
+  unscored: Result[]
+}
+
+const NOTHING_PLANNED: Planned[] = []
+
+/**
+ * WHERE HE RAN, ON A MAP (owner, 28.12.2026, PDL „Mapa trka": „Kreni sa izradom mape, pravac Svetla"), over the approved
+ * drawing: a light for every race in the colour of its length, the countries he ran in lit, the years played one after
+ * another, and beside it the same as a list of countries and places, which is what a reader who does not see the picture
+ * has instead of it.
+ *
+ * Of all his races, whatever season is chosen above: the map is of a whole life of running, and has years of its own.
+ *
+ * The planned races are read only for a reader who may see them, the readers of who is going (`PlannedRaces.tsx`), and
+ * the server names their places to nobody else.
+ */
+export function RaceMap(his: His) {
+  const { role } = useRole()
+  const { signedIn } = useSession()
+
+  return isActiveMemberOrAdministration(role, signedIn) ? (
+    <WithPlanned {...his} />
+  ) : (
+    <Read {...his} planned={NOTHING_PLANNED} />
+  )
+}
+
+/** A read that failed is said by the table of the planned races below, so the map is only drawn without them. */
+function WithPlanned(his: His) {
+  const today = useToday()
+  const [attendance, races, events] = [useAttendance(), useRaces(), useEvents()]
+  const planned = useMemo(() => {
+    if (attendance.status !== 'ready' || races.status !== 'ready' || events.status !== 'ready') {
+      return NOTHING_PLANNED
+    }
+
+    return plannedBy(attendance.data, races.data, his.memberNumber, today).flatMap((race): Planned[] => {
+      const event = events.data.find((one) => one.id === race.eventId)
+
+      return event === undefined ? [] : [{ race, event }]
+    })
+  }, [attendance, races, events, his.memberNumber, today])
+
+  return <Read {...his} planned={planned} />
+}
+
+function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) {
+  const { locale, t } = useI18n()
+  const title = useId()
+  const atlas = useMemo(
+    () =>
+      map.status === 'ready'
+        ? atlasOf({
+            map: map.data,
+            scored,
+            unscored,
+            planned,
+            english: locale === 'en',
+            countryName: (code) => countryNameIn(code, locale),
+          })
+        : null,
+    [map, scored, unscored, planned, locale],
+  )
+
+  if (map.status === 'ready' && atlas === null) {
+    return null
+  }
+
+  return (
+    <section className="profile__card racemap" aria-labelledby={title}>
+      <h2 className="profile__card-title" id={title}>
+        {t('profile.map.title')}
+      </h2>
+      {atlas !== null ? (
+        <Drawn atlas={atlas} />
+      ) : (
+        map.status === 'error' && (
+          <Unreadable said={t('profile.map.unreadable')} reading={map.reading} onRetry={map.readAgain} />
+        )
+      )}
+    </section>
+  )
+}
+
+function Drawn({ atlas }: { atlas: Atlas }) {
+  const { t } = useI18n()
+  const stage = useMemo(() => new Stage(atlas), [atlas])
+  const box = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  /* What the reader pressed in the list, so that the focus goes back to it when the races of the place are closed. */
+  const opener = useRef<HTMLElement | null>(null)
+  const touched = useRef(false)
+  const coasts = useOutlines(box, stage)
+
+  useEffect(() => {
+    const [over, drawn] = [box.current, canvas.current]
+
+    return over === null || drawn === null ? undefined : stage.attach(over, () => painterOn(drawn, coloursOn(over)))
+  }, [stage])
+
+  return (
+    <>
+      <Figures stage={stage} />
+      {coasts.failed && (
+        <Unreadable said={t('profile.map.noCoasts')} reading={coasts.reading} onRetry={coasts.readAgain} />
+      )}
+      <div className="racemap__body">
+        <div className="racemap__map" ref={box} onPointerLeave={() => stage.leave()}>
+          <canvas
+            ref={canvas}
+            role="img"
+            aria-label={t('profile.map.said', {
+              countries: t('profile.map.countries', { count: atlas.countries.filter((one) => one.runs.length > 0).length }),
+              places: t('profile.map.places', { count: atlas.lit.length }),
+              races: t('profile.map.races', { count: atlas.runs.length }),
+            })}
+            onPointerDown={(event) => {
+              touched.current = event.pointerType === 'touch'
+            }}
+            onPointerMove={(event) => {
+              if (event.pointerType !== 'touch') {
+                const { left, top } = event.currentTarget.getBoundingClientRect()
+
+                event.currentTarget.style.cursor = stage.hover(event.clientX - left, event.clientY - top) ? 'pointer' : ''
+              }
+            }}
+            onClick={(event) => {
+              const { left, top } = event.currentTarget.getBoundingClientRect()
+
+              opener.current = null
+              stage.press(event.clientX - left, event.clientY - top, touched.current)
+            }}
+          />
+          <YearShown stage={stage} />
+          <FarJourneys stage={stage} />
+          <BackButton stage={stage} />
+          <TipBox stage={stage} opener={opener} />
+        </div>
+        <Years stage={stage} />
+        <CountryList
+          stage={stage}
+          onPlace={(place, pressed) => {
+            opener.current = pressed
+            stage.openPlace(place, true)
+            box.current?.scrollIntoView({ block: 'nearest' })
+          }}
+        />
+      </div>
+    </>
+  )
+}
+
+/** The coasts, asked for as the map comes near the screen and handed to it. Without them the lights and the list stand as
+ *  they are, and the failure is said with the way to ask again. */
+function useOutlines(box: RefObject<HTMLElement | null>, stage: Stage) {
+  const [state, setState] = useState<'waiting' | 'reading' | 'failed'>('waiting')
+  /* How many times they were asked for, so that asking again is a new reading. */
+  const [asked, setAsked] = useState(0)
+
+  useEffect(() => {
+    if (box.current === null || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+
+    let here = true
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((one) => one.isIntersecting)) {
+          near.disconnect()
+          loadOutlines().then(
+            (outlines) => {
+              if (here) {
+                stage.draw(outlines)
+                setState('waiting')
+              }
+            },
+            () => {
+              if (here) {
+                setState('failed')
+              }
+            },
+          )
+        }
+      },
+      { rootMargin: '600px' },
+    )
+
+    near.observe(box.current)
+
+    return () => {
+      here = false
+      near.disconnect()
+    }
+  }, [box, stage, asked])
+
+  return {
+    failed: state !== 'waiting',
+    reading: state === 'reading',
+    readAgain: () => {
+      setState('reading')
+      setAsked((was) => was + 1)
+    },
+  }
+}

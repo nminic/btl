@@ -1156,6 +1156,50 @@
       "noPlacesBefore": "Places are kept from the {season} season, so there is no standing for this year.",
       "nothingTitle": "Standing, records and chart",
       "nothingYet": "You have no race yet. As soon as your first one is confirmed, your place, your personal records and the chart by month will stand here."
+    },
+    "map": {
+      "title": "Race map",
+      "unreadable": "The race map cannot be loaded.",
+      "noCoasts": "The borders of the countries cannot be loaded, so the map shows only the lights. The list of countries is complete.",
+      "countryWord": {
+        "one": "country",
+        "other": "countries"
+      },
+      "placeWord": {
+        "one": "place",
+        "other": "places"
+      },
+      "countries": {
+        "one": "{count} country",
+        "other": "{count} countries"
+      },
+      "places": {
+        "one": "{count} place",
+        "other": "{count} places"
+      },
+      "races": {
+        "one": "{count} race",
+        "other": "{count} races"
+      },
+      "said": "Race map: {countries}, {places}, {races}. The list of countries holds the same.",
+      "play": "Play the years",
+      "stop": "Stop",
+      "untilYear": "Races up to the year",
+      "upTo": "{year}, {races}",
+      "allYears": "all years, {races}",
+      "back": "Back",
+      "andMore": "and {count} more",
+      "list": "Races by country and place",
+      "planned": "planned",
+      "noPlace": "Without a place: {races}",
+      "moreCountries": {
+        "one": "{count} more country",
+        "other": "{count} more countries"
+      },
+      "morePlaces": {
+        "one": "{count} more place",
+        "other": "{count} more places"
+      }
     }
   },
   "teams": {

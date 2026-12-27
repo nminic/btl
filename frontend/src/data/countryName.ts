@@ -17,3 +17,12 @@ import countries from './countries.json'
 export function countryName(code: string): string {
   return [...countries.region, ...countries.rest].find((one) => one.code === code)?.name ?? code
 }
+
+/**
+ * And in the language of the page, where the towns beside it are in that language too: the English names are the ones
+ * the running passport and the calendar of a telephone write (`MyPassport`, `MyCalendarApi`), out of the same public
+ * list of names (Unicode CLDR), which every browser carries.
+ */
+export function countryNameIn(code: string, locale: string): string {
+  return locale === 'en' ? (new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' }).of(code) ?? code) : countryName(code)
+}
