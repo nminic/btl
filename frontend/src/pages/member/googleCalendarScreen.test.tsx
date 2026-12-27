@@ -1016,72 +1016,19 @@ describe('where there is nothing to offer', () => {
   }, SLOW)
 })
 
-describe('the way in from the calendar', () => {
-  const theWay = () => screen.queryByRole('link', { name: /Google kalendar/ })
-  const theCalendar = () => screen.findByRole('heading', { level: 1, name: 'Kalendar' })
-
-  it.each([
-    ['Dodaj u Google kalendar', NONE],
-    ['Google kalendar', CONNECTING],
-    ['Google kalendar', ON],
-    ['Google kalendar', BROKEN],
-  ])('leads to the box where the server offers it, as „%s"', async (name, found) => {
-    theServer(() => json(found))
+/* Owner, 27.12.2026: „Zasto postoji link ka google calendar iz Kalendara? Dogovor je samo iz podešavanja!!!" */
+describe('the calendar of the portal', () => {
+  it('has no way to the box and asks nothing about it, for a member it would be offered to', async () => {
+    const asked = theServer(() => json(NONE))
     renderAt('/sr/kalendar', 'visitor', null)
 
-    await theCalendar()
-    const way = await screen.findByRole('link', { name })
-
-    expect(way).toHaveAttribute('href', '/sr/podesavanja#google-kalendar')
-    /* A small link and not a button (PDL, 26.12.2026). */
-    expect(way).not.toHaveClass('button')
-  }, SLOW)
-
-  it('and a press on it puts him in the box', async () => {
-    const user = setupUser()
-    const scrolled = watchTheScroll()
-    theServer(() => json(NONE))
-    const { router } = renderAt('/sr/kalendar', 'visitor', null)
-
-    await user.click(await screen.findByRole('link', { name: 'Dodaj u Google kalendar' }))
-
-    await theTitle()
-    expect(router.state.location.pathname + router.state.location.hash).toBe('/sr/podesavanja#google-kalendar')
-    await waitFor(() => {
-      expect(theBox()).toHaveFocus()
-    })
-    expect(scrolled).toContain(theBox())
-  }, SLOW)
-
-  it.each<[string, Answers]>([
-    ['says it cannot', () => json({ ...ON, available: false })],
-    ['has no such address', () => answeredWith(404)],
-    ['cannot be heard', () => answeredWith(500)],
-  ])('is not drawn where the server %s', async (_, found) => {
-    const asked = theServer(found)
-    renderAt('/sr/kalendar', 'visitor', null)
-
-    await theCalendar()
-    await waitFor(() => {
-      expect(reads(asked)).toBe(1)
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-    expect(theWay()).not.toBeInTheDocument()
-  }, SLOW)
-
-  it('is neither drawn nor asked about for a member whose fee has ended', async () => {
-    const asked = theServer(() => json(ON), {}, 'lapsed')
-    renderAt('/sr/kalendar', 'visitor', null)
-
-    await theCalendar()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Kalendar' })).toBeVisible()
     /* The header knows who is reading, so what is not drawn is not drawn to HIM and not to nobody yet. */
     await screen.findByRole('button', { name: /^Otvori (moj meni|nalog)/ })
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
-    expect(theWay()).not.toBeInTheDocument()
+    expect(screen.queryByText(/Google/)).not.toBeInTheDocument()
     expect(reads(asked)).toBe(0)
   }, SLOW)
 })

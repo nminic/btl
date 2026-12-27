@@ -16,6 +16,7 @@ import com.btl.portal.domain.result.ProofThatTheRunHappened.Outcome;
 import com.btl.portal.domain.result.ProofThatTheRunHappened.Report;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.domain.verification.DecidingOnASubmission;
 import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
@@ -213,6 +214,29 @@ import java.util.Optional;
  * not public, so {@link PhotoApi#photo} answers it as a picture that is not there.
  * </ul>
  *
+ * <p><b>AND A RUN THAT STILL WAITS IS CHANGED OR TAKEN BACK HERE TOO</b> ({@link #changeWhatWaits}, {@link
+ * #takeBackWhatWaits}), the owner on 27.12.2026: „Zasto to ne bi odmah radio?" It is another row in another
+ * table than a counted result, at an address of its own ({@code /api/me/result-submissions/{id}}, by the key
+ * {@link MyResultSubmissionsApi} serves), and it stands in this class because it is the same run, judged by the
+ * same questions a run sent in is judged by ({@link #fromTheCalendar}, {@link #described}, {@link #asCorrected})
+ * and never by a copy of them.
+ *
+ * <ul>
+ * <li><b>The same row, and never a second one</b>, as a picture and a text that wait are overwritten (PDL,
+ * 27.09.2026: „Ponovno slanje pregazi red koji čeka, ne pravi drugi.").
+ * <li><b>And to the end of the queue</b>, which is where the two decisions about a place part: a text keeps its
+ * place (18.10.2026), and a result does not. PDL, 27.08.2026: „Ispravljen rezultat ide na kraj reda kao nov. Ne
+ * zadržava svoje mesto, jer bi ga inače moderator koji je već pročitao stare brojeve mogao odobriti sa novima
+ * koje nije video." So a change moves {@code raised_at}, and that moment is what a decision names as the run
+ * the moderator saw ({@code VerificationWriteApi.Answered.seenRunSentAt}).
+ * <li><b>A fresh run may be moved to another race, a correction may not</b>: PDL, 04.09.2026, „Naziv događaja i
+ * naziv trke se ne menjaju kad je rezultat verifikovan. Dok nije verifikovan menjaju se oba".
+ * <li><b>The season is asked of a fresh run as it is when it is sent, and never of a deletion or of a
+ * correction</b>, which {@link #remove} and {@link #change} do not ask it of either.
+ * <li><b>Nobody is written to.</b> The run was announced when it was sent, and what was counted is told by the
+ * letter of the approval.
+ * </ul>
+ *
  * <p><b>WHAT IS DELIBERATELY NOT HERE, each named rather than left to be found.</b>
  *
  * <ul>
@@ -220,9 +244,9 @@ import java.util.Optional;
  * who besides the moderator sees a picture that waits, so the narrowest reading is taken: the
  * moderator through {@link PhotoApi#waitingOn} and nobody else (see the note on the picture,
  * below). My reasoning and not the owner's word, put to him as a question.
- * <li><b>Withdrawing a submission that is still waiting.</b> That is a different row in a
- * different table and a different verb, and PDL keeps them apart: a result is „njegov
- * podatak" and a submission is a question he asked. This class is about {@code result}.
+ * <li><b>Taking only the picture off a run that waits.</b> A change that brings no picture leaves the one that
+ * is there (ADL A8, 19.09.2026: „Izostavljeno polje nikad ne sme tiho da promeni vrednost"), one that brings a
+ * picture replaces it, and a run taken back takes it along.
  * <li><b>A second correction while one is already waiting.</b> Nothing refuses it, because
  * nothing decided that it should - the same boundary {@link CommentWriteApi} and
  * {@link TeamWriteApi} draw around their own repeats. The moderator sees both.
@@ -364,6 +388,13 @@ class ResultWriteApi {
 	 * database shares.
 	 */
 	static final String THREE_PICTURES_WAIT = "threePicturesWait";
+
+	/**
+	 * A MODERATOR HAS ANSWERED THE RUN HE WANTED TO CHANGE OR TO TAKE BACK, so nothing is changed: 409, the answer
+	 * {@link VerificationWriteApi} gives a second moderator for the same reason. An approved run is a result by
+	 * then and has its own two verbs, and a refused one is sent again.
+	 */
+	static final String THE_RUN_IS_ALREADY_DECIDED = "theRunIsAlreadyDecided";
 
 	/** How many pictures sent as proof one member may have waiting at once (the owner, 28.11.2026). */
 	static final int AT_MOST_PICTURES_WAITING = 3;
@@ -579,11 +610,11 @@ class ResultWriteApi {
 			return proof;
 		}
 
-		return typed.raceId() == null ? described(me, typed, carried.picture())
+		return typed.raceId() == null ? described(me, typed, carried.picture(), null)
 				: inOneTransaction.execute(holding -> {
 					holdingTheRace(typed.raceId());
 
-					return fromTheCalendar(me, typed, carried.picture());
+					return fromTheCalendar(me, typed, carried.picture(), null);
 				});
 	}
 
@@ -685,32 +716,15 @@ class ResultWriteApi {
 			return Correcting.refused(proof);
 		}
 
-		/* THE RACE ANSWERS FOR WHAT IT FIXES HERE TOO (see the class note). `result_race_fk`
-		   cascades on the result this row corrects, so the race it names cannot have been
-		   deleted out from under it and `orElseThrow` never actually throws. */
 		Counted before = standing.get();
-		TheRace race = raceOf(before.raceId()).orElseThrow();
-		/* THE CLIMB AND THE FALL MAY BE LEFT OUT AT AN UNSCORED RACE, and are nought then
-		   (PointsOfARun#withTheClimbOptional carries the owner's words); a correction is the same run
-		   at the same race, so it is asked of the race it is at. */
-		Figures figures = PointsOfARun.withTheClimbOptional(before.scored(),
-				WhatARaceCarries.figuresOf(race.fixes(), new Figures(typed.distanceKm(),
-						typed.ascentM(), typed.descentM(), typed.seconds())));
+		AsCorrected judged = asCorrected(before, new Figures(typed.distanceKm(), typed.ascentM(),
+				typed.descentM(), typed.seconds()));
 
-		if (notADistance(figures.distanceKm()) || notAClimb(figures.ascentM())
-				|| notAClimb(figures.descentM()) || notATime(figures.seconds())) {
-			return Correcting.refused(no(THE_FORM_IS_NOT_COMPLETE));
+		if (judged.refused() != null) {
+			return Correcting.refused(judged.refused());
 		}
 
-		if (PointsOfARun.impossible(before.scored(), race.kind(), figures)) {
-			return Correcting.refused(no(THE_RUN_IS_IMPOSSIBLE));
-		}
-
-		Run after = new Run(before.raceName(), before.day(), figures.distanceKm(),
-				figures.ascentM(), figures.descentM(), figures.seconds(), PointsOfARun.toTell(
-						before.scored(), pointsFor(race.kind(), figures.distanceKm(), figures.ascentM(),
-								figures.descentM(), figures.seconds())));
-
+		Run after = judged.run();
 		Recipient him = recipient(asking.account());
 		Said said = WhatAResultChangeSays.changed(before.run(), after, him.language(), him.gender());
 
@@ -727,6 +741,42 @@ class ResultWriteApi {
 		tell(me, said);
 
 		return new Correcting(ResponseEntity.ok(new Made(submission)), him, said);
+	}
+
+	/** A correction judged: the run it would be, or why it cannot be one. */
+	private record AsCorrected(Run run, ResponseEntity<?> refused) {
+	}
+
+	/**
+	 * THE RESULT AS THE CORRECTION WOULD HAVE IT, for a correction sent and for one that waits and is changed.
+	 *
+	 * @param before the counted result
+	 * @param typed  the four figures as the member typed them
+	 */
+	private AsCorrected asCorrected(Counted before, Figures typed) {
+		/* THE RACE ANSWERS FOR WHAT IT FIXES HERE TOO (see the class note). `result_race_fk`
+		   cascades on the result this row corrects, so the race it names cannot have been
+		   deleted out from under it and `orElseThrow` never actually throws. */
+		TheRace race = raceOf(before.raceId()).orElseThrow();
+		/* THE CLIMB AND THE FALL MAY BE LEFT OUT AT AN UNSCORED RACE, and are nought then
+		   (PointsOfARun#withTheClimbOptional carries the owner's words); a correction is the same run
+		   at the same race, so it is asked of the race it is at. */
+		Figures figures = PointsOfARun.withTheClimbOptional(before.scored(),
+				WhatARaceCarries.figuresOf(race.fixes(), typed));
+
+		if (notADistance(figures.distanceKm()) || notAClimb(figures.ascentM())
+				|| notAClimb(figures.descentM()) || notATime(figures.seconds())) {
+			return new AsCorrected(null, no(THE_FORM_IS_NOT_COMPLETE));
+		}
+
+		if (PointsOfARun.impossible(before.scored(), race.kind(), figures)) {
+			return new AsCorrected(null, no(THE_RUN_IS_IMPOSSIBLE));
+		}
+
+		return new AsCorrected(new Run(before.raceName(), before.day(), figures.distanceKm(),
+				figures.ascentM(), figures.descentM(), figures.seconds(), PointsOfARun.toTell(
+						before.scored(), pointsFor(race.kind(), figures.distanceKm(), figures.ascentM(),
+								figures.descentM(), figures.seconds()))), null);
 	}
 
 	/**
@@ -802,21 +852,239 @@ class ResultWriteApi {
 	}
 
 	/**
+	 * A RUN OF HIS THAT WAITS, HELD: the submission, the row it waits in, and what of it the change needs.
+	 *
+	 * @param card    the row of the queue
+	 * @param amends  the counted result it corrects, or nothing for a fresh run
+	 * @param photo   the picture it holds, or nothing
+	 * @param waiting whether nobody has answered it yet
+	 */
+	private record Waits(long submission, long card, Long amends, Long photo, boolean waiting) {
+	}
+
+	/**
+	 * A RUN THAT WAITS IS CHANGED, on the row it stands in, and goes to the end of the queue (the class note says why
+	 * it is that and not a second row).
+	 *
+	 * <p>The body is the one {@link #report} takes. For a correction only its figures and its proof are the member's
+	 * ({@link Correction}), so a race named beside them is refused and not dropped.
+	 */
+	@PutMapping(path = "/api/me/result-submissions/{id}",
+			consumes = { MediaType.APPLICATION_JSON_VALUE, MediaType.MULTIPART_FORM_DATA_VALUE })
+	ResponseEntity<?> changeWhatWaits(@AuthenticationPrincipal WhoIsAsking.Member asking,
+			@PathVariable AKey id, WhatWasSent<Ran> sent, HttpServletRequest request)
+			throws IOException, ServletException {
+		Long me = readers.activeMember(asking).orElse(null);
+
+		if (me == null) {
+			throw nothingIsHere();
+		}
+
+		Carried<Ran> carried = whatCameWith(sent, request);
+		Ran typed = carried.body();
+
+		if (typed == null) {
+			return no(THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		/* WHICH PICTURE LEFT THE ROW, told to the line after the commit, where its file goes. */
+		Long[] left = new Long[1];
+		ResponseEntity<?> answer = inOneTransaction.execute(committing -> {
+			Waits waits = hisRunHeld(me, id.value(), typed.raceId(), carried.picture() != null)
+					.orElseThrow(ResultWriteApi::nothingIsHere);
+
+			if (!waits.waiting()) {
+				return somebodyHasDecidedIt();
+			}
+
+			if (carried.refused() != null) {
+				return carried.refused();
+			}
+
+			/* THE PICTURE THAT IS THERE COUNTS AS PROOF, since a change that brings none leaves it (the class note). */
+			ResponseEntity<?> proof = whatIsWrongWithTheProof(typed.link(),
+					carried.picture() != null || waits.photo() != null, typed.comment());
+
+			if (proof != null) {
+				return proof;
+			}
+
+			ResponseEntity<?> written = waits.amends() != null ? theCorrectionChanged(me, typed, carried.picture(), waits)
+					: typed.raceId() == null ? described(me, typed, carried.picture(), waits)
+							: fromTheCalendar(me, typed, carried.picture(), waits);
+
+			if (written.getStatusCode().is2xxSuccessful() && carried.picture() != null) {
+				left[0] = waits.photo();
+			}
+
+			return written;
+		});
+
+		theFileLeaves(left[0]);
+
+		return answer;
+	}
+
+	/** The figures and the proof of a correction that waits; the result it corrects is not touched. */
+	private ResponseEntity<?> theCorrectionChanged(long me, Ran typed, ThePicture picture, Waits waits) {
+		if (typed.raceId() != null || typed.day() != null || describesARace(typed)) {
+			return no(THE_RACE_IS_NAMED_TWICE);
+		}
+
+		/* THE RESULT IS THERE, because a correction goes with the result it corrects (`result_submission_amends_fk`
+		   cascades) and this one is held. */
+		Counted before = his(waits.amends(), me).orElseThrow();
+		AsCorrected judged = asCorrected(before, new Figures(typed.distanceKm(), typed.ascentM(),
+				typed.descentM(), typed.seconds()));
+
+		if (judged.refused() != null) {
+			return judged.refused();
+		}
+
+		return write(me, before.raceId(), before.day(), null, null, null, null, null, TheEvent.NONE, null,
+				judged.run(), typed, before.raceName(), picture, waits);
+	}
+
+	/**
+	 * A RUN THAT WAITS IS TAKEN BACK, AND NOTHING IS LEFT OF IT: the submission, the row it waited in and the hold a
+	 * moderator may have on that row go by cascade (V10, V28), its picture by V54 and the file of the picture here. A
+	 * correction taken back leaves the result it was about as it stands.
+	 *
+	 * <p>The row is deleted and not decided, for the reason {@link MePhotoApi#remove} gives a picture: a refusal would
+	 * write a decision nobody took and tell the member his run was refused.
+	 */
+	@DeleteMapping("/api/me/result-submissions/{id}")
+	ResponseEntity<?> takeBackWhatWaits(@AuthenticationPrincipal WhoIsAsking.Member asking, @PathVariable AKey id) {
+		Long me = readers.activeMember(asking).orElse(null);
+
+		if (me == null) {
+			throw nothingIsHere();
+		}
+
+		Waits held = inOneTransaction.execute(committing -> {
+			Waits waits = hisRunHeld(me, id.value(), null, false).orElseThrow(ResultWriteApi::nothingIsHere);
+
+			if (waits.waiting()) {
+				db.sql("delete from result_submission where id = ?").param(waits.submission()).update();
+			}
+
+			return waits;
+		});
+
+		if (!held.waiting()) {
+			return somebodyHasDecidedIt();
+		}
+
+		theFileLeaves(held.photo());
+
+		return ResponseEntity.noContent().build();
+	}
+
+	/**
+	 * HIS RUN AND THE ROW IT STANDS IN, HELD UNTIL THE COMMIT IN THE ORDER A DECISION ABOUT IT HOLDS THEM, and nothing
+	 * where he has no such run: somebody else's and one that is not there are one answer (ADL A8).
+	 *
+	 * <p><b>The order</b>: the race, the turn of his pictures, the member, the row ({@code VerificationWriteApi};
+	 * {@code EventWriteApi} and {@code RaceWriteApi} for a deletion, which comes to the row by cascade). The race of the
+	 * run as it stands and the one it will be on, because a deletion of either would otherwise hold the run and want the
+	 * row while this holds the row and wants the run. An event he chose is held last ({@link #writeOver}), where a send
+	 * holds it: held here, it would be what an approval of a rating of his wants while it holds him.
+	 *
+	 * <p><b>The member is held hard before the row, but for a run he DESCRIBED</b>, where he is held hard only after it
+	 * ({@code VerificationWriteApi#theMemberIsHeldBeforeHisCard} says why the approval of such a run comes to him after
+	 * the row): held hard before, this and that approval would each wait for the other.
+	 *
+	 * <p><b>And before all of it the turn of this run</b>, which nothing but these two verbs takes, so the race read
+	 * here cannot be moved by another change of his while this waits for it.
+	 *
+	 * <p>The row is read by the statement that takes it, so what it says of the state and of the picture is what a
+	 * decision that was in the middle of its work has left.
+	 */
+	private Optional<Waits> hisRunHeld(long me, long id, Long race, boolean aPicture) {
+		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text").param("waiting-run:" + id)
+				.query(String.class).single();
+
+		record Stands(Long race) {
+		}
+
+		Optional<Stands> found = db.sql("select race_id from result_submission where id = ? and competitor_id = ?")
+				.params(id, me)
+				.query((row, one) -> new Stands(row.getObject(1, Long.class)))
+				.optional();
+
+		if (found.isEmpty()) {
+			return Optional.empty();
+		}
+
+		Long on = found.get().race();
+		boolean heDescribedIt = on == null;
+
+		db.sql("select id from race where id in (cast(? as bigint), cast(? as bigint)) order by id for share")
+				.params(on, race).query(Long.class).list();
+
+		if (aPicture) {
+			oneSendOfHisPicturesAtATime(me);
+		}
+
+		db.sql("select id from competitor where id = ? " + (heDescribedIt ? "for key share" : "for no key update"))
+				.param(me).query(Long.class).list();
+
+		Optional<Waits> waits = db.sql("select v.id, v.state, v.photo_id, rs.amends_result_id from verification v"
+						+ " join result_submission rs on rs.id = v.result_submission_id"
+						+ " where v.result_submission_id = ? for update of v")
+				.param(id)
+				.query((row, one) -> new Waits(id, row.getLong(1), row.getObject(4, Long.class),
+						row.getObject(3, Long.class), DecidingOnASubmission.WAITING.equals(row.getString(2))))
+				.optional();
+
+		db.sql("select id from competitor where id = ? for no key update").param(me).query(Long.class).list();
+
+		return waits;
+	}
+
+	/** The file of a picture that no row holds any more, after the commit; one that will not go is the operator's and
+	 *  never the member's (PDL P28e, 25.09.2026, and {@link MePhotoApi#remove}), and the sweep takes it. */
+	private void theFileLeaves(Long photo) {
+		if (photo == null) {
+			return;
+		}
+
+		try {
+			Files.deleteIfExists(folder.resolve(String.valueOf(photo)));
+		}
+		catch (IOException notRemoved) {
+			LOG.warn("the file of photo {} could not be removed from disk when its run was changed or taken back",
+					photo, notRemoved);
+		}
+	}
+
+	private static ResponseEntity<?> somebodyHasDecidedIt() {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new Refused(THE_RUN_IS_ALREADY_DECIDED));
+	}
+
+	/** Whether the request describes a race or an event, which a run whose race is known already may not. */
+	private static boolean describesARace(Ran typed) {
+		return typed.raceName() != null || typed.raceKind() != null || typed.placeId() != null
+				|| typed.city() != null || typed.country() != null || typed.eventId() != null
+				|| typed.eventName() != null || typed.eventKind() != null;
+	}
+
+	/**
 	 * A RUN ON A RACE THE CALENDAR HOLDS: THE RACE ANSWERS FOR WHAT IT FIXES.
 	 *
 	 * <p>The day is the race's and is never read off the request. {@code result_submission}
 	 * points at {@code race (id, date)} - the composite key V10 chose on purpose - so a day
 	 * that disagreed with the calendar could not be written anyway, and asking for one would
 	 * be a 500 where an answer belongs.
+	 *
+	 * @param over the run of his that waits and is changed into this one, or nothing for a run sent in
 	 */
-	private ResponseEntity<?> fromTheCalendar(long me, Ran typed, ThePicture picture) {
+	private ResponseEntity<?> fromTheCalendar(long me, Ran typed, ThePicture picture, Waits over) {
 		/* AN EVENT BESIDE A RACE OF THE CALENDAR is the same request as a town beside one: the race
 		   has its event already, and V66 (`result_submission_only_a_described_run_names_its_event`)
 		   holds the row to that. Refused with the same reason and not dropped, for the reason that
 		   reason gives for the race's own description. */
-		if (typed.raceName() != null || typed.raceKind() != null || typed.placeId() != null
-				|| typed.city() != null || typed.country() != null || typed.eventId() != null
-				|| typed.eventName() != null || typed.eventKind() != null) {
+		if (describesARace(typed)) {
 			return no(THE_RACE_IS_NAMED_TWICE);
 		}
 
@@ -867,7 +1135,7 @@ class ResultWriteApi {
 								figures.seconds())));
 
 		return write(me, typed.raceId(), race.day(), null, null, null, null, null, TheEvent.NONE,
-				null, run, typed, race.name(), picture);
+				null, run, typed, race.name(), picture, over);
 	}
 
 	/*
@@ -885,8 +1153,10 @@ class ResultWriteApi {
 	 * dogadjaj i trku uz rezultat, i sve troje nastaje istovremeno." So everything the
 	 * approval will need to make an event and a race out of is collected here, at the one
 	 * moment somebody knows it - which is V10's own reason for these columns.
+	 *
+	 * @param over the run of his that waits and is changed into this one, or nothing for a run sent in
 	 */
-	private ResponseEntity<?> described(long me, Ran typed, ThePicture picture) {
+	private ResponseEntity<?> described(long me, Ran typed, ThePicture picture, Waits over) {
 		/* THE KIND OF THE EVENT, FIRST, because whether the climb and the fall may be left out turns on
 		   it (PointsOfARun#withTheClimbOptional). The member's own where he typed the event, and the
 		   chosen event's where he chose one (V101 keeps either). A chosen event that is not there, or
@@ -994,7 +1264,7 @@ class ResultWriteApi {
 				chosen || fromTheCodebook ? null : countryKey(typed.country()).orElseThrow(),
 				chosen ? new TheEvent(typed.eventId(), null)
 						: new TheEvent(null, typed.eventName().strip()),
-				kind, run, typed, named, picture);
+				kind, run, typed, named, picture, over);
 	}
 
 	/** The kind of an event of the calendar, and nothing where no event answers to the key. */
@@ -1109,10 +1379,17 @@ class ResultWriteApi {
 	 * waits for the approval, which is {@link VerificationWriteApi}'s. Until 09.10.2026 the
 	 * account that is asking came this far only to be asked for the address that letter went
 	 * to, so with the letter gone neither road that ends here carries it.
+	 *
+	 * @param over the run that waits and is written over, or nothing where this makes a new one
 	 */
 	private ResponseEntity<?> write(long me, Long raceId, LocalDate day, String raceName,
 			String raceKind, Long theTownsKey, String city, Long theCountrysKey, TheEvent event,
-			String eventKind, Run run, Ran typed, String subject, ThePicture picture) {
+			String eventKind, Run run, Ran typed, String subject, ThePicture picture, Waits over) {
+		if (over != null) {
+			return writeOver(over, me, raceId, day, raceName, raceKind, theTownsKey, city, theCountrysKey, event,
+					eventKind, run, typed, subject, picture);
+		}
+
 		/* IN HIS LANGUAGE, which is the account's (owner, 10.10.2026, Q3: the inbox copy of the
 		   messages about a result follows the language of the letter). There is no letter for a
 		   run sent in, and so no address to read the language beside; it is read off the account
@@ -1149,6 +1426,50 @@ class ResultWriteApi {
 
 			return ResponseEntity.status(HttpStatus.CREATED).body(new Made(submission));
 		});
+	}
+
+	/**
+	 * THE RUN THAT WAITS, WRITTEN OVER, inside the transaction that holds it ({@link #hisRunHeld}): the submission, the
+	 * words the queue keeps of it, the picture where one came, and the moment it was sent.
+	 *
+	 * <p><b>The moment is the database's own clock and never one the row has held</b>: a transaction's {@code now()} is
+	 * one value from its first statement to its last, and a decision tells two runs apart by this moment alone.
+	 *
+	 * <p>A picture in place of the one that waits asks for no more room: he has as many waiting after it as before.
+	 */
+	private ResponseEntity<?> writeOver(Waits over, long me, Long raceId, LocalDate day, String raceName,
+			String raceKind, Long theTownsKey, String city, Long theCountrysKey, TheEvent event,
+			String eventKind, Run run, Ran typed, String subject, ThePicture picture) {
+		if (picture != null && over.photo() == null && !roomForAnotherPicture(me)) {
+			return no(THREE_PICTURES_WAIT);
+		}
+
+		/* AND A CHOSEN EVENT DELETED SINCE {@link #described} ASKED ABOUT IT, as a send answers it. */
+		if (event.chosen() != null && db.sql("select id from btl_event where id = ? for key share")
+				.param(event.chosen()).query(Long.class).optional().isEmpty()) {
+			return no(THE_RACE_IS_NOT_KNOWN);
+		}
+
+		db.sql("update result_submission set race_id = ?, race_date = ?, race_name = ?, race_kind = ?,"
+						+ " place_id = ?, city = ?, country_id = ?, distance_km = ?, ascent_m = ?, descent_m = ?,"
+						+ " seconds = ?, link = ?, comment = ?, event_id = ?, event_name = ?, event_kind = ?"
+						+ " where id = ?")
+				.params(raceId, day, raceName, raceKind, theTownsKey, city, theCountrysKey, run.distanceKm(),
+						run.ascentM(), run.descentM(), run.seconds(),
+						ProofThatTheRunHappened.linkAsItGoesIn(report(typed.link(), false, typed.comment())),
+						orEmpty(typed.comment()), event.chosen(), event.typed(), eventKind, over.submission())
+				.update();
+
+		Long photo = theRowOf(picture);
+
+		db.sql("update verification set subject = ?, body = ?, photo_id = coalesce(cast(? as bigint), photo_id),"
+						+ " raised_at = greatest(clock_timestamp(), raised_at + interval '1 microsecond')"
+						+ " where id = ?")
+				.params(subject, orEmpty(typed.comment()), photo, over.card())
+				.update();
+		theFileIsKept(photo, picture);
+
+		return ResponseEntity.ok(new Made(over.submission()));
 	}
 
 	/**
@@ -1246,18 +1567,27 @@ class ResultWriteApi {
 	 * moderator saw), and nothing ever moves it.
 	 */
 	private void queue(long me, long submission, String subject, String comment, ThePicture picture) {
-		Long photo = picture == null ? null : db.sql("insert into photo (media_type, byte_size, digest,"
-						+ " crop_x, crop_y, crop_diameter) values (?, ?, ?, 0.5, 0.5, 1) returning id")
-				.params(picture.mediaType(), picture.bytes().length,
-						WhatAPictureIs.digestOf(picture.bytes()))
-				.query(Long.class)
-				.single();
+		Long photo = theRowOf(picture);
 
 		db.sql("insert into verification (queue, competitor_id, subject, body,"
 						+ " result_submission_id, photo_id) values (?, ?, ?, ?, ?, ?)")
 				.params(RESULTS, me, subject, orEmpty(comment), submission, photo)
 				.update();
+		theFileIsKept(photo, picture);
+	}
 
+	/** The row of a picture that came, or nothing where none did ({@link #queue} says what is in it). */
+	private Long theRowOf(ThePicture picture) {
+		return picture == null ? null : db.sql("insert into photo (media_type, byte_size, digest,"
+						+ " crop_x, crop_y, crop_diameter) values (?, ?, ?, 0.5, 0.5, 1) returning id")
+				.params(picture.mediaType(), picture.bytes().length,
+						WhatAPictureIs.digestOf(picture.bytes()))
+				.query(Long.class)
+				.single();
+	}
+
+	/** And its file under the number of that row, last of everything in the transaction ({@link #queue}). */
+	private void theFileIsKept(Long photo, ThePicture picture) {
 		if (photo != null) {
 			try {
 				Files.createDirectories(folder);

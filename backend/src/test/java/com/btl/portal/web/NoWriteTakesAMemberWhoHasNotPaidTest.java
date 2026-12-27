@@ -217,6 +217,12 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 			entry("PUT /api/results/{id}", (f, owner) -> json(put("/api/results/" + f.ownResult(owner)),
 					"{\"seconds\":3500,\"link\":\"https://rezultati.rs/b257-ispravka\"}")),
 			entry("DELETE /api/results/{id}", (f, owner) -> delete("/api/results/" + f.ownResult(owner))),
+			/* „rezultate" too: the run while it waits, which is sent in by the act above */
+			entry("PUT /api/me/result-submissions/{id}", (f, owner) -> json(
+					put("/api/me/result-submissions/" + f.ownRunThatWaits(owner)), "{\"raceId\":" + f.pastRace
+							+ ",\"seconds\":3400,\"link\":\"https://rezultati.rs/b257-izmena\"}")),
+			entry("DELETE /api/me/result-submissions/{id}", (f, owner) -> delete("/api/me/result-submissions/"
+					+ f.ownRunThatWaits(owner))),
 			/* „parove" - and answering „Odbij", which is where a member who had not paid got through */
 			entry("POST /api/pairs", (f, owner) -> json(post("/api/pairs"),
 					"{\"memberNumber\":\"" + f.numberOf(f.womanOf(owner)) + "\"}")),
@@ -1080,6 +1086,21 @@ class NoWriteTakesAMemberWhoHasNotPaidTest {
 						+ " race_date, distance_km, ascent_m, descent_m, seconds, points) values (?, ?,"
 						+ " date '2027-05-01', 10.00, 50, 50, 3700, 12.34) returning id")
 				.params(memberOf.get(owner), pastRace).query(Long.class).single());
+	}
+
+	long ownRunThatWaits(String owner) {
+		return once("waiting-run", owner, () -> {
+			long run = db.sql("insert into result_submission (competitor_id, race_id, race_date, distance_km,"
+							+ " ascent_m, descent_m, seconds, link, comment) values (?, ?, date '2027-05-01', 10.00,"
+							+ " 50, 50, 3700, 'https://rezultati.rs/b257', '') returning id")
+					.params(memberOf.get(owner), pastRace).query(Long.class).single();
+
+			db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+							+ " values ('results', ?, 'Trka', '', ?)")
+					.params(memberOf.get(owner), run).update();
+
+			return run;
+		});
 	}
 
 	/** A woman whose fee stands, one for each owner, so no two owners' pairs meet. */

@@ -95,11 +95,12 @@ import java.util.List;
  * refusal. That is my reading of that decision for this list, not a decision about it.</li>
  * <li><b>The day it was sent and the day it was decided</b>, which no screen of the member's
  * reads.</li>
- * <li><b>The picture.</b> Nothing can upload one yet, and a picture only a queue row holds is not
- * public (ADL A60).</li>
+ * <li><b>The picture itself.</b> A picture only a queue row holds is not public (ADL A60). THAT there is
+ * one is answered ({@code hasPicture}), because the member may change a run that waits and the picture he
+ * sent stays unless he sends another ({@link ResultWriteApi}).</li>
  * <li><b>Keys the portal never publishes</b>: the queue row's own id, the codebook row a town is
- * kept under. {@code id} is the SUBMISSION's, which is what a route about one of these runs will
- * take.</li>
+ * kept under. {@code id} is the SUBMISSION's, which is what the two verbs over a run that waits
+ * take ({@link ResultWriteApi}).</li>
  * </ul>
  *
  * <p><b>The member's comment is read off the submission.</b> The queue row's {@code body} holds
@@ -160,11 +161,13 @@ class MyResultSubmissionsApi {
 	 *                       it to leave the points out of a run the league does not score (PDL,
 	 *                       14.11.2026, „rezultat nebodovane trke čuva 0 bodova i prikazuje „–”"), and
 	 *                       his form to send the run again under the kind he chose
+	 * @param hasPicture     whether the run holds a picture as its proof. A refused one never does, because the
+	 *                       decision deletes it
 	 */
 	record Sent(long id, String state, Long raceId, String raceName, LocalDate raceDate,
 			String raceKind, String city, String country, BigDecimal distanceKm, Integer ascentM,
 			Integer descentM, Integer seconds, String link, String comment, String reason,
-			Long amendsResultId, Long eventId, String eventName, String eventKind) {
+			Long amendsResultId, Long eventId, String eventName, String eventKind, boolean hasPicture) {
 	}
 
 	/**
@@ -210,7 +213,8 @@ class MyResultSubmissionsApi {
 						+ " ev.id as event_id, coalesce(ev.name, rs.event_name) as event_name,"
 						/* AND ITS KIND (see `Sent.eventKind`): a described run always carries his
 						   (V101), so the event joined answers only for a run from the calendar. */
-						+ " coalesce(rs.event_kind, ev.kind) as event_kind"
+						+ " coalesce(rs.event_kind, ev.kind) as event_kind,"
+						+ " v.photo_id is not null as has_picture"
 						+ " from result_submission rs"
 						/* BY THE POINTER, never by whose run it is: two runs of one member are two
 						   items, and a join on the member would hand each the other's state. INNER,
@@ -243,7 +247,7 @@ class MyResultSubmissionsApi {
 							row.getString("link"), row.getString("comment"), row.getString("reason"),
 							row.getObject("amends_result_id", Long.class),
 							row.getObject("event_id", Long.class), row.getString("event_name"),
-							row.getString("event_kind"));
+							row.getString("event_kind"), row.getBoolean("has_picture"));
 				})
 				.list();
 	}

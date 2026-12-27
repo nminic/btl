@@ -38,7 +38,7 @@
 import { expect, test, type Browser } from '@playwright/test'
 import { holding, hisInbox } from './support/inbox.ts'
 import { Journey, type Traveller } from './support/journey.ts'
-import { aMark, aPictureOfNoise, theModerator, theSuperadmin, theWaitingRunOf, anEvent, type AnEvent, type Member } from './support/league.ts'
+import { aMark, aPictureOfNoise, theModerator, theSuperadmin, theWaitingRunOf, approvingTheRunOf, anEvent, type AnEvent, type Member } from './support/league.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking } from './support/opening.ts'
 import { Person } from './support/portal.ts'
 import { theDueOf } from './support/seed.ts'
@@ -313,7 +313,7 @@ test('the journey begins on 15.03.2027: members of 2027, three pairs, each for 2
     made(`the report of ${part}`, await member.person.send('POST', '/api/results', { raceId: race, distanceKm: 10, ascentM: 0, descentM: 0, seconds, link: 'https://btl-e2e.test/rezultati', comment: '' }))
     made(
       `approving the report of ${part}`,
-      await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, member, race))}/decision`, { approved: true, reason: '' }),
+      await approvingTheRunOf(journey.state, member, race),
     )
   }
 
@@ -406,7 +406,7 @@ test('A4 on 15.03.2027: a league of 2027 counting two races L ran, and a league 
     [five, 5, 1400],
   ] as const) {
     made(`the report of L on ${race.name}`, await l.person.send('POST', '/api/results', { raceId: race.id, distanceKm: km, ascentM: 0, descentM: 0, seconds, link: 'https://btl-e2e.test/rezultati', comment: '' }))
-    made(`approving the report of L on ${race.name}`, await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, l, race.id))}/decision`, { approved: true, reason: '' }))
+    made(`approving the report of L on ${race.name}`, await approvingTheRunOf(journey.state, l, race.id))
   }
 
   expect((await theServedLeague(leagueOf2027))?.raceIds, 'the league of 2027 does not count the two races put in it').toEqual([ten.id, five.id].toSorted((a, b) => a - b))
@@ -599,7 +599,7 @@ test('at 15:00 on 1.1.2028, before the freeze: nothing is frozen, the reports of
   hisSumBefore = await hisStandingSum(a, '2027')
   made(
     'approving the run A reported at 09:00',
-    await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, a, newYearsEve.races[0]?.id ?? -1))}/decision`, { approved: true, reason: '' }),
+    await approvingTheRunOf(journey.state, a, newYearsEve.races[0]?.id ?? -1),
   )
   hisSumAfter = await hisStandingSum(a, '2027')
   hisSumOfCBefore = await hisStandingSum(await journey.signedIn(who('C')), '2027')
@@ -797,7 +797,7 @@ test('R8 and P7 at 16:30 on 1.1.2028: the run A reported at 09:00, which waited 
 
   made(
     'approving at 16:30 the run A reported at 09:00',
-    await theModerator(journey.state).send('POST', `/api/verification/${String(await theWaitingRunOf(journey.state, a, third.id))}/decision`, { approved: true, reason: '' }),
+    await approvingTheRunOf(journey.state, a, third.id),
   )
 
   expect(await hisRunsOn(a, third.id), 'the run approved after the freeze is not on A\'s profile').toHaveLength(1)

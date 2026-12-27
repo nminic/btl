@@ -99,6 +99,7 @@ describe('the races the league does not score, in „Moji rezultati"', () => {
       eventId: null,
       eventName: raceName,
       eventKind,
+      hasPicture: false,
     })
     const stop = serverThat((path) =>
       path === '/api/me/result-submissions'

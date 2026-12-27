@@ -130,6 +130,28 @@ function nextWords(task: EventTask, t: (key: string, params?: Record<string, str
     : t('eventTable.work.next', { who: task.item.who, race: task.item.subject })
 }
 
+/** The boxes that name the race of a run the calendar does not hold, filled from the run as it was read; no other run has them. */
+function placingOf(task: RunTask): Placing | null {
+  const one = task.item
+
+  return task.kind !== 'newRace'
+    ? null
+    : {
+        id: one.id,
+        day: task.day,
+        raceName: one.subject,
+        chosen: null,
+        eventName: nameOfANewRace(task),
+        event: one.eventId === null ? null : { eventId: one.eventId, said: String(one.eventName) },
+        city: one.city,
+        country: one.country,
+        countryWrote: null,
+        kind: raceKind(one.raceKind),
+        scored: one.eventKind !== 'unscored',
+        written: writtenFrom(task.counted),
+      }
+}
+
 /**
  * „PRIJAVA REZULTATA”, „ISPRAVKA URAČUNATOG REZULTATA” AND „UPIŠI TRKU”: one window for the three, because the three are
  * one decision about one waiting run and differ in what they show and which panel opens (the plan, „Prozori”).
@@ -168,24 +190,30 @@ export function RunWindow({
   const [fixing, setFixing] = useState<Fixing | null>(null)
   /* THE PANEL THAT NAMES THE RACE IS OPEN FROM THE START on a new race: it is the only way such a run is approved (the
      owner's answer of 10.10.2026, „red NOVO se odobrava samo kroz panel u kom se upisuje ili bira trka”). */
-  const [placing, setPlacing] = useState<Placing | null>(() =>
-    task.kind !== 'newRace'
-      ? null
-      : {
-          id: one.id,
-          day: task.day,
-          raceName: one.subject,
-          chosen: null,
-          eventName: nameOfANewRace(task),
-          event: one.eventId === null ? null : { eventId: one.eventId, said: String(one.eventName) },
-          city: one.city,
-          country: one.country,
-          countryWrote: null,
-          kind: raceKind(one.raceKind),
-          scored: one.eventKind !== 'unscored',
-          written: writtenFrom(figures),
-        },
-  )
+  const [placing, setPlacing] = useState<Placing | null>(() => placingOf(task))
+  /* THE BOXES BELONG TO THE RUN AS IT WAS SENT, AND NOT TO THE WINDOW. A member may change a run that waits, and the change
+     stays on the same item, so the window stands over it with other figures and another moment. Boxes left from before
+     would send the old figures beside the new moment, which the server takes. So a new moment fills them anew, whichever
+     kind the run was and is. Asked while drawing, so no frame shows the new run over the old boxes; and a window is not
+     put on the page anew for it (a `key` with the moment in it), because it holds the sentence the route has just said
+     and the focus. A list read again with the run unchanged leaves everything typed where it is. */
+  const [filledAt, setFilledAt] = useState(one.runSentAt)
+
+  if (filledAt !== one.runSentAt) {
+    setFilledAt(one.runSentAt)
+    setReason(null)
+    setFixing(null)
+    setPlacing(placingOf(task))
+  }
+
+  /* The box that had the focus may have gone with the run it was about, and from the page behind neither Escape nor Tab
+     reaches the window (`Prompt`). */
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('[data-prompt-first]')?.focus()
+    }
+  }, [one.runSentAt])
+
   const body = useTheKeysOfTheWindow()
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
@@ -388,8 +416,10 @@ export function RunWindow({
           />
         )}
 
+        {/* Put on the page anew for a run sent again, because the field of the town remembers the one picked in it. */}
         {placing !== null && (
           <RaceForTheRun
+            key={one.runSentAt}
             placing={placing}
             events={events}
             races={races}

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -487,12 +488,19 @@ class VerificationApi {
 	 *                     onakva kakvu je član izabrao"; the screen shows it as a fact and never offers to
 	 *                     change it, and a run of an unscored race is shown with no points. Nothing where the
 	 *                     tab carries no run
+	 * @param runSentAt    THE MOMENT THE RUN WAS SENT, or changed by its member since, as finely as the
+	 *                     column keeps it, and nothing where the row carries no run. {@code date} is the
+	 *                     day of it; this is what a decision about the run names as the run the moderator
+	 *                     saw ({@code seenRunSentAt} of {@code VerificationWriteApi.Answered}), because a
+	 *                     member may change a run that waits ({@code ResultWriteApi}) and every change
+	 *                     moves this moment
 	 */
 	record Waiting(String queue, long id, LocalDate date, String memberNumber, String who,
 			String subject, String subjectId, String body, String kind, String city,
 			String country, Long photoId, Crop crop, Rating rating, Long raceId, LocalDate raceDate,
 			String raceKind, BigDecimal distanceKm, Integer ascentM, Integer descentM,
-			Integer seconds, String link, Long eventId, String eventName, String eventKind) {
+			Integer seconds, String link, Long eventId, String eventName, String eventKind,
+			Instant runSentAt) {
 	}
 
 	/**
@@ -679,7 +687,9 @@ class VerificationApi {
 						   two different circles (ADL A60: it is not on the profile yet), and a
 						   circle read off the wrong one would let a decision about the one he saw
 						   be compared with the circle of the other. */
-						+ " shown.crop_x, shown.crop_y, shown.crop_diameter"
+						+ " shown.crop_x, shown.crop_y, shown.crop_diameter,"
+						/* THE MOMENT OF THE RUN (see `Waiting.runSentAt`), on a row that carries one. */
+						+ " case when rs.id is not null then v.raised_at end as run_sent_at"
 						/* THE TWO DAYS A REPORTED CHANGE OF TERM ONCE CARRIED STOOD HERE, off
 						   `schedule_proposal` (V30), from the day that table arrived until PDL
 						   P10a took its tab away the same day: „Redova je pet, ne šest." Neither
@@ -780,7 +790,9 @@ class VerificationApi {
 							row.getString("race_kind"), counted.distanceKm(), counted.ascentM(),
 							counted.descentM(), counted.seconds(), row.getString("link"),
 							row.getObject("event_id", Long.class), row.getString("event_name"),
-							row.getString("event_kind"));
+							row.getString("event_kind"),
+							row.getTimestamp("run_sent_at") == null ? null
+									: row.getTimestamp("run_sent_at").toInstant());
 				})
 				.list();
 	}
