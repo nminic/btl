@@ -184,7 +184,9 @@ const PANEL = '/api/panel/season'
 const THE_HUB: Entry[] = [{ address: 'administracija', own: [PANEL] }]
 
 test('the panel answers a moderator 404 behind the open door of the hub, and that is allowed', async () => {
-  assert.deepEqual(await wherePart('moderator', true, THE_HUB, async () => true, async () => 404, ALLOWED), [])
+  for (const own of [PANEL, '/api/panel/mail']) {
+    assert.deepEqual(await wherePart('moderator', true, [{ address: 'administracija', own: [own] }], async () => true, async () => 404, ALLOWED), [])
+  }
 })
 
 test('the allowance of the panel is for a moderator, for that request, for that address and for 404 alone', async () => {
