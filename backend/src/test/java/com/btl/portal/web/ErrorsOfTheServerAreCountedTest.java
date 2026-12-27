@@ -240,6 +240,8 @@ class ErrorsOfTheServerAreCountedTest {
 	void theLastSecondsBeforeANewVersionAreWrittenAndNobodyListensAfter() {
 		SOMEWHERE.error("x");
 		counted.stop();
+		assertThat(kept()).as("written by the stop itself").containsExactly("10:20 org.somebody.else.Pool  1");
+
 		SOMEWHERE.error("y");
 		counted.writeDown();
 
