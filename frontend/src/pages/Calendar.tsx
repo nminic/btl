@@ -11,7 +11,6 @@ import { formatMonth } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { LengthLegend } from './calendar/LengthLegend'
 import './Calendar.css'
-import { IntoGoogle } from './calendar/IntoGoogle'
 import { MembersGoing } from './calendar/MembersGoing'
 import { MonthAgenda, MonthGrid } from './calendar/Month'
 import { useAgenda } from './calendar/monthShape'
@@ -82,7 +81,7 @@ function IntoThePhone() {
 
 export function Calendar() {
   const { locale, t } = useI18n()
-  const { signedIn, memberNumber } = useSession()
+  const { signedIn } = useSession()
   const [params, setParams] = useFilterParams()
   const state = combinePair(useEvents(), useRaces())
   const today = useToday()
@@ -161,8 +160,6 @@ export function Calendar() {
                   there the alternative is a card with nothing in it at all. */}
 
               {PHONE_CALENDAR_ON && isActiveMember(signedIn) && <IntoThePhone />}
-
-              {isActiveMember(signedIn) && <IntoGoogle reader={String(memberNumber)} />}
 
               {/* By the month, so a box opened over one month never stands over the next. */}
               <Month key={month} month={month} today={today} events={events} races={races} />
