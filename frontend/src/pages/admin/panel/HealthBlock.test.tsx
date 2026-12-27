@@ -208,6 +208,8 @@ it('opens the errors by when, where and of what kind', async () => {
   drawn()
   await userEvent.click(await screen.findByText('Prikaži greške'))
   const opened = screen.getByRole('group')
+  /* Six errors, of two kinds: what is counted is what happened and not in how many shapes. */
+  expect(screen.getByText('6 grešaka za 24 sata')).toBeVisible()
 
   expect(within(opened).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
     '27.12.2026. 11:42 PaymentApi.record: PSQLException (5 puta)',
