@@ -275,6 +275,24 @@ describe('the box with the timetable', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
   })
 
+  it('stays while the mouse goes from one part of the tile to another, and goes when it leaves the window', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    await user.hover(tileOf(PLAIN))
+    await box()
+
+    const name = must(tileOf(PLAIN).querySelector('.tile__name'), 'the name')
+
+    fireEvent.pointerOut(name, { pointerType: 'mouse', relatedTarget: tileOf(PLAIN).querySelector('.tile__note') })
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Obična')
+
+    /* Out of the window there is nothing it went to. */
+    fireEvent.pointerOut(name, { pointerType: 'mouse', relatedTarget: null })
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
   it('opens at once for the keyboard, goes on Escape and leaves the focus where it was', async () => {
     const user = setupUser()
 
