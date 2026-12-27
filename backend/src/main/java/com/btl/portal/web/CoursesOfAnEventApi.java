@@ -4,6 +4,7 @@ import com.btl.portal.domain.photo.WhatAPictureIs;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,7 +12,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.Optional;
 
 /**
  * THE COURSES OF ONE EVENT, WITH THE MAP UNDER THEM, and the file of one of them for a watch.
@@ -61,16 +65,27 @@ class CoursesOfAnEventApi {
 
 	/** @return 404 where that event has no such race, or the race no course */
 	@GetMapping(FOR_A_WATCH_AT)
-	ResponseEntity<byte[]> forAWatch(@PathVariable String slug, @PathVariable AKey raceId) {
-		return db.sql("select c.for_a_watch, r.kind, r.distance_km from course c join race r on r.id = c.race_id"
+	ResponseEntity<byte[]> forAWatch(@PathVariable String slug, @PathVariable String raceId,
+			HttpServletResponse response) throws IOException {
+		/* THE TEXT, READ HERE AS A KEY, and the refusal sent through the container: the shape FrozenSeasonApi has, and
+		   for its reason. The route is open, so a word and a number of no race are both the 404 an address that maps
+		   nothing is given, to the byte. */
+		long race = AKey.read(raceId).value();
+		Optional<ResponseEntity<byte[]>> found = db.sql("select c.for_a_watch, r.kind, r.distance_km from course c join race r on r.id = c.race_id"
 						+ " join btl_event e on e.id = r.event_id where e.slug = ? and r.id = ?")
-				.params(slug, raceId.value())
+				.params(slug, race)
 				.query((row, one) -> new File(row.getBytes(1), row.getString(2), row.getBigDecimal(3))).optional()
 				.map(file -> checkedEveryTime(file.bytes())
 						.header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-								.filename(slug + "-" + itsLength(raceId.value(), file) + ".gpx").build().toString())
-						.contentType(MediaType.parseMediaType(GPX)).body(file.bytes()))
-				.orElseGet(() -> ResponseEntity.notFound().build());
+								.filename(slug + "-" + itsLength(race, file) + ".gpx").build().toString())
+						.contentType(MediaType.parseMediaType(GPX)).body(file.bytes()));
+
+		if (found.isEmpty()) {
+			response.sendError(HttpStatus.NOT_FOUND.value());
+			return null;
+		}
+
+		return found.get();
 	}
 
 	/** „42-7-km", and the number of the race where it has no length of its own. */

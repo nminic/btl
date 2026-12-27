@@ -651,6 +651,28 @@ class AWordInAKeyOverRealHttpTest {
 	}
 
 	/**
+	 * THE FILE OF A COURSE IS OPEN AND READS ITS NUMBER AS TEXT, so it is not among {@link #routes()}: a visitor is told
+	 * 404 there and not 401. To somebody signed in, a word and a number of no race are still an address that maps
+	 * nothing, to the byte.
+	 */
+	@Test
+	void theFileOfACourseThatIsNotThereIsAnAddressThatIsNotThere() throws Exception {
+		for (String key : List.of(A_WORD, A_NUMBER_WITH_NO_ROW)) {
+			String asked = CoursesOfAnEventApi.FOR_A_WATCH_AT.replace("{slug}", "nema").replace("{raceId}", key);
+
+			assertThat(firstLine(answerTo("GET", asked, null, "", ""))).isEqualTo("HTTP/1.1 404 ");
+
+			for (String caller : everyCaller()) {
+				if (caller != null) {
+					oneAnswer("the file of a course, " + key + " as " + caller,
+							answerTo("GET", asked, caller, "", ""), asked,
+							answerTo("GET", twinOf(asked), caller, "", ""), twinOf(asked));
+				}
+			}
+		}
+	}
+
+	/**
 	 * AND WHERE THE ADDRESS EXISTS THE SPELLING OF THE KEY STILL DECIDES.
 	 *
 	 * <p>The comparisons above are about numbers that match no row, and a plus sign or a
