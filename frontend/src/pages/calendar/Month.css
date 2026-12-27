@@ -270,6 +270,16 @@
   inset-inline-start: 0.24em;
 }
 
+/* A town longer than its room ends in three dots, and no word of it is broken (owner, 27.12.2026: „Ispravi i dugačka imena
+   mesta u kalendaru"). The country is a word of its own and goes to the next line whole, and the whole name stays in the
+   timetable and for whoever hears the tile. Clipped and not hidden, so nothing else of the line moves. */
+.tile__place {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+}
+
 .tile__lengths {
   grid-area: 1 / 2;
   justify-self: end;
@@ -408,6 +418,9 @@
      there is room. */
   .tile--no-count:not(.tile--no-hour) .tile__place {
     grid-column: 1 / -1;
+    inline-size: min-content;
+    min-inline-size: 100%;
+    max-inline-size: calc(100% + var(--tile-pad));
   }
 
   .tile--no-count.tile--no-lengths .tile__note {
