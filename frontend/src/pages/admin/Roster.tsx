@@ -678,13 +678,20 @@ function RosterLine({
             second={profile(row.photo, 'photo')}
           />
         )
+      case 'shirt':
+        return (
+          <TwoLinesCell
+            key={column}
+            head={head(column)}
+            first={<RosterShirtBox row={row} season={season} onShirt={onShirt} />}
+          />
+        )
       case 'actions':
         return (
           <TwoLinesCell
             key={column}
             head={head(column)}
             first={actions()}
-            second={<RosterShirtBox row={row} season={season} onShirt={onShirt} />}
           />
         )
     }

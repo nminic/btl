@@ -99,6 +99,19 @@
   --roster-tool: calc(var(--row-control) + var(--space-4));
 }
 
+/* THIS SCREEN TURNS INTO CARDS EARLIER THAN THE OTHER TABLES OF TWO LINES, below about 1140px of content instead of
+   about 1040: its nine columns do not hold their actions, telephones and ages whole in less. The query of `TwoLines.css`
+   is written in `em`, and an `em` of a container query is the letter of the box that is asked, so the box is given a
+   larger letter here and the table inside it takes the portal's own back. It moves with the reader's text, as the
+   query does. */
+.roster .two-lines {
+  font-size: 1.09375rem;
+}
+
+.roster .two-lines__table {
+  font-size: 1rem;
+}
+
 .roster__link {
   color: var(--accent);
   text-decoration: underline;

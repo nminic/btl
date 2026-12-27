@@ -2650,6 +2650,7 @@
       "membership": "Membership",
       "referrals": "Referrals",
       "profile": "Profile",
+      "shirt": "Shirt",
       "actions": "Actions"
     },
     "allSeasons": "All seasons",
@@ -2784,6 +2785,7 @@
         "standing": "Sort by membership standing",
         "referrals": "Sort by number of referrals",
         "bio": "Sort by bio",
+        "shirt": "Sort by shirt size",
         "actions": "Sort by actions"
       },
       "detail": {
@@ -2802,6 +2804,7 @@
         "balance": "balance",
         "bio": "bio",
         "photo": "photo",
+        "shirt": "shirt size",
         "actions": "actions"
       },
       "defaultAll": "Default: by member number",
@@ -3025,7 +3028,6 @@
     "openHistoryOf": "Balance history: {name}",
     "shirt": {
       "button": "Shirts",
-      "box": "Shirt · {size}",
       "boxOf": "Shirt {season}, size {size}, {name}",
       "line": "Shirt {season}",
       "givenOn": "given {day} · {who}",

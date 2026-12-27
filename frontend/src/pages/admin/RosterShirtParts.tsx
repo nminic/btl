@@ -7,8 +7,8 @@ import { shirtIn, shirtsBySize, type ShirtsOfASize } from './rosterShirts'
 import './RosterShirtParts.css'
 
 /**
- * THE BOX „MAJICA” OF A MEMBER'S ROW (owner, 27.12.2026: „Evidencija majica moze”), in the second line of the column
- * Akcije: his size, and a tick once he has it. It writes at once, as the box for Viber beside it does, and a second press
+ * THE BOX OF THE COLUMN „MAJICA” (owner, 27.12.2026: „Evidencija majica moze”, and the same day „pretposlednja kolona
+ * treba da se zove Majica, a dole samo checkbox sa veličinom”): a tick once he has it, and his size. It writes at once, as the box for Viber beside it does, and a second press
  * takes a mistake back. Not drawn for whoever does not hold the chosen season.
  */
 export function RosterShirtBox({
@@ -37,7 +37,7 @@ export function RosterShirtBox({
         onChange={(event) => onShirt(row, season, event.target.checked)}
       />
       <span aria-hidden="true">
-        <Datum whole={says(row, season)}>{t('rosterScreen.shirt.box', { size: standing.size })}</Datum>
+        <Datum whole={says(row, season)}>{standing.size}</Datum>
       </span>
     </label>
   )

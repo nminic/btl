@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 import { LATER_THAN_THE_SECOND_PRESS, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
+import { TWO_LINES } from '../src/components/twoLinesMeasures.ts'
 
 /**
  * THE WINDOWS OF PHASE 2 OF THE SCREEN „TAKMIČARI”, ASKED OF CHROME (owner, 19.12.2026): the deactivation with its four
@@ -344,8 +345,8 @@ for (const { at, name } of PHASE_3_WIDTHS) {
 }
 
 /*
- * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”): the box in the row stands inside its cell and is
- * as tall as the box for Viber of the first row, the window of the sizes needs no scroll of its own, and the line stands on the page
+ * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”): the box in the row stands inside its cell and,
+ * in the first line of its own column since the same day, is no taller than that line, the window of the sizes needs no scroll of its own, and the line stands on the page
  * of a competitor.
  */
 for (const { at, name } of WIDTHS) {
@@ -360,8 +361,6 @@ for (const { at, name } of WIDTHS) {
       const boxes = page.getByRole('checkbox', { name: /^(Majica|Shirt) 2027/ })
 
       await expect(boxes).toHaveCount(5)
-
-      const viber = await page.locator('.roster__box', { hasText: 'Viber' }).first().evaluate((one) => one.getBoundingClientRect().height)
 
       for (const box of await boxes.all()) {
         const measured = await box.evaluate((one) => {
@@ -378,7 +377,7 @@ for (const { at, name } of WIDTHS) {
         })
 
         expect(measured, 'the box has no cell around it').not.toBeNull()
-        expect(Math.abs((measured?.height ?? 0) - viber), 'the box is not as tall as the one for Viber').toBeLessThanOrEqual(0.5)
+        expect(measured?.height ?? 0, 'the box makes its line taller').toBeLessThanOrEqual(TWO_LINES.first + 0.5)
         expect(measured?.out, 'the box stands out of its cell').toBeLessThanOrEqual(0.5)
       }
 

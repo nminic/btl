@@ -17,6 +17,8 @@ import { ROW_HEIGHT, TWO_LINES } from '../src/components/twoLinesMeasures.ts'
  * 2. **No action is cut**, and every line that carries an action leaves at least 8px between its last action and the
  *    edge of its cell, on Serbian and on English, at 1280, 1366, 1440 and 1920.
  * 3. **The page never scrolls sideways**, and below about 1040px of content the rows are cards.
+ * 4. **No action, no telephone and no age of a registration is cut in the narrowest table, a window of 1260px, and
+ *    in the cards a window of 1160px is given instead.**
  *
  * A picture of every screen is kept beside the report of the phase (`BTL_ROSTER_PICTURES`, the coordinator's
  * brief: „Snimi screenshotove”), and only when that folder is named, so CI keeps none.
@@ -204,6 +206,61 @@ for (const { at, name } of DESKTOPS) {
         }
       })
     }
+  }
+}
+
+/* THE NARROWEST TABLE, AND THE CARDS JUST UNDER IT: a window of 1260px leaves the content just over the width below which
+   the rows of this screen are cards (`Roster.css`), so there every column is at its smallest, and at 1160px there are
+   cards. The name, the number and the town may be cut; what is done and who is called may not. Asked of every line, and
+   of the telephone's own box, which is cut inside its line. The registrations of the sample are dated back, so the
+   age has three figures on both days the suite is read as. */
+const LONG_AGO: Answers = {
+  ...SAMPLE,
+  '/api/roster': {
+    seasonOnSale: SERVED.seasonOnSale,
+    competitors: SERVED.competitors.map((one) => ({ ...one, registeredOn: '2026-03-01' })),
+  },
+}
+
+for (const { width, row } of [
+  { width: 1260, row: 'table-row' },
+  { width: 1160, row: 'grid' },
+]) {
+  for (const { path, all, language } of LANGUAGES) {
+    test(`nothing that must be read whole is cut, ${language}, at ${width}x800`, async ({ open }) => {
+      const { page, probe } = await open({ width, text: 100, height: 800 }, path, 'table.two-lines__table tbody tr', LONG_AGO)
+
+      await page.getByRole('button', { name: all }).click()
+      await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
+      await page.mouse.move(1, 1)
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      const read = await page.evaluate(() => {
+        /* The cells of the columns Datum prijave and Telefon, and every line that carries an action. */
+        const lines = [...document.querySelectorAll('table.two-lines__table tbody tr')].flatMap((one) =>
+          [...one.querySelectorAll('td')].flatMap((cell, column) =>
+            [...cell.querySelectorAll('.two-lines__first, .two-lines__second')].filter(
+              (line) => column === 1 || column === 3 || line.querySelector('.roster__action, .roster__box, .roster__icon') !== null,
+            ),
+          ),
+        )
+        const whole = (one: Element) => one.scrollWidth <= one.clientWidth + 0.5
+
+        return {
+          row: getComputedStyle(document.querySelector('table.two-lines__table tbody tr') ?? document.body).display,
+          lines: lines.length,
+          ages: lines.filter((line) => /· \d{3} d\./.test(line.textContent ?? '')).length,
+          cut: lines
+            .filter((line) => !whole(line) || [...line.querySelectorAll('.two-lines__datum')].some((one) => !whole(one)))
+            .map((line) => (line.textContent ?? '').trim()),
+        }
+      })
+
+      expect(read.row, 'a table just over the width, cards under it').toBe(row)
+      expect(read.lines, 'no line was asked').toBeGreaterThan(50)
+      expect(read.ages, 'no age of three figures was asked').toBeGreaterThan(0)
+      expect(read.cut, 'cut').toEqual([])
+    })
   }
 }
 

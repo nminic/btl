@@ -181,11 +181,11 @@ describe('the small answers of a row', () => {
 })
 
 describe('the widths of the columns', () => {
-  it('are the draft v3 in per cent for the eight, and keep their proportions where some are left out', () => {
-    const eight = tableColumns(COLUMNS)
+  it('are in per cent for the nine, and keep their proportions where some are left out', () => {
+    const nine = tableColumns(COLUMNS)
 
-    expect(eight.reduce((sum, one) => sum + one.width, 0)).toBeCloseTo(100, 6)
-    expect(eight.map((one) => one.key)).toEqual(Object.keys(COLUMN_WIDTHS))
+    expect(nine.reduce((sum, one) => sum + one.width, 0)).toBeCloseTo(100, 6)
+    expect(nine.map((one) => one.key)).toEqual(Object.keys(COLUMN_WIDTHS))
 
     const three = tableColumns(['who', 'registered', 'profile'])
 
@@ -229,8 +229,8 @@ describe('the row as the activation reads it', () => {
 })
 
 describe('the columns a reader is drawn', () => {
-  it('are the eight, in the order of the draft, since one right opens the whole screen', () => {
-    expect(COLUMNS).toEqual(['who', 'registered', 'location', 'phone', 'membership', 'referrals', 'profile', 'actions'])
+  it('are the nine, the shirt before Akcije, since one right opens the whole screen', () => {
+    expect(COLUMNS).toEqual(['who', 'registered', 'location', 'phone', 'membership', 'referrals', 'profile', 'shirt', 'actions'])
   })
 })
 
