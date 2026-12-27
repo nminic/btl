@@ -349,17 +349,16 @@ function Description({ event, stands }: { event: BtlEvent; stands?: 'over' | 'un
      Only then. While the words keep their place, and also when they go the other way, where it is what is read that is moved
      past them, what Chrome does with the scroll is what keeps him on the words (measured 27.12.2026: put back, they went
      305px up, over the top of the window). */
-  const stood = useRef(stands)
   const from = window.scrollY
 
+  /* Run as `stands` changes and at no other drawing, with `from` of that drawing. Words first drawn under what is read have
+     no keyboard in them yet, so `'under'` here is words that went there. */
   useLayoutEffect(() => {
-    const moved = stood.current === 'over' && stands === 'under'
-    stood.current = stands
-
-    if (moved && window.scrollY !== from && box.current?.contains(document.activeElement)) {
+    // oxlint-disable-next-line react/exhaustive-deps -- `from` is read, and on purpose not what runs this
+    if (stands === 'under' && window.scrollY !== from && box.current?.contains(document.activeElement)) {
       window.scrollTo(0, from)
     }
-  })
+  }, [stands])
 
   if (shown.text === '') {
     return null
