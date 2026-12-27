@@ -148,15 +148,15 @@ describe('the strip', () => {
     SLOW * 6,
   )
 
-  it('is the eight screens the owner named, in their order, each an icon with its name and no button in front of them', async () => {
+  it('is the nine screens the owner named, in their order, each an icon with its name and no button in front of them', async () => {
     /* „Ostavi novih 8 strana. Na mobilnom treba da vude 8 ikonica ispod glavne navigacije” (owner, 23.12.2026). Nothing is
-       opened to reach them: every one is a link, and no button stands in the section. „Moderatori” is the last of them (owner,
-       26.12.2026: „Moderatori treba da budu poslednja stavka”). */
+       opened to reach them: every one is a link, and no button stands in the section. „Posete” joined them on 27.12.2026, and
+       „Moderatori” stays the last of them (owner, 27.12.2026: „Dugme moderatora ide na kraju, nakon statistika”). */
     server = serve([], [])
     renderAt('/sr/administracija/lige', 'superadmin')
     await records().findByRole('link', { name: 'Lige', current: 'page' })
 
-    const names = ['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Statične strane', 'Cenovnik', 'Moderatori']
+    const names = ['Takmičari', 'Događaji', 'Timovi', 'Lige', 'Sponzori', 'Statične strane', 'Cenovnik', 'Posete', 'Moderatori']
 
     expect(records().getAllByRole('link').map((one) => one.textContent)).toEqual(names)
 
@@ -244,7 +244,7 @@ describe('the strip', () => {
 
     expect(await records().findByRole('alert')).toHaveTextContent(sr.verification.shortCount)
     /* And the icons stand beside it, all of them. */
-    expect(records().getAllByRole('link')).toHaveLength(8)
+    expect(records().getAllByRole('link')).toHaveLength(9)
   })
 
   it('says more than 99 as „99+”, and the name says the whole number', async () => {

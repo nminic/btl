@@ -70,8 +70,8 @@ export const theNameOf = (post: string): string => `/api/visits/posts/${encodeUR
 /** The longest name the route takes, in characters (`VisitsApi.LONGEST_NAME`). */
 export const LONGEST_NAME = 80
 
-/** Every reason `VisitsApi` can name. The period is this portal's own, so the first of them is a fault and not a mistake
- *  of whoever reads; `refusals.test.ts` holds the list. */
+/** What `VisitsApi` can say of a name (`refusals.test.ts` holds the list). Its other reason is of a period that is none, and
+ *  the periods here are reckoned by the portal. */
 export const WHEN_NAMING_A_POST: Record<string, string> = {
   theNameIsTooLong: 'visits.posts.refused.tooLong',
 }

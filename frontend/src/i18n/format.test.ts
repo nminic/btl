@@ -2,6 +2,8 @@ import {
   DATE_SHAPE_OPTIONS,
   formatCourseTime,
   formatDate,
+  formatDayAndMonthInSentence,
+  formatDayAndShortMonth,
   formatDayInSentence,
   formatDistance,
   formatDuration,
@@ -94,17 +96,26 @@ describe('what a date is on this portal', () => {
     expect(format.formatWeekday('2019-01-05', 'sr'), 'the day of the week').toBe('subota')
     expect(format.formatWeekdayAndDay('2019-01-05', 'sr'), 'the day of one event among others').toBe('sub 5.')
     expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
+    expect(format.formatDayAndMonthInSentence('2019-01-01', 'sr'), 'the day and month in a sentence').toBe('1. januara')
+    expect(format.formatDayAndShortMonth('2019-01-01', 'sr'), 'the day and month under a bar').toBe('1. jan')
   })
 
-  it('has seven shapes, so an eighth cannot be added past the case above', () => {
-    /* What the case above cannot say: it names the seven writers there are, so an
-       eighth shape added tomorrow would be measured by nobody. This one fails the
+  it('writes a day without its year in both languages, and in a sentence the month in its case', () => {
+    expect(formatDayAndMonthInSentence('2027-03-14', 'sr')).toBe('14. marta')
+    expect(formatDayAndMonthInSentence('2027-03-14', 'en')).toBe('14 March')
+    expect(formatDayAndShortMonth('2027-03-14', 'sr')).toBe('14. mar')
+    expect(formatDayAndShortMonth('2027-03-14', 'en')).toBe('14 Mar')
+  })
+
+  it('has nine shapes, so a tenth cannot be added past the case above', () => {
+    /* What the case above cannot say: it names the nine writers there are, so a
+       tenth shape added tomorrow would be measured by nobody. This one fails the
        day the table grows, and whoever grows it has to give the new shape a case
        of its own. The option is read here as well, because a shape with no writer
        yet has nothing else to be read by. */
     const shapes = Object.entries(DATE_SHAPE_OPTIONS)
 
-    expect(shapes.length, 'the portal no longer has seven shapes of date').toBe(7)
+    expect(shapes.length, 'the portal no longer has nine shapes of date').toBe(9)
 
     for (const [name, options] of shapes) {
       expect(options.timeZone, `the ${name} date reads in the browser's own zone`).toBe('UTC')

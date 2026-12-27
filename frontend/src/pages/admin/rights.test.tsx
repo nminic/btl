@@ -5,7 +5,7 @@ import { must } from '../../test/at'
 import { expectFrontPage, renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { setupUser } from '../../test/user'
-import { ENTITY_FORMS, MODERATORS } from './entityForms'
+import { ENTITY_FORMS, MODERATORS, VISITS } from './entityForms'
 import { QUEUES } from './queues'
 import { RIGHTS } from './rights'
 
@@ -266,11 +266,11 @@ describe('the headings of the table', () => {
 })
 
 describe('the columns of the rights', () => {
-  it('are the sections over the moderators in the menu, and no queue is one of them', () => {
-    const above = ENTITY_FORMS.slice(0, ENTITY_FORMS.indexOf(MODERATORS))
+  it('are the sections over the visits and the moderators in the menu, and no queue is one of them', () => {
+    const above = ENTITY_FORMS.slice(0, ENTITY_FORMS.indexOf(VISITS))
 
     /* „Moderatori treba da imaju pune pristupe gornjim sekcijama” (owner, 26.12.2026): what stands over them in the menu
-       is what can be given, in that order. */
+       is what can be given, in that order. „Posete” stands right over them and is the superadmin's alone (owner, 27.12.2026). */
     expect(RIGHTS.map((right) => right.key)).toEqual(above.map((entity) => `entity:${entity.id}`))
     expect(RIGHTS).toHaveLength(7)
     /* The queues go on being where work waits, and are no right any more. */
@@ -278,16 +278,18 @@ describe('the columns of the rights', () => {
     expect(RIGHTS.filter((right) => right.key.startsWith('queue:'))).toEqual([])
   })
 
-  it('leave out the entity no tick could ever open, which is the moderators', () => {
+  it('leave out what no tick could ever open, the visits and the moderators', () => {
     /* A column for moderators was a promise the specification forbids anybody to keep: the superadmin could tick it, and
        the screen behind it would go on refusing, because it is closed to a moderator by PDL P21 and not by a missing
        right. The exclusion is a fact on the entity (superadminOnly), and it is the last entry of the menu (owner,
        26.12.2026: „Moderatori treba da budu poslednja stavka”). */
     expect(RIGHTS.map((right) => right.key)).not.toContain('entity:moderators')
-    expect(ENTITY_FORMS.at(-1)).toBe(MODERATORS)
+    expect(RIGHTS.map((right) => right.key)).not.toContain('entity:visits')
+    expect(ENTITY_FORMS.slice(-2)).toEqual([VISITS, MODERATORS])
 
     // And the words for it are gone too, so nothing can quietly draw a column out of a key that still resolves.
     expect(t('rights.column.entity.moderators')).toBe('rights.column.entity.moderators')
+    expect(t('rights.column.entity.visits')).toBe('rights.column.entity.visits')
   })
 
   it('have words for every one of them, and no two of them read the same', () => {

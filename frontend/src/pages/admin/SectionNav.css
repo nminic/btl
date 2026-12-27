@@ -38,7 +38,7 @@
 
 /* One cell per screen and every cell as wide as the next, however many this person may open: the
    columns, the gap, the gutters and the ceiling are those of the row of the header
-   (`.shell__cells`), so eight icons stand under the eight above them. */
+   (`.shell__cells`), so the nine icons stand between the same two ends as the eight above them. */
 .adminsection__list {
   list-style: none;
   width: 100%;

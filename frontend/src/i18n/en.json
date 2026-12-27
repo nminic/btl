@@ -4044,7 +4044,7 @@
       "month": "30 days",
       "season": "Season"
     },
-    "lead": "From {from} to {to}",
+    "lead": "From {from} to {to}.",
     "leadSeason": "Season {season}, from {from} to {to}.",
     "todaySoFar": {
       "one": "Today so far: {number} visit.",
