@@ -351,6 +351,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("season_competitor_month_pk", false, "one month of one frozen row of a member, written once by the freeze"),
 			/* V103. One address of a member's profile that Facebook's crawler read, and what it was last given there. */
 			new Key("shared_card_pk", false, "one address Facebook read of one member, never two in one row"),
+			/* V140. The shirt of a season, and also the other end of shirt_given_competitor_fk, which it leads with. */
+			new Key("shirt_given_pk", false, "one shirt of a season to one member, written once and deleted when it was a mistake"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the
 			   strip is an order that is NOT deferred: it moves one swap at a time, through a free place past the
 			   end, so no statement moves a range (V111 says why). */
@@ -741,6 +743,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of bank_statement_line_unbound_competitor_fk, which a deleted man takes with him"),
 			new Index("bank_statement_line_unbound_by_idx",
 					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
+			new Index("shirt_given_given_by_idx",
+					"the other end of shirt_given_given_by_fk, which a deleted account empties (V140)"),
 			new Index("letter_sent_account_idx",
 					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"),
 			new Index("price_change_price_row_idx",

@@ -208,6 +208,23 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: 'Aktiviraj', exact: true }).filter({ visible: true }),
   },
   {
+    /* „Majice” (27.12.2026), the window of the sizes of the shirts, which asks nothing: „Zatvori” is its one button,
+       under the table of the sizes. The window stands at the top of the screen and its button below the one that opens
+       it, at every width, so no scroll of the page puts the one under the other (measured 27.12.2026 at 360px: 561px
+       against 306px). This row alone therefore stands the opener lower on the page: what is measured is the half second,
+       which its place does not change. */
+    draws: 'pages/admin/RosterShirtParts.tsx',
+    reaches: { width: 360, text: 100 },
+    before: async (page) => {
+      await page.addStyleTag({ content: '.roster__shirts { margin-block-start: 30rem; }' })
+    },
+    path: '/sr/administracija/takmicari?prikaz=svi',
+    ready: THE_ROSTER_IS_READY,
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/frozen-seasons': [] },
+    asks: 'Majice, 2027',
+    opener: (page) => page.getByRole('button', { name: 'Majice', exact: true }),
+  },
+  {
     draws: 'pages/admin/DeleteSheet.tsx',
     reaches: { width: 360, text: 100 },
     path: '/sr/tim/dunavski-trkaci',

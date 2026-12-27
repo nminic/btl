@@ -206,6 +206,9 @@ class RosterApi {
 	 *                     key of that sending, which the window sends back so that a newer one is refused (V128;
 	 *                     owner, 21.12.2026, „Poslednje slanje” and „Server odbija drugo slanje ako je u međuvremenu
 	 *                     poslato novije”)
+	 * @param shirtSize    his size of today, one of the seven
+	 * @param shirts       every shirt of a season he was given ({@link RosterShirtApi}), oldest season first; a season
+	 *                     that is not among them is one whose shirt he was not given
 	 */
 	record Competitor(long competitorId,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
@@ -233,7 +236,9 @@ class RosterApi {
 			String photo,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String letter,
 			boolean mayReset,
-			Map<String, Sent> lastSent) {
+			Map<String, Sent> lastSent,
+			String shirtSize,
+			List<RosterShirtApi.Shirt> shirts) {
 	}
 
 	/**
@@ -272,6 +277,7 @@ class RosterApi {
 		Map<Long, List<Change>> changes = changes();
 		Map<Long, List<StatementApi.Line>> paired = statements.paired();
 		Map<Long, Map<String, Sent>> sent = sent();
+		Map<Long, List<RosterShirtApi.Shirt>> shirts = RosterShirtApi.shirts(db, null);
 		CategoryOfASeason.Book categoryBook = categories.everybody();
 
 		Map<Long, Currency> monies = rows.stream().collect(
@@ -328,10 +334,21 @@ class RosterApi {
 							paired.containsKey(one.id()), balanceCovers.get(one.id()))
 							.map(TheLettersSent.Kind::column).orElse(null),
 					WhichLetter.mayReset(one.invitation(), one.emailConfirmed()),
-					theWindowsShow(sent.getOrDefault(one.id(), Map.of())));
+					theWindowsShow(sent.getOrDefault(one.id(), Map.of())),
+					one.shirtSize(),
+					List.copyOf(shirts.getOrDefault(one.id(), List.of())));
 		}).toList();
 
 		return new Roster(sold, competitors);
+	}
+
+	/** Whether somebody is a row of the screen, which every route of one row asks first. */
+	static boolean onTheRoster(JdbcClient db, long competitorId) {
+		return db.sql("select exists(select 1 from competitor c left join account a on a.competitor_id = c.id"
+						+ " where c.id = ? and " + ON_THE_ROSTER + ")")
+				.param(competitorId)
+				.query(Boolean.class)
+				.single();
 	}
 
 	private static boolean hasTask(List<Task> open, String kind) {
@@ -353,7 +370,7 @@ class RosterApi {
 	private record Row(long id, String memberNumber, String firstName, String lastName, String gender,
 			int birthYear, String city, String countryCode, String phone, boolean viber, boolean bioApproved,
 			boolean photoApproved, LocalDate registeredOn, Instant registeredAt, String invitation,
-			boolean emailConfirmed, Instant linkRanOut, int referrals, boolean hasBook) {
+			boolean emailConfirmed, Instant linkRanOut, int referrals, boolean hasBook, String shirtSize) {
 	}
 
 	private List<Row> rows(ZonedDateTime now) {
@@ -382,7 +399,8 @@ class RosterApi {
 						/* WHETHER HIS BOOK HAS ANY LINE, which decides whether his balance opens its history: „balans je veza
 						   čim knjiga ima bar jednu stavku” (the draft of phase 5, accepted 21.12.2026), so a balance of
 						   nought earned and spent opens it and one that never moved does not. */
-						+ " exists(select 1 from balance_entry line where line.competitor_id = c.id) as has_book"
+						+ " exists(select 1 from balance_entry line where line.competitor_id = c.id) as has_book,"
+						+ " c.shirt_size"
 						+ " from competitor c"
 						+ " left join account a on a.competitor_id = c.id"
 						+ " left join place town on town.id = c.place_id"
@@ -405,7 +423,8 @@ class RosterApi {
 							registeredAt == null ? null
 									: LocalDate.ofInstant(registeredAt, SeasonClock.ZONE),
 							registeredAt, row.getString(15), row.getBoolean(16),
-							ranOut == null ? null : ranOut.toInstant(), row.getInt(18), row.getBoolean(19));
+							ranOut == null ? null : ranOut.toInstant(), row.getInt(18), row.getBoolean(19),
+							row.getString(20));
 				})
 				.list();
 	}
