@@ -490,8 +490,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/EventDetail.tsx',
     how: 'open',
-    calls: [{ shape: 'condition', call: "races.status === 'ready' ? races.data : []" }],
-    why: 'MY REASONING for the one empty list: the days of the event are read off its races, and until they are in, or where they could not be read, the event is dated by its own day, which it carries itself; `StartLanes.tsx` says the failure through `Resource`. OPEN: PENDING stavka 372, a separate PR (D). The block of actions is drawn only when the races AND the results are both ready, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
+    calls: [
+      { shape: 'condition', call: "races.status === 'ready' ? races.data : []" },
+      { shape: 'condition', call: "results.status === 'ready' ? results.data : []" },
+    ],
+    why: 'MY REASONING for the two empty lists, the second of which is handed only to buttons that are neither seen nor pressed, while the results are on their way: the days of the event are read off its races, and until they are in, or where they could not be read, the event is dated by its own day, which it carries itself; `StartLanes.tsx` says the failure through `Resource`. OPEN: PENDING stavka 372, a separate PR (D). The block of actions is shown only when the races AND the results are both ready, and keeps its place unseen while they are on their way, so a failed read of either takes the buttons away without a word. (The part for the results is silent for an event still to be run for the reason `pages/event/EventComments.tsx` gives, held by `pages/event/eventWaiting.test.tsx`.)',
   },
   {
     file: 'pages/member/MyRacingPairs.tsx',

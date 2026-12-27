@@ -25,6 +25,9 @@ export function EventHead({
   today,
   results,
   held = false,
+  daysAwaited = false,
+  figureAwaited = false,
+  actionsAwaited = false,
   children,
 }: {
   event: BtlEvent
@@ -36,6 +39,12 @@ export function EventHead({
   /** Whether the figure of the moment and what can be done with the event only keep their place: the page is waited for,
    *  and may yet have others. */
   held?: boolean
+  /** Whether the races are still on their way, so only the first day of the event is known. */
+  daysAwaited?: boolean
+  /** Whether the results are still on their way, so how many ran is not known. */
+  figureAwaited?: boolean
+  /** Whether what can be done with the event only keeps its place, for want of what it acts on. */
+  actionsAwaited?: boolean
   /** What this reader can do with the event (`EventActions.tsx`). */
   children: ReactNode
 }) {
@@ -43,10 +52,17 @@ export function EventHead({
   const link = outsideLink(event.link)
   const { said, weekday } = daysInWords(days, t, locale)
   const at = formatClock(event.startTime)
+  /* The hour of a training or a gathering stands beside its day (owner, 26.12.2026), until the page takes the
+     look it has afterwards. An event of races has none of its own. */
+  const day = at === '' || moment === 'after' ? weekday : t('event.head.at', { day: weekday, at })
 
   return (
-    <header className={held ? 'event-head event-head--held' : 'event-head'}>
-      <CalendarLeaf days={days} />
+    <header
+      className={['event-head', held && 'event-head--held', actionsAwaited && 'event-head--awaiting']
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <CalendarLeaf days={days} awaited={daysAwaited} />
 
       <div className="event-head__words">
         <div className="event-head__title">
@@ -61,10 +77,14 @@ export function EventHead({
           <b>{event.city}</b>
           {event.country !== '' && `, ${countryName(event.country)}`}
           {' · '}
-          <span className="visually-hidden">{said}, </span>
-          {/* The hour of a training or a gathering stands beside its day (owner, 26.12.2026), until the page takes the
-              look it has afterwards. An event of races has none of its own. */}
-          {at === '' || moment === 'after' ? weekday : t('event.head.at', { day: weekday, at })}
+          {daysAwaited ? (
+            <span className="event-head__awaited">{day}</span>
+          ) : (
+            <>
+              <span className="visually-hidden">{said}, </span>
+              {day}
+            </>
+          )}
           {/* The words and nothing beside them (owner, 03.10.2026: „Nije potrebno da postoji i ispisan link
               organizatora, dovoljno je da postoji linkovan tekst „Strana organizatora"."). The address is asked of
               `outsideLink` again rather than taken on trust from the form that stored it: anything that is not an
@@ -80,7 +100,14 @@ export function EventHead({
         </p>
       </div>
 
-      <TheFigure event={event} days={days} moment={moment} today={today} results={results} />
+      <TheFigure
+        event={event}
+        days={days}
+        moment={moment}
+        today={today}
+        results={results}
+        awaited={figureAwaited}
+      />
     </header>
   )
 }
@@ -89,7 +116,7 @@ export function EventHead({
  * THE ONE FIGURE OF THE MOMENT: how many days are left, that it is today, or how many members ran.
  *
  * Nothing after the event where nobody ran, or until the results are in: a nought would say that somebody looked and
- * found nobody while the answer is still on its way.
+ * found nobody while the answer is still on its way. While it is, the figure keeps its place, neither seen nor heard.
  */
 function TheFigure({
   event,
@@ -97,12 +124,14 @@ function TheFigure({
   moment,
   today,
   results,
+  awaited,
 }: {
   event: BtlEvent
   days: EventDays
   moment: EventMoment
   today: string
   results: readonly Result[] | null
+  awaited: boolean
 }) {
   const { t } = useI18n()
 
@@ -140,13 +169,14 @@ function TheFigure({
       .map((one) => one.memberNumber),
   ).size
 
-  if (members === 0) {
+  if (members === 0 && !awaited) {
     return null
   }
 
   return (
-    <p className="event-count">
-      <b>{members}</b>{' '}
+    <p className={awaited ? 'event-count event-count--awaited' : 'event-count'} aria-hidden={awaited || undefined}>
+      {/* While the results are on their way, the room of two figures and of the words after them. */}
+      <b>{awaited ? '00' : members}</b>{' '}
       <span>
         {/* A swim, a ride and a triathlon are not run: an event the league does not score says that members took
             part in it. */}

@@ -79,6 +79,26 @@ for (const at of WIDTHS) {
     expect(button.bottom, 'the button stands in the row of the parts').toBeLessThanOrEqual(parts.top + SLACK)
     expect([probe.widened, probe.sideways], 'the page scrolls sideways').toEqual([0, 0])
 
+    await page.locator('.passport-open').click()
+
+    const choice = await page.locator('.passport__which .seg').evaluate((one) => {
+      const { height } = one.getBoundingClientRect()
+      const rows = new Set([...one.children].map((child) => (child instanceof HTMLElement ? child.offsetTop : 0))).size
+
+      return { height, rows, radius: parseFloat(getComputedStyle(one).borderTopLeftRadius) }
+    })
+
+    /* Beside the picture the choices are buttons of their own and the group has no round corners at all. */
+    if (at.width / (16 * (at.text / 100)) < 48.75) {
+      if (choice.rows === 1) {
+        expect(choice.radius * 2, 'a single row lost its round ends').toBeGreaterThanOrEqual(choice.height - SLACK)
+      } else {
+        expect(choice.radius, 'the two rows of the choice are drawn as an ellipse').toBeLessThanOrEqual(24 * (at.text / 100))
+      }
+    }
+
+    await page.keyboard.press('Escape')
+
     await page.getByRole('button', { name: 'Trkački pasoš' }).focus()
     await page.keyboard.press('Enter')
 

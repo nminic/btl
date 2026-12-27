@@ -251,9 +251,14 @@
   line-height: 1;
 }
 
-/* Their room and nothing to see, hear or press, while the page they belong to is waited for (`EventDetail.tsx`). */
+/* Their room and nothing to see, hear or press, while the page they belong to, or what they say, is waited for
+   (`EventDetail.tsx`). */
 .event-head--held .event-count,
-.event-head--held .event__actions {
+.event-head--held .event__actions,
+.event-head--awaiting .event__actions,
+.event-count--awaited,
+.event-head__awaited,
+.event-leaf--awaited > span {
   visibility: hidden;
 }
 

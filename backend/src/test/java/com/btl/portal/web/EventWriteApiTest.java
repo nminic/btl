@@ -1824,7 +1824,7 @@ class EventWriteApiTest {
 
 	/**
 	 * A COPY KEEPS THE EDITION IT NAMES, although another line stands under its name and in its town, and that line is not
-	 * touched. And a copy whose source was deleted while the form stood open is tied to none, as it was before.
+	 * touched. A copy whose source was deleted while the form stood open names nothing any more, and goes into that line.
 	 */
 	@Test
 	void aCopyIsTiedToItsSourceAndNeverToTheLineOfItsName() throws Exception {
@@ -1842,18 +1842,254 @@ class EventWriteApiTest {
 		assertThat(remove(made).getStatus()).isEqualTo(204);
 		assertThat(remove(another).getStatus()).isEqualTo(204);
 
-		assertThat(copiedFromOf(writtenId(addCopyOf(another)))).isNull();
+		assertThat(copiedFromOf(writtenId(addCopyOf(another)))).isEqualTo(
+				db.sql("select id from btl_event where name = 'Novi maraton' and date = date '2027-04-01'")
+						.query(Long.class).single());
 	}
 
-	/** The rule is asked when an event is entered. Changing one onto the name, the town and the kind of a line does not. */
+	/* ---- AN EVENT ENTERED WRONG AND PUT RIGHT BY AN EDIT (review of PR 1058, S1 and N1). ------------------ */
+
+	/**
+	 * A MISTYPED TOWN, NAME OR KIND PUT RIGHT TIES THE EVENT as one entered right would be, between the two editions its day
+	 * is between, and the next year is then tied to the line, which it is not while the event and the line are two.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"the town", "the name", "the kind"})
+	void anEventPutRightIsTiedToTheEditionsItWasEnteredBeside(String wrong) throws Exception {
+		long first = edition("2026-04-01", null);
+		long later = edition("2030-04-01", first);
+		long mistaken = switch (wrong) {
+			case "the town" -> edition(A_SERIES, "2028-04-18", 2, "race", null);
+			case "the name" -> edition("Jarkovačka stara", "2028-04-18", 1, "race", null);
+			case "the kind" -> edition(A_SERIES, "2028-04-18", 1, "training", null);
+			default -> throw new IllegalArgumentException(wrong);
+		};
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(mistaken)).isEqualTo(first);
+		assertThat(copiedFromOf(later)).isEqualTo(mistaken);
+		assertThat(copiedFromOf(first)).isNull();
+		assertThat(copiedFromOf(writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2031-04-18")), session))))
+				.isEqualTo(later);
+	}
+
+	/**
+	 * TWO EDITIONS SOMEBODY LEFT APART STAY APART, whatever else of the event is changed: its day, or the town written as
+	 * typed instead of as the codebook has it, which is what the form of the portal sends of every town.
+	 */
 	@Test
-	void anEventChangedIntoTheNameAndTownOfALineIsNotTiedToIt() throws Exception {
+	void anEditionLeftApartIsNotTiedByAnEditOfItsDay() throws Exception {
 		edition("2026-04-01", null);
+		long apart = edition("2028-04-18", null);
 		List<String> before = everyLink();
 
-		assertThat(change(acted, theSeriesOf2028().withDay(ITS_DAY)).getStatus()).isEqualTo(200);
+		assertThat(change(apart, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(change(apart, theSeriesOf2028().withDay(LocalDate.parse("2029-04-18"))).getStatus()).isEqualTo(200);
 
 		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/** An event that has a line keeps it when it is given the name and the town of another: two lines are not made one. */
+	@ParameterizedTest
+	@ValueSource(booleans = {true, false})
+	void anEventOfOneLineIsNotTiedToAnother(boolean itFollows) throws Exception {
+		edition("2026-04-01", null);
+		long other = edition("Druga staza", itFollows ? "2027-04-01" : "2030-04-01", 2, "race", null);
+		long moved = edition("Druga staza", "2028-04-18", 2, "race", itFollows ? other : null);
+		if (!itFollows) {
+			db.sql("update btl_event set copied_from = ? where id = ?").params(moved, other).update();
+		}
+		List<String> before = everyLink();
+
+		assertThat(change(moved, theSeriesOf2028()).getStatus()).isEqualTo(200);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/**
+	 * A MISTYPED YEAR PUT RIGHT TAKES THE EVENT TO ITS PLACE IN THE LINE. 2028 stands between 2026 and 2030, and is dated
+	 * after the newest, before the oldest, past one neighbour either way, and inside its own place, where nothing moves.
+	 * The line is written by its years, oldest first, and one of them has another name and stands in another town.
+	 */
+	@ParameterizedTest
+	@CsvSource({
+			"2035-04-18,2024 2026 2030 2032 2035",
+			"2031-04-18,2024 2026 2030 2031 2032",
+			"2025-04-18,2024 2025 2026 2030 2032",
+			"2020-04-18,2020 2024 2026 2030 2032",
+			"2029-04-18,2024 2026 2029 2030 2032"})
+	void anEventDatedPastItsNeighbourGoesWhereItsDayBelongs(LocalDate right, String line) throws Exception {
+		long first = edition("Stara staza", "2024-04-01", 2, "race", null);
+		long second = edition("2026-04-01", first);
+		long mistaken = edition("2028-04-18", second);
+		long third = edition("2030-04-01", mistaken);
+		edition("2032-04-01", third);
+		edition("Druga staza", "2027-04-01", 1, "race", null);
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(right)).getStatus()).isEqualTo(200);
+
+		assertThat(theLineOf(first)).isEqualTo(line);
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(theLineOf(first)).as("and dated back, it comes back").isEqualTo("2024 2026 2028 2030 2032");
+	}
+
+	/** The story of the review: 2024 typed for 2028, put right, and the year after it is then tied to the line. */
+	@Test
+	void anEventEnteredUnderAWrongYearAndPutRightLeavesALineTheNextYearFollows() throws Exception {
+		long first = edition("2023-04-01", null);
+		edition("2026-04-01", first);
+		long mistaken = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2024-04-18")), session));
+		assertThat(theLineOf(first)).isEqualTo("2023 2024 2026");
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(theLineOf(first)).isEqualTo("2023 2026 2028");
+
+		assertThat(copiedFromOf(writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2029-04-18")), session))))
+				.isEqualTo(mistaken);
+	}
+
+	/** Of two editions of one day it goes after the further one, and what followed that one follows it. */
+	@Test
+	void anEventDatedOntoTheDayOfTwoOthersGoesAfterThem() throws Exception {
+		long first = edition("2026-04-01", null);
+		long mistaken = edition("2027-04-18", first);
+		long morning = edition("Jutarnja", "2028-04-18", 1, "race", mistaken);
+		long evening = edition("Vecernja", "2028-04-18", 1, "race", morning);
+		long last = edition("2030-04-01", evening);
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(LocalDate.parse("2029-04-18"))).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(morning)).isEqualTo(first);
+		assertThat(copiedFromOf(mistaken)).isEqualTo(evening);
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(LocalDate.parse("2025-04-18"))).getStatus()).isEqualTo(200);
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(morning)).isEqualTo(first);
+		assertThat(copiedFromOf(evening)).isEqualTo(morning);
+		assertThat(copiedFromOf(mistaken)).isEqualTo(evening);
+		assertThat(copiedFromOf(last)).isEqualTo(mistaken);
+	}
+
+	/**
+	 * A LINE TWO COPIES HAVE FORKED STAYS FORKED AND IN ORDER: the event moved out of it leaves what followed it where it
+	 * stood, and goes after the latest edition of the line.
+	 */
+	@Test
+	void anEventMovedInAForkedLineKeepsItInOrder() throws Exception {
+		long first = edition("2024-04-01", null);
+		long mistaken = edition("2025-04-18", first);
+		long one = edition("Prva grana", "2026-04-01", 1, "race", mistaken);
+		long other = edition("Druga grana", "2027-04-01", 1, "race", mistaken);
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(one)).isEqualTo(first);
+		assertThat(copiedFromOf(other)).isEqualTo(first);
+		assertThat(copiedFromOf(mistaken)).isEqualTo(other);
+		assertThat(copiedFromOf(first)).isNull();
+	}
+
+	/**
+	 * THE LATEST EDITION NOT LATER THAN THE EVENT IS FOUND ACROSS BOTH BRANCHES. The line is walked from the oldest a
+	 * step at a time, so the far end of the one branch is met before the later steps of the other, whose days are
+	 * earlier: the event goes after that far one, and not after the last one met.
+	 */
+	@Test
+	void anEventMovedInAForkedLineGoesAfterTheLatestOfEitherBranch() throws Exception {
+		long first = edition("2023-04-01", null);
+		long far = edition("Daleka grana", "2030-04-01", 1, "race", first);
+		long near = edition("Bliza grana", "2024-04-01", 1, "race", first);
+		long deeper = edition("2025-04-01", near);
+		long mistaken = edition("2026-04-01", deeper);
+		long tail = edition("2027-04-01", mistaken);
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(LocalDate.parse("2033-04-18"))).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(mistaken)).isEqualTo(far);
+		assertThat(copiedFromOf(tail)).isEqualTo(deeper);
+		assertThat(copiedFromOf(far)).isEqualTo(first);
+		assertThat(copiedFromOf(near)).isEqualTo(first);
+	}
+
+	/** And where the line forks at the event moved, and it is the oldest, the two do not become two lines. */
+	@Test
+	void theOldestOfALineForkedAtItLeavesOneLineBehindIt() throws Exception {
+		long mistaken = edition("2024-04-18", null);
+		long later = edition("Druga grana", "2027-04-01", 1, "race", mistaken);
+		long earlier = edition("Prva grana", "2026-04-01", 1, "race", mistaken);
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(earlier)).isNull();
+		assertThat(copiedFromOf(later)).isEqualTo(earlier);
+		assertThat(copiedFromOf(mistaken)).isEqualTo(later);
+	}
+
+	/** Where the rest of the line is out of order or closed into a circle no place is the right one, and no link moves. */
+	@ParameterizedTest
+	@ValueSource(strings = {"out of order", "a circle"})
+	void anEventOfALineThatIsNoLineMovesNoLink(String line) throws Exception {
+		long first = edition("Prva", "2026-04-01", 1, "race", null);
+		long second = edition("Druga", "out of order".equals(line) ? "2025-04-01" : "2027-04-01", 1, "race", first);
+		long mistaken = edition("2028-04-18", second);
+		edition("Treca", "2029-04-01", 1, "race", mistaken);
+		if ("a circle".equals(line)) {
+			db.sql("update btl_event set copied_from = ? where id = ?").params(second, first).update();
+		}
+		List<String> before = everyLink();
+
+		assertThat(change(mistaken, theSeriesOf2028().withDay(LocalDate.parse("2035-04-18"))).getStatus()).isEqualTo(200);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/** An edit that does not touch the day leaves a line that already runs backwards as it stands. */
+	@Test
+	void anEditOfTheNameDoesNotReorderALine() throws Exception {
+		long later = edition("2030-04-01", null);
+		long earlier = edition("2028-04-18", later);
+		List<String> before = everyLink();
+
+		assertThat(change(earlier, theSeriesOf2028().withName("Nova staza")).getStatus()).isEqualTo(200);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/** An edit that is refused moves no link: the day and the name typed answer at another event. */
+	@Test
+	void aRefusedEditMovesNoLinkOfTheCalendar() throws Exception {
+		long mistaken = edition("2024-04-18", edition("2023-04-01", null));
+		edition("2026-04-01", mistaken);
+		db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values"
+				+ " ('jarkovacka-staza-2028', 'Druga', date '2028-01-01', " + ANOTHER_TOWN
+				+ ", 'race', false, '', '')").update();
+		List<String> before = everyLink();
+
+		assertThat(change(mistaken, theSeriesOf2028()).getStatus()).isEqualTo(409);
+
+		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/** A copy whose source was deleted while the form stood open is an event nobody copied, and joins the line of its name. */
+	@Test
+	void aCopyOfADeletedEditionIsTiedByItsNameAndTown() throws Exception {
+		long first = edition("Novi maraton", "2026-04-01", 1, "race", null);
+		long source = edition("Novi maraton", "2027-04-01", 1, "race", first);
+		assertThat(remove(source).getStatus()).isEqualTo(204);
+
+		assertThat(copiedFromOf(writtenId(addCopyOf(source)))).isEqualTo(first);
+	}
+
+	/** The years of a line from its oldest on, each found by what it follows. */
+	private String theLineOf(long start) {
+		return db.sql("with recursive up as (select id, copied_from from btl_event where id = ? union all"
+						+ " select e.id, e.copied_from from btl_event e join up on e.id = up.copied_from),"
+						+ " down as (select e.id, e.date, 1 as at from btl_event e join up on up.id = e.id"
+						+ " where e.copied_from is null union all"
+						+ " select e.id, e.date, at + 1 from btl_event e join down on e.copied_from = down.id)"
+						+ " select string_agg(to_char(date, 'YYYY'), ' ' order by at) from down")
+				.param(start).query(String.class).single();
 	}
 
 	/** And changing a tied one out of the name and the town of its line does not untie it. */

@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,10 +26,14 @@ import java.util.stream.Stream;
  * The link is {@code btl_event.copied_from}, the one a copy made in the administration writes (PDL, 11.08.2026). Asked the
  * same day whether it does this for an event entered in the administration and not copied, he answered „Da, sam".
  *
- * <p><b>It is asked once, when the event is made.</b> A copy is tied to the event it was copied from and to nothing found
- * here ({@link EventWriteApi#add}), and an event given another name, town, day or kind later keeps the link it has or has
- * not. The event needs no races yet: it is its kind that says whether it holds them, since the form enters the event
- * first and its races after.
+ * <p><b>It is asked when the event is made, and once more when an edit makes it an edition.</b> A copy is tied to the
+ * event it was copied from and to nothing found here ({@link EventWriteApi#add}), unless that event is gone. An edit of an
+ * event asks in one case only: the event is tied to none, and it was no edition of the name, the town and the kind it now
+ * has, which is a mistyped town put right ({@link #afterAnEdit}). Every other edit leaves the link it has or has not, so
+ * two editions somebody left apart stay apart, and a race renamed or moved keeps its line. The event needs no races yet:
+ * it is its kind that says whether it holds them, since the form enters the event first and its races after.
+ *
+ * <p><b>The day is the one thing an edit moves an event along its own line for</b>, see {@link #afterAnEdit}.
  *
  * <p><b>The same name is the name the address is built from</b> ({@link EventAddress#written}): capitals, diacritics,
  * the script and the punctuation do not tell two apart, a year or a number of the running does. A name in an alphabet
@@ -51,7 +56,7 @@ import java.util.stream.Stream;
 final class TheEditionsOfAName {
 
 	/** An event as this rule reads it: the town and its country are the codebook's where the event names a row of it. */
-	private record Edition(long id, String name, LocalDate date, String kind, Long placeId, String town,
+	record Edition(long id, String name, LocalDate date, String kind, Long placeId, String town,
 			String townInEnglish, long countryId, Long copiedFrom) {
 
 		/** An event that holds races, of this name and this town. */
@@ -66,6 +71,10 @@ final class TheEditionsOfAName {
 					: countryId == other.countryId && !Collections.disjoint(townKeys(), other.townKeys()));
 		}
 
+		Edition following(Long another) {
+			return new Edition(id, name, date, kind, placeId, town, townInEnglish, countryId, another);
+		}
+
 		private List<String> townKeys() {
 			return Stream.of(town, townInEnglish).filter(Objects::nonNull).map(TheEditionsOfAName::keyOf).toList();
 		}
@@ -75,25 +84,31 @@ final class TheEditionsOfAName {
 	}
 
 	/**
-	 * TWO EVENTS OF ONE NAME ARE MADE IN TURNS, held until the commit: each is made where the other cannot see it, and
-	 * both would be tied to the same edition. Taken before any row is, so whoever waits here holds nothing.
+	 * THE LINKS BETWEEN EDITIONS ARE WRITTEN BY ONE TRANSACTION AT A TIME, held until its commit: an event entered, copied,
+	 * changed or deleted, and an approval that may make one. Two events of one name are each made where the other cannot
+	 * see it, and both would be tied to the same edition; and a deletion takes the events that follow it, which another
+	 * deletion may still be handing to it, so what it had not held it came for late and out of order, against a writer
+	 * who held it (review of PR 1058, round 2, N1: {@code deadlock detected}).
+	 *
+	 * <p><b>One turn for all names and not one for each</b>, because a line holds events of several names and a deletion
+	 * reaches them by the link. Taken before any row is, so whoever waits here holds nothing.
 	 */
-	static void oneEventOfANameAtATime(JdbcClient db, String name) {
-		db.sql("select pg_advisory_xact_lock(hashtextextended(?, 0))::text")
-				.param("event-editions:" + keyOf(name))
+	static void oneWriterOfTheLinksAtATime(JdbcClient db) {
+		db.sql("select pg_advisory_xact_lock(hashtextextended('event-editions', 0))::text")
 				.query(String.class).single();
 	}
 
 	/**
-	 * THE LINES OF THE EVENTS OF THIS NAME HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and
+	 * THE LINES OF THE EVENTS OF THIS NAME, and the line of the event being changed where one is ({@code itself}, or
+	 * null), HELD IN THE ORDER OF THEIR KEYS, as a deletion of an event takes them, and
 	 * before anything is written: {@link #tie} names one and writes another, either of which may have another name, and a
 	 * deletion of the first holds both, so a writer that came to them one at a time would wait for it while it waited
 	 * back.
 	 */
-	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name) {
+	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name, Long itself) {
 		Map<Long, Edition> all = everyEvent(db);
 		List<Long> theirLines = all.values().stream()
-				.filter(edition -> keyOf(edition.name).equals(keyOf(name)))
+				.filter(edition -> keyOf(edition.name).equals(keyOf(name)) || Long.valueOf(edition.id).equals(itself))
 				.flatMap(edition -> lineOf(edition, all).stream())
 				.map(Edition::id)
 				.distinct()
@@ -147,7 +162,74 @@ final class TheEditionsOfAName {
 		after.ifPresent(edition -> follows(db, edition.id, made));
 	}
 
-	private static void follows(JdbcClient db, long event, long predecessor) {
+	/** The event as this rule reads it before an edit is written, for {@link #afterAnEdit}. */
+	static Edition asItStands(JdbcClient db, long event) {
+		return everyEvent(db).get(event);
+	}
+
+	/**
+	 * WHAT AN EDIT OF AN EVENT DOES TO ITS LINK, asked once the edit is written: two mistakes put right, and nothing else.
+	 *
+	 * <p><b>A mistyped town or name.</b> The event is tied to none because it was entered under the wrong one, and while it
+	 * is not, its line and it are two, so no later year is tied either (review of PR 1058, N1). Made an edition by this
+	 * edit, it is tied as an event entered now would be ({@link #tie}). One that was an edition of that name and town
+	 * before the edit was left apart by somebody, and stays apart.
+	 *
+	 * <p><b>A mistyped year.</b> The event was put into the line by the wrong day, and by the right one it is later than
+	 * the edition that follows it, or earlier than the one it follows (same review, S1). It is taken out, as a deletion
+	 * takes it out, and put back where its day belongs, in the line it already has: the events of the line stay the ones
+	 * somebody tied. An event still between its neighbours is not touched, and neither is a line that is out of order
+	 * without it or closed into a circle, where no place is the right one.
+	 */
+	static void afterAnEdit(JdbcClient db, Edition stood) {
+		Map<Long, Edition> all = everyEvent(db);
+		Edition it = all.get(stood.id);
+		List<Edition> line = lineOf(it, all);
+
+		if (line.size() == 1) {
+			if (!stood.isAnEditionOf(it)) {
+				tie(db, it.id);
+			}
+		} else if (!it.date.equals(stood.date) && line.stream().anyMatch(edition -> isAfterWhatFollowsIt(edition, it)
+				|| isAfterWhatFollowsIt(it, edition))) {
+			putWhereItsDayBelongs(db, it, line);
+		}
+	}
+
+	private static boolean isAfterWhatFollowsIt(Edition edition, Edition follower) {
+		return Long.valueOf(edition.id).equals(follower.copiedFrom) && edition.date.isAfter(follower.date);
+	}
+
+	private static void putWhereItsDayBelongs(JdbcClient db, Edition it, List<Edition> line) {
+		/* WHAT FOLLOWED IT FOLLOWS WHAT IT FOLLOWED. Where it was the oldest and a copy forked the line at it, they follow the
+		   oldest of themselves, or each of them would be the first of a line of its own. */
+		Edition eldest = whatFollows(it, line).stream().min(Comparator.comparing(Edition::date)).orElse(it);
+		Long handedTo = it.copiedFrom == null ? Long.valueOf(eldest.id) : it.copiedFrom;
+		List<Edition> without = downFromTheOldest(line.stream()
+				.filter(edition -> edition.id != it.id)
+				.map(edition -> Long.valueOf(it.id).equals(edition.copiedFrom)
+						? edition.following(handedTo.equals(edition.id) ? null : handedTo) : edition)
+				.toList());
+
+		if (without.size() < line.size() - 1 || without.stream().anyMatch(edition -> without.stream()
+				.anyMatch(follower -> isAfterWhatFollowsIt(edition, follower)))) {
+			return;
+		}
+
+		/* THE LATEST THAT IS NOT LATER THAN IT, and of one day the one furthest down the line, so that whatever follows
+		   that one is later than the event and follows the event from now on. Where there is none it is the oldest. */
+		Long before = without.stream().filter(edition -> !edition.date.isAfter(it.date))
+				.reduce((latest, next) -> next.date.isBefore(latest.date) ? latest : next)
+				.map(Edition::id).orElse(null);
+
+		without.stream().filter(edition -> !line.contains(edition))
+				.forEach(edition -> follows(db, edition.id, edition.copiedFrom));
+		without.stream().filter(edition -> Objects.equals(edition.copiedFrom, before))
+				.forEach(edition -> follows(db, edition.id, it.id));
+		follows(db, it.id, before);
+	}
+
+	private static void follows(JdbcClient db, long event, Long predecessor) {
 		db.sql("update btl_event set copied_from = ? where id = ?").params(predecessor, event).update();
 	}
 
@@ -173,22 +255,29 @@ final class TheEditionsOfAName {
 	 * closed into a circle has no oldest, so nothing of it is in the answer and nothing is tied to it.
 	 */
 	private static Optional<List<Edition>> fromTheOldest(List<Edition> line) {
-		List<Edition> inOrder = line.stream().filter(edition -> edition.copiedFrom == null)
+		boolean straight = line.stream().allMatch(edition -> {
+			List<Edition> next = whatFollows(edition, line);
+
+			return next.size() < 2 && next.stream().allMatch(follower -> follower.date.isAfter(edition.date));
+		});
+
+		return straight ? Optional.of(downFromTheOldest(line)) : Optional.empty();
+	}
+
+	/** The oldest, what follows it, and so on: every event of the line after the one it follows, and none of a circle. */
+	private static List<Edition> downFromTheOldest(List<Edition> line) {
+		List<Edition> down = line.stream().filter(edition -> edition.copiedFrom == null)
 				.collect(Collectors.toCollection(ArrayList::new));
 
-		for (int at = 0; at < inOrder.size(); at++) {
-			Edition here = inOrder.get(at);
-			List<Edition> next = line.stream().filter(edition -> Long.valueOf(here.id).equals(edition.copiedFrom))
-					.toList();
-
-			if (next.size() > 1 || next.stream().anyMatch(edition -> !edition.date.isAfter(here.date))) {
-				return Optional.empty();
-			}
-
-			inOrder.addAll(next);
+		for (int at = 0; at < down.size(); at++) {
+			down.addAll(whatFollows(down.get(at), line));
 		}
 
-		return Optional.of(inOrder);
+		return down;
+	}
+
+	private static List<Edition> whatFollows(Edition edition, List<Edition> line) {
+		return line.stream().filter(near -> Long.valueOf(edition.id).equals(near.copiedFrom)).toList();
 	}
 
 	/** What two names are compared by. */
