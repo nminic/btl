@@ -38,14 +38,9 @@ describe('when the form was opened', () => {
   })
 })
 
-/** A server that says nothing: the request ends only where the one who sent it gives it up. */
+/** A server that says nothing, ever. */
 const aServerThatNeverAnswers = () => {
-  vi.stubGlobal('fetch', (_: string, init?: RequestInit) =>
-    new Promise((_answered, failed) => {
-      init?.signal?.addEventListener('abort', () => {
-        failed(new DOMException('given up', 'AbortError'))
-      })
-    }))
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
 }
 
 describe('a moment that does not come', () => {

@@ -93,7 +93,7 @@ class ApiSecurity {
 					/* The sponsor of the day and the strip of the front page, public as the front page is (SponsorApi). */
 					"/api/sponsors",
 					/* The moment the registration form was opened, asked before anybody is anybody (RegistrationFormApi). */
-					RegistrationFormApi.ASKED_AT);
+					"/api/registration/form");
 
 	/**
 	 * AND THE ONE THING ANYBODY MAY READ THAT IS NOT A WHOLE ADDRESS.

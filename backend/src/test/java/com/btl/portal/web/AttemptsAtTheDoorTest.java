@@ -282,7 +282,7 @@ class AttemptsAtTheDoorTest {
 		String network = aFreshNetwork();
 
 		for (int attempt = 0; attempt < 7; attempt++) {
-			assertThat(register(network, Map.of()).getStatus()).isEqualTo(403);
+			assertThat(register(network, Map.of()).getStatus()).isEqualTo(400);
 		}
 
 		for (int one = 1; one <= 5; one++) {

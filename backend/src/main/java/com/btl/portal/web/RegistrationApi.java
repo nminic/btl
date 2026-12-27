@@ -435,16 +435,17 @@ class RegistrationApi {
 		   is what holds that guarantee. */
 
 		/* A SCREEN FROM BEFORE THE STAMP sends no such field at all, where this one always sends it, empty
-		   if it has to. It is answered 403 with no body, which that screen already says as „Zahtev nije
-		   prošao. Osveži stranu i pokušaj ponovo.", and BEFORE the count, so that the reload it asks for
-		   does not meet a spent hour. Nothing is written for it, so a machine that leaves the field out
-		   gains nothing by not being counted. Not a right that is missing, so ADL A8's 401 and 404 are
-		   not about it. */
+		   if it has to. It is answered 400 with no body, which that screen already says as „Ništa nije
+		   sačuvano. Greška je na našoj strani; piši nam na info@balkanskatrkackaliga.net.", and BEFORE the
+		   count: nothing is written for it, so a machine that leaves the field out gains nothing by not
+		   being counted. Not 403, which no write of the portal answers once its token is good
+		   (`NoWriteIsAnswered403Test`, `askTheServer.ts` sends such a write twice). That screen has no
+		   sentence that asks for a reload and is drawn for a 400; a reason it knows would send the reader
+		   to correct answers that are not wrong. */
 		if (typed.formOpened() == null) {
-			LOG.info("a registration was turned away and nothing was written: {}",
-					"the form that sent it has no moment of opening");
+			LOG.info("a registration was turned away and nothing was written: the form that sent it has no moment of opening");
 
-			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+			return ResponseEntity.badRequest().build();
 		}
 
 		/* COUNTED FIRST, BEFORE ANYTHING ABOUT THE FORM IS ASKED: every attempt spends the
@@ -554,7 +555,9 @@ class RegistrationApi {
 		Optional<Instant> opened = stamp.read(typed.formOpened());
 
 		if (opened.isEmpty()) {
-			return turnedAway(THE_FORM_HAS_TO_BE_OPENED_AGAIN, "the moment the form was opened could not be read");
+			LOG.info("a registration was turned away and nothing was written: the moment the form was opened could not be read");
+
+			return Optional.of(no(THE_FORM_HAS_TO_BE_OPENED_AGAIN));
 		}
 
 		Duration age = Duration.between(opened.orElseThrow(), clock.instant());
@@ -562,24 +565,24 @@ class RegistrationApi {
 		/* TOO OLD, OR FROM AHEAD OF THE CLOCK (which was then set back): either way a new stamp is what
 		   gets this person in, and the screen fetches one by itself. */
 		if (age.isNegative() || age.compareTo(FormStamp.LONGEST) > 0) {
-			return turnedAway(THE_FORM_HAS_TO_BE_OPENED_AGAIN, "the moment the form was opened is no longer good");
+			LOG.info("a registration was turned away and nothing was written: the moment the form was opened is no longer good");
+
+			return Optional.of(no(THE_FORM_HAS_TO_BE_OPENED_AGAIN));
 		}
 
 		if (typed.formCheck() != null && !typed.formCheck().isEmpty()) {
-			return turnedAway(THE_REGISTRATION_WAS_NOT_SENT, "the field nobody sees was filled in");
+			LOG.info("a registration was turned away and nothing was written: the field nobody sees was filled in");
+
+			return Optional.of(no(THE_REGISTRATION_WAS_NOT_SENT));
 		}
 
 		if (age.compareTo(FormStamp.SHORTEST) < 0) {
-			return turnedAway(THE_REGISTRATION_WAS_NOT_SENT, "the form was sent too soon after it was opened");
+			LOG.info("a registration was turned away and nothing was written: the form was sent too soon after it was opened");
+
+			return Optional.of(no(THE_REGISTRATION_WAS_NOT_SENT));
 		}
 
 		return Optional.empty();
-	}
-
-	private Optional<ResponseEntity<Refused>> turnedAway(String reason, String why) {
-		LOG.info("a registration was turned away and nothing was written: {}", why);
-
-		return Optional.of(no(reason));
 	}
 
 	/**

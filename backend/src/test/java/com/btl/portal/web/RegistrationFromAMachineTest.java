@@ -203,7 +203,7 @@ class RegistrationFromAMachineTest {
 
 	/** A screen from before the stamp, and a machine that leaves the field out: the same answer. */
 	@Test
-	void aBodyWithNoMomentFieldAtAllIsAskedToReloadAndNothingIsWritten(CapturedOutput log) throws Exception {
+	void aBodyWithNoMomentFieldAtAllIsABare400AndNothingIsWritten(CapturedOutput log) throws Exception {
 		Map<String, Object> old = aFilledForm();
 
 		old.remove("formOpened");
@@ -211,7 +211,9 @@ class RegistrationFromAMachineTest {
 
 		MockHttpServletResponse answer = sentAfter(60_000, old);
 
-		assertThat(answer.getStatus()).isEqualTo(403);
+		/* 400 and not 403, which `askTheServer.ts` would send a second time; no reason, so that the
+		   screen from before the stamp says that the fault is ours and not that an answer is wrong. */
+		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(answer.getContentAsString()).isEmpty();
 
 		assertThat(accounts()).isZero();

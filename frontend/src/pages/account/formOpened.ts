@@ -17,25 +17,30 @@ export const OLD_ENOUGH = 3_100
 
 /**
  * The stamp, or an empty one where it could not be had, which includes a server that has not answered in
- * time. An abort by hand and not `AbortSignal.timeout`, which an older telephone does not have and would
- * then never be handed a stamp at all.
+ * time. The WAITING is bounded and the request is left alone (the shape of `session/useTheServersSession.ts`):
+ * a read is asked with its address and nothing else, since a `fetch` with settings belongs to
+ * `askTheServer` alone (`theLockIsSaid.test.ts`).
  */
-export async function whenTheFormWasOpened(): Promise<string> {
-  const tired = new AbortController()
-  const clock = setTimeout(() => {
-    tired.abort()
-  }, WAITED_FOR)
+export function whenTheFormWasOpened(): Promise<string> {
+  return new Promise((said) => {
+    const bound = setTimeout(said, WAITED_FOR, '')
 
+    void theServersWord().then((stamp) => {
+      clearTimeout(bound)
+      said(stamp)
+    })
+  })
+}
+
+async function theServersWord(): Promise<string> {
   try {
-    const answer = await fetch(ASKED_AT, { signal: tired.signal })
+    const answer = await fetch(ASKED_AT)
     const body: unknown = await answer.json()
     const said: unknown = Reflect.get(Object(body), 'formOpened')
 
     return typeof said === 'string' ? said : ''
   } catch {
     return ''
-  } finally {
-    clearTimeout(clock)
   }
 }
 
