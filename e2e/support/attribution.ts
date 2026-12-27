@@ -100,7 +100,7 @@ export function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): numbe
 export type Allowed = { address: string; request: string; reason: string; door: 'shut' | 'open' }
 
 /**
- * THE EXCEPTIONS OF A1. The first, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
+ * THE EXCEPTIONS OF A1, for two reasons. The first, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
  * „ODLUKE 20.12.2026, vlasnik, Događaji faza 1, PR 941”, (i)): „Ekran broji komentare preko iste rute `/api/comments`
  * koju čita strana događaja svakog člana, bez posebne rute; savetodavni e2e test koji traži 404 za rute zatvorenog
  * ekrana dobija izuzetak sa tim razlogom”. The route is read by the page of an event of every member and of every
@@ -144,6 +144,12 @@ export const ALLOWED: readonly Allowed[] = [
     request: '/api/panel/mail',
     door: 'open',
     reason: 'the panel is drawn to the administrator alone, and a moderator who opens the same address is sent on to his own work (owner, 27.12.2026)',
+  },
+  {
+    address: 'administracija',
+    request: '/api/panel/health',
+    door: 'open',
+    reason: 'the health of the system is a block of the same panel, drawn to the administrator alone (owner, 27.12.2026)',
   },
 ]
 

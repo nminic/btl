@@ -4195,6 +4195,76 @@
       "before": "Do {day}"
     }
   },
+  "panelHealth": {
+    "title": "Zdravlje sistema",
+    "noRecord": "Server nije ostavio zapis o njoj.",
+    "lastGood": "Pokušaj {run}, a poslednja uspela {when}",
+    "neverGood": "Pokušaj {run}, a uspele pre toga nema u zapisu",
+    "errors": {
+      "some": {
+        "one": "{count} greška za 24 sata",
+        "few": "{count} greške za 24 sata",
+        "other": "{count} grešaka za 24 sata"
+      },
+      "none": "Bez grešaka za 24 sata",
+      "last": "Poslednja {when}",
+      "lastWas": "Poslednja je bila {when}",
+      "never": "Nijedna još nije zabeležena",
+      "show": "Prikaži greške",
+      "times": {
+        "one": "({count} put)",
+        "few": "({count} puta)",
+        "other": "({count} puta)"
+      }
+    },
+    "version": {
+      "is": "Poslednja verzija je podignuta",
+      "unknown": "Ne zna se kad je podignuta poslednja verzija"
+    },
+    "copy": {
+      "good": "Rezervna kopija je uspela",
+      "failed": "Rezervna kopija nije uspela",
+      "old": "Rezervna kopija kasni",
+      "unknown": "Ne zna se da li je rezervna kopija uspela",
+      "size": "{when}, {size} MB",
+      "oldSince": "Poslednja uspela {when}, a pravi se svake noći"
+    },
+    "proof": {
+      "good": "Proba vraćanja iz kopije je uspela",
+      "failed": "Proba vraćanja iz kopije nije uspela",
+      "old": "Proba vraćanja iz kopije kasni",
+      "unknown": "Ne zna se da li je proba vraćanja iz kopije uspela",
+      "oldSince": "Poslednja uspela {when}, a radi se svakog meseca"
+    },
+    "disk": {
+      "good": "Na disku ima mesta",
+      "low": "Na disku ponestaje mesta",
+      "unknown": "Ne zna se koliko na disku ima mesta",
+      "free": "Slobodno {free} od {total} GB"
+    },
+    "google": {
+      "written": "Google kalendar se upisuje",
+      "stuck": "Upis u Google kalendar zapinje",
+      "nobody": "Niko još nije povezao Google kalendar",
+      "notOffered": "Google kalendar na ovom serveru nije uključen",
+      "linked": {
+        "one": "{count} povezan nalog",
+        "few": "{count} povezana naloga",
+        "other": "{count} povezanih naloga"
+      },
+      "failing": {
+        "one": "kod {count} upis trenutno ne uspeva",
+        "few": "kod {count} upis trenutno ne uspeva",
+        "other": "kod {count} upis trenutno ne uspeva"
+      },
+      "broken": {
+        "one": "{count} je izgubio vezu",
+        "few": "{count} su izgubila vezu",
+        "other": "{count} je izgubilo vezu"
+      },
+      "last": "poslednji upis {when}"
+    }
+  },
   "panelMail": {
     "title": "Mejlovi",
     "period": "Period",

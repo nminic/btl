@@ -97,6 +97,8 @@ describe('the list of resources', () => {
       'pages',
       'pages/standing',
       'pairs',
+      /* Thirty-five since the same day, with the block „Zdravlje sistema” of the panel (`PanelHealthApi`). */
+      'panel/health',
       /* Thirty-one since 27.12.2026, with the panel of the administration: the season on sale in numbers (`PanelSeasonApi`),
          answered to the administrator alone. */
       'panel/season',

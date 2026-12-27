@@ -47,7 +47,7 @@ class AnUnconfirmedRegistrationStaysTest {
 	 * the pictures folder, the translations and the expiry of questions to a team on 1 April
 	 * ({@link QuestionsToATeamExpire}, which deletes applications and invitations and never an account) and what the
 	 * calendars were told of deleted events ({@link OldCancellationsAreForgotten}) touch no
-	 * account, {@link GoogleCalendarsAreKept} deletes who set off for Google and did not come back and no account, {@link PageTranslationAllowance} deletes what it counted thirty days ago and no account, and {@link ProfilesPastTheirKeepingAreDeleted} asks only of a confirmed one (measured below).
+	 * account, {@link GoogleCalendarsAreKept} deletes who set off for Google and did not come back and no account, {@link ErrorsOfTheServerAreCounted} deletes the errors it counted a month ago and no account, {@link PageTranslationAllowance} deletes what it counted thirty days ago and no account, and {@link ProfilesPastTheirKeepingAreDeleted} asks only of a confirmed one (measured below).
 	 */
 	@Test
 	void everyJobTheServerRunsByItselfIsNamedAndNoneIsASweepOfUnconfirmedRegistrations() {
@@ -59,7 +59,7 @@ class AnUnconfirmedRegistrationStaysTest {
 				.collect(Collectors.toSet());
 
 		assertThat(jobs).containsExactlyInAnyOrder("ASeasonFreezes", "DucatsAreReconciledAtNight",
-				"EmailChangeRequestsExpire", "FacebookIsAskedToReadAChangedCard", "GoogleCalendarsAreKept",
+				"EmailChangeRequestsExpire", "ErrorsOfTheServerAreCounted", "FacebookIsAskedToReadAChangedCard", "GoogleCalendarsAreKept",
 				"OldCancellationsAreForgotten",
 				"OldPicturesAreCleaned", "PageTranslationAllowance", "ProfilesPastTheirKeepingAreDeleted",
 				"QuestionsToATeamExpire", "TextsAreTranslated", "ThePicturesFolderIsSwept");

@@ -54,6 +54,7 @@ import type {
   PriceStanding,
   PriceStandingRow,
   StaticPage,
+  SystemHealth,
   WhatIsWaiting,
 } from './types'
 import type { DucatFamily } from './ducatRule'
@@ -266,6 +267,19 @@ const aPageUnderWay: PageInBrief = {
     changed: 2,
     englishToReview: 1,
   },
+}
+/** How the system is (`PanelHealthApi`), with everything it holds. */
+const theHealth: SystemHealth = {
+  errors: {
+    lastDay: 1,
+    last: '2026-12-27T10:42:00Z',
+    kinds: [{ at: '2026-12-27T10:42:00Z', place: 'PaymentApi.record', kind: 'PSQLException', times: 1 }],
+  },
+  builtAt: '2026-12-27T15:05:00Z',
+  copy: { state: 'good', run: '2026-12-27T03:00:08Z', good: '2026-12-27T03:00:08Z', bytes: 5 },
+  proof: { state: 'unknown', run: null, good: null, bytes: null },
+  disk: { state: 'good', free: 1, total: 2 },
+  calendars: { offered: true, linked: 1, failing: 0, broken: 0, lastWritten: null },
 }
 /** The last notes on the panel of the administration (`CompetitorNotesApi`), about a member and about a registration that never
  *  got a number, and how many there are about whom. */
@@ -1064,6 +1078,20 @@ describe('the answer the backend gives', () => {
     }
   })
 
+  it('reads how the system is, the record and each of what is in it', () => {
+    const served = servedAnswer('panel/health')
+    const inside = (part: unknown) => (part !== null && typeof part === 'object' ? { ...part } : {})
+    const errors = inside(served.errors)
+
+    expect(missing({ ...theHealth }, served)).toEqual([])
+    expect(missing({ ...theHealth.errors }, errors)).toEqual([])
+    expect(missing({ ...theHealth.errors.kinds[0] }, inside('kinds' in errors && Array.isArray(errors.kinds) ? errors.kinds[0] : null))).toEqual([])
+    expect(missing({ ...theHealth.copy }, inside(served.copy))).toEqual([])
+    expect(missing({ ...theHealth.proof }, inside(served.proof))).toEqual([])
+    expect(missing({ ...theHealth.disk }, inside(served.disk))).toEqual([])
+    expect(missing({ ...theHealth.calendars }, inside(served.calendars))).toEqual([])
+  })
+
   it.each([
     ['panel/notes', 'notes', thePanelNotes.notes, 3],
     ['roster/notes', 'competitors', theNotesOfTheRoster.competitors, 2],
@@ -1402,6 +1430,8 @@ describe('the answer the backend gives', () => {
       'pricing/standing',
       /* THE LETTERS OF THE PORTAL (27.12.2026), measured on the day they arrive: the record, and a day with every kind. */
       'panel/mail',
+      /* HOW THE SYSTEM IS (27.12.2026), measured on the day it arrives, the record and each of what is in it. */
+      'panel/health',
       /* THE SEASON ON THE PANEL OF THE ADMINISTRATION (27.12.2026), measured on the day it arrives: the record, and a period in
          both its states. */
       'panel/season',

@@ -134,10 +134,11 @@ import '../pages/profile/Progress.css'
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
 /* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
-   `panel-season`, `panel-notes`). */
+   `panel-season`, `panel-notes`, `health`). */
 import '../pages/admin/panel/Panel.css'
 import '../pages/admin/panel/PanelCard.css'
 import '../pages/admin/panel/WaitingBlock.css'
 import '../pages/admin/panel/SeasonBlock.css'
 import '../pages/admin/panel/MailBlock.css'
+import '../pages/admin/panel/HealthBlock.css'
 import '../pages/admin/panel/NotesBlock.css'

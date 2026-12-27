@@ -1,4 +1,5 @@
 import { useI18n } from '../../../i18n/useI18n'
+import { HealthBlock } from './HealthBlock'
 import { MailBlock } from './MailBlock'
 import { NotesBlock } from './NotesBlock'
 import { SeasonBlock } from './SeasonBlock'
@@ -21,6 +22,7 @@ export function Panel() {
       <WaitingBlock />
       <SeasonBlock />
       <MailBlock />
+      <HealthBlock />
       <NotesBlock />
     </div>
   )

@@ -393,7 +393,9 @@ describe('which fields the portal serves', () => {
        are about whom. The day is the day it was written. Added to the snapshot by hand. */
     /* **Thirty-four since the letters counted day by day (27.12.2026): `panel/mail.json`** (`PanelMailApi`). Numbers of letters by day
        and never whom one went to. Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(34)
+    /* **Thirty-five since the health of the system on the same panel (27.12.2026): `panel/health.json`** (`PanelHealthApi`). Moments, sizes, names
+       of classes and numbers, and nothing about anybody. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(35)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

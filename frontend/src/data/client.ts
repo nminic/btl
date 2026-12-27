@@ -165,6 +165,9 @@ export const RESOURCE_NAMES = [
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
   'pairs',
+  /* HOW THE SYSTEM IS, on the panel of the administration (`PanelHealthApi`, 27.12.2026): one answer, not a list, and 404 to
+     everybody but the administrator. */
+  'panel/health',
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',

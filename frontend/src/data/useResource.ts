@@ -41,6 +41,7 @@ import type {
   ServedMessage,
   ShownText,
   SponsorEntered,
+  SystemHealth,
   StaticPage,
   Team,
   WhatIsWaiting,
@@ -832,6 +833,7 @@ export const usePanelNotes = () =>
 export const useRosterNotes = (asked: boolean) =>
   useResource<RosterNotesCounts>('roster/notes', { revision: useHowManyTimesDropped('roster/notes'), asked })
 export const useModerators = () => useResource<Moderator[]>('moderators')
+export const useSystemHealth = () => useResource<SystemHealth>('panel/health')
 /**
  * THE WRITTEN PAGES, IN THE LANGUAGE OF THE ADDRESS THE READER IS ON.
  *
