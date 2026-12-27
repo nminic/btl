@@ -562,3 +562,61 @@ for (const at of SCREENS) {
     }
   }
 }
+
+/* The runs of an earlier day come before the races and nobody of the league ran: a telephone gives a figure of nobody no
+   row, and dropped while the page is still waited for it would take the circle up with it. */
+for (const at of SCREENS) {
+  test(`the circle stays where it is when the runs come before the races, ${label(at)}`, async ({ open }) => {
+    const { page } = await open({ ...at, height: 400 }, PATH, 'h1', { ...ANSWERS, '/api/results': [] })
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    await page.route('**/api/races*', () => new Promise<void>(() => undefined))
+    await page.route('**/api/results*', async (route) => {
+      await until
+
+      return route.fallback()
+    })
+    await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
+    await page.locator('.event-head--held .event-count').first().waitFor({ state: 'attached' })
+
+    const ring = () =>
+      page.evaluate(() => (document.querySelector('.event-page .loader__ring')?.getBoundingClientRect().top ?? Number.NaN) + window.scrollY)
+    const before = await ring()
+
+    release()
+    await page.locator('.event-count:not(.event-count--room, .event-count--awaited)').waitFor({ state: 'attached' })
+
+    expect(Math.abs((await ring()) - before), 'the circle moved').toBeLessThanOrEqual(SLACK)
+  })
+}
+
+/* On the day itself with no run in, what stands under the head is drawn while the runs are waited for, once they are late:
+   the head is as tall then as on the page they turn out to leave, so none of it moves when they come. */
+for (const at of SCREENS) {
+  test(`the head of the day is as tall while the runs are waited for as after them, ${label(at)}`, async ({ open }) => {
+    const { page } = await open({ ...at, height: 400 }, PATH, 'h1', TODAY)
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    await page.route('**/api/results*', async (route) => {
+      await until
+
+      return route.fallback()
+    })
+    await page.goto(page.url().replace('nasa-trka-2027', 'danas-2027'))
+    await page.locator('.event-head--held .event-count').first().waitFor({ state: 'attached' })
+
+    const tall = () => page.evaluate(() => document.querySelector('.event-head')?.getBoundingClientRect().height ?? Number.NaN)
+    const before = await tall()
+
+    release()
+    await page.locator('.event-head:not(.event-head--held) .event-count').first().waitFor({ state: 'attached' })
+
+    expect(Math.abs((await tall()) - before), 'the head changed its height').toBeLessThanOrEqual(SLACK)
+  })
+}

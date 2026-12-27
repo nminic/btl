@@ -52,6 +52,7 @@ export function StartLanes({
   moment,
   today,
   going,
+  bare = false,
 }: {
   event: BtlEvent
   days: EventDays
@@ -59,6 +60,8 @@ export function StartLanes({
   today: string
   /** Who is going, for a reader who is shown it, and `null` for everybody else (`GoingToEvent.tsx`). */
   going: Going | null
+  /** Whether the lanes say only what a race is: nothing can be done on them yet, for want of the runs. */
+  bare?: boolean
 }) {
   const { t } = useI18n()
   const races = useRaces()
@@ -101,6 +104,7 @@ export function StartLanes({
                   moment={moment}
                   today={today}
                   going={going}
+                  bare={bare}
                 />
               ))}
             </ol>
@@ -133,6 +137,7 @@ function Lane({
   moment,
   today,
   going,
+  bare,
 }: {
   event: BtlEvent
   race: Race
@@ -142,6 +147,7 @@ function Lane({
   moment: EventMoment
   today: string
   going: Going | null
+  bare: boolean
 }) {
   const { locale, t } = useI18n()
   const { memberNumber, signedIn } = useSession()
@@ -190,7 +196,7 @@ function Lane({
         <span className="event-lane__end">{measure === '' ? t('event.lanes.free') : measure}</span>
       </div>
 
-      {(canEnter || saysGoing || over) && (
+      {!bare && (canEnter || saysGoing || over) && (
         <div className="event-lane__act">
           {saysGoing && goingSwitch.button}
           {canEnter && (
