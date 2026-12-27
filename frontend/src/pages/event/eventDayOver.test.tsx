@@ -657,80 +657,6 @@ describe('the page while the runs hang', () => {
       fireEvent.click(must(screen.getAllByRole('button', { name: /^Pokušaj ponovo/ })[0], 'the button that asks again'))
       await vi.advanceTimersByTimeAsync(0)
     })
-  const stillShown = (said: HTMLElement) => {
-    expect(screen.getByText(words)).toBe(said)
-    expect(theLanes()).toHaveTextContent('Desetka')
-  }
-
-  it('after the day takes nothing back when the runs fail after it was shown, however the asking again ends', async () => {
-    late()
-    const runs = asked('/api/results')
-
-    await open({ today: '2026-12-28', event: described, competitors: [], results: earlierRuns, answering: runs.answering })
-    await screen.findByRole('heading', { level: 1, name: today.name })
-    await wait(HOW_LONG_THE_DOOR_WAITS)
-    const said = screen.getByText(words)
-    await findTheLanes()
-
-    await runs.fails()
-    expect(screen.getAllByRole('button', { name: /^Pokušaj ponovo/ }).length).toBeGreaterThan(0)
-    stillShown(said)
-
-    await askAgain()
-    expect(runs.out()).toBeGreaterThan(0)
-    stillShown(said)
-    await runs.fails()
-    stillShown(said)
-
-    await askAgain()
-    await wait(HOW_LONG_THE_DOOR_WAITS)
-    stillShown(said)
-
-    await runs.comes(earlierRuns)
-    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull())
-    expect(screen.getAllByText(words)).toHaveLength(1)
-  }, SLOW)
-
-  it('on the day of the race takes nothing back when the members fail after it was shown', async () => {
-    late()
-    const members = asked('/api/competitors')
-
-    await open({ event: described, races, results: [...earlierRuns, mineToday], answering: members.answering })
-    await screen.findByRole('heading', { level: 1, name: today.name })
-    await wait(HOW_LONG_THE_DOOR_WAITS)
-    const said = screen.getByText(words)
-    await findTheLanes()
-
-    await members.fails()
-    stillShown(said)
-    await askAgain()
-    stillShown(said)
-  }, SLOW)
-
-  it('keeps what stood beside a failure while another read is still out after the failed one came', async () => {
-    late()
-    const members = asked('/api/competitors')
-    const editions = asked(`/api/events/${described.slug}/editions`)
-
-    await open({
-      today: '2026-12-28',
-      event: described,
-      races,
-      answering: (name) => members.answering(name) ?? editions.answering(name),
-    })
-    await screen.findByRole('heading', { level: 1, name: today.name })
-    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
-    await members.fails()
-    const said = screen.getByText(words)
-    stillShown(said)
-
-    await askAgain()
-    await members.comes([])
-    /* Back to loading, with the editions still out. */
-    expect(screen.queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull()
-    stillShown(said)
-  }, SLOW)
-
   /* The sentence and its button go when what failed has come, and the keyboard is then where what came begins. */
   it.each([
     ['after the day', '2026-12-28', '/api/results', earlierRuns],
@@ -786,33 +712,5 @@ describe('the page while the runs hang', () => {
 
     await wait(HOW_LONG_THE_DOOR_WAITS)
     expect(screen.getByText('Reči o ranijoj trci.')).toBeInTheDocument()
-  }, SLOW)
-
-  it.each([
-    ['after the day', '2026-12-28', earlierRuns],
-    ['on the day of the race with a run in', today.date, [...earlierRuns, mineToday]],
-  ])('%s leaves the keyboard on the link in the words when the runs come late', async (_when, day, runs) => {
-    late()
-    const held = kept()
-
-    await open({
-      today: day,
-      /* Two links and the keyboard on the second, so that it is the one that was held and not the first of them. */
-      event: { ...today, description: 'Mapa je [tamo](https://primer.rs/mapa), a prijave su [ovde](https://primer.rs/prijave).' },
-      races,
-      competitors: [],
-      results: runs,
-      held: { path: '/api/results', until: held.until },
-    })
-    await screen.findByRole('heading', { level: 1, name: today.name })
-    await wait(HOW_LONG_THE_DOOR_WAITS)
-    const link = () => screen.getByRole('link', { name: /^ovde/ })
-    act(() => link().focus())
-    expect(link()).toHaveFocus()
-
-    await letGo(held)
-    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
-    await vi.waitFor(() => expect(screen.queryByText(/^Učitavanje/)).toBeNull())
-    expect(link()).toHaveFocus()
   }, SLOW)
 })

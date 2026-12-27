@@ -234,12 +234,10 @@ function UnderTheHead({
   const ofTheDay = !waits && moment !== 'after'
   const drawn = ofTheDay || read.status === 'ready'
   const late = useLate(!drawn)
+  /* Where the words stand to what is read, over it or under it, and nothing while they have not been drawn. */
   const [stand, setStand] = useState<'over' | 'under' | null>(null)
-  const stands = drawn
-    ? ofTheDay
-      ? 'over'
-      : 'under'
-    : (stand ?? (late ? 'over' : read.status === 'error' ? 'under' : null))
+  const unread = stand ?? (late ? 'over' : read.status === 'error' ? 'under' : null)
+  const stands = ofTheDay ? 'over' : drawn ? 'under' : unread
 
   if (stands !== stand) {
     setStand(stands)
