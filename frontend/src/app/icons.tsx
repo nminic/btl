@@ -311,6 +311,13 @@ const ADMIN_DRAWN: Record<AdminSymbol, React.ReactNode> = {
       <path d="M3.5 10h17M8 3v4M16 3v4M7.5 13.5h9M7.5 17h6" />
     </>
   ),
+  /* The bars of a chart on their line, the last of them the tallest. */
+  bars: (
+    <>
+      <path d="M3.5 20.5h17" />
+      <path d="M6 17v-4.5M10 17V8.5M14 17v-6M18 17V4.5" />
+    </>
+  ),
 }
 
 /** One of the symbols of the strip beside administration, drawn. */

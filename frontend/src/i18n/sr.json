@@ -127,6 +127,10 @@
       "title": "Statične strane (administracija)",
       "description": "Pisane strane portala: pravilnik, uslovi korišćenja i politika privatnosti."
     },
+    "adminVisits": {
+      "title": "Posete (administracija)",
+      "description": "Koliko poseta ima portal, odakle dolaze i šta gledaju."
+    },
     "adminModerators": {
       "title": "Moderatori (administracija)",
       "description": "Ko moderira portal i koja mu je prava Superadmin dodelio, po entitetu i po redu."
@@ -1707,6 +1711,7 @@
     "leagues": "Lige",
     "pages": "Statične strane",
     "noEvents": "Bez događaja",
+    "visits": "Posete",
     "moderators": "Moderatori",
     "address": "Adresa",
     "form": {
@@ -4030,5 +4035,159 @@
     "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
     "notChosen": "Izaberi šta želiš da vidiš.",
     "withTheFee": "BTL kalendar u Google kalendaru ide uz važeću članarinu."
+  },
+  "visits": {
+    "title": "Posete",
+    "span": {
+      "label": "Period",
+      "week": "7 dana",
+      "month": "30 dana",
+      "season": "Sezona"
+    },
+    "lead": "Od {from} do {to}",
+    "leadSeason": "Sezona {season}, od {from} do {to}.",
+    "todaySoFar": {
+      "one": "Danas do sada: {number} poseta.",
+      "few": "Danas do sada: {number} posete.",
+      "other": "Danas do sada: {number} poseta."
+    },
+    "off": "Brojanje poseta je trenutno isključeno, pa se novi dani ne dodaju.",
+    "neverOn": "Brojanje poseta još nije uključeno, pa ovde nema šta da se prikaže.",
+    "nothing": "Još nema nijedne izbrojane posete.",
+    "nothingInThePeriod": "U ovom periodu nema nijedne posete.",
+    "tiles": {
+      "visits": "Posete",
+      "more": "{share}% više nego prethodnih {days} dana",
+      "less": "{share}% manje nego prethodnih {days} dana",
+      "same": "isto kao prethodnih {days} dana",
+      "perDay": "prosečno {number} na dan",
+      "opened": "Otvorene strane",
+      "perVisit": "{number} po poseti",
+      "phone": "Sa telefona",
+      "phoneOrNot": "{phone} sa telefona, {other} sa računara ili tableta",
+      "onePage": "Samo jedna strana",
+      "onePageOf": "{number} od {visits} poseta",
+      "signedIn": "Prijavljeni članovi",
+      "signedInOf": "{number} od {visits} poseta",
+      "registrations": "Nove registracije",
+      "perHundred": "{number} na 100 poseta bez prijave"
+    },
+    "chart": {
+      "days": "Posete po danima",
+      "weeks": "Posete po nedeljama",
+      "posted": {
+        "one": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}.",
+        "few": "Na dan objave na Facebooku u proseku {number} posete, ostalim danima {others}.",
+        "other": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}."
+      },
+      "plot": "{name}, grafikon. Strelicama levo i desno ide se kroz dane.",
+      "plotWeeks": "{name}, grafikon. Strelicama levo i desno ide se kroz nedelje.",
+      "facebook": "Sa Facebooka",
+      "others": "Sve ostale",
+      "postDay": "Dan objave",
+      "postWeek": "Nedelja sa objavom",
+      "all": "Posete",
+      "table": "Isto u tabeli",
+      "day": "Dan",
+      "week": "Nedelja",
+      "post": "Objava",
+      "range": "{from} – {to}"
+    },
+    "signed": {
+      "days": "Prijavljeni i neprijavljeni po danima",
+      "weeks": "Prijavljeni i neprijavljeni po nedeljama",
+      "sub": "Računa se da li je neko bio prijavljen na početku posete. Ovo nije broj članova: jedan član može da dođe više puta.",
+      "in": "Prijavljeni",
+      "out": "Neprijavljeni"
+    },
+    "posts": {
+      "title": "Objave na Facebooku",
+      "sub": "Broje se posete preko linka iz objave.",
+      "post": "Objava",
+      "day": "Dan",
+      "visits": "Posete",
+      "registrations": "Registracije",
+      "unnamed": "Objava od {day}",
+      "unnamedNext": "Objava od {day} ({number})",
+      "none": "U ovom periodu niko nije došao preko linka iz objave.",
+      "all": "Prikaži svih {number}",
+      "few": "Prikaži samo poslednjih {number}",
+      "rename": "Upiši naziv",
+      "renameOf": "Upiši naziv, {post}",
+      "window": "Naziv objave",
+      "name": "Naziv",
+      "hint": "Najviše {number} znakova. Ako ostane prazno, stoji datum objave.",
+      "save": "Sačuvaj",
+      "cancel": "Odustani",
+      "saved": "Naziv objave je sačuvan.",
+      "removed": "Naziv je uklonjen, pa stoji datum objave.",
+      "refused": {
+        "tooLong": "Naziv je predugačak.",
+        "gone": "Ove objave više nema među izbrojanim."
+      }
+    },
+    "pages": {
+      "title": "Šta gledaju",
+      "sub": "Odlazak je udeo otvaranja posle kojih niko nije išao dalje.",
+      "page": "Strana",
+      "opened": "Otvaranja",
+      "started": "Početak posete",
+      "left": "Odlazak",
+      "of": {
+        "home": "Naslovna",
+        "calendar": "Kalendar",
+        "event": "Strana događaja",
+        "table": "BTL tabele",
+        "competitors": "Takmičari",
+        "competitor": "Profil takmičara",
+        "topBoards": "Top liste",
+        "teams": "Timovi",
+        "leagues": "Lige",
+        "rulebook": "Pravilnik",
+        "register": "Registracija",
+        "others": "Ostale strane"
+      }
+    },
+    "sources": {
+      "title": "Odakle dolaze",
+      "sub": "Prvi dolazak u poseti, ne svaka strana.",
+      "source": "Odakle",
+      "visits": "Posete",
+      "share": "Udeo",
+      "onePage": "Samo jedna strana",
+      "registrations": "Registracije",
+      "of": {
+        "facebook": "Facebook",
+        "search": "Google i drugi pretraživači",
+        "direct": "Direktno ili nepoznato",
+        "site": "Drugi sajtovi"
+      },
+      "means": {
+        "direct": "ukucana adresa, Viber, WhatsApp, mejl",
+        "site": "RunTrace, sajtovi organizatora"
+      },
+      "elsewhere": {
+        "one": "Za još {number} registraciju ne znamo odakle je došla.",
+        "few": "Za još {number} registracije ne znamo odakle su došle.",
+        "other": "Za još {number} registracija ne znamo odakle su došle."
+      }
+    },
+    "registration": {
+      "title": "Od posete do registracije",
+      "sub": "Samo posete u kojima niko nije prijavljen.",
+      "visits": "Posete bez prijave",
+      "opened": "Otvorile registraciju",
+      "sent": "Poslate registracije"
+    },
+    "hours": {
+      "title": "Kada dolaze",
+      "sub": "Prosečan broj poseta, po danu i satu.",
+      "day": "Dan",
+      "from": "{from}–{to}"
+    },
+    "foot": {
+      "visit": "Poseta je jedno otvaranje portala. Ista osoba koja dođe sutra, ili sa drugog uređaja, broji se ponovo, pa ovo nije broj ljudi.",
+      "notCounted": "Tvoje posete i posete moderatora se ne broje dok ste prijavljeni, a prepoznati botovi se ne broje nikad."
+    }
   }
 }

@@ -34,7 +34,7 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
 
 /** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'dayAndMonth' | 'dayAndMonthShort'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -65,6 +65,9 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
   weekday: { weekday: 'long', timeZone: 'UTC' },
   weekdayAndDay: { weekday: 'short', day: 'numeric', timeZone: 'UTC' },
   monthShort: { month: 'short', timeZone: 'UTC' },
+  /* The two the screen „Posete" writes (27.12.2026): „14. mart" and, under the bars of its charts, „14. mar". */
+  dayAndMonth: { day: 'numeric', month: 'long', timeZone: 'UTC' },
+  dayAndMonthShort: { day: 'numeric', month: 'short', timeZone: 'UTC' },
 }
 
 /** What the shapes are, for a guard that has to say every one of them still
@@ -275,8 +278,17 @@ export function formatDate(isoDate: string, locale: string): string {
  * month with the other language's grammar.
  */
 export function formatDayInSentence(isoDate: string, locale: Locale): string {
+  return inASentence(isoDate, locale, 'long')
+}
+
+/** „14. marta", the same day in a sentence that has no need of the year. */
+export function formatDayAndMonthInSentence(isoDate: string, locale: Locale): string {
+  return inASentence(isoDate, locale, 'dayAndMonth')
+}
+
+function inASentence(isoDate: string, locale: Locale, shape: DateShape): string {
   const written = dictionaryLocale(locale)
-  const day = formatDate(isoDate, written)
+  const day = dateFormat(written, shape).format(new Date(isoDate))
 
   if (written !== 'sr') {
     return day
@@ -300,6 +312,11 @@ export function formatWeekdayAndDay(isoDate: string, locale: string): string {
 /** „dec", the month as a leaf of a calendar has it. */
 export function formatShortMonth(isoDate: string, locale: string): string {
   return dateFormat(locale, 'monthShort').format(new Date(isoDate))
+}
+
+/** „14. mar", a day where there is no room for more. */
+export function formatDayAndShortMonth(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'dayAndMonthShort').format(new Date(isoDate))
 }
 
 export function formatShortDate(isoDate: string, locale: string): string {

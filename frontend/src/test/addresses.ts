@@ -221,6 +221,7 @@ export const BEHIND: [string, Role, string | null, string][] = [
   ['/sr/administracija/lige', 'superadmin', ADMIN, 'Lige'],
   ['/sr/administracija/sponzori', 'superadmin', ADMIN, 'Sponzori'],
   ['/sr/administracija/strane', 'superadmin', ADMIN, 'Statične strane'],
+  ['/sr/administracija/posete', 'superadmin', ADMIN, 'Posete'],
   ['/sr/administracija/moderatori', 'superadmin', ADMIN, 'Moderatori'],
   /* The roster of competitors with its work list (phase 1 of „Takmičari”), which the route table asks for. */
   ['/sr/administracija/takmicari', 'superadmin', ADMIN, 'Takmičari'],

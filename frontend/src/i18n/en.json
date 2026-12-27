@@ -127,6 +127,10 @@
       "title": "Written pages (administration)",
       "description": "The written pages of the portal: the rulebook, the terms of use and the privacy policy."
     },
+    "adminVisits": {
+      "title": "Visits (administration)",
+      "description": "How many visits the portal has, where they come from and what they look at."
+    },
     "adminModerators": {
       "title": "Moderators (administration)",
       "description": "Who moderates the portal and what the Superadmin has granted them, by record and by queue."
@@ -1707,6 +1711,7 @@
     "leagues": "Competitions",
     "pages": "Written pages",
     "noEvents": "No events",
+    "visits": "Visits",
     "moderators": "Moderators",
     "address": "Address",
     "form": {
@@ -4030,5 +4035,156 @@
     "notCopied": "Copying failed. Copy the address by hand.",
     "notChosen": "Choose what you want to see.",
     "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
+  },
+  "visits": {
+    "title": "Visits",
+    "span": {
+      "label": "Period",
+      "week": "7 days",
+      "month": "30 days",
+      "season": "Season"
+    },
+    "lead": "From {from} to {to}",
+    "leadSeason": "Season {season}, from {from} to {to}.",
+    "todaySoFar": {
+      "one": "Today so far: {number} visit.",
+      "other": "Today so far: {number} visits."
+    },
+    "off": "The counting of visits is switched off at the moment, so no new days are added.",
+    "neverOn": "The counting of visits has not been switched on yet, so there is nothing to show here.",
+    "nothing": "No visit has been counted yet.",
+    "nothingInThePeriod": "There is no visit in this period.",
+    "tiles": {
+      "visits": "Visits",
+      "more": "{share}% more than in the previous {days} days",
+      "less": "{share}% fewer than in the previous {days} days",
+      "same": "the same as in the previous {days} days",
+      "perDay": "{number} a day on average",
+      "opened": "Pages opened",
+      "perVisit": "{number} per visit",
+      "phone": "From a phone",
+      "phoneOrNot": "{phone} from a phone, {other} from a computer or a tablet",
+      "onePage": "One page only",
+      "onePageOf": "{number} of {visits} visits",
+      "signedIn": "Signed-in members",
+      "signedInOf": "{number} of {visits} visits",
+      "registrations": "New registrations",
+      "perHundred": "{number} per 100 visits without signing in"
+    },
+    "chart": {
+      "days": "Visits by day",
+      "weeks": "Visits by week",
+      "posted": {
+        "one": "On the day of a Facebook post {number} visit on average, on other days {others}.",
+        "other": "On the day of a Facebook post {number} visits on average, on other days {others}."
+      },
+      "plot": "{name}, chart. The left and right arrows move through the days.",
+      "plotWeeks": "{name}, chart. The left and right arrows move through the weeks.",
+      "facebook": "From Facebook",
+      "others": "All others",
+      "postDay": "Day of a post",
+      "postWeek": "Week with a post",
+      "all": "Visits",
+      "table": "The same in a table",
+      "day": "Day",
+      "week": "Week",
+      "post": "Post",
+      "range": "{from} – {to}"
+    },
+    "signed": {
+      "days": "Signed in and not signed in by day",
+      "weeks": "Signed in and not signed in by week",
+      "sub": "What counts is whether somebody was signed in when the visit began. This is not the number of members: one member can come more than once.",
+      "in": "Signed in",
+      "out": "Not signed in"
+    },
+    "posts": {
+      "title": "Facebook posts",
+      "sub": "Visits through the link in the post are counted.",
+      "post": "Post",
+      "day": "Day",
+      "visits": "Visits",
+      "registrations": "Registrations",
+      "unnamed": "Post of {day}",
+      "unnamedNext": "Post of {day} ({number})",
+      "none": "Nobody came through the link in a post in this period.",
+      "all": "Show all {number}",
+      "few": "Show only the last {number}",
+      "rename": "Enter a name",
+      "renameOf": "Enter a name, {post}",
+      "window": "Name of the post",
+      "name": "Name",
+      "hint": "At most {number} characters. Left empty, the date of the post stands.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "The name of the post is saved.",
+      "removed": "The name is removed, so the date of the post stands.",
+      "refused": {
+        "tooLong": "The name is too long.",
+        "gone": "This post is no longer among the counted ones."
+      }
+    },
+    "pages": {
+      "title": "What they look at",
+      "sub": "Leaving is the share of openings after which nobody went on.",
+      "page": "Page",
+      "opened": "Opened",
+      "started": "Visit began",
+      "left": "Leaving",
+      "of": {
+        "home": "Front page",
+        "calendar": "Calendar",
+        "event": "Page of an event",
+        "table": "BTL tables",
+        "competitors": "Competitors",
+        "competitor": "Profile of a competitor",
+        "topBoards": "Top lists",
+        "teams": "Teams",
+        "leagues": "Leagues",
+        "rulebook": "Rulebook",
+        "register": "Registration",
+        "others": "Other pages"
+      }
+    },
+    "sources": {
+      "title": "Where they come from",
+      "sub": "The first arrival of a visit, not every page.",
+      "source": "From",
+      "visits": "Visits",
+      "share": "Share",
+      "onePage": "One page only",
+      "registrations": "Registrations",
+      "of": {
+        "facebook": "Facebook",
+        "search": "Google and other search engines",
+        "direct": "Direct or unknown",
+        "site": "Other sites"
+      },
+      "means": {
+        "direct": "typed address, Viber, WhatsApp, mail",
+        "site": "RunTrace, sites of organisers"
+      },
+      "elsewhere": {
+        "one": "For {number} more registration we do not know where it came from.",
+        "other": "For {number} more registrations we do not know where they came from."
+      }
+    },
+    "registration": {
+      "title": "From a visit to a registration",
+      "sub": "Only visits in which nobody is signed in.",
+      "visits": "Visits without signing in",
+      "opened": "Opened the registration",
+      "sent": "Registrations sent"
+    },
+    "hours": {
+      "title": "When they come",
+      "sub": "Average number of visits, by day and hour.",
+      "day": "Day",
+      "from": "{from}–{to}"
+    },
+    "foot": {
+      "visit": "A visit is one opening of the portal. The same person coming tomorrow, or from another device, is counted again, so this is not the number of people.",
+      "notCounted": "Your visits and those of moderators are not counted while you are signed in, and recognised bots are never counted."
+    }
   }
 }
