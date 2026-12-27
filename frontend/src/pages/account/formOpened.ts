@@ -32,9 +32,16 @@ export function whenTheFormWasOpened(): Promise<string> {
   })
 }
 
+/**
+ * <p><b>Every asking has an address of its own</b> (review of PR 1075, 27.12.2026). A request left
+ * unanswered is not called off above, and Chrome holds a second request for the SAME address behind
+ * the first one until that is answered, so every later press ran out of time without its question
+ * ever leaving the browser. The number says nothing about anybody and the server does not read it;
+ * it is drawn and not counted so that two tabs do not count alike.
+ */
 async function theServersWord(): Promise<string> {
   try {
-    const answer = await fetch(ASKED_AT)
+    const answer = await fetch(`${ASKED_AT}?${Math.random().toString(36).slice(2)}`)
     const body: unknown = await answer.json()
     const said: unknown = Reflect.get(Object(body), 'formOpened')
 
