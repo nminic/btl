@@ -146,14 +146,12 @@ describe('the races of an event while they are being entered', () => {
    * <p>Owner, 02.10.2026 (`btl-produkt/PDL.md`, „Odluke iz ciscenja nalaza"): „Polje za broj
    * prima i zarez i tacku, a portal salje tacku." The length of a race is typed into this
    * table and not into a form, so the comma has to be read here as it is on every form: to
-   * the bounds as the number it is, a tenth of a kilometre being the floor. And the limit of a
-   * timed race is hours with decimals on purpose, so „1,5" is an hour and a half.
+   * the bounds as the number it is, a tenth of a kilometre being the floor.
    */
   it('reads a measure written with a comma as the number it is', () => {
     expect(whatIsMissing(row({ distanceKm: '21,1' }))).toBeUndefined()
     expect(whatIsMissing(row({ distanceKm: '0,1' }))).toBeUndefined()
     expect(whatIsMissing(row({ distanceKm: '0,05' }))).toBe('distanceKm')
-    expect(whatIsMissing(row({ kind: 'time', distanceKm: '', limitHours: '1,5' }))).toBeUndefined()
   })
 
   /**
@@ -324,13 +322,13 @@ describe('the races of an event while they are being entered', () => {
      sees it; `storedRow` is this table's door, and what it writes is what `raceUpsertFrom`
      puts on the wire. 21,1 rather than a round number, so the category read off it is the
      half marathon and a comma read as nothing would show here as well as in the length. */
-  it('writes a length and a limit typed with a comma as numbers with a dot', () => {
+  it('writes a length typed with a comma as a number with a dot, and a duration in hours and minutes as seconds', () => {
     expect(storedRow(row({ distanceKm: '21,1' }), 'evt')).toMatchObject({
       distanceKm: '21.1',
       category: 'half',
     })
     expect(
-      storedRow(row({ kind: 'time', distanceKm: '', limitHours: '1,5' }), 'evt'),
+      storedRow(row({ kind: 'time', distanceKm: '', limitHours: '1:30' }), 'evt'),
     ).toMatchObject({ limitSeconds: '5400' })
   })
 
@@ -385,15 +383,15 @@ describe('the races of an event while they are being entered', () => {
  */
 describe('the start and the limit of a row', () => {
   it('are written as the server keeps them, whatever shape they were typed in', () => {
-    expect(storedRow(row({ start: '9', cutoffHours: '3,5' }), 'evt')).toMatchObject({ startTime: '09:00', cutoffSeconds: '12600' })
-    expect(storedRow(row({ kind: 'free', distanceKm: '', start: '10.30', cutoffHours: '2' }), 'evt')).toMatchObject({
+    expect(storedRow(row({ start: '9:', cutoffHours: '3:30' }), 'evt')).toMatchObject({ startTime: '09:00', cutoffSeconds: '12600' })
+    expect(storedRow(row({ kind: 'free', distanceKm: '', start: '10:30', cutoffHours: '2:' }), 'evt')).toMatchObject({
       startTime: '10:30',
       cutoffSeconds: '7200',
     })
   })
 
   it('leave no limit on a race that was made one on time after it was typed, whose own is what it lasts', () => {
-    const timed = row({ kind: 'time', limitHours: '6', distanceKm: '', start: '10', cutoffHours: '900' })
+    const timed = row({ kind: 'time', limitHours: '6', distanceKm: '', start: '10:', cutoffHours: '900:' })
 
     expect(whyWrong(timed, 'cutoffHours')).toBeUndefined()
     expect(storedRow(timed, 'evt')).toMatchObject({ limitSeconds: '21600', startTime: '10:00', cutoffSeconds: '0' })
@@ -406,22 +404,27 @@ describe('the start and the limit of a row', () => {
     const [opened] = rowsOf([{ ...race(1, '2026-10-17', 10), startTime: '09:00', cutoffSeconds: 12600 }], (day) => day)
     const [bare] = rowsOf([race(1, '2026-10-17', 10)], (day) => day)
 
-    expect(opened).toMatchObject({ start: '9.00', cutoffHours: '3.5' })
+    expect(opened).toMatchObject({ start: '09:00', cutoffHours: '3:30' })
     expect(bare).toMatchObject({ start: '', cutoffHours: '' })
   })
 
-  it('open two hours and twenty minutes in a box a person can read, and save them as they were', () => {
-    const opened = first(rowsOf([{ ...race(1, '2026-10-17', 10), cutoffSeconds: 8400 }], (day) => day))
+  it.each([
+    [8400, '2:20'],
+    [8388, '2:19:48'],
+    [46 * 3600, '46:00'],
+  ])('open a limit of %i seconds as „%s", and save it as it was', (seconds, written) => {
+    const opened = first(rowsOf([{ ...race(1, '2026-10-17', 10), cutoffSeconds: seconds }], (day) => day))
 
-    expect(opened.cutoffHours).toBe('2.3333')
-    expect(storedRow(opened, 'evt')).toMatchObject({ cutoffSeconds: '8400' })
+    expect(opened.cutoffHours).toBe(written)
+    expect(storedRow(opened, 'evt')).toMatchObject({ cutoffSeconds: String(seconds) })
+    expect(isChanged(opened, { ...opened })).toBe(false)
   })
 
   it('change a race when either was changed, and not when an hour was only spelt another way', () => {
-    const was = row({ start: '9.00', cutoffHours: '6' })
+    const was = row({ start: '09:00', cutoffHours: '6:00' })
 
-    expect(isChanged({ ...was, start: '9:00', cutoffHours: '6,0' }, was)).toBe(false)
-    expect(isChanged({ ...was, start: '9.30' }, was)).toBe(true)
+    expect(isChanged({ ...was, start: '9:', cutoffHours: '6:' }, was)).toBe(false)
+    expect(isChanged({ ...was, start: '09:30' }, was)).toBe(true)
     expect(isChanged({ ...was, start: '' }, was)).toBe(true)
     expect(isChanged({ ...was, cutoffHours: '' }, was)).toBe(true)
   })
@@ -429,9 +432,16 @@ describe('the start and the limit of a row', () => {
   it('may both be left out, and are refused where they are no hour and no limit', () => {
     expect(whyWrong(row(), 'start')).toBeUndefined()
     expect(whyWrong(row(), 'cutoffHours')).toBeUndefined()
-    expect(whyWrong(row({ start: 'devet' }), 'start')).toBe('notAnHour')
-    expect(whyWrong(row({ cutoffHours: 'šest' }), 'cutoffHours')).toBe('notANumber')
-    expect(whyWrong(row({ cutoffHours: '0' }), 'cutoffHours')).toBe('outOfBounds')
+    expect(whyWrong(row({ start: ':30' }), 'start')).toBe('notAnHour')
+    expect(whyWrong(row({ start: '25:' }), 'start')).toBe('hoursPast')
+    expect(whyWrong(row({ start: '9:75' }), 'start')).toBe('minutesPast')
+    expect(whyWrong(row({ cutoffHours: 'šest' }), 'cutoffHours')).toBe('notALength')
+    expect(whyWrong(row({ cutoffHours: '3:75' }), 'cutoffHours')).toBe('minutesPast')
+    expect(whyWrong(row({ cutoffHours: '0:' }), 'cutoffHours')).toBe('outOfBounds')
+    expect(whyWrong(row({ cutoffHours: '0:05' }), 'cutoffHours')).toBe('outOfBounds')
+    expect(whyWrong(row({ cutoffHours: '0:06' }), 'cutoffHours')).toBeUndefined()
+    expect(whyWrong(row({ cutoffHours: '200:00' }), 'cutoffHours')).toBeUndefined()
+    expect(whyWrong(row({ cutoffHours: '200:01' }), 'cutoffHours')).toBe('outOfBounds')
     expect(sentenceFor('start', 'notAnHour')).toBe('admin.race.wrong.notAnHour')
     expect(boundsOf('start', 'sr')).toEqual({})
     expect(allFinished([row({ start: 'devet' })])).toBe(false)
@@ -584,10 +594,10 @@ describe('what is wrong with one cell of a row', () => {
     ['a length on the floor', { distanceKm: '0.1' }, 'distanceKm', NONE],
     ['a length on a timed race, which it does not ask', { kind: 'time', distanceKm: 'sto' }, 'distanceKm', NONE],
     ['no limit on a timed race', { kind: 'time', limitHours: '' }, 'limitHours', 'missing'],
-    ['a limit that is not a number', { kind: 'time', limitHours: 'sto' }, 'limitHours', 'notANumber'],
+    ['a limit that is no length', { kind: 'time', limitHours: 'sto' }, 'limitHours', 'notALength'],
     ['a limit of nought', { kind: 'time', limitHours: '0' }, 'limitHours', 'outOfBounds'],
-    ['a limit over the ceiling', { kind: 'time', limitHours: '201' }, 'limitHours', 'outOfBounds'],
-    ['a limit with a comma', { kind: 'time', limitHours: '1,5' }, 'limitHours', NONE],
+    ['a limit over the ceiling', { kind: 'time', limitHours: '201:' }, 'limitHours', 'outOfBounds'],
+    ['a limit in minutes alone', { kind: 'time', limitHours: ':30' }, 'limitHours', NONE],
     ['a limit on a race of a length, which it does not ask', { limitHours: 'sto' }, 'limitHours', NONE],
     ['an empty climb, which is nought', { ascentM: '' }, 'ascentM', NONE],
     ['a climb written with a dot for the thousands', { ascentM: '1.200' }, 'ascentM', 'notWhole'],
@@ -675,7 +685,7 @@ describe('what is wrong with one cell of a row', () => {
 /**
  * THE SECOND LINE OF A RACE IS READ OFF ITS KIND, and the kind is the whole of the answer (owner,
  * 16.10.2026, PDL „Ispravke sa ekrana 16.10.2026": „Ako je obeleženo Dužinska ili Slobodna, onda
- * Dužina, Uspon, Spust", and for a timed race only „Trajanje (h)", chosen between the outcomes he
+ * Dužina, Uspon, Spust", and for a timed race only „Trajanje", chosen between the outcomes he
  * was offered; and for a free one, 17.10.2026, nothing: „Zapravo za slobodnu onda ne treba
  * ukucavati ni jedno od tih polja").
  *
@@ -806,7 +816,10 @@ describe('the sentence that says what is wrong with a cell', () => {
     ['distanceKm', 'missing', 'admin.race.wrong.missing'],
     ['limitHours', 'missing', 'admin.race.wrong.missing'],
     ['distanceKm', 'notANumber', 'admin.race.wrong.notANumber.decimal'],
-    ['limitHours', 'notANumber', 'admin.race.wrong.notANumber.decimal'],
+    ['limitHours', 'notALength', 'admin.race.wrong.notALength'],
+    ['limitHours', 'minutesPast', 'form.errors.minutesPast'],
+    ['start', 'hoursPast', 'form.errors.hoursPast'],
+    ['start', 'notAnHour', 'admin.race.wrong.notAnHour'],
     ['ascentM', 'notANumber', 'admin.race.wrong.notANumber.whole'],
     ['descentM', 'notANumber', 'admin.race.wrong.notANumber.whole'],
     ['ascentM', 'notWhole', 'admin.race.wrong.notWhole'],
@@ -922,7 +935,7 @@ describe('the sentence that says what is wrong with a cell', () => {
   it('says the bounds of its own cell, in the way its language writes them', () => {
     expect(boundsOf('distanceKm', 'sr')).toEqual({ least: '0,1', most: '1000' })
     expect(boundsOf('distanceKm', 'en')).toEqual({ least: '0.1', most: '1000' })
-    expect(boundsOf('limitHours', 'sr')).toEqual({ least: '0,1', most: '200' })
+    expect(boundsOf('limitHours', 'sr')).toEqual({ least: '0:06', most: '200:00' })
     expect(boundsOf('ascentM', 'sr')).toEqual({ least: '0', most: '30000' })
     expect(boundsOf('descentM', 'en')).toEqual({ least: '0', most: '30000' })
     expect(boundsOf('name', 'sr')).toEqual({})

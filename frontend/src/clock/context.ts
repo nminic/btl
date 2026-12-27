@@ -12,7 +12,7 @@ export type ClockValue = {
 export const ClockContext = createContext<ClockValue | null>(null)
 
 /** The zone the league's days are counted in, which is the server's (`SeasonClock`). */
-const THE_LEAGUES_ZONE = 'Europe/Belgrade'
+export const THE_LEAGUES_ZONE = 'Europe/Belgrade'
 
 /* Built once, and with the zone written out: a formatter given no zone formats in the
  * zone of whichever machine is reading, which is a third answer to a question that has

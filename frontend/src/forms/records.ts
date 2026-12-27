@@ -61,8 +61,6 @@ export function valuesFor(form: FormDef, record: Record<string, unknown>): FormV
       values[field.name] = value ? 'yes' : 'no'
     } else if (field.type === 'date') {
       values[field.name] = fieldDate(String(value ?? ''))
-    } else if (field.type === 'clock') {
-      values[field.name] = formatClock(String(value ?? ''))
     } else {
       values[field.name] = value === null || value === undefined ? '' : String(value)
     }

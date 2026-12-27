@@ -348,6 +348,7 @@ const STAYS_A_WORD = new Map([
   ['phoneCalendar.newAddress', FORM],
   ['phoneCalendar.iphone.add', FORM],
   /* The running passport: words in the draft of the button and of its window (26.12.2026). */
+  ['form.time.done', 'a word in the draft of the choice of a time the owner accepted (27.12.2026)'],
   ['passport.open', DRAWN_AS_WORDS],
   ['passport.share', DRAWN_AS_WORDS],
   ['passport.save', DRAWN_AS_WORDS],

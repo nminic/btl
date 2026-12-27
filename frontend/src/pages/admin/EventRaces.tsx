@@ -1,4 +1,5 @@
 import { DatePicker } from '../../forms/DatePicker'
+import { TimeField } from '../../forms/TimeField'
 import { AskedLabel } from '../../forms/AskedLabel'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { daysBetween, fieldDate, isoDate, shiftDate } from '../../forms/dateField'
@@ -16,6 +17,7 @@ import {
   asksFor,
   BOUNDS,
   boundsOf,
+  isALengthOfTime,
   keptWhole,
   measuresOf,
   newRaceRow,
@@ -27,6 +29,7 @@ import {
   type RaceCell,
   type RaceRow,
 } from './raceRows'
+import { RunsUntil } from './RunsUntil'
 import './Entity.css'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
@@ -264,7 +267,7 @@ export function EventRaces({
   }
 
   /**
-   * WHICH RACES TAKE THE START THAT IS BEING TYPED, settled when its box takes the focus (`startingTogether`).
+   * WHICH RACES TAKE THE START THAT IS BEING TYPED, settled when somebody comes into its field (`startingTogether`).
    *
    * Then and not at every letter: a box that is emptied on the way to another hour holds for a moment what a race with
    * no hour holds, and that race would follow it from there.
@@ -277,23 +280,19 @@ export function EventRaces({
     const wrong = why(row, 'start') !== undefined
 
     return field(row, at, 'start', false, (id) => (
-      <input
+      <TimeField
         id={id}
-        className={heldControl(locked)}
-        aria-disabled={locked ? true : undefined}
-        readOnly={locked ? true : undefined}
-        type="text"
-        inputMode="decimal"
+        kind="clock"
         value={row.start}
-        aria-label={cellName('start', at)}
-        aria-required={false}
-        aria-invalid={wrong}
-        aria-describedby={wrong ? problemId(at, 'start') : undefined}
-        onFocus={() => {
+        label={cellName('start', at)}
+        invalid={wrong}
+        describedBy={wrong ? problemId(at, 'start') : undefined}
+        locked={locked}
+        onEnter={() => {
           together.current = startingTogether(rows, row)
         }}
-        onChange={(event) => {
-          change(at, aStartTyped(event.target.value), together.current, { startFollows: false })
+        onChange={(next) => {
+          change(at, aStartTyped(next), together.current, { startFollows: false })
         }}
       />
     ))
@@ -423,6 +422,22 @@ export function EventRaces({
        that says it is fine sends a reader looking somewhere else
        (WCAG 2.2 SC 3.3.1). */
     const wrong = why(row, cell) !== undefined
+
+    if (isALengthOfTime(cell)) {
+      return field(row, at, cell, asked, (id) => (
+        <TimeField
+          id={id}
+          kind={cell === 'limitHours' ? 'duration' : 'limit'}
+          value={row[cell]}
+          label={cellName(cell, at)}
+          required={asked}
+          invalid={wrong}
+          describedBy={wrong ? problemId(at, cell) : undefined}
+          locked={locked}
+          onChange={(next) => change(at, { [cell]: next })}
+        />
+      ))
+    }
 
     return field(row, at, cell, asked, (id) => (
       <input
@@ -626,6 +641,7 @@ export function EventRaces({
                 {start(row, at)}
                 {takesACutoff(row) && measure(row, at, 'cutoffHours')}
               </div>
+              <RunsUntil row={row} />
 
               <div className="race__actions">
                 <ActionButton

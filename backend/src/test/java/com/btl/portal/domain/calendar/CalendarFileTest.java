@@ -63,7 +63,7 @@ class CalendarFileTest {
 	void anEventWithAnHourIsWrittenAsTwoMoments() {
 		CalendarEntry atNine = new CalendarEntry(41, "Prva trka", LocalDate.of(2027, 6, 5), LocalDate.of(2027, 6, 5),
 				new HoursOfAnEntry(Instant.parse("2027-06-05T07:00:00Z"), Instant.parse("2027-06-06T01:30:00Z")), CHANGED,
-				false, "Beograd, Srbija", "Prva: start 9.00", "https://primer.rs/sr/kalendar/prva");
+				false, "Beograd, Srbija", "Prva: start 9:00", "https://primer.rs/sr/kalendar/prva");
 		byte[] file = CalendarFile.of("BTL", List.of(atNine));
 
 		assertThat(linesOf(file)).contains("DTSTART:20270605T070000Z", "DTEND:20270606T013000Z", "TRANSP:TRANSPARENT",

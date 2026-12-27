@@ -59,9 +59,9 @@ class EntryForGoogleTest {
 				Map.of("dateTime", "2027-04-17T09:30:00Z", "timeZone", "Europe/Belgrade"));
 		assertThat(days.get(1).body()).containsEntry("start",
 				Map.of("dateTime", "2027-04-18T06:00:00Z", "timeZone", "Europe/Belgrade"));
-		assertThat(days.get(0).description()).isEqualTo("Desetka: start 9.00, 10 km, limit 2 h\n"
-				+ "Štafeta: start 10.30, 10 km, limit 1 h\n" + PAGE);
-		assertThat(days.get(1).description()).isEqualTo("Maraton: start 8.00, 10 km, limit 6 h\n" + PAGE);
+		assertThat(days.get(0).description()).isEqualTo("Desetka: start 9:00, 10 km, limit 2 h\n"
+				+ "Štafeta: start 10:30, 10 km, limit 1 h\n" + PAGE);
+		assertThat(days.get(1).description()).isEqualTo("Maraton: start 8:00, 10 km, limit 6 h\n" + PAGE);
 	}
 
 	@Test
@@ -92,7 +92,7 @@ class EntryForGoogleTest {
 				tuple("btlr33", "Maraton", SUNDAY));
 		assertThat(his.get(0).body()).containsEntry("start",
 				Map.of("dateTime", "2027-04-17T08:30:00Z", "timeZone", "Europe/Belgrade"));
-		assertThat(his.get(0).description()).isEqualTo("Štafeta: start 10.30, 10 km, limit 1 h\n" + PAGE);
+		assertThat(his.get(0).description()).isEqualTo("Štafeta: start 10:30, 10 km, limit 1 h\n" + PAGE);
 	}
 
 	@Test

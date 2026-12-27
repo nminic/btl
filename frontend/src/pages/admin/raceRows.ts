@@ -1,11 +1,19 @@
-import { readClock, storedClock } from '../../forms/clockField'
+import {
+  clockFault,
+  lengthFault,
+  readClock,
+  readLength,
+  storedClock,
+  writtenLength,
+  type ClockFault,
+  type LengthFault,
+} from '../../forms/clockField'
 import { isoDate } from '../../forms/dateField'
 import { trka } from '../../forms/definitions'
 import { isWhole, parseNumber } from '../../forms/numberField'
 import { categoryOf } from '../../data/raceCategory'
 import { raceKind } from '../../data/raceKind'
 import { inEventOrder } from '../../data/raceOrder'
-import { formatClock } from '../../i18n/format'
 import type { Race, RaceKind } from '../../data/types'
 
 /**
@@ -74,17 +82,16 @@ export type RaceRow = {
    */
   kind: RaceKind
   /**
-   * How long a timed race lasts, **in hours**, which is the unit the table asks in
-   * and the owner's own („24 h", „6 h"). The record keeps seconds
-   * (`data/types.ts`), so the unit is in the name on both sides and `storedRow`
-   * does the one conversion there is.
+   * How long a timed race lasts, in hours and minutes, „24:00" (owner, 27.12.2026: „limit i trajanje kao sati i
+   * minuti"). The record keeps seconds (`data/types.ts`), so the unit is in the name on both sides and `storedRow`
+   * does the one conversion there is (`forms/clockField.ts`, `readLength`).
    */
   limitHours: string
   distanceKm: string
   ascentM: string
   descentM: string
-  /** When the race starts, as it is typed: „9", „9.00" and „9:00" are one hour (`forms/clockField.ts`). Never asked for
-   *  (owner, 26.12.2026). */
+  /** When the race starts, as its two boxes hold it: „9:" and „09:00" are one hour (`forms/clockField.ts`). Never asked
+   *  for (owner, 26.12.2026). */
   start: string
   /** Whether the start of a row added with „Nova trka" still follows the day of the row (`aDayChosen`): nobody has typed
    *  into its own box. */
@@ -92,7 +99,7 @@ export type RaceRow = {
   /** Whether that start was emptied from a box, its own or that of the first race of its day, which leaves the row with no
    *  hour on purpose: nothing fills it until its day is changed or an hour is typed (`aStartTyped`). */
   startCleared?: boolean
-  /** How long the course is open, in hours like the limit of a timed race above. A fact of its own: what a timed race
+  /** How long the course is open, in hours and minutes like the duration of a timed race above. A fact of its own: what a timed race
    *  lasts is scored and this is not, so a timed race carries none (`takesACutoff`). */
   cutoffHours: string
   /**
@@ -200,7 +207,7 @@ export function followingTheDay(rows: readonly RaceRow[], day: string): RaceRow[
   )
 }
 
-/** The hour a start box says, however it is spelt („9" and „9.00" are one), and its own text where it says none. */
+/** The hour a start says, however far it is typed („9:" and „09:00" are one), and its own text where it says none. */
 function hourOf(start: string): string {
   return readClock(start) ?? start
 }
@@ -218,10 +225,9 @@ export function startingTogether(rows: readonly RaceRow[], typed: RaceRow): stri
     : []
 }
 
-/** Seconds as the hours a box holds, and an empty box for none. Four decimals say every whole second and keep two hours
- *  and twenty minutes from opening as 2.3333333333333335. */
-function hoursOf(seconds: number): string {
-  return seconds === 0 ? '' : String(Number((seconds / 3600).toFixed(4)))
+/** Seconds as the two boxes hold them, and empty boxes for none. */
+function lengthOf(seconds: number): string {
+  return seconds === 0 ? '' : writtenLength(seconds)
 }
 
 export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): RaceRow[] {
@@ -235,12 +241,12 @@ export function rowsOf(races: RaceOfRow[], fieldDate: (iso: string) => string): 
       renamed: race.renamed,
       date: fieldDate(race.date),
         kind: race.kind,
-      limitHours: hoursOf(race.limitSeconds),
+      limitHours: lengthOf(race.limitSeconds),
       distanceKm: String(race.distanceKm),
       ascentM: String(race.ascentM),
       descentM: String(race.descentM),
-      start: formatClock(race.startTime),
-      cutoffHours: hoursOf(race.cutoffSeconds),
+      start: race.startTime,
+      cutoffHours: lengthOf(race.cutoffSeconds),
       copied: false,
     }))
 }
@@ -274,6 +280,17 @@ export function aKindChosen(row: Pick<RaceRow, 'id' | 'copied'>, kind: RaceKind)
  *  measure added there and forgotten here does not compile. */
 export const MEASURES = ['distanceKm', 'limitHours', 'ascentM', 'descentM', 'cutoffHours'] as const
 
+/** The two measures that are a length of time, typed as hours and minutes (`forms/TimeField.tsx`), beside the three that
+ *  are a number. */
+export const LENGTHS_OF_TIME = ['limitHours', 'cutoffHours'] as const
+
+export type LengthOfTime = (typeof LENGTHS_OF_TIME)[number]
+
+export function isALengthOfTime(field: keyof typeof BOUNDS): field is LengthOfTime {
+  return LENGTHS_OF_TIME.some((one) => one === field)
+}
+
+/** Between what a measure has to lie. The two lengths of time are bounded in hours, like the figures of the server. */
 export const BOUNDS: Record<(typeof MEASURES)[number], { least: number; most: number }> = {
   distanceKm: { least: 0.1, most: 1000 },
   /* A limit of nought is not a limit, and two hundred hours is the ceiling the two
@@ -428,17 +445,22 @@ function read(said: string): number {
   return parseNumber(said) ?? Number.NaN
 }
 
+/** And a length of time as the seconds it is stored in, the same way. */
+function secondsOf(said: string): number {
+  return readLength(said) ?? Number.NaN
+}
+
 /**
  * Whether the server keeps this measure as a WHOLE number, read off the race's own definition
  * and not written here: `admin-trka.form.json` says so of the climb and the fall
  * (`"integer": true`), and `forms/wholeNumbers.test.ts` holds that to `RaceWriteApi`. The limit
- * has no field there, because it is typed in hours with decimals on purpose and stored as whole
- * seconds (`storedRow`), so it is not whole.
+ * has no field there, because it is typed as hours and minutes and stored as whole seconds
+ * (`storedRow`), so it is not a number of this kind at all.
  *
  * <p>Asked by the refusal below and by the keyboard the cell offers (`EventRaces.tsx`), so the
  * two cannot disagree about which cells take a separator.
  */
-export function keptWhole(field: keyof typeof BOUNDS): boolean {
+export function keptWhole(field: RaceCell): boolean {
   return trka.fields.some((one) => one.name === field && one.integer === true)
 }
 
@@ -446,10 +468,16 @@ export function keptWhole(field: keyof typeof BOUNDS): boolean {
  *  readers below walk, so a cell added to the table is asked about without anybody remembering to. */
 export type RaceCell = keyof typeof BOUNDS | 'date' | 'name' | 'start'
 
-/** The five ways one cell of this table can be wrong, which are the five things a reader is told
- *  to do something different about: write it, write a number, write a whole one, write one inside
- *  the range, write an hour. */
-export type WhatIsWrong = 'missing' | 'notANumber' | 'notWhole' | 'outOfBounds' | 'notAnHour'
+/** The ways one cell of this table can be wrong, which are the things a reader is told to do
+ *  something different about: write it, write a number, write a whole one, write one inside
+ *  the range, and what is wrong with an hour or with a length of time (`forms/clockField.ts`). */
+export type WhatIsWrong =
+  | 'missing'
+  | 'notANumber'
+  | 'notWhole'
+  | 'outOfBounds'
+  | ClockFault
+  | LengthFault
 
 /** Every cell of a row in the order the table draws them: the name, the day, what the race is, when it starts and how
  *  long the course is open. */
@@ -500,7 +528,7 @@ export function whyWrong(row: RaceRow, field: RaceCell): WhatIsWrong | undefined
   }
 
   if (field === 'start') {
-    return readClock(row.start) === null ? 'notAnHour' : undefined
+    return clockFault(row.start)
   }
 
   if (!isBounded(row, field)) {
@@ -515,6 +543,14 @@ export function whyWrong(row: RaceRow, field: RaceCell): WhatIsWrong | undefined
     return asksFor(row, field) ? 'missing' : undefined
   }
 
+  const { least, most } = BOUNDS[field]
+
+  if (isALengthOfTime(field)) {
+    const seconds = secondsOf(said)
+
+    return lengthFault(said) ?? (seconds >= least * 3600 && seconds <= most * 3600 ? undefined : 'outOfBounds')
+  }
+
   const number = parseNumber(said)
 
   if (number === null) {
@@ -527,8 +563,6 @@ export function whyWrong(row: RaceRow, field: RaceCell): WhatIsWrong | undefined
   if (keptWhole(field) && !isWhole(said)) {
     return 'notWhole'
   }
-
-  const { least, most } = BOUNDS[field]
 
   return number >= least && number <= most ? undefined : 'outOfBounds'
 }
@@ -550,7 +584,7 @@ export function isWrong(row: RaceRow, field: RaceCell): boolean {
  * The key of the sentence that says what is wrong with one cell, built from the cell and the
  * reason and never written out per pair.
  *
- * <p>The name, the day and the start have one sentence each, because for them there is one thing to say. A
+ * <p>The name and the day have one sentence each, because for them there is one thing to say. A
  * measure has the four, and the one reason that is worded differently by cell is „not a number":
  * a cell that is kept whole is told a whole number and one that is not is told a number with a
  * comma, because the example in the sentence is what the administrator copies.
@@ -561,8 +595,9 @@ export function sentenceFor(field: RaceCell, why: WhatIsWrong): string {
     return `admin.race.wrong.${field}`
   }
 
-  if (field === 'start') {
-    return 'admin.race.wrong.notAnHour'
+  /* The two a field of time says itself while it is typed (`forms/TimeField.tsx`), in the same words. */
+  if (why === 'hoursPast' || why === 'minutesPast') {
+    return `form.errors.${why}`
   }
 
   if (why === 'notANumber') {
@@ -586,7 +621,11 @@ export function boundsOf(field: RaceCell, locale: string): Record<string, string
     return {}
   }
 
-  const written = (number: number) => String(number).replace('.', locale === 'sr' ? ',' : '.')
+  /* A length of time in the shape it is typed in, „od 0:06 do 200:00". */
+  const written = (number: number) =>
+    isALengthOfTime(field)
+      ? writtenLength(Math.round(number * 3600))
+      : String(number).replace('.', locale === 'sr' ? ',' : '.')
 
   return { least: written(BOUNDS[field].least), most: written(BOUNDS[field].most) }
 }
@@ -730,10 +769,8 @@ export function storedRow(row: RaceRow, eventId: string): StoredRace {
        asks for; a row read off a race that already exists carries whatever that
        race is, and saving the event must hand it back unchanged. */
     kind: row.kind,
-    /* Hours in the table, seconds on the record, and nought where the race does not
-       run to a limit at all. Rounded because a tenth of an hour is 360 seconds
-       exactly but a third is not, and a limit is a whole number of seconds or it is
-       not a length of time anybody can be held to.
+    /* Hours and minutes in the table, seconds on the record, and nought where the race does
+       not run to a limit at all.
 
        Nought rather than whatever the cell still holds, because a reader may type a
        limit, change their mind about the kind and save: the cell keeps what was
@@ -746,7 +783,7 @@ export function storedRow(row: RaceRow, eventId: string): StoredRace {
        because the save asks `allFinished` first and a limit outside its bounds is
        what that refuses. A fallback would be a second answer to a question that has
        one, and nothing could ever fell it. */
-    limitSeconds: asksLimit(row) ? String(Math.round(read(row.limitHours) * 3600)) : '0',
+    limitSeconds: asksLimit(row) ? String(secondsOf(row.limitHours)) : '0',
     /* And the same the other way: a length belongs to a race that fixes one, so a
        race turned into a timed one does not carry the kilometres somebody typed
        before they changed their mind. */
@@ -762,7 +799,7 @@ export function storedRow(row: RaceRow, eventId: string): StoredRace {
     startTime: storedClock(row.start),
     /* Nought of an empty cell, and of a timed race whatever its cell held before the kind was changed. */
     cutoffSeconds:
-      takesACutoff(row) && row.cutoffHours !== '' ? String(Math.round(read(row.cutoffHours) * 3600)) : '0',
+      takesACutoff(row) && row.cutoffHours !== '' ? String(secondsOf(row.cutoffHours)) : '0',
     category: categoryOf(asksLength(row) ? distanceKm : 0),
   }
 }

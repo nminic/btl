@@ -18,8 +18,8 @@ public record CalendarWords(MailLanguage language) {
 
 	private static final String WORDS = "calendar/";
 
-	/** „9.00" and „16.30", as the portal writes an hour in both languages („1. januara u 10.00"). */
-	private static final DateTimeFormatter AN_HOUR = DateTimeFormatter.ofPattern("H.mm", Locale.ROOT);
+	/** „9:00" and „16:30", as the portal writes an hour in both languages (owner, 27.12.2026). */
+	private static final DateTimeFormatter AN_HOUR = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT);
 
 	static final String NAME = "name";
 
@@ -41,7 +41,7 @@ public record CalendarWords(MailLanguage language) {
 		return said(ASCENT).replace("{0}", String.valueOf(metres));
 	}
 
-	/** „start 9.00", by the clock of the place. */
+	/** „start 9:00", by the clock of the place. */
 	String start(LocalTime at) {
 		return said(START).replace("{0}", at.format(AN_HOUR));
 	}

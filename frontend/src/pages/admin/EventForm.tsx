@@ -12,7 +12,7 @@ import {
   useRaces,
 } from '../../data/useResource'
 import { useEveryResult } from '../../data/unscoredResults'
-import { formatClock, formatShortDate } from '../../i18n/format'
+import { formatShortDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
@@ -391,7 +391,7 @@ export function EventForm({ onClose, onHeld }: { onClose: () => void; onHeld: (h
             const held = copyOf(source)
 
             /* And the hour with it, for the same reason. */
-            return { ...held, date: fieldDate(held.date), startTime: formatClock(source.startTime) }
+            return { ...held, date: fieldDate(held.date), startTime: source.startTime }
           }
           /* A copy the address asks for, then a change it asks for, and otherwise a new event (`?nov=`). The copy is asked
              before the change so that an address which meant something before `?izmena=` existed goes on meaning it, and a
