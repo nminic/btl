@@ -145,6 +145,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   server?.stop()
   server = null
   forgetEveryCookie()
@@ -402,6 +403,11 @@ describe('what tells a machine from a person', () => {
     expect(name).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText(label)).toHaveFocus()
     expect(bodies()).toHaveLength(1)
+    /* A reader by ear is told which field, in the same alert, and only one that is wrong. */
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      `${sr.registration.notSent}Ime: ${sr.form.errors.required}`,
+    )
+    expect(screen.getByText(`Ime: ${sr.form.errors.required}`)).toHaveClass('visually-hidden')
   }, SLOW)
 
   it('takes the cursor to the wrong field where the reader has stayed on the button', async () => {
@@ -417,6 +423,84 @@ describe('what tells a machine from a person', () => {
     await waitFor(() => {
       expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
     })
+    /* He is standing on it, so it is not said a second time. */
+    expect(screen.getByRole('alert').textContent).toBe(sr.registration.notSent)
+  }, SLOW)
+
+  it('names every wrong field, the country of a town too, in the language of the page', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+    await waitFor(() => {
+      expect(openingsAsked()).toHaveLength(2)
+    })
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: '' } })
+    fireEvent.change(screen.getByRole('combobox', { name: /Mesto/ }), { target: { value: 'Nedođija' } })
+    act(() => {
+      screen.getByLabelText(/Poštanska adresa za slanje/).focus()
+    })
+
+    const heard = await screen.findByText(/^Ime: /)
+    const country = screen.getByLabelText(/^Država/)
+
+    expect(country).toHaveAttribute('aria-invalid', 'true')
+    expect(heard.textContent).toContain(`Ime: ${sr.form.errors.required} Država`)
+
+    await act(() => router.navigate('/en/registracija'))
+
+    expect(screen.getByRole('alert').textContent).toContain('First name: ')
+  }, SLOW)
+
+  /** Where the sentence stands on the screen, as the browser would measure it. */
+  function theSentenceStands(top: number, bottom: number) {
+    const measure = Element.prototype.getBoundingClientRect
+
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'alert' ? new DOMRect(0, top, 0, bottom - top) : measure.call(this)
+    })
+  }
+
+  async function calledOffByAChange(user: ReturnType<typeof setupUser>) {
+    await pressedAndWaiting(user)
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: '' } })
+    await screen.findByRole('alert')
+  }
+
+  const theBubble = () => document.querySelector('.toast__bubble')
+
+  it.each([
+    ['below the window', window.innerHeight - 20, window.innerHeight + 1],
+    ['above the window', -1, 40],
+  ])('says it in the bubble too where the sentence is %s, silently, until the next press', async (_, top, bottom) => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => new Promise<Response>(() => {})])
+    theSentenceStands(top, bottom)
+
+    const user = setupUser()
+    renderForm()
+    await calledOffByAChange(user)
+
+    expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    expect(theBubble()?.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    expect(theBubble()).toBeNull()
+    /* The room at the foot of the page stays, so nothing moves under him. */
+    expect(document.querySelector('.toast')).not.toBeNull()
+  }, SLOW)
+
+  it('puts no bubble in the page where the whole sentence is in the window', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+    theSentenceStands(0, window.innerHeight)
+
+    const user = setupUser()
+    renderForm()
+    await calledOffByAChange(user)
+
+    expect(document.querySelector('.toast')).toBeNull()
   }, SLOW)
 
   it('takes the cursor to the wrong field on a press of Enter from another box', async () => {
@@ -563,6 +647,17 @@ describe('what tells a machine from a person', () => {
     expect(bodies()[1]).toEqual(expect.objectContaining({ mailLanguage: 'en' }))
   }, SLOW)
 
+  it('says nothing at a change of language where nothing was being sent', async () => {
+    watched([() => did()])
+
+    const user = setupUser()
+    const router = renderAt(<Registration />, '/sr/registracija').router
+
+    await act(() => router.navigate('/en/registracija'))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  }, SLOW)
+
   it('leaves the next press alone when the one it called off ends', async () => {
     let answer: (response: Response) => void = () => {}
     registrationAnswered(
@@ -586,6 +681,8 @@ describe('what tells a machine from a person', () => {
     await act(longerThanTheHold)
 
     expect(screen.getByText(en.registration.sending)).toBeVisible()
+    /* And the one called off says nothing over the one that is going. */
+    expect(screen.queryByRole('alert')).toBeNull()
     await user.click(again)
     expect(bodies()).toHaveLength(1)
 
@@ -612,6 +709,8 @@ describe('what tells a machine from a person', () => {
     await act(() => router.navigate('/en/registracija'))
     /* Still out, and so still the one press: the screen goes on saying it is sending. */
     expect(screen.getByText(en.registration.sending)).toBeVisible()
+    /* It may yet go through, so nothing says that it did not. */
+    expect(screen.queryByRole('alert')).toBeNull()
     await act(async () => {
       answer(refused('registrationNotSentOpenAgain'))
     })
