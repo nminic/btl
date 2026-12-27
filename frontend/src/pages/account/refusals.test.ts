@@ -66,6 +66,7 @@ import { THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
 import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
 import { WHEN_SENDING_A_LETTER } from '../admin/rosterLetter'
+import { WHEN_DELETING_A_NOTE, WHEN_SAVING_A_NOTE } from '../admin/rosterNotes'
 import { WHEN_GIVING_A_SHIRT } from '../admin/rosterShirts'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
 import {
@@ -818,6 +819,8 @@ describe('the reasons the server can name', () => {
     /* ADDED 27.12.2026 WITH THE BOX „MAJICA” OF THE SCREEN „TAKMIČARI” (V140): not a member of that season, and a request
        that says no season or no answer. */
     ['RosterShirtApi.java', [WHEN_GIVING_A_SHIRT], 2],
+    /* ADDED 27.12.2026 WITH THE WINDOW „BELEŠKE” (V146): no text, too long, moved on since it was read, and gone. */
+    ['CompetitorNotesApi.java', [WHEN_SAVING_A_NOTE, WHEN_DELETING_A_NOTE], 4],
     /* ADDED 28.09.2026 WITH THE SCREEN THAT ANSWERS A SERVED INVITATION INTO A RACING PAIR.
        Seven constants, and the count splits three ways: three are not refusals at all
        (`NOT_A_REASON` above), two are real refusals of the act that ASKS rather than answers

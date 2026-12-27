@@ -420,6 +420,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. Here each of the three columns is drawn through `Resource`; the sum beside the heading is written only when all three are known. Held by `pages/admin/panel/panel.test.tsx` („says it in the column whose answer did not come”).',
   },
   {
+    file: 'pages/admin/panel/NotesBlock.tsx',
+    how: 'says',
+    why: 'As every block of the panel: one whose answer did not come says so in its own place while the others work.',
+  },
+  {
     file: 'pages/admin/panel/SeasonBlock.tsx',
     how: 'says',
     why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. The block reads the status only for the season in its heading; what is under it is drawn through `Resource`. Held by `pages/admin/panel/panel.test.tsx` („says it in the block of the season”).',

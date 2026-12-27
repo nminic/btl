@@ -386,7 +386,10 @@ describe('which fields the portal serves', () => {
        Added to the snapshot by hand. */
     /* **Thirty-one since the panel of the administration (27.12.2026): `panel/season.json`** (`PanelSeasonApi`). Counts and sums by month
        and never a name, so nothing about anybody. Added to the snapshot by hand; its season is named in `MAY_HOLD_A_YEAR`. */
-    expect(Object.keys(served)).toHaveLength(31)
+    /* **Thirty-three since the notes of the administration (27.12.2026): `panel/notes.json` and `roster/notes.json`**
+       (`CompetitorNotesApi`), answered to the administrator alone: whom a note is about, its text and its day, and how many there
+       are about whom. The day is the day it was written. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(33)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

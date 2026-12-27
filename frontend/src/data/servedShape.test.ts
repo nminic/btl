@@ -47,7 +47,9 @@ import type {
   SponsorEntered,
   PageDays,
   PageInBrief,
+  PanelNotes,
   PanelSeason,
+  RosterNotesCounts,
   PriceStanding,
   PriceStandingRow,
   StaticPage,
@@ -264,6 +266,16 @@ const aPageUnderWay: PageInBrief = {
     englishToReview: 1,
   },
 }
+/** The last notes on the panel of the administration (`CompetitorNotesApi`), about a member and about a registration that never
+ *  got a number, and how many there are about whom. */
+const thePanelNotes: PanelNotes = {
+  notes: [
+    { id: 9, competitorId: 41, memberNumber: '000041', firstName: 'Mira', lastName: 'Clanovic', body: 'Tekst.', writtenOn: '2026-12-20' },
+    { id: 4, competitorId: 42, firstName: 'Bora', lastName: 'Bez', body: 'Tekst.', writtenOn: '2026-11-03' },
+  ],
+}
+const theNotesOfTheRoster: RosterNotesCounts = { competitors: [{ competitorId: 41, notes: 2 }] }
+
 /** The season on the panel of the administration (`PanelSeasonApi`): a month, and the row of everything before the first, which
  *  has no first day. */
 const thePanelSeason: PanelSeason = {
@@ -1035,6 +1047,18 @@ describe('the answer the backend gives', () => {
     }
   })
 
+  it.each([
+    ['panel/notes', 'notes', thePanelNotes.notes, 3],
+    ['roster/notes', 'competitors', theNotesOfTheRoster.competitors, 2],
+  ] as const)('reads %s of the administration, the record and the rows inside it', (name, field, samples, many) => {
+    const rows = [servedAnswer(name)[field]].flat().map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
+
+    expect(Object.keys(servedAnswer(name))).toEqual([field])
+    expect(rows).toHaveLength(many)
+    expect(shared(samples.map((one) => ({ ...one })), rows), `${name}.${field}`).toEqual([])
+    samples.forEach((one, at) => expect(missing({ ...one }, rows[at] ?? {})).toEqual([]))
+  })
+
   it('reads the season on the panel of the administration, the record and the months inside it', () => {
     const served = servedAnswer('panel/season')
     const rows = (Array.isArray(served.periods) ? served.periods : []).map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
@@ -1362,6 +1386,10 @@ describe('the answer the backend gives', () => {
       /* THE SEASON ON THE PANEL OF THE ADMINISTRATION (27.12.2026), measured on the day it arrives: the record, and a period in
          both its states. */
       'panel/season',
+      /* THE NOTES OF THE ADMINISTRATION (27.12.2026), measured on the day they arrive: a note about a member and one about nobody
+         with a number, and the count of the mark. */
+      'panel/notes',
+      'roster/notes',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

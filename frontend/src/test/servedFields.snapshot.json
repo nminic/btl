@@ -312,6 +312,16 @@
     "season",
     "since"
   ],
+  "panel/notes.json": [
+    "notes",
+    "notes.body",
+    "notes.competitorId",
+    "notes.firstName",
+    "notes.id",
+    "notes.lastName",
+    "notes.memberNumber",
+    "notes.writtenOn"
+  ],
   "panel/season.json": [
     "balance",
     "competitors",
@@ -493,6 +503,11 @@
     "competitors.tasks.since",
     "competitors.viber",
     "seasonOnSale"
+  ],
+  "roster/notes.json": [
+    "competitors",
+    "competitors.competitorId",
+    "competitors.notes"
   ],
   "sponsors.json": [
     "ofTheDay",
