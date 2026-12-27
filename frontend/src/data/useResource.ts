@@ -24,6 +24,7 @@ import type {
   InboxLine,
   League,
   Moderator,
+  PanelSeason,
   PageDays,
   PageInBrief,
   PriceStanding,
@@ -819,6 +820,9 @@ export const useLeaguesInTheReadersLanguage = () => {
 
   return useResource<League[]>(THE_LEAGUES, { language: locale })
 }
+/** The block „Sezona” of the panel of the administration, asked again whenever the list it is counted over is dropped. */
+export const usePanelSeason = () =>
+  useResource<PanelSeason>('panel/season', { revision: useHowManyTimesDropped('panel/season') })
 export const useModerators = () => useResource<Moderator[]>('moderators')
 export const useSystemHealth = () => useResource<SystemHealth>('panel/health')
 /**
