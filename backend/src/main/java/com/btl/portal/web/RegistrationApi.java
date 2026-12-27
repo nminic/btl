@@ -9,6 +9,7 @@ import com.btl.portal.domain.mail.WhatTheMessageSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Message;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.member.ReferralCode;
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.domain.registration.Guardianship;
 import com.btl.portal.domain.registration.WhatAFieldMeans;
 import com.btl.portal.domain.registration.WhatRegistrationAsksFor;
@@ -21,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -157,14 +160,14 @@ import java.util.regex.Pattern;
  *     number: a journal is appended to and its line numbers move on the next
  *     dictation, while a date and the opening words of a decision are what finds it in
  *     five years. V23 says the same thing about itself.
- * <li><b>The check against false registrations.</b> PDL: „Protiv laznih registracija i
- *     spama ide bot provera na prijavi takmicara." There is none, here or anywhere, and
- *     this route is an anonymous write that costs a full bcrypt and an SMTP round trip.
- *     What it does now have is a rate limit: {@code frontend/nginx.conf} gives
- *     {@code /api/registration} its own {@code limit_req}, in the shape signing in
- *     already had eight lines above it and for the same reason. A limit is not the bot
- *     check and does not pretend to be one - it slows a machine down, it does not tell
- *     one from a person - so the sentence above stays open and stays its own increment.
+ * <li><b>Telling a clever machine from a person.</b> PDL: „Protiv laznih registracija i
+ *     spama ide bot provera na prijavi takmicara." Since 27.12.2026 there is the first step
+ *     of it, the owner's „Uradi korak 1": a field nobody sees and a shortest time of filling
+ *     the form in ({@link #turnedAway}). It stops a machine that fills everything or sends at
+ *     once, and not one written against this form, which leaves the field empty and waits.
+ *     Under it stands the limit of {@code frontend/nginx.conf} and of {@link AttemptsAtTheDoor}.
+ *     A check that tells the two apart is the second step and stays unbuilt until the first
+ *     proves not enough.
  * <li><b>THE PERSON WHOSE MESSAGE NEVER WENT OUT.</b> Since the message is sent after
  *     the commit (see {@link #write}), a relay that is down leaves a real account, a
  *     real member and a real token, and answers 204. He is told to look in his unwanted
@@ -198,8 +201,9 @@ import java.util.regex.Pattern;
 class RegistrationApi {
 
 	/**
-	 * The one thing on this server that writes a line to a file, and it writes exactly
-	 * one: a confirmation message the relay would not take.
+	 * The one thing on this server that writes a line to a file, and it writes two: a
+	 * confirmation message the relay would not take, and a registration turned away as a
+	 * machine's ({@link #turnedAway}), which names the reason and nothing about the person.
 	 *
 	 * <p>Nothing else under {@code backend/src/main} logs anything, which is deliberate
 	 * and stays that way - a portal that logs what it does is a portal whose disk holds
@@ -256,6 +260,19 @@ class RegistrationApi {
 	 */
 	static final String TOO_MANY_ATTEMPTS = "tooManyAttempts";
 
+	/**
+	 * Turned away before anything was looked at: the field a person cannot see was filled in, or the form
+	 * was sent sooner than a person fills it in (owner, 27.12.2026). One name for both, and the sentence
+	 * on the screen says neither.
+	 */
+	static final String THE_REGISTRATION_WAS_NOT_SENT = "registrationNotSent";
+
+	/**
+	 * The moment the form was opened could not be read, or none came. The same sentence; told apart only
+	 * so that the screen asks for a new one, which is what gets a person past a restart of the server.
+	 */
+	static final String THE_FORM_HAS_TO_BE_OPENED_AGAIN = "registrationNotSentOpenAgain";
+
 	private final JdbcClient db;
 
 	private final Postman postman;
@@ -294,7 +311,10 @@ class RegistrationApi {
 
 	private final AttemptsAtTheDoor door;
 
+	private final FormStamp stamp;
+
 	/**
+	 * @param stamp   what reads the moment the form was opened
 	 * @param address where the portal lives, which is what the link in the message hangs
 	 *                off. {@link WhatTheMessageSays} says at length why it may never be
 	 *                taken off the incoming request: a host is written by whoever sent
@@ -309,7 +329,7 @@ class RegistrationApi {
 	 */
 	RegistrationApi(JdbcClient db, Postman postman, Clock clock,
 			TransactionTemplate inOneTransaction, ATownFromTheCodebookOrTyped towns, AttemptsAtTheDoor door,
-			@Value("${btl.portal.address}") String address, TheLettersSent letters) {
+			FormStamp stamp, @Value("${btl.portal.address}") String address, TheLettersSent letters) {
 
 		this.db = db;
 		this.postman = postman;
@@ -318,6 +338,7 @@ class RegistrationApi {
 		this.inOneTransaction = inOneTransaction;
 		this.towns = towns;
 		this.door = door;
+		this.stamp = stamp;
 		this.portal = new Portal(address);
 
 		/* READ ONCE, HERE, AND NOT ON EVERY REGISTRATION. The controller is a singleton,
@@ -391,13 +412,15 @@ class RegistrationApi {
 	 *                it makes the telephone required ({@link WhatRegistrationAsksFor#ONLY_FOR_THE_VIBER_COMMUNITY}),
 	 *                and the moment it was given is what the row keeps ({@code competitor.viber_community_at},
 	 *                V106). Nothing is sent to Viber: „Vodi se ručno" (P22)
+	 * @param formOpened what {@link RegistrationFormApi} handed out when the form was opened
+	 * @param formCheck the field nobody sees ({@code Registration.tsx}); a person leaves it empty
 	 */
 	record Typed(String firstName, String lastName, String fatherName, String birthDate,
 			String gender, Boolean beginner, String email, String password,
 			String passwordRepeat, String address, Long placeId, String city, String country,
 			String idNumber, String phone, String shirtSize, Boolean healthStatement,
 			String parentConsent, String parentRelation, String referredBy, String mailLanguage,
-			Boolean viberCommunity) {
+			Boolean viberCommunity, String formOpened, String formCheck) {
 	}
 
 	/** Why a registration was refused, and never which field. */
@@ -411,12 +434,35 @@ class RegistrationApi {
 		   away with 400 before this method runs. `aRequestWithNoFormAtAllNeverReachesUs`
 		   is what holds that guarantee. */
 
+		/* A SCREEN FROM BEFORE THE STAMP sends no such field at all, where this one always sends it, empty
+		   if it has to. It is answered 400 with no body, which that screen already says as „Ništa nije
+		   sačuvano. Greška je na našoj strani; piši nam na info@balkanskatrkackaliga.net.", and BEFORE the
+		   count: nothing is written for it, so a machine that leaves the field out gains nothing by not
+		   being counted. Not 403, which no write of the portal answers once its token is good
+		   (`NoWriteIsAnswered403Test`, `askTheServer.ts` sends such a write twice). That screen has no
+		   sentence that asks for a reload and is drawn for a 400; a reason it knows would send the reader
+		   to correct answers that are not wrong. */
+		if (typed.formOpened() == null) {
+			LOG.info("a registration was turned away and nothing was written: the form that sent it has no moment of opening");
+
+			return ResponseEntity.badRequest().build();
+		}
+
 		/* COUNTED FIRST, BEFORE ANYTHING ABOUT THE FORM IS ASKED: every attempt spends the
 		   allowance, a refused one as much as one that is written (`AttemptsAtTheDoor`). */
 		Optional<ResponseEntity<Refused>> tooMany = door.aRegistration(asking, new Refused(TOO_MANY_ATTEMPTS));
 
 		if (tooMany.isPresent()) {
 			return tooMany.orElseThrow();
+		}
+
+		/* AND THEN WHETHER IT IS A PERSON'S (owner, 27.12.2026), before anything about the form is
+		   read, so that a machine is given no bcrypt, no row and no letter. It has spent one of the
+		   hour's registrations already, as every attempt does. */
+		Optional<ResponseEntity<Refused>> machine = turnedAway(typed);
+
+		if (machine.isPresent()) {
+			return machine.orElseThrow();
 		}
 
 		LocalDate today = LocalDate.ofInstant(clock.instant(), SeasonClock.ZONE);
@@ -496,6 +542,47 @@ class RegistrationApi {
 			case TOO_SHORT -> no(THE_FORM_IS_NOT_COMPLETE);
 			case FINE -> writeThenSend(typed, language.get(), born, town, address, today, asking);
 		};
+	}
+
+	/**
+	 * THE ANSWER TO WHAT LOOKS LIKE A MACHINE, or nothing where the registration goes on.
+	 *
+	 * <p>Never a success that is not one: whoever is turned away is told so and may send it again. The
+	 * line written says why and carries nothing of what was typed, neither the address it named nor the
+	 * address it came from.
+	 */
+	private Optional<ResponseEntity<Refused>> turnedAway(Typed typed) {
+		Optional<Instant> opened = stamp.read(typed.formOpened());
+
+		if (opened.isEmpty()) {
+			LOG.info("a registration was turned away and nothing was written: the moment the form was opened could not be read");
+
+			return Optional.of(no(THE_FORM_HAS_TO_BE_OPENED_AGAIN));
+		}
+
+		Duration age = Duration.between(opened.orElseThrow(), clock.instant());
+
+		/* TOO OLD, OR FROM AHEAD OF THE CLOCK (which was then set back): either way a new stamp is what
+		   gets this person in, and the screen fetches one by itself. */
+		if (age.isNegative() || age.compareTo(FormStamp.LONGEST) > 0) {
+			LOG.info("a registration was turned away and nothing was written: the moment the form was opened is no longer good");
+
+			return Optional.of(no(THE_FORM_HAS_TO_BE_OPENED_AGAIN));
+		}
+
+		if (typed.formCheck() != null && !typed.formCheck().isEmpty()) {
+			LOG.info("a registration was turned away and nothing was written: the field nobody sees was filled in");
+
+			return Optional.of(no(THE_REGISTRATION_WAS_NOT_SENT));
+		}
+
+		if (age.compareTo(FormStamp.SHORTEST) < 0) {
+			LOG.info("a registration was turned away and nothing was written: the form was sent too soon after it was opened");
+
+			return Optional.of(no(THE_REGISTRATION_WAS_NOT_SENT));
+		}
+
+		return Optional.empty();
 	}
 
 	/**

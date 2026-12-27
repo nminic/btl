@@ -36,6 +36,7 @@ import { aMark, aPaidMember, theSuperadmin, type Member } from './support/league
 import { aFreshAddress, linksIn, theLetterTo } from './support/mailbox.ts'
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { Person } from './support/portal.ts'
+import { AS_LONG_AS_A_PERSON_NEEDS } from './support/seed.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { quiet, shown, withVisits } from './support/visits.ts'
 import { noticeWords, words } from './support/words.ts'
@@ -88,6 +89,9 @@ async function registersAt(visit: Visit, address: string, firstName: string, ema
   await page.getByRole('listbox', { name: words('form.places') }).getByRole('option').first().click()
   await page.getByLabel(new RegExp(words('registration.shirtSize'))).selectOption('L')
   await page.getByLabel(new RegExp('zdravstveno stanje')).check()
+
+  /* A person takes longer than this to fill the form in; a browser driven by a case does not, and would be taken for a machine. */
+  await page.waitForTimeout(AS_LONG_AS_A_PERSON_NEEDS)
 
   const [sent] = await Promise.all([
     page.waitForResponse((one) => new URL(one.url()).pathname === '/api/registration' && one.request().method() === 'POST'),

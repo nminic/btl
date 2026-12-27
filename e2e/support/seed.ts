@@ -111,11 +111,36 @@ const bornThirtyYearsBefore = (day: string) => `${Number(day.slice(0, 4)) - 30}$
 export type Registering = { placeId?: number; referredBy?: string; gender?: 'M' | 'F' }
 
 /**
+ * THE SHORTEST A REGISTRATION FORM MAY HAVE STOOD OPEN, and a little over (owner, 27.12.2026, „Uradi korak 1"; the
+ * server measures three seconds). A case that fills the form faster than a person waits this before it presses.
+ */
+export const AS_LONG_AS_A_PERSON_NEEDS = 3_100
+
+/** The moment each backend handed out, asked for once and waited out once: the server keeps none, so it serves again. */
+const formsOpened = new Map<string, Promise<string>>()
+
+async function openTheForm(person: Person): Promise<string> {
+  const answer = await person.send('GET', '/api/registration/form')
+
+  expect200s('opening the registration form', answer)
+
+  const read: unknown = answer.json()
+
+  if (typeof read !== 'object' || read === null || !('formOpened' in read) || typeof read.formOpened !== 'string') {
+    throw notMeasured(`GET /api/registration/form answered no moment: ${answer.text.slice(0, 200)}`)
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, AS_LONG_AS_A_PERSON_NEEDS))
+
+  return read.formOpened
+}
+
+/**
  * A REGISTRATION AS THE FORM SENDS IT, straight to the backend. Answers what the route answered, so a case
  * can send it through nginx and the seed can send it past.
  */
 export async function register(person: Person, where: Where, email: string, firstName: string, registering: Registering = {}) {
-  return person.send('POST', '/api/registration', {
+  const body = {
     ...(registering.referredBy === undefined ? {} : { referredBy: registering.referredBy }),
     firstName,
     lastName: 'Etoetović',
@@ -131,7 +156,25 @@ export async function register(person: Person, where: Where, email: string, firs
     idNumber: 'AB1234567',
     shirtSize: 'L',
     healthStatement: true,
-  })
+  }
+  const send = async () => {
+    const opened = formsOpened.get(where.backend) ?? openTheForm(person)
+
+    formsOpened.set(where.backend, opened)
+
+    return person.send('POST', '/api/registration', { ...body, formOpened: await opened, formCheck: '' })
+  }
+  const answer = await send()
+
+  /* A backend started again between two stages no longer reads the moment it handed out before, and says so, as it
+     does to a person whose form stood open over a restart. He opens the form again, and so does this. */
+  if (answer.status !== 400 || !answer.text.includes('registrationNotSentOpenAgain')) {
+    return answer
+  }
+
+  formsOpened.delete(where.backend)
+
+  return send()
 }
 
 /** Registered, confirmed through his letter, and signed in: a member who has not paid, and the address he did it with. */
