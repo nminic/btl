@@ -118,6 +118,7 @@ function run(over: Served): Served {
     ascentM: 50,
     descentM: 50,
     eventKind: 'race',
+    runSentAt: null,
     ...over,
   }
 }
@@ -1340,7 +1341,7 @@ describe('the windows of a run, further', () => {
   it('sends nothing for „Odobri” pressed before the picture is seen, and names the picture it saw once it is', async () => {
     /* Told off and not switched off, so the press reaches the decision, which refuses it (`runDecision.ts`, `decide`):
        the owner's „I odobravanje slike traži viđenu sliku.” And once seen, the approval names the picture by its key
-       (`verificationWrites.ts`, `namingTheProof`), so a picture that moved on is refused by the route. Asked of the
+       (`verificationWrites.ts`, `namingWhatHeSaw`), so a picture that moved on is refused by the route. Asked of the
        window of a report since phase 4 of „Događaji”, where the queue of results that asked it went. */
     const user = setupUser()
     const server = theServer([{ ...A, photoId: 77 }, B])
@@ -1363,6 +1364,27 @@ describe('the windows of a run, further', () => {
     expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toMatchObject({
       approved: true,
       seenPhotoId: 77,
+    })
+  }, SLOW)
+
+  it('names the moment of the run it read, for the approval of its window as it came from the server', async () => {
+    /* Two runs with two moments, and the second one decided, so the moment of another row is another value
+       (`verificationWrites.ts`, `namingWhatHeSaw`; `pending.ts`, `runFrom`). */
+    const user = setupUser()
+    const server = theServer([
+      { ...B, runSentAt: '2027-01-05T08:00:00.000001Z' },
+      { ...A, runSentAt: '2027-01-06T10:20:30.123456Z' },
+    ])
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })).getByRole('button', { name: 'Odobri (O)' }))
+
+    await waitFor(() => expect(writes(server.asked)).toHaveLength(1))
+    expect(JSON.parse(String(must(writes(server.asked)[0], 'the decision').init?.body))).toEqual({
+      approved: true,
+      reason: '',
+      seenRunSentAt: '2027-01-06T10:20:30.123456Z',
     })
   }, SLOW)
 
@@ -1572,6 +1594,194 @@ describe('the windows of a run, further', () => {
 
     expect(window).toHaveTextContent('Pređeno168,420 km')
     expect(window).not.toHaveTextContent('Dužina')
+  }, SLOW)
+})
+
+describe('a run its member changes under the open window', () => {
+  /*
+   * The change stays on the same item with another moment (`MyResultSubmissionsApi`), so the window stands over it. The
+   * route here answers as the server does: a decision naming another moment than the one that waits is refused, one naming
+   * it is taken, whatever figures it carries. So only the BODY of the second decision says which figures were approved.
+   */
+  const T1 = '2026-07-04T08:00:00.000001Z'
+  const T2 = '2026-07-06T10:20:30.123456Z'
+  const NOTE = 'Prijava je promenjena, pogledaj je ponovo.'
+  /** The other rows, with moments of their own, so a moment of another row is another value. */
+  const OTHERS = [
+    { ...B, runSentAt: '2026-07-08T07:00:00.000007Z' },
+    { ...G, runSentAt: '2026-07-07T07:00:00.000009Z' },
+  ]
+
+  /** A server over a list that can change, refusing a decision that names a moment the item no longer has. */
+  function aListThatChanges(first: Served) {
+    let row = first
+    const server = theServer([])
+
+    const over = serving((path, init) =>
+      path === '/api/verification'
+        ? json([...OTHERS, row])
+        : path === `/api/verification/${String(first.id)}/decision` && init?.method === 'POST'
+          ? JSON.parse(String(init.body)).seenRunSentAt === row.runSentAt
+            ? json({ id: 1, state: 'approved' })
+            : new Response(JSON.stringify({ reason: NOTE }), { status: 409, headers: { 'content-type': 'application/json' } })
+          : null,
+    )
+
+    return {
+      becomes: (next: Served) => {
+        row = next
+      },
+      /** The bodies of the decisions sent, in order. */
+      sent: () => writes([...server.asked, ...over.asked]).map((one) => JSON.parse(String(one.init?.body))),
+      reads: () => [...server.asked, ...over.asked].filter((one) => one.path === '/api/verification').length,
+    }
+  }
+
+  /** The list read again with nobody pressing anything, waited for until it has been drawn. */
+  async function readAgain(list: ReturnType<typeof aListThatChanges>) {
+    const before = list.reads()
+
+    act(() => clearResourceCache('verification'))
+    await waitFor(() => expect(list.reads()).toBeGreaterThan(before))
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+  }
+
+  const box = (label: RegExp | string) => within(screen.getByRole('dialog')).getByRole('textbox', { name: label })
+  const press = (name: string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+  const NEW_RACE = { ...F, runSentAt: T1 }
+  const CHANGED = { ...F, subject: 'Zimska trka 8,5', distanceKm: 8.5, ascentM: 61, descentM: 62, seconds: 2603, runSentAt: T2 }
+
+  it('approves the figures he has just been shown and never the ones it was opened with, and keeps what the route said', async () => {
+    const list = aListThatChanges(NEW_RACE)
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+    fireEvent.change(box(/^Uspon/), { target: { value: '77' } })
+    list.becomes(CHANGED)
+    press('Odobri sa ovom trkom')
+
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    await screen.findByRole('dialog', { name: 'Upiši trku: Zimska trka 8,5' })
+    expect(box(/^Uspon/)).toHaveValue('61')
+    expect(box(/^Naziv trke/)).toHaveValue('Zimska trka 8,5')
+    expect(screen.getByText(NOTE), 'the sentence went with the figures it is about').toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri sa ovom trkom' })).toHaveAttribute('aria-disabled', 'false'))
+    press('Odobri sa ovom trkom')
+
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[0]).toMatchObject({ seenRunSentAt: T1, amended: { distanceKm: 8, ascentM: 77, seconds: 2480 } })
+    expect(list.sent()[1]).toMatchObject({
+      seenRunSentAt: T2,
+      amended: { distanceKm: 8.5, ascentM: 61, descentM: 62, seconds: 2603 },
+      newRace: { raceName: 'Zimska trka 8,5' },
+    })
+  }, SLOW)
+
+  it('opens the boxes of the race where a run of the calendar becomes one it does not hold, and keeps the focus in the window', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    press('Ispravi (I)')
+    const approve = within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Ispravka pre odluke' })).getByRole('button', { name: 'Odobri sa ispravkom' })
+
+    list.becomes({ ...A, raceId: null, subject: 'Trka van kalendara', eventName: 'Trka van kalendara', raceDate: '2026-06-21', city: 'Niš', country: 'RS', distanceKm: 9, seconds: 3111, runSentAt: T2 })
+    act(() => approve.focus())
+    fireEvent.click(approve)
+
+    const window = await screen.findByRole('dialog', { name: 'Upiši trku: Trka van kalendara' })
+
+    expect(within(window).queryByRole('group', { name: 'Ispravka pre odluke' })).toBeNull()
+    expect(within(window).getByText(NOTE)).toBeInTheDocument()
+    await waitFor(() => expect(window.contains(document.activeElement), 'the focus fell to the page behind the window').toBe(true))
+    await waitFor(() => expect(within(window).getByRole('button', { name: 'Odobri sa ovom trkom' })).toHaveAttribute('aria-disabled', 'false'))
+    press('Odobri sa ovom trkom')
+
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[1]).toMatchObject({ seenRunSentAt: T2, amended: { distanceKm: 9, seconds: 3111 }, newRace: { raceName: 'Trka van kalendara' } })
+  }, SLOW)
+
+  it('takes the boxes of the race away where a run the calendar did not hold becomes one of its own', async () => {
+    const list = aListThatChanges(NEW_RACE)
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+    const approve = within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri sa ovom trkom' })
+
+    list.becomes({ ...F, raceId: R1.id, subject: R1.name, raceDate: R1.date, eventName: null, runSentAt: T2 })
+    act(() => approve.focus())
+    fireEvent.click(approve)
+
+    const window = await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+
+    expect(within(window).queryByRole('group', { name: 'Trka za ovu prijavu' })).toBeNull()
+    expect(within(window).getByText(NOTE)).toBeInTheDocument()
+    expect(window.contains(document.activeElement), 'the focus fell to the page behind the window').toBe(true)
+    await waitFor(() => expect(within(window).getByRole('button', { name: 'Odobri (O)' })).toHaveAttribute('aria-disabled', 'false'))
+    press('Odobri (O)')
+
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[1]).toEqual({ approved: true, reason: '', seenRunSentAt: T2 })
+  }, SLOW)
+
+  it('lets go of the town he picked for the run as it was, whose country is not the country of the run as it is', async () => {
+    const user = setupUser()
+    const list = aListThatChanges(NEW_RACE)
+
+    await opened()
+    await user.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+    const town = within(screen.getByRole('dialog')).getByLabelText(sr.review.placeTown)
+
+    await user.clear(town)
+    await user.type(town, 'Kranj')
+    await user.click(await screen.findByRole('option', { name: /^Kranj \(/ }))
+    list.becomes({ ...CHANGED, city: 'Xqzrtgrad', country: 'BA' })
+    await readAgain(list)
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByLabelText(sr.review.placeTown)).toHaveValue('Xqzrtgrad'))
+    press('Odobri sa ovom trkom')
+
+    await waitFor(() => expect(list.sent()).toHaveLength(1))
+    expect(list.sent()[0]).toMatchObject({ seenRunSentAt: T2, newRace: { city: 'Xqzrtgrad', country: 'BA' } })
+  }, SLOW)
+
+  it('puts the correction of a run of the calendar away once the run is another, though nothing was pressed', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+    const panel = () => within(screen.getByRole('dialog')).queryByRole('group', { name: 'Ispravka pre odluke' })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    press('Ispravi (I)')
+    await readAgain(list)
+    expect(panel(), 'the correction went though the run is the same').not.toBeNull()
+
+    const refuse = within(screen.getByRole('dialog')).getByRole('button', { name: 'Odbij, uz razlog (V)' })
+
+    act(() => refuse.focus())
+    list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+    await readAgain(list)
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(refuse, 'the focus was taken off a button that is still there').toHaveFocus()
+  }, SLOW)
+
+  it('keeps what he typed while the list is read again with the run unchanged, and lets go of it once the run is another', async () => {
+    const list = aListThatChanges(NEW_RACE)
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+    fireEvent.change(box(/^Uspon/), { target: { value: '77' } })
+    press('Odbij, uz razlog (V)')
+    fireEvent.change(box(/Razlog odbijanja/), { target: { value: 'Nema dokaza' } })
+    act(() => box(/Razlog odbijanja/).focus())
+
+    await readAgain(list)
+    expect(box(/^Uspon/)).toHaveValue('77')
+    expect(box(/Razlog odbijanja/)).toHaveValue('Nema dokaza')
+    expect(box(/Razlog odbijanja/), 'the focus left the box he types in').toHaveFocus()
+
+    list.becomes(CHANGED)
+    await readAgain(list)
+    await waitFor(() => expect(box(/^Uspon/)).toHaveValue('61'))
+    expect(within(screen.getByRole('dialog')).queryByRole('textbox', { name: /Razlog odbijanja/ }), 'a reason about the run as it was stands over the run as it is').toBeNull()
   }, SLOW)
 })
 

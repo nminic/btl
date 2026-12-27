@@ -300,6 +300,7 @@ export const aWaitingItem = {
   eventId: null,
   eventName: null,
   eventKind: null,
+  runSentAt: null,
 }
 
 /**

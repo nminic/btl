@@ -121,6 +121,7 @@ const runOf = (id: string, date: string, more: Partial<WaitingRun> = {}): Waitin
   eventId: null,
   eventName: null,
   eventKind: 'race',
+  runSentAt: null,
   ...more,
 })
 
@@ -293,6 +294,20 @@ describe('the sending', () => {
     expect(approvalOf(COMMENT)).toEqual({ approved: true, reason: '' })
   })
 
+  /* The member may have changed the run since: the group names it by its moment, the picture beside it or not. */
+  it('names the moment of the run it was seen with, with a picture and without one', () => {
+    const AT = '2027-01-06T10:20:30.123456Z'
+
+    expect(approvalOf(task(runOf('p2', '2026-01-06', { runSentAt: AT })))).toEqual({
+      approved: true,
+      reason: '',
+      seenRunSentAt: AT,
+    })
+    expect(
+      approvalOf(task(runOf('p3', '2026-01-06', { runSentAt: AT, photoId: 7, crop: { x: 0, y: 0, size: 1 } }))),
+    ).toEqual({ approved: true, reason: '', seenPhotoId: 7, seenCrop: { x: 0, y: 0, size: 1 }, seenRunSentAt: AT })
+  })
+
   it('sends one by one in the order given, each to its own address, and goes on past a refusal', async () => {
     const asked: string[] = []
     const answers: Record<string, Answer> = {
@@ -407,7 +422,7 @@ describe('an item that was changed after the review opened', () => {
     const java = readFileSync(join(process.cwd(), '../backend/src/main/java/com/btl/portal/web/VerificationWriteApi.java'), 'utf-8')
     const said = (name: string) => new RegExp(`${name}\\s*=\\s*"([^"]+)"`).exec(java)?.[1]
 
-    expect(CHANGED_MEANWHILE).toEqual([said('THE_CHANGE_OF_THE_TEAM_WAS_CHANGED'), said('THE_PICTURE_WAS_CHANGED'), said('THE_TEXT_WAS_CHANGED')])
+    expect(CHANGED_MEANWHILE).toEqual([said('THE_CHANGE_OF_THE_TEAM_WAS_CHANGED'), said('THE_PICTURE_WAS_CHANGED'), said('THE_TEXT_WAS_CHANGED'), said('THE_RUN_WAS_CHANGED')])
   })
 })
 

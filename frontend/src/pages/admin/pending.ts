@@ -269,10 +269,10 @@ export function useWorkOfTheEvents(asked = true): ResourceState<{ runs: WaitingR
   )
 }
 
-/** One waiting run: the item as every tab reads it, and the ten names of its run taken
+/** One waiting run: the item as every tab reads it, and the twelve names of its run taken
  *  across by name rather than by a spread, so the type says what the screen holds. */
 function runFrom(served: ServedPendingItem): WaitingRun {
-  const { raceId, raceDate, raceKind, distanceKm, ascentM, descentM, seconds, link, eventId, eventName, eventKind } =
+  const { raceId, raceDate, raceKind, distanceKm, ascentM, descentM, seconds, link, eventId, eventName, eventKind, runSentAt } =
     served
 
   return {
@@ -288,6 +288,7 @@ function runFrom(served: ServedPendingItem): WaitingRun {
     eventId,
     eventName,
     eventKind,
+    runSentAt,
   }
 }
 

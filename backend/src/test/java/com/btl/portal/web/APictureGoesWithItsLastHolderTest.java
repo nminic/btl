@@ -853,7 +853,7 @@ class APictureGoesWithItsLastHolderTest {
 				+ (words == null ? "" : ",\"seenText\":\"" + words + "\"") + "}";
 
 		return http.perform(asModerator(post("/api/verification/" + item + "/decision"))
-						.contentType(MediaType.APPLICATION_JSON).content(body))
+						.contentType(MediaType.APPLICATION_JSON).content(TheRunHeSaw.beside(db, item, body)))
 				.andReturn().getResponse();
 	}
 

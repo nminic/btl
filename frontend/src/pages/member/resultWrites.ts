@@ -56,6 +56,15 @@ export function theResultAt(result: number): string {
   return `${A_RUN_IS_SENT_TO}/${String(result)}`
 }
 
+/** The reason a run that waited is refused for once a moderator has answered it (`ResultWriteApi`). */
+const THE_RUN_IS_ALREADY_DECIDED = 'theRunIsAlreadyDecided'
+
+/** The address of ONE RUN HE SENT, which is the submission and not the result: `PUT` changes it while it waits and
+ *  `DELETE` takes it back. */
+export function theSentRunAt(run: number): string {
+  return `/api/me/result-submissions/${String(run)}`
+}
+
 /**
  * EVERY REASON `ResultWriteApi` CAN ANSWER WITH, each to a sentence.
  *
@@ -81,6 +90,9 @@ export function theResultAt(result: number): string {
  * the same reading `WHEN_CHANGING_MY_PASSWORD` gives its own shared name.
  */
 export const WHEN_A_RESULT_IS_WRITTEN: Record<string, string> = {
+  /* The run he is changing or taking back was answered by a moderator first (`changeWhatWaits`,
+     `takeBackWhatWaits`): the decision stands, and what he may do now is what its outcome offers. */
+  [THE_RUN_IS_ALREADY_DECIDED]: 'results.refused.theRunIsAlreadyDecided',
   theFormIsNotComplete: 'results.refused.theFormIsNotComplete',
   /* PDL P4, 10.10.2026: a run worth more than 999,99 points is refused when it is sent. */
   theRunIsImpossible: 'results.refused.theRunIsImpossible',
@@ -414,6 +426,54 @@ export async function theResultWasTakenBack(result: number): Promise<Answer> {
   }
 
   whatAResultThatIsGoneChanges(answer)
+
+  return answer
+}
+
+/** Whether an answer says a moderator has answered the run in the meantime, so what the lists draw of it is old. */
+export function saysTheRunIsDecided(answer: Answer): boolean {
+  return answer.got === 'refused' && answer.reason === THE_RUN_IS_ALREADY_DECIDED
+}
+
+/**
+ * WHAT A CHANGE OF A RUN THAT WAITS, OR ITS WITHDRAWAL, LEAVES STALE. Done, the rows that wait. Refused because it is
+ * decided or because it is not there, what its decision wrote as well: an approval is a counted result.
+ */
+function whatAnAnswerAboutAWaitingRunChanges(answer: Answer): void {
+  if (answer.got !== 'done' && !saysTheRunIsDecided(answer) && !saysTheResultIsGone(answer)) {
+    return
+  }
+
+  whatAWaitingRowChanges()
+
+  if (answer.got !== 'done') {
+    clearResourceCache('results')
+    clearResourceCache('unscored-results')
+  }
+}
+
+/**
+ * CHANGES A RUN THAT STILL WAITS, ON THE ROW IT WAITS ON (`PUT /api/me/result-submissions/{id}`). A fresh run sends what a
+ * new one does, its race included; a correction of a counted result sends the figures and the proof alone, as the first
+ * time. A picture left out leaves the one that waits.
+ */
+export async function theWaitingRunWasChanged(
+  run: number,
+  becomes: ARunFromTheCalendar | ARunDescribed | ACorrection,
+  picture: File | null = null,
+): Promise<Answer> {
+  const answer = await askTheServer(theSentRunAt(run), picture === null ? becomes : withItsPicture(becomes, picture), 'PUT')
+
+  whatAnAnswerAboutAWaitingRunChanges(answer)
+
+  return answer
+}
+
+/** TAKES BACK A RUN THAT STILL WAITS. Of a correction only the correction goes, and the counted result stays. */
+export async function theWaitingRunWasTakenBack(run: number): Promise<Answer> {
+  const answer = await askTheServer(theSentRunAt(run), {}, 'DELETE')
+
+  whatAnAnswerAboutAWaitingRunChanges(answer)
 
   return answer
 }

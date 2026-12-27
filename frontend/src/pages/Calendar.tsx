@@ -24,7 +24,6 @@ import { useI18n } from '../i18n/useI18n'
 import { EventChip, EventScale, HollowLane } from './calendar/DayChips'
 import { LengthLegend } from './calendar/LengthLegend'
 import './Calendar.css'
-import { IntoGoogle } from './calendar/IntoGoogle'
 import { MembersGoing } from './calendar/MembersGoing'
 import { useFilterParams } from '../app/useFilterParams'
 import { eventWasDeleted } from './eventDeleted'
@@ -225,7 +224,7 @@ function IntoThePhone() {
 
 export function Calendar() {
   const { locale, t } = useI18n()
-  const { signedIn, memberNumber } = useSession()
+  const { signedIn } = useSession()
   const [params, setParams] = useFilterParams()
   const state = combinePair(useEvents(), useRaces())
   const today = useToday()
@@ -306,8 +305,6 @@ export function Calendar() {
                   there the alternative is a card with nothing in it at all. */}
 
               {PHONE_CALENDAR_ON && isActiveMember(signedIn) && <IntoThePhone />}
-
-              {isActiveMember(signedIn) && <IntoGoogle reader={String(memberNumber)} />}
 
               <div className="calendar__grid">
                 {WEEKDAYS.map((weekday) => (
