@@ -165,6 +165,9 @@ export const RESOURCE_NAMES = [
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
   'pairs',
+  /* HOW THE SYSTEM IS, on the panel of the administration (`PanelHealthApi`, 27.12.2026): one answer, not a list, and 404 to
+     everybody but the administrator. */
+  'panel/health',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
      10.08.2026). The codebook is 1300 KB, which is why it is a resource and not

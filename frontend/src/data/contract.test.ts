@@ -97,6 +97,8 @@ describe('the list of resources', () => {
       'pages',
       'pages/standing',
       'pairs',
+      /* Since 27.12.2026, with the block „Zdravlje sistema” of the panel (`PanelHealthApi`). */
+      'panel/health',
       'places',
       'pricing',
       /* Twenty-nine since 23.12.2026, with the screen „Cenovnik” of the administration: the price list together with whom a

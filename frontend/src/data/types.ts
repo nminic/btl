@@ -1174,6 +1174,28 @@ export type Moderator = {
   rights: string[]
 }
 
+/** What a run of the backup left of itself (`WhatTheBackupLeft`): a good one past its age is `old`, never `good`. */
+export type BackupRecord = {
+  state: 'good' | 'failed' | 'old' | 'unknown'
+  run: string | null
+  good: string | null
+  bytes: number | null
+}
+
+/** How the system is, for the administrator (`PanelHealthApi`). */
+export type SystemHealth = {
+  errors: {
+    lastDay: number
+    last: string | null
+    kinds: { at: string; place: string; kind: string; times: number }[]
+  }
+  builtAt: string | null
+  copy: BackupRecord
+  proof: BackupRecord
+  disk: { state: 'good' | 'low' | 'unknown'; free: number | null; total: number | null }
+  calendars: { offered: boolean; linked: number; failing: number; broken: number; lastWritten: string | null }
+}
+
 export type PageSection = {
   heading: string
   body: string

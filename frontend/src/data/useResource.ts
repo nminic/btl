@@ -37,6 +37,7 @@ import type {
   ServedMessage,
   ShownText,
   SponsorEntered,
+  SystemHealth,
   StaticPage,
   Team,
   WhatIsWaiting,
@@ -819,6 +820,7 @@ export const useLeaguesInTheReadersLanguage = () => {
   return useResource<League[]>(THE_LEAGUES, { language: locale })
 }
 export const useModerators = () => useResource<Moderator[]>('moderators')
+export const useSystemHealth = () => useResource<SystemHealth>('panel/health')
 /**
  * THE WRITTEN PAGES, IN THE LANGUAGE OF THE ADDRESS THE READER IS ON.
  *

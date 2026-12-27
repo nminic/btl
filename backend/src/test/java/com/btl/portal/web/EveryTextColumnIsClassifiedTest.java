@@ -111,6 +111,8 @@ class EveryTextColumnIsClassifiedTest {
 				"google_calendar_leaving.calendar_id", "google_calendar_leaving.sealed_grant",
 				"google_calendar_start.browser_sha256", "google_calendar_start.contents",
 				"google_calendar_start.language", "google_calendar_start.state_sha256",
+				/* V149: names out of the code, and never what an error said. */
+				"server_error.kind", "server_error.place",
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",
