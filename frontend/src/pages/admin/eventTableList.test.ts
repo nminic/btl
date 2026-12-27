@@ -219,6 +219,7 @@ describe('the search', () => {
       eventId,
       eventName: null,
       eventKind: 'race',
+      runSentAt: null,
     })
     const found = search(EVENTS, RACES, [], RUNNERS, '000008', [
       waiting(41, null, '000008'),

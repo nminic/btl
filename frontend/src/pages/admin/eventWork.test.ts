@@ -120,6 +120,7 @@ const runOf = (id: string, date: string, more: Partial<WaitingRun> = {}): Waitin
   eventId: null,
   eventName: null,
   eventKind: 'race',
+  runSentAt: null,
   ...more,
 })
 

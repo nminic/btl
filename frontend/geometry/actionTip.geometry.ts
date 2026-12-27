@@ -61,7 +61,7 @@ for (const at of WIDTHS) {
     open,
   }) => {
     const { page, probe } = await open(at, HIS_RESULTS, 'tbody tr .action', hisAnswers())
-    const cross = page.getByRole('button', { name: /^Obriši: / }).first()
+    const cross = page.locator('tbody').getByRole('button', { name: /^Obriši: / }).first()
 
     await cross.scrollIntoViewIfNeeded()
     await page.evaluate(() => {
@@ -167,7 +167,7 @@ for (const at of WIDTHS) {
     open,
   }) => {
     const { page } = await open(at, HIS_RESULTS, 'tbody tr .action', hisAnswers())
-    const cross = page.getByRole('button', { name: /^Obriši: / }).first()
+    const cross = page.locator('tbody').getByRole('button', { name: /^Obriši: / }).first()
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), 'reduced motion holds').toBe(true)

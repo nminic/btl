@@ -2,7 +2,7 @@ import type { PendingItem, Race, Result } from '../../data/types'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { isTheSessionEnded } from '../account/serverWords'
 import { authorHasAResult, byAge, countedFor, EVENT_TASKS, figureOf, type CommentTask, type EventTask, type EventTaskKind, type RunTask } from './eventWork'
-import { anApproval, decisionPath, namingTheProof, type Answered } from './verificationWrites'
+import { anApproval, decisionPath, namingWhatHeSaw, type Answered } from './verificationWrites'
 
 /*
  * THE GROUP REVIEW („Odobri sve”), worked out here once and drawn by `GroupReview.tsx`. The rules of the window itself (the
@@ -246,14 +246,16 @@ export const ALREADY_DECIDED = 'O stavci je već odlučeno.'
 
 /**
  * THE SERVER'S OWN SENTENCES FOR AN ITEM THAT WAS CHANGED WHILE THE REVIEW STOOD (`VerificationWriteApi`,
- * `THE_CHANGE_OF_THE_TEAM_WAS_CHANGED`, `THE_PICTURE_WAS_CHANGED` and `THE_TEXT_WAS_CHANGED`): the member sent another change of
- * the team, another picture or the same one with its circle moved, or wrote his biography over, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
+ * `THE_CHANGE_OF_THE_TEAM_WAS_CHANGED`, `THE_PICTURE_WAS_CHANGED`, `THE_TEXT_WAS_CHANGED` and `THE_RUN_WAS_CHANGED`): the member
+ * sent another change of the team, another picture or the same one with its circle moved, wrote his biography over, or changed
+ * the run he sent, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
  * ponovo”). Held to the Java constants by `groupReviewRules.test.ts`, as the sentence above is.
  */
 export const CHANGED_MEANWHILE: readonly string[] = [
   'Izmena tima je promenjena, pogledaj je ponovo.',
   'Slika je promenjena, pogledaj je ponovo.',
   'Tekst je promenjen, pogledaj ga ponovo.',
+  'Prijava je promenjena, pogledaj je ponovo.',
 ]
 
 /**
@@ -314,10 +316,10 @@ export function outcomeOf(answer: Answer): Outcome {
 
 /**
  * THE APPROVAL ONE ITEM SENDS, which is the one its own window sends: a run names the picture of its proof as the queue
- * served it and as the review saw it (`namingTheProof`), a comment names nothing.
+ * served it and as the review saw it (`namingWhatHeSaw`), a comment names nothing.
  */
 export function approvalOf(task: GroupTask): Answered {
-  return task.kind === 'comment' ? anApproval() : namingTheProof(anApproval(), task.item.photoId, task.item.crop)
+  return task.kind === 'comment' ? anApproval() : namingWhatHeSaw(anApproval(), task.item)
 }
 
 /**

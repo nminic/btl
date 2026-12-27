@@ -1717,7 +1717,8 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 
 		return sent(post("/api/verification/" + card + "/decision").with(csrf())
 				.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"approved\": " + approved + (approved ? "" : ", \"reason\": \"Nije u redu\"") + seen + "}"));
+				.content(TheRunHeSaw.beside(db, card, "{\"approved\": " + approved
+						+ (approved ? "" : ", \"reason\": \"Nije u redu\"") + seen + "}")));
 	}
 
 	/** The session of the member's account held, which stops his deletion once it holds him and before anything goes. */
@@ -2302,7 +2303,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 			holdingTheRowOf(he).accept(him.db());
 			Future<String> approval = one.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-					.content("{\"approved\": true, \"newRace\": {\"eventId\": " + event + "}}")));
+					.content(TheRunHeSaw.beside(db, card, "{\"approved\": true, \"newRace\": {\"eventId\": " + event + "}}"))));
 			him.untilBehind(1, List.of(approval));
 
 			try (AHeldTransaction probe = new AHeldTransaction(pool)) {
@@ -2601,7 +2602,7 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 		try {
 			MockHttpServletResponse answer = http.perform(post("/api/verification/" + card + "/decision").with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-					.content("{\"approved\": true}")).andReturn().getResponse();
+					.content(TheRunHeSaw.beside(db, card, "{\"approved\": true}"))).andReturn().getResponse();
 
 			return ("HTTP " + answer.getStatus() + " "
 					+ new ObjectMapper().readTree(answer.getContentAsString()).path("reason").asString("")).strip();
@@ -2906,9 +2907,9 @@ class TheRowsOfMembersAreTakenInTheOrderOfTheirKeysTest {
 					.single();
 			Future<String> approval = three.submit(() -> sent(post("/api/verification/" + card + "/decision").with(csrf())
 					.cookie(new Cookie(SessionCookie.NAME, cookie)).contentType(MediaType.APPLICATION_JSON)
-					.content("{\"approved\": true, \"newRace\": {" + (byItsName
+					.content(TheRunHeSaw.beside(db, card, "{\"approved\": true, \"newRace\": {" + (byItsName
 							? "\"eventName\": \"Trka reda kljuceva\"" : "\"eventId\": " + event)
-							+ ", \"raceName\": \"Opisana\", \"raceKind\": \"length\"}}")));
+							+ ", \"raceName\": \"Opisana\", \"raceKind\": \"length\"}}"))));
 			stoppedOrAnswered(holding, 1, approval);
 			Future<String> payment = three.submit(() -> paid(he));
 			stoppedOrAnswered(holding, 2, payment);

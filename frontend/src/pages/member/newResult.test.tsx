@@ -1420,7 +1420,7 @@ const SENT_BACK = {
   amendsResultId: null,
 }
 
-/** And one still waiting, which `?ponovo=` does not open (the owner's choice of 10.10.2026). */
+/** And one still waiting, which `?ponovo=` does not open: it is changed where it waits (`?izmena=`). */
 const WAITING = { ...SENT_BACK, id: 78, state: 'waiting', reason: null }
 
 describe('a run sent back, opened again by its address', () => {
@@ -1458,10 +1458,8 @@ describe('a run sent back, opened again by its address', () => {
   }, SLOW)
 
   it('does not open a run that is still waiting, however the address is typed', async () => {
-    /* The owner's choice of 10.10.2026 among the outcomes offered, in the record's wording:
-       „„Izmeni" i „Obriši" na prijavi koja čeka se skrivaju do zasebnog posla". The list offers
-       no way in, so typing the address is the one way to try, and it opens the form for a new
-       run rather than a run nobody may change yet. */
+    /* Sent again, it would be a second report of one run. It is changed on the row it waits on, by
+       `?izmena=` (`aWaitingRun.test.tsx`), so this address opens the form for a new run. */
     const route = recording([WAITING])
 
     try {

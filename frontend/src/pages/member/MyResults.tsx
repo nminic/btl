@@ -23,7 +23,13 @@ import { useAReportIsOpen } from './reportingOpen'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
 import { aCorrectionWaitsOn } from './correctionWaits'
-import { saysTheResultIsGone, theResultWasTakenBack, WHEN_A_RESULT_IS_WRITTEN } from './resultWrites'
+import {
+  saysTheResultIsGone,
+  saysTheRunIsDecided,
+  theResultWasTakenBack,
+  theWaitingRunWasTakenBack,
+  WHEN_A_RESULT_IS_WRITTEN,
+} from './resultWrites'
 import './Member.css'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionLink } from '../../components/ActionButton'
@@ -67,8 +73,8 @@ function Mine({ me }: { me: string }) {
      what makes a list that is already drawn ask again (`HowToRead.revision`). Two numbers and not
      one, because the two go stale apart: taking a counted result back leaves the counted list to
      the overlay below and makes only the list of what was sent stale (a correction of that result
-     goes with it on the server), while a refusal that says the result is not there makes both
-     stale. One number would send the largest file the portal serves to be read again after every
+     goes with it on the server), while a refusal that says the result is not there, or that the run
+     is already decided, makes both stale. One number would send the largest file the portal serves to be read again after every
      deletion for nothing. */
   const [countedRevision, setCountedRevision] = useState(0)
   const [sentRevision, setSentRevision] = useState(0)
@@ -89,6 +95,75 @@ function Mine({ me }: { me: string }) {
      arrive before one answer does. Deleting twice would answer 404 the second time, which
      would tell the member his result is gone in the words of „that is not yours". */
   const outstanding = useRef(false)
+  /* WHICH OF THE TWO LISTS THE LAST DELETION WAS ABOUT, so its sentences are drawn over that one: a word about a
+     run that waits, said above the table of counted results, would stand below everything he sent. */
+  const [about, setAbout] = useState<'sent' | 'counted'>('counted')
+
+  /** What a run he sent is called on its own controls. */
+  const named = (one: SentRun): string =>
+    one.amendsResultId === null ? one.raceName : t('myResults.correctionOf', { name: one.raceName })
+
+  /** Starts one deletion, or says that another is still out. */
+  function starts(which: 'sent' | 'counted'): boolean {
+    if (outstanding.current) {
+      return false
+    }
+
+    outstanding.current = true
+    setAbout(which)
+    setGoing(true)
+    setRefusal(null)
+    setSaid('')
+
+    return true
+  }
+
+  function ends(): void {
+    outstanding.current = false
+    setGoing(false)
+  }
+
+  /**
+   * TAKES BACK A RUN THAT WAITS (owner, 27.12.2026: „Zasto to ne bi odmah radio?"), of a correction the correction alone:
+   * the counted result stands as it was. The row goes when the list is read again, since the server is the only one who
+   * holds it. A refusal that says a moderator answered first, or that the run is not there, reads both lists again, so the
+   * row is drawn with its decision beside the sentence.
+   */
+  function takeBackWhatWaits(run: number): Promise<void> | undefined {
+    if (!starts('sent')) {
+      return undefined
+    }
+
+    return theWaitingRunWasTakenBack(run).then((answer) => {
+      ends()
+
+      if (answer.got === 'done') {
+        setSaid(t('myResults.sentDeleted'))
+        setSentRevision((were) => were + 1)
+
+        return
+      }
+
+      setRefusal(answer)
+
+      if (saysTheRunIsDecided(answer) || saysTheResultIsGone(answer)) {
+        setCountedRevision((were) => were + 1)
+        setSentRevision((were) => were + 1)
+      }
+    })
+  }
+
+  /* The three sentences of a deletion, drawn once, over the list it was about. */
+  const whatIsSaid = (which: 'sent' | 'counted') =>
+    about === which && (
+      <>
+        {going && <p role="status">{t('results.withdrawing')}</p>}
+
+        <DeletionSaid said={said} clear={setSaid} />
+
+        {refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_A_RESULT_IS_WRITTEN} />}
+      </>
+    )
 
   /**
    * TAKES ONE COUNTED RESULT BACK, AND THE BROWSER FOLLOWS THE SERVER RATHER THAN LEADING
@@ -112,21 +187,15 @@ function Mine({ me }: { me: string }) {
    * an answer that never came moving nothing.
    */
   function takeBack(result: number, from: typeof RESULTS | typeof UNSCORED_RESULTS = RESULTS): Promise<void> | undefined {
-    if (outstanding.current) {
+    if (!starts('counted')) {
       return undefined
     }
-
-    outstanding.current = true
-    setGoing(true)
-    setRefusal(null)
-    setSaid('')
 
     /* RETURNED, which `DeleteSheet` waits on: its „Odustani" is told off, and „Šalje se" said
        beside it, for as long as this promise is pending (owner, 02.10.2026). The page-level line
        above the table stays: it is the one that explains a press on ANOTHER row being refused. */
     return theResultWasTakenBack(result).then((answer) => {
-      outstanding.current = false
-      setGoing(false)
+      ends()
 
       if (answer.got !== 'done') {
         setRefusal(answer)
@@ -180,6 +249,8 @@ function Mine({ me }: { me: string }) {
                 <h2 className="profile__section" id="my-pending">
                   {t('myResults.sentIn')} <span className="profile__count">{mine.length}</span>
                 </h2>
+
+                {whatIsSaid('sent')}
 
                 {mine.length === 0 ? (
                   <p className="profile__empty">{t('myResults.noneSent')}</p>
@@ -256,11 +327,7 @@ function Mine({ me }: { me: string }) {
                             record's wording: „sada ponovno slanje odbijene prijave preko postojećih
                             ruta" and „posle ponovnog slanja na spisku stoje oba reda".
 
-                            Still waiting, it has no control at all, by the same choice: „„Izmeni" i
-                            „Obriši" na prijavi koja čeka se skrivaju do zasebnog posla". No route
-                            changes or withdraws a submission yet, and a button that wrote into the
-                            browser alone would have a moderator deciding about what the member
-                            thinks he withdrew.
+                            Still waiting, it is changed or taken back on the row it waits on (below).
 
                             And a run sent back is not deleted from here either: derived on
                             10.10.2026 and said to the owner in one sentence, because a refused row
@@ -289,6 +356,36 @@ function Mine({ me }: { me: string }) {
                             />
                           </p>
                         )}
+
+                        {/* A RUN THAT WAITS IS CHANGED AND TAKEN BACK HERE, until a moderator answers it.
+
+                            „Izmeni" of a fresh run stands on the season open for a report, as sending it does
+                            (PDL P9, 24.11.2026), and of a correction it does not, as „Izmeni" on the counted
+                            result does not. „Obriši" is asked nothing of the season: a run may always be taken
+                            back. A correction is named as one, because the counted result under it has the same
+                            name and an „Obriši" of its own. */}
+                        {one.state === 'waiting' && (
+                          <div className="my-results__own">
+                            {(reports || one.amendsResultId !== null) && (
+                              <ActionLink
+                                symbol={SYMBOL.pencil}
+                                word={t('myResults.change')}
+                                className="button button--secondary"
+                                name={t('myResults.changeNamed', { name: named(one) })}
+                                to={`/${locale}/rezultat/novi?izmena=${String(one.id)}`}
+                              />
+                            )}
+                            <DeleteSheet
+                              name={named(one)}
+                              asks={t('myResults.sentDeleteAsk')}
+                              look="button button--secondary"
+                              onDelete={() => takeBackWhatWaits(one.id)}
+                              onKeep={() => setRefusal(null)}
+                            >
+                              {one.amendsResultId !== null && <p>{t('myResults.correctionDelete')}</p>}
+                            </DeleteSheet>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -303,11 +400,7 @@ function Mine({ me }: { me: string }) {
                   360px (see the note on `my-results__own` below). Both sentences name no race,
                   because only one deletion can be out at a time - the press is refused while one
                   is. */}
-              {going && <p role="status">{t('results.withdrawing')}</p>}
-
-              <DeletionSaid said={said} clear={setSaid} />
-
-              {refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_A_RESULT_IS_WRITTEN} />}
+              {whatIsSaid('counted')}
 
               {own.length === 0 ? (
                 <p className="profile__empty">{t('profile.noResults')}</p>
