@@ -1,6 +1,10 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -9,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -84,6 +89,8 @@ class TwoWritesOfOneEventAtOnceTest {
 	private static final String THE_NUMBER = "000988";
 
 	private static final String THE_MODERATOR = "dve-trke-odjednom-moderator@primer.rs";
+
+	private static final String THE_SUPERADMIN = "dve-trke-odjednom-superadmin@primer.rs";
 
 	private static final String THE_ADDRESS = "dve-trke-odjednom-2027";
 
@@ -179,7 +186,13 @@ class TwoWritesOfOneEventAtOnceTest {
 	@AfterEach
 	void andNothingOfItIsLeftBehind() {
 		db.sql("delete from message where to_id = ?").param(runner).update();
+		db.sql("delete from verification where competitor_id = ?").param(runner).update();
+		db.sql("delete from ducat_award where competitor_id = ?").param(runner).update();
 		db.sql("delete from result where competitor_id = ?").param(runner).update();
+		db.sql("delete from result_submission where competitor_id = ?").param(runner).update();
+		db.sql("delete from account_session where account_id = (select id from account where email = ?)")
+				.param(THE_SUPERADMIN).update();
+		db.sql("delete from account where email = ?").param(THE_SUPERADMIN).update();
 		db.sql("delete from race where event_id = ? or event_id in (select id from btl_event where name in (?, upper(?)))")
 				.params(event, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from btl_event where id = ? or slug = ? or name in (?, upper(?))")
@@ -528,28 +541,71 @@ class TwoWritesOfOneEventAtOnceTest {
 		assertThat(whatItFollows(first)).isEqualTo(moved);
 	}
 
-	/** AND A LINK THAT CANNOT BE PUT RIGHT LEAVES THE RACE WRITTEN AND ANSWERED AS WRITTEN. */
-	@Test
-	void aLinkThatCannotBePutRightLeavesTheRaceAnswered() throws Exception {
+	/**
+	 * AND A LINK THAT CANNOT BE PUT RIGHT LEAVES THE WRITE MADE AND ANSWERED AS MADE, an approval's as much as a race's,
+	 * and says so in the log with the key of the event and what the database said.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"race", "approval"})
+	void aLinkThatCannotBePutRightLeavesTheWriteAnswered(String write) throws Exception {
 		long first = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
 		long moved = anEdition(db, A_NEW_SERIES, "2022-05-07", first);
+		long item = write.equals("approval") ? aRunWaiting(LocalDate.parse("2019-05-05")) : 0;
+		Logger logger = (Logger) LoggerFactory.getLogger(TheEditionsOfAName.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+		int answer;
 
 		db.sql("create function no_link_is_written() returns trigger language plpgsql"
 				+ " as 'begin raise exception ''no link is written''; end'").update();
 		db.sql("create trigger no_link_is_written before update of copied_from on btl_event"
 				+ " for each row execute function no_link_is_written()").update();
+		heard.start();
+		logger.addAppender(heard);
 
 		try {
-			assertThat(addedTo(moved, "Prva", LocalDate.parse("2019-05-05")))
-					.as("what the database said: " + thrown).isEqualTo(201);
+			answer = write.equals("race") ? addedTo(moved, "Prva", LocalDate.parse("2019-05-05")) : approvedOn(item, moved);
 		} finally {
+			logger.detachAppender(heard);
 			db.sql("drop trigger no_link_is_written on btl_event").update();
 			db.sql("drop function no_link_is_written()").update();
 		}
 
+		assertThat(answer).as("what the database said: " + thrown).isEqualTo(write.equals("race") ? 201 : 200);
 		assertThat(db.sql("select count(*) from race where event_id = ?").param(moved).query(Long.class).single())
 				.isEqualTo(1);
 		assertThat(whatItFollows(moved)).isEqualTo(first);
+		assertThat(heard.list).singleElement().satisfies(line -> {
+			assertThat(line.getLevel()).isEqualTo(Level.WARN);
+			assertThat(line.getFormattedMessage()).contains("event " + moved + " ");
+			assertThat(line.getThrowableProxy().getMessage()).contains("no link is written");
+		});
+	}
+
+	/** A run of the runner's waiting in the queue, on a race the calendar does not hold. */
+	private long aRunWaiting(LocalDate day) {
+		long submission = db.sql("insert into result_submission (competitor_id, race_id, race_date, race_name,"
+						+ " race_kind, event_kind, place_id, distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " values (?, null, ?, 'Prva', 'length', 'race', (select id from place where rank = 1), 10, 0, 0,"
+						+ " 3000, 'https://primer.rs/r', '') returning id")
+				.params(runner, day).query(Long.class).single();
+
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Super', 'Admin', ?,"
+				+ " (select id from role where code = 'superadmin'))").param(THE_SUPERADMIN).update();
+
+		return db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+						+ " values ('results', ?, 'Prva', '', ?) returning id")
+				.params(runner, submission).query(Long.class).single();
+	}
+
+	private int approvedOn(long item, long on) {
+		String session = ASessionOfACase.openFor(db, THE_SUPERADMIN, clock.instant()).secret();
+		String body = "{\"approved\":true,\"newRace\":{\"eventId\":" + on
+				+ ",\"raceName\":\"Prva\",\"raceKind\":\"length\"}}";
+
+		return answered(() -> http.perform(post("/api/verification/" + item + "/decision").with(csrf())
+						.contentType(MediaType.APPLICATION_JSON).content(TheTeamHeSaw.beside(db, item, body))
+						.cookie(new Cookie(SessionCookie.NAME, session)))
+				.andReturn().getResponse());
 	}
 
 	/** And an event deleted before the race that moved its day had its turn is an answered race all the same. */

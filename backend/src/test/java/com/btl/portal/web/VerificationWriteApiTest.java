@@ -3401,6 +3401,32 @@ class VerificationWriteApiTest {
 	}
 
 	/**
+	 * NOR BY AN APPROVAL BESIDE A LINE OF TWO: the second day a race was run in one year stands alone beside the line of
+	 * its first days, and a run dated a year before it moves it there without tying it.
+	 */
+	@Test
+	void anApprovalDoesNotTieASecondDayToTheLineOfTheFirst() throws Exception {
+		long first = event("zimski-kup-2018", "Zimski kup", LocalDate.of(2018, 1, 20));
+		long next = event("zimski-kup-2020", "Zimski kup", LocalDate.of(2020, 1, 25));
+		long second = event("zimski-kup-2018-drugi", "Zimski kup", LocalDate.of(2018, 1, 21));
+		LocalDate before = LocalDate.of(2017, 1, 21);
+
+		db.sql("update btl_event set copied_from = ? where id = ?").params(first, next).update();
+		race(second, "Zimska desetka", LocalDate.of(2018, 1, 21), "10.0000", 20, 20);
+		long run = describedRun(ANA, "Zimski", "length", before, "5.0000", 10, 10, 1500);
+
+		theMemberNamed(run, theWeekendEvent, null);
+
+		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceOn(second, "Zimska petica"))
+				.getStatus()).isEqualTo(200);
+
+		assertThat(db.sql("select date from btl_event where id = ?").param(second).query(LocalDate.class).single())
+				.isEqualTo(before);
+		assertThat(db.sql("select count(*) from btl_event where copied_from = ? or id = ? and copied_from is not null")
+				.params(second, second).query(Long.class).single()).isZero();
+	}
+
+	/**
 	 * A RACE ON A LATER DAY THAN THE EVENT'S OWN FIRST RACE LEAVES THE EVENT'S DAY AND ITS ADDRESS
 	 * WHERE THEY ARE, on the event the moderator chose: the other half of the rule the case above
 	 * holds the earlier half of.

@@ -36,8 +36,7 @@ import java.util.stream.Stream;
  * event it was copied from and to nothing found here ({@link EventWriteApi#add}), unless that event is gone. An edit of an
  * event asks in one case only: the event is tied to none, and it was no edition of the name, the town and the kind it now
  * has, which is a mistyped town put right ({@link #afterAnEdit}). Every other edit leaves the link it has or has not, so
- * two editions somebody left apart stay apart, and a race renamed or moved keeps its line, but for one year put right
- * ({@link #afterAnEdit}). A day moved through a race is
+ * two editions somebody left apart stay apart, and a race renamed or moved keeps its line. A day moved through a race is
  * an edit of the event's day too and is asked the same ({@link #afterTheDayMoved}). The event needs no races yet:
  * it is its kind that says whether it holds them, since the form enters the event first and its races after.
  *
@@ -225,11 +224,8 @@ final class TheEditionsOfAName {
 	 * <p><b>A mistyped town or name.</b> The event is tied to none because it was entered under the wrong one, and while it
 	 * is not, its line and it are two, so no later year is tied either (review of PR 1058, N1). Made an edition by this
 	 * edit, it is tied as an event entered now would be ({@link #tie}). One that was an edition of that name and town
-	 * before the edit was left apart by somebody, and stays apart, but for one: where a line of two or more editions had
-	 * the year it stood in, it could not have been tied there by anybody, and with that year put right it is asked again
-	 * ({@link #tie}, which refuses as before where its year is still taken). <b>A line, and not a lone event</b>: of two
-	 * events that stand alone the data do not tell a mistyped year from two left apart, which the owner agreed to have
-	 * tied by their name and town made alike and not by a day (PDL, 27.12.2026), so they stay apart.
+	 * before the edit was left apart by somebody, and stays apart, whatever day or year it is moved to: the owner agreed to
+	 * have two events left apart tied by their name and town made alike and not by a day (PDL, 27.12.2026).
 	 *
 	 * <p><b>A mistyped year.</b> The event was put into the line by the wrong day, and by the right one it is later than
 	 * the edition that follows it, or earlier than the one it follows (same review, S1). It is taken out, as a deletion
@@ -248,19 +244,13 @@ final class TheEditionsOfAName {
 		List<Edition> line = lineOf(it, all);
 
 		if (line.size() == 1) {
-			if (!stood.isAnEditionOf(it) || aLineHadItsYear(it, stood, all)) {
+			if (!stood.isAnEditionOf(it)) {
 				tie(db, it.id);
 			}
 		} else if (!it.date.equals(stood.date) && line.stream().anyMatch(edition -> isAfterWhatFollowsIt(edition, it)
 				|| isAfterWhatFollowsIt(it, edition))) {
 			putWhereItsDayBelongs(db, it, line);
 		}
-	}
-
-	/** Another edition had the year the event stood in, one that is tied to at least one more. */
-	private static boolean aLineHadItsYear(Edition it, Edition stood, Map<Long, Edition> all) {
-		return all.values().stream().anyMatch(other -> other.id != it.id && other.isAnEditionOf(it)
-				&& other.date.getYear() == stood.date.getYear() && lineOf(other, all).size() > 1);
 	}
 
 	private static boolean isAfterWhatFollowsIt(Edition edition, Edition follower) {
