@@ -55,6 +55,10 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 			jdbc.update("update place set name = ?, english_name = ? where geonames_id = ?", before(town),
 					WAS_CALLED.containsKey(town.serbian()) ? town.english() : null, town.mark());
 		}
+
+		/* And the namesake in Venezuela under its own name, whatever the migration made of it when the database was
+		   built. */
+		jdbc.update("update place set name = 'Valencia', english_name = null where geonames_id = ?", VALENCIA_VE);
 	}
 
 	private List<String> everyTown() {
@@ -69,6 +73,8 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 	private long countryOf(String code) {
 		return db.sql("select id from country where code = ?").param(code).query(Long.class).single();
 	}
+
+	private static final long VALENCIA_VE = 3_625_549L;
 
 	private static final long VIENNA = 2_761_369L;
 
@@ -86,10 +92,13 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 		jdbc.execute(migrationSql("152"));
 
 		for (Town town : towns) {
-			assertThat(db.sql("select name || '|' || english_name from place where geonames_id = ?")
+			assertThat(db.sql("select name || '|' || coalesce(english_name, '-') from place where geonames_id = ?")
 					.param(town.mark()).query(String.class).single())
 					.isEqualTo(town.serbian() + "|" + town.english());
 		}
+
+		assertThat(db.sql("select name from place where geonames_id = ?").param(VALENCIA_VE).query(String.class)
+				.single()).as("a town of the same name in another country").isEqualTo("Valencia");
 
 		List<String> now = everyTown();
 		assertThat(now).hasSameSizeAs(was);
