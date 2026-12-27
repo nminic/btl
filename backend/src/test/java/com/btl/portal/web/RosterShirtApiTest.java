@@ -106,6 +106,8 @@ class RosterShirtApiTest {
 	/** What the route answers is what the list then carries: his season, his size, the day and who wrote it down. */
 	@Test
 	void aShirtIsWrittenDownWithItsSizeTheDayAndWhoGaveIt() throws Exception {
+		given(olga, 2027, "M", "2027-03-04 11:00:00+00", "Prvi Beleznik");
+
 		MockHttpServletResponse answer = write(OVER_THE_MEMBERS, olga, 2028, true);
 		Instant at = db.sql("select given_at from shirt_given where competitor_id = ? and season = 2028").param(olga)
 				.query(Timestamp.class).single().toInstant();
@@ -122,7 +124,9 @@ class RosterShirtApiTest {
 				.query(Long.class).single())
 				.isEqualTo(db.sql("select id from account where email = ?").param(OVER_THE_MEMBERS).query(Long.class).single());
 
-		assertThat(shirtsOf("Olga")).as("2027 was not touched").containsExactly(shirt.toString());
+		assertThat(shirtsOf("Olga")).as("2027 was not touched").containsExactly(
+				"{\"season\":2027,\"size\":\"M\",\"givenOn\":\"2027-03-04\",\"givenBy\":\"Prvi Beleznik\"}",
+				shirt.toString());
 		assertThat(shirtsOf("Rade")).isEmpty();
 	}
 
