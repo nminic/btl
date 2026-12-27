@@ -1275,6 +1275,11 @@ class VerificationWriteApi {
 					   sentence is the one the same refusal gets before the claim. */
 					yield no(HttpStatus.CONFLICT, moved.getMessage());
 				}
+				catch (TheDayOfAnEvent.TheAddressWasTakenMeanwhile taken) {
+					/* AND THE ADDRESS THE EVENT WAS MOVING TO, taken after it was asked about: the same sentence
+					   again, and the claim goes back with the transaction. */
+					yield no(HttpStatus.CONFLICT, THE_EVENT_WOULD_MOVE_ONTO_ANOTHER);
+				}
 				catch (TheRunIsImpossible impossible) {
 					/* FIGURES NOBODY RAN, met where the points are worked out, after the claim, and taken
 					   back the same way; 400, because what is wrong is the figures and not the calendar. */
