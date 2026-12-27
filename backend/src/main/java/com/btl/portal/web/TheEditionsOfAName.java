@@ -8,11 +8,14 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -107,11 +110,12 @@ final class TheEditionsOfAName {
 	 */
 	static void theEventsItCouldJoinAreHeld(JdbcClient db, String name, Long itself) {
 		Map<Long, Edition> all = everyEvent(db);
-		List<Long> theirLines = all.values().stream()
-				.filter(edition -> keyOf(edition.name).equals(keyOf(name)) || Long.valueOf(edition.id).equals(itself))
-				.flatMap(edition -> lineOf(edition, all).stream())
+		String key = keyOf(name);
+		List<Long> theirLines = linesOf(all.values().stream()
+				.filter(edition -> keyOf(edition.name).equals(key) || Long.valueOf(edition.id).equals(itself))
+				.toList(), all)
+				.stream()
 				.map(Edition::id)
-				.distinct()
 				.toList();
 
 		if (!theirLines.isEmpty()) {
@@ -235,19 +239,37 @@ final class TheEditionsOfAName {
 
 	/** Every event tied to this one by {@code copied_from}, either way, itself among them. */
 	private static List<Edition> lineOf(Edition start, Map<Long, Edition> all) {
-		List<Edition> line = new ArrayList<>(List.of(start));
+		return linesOf(List.of(start), all);
+	}
 
-		for (int at = 0; at < line.size(); at++) {
-			Edition here = line.get(at);
+	/**
+	 * THE LINES OF ALL OF THEM, EACH EVENT ONCE AND EACH LINE WALKED ONCE. A line holds one event of a name a year and
+	 * the rounds of a series many more, so it is walked from what stands beside each event, found once, and not once for
+	 * every edition of the name over every event of the calendar: an edit of one Wednesday of two hundred held every other
+	 * write of an event for seconds (review of 27.12.2026, S1). What stands beside an event is in the order the calendar
+	 * is read in, which is what decides between two that a fork offers.
+	 */
+	private static List<Edition> linesOf(List<Edition> starts, Map<Long, Edition> all) {
+		Map<Long, List<Long>> tied = new HashMap<>();
 
-			all.values().stream()
-					.filter(near -> !line.contains(near))
-					.filter(near -> Long.valueOf(here.id).equals(near.copiedFrom)
-							|| Long.valueOf(near.id).equals(here.copiedFrom))
-					.forEach(line::add);
+		all.values().stream().filter(edition -> all.containsKey(edition.copiedFrom)).forEach(edition -> {
+			tied.computeIfAbsent(edition.id, id -> new ArrayList<>()).add(edition.copiedFrom);
+			tied.computeIfAbsent(edition.copiedFrom, id -> new ArrayList<>()).add(edition.id);
+		});
+
+		Map<Long, List<Edition>> beside = new HashMap<>();
+
+		all.values().forEach(near -> tied.getOrDefault(near.id, List.of())
+				.forEach(id -> beside.computeIfAbsent(id, one -> new ArrayList<>()).add(near)));
+
+		Set<Edition> met = new HashSet<>(starts);
+		List<Edition> lines = new ArrayList<>(starts);
+
+		for (int at = 0; at < lines.size(); at++) {
+			beside.getOrDefault(lines.get(at).id, List.of()).stream().filter(met::add).forEach(lines::add);
 		}
 
-		return line;
+		return lines;
 	}
 
 	/**

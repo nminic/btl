@@ -1,9 +1,10 @@
-import { configure, getConfig, screen, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, within } from '@testing-library/react'
 import type { BtlEvent, Race, Result } from '../../data/types'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { aRace } from '../../test/aRace'
+import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
 import { SLOW } from '../../test/slow'
 
 /* Every wait is half of the case's own clock, so that one which never comes fails on what it asked for and not on the
@@ -179,6 +180,180 @@ describe('the figure of the head', () => {
     })
 
     await screen.findByText(sr.event.noResults)
-    expect(figure()).toBeNull()
+    /* Where its room was given out before the runs were in, the room is left and nothing in it is seen or heard. */
+    expect(head().querySelector('.event-count:not([aria-hidden])')).toBeNull()
+  }, SLOW)
+})
+
+/** A read the case lets through when it says so. */
+function kept() {
+  let release = () => {}
+  const until = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  return { until, release: () => release() }
+}
+
+const aMoment = () => act(() => new Promise<void>((done) => setTimeout(done, 50)))
+const leafWaits = () => head().querySelector('.event-leaf--awaited') !== null
+
+describe('the head while what it says is not all read', () => {
+  const superadmin = { as: 'superadmin', member: '000001' } as const
+
+  /* The deletion takes the races with it, so the buttons are not offered against races that are not in, whether or not
+     the runs are. */
+  it('keeps the buttons of an event still ahead unoffered while its races are late, though the runs are in', async () => {
+    const races = kept()
+
+    await openEvent({ races: on('2027-04-18'), today: '2027-01-01', held: { path: '/api/races', until: races.until }, ...superadmin })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+    expect(head()).toHaveClass('event-head--awaiting')
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await aMoment()
+    expect(head()).not.toHaveClass('event-head--awaiting')
+  }, SLOW)
+
+  it('says the day of a training at once, which has no races to wait for', async () => {
+    await openEvent({
+      event: anEvent({ kind: 'training' }),
+      races: [],
+      today: '2027-01-01',
+      held: { path: '/api/races', until: new Promise<void>(() => undefined) },
+    })
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(leafWaits()).toBe(false)
+    expect(head().querySelector('.event-head__awaited')).toBeNull()
+  }, SLOW)
+
+  it.each(['/api/races', '/api/results'])('once %s cannot be read before the event, says the first day and leaves no buttons behind', async (path) => {
+    await openEvent({ races: on('2027-04-18'), today: '2027-01-01', failing: path, ...superadmin })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+
+    expect(leafWaits()).toBe(false)
+    expect(head().querySelector('.event-head__awaited')).toBeNull()
+    expect(head().querySelector('.event__actions')).toBeNull()
+    expect(head()).not.toHaveClass('event-head--awaiting')
+    expect(head()).not.toHaveClass('event-head--refused')
+  }, SLOW)
+
+  /* After the event the name is beside a room that was given out, and the buttons leave theirs. */
+  it.each(['/api/races', '/api/results'])('once %s cannot be read after the event, leaves the room of the buttons and nothing of them', async (path) => {
+    await openEvent({ races: on('2027-04-18'), today: '2027-04-19', failing: path, ...superadmin })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+
+    expect(head().querySelector('.event__actions')).not.toBeNull()
+    expect(head()).toHaveClass('event-head--refused')
+    expect(head()).not.toHaveClass('event-head--awaiting')
+  }, SLOW)
+
+  it('says the first day once the races have been late as long as the portal waits, and no dot before it until then', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
+    await openEvent({
+      races: on('2027-04-18', '2027-04-19'),
+      today: '2027-01-01',
+      held: { path: '/api/races', until: new Promise<void>(() => undefined) },
+    })
+    await screen.findByRole('heading', { level: 1 })
+
+    await act(() => vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS / 2))
+    expect(leafWaits()).toBe(true)
+    /* The dot keeps its room with the day, and nothing of either is seen. */
+    expect(head().querySelector('.event-head__awaited')?.textContent).toBe(' · nedelja')
+    expect(line()).toBe('Beograd, Srbija · nedelja')
+
+    await act(() => vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS))
+    expect(leafWaits()).toBe(false)
+    expect(head().querySelector('.event-head__awaited')).toBeNull()
+    expect(leaf()).toEqual(['apr 2027', '18'])
+    expect(line()).toBe('Beograd, Srbija · 18. aprila 2027., nedelja')
+  }, SLOW)
+})
+
+describe('the room of a figure that was waited for', () => {
+  const rooms = () => [...head().querySelectorAll('.event-count--room')].map((one) => one.getAttribute('data-words'))
+  const ran = ['naš član je trčao', 'naša člana su trčala', 'naših članova je trčalo']
+
+  it.each<[string, BtlEvent['kind'], string[], string, string[]]>([
+    ['the day after', 'race', ['2027-04-18'], '2027-04-19', [...ran, 'drugi dan', '2. dan']],
+    ['two days after', 'race', ['2027-04-18'], '2027-04-20', [...ran, 'poslednji dan', '3. dan']],
+    [
+      'the day after an event the league does not score',
+      'unscored',
+      ['2027-04-18'],
+      '2027-04-19',
+      ['naš član je učestvovao', 'naša člana su učestvovala', 'naših članova je učestvovalo', 'drugi dan', '2. dan'],
+    ],
+  ])('holds everything it may say %s, before the runs are in and after', async (_what, kind, dates, today, said) => {
+    const results = kept()
+
+    await openEvent({ event: anEvent({ kind }), races: on(...dates), today, held: { path: '/api/results', until: results.until } })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+    expect(rooms()).toEqual(said)
+    expect(head().querySelector('.event-count--awaited')).not.toBeNull()
+
+    await act(async () => {
+      results.release()
+      await results.until
+    })
+    await aMoment()
+    /* Nobody of ours ran: the room stays, with nothing in it seen or heard. */
+    expect(rooms()).toEqual(said)
+    expect(head().querySelector('.event-count--nobody')).toHaveAttribute('aria-hidden', 'true')
+    expect(figure()).toBe(`00 ${said[2] ?? ''}`)
+  }, SLOW)
+
+  it('is given out while only the races are late, with the runs in and nobody of ours among them', async () => {
+    await openEvent({ races: on('2027-04-18'), today: '2027-04-19', held: { path: '/api/races', until: new Promise<void>(() => undefined) } })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+
+    expect(rooms()).toHaveLength(5)
+    expect(head().querySelector('.event-count--nobody')).not.toBeNull()
+  }, SLOW)
+
+  it('is where the figure of a later day of a weekend comes to stand', async () => {
+    const results = kept()
+
+    await openEvent({
+      races: on('2027-04-17', '2027-04-18'),
+      today: '2027-04-19',
+      event: anEvent({ date: '2027-04-18' }),
+      held: { path: '/api/results', until: results.until },
+    })
+    await screen.findByRole('heading', { level: 1 })
+    await act(async () => {
+      results.release()
+      await results.until
+    })
+    await aMoment()
+
+    expect(head().querySelector('.event-count-room > .event-count:not(.event-count--room)')).not.toBeNull()
+  }, SLOW)
+
+  it.each([
+    ['before the event', '2027-04-01'],
+    ['on the first of its two days', '2027-04-18'],
+  ])('is not given out %s, where no figure is waited for', async (_what, today) => {
+    await openEvent({
+      races: on('2027-04-18', '2027-04-19'),
+      today,
+      held: { path: '/api/results', until: new Promise<void>(() => undefined) },
+    })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+
+    expect(head().querySelector('.event-count')).not.toBeNull()
+    expect(head().querySelector('.event-count-room')).toBeNull()
   }, SLOW)
 })

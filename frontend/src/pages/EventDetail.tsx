@@ -122,6 +122,9 @@ function EventPage({
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
   const waits = hasRaces && undecided
   const late = useLate(waits)
+  /* Races that are still not in after that long say nothing about the days, so the first day is said as the event
+     carries it: a read that hangs does not leave the page without a date. */
+  const racesLate = useLate(hasRaces && races.status === 'loading')
 
   if (waits && today <= event.date) {
     return <Loader inline={false} />
@@ -138,6 +141,9 @@ function EventPage({
      wait, so that the name stays where it is when they come. */
   const eventRead = races.status === 'ready' && results.status === 'ready'
   const failed = races.status === 'error' || results.status === 'error'
+  /* A read that ends in a refusal takes the buttons away, and on a day after the event their room is kept, as the room of
+     the figure is (`EventHead.tsx`), so the name is not moved by it. */
+  const roomLeft = failed && today > event.date
 
   return (
     <div className="profile event-page">
@@ -149,21 +155,22 @@ function EventPage({
           today={today}
           results={results.status === 'ready' ? results.data : null}
           held={waits}
-          daysAwaited={hasRaces && races.status === 'loading'}
+          daysAwaited={hasRaces && races.status === 'loading' && !racesLate}
           figureAwaited={hasRaces && results.status === 'loading'}
-          actionsAwaited={!eventRead}
+          actionsAwaited={!eventRead && !failed}
+          refused={roomLeft}
         >
           {/* The buttons wait for the races and the results, and this is not impatience: they act on both. Deleting
               takes them with it and copying carries them across, and drawn against what had not loaded yet the question
               said "and 0 of its races". The way to the form that changes the event acts on neither and waits with them
               all the same, so the row is drawn once and not grown by a control that arrives after the others. */}
           {/* While the page is waited for they are only the room they will take, shown to nobody and not pressed. */}
-          {!failed && (
+          {(!failed || roomLeft) && (
             <EventActions
               event={event}
               races={entered}
               results={results.status === 'ready' ? results.data : []}
-              rates={!waits && eventRead && moment !== 'after'}
+              rates={!waits && moment !== 'after'}
             />
           )}
         </EventHead>
