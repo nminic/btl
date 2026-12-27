@@ -32,7 +32,9 @@ export function atThisHourOf(day: string, now: number): number {
 export function useSecondsTo(moment: string): number | null {
   const { simulated } = useClock()
   const [now, setNow] = useState(realNow)
-  const away = moment === '' ? null : Date.parse(moment) - (simulated === null ? now : atThisHourOf(simulated, now))
+  const then = Date.parse(moment)
+  /* No moment is no instant, and neither is a field an older server does not answer with. */
+  const away = Number.isNaN(then) ? null : then - (simulated === null ? now : atThisHourOf(simulated, now))
   const waiting = away !== null && away > 0
 
   /* The next reading falls where the figure changes, however late this one was. */

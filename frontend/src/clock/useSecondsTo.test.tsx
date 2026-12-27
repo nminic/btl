@@ -39,8 +39,9 @@ afterEach(() => {
 })
 
 describe('the seconds to a moment', () => {
-  it('are none where there is no moment', () => {
-    open('')
+  /* The second is what a field that was not answered with reads as. */
+  it.each(['', String(undefined)])('are none where there is no moment: „%s"', (none) => {
+    open(none)
 
     expect(left()).toBe('null')
   })
