@@ -27,6 +27,7 @@
     "administracija/lige",
     "administracija/moderatori",
     "administracija/podaci-clana/:competitorId",
+    "administracija/posete",
     "administracija/sponzori",
     "administracija/strane",
     "administracija/takmicari",
