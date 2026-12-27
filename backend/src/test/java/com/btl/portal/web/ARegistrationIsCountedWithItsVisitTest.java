@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,8 +75,15 @@ class ARegistrationIsCountedWithItsVisitTest {
 
 	@Test
 	void aRegistrationIsAddedOnceItIsWrittenAndNotWhenItIsRefused() throws Exception {
-		assertThat(registered("prvi.posetilac@primer.rs", Map.of("visitSource", "facebook"))).isEqualTo(204);
+		LocalDate today = LocalDate.now(SeasonClock.ZONE);
+		String mark = today.format(DateTimeFormatter.ofPattern("yyMMdd"));
+		db.sql("insert into visit_post_day (day, post, visits) values (?, ?, 5)").params(today, mark).update();
+
+		assertThat(registered("prvi.posetilac@primer.rs", Map.of("visitSource", "facebook", "visitPost", mark)))
+				.isEqualTo(204);
 		assertThat(registrations()).containsExactly("facebook 1");
+		assertThat(db.sql("select post || ' ' || visits || ' ' || registrations from visit_post_day").query(String.class)
+				.list()).containsExactly(mark + " 5 1");
 
 		assertThat(registered("prvi.posetilac@primer.rs", Map.of("visitSource", "facebook"))).as("the address is taken")
 				.isEqualTo(409);

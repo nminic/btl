@@ -374,6 +374,22 @@ class VisitCountApiTest {
 		assertThat(totals()).isEmpty();
 	}
 
+	/**
+	 * A LINE NO BROWSER WOULD SEND is written nowhere: every column of every total is read here. With a zero in it the
+	 * request is refused before the route is reached; a hundred thousand letters long, it is one more visit from a computer.
+	 */
+	@Test
+	void aBrowserLineWithAZeroIsRefusedAndOneWithoutAnEndIsAVisitAndNeitherIsWritten() throws Exception {
+		assertThat(said(begins("direct", "home"), "Mozilla/5.0 \0 of a stranger", null).getStatus()).isEqualTo(400);
+		assertThat(totals()).isEmpty();
+
+		assertThat(said(begins("direct", "home"), "Mozilla/5.0 " + "of a stranger ".repeat(8_000), null).getStatus())
+				.isEqualTo(200);
+
+		assertThat(totals()).containsExactly("hour 2027-03-14 23 1", "page 2027-03-14 home f 1 0",
+				"visit 2027-03-14 direct home f f 1 0 0");
+	}
+
 	@Test
 	void aPostIsCountedByItsMarkAndAnInventedOneIsStillAVisit() throws Exception {
 		for (String mark : List.of("270314", "270314", "270314b", "270315", "250101", "medalje")) {
