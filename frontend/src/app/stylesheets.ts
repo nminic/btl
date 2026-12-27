@@ -137,3 +137,9 @@ import '../pages/calendar/Month.css'
 /* The countdown in the head of an event (27.12.2026): every selector its own (`countdown`), after `EventPage.css`, whose figure
    it stands in place of. */
 import '../pages/event/Countdown.css'
+/* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
+   `panel-season`). */
+import '../pages/admin/panel/Panel.css'
+import '../pages/admin/panel/PanelCard.css'
+import '../pages/admin/panel/WaitingBlock.css'
+import '../pages/admin/panel/SeasonBlock.css'

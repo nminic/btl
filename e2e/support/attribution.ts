@@ -4,9 +4,9 @@
  * <p>Pure, so the guard (`attribution.test.ts`) measures it without a stack.
  *
  * <p><b>A request belongs to the address the page ENDED on, and not to the address it was opened at.</b> The hub
- * of the administration (`/sr/administracija`) has no content: it sends on to the first queue that has
- * something waiting, which for the superadmin is the payments, and the payments screen asks for
- * `/api/statements/lines`. A moderator with another right is sent to a record of his own, never to the
+ * of the administration (`/sr/administracija`) had no content until 27.12.2026: it sent everybody on to the first queue
+ * that had something waiting, which for the superadmin was the payments, and the payments screen asked for
+ * `/api/statements/lines`. (He is opened the panel there since then, and a moderator is still sent on.) A moderator with another right is sent to a record of his own, never to the
  * payments, so that request is not his screen's. Pinned to the hub, the same request was asked of him with the
  * hub's door open, and the server answered 404 as it owes (ADL A8), which read as a part between the door
  * and the server and was none (PR 885, run of 07.12.2026).
@@ -93,32 +93,45 @@ export function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): numbe
  * AN ANSWER THE OWNER ALLOWED TO PART FROM THE DOOR OF ONE SCREEN, for one request of that screen, and for nobody else.
  *
  * <p>It is narrow on purpose: one address, one request, and only the one way the owner decided, which is a signed-in
- * person with the door shut who is answered 200 where 404 is owed. A request of the same screen that is not this one,
+ * person with the door shut who is answered 200 where 404 is owed, or, where `door` says so, a moderator with the door
+ * open who is answered 404 where 200 is owed. A request of the same screen that is not this one,
  * this request at another screen, and a visitor who is answered 200 where 401 is owed, are still parts.
  */
-export type Allowed = { address: string; request: string; reason: string }
+export type Allowed = { address: string; request: string; reason: string; door: 'shut' | 'open' }
 
 /**
- * THE ONE EXCEPTION OF A1, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
+ * THE TWO EXCEPTIONS OF A1. The first, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
  * „ODLUKE 20.12.2026, vlasnik, Događaji faza 1, PR 941”, (i)): „Ekran broji komentare preko iste rute `/api/comments`
  * koju čita strana događaja svakog člana, bez posebne rute; savetodavni e2e test koji traži 404 za rute zatvorenog
  * ekrana dobija izuzetak sa tim razlogom”. The route is read by the page of an event of every member and of every
  * moderator, so it answers them 200 whether or not the door of this screen is shut to them.
+ *
+ * <p>The second, from the decision of 27.12.2026 (PDL, „Početni panel administracije se pravi po nacrtu”): one address leads
+ * two people to two places. The administrator is drawn the panel there, whose routes answer him alone, and a moderator is let
+ * through the same door only to be sent on to his own work, so his page never asks for them and the server owes him 404.
  */
 export const ALLOWED: readonly Allowed[] = [
   {
     address: 'administracija/dogadjaji',
     request: '/api/comments',
+    door: 'shut',
     reason: 'the count of the comments is read over the route the page of an event reads for every member (owner, 20.12.2026, PR 941, (i))',
+  },
+  {
+    address: 'administracija',
+    request: '/api/panel/season',
+    door: 'open',
+    reason: 'the panel is drawn to the administrator alone, and a moderator who opens the same address is sent on to his own work (owner, 27.12.2026)',
   },
 ]
 
-function isAllowed(allowed: readonly Allowed[], address: string, request: string, signedIn: boolean, doorIsOpen: boolean, answered: number): boolean {
+function isAllowed(allowed: readonly Allowed[], role: string, address: string, request: string, signedIn: boolean, doorIsOpen: boolean, answered: number): boolean {
+  const door = doorIsOpen ? 'open' : 'shut'
+
   return (
     signedIn &&
-    !doorIsOpen &&
-    answered === 200 &&
-    allowed.some((one) => one.address === address && (request === one.request || request.startsWith(`${one.request}?`)))
+    (doorIsOpen ? role === 'moderator' && answered === 404 : answered === 200) &&
+    allowed.some((one) => one.door === door && one.address === address && (request === one.request || request.startsWith(`${one.request}?`)))
   )
 }
 
@@ -151,7 +164,7 @@ export async function wherePart(
       const answered = await answer(request)
       const owed = whatTheServerOwes(signedIn, open)
 
-      if (answered !== owed && !isAllowed(allowed, address, request, signedIn, open, answered)) {
+      if (answered !== owed && !isAllowed(allowed, role, address, request, signedIn, open, answered)) {
         parted.push(`/sr/${address} is ${open ? 'open' : 'shut'} to ${role}, and ${request} answers ${answered} instead of ${owed}`)
       }
     }

@@ -7,14 +7,16 @@ import { useMayAskWhatWaits, useMayOpen, usePermittedQueues } from './mayOpen'
 import { usePendingForTheCount, waitingIn } from './pending'
 import type { Queue, QueueId } from './queues'
 import { addressWithChoice, ROSTER_PATH, type Operational } from './rosterList'
-import { addressWithChoice as teamsWithChoice, TEAM_TABLE_PATH, TEAM_TASKS } from './teamTableList'
+import { addressWithChoice as teamsWithChoice, TEAM_TABLE_PATH, TEAM_TASKS, type TeamTaskKind } from './teamTableList'
 
 /* The screens with a view and the kinds of work chosen. Both are written into the address, which is what makes them win over
-   whatever the reader chose last. */
-const roster = (operational: Operational, kinds: readonly RosterTaskKind[]): string =>
+   whatever the reader chose last. The panel leads with the same ones (`panel/WaitingBlock.tsx`). */
+export const rosterAddress = (operational: Operational, kinds: readonly RosterTaskKind[]): string =>
   `${ROSTER_PATH}?${addressWithChoice(new URLSearchParams(), operational, new Set(kinds)).toString()}`
-const events = (kinds: readonly EventTaskKind[]): string =>
+export const eventsAddress = (kinds: readonly EventTaskKind[]): string =>
   `${EVENT_TABLE_PATH}?${addressWithView(new URLSearchParams(), 'action', new Set(kinds)).toString()}`
+export const teamsAddress = (kinds: readonly TeamTaskKind[]): string =>
+  `${TEAM_TABLE_PATH}?${teamsWithChoice(new URLSearchParams(), 'action', new Set(kinds)).toString()}`
 
 /**
  * WHERE WHAT WAITS IN EACH QUEUE IS WORKED ON: the screen, opened with that work chosen. The queues had addresses of
@@ -23,12 +25,12 @@ const events = (kinds: readonly EventTaskKind[]): string =>
  */
 const WORK_OF: Record<QueueId, string> = {
   /* The three kinds its queue held: the reports, the corrections and the new races. */
-  results: events(['report', 'correction', 'newRace']),
+  results: eventsAddress(['report', 'correction', 'newRace']),
   /* Every kind, since it is counted off „Takmičari” itself (`useQueueCounts`). */
-  payments: roster('action', ROSTER_TASKS),
-  teams: `${TEAM_TABLE_PATH}?${teamsWithChoice(new URLSearchParams(), 'action', new Set(TEAM_TASKS)).toString()}`,
-  profiles: roster('action', ['bio', 'photo']),
-  comments: events(['comment']),
+  payments: rosterAddress('action', ROSTER_TASKS),
+  teams: teamsAddress(TEAM_TASKS),
+  profiles: rosterAddress('action', ['bio', 'photo']),
+  comments: eventsAddress(['comment']),
 }
 
 /** What is waiting in each queue this person may work in, in the order of `QUEUES`. */
@@ -88,7 +90,8 @@ export function useQueueCounts(): QueueCounts {
 }
 
 /**
- * Where administration opens: the first queue with something waiting in it (owner, 28.11.2026,
+ * Where administration opens for a moderator (the administrator is opened the panel, `Admin.tsx`): the first queue with something
+ * waiting in it (owner, 28.11.2026,
  * PDL P21, O1: „klik na „Administracija” vodi na prvi red koji nešto čeka”), which since the old screens went is
  * the screen that work waits on, with that work chosen (`WORK_OF`).
  *
@@ -112,5 +115,5 @@ export function whereAdministrationOpens(counted: QueueCounts['counted'], entiti
 
   const screen = entities[0]?.path ?? ''
 
-  return screen === ROSTER_PATH ? roster('all', ROSTER_TASKS) : screen
+  return screen === ROSTER_PATH ? rosterAddress('all', ROSTER_TASKS) : screen
 }

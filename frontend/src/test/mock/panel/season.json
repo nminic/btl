@@ -1,0 +1,13 @@
+{
+  "season": 2027,
+  "competitors": 10,
+  "payment": 3,
+  "feeExempt": 1,
+  "balance": 1,
+  "recent": { "from": "2026-11-28", "newcomers": 2, "payments": 1 },
+  "periods": [
+    { "from": "2026-12-01", "to": "2026-12-31", "newcomers": 2, "payments": 1, "money": { "EUR": 40, "RSD": 0 } },
+    { "from": "2026-11-01", "to": "2026-11-30", "newcomers": 3, "payments": 1, "money": { "EUR": 0, "RSD": 4800 } },
+    { "to": "2026-10-31", "newcomers": 5, "payments": 1, "money": { "EUR": 0, "RSD": 4200 } }
+  ]
+}
