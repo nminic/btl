@@ -5,7 +5,7 @@ import { SLACK, label, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
 
 /**
- * THE ROW OF LENGTH DOTS IN A TILE OF THE CALENDAR: FIVE STAY ON ONE LINE, A SIXTH WRAPS, AND THE ROW
+ * THE ROW OF LENGTH DOTS ON THE PAGE OF A DAY: FIVE STAY ON ONE LINE, A SIXTH WRAPS, AND THE ROW
  * NEVER STANDS WIDER THAN THE FIVE (ADL A26, 30.08.2026; ADL A33: a width is asked of the browser).
  *
  * **Why this file exists.** The ceiling of the row (`max-inline-size: var(--length-dots-row)`,
@@ -30,7 +30,9 @@ import type { At } from './support/harness.ts'
  */
 
 const MONTH = '2026-10'
-const CALENDAR = `/sr/kalendar?mesec=${MONTH}`
+/** The page of one day, which keeps the one-line tile. The month draws its own since 27.12.2026 (`calendar.geometry.ts`, with
+ *  a tile of six). */
+const CALENDAR = `/sr/kalendar/dan/${MONTH}-07`
 
 const anEvent = (id: number, slug: string, name: string): BtlEvent => ({
   id,
@@ -71,11 +73,11 @@ const aRace = (id: number, eventId: number, day: number, dots: Race['dots']): Ra
 const SIX = anEvent(1, 'sest-tackica', 'Sest tackica')
 const FIVE = anEvent(2, 'pet-tackica', 'Pet tackica')
 /** Somebody to wait on: the screen is drawn when this tile is. */
-const READY = `.calendar__grid a[href="/sr/kalendar/${FIVE.slug}"]`
+const READY = `.day-list a[href="/sr/kalendar/${FIVE.slug}"]`
 
 const ANSWERS = {
   '/api/events': [SIX, FIVE],
-  '/api/races': [aRace(11, 1, 7, [...DOTS]), aRace(21, 2, 8, DOTS.slice(0, 5))],
+  '/api/races': [aRace(11, 1, 7, [...DOTS]), aRace(21, 2, 7, DOTS.slice(0, 5))],
 }
 
 const AT: At[] = [
@@ -103,7 +105,7 @@ for (const at of AT) {
         ceiling.remove()
 
         const rowOf = (slug: string) => {
-          const tile = document.querySelector(`.calendar__grid a[href="/sr/kalendar/${slug}"]`)
+          const tile = document.querySelector(`.day-list a[href="/sr/kalendar/${slug}"]`)
           const row = tile?.querySelector('.chip__lengths')
 
           if (tile === null || tile === undefined || row === null || row === undefined) {
@@ -111,7 +113,7 @@ for (const at of AT) {
           }
 
           const box = row.getBoundingClientRect()
-          const day = tile.closest('.day')?.getBoundingClientRect()
+          const day = tile.closest('li')?.getBoundingClientRect()
           const dots = [...row.querySelectorAll('.length-dot')].map((one) => one.getBoundingClientRect())
           const lines = new Map<number, number>()
 

@@ -362,9 +362,17 @@
   .tile__lengths,
   .tile__going {
     grid-area: auto / 2;
-    block-size: 1.3em;
+    block-size: auto;
+    min-block-size: 1.3em;
     font-size: 0.76rem;
     justify-self: end;
+  }
+
+  /* More of them than fit beside an hour go on under one another, so the hour keeps its room. */
+  .tile__lengths {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-inline-size: 45cqi;
   }
 
   .tile__lengths .length-dot {

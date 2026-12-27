@@ -720,7 +720,11 @@
     "addOnDay": "New event on {date}",
     "spanDays": "from {from} to {to}",
     "featured": "featured event",
-    "legendUnscored": "Unscored races"
+    "legendUnscored": "Unscored races",
+    "mine": "you are going",
+    "kindAt": "{kind} at {at}",
+    "legendMine": "You are going",
+    "legendMembers": "How many members are going"
   },
   "race": {
     "kind": {

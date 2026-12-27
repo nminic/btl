@@ -156,16 +156,25 @@ const ALLOWED = new Map([
     'not a step: the letter that opens the rule is 1.5rem tall (.hint__ask), and on the one field whose head runs to several lines the rule hangs under the letter rather than under the head, so the height of the letter is what is written',
   ],
   [
-    'pages/Calendar.css | margin | -1px',
-    'not a space and not chosen here at all: it is one of the declarations `.visually-hidden` carries (index.css), repeated on a rule inside a media query because a class cannot be added by one. `ADL.md` A7 (31.07.2026) says hiding by width is done with „ista pravila koja nosi `visually-hidden`", so the value is that rule\'s and a case holds the two to each other (pages/calendarStyle.test.ts)',
+    'pages/calendar/Month.css | margin-inline-start | -0.75em',
+    'the room of the dot between the hour and the place on a tile of the month, given back at the start of the line and cut off there, so a place that goes to a line of its own has no dot before it; in em because it is the width of a dot of these letters',
+  ],
+  ['pages/calendar/Month.css | padding-inline-start | 0.75em', 'the same room, before the hour and before the place'],
+  ['pages/calendar/Month.css | inset-inline-start | 0.24em', 'the dot in the middle of that room'],
+  [
+    'pages/calendar/Month.css | inset-block-start | 1px',
+    'the dots of the lengths on a tile, moved to the middle of the LETTERS: a line of text stands a little under the middle of its box, and how much is a measure of the font (owner, 27.12.2026, who sent a picture of a dot that stood too high)',
+  ],
+  ['pages/calendar/Month.css | inset-block-start | -0.4px', 'the same, beside the smaller letters of the second line'],
+  ['pages/calendar/Month.css | inset-block-start | 0.5px', 'the same, in the box with the timetable'],
+  ['pages/calendar/Month.css | inset-block-start | 1.4px', 'the same, in the legend under the month'],
+  [
+    'pages/calendar/Month.css | scroll-margin-block-start | 5rem',
+    'not a space: how tall the row with the month and its arrows is where it stays over the list, so what the keyboard reaches is never under it (WCAG 2.2 SC 2.4.11)',
   ],
   [
     'app/Shell.css | margin | -1px',
     'not a space and not chosen here at all: it is one of the declarations `.visually-hidden` carries (index.css), repeated on the word of a cell and the code of the language in the header of a telephone, because a class cannot be given by the shape of the header. `ADL.md` A7 (31.07.2026) says hiding by width is done with „ista pravila koja nosi `visually-hidden`", so the value is that rule\'s and a case holds the two to each other (app/phoneHeaderStyle.test.ts)',
-  ],
-  [
-    'pages/Calendar.css | margin-inline-start | calc(-3 * var(--space-8) - 2px)',
-    'not a step: how far a piece of a multi-day bar reaches back into the day before it, which is three gaps of the grid and TWO BORDERS OF ONE PIXEL. The three gaps are the token; the two pixels are `border: 1px` on `.day` and there is no token for a hairline, so they are the same kind of value as the `+ 4px` the floor of a day is measured with. Written in `rem` alone the reach is right at exactly one size of text, and wrong at every other: too short leaves a seam through the bar, too long hangs it over the day before',
   ],
   /* Three offsets that pull a thing back over the corner it sits on. Each is one
      more value nobody chose, and each is invisible; they are named here rather
@@ -528,14 +537,6 @@ describe('space and corners are chosen from the scale, not typed', () => {
       [
         'app/RaceInMotion.css .terrain--narrow',
         'the drawing of the ground made for a telephone, taken off where the wide drawing takes its place; both are pictures that say nothing and are hidden from every reader (`aria-hidden`), so nothing readable goes with it',
-      ],
-      [
-        'pages/Calendar.css .chip--continues .chip__name, .chip--runs-on .chip__lengths',
-        'one name and one row of dots for a whole multi-day bar, at its two ends (owner, 22.09.2026: „naziv pise preko cele strafte, dok su tacke skroz na desnom kraju iste"), so the name is out of sight on every piece that does not OPEN the run and the dots on every piece that does not END it. MOVED OUT OF SIGHT and not taken away: these are the declarations `.visually-hidden` itself carries, which is what `ADL.md` A7 prescribes for hiding by width, so both stay in the accessibility tree at every width and a case holds that they really are those rules (pages/calendarStyle.test.ts). Each is still drawn once, in the same row and a column or two away, and this is the only width at which the days stand side by side for that to be true. It said `visibility: hidden` until 22.09.2026, which IS removal, and that left 26 tiles on a telephone that nobody could tap and no screen reader could find',
-      ],
-      [
-        'pages/Calendar.css .chip--hollow',
-        'a lane held open under a bar so the bar below keeps its line. It is the one thing in a day that carries no word at all: `aria-hidden` in the markup with a single space in it, and it was never spoken to anybody at any width, so hiding it takes nothing from anybody (pages/calendar/DayChips.tsx, HollowLane)',
       ],
     ])
 

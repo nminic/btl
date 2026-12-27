@@ -11,6 +11,8 @@ import { useI18n } from '../../i18n/useI18n'
 import { daysInWords } from '../event/daysInWords'
 import { GoingTick, PersonMark } from './marks'
 import { useWhoGoes } from './MembersGoing'
+/* For the colours of `.length-dot` (ADL A7). */
+import '../../styles/table.css'
 
 /** The town and its country in full, whichever of the two the event has. */
 function placeOf(event: BtlEvent): string {

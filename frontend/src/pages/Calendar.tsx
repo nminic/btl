@@ -180,7 +180,7 @@ export function Calendar() {
                   }}
                 >
                   <span>
-                    <span className="visually-hidden">{t('calendar.nextMonth')}, </span>
+                    <span className="visually-hidden">{t('calendar.nextMonth')},</span>{' '}
                     <span className="calendar__following-month">{formatMonth(following, locale)}</span>
                   </span>
                   <Chevron />

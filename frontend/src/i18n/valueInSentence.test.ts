@@ -428,6 +428,8 @@ describe('a sentence with a value put into it', () => {
       'calendar.dayTitle <- formatDate',
       /* How many members are going, on a tile of the calendar (owner, 28.11.2026): a count, whose word follows
          the number through the plural forms of the dictionary. */
+      /* „Trening u 18:00": the hour stands after „u", which takes it as it is written, and the kind in the nominative. */
+      'calendar.kindAt',
       'calendar.membersGoing',
       'calendar.more',
       /* „od {from} do {to}", the range a bar across several days says out loud

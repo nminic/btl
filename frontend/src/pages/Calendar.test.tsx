@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { screen, waitFor, within } from '@testing-library/react'
 import { first, htmlElement, must } from '../test/at'
 import { moderatorWith, renderAt } from '../test/render'
@@ -13,7 +11,7 @@ describe('Calendar', () => {
     // The month heading only appears once the events are in, so waiting for it
     // is what separates "still loading" from "loaded and empty".
     await screen.findByRole('heading', { level: 2 })
-    expect(screen.getAllByRole('link').some((link) => link.className === 'chip')).toBe(true)
+    expect(screen.getAllByRole('link').some((link) => link.classList.contains('tile'))).toBe(true)
   })
 
   it('opens on the month named in the address', async () => {
@@ -98,27 +96,7 @@ describe('Calendar', () => {
 
     const days = container.querySelectorAll('.day')
     expect(days).toHaveLength(31)
-    /* The column is handed to CSS as a value, never written on the element:
-       written on it, the day was placed in column six on a telephone too, where
-       there is no seven column grid, and the implicit grid grew to hold it. */
-    const opening = htmlElement(first(days))
-    expect(opening.style.gridColumnStart).toBe('')
-    expect(opening.style.getPropertyValue('--day-start')).toBe('6')
-    expect(opening).toHaveClass('day--first')
-    expect(container.querySelectorAll('.day--first')).toHaveLength(1)
-  })
-
-  it('lets every day of a row take the row height', () => {
-    /* jsdom lays nothing out, so the rule is read off disk the way the tokens
-       and the scale are. `align-items: start` on the grid is the opposite of
-       what the owner asked for: it gives each box only its own height, so one
-       Saturday with two races stands tall beside six short weekdays. Stretch is
-       the default and is what a row means. */
-    const css = readFileSync(join(process.cwd(), 'src/pages/Calendar.css'), 'utf-8')
-    const grid = css.slice(css.indexOf('.calendar__grid {'), css.indexOf('}', css.indexOf('.calendar__grid {')))
-
-    expect(grid).toContain('display: grid')
-    expect(grid).not.toMatch(/align-items:\s*(start|flex-start|baseline)/)
+    expect(htmlElement(first(days)).style.getPropertyValue('--column')).toBe('6')
   })
 
   it('rings today, and only today', async () => {
@@ -197,7 +175,7 @@ describe('Calendar', () => {
     /* A colour on its own says nothing to anybody who cannot separate two of
        them, so every dot is drawn aria-hidden beside a name a screen reader
        reads. The legend under the grid says what the colours mean. */
-    const dots = container.querySelectorAll('.chip .length-dot')
+    const dots = container.querySelectorAll('.tile .length-dot')
     expect(dots.length).toBeGreaterThan(0)
     expect([...dots].every((dot) => dot.getAttribute('aria-hidden') === 'true')).toBe(true)
     /* Ten since 14.11.2026, when an unscored race joined the three kinds (owner: „Legenda dobija red
@@ -238,7 +216,7 @@ describe('Calendar', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'mart 2027.' })
 
-    const gathering = container.querySelector('.chip--gathering')
+    const gathering = container.querySelector('.tile--gathering')
 
     expect(gathering, 'no tile of a gathering to look at').not.toBeNull()
     expect(gathering?.textContent, 'the tile does not say it is a gathering').toContain('Skup')
@@ -246,7 +224,7 @@ describe('Calendar', () => {
     /* And a race says nothing of the sort, which is the other half: the calendar
        is made of races, and a word on every one of them would be read out on every
        tile of every day. */
-    const race = container.querySelector('.chip:not(.chip--gathering):not(.chip--training)')
+    const race = container.querySelector('.tile:not(.tile--gathering):not(.tile--training)')
 
     expect(race?.textContent, 'a race tile names its kind').not.toContain('Trka')
   })
@@ -256,7 +234,7 @@ describe('Calendar', () => {
     const { router } = renderAt('/sr/kalendar?mesec=2027-05')
 
     await screen.findByRole('heading', { level: 2, name: 'maj 2027.' })
-    const chips = screen.getAllByRole('link').filter((link) => link.className === 'chip')
+    const chips = screen.getAllByRole('link').filter((link) => link.classList.contains('tile'))
 
     expect(chips.length).toBeGreaterThan(0)
     const chip = first(chips)

@@ -720,7 +720,11 @@
     "addOnDay": "Nov događaj {date}",
     "spanDays": "od {from} do {to}",
     "featured": "istaknut događaj",
-    "legendUnscored": "Nebodovane trke"
+    "legendUnscored": "Nebodovane trke",
+    "mine": "ideš",
+    "kindAt": "{kind} u {at}",
+    "legendMine": "Ideš",
+    "legendMembers": "Koliko članova ide"
   },
   "race": {
     "kind": {

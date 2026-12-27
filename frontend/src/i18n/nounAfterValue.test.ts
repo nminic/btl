@@ -36,7 +36,7 @@ const A_NAME_OR_A_PHRASE = `
 
 /** A year, a day, a period or a length of time written out. */
 const A_DATE_OR_A_TIME = `
-  pair.brokenBody calendar.spanDays event.head.at event.head.twoDays event.head.moreDays event.head.twoWeekdays
+  pair.brokenBody calendar.kindAt calendar.spanDays event.head.at event.head.twoDays event.head.moreDays event.head.twoWeekdays
   event.after.worth.record event.after.worth.fasterHere event.after.worth.fartherHere event.after.worth.timeHere
   profile.inTeam teams.joinDoneBody teams.joinWhenPaid teams.inviteBody teams.inviteAccepted
   teams.inviteAcceptedFemale membership.categoryYouRunIn membership.feeExemptNoRenewal membership.paidFor
