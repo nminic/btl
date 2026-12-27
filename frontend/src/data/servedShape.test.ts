@@ -50,6 +50,7 @@ import type {
   PriceStanding,
   PriceStandingRow,
   StaticPage,
+  SystemHealth,
   WhatIsWaiting,
 } from './types'
 import type { DucatFamily } from './ducatRule'
@@ -262,6 +263,19 @@ const aPageUnderWay: PageInBrief = {
     changed: 2,
     englishToReview: 1,
   },
+}
+/** How the system is (`PanelHealthApi`), with everything it holds. */
+const theHealth: SystemHealth = {
+  errors: {
+    lastDay: 1,
+    last: '2026-12-27T10:42:00Z',
+    kinds: [{ at: '2026-12-27T10:42:00Z', place: 'PaymentApi.record', kind: 'PSQLException', times: 1 }],
+  },
+  builtAt: '2026-12-27T15:05:00Z',
+  copy: { state: 'good', run: '2026-12-27T03:00:08Z', good: '2026-12-27T03:00:08Z', bytes: 5 },
+  proof: { state: 'unknown', run: null, good: null, bytes: null },
+  disk: { state: 'good', free: 1, total: 2 },
+  calendars: { offered: true, linked: 1, failing: 0, broken: 0, lastWritten: null },
 }
 /** A row of the price list with whom a change of it touches (`PriceEffectApi`, `GET /api/pricing/standing`): a period on sale
  *  that was changed, and the processing charge, which has no days, no dinars and no ranking. */
@@ -1017,6 +1031,20 @@ describe('the answer the backend gives', () => {
     }
   })
 
+  it('reads how the system is, the record and each of what is in it', () => {
+    const served = servedAnswer('panel/health')
+    const inside = (part: unknown) => (part !== null && typeof part === 'object' ? { ...part } : {})
+    const errors = inside(served.errors)
+
+    expect(missing({ ...theHealth }, served)).toEqual([])
+    expect(missing({ ...theHealth.errors }, errors)).toEqual([])
+    expect(missing({ ...theHealth.errors.kinds[0] }, inside('kinds' in errors && Array.isArray(errors.kinds) ? errors.kinds[0] : null))).toEqual([])
+    expect(missing({ ...theHealth.copy }, inside(served.copy))).toEqual([])
+    expect(missing({ ...theHealth.proof }, inside(served.proof))).toEqual([])
+    expect(missing({ ...theHealth.disk }, inside(served.disk))).toEqual([])
+    expect(missing({ ...theHealth.calendars }, inside(served.calendars))).toEqual([])
+  })
+
   it('reads the list of the screen „Takmičari”, the record and the rows inside it', () => {
     expect(aRosterAnswer.competitors[1]?.memberNumber).toBeUndefined()
     expect(missing({ ...aRosterAnswer }, servedAnswer('roster'))).toEqual([])
@@ -1330,6 +1358,8 @@ describe('the answer the backend gives', () => {
       /* THE PRICE LIST OF THE ADMINISTRATION (23.12.2026), measured on the day it arrives: the record, and a row in both states
          of everything it leaves empty. */
       'pricing/standing',
+      /* HOW THE SYSTEM IS (27.12.2026), measured on the day it arrives, the record and each of what is in it. */
+      'panel/health',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

@@ -4030,5 +4030,75 @@
     "notCopied": "Copying failed. Copy the address by hand.",
     "notChosen": "Choose what you want to see.",
     "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
+  },
+  "panelHealth": {
+    "title": "Health of the system",
+    "noRecord": "The server left no record of it.",
+    "lastGood": "Tried {run}, and the last good one was {when}",
+    "neverGood": "Tried {run}, and there is no good one before it on record",
+    "errors": {
+      "some": {
+        "one": "{count} error in 24 hours",
+        "few": "{count} errors in 24 hours",
+        "other": "{count} errors in 24 hours"
+      },
+      "none": "No errors in 24 hours",
+      "last": "The last one {when}",
+      "lastWas": "The last one was {when}",
+      "never": "None has been recorded yet",
+      "show": "Show the errors",
+      "times": {
+        "one": "({count} time)",
+        "few": "({count} times)",
+        "other": "({count} times)"
+      }
+    },
+    "version": {
+      "is": "The last version went up",
+      "unknown": "It is not known when the last version went up"
+    },
+    "copy": {
+      "good": "The backup succeeded",
+      "failed": "The backup failed",
+      "old": "The backup is late",
+      "unknown": "It is not known whether the backup succeeded",
+      "size": "{when}, {size} MB",
+      "oldSince": "The last good one was {when}, and one is made every night"
+    },
+    "proof": {
+      "good": "The trial restore of the backup succeeded",
+      "failed": "The trial restore of the backup failed",
+      "old": "The trial restore of the backup is late",
+      "unknown": "It is not known whether the trial restore of the backup succeeded",
+      "oldSince": "The last good one was {when}, and one is made every month"
+    },
+    "disk": {
+      "good": "There is room on the disk",
+      "low": "The disk is running out of room",
+      "unknown": "It is not known how much room there is on the disk",
+      "free": "{free} of {total} GB free"
+    },
+    "google": {
+      "written": "Google calendars are being written",
+      "stuck": "Writing into Google calendars is failing",
+      "nobody": "Nobody has linked a Google calendar yet",
+      "notOffered": "Google Calendar is not switched on for this server",
+      "linked": {
+        "one": "{count} linked account",
+        "few": "{count} linked accounts",
+        "other": "{count} linked accounts"
+      },
+      "failing": {
+        "one": "writing into {count} is failing now",
+        "few": "writing into {count} is failing now",
+        "other": "writing into {count} is failing now"
+      },
+      "broken": {
+        "one": "{count} has lost its link",
+        "few": "{count} have lost their link",
+        "other": "{count} have lost their link"
+      },
+      "last": "last written {when}"
+    }
   }
 }

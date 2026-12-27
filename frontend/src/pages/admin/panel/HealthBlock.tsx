@@ -115,13 +115,8 @@ function Errors({ of: errors }: { of: SystemHealth['errors'] }) {
         <ul className="health__errors">
           {errors.kinds.map(({ at, place, kind, times }) => (
             <li key={`${place} ${kind}`}>
-              {formatMoment(at)} <span translate="no">{place}</span>
-              {kind !== '' && (
-                <>
-                  {': '}
-                  <span translate="no">{kind}</span>
-                </>
-              )}
+              {formatMoment(at)} {place}
+              {kind !== '' && `: ${kind}`}
               {times > 1 && ` ${t('panelHealth.errors.times', { count: times })}`}
             </li>
           ))}
@@ -157,7 +152,10 @@ function Backup({ which, of: record }: { which: 'copy' | 'proof'; of: BackupReco
           (which === 'copy'
             ? t('panelHealth.copy.size', { when: String(good), size: formatNumber(Number(record.bytes) / 1e6, locale) })
             : good)}
-        {record.state === 'old' && t(`panelHealth.${which}.oldSince`, { when: String(good) })}
+        {record.state === 'old' &&
+          (which === 'copy'
+            ? t('panelHealth.copy.oldSince', { when: String(good) })
+            : t('panelHealth.proof.oldSince', { when: String(good) }))}
         {record.state === 'failed' &&
           (good === null
             ? t('panelHealth.neverGood', { run: String(run) })

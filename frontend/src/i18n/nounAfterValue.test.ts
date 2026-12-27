@@ -66,6 +66,7 @@ const AN_ABBREVIATION_OR_AN_AMOUNT = `
   rosterScreen.creditCancelledPartly rosterScreen.creditAlreadySpent rosterScreen.creditTakenBack
   rosterScreen.creditStays rosterScreen.reactivateSays rosterScreen.historyBasisChanged rosterScreen.creditProposal
   sponsorTable.now sponsorTable.nowBoxOnly sponsorTable.nowStripOnly priceWindow.fixed priceWindow.rate
+  panelHealth.copy.size panelHealth.disk.free
 `
 
 /** A number the portal fixes, whose form is the one written: 12 points, 12 characters, 240 pixels, and the longest

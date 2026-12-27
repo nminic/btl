@@ -858,6 +858,20 @@ describe('a sentence with a value put into it', () => {
       'pair.sent',
       /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
          the name of the file, which is not a sentence at all. */
+      'panelHealth.copy.oldSince',
+      'panelHealth.copy.size <- formatNumber',
+      'panelHealth.disk.free',
+      'panelHealth.errors.last <- formatMoment',
+      'panelHealth.errors.lastWas <- formatMoment',
+      'panelHealth.errors.some',
+      'panelHealth.errors.times',
+      'panelHealth.google.broken',
+      'panelHealth.google.failing',
+      'panelHealth.google.last <- formatMoment',
+      'panelHealth.google.linked',
+      'panelHealth.lastGood',
+      'panelHealth.neverGood',
+      'panelHealth.proof.oldSince',
       'passport.alt',
       'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
