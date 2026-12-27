@@ -482,6 +482,25 @@ class VerificationWriteApi {
 			"Viđeni tekst se zadaje samo uz odluku o tekstu.";
 
 	/**
+	 * THE RUN THE MODERATOR SAW IS NOT THE ONE THE ROW HOLDS NOW: NOTHING IS DECIDED AND THE ROW STAYS,
+	 * WAITING AS THE MEMBER LEFT IT.
+	 *
+	 * <p>A member may change a run of his that waits ({@link ResultWriteApi}; the owner, 27.12.2026: „Zasto to
+	 * ne bi odmah radio?"), and a moderator must not approve figures he has not seen: PDL, 27.08.2026, gives
+	 * it as the reason a corrected result goes to the end of the queue, „jer bi ga inače moderator koji je već
+	 * pročitao stare brojeve mogao odobriti sa novima koje nije video". The sentence is mine, in the shape of
+	 * the picture's, the text's and the team's, and 409 for the reason the head of this class gives.
+	 */
+	private static final String THE_RUN_WAS_CHANGED = "Prijava je promenjena, pogledaj je ponovo.";
+
+	/**
+	 * THE MOMENT OF A SEEN RUN BESIDE A DECISION THAT IS NOT ABOUT ONE: a form fault, so 400, for the reason
+	 * {@link #A_SEEN_PICTURE_GOES_WITH_A_DECISION_ABOUT_ONE} gives.
+	 */
+	private static final String A_SEEN_RUN_GOES_WITH_A_DECISION_ABOUT_ONE =
+			"Viđena prijava se zadaje samo uz odluku o prijavi rezultata.";
+
+	/**
 	 * A RUN ON A RACE THE CALENDAR DOES NOT HOLD IS NOT APPROVED BY A PLAIN YES: THE ANSWER HAS
 	 * TO SAY WHICH RACE IT IS COUNTED ON.
 	 *
@@ -882,10 +901,22 @@ class VerificationWriteApi {
 	 *                    a part missing, or one the column cannot hold, is a form not filled in. Nobody is
 	 *                    told: the approval of a picture writes no message, and the circle adds none
 	 *                    („Član ne dobija poruku kad administracija pomeri krug.", the same decision)
+	 * @param seenRunSentAt THE MOMENT OF THE RUN THE MODERATOR HAD IN FRONT OF HIM, as the queue served it
+	 *                    ({@code runSentAt}). <b>Asked of EVERY decision about a row that carries a run</b>, the
+	 *                    refusal as much as the approval, and refused beside any other
+	 *                    ({@link #A_SEEN_RUN_GOES_WITH_A_DECISION_ABOUT_ONE}); left out of one about a run it is a
+	 *                    form not filled in, never „do not check".
+	 *                    <p><b>The moment and not the figures, and that is a technical choice of mine.</b> A run is
+	 *                    fifteen columns, four of which are read off the race and move when the race is corrected,
+	 *                    which is not a change of the member's. Every change of his moves {@code raised_at}
+	 *                    ({@code ResultWriteApi}, never to a moment it has held), so one value the queue already
+	 *                    keeps says that something he sent is not what was seen. <b>Its one cost, named so it is not
+	 *                    found:</b> a run sent again with nothing changed is a change too, and the decision about the
+	 *                    old one is refused, which is the safe direction
 	 */
 	record Answered(Boolean approved, String reason, Amended amended, NewRace newRace, Long raceId,
 			Long seenPhotoId, VerificationApi.Crop seenCrop, String seenText, TeamAsCorrected team,
-			TeamAsCorrected seenTeam, VerificationApi.Crop crop) {
+			TeamAsCorrected seenTeam, VerificationApi.Crop crop, Instant seenRunSentAt) {
 	}
 
 	/**
@@ -1369,6 +1400,15 @@ class VerificationWriteApi {
 			ASeasonBegins.holdTheFreezeStill(db);
 		}
 
+		/* A RUN FIRST, before its picture: a run that has been changed may have been given a picture it did not
+		   have, and the moderator who has the older one open is told that it changed and not that his form is
+		   missing a picture nobody showed him. */
+		Optional<ResponseEntity<?>> runUnnamed = whyTheRunIsNotNamedRight(item, typed);
+
+		if (runUnnamed.isPresent()) {
+			return new Carried(runUnnamed.get(), null, null);
+		}
+
 		/* WHAT THE DECISION IS ABOUT IS SETTLED BEFORE ANYTHING IS READ FOR IT, from the request and
 		   the row alone and writing nothing: a decision about a picture names the picture the
 		   moderator saw and the circle over it, and a decision about anything else names neither.
@@ -1420,6 +1460,15 @@ class VerificationWriteApi {
 		   and the sentence is the one the claim below gives to a card that is not waiting any more. */
 		if (!theMemberIsHeldBeforeHisCard(item)) {
 			return new Carried(no(HttpStatus.CONFLICT, SOMEBODY_ANSWERED_IT_ALREADY), null, null);
+		}
+
+		/* THE ROW OF A RUN IS TAKEN AND THEN LOOKED AT, before its picture is and before anything of the run is
+		   read: a member's change of it is written on THIS row and takes it first ({@link ResultWriteApi}), so
+		   everything read of the run below is the run the moderator saw. */
+		Optional<ResponseEntity<?>> notTheRunHeSaw = whyTheRunIsNotTheOneHeSaw(item, typed);
+
+		if (notTheRunHeSaw.isPresent()) {
+			return new Carried(notTheRunHeSaw.get(), null, null);
 		}
 
 		/* THE ROW IS TAKEN HERE, FIRST, AND THEN LOOKED AT, for a decision about a picture (every other
@@ -1902,6 +1951,48 @@ class VerificationWriteApi {
 
 		return theSame ? Optional.empty()
 				: Optional.of(no(HttpStatus.CONFLICT, THE_PICTURE_WAS_CHANGED));
+	}
+
+	/**
+	 * WHETHER THE REQUEST NAMES THE RUN WHERE THERE IS ONE AND NONE WHERE THERE IS NOT, asked of the request and
+	 * the row alone and writing nothing: {@link #whyTheTextIsNotNamedRight} for a run. And a run that had been
+	 * changed before this request read its row is answered here already, with what {@link
+	 * #whyTheRunIsNotTheOneHeSaw} answers for one changed since.
+	 */
+	private static Optional<ResponseEntity<?>> whyTheRunIsNotNamedRight(Item item, Answered typed) {
+
+		if (item.resultSubmissionId() == null) {
+			return typed.seenRunSentAt() == null ? Optional.empty()
+					: Optional.of(no(HttpStatus.BAD_REQUEST, A_SEEN_RUN_GOES_WITH_A_DECISION_ABOUT_ONE));
+		}
+
+		if (typed.seenRunSentAt() == null) {
+			return Optional.of(no(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE));
+		}
+
+		return item.raisedAt().equals(typed.seenRunSentAt()) ? Optional.empty()
+				: Optional.of(no(HttpStatus.CONFLICT, THE_RUN_WAS_CHANGED));
+	}
+
+	/**
+	 * WHETHER THE ROW STILL HOLDS THE RUN THE MODERATOR SAW, asked of the row WHILE HOLDING IT: the shape of
+	 * {@link #whyTheTextIsNotTheOneHeRead}, one statement because the moment is a column of the locked row, and
+	 * nothing where the row is not waiting any more, which the claim answers.
+	 */
+	private Optional<ResponseEntity<?>> whyTheRunIsNotTheOneHeSaw(Item item, Answered typed) {
+
+		if (typed.seenRunSentAt() == null) {
+			return Optional.empty();
+		}
+
+		Optional<Instant> held = db.sql("select raised_at from verification where id = ? and state = ?"
+						+ " for update")
+				.params(item.id(), DecidingOnASubmission.WAITING)
+				.query((row, number) -> row.getTimestamp(1).toInstant())
+				.optional();
+
+		return held.isEmpty() || held.get().equals(typed.seenRunSentAt()) ? Optional.empty()
+				: Optional.of(no(HttpStatus.CONFLICT, THE_RUN_WAS_CHANGED));
 	}
 
 	/**

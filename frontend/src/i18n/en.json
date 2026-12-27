@@ -1419,6 +1419,10 @@
     "sendAgainNamed": "Correct and send again: {name}",
     "change": "Change",
     "changeNamed": "Change the result: {name}",
+    "correctionOf": "{name} (correction)",
+    "sentDeleteAsk": "Delete the sent result?",
+    "correctionDelete": "Only the correction is deleted. The counted result stays.",
+    "sentDeleted": "The sent result has been deleted.",
     "own": "Mine",
     "distance": "Dist.",
     "noneSent": "You have not sent any result yet.",
@@ -1432,6 +1436,10 @@
     "submit": "Send result",
     "again": "You are correcting a result that was refused. The reason was: {reason}",
     "fixingCounted": "You are changing a result that is already counted. Until the change is confirmed, the old result stays in the standings. Attach new proof with the change.",
+    "changing": "You are changing a sent result that waits to be confirmed. Once changed, it goes to the end of the queue.",
+    "changingKeepsPicture": "The picture you sent stays with it, unless you choose another.",
+    "changedTitle": "The sent result has been changed",
+    "changedWaiting": "It now waits to be confirmed with the new figures.",
     "needsProof": "A change to a counted result must carry proof: a link to the official results, a picture, or a comment saying where the result comes from.",
     "needsTime": "A time must be entered. Hours, minutes and seconds cannot all be zero.",
     "pointsNotFinal": "Points are final once the League confirms the result.",
@@ -1471,6 +1479,7 @@
       "theRaceIsNotKnown": "The race you chose is no longer in the calendar. Refresh the page and choose it again.",
       "theRaceHasNotBeenRun": "A result cannot be sent before the day of the race itself.",
       "theRaceIsNamedTwice": "The result was not sent: the race is both chosen from the calendar and described by hand. Only one of the two is allowed.",
+      "theRunIsAlreadyDecided": "The league has decided about this result in the meantime, so it can no longer be changed or deleted.",
       "heHasAResultOnThisRace": "You already have a result on this race. If its figures are wrong, send a correction of it.",
       "theRunIsImpossible": "Impossible result.",
       "theRaceIsOutsideTheSeason": "The result was not sent: only races of the current season are reported through the portal. For results of earlier seasons, contact the league.",
@@ -4098,5 +4107,118 @@
     "notCopied": "Copying failed. Copy the address by hand.",
     "notChosen": "Choose what you want to see.",
     "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
+  },
+  "panel": {
+    "waiting": {
+      "title": "Waiting for your decision",
+      "nothing": "Nothing is waiting.",
+      "payment": {
+        "one": "payment",
+        "few": "payments",
+        "other": "payments"
+      },
+      "bio": {
+        "one": "biography",
+        "few": "biographies",
+        "other": "biographies"
+      },
+      "photo": {
+        "one": "photo",
+        "few": "photos",
+        "other": "photos"
+      },
+      "unconfirmed": {
+        "one": "unconfirmed registration",
+        "few": "unconfirmed registrations",
+        "other": "unconfirmed registrations"
+      },
+      "reminder": {
+        "one": "reminder",
+        "few": "reminders",
+        "other": "reminders"
+      },
+      "report": {
+        "one": "result to check",
+        "few": "results to check",
+        "other": "results to check"
+      },
+      "correction": {
+        "one": "correction of a result",
+        "few": "corrections of results",
+        "other": "corrections of results"
+      },
+      "newRace": {
+        "one": "new race",
+        "few": "new races",
+        "other": "new races"
+      },
+      "comment": {
+        "one": "comment",
+        "few": "comments",
+        "other": "comments"
+      },
+      "proposal": {
+        "one": "new team",
+        "few": "new teams",
+        "other": "new teams"
+      },
+      "edit": {
+        "one": "change to a team",
+        "few": "changes to teams",
+        "other": "changes to teams"
+      },
+      "logo": {
+        "one": "logo",
+        "few": "logos",
+        "other": "logos"
+      },
+      "since": {
+        "only": {
+          "today": "since today",
+          "yesterday": "since yesterday",
+          "day": "since {day}"
+        },
+        "feminine": {
+          "today": "oldest since today",
+          "yesterday": "oldest since yesterday",
+          "day": "oldest since {day}"
+        },
+        "masculine": {
+          "today": "oldest since today",
+          "yesterday": "oldest since yesterday",
+          "day": "oldest since {day}"
+        }
+      }
+    },
+    "season": {
+      "title": "Season {season}",
+      "unknown": "Season",
+      "held": "{held} of {count} competitors hold a membership",
+      "payment": "paid",
+      "feeExempt": "exempt from the fee",
+      "balance": "from their balance",
+      "notPaid": "have not paid yet",
+      "recent": {
+        "one": "The last 30 days brought {newcomers} and {payments}.",
+        "few": "The last 30 days brought {newcomers} and {payments}.",
+        "other": "The last 30 days brought {newcomers} and {payments}."
+      },
+      "newcomers": {
+        "one": "{count} new competitor",
+        "few": "{count} new competitors",
+        "other": "{count} new competitors"
+      },
+      "payments": {
+        "one": "{count} payment",
+        "few": "{count} payments",
+        "other": "{count} payments"
+      },
+      "byMonth": "By month",
+      "month": "Month",
+      "new": "New",
+      "paid": "Payments",
+      "total": "Total",
+      "before": "Until {day}"
+    }
   }
 }

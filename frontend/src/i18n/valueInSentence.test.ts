@@ -322,6 +322,8 @@ describe('a sentence with a value put into it', () => {
          draws it moved, unchanged, into a module of its own so the table of results could
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
+      '? (WaitingBlock.tsx)',
+      '? (WaitingBlock.tsx) <- formatDayMonth',
       '? (WhatTheServerSaid.tsx)',
       /* The hour of a training or of a gathering, „Trening, početak u {at}.", and of the first race of an event: figures. */
       '? (eventInTheHead.ts)',
@@ -745,6 +747,7 @@ describe('a sentence with a value put into it', () => {
       'membership.transferOpen',
       'messages.unread',
       'myResults.changeNamed',
+      'myResults.correctionOf',
       'myResults.sendAgainNamed',
       'newResult.again',
       /* `newResult.donePoints` stood here until 28.09.2026, when the confirmation of a
@@ -866,6 +869,12 @@ describe('a sentence with a value put into it', () => {
       'pair.sent',
       /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
          the name of the file, which is not a sentence at all. */
+      'panel.season.before',
+      'panel.season.held',
+      'panel.season.newcomers',
+      'panel.season.payments',
+      'panel.season.recent',
+      'panel.season.title',
       'passport.alt',
       'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */

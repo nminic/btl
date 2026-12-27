@@ -10,7 +10,7 @@ import type { Answers, At } from './support/harness.ts'
  * <ol>
  * <li>On every width, in both languages and at 200% text, nothing on the page holds more than its own width and the page
  * does not move sideways.
- * <li>Whoever comes back from Google, or from the calendar of the portal, sees the head of the box and what he is told
+ * <li>Whoever comes back from Google sees the head of the box and what he is told
  * without scrolling, also when the boxes above it arrive after it.
  * <li>Each of the two choices is a circle of the size of every other mark, with 24 pixels to press (WCAG 2.5.8).
  * </ol>

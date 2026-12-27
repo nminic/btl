@@ -316,11 +316,6 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („is brought to it again when the boxes above it arrive"): the state of the list is looked into only to know that the box of the privacy is drawn or is said to have failed, so whoever is brought to the Google calendar is not left under it. The failed read itself is said by `Resource` in that box.',
   },
   {
-    file: 'pages/calendar/IntoGoogle.tsx',
-    how: 'boundary',
-    why: 'MY REASONING, held by `pages/member/googleCalendarScreen.test.tsx` („the way in from the calendar"): one link on the calendar that leads to the box of the Google calendar in the settings. Where the server did not say it can be offered, no way to it is drawn and nothing is claimed; the calendar under it is what it was, and the box itself says a failed read through `Resource`.',
-  },
-  {
     file: 'pages/AskingThisTeam.tsx',
     how: 'says',
     why: 'THE FILE\'S OWN, and held by `pages/teamJoinOnTheServer.test.tsx` („says so when what he waits on cannot be read, and asks again" and „lets go and says so when the list read after the press cannot be read"): what a member waits on, read off `/api/me/applications` for „Prijavi se u tim" and „Povuci prijavu" on a team\'s page, says `data.error` under the row of controls through `Unreadable`, with the button that asks again, and draws neither button over it, because with nothing known the first could send a second application and the second has no key to send (decision of 02.10.2026, PENDING stavka 368). While it is read, nothing, which is `useTeamQueue.ts`\'s answer to the same question. Written 10.10.2026 with T5.',
@@ -408,6 +403,21 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     file: 'pages/admin/useEventTableCount.ts',
     how: 'boundary',
     why: 'MY REASONING, the shape `useTeamTableCount.ts` has (the plan of 20.12.2026, „Faza 2: radna lista. … broj uz „Događaji” bez nule”): a COUNT beside „Događaji” in the strip, not a list. While any of the three answers (the events, the races, what waits) is on its way or failed it answers `undefined` and no number is drawn beside the item (the plan: „brojevi uz prikaze i u navigaciji se ne pišu dok nisu poznati”), and the screen itself says a failed read when it is opened (`EventTable.tsx`). Held by `pages/admin/eventTableWork.test.tsx` ("is not written until the events and the races have arrived").',
+  },
+  {
+    file: 'pages/admin/waitingWork.ts',
+    how: 'boundary',
+    why: 'It opens a read only to work its answer out and hands the state on as it came, failure included (`worked`), so there is nothing for it to say: the number of the navigation and the block „Čeka tvoju odluku” of the panel each say it, or keep silent, by their own row here.',
+  },
+  {
+    file: 'pages/admin/panel/WaitingBlock.tsx',
+    how: 'says',
+    why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. Here each of the three columns is drawn through `Resource`; the sum beside the heading is written only when all three are known. Held by `pages/admin/panel/panel.test.tsx` („says it in the column whose answer did not come”).',
+  },
+  {
+    file: 'pages/admin/panel/SeasonBlock.tsx',
+    how: 'says',
+    why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. The block reads the status only for the season in its heading; what is under it is drawn through `Resource`. Held by `pages/admin/panel/panel.test.tsx` („says it in the block of the season”).',
   },
   {
     file: 'pages/admin/PendingQueue.tsx',

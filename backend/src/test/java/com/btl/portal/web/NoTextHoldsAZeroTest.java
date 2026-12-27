@@ -29,6 +29,7 @@ import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -407,9 +408,10 @@ class NoTextHoldsAZeroTest {
 				: (Class<?>) type;
 	}
 
+	/** A moment is one of them, as a day is: what is read out of the text is a point in time, and the text itself is not kept. */
 	private static boolean aNumberOrAnythingElseNoTextCanBeIn(Class<?> raw) {
 		return raw.isPrimitive() || Number.class.isAssignableFrom(raw) || raw == Boolean.class
-				|| raw == LocalDate.class || raw.isEnum();
+				|| raw == LocalDate.class || raw == Instant.class || raw.isEnum();
 	}
 
 	private static Type elementOf(Type list) {
@@ -473,6 +475,9 @@ class NoTextHoldsAZeroTest {
 		}
 		if (raw == LocalDate.class) {
 			return mapper.valueToTree("2026-01-01");
+		}
+		if (raw == Instant.class) {
+			return mapper.valueToTree("2026-01-01T08:00:00.000001Z");
 		}
 		if (raw.isEnum()) {
 			return mapper.valueToTree(raw.getEnumConstants()[0]);

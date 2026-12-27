@@ -20,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
@@ -247,7 +248,8 @@ class EveryRouteFindsATownByItsMarkTest {
 		table.put("POST /api/events", this::anEventWritten);
 		table.put("PUT /api/events/{id}", this::anEventEdited);
 		table.put("POST /api/registration", this::aMemberRegistered);
-		table.put("POST /api/results", this::aRunReported);
+		table.put("POST /api/results", town -> aRunIn(town, post("/api/results"), 201));
+		table.put("PUT /api/me/result-submissions/{id}", this::aRunThatWaitsChanged);
 		table.put("POST /api/competitors", this::aGroupEntered);
 
 		return table;
@@ -396,7 +398,7 @@ class EveryRouteFindsATownByItsMarkTest {
 	 * {@code ResultWriteApi} answers 404 to an account naming nobody, which V23 calls the
 	 * ordinary case for a moderator who does not race.
 	 */
-	private long aRunReported(Town town) throws Exception {
+	private long aRunIn(Town town, MockHttpServletRequestBuilder asking, int expected) throws Exception {
 		Map<String, Object> form = new LinkedHashMap<>();
 
 		form.put("raceName", "Trka u " + town.name());
@@ -413,7 +415,7 @@ class EveryRouteFindsATownByItsMarkTest {
 		form.put("seconds", 3600);
 		form.put("link", "https://rezultati.rs/trka");
 
-		MockHttpServletResponse answer = http.perform(post("/api/results").with(csrf())
+		MockHttpServletResponse answer = http.perform(asking.with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content(json(form))
 						.cookie(new Cookie(SessionCookie.NAME, sessionOfSomebodyWhoRaces())))
 				.andReturn().getResponse();
@@ -421,10 +423,27 @@ class EveryRouteFindsATownByItsMarkTest {
 		assertThat(answer.getStatus())
 				.as("a run describing a race in %s, named by the mark /api/places serves, was"
 						+ " not taken", town.name())
-				.isEqualTo(201);
+				.isEqualTo(expected);
 
 		return db.sql("select place_id from result_submission where id = ?")
 				.param(writtenId(answer)).query(Long.class).single();
+	}
+
+	/** A run of his that waits, moved off a town the calendar's codebook does not hold and onto this one. */
+	private long aRunThatWaitsChanged(Town town) throws Exception {
+		String his = sessionOfSomebodyWhoRaces();
+		long run = db.sql("insert into result_submission (competitor_id, race_date, race_name, race_kind, event_name,"
+						+ " event_kind, city, country_id, distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " values ((select a.competitor_id from account a join account_session s on s.account_id = a.id"
+						+ " where s.token_hash = ?), date '2027-01-01', 'Pre izmene', 'free', 'Pre', 'race', 'Negde',"
+						+ " (select id from country where code = 'RS'), 10, 0, 0, 3600, 'https://rezultati.rs/pre', '')"
+						+ " returning id")
+				.param(SecretToken.hashOf(his)).query(Long.class).single();
+
+		db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id) select 'results',"
+				+ " competitor_id, 'Pre izmene', '', id from result_submission where id = ?").param(run).update();
+
+		return aRunIn(town, put("/api/me/result-submissions/" + run), 200);
 	}
 
 	/**

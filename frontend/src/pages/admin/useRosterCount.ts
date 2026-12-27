@@ -1,6 +1,21 @@
-import { dataOr, useRosterForTheCount } from '../../data/useResource'
+import { ROSTER_TASKS, type RosterTaskKind } from '../../data/types'
+import { dataOr, useRosterForTheCount, type ResourceState } from '../../data/useResource'
 import { useMayOpen } from './mayOpen'
 import { countsOf, ROSTER_PATH } from './rosterList'
+import { waitingWorkOf, worked, type WaitingWork } from './waitingWork'
+
+/** The work list of „Takmičari” by kind, which the number below and the panel (`panel/WaitingBlock.tsx`) both read. */
+export function useRosterWork(): ResourceState<WaitingWork<RosterTaskKind>> {
+  const roster = useRosterForTheCount(useMayOpen()(ROSTER_PATH))
+
+  return worked(roster, ({ competitors }) =>
+    waitingWorkOf(
+      ROSTER_TASKS,
+      countsOf(competitors),
+      competitors.flatMap((row) => row.tasks),
+    ),
+  )
+}
 
 /**
  * HOW MANY COMPETITORS THE WORK LIST OF THE SCREEN „TAKMIČARI” HOLDS, for the navigation and the header, and
@@ -14,11 +29,11 @@ import { countsOf, ROSTER_PATH } from './rosterList'
  */
 export function useRosterCount(): number | undefined {
   const mayOpen = useMayOpen()(ROSTER_PATH)
-  const roster = useRosterForTheCount(mayOpen)
+  const work = useRosterWork()
 
   if (!mayOpen) {
     return undefined
   }
 
-  return countsOf(dataOr(roster, { seasonOnSale: 0, competitors: [] }).competitors).action
+  return dataOr(work, { total: 0, kinds: [] }).total
 }

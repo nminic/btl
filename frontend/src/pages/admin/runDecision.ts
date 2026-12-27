@@ -6,7 +6,7 @@ import type { RaceKind } from '../../data/types'
 import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
 import { cardPictureOf, mayApprove, pictureKey, type Outcome, type Outcomes } from './cardPicture'
-import { decisionPath, namingTheProof, type Answered } from './verificationWrites'
+import { decisionPath, namingWhatHeSaw, type Answered } from './verificationWrites'
 import type { Figure } from './amendFields'
 
 /*
@@ -163,7 +163,7 @@ export function useRunDecisions(onStale: () => void = () => undefined) {
    * @return whether the route recorded it
    */
   const sendOne = async (one: WaitingRun, answered: Answered): Promise<boolean> => {
-    const answer = await askTheServer(decisionPath(one.id), namingTheProof(answered, one.photoId, one.crop))
+    const answer = await askTheServer(decisionPath(one.id), namingWhatHeSaw(answered, one))
 
     if (answer.got !== 'done') {
       setSaid({ id: one.id, answer })

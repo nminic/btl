@@ -731,7 +731,7 @@ class TwoWritesOfOneEventAtOnceTest {
 				+ ",\"raceName\":\"Prva\",\"raceKind\":\"length\"}}";
 
 		return answered(() -> http.perform(post("/api/verification/" + item + "/decision").with(csrf())
-						.contentType(MediaType.APPLICATION_JSON).content(TheTeamHeSaw.beside(db, item, body))
+						.contentType(MediaType.APPLICATION_JSON).content(TheRunHeSaw.beside(db, item, TheTeamHeSaw.beside(db, item, body)))
 						.cookie(new Cookie(SessionCookie.NAME, session)))
 				.andReturn().getResponse());
 	}

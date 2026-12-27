@@ -1,5 +1,6 @@
 import {
   DATE_SHAPE_OPTIONS,
+  formatDayOfTheYearInSentence,
   formatCourseTime,
   formatDate,
   formatDayInSentence,
@@ -95,17 +96,18 @@ describe('what a date is on this portal', () => {
     expect(format.formatWeekdayAndDay('2019-01-05', 'sr'), 'the day of one event among others').toBe('sub 5.')
     expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
     expect(format.formatDayAndMonth('2019-01-01', 'sr'), 'the day of an event in its title').toBe('1. januar')
+    expect(format.formatMonthAlone('2019-01', 'sr'), 'the month of a table of one year').toBe('januar')
   })
 
-  it('has eight shapes, so a ninth cannot be added past the case above', () => {
-    /* What the case above cannot say: it names the eight writers there are, so a
-       ninth shape added tomorrow would be measured by nobody. This one fails the
+  it('has nine shapes, so a tenth cannot be added past the case above', () => {
+    /* What the case above cannot say: it names the nine writers there are, so a
+       tenth shape added tomorrow would be measured by nobody. This one fails the
        day the table grows, and whoever grows it has to give the new shape a case
        of its own. The option is read here as well, because a shape with no writer
        yet has nothing else to be read by. */
     const shapes = Object.entries(DATE_SHAPE_OPTIONS)
 
-    expect(shapes.length, 'the portal no longer has eight shapes of date').toBe(8)
+    expect(shapes.length, 'the portal no longer has nine shapes of date').toBe(9)
 
     for (const [name, options] of shapes) {
       expect(options.timeZone, `the ${name} date reads in the browser's own zone`).toBe('UTC')
@@ -116,6 +118,11 @@ describe('what a date is on this portal', () => {
 describe('format', () => {
   it('formats numbers in the Serbian locale', () => {
     expect(formatNumber(1234, 'sr')).toBe('1.234')
+  })
+
+  it('writes a day inside a sentence without its year, in both languages', () => {
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'sr')).toBe('31. oktobra')
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'en')).toBe('31 October')
   })
 
   it('shows BTL points with two decimals', () => {

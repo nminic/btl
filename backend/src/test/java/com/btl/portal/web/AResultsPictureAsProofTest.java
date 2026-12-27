@@ -1012,7 +1012,7 @@ class AResultsPictureAsProofTest {
 
 	private MockHttpServletResponse decide(long row, String body) throws Exception {
 		return sent(post("/api/verification/" + row + "/decision").contentType(MediaType.APPLICATION_JSON)
-				.content(body), OVER_THE_RESULTS);
+				.content(TheRunHeSaw.beside(db, row, body)), OVER_THE_RESULTS);
 	}
 
 	private String json(Map<String, Object> fields) throws Exception {

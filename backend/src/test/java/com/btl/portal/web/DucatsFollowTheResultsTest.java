@@ -817,7 +817,8 @@ class DucatsFollowTheResultsTest {
 
 	private MockHttpServletResponse decided(long item) throws Exception {
 		return http.perform(asking(THE_SUPERADMIN, post("/api/verification/" + item + "/decision"))
-						.contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(TheRunHeSaw.beside(db, item, "{\"approved\":true}")))
 				.andReturn().getResponse();
 	}
 

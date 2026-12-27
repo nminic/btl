@@ -1,0 +1,106 @@
+/* „ČEKA TVOJU ODLUKU”: the three screens side by side, and one under another where the portal turns into a phone. */
+.panel-tally {
+  min-width: 1.8rem;
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.panel-waiting {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block-start: var(--space-8);
+}
+
+.panel-waiting__column {
+  min-width: 0;
+  padding-inline: var(--space-20) var(--space-12);
+  border-inline-start: 1px solid var(--border);
+}
+
+.panel-waiting__column:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.panel-waiting__screen {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.panel-waiting__screen a {
+  display: inline-block;
+  padding-block: var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.panel-waiting__screen a:hover {
+  text-decoration: underline;
+}
+
+.panel-waiting__nothing {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.panel-waiting__kinds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-waiting__kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+}
+
+.panel-waiting__link {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding-block: var(--space-2);
+  text-decoration: none;
+}
+
+.panel-waiting__count {
+  min-width: 1.5rem;
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.panel-waiting__what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.panel-waiting__since {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 43.74875em) {
+  .panel-waiting {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-16);
+  }
+
+  .panel-waiting__column {
+    padding-inline: 0;
+    border-inline-start: 0;
+  }
+}

@@ -26,9 +26,9 @@ import { answeredWith, did, serverThat, type Asked } from '../../test/serverAnsw
  * <p><b>Since R2 of the results flows (10.10.2026) the runs a member has sent are the
  * server's</b>, read off `GET /api/me/result-submissions`, and what he may do with one is the
  * owner's choice of that day among the outcomes offered, in the record's wording: „sada ponovno
- * slanje odbijene prijave preko postojećih ruta, a „Izmeni" i „Obriši" na prijavi koja čeka se
- * skrivaju do zasebnog posla", and „posle ponovnog slanja na spisku stoje oba reda". So a run sent
- * back has one control and a run still waiting has none. A COUNTED result keeps both of its own:
+ * slanje odbijene prijave preko postojećih ruta", and „posle ponovnog slanja na spisku stoje oba
+ * reda". So a run sent back has one control; a run still waiting is changed and taken back since
+ * 27.12.2026, which is `aWaitingRun.test.tsx`'s. A COUNTED result keeps both of its own:
  * it is taken back with a `DELETE` and corrected with a `PUT` on the address of the result.
  *
  * <p>What crosses the wire on each of those roads is `resultToTheServer.test.tsx`'s; this file is
@@ -86,6 +86,7 @@ function aRun(id: number, over: Partial<SentRun> = {}): SentRun {
     eventId: null,
     eventName: 'Prijavljeni događaj',
     eventKind: 'race',
+    hasPicture: false,
     ...over,
   }
 }
@@ -153,15 +154,9 @@ function nameOf(row: HTMLElement): string {
 }
 
 describe('a run of one’s own that is still waiting', () => {
-  it('offers no control at all, until a route changes or withdraws one', async () => {
-    /* The owner's choice of 10.10.2026 among the outcomes offered, in the record's wording:
-       „„Izmeni" i „Obriši" na prijavi koja čeka se skrivaju do zasebnog posla". No route changes
-       or withdraws a submission yet. Until R2 of the results flows both controls stood here and
-       wrote into the browser alone, so a moderator went on deciding what the member thought he
-       had changed or taken back.
-
-       A run sent back stands beside it, so this is not a list that draws no control for anybody:
-       that one offers its one, and the waiting one offers none. */
+  it('is not sent again, which only a run sent back is', async () => {
+    /* A run sent back stands beside it and offers its one control. What the waiting one offers is
+       `aWaitingRun.test.tsx`'s. */
     answering(() => [
       aRun(41, { state: 'waiting', reason: null, raceName: 'Probna trka' }),
       aRun(40, { raceName: 'Odbijena trka' }),
@@ -173,8 +168,7 @@ describe('a run of one’s own that is still waiting', () => {
 
     expect(row.getByText('Probna trka')).toBeVisible()
     expect(row.getByText('Na čekanju')).toBeVisible()
-    expect(row.queryByRole('link')).toBeNull()
-    expect(row.queryByRole('button')).toBeNull()
+    expect(row.queryByRole('link', { name: /^Ispravi i pošalji ponovo/ })).toBeNull()
     expect(
       within(must(sentBack, 'the run sent back')).getByRole('link', {
         name: 'Ispravi i pošalji ponovo: Odbijena trka',

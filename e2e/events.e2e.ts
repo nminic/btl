@@ -21,8 +21,7 @@ import {
   aPaidMember,
   anEvent,
   dayFrom,
-  theModerator,
-  theWaitingRunOf,
+  approvingTheRunOf,
   typed,
   type Member,
 } from './support/league.ts'
@@ -344,7 +343,7 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
       ).toHaveCount(1)
 
       expect(
-        (await theModerator(state).send('POST', `/api/verification/${String(await theWaitingRunOf(state, member, race.id))}/decision`, { approved: true, reason: '' })).status,
+        (await approvingTheRunOf(state, member, race.id)).status,
         'the moderator could not approve his run',
       ).toBe(200)
     } else {
