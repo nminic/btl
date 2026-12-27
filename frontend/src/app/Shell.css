@@ -94,7 +94,9 @@
   padding-bottom: var(--space-12);
 }
 
+/* What marks the screen in view, and what an item under the pointer does, is in `styles/goldenTrail.css`. */
 .shell__link {
+  position: relative;
   padding: var(--space-8) var(--space-10);
   border-radius: var(--radius-8);
   text-decoration: none;
@@ -103,14 +105,56 @@
   font-size: 0.95rem;
 }
 
-.shell__link:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+/* THE TRAIL STANDS ON THE EDGE OF THE HEADER: past the room the row keeps under it (`.shell__nav` and `.shell__cells`,
+   `--space-12`) and over the line of 1px the header ends with, or over the first line of the notice while one is there. */
+.shell__link::after {
+  inset-inline: var(--space-8);
+  bottom: calc(-1 * var(--space-12) - 1px);
 }
 
-.shell__link.active {
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
+/* A LINE OF WORDS THAT BREAKS IN TWO, which it does from about 160% text: the column stops at 1100px and the words go on
+   growing. Only the last row stands on the edge of the header. Under the first one the edge would be in the middle of
+   the words below, and a line there is read as theirs.
+
+   So the line is measured from the row and not from the item (`anchor(bottom)`: how far the bottom of this item is from
+   the bottom of the row). In the last row that is `--space-12` and the middle of the clamp is under nought, so the line
+   stands on the edge; in a row above it is the height of a whole row more, the middle is over anything, and the line
+   stands in the gap right under its own word. The room between the rows stays `--space-4`, so the header is as tall as
+   it was. No width is asked about, so this adds none to the list in `styles/scale.test.ts`.
+
+   `anchor-scope` keeps the name of every item to itself, and is the last of the three to have come to the browsers
+   (Chrome 131, Safari 26, Firefox 147). Without it the line stays as the rule above puts it and the rows are moved
+   apart instead, which is the draft the owner accepted. */
+.shell__header:not(.shell__header--phone) .shell__nav {
+  row-gap: var(--space-16);
+}
+
+@supports (anchor-scope: --nav-word) {
+  .shell__header:not(.shell__header--phone) .shell__nav {
+    position: relative;
+    row-gap: var(--space-4);
+  }
+
+  .shell__header:not(.shell__header--phone) .shell__link {
+    position: static;
+    anchor-name: --nav-word;
+    anchor-scope: --nav-word;
+  }
+
+  .shell__header:not(.shell__header--phone) .shell__link::after {
+    position-anchor: --nav-word;
+    inset-inline: calc(anchor(left) + var(--space-8)) calc(anchor(right) + var(--space-8));
+    bottom: clamp(-1px, (anchor(bottom) - var(--space-16)) * 999, anchor(bottom) - var(--space-4));
+  }
+}
+
+/* THE FOOT HAS NO EDGE TO STAND ON: its three words are in the middle of it, over nothing, and break into rows on a
+   telephone. So the trail is a thinner line right under the word, as long as the word. MY derivation: the draft does not
+   draw the foot. */
+.shell__footer .shell__link::after {
+  inset-inline: var(--space-10);
+  bottom: var(--space-4);
+  height: 2px;
 }
 
 /* The gap under the navigation is the same gap the widgets keep between
@@ -836,8 +880,11 @@
 
    Gold rather than the accent blue: blue is already the colour of every link,
    pill and active tab, so a blue button in a blue interface is just another blue
-   thing. Gold is the league's other colour and nothing else in the header uses
-   it, which is the whole point of a call to action.
+   thing. Gold is the league's other colour and nothing else in the header is filled
+   with it, which is the whole point of a call to action: the other gold there is a
+   line, the one of the decoration (`app/RaceInMotion.css`) and the trail under the
+   chosen item (`styles/goldenTrail.css`), and a line of 3px beside a full field is
+   the quieter of the two.
 
    Same size and same shape as the button beside it, on the owner's word: colour
    alone carries the emphasis, so the row keeps one geometry. */
@@ -989,6 +1036,11 @@
   border-color: transparent;
   background: var(--surface-hover);
   transform: none;
+}
+
+/* A cell is narrower than a word, so the trail keeps more of it. */
+.shell__cells .shell__link::after {
+  inset-inline: var(--space-4);
 }
 
 /* The symbol, the envelope and the picture: never wider than their cell, so with the text at 200% a

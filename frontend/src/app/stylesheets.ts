@@ -70,6 +70,8 @@ import '../pages/TopBoards.css'
 import '../components/TeamMark.css'
 import '../pages/StaticPage.css'
 import '../pages/WhenItChanges.css'
+/* The golden trail (27.12.2026): before the two sheets that say where it stands, so they win. */
+import '../styles/goldenTrail.css'
 import '../pages/admin/SectionNav.css'
 import '../pages/admin/Activation.css'
 import '../pages/admin/Rights.css'

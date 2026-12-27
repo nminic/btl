@@ -63,17 +63,12 @@
   text-decoration: none;
 }
 
-.adminsection__link:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-/* The screen in view as the header marks its own (`.shell__link.active`): the mark react-router
-   puts in the markup (`aria-current`), the colour of the text and a bar under it. Colour alone
-   would not carry it. */
-.adminsection__link.active {
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
+/* The screen in view as the header marks its own: the mark react-router puts in the markup
+   (`aria-current`), the colour of the text and the golden trail (`styles/goldenTrail.css`), here on
+   the line this row ends with. Colour alone would not carry it. */
+.adminsection__link::after {
+  inset-inline: var(--space-2);
+  bottom: calc(-1 * var(--space-4) - 1px);
 }
 
 /* Never wider than its cell, so with the text at 200% it grows until the cell is full and not
@@ -188,12 +183,26 @@
     block-size: 2.5rem;
   }
 
-  /* The screen in view is marked three ways at once: `aria-current`, a ground the eye catches,
-     and a bar down the side, drawn inside the field rather than as a border, which would push
-     the drawing off its middle. */
-  .adminsection__link.active {
-    background: var(--surface-hover);
-    box-shadow: inset 2px 0 0 var(--accent);
+  /* The trail of the strip stands upright on its left edge, 0.5rem out of the field and inside the
+     column, which cuts what sticks out of it, and it brightens upwards. */
+  .adminsection__link::after {
+    inset: var(--space-2) auto var(--space-2) calc(-1 * var(--space-8));
+    width: 3px;
+    height: auto;
+    border-radius: var(--radius-4) var(--radius-4) 0 0;
+    background: linear-gradient(0deg, var(--trail));
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  .adminsection__link:active::after {
+    transform: scaleY(0.4);
+    transform-origin: bottom;
+  }
+
+  .adminsection__link[aria-current='page']::after {
+    transform: none;
+    transform-origin: bottom;
   }
 
   .adminsection__symbol {

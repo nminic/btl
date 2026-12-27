@@ -26,6 +26,7 @@ import { HeaderDecoration, PageBackgroundDecoration } from './RaceInMotion'
 import { CONTACT_ADDRESS, FOOTER_ROUTES, navForRole, type NavSection } from './routes'
 import { useNewScreen } from './useNewScreen'
 import { useRouteChrome } from './useRouteChrome'
+import '../styles/goldenTrail.css'
 import './Shell.css'
 
 /* THE TWO DEVELOPMENT CONTROLS, FOR A BUILD THAT CARRIES THEM (dev/tools.ts), AND NOTHING IN
