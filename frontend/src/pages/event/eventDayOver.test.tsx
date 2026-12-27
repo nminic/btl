@@ -513,11 +513,28 @@ describe('the page while the runs hang', () => {
     ...screen.queryAllByRole('link', { name: /^Unesi rezultat/ }),
   ]
 
-  it('shows the races and the words once it is late, with nothing to do on them, and keeps the words where they are', async () => {
+  /* On the second of two days as on the only one: it is the last of them that says whether the event is past. */
+  it.each([
+    ['its only day', described, races],
+    ['the last of its two days', { ...described, date: '2026-12-25' }, [...races, aRace(42, today, { name: 'Petkom', date: '2026-12-25' })]],
+  ])('on %s shows the races and the words once it is late, with nothing to do on them, and keeps the words where they are', async (_day, event, its) => {
     late()
     const results = kept()
+    const asked: string[] = []
 
-    await open({ ...asTheAdministration, results: earlierRuns, going: [going(theRace.id, OTHER)], held: [{ path: '/api/results', until: results.until }] })
+    await open({
+      ...asTheAdministration,
+      event,
+      races: its,
+      results: earlierRuns,
+      going: [going(theRace.id, OTHER)],
+      held: [{ path: '/api/results', until: results.until }],
+      answering: (name) => {
+        asked.push(name)
+
+        return null
+      },
+    })
     await screen.findByRole('heading', { level: 1, name: today.name })
 
     await wait(HOW_LONG_THE_DOOR_WAITS / 2)
@@ -543,9 +560,12 @@ describe('the page while the runs hang', () => {
     expect(screen.queryByText(sr.event.noResults)).toBeNull()
     expect(standsBefore(said, lanes)).toBe(true)
     expect(standsBefore(lanes, circle)).toBe(true)
+    /* Who is going is the page of the day's, and is asked for by that page alone. */
+    expect(asked).not.toContain('/api/attendance')
 
     await letGo(results)
     await vi.waitFor(() => expect(offered().length).toBeGreaterThan(1))
+    expect(asked).toContain('/api/attendance')
     expect(theLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
     expect(screen.getByText(words)).toBe(said)
   }, SLOW)
