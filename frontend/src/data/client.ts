@@ -164,6 +164,9 @@ export const RESOURCE_NAMES = [
   /* THE SCREEN „STATIČNE STRANE” (`PageWriteApi.standing`, 23.12.2026): one row per page, under the right
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
+  /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
+     competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
+  'panel/season',
   'pairs',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
@@ -561,11 +564,15 @@ function everyLanguageOf(name: ReadableName): string[] {
  *
  * <p>**The editions of an event are the events, the races and the results put together**, so they go with any of the
  * three.
+ *
+ * <p>**The season on the panel of the administration is counted over the competitors**, their memberships and their
+ * payments, and whatever changes any of the three drops `roster`, so it goes with it.
  */
 const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
   results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
   events: [ONE_EVENTS_DOOR],
   races: [ONE_EVENTS_DOOR],
+  roster: ['panel/season'],
 }
 
 /**
