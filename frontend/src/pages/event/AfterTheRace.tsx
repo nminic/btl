@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode, useState } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
 import { totalsOf } from '../../data/derive'
@@ -36,7 +36,6 @@ import type { RunDeletion } from './runDeletion'
 import { useEntersForOthers, RunTools } from './RunTools'
 import { runningsOf, runsOf, runsOfMember } from './runs'
 import { useBand } from './useBand'
-import { useLate } from './useLate'
 import { theRarest, WorthRemembering } from './WorthRemembering'
 
 type Read = [
@@ -48,9 +47,12 @@ type Read = [
   races: Race[],
 ]
 
+/** All of it, and the other runnings beside it. */
+export type AllThatRan = [read: Read, editions: Settled<Edition[]>]
+
 /** What the page after the race is drawn from, in one read, so that nothing on it moves once it has been drawn. The other
  *  runnings are waited for and not depended on: a page without them is a page without two boxes. */
-export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<[Read, Settled<Edition[]>]> {
+export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<AllThatRan> {
   return combinePair(
     combineFour(
       useResults(deletion.revision),
@@ -115,59 +117,9 @@ const keep = () => undefined
  * with one run has no list and no table, because that run has a box of its own.
  *
  * @param lanes what is drawn where nobody of ours ran: the races themselves
- * @param ahead what of the races stands before the read is in, once it is late or has failed
- * @param children what stands under the page: it waits for the read, so that nothing drawn above it moves it, and once the
- *   read is late or has failed it stands over that and does not leave the reader with nothing. Keyed by the caller, so
- *   that it is moved under the page and not drawn anew, and a reader in it keeps the keyboard
- * @param late whether the page was already waited for as long as that, so what was drawn then is not taken back
+ * @param read what `useAfterTheRace` answered, which whoever draws this waits for (`EventDetail.tsx`)
  */
 export function AfterTheRace({
-  event,
-  days,
-  lanes,
-  ahead,
-  late,
-  deletion,
-  children,
-}: {
-  event: BtlEvent
-  days: EventDays
-  lanes: ReactNode
-  ahead: ReactNode
-  late: boolean
-  deletion: RunDeletion
-  children: ReactNode
-}) {
-  const { t } = useI18n()
-  const state = useAfterTheRace(event, deletion)
-  const long = useLate(state.status === 'loading')
-  /* Kept once a read has failed: asked again, it can be back to loading while another read is still out, and what stood
-     beside the failure is not taken away. */
-  const [refused, setRefused] = useState(false)
-
-  if (state.status === 'error' && !refused) {
-    setRefused(true)
-  }
-
-  /* Until the page is read and not only while it is loading: a read that fails after what had come was shown leaves it
-     where it is, beside what says so. */
-  const early = state.status !== 'ready' && (late || long || refused)
-
-  return (
-    <>
-      {early && children}
-      {early && ahead}
-      <Resource state={state} inline label={t('event.results')}>
-        {([read, editions]) => (
-          <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
-        )}
-      </Resource>
-      {state.status === 'ready' && children}
-    </>
-  )
-}
-
-function TheDay({
   event,
   days,
   lanes,
