@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
 import { seenPart } from '../components/seenPart'
 import { Toast } from '../components/Toast'
@@ -170,19 +170,14 @@ function asked(stamp: Promise<string>): Moment {
 /** A press that sent nothing although the reader did not ask it to stop, in the words the portal has for that. */
 const CALLED_OFF = { got: 'refused', reason: 'registrationNotSent', status: 400 } as const
 
-/**
- * WHICH FIELDS ARE MARKED WRONG, AS „NAME: WHAT IS WRONG", in the words that stand on the screen, for a reader
- * working by ear whose cursor was left where he was typing. Nothing where the cursor stands on one of them: he has
- * heard that one by standing there.
- */
-function whatIsWrong(): string[] {
-  /* A group of buttons is marked and so is each of its buttons; the group alone carries the name. */
-  const wrong = [...document.querySelectorAll('form [aria-invalid="true"]:not([type="radio"])')]
+/** The controls the form marks wrong. A group of buttons is marked and so is each of its buttons; the group alone
+ *  carries the name. */
+function markedWrong(): Element[] {
+  return [...document.querySelectorAll('form [aria-invalid="true"]:not([type="radio"])')]
+}
 
-  if (wrong.some((control) => control.contains(document.activeElement))) {
-    return []
-  }
-
+/** „NAME: WHAT IS WRONG" for each of them, in the words that stand on the screen. */
+function linesOf(wrong: Element[]): string[] {
   return wrong.map((control) => {
     const name =
       document.getElementById(String(control.getAttribute('aria-labelledby'))) ??
@@ -194,6 +189,16 @@ function whatIsWrong(): string[] {
 
     return `${name?.textContent}: ${error?.textContent}`
   })
+}
+
+/**
+ * WHICH FIELDS ARE MARKED WRONG, for a reader working by ear whose cursor was left where he was typing. Nothing
+ * where the cursor stands on one of them: he has heard that one by standing there.
+ */
+function whatIsWrong(): string[] {
+  const wrong = markedWrong()
+
+  return wrong.some((control) => control.contains(document.activeElement)) ? [] : linesOf(wrong)
 }
 
 /** What stands on the form at one instant, as it would be posted. */
@@ -332,18 +337,46 @@ export function Registration() {
     [pathname],
   )
 
+  /* THE NAMES ARE WRITTEN BEFORE THE SENTENCE IS PAINTED (a layout effect), so that the alert is filled at once:
+     written a frame later, as they were on a slower device, the whole alert is read, and then read again.
+
+     A NAME GOES ONCE THE FORM NO LONGER SAYS IT, and nothing else in the alert changes: each stands in a paragraph
+     of its own, so what a reader by ear gets is a removal, which a live region does not announce. Names are only
+     ever taken away here, never added or reworded. */
+  useLayoutEffect(() => {
+    if (calledOff === null) {
+      return undefined
+    }
+
+    setWrong(whatIsWrong())
+
+    const watch = new MutationObserver(() => {
+      const still = linesOf(markedWrong())
+
+      setWrong((said) => {
+        const kept = said.filter((line) => still.includes(line))
+
+        return kept.length === said.length ? said : kept
+      })
+    })
+
+    watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['aria-invalid'] })
+
+    return () => {
+      watch.disconnect()
+    }
+  }, [calledOff, locale])
+
   /* WHERE THE SENTENCE IS OUT OF SIGHT, THE BUBBLE SAYS IT TOO (owner, 19.12.2026, the bubble „preko sadržaja",
      which moves nothing under the fingers). The sentence stays where it is: the bubble goes after four seconds. It is
-     silent to a reader by ear, who has just been told by the sentence. */
+     silent to a reader by ear, who has just been told by the sentence. Once for each sentence: a change of language
+     translates a bubble that stands and brings back none that has gone. */
   useEffect(() => {
     if (calledOff === null) {
-      setWrong([])
       say(null)
 
       return
     }
-
-    setWrong(whatIsWrong())
 
     const { top, bottom } = calledOff.getBoundingClientRect()
 
@@ -357,7 +390,7 @@ export function Registration() {
         </span>,
       )
     }
-  }, [calledOff, locale, say])
+  }, [calledOff, say])
 
   const [params] = useFilterParams()
   /* A referral code and not whatever the address carried.
@@ -744,7 +777,11 @@ export function Registration() {
       {refusal === CALLED_OFF ? (
         <div ref={setCalledOff} role="alert">
           <ServerSaid answer={refusal} refusals={WHEN_REGISTERING} announce={false} />
-          {wrong.length > 0 && <p className="visually-hidden">{wrong.join(' ')}</p>}
+          {wrong.map((line) => (
+            <p key={line} className="visually-hidden">
+              {line}
+            </p>
+          ))}
         </div>
       ) : (
         refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_REGISTERING} />

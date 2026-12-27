@@ -451,11 +451,170 @@ describe('what tells a machine from a person', () => {
     const country = screen.getByLabelText(/^Država/)
 
     expect(country).toHaveAttribute('aria-invalid', 'true')
-    expect(heard.textContent).toContain(`Ime: ${sr.form.errors.required} Država`)
+    expect(heard.textContent).toBe(`Ime: ${sr.form.errors.required}`)
+    expect(heard.nextElementSibling?.textContent).toMatch(/^Država.*: /)
 
     await act(() => router.navigate('/en/registracija'))
 
     expect(screen.getByRole('alert').textContent).toContain('First name: ')
+  }, SLOW)
+
+  /* The alert is read whole every time something is written into it, so the names may not come after it: the
+     first look anybody can have at the sentence already has them. */
+  it('writes the names into the alert together with the sentence', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await pressedAndWaiting(user)
+    let first: string | undefined
+    const watch = new MutationObserver(() => {
+      first ??= document.querySelector('[role="alert"]')?.textContent ?? undefined
+    })
+    watch.observe(document.body, { subtree: true, childList: true })
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: '' } })
+    act(() => {
+      screen.getByLabelText(/Poštanska adresa za slanje/).focus()
+    })
+
+    await waitFor(() => {
+      expect(first).toBeDefined()
+    })
+    watch.disconnect()
+    expect(first).toBe(`${sr.registration.notSent}Ime: ${sr.form.errors.required}`)
+  }, SLOW)
+
+  /** The texts of the names the alert holds. */
+  const namesInTheAlert = () =>
+    [...screen.getByRole('alert').querySelectorAll('.visually-hidden')].map((one) => one.textContent)
+
+  /** A call off with two fields emptied while the cursor is elsewhere, and both named. */
+  async function calledOffOverTwo(user: ReturnType<typeof setupUser>, first: RegExp, second: RegExp) {
+    await pressedAndWaiting(user)
+    fireEvent.change(screen.getByLabelText(first), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(second), { target: { value: '' } })
+    act(() => {
+      screen.getByLabelText(/Poštanska adresa za slanje/).focus()
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('alert').querySelectorAll('.visually-hidden')).toHaveLength(2)
+    })
+  }
+
+  /* Both fields have an explanation beside them, which is named first among what describes them. */
+  it('says what is wrong with a field, and not the explanation that stands beside it', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+    await calledOffOverTwo(user, /^Ime oca$/, /^Broj ličnog dokumenta$/)
+
+    expect(namesInTheAlert()).toEqual([
+      `Ime oca: ${sr.form.errors.required}`,
+      `Broj ličnog dokumenta: ${sr.form.errors.required}`,
+    ])
+  }, SLOW)
+
+  it('takes a name away once its field is put right, and writes nothing into the alert', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+    await calledOffOverTwo(user, /^Ime$/, /^Prezime$/)
+
+    const alert = screen.getByRole('alert')
+    const stays = within(alert).getByText(`Prezime: ${sr.form.errors.required}`)
+    const written: MutationRecord[] = []
+    const watch = new MutationObserver((records) => {
+      written.push(...records)
+    })
+    watch.observe(alert, { subtree: true, childList: true, characterData: true })
+
+    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+
+    await waitFor(() => {
+      expect(namesInTheAlert()).toEqual([`Prezime: ${sr.form.errors.required}`])
+    })
+    expect(within(alert).getByText(`Prezime: ${sr.form.errors.required}`)).toBe(stays)
+
+    await user.type(screen.getByLabelText(/^Prezime$/), 'Đurišić')
+
+    await waitFor(() => {
+      expect(namesInTheAlert()).toEqual([])
+    })
+    watch.disconnect()
+    expect(written.flatMap((one) => [...one.addedNodes])).toEqual([])
+    expect(written.filter((one) => one.type === 'characterData')).toEqual([])
+    expect(alert).toHaveTextContent(sr.registration.notSent)
+  }, SLOW)
+
+  /* A press the form refuses leaves the sentence standing, and the field it finds wrong takes the cursor. */
+  it('adds no name to the alert when a later press finds another field wrong', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+    await calledOffByAChange(user)
+    await waitFor(() => {
+      expect(namesInTheAlert()).toEqual([])
+    })
+    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+    await user.clear(screen.getByLabelText(/^Prezime$/))
+
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Prezime$/)).toHaveFocus()
+    })
+    await act(async () => {})
+    expect(namesInTheAlert()).toEqual([])
+    expect(screen.getByRole('alert')).toHaveTextContent(sr.registration.notSent)
+  }, SLOW)
+
+  it('brings no name of the last call off into the next one', async () => {
+    watched([
+      () => refused('registrationNotSentOpenAgain'),
+      () => refused('registrationNotSentOpenAgain'),
+      () => did(),
+    ])
+
+    const user = setupUser()
+    renderForm()
+    await pressedAndWaiting(user)
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: '' } })
+    act(() => {
+      screen.getByLabelText(/Poštanska adresa za slanje/).focus()
+    })
+    await waitFor(() => {
+      expect(namesInTheAlert()).toEqual([`Ime: ${sr.form.errors.required}`])
+    })
+    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+    await user.click(screen.getByRole('button', { name: SEND }))
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(2)
+    })
+    await waitFor(() => {
+      expect(openingsAsked().length).toBeGreaterThanOrEqual(3)
+    })
+
+    const seen: string[] = []
+    const watch = new MutationObserver((records) => {
+      for (const one of records) {
+        seen.push(...[...one.addedNodes, ...one.removedNodes].map((node) => node.textContent ?? ''))
+      }
+    })
+    watch.observe(document.body, { subtree: true, childList: true })
+    fireEvent.change(screen.getByLabelText(/^Prezime$/), { target: { value: '' } })
+    act(() => {
+      screen.getByLabelText(/Poštanska adresa za slanje/).focus()
+    })
+
+    await waitFor(() => {
+      expect(namesInTheAlert()).toEqual([`Prezime: ${sr.form.errors.required}`])
+    })
+    watch.disconnect()
+    expect(seen.filter((text) => text.includes('Ime: '))).toEqual([])
   }, SLOW)
 
   /** Where the sentence stands on the screen, as the browser would measure it. */
@@ -540,6 +699,27 @@ describe('what tells a machine from a person', () => {
     await act(async () => {})
 
     expect(document.querySelector('.toast')).toBeNull()
+  }, SLOW)
+
+  it('translates the bubble that stands at a change of language, and does not show it anew', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+    theSentenceStands(window.innerHeight - 20, window.innerHeight + 1)
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+    await calledOffByAChange(user)
+    await waitFor(() => {
+      expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    })
+    const standing = theBubble()
+
+    await act(() => router.navigate('/en/registracija'))
+
+    await waitFor(() => {
+      expect(theBubble()?.textContent).toBe(en.registration.notSent)
+    })
+    /* The same one, so its four seconds were not begun again and one that had gone would stay gone. */
+    expect(theBubble()).toBe(standing)
   }, SLOW)
 
   it('takes the cursor to the wrong field on a press of Enter from another box', async () => {
