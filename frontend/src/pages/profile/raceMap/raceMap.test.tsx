@@ -358,7 +358,12 @@ describe('the picture', () => {
 
     expect(slider).toHaveAttribute('aria-valuetext', 'sve godine, 5 trka')
     await press('Pusti godine')
-    drawing.frames(100)
+    expect(await figures()).toBe('0 država 0 mesta 0 trka')
+    /* As far as the first run and no further, wherever in its year it stands. */
+    for (let one = 0; one < 200 && document.querySelector('.racemap__figures')?.textContent.startsWith('0') === true; one++) {
+      drawing.frames(1)
+    }
+
     expect(await figures()).toBe('1 država 1 mesto 1 trka')
     expect(slider).toHaveAttribute('aria-valuetext', '2023., 1 trka')
     expect(document.querySelector('.racemap__year')).toHaveTextContent('2023')

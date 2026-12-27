@@ -9,7 +9,8 @@ import type { BtlEvent, RaceCategory, Result } from '../data/types'
 export const TOWNS = {
   beograd: { id: 90, name: 'Beograd', englishName: 'Belgrade', country: 'RS', latitude: 44.8, longitude: 20.47 },
   nis: { id: 30, name: 'Niš', englishName: null, country: 'RS', latitude: 43.32, longitude: 21.9 },
-  sombor: { id: 60, name: 'Sombor', englishName: null, country: 'RS', latitude: 45.77, longitude: 19.11 },
+  /* Below nought, as the server numbers a town that an event names and the list of towns does not hold. */
+  sombor: { id: -60, name: 'Sombor', englishName: null, country: 'RS', latitude: 45.77, longitude: 19.11 },
   zagreb: { id: 20, name: 'Zagreb', englishName: null, country: 'HR', latitude: 45.81, longitude: 15.98 },
   bec: { id: 10, name: 'Beč', englishName: 'Vienna', country: 'AT', latitude: 48.21, longitude: 16.37 },
   losAngeles: { id: 50, name: 'Los Angeles', englishName: null, country: 'US', latitude: 34.05, longitude: -118.24 },

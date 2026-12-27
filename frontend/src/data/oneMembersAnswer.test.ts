@@ -17,6 +17,7 @@ describe("one member's answer of a name", () => {
     expect(addressOf('results', undefined, '000002')).toBe('/api/competitors/000002/results')
     expect(addressOf('unscored-results', undefined, '000002')).toBe('/api/competitors/000002/unscored-results')
     expect(addressOf('standing', undefined, '000002')).toBe('/api/competitors/000002/standing')
+    expect(addressOf('map', undefined, '000002')).toBe('/api/competitors/000002/map')
     expect(addressOf('results')).toBe('/api/results')
   })
 
@@ -80,6 +81,22 @@ describe("one member's answer of a name", () => {
       ])
     } finally {
       server.stop()
+    }
+  })
+
+  it('is a map that goes with each of the five things it is put together of, and with nothing else', async () => {
+    for (const [name, goes] of [
+      ['results', true],
+      ['unscored-results', true],
+      ['attendance', true],
+      ['events', true],
+      ['races', true],
+      ['teams', false],
+      ['competitors', false],
+    ] as const) {
+      await loadResource('map', undefined, '000002')
+      clearResourceCache(name)
+      expect(arrivedResource('map', undefined, '000002') === undefined, name).toBe(goes)
     }
   })
 
