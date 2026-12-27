@@ -35,7 +35,6 @@ function shownOf(event: BtlEvent): ShownText {
 
 export function EventDetail() {
   const { locale, t } = useI18n()
-  const today = useToday()
   const { slug } = useParams()
   const events = useEventsInTheReadersLanguage()
   /* Asked for with the event and not after it: read below, by a page that is mounted once the event has come, they would
@@ -61,7 +60,7 @@ export function EventDetail() {
             {/* An event is shared as a link far more often than it is browsed to, so its days and its town are in the
                 title. The races say the days of it, so they are waited for. */}
             {races.status !== 'loading' && (
-              <PageMeta {...eventInTheHead(event, races.status === 'ready' ? races.data : [], today, t, locale)} />
+              <PageMeta {...eventInTheHead(event, races.status === 'ready' ? races.data : [], t, locale)} />
             )}
 
             {/* One page per event: what was said or chosen on one is not carried to another, where the router would

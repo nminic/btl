@@ -38,8 +38,7 @@ class WhatAnEventSaysTest {
 		List<Race> races = new ArrayList<>();
 		event.get("races").forEach(race -> races.add(new Race(LocalDate.parse(race.get("date").asString()),
 				race.get("kind").asString(), race.get("limitSeconds").asInt(), race.get("distanceKm").decimalValue(),
-				race.get("ascentM").asInt(), race.get("category").asString(), race.get("startTime").asString(),
-				race.get("cutoffSeconds").asInt())));
+				race.get("ascentM").asInt(), race.get("category").asString(), race.get("startTime").asString())));
 
 		return new EventFacts(event.get("name").asString(), LocalDate.parse(event.get("date").asString()),
 				event.get("city").asString(), "Srbija", event.get("kind").asString(), event.get("startTime").asString(), races);
@@ -53,9 +52,7 @@ class WhatAnEventSaysTest {
 		assertThat(cases.size()).isGreaterThan(10);
 
 		return cases.valueStream().map(one -> DynamicTest.dynamicTest(one.get("what").asString(), () -> {
-			/* Read on its first day where the case names no other. */
-			LocalDate today = LocalDate.parse((one.has("today") ? one.get("today") : one.get("event").get("date")).asString());
-			EventFacts event = read(one.get("event")).on(today);
+			EventFacts event = read(one.get("event"));
 
 			assertThat(SERBIAN.title(event)).isEqualTo(one.get("sr").get("title").asString());
 			assertThat(SERBIAN.description(event)).isEqualTo(one.get("sr").get("description").asString());
@@ -67,15 +64,15 @@ class WhatAnEventSaysTest {
 	// ------------------------------------------------------------------------------------- the card
 
 	private static Race race(double kilometres, int ascent, String category) {
-		return new Race(DAY, "length", 0, BigDecimal.valueOf(kilometres), ascent, category, "09:00", 0);
+		return new Race(DAY, "length", 0, BigDecimal.valueOf(kilometres), ascent, category, "09:00");
 	}
 
 	private static Race timed(int seconds) {
-		return new Race(DAY, "time", seconds, BigDecimal.ZERO, 0, "unmeasured", "12:00", 0);
+		return new Race(DAY, "time", seconds, BigDecimal.ZERO, 0, "unmeasured", "12:00");
 	}
 
 	private static Race free(String start) {
-		return new Race(DAY, "free", 0, BigDecimal.ZERO, 0, "unmeasured", start, 0);
+		return new Race(DAY, "free", 0, BigDecimal.ZERO, 0, "unmeasured", start);
 	}
 
 	private static EventFacts event(String kind, String start, Race... races) {
@@ -125,6 +122,21 @@ class WhatAnEventSaysTest {
 				.containsExactly(new Cell("short", 1, "10 km", "short race, start at 9:00"));
 		assertThat(cellsOf(SERBIAN, "race", "", race(10, 0, "short"), race(10, 0, "short")))
 				.containsExactly(new Cell("short", 2, "10 km", "kraća trka"));
+	}
+
+	/** „Kad trka prođe, start i limit se sklanjaju” (owner, 26.12.2026), race by race: one of today keeps its hour. */
+	@Test
+	void theHourLeavesTheCardWithItsOwnDay() {
+		EventFacts training = event("training", "18:00");
+		Race yesterday = new Race(DAY.minusDays(1), "length", 0, BigDecimal.TEN, 0, "short", "08:00");
+		EventFacts oneRace = event("race", "", race(10, 0, "short"));
+
+		assertThat(SERBIAN.face(oneRace.on(DAY)).cells().getFirst().word()).isEqualTo("kraća trka, start u 9:00");
+		assertThat(SERBIAN.face(oneRace.on(DAY.plusDays(1))).cells().getFirst().word()).isEqualTo("kraća trka");
+		assertThat(SERBIAN.face(training.on(DAY)).cells().getFirst().word()).isEqualTo("početak u 18:00");
+		assertThat(SERBIAN.face(training.on(DAY.plusDays(1))).cells().getFirst().word()).isEmpty();
+		assertThat(event("race", "", yesterday, race(10, 0, "short")).on(DAY).races()).extracting(Race::startTime)
+				.containsExactly("", "09:00");
 	}
 
 	/** Nineteen metres a kilometre on one race and the ascent stands instead of the kind on every race that has one. */

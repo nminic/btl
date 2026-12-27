@@ -44,7 +44,8 @@ class TheHeadOfAnEventTakesOneConnectionTest {
 		db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link) values (?, 'Jedna veza',"
 				+ " date '2027-05-05', (select id from place where rank = 1), 'race', false, '', '')").param(SLUG).update();
 		db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m, descent_m)"
-				+ " select id, 'Trka', false, date, 'length', 0, 12, 0, 0 from btl_event where slug = ?").param(SLUG).update();
+				+ " select id, 'Trka', false, date + later, 'length', 0, 12, 0, 0 from btl_event, generate_series(0, 1) later"
+				+ " where slug = ?").param(SLUG).update();
 	}
 
 	@AfterEach
@@ -59,7 +60,8 @@ class TheHeadOfAnEventTakesOneConnectionTest {
 				.getContentAsString();
 		Matcher card = Pattern.compile("(/api/cards/event/[^\"]*)\"").matcher(block);
 
-		assertThat(block).contains("12 km");
+		/* The second of the two days is a day of a race alone, so this says the races were read and not only the event. */
+		assertThat(block).contains("5. i 6. maj 2027.");
 		assertThat(card.find()).isTrue();
 		assertThat(http.perform(get(card.group(1))).andReturn().getResponse().getStatus()).isEqualTo(200);
 	}

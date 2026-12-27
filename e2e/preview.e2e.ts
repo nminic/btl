@@ -141,6 +141,14 @@ test('an event is sent with its name, its days and its card, and one that does n
 
   expect(tags.title, 'the title of the event').toMatch(new RegExp(`^E2e Trka ${year}, [0-9]+\\. [a-z]+, .+$`))
   expect(tags.ogTitle).toBe(tags.title)
+
+  /* The town and the day and nothing else („Samo mesto i datum", owner, 27.12.2026), in all three. */
+  for (const name of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
+    const said = new RegExp(`<meta ${name} content="([^"]*)"`).exec(page)?.[1]
+
+    expect(said, name).toMatch(new RegExp(`^[^,.0-9]+, [0-9]+\\. [a-z]+ ${year}\\.$`))
+  }
+
   expect(tags.image).toMatch(/^https:\/\/btl-e2e\.test\/api\/cards\/event\/[0-9]+-sr[0-9]+-[0-9a-f]{16}\.jpg$/)
   expect(tags.url).toBe(`https://btl-e2e.test/sr/kalendar/${event.slug}`)
   expect(page).not.toContain('content="noindex"')

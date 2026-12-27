@@ -18,12 +18,11 @@ import java.util.List;
 public record EventFacts(String name, LocalDate date, String city, String country, String kind, String startTime,
 		List<Race> races) {
 
-	/** @param cutoffSeconds how long the course of a race of a length is open, and nought where nobody wrote it */
 	public record Race(LocalDate date, String kind, int limitSeconds, BigDecimal kilometres, int ascent,
-			String category, String startTime, int cutoffSeconds) {
+			String category, String startTime) {
 
 		private Race run() {
-			return new Race(date, kind, limitSeconds, kilometres, ascent, category, "", 0);
+			return new Race(date, kind, limitSeconds, kilometres, ascent, category, "");
 		}
 
 		boolean timed() {
@@ -41,9 +40,9 @@ public record EventFacts(String name, LocalDate date, String city, String countr
 	}
 
 	/**
-	 * WHAT IS SAID OF IT ON A DAY: a race that has been run has no hour and no limit any more, race by race, exactly as on
+	 * WHAT IS SAID OF IT ON A DAY: a race that has been run has no hour any more on its card, race by race, exactly as on
 	 * the page of the event („Kad trka prođe, start i limit se sklanjaju sa strane događaja”, owner, 26.12.2026). One of
-	 * today still has both.
+	 * today still has it.
 	 */
 	public EventFacts on(LocalDate today) {
 		return new EventFacts(name, date, city, country, kind, date.isBefore(today) ? "" : startTime,

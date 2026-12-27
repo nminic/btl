@@ -155,22 +155,7 @@
       "recordTitle": "{name}, {days}, {city}",
       "recordDescription": "{city}, {days}.",
       "andLast": "{first} and {last}",
-      "upTo": "{first} to {last}",
-      "race": "Race: {list}.",
-      "races": "Races: {list}.",
-      "others": {
-        "one": "{count} more race",
-        "few": "{count} more races",
-        "other": "{count} more races"
-      },
-      "start": "Start at {at}.",
-      "firstStart": "First start at {at}.",
-      "limit": "Time limit {limit}.",
-      "limitOf": "Time limit for {length}: {limit}.",
-      "training": "Training.",
-      "trainingAt": "Training, start at {at}.",
-      "gathering": "Gathering.",
-      "gatheringAt": "Gathering, start at {at}."
+      "upTo": "{first} to {last}"
     },
     "team": {
       "title": "A team in the League",

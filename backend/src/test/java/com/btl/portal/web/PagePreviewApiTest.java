@@ -119,7 +119,7 @@ class PagePreviewApiTest {
 		MockHttpServletResponse answered = page("/sr/kalendar/beogradski-maraton-2027", null);
 		String card = portal + shown("beogradski-maraton-2027", WhatACardSays.SERBIAN).card();
 		String title = "Beogradski maraton 2027, 17. i 18. april, " + town();
-		String description = town() + ", 17. i 18. april 2027. Trke: 42,2 km i 21,1 km.";
+		String description = town() + ", 17. i 18. april 2027.";
 
 		assertThat(answered.getStatus()).isEqualTo(200);
 		assertThat(answered.getContentType()).isEqualTo("text/html;charset=UTF-8");
@@ -156,7 +156,7 @@ class PagePreviewApiTest {
 		String block = page("/en/kalendar/beogradski-maraton-2027", null).getContentAsString();
 
 		assertThat(block).startsWith("<title>Beogradski maraton 2027, 17 and 18 April, " + town() + "</title>");
-		assertThat(content(block, "og:description")).startsWith(town() + ", 17 and 18 April 2027. Races: 42.2 km and 21.1 km.");
+		assertThat(content(block, "og:description")).isEqualTo(town() + ", 17 and 18 April 2027.");
 		assertThat(content(block, "og:image")).isEqualTo(portal + shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).card())
 				.contains("-en1-");
 		assertThat(content(block, "og:image:alt")).isEqualTo("Event card: Beogradski maraton");
@@ -173,12 +173,13 @@ class PagePreviewApiTest {
 		assertThat(shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).facts().country()).isEqualTo("China");
 	}
 
+	/** „Samo mesto i datum” (owner, 27.12.2026): neither the hour nor what it is, though the first of the two has an hour. */
 	@Test
-	void aTrainingIsSaidByItsOwnHourAndHasNoRaces() throws Exception {
+	void aTrainingAndAGatheringAreSaidByTheirTownAndTheirDayAlone() throws Exception {
 		assertThat(content(page("/sr/kalendar/btl-sredom-2029", null).getContentAsString(), "description"))
-				.isEqualTo(town() + ", 10. januar 2029. Trening, početak u 18:00.");
+				.isEqualTo(town() + ", 10. januar 2029.");
 		assertThat(content(page("/sr/kalendar/opasno-ime-2027", null).getContentAsString(), "description"))
-				.isEqualTo(town() + ", 1. maj 2027. Skup.");
+				.isEqualTo(town() + ", 1. maj 2027.");
 	}
 
 	@Test
@@ -257,19 +258,9 @@ class PagePreviewApiTest {
 		}
 	}
 
-	/** The hour and the limit of a race leave with its day, at midnight in Belgrade (owner, 26.12.2026), and the card moves. */
+	/** The hour of a race leaves with its day, at midnight in Belgrade (owner, 26.12.2026), and the card moves. */
 	@Test
-	void aRaceThatHasBeenRunHasNoHourAndNoLimitAndItsCardHasAnotherAddress() {
-		String town = town();
-
-		for (Map.Entry<String, String> at : Map.of(
-				"2027-04-17T21:59:59Z", " Prvi start u 9:00. Ograničenje za 42,2 km: 5 h 30'.",
-				"2027-04-17T22:00:00Z", " Ograničenje za 42,2 km: 5 h 30'.",
-				"2027-04-18T22:00:00Z", "").entrySet()) {
-			assertThat(new WhatAnEventSays(WhatACardSays.SERBIAN).description(readAt(at.getKey(), "beogradski-maraton-2027").facts()))
-					.as(at.getKey()).isEqualTo(town + ", 17. i 18. april 2027. Trke: 42,2 km i 21,1 km." + at.getValue());
-		}
-
+	void theCardOfARaceThatHasBeenRunHasNoHourAndAnotherAddress() {
 		assertThat(readAt("2027-03-07T22:59:59Z", "prvi-kros-2027").card()).isEqualTo(readAt("2027-01-01T00:00:00Z", "prvi-kros-2027").card())
 				.isNotEqualTo(readAt("2027-03-07T23:00:00Z", "prvi-kros-2027").card());
 	}
@@ -496,7 +487,7 @@ class PagePreviewApiTest {
 
 			Map<String, String> here = new java.util.TreeMap<>();
 			held.forEach((key, value) -> here.put((String) key, (String) value));
-			assertThat(here).as(language).isEqualTo(said).hasSizeGreaterThan(40);
+			assertThat(here).as(language).isEqualTo(said).hasSizeGreaterThan(30);
 		}
 	}
 

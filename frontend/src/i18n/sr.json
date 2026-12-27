@@ -155,22 +155,7 @@
       "recordTitle": "{name}, {days}, {city}",
       "recordDescription": "{city}, {days}",
       "andLast": "{first} i {last}",
-      "upTo": "{first} do {last}",
-      "race": "Trka: {list}.",
-      "races": "Trke: {list}.",
-      "others": {
-        "one": "još {count} trka",
-        "few": "još {count} trke",
-        "other": "još {count} trka"
-      },
-      "start": "Start u {at}.",
-      "firstStart": "Prvi start u {at}.",
-      "limit": "Ograničenje {limit}.",
-      "limitOf": "Ograničenje za {length}: {limit}.",
-      "training": "Trening.",
-      "trainingAt": "Trening, početak u {at}.",
-      "gathering": "Skup.",
-      "gatheringAt": "Skup, početak u {at}."
+      "upTo": "{first} do {last}"
     },
     "team": {
       "title": "Tim u ligi",

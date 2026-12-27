@@ -10,18 +10,18 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * THE WORDS OF AN EVENT IN ONE LANGUAGE: its title and its description where a link to it is shared, and what its card
  * says.
  *
  * <p>The title is the one of the draft the owner accepted on 27.12.2026 („Beogradski maraton 2027, 17. i 18. april,
- * Beograd”). The description is worked out from the entry and nobody writes it: „Bez opisa” is his answer to who writes
- * descriptions of races. The browser writes the same two ({@code pages/event/eventInTheHead.ts}), and
- * {@code eventInTheHead.cases.json} is read by both sides.
+ * Beograd”). The description is the town and the days and nothing else: „Samo mesto i datum” (owner, 27.12.2026), of a
+ * training and of a gathering too, so neither the races nor an hour stand in it. The browser writes the same two
+ * ({@code pages/event/eventInTheHead.ts}), and {@code eventInTheHead.cases.json} is read by both sides.
  *
- * <p>The words of the card that the draft does not carry are MY PROPOSAL: all of the English ones, and „Skup”, „Trka” and
+ * <p>The English words of the card are the owner's (27.12.2026: timed race, no set length, ascent, start at, Training,
+ * Gathering). What the draft does not carry in Serbian is MY PROPOSAL: „Skup”, „Trka” and
  * „bez zadate dužine”, which are the portal's own words for those things.
  */
 public final class WhatAnEventSays {
@@ -105,74 +105,13 @@ public final class WhatAnEventSays {
 				"days", daysWithNoYear(event), "city", event.city()));
 	}
 
-	/** „Beograd, 17. i 18. april 2027. Trke: 42,2 km, 21,1 km i 10 km. Prvi start u 9:00.” */
+	/** „Beograd, 17. i 18. april 2027.”, and the days alone where there is no town (the calendar keeps none without). */
 	public String description(EventFacts event) {
-		List<String> said = new ArrayList<>();
-		said.add(say("recordDescription", Map.of("city", event.city(), "days", days(event))));
-
-		if (event.races().isEmpty()) {
-			if (!holdsRaces(event)) {
-				said.add(event.startTime().isEmpty() ? say(event.kind(), Map.of())
-						: say(event.kind() + "At", Map.of("at", clock(event.startTime()))));
-			}
-		} else {
-			figures(event, said);
-			start(event, said);
-			limit(event, said);
-		}
-
-		return String.join(" ", said);
+		return say("recordDescription", Map.of("city", event.city(), "days", days(event))).replaceFirst("^, ", "");
 	}
 
 	private static boolean holdsRaces(EventFacts event) {
 		return !List.of("training", "gathering").contains(event.kind());
-	}
-
-	private void figures(EventFacts event, List<String> said) {
-		Map<String, Long> each = longestFirst(event).stream().filter(race -> !race.free())
-				.collect(Collectors.groupingBy(this::figure, LinkedHashMap::new, Collectors.counting()));
-
-		if (each.isEmpty()) {
-			return;
-		}
-
-		List<String> shown = new ArrayList<>(each.keySet());
-
-		if (shown.size() > AT_MOST) {
-			long rest = shown.stream().skip(WHEN_MORE).mapToLong(each::get).sum();
-
-			shown = new ArrayList<>(shown.subList(0, WHEN_MORE));
-			shown.add(say("others." + language.formOf(rest), Map.of("count", String.valueOf(rest))));
-		}
-
-		String last = shown.removeLast();
-
-		said.add(shown.isEmpty() ? say("race", Map.of("list", last))
-				: say("races", Map.of("list", say("andLast", Map.of("first", String.join(", ", shown), "last", last)))));
-	}
-
-	/** The first hour of the event, and only where every race has one: „the first” is not known otherwise. */
-	private void start(EventFacts event, List<String> said) {
-		List<String> starts = event.races().stream().map(race -> race.date() + " " + race.startTime()).distinct().sorted()
-				.toList();
-
-		if (event.races().stream().anyMatch(race -> race.startTime().isEmpty())) {
-			return;
-		}
-
-		said.add(say(starts.size() == 1 ? "start" : "firstStart",
-				Map.of("at", clock(starts.getFirst().substring(11)))));
-	}
-
-	/** How long the course of the longest race is open, where somebody wrote it. */
-	private void limit(EventFacts event, List<String> said) {
-		boolean alone = event.races().size() == 1;
-
-		/* A race with no length has nothing to be named by beside the others, so its limit is said only where it is alone. */
-		longestFirst(event).stream().filter(race -> !race.timed() && (alone || !race.free())).findFirst()
-				.filter(race -> race.cutoffSeconds() > 0)
-				.ifPresent(race -> said.add(alone ? say("limit", Map.of("limit", limit(race.cutoffSeconds())))
-						: say("limitOf", Map.of("length", figure(race), "limit", limit(race.cutoffSeconds())))));
 	}
 
 	/** Timed races first, by how long they last, and then by length; races that are alike stay in the order they are run. */

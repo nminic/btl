@@ -1,6 +1,6 @@
 [
   {
-    "what": "two days, three lengths and an hour of each",
+    "what": "two days, three lengths, an hour of each and a limit",
     "event": {
       "name": "Beogradski maraton",
       "date": "2027-04-17",
@@ -42,11 +42,11 @@
     },
     "sr": {
       "title": "Beogradski maraton 2027, 17. i 18. april, Beograd",
-      "description": "Beograd, 17. i 18. april 2027. Trke: 42,2 km, 21,1 km i 10 km. Prvi start u 9:00. Ograničenje za 42,2 km: 5 h 30'."
+      "description": "Beograd, 17. i 18. april 2027."
     },
     "en": {
       "title": "Beogradski maraton 2027, 17 and 18 April, Beograd",
-      "description": "Beograd, 17 and 18 April 2027. Races: 42.2 km, 21.1 km and 10 km. First start at 9:00. Time limit for 42.2 km: 5 h 30'."
+      "description": "Beograd, 17 and 18 April 2027."
     }
   },
   {
@@ -72,15 +72,15 @@
     },
     "sr": {
       "title": "Memorijal \"Dragutin Tomašević\" 2027, 15. maj, Petrovac na Mlavi",
-      "description": "Petrovac na Mlavi, 15. maj 2027. Trka: 10 km. Start u 18:00. Ograničenje 1 h 30'."
+      "description": "Petrovac na Mlavi, 15. maj 2027."
     },
     "en": {
       "title": "Memorijal \"Dragutin Tomašević\" 2027, 15 May, Petrovac na Mlavi",
-      "description": "Petrovac na Mlavi, 15 May 2027. Race: 10 km. Start at 18:00. Time limit 1 h 30'."
+      "description": "Petrovac na Mlavi, 15 May 2027."
     }
   },
   {
-    "what": "three days of races, an hour wanting, a length below a kilometre, a name with the year in it",
+    "what": "three days of races, a name with the year in it",
     "event": {
       "name": "Trka 2027",
       "date": "2027-04-02",
@@ -122,15 +122,15 @@
     },
     "sr": {
       "title": "Trka 2027, 2. do 4. april, Sokobanja",
-      "description": "Sokobanja, 2. do 4. april 2027. Trke: 1.250,6 km, 5 km i 800 m."
+      "description": "Sokobanja, 2. do 4. april 2027."
     },
     "en": {
       "title": "Trka 2027, 2 to 4 April, Sokobanja",
-      "description": "Sokobanja, 2 to 4 April 2027. Races: 1,250.6 km, 5 km and 800 m."
+      "description": "Sokobanja, 2 to 4 April 2027."
     }
   },
   {
-    "what": "over the end of a month, all at one moment of one day but the last",
+    "what": "over the end of a month, a number in the name that holds the year",
     "event": {
       "name": "Praznik 12027",
       "date": "2027-04-30",
@@ -162,11 +162,11 @@
     },
     "sr": {
       "title": "Praznik 12027 2027, 30. april i 1. maj, Niš",
-      "description": "Niš, 30. april i 1. maj 2027. Trka: 10 km. Prvi start u 9:30."
+      "description": "Niš, 30. april i 1. maj 2027."
     },
     "en": {
       "title": "Praznik 12027 2027, 30 April and 1 May, Niš",
-      "description": "Niš, 30 April and 1 May 2027. Race: 10 km. First start at 9:30."
+      "description": "Niš, 30 April and 1 May 2027."
     }
   },
   {
@@ -202,15 +202,15 @@
     },
     "sr": {
       "title": "Doček 2027, 31. decembar i 1. januar, Novi Sad",
-      "description": "Novi Sad, 31. decembar 2027. i 1. januar 2028. Trka: 5 km. Prvi start u 23:00."
+      "description": "Novi Sad, 31. decembar 2027. i 1. januar 2028."
     },
     "en": {
       "title": "Doček 2027, 31 December and 1 January, Novi Sad",
-      "description": "Novi Sad, 31 December 2027 and 1 January 2028. Race: 5 km. First start at 23:00."
+      "description": "Novi Sad, 31 December 2027 and 1 January 2028."
     }
   },
   {
-    "what": "five figures, two of them alike",
+    "what": "six races on the last day of February",
     "event": {
       "name": "Fruškogorski maraton",
       "date": "2028-02-29",
@@ -282,75 +282,15 @@
     },
     "sr": {
       "title": "Fruškogorski maraton 2028, 29. februar, Novi Sad",
-      "description": "Novi Sad, 29. februar 2028. Trke: 134,3 km, 108,2 km, 42,2 km i još 3 trke. Start u 9:00."
+      "description": "Novi Sad, 29. februar 2028."
     },
     "en": {
       "title": "Fruškogorski maraton 2028, 29 February, Novi Sad",
-      "description": "Novi Sad, 29 February 2028. Races: 134.3 km, 108.2 km, 42.2 km and 3 more races. Start at 9:00."
+      "description": "Novi Sad, 29 February 2028."
     }
   },
   {
-    "what": "four figures are all written",
-    "event": {
-      "name": "Četiri trke",
-      "date": "2027-08-01",
-      "city": "Bor",
-      "kind": "race",
-      "startTime": "",
-      "races": [
-        {
-          "date": "2027-08-01",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 1,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "07:05",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-08-01",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 2,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "07:05",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-08-01",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 3,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "07:05",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-08-01",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 4,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "07:05",
-          "cutoffSeconds": 0
-        }
-      ]
-    },
-    "sr": {
-      "title": "Četiri trke 2027, 1. avgust, Bor",
-      "description": "Bor, 1. avgust 2027. Trke: 4 km, 3 km, 2 km i 1 km. Start u 7:05."
-    },
-    "en": {
-      "title": "Četiri trke 2027, 1 August, Bor",
-      "description": "Bor, 1 August 2027. Races: 4 km, 3 km, 2 km and 1 km. Start at 7:05."
-    }
-  },
-  {
-    "what": "races to a clock and one of a length",
+    "what": "races to a clock and one of a length, with a limit",
     "event": {
       "name": "Ultramaraton Palić",
       "date": "2027-06-05",
@@ -392,15 +332,15 @@
     },
     "sr": {
       "title": "Ultramaraton Palić 2027, 5. jun, Palić",
-      "description": "Palić, 5. jun 2027. Trke: 24 h, 6 h i 100 km. Start u 12:00. Ograničenje za 100 km: 14 h."
+      "description": "Palić, 5. jun 2027."
     },
     "en": {
       "title": "Ultramaraton Palić 2027, 5 June, Palić",
-      "description": "Palić, 5 June 2027. Races: 24 h, 6 h and 100 km. Start at 12:00. Time limit for 100 km: 14 h."
+      "description": "Palić, 5 June 2027."
     }
   },
   {
-    "what": "a race of no length by itself, with a limit",
+    "what": "a race of no length, with a limit",
     "event": {
       "name": "BTL Round 'n' Around",
       "date": "2027-09-12",
@@ -422,91 +362,11 @@
     },
     "sr": {
       "title": "BTL Round 'n' Around 2027, 12. septembar, Zagreb",
-      "description": "Zagreb, 12. septembar 2027. Ograničenje 45'."
+      "description": "Zagreb, 12. septembar 2027."
     },
     "en": {
       "title": "BTL Round 'n' Around 2027, 12 September, Zagreb",
-      "description": "Zagreb, 12 September 2027. Time limit 45'."
-    }
-  },
-  {
-    "what": "a race of no length beside one to a clock, whose limits nothing could be named by",
-    "event": {
-      "name": "Krugovi",
-      "date": "2027-10-10",
-      "city": "Pirot",
-      "kind": "race",
-      "startTime": "",
-      "races": [
-        {
-          "date": "2027-10-10",
-          "kind": "free",
-          "limitSeconds": 0,
-          "distanceKm": 0,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "10:00",
-          "cutoffSeconds": 2700
-        },
-        {
-          "date": "2027-10-10",
-          "kind": "time",
-          "limitSeconds": 9000,
-          "distanceKm": 0,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "08:00",
-          "cutoffSeconds": 0
-        }
-      ]
-    },
-    "sr": {
-      "title": "Krugovi 2027, 10. oktobar, Pirot",
-      "description": "Pirot, 10. oktobar 2027. Trka: 2 h 30'. Prvi start u 8:00."
-    },
-    "en": {
-      "title": "Krugovi 2027, 10 October, Pirot",
-      "description": "Pirot, 10 October 2027. Race: 2 h 30'. First start at 8:00."
-    }
-  },
-  {
-    "what": "the longest race has no limit and a shorter one has",
-    "event": {
-      "name": "Jahorina",
-      "date": "2027-07-03",
-      "city": "Pale",
-      "kind": "race",
-      "startTime": "",
-      "races": [
-        {
-          "date": "2027-07-03",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 50,
-          "ascentM": 0,
-          "category": "ultra",
-          "startTime": "06:00",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-07-03",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 20,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "06:00",
-          "cutoffSeconds": 3600
-        }
-      ]
-    },
-    "sr": {
-      "title": "Jahorina 2027, 3. jul, Pale",
-      "description": "Pale, 3. jul 2027. Trke: 50 km i 20 km. Start u 6:00."
-    },
-    "en": {
-      "title": "Jahorina 2027, 3 July, Pale",
-      "description": "Pale, 3 July 2027. Races: 50 km and 20 km. Start at 6:00."
+      "description": "Zagreb, 12 September 2027."
     }
   },
   {
@@ -540,30 +400,11 @@
     },
     "sr": {
       "title": "BTL sredom 2027, 3. mart, Beograd",
-      "description": "Beograd, 3. mart 2027. Trening, početak u 18:00."
+      "description": "Beograd, 3. mart 2027."
     },
     "en": {
       "title": "BTL sredom 2027, 3 March, Beograd",
-      "description": "Beograd, 3 March 2027. Training, start at 18:00."
-    }
-  },
-  {
-    "what": "a training with none",
-    "event": {
-      "name": "BTL sredom",
-      "date": "2027-11-03",
-      "city": "Beograd",
-      "kind": "training",
-      "startTime": "",
-      "races": []
-    },
-    "sr": {
-      "title": "BTL sredom 2027, 3. novembar, Beograd",
-      "description": "Beograd, 3. novembar 2027. Trening."
-    },
-    "en": {
-      "title": "BTL sredom 2027, 3 November, Beograd",
-      "description": "Beograd, 3 November 2027. Training."
+      "description": "Beograd, 3 March 2027."
     }
   },
   {
@@ -578,132 +419,30 @@
     },
     "sr": {
       "title": "Skupština 2027, 6. februar, Beograd",
-      "description": "Beograd, 6. februar 2027. Skup, početak u 9:15."
+      "description": "Beograd, 6. februar 2027."
     },
     "en": {
       "title": "Skupština 2027, 6 February, Beograd",
-      "description": "Beograd, 6 February 2027. Gathering, start at 9:15."
+      "description": "Beograd, 6 February 2027."
     }
   },
   {
-    "what": "a gathering with none",
-    "event": {
-      "name": "Skupština",
-      "date": "2026-12-06",
-      "city": "Beograd",
-      "kind": "gathering",
-      "startTime": "",
-      "races": []
-    },
-    "sr": {
-      "title": "Skupština 2026, 6. decembar, Beograd",
-      "description": "Beograd, 6. decembar 2026. Skup."
-    },
-    "en": {
-      "title": "Skupština 2026, 6 December, Beograd",
-      "description": "Beograd, 6 December 2026. Gathering."
-    }
-  },
-  {
-    "what": "the first day of two is over, and the longest race is run today",
-    "today": "2027-04-18",
-    "event": {
-      "name": "Beogradski maraton",
-      "date": "2027-04-17",
-      "city": "Beograd",
-      "kind": "race",
-      "startTime": "",
-      "races": [
-        {
-          "date": "2027-04-17",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 21.0975,
-          "ascentM": 0,
-          "category": "half",
-          "startTime": "09:00",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-04-17",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 10,
-          "ascentM": 0,
-          "category": "short",
-          "startTime": "18:00",
-          "cutoffSeconds": 0
-        },
-        {
-          "date": "2027-04-18",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 42.195,
-          "ascentM": 0,
-          "category": "marathon",
-          "startTime": "08:00",
-          "cutoffSeconds": 19800
-        }
-      ]
-    },
-    "sr": {
-      "title": "Beogradski maraton 2027, 17. i 18. april, Beograd",
-      "description": "Beograd, 17. i 18. april 2027. Trke: 42,2 km, 21,1 km i 10 km. Ograničenje za 42,2 km: 5 h 30'."
-    },
-    "en": {
-      "title": "Beogradski maraton 2027, 17 and 18 April, Beograd",
-      "description": "Beograd, 17 and 18 April 2027. Races: 42.2 km, 21.1 km and 10 km. Time limit for 42.2 km: 5 h 30'."
-    }
-  },
-  {
-    "what": "a race run yesterday has no hour and no limit",
-    "today": "2027-05-16",
-    "event": {
-      "name": "Memorijal \"Dragutin Tomašević\"",
-      "date": "2027-05-15",
-      "city": "Petrovac na Mlavi",
-      "kind": "race",
-      "startTime": "",
-      "races": [
-        {
-          "date": "2027-05-15",
-          "kind": "length",
-          "limitSeconds": 0,
-          "distanceKm": 10,
-          "ascentM": 23,
-          "category": "short",
-          "startTime": "18:00",
-          "cutoffSeconds": 5400
-        }
-      ]
-    },
-    "sr": {
-      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15. maj, Petrovac na Mlavi",
-      "description": "Petrovac na Mlavi, 15. maj 2027. Trka: 10 km."
-    },
-    "en": {
-      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15 May, Petrovac na Mlavi",
-      "description": "Petrovac na Mlavi, 15 May 2027. Race: 10 km."
-    }
-  },
-  {
-    "what": "a training of yesterday has no hour",
-    "today": "2027-03-04",
+    "what": "no town, which the calendar does not keep",
     "event": {
       "name": "BTL sredom",
       "date": "2027-03-03",
-      "city": "Beograd",
+      "city": "",
       "kind": "training",
       "startTime": "18:00",
       "races": []
     },
     "sr": {
-      "title": "BTL sredom 2027, 3. mart, Beograd",
-      "description": "Beograd, 3. mart 2027. Trening."
+      "title": "BTL sredom 2027, 3. mart, ",
+      "description": "3. mart 2027."
     },
     "en": {
-      "title": "BTL sredom 2027, 3 March, Beograd",
-      "description": "Beograd, 3 March 2027. Training."
+      "title": "BTL sredom 2027, 3 March, ",
+      "description": "3 March 2027."
     }
   }
 ]

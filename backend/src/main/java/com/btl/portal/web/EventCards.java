@@ -134,7 +134,7 @@ class EventCards {
 	private List<EventFacts.Race> racesOf(long event) {
 		return calendar.racesOf(List.of(event)).stream()
 				.map(race -> new EventFacts.Race(race.date(), race.kind(), race.limitSeconds(), race.distanceKm(),
-						race.ascentM(), race.category(), race.startTime(), race.cutoffSeconds()))
+						race.ascentM(), race.category(), race.startTime()))
 				.toList();
 	}
 }

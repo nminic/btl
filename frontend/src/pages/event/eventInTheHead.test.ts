@@ -25,10 +25,7 @@ describe('the title and the description of an event', () => {
     )
 
   it.each(cases.map((one) => [one.what, one] as const))('%s', (_what, one) => {
-    /* Read on its first day where the case names no other. */
-    const today = one.today ?? one.event.date
-
-    expect(eventInTheHead(event(one), races(one), today, serbian, 'sr')).toEqual({ ...one.sr, whole: true })
-    expect(eventInTheHead(event(one), races(one), today, english, 'en')).toEqual({ ...one.en, whole: true })
+    expect(eventInTheHead(event(one), races(one), serbian, 'sr')).toEqual({ ...one.sr, whole: true })
+    expect(eventInTheHead(event(one), races(one), english, 'en')).toEqual({ ...one.en, whole: true })
   })
 })

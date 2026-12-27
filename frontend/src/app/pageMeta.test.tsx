@@ -70,7 +70,7 @@ describe('the name of a page', () => {
       expect(document.title).toBe('Podgorička desetka 2027, 30. januar, Čačak'),
     )
     expect(content('property', 'og:title')).toBe('Podgorička desetka 2027, 30. januar, Čačak')
-    expect(content('name', 'description')).toMatch(/^Čačak, 30\. januar 2027\./)
+    expect(content('name', 'description')).toBe('Čačak, 30. januar 2027.')
   })
 
   it('carries the team', async () => {
