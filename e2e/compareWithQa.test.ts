@@ -75,6 +75,7 @@ const NAMED: Record<string, string> = {
   'backend.environment.BTL_PORTAL_ADDRESS': 'outside the league domain, where the server refuses a pinned clock (ADL, 06.12.2026)',
   'backend.environment.BTL_SUPERADMIN_EMAIL': 'the superadmin of the run, on the suite own domain, read from no .env',
   'backend.environment.BTL_TRANSLATOR_KEY': 'no outside service from a run',
+  'backend.environment.BTL_MAPS_OVERPASS': 'no outside service from a run, so a course is drawn there with no ground under it',
   'backend.environment.BTL_TRANSLATOR_REGION': 'no outside service from a run',
   'backend.environment.BTL_CALENDAR_SECRET': 'a run makes no calendar, and a server without the secret comes up',
   'backend.environment.BTL_GOOGLE_CLIENT_ID': 'no outside service from a run, and a server without the three comes up',
