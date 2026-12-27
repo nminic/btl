@@ -410,10 +410,31 @@ for (const at of [...WIDTHS, ...NARROW]) {
   })
 }
 
-/* A run event of an earlier day has its head drawn while its races or its results are on the way (`EventDetail.tsx`), and
+/* A run event of its own day or of an earlier one has its head drawn while its races or its results are on the way (`EventDetail.tsx`), and
    the page that comes leaves the name where it was: after a race somebody of the league ran, after one nobody of the
    league ran, on the second day of a weekend with nothing in yet, and where the read ends in a refusal. */
 const SECOND_DAY = event({ id: 7, slug: 'vikend-2027', date: '2027-01-31', copiedFrom: null })
+const ITS_DAY = event({ id: 8, slug: 'danas-2027', date: '2027-02-01', copiedFrom: null })
+const TODAY = { ...ANSWERS, '/api/events': [ITS_DAY], '/api/races': [race(1, 8, '2027-02-01')], '/api/results': [] }
+/** A run of one member on race 1 of an event. */
+const aRunOf = (memberNumber: string, eventSlug: string, date: string) => ({
+  id: 1,
+  memberNumber,
+  raceId: 1,
+  raceName: 'Polumaraton',
+  eventName: 'Naša trka',
+  eventSlug,
+  date,
+  distanceKm: 21.1,
+  ascentM: 14,
+  descentM: 14,
+  seconds: 6000,
+  points: 10,
+  category: 'half',
+  inItsSeason: false,
+  inItsStanding: false,
+  runner: { firstName: 'Aleksandra', lastName: 'Primerović', gender: 'F', ageBand: null, beginner: null },
+})
 const HELD = [
   { of: 'run by the league', slug: 'nasa-trka-2026', answers: ANSWERS },
   { of: 'nobody of the league ran', slug: 'nasa-trka-2026', answers: { ...ANSWERS, '/api/results': [] } },
@@ -427,6 +448,8 @@ const HELD = [
       '/api/results': [],
     },
   },
+  { of: 'on its day with nothing in', slug: 'danas-2027', answers: TODAY },
+  { of: 'run on its day', slug: 'danas-2027', answers: { ...TODAY, '/api/results': [aRunOf('000010', 'danas-2027', '2027-02-01')] } },
 ]
 const SCREENS = [...WIDTHS, { width: 768, text: 200 }] satisfies At[]
 

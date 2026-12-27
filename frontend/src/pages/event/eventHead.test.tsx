@@ -327,8 +327,8 @@ describe('the room of a figure that was waited for', () => {
 
     await openEvent({
       races: on('2027-04-17', '2027-04-18'),
-      today: '2027-04-19',
-      event: anEvent({ date: '2027-04-18' }),
+      today: '2027-04-18',
+      event: anEvent({ date: '2027-04-17' }),
       held: { path: '/api/results', until: results.until },
     })
     await screen.findByRole('heading', { level: 1 })
@@ -338,7 +338,40 @@ describe('the room of a figure that was waited for', () => {
     })
     await aMoment()
 
-    expect(head().querySelector('.event-count-room > .event-count:not(.event-count--room)')).not.toBeNull()
+    expect(head().querySelector('.event-count-room > .event-count:not(.event-count--room)')?.textContent).toBe('Danas drugi dan')
+  }, SLOW)
+
+  /* On the day itself the page is waited for as well, and what the figure may turn out to say includes the words of a
+     first day. */
+  it('holds the words of the first day with those of the runs, on the day of the event', async () => {
+    const races = kept()
+
+    await openEvent({ races: on('2027-04-18'), today: '2027-04-18', held: { path: '/api/races', until: races.until } })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+    const said = [...ran, 'je dan trke', 'prvi dan']
+    expect(rooms()).toEqual(said)
+
+    await act(async () => {
+      races.release()
+      await races.until
+    })
+    await aMoment()
+    expect(rooms()).toEqual(said)
+    expect(head().querySelector('.event-count-room > .event-count:not(.event-count--room)')?.textContent).toBe(
+      `${sr.event.head.today} ${sr.event.head.raceDay}`,
+    )
+  }, SLOW)
+
+  /* The head of that day is drawn while it is waited for, so the buttons of a read that fails leave their room there as
+     after the event (`EventDetail.tsx`). */
+  it.each(['/api/races', '/api/results'])('once %s cannot be read on the day of the event, leaves the room of the buttons', async (path) => {
+    await openEvent({ races: on('2027-04-18'), today: '2027-04-18', failing: path, as: 'superadmin', member: '000001' })
+    await screen.findByRole('heading', { level: 1 })
+    await aMoment()
+
+    expect(head().querySelector('.event__actions')).not.toBeNull()
+    expect(head()).toHaveClass('event-head--refused')
   }, SLOW)
 
   it.each([
