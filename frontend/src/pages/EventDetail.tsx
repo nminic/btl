@@ -206,6 +206,9 @@ function EventPage({
  * The words, the races and what is being read are each one element of one list on every page, so a reader in the words or on
  * the button that asks again keeps the keyboard when they change places.
  *
+ * On the page of the day nothing is read here, so the node the keyboard is put on after asking again (`Resource.tsx`)
+ * says the name of the event: the results of that page stand further down, under the boxes, with a name of their own.
+ *
  * @param moment which page it is, or, while `waits`, which it is taken for: the races are titled for it, so that nothing
  *   moves where the runs turn out to leave it so
  * @param waits whether it is not known yet which page this is
@@ -244,7 +247,12 @@ function UnderTheHead({
   }
 
   const reading = (
-    <Resource<AllThatRan | null> key="reading" state={ofTheDay ? NOTHING_TO_READ : read} inline label={waits ? undefined : t('event.results')}>
+    <Resource<AllThatRan | null>
+      key="reading"
+      state={ofTheDay ? NOTHING_TO_READ : read}
+      inline
+      label={waits ? undefined : ofTheDay ? event.name : t('event.results')}
+    >
       {(all) =>
         all !== null && (
           <AfterTheRace
@@ -269,7 +277,7 @@ function UnderTheHead({
       {(going) => (
         <>
           {stands !== 'over' && reading}
-          {stands !== null && <Description key="said" event={event} />}
+          {stands !== null && <Description key="said" event={event} stands={stands} />}
           {/* While the page is waited for the races say what they are, which is true whatever the runs say, and nothing can
               be done on them (`StartLanes.tsx`, `bare`). Once it has been run they are the page's own. */}
           {(ofTheDay || (!drawn && stands !== null && races.status === 'ready')) && (
@@ -331,17 +339,22 @@ function useLate(waiting: boolean): boolean {
  * Serbian (ADL A7), and, where they are the machine's, said to be so beside them (owner, 25.11.2026, „uz mašinski preveden
  * tekst stoji kratka oznaka”).
  */
-function Description({ event }: { event: BtlEvent }) {
+function Description({ event, stands }: { event: BtlEvent; stands?: 'over' | 'under' }) {
   const { t } = useI18n()
   const shown = shownOf(event)
   const box = useRef<HTMLDivElement>(null)
-  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they move (`UnderTheHead`). Chrome lays the
-     page out as an element with the focus is taken from its place, with the page half drawn and short, and on a telephone
-     that threw him to its top (measured 27.12.2026: from 297px to 0). */
+  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they change places (`UnderTheHead`, `stands`).
+     Chrome lays the page out as an element with the focus is taken from its place, with the page half drawn and short, and on
+     a telephone that threw him to its top (measured 27.12.2026: from 297px to 0). Only then: while the words keep their
+     place, what Chrome does with the scroll as the page grows over them is what keeps him on the words. */
+  const stood = useRef(stands)
   const from = window.scrollY
 
   useLayoutEffect(() => {
-    if (window.scrollY !== from && box.current?.contains(document.activeElement)) {
+    const moved = stood.current !== stands
+    stood.current = stands
+
+    if (moved && window.scrollY !== from && box.current?.contains(document.activeElement)) {
       window.scrollTo(0, from)
     }
   })
