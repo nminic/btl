@@ -650,8 +650,8 @@ describe('what tells a machine from a person', () => {
   it('says nothing at a change of language where nothing was being sent', async () => {
     watched([() => did()])
 
-    const user = setupUser()
-    const router = renderAt(<Registration />, '/sr/registracija').router
+    const { router } = renderAt('/sr/registracija', 'visitor', null, undefined, OPEN)
+    await screen.findByRole('heading', { level: 1, name: 'Registracija' })
 
     await act(() => router.navigate('/en/registracija'))
 
