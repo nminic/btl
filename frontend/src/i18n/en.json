@@ -4030,5 +4030,51 @@
     "notCopied": "Copying failed. Copy the address by hand.",
     "notChosen": "Choose what you want to see.",
     "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
+  },
+  "panelMail": {
+    "title": "E-mails",
+    "period": "Period",
+    "days": {
+      "14": "14 days",
+      "30": "30 days"
+    },
+    "sentToday": "sent today",
+    "meter": "{spent} of {limit} used today",
+    "spent": "{spent} of {limit} have been used today, so at most {left} are left. An e-mail about an entered or approved result uses two, because a copy goes to the league as well.",
+    "kind": {
+      "account": "Account and sign-in",
+      "payment": "Payments",
+      "result": "Results"
+    },
+    "short": {
+      "account": "Account",
+      "payment": "Payments",
+      "result": "Results"
+    },
+    "today": "today",
+    "total": "{number} in total",
+    "asATable": "Show as a table",
+    "caption": "E-mails sent, by day",
+    "day": "Day",
+    "altogether": "Total",
+    "noneRefused": {
+      "14": "No e-mail was refused on sending in the last 14 days.",
+      "30": "No e-mail was refused on sending in the last 30 days.",
+      "since": "No e-mail has been refused on sending since the counting began ({day})."
+    },
+    "refused": {
+      "14": {
+        "one": "{number} e-mail was refused on sending in the last 14 days.",
+        "other": "{number} e-mails were refused on sending in the last 14 days."
+      },
+      "30": {
+        "one": "{number} e-mail was refused on sending in the last 30 days.",
+        "other": "{number} e-mails were refused on sending in the last 30 days."
+      },
+      "since": {
+        "one": "{number} e-mail has been refused on sending since the counting began ({day}).",
+        "other": "{number} e-mails have been refused on sending since the counting began ({day})."
+      }
+    }
   }
 }

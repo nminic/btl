@@ -26,6 +26,7 @@ import type {
   Moderator,
   PageDays,
   PageInBrief,
+  PanelMail,
   PriceStanding,
   Price,
   Race,
@@ -886,6 +887,9 @@ export const usePagesInBrief = () =>
 
 /** The day each written page last changed and the day it changes next. */
 export const usePageDays = () => useResource<PageDays[]>('page-days')
+
+/** The letters of the portal day by day, for the block „Mejlovi” of the panel of the administration. */
+export const usePanelMail = () => useResource<PanelMail>('panel/mail')
 
 /** The price list as the administration reads it, asked again after every write (`admin/priceWrites.ts`). */
 export const usePriceStanding = () =>

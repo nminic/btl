@@ -1,0 +1,257 @@
+/* THE BLOCK „Mejlovi” OF THE PANEL (`MailBlock.tsx`), after the approved drawing of 27.12.2026. */
+.mail-block__period {
+  margin-inline-start: auto;
+}
+
+.mail-block__today {
+  margin: var(--space-10) 0 0;
+}
+
+.mail-block__today strong {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.mail-block__meter {
+  height: 10px;
+  margin-top: var(--space-6);
+  overflow: hidden;
+  background: var(--border);
+  border-radius: var(--radius-round);
+}
+
+.mail-block__meter span {
+  display: block;
+  height: 100%;
+  background: var(--mail-account);
+  border-radius: var(--radius-round);
+}
+
+.mail-block__spent {
+  margin: var(--space-6) 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.mail-block__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-16);
+  margin: var(--space-16) 0 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.mail-block__legend b {
+  color: var(--text);
+}
+
+.mail-block__colour {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: var(--space-6);
+  border-radius: 3px;
+}
+
+.mail-block__colour--account {
+  background: var(--mail-account);
+}
+
+.mail-block__colour--payment {
+  background: var(--mail-payment);
+}
+
+.mail-block__colour--result {
+  background: var(--mail-result);
+}
+
+/* The axis as wide as its widest number, and the plot beside it. Over the plot there is room for the number of today, and under
+   it for the names of the days. */
+.mail-block__chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-8);
+  margin-top: var(--space-24);
+  margin-bottom: var(--space-24);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mail-block__axis {
+  position: relative;
+  min-width: 1.4rem;
+}
+
+.mail-block__axis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+
+.mail-block__plot {
+  position: relative;
+  height: 8.25rem;
+}
+
+.mail-block__line {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid var(--border);
+}
+
+.mail-block__days {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mail-block__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.mail-block__day:hover {
+  background: var(--surface-hover);
+}
+
+.mail-block__column {
+  position: relative;
+  width: min(20px, 62%);
+}
+
+/* Two pixels of the card between two kinds, and a corner only at the end the number stands at. */
+.mail-block__stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-4) var(--radius-4) 0 0;
+}
+
+.mail-block__stack i {
+  flex: 1 1 0;
+  min-height: 2px;
+}
+
+.mail-block__value {
+  position: absolute;
+  bottom: calc(100% + var(--space-4));
+  left: 50%;
+  color: var(--text);
+  transform: translateX(-50%);
+}
+
+/* EVERY THIRD DAY IS NAMED, AND EVERY SIXTH OF THIRTY, counted from today, so today always is and no two names touch on the
+   narrowest telephone. */
+.mail-block__name {
+  position: absolute;
+  top: calc(100% + var(--space-8));
+  display: none;
+  white-space: nowrap;
+}
+
+.mail-block__plot--14 .mail-block__day:nth-last-child(3n + 1) .mail-block__name,
+.mail-block__plot--30 .mail-block__day:nth-last-child(6n + 1) .mail-block__name {
+  display: block;
+}
+
+.mail-block__plot .mail-block__day:last-child .mail-block__name {
+  right: 0;
+}
+
+/* What one day came to, beside its column on the side the plot has room at. */
+.mail-block__tip {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--space-4));
+  z-index: 1;
+  display: none;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-10);
+  color: var(--text);
+  white-space: nowrap;
+  background: var(--bg);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  pointer-events: none;
+}
+
+.mail-block__day--late .mail-block__tip {
+  right: calc(100% + var(--space-4));
+  left: auto;
+}
+
+.mail-block__day:hover .mail-block__tip {
+  display: grid;
+}
+
+.mail-block__table summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.mail-block__scroll {
+  max-height: 15rem;
+  margin-top: var(--space-8);
+  overflow: auto;
+}
+
+.mail-block__scroll table {
+  width: 100%;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+
+.mail-block__scroll th,
+.mail-block__scroll td {
+  padding: var(--space-6) var(--space-4);
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+
+.mail-block__scroll th:first-child {
+  text-align: left;
+}
+
+.mail-block__scroll tbody th {
+  font-weight: 400;
+}
+
+.mail-block__refused {
+  display: flex;
+  gap: var(--space-8);
+  align-items: flex-start;
+  margin: var(--space-14) 0 0;
+  font-size: 0.9rem;
+}
+
+.mail-block__mark {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: var(--up);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mail-block__mark--attention {
+  stroke: var(--attention);
+}

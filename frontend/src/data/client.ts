@@ -165,6 +165,9 @@ export const RESOURCE_NAMES = [
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
   'pairs',
+  /* THE BLOCK „Mejlovi” OF THE PANEL OF THE ADMINISTRATION (`PanelMailApi`, 27.12.2026): how many letters went and were
+     refused each day. To the administrator alone, 404 to the rest, and the same to every administrator. */
+  'panel/mail',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
      10.08.2026). The codebook is 1300 KB, which is why it is a resource and not

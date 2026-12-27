@@ -97,6 +97,8 @@ describe('the list of resources', () => {
       'pages',
       'pages/standing',
       'pairs',
+      /* Thirty since 27.12.2026, with the panel of the administration: the letters counted day by day (`PanelMailApi`). */
+      'panel/mail',
       'places',
       'pricing',
       /* Twenty-nine since 23.12.2026, with the screen „Cenovnik” of the administration: the price list together with whom a
