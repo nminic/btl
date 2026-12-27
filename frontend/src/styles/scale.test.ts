@@ -166,6 +166,10 @@ const ALLOWED = new Map([
     'the dots of the lengths on a tile, moved to the middle of the LETTERS: a line of text stands a little under the middle of its box, and how much is a measure of the font (owner, 27.12.2026, who sent a picture of a dot that stood too high)',
   ],
   ['pages/calendar/Month.css | inset-block-start | -0.4px', 'the same, beside the smaller letters of the second line'],
+  [
+    'pages/calendar/Month.css | margin-block | calc((1.3em - var(--length-dot-size)) / 2)',
+    'what makes a dot as tall as the line of the hour beside it, so that of six dots the first five stand level with it and not only the two lines together: a line of these letters less the dot, and not a step',
+  ],
   ['pages/calendar/Month.css | inset-block-start | 0.5px', 'the same, in the box with the timetable'],
   ['pages/calendar/Month.css | inset-block-start | 1.4px', 'the same, in the legend under the month'],
   [

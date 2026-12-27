@@ -366,17 +366,34 @@
     min-block-size: 1.3em;
     font-size: 0.76rem;
     justify-self: end;
+    align-self: start;
+  }
+
+  /* The lengths over the whole line of the hour, so how many there are takes nothing from the place under them. */
+  .tile:not(.tile--no-hour) .tile__at {
+    grid-row: 2;
+  }
+
+  .tile:not(.tile--no-hour) .tile__lengths {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .tile:not(.tile--no-hour) .tile__place,
+  .tile:not(.tile--no-hour) .tile__going {
+    grid-row: 3;
   }
 
   /* More of them than fit beside an hour go on under one another, so the hour keeps its room. */
   .tile__lengths {
     flex-wrap: wrap;
     justify-content: flex-end;
+    row-gap: 0;
     max-inline-size: 45cqi;
   }
 
   .tile__lengths .length-dot {
     inset-block-start: -0.4px;
+    margin-block: calc((1.3em - var(--length-dot-size)) / 2);
   }
 
   /* Nothing beside the place, so it has the width; and nothing beside either, so they stand in one line as they do where
@@ -546,6 +563,10 @@
 
   .agenda__number {
     display: inline;
+  }
+
+  .agenda .tile {
+    padding-inline: var(--space-8);
   }
 }
 

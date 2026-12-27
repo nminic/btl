@@ -87,7 +87,7 @@ describe('the number of members going, on the calendar', () => {
     expect(going.textContent).toBe('3idu 3 člana, ')
     expect(going.nextElementSibling?.classList.contains('length-dot')).toBe(true)
     /* And nothing of the month came with it: no hour, no place, no box. */
-    expect(chip.className).toBe('chip')
+    expect(chip.className).toBe('chip chip--featured')
     expect(chip).not.toHaveTextContent('Beograd,')
   })
 

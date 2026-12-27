@@ -80,13 +80,14 @@ const ANSWERS = {
   '/api/races': [aRace(11, 1, 7, [...DOTS]), aRace(21, 2, 7, DOTS.slice(0, 5))],
 }
 
+/* A window lower than the page, which is short, so that a desktop has its scrollbar. */
 const AT: At[] = [
-  { width: 360, text: 100 },
-  { width: 780, text: 100 },
-  { width: 1440, text: 100 },
-  { width: 360, text: 200 },
-  { width: 780, text: 200 },
-  { width: 1560, text: 200 },
+  { width: 360, text: 100, height: 300 },
+  { width: 780, text: 100, height: 300 },
+  { width: 1440, text: 100, height: 300 },
+  { width: 360, text: 200, height: 300 },
+  { width: 780, text: 200, height: 300 },
+  { width: 1560, text: 200, height: 300 },
 ]
 
 for (const at of AT) {
