@@ -13,6 +13,8 @@
  *
  * <p>A member the portal does not show (his fee lapsed), a number nobody holds, and the tabs under a
  * profile are the front page's block, byte for byte, and not a block of nobody's.
+ *
+ * <p>And since 27.12.2026 an event with its own card, and an event that does not exist, which is not to be indexed.
  */
 import { expect, test } from '@playwright/test'
 import { readState, stackIsUp, theDay, type State } from './support/stack.ts'
@@ -107,8 +109,10 @@ test('a profile the portal does not show, a number nobody holds and the tabs und
 
   const him = member('standing')
   const read = async (address: string) => (await request.get(`${state.portal}${address}`)).text()
-  const frontPage = await read('/sr')
-  const english = await read('/en/kalendar')
+  /* `/` and the page of signing in, because every public page is sent with its own block since 27.12.2026, the front page
+     under a language among them. */
+  const frontPage = await read('/')
+  const english = await read('/en/prijava')
 
   expect(frontPage, 'the front page carries the name of a member').not.toContain('u Balkanskoj trkačkoj ligi')
 
@@ -122,4 +126,32 @@ test('a profile the portal does not show, a number nobody holds and the tabs und
   }
 
   expect(await read('/en/takmicar/999999'), 'an English number nobody holds is not the English front page').toBe(english)
+})
+
+test('an event is sent with its name, its days and its card, and one that does not exist is not to be indexed', async ({ request }) => {
+  const event = state.facts.event
+
+  if (event === undefined) {
+    throw new Error(`NOT MEASURED: no event was made on ${state.day}: ${JSON.stringify(state.refused)}`)
+  }
+
+  const page = await (await request.get(`${state.portal}/sr/kalendar/${event.slug}`)).text()
+  const tags = theTagsOf(page)
+  const year = event.date.slice(0, 4)
+
+  expect(tags.title, 'the title of the event').toMatch(new RegExp(`^E2e Trka ${year}, [0-9]+\\. [a-z]+, .+$`))
+  expect(tags.ogTitle).toBe(tags.title)
+  expect(tags.image).toMatch(/^https:\/\/btl-e2e\.test\/api\/cards\/event\/[0-9]+-sr[0-9]+-[0-9a-f]{16}\.jpg$/)
+  expect(tags.url).toBe(`https://btl-e2e.test/sr/kalendar/${event.slug}`)
+  expect(page).not.toContain('content="noindex"')
+
+  const card = await request.get(`${state.portal}${new URL(tags.image ?? 'http://none').pathname}`)
+
+  expect(card.status(), 'the card of the event').toBe(200)
+  expect(card.headers()['content-type']).toBe('image/jpeg')
+
+  const nothing = await (await request.get(`${state.portal}/sr/kalendar/dogadjaj-kog-nema`)).text()
+
+  expect(nothing, 'an event that does not exist may be indexed').toContain('<meta name="robots" content="noindex" />')
+  expect(nothing).not.toContain('/api/cards/')
 })

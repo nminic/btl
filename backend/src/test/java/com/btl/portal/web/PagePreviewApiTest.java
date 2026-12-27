@@ -227,6 +227,17 @@ class PagePreviewApiTest {
 				.isNotEqualTo(answered.getContentAsByteArray());
 	}
 
+	/** The language is the one of the address: the English card is not the Serbian one under another name. */
+	@Test
+	void theCardIsDrawnInTheLanguageItsAddressNames() throws Exception {
+		for (WhatACardSays language : List.of(WhatACardSays.SERBIAN, WhatACardSays.ENGLISH)) {
+			EventCards.Shown event = shown("beogradski-maraton-2027", language);
+
+			assertThat(response(get(event.card()), null).getContentAsByteArray()).as(language.code())
+					.isEqualTo(EventCard.jpeg(new WhatAnEventSays(language).face(event.facts())));
+		}
+	}
+
 	/** Every change of what stands on the card is another address, and what does not stand on it is not. */
 	@Test
 	void whatAnEventIsDecidesTheAddressOfItsCard() {
@@ -309,8 +320,8 @@ class PagePreviewApiTest {
 
 		assertThat(cards.card(name)).isInstanceOf(CompetitorCards.Drawn.class);
 		assertThat(one.of(new SmallPictures.Key(face.digest(), "event"), () -> {
-			throw new IllegalStateException("the card just drawn is not in the memory of the cards of the profiles");
-		}).busy()).isFalse();
+			throw new IllegalStateException("drawn again");
+		}).cut()).as("the card just drawn, found in the memory of the cards of the profiles").isPresent();
 	}
 
 	// ------------------------------------------------------------------------------------- a team, a league, a day
