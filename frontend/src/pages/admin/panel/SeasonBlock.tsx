@@ -8,6 +8,7 @@ import { useI18n } from '../../../i18n/useI18n'
 import { addressWithFilters, NO_FILTERS, SEASON_PARAM, type Filters } from '../rosterFilters'
 import { addressWithChoice, ROSTER_PATH } from '../rosterList'
 import { PanelCard } from './PanelCard'
+import '../../../styles/table.css'
 import './SeasonBlock.css'
 
 /**
