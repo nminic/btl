@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -118,6 +119,7 @@ class EventCardTest {
 
 		assertThat(differ).as("points of the logo that are not in the ring").isLessThan(25);
 		assertThatThrownBy(() -> EventCard.picture("/card/none.jpg")).isInstanceOf(NullPointerException.class);
+		assertThatThrownBy(() -> EventCard.picture("/card/broken.jpg")).isInstanceOf(UncheckedIOException.class);
 	}
 
 	@Test

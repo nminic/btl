@@ -21,8 +21,13 @@ type TheEvent = Pick<BtlEvent, 'id' | 'name' | 'date' | 'city' | 'kind' | 'start
 const AT_MOST = 4
 const WHEN_MORE = 3
 
-export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], t: Translate, locale: Locale): PageMeta {
-  const races = kindHasRaces(event.kind) ? everyRace.filter((race) => race.eventId === event.id) : []
+export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], today: string, t: Translate, locale: Locale): PageMeta {
+  /* A race that has been run has no hour and no limit any more, race by race, as on the page itself („Kad trka prođe,
+     start i limit se sklanjaju sa strane događaja", owner, 26.12.2026). */
+  const races = everyRace
+    .filter((race) => kindHasRaces(event.kind) && race.eventId === event.id)
+    .map((race) => (race.date < today ? { ...race, startTime: '', cutoffSeconds: 0 } : race))
+  const startTime = event.date < today ? '' : event.startTime
   const { first, last } = daysOf(event, races)
   const year = first.slice(0, 4)
   const between = (one: string, other: string) =>
@@ -46,12 +51,12 @@ export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], t: T
     whole: true,
     description: [
       t('seo.event.recordDescription', { city: event.city, days }),
-      ...(kindHasRaces(event.kind) ? ofTheRaces(races, t, locale) : [withoutRaces(event, t)]),
+      ...(kindHasRaces(event.kind) ? ofTheRaces(races, t, locale) : [withoutRaces(event.kind, startTime, t)]),
     ].join(' '),
   }
 }
 
-function withoutRaces({ kind, startTime }: TheEvent, t: Translate): string {
+function withoutRaces(kind: TheEvent['kind'], startTime: string, t: Translate): string {
   return startTime === '' ? t(`seo.event.${kind}`) : t(`seo.event.${kind}At`, { at: formatClock(startTime) })
 }
 

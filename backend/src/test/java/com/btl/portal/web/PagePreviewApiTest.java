@@ -119,8 +119,7 @@ class PagePreviewApiTest {
 		MockHttpServletResponse answered = page("/sr/kalendar/beogradski-maraton-2027", null);
 		String card = portal + shown("beogradski-maraton-2027", WhatACardSays.SERBIAN).card();
 		String title = "Beogradski maraton 2027, 17. i 18. april, " + town();
-		String description = town() + ", 17. i 18. april 2027. Trke: 42,2 km i 21,1 km. Prvi start u 9:00."
-				+ " Ograničenje za 42,2 km: 5 h 30&#39;.";
+		String description = town() + ", 17. i 18. april 2027. Trke: 42,2 km i 21,1 km.";
 
 		assertThat(answered.getStatus()).isEqualTo(200);
 		assertThat(answered.getContentType()).isEqualTo("text/html;charset=UTF-8");
@@ -258,6 +257,28 @@ class PagePreviewApiTest {
 		}
 	}
 
+	/** The hour and the limit of a race leave with its day, at midnight in Belgrade (owner, 26.12.2026), and the card moves. */
+	@Test
+	void aRaceThatHasBeenRunHasNoHourAndNoLimitAndItsCardHasAnotherAddress() {
+		String town = town();
+
+		for (Map.Entry<String, String> at : Map.of(
+				"2027-04-17T21:59:59Z", " Prvi start u 9:00. Ograničenje za 42,2 km: 5 h 30'.",
+				"2027-04-17T22:00:00Z", " Ograničenje za 42,2 km: 5 h 30'.",
+				"2027-04-18T22:00:00Z", "").entrySet()) {
+			assertThat(new WhatAnEventSays(WhatACardSays.SERBIAN).description(readAt(at.getKey(), "beogradski-maraton-2027").facts()))
+					.as(at.getKey()).isEqualTo(town + ", 17. i 18. april 2027. Trke: 42,2 km i 21,1 km." + at.getValue());
+		}
+
+		assertThat(readAt("2027-03-07T22:59:59Z", "prvi-kros-2027").card()).isEqualTo(readAt("2027-01-01T00:00:00Z", "prvi-kros-2027").card())
+				.isNotEqualTo(readAt("2027-03-07T23:00:00Z", "prvi-kros-2027").card());
+	}
+
+	private EventCards.Shown readAt(String moment, String slug) {
+		return new EventCards(db, calendar, profiles, Clock.fixed(Instant.parse(moment), ZoneOffset.UTC))
+				.at(slug, WhatACardSays.SERBIAN).orElseThrow();
+	}
+
 	@Test
 	void anEventThatIsGoneHasNoCardAndItsPageIsNotIndexed() throws Exception {
 		String address = theCard();
@@ -288,7 +309,7 @@ class PagePreviewApiTest {
 	@Test
 	void theCardOfAnEventStandsInTheQueueOfTheCardsOfTheProfiles() throws Exception {
 		SmallPictures drawn = new SmallPictures(1 << 20, 0);
-		EventCards held = new EventCards(db, calendar, drawn);
+		EventCards held = new EventCards(db, calendar, drawn, clock);
 		String name = theCard().replaceAll("^.*/|\\.jpg$", "");
 		CountDownLatch drawing = new CountDownLatch(1);
 		CountDownLatch letGo = new CountDownLatch(1);

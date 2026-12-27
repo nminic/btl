@@ -1,14 +1,10 @@
 package com.btl.portal.domain.card;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Properties;
+import java.util.ResourceBundle;
 
 /**
  * THE WORDS OF THE TITLE AND THE DESCRIPTION OF A PAGE, which the server writes into the head of its first answer.
@@ -19,16 +15,16 @@ import java.util.Properties;
  */
 public final class WhatAPageSays {
 
-	private static final Map<WhatACardSays, Properties> WORDS = new EnumMap<>(Map.of(
-			WhatACardSays.SERBIAN, read("/previews/sr.properties"),
-			WhatACardSays.ENGLISH, read("/previews/en.properties")));
+	private static final Map<WhatACardSays, ResourceBundle> WORDS = new EnumMap<>(Map.of(
+			WhatACardSays.SERBIAN, ResourceBundle.getBundle("previews.sr", Locale.ROOT),
+			WhatACardSays.ENGLISH, ResourceBundle.getBundle("previews.en", Locale.ROOT)));
 
 	private WhatAPageSays() {
 	}
 
 	/** The sentence under a key, with every {@code {name}} of it replaced by the value of that name. */
 	public static String say(WhatACardSays language, String key, Map<String, String> values) {
-		String sentence = Objects.requireNonNull(WORDS.get(language).getProperty(key), key);
+		String sentence = WORDS.get(language).getString(key);
 
 		/* Each value is put in once and is never read again, so a name of an event which itself says `{city}` stays
 		   as it was written. */
@@ -43,23 +39,5 @@ public final class WhatAPageSays {
 		}
 
 		return said.append(sentence.substring(at)).toString();
-	}
-
-	/** Every key and its sentence, for the case that holds them to the dictionary. */
-	static Properties words(WhatACardSays language) {
-		return WORDS.get(language);
-	}
-
-	static Properties read(String resource) {
-		Properties words = new Properties();
-
-		try (InputStream in = Objects.requireNonNull(WhatAPageSays.class.getResourceAsStream(resource), resource);
-				InputStreamReader text = new InputStreamReader(in, StandardCharsets.UTF_8)) {
-			words.load(text);
-		} catch (IOException broken) {
-			throw new UncheckedIOException(broken);
-		}
-
-		return words;
 	}
 }

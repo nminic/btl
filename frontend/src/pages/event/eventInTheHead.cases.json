@@ -603,5 +603,107 @@
       "title": "Skupština 2026, 6 December, Beograd",
       "description": "Beograd, 6 December 2026. Gathering."
     }
+  },
+  {
+    "what": "the first day of two is over, and the longest race is run today",
+    "today": "2027-04-18",
+    "event": {
+      "name": "Beogradski maraton",
+      "date": "2027-04-17",
+      "city": "Beograd",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-04-17",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 21.0975,
+          "ascentM": 0,
+          "category": "half",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-17",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "18:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-18",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 42.195,
+          "ascentM": 0,
+          "category": "marathon",
+          "startTime": "08:00",
+          "cutoffSeconds": 19800
+        }
+      ]
+    },
+    "sr": {
+      "title": "Beogradski maraton 2027, 17. i 18. april, Beograd",
+      "description": "Beograd, 17. i 18. april 2027. Trke: 42,2 km, 21,1 km i 10 km. Ograničenje za 42,2 km: 5 h 30'."
+    },
+    "en": {
+      "title": "Beogradski maraton 2027, 17 and 18 April, Beograd",
+      "description": "Beograd, 17 and 18 April 2027. Races: 42.2 km, 21.1 km and 10 km. Time limit for 42.2 km: 5 h 30'."
+    }
+  },
+  {
+    "what": "a race run yesterday has no hour and no limit",
+    "today": "2027-05-16",
+    "event": {
+      "name": "Memorijal \"Dragutin Tomašević\"",
+      "date": "2027-05-15",
+      "city": "Petrovac na Mlavi",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-05-15",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 23,
+          "category": "short",
+          "startTime": "18:00",
+          "cutoffSeconds": 5400
+        }
+      ]
+    },
+    "sr": {
+      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15. maj, Petrovac na Mlavi",
+      "description": "Petrovac na Mlavi, 15. maj 2027. Trka: 10 km."
+    },
+    "en": {
+      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15 May, Petrovac na Mlavi",
+      "description": "Petrovac na Mlavi, 15 May 2027. Race: 10 km."
+    }
+  },
+  {
+    "what": "a training of yesterday has no hour",
+    "today": "2027-03-04",
+    "event": {
+      "name": "BTL sredom",
+      "date": "2027-03-03",
+      "city": "Beograd",
+      "kind": "training",
+      "startTime": "18:00",
+      "races": []
+    },
+    "sr": {
+      "title": "BTL sredom 2027, 3. mart, Beograd",
+      "description": "Beograd, 3. mart 2027. Trening."
+    },
+    "en": {
+      "title": "BTL sredom 2027, 3 March, Beograd",
+      "description": "Beograd, 3 March 2027. Training."
+    }
   }
 ]

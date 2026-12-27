@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.MissingResourceException;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +53,9 @@ class WhatAnEventSaysTest {
 		assertThat(cases.size()).isGreaterThan(10);
 
 		return cases.valueStream().map(one -> DynamicTest.dynamicTest(one.get("what").asString(), () -> {
-			EventFacts event = read(one.get("event"));
+			/* Read on its first day where the case names no other. */
+			LocalDate today = LocalDate.parse((one.has("today") ? one.get("today") : one.get("event").get("date")).asString());
+			EventFacts event = read(one.get("event")).on(today);
 
 			assertThat(SERBIAN.title(event)).isEqualTo(one.get("sr").get("title").asString());
 			assertThat(SERBIAN.description(event)).isEqualTo(one.get("sr").get("description").asString());
@@ -177,10 +180,8 @@ class WhatAnEventSaysTest {
 	@Test
 	void aWordThatIsNotThereIsSaidByItsKey() {
 		assertThatThrownBy(() -> WhatAPageSays.say(WhatACardSays.SERBIAN, "seo.nothing", Map.of()))
-				.isInstanceOf(NullPointerException.class).hasMessage("seo.nothing");
+				.isInstanceOf(MissingResourceException.class).hasMessageContaining("seo.nothing");
 		assertThatThrownBy(() -> WhatAPageSays.say(WhatACardSays.SERBIAN, "seo.team.recordTitle", Map.of("name", "Tim")))
 				.isInstanceOf(NullPointerException.class).hasMessage("seo.team.recordTitle");
-		assertThatThrownBy(() -> WhatAPageSays.read("/previews/de.properties"))
-				.isInstanceOf(NullPointerException.class).hasMessage("/previews/de.properties");
 	}
 }

@@ -22,6 +22,10 @@ public record EventFacts(String name, LocalDate date, String city, String countr
 	public record Race(LocalDate date, String kind, int limitSeconds, BigDecimal kilometres, int ascent,
 			String category, String startTime, int cutoffSeconds) {
 
+		private Race run() {
+			return new Race(date, kind, limitSeconds, kilometres, ascent, category, "", 0);
+		}
+
 		boolean timed() {
 			return "time".equals(kind);
 		}
@@ -34,6 +38,16 @@ public record EventFacts(String name, LocalDate date, String city, String countr
 
 	public EventFacts {
 		races = List.copyOf(races);
+	}
+
+	/**
+	 * WHAT IS SAID OF IT ON A DAY: a race that has been run has no hour and no limit any more, race by race, exactly as on
+	 * the page of the event („Kad trka prođe, start i limit se sklanjaju sa strane događaja”, owner, 26.12.2026). One of
+	 * today still has both.
+	 */
+	public EventFacts on(LocalDate today) {
+		return new EventFacts(name, date, city, country, kind, date.isBefore(today) ? "" : startTime,
+				races.stream().map(race -> race.date().isBefore(today) ? race.run() : race).toList());
 	}
 
 	/** The first day, off the races and not off the event, which carries only the day it begins (`data/eventDays.ts`). */

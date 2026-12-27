@@ -7,11 +7,14 @@ import com.btl.portal.domain.card.WhatAnEventSays;
 import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.WhatAnEventCarries;
 import com.btl.portal.domain.photo.SmallPicture;
+import com.btl.portal.domain.season.SeasonClock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.LocalTime;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -49,17 +52,19 @@ class EventCards {
 	private final JdbcClient db;
 	private final CalendarApi calendar;
 	private final SmallPictures drawn;
+	private final Clock clock;
 
 	@Autowired
-	EventCards(JdbcClient db, CalendarApi calendar, CompetitorCards cards) {
-		this(db, calendar, cards.drawings());
+	EventCards(JdbcClient db, CalendarApi calendar, CompetitorCards cards, Clock clock) {
+		this(db, calendar, cards.drawings(), clock);
 	}
 
 	/** With the queue handed in, which is how a case holds a card in the middle. */
-	EventCards(JdbcClient db, CalendarApi calendar, SmallPictures drawn) {
+	EventCards(JdbcClient db, CalendarApi calendar, SmallPictures drawn, Clock clock) {
 		this.db = db;
 		this.calendar = calendar;
 		this.drawn = drawn;
+		this.clock = clock;
 	}
 
 	/** An event of the calendar, its own address in it, and the address of its card. */
@@ -121,7 +126,9 @@ class EventCards {
 				/* AFTER THE ROW IS READ AND ITS CONNECTION IS BACK, never inside the reading of it: with two connections a
 				   request, sixty networks at once held every one the server has and waited for each other half a minute
 				   (measured 27.12.2026, TheHeadOfAnEventTakesOneConnectionTest). */
-				.map(event -> WhatAnEventCarries.holdsRaces(event.facts().kind()) ? event.with(racesOf(event.id())) : event);
+				.map(event -> WhatAnEventCarries.holdsRaces(event.facts().kind()) ? event.with(racesOf(event.id())) : event)
+				.map(event -> new Found(event.id(),
+						event.facts().on(ZonedDateTime.now(clock).withZoneSameInstant(SeasonClock.ZONE).toLocalDate())));
 	}
 
 	private List<EventFacts.Race> racesOf(long event) {

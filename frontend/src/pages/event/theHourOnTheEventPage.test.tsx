@@ -152,5 +152,7 @@ it('is read by the page of the event, by the form of the administration and by n
     'src/pages/event/StartLanes.tsx',
     'src/pages/event/copiedRace.ts',
     'src/pages/event/copyOf.ts',
+    /* The description of the page of the event, for a shared link: the same page and the same rule. */
+    'src/pages/event/eventInTheHead.ts',
   ])
 })
