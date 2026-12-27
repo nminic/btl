@@ -188,6 +188,7 @@ for (const at of WIDTHS) {
 const ADMIN: Answers = {
   ...ANSWERS,
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+  ...Object.fromEntries(NIGDINAS_RACES.map((one) => [`/api/races/${String(one.id)}/course`, { raceId: one.id, noCourse: true }])),
   '/api/races/8121/course': {
     raceId: 8121,
     fileName: 'Nigdina_izmisljena_trka_2027_ultramarathon_konacna_2.gpx',

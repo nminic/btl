@@ -700,10 +700,10 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     })
   }
 
-  /* THE COURSE OF ONE RACE, AS THE ADMINISTRATION READS IT (`pages/admin/courseOfARace.ts`): 404 is a race that has none. A
-     case about one puts its own answer in front. */
+  /* THE COURSE OF ONE RACE, AS THE ADMINISTRATION READS IT (`pages/admin/courseOfARace.ts`), answered as the server answers
+     a race that has none. A case about one puts its own answer in front. */
   if (/^\/api\/races\/\d+\/course$/.test(asked) && (init?.method ?? 'GET') === 'GET') {
-    return new Response(null, { status: 404 })
+    return wrote({ raceId: 0, noCourse: true }, 200)
   }
 
   /* THE COURSES OF THE RACES OF AN EVENT (`data/courses.ts`), answered as the server answers an event none of whose races

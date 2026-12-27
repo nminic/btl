@@ -70,7 +70,7 @@ afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
 })
 
-const none = () => new Response(null, { status: 404 })
+const none = () => Response.json({ raceId: 811, noCourse: true })
 
 /** The window with its races, where the second has the course handed in and `writing` answers what is sent. */
 function open({
@@ -373,6 +373,7 @@ describe('the course of a race in the window of its event', () => {
 
   it.each<[string, () => Response | Promise<Response>]>([
     ['the server failed', () => new Response(null, { status: 500 })],
+    ['the race is gone', () => new Response(null, { status: 404 })],
     ['nothing answered', () => Promise.reject(new Error('gone'))],
     ['the answer is not a course', () => Response.json({ fileName: 'a.gpx' })],
   ])('says that it could not be read where %s, never that there is none, and asks again', async (_, first) => {

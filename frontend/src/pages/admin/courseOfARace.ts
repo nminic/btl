@@ -70,17 +70,19 @@ export function raceCourseIn(body: unknown): RaceCourseRead | null {
   }
 }
 
-/** The course as it stands: `null` where the race has none, which the route answers 404, and `'unread'` where it is not
- *  known. */
+/** The course as it stands: `null` where the race has none, which the route answers 200 with `noCourse`, and `'unread'`
+ *  where it is not known, a race that is gone among them. */
 export async function readTheCourseOf(raceId: string): Promise<RaceCourseRead | null | 'unread'> {
   try {
     const answer = await fetch(theCourseOf(raceId))
 
-    if (answer.status === 404) {
-      return null
+    if (!answer.ok) {
+      return 'unread'
     }
 
-    return answer.ok ? (raceCourseIn(await answer.json()) ?? 'unread') : 'unread'
+    const body: unknown = await answer.json()
+
+    return of(body, 'noCourse') === true ? null : (raceCourseIn(body) ?? 'unread')
   } catch {
     return 'unread'
   }
