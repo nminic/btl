@@ -58,7 +58,7 @@ const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
   pageEditor.withoutVersion pagePublish.kept pagePublish.done pageNumbers.article.one.are
   pageNumbers.article.one.will pageNumbers.article.many.are pageNumbers.article.many.will
   pageNumbers.section.one.are pageNumbers.section.one.will pageNumbers.section.many.are
-  pageNumbers.section.many.will
+  pageNumbers.section.many.will panelMail.meter panelMail.spent
 `
 
 /** An abbreviation of a unit or of a currency, „odsto", or an amount that already carries its own. */

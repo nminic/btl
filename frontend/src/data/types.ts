@@ -2451,6 +2451,27 @@ export type RosterReferrals = {
   balance: { amount: number; currency: 'RSD' | 'EUR' }
 }
 
+/** What a letter is about, in the three words the server counts the post by (`WhatItIsAbout.java`), in the order they are drawn. */
+export const MAIL_KINDS = ['account', 'payment', 'result'] as const
+
+export type MailKind = (typeof MAIL_KINDS)[number]
+
+/** One day of the post (`PanelMailApi.Day`). `spent` is how much of the limit it took: a blind copy is one more. */
+export type MailDay = {
+  day: string
+  sent: Record<MailKind, number>
+  refused: number
+  spent: number
+}
+
+/** The answer of `GET /api/panel/mail`: every day from the one the counting began, thirty at the most, today the last. */
+export type PanelMail = {
+  today: string
+  since: string
+  limit: number
+  days: MailDay[]
+}
+
 /** The five reasons of a line of the book (`BookLine.Reason`, `balance_entry_reason_known`). */
 export const BOOK_REASONS = ['referral', 'membership', 'overpayment', 'conversion', 'reversal'] as const
 

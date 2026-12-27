@@ -168,6 +168,9 @@ export const RESOURCE_NAMES = [
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',
+  /* THE BLOCK „Mejlovi” OF THE PANEL OF THE ADMINISTRATION (`PanelMailApi`, 27.12.2026): how many letters went and were
+     refused each day. To the administrator alone, 404 to the rest, and the same to every administrator. */
+  'panel/mail',
   /* THE LAST THREE NOTES OF THE ADMINISTRATION ABOUT ANY COMPETITOR (`CompetitorNotesApi`, 27.12.2026), the administrator's
      alone. They go with `roster`, since a deleted competitor takes his notes with him. */
   'panel/notes',

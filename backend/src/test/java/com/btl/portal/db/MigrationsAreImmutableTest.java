@@ -1149,7 +1149,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			/* V146. The notes the administration keeps about a member (owner, P21 and 27.12.2026): one new table, and nothing that
 			   stands is read or changed (CompetitorNoteCarriedOverTest). Pinned LAST, when the file was final (CLAUDE.md,
 			   section 9). */
-			new Applied("146", "V146__the_notes_the_administration_keeps_about_a_member.sql", 1962627816));
+			new Applied("146", "V146__the_notes_the_administration_keeps_about_a_member.sql", 1962627816),
+			/* V148. How many letters went and were refused each day (owner, 27.12.2026): one new table with the day the counting
+			   began in it. Nothing that stands is read or changed. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
+			new Applied("148", "V148__how_many_letters_went_and_were_refused_each_day.sql", 1861296368));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

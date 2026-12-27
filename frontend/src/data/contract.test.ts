@@ -100,6 +100,8 @@ describe('the list of resources', () => {
       /* Thirty-one since 27.12.2026, with the panel of the administration: the season on sale in numbers (`PanelSeasonApi`),
          answered to the administrator alone. */
       'panel/season',
+      /* Thirty-four since the same day, with the letters counted day by day (`PanelMailApi`). */
+      'panel/mail',
       /* Thirty-three since the same day, with the notes of the administration about a competitor (`CompetitorNotesApi`), answered to
          the administrator alone: the last three on the panel, and how many there are about whom, for the mark in the row. */
       'panel/notes',

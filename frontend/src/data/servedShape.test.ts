@@ -47,6 +47,7 @@ import type {
   SponsorEntered,
   PageDays,
   PageInBrief,
+  PanelMail,
   PanelNotes,
   PanelSeason,
   RosterNotesCounts,
@@ -332,6 +333,13 @@ const theChargeStanding: PriceStandingRow = {
 }
 const aPriceToCome: PriceStandingRow = { ...aPriceOnSale, key: 'late', inSaleNow: false, startsOn: '2027-01-01', startsForSeason: 2027 }
 const theReferralStanding: PriceStandingRow = { ...aPriceToCome, key: 'referral', kind: 'referral', locked: true, lockMovesOn: '2027-01-01', alsoMovesSeason: 2027 }
+/** The letters of the portal: a day with every kind, so each number of the served file is held to a number. */
+const thePanelMail: PanelMail = {
+  today: '2027-03-27',
+  since: '2027-02-01',
+  limit: 300,
+  days: [{ day: '2027-03-27', sent: { account: 4, payment: 3, result: 2 }, refused: 0, spent: 11 }],
+}
 const thePriceStanding: PriceStanding = {
   countedAt: '2026-12-23T11:00:00Z',
   seasonOnSale: 2027,
@@ -1034,6 +1042,15 @@ describe('the answer the backend gives', () => {
     }
   })
 
+  it('reads the letters of the portal, the record, the days inside it and the three kinds of a day', () => {
+    const served = servedAnswer('panel/mail')
+    const days = (Array.isArray(served.days) ? served.days : []).map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
+
+    expect(missing({ ...thePanelMail }, served)).toEqual([])
+    expect(days).toHaveLength(30)
+    expect(shared(thePanelMail.days.map((one) => ({ ...one })), days), 'panel/mail.days').toEqual([])
+  })
+
   it('reads the price list of the administration, the record and the rows inside it', () => {
     const served = servedAnswer('pricing/standing')
     const rows = (Array.isArray(served.rows) ? served.rows : []).map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
@@ -1383,6 +1400,8 @@ describe('the answer the backend gives', () => {
       /* THE PRICE LIST OF THE ADMINISTRATION (23.12.2026), measured on the day it arrives: the record, and a row in both states
          of everything it leaves empty. */
       'pricing/standing',
+      /* THE LETTERS OF THE PORTAL (27.12.2026), measured on the day they arrive: the record, and a day with every kind. */
+      'panel/mail',
       /* THE SEASON ON THE PANEL OF THE ADMINISTRATION (27.12.2026), measured on the day it arrives: the record, and a period in
          both its states. */
       'panel/season',

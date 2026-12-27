@@ -139,6 +139,12 @@ export const ALLOWED: readonly Allowed[] = [
     door: 'open',
     reason: 'the notes about a competitor are read by the administrator alone, on a screen a moderator with the right opens without them (PDL P21)',
   },
+  {
+    address: 'administracija',
+    request: '/api/panel/mail',
+    door: 'open',
+    reason: 'the panel is drawn to the administrator alone, and a moderator who opens the same address is sent on to his own work (owner, 27.12.2026)',
+  },
 ]
 
 function isAllowed(allowed: readonly Allowed[], role: string, address: string, request: string, signedIn: boolean, doorIsOpen: boolean, answered: number): boolean {

@@ -312,6 +312,19 @@
     "season",
     "since"
   ],
+  "panel/mail.json": [
+    "days",
+    "days.day",
+    "days.refused",
+    "days.sent",
+    "days.sent.account",
+    "days.sent.payment",
+    "days.sent.result",
+    "days.spent",
+    "limit",
+    "since",
+    "today"
+  ],
   "panel/notes.json": [
     "notes",
     "notes.body",

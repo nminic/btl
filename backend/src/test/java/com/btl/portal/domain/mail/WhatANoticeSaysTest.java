@@ -311,7 +311,7 @@ class WhatANoticeSaysTest {
 						"",
 						"Ako ovo nije tvoja promena, neko drugi zna tvoju staru lozinku. Odmah zatraži novu lozinku sa"
 								+ " strane za prijavu i javi nam se na info@balkanskatrkackaliga.net.",
-						"")));
+						""), WhatItIsAbout.ACCOUNT));
 		assertThat(WhatANoticeSays.about(Notice.THE_PASSWORD_HAS_CHANGED, MailLanguage.SERBIAN,
 				"24.09.2026. 16:35").subject()).isEqualTo("Lozinka na tvom nalogu je promenjena");
 		assertThat(WhatANoticeSays.aboutToAnAccountThatNamesNoMember(Notice.THE_PASSWORD_HAS_CHANGED,
@@ -346,7 +346,7 @@ class WhatANoticeSaysTest {
 						"",
 						"Ako ovo nije tvoja promena, neko drugi zna tvoju lozinku. Odmah nam se javi na"
 								+ " info@balkanskatrkackaliga.net.",
-						"")));
+						""), WhatItIsAbout.ACCOUNT));
 		assertThat(WhatANoticeSays.about(Notice.THE_ADDRESS_HAS_CHANGED, MailLanguage.ENGLISH,
 				"24 September 2026 at 16:35"))
 				.isEqualTo(new Said("The address of your account has changed", String.join("\n",
@@ -357,7 +357,7 @@ class WhatANoticeSaysTest {
 						"",
 						"If this was not you, somebody else knows your password. Write to us at once at"
 								+ " info@balkanskatrkackaliga.net.",
-						"")));
+						""), WhatItIsAbout.ACCOUNT));
 	}
 
 	/** The floor over that dictionary: the notice's keys and the notice's holes, nothing else. */
