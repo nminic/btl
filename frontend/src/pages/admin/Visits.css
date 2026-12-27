@@ -125,6 +125,10 @@
     padding: var(--space-16) var(--space-20);
   }
 
+  .visit-count__table :is(th, td) + :is(th, td) {
+    padding-inline-start: var(--space-8);
+  }
+
   .visit-count__tile strong {
     font-size: 2rem;
   }
@@ -294,7 +298,7 @@
 
 .visit-count__table th,
 .visit-count__table td {
-  padding: var(--space-8) 0 var(--space-8) var(--space-8);
+  padding: var(--space-8) 0 var(--space-8) var(--space-6);
   border-bottom: 1px solid var(--border);
   text-align: end;
   font-weight: 400;
@@ -356,7 +360,7 @@
 
 /* Never narrower than a word: at the reader's 200% the table then scrolls in its box, and the name is not a column of letters. */
 .visit-count__name {
-  min-inline-size: 5.5rem;
+  min-inline-size: 4.7rem;
 }
 
 .visit-count__rename {

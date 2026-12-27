@@ -182,6 +182,23 @@ for (const text of [100, 200] as const) {
   }
 }
 
+for (const locale of ['sr', 'en']) {
+  for (const times of [1, 40]) {
+    /* The letters of the reader's own system are not those of this machine: on Linux the table of the posts stood out of its card
+       by the width of a few letters while it had room to spare here (CI, 27.12.2026). Arial has the widths Linux draws with. */
+    test(`the tables fit in wider letters as well, on a telephone, in ${locale}, times ${String(times)}`, async ({ open }) => {
+      const { page } = await open({ width: 360, text: 100 }, `/${locale}/administracija/posete`, READY, answers(visitsOf({ ...MONTH, times })))
+
+      await page.addStyleTag({ content: '* { font-family: Arial, "Liberation Sans" !important }' })
+
+      const seen = await boxes(page)
+
+      expect(seen.scrolling).toEqual([])
+      expect(seen.past).toEqual([])
+    })
+  }
+}
+
 test('numbers in the thousands stay in their places on a telephone', async ({ open }) => {
   const { page, probe } = await open({ width: 360, text: 100 }, '/sr/administracija/posete', READY, answers(visitsOf({ ...MONTH, times: 40 })))
   const seen = await boxes(page)
