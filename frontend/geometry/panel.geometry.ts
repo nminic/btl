@@ -135,3 +135,55 @@ for (const at of SCREENS) {
     }
   })
 }
+
+for (const width of [360, 1280]) {
+  test(`a number of the season and its words stand one space apart at ${String(width)}`, async ({ open }) => {
+    const { page } = await open({ width, text: 100 }, '/sr/administracija', '.panel-season__legend', ANSWERS)
+
+    const apart = await page.locator('.panel-season__legend a').evaluateAll((links) =>
+      links.map((link) => {
+        const letters: { letter: string; at: DOMRect; in: Element }[] = []
+        const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT)
+
+        for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+          for (const [i, letter] of [...(node.textContent ?? '')].entries()) {
+            const range = document.createRange()
+
+            range.setStart(node, i)
+            range.setEnd(node, i + 1)
+
+            if (letter.trim() !== '' && node.parentElement !== null) {
+              letters.push({ letter, at: range.getBoundingClientRect(), in: node.parentElement })
+            }
+          }
+        }
+
+        const first = letters.findIndex(({ letter }) => !/[0-9]/.test(letter))
+        const digit = letters[first - 1]
+        const word = letters[first]
+
+        if (digit === undefined || word === undefined) {
+          throw new Error(`no number and words in „${link.textContent ?? ''}”`)
+        }
+
+        const { fontStyle, fontWeight, fontSize, fontFamily } = getComputedStyle(word.in)
+        const pen = document.createElement('canvas').getContext('2d')
+
+        if (pen === null) {
+          throw new Error('no canvas to measure a space with')
+        }
+
+        pen.font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`
+
+        return {
+          words: link.textContent,
+          sameLine: word.at.top < digit.at.bottom,
+          over: word.at.left - digit.at.right - pen.measureText(' ').width,
+        }
+      }),
+    )
+
+    expect(apart, 'the four numbers of the legend').toHaveLength(4)
+    expect(apart.filter((one) => !one.sameLine || one.over > SLACK), 'a number stands away from its words').toEqual([])
+  })
+}
