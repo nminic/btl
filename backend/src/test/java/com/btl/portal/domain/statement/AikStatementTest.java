@@ -302,6 +302,19 @@ class AikStatementTest {
 				.filter(word -> !(word.text().equals("1") && word.y() > 110 && word.y() < 120)).toList());
 	}
 
+	/** A line of a total cut short: after „Ukupno stavki", and after the label of its side. */
+	@Test
+	void aTotalWithoutItsLabelOrWithoutAnythingAfterItIsNotAStatement() throws Exception {
+		List<AikStatement.Word> words = aStatementsWords();
+		AikStatement.Word label = words.stream().filter(word -> word.text().equals("potražuje:")).findFirst()
+				.orElseThrow();
+
+		assertNotAStatement(words.stream()
+				.filter(word -> !(Math.abs(word.y() - label.y()) < 2.5f && word.x() >= label.x())).toList());
+		assertNotAStatement(words.stream()
+				.filter(word -> !(Math.abs(word.y() - label.y()) < 2.5f && word.x() > label.x())).toList());
+	}
+
 	@Test
 	void aDayThatIsNoDayIsNotAStatement() {
 		assertNotAStatement(ASyntheticStatement.number(1).dated("31.02.2026")
