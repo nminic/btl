@@ -423,7 +423,10 @@ describe('what tells a machine from a person', () => {
     await waitFor(() => {
       expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
     })
-    /* He is standing on it, so it is not said a second time. */
+    /* He is standing on it, so it is not said a second time. Asked once everything the sentence brings with it
+       has been drawn, since the names come a draw after it. */
+    await screen.findByRole('alert')
+    await act(async () => {})
     expect(screen.getByRole('alert').textContent).toBe(sr.registration.notSent)
   }, SLOW)
 
