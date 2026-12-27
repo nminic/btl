@@ -17,7 +17,7 @@ import { aFreshAddress, linksIn, theLetterTo, THE_PORTAL_IN_A_LETTER } from './s
 import { whatWasHeard } from './support/listening.ts'
 import { aVisitor, open } from './support/opening.ts'
 import { Person } from './support/portal.ts'
-import { aConfirmedMember, signIn } from './support/seed.ts'
+import { AS_LONG_AS_A_PERSON_NEEDS, aConfirmedMember, signIn } from './support/seed.ts'
 import { theAccountMenu, theFormSignsIn, whoTheMenuSays } from './support/signingIn.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
 import { words } from './support/words.ts'
@@ -86,6 +86,9 @@ test('N1: a visitor registers through the form and nginx, the letter comes, the 
     await page.getByRole('listbox', { name: words('form.places') }).getByRole('option').first().click()
     await page.getByLabel(new RegExp(words('registration.shirtSize'))).selectOption('L')
     await page.getByLabel(new RegExp('zdravstveno stanje')).check()
+
+    /* A person takes longer than this to fill the form in; a browser driven by a case does not, and would be taken for a machine. */
+    await page.waitForTimeout(AS_LONG_AS_A_PERSON_NEEDS)
 
     const [sent] = await Promise.all([
       page.waitForResponse((one) => new URL(one.url()).pathname === '/api/registration' && one.request().method() === 'POST'),
