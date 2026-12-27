@@ -236,19 +236,19 @@ class AikStatementPageBreakTest {
 		assertRefused(with(words, 1, 60.2f, yOf(endless, second - 1) + 12f, "još"));
 	}
 
-	/** A page in the middle of an item with nothing on it but its footer. */
+	/** A page in the middle of an item with nothing on it but the heading of a page. */
 	@Test
-	void anItemGoesOnOverAPageWithNothingButItsFooter() throws Exception {
+	void anItemGoesOnOverAPageWithNothingButItsHeading() throws Exception {
 		Endless endless = Endless.of(threeItems());
 		AikStatement.Read whole = AikStatement.of(endless.cutBefore(Set.of(), Heading.NONE, false));
-		List<AikStatement.Word> words = new ArrayList<>(endless.cutBefore(Set.of(5), Heading.NONE, true).stream()
+		List<AikStatement.Word> words = new ArrayList<>(endless.cutBefore(Set.of(5), Heading.WHOLE, false).stream()
 				.map(word -> word.page() == 1 ? word
 						: new AikStatement.Word(3, word.x(), word.right(), word.y(), word.text()))
 				.toList());
 
-		words.add(new AikStatement.Word(2, 15.5f, 60f, 9000f, "Asseco"));
-		words.add(new AikStatement.Word(2, 334.7f, 360f, 9000f, "Strana:"));
-		words.add(new AikStatement.Word(2, 362f, 368f, 9000f, "2"));
+		for (AikStatement.Word word : endless.heading()) {
+			words.add(new AikStatement.Word(2, word.x(), word.right(), word.y(), word.text()));
+		}
 
 		assertThat(AikStatement.of(words)).isEqualTo(whole);
 	}
