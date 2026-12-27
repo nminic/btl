@@ -703,6 +703,36 @@ describe('the page while the runs hang', () => {
     expect(document.activeElement).toBe(link)
   }, SLOW)
 
+  /* Over what was read and then over the page of the day: what is read is what moves, past words that stay, and Chrome
+     keeps the reader on them as what stood over them goes. */
+  it('leaves the scroll to Chrome when what is read is moved past the words to stand under them', async () => {
+    late()
+    const members = asked('/api/competitors')
+    const results = kept()
+
+    await open({
+      event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
+      competitors: [],
+      held: { path: '/api/results', until: results.until },
+      answering: (name) => members.answering(name),
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await members.fails()
+    const reading = must(document.querySelector('.event-page__stack > .unreadable'), 'what is read')
+    const link = screen.getByRole('link', { name: /^Prijave/ })
+    expect(standsBefore(reading, link)).toBe(true)
+    act(() => link.focus())
+    const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (reading.isConnected ? 300 : 0))
+
+    onTestFinished(() => stands.mockRestore())
+    vi.mocked(window.scrollTo).mockClear()
+    await letGo(results)
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([])
+    expect(document.activeElement).toBe(link)
+  }, SLOW)
+
   /* The page of the day is drawn when the runs cannot be read. Where the other list of runs is still on its way, asking
      again for the one that failed leaves the runs unread, and the page is one that is waited for once more. The words
      stood over what is read on the page of the day, and stay there, whether or not a failure was said under them before. */

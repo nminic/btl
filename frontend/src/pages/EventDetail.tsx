@@ -343,15 +343,17 @@ function Description({ event, stands }: { event: BtlEvent; stands?: 'over' | 'un
   const { t } = useI18n()
   const shown = shownOf(event)
   const box = useRef<HTMLDivElement>(null)
-  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they change places (`UnderTheHead`, `stands`).
-     Chrome lays the page out as an element with the focus is taken from its place, with the page half drawn and short, and on
-     a telephone that threw him to its top (measured 27.12.2026: from 297px to 0). Only then: while the words keep their
-     place, what Chrome does with the scroll as the page grows over them is what keeps him on the words. */
+  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they are taken from over what is read and put
+     under it (`UnderTheHead`, `stands`). Chrome lays the page out as an element with the focus is taken from its place, with
+     the page half drawn and short, and on a telephone that threw him to its top (measured 27.12.2026: from 297px to 0).
+     Only then. While the words keep their place, and also when they go the other way, where it is what is read that is moved
+     past them, what Chrome does with the scroll is what keeps him on the words (measured 27.12.2026: put back, they went
+     305px up, over the top of the window). */
   const stood = useRef(stands)
   const from = window.scrollY
 
   useLayoutEffect(() => {
-    const moved = stood.current !== stands
+    const moved = stood.current === 'over' && stands === 'under'
     stood.current = stands
 
     if (moved && window.scrollY !== from && box.current?.contains(document.activeElement)) {
