@@ -509,8 +509,9 @@ class TwoWritesOfOneEventAtOnceTest {
 	 */
 	@Test
 	void anEventPutRightWaitsForTheLineOfTheNameTypedAndReadsTheDayItIsMovedTo() throws Exception {
-		long standing = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		/* Entered first, so the line of the name typed is not the first one the edit comes to. */
 		long mistaken = anEdition(db, "Stara staza", "2028-05-07", null);
+		long standing = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
 
 		assertThat(answerBehind(by -> by.sql("update btl_event set date = date '2030-05-02' where id = ?").param(standing)
 				.update(), () -> eventDated(mistaken, LocalDate.parse("2028-05-07"))))

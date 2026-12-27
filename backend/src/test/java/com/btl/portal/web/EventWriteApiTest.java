@@ -2084,23 +2084,23 @@ class EventWriteApiTest {
 
 	/**
 	 * AN EDIT OF ONE OF A LONG SERIES IS ANSWERED AT ONCE, AND EVERY OTHER WRITE OF AN EVENT WAITS FOR IT. A line walked
-	 * anew for every edition of its name over the whole calendar answered an edit of one of these four hundred in most of
-	 * a minute, so the ten seconds tell the two apart with a wide margin on either side (review of 27.12.2026, S1).
+	 * anew for every edition of its name over the whole calendar answered an edit of one of these six hundred in half
+	 * a minute, so the five seconds tell the two apart with a wide margin on either side (review of 27.12.2026, S1).
 	 */
 	@Test
 	void anEditOfOneOfALongSeriesIsAnsweredAtOnce() {
 		db.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
 						+ " select 'sreda-' || week, ?, date '2018-01-03' + week * 7, (select id from place where rank = 1),"
-						+ " 'race', false, '', '' from generate_series(1, 400) week")
+						+ " 'race', false, '', '' from generate_series(1, 600) week")
 				.param(A_SERIES).update();
 		db.sql("update btl_event later set copied_from = earlier.id from btl_event earlier where later.name = ?"
 				+ " and earlier.name = later.name and earlier.date = later.date - 7").param(A_SERIES).update();
-		long one = db.sql("select id from btl_event where slug = 'sreda-200'").query(Long.class).single();
+		long one = db.sql("select id from btl_event where slug = 'sreda-300'").query(Long.class).single();
 		Form form = theSeriesOf2028().withDay(db.sql("select date from btl_event where id = ?").param(one)
 				.query((row, at) -> row.getDate(1).toLocalDate()).single());
 		List<String> before = everyLink();
 
-		assertTimeout(Duration.ofSeconds(10),
+		assertTimeout(Duration.ofSeconds(5),
 				() -> assertThat(change(one, form).getStatus()).isEqualTo(200));
 
 		assertThat(everyLink()).isEqualTo(before);
