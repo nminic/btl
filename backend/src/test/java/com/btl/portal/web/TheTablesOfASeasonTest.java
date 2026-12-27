@@ -400,6 +400,27 @@ class TheTablesOfASeasonTest {
 				.containsExactly("Drina", "Cer", "Bor", "Avala");
 	}
 
+	/** And Boston by the clock of Boston, though its country has more than one (27.12.2026): ten there is four in the afternoon here. */
+	@Test
+	void anEventInATownWhoseClockIsWrittenStandsWhereItStarted() {
+		for (String name : List.of("Avala", "Bor", "Cer")) {
+			event(name, "2027-05-09");
+			race(name, "Staza " + name, 10, "2027-05-09");
+			run("000301", "Staza " + name, 10.00);
+		}
+		startsAt("Staza Avala", "17:00");
+		startsAt("Staza Bor", "10:00");
+		db.sql("update btl_event set country_id = null, city = null,"
+				+ " place_id = (select id from place where geonames_id = 4930956) where name = 'Bor'").update();
+		startsAt("Staza Cer", "15:00");
+		league("liga", "Liga 2027", 2027, "Staza Avala", "Staza Bor", "Staza Cer");
+
+		freezeAt(2028, 1, 1, 16, 0);
+
+		assertThat(db.sql("select name from season_league_column order by position").query(String.class).list())
+				.containsExactly("Cer", "Bor", "Avala");
+	}
+
 	private void startsAt(String race, String hour) {
 		db.sql("update race set start_time = cast(? as time) where name = ?").params(hour, race).update();
 	}

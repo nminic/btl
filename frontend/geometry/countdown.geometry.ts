@@ -74,11 +74,11 @@ const WIDTHS = [
   { width: 360, text: 100 },
   { width: 560, text: 100 },
   { width: 768, text: 100 },
-  /* The page is short until its races are read, and a desktop is measured with its scrollbar. */
-  { width: 1280, text: 100, height: 500 },
+  /* A desktop is measured with its scrollbar, and the page of a training is short. */
+  { width: 1280, text: 100, height: 300 },
   { width: 360, text: 200 },
   { width: 768, text: 200 },
-  { width: 1280, text: 200 },
+  { width: 1280, text: 200, height: 300 },
 ] satisfies At[]
 
 /** Puts the clock on another instant and lets the page look at it, as a reader coming back to it does. */
@@ -198,24 +198,25 @@ for (const width of WIDTHS) {
     }
   })
 
-  for (const [kind, words] of [['race', 'Danas je dan trke'], ['training', 'Danas je trening']] as const)
-  test(`the head stands still when the start of a ${kind} comes, ${label(width)}`, async ({ open }) => {
-    /* A training is never waited for, so what is kept for it is the room of the countdown alone. */
-    const { page } = await open(width, PATH, '.event-head:not(.event-head--held) .countdown__figure', answers('2027-04-18', '2027-04-18T12:00:02Z', kind))
+  for (const [kind, words] of [['race', 'Danas je dan trke'], ['training', 'Danas je trening']] as const) {
+    test(`the head stands still when the start of a ${kind} comes, ${label(width)}`, async ({ open }) => {
+      /* A training is never waited for, so what is kept for it is the room of the countdown alone. */
+      const { page } = await open(width, PATH, '.event-head:not(.event-head--held) .countdown__figure', answers('2027-04-18', '2027-04-18T12:00:02Z', kind))
 
-    await expect(page.locator('.event-count:not(.event-count--room)')).toContainText('00:00:02')
+      await expect(page.locator('.event-count:not(.event-count--room)')).toContainText('00:00:02')
 
-    const before = there((await head(page)).name, 'name')
+      const before = there((await head(page)).name, 'name')
 
-    await at(page, '2027-04-18T12:00:02Z', words)
-    await expect(page.locator('.event-count:not(.event-count--room)')).not.toContainText(':')
+      await at(page, '2027-04-18T12:00:02Z', words)
+      await expect(page.locator('.event-count:not(.event-count--room)')).not.toContainText(':')
 
-    const after = await head(page)
-    const name = there(after.name, 'name')
+      const after = await head(page)
+      const name = there(after.name, 'name')
 
-    expect(Math.abs(name.left - before.left)).toBeLessThanOrEqual(SLACK)
-    expect(Math.abs(name.top - before.top)).toBeLessThanOrEqual(SLACK)
-    expect(Math.abs(name.width - before.width)).toBeLessThanOrEqual(SLACK)
-    expect(after.sideways).toBeLessThanOrEqual(0)
-  })
+      expect(Math.abs(name.left - before.left)).toBeLessThanOrEqual(SLACK)
+      expect(Math.abs(name.top - before.top)).toBeLessThanOrEqual(SLACK)
+      expect(Math.abs(name.width - before.width)).toBeLessThanOrEqual(SLACK)
+      expect(after.sideways).toBeLessThanOrEqual(0)
+    })
+  }
 }
