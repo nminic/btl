@@ -529,8 +529,8 @@ describe('the page while the runs hang', () => {
     const lanes = await findTheLanes()
     const circle = screen.getByText(sr.data.loading)
 
-    /* „Trke", and not „at the start today": whether today is over is what the runs will say. */
-    expect(lanes).toHaveAccessibleName(sr.event.races)
+    /* Titled as the page of the day is with no run in, so nothing under the title moves when that is the one drawn. */
+    expect(lanes).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
     expect(lanes).toHaveTextContent('Desetka')
     expect(lanes).toHaveTextContent('9.00')
     expect(offered()).toEqual([])

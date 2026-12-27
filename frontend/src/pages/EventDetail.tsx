@@ -4,7 +4,7 @@ import { useToday } from '../clock/useClock'
 import { Loader } from '../components/Loader'
 import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
-import { daysOf, momentOf, ranOnTheLastDay } from '../data/eventDays'
+import { daysOf, momentOf, ranOnTheLastDay, type EventMoment } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
 import type { BtlEvent, Race, Result, ShownText } from '../data/types'
 import { useEveryResult } from '../data/unscoredResults'
@@ -113,11 +113,9 @@ function EventPage({
   const hasRaces = kindHasRaces(event.kind)
 
   /* The races as they stand while the runs they are read with are still waited for: what a race is and when it starts is
-     true whatever the runs say, and what can be done on a lane waits for them (`StartLanes.tsx`, `bare`). Titled as on the
-     page after the race, since „at the start today” would say that the day is not over. */
-  const lanesAsTheyStand = races.status === 'ready' && (
-    <StartLanes key="lanes" event={event} days={days} moment="after" today={today} going={null} bare />
-  )
+     true whatever the runs say, and what can be done on a lane waits for them (`StartLanes.tsx`, `bare`). */
+  const lanesAsTheyStand = (titledFor: EventMoment) =>
+    races.status === 'ready' && <StartLanes key="lanes" event={event} days={days} moment={titledFor} today={today} going={null} bare />
 
   /* Which day is the last the races say, so from the day of the event on the page under the head is not drawn until they
      are in, whether or not the results are: with them still on their way today can turn out to be the last day or one
@@ -127,6 +125,10 @@ function EventPage({
   const undecided =
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
   const waits = hasRaces && undecided
+  /* What the page is taken for while it is waited for, by the calendar alone: on a day of the event, that it is today.
+     The figure keeps the height of that one and the lanes are titled for it, so that nothing moves where the runs turn out
+     to leave it so. */
+  const awaited: EventMoment = today > days.last ? 'after' : 'during'
   const late = useLate(waits)
   /* Races that are still not in after that long say nothing about the days, so the first day is said as the event
      carries it: a read that hangs does not leave the page without a date. */
@@ -154,10 +156,7 @@ function EventPage({
         <EventHead
           event={event}
           days={days}
-          /* Waited for, the figure keeps the height of the one the page will most likely say, which on a day of the
-             event is that it is today: on a telephone it has a row of its own, and what stands under it moves by what
-             the two differ. */
-          moment={waits ? (today > days.last ? 'after' : 'during') : moment}
+          moment={waits ? awaited : moment}
           today={today}
           results={results.status === 'ready' ? results.data : null}
           held={waits}
@@ -185,7 +184,7 @@ function EventPage({
           <>
             {/* The words first, which the page of the day has first too, so they stand still when it is drawn. */}
             {late && <Description key="said" event={event} />}
-            {late && lanesAsTheyStand}
+            {late && lanesAsTheyStand(awaited)}
             {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
             <Loader inline />
           </>
@@ -197,7 +196,7 @@ function EventPage({
               days={days}
               deletion={deletion}
               lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
-              ahead={lanesAsTheyStand}
+              ahead={lanesAsTheyStand(moment)}
               late={late}
             >
               <Description event={event} />
