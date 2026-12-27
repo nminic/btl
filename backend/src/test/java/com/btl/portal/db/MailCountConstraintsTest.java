@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class MailCountConstraintsTest extends DatabaseTest {
 
+	/** Read by the floor of {@code ConstraintsTest}: the tables this class claims. */
+	static final List<String> TABLES = List.of("mail_count");
+
 	record Violation(String constraint, String evidence, String values) {
 
 		@Override
