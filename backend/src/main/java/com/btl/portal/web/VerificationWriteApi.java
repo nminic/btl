@@ -1301,8 +1301,7 @@ class VerificationWriteApi {
 
 				/* AND THE LINK OF AN EVENT THE RACE OF THIS APPROVAL MOVED TO ANOTHER DAY
 				   ({@link TheEditionsOfAName#afterTheDayMoved}, which says why after the commit). */
-				stood.forEach(was -> inOneTransaction.executeWithoutResult(
-						committing -> TheEditionsOfAName.afterTheDayMoved(db, was)));
+				TheEditionsOfAName.followTheDaysThatMoved(db, inOneTransaction, stood);
 
 				/* AND THE DUCATS AFTER IT, for the same reason and from the same place: an approved run,
 				   new or a correction, and nothing for a refusal, which moves no result. What the message

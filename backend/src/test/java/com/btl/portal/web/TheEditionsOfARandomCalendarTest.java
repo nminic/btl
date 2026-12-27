@@ -293,8 +293,8 @@ class TheEditionsOfARandomCalendarTest {
 	/**
 	 * WHAT SOMEBODY TIED IS NOT PARTED AND WHAT HE LEFT APART IS NOT JOINED. An event is tied to editions that stood without
 	 * it when it is made, or when it stood alone and its name or its town is changed, and then beside its own town only. One
-	 * that stood alone in a year another edition of its race had is tied by being moved to another year too, since nobody
-	 * could have tied it where it stood. A line is parted in one case: its oldest is deleted, and more than one followed it.
+	 * that stood alone in a year a line of its race had is tied by being moved to another year too, since nobody could have
+	 * tied it where it stood. A line is parted in one case: its oldest is deleted, and more than one followed it.
 	 */
 	private static List<String> tiesNobodyMeant(Map<Long, Row> before, Map<Long, Row> after, Step step) {
 		List<String> what = new ArrayList<>();
@@ -338,7 +338,7 @@ class TheEditionsOfARandomCalendarTest {
 	private static boolean itsYearWasTaken(Row row, Map<Long, Row> calendar) {
 		return calendar.values().stream().anyMatch(other -> other.id() != row.id() && other.town().equals(row.town())
 				&& EventAddress.written(other.name()).equals(EventAddress.written(row.name()))
-				&& other.date().getYear() == row.date().getYear());
+				&& other.date().getYear() == row.date().getYear() && !standsAlone(other, calendar));
 	}
 
 	private static boolean inOneLine(Row one, Row other, Map<Long, Row> calendar) {

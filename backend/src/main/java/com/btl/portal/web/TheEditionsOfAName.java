@@ -2,7 +2,10 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.event.WhatAnEventCarries;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,7 +36,8 @@ import java.util.stream.Stream;
  * event it was copied from and to nothing found here ({@link EventWriteApi#add}), unless that event is gone. An edit of an
  * event asks in one case only: the event is tied to none, and it was no edition of the name, the town and the kind it now
  * has, which is a mistyped town put right ({@link #afterAnEdit}). Every other edit leaves the link it has or has not, so
- * two editions somebody left apart stay apart, and a race renamed or moved keeps its line. A day moved through a race is
+ * two editions somebody left apart stay apart, and a race renamed or moved keeps its line, but for one year put right
+ * ({@link #afterAnEdit}). A day moved through a race is
  * an edit of the event's day too and is asked the same ({@link #afterTheDayMoved}). The event needs no races yet:
  * it is its kind that says whether it holds them, since the form enters the event first and its races after.
  *
@@ -58,6 +62,8 @@ import java.util.stream.Stream;
  * hold.
  */
 final class TheEditionsOfAName {
+
+	private static final Logger LOG = LoggerFactory.getLogger(TheEditionsOfAName.class);
 
 	/** An event as this rule reads it: the town and its country are the codebook's where the event names a row of it. */
 	record Edition(long id, String name, LocalDate date, String kind, Long placeId, String town,
@@ -173,20 +179,43 @@ final class TheEditionsOfAName {
 	}
 
 	/**
+	 * THE LINKS OF THE EVENTS WHOSE DAY A COMMITTED WRITE HAS MOVED, each in a transaction of its own.
+	 *
+	 * <p><b>A link that cannot be put right is logged and nothing else</b>, the way the ducats after the same commit are
+	 * ({@link DucatsFollowTheResults}): the write is made and the answer is the caller's, so a failure told as his would
+	 * have him send the same race a second time. The event is named by its key and by nothing else.
+	 */
+	static void followTheDaysThatMoved(JdbcClient db, TransactionTemplate inOneTransaction, List<Edition> stood) {
+		for (Edition was : stood) {
+			try {
+				inOneTransaction.executeWithoutResult(committing -> afterTheDayMoved(db, was));
+			}
+			catch (RuntimeException failed) {
+				LOG.warn("the link of editions of event {} was not put right after its day moved; the write that moved"
+						+ " the day stands", was.id(), failed);
+			}
+		}
+	}
+
+	/**
 	 * THE SAME FOR A DAY MOVED THROUGH A RACE, which is a race added, changed or deleted, or a run approved on one, and
 	 * moves its event to the day of its first race: the event is where its day was, and may now stand before what it
 	 * follows. Asked AFTER that write has committed, in a transaction of its own and only where the day moved.
 	 *
 	 * <p><b>After and not inside</b>, because a write of a race holds its event first, and the turn of the links is taken
 	 * before any row is ({@link #oneWriterOfTheLinksAtATime}): asked for under the event, it would wait for an edit that
-	 * holds the turn and waits for that event. Nothing but the turn is held here before anything is written, and no line
-	 * is held in the order of its keys either, since everybody who holds more than one event has the turn. What another
-	 * writer did to the event in between is what is read, a deletion included.
+	 * holds the turn and waits for that event.
+	 *
+	 * <p><b>The lines are held before anything is written</b> ({@link #theEventsItCouldJoinAreHeld}), since a write of a
+	 * race takes no turn and holds its event: the neighbour written first holds that event too, by the key it points at,
+	 * and the two would wait for each other. What another writer did to the event in between is what is read, a deletion
+	 * included.
 	 *
 	 * @param stood the event as it was before the write moved its day
 	 */
 	static void afterTheDayMoved(JdbcClient db, Edition stood) {
 		oneWriterOfTheLinksAtATime(db);
+		theEventsItCouldJoinAreHeld(db, stood.name, stood.id);
 		afterAnEdit(db, stood);
 	}
 
@@ -196,9 +225,11 @@ final class TheEditionsOfAName {
 	 * <p><b>A mistyped town or name.</b> The event is tied to none because it was entered under the wrong one, and while it
 	 * is not, its line and it are two, so no later year is tied either (review of PR 1058, N1). Made an edition by this
 	 * edit, it is tied as an event entered now would be ({@link #tie}). One that was an edition of that name and town
-	 * before the edit was left apart by somebody, and stays apart, but for one: where another edition had the year it
-	 * stood in, it could not have been tied there by anybody, and with that year put right it is asked again
-	 * ({@link #tie}, which refuses as before where its year is still taken).
+	 * before the edit was left apart by somebody, and stays apart, but for one: where a line of two or more editions had
+	 * the year it stood in, it could not have been tied there by anybody, and with that year put right it is asked again
+	 * ({@link #tie}, which refuses as before where its year is still taken). <b>A line, and not a lone event</b>: of two
+	 * events that stand alone the data do not tell a mistyped year from two left apart, which the owner agreed to have
+	 * tied by their name and town made alike and not by a day (PDL, 27.12.2026), so they stay apart.
 	 *
 	 * <p><b>A mistyped year.</b> The event was put into the line by the wrong day, and by the right one it is later than
 	 * the edition that follows it, or earlier than the one it follows (same review, S1). It is taken out, as a deletion
@@ -217,14 +248,19 @@ final class TheEditionsOfAName {
 		List<Edition> line = lineOf(it, all);
 
 		if (line.size() == 1) {
-			if (!stood.isAnEditionOf(it) || all.values().stream().anyMatch(other -> other.id != it.id
-					&& other.isAnEditionOf(it) && other.date.getYear() == stood.date.getYear())) {
+			if (!stood.isAnEditionOf(it) || aLineHadItsYear(it, stood, all)) {
 				tie(db, it.id);
 			}
 		} else if (!it.date.equals(stood.date) && line.stream().anyMatch(edition -> isAfterWhatFollowsIt(edition, it)
 				|| isAfterWhatFollowsIt(it, edition))) {
 			putWhereItsDayBelongs(db, it, line);
 		}
+	}
+
+	/** Another edition had the year the event stood in, one that is tied to at least one more. */
+	private static boolean aLineHadItsYear(Edition it, Edition stood, Map<Long, Edition> all) {
+		return all.values().stream().anyMatch(other -> other.id != it.id && other.isAnEditionOf(it)
+				&& other.date.getYear() == stood.date.getYear() && lineOf(other, all).size() > 1);
 	}
 
 	private static boolean isAfterWhatFollowsIt(Edition edition, Edition follower) {

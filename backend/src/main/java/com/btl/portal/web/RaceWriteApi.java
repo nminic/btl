@@ -985,8 +985,7 @@ class RaceWriteApi {
 
 	/** AFTER THE COMMIT, the link of an event whose day moved ({@link TheEditionsOfAName#afterTheDayMoved}). */
 	private void theLineFollowsTheDay(List<TheEditionsOfAName.Edition> stood) {
-		stood.forEach(was -> inOneTransaction.executeWithoutResult(
-				committing -> TheEditionsOfAName.afterTheDayMoved(db, was)));
+		TheEditionsOfAName.followTheDaysThatMoved(db, inOneTransaction, stood);
 	}
 
 	/**

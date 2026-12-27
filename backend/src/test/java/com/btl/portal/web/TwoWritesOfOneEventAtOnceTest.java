@@ -493,6 +493,65 @@ class TwoWritesOfOneEventAtOnceTest {
 		assertThat(whatItFollows(second)).isEqualTo(first);
 	}
 
+	/**
+	 * A WRITER OF A RACE OF THE SAME EVENT, WHO TAKES NO TURN, IS NOT IN A CIRCLE WITH THE LINK BEING PUT RIGHT. He holds the
+	 * event while the link waits for it, and then writes its address, as a race that moves its year does. The link holds
+	 * the line before it writes a neighbour, so nothing of it stands in his way.
+	 */
+	@Test
+	void aWriterOfTheSameEventIsNotInACircleWithItsLinkBeingPutRight() throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+		long moved = anEdition(db, A_NEW_SERIES, "2022-05-07", first);
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theTurn = new AHeldTransaction(pool); AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(theTurn.db());
+			submitted.add(requests.submit(() -> addedTo(moved, "Prva", LocalDate.parse("2019-05-05"))));
+			theTurn.untilBehind(1, submitted);
+			theOther.db().sql("select id from btl_event where id = ? for no key update").param(moved)
+					.query(Long.class).single();
+			theTurn.commit();
+			theOther.untilBehind(1, submitted);
+
+			assertThatNoException().isThrownBy(() -> theOther.db()
+					.sql("update btl_event set slug = slug || '-b' where id = ?").param(moved).update());
+			theOther.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows(moved)).isNull();
+		assertThat(whatItFollows(first)).isEqualTo(moved);
+	}
+
+	/** AND A LINK THAT CANNOT BE PUT RIGHT LEAVES THE RACE WRITTEN AND ANSWERED AS WRITTEN. */
+	@Test
+	void aLinkThatCannotBePutRightLeavesTheRaceAnswered() throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+		long moved = anEdition(db, A_NEW_SERIES, "2022-05-07", first);
+
+		db.sql("create function no_link_is_written() returns trigger language plpgsql"
+				+ " as 'begin raise exception ''no link is written''; end'").update();
+		db.sql("create trigger no_link_is_written before update of copied_from on btl_event"
+				+ " for each row execute function no_link_is_written()").update();
+
+		try {
+			assertThat(addedTo(moved, "Prva", LocalDate.parse("2019-05-05")))
+					.as("what the database said: " + thrown).isEqualTo(201);
+		} finally {
+			db.sql("drop trigger no_link_is_written on btl_event").update();
+			db.sql("drop function no_link_is_written()").update();
+		}
+
+		assertThat(db.sql("select count(*) from race where event_id = ?").param(moved).query(Long.class).single())
+				.isEqualTo(1);
+		assertThat(whatItFollows(moved)).isEqualTo(first);
+	}
+
 	/** And an event deleted before the race that moved its day had its turn is an answered race all the same. */
 	@Test
 	void anEventDeletedBeforeItsRaceHadItsTurnAtTheLinkLeavesTheRaceAnswered() throws Exception {

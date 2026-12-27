@@ -2155,12 +2155,12 @@ class EventWriteApiTest {
 	}
 
 	/**
-	 * AN EVENT ENTERED UNDER A YEAR ANOTHER EDITION HAS IS TIED TO NOTHING, and is tied once the year is put right. A day
+	 * AN EVENT ENTERED UNDER A YEAR A LINE OF EDITIONS HAS IS TIED TO NOTHING, and is tied once the year is put right. A day
 	 * moved inside that year leaves it as it was.
 	 */
 	@Test
 	void anEventWhoseWrongYearWasTakenIsTiedOnceTheYearIsPutRight() throws Exception {
-		long earlier = edition("2027-04-01", null);
+		long earlier = edition("2027-04-01", edition("2026-04-01", null));
 		long made = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2027-04-10")), session));
 
 		assertThat(change(made, theSeriesOf2028().withDay(LocalDate.parse("2027-04-20"))).getStatus()).isEqualTo(200);
@@ -2168,6 +2168,54 @@ class EventWriteApiTest {
 
 		assertThat(change(made, theSeriesOf2028()).getStatus()).isEqualTo(200);
 		assertThat(copiedFromOf(made)).isEqualTo(earlier);
+	}
+
+	/**
+	 * TWO EVENTS LEFT APART ARE NOT TIED BY A DAY (PDL, 27.12.2026: by their name and town made alike). The four series of
+	 * exactly two lone events, each event of each, moved to the next or the previous year by a race added there and then
+	 * changed back or deleted: nothing is tied on the way or after.
+	 */
+	@ParameterizedTest
+	@CsvSource({"2019-09-15, 2019-12-08", "2018-09-16, 2018-12-16", "2017-05-06, 2017-11-09", "2017-06-11, 2018-08-05"})
+	void twoEventsLeftApartAreNotTiedByADayPutWrongAndRight(String one, String other) throws Exception {
+		String[] days = {one, other};
+
+		/* Fresh for each, since the address an event is given by its new year stays with it. */
+		for (int which = 0; which < 2; which++) {
+			for (boolean deleted : new boolean[] {false, true}) {
+				long[] events = {edition(one, null), edition(other, null)};
+
+				race(events[0], "Prva", one);
+				race(events[1], "Prva", other);
+
+				int by = which == 1 && one.startsWith("2017-06") ? -1 : 1;
+				String wrong = LocalDate.parse(days[which]).minusYears(by).toString();
+				MockHttpServletResponse added = written(post("/api/races").content(aRaceOf(events[which], "Druga", wrong)));
+
+				assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(201);
+				assertThat(tiedAmong(events)).isZero();
+
+				long second = writtenId(added);
+				MockHttpServletResponse back = written(deleted ? delete("/api/races/" + second)
+						: put("/api/races/" + second).content(aRaceOf(events[which], "Druga", days[which])));
+
+				assertThat(back.getStatus()).as(back.getContentAsString()).isBetween(200, 204);
+				assertThat(tiedAmong(events)).isZero();
+
+				db.sql("delete from race where event_id in (?, ?)").params(events[0], events[1]).update();
+				db.sql("delete from btl_event where id in (?, ?)").params(events[0], events[1]).update();
+			}
+		}
+	}
+
+	private long tiedAmong(long[] events) {
+		return db.sql("select count(*) from btl_event where copied_from in (?, ?) or id in (?, ?) and copied_from is not null")
+				.params(events[0], events[1], events[0], events[1]).query(Long.class).single();
+	}
+
+	private MockHttpServletResponse written(MockHttpServletRequestBuilder request) throws Exception {
+		return http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.cookie(new Cookie(SessionCookie.NAME, session))).andReturn().getResponse();
 	}
 
 	/**

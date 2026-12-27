@@ -3376,6 +3376,31 @@ class VerificationWriteApiTest {
 	}
 
 	/**
+	 * AND TWO EVENTS LEFT APART ARE NOT TIED BY AN APPROVAL that moves one of them to another year (PDL, 27.12.2026: by
+	 * their name and town made alike). The four series of exactly two lone events.
+	 */
+	@ParameterizedTest
+	@CsvSource({"2019-09-15, 2019-12-08", "2018-09-16, 2018-12-16", "2017-05-06, 2017-11-09", "2017-06-11, 2018-08-05"})
+	void anApprovalDoesNotTieTwoEventsLeftApart(String one, String other) throws Exception {
+		long first = event("odvojena-jedna", "Odvojena trka", LocalDate.parse(one));
+		long second = event("odvojena-druga", "Odvojena trka", LocalDate.parse(other));
+		LocalDate before = LocalDate.parse(other).minusYears(1);
+
+		race(second, "Odvojena desetka", LocalDate.parse(other), "10.0000", 20, 20);
+		long run = describedRun(ANA, "Odvojena", "length", before, "5.0000", 10, 10, 1500);
+
+		theMemberNamed(run, theWeekendEvent, null);
+
+		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceOn(second, "Odvojena petica"))
+				.getStatus()).isEqualTo(200);
+
+		assertThat(db.sql("select date from btl_event where id = ?").param(second).query(LocalDate.class).single())
+				.isEqualTo(before);
+		assertThat(db.sql("select count(*) from btl_event where copied_from in (?, ?)").params(first, second)
+				.query(Long.class).single()).isZero();
+	}
+
+	/**
 	 * A RACE ON A LATER DAY THAN THE EVENT'S OWN FIRST RACE LEAVES THE EVENT'S DAY AND ITS ADDRESS
 	 * WHERE THEY ARE, on the event the moderator chose: the other half of the rule the case above
 	 * holds the earlier half of.
