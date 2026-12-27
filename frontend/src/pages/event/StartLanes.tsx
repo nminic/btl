@@ -173,8 +173,8 @@ function Lane({
   /* The way into the form, one per race, for whoever is signed in (owner, 23.08.2026). PDL P9 refuses a result dated in
      the future, and a race carries its own day, so on the Saturday of a weekend the two Saturday races can be reported
      and the Sunday one cannot. */
-  const canEnter = !bare && (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
-  const saysGoing = !bare && ahead && isActiveMember(signedIn)
+  const canEnter = (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
+  const saysGoing = ahead && isActiveMember(signedIn)
   /* A race of an earlier day of the weekend, while the event still runs. */
   const over = moment === 'during' && !ahead
   const measure = raceMeasure(race, locale, 2, 0)
@@ -196,7 +196,7 @@ function Lane({
         <span className="event-lane__end">{measure === '' ? t('event.lanes.free') : measure}</span>
       </div>
 
-      {(canEnter || saysGoing || over) && (
+      {!bare && (canEnter || saysGoing || over) && (
         <div className="event-lane__act">
           {saysGoing && goingSwitch.button}
           {canEnter && (

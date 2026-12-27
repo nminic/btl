@@ -534,6 +534,8 @@ describe('the page while the runs hang', () => {
     expect(lanes).toHaveTextContent('Desetka')
     expect(lanes).toHaveTextContent('9.00')
     expect(offered()).toEqual([])
+    /* Not an empty row where the ways in will stand either. */
+    expect(lanes.querySelector('.event-lane__act')).toBeNull()
     expect(screen.queryByText(sr.event.noResults)).toBeNull()
     expect(standsBefore(said, lanes)).toBe(true)
     expect(standsBefore(lanes, circle)).toBe(true)
