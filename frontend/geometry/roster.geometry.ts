@@ -133,7 +133,7 @@ async function readTheRows(page: Page) {
 
         return down > 0.5 || across > 0.5 ? [`${button.getAttribute('aria-label') ?? ''}: ${down.toFixed(2)} ${across.toFixed(2)}`] : []
       })
-      /* THE THREE PLACES OF AKCIJE STAND ONE UNDER ANOTHER DOWN THE TABLE (the plan: „Mesto bez komande ostaje prazno, pa
+      /* THE FOUR PLACES OF AKCIJE (the notes of the administration are the third since 27.12.2026) STAND ONE UNDER ANOTHER DOWN THE TABLE (the plan: „Mesto bez komande ostaje prazno, pa
          ikonice stoje jedna ispod druge u svim redovima”): the left edge of each place. */
       const places = [...row.querySelectorAll('.roster__act')].map((one) => one.getBoundingClientRect().left)
 
@@ -182,14 +182,14 @@ for (const { at, name } of DESKTOPS) {
           expect(row.secondHeights.every((one) => Math.abs(one - TWO_LINES.second) <= 0.5)).toBe(true)
           expect(row.cut, 'an action is cut').toEqual([])
           expect(row.offCentre, 'a symbol is not centred in its button').toEqual([])
-          expect(row.places, 'the three places of Akcije').toHaveLength(3)
+          expect(row.places, 'the four places of Akcije').toHaveLength(4)
 
           for (const one of row.spare) {
             expect(one.room, `„${one.words}” leaves ${one.room.toFixed(1)}px in its cell`).toBeGreaterThanOrEqual(8)
           }
         }
 
-        for (const place of [0, 1, 2]) {
+        for (const place of [0, 1, 2, 3]) {
           const lefts = rows.map((row) => row.places[place] ?? 0)
 
           expect(Math.max(...lefts) - Math.min(...lefts), `place ${place + 1} of Akcije down the table`).toBeLessThanOrEqual(0.5)
