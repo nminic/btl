@@ -343,6 +343,25 @@
     "proof.run",
     "proof.state"
   ],
+  "panel/season.json": [
+    "balance",
+    "competitors",
+    "feeExempt",
+    "payment",
+    "periods",
+    "periods.from",
+    "periods.money",
+    "periods.money.EUR",
+    "periods.money.RSD",
+    "periods.newcomers",
+    "periods.payments",
+    "periods.to",
+    "recent",
+    "recent.from",
+    "recent.newcomers",
+    "recent.payments",
+    "season"
+  ],
   "pricing.json": [
     "eur",
     "from",

@@ -99,6 +99,9 @@ describe('the list of resources', () => {
       'pairs',
       /* Since 27.12.2026, with the block „Zdravlje sistema” of the panel (`PanelHealthApi`). */
       'panel/health',
+      /* Thirty-one since 27.12.2026, with the panel of the administration: the season on sale in numbers (`PanelSeasonApi`),
+         answered to the administrator alone. */
+      'panel/season',
       'places',
       'pricing',
       /* Twenty-nine since 23.12.2026, with the screen „Cenovnik” of the administration: the price list together with whom a

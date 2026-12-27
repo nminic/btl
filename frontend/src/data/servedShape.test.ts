@@ -47,6 +47,7 @@ import type {
   SponsorEntered,
   PageDays,
   PageInBrief,
+  PanelSeason,
   PriceStanding,
   PriceStandingRow,
   StaticPage,
@@ -277,6 +278,21 @@ const theHealth: SystemHealth = {
   disk: { state: 'good', free: 1, total: 2 },
   calendars: { offered: true, linked: 1, failing: 0, broken: 0, lastWritten: null },
 }
+/** The season on the panel of the administration (`PanelSeasonApi`): a month, and the row of everything before the first, which
+ *  has no first day. */
+const thePanelSeason: PanelSeason = {
+  season: 2027,
+  competitors: 10,
+  payment: 3,
+  feeExempt: 1,
+  balance: 1,
+  recent: { from: '2026-11-28', newcomers: 2, payments: 1 },
+  periods: [
+    { from: '2026-12-01', to: '2026-12-31', newcomers: 2, payments: 1, money: { RSD: 0, EUR: 40 } },
+    { to: '2026-10-31', newcomers: 8, payments: 2, money: { RSD: 9000, EUR: 0 } },
+  ],
+}
+
 /** A row of the price list with whom a change of it touches (`PriceEffectApi`, `GET /api/pricing/standing`): a period on sale
  *  that was changed, and the processing charge, which has no days, no dinars and no ranking. */
 const aPriceOnSale: PriceStandingRow = {
@@ -1045,6 +1061,17 @@ describe('the answer the backend gives', () => {
     expect(missing({ ...theHealth.calendars }, inside(served.calendars))).toEqual([])
   })
 
+  it('reads the season on the panel of the administration, the record and the months inside it', () => {
+    const served = servedAnswer('panel/season')
+    const rows = (Array.isArray(served.periods) ? served.periods : []).map((one: unknown) => (one !== null && typeof one === 'object' ? { ...one } : {}))
+
+    expect(missing({ ...thePanelSeason }, served)).toEqual([])
+    expect(rows).toHaveLength(3)
+    expect(shared(thePanelSeason.periods.map((one) => ({ ...one })), rows), 'panel/season.periods').toEqual([])
+    expect(missing({ ...thePanelSeason.periods[0] }, rows[0] ?? {})).toEqual([])
+    expect(missing({ ...thePanelSeason.periods[1] }, rows[2] ?? {})).toEqual([])
+  })
+
   it('reads the list of the screen „Takmičari”, the record and the rows inside it', () => {
     expect(aRosterAnswer.competitors[1]?.memberNumber).toBeUndefined()
     expect(missing({ ...aRosterAnswer }, servedAnswer('roster'))).toEqual([])
@@ -1360,6 +1387,9 @@ describe('the answer the backend gives', () => {
       'pricing/standing',
       /* HOW THE SYSTEM IS (27.12.2026), measured on the day it arrives, the record and each of what is in it. */
       'panel/health',
+      /* THE SEASON ON THE PANEL OF THE ADMINISTRATION (27.12.2026), measured on the day it arrives: the record, and a period in
+         both its states. */
+      'panel/season',
     ]
 
     /* AND NOTHING IS EXCUSED ANY MORE. */

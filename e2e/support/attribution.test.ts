@@ -177,3 +177,23 @@ test('an open door is owed 200 and the allowance changes nothing there; without 
   assert.deepEqual(await wherePart('superadmin', true, THE_SCREEN, async () => true, async () => 200, ALLOWED), [])
   assert.deepEqual(await wherePart('moderator', true, THE_SCREEN, async () => false, async (request) => (request === COMMENTS ? 200 : 404)), [`/sr/${SCREEN} is shut to moderator, and ${COMMENTS} answers 200 instead of 404`])
 })
+
+/* THE SECOND EXCEPTION (owner, 27.12.2026): the hub draws the panel to the administrator alone, over a route that answers him
+   alone, and lets a moderator through only to send him on. Narrow: this request, this address, a moderator, and 404. */
+for (const PANEL of ['/api/panel/season', '/api/panel/health']) {
+  const THE_HUB: Entry[] = [{ address: 'administracija', own: [PANEL] }]
+
+  test(`${PANEL} answers a moderator 404 behind the open door of the hub, and that is allowed`, async () => {
+    assert.deepEqual(await wherePart('moderator', true, THE_HUB, async () => true, async () => 404, ALLOWED), [])
+  })
+
+  test(`the allowance of ${PANEL} is for a moderator, for that request, for that address and for 404 alone`, async () => {
+    const at = (role: string, entries: Entry[], answered: number) => wherePart(role, true, entries, async () => true, async () => answered, ALLOWED)
+
+    assert.deepEqual(await at('superadmin', THE_HUB, 404), [`/sr/administracija is open to superadmin, and ${PANEL} answers 404 instead of 200`])
+    assert.deepEqual(await at('moderator', [{ address: 'administracija', own: ['/api/roster'] }], 404), ['/sr/administracija is open to moderator, and /api/roster answers 404 instead of 200'])
+    assert.deepEqual(await at('moderator', [{ address: 'administracija/lige', own: [PANEL] }], 404), [`/sr/administracija/lige is open to moderator, and ${PANEL} answers 404 instead of 200`])
+    assert.deepEqual(await at('moderator', THE_HUB, 500), [`/sr/administracija is open to moderator, and ${PANEL} answers 500 instead of 200`])
+    assert.deepEqual(await wherePart('moderator', true, THE_HUB, async () => false, async () => 200, ALLOWED), [`/sr/administracija is shut to moderator, and ${PANEL} answers 200 instead of 404`])
+  })
+}

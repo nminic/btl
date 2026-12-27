@@ -120,10 +120,6 @@ import '../pages/admin/Pricing.css'
 import '../pages/member/PhoneCalendar.css'
 /* The box „Google kalendar” of the settings (26.12.2026): every selector its own (`google__`). */
 import '../pages/member/GoogleCalendar.css'
-/* The panel the administration opens on (27.12.2026): every selector its own (`panel`, `panel-card`, `health`). */
-import '../pages/admin/panel/Panel.css'
-import '../pages/admin/panel/PanelCard.css'
-import '../pages/admin/panel/HealthBlock.css'
 import '../components/Toast.css'
 /* The records, the standing and the bars of a profile (25.12.2026): placed last, so it wins the one tie it is in, the
    space under `.seg` in a title of its cards; every other selector is its own (`progress`, `records`, `places`, `bars`,
@@ -132,3 +128,10 @@ import '../pages/profile/Progress.css'
 /* The running passport (26.12.2026): every selector its own (`passport`, `passport-open`) but the grid of the head of a profile
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
+/* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
+   `panel-season`, `health`). */
+import '../pages/admin/panel/Panel.css'
+import '../pages/admin/panel/PanelCard.css'
+import '../pages/admin/panel/WaitingBlock.css'
+import '../pages/admin/panel/SeasonBlock.css'
+import '../pages/admin/panel/HealthBlock.css'
