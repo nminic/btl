@@ -187,6 +187,19 @@
   --kind-unscored-face: #46162f;
   --kind-unscored-edge: #e48ab8;
 
+  /* The tiles of the month (owner, 27.12.2026, the approved draft; `pages/calendar/Month.css`): plain faces with no edge, so
+     what is seen is the name. Names of their own and not the faces above, which the page of one day and the leagues draw. */
+  --tile-race: #1a2a47;
+  --tile-race-hover: #233860;
+  --tile-training: #0a2a30;
+  --tile-training-hover: #0e383f;
+  --tile-training-line: #1f6068;
+  /* The second line of a tile: the hour and the place. */
+  --tile-note: #bccae0;
+  /* The box that opens over a tile with its whole timetable. */
+  --timetable-face: #1a2844;
+  --timetable-line: #4c6ea6;
+
   /* A featured event, on the tile it gets in the calendar (owner, 12.11.2026: „Kad su
    * istaknuti događaji prikazani u kalendaru, neka cela pločica bude zlatna, a onda
    * prilagodi ostale boje elemenata unutar nje tako da budu vidljivi.").
@@ -219,6 +232,8 @@
    * (SC 1.4.1). */
   --featured-face: var(--gold-300);
   --featured-ink: var(--gold-band-ink);
+  --featured-hover: #f6d768;
+  --featured-note: #4a3806;
   --featured-edge-race: var(--blue-700);
   --featured-edge-gathering: #4a2790;
   --featured-edge-training: #0d626b;

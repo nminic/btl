@@ -130,3 +130,6 @@ import '../pages/profile/Progress.css'
 /* The running passport (26.12.2026): every selector its own (`passport`, `passport-open`) but the grid of the head of a profile
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
+/* The month of the calendar (27.12.2026): after `Calendar.css`, whose legend and bar it lays out for the month; every other
+   selector is its own (`month`, `day`, `tile`, `agenda`, `timetable`). */
+import '../pages/calendar/Month.css'
