@@ -4,6 +4,7 @@ import { daysOf } from '../../data/eventDays'
 import type { Edition } from '../../data/servedEditions'
 import { daysBetween } from '../../forms/dateField'
 import { useI18n } from '../../i18n/useI18n'
+import { townShown } from '../../data/townShown'
 import { CalendarLeaf } from './CalendarLeaf'
 import { daysInWords } from './daysInWords'
 import { EventCard } from './EventCard'
@@ -33,7 +34,7 @@ export function NextEdition({ edition }: { edition: Edition }) {
         </Link>
         <p className="again__place">
           <span className="visually-hidden">{`${said}, `}</span>
-          <b>{edition.city}</b>
+          <b>{townShown(edition.city, edition.country, locale)}</b>
           {` · ${weekday}`}
         </p>
         <p className="again__count">

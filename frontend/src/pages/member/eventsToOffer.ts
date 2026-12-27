@@ -1,3 +1,4 @@
+import { townShown } from '../../data/townShown'
 import { kindHasRaces, type BtlEvent, type Race } from '../../data/types'
 import type { Suggestion } from '../../forms/types'
 import { fieldDate } from '../../forms/dateField'
@@ -29,8 +30,8 @@ import { racesToOffer } from './racesToOffer'
  * @param open  the seasons the server says are open, possibly none (before 2027, owner: „NIŠTA!")
  * @param today the day the portal agrees on, as every screen compares days
  */
-export function eventsToOffer(events: BtlEvent[], open: number[], today: string): Suggestion[] {
-  return offered(events, today, (year) => open.includes(year))
+export function eventsToOffer(events: BtlEvent[], open: number[], today: string, locale = 'sr'): Suggestion[] {
+  return offered(events, today, (year) => open.includes(year), locale)
 }
 
 /**
@@ -43,11 +44,11 @@ export function eventsToOffer(events: BtlEvent[], open: number[], today: string)
  * exactly links neither (`forms/exactName.ts`): choosing is the reader's.
  */
 export function everyEventToOffer(events: BtlEvent[], today: string): Suggestion[] {
-  return offered(events, today, () => true)
+  return offered(events, today, () => true, 'sr')
 }
 
 /** The race events begun by today whose year is wanted, newest first, as the entries of the box. */
-function offered(events: BtlEvent[], today: string, wanted: (year: number) => boolean): Suggestion[] {
+function offered(events: BtlEvent[], today: string, wanted: (year: number) => boolean, locale: string): Suggestion[] {
   return events
     /* An unscored race as well as a scored one (PDL, 14.11.2026): both hold races a run is at. */
     .filter((one) => kindHasRaces(one.kind) && wanted(yearOf(one.date)) && one.date <= today)
@@ -55,7 +56,7 @@ function offered(events: BtlEvent[], today: string, wanted: (year: number) => bo
     .map((one) => ({
       id: String(one.id),
       value: one.name,
-      said: [one.name, formatNumericDate(one.date), one.city].filter((part) => part !== '').join(' – '),
+      said: [one.name, formatNumericDate(one.date), townShown(one.city, one.country, locale)].filter((part) => part !== '').join(' – '),
       /* And the event's kind beside its key, which no box draws and nothing sends (the kind of a chosen event
          is the event's, PDL 14.11.2026, (4)): the member's form reads it to ask the climb or not, and a broken
          link empties it with the key. */

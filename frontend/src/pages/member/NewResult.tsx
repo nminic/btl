@@ -368,8 +368,8 @@ function TheForm({ me }: { me: string }) {
      and not left to look like a calendar with no event in it. */
   const offeredEvents = useMemo(
     () =>
-      events.status === 'ready' && seasons !== null ? eventsToOffer(events.data, seasons, today) : [],
-    [events, seasons, today],
+      events.status === 'ready' && seasons !== null ? eventsToOffer(events.data, seasons, today, locale) : [],
+    [events, seasons, today, locale],
   )
   /* **THE RACES ARE SAID UNREADABLE BY THEIR OWN BOX, AND THE EVENTS BY THEIRS.** Since the event is
      asked first (PDL P9, 19.10.2026), the list of races is the races of the event chosen, and no event

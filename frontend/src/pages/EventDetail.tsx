@@ -11,6 +11,7 @@ import { useEveryResult } from '../data/unscoredResults'
 import { useEventsInTheReadersLanguage, useRaces, type ResourceState } from '../data/useResource'
 import { formatDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { townShown } from '../data/townShown'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
 import { HOW_LONG_THE_DOOR_WAITS } from '../session/useTheServersSession'
@@ -67,7 +68,7 @@ export function EventDetail() {
               })}
               description={t('seo.event.recordDescription', {
                 name: event.name,
-                city: event.city,
+                city: townShown(event.city, event.country, locale),
               })}
             />
 
