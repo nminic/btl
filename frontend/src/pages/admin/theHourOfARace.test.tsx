@@ -275,6 +275,16 @@ describe('the start and the limit of the races of an event', () => {
       expect(boxesOfTime(its())[0]).toHaveAccessibleDescription('Upiši sat, na primer 9:00.')
       expect(sent).toEqual([])
 
+      /* A figure past its end keeps its own sentence once the form has been pressed, in the box it is about. */
+      await typeTime(user, its(), '25:00')
+      await save(user)
+      expect(boxesOfTime(its())[0]).toHaveAccessibleDescription('Sati idu od 0 do 23.')
+
+      await typeTime(user, its(), '9:75')
+      await save(user)
+      expect(boxesOfTime(its())[1]).toHaveAccessibleDescription('Minuti idu od 0 do 59.')
+      expect(sent).toEqual([])
+
       await typeTime(user, its(), '18.30')
       await save(user)
       await screen.findByRole('status', { name: 'Sačuvano' })

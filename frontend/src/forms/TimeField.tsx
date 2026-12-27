@@ -102,14 +102,16 @@ export function TimeField({
   const described = [describedBy, saidHere ? faultId : undefined].filter(Boolean).join(' ') || undefined
 
   useLayoutEffect(() => {
-    if (!open) {
+    const drawn = pop.current
+    const field = box.current
+
+    /* Drawn only while it is open, so this is also where a closed one stops. */
+    if (drawn === null || field === null) {
       return
     }
 
     const stand = () => {
-      if (pop.current !== null && box.current !== null) {
-        standBesideItsField(pop.current, box.current)
-      }
+      standBesideItsField(drawn, field)
     }
 
     stand()
