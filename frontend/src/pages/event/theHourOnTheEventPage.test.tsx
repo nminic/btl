@@ -156,3 +156,12 @@ it('is read by the page of the event, by the form of the administration and by n
     'src/pages/event/copyOf.ts',
   ])
 })
+
+/* And the moment of a start is what a list is put in order by, never what is shown: it is not the clock of the place. */
+it('and its moment is read where the order is decided and nowhere else', () => {
+  const readers = globSync('src/**/*.{ts,tsx}')
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => !/\.test\.|^src\/test\//.test(file) && /\bstartsAt\b/.test(readFileSync(file, 'utf-8')))
+
+  expect(readers.sort()).toEqual(['src/data/derive.ts', 'src/data/startOrder.ts', 'src/data/types.ts'])
+})
