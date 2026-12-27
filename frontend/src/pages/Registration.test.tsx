@@ -405,9 +405,11 @@ describe('what tells a machine from a person', () => {
     expect(screen.getByLabelText(label)).toHaveFocus()
     expect(bodies()).toHaveLength(1)
     /* A reader by ear is told which field, in the same alert, and only one that is wrong. */
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      `${sr.registration.notSent}Ime: ${sr.form.errors.required}`,
-    )
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `${sr.registration.notSent}Ime: ${sr.form.errors.required}`,
+      )
+    })
     expect(screen.getByText(`Ime: ${sr.form.errors.required}`)).toHaveClass('visually-hidden')
   }, SLOW)
 
@@ -490,7 +492,10 @@ describe('what tells a machine from a person', () => {
     renderForm()
     await calledOffByAChange(user)
 
-    expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    /* It is drawn after the sentence is, so it is waited for. */
+    await waitFor(() => {
+      expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    })
     expect(theBubble()?.firstElementChild).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getAllByRole('alert')).toHaveLength(1)
 
@@ -518,7 +523,10 @@ describe('what tells a machine from a person', () => {
     renderForm()
     await calledOffByAChange(user)
 
-    expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    /* It is drawn after the sentence is, so it is waited for. */
+    await waitFor(() => {
+      expect(theBubble()?.textContent).toBe(sr.registration.notSent)
+    })
   }, SLOW)
 
   it('puts no bubble in the page where the whole sentence is in the window', async () => {
@@ -528,6 +536,8 @@ describe('what tells a machine from a person', () => {
     const user = setupUser()
     renderForm()
     await calledOffByAChange(user)
+    /* Asked once whatever the sentence brings with it has had its turn to be drawn. */
+    await act(async () => {})
 
     expect(document.querySelector('.toast')).toBeNull()
   }, SLOW)
