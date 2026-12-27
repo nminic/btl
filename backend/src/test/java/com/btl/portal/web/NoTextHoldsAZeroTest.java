@@ -329,7 +329,7 @@ class NoTextHoldsAZeroTest {
 			Map.entry("CompetitorPreviewApi#preview:User-Agent (header)",
 					"only asked whether it carries the name of Facebook's crawler, and never written anywhere"),
 			Map.entry("VisitCountApi#count:User-Agent (header)",
-					"only asked whether it is a machine and whether it is a phone, and never written anywhere"));
+					"a zero in it is a 400 before any handler is reached; and it is only asked two questions and never written"));
 
 	@Autowired
 	private ObjectMapper mapper;
