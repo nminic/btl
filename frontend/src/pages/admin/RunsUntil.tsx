@@ -9,6 +9,9 @@ import { takesACutoff, whyWrong, type RaceRow } from './raceRows'
 /** A day on which no clock moves, for a race whose own day is not written yet. */
 const AN_ORDINARY_DAY = '2027-01-15'
 
+/** An hour or a length in the sentence, which is what the reader looks for in it. */
+const AN_HOUR = /(\d+(?::\d{2})+)/
+
 /**
  * WHEN A RACE STARTS AND WHEN IT ENDS, said under its boxes while they are filled (owner, 27.12.2026: „kraj trke se vidi
  * odmah"): „Start 9:30, limit 3:00, do 12:30". By the rule the event's page already has: the end is worked out and never
@@ -54,7 +57,9 @@ export function RunsUntil({ row }: { row: RaceRow }) {
   /* Always here, so that what comes into it is read out as it changes. */
   return (
     <p className="race__runs" aria-live="polite">
-      {inWords(row, t)}
+      {inWords(row, t)
+        .split(AN_HOUR)
+        .map((part, at) => (at % 2 === 0 ? part : <strong key={at}>{part}</strong>))}
     </p>
   )
 }

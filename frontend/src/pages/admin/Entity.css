@@ -244,11 +244,15 @@
 
 /* When it starts and when it ends, said while it is typed (`RunsUntil.tsx`). It keeps its line while it says nothing, so
    the race does not move under the hand that is typing. */
-.race__runs {
+.entity-races .race__runs {
   margin: 0;
   min-block-size: 1.5em;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.race__runs strong {
+  color: var(--text);
 }
 
 /* The way out of a race, at the end of it. */

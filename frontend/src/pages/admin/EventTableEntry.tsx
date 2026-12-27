@@ -150,7 +150,7 @@ function Figures({
       ))}
       {/* The three boxes of the time in one frame (`forms/timeParts.css`). A race to a time limit asks for none of them. */}
       {time.length > 0 && (
-        <span className="event-table__time timeparts">
+        <span className="event-table__clock timeparts">
           {time.map((box) => (
             <label key={box} className="event-table__figure">
               <span className="event-table__figure-word">{t(`eventTable.figure.${box}`)}</span>

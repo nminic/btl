@@ -17,7 +17,11 @@ import type { Answers, At } from './support/harness.ts'
  * 2. the choice stands whole within the screen, over everything: the point in the middle of each of its first and last
  *    buttons is that button and nothing drawn over it, and nothing of it is cut by the card or the window it opens from;
  * 3. every button of it, and the one that opens it, is 40 px each way (`--control-height` holds the fields beside it);
- * 4. the field is one frame as tall as the box beside it, with its figures inside it and no figure cut.
+ * 4. the field is one frame as tall as the box beside it, with its figures inside it and no figure cut (with the text at
+ *    200 % on a telephone the button stands under the figures, so there the frame is taller).
+ *
+ * And the time of a result, which keeps its three boxes: on the form of a result they stand edge to edge at one height,
+ * and only the first and the last have an edge of their own.
  *
  * A picture of each is kept only when `BTL_TIME_PICTURES` names a folder.
  */
@@ -193,12 +197,16 @@ for (const { language, start, limit } of LANGUAGES) {
         [...document.querySelectorAll('.entity-races .timebox__frame')].map((frame) => {
           const beside = frame.closest('.race__row')?.querySelector('.field__control')
 
-          return Math.abs(frame.getBoundingClientRect().height - (beside?.getBoundingClientRect().height ?? NaN))
+          return frame.getBoundingClientRect().height - (beside?.getBoundingClientRect().height ?? NaN)
         }),
       )
 
       expect(heights.length, 'no field of time beside another box').toBeGreaterThan(0)
-      expect(Math.max(...heights), 'the field is not as tall as the box beside it').toBeLessThanOrEqual(1)
+      expect(Math.min(...heights), 'the field is shorter than the box beside it').toBeGreaterThanOrEqual(-1)
+
+      if (at.text === 100) {
+        expect(Math.max(...heights), 'the field is taller than the box beside it').toBeLessThanOrEqual(1)
+      }
 
       await hold(page, page.getByRole('button', { name: start }).first(), 36, `start-${name}`)
       await hold(page, page.getByRole('button', { name: limit }).nth(1), 12, `limit-${name}`)
@@ -208,6 +216,80 @@ for (const { language, start, limit } of LANGUAGES) {
       const { page } = await open(at, `/${language}/administracija/dogadjaji?izmena=${String(EVENT)}`, '.timebox', A_TRAINING)
 
       await hold(page, page.getByRole('button', { name: start }), 36, `trening-${name}`)
+    })
+  }
+}
+
+const MEMBER = {
+  memberNumber: '000001',
+  country: 'RS',
+  firstSeason: 2014,
+  membershipBasis: 'payment',
+  active: true,
+  referralCode: '7f07b38ff7ee7543',
+  referredCount: 4,
+  firstName: 'Vladan',
+  lastName: 'Đurišić',
+  gender: 'M',
+  city: 'Beograd',
+  ageBand: '40-54',
+  beginner: false,
+  categorySeason: 2027,
+  categories: [{ season: 2027, ageBand: '40-54', beginner: false }],
+  bio: '',
+  profileHidden: false,
+  birthdayShown: 'none',
+  address: 'Bulevar Pupina 10',
+  phone: '+381 60 123 456',
+  shirtSize: 'L',
+}
+
+const A_MEMBER: Answers = {
+  ...ANSWERS,
+  '/api/me': { role: 'competitor', account: 1, member: MEMBER, mailLanguage: 'sr', seasonsOpenForAReport: [2026, 2027] },
+  '/api/me/result-submissions': [],
+}
+
+for (const { language } of LANGUAGES) {
+  for (const at of SCREENS) {
+    test(`the time of a result is three boxes of one frame, ${language}, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, `/${language}/rezultat/novi`, '.timeparts input', A_MEMBER)
+      const frame = page.locator('.timeparts')
+
+      await frame.scrollIntoViewIfNeeded()
+
+      const seen = await frame.evaluate((one) => ({
+        boxes: [...one.querySelectorAll('input')].map((box) => {
+          const { left, right, top, height } = box.getBoundingClientRect()
+          const style = getComputedStyle(box)
+
+          return { left, right, top, height, edges: [style.borderLeftWidth, style.borderRightWidth] }
+        }),
+        labels: [...one.querySelectorAll('label')].filter((each) => each.scrollWidth > each.clientWidth + 0.5).map((each) => each.textContent),
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+      const [first, second, third] = seen.boxes
+
+      if (first === undefined || second === undefined || third === undefined) {
+        throw notMeasured('the time of a result has fewer than three boxes')
+      }
+
+      if (PICTURES !== undefined) {
+        mkdirSync(PICTURES, { recursive: true })
+        await page.screenshot({ path: join(PICTURES, `rezultat-${language}-${String(at.width)}${at.text === 100 ? '' : `-${String(at.text)}`}.png`) })
+      }
+
+      expect(seen.sideways, 'the page scrolls sideways').toBeLessThanOrEqual(0)
+      expect(seen.labels, 'the name of a box is cut').toEqual([])
+      expect(Math.abs(second.left - first.right), 'the first two boxes stand apart').toBeLessThanOrEqual(0.5)
+      expect(Math.abs(third.left - second.right), 'the last two boxes stand apart').toBeLessThanOrEqual(0.5)
+      expect(seen.boxes.map((box) => Math.round(box.top - first.top)), 'the boxes are not on one line').toEqual([0, 0, 0])
+      expect(seen.boxes.map((box) => Math.round(box.height - first.height)), 'the boxes are not of one height').toEqual([0, 0, 0])
+      expect(seen.boxes.map((box) => box.edges)).toEqual([
+        ['1px', '0px'],
+        ['0px', '0px'],
+        ['0px', '1px'],
+      ])
     })
   }
 }

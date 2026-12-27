@@ -4,17 +4,24 @@
   min-inline-size: 0;
 }
 
-/* One control to look at, so the border and the ground are the frame's and the boxes inside it have neither. */
+/* One control to look at, so the border and the ground are the frame's and the boxes inside it have neither. With the text
+   at 200 % on a telephone the button goes under the figures, and no figure is cut. */
 .timebox__frame {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   inline-size: fit-content;
   max-inline-size: 100%;
+  gap: 0 var(--space-4);
   min-block-size: var(--control-height);
   padding-inline: var(--space-6) var(--space-4);
   background: var(--surface);
   border: 1px solid var(--control-border);
   border-radius: var(--radius-8);
+}
+
+.timebox__frame:focus-within:not(.timebox__frame--wrong) {
+  border-color: var(--accent);
 }
 
 /* The two dresses a field has besides its own, the ones of `.field__control` (`FormRenderer.css`). */
@@ -28,8 +35,7 @@
 
 /* Wide enough for three figures, which a race of a hundred hours has. */
 .timebox__figure {
-  flex: 0 1 2.5rem;
-  min-inline-size: 0;
+  flex: 0 0 auto;
   inline-size: 2.5rem;
   block-size: 2.25rem;
   padding: 0;
@@ -62,7 +68,6 @@
 }
 
 .timebox__unit {
-  padding-inline-end: var(--space-4);
   color: var(--text-muted);
   font-size: 0.85rem;
 }
@@ -73,7 +78,7 @@
   place-items: center;
   inline-size: 2.5rem;
   block-size: 2.5rem;
-  margin-inline-start: var(--space-4);
+  margin-inline-start: auto;
   padding: 0;
   cursor: pointer;
   color: var(--text-muted);
@@ -106,7 +111,7 @@
   block-size: 1.25rem;
 }
 
-.timebox__fault {
+.timebox .timebox__fault {
   margin-block-start: var(--space-4);
 }
 
@@ -126,7 +131,8 @@
   box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.45);
 }
 
-.timebox__word {
+/* Told by two classes, because a window gives every paragraph in it a margin of its own (`.prompt__body p`). */
+.timebox .timebox__word {
   margin: 0 0 var(--space-6);
   color: var(--text-muted);
   font-size: 0.85rem;
@@ -139,8 +145,9 @@
   margin-block-end: var(--space-12);
 }
 
+/* Four in a line, and two where the text is twice as large, so „12:00" is never broken. */
 .timebox__grid--lengths {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
 }
 
 .timebox__one {
@@ -148,6 +155,7 @@
   padding: 0;
   font: inherit;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   cursor: pointer;
   color: var(--text);
   background: var(--surface-hover);

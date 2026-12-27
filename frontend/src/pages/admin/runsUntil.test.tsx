@@ -45,6 +45,12 @@ describe('what is said of the hours of a race', () => {
     expect(said(over)).toBe(words)
   })
 
+  it('sets off the hours in it and nothing else', () => {
+    const { container } = renderWithI18n(<RunsUntil row={row({ start: '10:00', cutoffHours: '46:00' })} />)
+
+    expect([...container.querySelectorAll('strong')].map((one) => one.textContent)).toEqual(['10:00', '46:00', '8:00'])
+  })
+
   it('is said in English with the same figures', () => {
     expect(said({ start: '20:00', cutoffHours: '7:48' }, 'en')).toBe('Start 20:00, time limit 7:48, until 3:48 the next day')
     expect(said({ start: '10:00', cutoffHours: '46:00' }, 'en')).toBe('Start 10:00, time limit 46:00, until 8:00 (+2 days)')
@@ -60,7 +66,7 @@ function Table({ starts, locked = false }: { starts: RaceRow[]; locked?: boolean
 
 const lineOf = (n: number) =>
   must(
-    within(screen.getByRole('group', { name: `${String(n)}. trka` })).getAllByText(/^Start \d/)[0],
+    screen.getByRole('group', { name: `${String(n)}. trka` }).querySelector('.race__runs'),
     'the line of the hours of a race',
   )
 
