@@ -27,10 +27,9 @@ const SOON = { timeout: SLOW / 2 }
 const ASKS = 'Obriši prijavu rezultata?'
 const DECIDED = 'Liga je u međuvremenu odlučila o ovoj prijavi, pa više ne može da se izmeni ni da se obriše.'
 
-const counted: Result = must(
-  (JSON.parse(readFileSync(join(process.cwd(), 'src/test/mock/results.json'), 'utf-8')) as Result[]).find(
-    (one) => one.memberNumber === ME,
-  ),
+const results: Result[] = JSON.parse(readFileSync(join(process.cwd(), 'src/test/mock/results.json'), 'utf-8'))
+const counted = must(
+  results.find((one) => one.memberNumber === ME),
   'a counted result of the member',
 )
 
