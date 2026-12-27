@@ -78,6 +78,10 @@ export const WHEN_REGISTERING: Record<string, string> = {
   /* The fourth since 21.11.2026: five attempts an hour from one network, every attempt counted,
      answered 429 (owner, ADL, „Ograničenje broja pokušaja"). */
   tooManyAttempts: 'server.tooManyAttempts',
+  /* Two names and one sentence (owner, 27.12.2026): what looks like a machine's, and a form whose
+     time of opening the server could not read. The sentence says neither. */
+  registrationNotSent: 'registration.notSent',
+  registrationNotSentOpenAgain: 'registration.notSent',
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.btl.portal.web;
 
+import java.time.Instant;
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.PasswordPolicy;
 import com.btl.portal.domain.account.StoredPassword;
@@ -113,6 +115,11 @@ class RegistrationApiTest {
 	 */
 	private static final Map<String, String> ANSWERED_BY = Map.of("city", "placeId");
 
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
+
 	@Autowired
 	private MockMvc http;
 
@@ -177,6 +184,7 @@ class RegistrationApiTest {
 		form.put("phone", "+381601234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
+		form.put("formOpened", opened.openedAt(Instant.EPOCH));
 
 		return form;
 	}

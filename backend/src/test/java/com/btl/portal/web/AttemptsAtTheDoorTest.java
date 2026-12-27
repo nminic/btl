@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.season.SeasonClock;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
@@ -97,6 +98,11 @@ class AttemptsAtTheDoorTest {
 			settings.add(one, () -> value);
 		}
 	}
+
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
 
 	@Autowired
 	private MockMvc http;
@@ -222,6 +228,7 @@ class AttemptsAtTheDoorTest {
 		form.put("phone", "+381601234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
+		form.put("formOpened", opened.openedAt(Instant.EPOCH));
 
 		return form;
 	}

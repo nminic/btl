@@ -97,6 +97,8 @@ type Props = {
    * fields and nothing else.
    */
   beneath?: (values: FormValues) => ReactNode
+  /** Inside the form, last before the button, and drawn for nobody (`pages/Registration.tsx`). */
+  unseen?: ReactNode
   /**
    * What the screen draws between the heading and the first field.
    *
@@ -1121,6 +1123,7 @@ export function FormRenderer({
   was,
   openAt,
   beneath,
+  unseen,
   above,
   alsoRefuses,
   steps,
@@ -1818,6 +1821,8 @@ export function FormRenderer({
           race entered under an event opens on the day the form above it is
           showing, whether or not that day has been saved yet. */}
       {beneath?.(filled)}
+
+      {unseen}
 
       {/* TOLD OFF AND NOT SWITCHED OFF while a send the screen holds the reader for is out
           (`sendIsHeld`), like every control that cannot act on this portal: `disabled` would take it

@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.season.SeasonClock;
@@ -114,6 +115,11 @@ class EveryRouteFindsATownByItsMarkTest {
 
 	/** Twelve characters and not on the shipped list, which is what the policy asks for. */
 	private static final String PASSWORD = "trcim.kroz.sumu.2027";
+
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
 
 	@Autowired
 	private MockMvc http;
@@ -312,6 +318,7 @@ class EveryRouteFindsATownByItsMarkTest {
 		form.put("idNumber", "AB1234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
+		form.put("formOpened", opened.openedAt(Instant.EPOCH));
 
 		MockHttpServletResponse answer = http.perform(post("/api/registration").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content(json(form)))

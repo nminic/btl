@@ -6,6 +6,7 @@ import { FormRenderer } from '../forms/FormRenderer'
 import type { FormValues } from '../forms/types'
 import { REFERRAL_CODE } from '../data/pricing'
 import { askTheServer, type Answer } from './account/askTheServer'
+import { whenTheFormWasOpened } from './account/formOpened'
 import { WHEN_ASKING_FOR_THE_LINK_AGAIN, WHEN_REGISTERING } from './account/refusals'
 import { ServerSaid } from './account/ServerSaid'
 import { useSend, useSent } from './sent'
@@ -219,6 +220,15 @@ export function Registration() {
      measured is the ordinary double press, and that the guard lets go again once the
      server has answered. */
   const outstanding = useRef(false)
+  /* THE TWO THINGS THE SERVER TELLS A MACHINE BY (owner, 27.12.2026, „Uradi korak 1"): when this
+     form was opened, asked for as it is drawn, and a field nobody sees. */
+  const opened = useRef<Promise<string> | null>(null)
+  const [unseen, setUnseen] = useState('')
+
+  useEffect(() => {
+    opened.current = whenTheFormWasOpened()
+  }, [])
+
   const [params] = useFilterParams()
   /* A referral code and not whatever the address carried.
    *
@@ -350,7 +360,7 @@ export function Registration() {
    * on a confirmation of nothing, with the form he has to correct no longer in his
    * history at all.
    */
-  async function send(body: object, email: string): Promise<void> {
+  async function send(body: object, check: string, email: string): Promise<void> {
     /* Turned before the first `await`, so the next press finds it already turned. */
     outstanding.current = true
     setSending(true)
@@ -359,7 +369,11 @@ export function Registration() {
        still in flight, and cannot tell whether it is about the press he just made. */
     setRefusal(null)
 
-    const answer = await askTheServer('/api/registration', body)
+    const answer = await askTheServer('/api/registration', {
+      ...body,
+      formOpened: await opened.current,
+      formCheck: check,
+    })
 
     outstanding.current = false
     setSending(false)
@@ -375,6 +389,14 @@ export function Registration() {
     }
 
     setRefusal(answer)
+    /* A PERSON CAN ALWAYS SEND IT AGAIN, AND WHAT HE TYPED STAYS. The field he cannot see is emptied,
+       in case something on his machine filled it in for him, and where the server could not read when
+       the form was opened it is asked for again. */
+    setUnseen('')
+
+    if (answer.got === 'refused' && answer.reason === 'registrationNotSentOpenAgain') {
+      opened.current = whenTheFormWasOpened()
+    }
   }
 
   /**
@@ -431,6 +453,28 @@ export function Registration() {
            svakako bude default u prijavi"): `beginner: 'no'` is the age category and the choice stays the
            member's to change. */
         initial={{ viberCommunity: true, beginner: 'no' }}
+        /* THE FIELD NOBODY SEES. Not drawn for the eye, out of the order of the keyboard and hidden from
+           a reader working by ear; a machine that fills in every box of the form fills this one too. Its
+           name says nothing a browser or a password manager fills by itself, and the last three
+           attributes ask the managers to leave it alone. It stands last, so that no password box is
+           below it for a browser to take it for a user name. */
+        unseen={
+          <div className="visually-hidden" aria-hidden="true">
+            <input
+              type="text"
+              name="formCheck"
+              tabIndex={-1}
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              value={unseen}
+              onChange={(event) => {
+                setUnseen(event.target.value)
+              }}
+            />
+          </div>
+        }
         onSubmit={(values, agreeing) => {
           /* A second press while the first is still out would write a second account, or
              rather try to and be told the address is taken - by the address this very
@@ -445,7 +489,7 @@ export function Registration() {
              can throw, an unreadable date, now happens a step earlier and in the same
              press (`forms/records.ts`, `storedDates`), and the reason stands for whatever
              is built here next. */
-          void send(theBody(values, agreeing, referral, locale), written(values, 'email'))
+          void send(theBody(values, agreeing, referral, locale), unseen, written(values, 'email'))
         }}
       />
 

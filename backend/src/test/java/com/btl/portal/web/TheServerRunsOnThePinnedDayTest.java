@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.account.SignIn;
@@ -88,6 +89,11 @@ class TheServerRunsOnThePinnedDayTest {
 	private static final String MODERATOR = "pribijen-moderator@primer.rs";
 
 	private static final String SUPERADMIN = "pribijen-superadmin@primer.rs";
+
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
 
 	@Autowired
 	private MockMvc http;
@@ -462,6 +468,7 @@ class TheServerRunsOnThePinnedDayTest {
 		form.put("idNumber", "AB1234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
+		form.put("formOpened", opened.openedAt(Instant.EPOCH));
 
 		return form;
 	}

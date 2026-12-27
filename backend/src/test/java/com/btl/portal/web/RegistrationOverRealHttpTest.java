@@ -1,5 +1,7 @@
 package com.btl.portal.web;
 
+import java.time.Instant;
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 
@@ -93,6 +95,11 @@ class RegistrationOverRealHttpTest {
 	@LocalServerPort
 	private int port;
 
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
+
 	@Autowired
 	private JdbcClient db;
 
@@ -143,8 +150,9 @@ class RegistrationOverRealHttpTest {
 				{"firstName":"Mrezni","lastName":"Mreznic","fatherName":"Milorad",\
 				"birthDate":"%s","gender":"M","beginner":true,"email":"%s",\
 				"password":"%s","passwordRepeat":"%s","address":"Ulica slobode 15",\
-				"placeId":%d,"idNumber":"AB1234567","shirtSize":"L","healthStatement":true}"""
-				.formatted(born, ADDRESS, PASSWORD, PASSWORD, aTownOfTheCodebook);
+				"placeId":%d,"idNumber":"AB1234567","shirtSize":"L","healthStatement":true,"formOpened":"%s"}"""
+				.formatted(born, ADDRESS, PASSWORD, PASSWORD, aTownOfTheCodebook,
+						opened.openedAt(Instant.EPOCH));
 
 		return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/registration"))
 						.header("Content-Type", "application/json")
