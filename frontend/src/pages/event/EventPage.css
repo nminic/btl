@@ -293,11 +293,9 @@
   font-size: 0.92rem;
 }
 
-/* Nobody of ours ran: the width stays and the height goes, with the distance to the row above where the figure has a row
-   of its own. */
+/* Nobody of ours ran: the width stays beside the name and the height goes. */
 .event-count-room:has(> .event-count--nobody) {
   block-size: 0;
-  margin-block-start: calc(-1 * var(--space-8));
   overflow: hidden;
 }
 
@@ -341,8 +339,10 @@
     display: none;
   }
 
-  .event-count-room:has(> .event-count--nobody) {
-    margin-block-start: calc(-1 * var(--space-10));
+  /* A row of its own is beside nothing, so it goes whole and leaves no distance under the name either. */
+  .event-count-room:has(> .event-count--nobody),
+  .event-count--nobody {
+    display: none;
   }
 
   .event-count {
