@@ -15,10 +15,61 @@ afterEach(() => {
 })
 
 const answers = (answer: () => Response | Promise<Response>) => {
-  server = serverThat((path) => (path === '/api/registration/form' ? answer() : null))
+  server = serverThat((path) => (path.startsWith('/api/registration/form?') ? answer() : null))
 }
 
+/** Every address asked about the moment, in order. */
+const askedAt = () => (server?.asked ?? []).map((one) => one.path)
+
 describe('when the form was opened', () => {
+  it('asks at an address of its own every time, and with nothing but a drawn number', async () => {
+    answers(() => new Response('{"formOpened":"1000.signed"}'))
+
+    await whenTheFormWasOpened()
+    await whenTheFormWasOpened()
+
+    expect(askedAt()).toEqual([
+      expect.stringMatching(/^\/api\/registration\/form\?[0-9a-z]+$/),
+      expect.stringMatching(/^\/api\/registration\/form\?[0-9a-z]+$/),
+    ])
+    expect(new Set(askedAt()).size).toBe(2)
+  })
+
+  it('does not ask at the address another tab asked at first', async () => {
+    answers(() => new Response('{"formOpened":"1000.signed"}'))
+
+    for (let tab = 0; tab < 2; tab += 1) {
+      vi.resetModules()
+      await (await import('./formOpened')).whenTheFormWasOpened()
+    }
+
+    expect(new Set(askedAt()).size).toBe(2)
+  })
+
+  /* The browser this was measured in: a request for an address that is still out is held behind it. */
+  it('gets through where the first request is never answered and the browser holds its address', async () => {
+    vi.useFakeTimers()
+    const out = new Set<string>()
+    let asked = 0
+    server = serverThat((path) => {
+      const held = out.has(path)
+
+      out.add(path)
+
+      return held || ++asked === 1
+        ? new Promise<Response>(() => {})
+        : new Response('{"formOpened":"2000.signed"}')
+    })
+
+    const first = whenTheFormWasOpened()
+    await vi.advanceTimersByTimeAsync(10_000)
+    const second = whenTheFormWasOpened()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(await first).toBe('')
+    expect(await second).toBe('2000.signed')
+  })
+
   it('is the server\'s own word for it', async () => {
     answers(() => new Response(JSON.stringify({ formOpened: '1000.signed' })))
 

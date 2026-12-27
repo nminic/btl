@@ -231,6 +231,13 @@ type Props = {
    */
   startsLinked?: Record<string, { filled: string[]; held: string[] }>
   /**
+   * WHETHER A REFUSAL IS TO LEAVE THE CURSOR WHERE IT IS, asked at each submit. For a screen that hands the
+   * form a submit of its own, to read what stands on it some time after a press
+   * (`pages/Registration.tsx`): the reader may be typing by then. Left out, the cursor goes to the
+   * first field that is wrong, as after every press.
+   */
+  cursorStays?: () => boolean
+  /**
    * WHETHER THE BUTTON THAT SENDS IS HELD, as a render can see it: a send of the screen's own is out
    * and the press waits for it.
    *
@@ -1115,6 +1122,7 @@ export function FormRenderer({
   startsLinked = {},
   sendIsHeld = false,
   sendIsOut,
+  cursorStays,
   onChange,
   fixedSaidBy,
   fixedUnmarked = false,
@@ -1504,7 +1512,7 @@ export function FormRenderer({
        sentence announces itself where it is drawn, through `role="alert"`. Asked
        of `found` rather than of `beyond` for that reason, and the two are not the
        same question. */
-    owed.current = Object.keys(found).length > 0
+    owed.current = Object.keys(found).length > 0 && cursorStays?.() !== true
 
     if (Object.keys(found).length === 0 && beyond === undefined) {
       /* BOTH THROUGH `trimValues`, AND THE DEFINITION GOES WITH THEM. Handed the same
