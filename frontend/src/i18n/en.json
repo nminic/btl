@@ -1854,7 +1854,7 @@
       "theDistanceIsNotKeptExactly": "The length is not in the shape the portal keeps. Check the decimals.",
       "theClimbOrTheFallIsNegative": "The climb and the fall are given as positive numbers.",
       "theRaceCountsInALeagueOfItsSeason": "This race counts in a competition of its season, so the date may not leave that year.",
-      "theAddressIsTaken": "There is already a race at that address.",
+      "theAddressIsTaken": "The event would move to a year that already has an event of the same name.",
       "theDateWouldMoveAResultToAnotherYear": "The date cannot cross into another year while a result stands at this race.",
       "theKindCannotChangeOnceRunsAreCounted": "The kind of a race cannot change while an approved result stands at it.",
       "theRaceWouldMakeARunImpossible": "The race was not saved: impossible result.",

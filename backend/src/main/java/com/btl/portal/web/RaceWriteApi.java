@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -363,6 +364,17 @@ class RaceWriteApi {
 	/** The race being changed, as it stood before the change: its name and its own day, which
 	 *  are how a run at it reads in the line about the run as it was, and what it fixes. */
 	private record AsItStands(String name, LocalDate day, WhatARaceCarries.ARace fixes) {
+	}
+
+	/**
+	 * A WRITE OF A RACE THAT MOVES ITS EVENT ONTO AN ADDRESS TAKEN WHILE IT WAS BEING WRITTEN ({@link TheDayOfAnEvent}).
+	 *
+	 * <p>Answered here and not inside the write: the exception has taken the whole transaction back, and it leaves the
+	 * method before anything that follows a commit.
+	 */
+	@ExceptionHandler(TheDayOfAnEvent.TheAddressWasTakenMeanwhile.class)
+	ResponseEntity<?> theAddressWasTakenMeanwhile() {
+		return no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN);
 	}
 
 	@PostMapping("/api/races")

@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -252,6 +253,17 @@ class EventWriteApi {
 			boolean featured, String description, String link) {
 	}
 
+	/**
+	 * A CHANGE OF AN EVENT ONTO AN ADDRESS TAKEN WHILE IT WAS BEING WRITTEN ({@link TheDayOfAnEvent#writingTheAddress}).
+	 *
+	 * <p>Answered here and not inside the write: the exception has taken the whole transaction back, and it leaves the
+	 * method before anything that follows a commit.
+	 */
+	@ExceptionHandler(TheDayOfAnEvent.TheAddressWasTakenMeanwhile.class)
+	ResponseEntity<?> theAddressWasTakenMeanwhile() {
+		return no(HttpStatus.CONFLICT, THE_ADDRESS_IS_TAKEN);
+	}
+
 	@PostMapping("/api/events")
 	@RightIsNeeded(OVER_THE_EVENTS)
 	ResponseEntity<?> add(@RequestBody Upsert typed) {
@@ -460,7 +472,8 @@ class EventWriteApi {
 
 			TheEditionsOfAName.Edition stood = TheEditionsOfAName.asItStands(db, id);
 
-			db.sql("update btl_event set slug = ?, name = ?, date = ?, place_id = ?, city = ?,"
+			TheDayOfAnEvent.writingTheAddress(() -> db
+					.sql("update btl_event set slug = ?, name = ?, date = ?, place_id = ?, city = ?,"
 							+ " country_id = ?, kind = ?, featured = ?, description = ?, link = ?,"
 							+ " start_time = case when ? then start_time else ? end"
 							+ " where id = ?")
@@ -468,7 +481,7 @@ class EventWriteApi {
 							checked.city(), checked.countryId(), checked.kind(), checked.featured(),
 							checked.description(), checked.link(), startIsLeftAsItStands(typed),
 							AStart.of(typed.startTime()), id)
-					.update();
+					.update());
 
 			db.sql("update race set date = date + cast(? as int) where event_id = ?")
 					.params(deltaDays, id)
