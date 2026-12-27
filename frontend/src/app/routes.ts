@@ -141,10 +141,9 @@ export const NAV: NavSection[] = [
      prelazi na dno, footer, pre Politike privatnosti” and „2. Timovi prelazi BTL tabele kao treća
      ravnopravna opcija koja se otvara klikom na Timovi”): the rulebook is the first link of the
      footer, and the teams are the third card of the tables (`pages/TableCards.tsx`). */
-  /* The way into administration, and the only entry a visitor never sees. What
-     it leads to draws nothing of its own since 06.08.2026: the navigation of its
-     screens stands beside every one of them, and over it on a telephone (SectionNav), so a
-     landing page listing the same entries was the list said twice. */
+  /* The way into administration, and the only entry a visitor never sees. It opens
+     the panel for the administrator (PDL, 27.12.2026), and a moderator is sent on to the first row with something
+     waiting: a landing page listing the entries of the navigation beside it was the list said twice (06.08.2026). */
   {
     id: 'admin',
     labelKey: 'nav.admin',

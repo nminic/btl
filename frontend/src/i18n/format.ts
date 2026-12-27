@@ -34,7 +34,7 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
 
 /** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -65,6 +65,8 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
   weekday: { weekday: 'long', timeZone: 'UTC' },
   weekdayAndDay: { weekday: 'short', day: 'numeric', timeZone: 'UTC' },
   monthShort: { month: 'short', timeZone: 'UTC' },
+  /* „decembar”, a month in a table of months of one year (the panel of the administration, 27.12.2026). */
+  month: { month: 'long', timeZone: 'UTC' },
 }
 
 /** What the shapes are, for a guard that has to say every one of them still
@@ -380,6 +382,11 @@ export function formatYear(isoDate: string, locale: string): string {
 /** "maj 2027." from "2027-05", for a calendar heading. */
 export function formatMonth(month: string, locale: string): string {
   return dateFormat(locale, 'monthYear').format(new Date(`${month}-01T00:00:00Z`))
+}
+
+/** "decembar" from "2026-12", where the year is said by everything around it. */
+export function formatMonthAlone(month: string, locale: string): string {
+  return dateFormat(locale, 'month').format(new Date(`${month}-01T00:00:00Z`))
 }
 
 /** How many days a month has, which is the only thing that says whether a range

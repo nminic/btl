@@ -410,6 +410,21 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'MY REASONING, the shape `useTeamTableCount.ts` has (the plan of 20.12.2026, „Faza 2: radna lista. … broj uz „Događaji” bez nule”): a COUNT beside „Događaji” in the strip, not a list. While any of the three answers (the events, the races, what waits) is on its way or failed it answers `undefined` and no number is drawn beside the item (the plan: „brojevi uz prikaze i u navigaciji se ne pišu dok nisu poznati”), and the screen itself says a failed read when it is opened (`EventTable.tsx`). Held by `pages/admin/eventTableWork.test.tsx` ("is not written until the events and the races have arrived").',
   },
   {
+    file: 'pages/admin/waitingWork.ts',
+    how: 'boundary',
+    why: 'It opens a read only to work its answer out and hands the state on as it came, failure included (`worked`), so there is nothing for it to say: the number of the navigation and the block „Čeka tvoju odluku” of the panel each say it, or keep silent, by their own row here.',
+  },
+  {
+    file: 'pages/admin/panel/WaitingBlock.tsx',
+    how: 'says',
+    why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. Here each of the three columns is drawn through `Resource`; the sum beside the heading is written only when all three are known. Held by `pages/admin/panel/panel.test.tsx` („says it in the column whose answer did not come”).',
+  },
+  {
+    file: 'pages/admin/panel/SeasonBlock.tsx',
+    how: 'says',
+    why: 'The plan of the panel (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”): every block stands on its own, and one whose answer did not come says so in its own place while the others work. The block reads the status only for the season in its heading; what is under it is drawn through `Resource`. Held by `pages/admin/panel/panel.test.tsx` („says it in the block of the season”).',
+  },
+  {
     file: 'pages/admin/PendingQueue.tsx',
     how: 'boundary',
     why: 'THE FILE\'S OWN: the queue of teams is drawn only in the window of one item over the screen „Timovi” since phase 3 of it (21.12.2026), and that screen draws nothing until the list of members has arrived (`combineResources`, held by `pages/member/proposeTeam.test.tsx`, „the queue of teams without the members”): a window never stands over a list that failed or is on its way, so this read has no state to say of its own. Until then the file said `verification.membersFailed` and refused the decision while the list failed; the sentence is gone with the state that could not be reached (the coverage threshold named it).',

@@ -384,7 +384,9 @@ describe('which fields the portal serves', () => {
     /* **Thirty since the box „Google kalendar” of the settings (26.12.2026): `me/google-calendar.json`**, answered to the member alone: whether the
        portal can offer it, where it stands, what goes in and when it was last written. Nothing in it is about how old anybody is.
        Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(30)
+    /* **Thirty-one since the panel of the administration (27.12.2026): `panel/season.json`** (`PanelSeasonApi`). Counts and sums by month
+       and never a name, so nothing about anybody. Added to the snapshot by hand; its season is named in `MAY_HOLD_A_YEAR`. */
+    expect(Object.keys(served)).toHaveLength(31)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,
@@ -504,6 +506,8 @@ describe('what the portal serves about how old somebody is', () => {
     'frozen-tables.json:season',
     'leagues.json:season',
     'pairs.json:season',
+    /* THE SEASON ON SALE, since 27.12.2026 (`PanelSeasonApi`): read off the clock of the sale, 2027 in the file, about nobody. */
+    'panel/season.json:season',
     /* THE SEASON ON SALE AND THE SEASON A PERIOD NEXT STARTS FOR, since 23.12.2026 (`PriceEffectApi`): facts about a price and
        never about a person, read off the clock of the sale; their values in the file are 2027 and 2028. */
     'pricing/standing.json:rows.startsForSeason',
