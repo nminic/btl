@@ -30,6 +30,7 @@ function read(path: string): string {
 
 const tokens = read('src/styles/tokens.css')
 const calendar = read('src/pages/Calendar.css')
+const month = read('src/pages/calendar/Month.css')
 const table = read('src/styles/table.css')
 
 /** Every value a token is given in the sheet of tokens: one, since the portal has one
@@ -82,10 +83,14 @@ function isAColour(name: string, seen: string[] = []): boolean {
   return named === null ? /^#[0-9a-f]{6}$/.test(value) : isAColour(must(named[1], 'the name inside var()'), [...seen, name])
 }
 
+/** One rule for the tile on the page of a day and for the one of the month, which reads the edge and the dots from it and
+ *  paints its own ground (`pages/calendar/Month.css`, measured below). */
+const FEATURED = '.chip--featured, .tile--featured'
+
 /* The rules that draw a tile and what is on it. `.chip--featured` itself is left out,
    because it is the rule being measured and not one of the rules it answers for. */
 const chipRules = everyRule(calendar, 'Calendar.css').filter(
-  (rule) => rule.selectorText.includes('.chip') && rule.selectorText !== '.chip--featured',
+  (rule) => rule.selectorText.includes('.chip') && rule.selectorText.replaceAll(/\s+/g, ' ') !== FEATURED,
 )
 const tileRules = [
   ...chipRules,
@@ -116,7 +121,7 @@ const inks = new Set(
     .map((one) => one.token),
 )
 
-const featured = () => ruleFor(calendar, '.chip--featured', 'Calendar.css')
+const featured = () => ruleFor(calendar, FEATURED, 'Calendar.css')
 
 /** What `.chip--featured` points a token at, by the name of the token it points to. */
 function pointedAt(token: string): string {
@@ -214,6 +219,20 @@ describe('the gold tile of a featured event', () => {
         one.ratio,
         `${one.token} → ${one.to} is ${one.ratio.toFixed(2)}:1 on the gold, under ${one.floor}`,
       ).toBeGreaterThanOrEqual(one.floor)
+    }
+  })
+
+  it('is the same gold on a tile of the month, with the name and the line under it legible, pointed at or not', () => {
+    /* What of it a browser then draws, over every other rule a tile has, is asked in `geometry/calendar.geometry.ts`. */
+    const ground = (selector: string) =>
+      colour(must(ruleFor(month, selector, 'Month.css').getPropertyValue('background').match(/^var\((--[a-z-]+)\)$/)?.[1], selector))
+    const letters = (selector: string) =>
+      colour(must(ruleFor(month, selector, 'Month.css').getPropertyValue('color').match(/^var\((--[a-z-]+)\)$/)?.[1], selector))
+
+    expect(ground('.tile--featured')).toBe(colour('--featured-face'))
+    for (const face of [ground('.tile--featured'), ground('.tile--featured:hover')]) {
+      expect(contrast(letters('.tile--featured'), face)).toBeGreaterThanOrEqual(FLOOR_TEXT)
+      expect(contrast(letters('.tile--featured .tile__note'), face)).toBeGreaterThanOrEqual(FLOOR_TEXT)
     }
   })
 

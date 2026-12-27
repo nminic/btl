@@ -133,6 +133,12 @@ import '../pages/profile/Progress.css'
 /* The running passport (26.12.2026): every selector its own (`passport`, `passport-open`) but the grid of the head of a profile
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
+/* The month of the calendar (27.12.2026): after `Calendar.css`, whose legend and bar it lays out for the month; every other
+   selector is its own (`month`, `day`, `tile`, `agenda`, `timetable`). */
+import '../pages/calendar/Month.css'
+/* The countdown in the head of an event (27.12.2026): every selector its own (`countdown`), after `EventPage.css`, whose figure
+   it stands in place of. */
+import '../pages/event/Countdown.css'
 /* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
    `panel-season`, `panel-notes`, `health`). */
 import '../pages/admin/panel/Panel.css'

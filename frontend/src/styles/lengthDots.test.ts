@@ -61,8 +61,8 @@ import { DOTS } from '../data/types'
  * wrapping, no row wider than the five; `flex-wrap: nowrap`, a ceiling of six and a dot of another
  * size each fail it). **What holds it between
  * those measurements is that the row of dots has one name**, `--length-dots-row` in
- * `styles/tokens.css`, read by the ceiling over the row and by the floor under the
- * day it is drawn in. That is a smaller promise than a check and an honest one.
+ * `styles/tokens.css`, read by the ceiling over the row on the page of a day. Until 27.12.2026 the floor under a day of
+ * the month read it too; the month is drawn by `pages/calendar/Month.css` since then and measured in the same file.
  *
  * It used to be „the sheet names the gap once and counts four of that name", with the
  * name on the row's own rule. Two rules are that width and they are not in one

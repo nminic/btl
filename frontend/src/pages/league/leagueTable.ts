@@ -1,5 +1,6 @@
 import { genderMark } from '../../data/categories'
 import { numbered, standingSeasonOf, theFieldOf } from '../../data/derive'
+import { byStart } from '../../data/startOrder'
 import type { BtlEvent, Competitor, League, Race, Result } from '../../data/types'
 import { leagueRaces } from './leagueCounting'
 
@@ -65,8 +66,8 @@ export type LeagueTable = {
  * Builds the grid.
  *
  * Columns are the events of which the competition counts at least one race, oldest first: that is
- * the order a season is run in, and the order the calendar already shows. Two on one day keep the
- * order their names sort in, so the table does not shuffle between renders.
+ * the order a season is run in, and the order the calendar already shows. Two on one day go by their
+ * starts (owner, 27.12.2026, `data/startOrder.ts`) and then by their names, so the table does not shuffle between renders.
  *
  * Rows are everyone with at least one result in it. Ordered by the total, which
  * is the second column and the only ordering the owner asked for; a tie goes to
@@ -104,7 +105,7 @@ export function leagueTable(
    *
    * Two events on one day are two columns reading the same date, and that is the owner's answer
    * of 07.09.2026 taken as it was given: what tells them apart is the name on the pointer and the
-   * page the press opens. Ordered by the name after the day, so the pair keeps one order between
+   * page the press opens. Ordered by the start and the name after the day, so the pair keeps one order between
    * renders rather than the order the file happens to be written in. An event none of whose races
    * are counted has no column, so no pointer names it (owner, 12.09.2026: „mouseover nad njom
    * nabraja sve DOGAĐAJE čije trke tog dana ulaze u tu ligu"); what a pointer is told over a
@@ -113,8 +114,8 @@ export function leagueTable(
 
   const columns: LeagueColumn[] = events
     .filter((event) => raced.has(event.id))
+    .sort((left, right) => byStart(left, right) || left.name.localeCompare(right.name))
     .map((event) => ({ eventId: event.id, date: event.date, name: event.name, slug: event.slug }))
-    .sort((left, right) => left.date.localeCompare(right.date) || left.name.localeCompare(right.name))
 
   /* Which column a result belongs to, for the results that belong to this competition at all.
      Built out of the counted races, because a result names a race and a column names an event,

@@ -582,6 +582,9 @@ export type Race = {
   /** „2027-05-09T15:00" by the same clock, worked out by the server from the start and the limit, and an empty text
    *  where either is missing. */
   endsAt: string
+  /** The moment of its start, „2027-05-09T07:00:00Z", and an empty text where the server does not know it. What two lists of
+   *  one day are put in order by (`startOrder.ts`) and never shown: what is shown is `startTime`, the clock of the place. */
+  startsAt: string
 }
 
 export type BtlEvent = {
@@ -656,6 +659,8 @@ export type BtlEvent = {
   copiedFrom: number | null
   /** When a training or a gathering starts, „10:00". An empty text on an event of races, whose hour is on each race. */
   startTime: string
+  /** The moment of the first start on the day the event begins, of its races or its own, as a race says it. */
+  startsAt: string
   /**
    * WHAT A READER OF THE LANGUAGE ASKED FOR IS SHOWN OF THE DESCRIPTION, and only in an answer asked for in a
    * language (`useEventsInTheReadersLanguage`, `CalendarApi.Event.descriptionShown`): absent from `/api/events`
