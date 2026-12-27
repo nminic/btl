@@ -62,6 +62,9 @@ class AikStatementAsTheBankPrintsTest {
 			"00, none",
 			"97 - 00, none",
 			"- 0000000000, none",
+			"20 - 00000000, none",
+			"20-00000000, none",
+			"97 - 0123, 0123",
 			"1, 1",
 			"97 - 10, 10"})
 	void theReceiversNumberIsTheReference(String printed, String reference) throws Exception {

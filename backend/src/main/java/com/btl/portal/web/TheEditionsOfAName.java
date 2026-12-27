@@ -2,7 +2,10 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.event.WhatAnEventCarries;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -10,13 +13,13 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -33,7 +36,8 @@ import java.util.stream.Stream;
  * event it was copied from and to nothing found here ({@link EventWriteApi#add}), unless that event is gone. An edit of an
  * event asks in one case only: the event is tied to none, and it was no edition of the name, the town and the kind it now
  * has, which is a mistyped town put right ({@link #afterAnEdit}). Every other edit leaves the link it has or has not, so
- * two editions somebody left apart stay apart, and a race renamed or moved keeps its line. The event needs no races yet:
+ * two editions somebody left apart stay apart, and a race renamed or moved keeps its line. A day moved through a race is
+ * an edit of the event's day too and is asked the same ({@link #afterTheDayMoved}). The event needs no races yet:
  * it is its kind that says whether it holds them, since the form enters the event first and its races after.
  *
  * <p><b>The day is the one thing an edit moves an event along its own line for</b>, see {@link #afterAnEdit}.
@@ -57,6 +61,8 @@ import java.util.stream.Stream;
  * hold.
  */
 final class TheEditionsOfAName {
+
+	private static final Logger LOG = LoggerFactory.getLogger(TheEditionsOfAName.class);
 
 	/** An event as this rule reads it: the town and its country are the codebook's where the event names a row of it. */
 	record Edition(long id, String name, LocalDate date, String kind, Long placeId, String town,
@@ -88,7 +94,7 @@ final class TheEditionsOfAName {
 
 	/**
 	 * THE LINKS BETWEEN EDITIONS ARE WRITTEN BY ONE TRANSACTION AT A TIME, held until its commit: an event entered, copied,
-	 * changed or deleted, and an approval that may make one. Two events of one name are each made where the other cannot
+	 * changed or deleted, an approval that may make one, and the link put right after a race moved an event's day. Two events of one name are each made where the other cannot
 	 * see it, and both would be tied to the same edition; and a deletion takes the events that follow it, which another
 	 * deletion may still be handing to it, so what it had not held it came for late and out of order, against a writer
 	 * who held it (review of PR 1058, round 2, N1: {@code deadlock detected}).
@@ -172,12 +178,54 @@ final class TheEditionsOfAName {
 	}
 
 	/**
+	 * THE LINKS OF THE EVENTS WHOSE DAY A COMMITTED WRITE HAS MOVED, each in a transaction of its own.
+	 *
+	 * <p><b>A link that cannot be put right is logged and nothing else</b>, the way the ducats after the same commit are
+	 * ({@link DucatsFollowTheResults}): the write is made and the answer is the caller's, so a failure told as his would
+	 * have him send the same race a second time. The event is named by its key and by nothing else.
+	 */
+	static void followTheDaysThatMoved(JdbcClient db, TransactionTemplate inOneTransaction, List<Edition> stood) {
+		for (Edition was : stood) {
+			try {
+				inOneTransaction.executeWithoutResult(committing -> afterTheDayMoved(db, was));
+			}
+			catch (RuntimeException failed) {
+				LOG.warn("the link of editions of event {} was not put right after its day moved; the write that moved"
+						+ " the day stands", was.id(), failed);
+			}
+		}
+	}
+
+	/**
+	 * THE SAME FOR A DAY MOVED THROUGH A RACE, which is a race added, changed or deleted, or a run approved on one, and
+	 * moves its event to the day of its first race: the event is where its day was, and may now stand before what it
+	 * follows. Asked AFTER that write has committed, in a transaction of its own and only where the day moved.
+	 *
+	 * <p><b>After and not inside</b>, because a write of a race holds its event first, and the turn of the links is taken
+	 * before any row is ({@link #oneWriterOfTheLinksAtATime}): asked for under the event, it would wait for an edit that
+	 * holds the turn and waits for that event.
+	 *
+	 * <p><b>The lines are held before anything is written</b> ({@link #theEventsItCouldJoinAreHeld}), since a write of a
+	 * race takes no turn and holds its event: the neighbour written first holds that event too, by the key it points at,
+	 * and the two would wait for each other. What another writer did to the event in between is what is read, a deletion
+	 * included.
+	 *
+	 * @param stood the event as it was before the write moved its day
+	 */
+	static void afterTheDayMoved(JdbcClient db, Edition stood) {
+		oneWriterOfTheLinksAtATime(db);
+		theEventsItCouldJoinAreHeld(db, stood.name, stood.id);
+		afterAnEdit(db, stood);
+	}
+
+	/**
 	 * WHAT AN EDIT OF AN EVENT DOES TO ITS LINK, asked once the edit is written: two mistakes put right, and nothing else.
 	 *
 	 * <p><b>A mistyped town or name.</b> The event is tied to none because it was entered under the wrong one, and while it
 	 * is not, its line and it are two, so no later year is tied either (review of PR 1058, N1). Made an edition by this
 	 * edit, it is tied as an event entered now would be ({@link #tie}). One that was an edition of that name and town
-	 * before the edit was left apart by somebody, and stays apart.
+	 * before the edit was left apart by somebody, and stays apart, whatever day or year it is moved to: the owner agreed to
+	 * have two events left apart tied by their name and town made alike and not by a day (PDL, 27.12.2026).
 	 *
 	 * <p><b>A mistyped year.</b> The event was put into the line by the wrong day, and by the right one it is later than
 	 * the edition that follows it, or earlier than the one it follows (same review, S1). It is taken out, as a deletion
@@ -188,6 +236,11 @@ final class TheEditionsOfAName {
 	static void afterAnEdit(JdbcClient db, Edition stood) {
 		Map<Long, Edition> all = everyEvent(db);
 		Edition it = all.get(stood.id);
+
+		if (it == null) {
+			return;
+		}
+
 		List<Edition> line = lineOf(it, all);
 
 		if (line.size() == 1) {
@@ -246,8 +299,8 @@ final class TheEditionsOfAName {
 	 * THE LINES OF ALL OF THEM, EACH EVENT ONCE AND EACH LINE WALKED ONCE. A line holds one event of a name a year and
 	 * the rounds of a series many more, so it is walked from what stands beside each event, found once, and not once for
 	 * every edition of the name over every event of the calendar: an edit of one Wednesday of two hundred held every other
-	 * write of an event for seconds (review of 27.12.2026, S1). What stands beside an event is in the order the calendar
-	 * is read in, which is what decides between two that a fork offers.
+	 * write of an event for seconds (review of 27.12.2026, S1). What stands beside an event is in the order of the keys
+	 * ({@link #everyEvent}), which is what decides between two that a fork offers on one day.
 	 */
 	private static List<Edition> linesOf(List<Edition> starts, Map<Long, Edition> all) {
 		Map<Long, List<Long>> tied = new HashMap<>();
@@ -314,15 +367,18 @@ final class TheEditionsOfAName {
 	}
 
 	private static Map<Long, Edition> everyEvent(JdbcClient db) {
-		return db.sql("select event.id, event.name, event.date, event.kind, event.place_id,"
+		Map<Long, Edition> all = new LinkedHashMap<>();
+
+		db.sql("select event.id, event.name, event.date, event.kind, event.place_id,"
 						+ " coalesce(place.name, event.city), place.english_name,"
 						+ " coalesce(place.country_id, event.country_id), event.copied_from"
-						+ " from btl_event event left join place on place.id = event.place_id")
+						+ " from btl_event event left join place on place.id = event.place_id order by event.id")
 				.query((row, one) -> new Edition(row.getLong(1), row.getString(2), row.getDate(3).toLocalDate(),
 						row.getString(4), row.getObject(5, Long.class), row.getString(6), row.getString(7),
 						row.getLong(8), row.getObject(9, Long.class)))
 				.list()
-				.stream()
-				.collect(Collectors.toMap(Edition::id, Function.identity()));
+				.forEach(edition -> all.put(edition.id, edition));
+
+		return all;
 	}
 }

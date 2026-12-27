@@ -43,6 +43,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -1262,9 +1263,10 @@ class VerificationWriteApi {
 			case A_REFUSAL_NEEDS_A_REASON -> no(HttpStatus.BAD_REQUEST, A_REFUSAL_NEEDS_A_REASON);
 			case APPROVE_IT, REJECT_IT -> {
 				Carried carried;
+				List<TheEditionsOfAName.Edition> stood = new ArrayList<>();
 
 				try {
-					carried = inOneTransaction.execute(committing -> write(item, answer, asking, typed));
+					carried = inOneTransaction.execute(committing -> write(item, answer, asking, typed, stood));
 				}
 				catch (TheCalendarMovedMeanwhile moved) {
 					/* A REFUSAL MET AFTER THE ROW WAS CLAIMED, and the exception is what took the claim
@@ -1296,6 +1298,10 @@ class VerificationWriteApi {
 				   thirty seconds. The line in his inbox is a ROW and stays inside with
 				   everything else the answer writes; only what leaves the building waits. */
 				postAfterwards(carried);
+
+				/* AND THE LINK OF AN EVENT THE RACE OF THIS APPROVAL MOVED TO ANOTHER DAY
+				   ({@link TheEditionsOfAName#afterTheDayMoved}, which says why after the commit). */
+				TheEditionsOfAName.followTheDaysThatMoved(db, inOneTransaction, stood);
 
 				/* AND THE DUCATS AFTER IT, for the same reason and from the same place: an approved run,
 				   new or a correction, and nothing for a refusal, which moves no result. What the message
@@ -1345,7 +1351,7 @@ class VerificationWriteApi {
 	 * enforce, „koja je gde napisana i merena" on the portal's own side.
 	 */
 	private Carried write(Item item, DecidingOnASubmission.Answer answer,
-			WhoIsAsking.Member asking, Answered typed) {
+			WhoIsAsking.Member asking, Answered typed, List<TheEditionsOfAName.Edition> stood) {
 
 		/* THE FREEZE IS HELD STILL FIRST, before any row and before the clock, when an approval makes a team:
 		   the season of a team made out of a proposal is „Never a season whose tables have frozen”
@@ -1601,7 +1607,7 @@ class VerificationWriteApi {
 			} else if (COMMENTS.equals(item.queue())) {
 				publishTheComment(item);
 			} else if (RESULTS.equals(item.queue())) {
-				approved = countTheResult(item, sent, counting);
+				approved = countTheResult(item, sent, counting, stood);
 			} else {
 				publishTheProfile(item, typed);
 			}
@@ -2531,7 +2537,8 @@ class VerificationWriteApi {
 	 *         that is read off his account in the statement that reads where it goes
 	 *         ({@link #post}), never off the moderator deciding
 	 */
-	private Run countTheResult(Item item, Submission sent, Counting counting) {
+	private Run countTheResult(Item item, Submission sent, Counting counting,
+			List<TheEditionsOfAName.Edition> stood) {
 		CountedOn on = counting.on();
 		Figures counted = counting.counted();
 
@@ -2552,7 +2559,7 @@ class VerificationWriteApi {
 			/* A RACE THE EVENT ALREADY HAS UNDER THE NAME TYPED IS THE RACE THE RUN IS COUNTED ON, and
 			   then it is counted at that race as it stands (see {@link #aRaceOnTheEvent}): the figures
 			   and the name below are the found race's, not the typed ones. */
-			Placed placed = theRaceThisApprovalMakes(sent, on, counted);
+			Placed placed = theRaceThisApprovalMakes(sent, on, counted, stood);
 
 			race = placed.race();
 			on = placed.on();
@@ -2709,7 +2716,8 @@ class VerificationWriteApi {
 	 *                made of
 	 * @return the race the run goes on, and what it is counted at there
 	 */
-	private Placed theRaceThisApprovalMakes(Submission sent, CountedOn on, Figures counted) {
+	private Placed theRaceThisApprovalMakes(Submission sent, CountedOn on, Figures counted,
+			List<TheEditionsOfAName.Edition> stood) {
 		Long there = on.made().eventId();
 
 		if (there == null) {
@@ -2734,7 +2742,7 @@ class VerificationWriteApi {
 					.param(address).query(Long.class).single();
 		}
 
-		return aRaceOnTheEvent(there, on, counted, sent.eventKind());
+		return aRaceOnTheEvent(there, on, counted, sent.eventKind(), stood);
 	}
 
 	/**
@@ -2760,7 +2768,8 @@ class VerificationWriteApi {
 	 * after the hold and not before, so an approval that waited for another approval of the same words
 	 * meets the race that one made.
 	 */
-	private Placed aRaceOnTheEvent(long id, CountedOn on, Figures counted, String kind) {
+	private Placed aRaceOnTheEvent(long id, CountedOn on, Figures counted, String kind,
+			List<TheEditionsOfAName.Edition> stood) {
 		/* IT IS THERE. An event chosen by its key is held since before the card ({@link #theEventOfADescribedRunIsHeld}),
 		   and one found or made by its name is reached under the turn of the links, which the deletion of an event
 		   takes as well ({@link TheEditionsOfAName#oneWriterOfTheLinksAtATime}). */
@@ -2803,6 +2812,10 @@ class VerificationWriteApi {
 
 		LocalDate beginning = TheDayOfAnEvent.theDayItWillBeginOn(db, event, null, on.day());
 		long race = theRace(event.id(), on, counted);
+
+		if (!beginning.equals(event.date())) {
+			stood.add(TheEditionsOfAName.asItStands(db, event.id()));
+		}
 
 		TheDayOfAnEvent.theEventNowBeginsOn(db, event, beginning,
 				TheDayOfAnEvent.addressFor(event, beginning));
