@@ -207,6 +207,9 @@ describe('the reader’s own day', () => {
     [2.23, 1.05, '2,23 boda'],
     [2.21, 2.23, '2,21 bod'],
     [1.05, 2.21, '1,05 bodova'],
+    /* Written with a nought at the end, which the bare numbers 2.2 and 21 do not have. */
+    [2.2, 2.23, '2,20 bodova'],
+    [21, 2.21, '21,00 bodova'],
   ])('writes the noun by the two decimals of his own %f points', async (points, lastYear, written) => {
     await afterTheRace({
       ...competitor,

@@ -844,6 +844,7 @@ describe('Counters', () => {
   it.each([
     [34.21, '34,21 BTL poen', '34 BTL poena'],
     [20.6, '20,60 BTL poena', '21 BTL poen'],
+    [21, '21,00 BTL poena', '21 BTL poen'],
   ])('writes the noun of %f points by each figure it writes', (points, whole, rounded) => {
     renderWidget(<Counters totals={{ ...totals, points }} title="Sezona 2027." countMs={0} />)
 
