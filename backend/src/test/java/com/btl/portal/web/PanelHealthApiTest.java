@@ -228,6 +228,10 @@ class PanelHealthApiTest {
 
 		left(which, "run " + (inTime - 1), "result ok", "good " + (inTime - 1), "bytes 5");
 		assertThat(ofThe(which)).isEqualTo(new WhatTheBackupLeft("old", at(inTime - 1), at(inTime - 1), 5L));
+
+		/* The age is of the last good one, whenever the run that wrote it down began. */
+		left(which, "run " + ago(Duration.ofHours(1)), "result ok", "good " + (inTime - 1), "bytes 5");
+		assertThat(ofThe(which).state()).isEqualTo("old");
 	}
 
 	private WhatTheBackupLeft ofThe(String which) {
