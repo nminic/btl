@@ -473,7 +473,13 @@ describe('what tells a machine from a person', () => {
     ['below the window', window.innerHeight - 20, window.innerHeight + 1],
     ['above the window', -1, 40],
   ])('says it in the bubble too where the sentence is %s, silently, until the next press', async (_, top, bottom) => {
-    watched([() => refused('registrationNotSentOpenAgain'), () => new Promise<Response>(() => {})])
+    let presses = 0
+    registrationAnswered(() => {
+      presses += 1
+
+      /* The second one never comes back, so the screen stays as the press left it. */
+      return presses === 1 ? refused('registrationNotSentOpenAgain') : new Promise<Response>(() => {})
+    })
     theSentenceStands(top, bottom)
 
     const user = setupUser()
