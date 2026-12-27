@@ -1,6 +1,7 @@
 import { useResource, type ResourceState } from './useResource'
 
-/** A place he ran in or plans to: `id` is the GeoNames number, and the English name is there only where it differs. */
+/** A place he ran in or plans to. The `id` only joins it to the races of the same answer: it is below nought for a town an
+ *  event names by hand. The English name is there only where it differs. */
 export type MapPlace = {
   id: number
   name: string

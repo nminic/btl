@@ -58,6 +58,7 @@
 }
 
 .racemap__map canvas {
+  outline-offset: -2px;
   display: block;
   inline-size: 100%;
   block-size: 100%;

@@ -74,11 +74,13 @@ function WithPlanned(his: His) {
 function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) {
   const { locale, t } = useI18n()
   const title = useId()
+  /* By what was read and not by the state around it, so that a season chosen above does not begin the map anew. */
+  const read = map.status === 'ready' ? map.data : null
   const atlas = useMemo(
     () =>
-      map.status === 'ready'
+      read !== null
         ? atlasOf({
-            map: map.data,
+            map: read,
             scored,
             unscored,
             planned,
@@ -86,7 +88,7 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
             countryName: (code) => countryNameIn(code, locale),
           })
         : null,
-    [map, scored, unscored, planned, locale],
+    [read, scored, unscored, planned, locale],
   )
 
   if (map.status === 'ready' && atlas === null) {
@@ -136,6 +138,8 @@ function Drawn({ atlas }: { atlas: Atlas }) {
           <canvas
             ref={canvas}
             role="img"
+            /* Takes the focus when the button over it that was pressed is gone. */
+            tabIndex={-1}
             aria-label={t('profile.map.said', {
               countries: t('profile.map.countries', { count: atlas.countries.filter((one) => one.runs.length > 0).length }),
               places: t('profile.map.places', { count: atlas.lit.length }),

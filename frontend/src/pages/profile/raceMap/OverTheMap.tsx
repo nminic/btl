@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type RefObject } from 'react'
+import { useEffect, useId, useRef, type MouseEvent, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { formatShortDate } from '../../../i18n/format'
 import { useI18n } from '../../../i18n/useI18n'
@@ -17,11 +17,17 @@ export function YearShown({ stage }: { stage: Stage }) {
   )
 }
 
+/** These buttons go once they are pressed, and the focus with them, so it is handed to the map they stand on. */
+function toTheMap({ currentTarget }: MouseEvent<HTMLElement>, press: () => void) {
+  currentTarget.closest('.racemap__map')?.querySelector('canvas')?.focus({ preventScroll: true })
+  press()
+}
+
 export function BackButton({ stage }: { stage: Stage }) {
   const { t } = useI18n()
 
   return useStage(stage, (now) => now.away) ? (
-    <button type="button" className="racemap__over racemap__back" onClick={() => stage.back()}>
+    <button type="button" className="racemap__over racemap__back" onClick={(event) => toTheMap(event, () => stage.back())}>
       {t('profile.map.back')}
     </button>
   ) : null
@@ -42,7 +48,7 @@ export function FarJourneys({ stage }: { stage: Stage }) {
       {shown
         .filter((place) => place.x < west === (side === 'left'))
         .map((place) => (
-          <button key={place.id} type="button" className="racemap__over" onClick={() => stage.showAll()}>
+          <button key={place.id} type="button" className="racemap__over" onClick={(event) => toTheMap(event, () => stage.showAll())}>
             <span className={`profile__dot profile__dot--${place.runs.at(-1)?.kind}`} aria-hidden="true" />
             {side === 'left' && <Arrow d="M10 4 5 8l5 4M5 8h8" />}
             {place.name}

@@ -157,6 +157,19 @@ describe('the map on a profile', () => {
 
     await press('Početni prikaz')
     expect(screen.queryByRole('button', { name: 'Niš2' })).toBeNull()
+    expect(await canvas()).toHaveFocus()
+  })
+
+  it('stays as it was left when a season is chosen above', async () => {
+    answers()
+    open()
+    await card()
+    await press(/^Srbija/)
+    await press('Niš1')
+    await setupUser().selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '2025')
+    expect(screen.getByRole('group', { name: 'Niš 1 trka' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Srbija/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(await figures()).toBe('3 države 3 mesta 5 trka')
   })
 
   it('names the races without a place in their country', async () => {
