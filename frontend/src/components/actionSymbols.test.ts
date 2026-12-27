@@ -120,7 +120,9 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['myResults.change', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   ['myResults.sendAgain', { symbol: SYMBOL.again, word: 'Ispravi i pošalji ponovo' }],
   /* An invitation into a racing pair, as one into a team (PDL 20.10.2026, derived). */
-  /* The two acts on a note of the administration, in the window „Beleške” (27.12.2026, derived from the map). */
+  /* The act of the row that opens the window „Beleške” (27.12.2026, the accepted drawing of the panel), and the two acts on a
+     note inside it, derived from the map. */
+  ['rosterNotes.action', { symbol: SYMBOL.note, word: 'Beleške' }],
   ['rosterNotes.edit', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   ['rosterNotes.delete', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['pair.accept', { symbol: SYMBOL.check, word: 'Prihvati' }],

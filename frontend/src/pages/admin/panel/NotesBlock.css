@@ -1,7 +1,7 @@
 /* „POSLEDNJE BELEŠKE O ČLANOVIMA” on the panel of the administration (27.12.2026), as the accepted draft draws them: one under
    another with a line between. */
 .panel-notes {
-  margin: 0;
+  margin: var(--space-8) 0 0;
   padding: 0;
   list-style: none;
 }

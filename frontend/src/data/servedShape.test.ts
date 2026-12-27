@@ -271,7 +271,7 @@ const aPageUnderWay: PageInBrief = {
 const thePanelNotes: PanelNotes = {
   notes: [
     { id: 9, competitorId: 41, memberNumber: '000041', firstName: 'Mira', lastName: 'Clanovic', body: 'Tekst.', writtenOn: '2026-12-20' },
-    { id: 4, competitorId: 42, firstName: 'Bora', lastName: 'Bez', body: 'Tekst.', writtenOn: '2026-11-03' },
+    { id: 4, competitorId: 42, memberNumber: null, firstName: 'Bora', lastName: 'Bez', body: 'Tekst.', writtenOn: '2026-11-03' },
   ],
 }
 const theNotesOfTheRoster: RosterNotesCounts = { competitors: [{ competitorId: 41, notes: 2 }] }

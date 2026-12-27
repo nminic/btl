@@ -4169,5 +4169,41 @@
       "total": "Ukupno",
       "before": "Do {day}"
     }
+  },
+  "rosterNotes": {
+    "action": "Beleške",
+    "actionWith": "Beleške ({count})",
+    "title": "Beleške: {name}",
+    "says": "Beleške vidi samo administrator. Takmičar ih ne vidi i ne dobija obaveštenje o njima.",
+    "unreadable": "Beleške trenutno ne mogu da se učitaju. Sačekaj koji trenutak, pa pokušaj ponovo.",
+    "none": "O ovom takmičaru još nema beleški.",
+    "written": "{day} · {who}",
+    "edited": "izmenjeno {day} · {who}",
+    "new": "Nova beleška",
+    "save": "Sačuvaj belešku",
+    "saved": "Beleška je sačuvana.",
+    "edit": "Izmeni",
+    "editOf": "Izmeni belešku od {day}",
+    "editing": "Izmena beleške od {day}",
+    "saveEdit": "Sačuvaj izmenu",
+    "changed": "Beleška je izmenjena.",
+    "delete": "Obriši",
+    "deleteOf": "Obriši belešku od {day}",
+    "question": "Beleška će biti trajno obrisana:",
+    "yes": "Obriši belešku",
+    "deleted": "Beleška je obrisana.",
+    "cancel": "Odustani",
+    "empty": "Upiši tekst beleške.",
+    "refused": {
+      "theFormIsNotComplete": "Beleška nije sačuvana, jer nema teksta. Upiši je i pokušaj ponovo.",
+      "theNoteIsTooLong": "Beleška može da ima najviše 500 znakova. Skrati je i sačuvaj ponovo.",
+      "theNoteHasMovedOn": "Ovu belešku je u međuvremenu neko izmenio i gore sada stoji njen novi tekst. Tvoj tekst je i dalje u polju. Ako ga sačuvaš, zameniće ovaj gore.",
+      "theNoteIsGone": "Ova beleška je u međuvremenu obrisana. Tvoj tekst je i dalje u polju i možeš da ga sačuvaš kao novu belešku.",
+      "movedBeforeTheDeletion": "Ovu belešku je u međuvremenu neko izmenio. Pročitaj njen novi tekst, pa je obriši ako to i dalje želiš."
+    }
+  },
+  "panelNotes": {
+    "title": "Poslednje beleške o članovima",
+    "none": "Još nema nijedne beleške. Pišu se na ekranu Takmičari, u redu člana."
   }
 }

@@ -201,8 +201,8 @@
 .roster__face--marked::after {
   content: '';
   position: absolute;
-  inset-block-start: -4px;
-  inset-inline-end: -4px;
+  inset-block-start: calc(-1 * var(--space-4));
+  inset-inline-end: calc(-1 * var(--space-4));
   inline-size: 8px;
   block-size: 8px;
   border: 1px solid var(--surface);

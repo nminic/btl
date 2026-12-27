@@ -445,6 +445,9 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
   'MemberDataApi.java': ['/api/members/unnumbered/{competitorId}/data'],
   /* A fragment of SQL both attendance routes share so that there is one spelling of „the race is still ahead”. */
   'AttendanceApi.java': ['r.date >= :today'],
+  /* A fragment of SQL, who stands on „Takmičari”, which the notes of the administration borrow so that a note is written about
+     nobody the screen does not list. */
+  'RosterApi.java': ['(c.member_number is not null or a.id is not null)'],
   /* A fragment of SQL, the country a member lives in, which `StatementApi` borrows to read the currency of many
      members in one query (`HIS_COUNTRY`): no refusal. */
   'CurrencyOfMember.java': ['coalesce(town_country.code, typed_country.code)'],

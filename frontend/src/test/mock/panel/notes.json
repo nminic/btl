@@ -12,6 +12,7 @@
     {
       "id": 24,
       "competitorId": 110,
+      "memberNumber": null,
       "firstName": "Sara",
       "lastName": "Nikolić",
       "body": "Dogovoreno je da se javi posle praznika.",

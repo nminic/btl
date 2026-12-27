@@ -2489,8 +2489,8 @@ export type PanelNotes = {
   notes: {
     id: number
     competitorId: number
-    /** Absent on a registration that never got a number. */
-    memberNumber?: string
+    /** Null for a registration that never got a number. */
+    memberNumber: string | null
     firstName: string
     lastName: string
     body: string

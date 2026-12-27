@@ -33,7 +33,7 @@ export function NotesBlock() {
                     <Link to={everybody}>
                       {note.firstName} {note.lastName}
                     </Link>
-                    {note.memberNumber !== undefined && <span className="panel-notes__small">{note.memberNumber}</span>}
+                    {note.memberNumber !== null && <span className="panel-notes__small">{note.memberNumber}</span>}
                   </p>
                   <p className="panel-notes__text">{note.body}</p>
                   <p className="panel-notes__small">{formatNumericDate(note.writtenOn)}</p>

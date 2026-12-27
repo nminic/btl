@@ -31,7 +31,7 @@ function drawn(answer: () => Response, locale: Locale = DEFAULT_LOCALE) {
 
 const NOTES = [
   { id: 9, competitorId: 105, memberNumber: '000027', firstName: 'Petar', lastName: 'Lazić', body: 'Prvi red\n<b>drugi</b> https://primer.rs', writtenOn: '2026-12-20' },
-  { id: 4, competitorId: 110, firstName: 'Sara', lastName: 'Nikolić', body: 'Javiće se.', writtenOn: '2026-11-03' },
+  { id: 4, competitorId: 110, memberNumber: null, firstName: 'Sara', lastName: 'Nikolić', body: 'Javiće se.', writtenOn: '2026-11-03' },
 ]
 
 describe('the last notes on the panel', () => {
@@ -45,6 +45,8 @@ describe('the last notes on the panel', () => {
       ['Petar Lazić000027', 'Prvi red\n<b>drugi</b> https://primer.rs', '20.12.2026.'],
       ['Sara Nikolić', 'Javiće se.', '03.11.2026.'],
     ])
+    /* A registration without a number is a name alone, with no empty place after it: the server says null. */
+    expect(Array.from(block.querySelectorAll('.panel-notes__whose'), (one) => one.childElementCount)).toEqual([2, 1])
     expect(within(block).getAllByRole('link').map((one) => one.getAttribute('href'))).toEqual([
       '/sr/administracija/takmicari?prikaz=svi',
       '/sr/administracija/takmicari?prikaz=svi',
