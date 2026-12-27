@@ -1,9 +1,9 @@
-import type { Location, NavigationType, To } from 'react-router'
+import type { Location, NavigationType } from 'react-router'
 import { isLocale } from '../i18n/config'
 import { askTheServer } from '../pages/account/askTheServer'
 import { canonicalPath } from './head'
 import { seoKeyFor } from './routes'
-import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereFrom'
+import { arrival, type Opened, type VisitSource } from './whereFrom'
 
 /**
  * TELLS THE SERVER THAT A PAGE WAS OPENED, so that visits can be counted as totals (owner, 27.12.2026).
@@ -17,6 +17,9 @@ import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereF
  * change of language and the same page once more are none. An address the portal replaces with another one by itself is
  * one page and not two, and the one counted is the one asked for.
  *
+ * **It only listens.** The router tells of itself while a screen is still on its way, with the address before it, so
+ * whoever answered it by asking it to go somewhere would be told again, and ask again, until the page fell over.
+ *
  * **It is listened to from outside React** (`main.tsx`), on the router: no screen waits for it and none can be broken
  * by it. What is said goes out one after another, and whatever becomes of it is said to nobody.
  */
@@ -25,7 +28,6 @@ import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereF
 export type ARouter = {
   state: { location: Location; historyAction: `${NavigationType}` }
   subscribe: (listener: (state: ARouter['state']) => void) => () => void
-  navigate: (to: To, how: { replace: true; preventScrollReset: true; state: unknown }) => Promise<void> | void
 }
 
 export type ABrowser = Opened & {
@@ -97,13 +99,29 @@ async function tellAnother(mine: Visit, page: string, from: string): Promise<voi
   visit = anew ?? { ...mine, pages: mine.pages + 1, form: mine.form || form }
 }
 
+/** Does it, and whatever goes wrong in it goes no further: no page of the portal is worth less than a total of them. */
+function quietly(counting: () => void): void {
+  try {
+    counting()
+  } catch {
+    /* This one is not counted. */
+  }
+}
+
 /**
- * Listens to the router for as long as the page is open.
+ * Listens to the router for as long as the page is open, and **never throws**: it is started before the portal is drawn
+ * and called from inside the router, so an error here would be a portal that is not drawn or a link that does not open.
  *
+ * @param read    reads the browser. Handed over and not read by the caller, so that what a browser does not have, or
+ *                refuses to say, is met in here.
  * @param settled when the first word may go out. Not at once: the first requests of a page are the portal's own, and
  *                the token they are answered with is the one this uses (`askTheServer.ts`).
  */
-export function countVisits(router: ARouter, browser: ABrowser, settled: Promise<unknown>): void {
+export function countVisits(router: ARouter, read: () => ABrowser, settled: Promise<unknown>): void {
+  quietly(() => listen(router, read(), settled))
+}
+
+function listen(router: ARouter, browser: ABrowser, settled: Promise<unknown>): void {
   if (browser.automated) {
     return
   }
@@ -130,16 +148,6 @@ export function countVisits(router: ARouter, browser: ABrowser, settled: Promise
     last = path
     owed = false
 
-    /* After the lines above, because the router tells of this at once and it is the same page. */
-    const clean = withoutTheMark(location.search)
-
-    if (clean !== null) {
-      void router.navigate(
-        { pathname: location.pathname, search: clean, hash: location.hash },
-        { replace: true, preventScrollReset: true, state: location.state },
-      )
-    }
-
     if (!counted) {
       return
     }
@@ -159,5 +167,5 @@ export function countVisits(router: ARouter, browser: ABrowser, settled: Promise
   }
 
   look(router.state)
-  router.subscribe(look)
+  router.subscribe((state) => quietly(() => look(state)))
 }

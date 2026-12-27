@@ -96,3 +96,28 @@ export function withoutTheMark(search: string): string | null {
 
   return left.length === 0 ? '' : `?${left.join('&')}`
 }
+
+/**
+ * Takes the mark out of the address the page was opened at, and answers with the query as it was.
+ *
+ * **Before there is a router** (`router.ts`), so that the router has never seen the mark: it is no step in the history,
+ * no way back leads to it, and no screen on its way is asked to start again.
+ */
+export function takeTheMarkOut(page: {
+  location: Pick<Location, 'origin' | 'pathname' | 'search' | 'hash'>
+  history: Pick<History, 'state' | 'replaceState'>
+}): string {
+  const { origin, pathname, search, hash } = page.location
+  const left = withoutTheMark(search)
+
+  if (left !== null) {
+    try {
+      page.history.replaceState(page.history.state, '', `${origin}${pathname}${left}${hash}`)
+    } catch {
+      /* A browser may refuse it (Safari does after a hundred in half a minute). The mark then stays in the address, and
+         the portal is drawn all the same. */
+    }
+  }
+
+  return search
+}

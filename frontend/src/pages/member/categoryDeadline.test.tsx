@@ -10,7 +10,7 @@ import { setupUser } from '../../test/user'
 /**
  * WHAT STANDS UNDER THE TWO OPTIONS OF „MOJA ČLANARINA" ONCE THE DEADLINE HAS PASSED.
  *
- * <p>From 1 January at 10.00 both options are held, and the line under them went on telling a member
+ * <p>From 1 January at 10:00 both options are held, and the line under them went on telling a member
  * with the right that the beginners' category was still open to him (PDL 26.12.2026, derived from the
  * decisions on the deadline: the deadline sentence stands there instead). Who has lost the right is told
  * why beside it, as before the deadline: his wish stays ticked and he runs in his age band (PDL P7,
@@ -23,7 +23,7 @@ import { setupUser } from '../../test/user'
  * because the deadline is an hour and the portal's clock knows days. So the open deadline is read on 1
  * January and the passed one inside the yearly window, and a screen that asked its own calendar is caught.
  *
- * <p>And the box drawn before 10.00 and pressed after it: the server refuses, and the box is held from then
+ * <p>And the box drawn before 10:00 and pressed after it: the server refuses, and the box is held from then
  * on under the deadline sentence, said once and as a status.
  */
 const ME = '000013'
@@ -33,7 +33,7 @@ const SHUT_DAY = '2026-11-25'
 const AVAILABLE = 'Početnička kategorija ti je još uvek dostupna.'
 const LOST =
   'Početnička kategorija ti je nedostupna, jer si zvaničnu sezonu završio sa 12 i više bodova.'
-const PASSED = 'Rok za izbor kategorije je istekao 1. januara u 10.00.'
+const PASSED = 'Rok za izbor kategorije je istekao 1. januara u 10:00.'
 
 configure({ asyncUtilTimeout: SLOW / 2 })
 

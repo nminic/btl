@@ -199,10 +199,10 @@ export function formatCourseTime(totalSeconds: number, locale: string): string {
   return `${formatNumber(hours, locale)} h ${String(minutes).padStart(2, '0')}' ${String(rest).padStart(2, '0')}''`
 }
 
-/** An hour of a day as the portal writes one in both languages, „9.00" and „16.30", out of the „09:00" the server
- *  keeps; nothing of no hour. */
+/** An hour of a day as the portal writes one in both languages, „9:00" and „16:30" (owner, 27.12.2026: „ne treba da bude
+ *  sa tačkom npr 9.00, nego sa dvotačkom"), out of the „09:00" the server keeps; nothing of no hour. */
 export function formatClock(clock: string): string {
-  return clock === '' ? '' : `${String(Number(clock.slice(0, 2)))}.${clock.slice(3, 5)}`
+  return clock === '' ? '' : `${String(Number(clock.slice(0, 2)))}:${clock.slice(3, 5)}`
 }
 
 /**

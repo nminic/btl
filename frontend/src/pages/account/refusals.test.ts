@@ -67,6 +67,7 @@ import { THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
 import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
 import { WHEN_SENDING_A_LETTER } from '../admin/rosterLetter'
+import { WHEN_GIVING_A_SHIRT } from '../admin/rosterShirts'
 import { WHEN_WRITING_A_SPONSOR } from '../admin/sponsorWrites'
 import {
   WHEN_PROPOSING,
@@ -822,6 +823,9 @@ describe('the reasons the server can name', () => {
        when the row no longer offers the letter, when a newer one went, or when the relay did not take it (a 503, said
        through the number as well). Two constants of its own: the third word is `MemberInvitationApi`'s, read from there. */
     ['RosterLetterApi.java', [WHEN_SENDING_A_LETTER], 2],
+    /* ADDED 27.12.2026 WITH THE BOX „MAJICA” OF THE SCREEN „TAKMIČARI” (V140): not a member of that season, and a request
+       that says no season or no answer. */
+    ['RosterShirtApi.java', [WHEN_GIVING_A_SHIRT], 2],
     /* ADDED 28.09.2026 WITH THE SCREEN THAT ANSWERS A SERVED INVITATION INTO A RACING PAIR.
        Seven constants, and the count splits three ways: three are not refusals at all
        (`NOT_A_REASON` above), two are real refusals of the act that ASKS rather than answers

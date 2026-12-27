@@ -46,7 +46,7 @@ const settled = async () => {
 async function opened(at: string, browser: Partial<ABrowser> = {}) {
   const router = createMemoryRouter(EVERYWHERE, { initialEntries: [at] })
 
-  portal.countVisits(router, { ...BY_HAND, ...browser }, Promise.resolve())
+  portal.countVisits(router, () => ({ ...BY_HAND, ...browser }), Promise.resolve())
   await settled()
 
   return router
@@ -167,7 +167,7 @@ describe('what the server is told of a visit', () => {
     let settle = () => {}
     const router = createMemoryRouter(EVERYWHERE, { initialEntries: ['/sr'] })
 
-    portal.countVisits(router, BY_HAND, new Promise<void>((resolve) => { settle = resolve }))
+    portal.countVisits(router, () => BY_HAND, new Promise<void>((resolve) => { settle = resolve }))
     await settled()
     expect(said()).toEqual([])
 
@@ -177,7 +177,7 @@ describe('what the server is told of a visit', () => {
   })
 
   it('is nothing at all where a program drives the browser', async () => {
-    const router = await opened('/sr?fb=270314', { automated: true, search: '?fb=270314' })
+    const router = await opened('/sr', { automated: true, search: '?fb=270314' })
 
     await router.navigate('/sr/kalendar')
     await settled()
@@ -224,7 +224,7 @@ describe('what the server answers', () => {
   })
 
   it('takes over a visit the server began because the day turned', async () => {
-    const router = await opened('/sr?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/sr', { search: '?fb=270314' })
 
     ask.mockResolvedValueOnce(done({ day: '2027-03-15', signedIn: true, source: 'direct' }))
     await router.navigate('/sr/kalendar')
@@ -242,19 +242,15 @@ describe('what the server answers', () => {
 })
 
 describe('the mark of a post', () => {
-  it('is said once and taken out of the address, where nothing else is changed', async () => {
-    const router = await opened('/sr/kalendar?mesec=2027-03&fb=270314b#dan', {
-      search: '?mesec=2027-03&fb=270314b',
-    })
+  it('is said once, with the visit it began', async () => {
+    await opened('/sr/kalendar?mesec=2027-03#dan', { search: '?mesec=2027-03&fb=270314b' })
 
     expect(said()).toEqual([{ page: 'calendar', source: 'facebook', post: '270314b', again: false }])
-    expect(router.state.location).toMatchObject({ pathname: '/sr/kalendar', search: '?mesec=2027-03', hash: '#dan' })
-    expect(router.state.preventScrollReset).toBe(true)
     expect(portal.whereThisVisitCameFrom()).toEqual({ visitSource: 'site', visitPost: '270314b' })
   })
 
   it('is said where the address was only the way to another', async () => {
-    const router = await opened('/?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/', { search: '?fb=270314' })
 
     await router.navigate('/sr', { replace: true })
     await settled()
@@ -273,7 +269,7 @@ describe('what is written into the browser', () => {
   it('is nothing', async () => {
     const wrote = vi.spyOn(Storage.prototype, 'setItem')
     const cookies = document.cookie
-    const router = await opened('/sr?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/sr', { search: '?fb=270314' })
 
     await router.navigate('/sr/kalendar')
     await settled()
@@ -281,5 +277,59 @@ describe('what is written into the browser', () => {
     expect(said()).toHaveLength(2)
     expect(wrote).not.toHaveBeenCalled()
     expect(document.cookie).toBe(cookies)
+  })
+})
+
+describe('what goes wrong in the counting', () => {
+  it('goes no further where the browser cannot be read, and nothing is said', async () => {
+    const router = createMemoryRouter(EVERYWHERE, { initialEntries: ['/sr'] })
+
+    expect(() =>
+      portal.countVisits(
+        router,
+        () => {
+          throw new TypeError('performance.getEntriesByType is not a function')
+        },
+        Promise.resolve(),
+      ),
+    ).not.toThrow()
+    await router.navigate('/sr/kalendar')
+    await settled()
+
+    expect(router.state.location.pathname).toBe('/sr/kalendar')
+    expect(said()).toEqual([])
+  })
+
+  it('goes no further into the router than the page it went wrong on', async () => {
+    let told: (state: Parameters<Parameters<import('./countVisits').ARouter['subscribe']>[0]>[0]) => void = () => undefined
+    const at = (pathname: string) => ({
+      location: { pathname, search: '', hash: '', state: null, key: 'one', unstable_mask: undefined },
+      historyAction: 'PUSH' as const,
+    })
+
+    portal.countVisits(
+      {
+        state: at('/sr'),
+        subscribe: (listener) => {
+          told = listener
+          return () => undefined
+        },
+      },
+      () => BY_HAND,
+      Promise.resolve(),
+    )
+
+    const broken = at('/sr/timovi')
+
+    Object.defineProperty(broken, 'location', {
+      get: () => {
+        throw new Error('no address')
+      },
+    })
+    expect(() => told(broken)).not.toThrow()
+
+    told(at('/sr/kalendar'))
+    await settled()
+    expect(said()).toMatchObject([{ page: 'home' }, { page: 'calendar', from: 'home' }])
   })
 })

@@ -12,7 +12,7 @@ export type FieldType =
   | 'password'
   | 'date'
   | 'number'
-  /** An hour of a day, typed as „9.00" and kept as „09:00" (`clockField.ts`). */
+  /** An hour of a day, typed into two boxes and kept as „09:00" (`TimeField.tsx`, `clockField.ts`). */
   | 'clock'
   | 'select'
   /** The whole world, with the region the league runs in on top. Its own type
@@ -186,6 +186,9 @@ export type FieldDef = {
    * every form still does on a telephone.
    */
   row?: number
+  /** One of the three boxes of the time of a result, which stand on one row in one frame with fixed colons between them
+   *  (owner, 27.12.2026; `timeParts.css`). */
+  partOfATime?: boolean
   /**
    * How many of the columns of its row this field takes, where the row has columns at all
    * (`FormDef.columns`). Nothing for one, or for a town the two it takes by being a town

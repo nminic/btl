@@ -2898,7 +2898,7 @@ describe('where the registration came from', () => {
     server = serverThat((path) => (path === '/api/visits' ? answer() : null))
     countVisits(
       createMemoryRouter([{ path: '*', element: null }], { initialEntries: ['/sr/registracija?fb=260927'] }),
-      { search: '?fb=260927', host: 'portal.example', referrer: '', how: 'navigate', automated: false },
+      () => ({ search: '?fb=260927', host: 'portal.example', referrer: '', how: 'navigate', automated: false }),
       Promise.resolve(),
     )
     await waitFor(() => expect(server?.asked.map((one) => one.path)).toContain('/api/visits'))

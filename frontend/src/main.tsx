@@ -7,7 +7,7 @@ import App from './app/App.tsx'
 import { countVisits } from './app/countVisits'
 import { loadTheDevControlsBeforeDrawing } from './app/devControls'
 import { forgetTheChosenTheme } from './app/forgetTheTheme'
-import { router } from './app/router'
+import { openedWith, router } from './app/router'
 import { howThePageWasLoaded, reloadOnceWhenAPieceIsGone } from './app/staleChunks'
 import { startTheFirstDictionary } from './i18n/config'
 
@@ -29,13 +29,13 @@ startTheFirstDictionary(window).catch(() => undefined)
    total may stand in front of what the reader came for. */
 countVisits(
   router,
-  {
-    search: window.location.search,
+  () => ({
+    search: openedWith,
     host: window.location.hostname,
     referrer: document.referrer,
     how: howThePageWasLoaded(window),
     automated: navigator.webdriver,
-  },
+  }),
   new Promise((settled) => setTimeout(settled, 500)),
 )
 
