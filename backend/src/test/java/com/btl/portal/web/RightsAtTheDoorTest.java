@@ -402,6 +402,11 @@ class RightsAtTheDoorTest {
 					   anybody could tick lets one member delete another's account. What decides is the session
 					   and the member it names, under the holds in `MeLeavingApi`. */
 					"DELETE /api/me",
+					/* THE MAP OF THE SITE, ADDED 27.12.2026 (owner, PDL, step 1 of the first SEO package), outside
+					   `/api` and so for anybody at all, which is what it is for: a search engine has no account. It
+					   holds only what a visitor reads anyway, and nobody's session is even worked out on it.
+					   `SiteMapApiTest` holds both. */
+					"GET /sitemap.xml",
 					"GET /api/comments", "GET /api/attendance",
 					/* SAYING YOU ARE GOING, AND TAKING IT BACK, ADDED 03.10.2026 WITH B212. Not a
 					   moderator's action and no box a superadmin could tick: the owner's choice, as
@@ -616,11 +621,6 @@ class RightsAtTheDoorTest {
 					   naming no member included (PDL, „Odgovori vlasnika 17.10.2026, jezik pošte").
 					   `MeMailLanguageApiTest` holds that half. */
 					"PUT /api/me/mail-language",
-					/* THE MAP OF THE SITE, ADDED 27.12.2026 (owner, PDL, step 1 of the first SEO package), outside
-					   `/api` and so for anybody at all, which is what it is for: a search engine has no account. It
-					   holds only what a visitor reads anyway, and nobody's session is even worked out on it.
-					   `SiteMapApiTest` holds both. */
-					"GET /sitemap.xml",
 					"ANY /error");
 
 	private static final String HOLDS_THE_FIRST = "prvo-pravo@primer.rs";
