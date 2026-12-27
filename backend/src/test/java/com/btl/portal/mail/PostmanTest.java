@@ -870,25 +870,24 @@ class PostmanTest {
 	}
 
 	/**
-	 * EVERY LETTER THE RELAY TOOK IS COUNTED ONCE, UNDER WHAT IT IS ABOUT, AND A BLIND COPY WITH THE ONE LETTER THAT CARRIED IT
+	 * EVERY LETTER THE RELAY TOOK IS COUNTED ONCE, UNDER WHAT IT IS ABOUT
 	 * (ADL, 11.08.2026, „Portal broji poslato po danu i to se vidi u administraciji”). Three letters by the three ways there are,
 	 * each about another thing, so none of the counts could have come from another.
 	 */
 	@Test
-	void aLetterThatWentIsCountedUnderWhatItIsAboutAndSoIsItsBlindCopy() {
+	void aLetterThatWentIsCountedOnceUnderWhatItIsAbout() {
 		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs");
-		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs", league);
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs");
 		postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.PAYMENT), "clan@primer.rs", aSlip("Telo", () -> new byte[]{1}));
 
-		verify(tally).went(WhatItIsAbout.ACCOUNT, false);
-		verify(tally).went(WhatItIsAbout.RESULT, true);
-		verify(tally).went(WhatItIsAbout.PAYMENT, false);
+		verify(tally).went(WhatItIsAbout.ACCOUNT);
+		verify(tally).went(WhatItIsAbout.RESULT);
+		verify(tally).went(WhatItIsAbout.PAYMENT);
 		verifyNoMoreInteractions(tally);
 	}
 
 	/**
-	 * AND ONE THAT DID NOT GO IS COUNTED AS REFUSED AND NEVER AS GONE, whether nobody answered or there was nothing to give, and
-	 * its blind copy did not go either.
+	 * AND ONE THAT DID NOT GO IS COUNTED AS REFUSED AND NEVER AS GONE, whether nobody answered or there was nothing to give.
 	 */
 	@Test
 	void aLetterThatDidNotGoIsCountedAsRefusedAndStillThrown() {
@@ -899,7 +898,7 @@ class PostmanTest {
 		nowhere.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "2000");
 
 		assertThatThrownBy(() -> new Postman(nowhere, from, league, "", "", false, tally)
-				.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs", league))
+				.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs"))
 				.isInstanceOf(org.springframework.mail.MailSendException.class);
 		assertThatThrownBy(() -> postman.sendWith(new Said("Naslov", "Telo", WhatItIsAbout.PAYMENT), "clan@primer.rs",
 				aSlip("Telo", () -> {
