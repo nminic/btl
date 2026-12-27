@@ -90,7 +90,8 @@ export function useQueueCounts(): QueueCounts {
 }
 
 /**
- * Where administration opens: the first queue with something waiting in it (owner, 28.11.2026,
+ * Where administration opens for a moderator (the administrator is opened the panel, `Admin.tsx`): the first queue with something
+ * waiting in it (owner, 28.11.2026,
  * PDL P21, O1: „klik na „Administracija” vodi na prvi red koji nešto čeka”), which since the old screens went is
  * the screen that work waits on, with that work chosen (`WORK_OF`).
  *

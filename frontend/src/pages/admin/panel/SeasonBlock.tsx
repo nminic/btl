@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS, type PanelPeriod, type PanelSeason } from '../../../data/types'
 import { usePanelSeason } from '../../../data/useResource'
-import { formatDayInSentence, formatMonth, money } from '../../../i18n/format'
+import { formatDayInSentence, formatMonth, formatMonthAlone, money } from '../../../i18n/format'
 import { Sentence } from '../../../i18n/Sentence'
 import { useI18n } from '../../../i18n/useI18n'
 import { addressWithFilters, NO_FILTERS, SEASON_PARAM, type Filters } from '../rosterFilters'
@@ -122,65 +122,70 @@ function Months({ season }: { season: PanelSeason }) {
   const at = useCompetitorsAt(season.season)
   const sum = (of: (one: PanelPeriod) => number) => season.periods.reduce((all, one) => all + of(one), 0)
   const payments = sum((one) => one.payments)
+  /* The year is written only where the months are of two of them. */
+  const ofTwoYears = new Set(season.periods.flatMap(({ from }) => (from === undefined ? [] : [from.slice(0, 4)]))).size > 1
+  const nameOf = ofTwoYears ? formatMonth : formatMonthAlone
 
   return (
     <>
       <h3 className="panel-season__by-month" id="panel-season-by-month">
         {t('panel.season.byMonth')}
       </h3>
-      <table className="panel-season__months" aria-labelledby="panel-season-by-month">
-        <thead>
-          <tr>
-            <th scope="col">{t('panel.season.month')}</th>
-            <th scope="col">{t('panel.season.new')}</th>
-            <th scope="col">{t('panel.season.paid')}</th>
-            <th scope="col">RSD</th>
-            <th scope="col">EUR</th>
-          </tr>
-        </thead>
-        <tbody>
-          {season.periods.map((one) => (
-            <tr key={one.to}>
-              <th scope="row">
-                {one.from === undefined
-                  ? t('panel.season.before', { day: formatDayInSentence(one.to, locale) })
-                  : formatMonth(one.to.slice(0, 7), locale)}
-              </th>
+      <div className="table-scroll">
+        <table className="panel-season__months" aria-labelledby="panel-season-by-month">
+          <thead>
+            <tr>
+              <th scope="col">{t('panel.season.month')}</th>
+              <th scope="col">{t('panel.season.new')}</th>
+              <th scope="col">{t('panel.season.paid')}</th>
+              <th scope="col">RSD</th>
+              <th scope="col">EUR</th>
+            </tr>
+          </thead>
+          <tbody>
+            {season.periods.map((one) => (
+              <tr key={one.to}>
+                <th scope="row">
+                  {one.from === undefined
+                    ? t('panel.season.before', { day: formatDayInSentence(one.to, locale) })
+                    : nameOf(one.to.slice(0, 7), locale)}
+                </th>
+                <td>
+                  {/* The row of everything before leads nowhere: those with no day of registration are in it, and no two days
+                      of the filter find them. */}
+                  {one.from === undefined || one.newcomers === 0 ? (
+                    one.newcomers
+                  ) : (
+                    <Link to={at({ from: one.from, to: one.to })}>{one.newcomers}</Link>
+                  )}
+                </td>
+                <td>{one.payments}</td>
+                <td>{money(one.money.RSD, locale)}</td>
+                <td>{money(one.money.EUR, locale)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">{t('panel.season.total')}</th>
               <td>
-                {/* The row of everything before leads nowhere: those with no day of registration are in it, and no two days
-                    of the filter find them. */}
-                {one.from === undefined || one.newcomers === 0 ? (
-                  one.newcomers
+                <Link to={at()}>{season.competitors}</Link>
+              </td>
+              <td>
+                {/* The payment of a deleted member is counted and he is on no list, so the two can part, and a link that
+                    opens fewer than it says is not drawn. */}
+                {payments > 0 && payments === season.payment ? (
+                  <Link to={at({ values: { ...NO_FILTERS.values, basis: ['payment'] } })}>{payments}</Link>
                 ) : (
-                  <Link to={at({ from: one.from, to: one.to })}>{one.newcomers}</Link>
+                  payments
                 )}
               </td>
-              <td>{one.payments}</td>
-              <td>{money(one.money.RSD, locale)}</td>
-              <td>{money(one.money.EUR, locale)}</td>
+              <td>{money(sum((one) => one.money.RSD), locale)}</td>
+              <td>{money(sum((one) => one.money.EUR), locale)}</td>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">{t('panel.season.total')}</th>
-            <td>
-              <Link to={at()}>{season.competitors}</Link>
-            </td>
-            <td>
-              {/* The payment of a deleted member is counted and he is on no list, so the two can part, and a link that
-                  opens fewer than it says is not drawn. */}
-              {payments > 0 && payments === season.payment ? (
-                <Link to={at({ values: { ...NO_FILTERS.values, basis: ['payment'] } })}>{payments}</Link>
-              ) : (
-                payments
-              )}
-            </td>
-            <td>{money(sum((one) => one.money.RSD), locale)}</td>
-            <td>{money(sum((one) => one.money.EUR), locale)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
     </>
   )
 }

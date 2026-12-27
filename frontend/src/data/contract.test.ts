@@ -97,7 +97,10 @@ describe('the list of resources', () => {
       'pages',
       'pages/standing',
       'pairs',
-      /* Thirty since 27.12.2026, with the panel of the administration: the letters counted day by day (`PanelMailApi`). */
+      /* Thirty-one since 27.12.2026, with the panel of the administration: the season on sale in numbers (`PanelSeasonApi`),
+         answered to the administrator alone. */
+      'panel/season',
+      /* Thirty-two since 27.12.2026, with the panel of the administration: the letters counted day by day (`PanelMailApi`). */
       'panel/mail',
       'places',
       'pricing',

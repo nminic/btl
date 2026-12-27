@@ -212,9 +212,8 @@ const ADMIN = '000001'
 export const BEHIND_DAY = '2026-10-15'
 
 export const BEHIND: [string, Role, string | null, string][] = [
-  /* Sends on to the first queue with something waiting (owner, 28.11.2026, PDL P21, O1): in the sample the
-     results are all decided, and the payments, which stand next, wait on „Takmičari”. */
-  ['/sr/administracija', 'superadmin', ADMIN, 'Takmičari'],
+  /* The panel of the administrator (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”); a moderator is sent on. */
+  ['/sr/administracija', 'superadmin', ADMIN, 'Administracija'],
   ['/sr/administracija/cenovnik', 'superadmin', ADMIN, 'Cenovnik'],
   ['/sr/administracija/dogadjaji', 'superadmin', ADMIN, 'Događaji'],
   ['/sr/administracija/timovi', 'superadmin', ADMIN, 'Timovi'],

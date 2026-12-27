@@ -325,6 +325,8 @@ describe('a sentence with a value put into it', () => {
          draws it moved, unchanged, into a module of its own so the table of results could
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
+      '? (WaitingBlock.tsx)',
+      '? (WaitingBlock.tsx) <- formatDayMonth',
       '? (WhatTheServerSaid.tsx)',
       /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
          in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
@@ -859,13 +861,19 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
+         the name of the file, which is not a sentence at all. */
+      'panel.season.before <- formatDayInSentence',
+      'panel.season.held',
+      'panel.season.newcomers',
+      'panel.season.payments',
+      'panel.season.recent',
+      'panel.season.title',
       /* The letters of a day against the limit, and of one day altogether: every value a count in figures after „od”,
          „potrošeno”, „najviše” or „ukupno”, with no noun behind it. */
       'panelMail.meter',
       'panelMail.spent',
       'panelMail.total <- formatNumber',
-      /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
-         the name of the file, which is not a sentence at all. */
       'passport.alt',
       'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */

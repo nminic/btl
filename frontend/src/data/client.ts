@@ -164,10 +164,10 @@ export const RESOURCE_NAMES = [
   /* THE SCREEN „STATIČNE STRANE” (`PageWriteApi.standing`, 23.12.2026): one row per page, under the right
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
+  'pairs',
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',
-  'pairs',
   /* THE BLOCK „Mejlovi” OF THE PANEL OF THE ADMINISTRATION (`PanelMailApi`, 27.12.2026): how many letters went and were
      refused each day. To the administrator alone, 404 to the rest, and the same to every administrator. */
   'panel/mail',

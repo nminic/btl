@@ -4031,6 +4031,119 @@
     "notChosen": "Izaberi šta želiš da vidiš.",
     "withTheFee": "BTL kalendar u Google kalendaru ide uz važeću članarinu."
   },
+  "panel": {
+    "waiting": {
+      "title": "Čeka tvoju odluku",
+      "nothing": "Ništa ne čeka.",
+      "payment": {
+        "one": "uplata",
+        "few": "uplate",
+        "other": "uplata"
+      },
+      "bio": {
+        "one": "biografija",
+        "few": "biografije",
+        "other": "biografija"
+      },
+      "photo": {
+        "one": "fotografija",
+        "few": "fotografije",
+        "other": "fotografija"
+      },
+      "unconfirmed": {
+        "one": "nepotvrđena prijava",
+        "few": "nepotvrđene prijave",
+        "other": "nepotvrđenih prijava"
+      },
+      "reminder": {
+        "one": "podsetnik",
+        "few": "podsetnika",
+        "other": "podsetnika"
+      },
+      "report": {
+        "one": "prijava rezultata",
+        "few": "prijave rezultata",
+        "other": "prijava rezultata"
+      },
+      "correction": {
+        "one": "ispravka rezultata",
+        "few": "ispravke rezultata",
+        "other": "ispravki rezultata"
+      },
+      "newRace": {
+        "one": "nova trka",
+        "few": "nove trke",
+        "other": "novih trka"
+      },
+      "comment": {
+        "one": "komentar",
+        "few": "komentara",
+        "other": "komentara"
+      },
+      "proposal": {
+        "one": "nov tim",
+        "few": "nova tima",
+        "other": "novih timova"
+      },
+      "edit": {
+        "one": "izmena tima",
+        "few": "izmene tima",
+        "other": "izmena tima"
+      },
+      "logo": {
+        "one": "logo",
+        "few": "logoa",
+        "other": "logoa"
+      },
+      "since": {
+        "only": {
+          "today": "od danas",
+          "yesterday": "od juče",
+          "day": "od {day}"
+        },
+        "feminine": {
+          "today": "najstarija od danas",
+          "yesterday": "najstarija od juče",
+          "day": "najstarija od {day}"
+        },
+        "masculine": {
+          "today": "najstariji od danas",
+          "yesterday": "najstariji od juče",
+          "day": "najstariji od {day}"
+        }
+      }
+    },
+    "season": {
+      "title": "Sezona {season}",
+      "unknown": "Sezona",
+      "held": "{held} od {count} takmičara ima članstvo",
+      "payment": "uplatilo",
+      "feeExempt": "oslobođeno članarine",
+      "balance": "iz balansa",
+      "notPaid": "još nije uplatilo",
+      "recent": {
+        "one": "U poslednjih 30 dana stigao je {newcomers} i {payments}.",
+        "few": "U poslednjih 30 dana stigla su {newcomers} i {payments}.",
+        "other": "U poslednjih 30 dana stiglo je {newcomers} i {payments}."
+      },
+      "newcomers": {
+        "one": "{count} nov takmičar",
+        "few": "{count} nova takmičara",
+        "other": "{count} novih takmičara"
+      },
+      "payments": {
+        "one": "{count} uplata",
+        "few": "{count} uplate",
+        "other": "{count} uplata"
+      },
+      "byMonth": "Po mesecima",
+      "month": "Mesec",
+      "new": "Novi",
+      "paid": "Uplate",
+      "total": "Ukupno",
+      "before": "Do {day}"
+    }
+  },
   "panelMail": {
     "title": "Mejlovi",
     "period": "Period",
