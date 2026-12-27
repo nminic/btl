@@ -329,10 +329,11 @@ describe('a race carried into a copy of its event', () => {
        And except the dots, which no writer of a race record writes: they are the
        server's answer about the results a race has (`CalendarApi.DOTS`, 16.10.2026),
        and a copy is a race nobody has run yet. Nor the end, which the server works out of
-       the start and the limit (26.12.2026), and both of those are carried. */
+       the start and the limit (26.12.2026), and both of those are carried; nor the moment of the start, which it
+       works out of the start and the country. */
     expect(Object.keys(copy).sort()).toEqual(
       Object.keys(timed)
-        .filter((one) => one !== 'id' && one !== 'dots' && one !== 'endsAt')
+        .filter((one) => one !== 'id' && !['dots', 'endsAt', 'startsAt'].includes(one))
         .sort(),
     )
   })

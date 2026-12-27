@@ -276,6 +276,74 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		assertThat(AnotherReader.said(eventsAt(addressOf(THE_ASKER, "whole")).get(bare), "DTSTART")).isEqualTo("20270105");
 	}
 
+	// ------------------------------------------------------------------------------ the moment a list goes by
+
+	private void startsAt(long race, String start) {
+		db.sql("update race set start_time = ?::time where id = ?").params(start, race).update();
+	}
+
+	private void heldIn(String country) {
+		db.sql("update btl_event set place_id = (select p.id from place p join country c on c.id = p.country_id"
+				+ " where c.code = ? order by p.rank limit 1)").param(country).update();
+	}
+
+	/** The second morning starts earlier in the day than the first, and another race of the first earlier than both. */
+	@Test
+	void anEventStartsWithTheFirstRaceOfItsFirstDay() throws Exception {
+		startsAt(firstMorning, "09:00");
+		startsAt(secondMorning, "06:00");
+
+		assertThat(read("/api/events", twoDays)).containsEntry("startsAt", "2027-06-05T07:00:00Z");
+		assertThat(read("/api/races", firstMorning)).containsEntry("startsAt", "2027-06-05T07:00:00Z");
+		assertThat(read("/api/races", secondMorning)).containsEntry("startsAt", "2027-06-06T04:00:00Z");
+
+		startsAt(race(twoDays, "Rana", "2027-06-05"), "07:30");
+		race(twoDays, "Bez sata", "2027-06-05");
+
+		assertThat(read("/api/events", twoDays)).containsEntry("startsAt", "2027-06-05T05:30:00Z");
+	}
+
+	/** By the clock of the country, winter's too, and nothing where a country has more than one. */
+	@Test
+	void theMomentIsByTheClockOfTheCountry() throws Exception {
+		startsAt(hisRace, "09:00");
+		startsAt(firstMorning, "09:00");
+
+		assertThat(read("/api/events", hisEvent)).containsEntry("startsAt", "2027-03-03T08:00:00Z");
+
+		heldIn("GB");
+
+		assertThat(read("/api/events", hisEvent)).containsEntry("startsAt", "2027-03-03T09:00:00Z");
+		assertThat(read("/api/events", twoDays)).containsEntry("startsAt", "2027-06-05T08:00:00Z");
+		assertThat(read("/api/races", firstMorning)).containsEntry("startsAt", "2027-06-05T08:00:00Z");
+
+		heldIn("US");
+
+		assertThat(read("/api/events", hisEvent)).containsEntry("startsAt", "");
+		assertThat(read("/api/races", hisRace)).containsEntry("startsAt", "").containsEntry("startTime", "09:00");
+	}
+
+	/** A race without an hour gives its event none, and the hour an older server left on the event is not read here either. */
+	@Test
+	void withoutAnHourThereIsNoMoment() throws Exception {
+		db.sql("update btl_event set start_time = '18:30' where id = ?").param(hisEvent).update();
+
+		assertThat(read("/api/events", hisEvent)).containsEntry("startsAt", "");
+		assertThat(read("/api/races", hisRace)).containsEntry("startsAt", "");
+	}
+
+	@ParameterizedTest
+	@CsvSource({"training", "gathering"})
+	void aTrainingAndAGatheringStartAtTheirOwnHour(String kind) throws Exception {
+		long entered = enteredTraining(kind, "18:30");
+
+		assertThat(read("/api/events", entered)).containsEntry("date", "2027-04-04")
+				.containsEntry("startsAt", "2027-04-04T16:30:00Z");
+
+		assertThat(sends(put("/api/events/" + entered), anEvent(kind, "")).getStatus()).isEqualTo(200);
+		assertThat(read("/api/events", entered)).containsEntry("startsAt", "");
+	}
+
 	// ------------------------------------------------------------------------------ who may
 
 	@Test
