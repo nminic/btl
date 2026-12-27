@@ -12,6 +12,7 @@ describe('the hour an event starts at on one of its days', () => {
       aRace(1, 1, '2027-07-17', '18:00'),
       aRace(2, 1, '2027-07-17', '09:00'),
       aRace(3, 1, '2027-07-17'),
+      aRace(5, 1, '2027-07-17', '12:00'),
       aRace(4, 1, '2027-07-18', '07:00'),
     ]
 

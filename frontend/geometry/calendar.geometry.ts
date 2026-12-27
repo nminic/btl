@@ -391,17 +391,24 @@ const theContrasts = () => {
   })
 }
 
-test('every colour on a tile can be read on the ground the tile was given, whatever it is and whoever reads it', async ({ open }) => {
-  const { page } = await open({ width: 1280, text: 100 }, CALENDAR, READY_HIS, HIS_ANSWERS)
-  const found = await page.evaluate(theContrasts)
+/* Before the month, when he is going to two of them, and after it, when every day of it is past. */
+for (const [day, going] of [['2027-03-20', true], ['2027-06-20', false]] as const) {
+  test.describe(`read on ${day}`, () => {
+    test.use({ theDay: day })
 
-  for (const kind of ['training', 'gathering', 'unscored', 'featured', 'mine']) {
-    expect(found.some((one) => one.what.includes(`tile--${kind}`)), `a tile that is ${kind}`).toBe(true)
-  }
-  expect(found.some((one) => one.what.includes('tile--featured tile--mine')), 'a golden one he goes to').toBe(true)
-  expect(found.filter((one) => one.what.startsWith('.length-dot')).length).toBeGreaterThan(20)
-  expect(found.filter((one) => one.ratio < one.floor)).toEqual([])
-})
+    test('every colour on a tile can be read on the ground the tile was given, whatever the tile is', async ({ open }) => {
+      const { page } = await open({ width: 1280, text: 100 }, CALENDAR, READY_HIS, HIS_ANSWERS)
+      const found = await page.evaluate(theContrasts)
+
+      for (const kind of ['training', 'gathering', 'unscored', 'featured']) {
+        expect(found.some((one) => one.what.includes(`tile--${kind}`)), `a tile that is ${kind}`).toBe(true)
+      }
+      expect(found.some((one) => one.what.includes('tile--featured tile--mine')), 'a golden one he goes to').toBe(going)
+      expect(found.filter((one) => one.what.startsWith('.length-dot')).length).toBeGreaterThan(20)
+      expect(found.filter((one) => one.ratio < one.floor)).toEqual([])
+    })
+  })
+}
 
 /** The box with the timetable, or nothing. */
 const box = (page: Page) => page.getByRole('tooltip')

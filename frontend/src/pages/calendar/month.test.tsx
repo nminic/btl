@@ -146,6 +146,16 @@ describe('what a tile says', () => {
   })
 })
 
+it('carries the hour it began at into the next week, though the day it goes on in has its own', async () => {
+  const long = anEvent(8, 'Preko nedelje', '2027-07-01')
+
+  await july([long], [aRace(1, 8, '2027-07-18', '16:00'), aRace(2, 8, '2027-07-19', '07:00')])
+
+  const pieces = screen.getAllByRole('link', { name: /Preko nedelje/ })
+
+  expect(pieces.map((one) => part(one, 'at')?.textContent)).toEqual(['16:00', '16:00'])
+})
+
 describe('what an active member is told', () => {
   const HIS = anEvent(1, 'Moja trka', '2027-07-10')
   const ANOTHERS = anEvent(2, 'Tuđa trka', '2027-07-11')
@@ -207,8 +217,9 @@ describe('the box with the timetable', () => {
   const EVENTS = [FESTIVAL, PLAIN, TRAINING, GATHERING]
   const RACES = [
     aRace(1, 1, '2027-07-18', '08:00', { name: 'Festival - 5k', distanceKm: 5 }),
-    aRace(2, 1, '2027-07-17', '18:00', { name: 'Festival - štafeta', distanceKm: 20 }),
-    aRace(3, 1, '2027-07-17', '09:00', { name: 'Trka zaliva', distanceKm: 42.2, category: 'marathon', dots: ['marathon'] }),
+    aRace(2, 1, '2027-07-17', '09:00', { name: 'Festival - štafeta', distanceKm: 20 }),
+    /* The longest, which every other list of races begins with, starts last. */
+    aRace(3, 1, '2027-07-17', '18:00', { name: 'Trka zaliva', distanceKm: 42.2, category: 'marathon', dots: ['marathon'] }),
     aRace(4, 2, '2027-07-22', '10:00', { name: 'Slobodna', kind: 'free', distanceKm: 0 }),
   ]
   const box = () => screen.findByRole('tooltip')
@@ -230,8 +241,8 @@ describe('the box with the timetable', () => {
     /* The name of the event is not said again before the name of a race, nor its length; his race carries the tick. */
     expect(rows(found)).toEqual([
       'subota, 17. jul 2027.',
-      `9:00 42,2 km Trka zaliva, ${sr.calendar.mine}`,
-      '18:00 20 km štafeta',
+      '9:00 20 km štafeta',
+      `18:00 42,2 km Trka zaliva, ${sr.calendar.mine}`,
       'nedelja, 18. jul 2027.',
       '8:00 5 km ',
     ])
