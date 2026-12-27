@@ -577,6 +577,7 @@ class TwoWritesOfOneEventAtOnceTest {
 		assertThat(heard.list).singleElement().satisfies(line -> {
 			assertThat(line.getLevel()).isEqualTo(Level.WARN);
 			assertThat(line.getFormattedMessage()).contains("event " + moved + " ");
+			assertThat(line.getThrowableProxy()).isNotNull();
 			assertThat(line.getThrowableProxy().getMessage()).contains("no link is written");
 		});
 	}
