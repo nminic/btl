@@ -166,6 +166,10 @@
       "title": "Sponzori (administracija)",
       "description": "Sponzori lige: ko se smenjuje u boksu \"Sponzor dana\", ko stoji u traci na dnu naslovne strane, i kojim redom."
     },
+    "adminVisits": {
+      "title": "Posete (administracija)",
+      "description": "Koliko poseta ima portal, odakle dolaze i šta gledaju."
+    },
     "adminRoster": {
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."

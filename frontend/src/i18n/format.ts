@@ -34,7 +34,7 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
 
 /** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month' | 'dayAndMonthShort'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -67,6 +67,8 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
   monthShort: { month: 'short', timeZone: 'UTC' },
   /* „decembar”, a month in a table of months of one year (the panel of the administration, 27.12.2026). */
   month: { month: 'long', timeZone: 'UTC' },
+  /* „14. mar”, under the bars of the charts of the screen „Posete” (27.12.2026). */
+  dayAndMonthShort: { day: 'numeric', month: 'short', timeZone: 'UTC' },
 }
 
 /** What the shapes are, for a guard that has to say every one of them still
@@ -302,6 +304,11 @@ export function formatWeekdayAndDay(isoDate: string, locale: string): string {
 /** „dec", the month as a leaf of a calendar has it. */
 export function formatShortMonth(isoDate: string, locale: string): string {
   return dateFormat(locale, 'monthShort').format(new Date(isoDate))
+}
+
+/** „14. mar", a day where there is no room for more. */
+export function formatDayAndShortMonth(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'dayAndMonthShort').format(new Date(isoDate))
 }
 
 export function formatShortDate(isoDate: string, locale: string): string {

@@ -20,6 +20,7 @@ import {
   WHEN_WRITING_A_LEAGUE,
 } from '../admin/leagueWrites'
 import { WHEN_WRITING_A_PRICE } from '../admin/priceWrites'
+import { WHEN_NAMING_A_POST } from '../admin/visitsRead'
 import { must } from '../../test/at'
 import { WHEN_WRITING_A_MODERATOR } from '../admin/moderatorWrites'
 import { WHEN_ACTIVATING, WHEN_BOOKING_A_PAYMENT } from '../admin/activation'
@@ -334,6 +335,8 @@ const NOT_A_REASON: Record<string, string[]> = {
   /* Where Google sends a member back to, and the cookie that says the browser is the one that started. */
   'GoogleCalendarApi.java': ['/api/google-calendar/return', '__Secure-btl-google'],
   'PricingWriteApi.java': ['fee', 'referral'],
+  /* Two pieces of the questions `VisitsApi` puts to the tables, and nothing it answers. */
+  'VisitsApi.java': [' where day between ? and ?', " and source <> 'reopened'"],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
   'StatementApi.java': [
@@ -523,6 +526,9 @@ const NOT_YET_ON_ANY_SCREEN: Record<string, string[]> = {
      (`profile/InviteToTeam.tsx`), both through `pages/joiningThisTeam.ts`, so both names have a
      dictionary on the line for that file below and the entry went, as the case at the bottom of
      this file requires of a reason whose screen has arrived. */
+  /* `GET /api/visits` turns away two days that are no period. „Posete” reckons its own from today
+     (`admin/visitsReckoned.ts`), so nobody writes one there; a screen that lets somebody pick the days answers it. */
+  'VisitsApi.java': ['thePeriodIsNotOne'],
   /* THE UNSCORED RACE stood here with `LeagueWriteApi`'s `anUnscoredRaceIsNotInALeague` from step 1 of its
      increment until step 3, which maps it on the panel of a competition's races (`admin/leagueWrites.ts`,
      PDL 14.11.2026), so the entry went, as the case at the bottom of this file requires. */
@@ -644,6 +650,8 @@ describe('the reasons the server can name', () => {
        ELEVEN AND NINE since 23.12.2026: `thePriceListHasMoved`, said by the window of a price, which says what price it
        began on (`admin/PriceWindow.tsx`). */
     ['PricingWriteApi.java', [WHEN_WRITING_A_PRICE], 11],
+    /* „Posete”, 27.12.2026: the name of a post, and the period, which nobody writes (`NOT_YET_ON_ANY_SCREEN`). */
+    ['VisitsApi.java', [WHEN_NAMING_A_POST], 4],
     /* THE SEVENTH, ADDED WITH B106: making a moderator, ticking his boxes and taking his
        moderatorship away are one class and one screen (`admin/AdminModerators.tsx`), so
        one dictionary covers all four reasons the class declares. */
