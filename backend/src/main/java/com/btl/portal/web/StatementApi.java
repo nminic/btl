@@ -354,7 +354,7 @@ class StatementApi {
 			return;
 		}
 
-		List<Known> known = known(everybody());
+		List<Known> known = everybody();
 		Timestamp now = Timestamp.from(clock.instant());
 
 		for (Stored one : lines) {
@@ -693,10 +693,8 @@ class StatementApi {
 		}
 	}
 
-	/** What the label „Očekivan iznos" says this member sends for this season, in dinars. */
-	private BigDecimal expectedOf(long competitorId, int season) {
-		LocalDate born = db.sql("select birth_date from competitor where id = ?")
-				.param(competitorId).query(LocalDate.class).single();
+	/** What the label „Očekivan iznos" says a member born on this day sends for this season, in dinars. */
+	private BigDecimal expectedOf(LocalDate born, int season) {
 		LocalDate today = LocalDate.ofInstant(clock.instant(), SeasonClock.ZONE);
 
 		return MembershipPrice.on(priceRows.all(), today, born.getYear(), season, DINARS).expected();
@@ -807,8 +805,7 @@ class StatementApi {
 			return List.of();
 		}
 
-		List<Candidate> everybody = everybody();
-		List<Known> known = known(everybody);
+		List<Known> known = everybody();
 		Map<Long, Set<Long>> unbound = unbound();
 		int onSale = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 
@@ -826,7 +823,7 @@ class StatementApi {
 			   taken again, while the queue, which asks the line, left it out. */
 			if (one.booked() || one.credited()) {
 				return line(one, one.booked() ? BOOKED : CREDITED,
-						one.bookedTo() == null ? null : find(everybody, one.bookedTo()), List.of(), null);
+						one.bookedTo() == null ? null : find(known, one.bookedTo()), List.of(), null);
 			}
 
 			if (one.setAside()) {
@@ -899,7 +896,7 @@ class StatementApi {
 			return one.pairedMemberLeft() ? WhyALineWaits.PAIRED_MEMBER_LEFT : WhyALineWaits.NOBODY_NAMED;
 		}
 
-		long who;
+		Candidate who;
 
 		if (one.reference() != null) {
 			Optional<Candidate> named = PaymentApi.A_REFERENCE.matcher(one.reference()).matches()
@@ -915,7 +912,7 @@ class StatementApi {
 				return WhyALineWaits.ANOTHER_SEASON;
 			}
 
-			who = named.get().competitorId();
+			who = named.get();
 		}
 		else {
 			ByName byName = ByName.of(one.payer(), known);
@@ -928,18 +925,22 @@ class StatementApi {
 				return WhyALineWaits.NO_NUMBER;
 			}
 
-			who = byName.whole().getFirst().competitorId();
+			who = byName.whole().getFirst();
 		}
 
 		if (one.season() != onSale) {
 			return WhyALineWaits.NOT_THE_SEASON_ON_SALE;
 		}
 
-		if (currencyOf.of(who) != DINARS) {
+		/* HIS MONEY AND HIS BIRTH YEAR COME FROM THE READING THAT NAMED HIM ({@link #everybody}), never asked again
+		   one man at a time: a man deleted between the two would answer the whole request 404 or 500. */
+		Known him = known.stream().filter(k -> k.candidate().equals(who)).findFirst().orElseThrow();
+
+		if (him.billedIn() != DINARS) {
 			return WhyALineWaits.NOT_IN_DINARS;
 		}
 
-		if (one.amount().compareTo(expectedOf(who, onSale)) != 0) {
+		if (one.amount().compareTo(expectedOf(him.born(), onSale)) != 0) {
 			return WhyALineWaits.NOT_THE_EXPECTED_AMOUNT;
 		}
 
@@ -947,7 +948,7 @@ class StatementApi {
 		   ručnu proveru” (owner, 19.12.2026): a membership made the line „already recorded” above, so what is left is a
 		   payment without one (a season he left) and a cancelled one (phase 3 (c)). */
 		List<String> payments = db.sql("select state from payment where competitor_id = ? and season = ?")
-				.params(who, one.season()).query(String.class).list();
+				.params(who.competitorId(), one.season()).query(String.class).list();
 
 		if (payments.contains("recorded")) {
 			return WhyALineWaits.A_PAYMENT_STANDS;
@@ -957,7 +958,7 @@ class StatementApi {
 			return WhyALineWaits.A_CANCELLED_PAYMENT;
 		}
 
-		if (pairs.getOrDefault(pairOf(who, one.season()), 0) > 1) {
+		if (pairs.getOrDefault(pairOf(who.competitorId(), one.season()), 0) > 1) {
 			return WhyALineWaits.TWO_LINES;
 		}
 
@@ -1040,16 +1041,12 @@ class StatementApi {
 	 * every line, and folding it there made the comparison 305 to 538 ms for a hundred lines and six hundred
 	 * members, inside the write transaction (PENDING, security review of PR 843, S4, 28.11.2026).
 	 */
-	record Known(Candidate candidate, PayerName.Member folded) {
+	record Known(Candidate candidate, PayerName.Member folded, LocalDate born, Currency billedIn) {
 	}
 
-	private static List<Known> known(List<Candidate> everybody) {
-		return everybody.stream()
-				.map(one -> new Known(one, PayerName.member(one.firstName(), one.lastName()))).toList();
-	}
-
-	private static Candidate find(List<Candidate> everybody, long competitorId) {
-		return everybody.stream().filter(one -> one.competitorId() == competitorId).findFirst().orElseThrow();
+	private static Candidate find(List<Known> everybody, long competitorId) {
+		return everybody.stream().map(Known::candidate).filter(one -> one.competitorId() == competitorId).findFirst()
+				.orElseThrow();
 	}
 
 	private static Line line(Stored one, String state, Candidate member, List<Candidate> candidates,
@@ -1061,15 +1058,19 @@ class StatementApi {
 
 	/**
 	 * Every member, with what tells two of one name apart: the number and the town, the two a row of the
-	 * screen Takmičari carries ({@link RosterApi}).
+	 * screen Takmičari carries ({@link RosterApi}). And with what the word of a line asks about a man, his
+	 * birth date and the money he is billed in, in the same statement, so one reading answers for one state
+	 * of him.
 	 */
-	private List<Candidate> everybody() {
+	private List<Known> everybody() {
 		return db.sql("select c.id, c.member_number, c.first_name, c.last_name,"
-						+ " coalesce(town.name, c.city) as city"
-						+ " from competitor c left join place town on town.id = c.place_id"
+						+ " coalesce(town.name, c.city) as city, c.birth_date, " + CurrencyOfMember.HIS_COUNTRY
+						+ CurrencyOfMember.OF_A_COMPETITOR
 						+ " order by c.last_name, c.first_name, c.id")
-				.query((row, i) -> new Candidate(row.getLong(1), row.getString(2), row.getString(3),
-						row.getString(4), row.getString(5)))
+				.query((row, i) -> new Known(new Candidate(row.getLong(1), row.getString(2), row.getString(3),
+						row.getString(4), row.getString(5)),
+						PayerName.member(row.getString(3), row.getString(4)), row.getDate(6).toLocalDate(),
+						Currency.of(row.getString(7))))
 				.list();
 	}
 

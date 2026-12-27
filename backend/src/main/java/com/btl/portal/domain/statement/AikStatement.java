@@ -353,10 +353,10 @@ public final class AikStatement {
 		   purpose, above it, are what a payer wrote. */
 		Line totals = lines.stream()
 				.filter(line -> line.page() == end.page() && line.y() >= end.y())
-				.filter(line -> line.hasRun(List.of("Ukupno", "stavki", side)))
+				.filter(line -> line.totalOf(side) >= 0)
 				.findFirst()
 				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no total for " + side));
-		int count = Integer.parseInt(totals.after(List.of("Ukupno", "stavki", side), A_COUNT)
+		int count = Integer.parseInt(totals.countOf(side)
 				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no count for " + side)));
 
 		/* THE TOTAL OF A SIDE WITH NO ITEM may be printed as nothing at all, so it is asked for only
@@ -606,6 +606,39 @@ public final class AikStatement {
 			List<Word> leftToRight = words.stream().sorted(Comparator.comparingDouble(Word::x)).toList();
 
 			return new Line(words.getFirst().page(), words.getFirst().y(), leftToRight);
+		}
+
+		/**
+		 * Where „Ukupno stavki" followed by the label of a side stands on this line, or -1. The label is asked
+		 * as the start of its word and not as the whole of it: see {@link #countOf}.
+		 */
+		int totalOf(String side) {
+			int at = indexOf(List.of("Ukupno", "stavki"));
+
+			return at >= 0 && at + 2 < words.size() && words.get(at + 2).text().startsWith(side) ? at + 2 : -1;
+		}
+
+		/**
+		 * The count of items the statement prints beside the label of a side, asked only of a line that has
+		 * the label ({@link #totalOf}).
+		 *
+		 * <p><b>It may be one word with the label.</b> The count is right aligned at about 214 points and the
+		 * label „potražuje:" ends at 199.84 on the real statements; a count of three digits begins at 199.8,
+		 * with no gap, so PDFBox reads „potražuje:100" as one word. Read only as the next word, every
+		 * statement of a hundred items or more was refused whole. The count read is still compared with
+		 * the items read.
+		 */
+		Optional<String> countOf(String side) {
+			int at = totalOf(side);
+			String glued = words.get(at).text().substring(side.length());
+
+			if (!glued.isEmpty()) {
+				return A_COUNT.matcher(glued).matches() ? Optional.of(glued) : Optional.empty();
+			}
+
+			return at + 1 < words.size() && A_COUNT.matcher(words.get(at + 1).text()).matches()
+					? Optional.of(words.get(at + 1).text())
+					: Optional.empty();
 		}
 
 		boolean has(String text) {
