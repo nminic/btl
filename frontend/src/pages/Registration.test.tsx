@@ -1,6 +1,6 @@
 import { SLOW } from '../test/slow'
 import { theCookieNames } from '../test/setup'
-import { configure, fireEvent, getConfig, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, getConfig, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ClockProvider } from '../clock/ClockProvider'
 import { registracija } from '../forms/definitions'
@@ -8,6 +8,7 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { first, inputElement, must } from '../test/at'
 import { renderAt } from '../test/render'
 import sr from '../i18n/sr.json'
+import en from '../i18n/en.json'
 import {
   answeredWith,
   answeringCategory,
@@ -23,6 +24,7 @@ import { clearResourceCache } from '../data/client'
 import { NewResult } from './member/NewResult'
 import { SessionProvider } from '../session/SessionProvider'
 import { Registration } from './Registration'
+import { OLD_ENOUGH } from './account/formOpened'
 import { typeATownTheCodebookKnows } from '../test/town'
 
 /* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS, the shape of `pages/admin/saveWhileSaving.test.tsx`
@@ -298,7 +300,7 @@ describe('what tells a machine from a person', () => {
     expect(must(posted[0], 'the posting') - must(handed[0], 'the moment')).toBeGreaterThan(3000)
   }, SLOW)
 
-  it('posts nothing at all where no moment can be had, and says the sentence', async () => {
+  it('posts nothing at all where no moment can be had, and says it could not reach the server', async () => {
     openedForm = () => Promise.reject(new TypeError('no network'))
 
     const user = setupUser()
@@ -306,10 +308,253 @@ describe('what tells a machine from a person', () => {
 
     await fillAndSend(user)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^Prijava ovog puta nije prošla\./)
+    expect(await screen.findByRole('alert')).toHaveTextContent(sr.server.nothing)
     expect(bodies()).toEqual([])
     expect(openingsAsked()).toHaveLength(2)
     expect(theFirstName()).toBe('Vladan')
+  }, SLOW)
+
+  /** Longer than a stamp is held, so anything that was going to follow has had its turn. */
+  const longerThanTheHold = () => new Promise((passed) => setTimeout(passed, OLD_ENOUGH + 600))
+
+  /** A moment that arrives when the case says so. */
+  function heldBack() {
+    let arrive: () => void = () => {}
+    const moment = new Promise<Response>((resolve) => {
+      arrive = () => {
+        resolve(new Response('{"formOpened":"opening-late"}'))
+      }
+    })
+    openedForm = () => moment
+
+    return () => {
+      arrive()
+    }
+  }
+
+  const theMail = () => screen.getByLabelText(/Adresa elektronske pošte/)
+
+  async function pressedAndWaiting(user: ReturnType<typeof setupUser>) {
+    await fillAndSend(user)
+    await waitFor(() => {
+      expect(openingsAsked()).toHaveLength(2)
+    })
+  }
+
+  it('sends what stands on the form when it sends, not what stood there at the press', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await pressedAndWaiting(user)
+    await user.clear(theMail())
+    await user.type(theMail(), 'ispravljen@primer.rs')
+
+    expect(await screen.findByText(/ispravljen@primer\.rs/)).toBeVisible()
+    expect(bodies()[1]).toEqual(expect.objectContaining({ email: 'ispravljen@primer.rs' }))
+  }, SLOW)
+
+  it('sends nothing where a change made in the meantime left a field wrong, and says so on the field', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await pressedAndWaiting(user)
+    await user.clear(screen.getByLabelText(/^Ime$/))
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Ime$/)).toHaveAttribute('aria-invalid', 'true')
+    })
+    expect(screen.getByLabelText(/^Ime$/)).toHaveFocus()
+    expect(screen.queryByText(sr.registration.sending)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(bodies()).toHaveLength(1)
+
+    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(bodies()[1]).toEqual(expect.objectContaining({ firstName: 'Vladimir' }))
+  }, SLOW)
+
+  it('holds a moment that arrives after the press until it is old enough', async () => {
+    const { posted } = watched([() => did()])
+    const arrive = heldBack()
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+    expect(screen.getByText(sr.registration.sending)).toBeVisible()
+    const arrived = performance.now()
+    arrive()
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(bodies()).toEqual([expect.objectContaining({ formOpened: 'opening-late' })])
+    expect(must(posted[0], 'the posting') - arrived).toBeGreaterThan(3000)
+  }, SLOW)
+
+  it('does not hold a moment that was there before the press', async () => {
+    const { posted } = watched([() => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await fillEverythingExceptBirthDate(user)
+    await user.type(screen.getByLabelText(/Datum rođenja/), '12041985')
+    const pressed = performance.now()
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(must(posted[0], 'the posting') - pressed).toBeLessThan(2000)
+  }, SLOW)
+
+  it.each([
+    ['the answer is lost on the way back', () => Promise.reject(new TypeError('no network'))],
+    ['the server falls over', () => answeredWith(500)],
+  ])('does not send again by itself where %s', async (_, answer) => {
+    registrationAnswered(answer)
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+    expect(await screen.findByRole('alert')).toBeVisible()
+    await longerThanTheHold()
+
+    expect(bodies()).toHaveLength(1)
+    expect(openingsAsked()).toHaveLength(1)
+  }, SLOW)
+
+  it('keeps the new moment for the next press', async () => {
+    watched([
+      () => refused('registrationNotSentOpenAgain'),
+      () => refused('theAddressIsTaken', 409),
+      () => did(),
+    ])
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+    expect(await screen.findByRole('alert')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(bodies()[2]).toEqual(expect.objectContaining({ formOpened: 'opening-2' }))
+    expect(openingsAsked()).toHaveLength(2)
+  }, SLOW)
+
+  async function onTheRealRoute(user: ReturnType<typeof setupUser>) {
+    const { router } = renderAt('/sr/registracija', 'visitor', null, undefined, OPEN)
+    await screen.findByRole('heading', { level: 1, name: 'Registracija' })
+    await fillAndSend(user)
+
+    return router
+  }
+
+  it('sends nothing for a reader who has gone to another screen while it waited', async () => {
+    watched([() => did()])
+    const arrive = heldBack()
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+
+    await act(() => router.navigate('/sr/takmicari'))
+    arrive()
+    await act(longerThanTheHold)
+
+    expect(bodies()).toEqual([])
+    expect(router.state.location.pathname).toBe('/sr/takmicari')
+  }, SLOW)
+
+  it('calls the sending off at a change of language, keeps what was typed and takes the next press', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+    await waitFor(() => {
+      expect(openingsAsked()).toHaveLength(2)
+    })
+
+    await act(() => router.navigate('/en/registracija'))
+
+    expect(screen.queryByText(en.registration.sending)).toBeNull()
+    await act(longerThanTheHold)
+    expect(bodies()).toHaveLength(1)
+    expect(router.state.location.pathname).toBe('/en/registracija')
+    expect(screen.getByDisplayValue('Vladan')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: en.registration.submit }))
+
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(2)
+    })
+    expect(bodies()[1]).toEqual(expect.objectContaining({ mailLanguage: 'en' }))
+  }, SLOW)
+
+  it('leaves the next press alone when the one it called off ends', async () => {
+    let answer: (response: Response) => void = () => {}
+    registrationAnswered(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const arrive = heldBack()
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+
+    await act(() => router.navigate('/en/registracija'))
+    const again = screen.getByRole('button', { name: en.registration.submit })
+    await user.click(again)
+    arrive()
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(1)
+    })
+    await act(longerThanTheHold)
+
+    expect(screen.getByText(en.registration.sending)).toBeVisible()
+    await user.click(again)
+    expect(bodies()).toHaveLength(1)
+
+    await act(async () => {
+      answer(did())
+    })
+  }, SLOW)
+
+  it('asks for nothing more where the reader left while the request was out', async () => {
+    let answer: (response: Response) => void = () => {}
+    registrationAnswered(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        }),
+    )
+
+    const user = setupUser()
+    const router = await onTheRealRoute(user)
+    await waitFor(() => {
+      expect(bodies()).toHaveLength(1)
+    })
+
+    await act(() => router.navigate('/en/registracija'))
+    /* Still out, and so still the one press: the screen goes on saying it is sending. */
+    expect(screen.getByText(en.registration.sending)).toBeVisible()
+    await act(async () => {
+      answer(refused('registrationNotSentOpenAgain'))
+    })
+    await waitFor(() => {
+      expect(screen.queryByText(en.registration.sending)).toBeNull()
+    })
+    await act(longerThanTheHold)
+
+    expect(bodies()).toHaveLength(1)
+    expect(openingsAsked()).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
   }, SLOW)
 })
 

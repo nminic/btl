@@ -39,12 +39,17 @@ export async function whenTheFormWasOpened(): Promise<string> {
   }
 }
 
+/** Waits for as long as a stamp has to be held before anything is sent with it. */
+export function untilOldEnough(): Promise<void> {
+  return new Promise((passed) => setTimeout(passed, OLD_ENOUGH))
+}
+
 /** A new stamp, handed back only once the server will take it; an empty one at once. */
 export async function aStampOldEnough(): Promise<string> {
   const stamp = await whenTheFormWasOpened()
 
   if (stamp !== '') {
-    await new Promise((passed) => setTimeout(passed, OLD_ENOUGH))
+    await untilOldEnough()
   }
 
   return stamp
