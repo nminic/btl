@@ -13,13 +13,16 @@ import { eventInTheHead } from './eventInTheHead'
 describe('the title and the description of an event', () => {
   const serbian = (key: string, params?: TranslateParams) => translate(sr, 'sr', key, params)
   const english = (key: string, params?: TranslateParams) => translate(en, 'en', key, params)
-  const event = (one: (typeof cases)[number]) => ({ ...one.event, id: 'this' }) as unknown as BtlEvent
-  /* A race of another event stands between this one's, so the reading of whose race it is is measured in every case. */
-  const races = (one: (typeof cases)[number]) =>
-    [
-      { eventId: 'another', date: '2031-01-01', kind: 'length', distanceKm: 777, limitSeconds: 0, startTime: '03:00', cutoffSeconds: 9 },
-      ...one.event.races.map((race) => ({ ...race, eventId: 'this' })),
-    ] as unknown as Race[]
+  /* Read as the browser reads an answer of the server: out of JSON. */
+  const event = (one: (typeof cases)[number]): BtlEvent => JSON.parse(JSON.stringify({ ...one.event, id: 1 }))
+  /* A race of another event stands before this one's, so the reading of whose race it is is measured in every case. */
+  const races = (one: (typeof cases)[number]): Race[] =>
+    JSON.parse(
+      JSON.stringify([
+        { eventId: 2, date: '2031-01-01', kind: 'length', distanceKm: 777, limitSeconds: 0, startTime: '03:00', cutoffSeconds: 9 },
+        ...one.event.races.map((race) => ({ ...race, eventId: 1 })),
+      ]),
+    )
 
   it.each(cases.map((one) => [one.what, one] as const))('%s', (_what, one) => {
     expect(eventInTheHead(event(one), races(one), serbian, 'sr')).toEqual({ ...one.sr, whole: true })
