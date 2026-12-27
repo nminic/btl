@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
+import { seenPart } from '../components/seenPart'
 import { Toast } from '../components/Toast'
 import { useToast } from '../components/useToast'
 import { useFilterParams } from '../app/useFilterParams'
@@ -346,7 +347,9 @@ export function Registration() {
 
     const { top, bottom } = calledOff.getBoundingClientRect()
 
-    if (top < 0 || bottom > window.innerHeight) {
+    const seen = seenPart()
+
+    if (top < seen.top || bottom > seen.bottom) {
       setBubbled(true)
       say(
         <span aria-hidden="true">

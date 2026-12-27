@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { seenPart } from './seenPart'
 import { TOAST_MILLISECONDS, TOAST_TICK_MILLISECONDS, type Said } from './useToast'
 import './Toast.css'
 
@@ -13,6 +14,9 @@ import './Toast.css'
  * does not stop it, because the bubble does not take the pointer (owner, 20.12.2026, „Klik prolazi kroz oblačić”): a
  * click and the mouse go through it to the control under it.
  * A new thing said replaces the old and starts the four seconds again.
+ *
+ * <p>It stands at the foot of what the reader SEES, which with the keyboard of a telephone open is above the keyboard
+ * and not at the foot of the window (`seenPart`): whoever is typing is the one who would otherwise never see it.
  */
 export function Toast({ said }: { said: Said | null }) {
   const [gone, setGone] = useState<number | null>(null)
@@ -27,6 +31,30 @@ export function Toast({ said }: { said: Said | null }) {
 
   const stamp = said?.stamp ?? null
   const shown = stamp !== null && gone !== stamp
+
+  /* How much of the foot of the window is out of sight. Followed only while a bubble stands. */
+  const [covered, setCovered] = useState(0)
+
+  useEffect(() => {
+    const view = window.visualViewport
+
+    if (!shown || !view) {
+      return undefined
+    }
+
+    const place = () => {
+      setCovered(window.innerHeight - seenPart().bottom)
+    }
+
+    place()
+    view.addEventListener('resize', place)
+    view.addEventListener('scroll', place)
+
+    return () => {
+      view.removeEventListener('resize', place)
+      view.removeEventListener('scroll', place)
+    }
+  }, [shown])
 
   useEffect(() => {
     if (!shown || held) {
@@ -53,7 +81,12 @@ export function Toast({ said }: { said: Said | null }) {
   }, [shown, held, stamp])
 
   return (
-    <div role="status" className="toast">
+    /* Nothing is written where nothing is covered, so the stylesheet alone places it, as before. */
+    <div
+      role="status"
+      className="toast"
+      style={{ insetBlockEnd: covered > 0 ? `calc(var(--space-16) + ${covered}px)` : undefined }}
+    >
       {shown && (
         <div
           key={stamp}

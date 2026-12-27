@@ -187,6 +187,98 @@ describe('the bubble that says how an action went', () => {
 })
 
 /**
+ * WHAT THE BROWSER SAYS OF THE PART OF THE PAGE A READER SEES. jsdom has no `visualViewport` and no keyboard, so
+ * both are stood in here; a real telephone has not been measured.
+ */
+function aScreenThatSees(height: number, offsetTop = 0, scale = 1) {
+  const view = Object.assign(new EventTarget(), { height, offsetTop, scale })
+  vi.stubGlobal('visualViewport', view)
+
+  return view
+}
+
+describe('the bubble and the keyboard of a telephone', () => {
+  const WHOLE = window.innerHeight
+  const region = () => screen.getByRole('status')
+  const raised = (by: number) => `calc(var(--space-16) + ${by}px)`
+  const changes = (view: EventTarget, kind: 'resize' | 'scroll') => {
+    act(() => {
+      view.dispatchEvent(new Event(kind))
+    })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.stubGlobal('visualViewport', undefined)
+  })
+
+  function said() {
+    render(<Harness first="Sačuvano." second="Odbijeno." />)
+    press('Reci prvo')
+  }
+
+  it.each([
+    ['the keyboard is open', WHOLE - 300, 0, 1, raised(300)],
+    ['the reader has scrolled what he sees down the window', WHOLE - 300, 100, 1, raised(200)],
+    ['he has scrolled it to the foot of the window', WHOLE - 300, 300, 1, ''],
+    ['the keyboard is closed', WHOLE, 0, 1, ''],
+    ['no more is gone than a scrollbar takes', WHOLE - 40, 0, 1, ''],
+    ['more is gone than a scrollbar takes', WHOLE - 41, 0, 1, raised(41)],
+    ['the page is pinched larger', WHOLE - 300, 0, 2, ''],
+  ])('stands at the foot of what is seen where %s', (_, height, offsetTop, scale, place) => {
+    aScreenThatSees(height, offsetTop, scale)
+
+    said()
+
+    expect(region().style.getPropertyValue('inset-block-end')).toBe(place)
+  })
+
+  it('stands where the stylesheet puts it in a browser that does not say what is seen', () => {
+    vi.stubGlobal('visualViewport', undefined)
+
+    said()
+
+    expect(region()).not.toHaveAttribute('style')
+  })
+
+  it('follows the keyboard opening, the screen being scrolled and the keyboard closing while it stands', () => {
+    const view = aScreenThatSees(WHOLE)
+    said()
+
+    view.height = WHOLE - 300
+    changes(view, 'resize')
+    expect(region().style.getPropertyValue('inset-block-end')).toBe(raised(300))
+
+    view.offsetTop = 100
+    changes(view, 'scroll')
+    expect(region().style.getPropertyValue('inset-block-end')).toBe(raised(200))
+
+    view.height = WHOLE
+    view.offsetTop = 0
+    changes(view, 'resize')
+    expect(region().style.getPropertyValue('inset-block-end')).toBe('')
+  })
+
+  it('listens only while a bubble stands', () => {
+    const view = aScreenThatSees(WHOLE - 300)
+    const added = vi.spyOn(view, 'addEventListener')
+    const removed = vi.spyOn(view, 'removeEventListener')
+    render(<Harness first="Sačuvano." second="Odbijeno." />)
+    expect(added).not.toHaveBeenCalled()
+
+    press('Reci prvo')
+    expect(added.mock.calls.map(([kind]) => kind)).toEqual(['resize', 'scroll'])
+
+    wait(TOAST_MILLISECONDS)
+    expect(removed.mock.calls).toEqual(added.mock.calls)
+  })
+})
+
+/**
  * WHAT JSDOM CANNOT DRAW IS HELD AS TEXT, AND WHAT CHROME DREW IS IN THE REPORT OF THE PR (measured on 360, 768
  * and 1280): the bubble stands over the content and takes no room, so the table under it does not move.
  */

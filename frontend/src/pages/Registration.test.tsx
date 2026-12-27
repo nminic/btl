@@ -146,6 +146,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.stubGlobal('visualViewport', undefined)
   server?.stop()
   server = null
   forgetEveryCookie()
@@ -499,6 +500,25 @@ describe('what tells a machine from a person', () => {
     expect(theBubble()).toBeNull()
     /* The room at the foot of the page stays, so nothing moves under him. */
     expect(document.querySelector('.toast')).not.toBeNull()
+  }, SLOW)
+
+  /* jsdom has no keyboard: what a telephone says of the part it shows is stood in (`components/seenPart.ts`). */
+  it.each([
+    ['under the keyboard', 0, window.innerHeight - 300, window.innerHeight - 200],
+    ['above the part the reader has scrolled to', 200, 100, 150],
+  ])('says it in the bubble where the sentence is in the window but %s', async (_, offsetTop, top, bottom) => {
+    vi.stubGlobal(
+      'visualViewport',
+      Object.assign(new EventTarget(), { height: window.innerHeight - 300, offsetTop, scale: 1 }),
+    )
+    watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+    theSentenceStands(top, bottom)
+
+    const user = setupUser()
+    renderForm()
+    await calledOffByAChange(user)
+
+    expect(theBubble()?.textContent).toBe(sr.registration.notSent)
   }, SLOW)
 
   it('puts no bubble in the page where the whole sentence is in the window', async () => {
