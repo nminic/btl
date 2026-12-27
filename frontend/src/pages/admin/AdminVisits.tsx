@@ -76,9 +76,9 @@ export function AdminVisits() {
   const drawn = (of: Span, visits: Visits) => <Counted span={of} visits={visits} onName={setNaming} />
 
   return (
-    <div className="member visits">
+    <div className="member visit-count">
       <h1 className="visually-hidden">{t('visits.title')}</h1>
-      <div className="visits__span">
+      <div className="visit-count__span">
         <Segmented
           fit
           label={t('visits.span.label')}
@@ -89,7 +89,7 @@ export function AdminVisits() {
       </div>
 
       {standing !== null ? (
-        <div className="visits__waiting" aria-busy={true}>
+        <div className="visit-count__waiting" aria-busy={true}>
           {drawn(standing.span, standing.visits)}
         </div>
       ) : state.status === 'loading' ? (
@@ -127,25 +127,25 @@ function Counted({ span, visits, onName }: { span: Span; visits: Visits; onName:
   return (
     <>
       <Lead span={span} visits={visits} />
-      {!visits.counting && <p className="visits__off">{t('visits.off')}</p>}
+      {!visits.counting && <p className="visit-count__off">{t('visits.off')}</p>}
       {visits.totals.visits === 0 ? (
         <p className="member__note">{t('visits.nothingInThePeriod')}</p>
       ) : (
         <>
-          <div className="visits__grid">
+          <div className="visit-count__grid">
             <Tiles span={span} visits={visits} />
             <Charts byWeek={span === 'season'} visits={visits} />
-            <div className="visits__stack visits__stack--wide">
+            <div className="visit-count__stack visit-count__stack--wide">
               <Posts posts={visits.posts} onName={onName} />
               <Pages visits={visits} />
             </div>
-            <div className="visits__stack">
+            <div className="visit-count__stack">
               <Sources visits={visits} />
               <Registering of={visits.registration} />
               <Hours visits={visits} />
             </div>
           </div>
-          <div className="visits__foot">
+          <div className="visit-count__foot">
             <p>{t('visits.foot.visit')}</p>
             <p>{t('visits.foot.notCounted')}</p>
           </div>
@@ -163,7 +163,7 @@ function Lead({ span, visits }: { span: Span; visits: Visits }) {
   const first = from.slice(0, 4) === visits.to.slice(0, 4) ? formatDayOfTheYearInSentence(from, locale) : formatDayInSentence(from, locale)
 
   return (
-    <p className="visits__lead">
+    <p className="visit-count__lead">
       <b>
         {season === null
           ? t('visits.lead', { from: first, to: formatDayInSentence(visits.to, locale) })
@@ -190,7 +190,7 @@ function Tiles({ span, visits }: { span: Span; visits: Visits }) {
   const perHundred = shareOf(totals.registrationsFromAKnownVisit, signedOut.visits)
 
   return (
-    <>
+    <div className="visit-count__tiles">
       <Tile title={t('visits.tiles.visits')} value={number(totals.visits)}>
         {moved === null
           ? t('visits.tiles.perDay', { number: number(averageOf(visits.days)) })
@@ -211,13 +211,13 @@ function Tiles({ span, visits }: { span: Span; visits: Visits }) {
       <Tile title={t('visits.tiles.registrations')} value={number(totals.registrations)}>
         {t('visits.tiles.perHundred', { number: perHundred === null ? NOTHING : number(perHundred, 1) })}
       </Tile>
-    </>
+    </div>
   )
 }
 
 function Tile({ title, value, children }: { title: string; value: string; children: ReactNode }) {
   return (
-    <section className="visits__card visits__tile">
+    <section className="visit-count__card visit-count__tile">
       <h2>{title}</h2>
       <strong>{value}</strong>
       <p>{children}</p>
@@ -239,9 +239,9 @@ function Card({
   const id = useId()
 
   return (
-    <section className={whole ? 'visits__card visits__card--whole' : 'visits__card'} aria-labelledby={id}>
+    <section className={whole ? 'visit-count__card visit-count__card--whole' : 'visit-count__card'} aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
-      {sub !== undefined && <p className="visits__sub">{sub}</p>}
+      {sub !== undefined && <p className="visit-count__sub">{sub}</p>}
       {children(id)}
     </section>
   )
@@ -334,13 +334,13 @@ function Charts({ byWeek, visits }: { byWeek: boolean; visits: Visits }) {
 
 function Legend({ marked, quiet, note }: { marked: string; quiet: string; note?: string }) {
   return (
-    <ul className="visits__legend">
+    <ul className="visit-count__legend">
       <li>
-        <i className="visits__swatch visits__swatch--marked" />
+        <i className="visit-count__swatch visit-count__swatch--marked" />
         {marked}
       </li>
       <li>
-        <i className="visits__swatch" />
+        <i className="visit-count__swatch" />
         {quiet}
       </li>
       {note !== undefined && (
@@ -360,7 +360,7 @@ function SameInATable({ titled, heads, rows }: { titled: string; heads: string[]
   const { t } = useI18n()
 
   return (
-    <details className="visits__same">
+    <details className="visit-count__same">
       <summary>{t('visits.chart.table')}</summary>
       <Table titled={titled} heads={heads} rows={rows} long />
     </details>
@@ -374,7 +374,7 @@ type Row = { key: string; name: ReactNode; numbers: ReactNode[] }
 function Table({ titled, heads, rows, of, long = false }: { titled: string; heads: string[]; rows: Row[]; of?: string; long?: boolean }) {
   return (
     <div className="table-scroll" {...(long ? { role: 'group', 'aria-labelledby': titled, tabIndex: 0 } : {})}>
-      <table className={of === undefined ? 'visits__table' : `visits__table visits__table--${of}`} aria-labelledby={titled}>
+      <table className={of === undefined ? 'visit-count__table' : `visit-count__table visit-count__table--${of}`} aria-labelledby={titled}>
         <thead>
           <tr>
             {heads.map((head) => (
@@ -405,7 +405,7 @@ const strong = (number: string) => <b>{number}</b>
 function Measure({ part, whole, marked = false }: { part: number; whole: number; marked?: boolean }) {
   return (
     <i
-      className={marked ? 'visits__measure visits__measure--marked' : 'visits__measure'}
+      className={marked ? 'visit-count__measure visit-count__measure--marked' : 'visit-count__measure'}
       style={{ inlineSize: `${shareOf(part, whole) ?? 0}%` }}
     />
   )
@@ -430,12 +430,12 @@ function Posts({ posts, onName }: { posts: readonly VisitPost[]; onName: (post: 
                 key: one.post,
                 name: (
                   <>
-                    <span className="visits__named">
-                      {nameOf(one)}
+                    <span className="visit-count__named">
+                      <span className="visit-count__name">{nameOf(one)}</span>
                       <ActionButton
                         symbol={SYMBOL.pencil}
                         word={t('visits.posts.rename')}
-                        className="visits__rename"
+                        className="visit-count__rename"
                         name={t('visits.posts.renameOf', { post: nameOf(one) })}
                         onClick={() => onName(one)}
                       />
@@ -451,7 +451,7 @@ function Posts({ posts, onName }: { posts: readonly VisitPost[]; onName: (post: 
               }))}
             />
             {posts.length > FIRST_POSTS && (
-              <button type="button" className="visits__more" onClick={() => setAll(!all)}>
+              <button type="button" className="visit-count__more" onClick={() => setAll(!all)}>
                 {all ? t('visits.posts.last', { number: FIRST_POSTS }) : t('visits.posts.all', { number: posts.length })}
               </button>
             )}
@@ -480,8 +480,8 @@ function Pages({ visits }: { visits: Visits }) {
                 {t(`visits.pages.of.${one.page}`)}
                 <Measure part={one.opened} whole={most} />
               </>
-              ),
-              numbers: [
+            ),
+            numbers: [
               strong(formatNumber(one.opened, locale)),
               formatNumber(one.started, locale),
               percent(one.left, one.opened, locale),
@@ -518,8 +518,8 @@ function Sources({ visits }: { visits: Visits }) {
                   {EXPLAINED.includes(one.source) && <small>{t(`visits.sources.means.${one.source}`)}</small>}
                   <Measure part={one.visits} whole={most} marked={one.source === 'facebook'} />
                 </>
-                ),
-                numbers: [
+              ),
+              numbers: [
                 strong(formatNumber(one.visits, locale)),
                 percent(one.visits, visits.totals.visits, locale),
                 percent(one.onePage, one.visits, locale),
@@ -528,7 +528,7 @@ function Sources({ visits }: { visits: Visits }) {
             }))}
           />
           {elsewhere > 0 && (
-            <p className="visits__after">
+            <p className="visit-count__after">
               {t('visits.sources.elsewhere', { count: elsewhere, number: formatNumber(elsewhere, locale) })}
             </p>
           )}
@@ -549,12 +549,12 @@ function Registering({ of }: { of: Visits['registration'] }) {
   return (
     <Card title={t('visits.registration.title')} sub={t('visits.registration.sub')}>
       {() => (
-        <ol className="visits__steps">
+        <ol className="visit-count__steps">
           {steps.map(({ step, count }) => (
             <li key={step}>
               <span>
                 {t(`visits.registration.${step}`)}{' '}
-                {step !== 'visits' && <span className="visits__quietly">{percent(count, of.visits, locale, 1)}</span>}
+                {step !== 'visits' && <span className="visit-count__quietly">{percent(count, of.visits, locale, 1)}</span>}
               </span>
               <b>{formatNumber(count, locale)}</b>
               <Measure part={count} whole={Math.max(of.visits, count)} />
@@ -582,7 +582,7 @@ function Hours({ visits }: { visits: Visits }) {
     <Card title={t('visits.hours.title')} sub={t('visits.hours.sub')}>
       {(titled) => (
         <div className="table-scroll">
-          <table className="visits__heat" aria-labelledby={titled}>
+          <table className="visit-count__heat" aria-labelledby={titled}>
             <thead>
               <tr>
                 <th scope="col">
@@ -602,7 +602,7 @@ function Hours({ visits }: { visits: Visits }) {
                     {formatWeekday(weekdayOf(day), locale).slice(0, 3)}
                   </th>
                   {blocks.map((average, block) => (
-                    <td key={BLOCKS[block]} style={{ '--heat': `${shareOf(average, most) ?? 0}%` }}>
+                    <td key={BLOCKS[block]} style={{ '--heat': `${(100 * average) / most}%` }}>
                       {average === 0 ? '0' : formatNumber(average, locale, digits)}
                     </td>
                   ))}

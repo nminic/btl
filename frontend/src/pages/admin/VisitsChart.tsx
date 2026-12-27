@@ -51,6 +51,10 @@ export function VisitsChart({ label, bars, words }: { label: string; bars: reado
   const head = 20 * letters
   const ground = height - foot
   const y = (value: number) => head + (ground - head) * (1 - value / top)
+  /* A pixel short of the edge, because the box of a letter is one wider than the letter. */
+  const edge = width - 1
+  /* Half the number over the tallest bar, which stands beside its bar where that is the first or the last. */
+  const half = 5 * letters * written(highest).length
   const column = (width - left) / Math.max(1, bars.length)
   const thick = Math.min(24, Math.max(3, column - Math.max(2, column * 0.22)))
   const every = Math.ceil((56 * letters) / column)
@@ -128,12 +132,12 @@ export function VisitsChart({ label, bars, words }: { label: string; bars: reado
               )}
               {bar.note !== '' && <path className="visits-chart__note" d={`M${middle} ${ground + 5}l4.5 8h-9z`} />}
               {i === tallest && highest > 0 && (
-                <text className="visits-chart__top" x={middle} y={y(highest) - 6} textAnchor="middle">
+                <text className="visits-chart__top" x={Math.min(edge - half, Math.max(middle, left + half))} y={y(highest) - 6} textAnchor="middle">
                   {written(highest)}
                 </text>
               )}
               {(bars.length - 1 - i) % every === 0 && (
-                <text x={last && column < 40 * letters ? width : middle} y={height - 6} textAnchor={last && column < 40 * letters ? 'end' : 'middle'}>
+                <text x={last && column < 40 * letters ? edge : middle} y={height - 6} textAnchor={last && column < 40 * letters ? 'end' : 'middle'}>
                   {bar.tick}
                 </text>
               )}

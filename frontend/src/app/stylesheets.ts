@@ -115,7 +115,7 @@ import '../pages/admin/GroupReview.css'
 import '../pages/admin/Pages.css'
 /* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
 import '../pages/admin/Pricing.css'
-/* The screen „Posete” of the administration (27.12.2026): every selector its own (`visits`). */
+/* The screen „Posete” of the administration (27.12.2026): every selector its own (`visit-count`, `visits-chart`). */
 import '../pages/admin/Visits.css'
 /* „Kalendar u telefonu” (26.12.2026): every selector its own (`phone__`). It stands after `Member.css`, whose pair it gives
    two rows. */

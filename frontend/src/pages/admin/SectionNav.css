@@ -102,7 +102,7 @@
 
 /* At the corner of its cell, where the header has the number of its own (`.shell__waiting`).
 
-   ITS LETTERS STOP GROWING WITH THE WINDOW: 3.2vw is 11.5px at 360, over the
+   ITS LETTERS STOP GROWING WITH THE WINDOW: 3vw is 10.8px at 360, just under the
    0.68rem it has at the usual size, and at 200% text it keeps „99+” off the cell beside it
    (measured, `geometry/adminStrip.geometry.ts`). The name of the link says the number in full. */
 .adminsection__count {
@@ -115,7 +115,7 @@
   background: var(--accent);
   color: var(--accent-contrast);
   font-weight: 700;
-  font-size: min(0.68rem, 3.2vw);
+  font-size: min(0.68rem, 3vw);
   line-height: 1.55;
   text-align: center;
   font-variant-numeric: tabular-nums;
