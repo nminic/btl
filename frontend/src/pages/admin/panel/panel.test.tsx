@@ -244,7 +244,7 @@ describe('„Sezona”', () => {
       ['Mesec', 'Novi', 'Uplate', 'RSD', 'EUR'],
       ['decembar', '2', '1', '0', '40'],
       ['novembar', '3', '1', '4.800', '0'],
-      ['Do 31. oktobra 2026.', '5', '1', '4.200', '0'],
+      ['Do 31. oktobra', '5', '1', '4.200', '0'],
       ['Ukupno', '10', '3', '9.000', '40'],
     ])
     expect(within(table).getAllByRole('link').map((one) => [one.textContent, decodeURIComponent(one.getAttribute('href') ?? '')])).toEqual([

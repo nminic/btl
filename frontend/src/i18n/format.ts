@@ -384,6 +384,11 @@ export function formatMonth(month: string, locale: string): string {
   return dateFormat(locale, 'monthYear').format(new Date(`${month}-01T00:00:00Z`))
 }
 
+/** The same without the year, where everything around it says which one it is: „31. oktobra”, "31 October". */
+export function formatDayOfTheYearInSentence(isoDate: string, locale: Locale): string {
+  return formatDayInSentence(isoDate, locale).replace(/,?\s\d{4}\.?$/, '')
+}
+
 /** "decembar" from "2026-12", where the year is said by everything around it. */
 export function formatMonthAlone(month: string, locale: string): string {
   return dateFormat(locale, 'month').format(new Date(`${month}-01T00:00:00Z`))

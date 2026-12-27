@@ -1,5 +1,6 @@
 import {
   DATE_SHAPE_OPTIONS,
+  formatDayOfTheYearInSentence,
   formatCourseTime,
   formatDate,
   formatDayInSentence,
@@ -116,6 +117,11 @@ describe('what a date is on this portal', () => {
 describe('format', () => {
   it('formats numbers in the Serbian locale', () => {
     expect(formatNumber(1234, 'sr')).toBe('1.234')
+  })
+
+  it('writes a day inside a sentence without its year, in both languages', () => {
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'sr')).toBe('31. oktobra')
+    expect(formatDayOfTheYearInSentence('2026-10-31', 'en')).toBe('31 October')
   })
 
   it('shows BTL points with two decimals', () => {
