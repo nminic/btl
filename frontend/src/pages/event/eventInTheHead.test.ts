@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import type { BtlEvent, Race } from '../../data/types'
+import en from '../../i18n/en.json'
+import sr from '../../i18n/sr.json'
+import { translate, type TranslateParams } from '../../i18n/translate'
+import cases from './eventInTheHead.cases.json'
+import { eventInTheHead } from './eventInTheHead'
+
+/**
+ * What the browser says of an event, out of the cases the server is held to as well (`WhatAnEventSaysTest`): the two write
+ * the same head of the same page, one before the other, so a word that differs is a title that changes while it is read.
+ */
+describe('the title and the description of an event', () => {
+  const serbian = (key: string, params?: TranslateParams) => translate(sr, 'sr', key, params)
+  const english = (key: string, params?: TranslateParams) => translate(en, 'en', key, params)
+  const event = (one: (typeof cases)[number]) => ({ ...one.event, id: 'this' }) as unknown as BtlEvent
+  /* A race of another event stands between this one's, so the reading of whose race it is is measured in every case. */
+  const races = (one: (typeof cases)[number]) =>
+    [
+      { eventId: 'another', date: '2031-01-01', kind: 'length', distanceKm: 777, limitSeconds: 0, startTime: '03:00', cutoffSeconds: 9 },
+      ...one.event.races.map((race) => ({ ...race, eventId: 'this' })),
+    ] as unknown as Race[]
+
+  it.each(cases.map((one) => [one.what, one] as const))('%s', (_what, one) => {
+    expect(eventInTheHead(event(one), races(one), serbian, 'sr')).toEqual({ ...one.sr, whole: true })
+    expect(eventInTheHead(event(one), races(one), english, 'en')).toEqual({ ...one.en, whole: true })
+  })
+})

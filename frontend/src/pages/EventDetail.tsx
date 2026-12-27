@@ -9,7 +9,6 @@ import { kindHasRaces } from '../data/types'
 import type { BtlEvent, Race, Result, ShownText } from '../data/types'
 import { useEveryResult } from '../data/unscoredResults'
 import { useEventsInTheReadersLanguage, useRaces, type ResourceState } from '../data/useResource'
-import { formatDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
@@ -19,6 +18,7 @@ import { EarlierRunnings } from './event/EarlierRunnings'
 import { EventActions } from './event/EventActions'
 import { EventComments } from './event/EventComments'
 import { EventHead } from './event/EventHead'
+import { eventInTheHead } from './event/eventInTheHead'
 import { readsWhoIsGoing, WhoIsGoing } from './event/GoingToEvent'
 import { NextDates } from './event/NextDates'
 import { RacesAhead } from './event/RacesAhead'
@@ -57,19 +57,11 @@ export function EventDetail() {
 
         return (
           <>
-            {/* An event is shared as a link far more often than it is browsed to,
-                so the date goes in the name: a shared link that says only "Trka
-                kroz Košutnjak" leaves out the one thing the person needs. */}
-            <PageMeta
-              title={t('seo.event.recordTitle', {
-                name: event.name,
-                date: formatDate(event.date, locale),
-              })}
-              description={t('seo.event.recordDescription', {
-                name: event.name,
-                city: event.city,
-              })}
-            />
+            {/* An event is shared as a link far more often than it is browsed to, so its days and its town are in the
+                title. The races say the days of it, so they are waited for. */}
+            {races.status !== 'loading' && (
+              <PageMeta {...eventInTheHead(event, races.status === 'ready' ? races.data : [], t, locale)} />
+            )}
 
             {/* One page per event: what was said or chosen on one is not carried to another, where the router would
                 otherwise keep the same page and only hand it the other event. */}

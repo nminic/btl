@@ -160,6 +160,7 @@
       "races": "Races: {list}.",
       "others": {
         "one": "{count} more race",
+        "few": "{count} more races",
         "other": "{count} more races"
       },
       "start": "Start at {at}.",

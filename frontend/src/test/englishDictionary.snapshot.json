@@ -38,7 +38,7 @@
       "description": "Every competition running alongside the main League, with its terms, its prizes and its number of entrants."
     },
     "calendar": {
-      "title": "The BTL calendar",
+      "title": "BTL race calendar {year}",
       "description": "Everything in the season calendar month by month, with a date, a town and a length."
     },
     "calendarDay": {
@@ -152,8 +152,25 @@
     "event": {
       "title": "An event from the calendar",
       "description": "Every race of one event from the League calendar, with its length, its ascent and its descent.",
-      "recordTitle": "{name}, {date}",
-      "recordDescription": "{name}, {city}: every race at this event, with its length, ascent, descent and category."
+      "recordTitle": "{name}, {days}, {city}",
+      "recordDescription": "{city}, {days}.",
+      "andLast": "{first} and {last}",
+      "upTo": "{first} to {last}",
+      "race": "Race: {list}.",
+      "races": "Races: {list}.",
+      "others": {
+        "one": "{count} more race",
+        "few": "{count} more races",
+        "other": "{count} more races"
+      },
+      "start": "Start at {at}.",
+      "firstStart": "First start at {at}.",
+      "limit": "Time limit {limit}.",
+      "limitOf": "Time limit for {length}: {limit}.",
+      "training": "Training.",
+      "trainingAt": "Training, start at {at}.",
+      "gathering": "Gathering.",
+      "gatheringAt": "Gathering, start at {at}."
     },
     "team": {
       "title": "A team in the League",

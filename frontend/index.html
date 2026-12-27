@@ -29,16 +29,19 @@
          are what a reader sees in the tab in the meantime, and what a client that
          runs no JavaScript ends up with.
 
-         EXCEPT ON THE PROFILE OF A MEMBER AND UNDER `/en`, and the lines of SSI around the
-         block are why. For that one address nginx turns SSI on (nginx.conf, the
+         EXCEPT ON THE PUBLIC PAGES AND UNDER `/en`, and the lines of SSI around the
+         block are why. On the profile of a member nginx turns SSI on (nginx.conf, the
          location over `takmicar`) and puts in place of this block what the server
          says of that profile (CompetitorPreviewApi): the owner's title and the card
          of the member (PDL P11, 15.11.2026), because Facebook and Viber run no
          JavaScript and read this file as it is sent. When the server has nothing to
          say - a hidden profile, a lapsed member, a deleted one, a number nobody
          holds - or does not answer, nginx puts this very block back, so all of
-         those read as the front page and as one another. On every other address
-         SSI is on as well (21.11.2026) and the same lines put back the block of the language: under `/en`
+         those read as the front page and as one another. Since 27.12.2026 the same is
+         done for every other public page (PagePreviewApi), and an event, a team or a
+         league that does not exist is sent with `noindex`; the front page's block never
+         carries it, because it is also what is sent while the server is down. On every
+         other address SSI is on as well (21.11.2026) and the same lines put back the block of the language: under `/en`
          the English one, everywhere else the one above. SSI cannot be off anywhere, because the English
          block would then be read as live tags next to these.
 

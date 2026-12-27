@@ -45,9 +45,10 @@ public final class EventCard {
 	private static final double COLUMN = CompetitorCard.COLUMN;
 	private static final double MIDDLE = 298;
 
-	/** How tall a line of Roboto is, and how far down in it the letters stand, both to a size of one. */
-	private static final double LINE = 1.171875;
-	private static final double ASCENT = 0.927734375;
+	/** How tall a line of Roboto is in a browser, where the draft was drawn, and how far down in it the letters stand,
+	 *  both to a size of one. */
+	private static final double LINE = 1.318359375;
+	private static final double ASCENT = 1.0478515625;
 
 	private static final int NAME_ON_ONE_LINE = 72;
 	private static final int NAME_ON_TWO = 62;
@@ -118,7 +119,7 @@ public final class EventCard {
 			pen.drawImage(LOGO, CompetitorCard.CENTRE_X - CompetitorCard.PORTRAIT / 2,
 					CompetitorCard.CENTRE_Y - CompetitorCard.PORTRAIT / 2, null);
 			column(pen, face);
-			CompetitorCard.line(pen, face.address(), CompetitorCard.RIGHT, 596, CompetitorCard.REGULAR, 26, 18,
+			CompetitorCard.line(pen, face.address(), CompetitorCard.RIGHT, 598, CompetitorCard.REGULAR, 26, 18,
 					CompetitorCard.MUTED, COLUMN, Anchor.END);
 		} finally {
 			pen.dispose();

@@ -38,7 +38,7 @@
       "description": "Sva takmičenja koja teku uporedo sa glavnom ligom, sa propozicijama, nagradama i brojem učesnika."
     },
     "calendar": {
-      "title": "BTL kalendar",
+      "title": "BTL kalendar trka {year}",
       "description": "Sve iz kalendara sezone po mesecima, sa datumom, mestom i dužinom."
     },
     "calendarDay": {
@@ -152,8 +152,25 @@
     "event": {
       "title": "Događaj iz kalendara",
       "description": "Sve trke jednog događaja iz kalendara lige, sa dužinom, usponom i spustom.",
-      "recordTitle": "{name}, {date}",
-      "recordDescription": "{name}, {city}: sve trke na ovom događaju, sa dužinom, usponom, spustom i kategorijom."
+      "recordTitle": "{name}, {days}, {city}",
+      "recordDescription": "{city}, {days}",
+      "andLast": "{first} i {last}",
+      "upTo": "{first} do {last}",
+      "race": "Trka: {list}.",
+      "races": "Trke: {list}.",
+      "others": {
+        "one": "još {count} trka",
+        "few": "još {count} trke",
+        "other": "još {count} trka"
+      },
+      "start": "Start u {at}.",
+      "firstStart": "Prvi start u {at}.",
+      "limit": "Ograničenje {limit}.",
+      "limitOf": "Ograničenje za {length}: {limit}.",
+      "training": "Trening.",
+      "trainingAt": "Trening, početak u {at}.",
+      "gathering": "Skup.",
+      "gatheringAt": "Skup, početak u {at}."
     },
     "team": {
       "title": "Tim u ligi",

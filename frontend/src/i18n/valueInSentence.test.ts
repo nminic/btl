@@ -323,6 +323,9 @@ describe('a sentence with a value put into it', () => {
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
       '? (WhatTheServerSaid.tsx)',
+      /* The hour of a training or of a gathering, „Trening, početak u {at}.", and of the first race of an event: figures. */
+      '? (eventInTheHead.ts)',
+      '? (eventInTheHead.ts) <- formatClock',
       /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
          in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
          here it is, a figure before its noun. None has a case to be wrong in. */
@@ -337,6 +340,9 @@ describe('a sentence with a value put into it', () => {
          event's press did not save can say it without an alert per race
          (`admin/EventRaces.tsx`); `ServerSaid` calls it and has no such call left. */
       '? (serverWords.ts)',
+      /* The title of the calendar, „BTL kalendar trka {year}" (owner, 27.12.2026): a year in figures at the end. Every other
+         page is titled by the same call and has nothing put into it. */
+      '? (useRouteChrome.ts)',
       /* „Na {email} šaljemo poruku za potvrdu." (PDL P28b, 25.12.2026): the address as it was typed, which has no
          case to be wrong in. */
       'account.emailSent',
@@ -1067,9 +1073,18 @@ describe('a sentence with a value put into it', () => {
       /* „{name} u Balkanskoj trkačkoj ligi": the name opens the sentence as its subject (owner,
          15.11.2026), and the server writes the same sentence for a shared profile. */
       'seo.competitor.shareTitle',
+      /* The description of an event is put together of short sentences (27.12.2026): the days, „17. i 18. april", the lengths
+         of its races in a list, an hour in figures and a limit in figures. Lengths, hours and dates in figures, and „još {count}
+         trke" has its forms. None of them has a case to be wrong in. */
+      'seo.event.andLast',
+      'seo.event.limit',
+      'seo.event.limitOf',
+      'seo.event.others',
+      'seo.event.race',
+      'seo.event.races',
       'seo.event.recordDescription',
-      /* „{name}, {date}": the race and then the day it is run, both named. */
-      'seo.event.recordTitle <- formatDate',
+      /* „{name}, {days}, {city}": the event, the days it is run and the town, all named. */
+      'seo.event.recordTitle <- formatDayAndMonth',
       'seo.league.recordDescription',
       'seo.league.recordTitle',
       'seo.team.recordDescription',

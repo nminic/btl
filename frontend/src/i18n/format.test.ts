@@ -94,17 +94,18 @@ describe('what a date is on this portal', () => {
     expect(format.formatWeekday('2019-01-05', 'sr'), 'the day of the week').toBe('subota')
     expect(format.formatWeekdayAndDay('2019-01-05', 'sr'), 'the day of one event among others').toBe('sub 5.')
     expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
+    expect(format.formatDayAndMonth('2019-01-01', 'sr'), 'the day of an event in its title').toBe('1. januar')
   })
 
-  it('has seven shapes, so an eighth cannot be added past the case above', () => {
-    /* What the case above cannot say: it names the seven writers there are, so an
-       eighth shape added tomorrow would be measured by nobody. This one fails the
+  it('has eight shapes, so a ninth cannot be added past the case above', () => {
+    /* What the case above cannot say: it names the eight writers there are, so a
+       ninth shape added tomorrow would be measured by nobody. This one fails the
        day the table grows, and whoever grows it has to give the new shape a case
        of its own. The option is read here as well, because a shape with no writer
        yet has nothing else to be read by. */
     const shapes = Object.entries(DATE_SHAPE_OPTIONS)
 
-    expect(shapes.length, 'the portal no longer has seven shapes of date').toBe(7)
+    expect(shapes.length, 'the portal no longer has eight shapes of date').toBe(8)
 
     for (const [name, options] of shapes) {
       expect(options.timeZone, `the ${name} date reads in the browser's own zone`).toBe('UTC')
