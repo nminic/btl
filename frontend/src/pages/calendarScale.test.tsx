@@ -485,7 +485,7 @@ describe('an event that runs over several days', () => {
   })
 
   it('stacks two bars of the very same days one under the other, the same way every time', async () => {
-    /* Two events over the same two days have nothing to order them by but themselves.
+    /* Two events over the same two days that nobody wrote an hour for go by their names (`data/startOrder.ts`).
        Left to the order they arrived in, the two would swap places between one reading
        and the next and the grid would look different on every refresh; and if both took
        the same lane, one bar would be drawn over the other and one event would vanish
@@ -498,9 +498,9 @@ describe('an event that runs over several days', () => {
       aRace(3, 9, '2027-07-17'),
       aRace(4, 9, '2027-07-18'),
     ]
-    /* Handed over in the order that would put the wrong one first if nothing ordered
-       them: the one with the higher number is served first. */
-    const { stop } = calendarOf([second, first], races)
+    /* Handed over in the order that would put the wrong one first if nothing ordered them, which is that of
+       their numbers. */
+    const { stop } = calendarOf([first, second], races)
 
     try {
       const { container } = renderAt('/sr/kalendar?mesec=2027-07')
@@ -511,7 +511,7 @@ describe('an event that runs over several days', () => {
         expect(
           [...dayBox(container, day).querySelectorAll('.chip__name')].map((one) => one.textContent),
           `the two bars on the ${day}th`,
-        ).toEqual(['Prva dvodnevna', 'Druga dvodnevna'])
+        ).toEqual(['Druga dvodnevna', 'Prva dvodnevna'])
       }
     } finally {
       stop()

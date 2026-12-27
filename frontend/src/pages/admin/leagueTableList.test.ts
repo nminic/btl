@@ -204,16 +204,16 @@ describe('the races of the events a league counts (owner, 21.12.2026, Lige (2) a
     expect(listed[1]?.outside).toEqual([])
   })
 
-  it('keeps two events of one day in the order of their keys', () => {
+  it('goes by the name of two events of one day that nobody wrote an hour for', () => {
     const sameDay = [event(51, 'Drugi', '2028-05-01'), event(50, 'Prvi', '2028-05-01')]
     const both = [race(501, 50, '2028-05-01', 5), race(511, 51, '2028-05-01', 5)]
 
-    expect(eventsInTheLeague(league(4, 'L', 2028, [501, 511]), both, sameDay).map((one) => one.event.id)).toEqual([50, 51])
+    expect(eventsInTheLeague(league(4, 'L', 2028, [501, 511]), both, sameDay).map((one) => one.event.id)).toEqual([51, 50])
     expect(offersFor(league(4, 'L', 2028, []), both, sameDay, (one) => one.name, () => '5 km').map((one) => one.id)).toEqual([
-      'e50',
-      'r501',
       'e51',
       'r511',
+      'e50',
+      'r501',
     ])
   })
 
