@@ -258,6 +258,7 @@ message:
 | `PROD_GOOGLE_CLIENT_ID` | the OAuth client Google knows the portal as (PDL, 26.12.2026), from the Google Cloud console | not to START; without it the calendar on a Google account is not offered |
 | `PROD_GOOGLE_CLIENT_SECRET` | that client's secret | not to START; the same |
 | `PROD_GOOGLE_TOKEN_KEY` | the key the members' permissions are sealed under, exactly 32 bytes, made on the host with `openssl rand -base64 32`; once set it stays, see below | not to START; the same |
+| `PROD_VISITS_COUNTING` | `true` to count visits, as totals only (PDL, 27.12.2026); **written only on the day the sentence of the privacy policy that says so is on production** | not to START; without it nothing is counted |
 
 **The secret of the calendars is written once and not changed.** Each member's address is worked out
 of it and of his own row, and only a hash of the address is kept. With another value, or with none,

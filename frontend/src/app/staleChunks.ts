@@ -100,11 +100,18 @@ type Destination = { pathname: string; search: string; hash: string; state: unkn
 /** As much of the router's navigation as this needs: `router.state.navigation`, under way or not. */
 export type Underway = { state: string; location: Destination | undefined; historyAction: string | undefined }
 
-/** Whether the browser says this page was loaded by a reload, or cannot say how it was loaded. */
-function notToBeReadAgain(page: APage): boolean {
+/** How the browser says this page was loaded (`navigate`, `reload`, `back_forward`), or nothing where it cannot say. */
+export function howThePageWasLoaded(page: Pick<APage, 'performance'>): string | undefined {
   const how: unknown = Reflect.get(Object(page.performance.getEntriesByType('navigation')[0]), 'type')
 
-  return typeof how !== 'string' || how === 'reload'
+  return typeof how === 'string' ? how : undefined
+}
+
+/** Whether the browser says this page was loaded by a reload, or cannot say how it was loaded. */
+function notToBeReadAgain(page: APage): boolean {
+  const how = howThePageWasLoaded(page)
+
+  return how === undefined || how === 'reload'
 }
 
 /**
