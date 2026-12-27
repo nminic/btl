@@ -1,5 +1,9 @@
 /** A keyboard takes far more than this of the screen; a scrollbar across the foot of a window takes far less,
- *  and `innerHeight` counts that one too. */
+ *  and `innerHeight` counts that one too.
+ *
+ *  <p>Not raised past the address bar of a telephone (about 56): the bar a telephone or a tablet draws for a
+ *  keyboard attached to it is of about that height too, and it lies over the page. Taken for a keyboard, the
+ *  address bar costs a bubble that stands that much higher; taken for nothing, that bar would cover it. */
 const MORE_THAN_A_SCROLLBAR = 40
 
 /**
