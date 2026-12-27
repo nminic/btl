@@ -38,7 +38,11 @@ describe('the name of a page', () => {
 
     // "Kalendar" alone is enough inside the navigation, where the rest of the
     // portal is the context. A browser tab and a search result have no context.
-    await waitFor(() => expect(document.title).toBe(`${sr.seo.calendar.title} · ${LEAGUE}`))
+    /* Whole, with the year of the season shown and no name of the League after it: „BTL kalendar trka 2027 - to je pun
+       naslov" (owner, 27.12.2026). The heading on the screen carries no year. */
+    await waitFor(() => expect(document.title).toBe('BTL kalendar trka 2027'))
+    expect(content('property', 'og:title')).toBe('BTL kalendar trka 2027')
+    await screen.findByRole('heading', { level: 1, name: sr.calendar.title })
     expect(sr.seo.calendar.title).not.toBe(sr.nav.calendar)
   })
 
@@ -59,13 +63,14 @@ describe('the name of a page', () => {
     expect(content('name', 'description')).toContain('Strahinja Vukićević')
   })
 
-  it('carries the event and its date', async () => {
+  it('carries the event, its days and its town, and nothing after them', async () => {
     renderAt('/sr/kalendar/podgoricka-desetka-2027')
 
     await waitFor(() =>
-      expect(document.title).toBe(`Podgorička desetka, 30. januar 2027. · ${LEAGUE}`),
+      expect(document.title).toBe('Podgorička desetka 2027, 30. januar, Čačak'),
     )
-    expect(content('name', 'description')).toContain('Podgorička desetka')
+    expect(content('property', 'og:title')).toBe('Podgorička desetka 2027, 30. januar, Čačak')
+    expect(content('name', 'description')).toBe('Čačak, 30. januar 2027.')
   })
 
   it('carries the team', async () => {
@@ -273,7 +278,7 @@ describe('the address of a page', () => {
        router matches without regard to case, so this really is the calendar and
        not a miss; while only the canonical link was tidied, the page named
        /sr/kalendar as the original and then titled itself „Ove strane nema". */
-    expect(document.title).toBe(`${sr.seo.calendar.title} · ${LEAGUE}`)
+    expect(document.title).toBe('BTL kalendar trka 2027')
     expect(content('name', 'description')).toBe(sr.seo.calendar.description)
     /* `calendar.title` and not `nav.calendar`: the two happen to be the same word
        today, and this is the one the screen's own heading is drawn from

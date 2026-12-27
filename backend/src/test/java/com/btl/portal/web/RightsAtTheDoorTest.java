@@ -402,6 +402,11 @@ class RightsAtTheDoorTest {
 					   anybody could tick lets one member delete another's account. What decides is the session
 					   and the member it names, under the holds in `MeLeavingApi`. */
 					"DELETE /api/me",
+					/* THE MAP OF THE SITE, ADDED 27.12.2026 (owner, PDL, step 1 of the first SEO package), outside
+					   `/api` and so for anybody at all, which is what it is for: a search engine has no account. It
+					   holds only what a visitor reads anyway, and nobody's session is even worked out on it.
+					   `SiteMapApiTest` holds both. */
+					"GET /sitemap.xml",
 					"GET /api/comments", "GET /api/attendance",
 					/* SAYING YOU ARE GOING, AND TAKING IT BACK, ADDED 03.10.2026 WITH B212. Not a
 					   moderator's action and no box a superadmin could tick: the owner's choice, as
@@ -1450,6 +1455,10 @@ class RightsAtTheDoorTest {
 						/* 24.11.2026, V111: a sponsor's logo is sent as multipart, as a league's mark is. Its door is measured
 						   by `SponsorLogoApiTest`, where a moderator over the leagues and a member are answered 404. */
 						"SponsorLogoApi#setTheLogo is not the handler the dispatcher gives the request the sweeps send",
+						/* 27.12.2026, V150: the file of a race's course is sent as multipart too, and what stands at its points is
+						   read after the course is found. Both doors are measured by `CoursesApiTest`, where a moderator
+						   over the leagues and a member are answered 404. */
+						"CourseWriteApi#put is not the handler the dispatcher gives the request the sweeps send",
 						/* 25.11.2026, V112: a team's logo set by the administration is sent as multipart, as a league's mark
 						   is. Its door is measured by `TeamLogoApiTest`, where a moderator over the teams' queue, a moderator
 						   over the leagues and the team's own editor are answered 404. */

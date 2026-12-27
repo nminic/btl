@@ -9,15 +9,23 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
 
 /**
- * THE BODY OF AN ANSWER AS TEXT, AND NOTHING OF ONE THAT IS LONGER THAN IT MAY BE.
+ * THE BODY OF AN ANSWER, AND NOTHING OF ONE THAT IS LONGER THAN IT MAY BE.
  *
  * <p>The client of the JDK reads a body to its end whatever its length, so a server that answers without end fills the
  * memory of this one (security review of PR 982, S2, where fifteen megabytes were taken for a sentence). It is counted as
  * it comes: the byte over the limit breaks off the reading, and the request fails as one that was cut does.
  */
-final class AnAnswerOfAtMost implements HttpResponse.BodySubscriber<String> {
+final class AnAnswerOfAtMost<T> implements HttpResponse.BodySubscriber<T> {
 
-	private final HttpResponse.BodySubscriber<String> whole = HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8);
+	/** What such an answer is broken off with. */
+	static final class TooLong extends IOException {
+
+		TooLong(long bytes) {
+			super("the answer is longer than " + bytes + " bytes");
+		}
+	}
+
+	private final HttpResponse.BodySubscriber<T> whole;
 
 	private final long bytes;
 
@@ -25,8 +33,14 @@ final class AnAnswerOfAtMost implements HttpResponse.BodySubscriber<String> {
 
 	private Flow.Subscription asked;
 
-	AnAnswerOfAtMost(long bytes) {
+	/** @param whole takes the body as it comes, until it has come or is broken off */
+	AnAnswerOfAtMost(long bytes, HttpResponse.BodySubscriber<T> whole) {
 		this.bytes = bytes;
+		this.whole = whole;
+	}
+
+	static AnAnswerOfAtMost<String> asText(long bytes) {
+		return new AnAnswerOfAtMost<>(bytes, HttpResponse.BodySubscribers.ofString(StandardCharsets.UTF_8));
 	}
 
 	@Override
@@ -41,7 +55,7 @@ final class AnAnswerOfAtMost implements HttpResponse.BodySubscriber<String> {
 
 		if (read > bytes) {
 			asked.cancel();
-			whole.onError(new IOException("the answer is longer than " + bytes + " bytes"));
+			whole.onError(new TooLong(bytes));
 			return;
 		}
 
@@ -59,7 +73,7 @@ final class AnAnswerOfAtMost implements HttpResponse.BodySubscriber<String> {
 	}
 
 	@Override
-	public CompletionStage<String> getBody() {
+	public CompletionStage<T> getBody() {
 		return whole.getBody();
 	}
 }

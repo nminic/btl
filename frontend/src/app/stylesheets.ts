@@ -120,6 +120,8 @@ import '../pages/admin/GroupReview.css'
 import '../pages/admin/Pages.css'
 /* The screen „Cenovnik” of the administration (23.12.2026): every selector its own (`price-table`, `price-window`). */
 import '../pages/admin/Pricing.css'
+/* The screen „Posete” of the administration (27.12.2026): every selector its own (`visit-count`, `visits-chart`). */
+import '../pages/admin/Visits.css'
 /* „Kalendar u telefonu” (26.12.2026): every selector its own (`phone__`). It stands after `Member.css`, whose pair it gives
    two rows. */
 import '../pages/member/PhoneCalendar.css'
@@ -148,3 +150,8 @@ import '../pages/admin/panel/SeasonBlock.css'
 import '../pages/admin/panel/MailBlock.css'
 import '../pages/admin/panel/HealthBlock.css'
 import '../pages/admin/panel/NotesBlock.css'
+/* The course of a race on the page of its event, and the course of one race in the window of its event (27.12.2026):
+   placed last, so each wins only the ties it is in; every selector is its own (`route`, `race-course`) but the name under
+   `.event-course__what`, which `EventPage.css` stands before. */
+import '../pages/event/route/Route.css'
+import '../pages/admin/RaceCourse.css'

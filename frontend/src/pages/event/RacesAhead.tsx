@@ -1,17 +1,20 @@
 import { useState, type ReactNode } from 'react'
-import { Segmented } from '../../components/Segmented'
 import { useEditions } from '../../data/servedEditions'
 import type { BtlEvent, Race } from '../../data/types'
 import { dataOr, useCompetitors, useResults } from '../../data/useResource'
 import { useI18n } from '../../i18n/useI18n'
 import { useServerIsStillBeingAsked } from '../../session/useServerIsStillBeingAsked'
 import { useSession } from '../../session/useSession'
-import { CourseCard } from './CourseCard'
-import { coursesAhead, openingCourse, type Course } from './courseChoice'
+import { ChooseCourse } from './ChooseCourse'
+import { coursesAhead, coursesToShow, EVERY_COURSE, openingCourse } from './courseChoice'
 import { earlierRunnersOf, slowestBefore } from './earlierRunners'
 import { expectedOn, hisRunsBefore, lastOnLimit } from './expected'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
+import { RouteCard } from './route/RouteCard'
+import { useRoutes } from './route/routes'
+
+const classes = (...names: (string | false)[]) => names.filter(Boolean).join(' ')
 
 /**
  * „STAZA" AND „KOLIKO BODOVA OČEKUJEŠ?", each with its own choice of course (owner, 26.12.2026: „Izbor dužine sa widgeta
@@ -22,8 +25,12 @@ import { PlanCard } from './PlanCard'
  * his circle is a choice of the plan's course as much as its button is, so neither takes the course and the time from under
  * him. An event the league does not score has no points to plan, and a course with no race ahead of it draws neither box.
  *
- * Who is reading is the server's to say, and after it who is going and the results a member's plan is worked out from. While
- * any of the three is on its way the two boxes keep their place and are not shown: shown before them, they would be taken
+ * WHERE A COURSE HAS A MAP the box „Staza" has the whole row, for every course of the event, so that nothing moves as the
+ * reader goes from one to another (owner, 27.12.2026). It then also holds the courses with a map that nobody has ahead of
+ * him, and all of them together where there are two or more. An event without a single map is as it was.
+ *
+ * Who is reading is the server's to say, and after it who is going and the results a member's plan is worked out from; and
+ * whether there is a map, on which the size of the box depends. While any of these is on its way the two boxes keep their place and are not shown: shown before them, they would be taken
  * from under the reader, and his keyboard with them. The earlier runnings and the list of members are not waited for, so
  * the opening course and the circle can still move when those come. Results that cannot be read leave the plan as it is for
  * somebody without any.
@@ -44,6 +51,7 @@ export function RacesAhead({
   children: ReactNode
 }) {
   const { locale, t } = useI18n()
+  const { routes, awaited } = useRoutes(event.slug)
   const { memberNumber } = useSession()
   const asking = useServerIsStillBeingAsked()
   /* What was chosen is its reader's: another reader on the same page, after a sign out, begins with nothing chosen.
@@ -71,47 +79,37 @@ export function RacesAhead({
     (race) => going !== null && isGoing(going, race.id, memberNumber),
     (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
   )
-  const chosen = (picked: string | null) => courses.find((one) => one.key === picked) ?? opening
-  const course = chosen(picked.course)
-  const planned = chosen(picked.plan)
+  const shown = coursesToShow(ofTheEvent, today, locale, (race) => routes.of(race) !== undefined)
+  const course = shown.find((one) => one.key === picked.course) ?? shown.find((one) => opening?.races.some((race) => one.races.includes(race))) ?? shown[0]
+  const planned = courses.find((one) => one.key === picked.plan) ?? opening
   const scored = event.kind !== 'unscored'
   const waiting =
-    asking || (memberNumber !== null && (going?.state.status === 'loading' || (scored && results.status === 'loading')))
+    asking || awaited || (memberNumber !== null && (going?.state.status === 'loading' || (scored && results.status === 'loading')))
 
-  if (course === undefined || planned === undefined) {
+  if (course === undefined) {
     return <div className="event-page__pair">{children}</div>
   }
 
-  /* Each choice has its own name, so the two groups are told apart by whoever hears them. */
-  const choiceOf = (label: string, value: Course, onChange: (key: string) => void) =>
-    courses.length > 1 && (
-      <Segmented
-        fit
-        even
-        label={label}
-        value={value.key}
-        onChange={onChange}
-        options={courses.map((one) => ({
-          key: one.key,
-          content: (
-            <>
-              <span aria-hidden="true">{one.short}</span>
-              <span className="visually-hidden">{one.label}</span>
-            </>
-          ),
-        }))}
-      />
-    )
-
   return (
-    <div className={waiting ? 'event-page__pair event-page__pair--waiting' : 'event-page__pair'}>
-      <CourseCard course={course} all={races} compared={scored} choice={choiceOf(t('event.course.choose'), course, setPickedCourse)} />
+    <div className={classes('event-page__pair', !routes.none && 'event-page__pair--route', waiting && 'event-page__pair--waiting')}>
+      <RouteCard
+        courses={shown}
+        chosen={picked.course === EVERY_COURSE ? null : course}
+        all={races}
+        compared={scored}
+        routes={routes}
+        onChange={setPickedCourse}
+      />
       {/* A plan is about its course and its reader: another of either is another plan and begins where that one opens. */}
-      {scored && (
+      {scored && planned !== undefined && (
         <PlanCard
           key={`${planned.key}|${memberNumber}`}
           course={planned}
-          choice={choiceOf(t('event.plan.choose'), planned, setPickedPlan)}
+          choice={
+            courses.length > 1 && (
+              <ChooseCourse label={t('event.plan.choose')} courses={courses} value={planned.key} onChange={setPickedPlan} />
+            )
+          }
           before={before(planned.race)}
           slowest={slowestBefore(editions, event, planned.race, ofTheEvent)}
           expected={

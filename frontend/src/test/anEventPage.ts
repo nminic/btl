@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import type { EventCourses } from '../data/courses'
 import type { Attending, BtlEvent, Competitor, Race, Result } from '../data/types'
 import type { Role } from '../roles/context'
 import { editionsFrom } from './editionsFrom'
@@ -48,6 +49,7 @@ export async function openEvent({
   unscoredResults = [],
   competitors,
   editions,
+  courses,
   failing,
   held,
   answering,
@@ -67,6 +69,8 @@ export async function openEvent({
   competitors?: Competitor[]
   /** How the route of the runnings answers instead, where a case is about that and not about what it says. */
   editions?: () => Response
+  /** The courses with a map, where a case is about them; none of the races has one otherwise. */
+  courses?: EventCourses
   /** The one address the server cannot answer, where a case is about that. */
   failing?: string
   /** The addresses whose answers wait until their `until` is kept, where a case is about what the page is meanwhile. The
@@ -95,6 +99,7 @@ export async function openEvent({
     '/api/results': results,
     '/api/unscored-results': unscoredResults,
     ...(competitors === undefined ? {} : { '/api/competitors': competitors }),
+    ...(courses === undefined ? {} : { [`/api/events/${event.slug}/courses`]: courses }),
   }
 
   servers.push(

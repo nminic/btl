@@ -228,6 +228,11 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		db.sql("delete from membership where competitor_id = ? and season = ?")
 				.params(idOf(LAPSED), HeldOn.theSeasonThatCountsAt(ZonedDateTime.now(SeasonClock.ZONE))).update();
 
+		/* The race they ran has a course, so that the file of it is a route that answers. */
+		db.sql("insert into course (race_id, file_name, original, for_a_watch, added_at, length_m, apart_m, line_lat,"
+				+ " line_lon, line_along) values (?, 'a.gpx', '\\x01', '\\x01', now(), 2000, 0, '{4630000,4631000}',"
+				+ " '{1860000,1862000}', '{0,2000}')").param(scored).update();
+
 		for (Subject one : List.of(THE_DATE, HIDES_THE_DATE, LAPSED)) {
 			db.sql("insert into attending (competitor_id, race_id) values (?, ?)").params(idOf(one), scored).update();
 		}
@@ -407,13 +412,21 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 
 	/** The floor under the walk above: a route with a variable nobody filled is a route not asked. */
 	@Test
-	void everyVariableOfEveryRouteHasAValueHere() {
+	void everyVariableOfEveryRouteHasAValueHere() throws Exception {
 		assertThat(routes()).contains(THE_LIST, "/api/me").contains(ApiSecurity.READ_BY_ANYBODY.toArray(new String[0]))
 				.contains(ApiSecurity.READ_BY_ANYBODY_UNDER_A_NAME.toArray(new String[0]));
 		assertThat(routes().stream().flatMap(route -> A_VARIABLE.matcher(route).results())
 				.map(found -> found.group(1)).distinct().filter(name -> !values().containsKey(name)))
 				.as("a route has a variable this class cannot fill, so it was not asked for a date")
 				.isEmpty();
+
+		List<Integer> answered = new ArrayList<>();
+
+		for (String path : addresses(CoursesOfAnEventApi.FOR_A_WATCH_AT)) {
+			answered.add(http.perform(request(HttpMethod.GET, path)).andReturn().getResponse().getStatus());
+		}
+
+		assertThat(answered).as("no address of the file of a course answers, so it was asked for nothing").contains(200);
 	}
 
 	/** And the reading of a text is measured itself: each spelling is found, and a longer number is not. */
@@ -457,6 +470,7 @@ class TheBirthdayIsAnsweredOnlyAsHeChoseTest {
 		/* A page, and the events the members here have run, whose editions name those who ran. */
 		values.put("slug", List.of("pravilnik", "rodjeni-race", "rodjeni-unscored"));
 		values.put("number", List.of("1"));
+		values.put("raceId", db.sql("select race_id::text from course").query(String.class).list());
 		values.put("key", List.of("1"));
 		values.put("name", List.of("73".repeat(32)));
 		values.put("digest", List.of("73".repeat(32)));

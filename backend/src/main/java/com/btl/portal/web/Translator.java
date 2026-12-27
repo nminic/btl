@@ -237,7 +237,7 @@ class Translator {
 				.build();
 
 		long longest = longestAnswerTo(address, texts);
-		CompletableFuture<HttpResponse<String>> exchange = client.sendAsync(request, about -> new AnAnswerOfAtMost(longest));
+		CompletableFuture<HttpResponse<String>> exchange = client.sendAsync(request, about -> AnAnswerOfAtMost.asText(longest));
 
 		return exchange.copy().orTimeout(term.toMillis(), TimeUnit.MILLISECONDS)
 				.handle((answer, failed) -> {

@@ -55,6 +55,18 @@
   }
 }
 
+/* A course with a map has the whole row (`RacesAhead.tsx`), and what follows it goes in rows of two again. */
+@media (min-width: 51.25em) {
+  .event-page__pair--route > :first-child,
+  .event-page__pair--route > :last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+
+  .event-page__pair--route > :last-child:nth-child(odd):not(:first-child) {
+    grid-column: auto;
+  }
+}
+
 /* The heading of a box and what stands at its end (a choice, a legend), on one line while the line holds both. */
 .event-page__box-head {
   display: flex;

@@ -60,8 +60,8 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 
 	/**
 	 * The columns that may point at a photo, the table each lives in and its trigger: four since V54, the
-	 * fifth, a league's mark, since V108, the sixth, a sponsor's logo, since V111, and the seventh, a cut of that
-	 * logo for one place of the front page, since V123.
+	 * fifth, a league's mark, since V108, the sixth, a sponsor's logo, since V111, the seventh, a cut of that
+	 * logo for one place of the front page, since V123, and the eighth, a picture of an event's map, since V150.
 	 */
 	private enum Holder {
 
@@ -71,7 +71,8 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 		TEAM_PROPOSAL("team_proposal", "logo_id", "team_proposal_leaves_a_photo_nobody_holds"),
 		LEAGUE("league", "logo_id", "league_leaves_a_photo_nobody_holds"),
 		SPONSOR("sponsor", "logo_id", "sponsor_leaves_a_photo_nobody_holds"),
-		SPONSOR_LOGO_CUT("sponsor_logo_cut", "photo_id", "sponsor_logo_cut_leaves_a_photo_nobody_holds");
+		SPONSOR_LOGO_CUT("sponsor_logo_cut", "photo_id", "sponsor_logo_cut_leaves_a_photo_nobody_holds"),
+		EVENT_MAP_PICTURE("event_map_picture", "photo_id", "event_map_picture_leaves_a_photo_nobody_holds");
 
 		private final String table;
 
@@ -112,6 +113,8 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 	private int leagues;
 
 	private int sponsors;
+
+	private int maps;
 
 	/**
 	 * Every photo key is far above every holder key, in every case: the sequence is not rolled
@@ -234,7 +237,9 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 				Arguments.of(Holder.LEAGUE, Holder.SPONSOR),
 				/* AND THE SEVENTH SINCE V123, a cut of a sponsor's logo, between the logo and the queue. */
 				Arguments.of(Holder.SPONSOR, Holder.SPONSOR_LOGO_CUT),
-				Arguments.of(Holder.SPONSOR_LOGO_CUT, Holder.VERIFICATION));
+				/* AND THE EIGHTH SINCE V150, a picture of an event's map, between that cut and the queue. */
+				Arguments.of(Holder.SPONSOR_LOGO_CUT, Holder.EVENT_MAP_PICTURE),
+				Arguments.of(Holder.EVENT_MAP_PICTURE, Holder.VERIFICATION));
 	}
 
 	/**
@@ -608,7 +613,23 @@ class APhotoNobodyHoldsGoesTest extends DatabaseTest {
 			case LEAGUE -> aLeague(photo);
 			case SPONSOR -> aSponsor(photo);
 			case SPONSOR_LOGO_CUT -> cutOf(aSponsor(null), "box", photo);
+			case EVENT_MAP_PICTURE -> aPictureOfAMap(photo);
 		};
+	}
+
+	/** A picture of the map of an event of its own, holding this photo or none (V150). */
+	private long aPictureOfAMap(Long photo) {
+		long event = db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind, featured,"
+						+ " description, link) values (?, 'Događaj', date '2027-04-10', " + A_TOWN
+						+ ", null, null, 'race', false, '', '') returning id")
+				.param("mapa-" + ++maps).query(Long.class).single();
+
+		db.sql("insert into event_map (event_id) values (?)").param(event).update();
+
+		return db.sql("insert into event_map_picture (event_id, size, width, height, west, north, east, south,"
+						+ " meters_per_pixel, photo_id) values (?, 'wide', 1400, 940, 18, 46, 19, 45, 9, " + literal(photo)
+						+ ") returning id")
+				.param(event).query(Long.class).single();
 	}
 
 	/** A cut of this sponsor's logo for one place, holding this photo or none (V123). */

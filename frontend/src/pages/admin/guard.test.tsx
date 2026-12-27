@@ -38,8 +38,8 @@ describe('every administrative address', () => {
     const unguarded = ADMIN_PATHS.filter((path) => needFor(path) === undefined)
 
     expect(unguarded).toEqual([])
-    /* The way in, the eight screens and the form of somebody with no number. */
-    expect(ADMIN_PATHS).toHaveLength(10)
+    /* The way in, the nine screens and the form of somebody with no number. */
+    expect(ADMIN_PATHS).toHaveLength(11)
   })
 
   it('asks for nothing outside administration, so nothing else is wrapped', () => {
@@ -121,9 +121,10 @@ describe('a moderator without the right for a screen', () => {
     ).toBeVisible()
   })
 
-  it('is kept out of moderators even holding every right there is', async () => {
+  /* The visits since 27.12.2026: the superadmin's alone, as the moderators are. */
+  it.each(['moderatori', 'posete'])('is kept out of %s even holding every right there is', async (address) => {
     renderAt(
-      '/sr/administracija/moderatori',
+      `/sr/administracija/${address}`,
       'moderator',
       null,
       moderatorWith(RIGHTS.map((r) => r.key)),
@@ -138,7 +139,7 @@ describe('a moderator without the right for a screen', () => {
 
 describe('the superadmin', () => {
   it('opens every administrative address without holding a single box', async () => {
-    for (const path of ['administracija/cenovnik', 'administracija/moderatori']) {
+    for (const path of ['administracija/cenovnik', 'administracija/posete', 'administracija/moderatori']) {
       const view = renderAt(`/sr/${path}`, 'superadmin')
 
       expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent(
