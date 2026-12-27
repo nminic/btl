@@ -354,10 +354,11 @@ function Description({ event, stands }: { event: BtlEvent; stands?: 'over' | 'un
   /* Run as `stands` changes and at no other drawing, with `from` of that drawing. Words first drawn under what is read have
      no keyboard in them yet, so `'under'` here is words that went there. */
   useLayoutEffect(() => {
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `from` is read, and on purpose not what runs this
     if (stands === 'under' && window.scrollY !== from && box.current?.contains(document.activeElement)) {
       window.scrollTo(0, from)
     }
+    /* `from` is read, and on purpose not what runs this. */
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [stands])
 
   if (shown.text === '') {
