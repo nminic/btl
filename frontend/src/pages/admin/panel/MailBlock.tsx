@@ -64,10 +64,9 @@ function Today({ mail }: { mail: PanelMail }) {
   const { locale, t } = useI18n()
   const today = mail.days.filter((day) => day.day === mail.today)
   const went = today.reduce((sum, day) => sum + wentOn(day), 0)
-  const taken = today.reduce((sum, day) => sum + day.spent, 0)
-  const spent = formatNumber(taken, locale)
+  const spent = formatNumber(went, locale)
   const limit = formatNumber(mail.limit, locale)
-  const left = formatNumber(Math.max(0, mail.limit - taken), locale)
+  const left = formatNumber(Math.max(0, mail.limit - went), locale)
 
   return (
     <>
@@ -75,7 +74,7 @@ function Today({ mail }: { mail: PanelMail }) {
         <strong>{formatNumber(went, locale)}</strong> {t('panelMail.sentToday')}
       </p>
       <div className="mail-block__meter" role="img" aria-label={t('panelMail.meter', { spent, limit })}>
-        <span style={{ width: `${Math.min(100, (taken / mail.limit) * 100)}%` }} />
+        <span style={{ width: `${Math.min(100, (went / mail.limit) * 100)}%` }} />
       </div>
       <p className="mail-block__spent">{t('panelMail.spent', { spent, limit, left })}</p>
     </>

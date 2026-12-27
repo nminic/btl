@@ -4283,7 +4283,7 @@
     },
     "sentToday": "sent today",
     "meter": "{spent} of {limit} used today",
-    "spent": "{spent} of {limit} have been used today, so at most {left} are left. An e-mail about an entered or approved result uses two, because a copy goes to the league as well.",
+    "spent": "{spent} of {limit} have been used today, so at most {left} are left.",
     "kind": {
       "account": "Account and sign-in",
       "payment": "Payments",

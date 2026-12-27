@@ -427,52 +427,19 @@ class PostmanTest {
 	}
 
 	/**
-	 * AND THE ASK IS THERE WHETHER OR NOT A BLIND COPY IS.
-	 *
-	 * <p>The league's address is also where the blind copy of a record goes (PDL P22), so
-	 * a message with a copy and a message without one are the two shapes this has to hold
-	 * for, and a {@code Reply-To} set only on the first would leave the confirmation link and
-	 * the new password with a sender that rejects the answer. The copy here goes to a THIRD
-	 * address, so that {@code Reply-To} set to the blind copy and {@code Reply-To} set to the
-	 * league do not give the same string; the case after it is the real one, where the two
-	 * are the same address.
-	 *
-	 * <p>GreenMail delivers one copy per envelope recipient, so two messages arrive here,
-	 * and both of them are read.
+	 * A LETTER HAS ONE RECIPIENT, AND THE LEAGUE IS NOT A SECOND ONE (owner, 27.12.2026, PDL „Nijedan mejl više ne
+	 * ide u kopiji ligi”). Asked of the envelope: GreenMail opens a mailbox for every {@code RCPT TO} it is given,
+	 * and a blind copy shows nowhere else.
 	 */
 	@Test
-	void theAskIsOnBothCopiesOfAMessageWithABlindCopy() throws Exception {
-		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs", "arhiva@primer.rs");
+	void aLetterIsDeliveredToItsAddresseeAndToNobodyElse() throws Exception {
+		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.RESULT), "clan@primer.rs");
 
-		assertThat(SMTP.waitForIncomingEmail(5000, 2))
-				.as("the message and its blind copy did not both arrive")
-				.isTrue();
+		assertThat(SMTP.waitForIncomingEmail(5000, 1)).isTrue();
 
-		MimeMessage[] arrived = SMTP.getReceivedMessages();
-
-		assertThat(arrived).as("one send with a blind copy is two deliveries").hasSize(2);
-
-		for (MimeMessage one : arrived) {
-			assertThat(one.getHeader("Reply-To"))
-					.as("a copy of the message did not ask that a reply go to the league")
-					.containsExactly(league);
-		}
-	}
-
-	/** And where the blind copy goes to the league itself, which is how a record travels. */
-	@Test
-	void theAskIsThereWhereTheBlindCopyGoesToTheLeagueItself() throws Exception {
-		postman.send(new Said("Naslov", "Telo", WhatItIsAbout.ACCOUNT), "clan@primer.rs", league);
-
-		assertThat(SMTP.waitForIncomingEmail(5000, 2)).isTrue();
-
-		MimeMessage[] arrived = SMTP.getReceivedMessages();
-
-		assertThat(arrived).hasSize(2);
-
-		for (MimeMessage one : arrived) {
-			assertThat(one.getHeader("Reply-To")).containsExactly(league);
-		}
+		assertThat(SMTP.getUserManager().listUser().stream().map(com.icegreen.greenmail.user.GreenMailUser::getEmail))
+				.containsExactly("clan@primer.rs");
+		assertThat(SMTP.getReceivedMessages()).hasSize(1);
 	}
 
 	/**

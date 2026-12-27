@@ -352,7 +352,7 @@ const thePanelMail: PanelMail = {
   today: '2027-03-27',
   since: '2027-02-01',
   limit: 300,
-  days: [{ day: '2027-03-27', sent: { account: 4, payment: 3, result: 2 }, refused: 0, spent: 11 }],
+  days: [{ day: '2027-03-27', sent: { account: 4, payment: 3, result: 2 }, refused: 0 }],
 }
 const thePriceStanding: PriceStanding = {
   countedAt: '2026-12-23T11:00:00Z',

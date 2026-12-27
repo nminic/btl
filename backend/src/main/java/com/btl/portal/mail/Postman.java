@@ -35,7 +35,9 @@ import java.util.regex.Pattern;
  * back is the last line of defence and not the first: ADL A4c, 29.07.2026, puts a
  * {@code Reply-To} naming the league on every message the portal sends, so that a member
  * who answers writes to a mailbox a person reads. The address is the one configured as
- * {@code btl.mail.league}, the same one a blind copy goes to.
+ * {@code btl.mail.league}. That address gets no
+ * copy of any letter (owner, 27.12.2026, PDL „Nijedan mejl više ne ide u kopiji ligi”: „Zelim da
+ * kopije vise ne idu ligi i da cuvam limite”).
  *
  * <p><b>And the hyphen is the whole address.</b> The relay lets through only a
  * sender it has verified and rewrites every other one, so a portal configured
@@ -144,60 +146,29 @@ public class Postman {
 		this.tally = tally;
 	}
 
-	/** Sends what was said to one address, with nobody copied in. */
-	public void send(Said said, String to) {
-		send(said, to, null);
-	}
-
 	/**
-	 * SENDS WHAT WAS SAID TO ONE ADDRESS, WITH A SECOND ONE COPIED IN BLIND.
+	 * SENDS WHAT WAS SAID TO ONE ADDRESS, AND TO NOBODY ELSE.
 	 *
-	 * <p><b>The blind copy is a product decision and not a convenience.</b> PDL P22,
-	 * the owner: „Skrivena kopija svakog takvog obavestenja ide na administrativnu
-	 * adresu lige, i ista poruka ide u portalski inboks." The messages it is about are
-	 * the ones the same decision calls the league's record - „Posto se istorija izmena
-	 * ne cuva ni dnevnik administrativnih akcija, obavestenje mora da sadrzi staru
-	 * vrednost, jer ona nigde drugde ne prezivljava." A copy the league does not hold is
-	 * a record that lives in one member's mailbox alone.
+	 * <p><b>No letter is copied to anybody.</b> Owner, 27.12.2026, PDL „Nijedan mejl više ne ide u
+	 * kopiji ligi”: „Zelim da kopije vise ne idu ligi i da cuvam limite”. A copy was one more letter
+	 * out of the relay's day.
 	 *
-	 * <p><b>Blind and not an ordinary copy, and the difference is the member's.</b>
-	 * Written into {@code Cc}, every such message would tell the member that the league
-	 * reads his post, and would put the league's address in the headers of a letter he
-	 * may forward to anybody. What the decision asks for is a copy the league keeps, not
-	 * a sentence in the member's letter.
-	 *
-	 * <p><b>It is one method with a nullable second address rather than two methods</b>,
-	 * because there is one thing being done here - putting an address on a message and
-	 * handing it to the relay - and a second method would be the same five lines with one
-	 * of them missing. {@link #send(Said, String)} is that case, said once.
-	 *
-	 * @param to        whose message it is
-	 * @param blindCopy the address that gets a copy nobody else can see, or {@code null}
-	 *                  where the message is nobody's business but the addressee's
+	 * @param to whose message it is
 	 */
-	public void send(Said said, String to, String blindCopy) {
+	public void send(Said said, String to) {
 		Objects.requireNonNull(said, "said");
 		Objects.requireNonNull(to, "to");
 
-		handOver(said, blindCopy != null, message -> {
+		handOver(said, message -> {
 			MimeMessageHelper letter = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
 
 			letter.setFrom(theLeagueWritingFrom());
 			letter.setTo(to);
 
-			/* EVERY MESSAGE ASKS THAT A REPLY GO TO THE LEAGUE, with a blind copy or without
-			   one. ADL A4c, 29.07.2026: the address this writes from refuses everything that
-			   comes back, and „Prva odbrana je `Reply-To: info@` na svakoj poruci koju portal
-			   šalje". It is set before the branch below and not inside it: the blind copy goes
-			   to the same address for the messages that are the league's record, and a
-			   `Reply-To` set only there would leave every other message - the confirmation
-			   link, the new password - with a sender that rejects the answer. */
+			/* EVERY MESSAGE ASKS THAT A REPLY GO TO THE LEAGUE. ADL A4c, 29.07.2026: the address
+			   this writes from refuses everything that comes back, and „Prva odbrana je
+			   `Reply-To: info@` na svakoj poruci koju portal šalje". */
 			letter.setReplyTo(league);
-
-			/* An address that is not there is said by not setting the field. */
-			if (blindCopy != null) {
-				letter.setBcc(blindCopy);
-			}
 
 			letter.setSubject(said.subject());
 			letter.setText(said.body());
@@ -210,7 +181,7 @@ public class Postman {
 	 * sends one. A refusal is counted and thrown on, exactly as it came: whoever asked for the letter decides what to say of
 	 * it, and {@link MailTally} never throws, so nothing about the count reaches him.
 	 */
-	private void handOver(Said said, boolean copied, MimeMessagePreparator letter) {
+	private void handOver(Said said, MimeMessagePreparator letter) {
 		try {
 			relay.send(letter);
 		} catch (RuntimeException refused) {
@@ -219,7 +190,7 @@ public class Postman {
 			throw refused;
 		}
 
-		tally.went(said.about(), copied);
+		tally.went(said.about());
 	}
 
 	/**
@@ -299,7 +270,7 @@ public class Postman {
 		Objects.requireNonNull(to, "to");
 		Objects.requireNonNull(slip, "slip");
 
-		handOver(said, false, message -> {
+		handOver(said, message -> {
 			MimeMessageHelper letter = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
 					StandardCharsets.UTF_8.name());
 

@@ -2486,12 +2486,11 @@ export const MAIL_KINDS = ['account', 'payment', 'result'] as const
 
 export type MailKind = (typeof MAIL_KINDS)[number]
 
-/** One day of the post (`PanelMailApi.Day`). `spent` is how much of the limit it took: a blind copy is one more. */
+/** One day of the post (`PanelMailApi.Day`). What it sent is also what it spent of the limit: a letter is one. */
 export type MailDay = {
   day: string
   sent: Record<MailKind, number>
   refused: number
-  spent: number
 }
 
 /** The answer of `GET /api/panel/mail`: every day from the one the counting began, thirty at the most, today the last. */
