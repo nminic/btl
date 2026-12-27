@@ -13,13 +13,14 @@ export type Stroke = { did: string; with: unknown[]; fill: string; line: string;
  * jsdom has none of the four, so without this a map in a case is the list and the words around it, which is what a browser
  * without a canvas shows as well.
  */
-export function aMapScreen(size = { width: 720, height: 500 }, { canvas = true } = {}) {
+export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infinity } = {}) {
   const strokes: Stroke[] = []
   const frames = new Map<number, FrameRequestCallback>()
   const sights = new Set<{ tell: (seen: boolean) => void; ahead: boolean }>()
   const sizes = new Set<() => void>()
   let [now, handed] = [1000, 0]
   let hidden = false
+  let given = 0
   const box = { ...size }
 
   class Sight {
@@ -90,6 +91,11 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvas = true }
     })
   }
 
+  /* Put back one by one, because `vi.unstubAllGlobals` would take the server of the setup down as well. */
+  const before = ['IntersectionObserver', 'ResizeObserver', 'Path2D', 'requestAnimationFrame', 'cancelAnimationFrame'].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  )
+
   vi.stubGlobal('IntersectionObserver', Sight)
   vi.stubGlobal('ResizeObserver', Sizes)
   /* jsdom scrolls nothing. */
@@ -115,9 +121,11 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvas = true }
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
     value(this: HTMLCanvasElement) {
-      if (!canvas) {
+      if (!pens.has(this) && given === canvases) {
         return null
       }
+
+      given += pens.has(this) ? 0 : 1
 
       const pen = pens.get(this) ?? aPen(this)
 
@@ -171,7 +179,14 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvas = true }
       return came
     },
     takeDown: () => {
-      vi.unstubAllGlobals()
+      for (const [name, one] of before) {
+        if (one === undefined) {
+          Reflect.deleteProperty(globalThis, name)
+        } else {
+          Object.defineProperty(globalThis, name, one)
+        }
+      }
+
       vi.restoreAllMocks()
       Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
 

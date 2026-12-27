@@ -5,10 +5,10 @@ import { boxOf, cornersOf, mercator, type Box } from './mercator'
  *  (`frontend/scripts/race-map-outlines.py`). */
 export type Written = Record<string, [string, ...number[][]]>
 
-/** One country, ready to be drawn: its rings as longitude and drawn latitude one after the other. */
+/** One country, ready to be drawn: its rings as longitude and drawn latitude. */
 export type Outline = {
   touches: string[]
-  rings: number[][]
+  rings: [number, number][][]
   /** Around all of it, for whether it is in the picture at all. */
   whole: Box
   /** Around its mainland and what stands close to it, for a picture OF it: with the Canaries in it Spain, or with
@@ -25,7 +25,7 @@ export function outlinesOf(written: Written): Outlines {
   return new Map(
     Object.entries(written).map(([code, [touches, ...rings]]) => {
       const drawn = rings.map(drawnRing)
-      const boxes = drawn.map((ring) => boxOf(pointsOf(ring)))
+      const boxes = drawn.map((ring) => boxOf(ring))
       /* The largest ring stands first in the file. */
       const mainland = boxOf(boxes.slice(0, 1).flatMap(cornersOf))
       const near = boxes.filter(
@@ -47,28 +47,19 @@ export function outlinesOf(written: Written): Outlines {
 }
 
 /** Hundredths of a degree, each point as the step from the one before, into what is drawn. */
-function drawnRing(ring: number[]): number[] {
+function drawnRing(ring: number[]): [number, number][] {
+  const points: [number, number][] = []
   let [x, y] = [0, 0]
 
-  return ring.map((step, at) => {
-    if (at % 2 === 0) {
-      x += step
-
-      return x / 100
-    }
-
-    y += step
-
-    return mercator(y / 100)
-  })
-}
-
-function* pointsOf(ring: number[]): Generator<[number, number]> {
   for (let at = 0; at < ring.length; at += 2) {
-    const [x = 0, y = 0] = ring.slice(at, at + 2)
+    const [east = 0, north = 0] = ring.slice(at, at + 2)
 
-    yield [x, y]
+    x += east
+    y += north
+    points.push([x / 100, mercator(y / 100)])
   }
+
+  return points
 }
 
 let asked: Promise<Outlines> | undefined

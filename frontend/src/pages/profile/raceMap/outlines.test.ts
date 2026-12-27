@@ -16,9 +16,8 @@ function holds(outlines: Outlines, code: string, longitude: number, latitude: nu
   let inside = false
 
   for (const ring of outlines.get(code)?.rings ?? []) {
-    for (let at = 0; at < ring.length; at += 2) {
-      const [x1, y1] = [must(ring[at], 'ring at'), must(ring[at + 1], 'ring at 1')]
-      const [x2, y2] = [must(ring[(at + 2) % ring.length], 'ring at 2 ring.length'), must(ring[(at + 3) % ring.length], 'ring at 3 ring.length')]
+    for (let at = 0; at < ring.length; at++) {
+      const [[x1, y1], [x2, y2]] = [must(ring[at], 'corner'), must(ring[(at + 1) % ring.length], 'next corner')]
 
       if (y1 > y !== y2 > y && longitude < x1 + ((y - y1) / (y2 - y1)) * (x2 - x1)) {
         inside = !inside
@@ -69,7 +68,7 @@ describe('one country made ready to be drawn', () => {
 
   it('walks the steps into points, the latitude as the map draws it', () => {
     expect(squares.get('HR')?.rings).toEqual([
-      [14, mercator(43), 18, mercator(43), 18, mercator(46.5), 14, mercator(46.5)],
+      [[14, mercator(43)], [18, mercator(43)], [18, mercator(46.5)], [14, mercator(46.5)]],
     ])
     expect(squares.get('HR')?.touches).toEqual(['RS', 'AT'])
     expect(squares.get('US')?.touches).toEqual([])

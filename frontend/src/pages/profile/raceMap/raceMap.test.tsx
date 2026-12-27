@@ -68,7 +68,8 @@ function answers({ ran = RAN, unscored = [], going = false, map, coasts }: Answe
     }
 
     if (going && path === '/api/attendance') {
-      return Response.json(GOING.map(({ race }) => ({ raceId: race.id, memberNumber: HE, resultEntered: false })))
+      /* The last is a race whose event the calendar does not hold. */
+      return Response.json([8, 9, 77].map((raceId) => ({ raceId, memberNumber: HE, resultEntered: false })))
     }
 
     if (going && path === '/api/races') {
@@ -238,6 +239,17 @@ describe('what cannot be read', () => {
     })
     drawing.frames(50)
     expect(land()).toBeGreaterThan(0)
+  })
+
+  it('is the list and the words around it in a browser that cannot say what is on the screen', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined)
+
+    const { asked } = answers()
+
+    open()
+    expect(await rows()).toHaveLength(3)
+    expect(asked.filter((one) => one.path.includes('outlines'))).toEqual([])
+    expect(drawing.strokes).toEqual([])
   })
 
   it('asks for the coasts only as the map comes near, and once for two profiles', async () => {

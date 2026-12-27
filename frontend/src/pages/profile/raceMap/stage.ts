@@ -83,7 +83,9 @@ export class Stage {
 
   /** The year being lit, or none at the end. */
   get year(): number | null {
-    return this.moment.end ? null : (this.atlas.years.findLast((one) => one.from <= this.second)?.year ?? null)
+    const begun = this.atlas.years.filter((one) => one.from <= this.second)
+
+    return this.moment.end ? null : Math.max(...begun.map((one) => one.year))
   }
 
   isLit(place: Place): boolean {

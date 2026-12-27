@@ -178,8 +178,12 @@ describe('the map drawn', () => {
   it('has as many dots as the screen, and is not there where the browser gives no drawing', () => {
     expect([drawn().canvas.width, drawn().canvas.height]).toEqual([1440, 1000])
     screen.takeDown()
-    screen = aMapScreen(SIZE, { canvas: false })
+    screen = aMapScreen(SIZE, { canvases: 1 })
     expect(painterOn(document.createElement('canvas'), colour)).toBeNull()
+    expect(painterOn(null, colour)).toBeNull()
+    screen.takeDown()
+    screen = aMapScreen(SIZE, { canvases: 2 })
+    expect(drawn().did('arc').length).toBeGreaterThan(0)
   })
 })
 

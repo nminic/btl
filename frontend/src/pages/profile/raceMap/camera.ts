@@ -46,15 +46,15 @@ export function restingFrame(atlas: Atlas, size: Size, second: number, outlines:
     return firstFrame(atlas, size, outlines)
   }
 
-  const [only, ...others] = new Set(lit.map((one) => one.country))
+  /* The code of the one country, or several codes in a row, which no outline is held under. */
+  const countries = [...new Set(lit.map((one) => one.country))].join(' ')
 
-  return frame(size, lit, NARROWEST, others.length === 0 ? outlines.get(only ?? '')?.main : undefined)
+  return frame(size, lit, NARROWEST, outlines.get(countries)?.main)
 }
 
 /** Before anything is lit, or where nothing he ran has a place: the country of the first run. */
 function firstFrame(atlas: Atlas, size: Size, outlines: Outlines): Camera {
-  const [first] = atlas.runs
-  const country = outlines.get(first?.country ?? '')?.main
+  const country = outlines.get(atlas.first)?.main
 
   /* The middle of the Balkans, until the outline of that country arrives. */
   return country === undefined ? { x: 21, y: -47, scale: size.width / 16 } : frame(size, [], NARROWEST, country)

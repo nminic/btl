@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useToday } from '../../../clock/useClock'
 import { Unreadable } from '../../../components/Unreadable'
 import { countryNameIn } from '../../../data/countryName'
@@ -112,18 +112,18 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
 function Drawn({ atlas }: { atlas: Atlas }) {
   const { t } = useI18n()
   const stage = useMemo(() => new Stage(atlas), [atlas])
-  const box = useRef<HTMLDivElement>(null)
+  /* Held as state and not as a ref, so that what stands on it is attached when it is there. */
+  const [box, setBox] = useState<HTMLElement | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   /* What the reader pressed in the list, so that the focus goes back to it when the races of the place are closed. */
   const opener = useRef<HTMLElement | null>(null)
   const touched = useRef(false)
   const coasts = useOutlines(box, stage)
 
-  useEffect(() => {
-    const [over, drawn] = [box.current, canvas.current]
-
-    return over === null || drawn === null ? undefined : stage.attach(over, () => painterOn(drawn, coloursOn(over)))
-  }, [stage])
+  useEffect(
+    () => (box === null ? undefined : stage.attach(box, () => painterOn(canvas.current, coloursOn(box)))),
+    [stage, box],
+  )
 
   return (
     <>
@@ -132,7 +132,7 @@ function Drawn({ atlas }: { atlas: Atlas }) {
         <Unreadable said={t('profile.map.noCoasts')} reading={coasts.reading} onRetry={coasts.readAgain} />
       )}
       <div className="racemap__body">
-        <div className="racemap__map" ref={box} onPointerLeave={() => stage.leave()}>
+        <div className="racemap__map" ref={setBox} onPointerLeave={() => stage.leave()}>
           <canvas
             ref={canvas}
             role="img"
@@ -169,7 +169,7 @@ function Drawn({ atlas }: { atlas: Atlas }) {
           onPlace={(place, pressed) => {
             opener.current = pressed
             stage.openPlace(place, true)
-            box.current?.scrollIntoView({ block: 'nearest' })
+            box?.scrollIntoView({ block: 'nearest' })
           }}
         />
       </div>
@@ -179,13 +179,13 @@ function Drawn({ atlas }: { atlas: Atlas }) {
 
 /** The coasts, asked for as the map comes near the screen and handed to it. Without them the lights and the list stand as
  *  they are, and the failure is said with the way to ask again. */
-function useOutlines(box: RefObject<HTMLElement | null>, stage: Stage) {
+function useOutlines(box: HTMLElement | null, stage: Stage) {
   const [state, setState] = useState<'waiting' | 'reading' | 'failed'>('waiting')
   /* How many times they were asked for, so that asking again is a new reading. */
   const [asked, setAsked] = useState(0)
 
   useEffect(() => {
-    if (box.current === null || typeof IntersectionObserver === 'undefined') {
+    if (box === null || typeof IntersectionObserver === 'undefined') {
       return
     }
 
@@ -212,7 +212,7 @@ function useOutlines(box: RefObject<HTMLElement | null>, stage: Stage) {
       { rootMargin: '600px' },
     )
 
-    near.observe(box.current)
+    near.observe(box)
 
     return () => {
       here = false

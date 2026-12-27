@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n } from '../../../i18n/useI18n'
 import { KINDS, type Country, type Place } from './atlas'
 import type { Stage } from './stage'
@@ -22,7 +22,7 @@ export function CountryList({
   const { t } = useI18n()
   const { countries } = stage.atlas
   const chosen = useStage(stage, (now) => now.chosen)
-  const most = countries[0]?.runs.length ?? 0
+  const most = Math.max(...countries.map((one) => one.runs.length))
 
   return (
     <div className="racemap__list">
@@ -147,7 +147,7 @@ function Folding<T>({
   from: number
   more: (count: number) => string
   keyOf: (item: T) => string | number
-  children: (item: T) => React.ReactNode
+  children: (item: T) => ReactNode
 }) {
   const [unfolded, setUnfolded] = useState(items.length < from)
   const pressed = useRef(false)

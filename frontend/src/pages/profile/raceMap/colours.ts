@@ -36,10 +36,10 @@ export function rgbOf(written: string): Rgb {
 export const withAlpha = ([red, green, blue]: Rgb, alpha: number): string => `rgba(${red},${green},${blue},${alpha})`
 
 /** Drawn towards white by a part. */
-export const lighter = (colour: Rgb, part: number): Rgb => {
-  const [red, green, blue] = colour.map((one) => Math.round(one + (255 - one) * part))
+export const lighter = ([red, green, blue]: Rgb, part: number): Rgb => {
+  const drawn = (one: number) => Math.round(one + (255 - one) * part)
 
-  return [red ?? 255, green ?? 255, blue ?? 255]
+  return [drawn(red), drawn(green), drawn(blue)]
 }
 
 /** The colours as they stand on this element now. */

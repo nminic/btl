@@ -3,7 +3,8 @@ import type { HisMap } from '../../../data/hisMap'
 import type { BtlEvent, Race, RaceCategory, Result } from '../../../data/types'
 import { boxOf, mercator } from './mercator'
 
-/** The colour a run is drawn in: one of the five lengths, or that of a race the league does not score. The names are those of `.profile__dot--*`, so the light and the dot beside the name are one colour. */
+/** The colour a run is drawn in: one of the five lengths, or that of a race the league does not score. The names are those
+ *  of `.profile__dot--*`, so the light and the dot beside the name are one colour. */
 export type Kind = RaceCategory | 'unscored'
 
 /** In the order the ring of the profile goes round (`components/CategoryDonut.tsx`). */
@@ -58,6 +59,8 @@ export type Atlas = {
   takes: number
   /** The journeys far from everything else, which stand on the edge of the picture instead of shrinking it. */
   far: Set<Place>
+  /** The code of the country of the first run, where the years begin. */
+  first: string
 }
 
 /** What the reader may see planned, already joined: the race of the calendar and its event. */
@@ -135,7 +138,9 @@ export function atlasOf({
     })
     .sort((left, right) => left.date.localeCompare(right.date))
 
-  if (runs.length === 0) {
+  const [first] = runs
+
+  if (first === undefined) {
     return null
   }
 
@@ -178,6 +183,7 @@ export function atlasOf({
     countries: [...countries.values()].sort(byRuns),
     ...clockOf(runs),
     far: farOf(lit, runs.length),
+    first: first.country,
   }
 }
 

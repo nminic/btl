@@ -35,12 +35,12 @@ export function FarJourneys({ stage }: { stage: Stage }) {
   /* One sign for each of them, because what is read off the stage has to be a word (`useStage.ts`). */
   const lit = useStage(stage, (now) => far.map((place) => (!now.away && now.isLit(place) ? 'l' : '-')).join(''))
   const shown = far.filter((_, at) => lit[at] === 'l')
-  const isLeft = (place: Place) => place.x < (atlas.lit[0]?.x ?? 0)
+  const west = Math.min(...atlas.lit.filter((one) => !atlas.far.has(one)).map((one) => one.x))
 
   return ['left', 'right'].map((side) => (
     <div key={side} className={`racemap__far racemap__far--${side}`}>
       {shown
-        .filter((place) => isLeft(place) === (side === 'left'))
+        .filter((place) => place.x < west === (side === 'left'))
         .map((place) => (
           <button key={place.id} type="button" className="racemap__over" onClick={() => stage.showAll()}>
             <span className={`profile__dot profile__dot--${place.runs.at(-1)?.kind}`} aria-hidden="true" />

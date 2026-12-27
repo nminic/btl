@@ -24,5 +24,5 @@ export function countryName(code: string): string {
  * list of names (Unicode CLDR), which every browser carries.
  */
 export function countryNameIn(code: string, locale: string): string {
-  return locale === 'en' ? (new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' }).of(code) ?? code) : countryName(code)
+  return locale === 'en' ? String(new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' }).of(code)) : countryName(code)
 }

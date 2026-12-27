@@ -32,6 +32,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   screen.takeDown()
   vi.useRealTimers()
   box.remove()
@@ -151,6 +152,21 @@ describe('when it is drawn', () => {
 
     expect(screen.waiting()).toBe(0)
     down()
+  })
+
+  it('draws nothing over a map that has no room yet, and draws it once there is some', () => {
+    screen.resize(0, 0)
+    stageOf()
+    expect(views).toHaveLength(0)
+    screen.resize(720, 500)
+    screen.frames(1)
+    expect(views).toHaveLength(1)
+
+    const { camera } = latest()
+
+    screen.resize(0, 0)
+    screen.frames(1)
+    expect(latest().camera).toEqual(camera)
   })
 
   it('takes the coasts when they come, without moving a picture the reader chose', () => {

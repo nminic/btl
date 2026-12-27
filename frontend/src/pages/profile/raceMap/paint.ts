@@ -44,8 +44,8 @@ const ROUND = Math.PI * 2
  *
  * @returns nothing where the browser gives no drawing, and the list beside the map says all of it
  */
-export function painterOn(canvas: HTMLCanvasElement, colour: (name: Colour) => Rgb): Painter | null {
-  const pen = canvas.getContext('2d')
+export function painterOn(canvas: HTMLCanvasElement | null, colour: (name: Colour) => Rgb): Painter | null {
+  const pen = canvas?.getContext('2d') ?? null
   const halo = document.createElement('canvas')
   const haloPen = halo.getContext('2d')
 
@@ -62,9 +62,7 @@ export function painterOn(canvas: HTMLCanvasElement, colour: (name: Colour) => R
 
     if (!paths.has(outline)) {
       for (const ring of outline.rings) {
-        for (let at = 0; at < ring.length; at += 2) {
-          made[at === 0 ? 'moveTo' : 'lineTo'](ring[at] ?? 0, ring[at + 1] ?? 0)
-        }
+        ring.forEach(([x, y], at) => made[at === 0 ? 'moveTo' : 'lineTo'](x, y))
 
         made.closePath()
       }
@@ -85,9 +83,9 @@ export function painterOn(canvas: HTMLCanvasElement, colour: (name: Colour) => R
 
       const own = made.getContext('2d')
 
+      /* A browser that has given all the canvases it will draws the map without this glow. */
       if (own !== null) {
-        own.fillStyle = shade(own, [32, 32, 0, 32, 32, 32], stops)
-        own.fillRect(0, 0, 64, 64)
+        fill(own, [32, 32, 0, 32, 32, 32], 64, 64, stops)
       }
 
       sprites.set(name, made)
@@ -112,16 +110,17 @@ export function painterOn(canvas: HTMLCanvasElement, colour: (name: Colour) => R
       [1, withAlpha(colour(name), 0)],
     ])
 
-  function sea({ width, height }: Size) {
-    pen?.setTransform(density, 0, 0, density, 0, 0)
-    fill([width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7], width, height, [
+  function sea(pen: CanvasRenderingContext2D, { width, height }: Size) {
+    pen.setTransform(density, 0, 0, density, 0, 0)
+    fill(pen, [width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7], width, height, [
       [0, withAlpha(colour('sea'), 1)],
       [1, withAlpha(colour('depth'), 1)],
     ])
   }
 
-  function darkEdges({ width, height }: Size) {
+  function darkEdges(pen: CanvasRenderingContext2D, { width, height }: Size) {
     fill(
+      pen,
       [width / 2, height / 2, Math.min(width, height) * 0.42, width / 2, height / 2, Math.hypot(width, height) * 0.56],
       width,
       height,
@@ -132,26 +131,19 @@ export function painterOn(canvas: HTMLCanvasElement, colour: (name: Colour) => R
     )
   }
 
-  function fill(circles: Circles, width: number, height: number, stops: [number, string][]) {
-    if (pen !== null) {
-      pen.fillStyle = shade(pen, circles, stops)
-      pen.fillRect(0, 0, width, height)
-    }
-  }
-
   return {
     resize(size, dots) {
       density = dots
-      canvas.width = Math.round(size.width * dots)
-      canvas.height = Math.round(size.height * dots)
+      pen.canvas.width = Math.round(size.width * dots)
+      pen.canvas.height = Math.round(size.height * dots)
       halo.width = Math.ceil(size.width / 2)
       halo.height = Math.ceil(size.height / 2)
     },
 
     draw(view) {
-      sea(view.size)
+      sea(pen, view.size)
       land(pen, view, density, pathOf, colour)
-      darkEdges(view.size)
+      darkEdges(pen, view.size)
       glows(pen, haloPen, view, glow)
 
       for (const spot of view.spots.filter((one) => one.lit > 0 && isNear(one, view.size))) {
@@ -172,6 +164,11 @@ function shade(pen: CanvasRenderingContext2D, circles: Circles, stops: [number, 
   stops.forEach(([at, colour]) => made.addColorStop(at, colour))
 
   return made
+}
+
+function fill(pen: CanvasRenderingContext2D, circles: Circles, width: number, height: number, stops: [number, string][]) {
+  pen.fillStyle = shade(pen, circles, stops)
+  pen.fillRect(0, 0, width, height)
 }
 
 const isNear = ({ x, y }: Spot, { width, height }: Size) => x > -60 && y > -60 && x < width + 60 && y < height + 60
@@ -248,7 +245,7 @@ export function litIn(atlas: Atlas, code: string, moment: Moment): number {
     return 0
   }
 
-  const coming = moment.playing ? Math.min(1, (moment.second - (runs[0]?.at ?? 0)) / 0.7) : 1
+  const coming = moment.playing ? Math.min(1, (moment.second - Math.min(...runs.map((run) => run.at))) / 0.7) : 1
 
   return coming * (0.45 + 0.55 * Math.min(1, Math.log(1 + lit) / Math.log(60)))
 }
