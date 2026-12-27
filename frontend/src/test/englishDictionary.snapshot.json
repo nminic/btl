@@ -2721,6 +2721,7 @@
         "basis": "Basis",
         "payment": "Payment",
         "category": "Category in {season}",
+        "shirt": "Shirt {season}",
         "country": "Country",
         "place": "Place",
         "viber": "Viber",
@@ -2757,6 +2758,10 @@
           "withdrew": "withdrew",
           "deactivated": "deactivated",
           "notPaid": "not paid"
+        },
+        "shirt": {
+          "given": "given",
+          "notGiven": "not given"
         },
         "viber": {
           "yes": "yes",
@@ -2903,7 +2908,28 @@
     "referralsUnreadable": "The referrals cannot be loaded right now. Try again in a moment.",
     "historyUnreadable": "The balance history cannot be loaded right now. Try again in a moment.",
     "openReferralsOf": "Referrals: {name}",
-    "openHistoryOf": "Balance history: {name}"
+    "openHistoryOf": "Balance history: {name}",
+    "shirt": {
+      "button": "Shirts",
+      "box": "Shirt · {size}",
+      "boxOf": "Shirt {season}, size {size}, {name}",
+      "line": "Shirt {season}",
+      "givenOn": "given {day} · {who}",
+      "notGiven": "not given",
+      "saidGiven": "{name}: the {season} shirt is recorded as given.",
+      "saidTakenBack": "{name}: the {season} shirt is no longer recorded as given.",
+      "title": "Shirts, {season}",
+      "says": "Every member of that season is counted, whatever the search and the filters. A shirt already given counts under the size that was given.",
+      "size": "Size",
+      "members": "Members",
+      "given": "Given",
+      "left": "Left",
+      "all": "Total",
+      "refused": {
+        "notAMemberOfTheSeason": "The competitor is not a member of that season, so the shirt was not recorded.",
+        "theFormIsNotComplete": "The shirt was not recorded. Refresh the page and try again."
+      }
+    }
   },
   "eventTable": {
     "title": "Events",

@@ -343,3 +343,76 @@ for (const { at, name } of PHASE_3_WIDTHS) {
   }
 }
 
+/*
+ * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”): the box in the row stands inside its cell and is
+ * as tall as the box for Viber of the first row, the window of the sizes needs no scroll of its own, and the line stands on the page
+ * of a competitor.
+ */
+for (const { at, name } of WIDTHS) {
+  for (const { path, all, language } of LANGUAGES) {
+    test(`the shirts of the season stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
+
+      await page.getByRole('button', { name: all }).click()
+      await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+
+      const boxes = page.getByRole('checkbox', { name: /^(Majica|Shirt) 2027/ })
+
+      await expect(boxes).toHaveCount(5)
+
+      const viber = await page.locator('.roster__box', { hasText: 'Viber' }).first().evaluate((one) => one.getBoundingClientRect().height)
+
+      for (const box of await boxes.all()) {
+        const measured = await box.evaluate((one) => {
+          const label = one.closest('label')
+          const around = label?.parentElement?.closest('td, th, li, article, .two-lines__card')
+
+          if (label === null || around === null || around === undefined) {
+            return null
+          }
+
+          const [mine, his] = [label.getBoundingClientRect(), around.getBoundingClientRect()]
+
+          return { height: mine.height, out: Math.max(his.left - mine.left, mine.right - his.right) }
+        })
+
+        expect(measured, 'the box has no cell around it').not.toBeNull()
+        expect(Math.abs((measured?.height ?? 0) - viber), 'the box is not as tall as the one for Viber').toBeLessThanOrEqual(0.5)
+        expect(measured?.out, 'the box stands out of its cell').toBeLessThanOrEqual(0.5)
+      }
+
+      await boxes.first().scrollIntoViewIfNeeded()
+      await page.mouse.move(1, 1)
+      await picture(page, `majice-tabela-${language}-${name}.png`)
+
+      await page.getByRole('button', { name: /^(Majice|Shirts)$/ }).click()
+      await standsInside(page, 'the window of the shirts')
+
+      const table = page.getByRole('dialog').locator('.table-scroll')
+
+      expect(await table.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sizes scroll sideways').toBe(0)
+      await picture(page, `majice-prozor-${language}-${name}.png`)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      await page.getByRole('button', { name: /^(Filteri|Filters)$/ }).click()
+
+      const filter = page.getByRole('group', { name: /^(Majica|Shirt) 2027$/ })
+
+      await filter.scrollIntoViewIfNeeded()
+      await expect(filter).toBeInViewport({ ratio: 1 })
+      await picture(page, `majice-filter-${language}-${name}.png`)
+    })
+  }
+
+  test(`the line of the shirt stands on the page of a competitor, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, '/sr/takmicar/000003/podaci', '.roster-page dl, dl', SAMPLE)
+    const line = page.getByText('L · data 10.01.2027. · Milena Savić')
+
+    await line.scrollIntoViewIfNeeded()
+    await expect(line).toBeInViewport({ ratio: 1 })
+    expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+    await picture(page, `majice-strana-takmicara-sr-${name}.png`)
+  })
+}

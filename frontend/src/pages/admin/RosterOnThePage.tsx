@@ -25,6 +25,7 @@ import {
   type Gone,
   type Opened,
 } from './RosterRowParts'
+import { RosterShirtLine } from './RosterShirtParts'
 import './Roster.css'
 
 /** Whom the page is about: a member by his number, or somebody without one by his key. */
@@ -161,6 +162,7 @@ function TheBlocks({
             />
             <RosterAllSeasons row={row} season={seasonOnSale} onOpen={onOpen} />
           </dd>
+          <RosterShirtLine row={row} season={seasonOnSale} />
           {row.referrals !== undefined && (
             <>
               <dt>{t('rosterScreen.columns.referrals')}</dt>

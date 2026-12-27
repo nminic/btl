@@ -531,6 +531,7 @@ describe('what the portal serves about how old somebody is', () => {
     'roster.json:competitors.changes.season',
     'roster.json:competitors.memberships.season',
     'roster.json:competitors.payments.season',
+    'roster.json:competitors.shirts.season',
     /* The season the line of a statement a payment task is about was taken for (owner, 20.12.2026, „svaka uplata u
        prikazu nosi svoju godinu”): a season of the league, never a year of birth. */
     'roster.json:competitors.tasks.season',

@@ -1,0 +1,25 @@
+@import '../../styles/table.css';
+
+/* THE WINDOW „MAJICE” (`RosterShirtParts.tsx`): seven short rows and their sum, which fit a telephone as they are. The size
+   is a heading of its row that reads as large as the numbers, and every number stands at the end of its column. */
+.roster-shirts {
+  margin-block-start: var(--space-12);
+}
+
+.roster-shirts :is(tbody, tfoot) :is(th, td) {
+  padding-block: var(--space-6);
+  color: var(--text);
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.table.roster-shirts tr > :not(:first-child) {
+  text-align: end;
+}
+
+.roster-shirts tfoot :is(th, td) {
+  border-block-end: 0;
+  font-weight: 700;
+}
