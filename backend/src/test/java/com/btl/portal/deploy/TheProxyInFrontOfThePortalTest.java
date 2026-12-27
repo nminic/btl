@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -13,6 +14,7 @@ import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
 import java.io.IOException;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -85,6 +87,17 @@ class TheProxyInFrontOfThePortalTest {
 			    location /api/my-calendar/ {
 			        default_type "text/calendar;charset=utf-8";
 			        return 200 "BEGIN:VCALENDAR $http_x_btl_client_address %s";
+			    }
+			    location = /sitemap.xml {
+			        types { }
+			        default_type "text/xml;charset=UTF-8";
+			        if ($http_x_btl_client_address = "198.51.100.66") {
+			            return 444;
+			        }
+			        if ($http_x_btl_client_address = "198.51.100.67") {
+			            return 500 "BROKEN";
+			        }
+			        return 200 "<urlset>THE-MAP</urlset>";
 			    }
 			    location ~ ^/api/previews/competitor/000001-(sr|en)$ {
 			        return 200 "<title>PROFILE-PREVIEW $uri</title>";
@@ -332,7 +345,7 @@ class TheProxyInFrontOfThePortalTest {
 	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
 			"/api/my-calendar/x, b5", "/api/me/passport/x, b6",
 			"/api/me/google-calendar, b7", "/api/me/google-calendar/start, b8",
-			"/api/google-calendar/return, b9"})
+			"/api/google-calendar/return, b9", "/sitemap.xml, ba"})
 	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
 		GenericContainer<?> proxy = path.startsWith("/api/my-") ? broughtBack : portal;
 		int refused = 0;
@@ -368,6 +381,66 @@ class TheProxyInFrontOfThePortalTest {
 				.matcher(Files.readString(FRONTEND.resolve("nginx.conf"), StandardCharsets.UTF_8))
 				.results().map(one -> one.group(1)).distinct())
 				.containsExactlyInAnyOrder("$btl_counted_as", "$uri");
+	}
+
+	// ------------------------------------------------------------------ what a search engine asks for
+
+	/**
+	 * {@code robots.txt} BY THE SITE IT IS ASKED OF. Production lets everything be read, {@code /api} among it, because the
+	 * pages are drawn from it, and names the map; QA is never indexed (ADL, 28.07.2026), and neither is any other site this
+	 * same image stands behind. Both are the same build, so the site asked is all that tells them apart.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"balkanskatrkackaliga.net", "BALKANSKATRKACKALIGA.NET"})
+	void onProductionASearchEngineMayReadEverythingAndIsToldWhereTheMapIs(String site) throws IOException {
+		String[] answer = asked(site, "/robots.txt");
+
+		assertThat(answer[0]).startsWith("HTTP/1.1 200").contains("Content-Type: text/plain")
+				.contains("Content-Security-Policy: ");
+		assertThat(answer[1]).isEqualTo(
+				"User-agent: *\nAllow: /\n\nSitemap: https://balkanskatrkackaliga.net/sitemap.xml\n");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"qa.balkanskatrkackaliga.net", "localhost", "balkanskatrkackaliga.net.example.org"})
+	void anywhereElseItMayReadNothing(String site) throws IOException {
+		String[] answer = asked(site, "/robots.txt");
+
+		assertThat(answer[0]).startsWith("HTTP/1.1 200").contains("Content-Type: text/plain")
+				.contains("Content-Security-Policy: ");
+		assertThat(answer[1]).isEqualTo("User-agent: *\nDisallow: /\n");
+	}
+
+	/** The map is the backend's own answer, with its own type, or its own error: never the page of the portal with a 200. */
+	@Test
+	void theMapOfTheSiteIsTheBackendsAnswerOrAnErrorAndNeverThePage() {
+		HttpResponse<String> answered = ask("GET", "/sitemap.xml", fromTheEdge(CLOUDFLARE, aFreshVisitor()));
+
+		assertThat(answered.statusCode()).isEqualTo(200);
+		assertThat(answered.headers().firstValue("Content-Type")).hasValue("text/xml;charset=UTF-8");
+		assertThat(answered.headers().firstValue("Content-Security-Policy")).isPresent();
+		assertThat(answered.body()).isEqualTo("<urlset>THE-MAP</urlset>");
+
+		/* The two callers the stand-in refuses: one it does not answer at all, and one it answers with a 500. */
+		HttpResponse<String> gone = ask("GET", "/sitemap.xml", fromTheEdge(CLOUDFLARE, "198.51.100.66"));
+		HttpResponse<String> broken = ask("GET", "/sitemap.xml", fromTheEdge(CLOUDFLARE, "198.51.100.67"));
+
+		assertThat(gone.statusCode()).isEqualTo(502);
+		assertThat(gone.body()).contains("502 Bad Gateway").doesNotContain("<div id=\"root\">");
+		assertThat(broken.statusCode()).isEqualTo(500);
+		assertThat(broken.body()).isEqualTo("BROKEN");
+		/* The control: that text is what the page is told by. */
+		assertThat(ask("GET", "/sr", Map.of()).body()).contains("<div id=\"root\">");
+	}
+
+	/** The head and the body of an answer asked of a named site; the JDK's client writes no {@code Host} of ours. */
+	private static String[] asked(String site, String path) throws IOException {
+		try (Socket socket = new Socket(portal.getHost(), portal.getMappedPort(80))) {
+			socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: " + site
+					+ "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+
+			return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8).split("\r\n\r\n", 2);
+		}
 	}
 
 	// ---------------------------------------------------- the calendar, whose address is its secret
