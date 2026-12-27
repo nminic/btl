@@ -142,9 +142,13 @@
   border-radius: var(--radius-4) var(--radius-4) 0 0;
 }
 
+/* A day of one letter beside a day of three hundred is still a day something went. */
+.mail-block__stack:not(:empty) {
+  min-height: 2px;
+}
+
 .mail-block__stack i {
   flex: 1 1 0;
-  min-height: 2px;
 }
 
 .mail-block__value {
