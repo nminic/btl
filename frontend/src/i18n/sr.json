@@ -2541,6 +2541,7 @@
       "membership": "Članstvo",
       "referrals": "Preporuke",
       "profile": "Profil",
+      "shirt": "Majica",
       "actions": "Akcije"
     },
     "allSeasons": "Sve sezone",
@@ -2675,6 +2676,7 @@
         "standing": "Poređaj po stanju članstva",
         "referrals": "Poređaj po broju preporuka",
         "bio": "Poređaj po biografiji",
+        "shirt": "Poređaj po veličini majice",
         "actions": "Poređaj po akcijama"
       },
       "detail": {
@@ -2693,6 +2695,7 @@
         "balance": "balans",
         "bio": "biografija",
         "photo": "fotografija",
+        "shirt": "veličina majice",
         "actions": "akcije"
       },
       "defaultAll": "Podrazumevano: po članskom broju",
@@ -2916,7 +2919,6 @@
     "openHistoryOf": "Istorija balansa: {name}",
     "shirt": {
       "button": "Majice",
-      "box": "Majica · {size}",
       "boxOf": "Majica {season}, veličina {size}, {name}",
       "line": "Majica {season}",
       "givenOn": "data {day} · {who}",

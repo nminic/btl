@@ -317,7 +317,7 @@ export function seasonsOffered(first: number, onSale: number): number[] {
 }
 
 /**
- * THE WIDTHS OF THE EIGHT COLUMNS, in per cent of the table, as the draft v3 measured them at 1280px with
+ * THE WIDTHS OF THE NINE COLUMNS, in per cent of the table, as the draft v3 measured them at 1280px with
  * at least 8px to spare in every column that carries an action (owner, 19.12.2026).
  */
 export const COLUMN_WIDTHS = {
@@ -331,13 +331,14 @@ export const COLUMN_WIDTHS = {
   membership: 18.2,
   referrals: 9.39,
   profile: 12.46,
+  shirt: 7,
   actions: 12.5,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
 
 /**
- * THE EIGHT COLUMNS, EVERY ONE TO WHOEVER THE SCREEN OPENS TO, since a right is the whole section (owner, 26.12.2026,
+ * THE NINE COLUMNS, EVERY ONE TO WHOEVER THE SCREEN OPENS TO, since a right is the whole section (owner, 26.12.2026,
  * `rights.ts`). Until that day three rights reached the screen on the server and each drew its own columns.
  */
 export const COLUMNS: readonly RosterColumn[] = [
@@ -348,6 +349,7 @@ export const COLUMNS: readonly RosterColumn[] = [
   'membership',
   'referrals',
   'profile',
+  'shirt',
   'actions',
 ]
 
