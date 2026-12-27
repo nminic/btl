@@ -96,6 +96,13 @@ for (const language of ['sr', 'en']) {
           await day.hover()
 
           const tip = await day.locator('.mail-block__tip').boundingBox()
+
+          /* No room for it there, and the table says the same. */
+          if (at.width === 360 && at.text === 200) {
+            expect(tip).toBeNull()
+            continue
+          }
+
           const card = await page.locator('section', { has: page.locator('.mail-block__plot') }).last().boundingBox()
 
           expect(tip, 'the box of a day opens under the pointer').not.toBeNull()

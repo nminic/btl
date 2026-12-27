@@ -98,6 +98,7 @@
 .mail-block__plot {
   position: relative;
   height: 8.25rem;
+  container-type: inline-size;
 }
 
 .mail-block__line {
@@ -201,6 +202,15 @@
 
 .mail-block__day:hover .mail-block__tip {
   display: grid;
+}
+
+/* A telephone with the letters twice as large: there is room for the name of today alone and none for the box of a day, and
+   the table under the columns says every day of it. */
+@container (width < 14em) {
+  .mail-block__plot .mail-block__day:not(:last-child) .mail-block__name,
+  .mail-block__plot .mail-block__day:hover .mail-block__tip {
+    display: none;
+  }
 }
 
 .mail-block__table summary {
