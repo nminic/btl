@@ -1,6 +1,6 @@
 package com.btl.portal.web;
 
-import java.time.Instant;
+import java.time.Clock;
 import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
@@ -101,6 +101,9 @@ class RegistrationOverRealHttpTest {
 	private FormStamp opened;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private JdbcClient db;
 
 	private final HttpClient client = HttpClient.newHttpClient();
@@ -152,7 +155,7 @@ class RegistrationOverRealHttpTest {
 				"password":"%s","passwordRepeat":"%s","address":"Ulica slobode 15",\
 				"placeId":%d,"idNumber":"AB1234567","shirtSize":"L","healthStatement":true,"formOpened":"%s"}"""
 				.formatted(born, ADDRESS, PASSWORD, PASSWORD, aTownOfTheCodebook,
-						opened.openedAt(Instant.EPOCH));
+						opened.openedAt(clock.instant().minusSeconds(60)));
 
 		return client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/registration"))
 						.header("Content-Type", "application/json")

@@ -6,7 +6,7 @@ import { FormRenderer } from '../forms/FormRenderer'
 import type { FormValues } from '../forms/types'
 import { REFERRAL_CODE } from '../data/pricing'
 import { askTheServer, type Answer } from './account/askTheServer'
-import { whenTheFormWasOpened } from './account/formOpened'
+import { aStampOldEnough, whenTheFormWasOpened } from './account/formOpened'
 import { WHEN_ASKING_FOR_THE_LINK_AGAIN, WHEN_REGISTERING } from './account/refusals'
 import { ServerSaid } from './account/ServerSaid'
 import { useSend, useSent } from './sent'
@@ -369,11 +369,7 @@ export function Registration() {
        still in flight, and cannot tell whether it is about the press he just made. */
     setRefusal(null)
 
-    const answer = await askTheServer('/api/registration', {
-      ...body,
-      formOpened: await opened.current,
-      formCheck: check,
-    })
+    const answer = await registered(body, check)
 
     outstanding.current = false
     setSending(false)
@@ -390,13 +386,44 @@ export function Registration() {
 
     setRefusal(answer)
     /* A PERSON CAN ALWAYS SEND IT AGAIN, AND WHAT HE TYPED STAYS. The field he cannot see is emptied,
-       in case something on his machine filled it in for him, and where the server could not read when
-       the form was opened it is asked for again. */
+       in case something on his machine filled it in for him. */
     setUnseen('')
+  }
 
-    if (answer.got === 'refused' && answer.reason === 'registrationNotSentOpenAgain') {
-      opened.current = whenTheFormWasOpened()
+  /**
+   * Sends one registration with the moment the form was opened, seeing to that moment itself: ONE PRESS
+   * IS ENOUGH and costs at most one refused attempt of the hour's five.
+   *
+   * <p>Where the moment never arrived, a new one is asked for and waited on before anything is sent, so
+   * nothing is spent. Where the server could not take the one it was sent (restarted with another key, a
+   * form open for more than a day, a clock set back), the same is done and the form is sent once more, and
+   * once only. Meanwhile the screen says it is sending, and further presses are refused as they are while
+   * a request is out. Where no moment can be had at all, nothing is sent: the server would only refuse it
+   * and count it.
+   */
+  async function registered(body: object, check: string): Promise<Answer> {
+    const posted = (formOpened: string) =>
+      askTheServer('/api/registration', { ...body, formOpened, formCheck: check })
+
+    const again = async (): Promise<Answer> => {
+      const fresh = aStampOldEnough()
+      opened.current = fresh
+      const stamp = await fresh
+
+      return stamp === ''
+        ? { got: 'refused', reason: 'registrationNotSentOpenAgain' }
+        : posted(stamp)
     }
+
+    const stamp = await opened.current
+
+    if (!stamp) {
+      return again()
+    }
+
+    const answer = await posted(stamp)
+
+    return answer.got === 'refused' && answer.reason === 'registrationNotSentOpenAgain' ? again() : answer
   }
 
   /**

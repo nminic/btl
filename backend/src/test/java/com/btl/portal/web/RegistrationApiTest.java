@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import java.time.Clock;
 import java.time.Instant;
 import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
@@ -121,6 +122,9 @@ class RegistrationApiTest {
 	private FormStamp opened;
 
 	@Autowired
+	private Clock clock;
+
+	@Autowired
 	private MockMvc http;
 
 	@Autowired
@@ -184,7 +188,7 @@ class RegistrationApiTest {
 		form.put("phone", "+381601234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
-		form.put("formOpened", opened.openedAt(Instant.EPOCH));
+		form.put("formOpened", opened.openedAt(clock.instant().minusSeconds(60)));
 
 		return form;
 	}

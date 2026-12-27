@@ -318,7 +318,7 @@ class EveryRouteFindsATownByItsMarkTest {
 		form.put("idNumber", "AB1234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
-		form.put("formOpened", opened.openedAt(Instant.EPOCH));
+		form.put("formOpened", opened.openedAt(clock.instant().minusSeconds(60)));
 
 		MockHttpServletResponse answer = http.perform(post("/api/registration").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content(json(form)))

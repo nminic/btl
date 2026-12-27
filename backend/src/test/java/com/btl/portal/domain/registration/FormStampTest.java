@@ -5,7 +5,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -56,6 +60,20 @@ class FormStampTest {
 		String earlier = (WHEN.toEpochMilli() - 60_000) + written.substring(written.indexOf('.'));
 
 		assertThat(stamp.read(earlier)).isEmpty();
+	}
+
+	/** The same secret signs other things; only what was signed as this form's opening is read here. */
+	@ParameterizedTest
+	@ValueSource(strings = {"", "my-calendar:"})
+	void aSignatureOfTheSameSecretMadeForSomethingElseIsNotRead(String purpose) throws Exception {
+		Mac mac = Mac.getInstance("HmacSHA256");
+		mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+
+		long millis = WHEN.toEpochMilli();
+		String elsewhere = millis + "." + Base64.getUrlEncoder().withoutPadding()
+				.encodeToString(mac.doFinal((purpose + millis).getBytes(StandardCharsets.UTF_8)));
+
+		assertThat(new FormStamp(SECRET).read(elsewhere)).isEmpty();
 	}
 
 	@ParameterizedTest

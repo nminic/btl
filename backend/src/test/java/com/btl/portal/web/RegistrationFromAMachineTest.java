@@ -181,8 +181,48 @@ class RegistrationFromAMachineTest {
 	}
 
 	@Test
-	void aFormOpenedHoursAgoIsStillAPersons() throws Exception {
-		assertThat(sentAfter(9 * 60 * 60 * 1000, aFilledForm()).getStatus()).isEqualTo(204);
+	void aFormOpenedADayAgoIsStillAPersonsAndAMillisecondLaterItIsOpenedAgain(CapturedOutput log) throws Exception {
+		Map<String, Object> form = aFilledForm();
+		long aDay = 24 * 60 * 60 * 1000;
+
+		turnedAway(sentAfter(aDay + 1, form), "registrationNotSentOpenAgain");
+		assertThat(log.getOut()).contains("the moment the form was opened is no longer good");
+
+		assertThat(sentAfter(aDay, form).getStatus()).isEqualTo(204);
+	}
+
+	@Test
+	void aMomentAheadOfTheServersClockAsksForTheFormToBeOpenedAgain() throws Exception {
+		Map<String, Object> form = aFilledForm();
+
+		turnedAway(sentAfter(-1, form), "registrationNotSentOpenAgain");
+		turnedAway(sentAfter(-600_000, form), "registrationNotSentOpenAgain");
+		/* The very moment of opening is not ahead of it: it is only too soon. */
+		turnedAway(sentAfter(0, form), "registrationNotSent");
+	}
+
+	/** A screen from before the stamp, and a machine that leaves the field out: the same answer. */
+	@Test
+	void aBodyWithNoMomentFieldAtAllIsAskedToReloadAndSpendsNothingOfTheHour(CapturedOutput log) throws Exception {
+		Map<String, Object> old = aFilledForm();
+
+		old.remove("formOpened");
+		old.remove("formCheck");
+
+		for (int press = 0; press < 7; press++) {
+			MockHttpServletResponse answer = sentAfter(60_000, old);
+
+			assertThat(answer.getStatus()).isEqualTo(403);
+			assertThat(answer.getContentAsString()).isEmpty();
+		}
+
+		assertThat(accounts()).isZero();
+		assertThat(SMTP.getReceivedMessages()).isEmpty();
+		assertThat(log.getOut()).contains("the form that sent it has no moment of opening")
+				.doesNotContain(ADDRESS).doesNotContain("Petrovic");
+
+		clock.now = OPENED;
+		assertThat(sentAfter(60_000, aFilledForm()).getStatus()).as("the hour is still whole").isEqualTo(204);
 	}
 
 	@Test
@@ -205,7 +245,7 @@ class RegistrationFromAMachineTest {
 	void noMomentOrOneThisServerNeverWroteAsksForTheFormToBeOpenedAgain(CapturedOutput log) throws Exception {
 		Map<String, Object> form = aFilledForm();
 
-		for (Object written : new Object[] {null, "", "1000.not-ours", Long.toString(OPENED.toEpochMilli() - 60_000),
+		for (Object written : new Object[] {"", "1000.not-ours", Long.toString(OPENED.toEpochMilli() - 60_000),
 				new FormStamp("").openedAt(OPENED.minusSeconds(60))}) {
 			form.put("formOpened", written);
 			turnedAway(sentAfter(60_000, form), "registrationNotSentOpenAgain");

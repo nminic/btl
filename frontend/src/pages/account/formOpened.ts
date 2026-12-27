@@ -5,18 +5,47 @@
  */
 const ASKED_AT = '/api/registration/form'
 
+/** How long the server is given to say it. A request left unanswered must not hold a press for ever. */
+const WAITED_FOR = 10_000
+
 /**
- * The stamp, or an empty one where it could not be had. Empty is not a fault of its own: the server
- * answers it by asking for the form to be opened again, and the screen then asks here once more.
+ * How long a stamp just fetched is held before anything is sent with it: the server takes nothing sooner
+ * than three seconds after it handed the stamp out (`FormStamp.SHORTEST`, held to this number by
+ * `formOpened.test.ts`), and the tenth over is for a timer that fires early.
+ */
+export const OLD_ENOUGH = 3_100
+
+/**
+ * The stamp, or an empty one where it could not be had, which includes a server that has not answered in
+ * time. An abort by hand and not `AbortSignal.timeout`, which an older telephone does not have and would
+ * then never be handed a stamp at all.
  */
 export async function whenTheFormWasOpened(): Promise<string> {
+  const tired = new AbortController()
+  const clock = setTimeout(() => {
+    tired.abort()
+  }, WAITED_FOR)
+
   try {
-    const answer = await fetch(ASKED_AT)
+    const answer = await fetch(ASKED_AT, { signal: tired.signal })
     const body: unknown = await answer.json()
     const said: unknown = Reflect.get(Object(body), 'formOpened')
 
     return typeof said === 'string' ? said : ''
   } catch {
     return ''
+  } finally {
+    clearTimeout(clock)
   }
+}
+
+/** A new stamp, handed back only once the server will take it; an empty one at once. */
+export async function aStampOldEnough(): Promise<string> {
+  const stamp = await whenTheFormWasOpened()
+
+  if (stamp !== '') {
+    await new Promise((passed) => setTimeout(passed, OLD_ENOUGH))
+  }
+
+  return stamp
 }

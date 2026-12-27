@@ -29,13 +29,18 @@ import java.util.regex.Pattern;
  * Where there is none the key is drawn when the server starts, and a stamp from before the restart is
  * then one that cannot be read, which the route answers by asking for the form to be opened again.
  *
- * <p><b>There is no oldest stamp.</b> A person may take all day; a machine that waits three seconds
- * passes this either way, which is the boundary of the first step.
+ * <p><b>A stamp is good for a day</b> ({@link #LONGEST}), so one fetched once does not open the door for
+ * ever. A person whose form stood open longer sees nothing of it: the route asks for the form to be opened
+ * again and the screen does that and sends by itself ({@code Registration.tsx}). A machine that waits three
+ * seconds passes either way, which is the boundary of the first step.
  */
 public final class FormStamp {
 
 	/** The shortest a person is taken to need to fill the form in. */
 	public static final Duration SHORTEST = Duration.ofSeconds(3);
+
+	/** The oldest a stamp may be; one older is asked for again. */
+	public static final Duration LONGEST = Duration.ofHours(24);
 
 	/** What is signed is said to be what it is, so this key never signs a calendar address and the other way round. */
 	private static final String WHAT_FOR = "registration-form:";

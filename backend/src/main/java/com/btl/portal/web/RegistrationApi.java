@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
@@ -433,6 +434,19 @@ class RegistrationApi {
 		   away with 400 before this method runs. `aRequestWithNoFormAtAllNeverReachesUs`
 		   is what holds that guarantee. */
 
+		/* A SCREEN FROM BEFORE THE STAMP sends no such field at all, where this one always sends it, empty
+		   if it has to. It is answered 403 with no body, which that screen already says as „Zahtev nije
+		   prošao. Osveži stranu i pokušaj ponovo.", and BEFORE the count, so that the reload it asks for
+		   does not meet a spent hour. Nothing is written for it, so a machine that leaves the field out
+		   gains nothing by not being counted. Not a right that is missing, so ADL A8's 401 and 404 are
+		   not about it. */
+		if (typed.formOpened() == null) {
+			LOG.info("a registration was turned away and nothing was written: {}",
+					"the form that sent it has no moment of opening");
+
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+		}
+
 		/* COUNTED FIRST, BEFORE ANYTHING ABOUT THE FORM IS ASKED: every attempt spends the
 		   allowance, a refused one as much as one that is written (`AttemptsAtTheDoor`). */
 		Optional<ResponseEntity<Refused>> tooMany = door.aRegistration(asking, new Refused(TOO_MANY_ATTEMPTS));
@@ -543,11 +557,19 @@ class RegistrationApi {
 			return turnedAway(THE_FORM_HAS_TO_BE_OPENED_AGAIN, "the moment the form was opened could not be read");
 		}
 
+		Duration age = Duration.between(opened.orElseThrow(), clock.instant());
+
+		/* TOO OLD, OR FROM AHEAD OF THE CLOCK (which was then set back): either way a new stamp is what
+		   gets this person in, and the screen fetches one by itself. */
+		if (age.isNegative() || age.compareTo(FormStamp.LONGEST) > 0) {
+			return turnedAway(THE_FORM_HAS_TO_BE_OPENED_AGAIN, "the moment the form was opened is no longer good");
+		}
+
 		if (typed.formCheck() != null && !typed.formCheck().isEmpty()) {
 			return turnedAway(THE_REGISTRATION_WAS_NOT_SENT, "the field nobody sees was filled in");
 		}
 
-		if (Duration.between(opened.orElseThrow(), clock.instant()).compareTo(FormStamp.SHORTEST) < 0) {
+		if (age.compareTo(FormStamp.SHORTEST) < 0) {
 			return turnedAway(THE_REGISTRATION_WAS_NOT_SENT, "the form was sent too soon after it was opened");
 		}
 

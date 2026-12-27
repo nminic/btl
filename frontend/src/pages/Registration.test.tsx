@@ -204,6 +204,7 @@ describe('what tells a machine from a person', () => {
     expect(bodies()).toEqual([
       expect.objectContaining({ formCheck: '', formOpened: 'opening-1' }),
     ])
+    expect(openingsAsked()).toHaveLength(0)
   }, SLOW)
 
   it('sends the field as it stands', async () => {
@@ -218,8 +219,57 @@ describe('what tells a machine from a person', () => {
     })
   }, SLOW)
 
-  it('asks when the form was opened again only where the server could not read it', async () => {
-    registrationAnswered(() => refused('registrationNotSentOpenAgain'))
+  const SEND = 'Pošalji prijavu'
+
+  /** Every posting, with the time it left and the time the stamp it could have waited on was asked for. */
+  function watched(answers: (() => Response)[]) {
+    const posted: number[] = []
+    const handed: number[] = []
+
+    openedForm = () => {
+      handed.push(performance.now())
+
+      return ANOTHER_OPENING()
+    }
+    registrationAnswered(() => {
+      posted.push(performance.now())
+
+      return must(answers.shift(), 'an answer for this posting')()
+    })
+
+    return { posted, handed }
+  }
+
+  const theFirstName = () => inputElement(screen.getByLabelText(/^Ime$/)).value
+
+  it('after „open it again" waits for the new moment to be old enough and sends by itself, once however it is pressed', async () => {
+    const { posted, handed } = watched([() => refused('registrationNotSentOpenAgain'), () => did()])
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+    await waitFor(() => {
+      expect(openingsAsked()).toHaveLength(2)
+    })
+    await user.click(screen.getByRole('button', { name: SEND }))
+    await user.click(screen.getByRole('button', { name: SEND }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(sr.registration.sending)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(theFirstName()).toBe('Vladan')
+    expect(bodies()).toHaveLength(1)
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(bodies()).toEqual([
+      expect.objectContaining({ formOpened: 'opening-1' }),
+      expect.objectContaining({ formOpened: 'opening-2' }),
+    ])
+    expect(must(posted[1], 'the second posting') - must(handed[1], 'the second moment')).toBeGreaterThan(3000)
+  }, SLOW)
+
+  it('sends by itself once only, and then says the sentence and keeps what was typed', async () => {
+    watched([() => refused('registrationNotSentOpenAgain'), () => refused('registrationNotSentOpenAgain')])
 
     const user = setupUser()
     renderForm()
@@ -227,28 +277,39 @@ describe('what tells a machine from a person', () => {
     await fillAndSend(user)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/^Prijava ovog puta nije prošla\./)
+    expect(bodies()).toHaveLength(2)
     expect(openingsAsked()).toHaveLength(2)
-
-    registrationAnswered(() => refused('theFormIsNotComplete'))
-    await user.click(screen.getByRole('button', { name: 'Pošalji prijavu' }))
-
-    expect(await screen.findByText(/Prijava nije poslata/)).toBeVisible()
-    expect(bodies()).toEqual([expect.objectContaining({ formOpened: 'opening-2' })])
-    expect(openingsAsked()).toHaveLength(0)
+    expect(theFirstName()).toBe('Vladan')
   }, SLOW)
 
-  it('sends an empty moment where the server gave none, and lets the server say so', async () => {
-    openedForm = () => Promise.reject(new TypeError('no network'))
-    registrationAnswered(() => refused('registrationNotSentOpenAgain'))
+  it('asks again for a moment that never arrived, and posts once only when it is old enough', async () => {
+    const { posted, handed } = watched([() => did()])
+    const given = openedForm
+    let asked = 0
+    openedForm = () => (++asked === 1 ? Promise.reject(new TypeError('no network')) : given())
 
     const user = setupUser()
     renderForm()
 
     await fillAndSend(user)
 
-    await waitFor(() => {
-      expect(bodies()).toEqual([expect.objectContaining({ formOpened: '' })])
-    })
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    expect(bodies()).toEqual([expect.objectContaining({ formOpened: 'opening-1' })])
+    expect(must(posted[0], 'the posting') - must(handed[0], 'the moment')).toBeGreaterThan(3000)
+  }, SLOW)
+
+  it('posts nothing at all where no moment can be had, and says the sentence', async () => {
+    openedForm = () => Promise.reject(new TypeError('no network'))
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Prijava ovog puta nije prošla\./)
+    expect(bodies()).toEqual([])
+    expect(openingsAsked()).toHaveLength(2)
+    expect(theFirstName()).toBe('Vladan')
   }, SLOW)
 })
 
