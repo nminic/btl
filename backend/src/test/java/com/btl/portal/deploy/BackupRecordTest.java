@@ -122,8 +122,8 @@ class BackupRecordTest {
 		assertThat(code).filteredOn("record ok"::equals).hasSize(2);
 		assertThat(code.get(code.indexOf("say \"DONE: $KEY\"") + 1)).isEqualTo("record ok");
 		assertThat(code.getLast()).as("the proof, after everything of it is in R2").isEqualTo("record ok");
-		assertThat(code.indexOf(". \"$BACKUP/record.sh\"")).as("known before anything that can fail with the traps set")
-				.isBetween(0, code.indexOf("read_settings"));
+		assertThat(code.indexOf(". \"$BACKUP/record.sh\"")).as("known before the file that sets the way out")
+				.isBetween(0, code.indexOf(". \"$BACKUP/in-memory.sh\"") - 1);
 	}
 
 	/** Two ends of one folder, in two files, and the backend's end cannot be written through. */
