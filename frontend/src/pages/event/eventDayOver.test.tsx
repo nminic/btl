@@ -1,4 +1,4 @@
-import { act, configure, getConfig, screen, within } from '@testing-library/react'
+import { act, fireEvent, configure, getConfig, screen, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { must } from '../../test/at'
@@ -523,6 +523,10 @@ describe('the page while the runs hang', () => {
     await wait(HOW_LONG_THE_DOOR_WAITS / 2)
     expect(noLanes()).toBe(true)
     expect(screen.queryByText(words)).toBeNull()
+    /* Nor just short of the bound: it is the bound of the portal and not one of this page's own. */
+    await wait(HOW_LONG_THE_DOOR_WAITS * 0.4)
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByText(words)).toBeNull()
 
     await wait(HOW_LONG_THE_DOOR_WAITS)
     const said = screen.getByText(words)
@@ -630,5 +634,127 @@ describe('the page while the runs hang', () => {
     await letGo(results)
     expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
     expect(screen.getByText(words)).toBeInTheDocument()
+  }, SLOW)
+
+  /** An address whose every asking waits until the case says how it ends. */
+  const asked = (address: string) => {
+    const waiting: ((response: Response) => void)[] = []
+    const end = (response: () => Response) => () =>
+      act(async () => {
+        waiting.splice(0).forEach((answer) => answer(response()))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+    return {
+      answering: (name: string) => (name === address ? new Promise<Response>((answer) => waiting.push(answer)) : null),
+      fails: end(() => new Response(null, { status: 500 })),
+      comes: (body: unknown) => end(() => Response.json(body))(),
+      out: () => waiting.length,
+    }
+  }
+  const askAgain = () =>
+    act(async () => {
+      fireEvent.click(must(screen.getAllByRole('button', { name: /^Pokušaj ponovo/ })[0], 'the button that asks again'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  const stillShown = (said: HTMLElement) => {
+    expect(screen.getByText(words)).toBe(said)
+    expect(theLanes()).toHaveTextContent('Desetka')
+  }
+
+  it('after the day takes nothing back when the runs fail after it was shown, however the asking again ends', async () => {
+    late()
+    const runs = asked('/api/results')
+
+    await open({ today: '2026-12-28', event: described, competitors: [], results: earlierRuns, answering: runs.answering })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const said = screen.getByText(words)
+    await findTheLanes()
+
+    await runs.fails()
+    expect(screen.getAllByRole('button', { name: /^Pokušaj ponovo/ }).length).toBeGreaterThan(0)
+    stillShown(said)
+
+    await askAgain()
+    expect(runs.out()).toBeGreaterThan(0)
+    stillShown(said)
+    await runs.fails()
+    stillShown(said)
+
+    await askAgain()
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    stillShown(said)
+
+    await runs.comes(earlierRuns)
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull())
+    expect(screen.getAllByText(words)).toHaveLength(1)
+  }, SLOW)
+
+  it('on the day of the race takes nothing back when the members fail after it was shown', async () => {
+    late()
+    const members = asked('/api/competitors')
+
+    await open({ event: described, races, results: [...earlierRuns, mineToday], answering: members.answering })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const said = screen.getByText(words)
+    await findTheLanes()
+
+    await members.fails()
+    stillShown(said)
+    await askAgain()
+    stillShown(said)
+  }, SLOW)
+
+  it('keeps what stood beside a failure while another read is still out after the failed one came', async () => {
+    late()
+    const members = asked('/api/competitors')
+    const editions = asked(`/api/events/${described.slug}/editions`)
+
+    await open({
+      today: '2026-12-28',
+      event: described,
+      races,
+      answering: (name) => members.answering(name) ?? editions.answering(name),
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await members.fails()
+    const said = screen.getByText(words)
+    stillShown(said)
+
+    await askAgain()
+    await members.comes([])
+    /* Back to loading, with the editions still out. */
+    expect(screen.queryByRole('button', { name: /^Pokušaj ponovo/ })).toBeNull()
+    stillShown(said)
+  }, SLOW)
+
+  it.each([
+    ['after the day', '2026-12-28', earlierRuns],
+    ['on the day of the race with a run in', today.date, [...earlierRuns, mineToday]],
+  ])('%s leaves the keyboard on the link in the words when the runs come late', async (_when, day, runs) => {
+    late()
+    const held = kept()
+
+    await open({
+      today: day,
+      event: { ...today, description: 'Prijave su [ovde](https://primer.rs/prijave).' },
+      races,
+      competitors: [],
+      results: runs,
+      held: { path: '/api/results', until: held.until },
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const link = () => screen.getByRole('link', { name: /^ovde/ })
+    act(() => link().focus())
+    expect(link()).toHaveFocus()
+
+    await letGo(held)
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    await vi.waitFor(() => expect(screen.queryByText(/^Učitavanje/)).toBeNull())
+    expect(link()).toHaveFocus()
   }, SLOW)
 })

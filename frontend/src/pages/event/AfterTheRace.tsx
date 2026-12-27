@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, type ReactNode, useState } from 'react'
 import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
 import { totalsOf } from '../../data/derive'
@@ -115,9 +115,10 @@ const keep = () => undefined
  * with one run has no list and no table, because that run has a box of its own.
  *
  * @param lanes what is drawn where nobody of ours ran: the races themselves
- * @param ahead what of the races stands before the read is in, once it is late
+ * @param ahead what of the races stands before the read is in, once it is late or has failed
  * @param children what stands under the page: it waits for the read, so that nothing drawn above it moves it, and once the
- *   read is late it stands over the circle and does not leave the reader with nothing
+ *   read is late or has failed it stands over that and does not leave the reader with nothing. Keyed by the caller, so
+ *   that it is moved under the page and not drawn anew, and a reader in it keeps the keyboard
  * @param late whether the page was already waited for as long as that, so what was drawn then is not taken back
  */
 export function AfterTheRace({
@@ -139,9 +140,18 @@ export function AfterTheRace({
 }) {
   const { t } = useI18n()
   const state = useAfterTheRace(event, deletion)
-  const waiting = state.status === 'loading'
-  const long = useLate(waiting)
-  const early = waiting && (late || long)
+  const long = useLate(state.status === 'loading')
+  /* Kept once a read has failed: asked again, it can be back to loading while another read is still out, and what stood
+     beside the failure is not taken away. */
+  const [refused, setRefused] = useState(false)
+
+  if (state.status === 'error' && !refused) {
+    setRefused(true)
+  }
+
+  /* Until the page is read and not only while it is loading: a read that fails after what had come was shown leaves it
+     where it is, beside what says so. */
+  const early = state.status !== 'ready' && (late || long || refused)
 
   return (
     <>
@@ -152,7 +162,7 @@ export function AfterTheRace({
           <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
         )}
       </Resource>
-      {!waiting && children}
+      {state.status === 'ready' && children}
     </>
   )
 }

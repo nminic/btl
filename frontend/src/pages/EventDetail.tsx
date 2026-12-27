@@ -23,6 +23,7 @@ import { NextDates } from './event/NextDates'
 import { RacesAhead } from './event/RacesAhead'
 import { useRunDeletion } from './event/runDeletion'
 import { StartLanes } from './event/StartLanes'
+import { KeepsThePlaceInTheWords } from './event/KeepsThePlaceInTheWords'
 import { useLate } from './event/useLate'
 import './Profile.css'
 import './event/EventPage.css'
@@ -180,56 +181,58 @@ function EventPage({
           )}
         </EventHead>
 
-        {waits ? (
-          <>
-            {/* The words first, which the page of the day has first too, so they stand still when it is drawn. */}
-            {late && <Description key="said" event={event} />}
-            {late && lanesAsTheyStand(awaited)}
-            {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
-            <Loader inline />
-          </>
-        ) : (
-          <>
-          {hasRaces && moment === 'after' ? (
-            <AfterTheRace
-              event={event}
-              days={days}
-              deletion={deletion}
-              lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
-              ahead={lanesAsTheyStand(moment)}
-              late={late}
-            >
-              <Description event={event} />
-            </AfterTheRace>
+        <KeepsThePlaceInTheWords>
+          {waits ? (
+            <>
+              {/* The words first, which the page of the day has first too, so they stand still when it is drawn. */}
+              {late && <Description key="said" event={event} />}
+              {late && lanesAsTheyStand(awaited)}
+              {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
+              <Loader inline />
+            </>
           ) : (
-            <Description key="said" event={event} />
-          )}
+            <>
+              {hasRaces && moment === 'after' ? (
+                <AfterTheRace
+                  event={event}
+                  days={days}
+                  deletion={deletion}
+                  lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
+                  ahead={lanesAsTheyStand(moment)}
+                  late={late}
+                >
+                  <Description key="said" event={event} />
+                </AfterTheRace>
+              ) : (
+                <Description key="said" event={event} />
+              )}
 
-          {hasRaces && moment !== 'after' && (
-            /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
-               dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the
-               server for him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open
-               on the race the reader is going to. */
-            <WhoIsGoing reads={readsWhoIsGoing(role, signedIn)}>
-              {(going) => (
-                <>
-                  <StartLanes event={event} days={days} moment={moment} today={today} going={going} />
-                  {races.status === 'ready' && (
+              {hasRaces && moment !== 'after' && (
+                /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
+                   dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the
+                   server for him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open
+                   on the race the reader is going to. */
+                <WhoIsGoing reads={readsWhoIsGoing(role, signedIn)}>
+                  {(going) => (
                     <>
-                      <RacesAhead event={event} races={races.data} today={today} going={going}>
-                        <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
-                      </RacesAhead>
-                      <EarlierRunnings event={event} races={races.data} place="under" going={going} />
+                      <StartLanes event={event} days={days} moment={moment} today={today} going={going} />
+                      {races.status === 'ready' && (
+                        <>
+                          <RacesAhead event={event} races={races.data} today={today} going={going}>
+                            <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
+                          </RacesAhead>
+                          <EarlierRunnings event={event} races={races.data} place="under" going={going} />
+                        </>
+                      )}
                     </>
                   )}
-                </>
+                </WhoIsGoing>
               )}
-            </WhoIsGoing>
-          )}
 
-          {!hasRaces && <NextDates event={event} today={today} />}
-          </>
-        )}
+              {!hasRaces && <NextDates event={event} today={today} />}
+            </>
+          )}
+        </KeepsThePlaceInTheWords>
       </div>
 
       {hasRaces && !waits && <EventResults event={event} moment={moment} deletion={deletion} />}

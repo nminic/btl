@@ -49,6 +49,7 @@ export async function openEvent({
   editions,
   failing,
   held,
+  answering,
   as = 'visitor',
   member = null,
   today,
@@ -69,6 +70,9 @@ export async function openEvent({
   /** The addresses whose answers wait until their `until` is kept, where a case is about what the page is meanwhile. The
    *  page is then handed back as it stands, with no heading waited for. */
   held?: Held | Held[]
+  /** Answers an address in place of the server's own answer, request by request, where a case is about one that waits and
+   *  then fails, or fails and is asked again. */
+  answering?: (name: string) => Promise<Response> | null
   as?: Role
   member?: string | null
   today: string
@@ -93,6 +97,12 @@ export async function openEvent({
     serverThat((path, init) => {
       /* The page asks for the events in the language it is read in. */
       const name = path.replace(/\?lang=[a-z]+$/, '')
+
+      const instead = answering?.(name)
+
+      if (instead) {
+        return instead
+      }
 
       if (name === failing) {
         return new Response(null, { status: 500 })
@@ -121,5 +131,5 @@ export async function openEvent({
   )
   renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
 
-  return held === undefined ? screen.findByRole('heading', { level: 1, name: event.name }) : document.body
+  return held === undefined && answering === undefined ? screen.findByRole('heading', { level: 1, name: event.name }) : document.body
 }
