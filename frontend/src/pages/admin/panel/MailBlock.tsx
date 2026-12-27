@@ -62,9 +62,9 @@ export function MailBlock() {
 /** How many went today, and how much of the day's limit that has taken. */
 function Today({ mail }: { mail: PanelMail }) {
   const { locale, t } = useI18n()
-  const today = mail.days.at(-1)
-  const went = today === undefined ? 0 : wentOn(today)
-  const taken = today === undefined ? 0 : today.spent
+  const today = mail.days.filter((day) => day.day === mail.today)
+  const went = today.reduce((sum, day) => sum + wentOn(day), 0)
+  const taken = today.reduce((sum, day) => sum + day.spent, 0)
   const spent = formatNumber(taken, locale)
   const limit = formatNumber(mail.limit, locale)
   const left = formatNumber(Math.max(0, mail.limit - taken), locale)
