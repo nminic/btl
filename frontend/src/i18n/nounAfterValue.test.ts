@@ -27,6 +27,7 @@ const A_NAME_OR_A_PHRASE = `
   admin.teamMemberOutWhom ducats.sentence ducats.stepUp verification.refusedCardNamed
   leagueTable.highlighted leagueTable.highlightedLater leagueTable.notHighlighted leagueTable.viewNamed
   leagueTable.dataSaved account.emailSent rosterScreen.viberOn rosterScreen.viberOff eventTable.raceGone
+  rosterScreen.shirt.saidGiven rosterScreen.shirt.saidTakenBack
   teamTable.nextLeads sponsorTable.unseenBox sponsorTable.unseenStrip sponsorTable.unseenBoth sponsorTable.inTheBox
   sponsorTable.outOfTheBox sponsorTable.inTheStrip sponsorTable.outOfTheStrip sponsorTable.onWithoutALogo
   sponsorTable.mainTakesOver sponsorTable.saved sponsorTable.savedLogoNot pageEditor.typedByHand
@@ -41,6 +42,7 @@ const A_DATE_OR_A_TIME = `
   profile.inTeam teams.joinDoneBody teams.joinWhenPaid teams.inviteBody teams.inviteAccepted
   teams.inviteAcceptedFemale membership.categoryYouRunIn membership.feeExemptNoRenewal membership.paidFor
   membership.paidFromBalance membership.letIn membership.alreadyPaid admin.race.notDeleted admin.referralSettled
+  admin.race.endsNextDay admin.race.endsLater
   leagueTable.frozenSince memberData.categoryHeRunsIn rosterScreen.historyReactivated
   rosterScreen.bookSays.membership eventTable.season.frozen eventTable.season.frozenDelete pageText.announced
   pageText.replacedSince pageText.isAnnounced pagePublish.doneLater priceTable.next priceWindow.startsOn

@@ -341,6 +341,8 @@ describe('a result entered in the row', () => {
     const minutes = screen.getByRole('textbox', { name: 'Minuti' })
     const seconds = screen.getByRole('textbox', { name: 'Sekunde' })
 
+    /* One frame around the three, and nothing else in it (owner, 27.12.2026: „dobija isti izgled"). */
+    expect([...must(hours.closest('.timeparts'), 'the frame').querySelectorAll('input, button')]).toEqual([hours, minutes, seconds])
     expect(hours).toHaveFocus()
     /* Tab walks hours, minutes, seconds, in that order, and the last box saves with Enter. */
     await user.keyboard('0{Tab}0')

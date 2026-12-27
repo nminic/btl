@@ -109,7 +109,7 @@ class RosterBookApi {
 	@GetMapping("/api/roster/{competitorId}/referrals")
 	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<Referrals> referrals(@PathVariable long competitorId) {
-		if (!onTheRoster(competitorId)) {
+		if (!RosterApi.onTheRoster(db, competitorId)) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		}
 
@@ -149,7 +149,7 @@ class RosterBookApi {
 	@GetMapping("/api/roster/{competitorId}/balance")
 	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
 	ResponseEntity<Book> balance(@PathVariable long competitorId) {
-		if (!onTheRoster(competitorId)) {
+		if (!RosterApi.onTheRoster(db, competitorId)) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
 		}
 
@@ -172,13 +172,5 @@ class RosterBookApi {
 				.list();
 
 		return ResponseEntity.ok(new Book(lines, book.of(competitorId, currencyOf.of(competitorId))));
-	}
-
-	private boolean onTheRoster(long competitorId) {
-		return db.sql("select exists(select 1 from competitor c left join account a on a.competitor_id = c.id"
-						+ " where c.id = ? and " + RosterApi.ON_THE_ROSTER + ")")
-				.param(competitorId)
-				.query(Boolean.class)
-				.single();
 	}
 }

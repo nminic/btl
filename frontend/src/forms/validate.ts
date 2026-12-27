@@ -1,4 +1,4 @@
-import { readClock } from './clockField'
+import { clockFault } from './clockField'
 import { ageOn, parseDate } from './dateField'
 import { isWhole, parseNumber } from './numberField'
 import type { FieldDef, FieldError, FormDef, FormValues } from './types'
@@ -101,8 +101,12 @@ export function validateField(field: FieldDef, value: string | boolean): FieldEr
     return { key: 'form.errors.date' }
   }
 
-  if (field.type === 'clock' && readClock(text) === null) {
-    return { key: 'form.errors.clock' }
+  if (field.type === 'clock') {
+    const fault = clockFault(text)
+
+    return fault === undefined
+      ? null
+      : { key: `form.errors.${fault === 'notAnHour' ? 'clock' : fault}` }
   }
 
   if (field.type === 'number') {

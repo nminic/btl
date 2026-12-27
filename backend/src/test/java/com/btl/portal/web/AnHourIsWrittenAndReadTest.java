@@ -314,9 +314,9 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		stands(hisAt(address), "20270303", "20270304");
 
 		for (Step step : List.of(
-				new Step("09:00", 0, "20270303T080000Z", "20270303T140000Z", "start 9.00, 42,2 km"),
-				new Step("10:00", 0, "20270303T090000Z", "20270303T150000Z", "start 10.00, 42,2 km"),
-				new Step("10:00", 18000, "20270303T090000Z", "20270303T140000Z", "start 10.00, 42,2 km, limit 5 h"),
+				new Step("09:00", 0, "20270303T080000Z", "20270303T140000Z", "start 9:00, 42,2 km"),
+				new Step("10:00", 0, "20270303T090000Z", "20270303T150000Z", "start 10:00, 42,2 km"),
+				new Step("10:00", 18000, "20270303T090000Z", "20270303T140000Z", "start 10:00, 42,2 km, limit 5 h"),
 				new Step("", 18000, "20270303", "20270304", "42,2 km, limit 5 h"))) {
 			aDayPasses();
 
@@ -368,7 +368,7 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		VEvent both = eventsAt(addressOf(THE_ASKER, "whole")).get(twoDays);
 
 		stands(both, "20270605", "20270607");
-		assertThat(AnotherReader.said(both, "DESCRIPTION")).startsWith("Prvo jutro (5.6.): start 7.15, 10 km");
+		assertThat(AnotherReader.said(both, "DESCRIPTION")).startsWith("Prvo jutro (5.6.): start 7:15, 10 km");
 	}
 
 	/** At nine in Athens it is eight in Belgrade; and across the ocean the portal does not know whose nine it is. */

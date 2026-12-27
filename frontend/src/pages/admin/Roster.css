@@ -82,9 +82,9 @@
   outline-offset: 2px;
 }
 
-/* The import and „Odobri sve”, buttons of the portal, as tall as the two fields beside them; two classes, so they win over `.button`
+/* The import, „Majice” and „Odobri sve”, buttons of the portal, as tall as the two fields beside them; two classes, so they win over `.button`
    whichever sheet is read last. */
-.button:is(.roster__import, .roster__group-review) {
+.button:is(.roster__import, .roster__shirts, .roster__group-review) {
   display: inline-flex;
   flex: none;
   align-items: center;

@@ -466,13 +466,13 @@ describe('what a held control wears', () => {
     )
 
     try {
-      const cells = [...document.querySelectorAll<HTMLElement>('.entity-races .field__control')]
+      const cells = [...document.querySelectorAll<HTMLElement>('.entity-races .field__control, .entity-races .timebox__figure')]
 
       /* The floor, and it says what was measured: the name, the day and the kind of the first line
-         of the one race, and the length, the climb, the fall, the start and the limit of the second (a new race is a race
+         of the one race, and the length, the climb, the fall and the two boxes each of the start and of the limit of the second (a new race is a race
          of a length, 16.10.2026; a timed one draws its duration in their place). A race that draws
          fewer is a race this case is no longer asking about. */
-      expect(cells.length, 'the race draws fewer fields than a race of a length has').toBe(8)
+      expect(cells.length, 'the race draws fewer fields than a race of a length has').toBe(10)
 
       for (const cell of cells) {
         const seen = getComputedStyle(cell)
@@ -730,13 +730,13 @@ const NAME = 'field__control--held'
 const SEP = join('a', 'b').slice(1, -1)
 
 /**
- * WHAT A HELD BUTTON WEARS HAS SIX HOMES, AND THIS FILE NAMES THEM (and a locked choice two more rules).
+ * WHAT A HELD BUTTON WEARS HAS SEVEN HOMES, AND THIS FILE NAMES THEM (and a locked choice two more rules).
  *
  * <p>The same shape of fault `forms/held.ts` records for a held FIELD (ADL A31), one storey over: a
  * button the portal holds is told off by `aria-disabled='true'` and dressed by a rule of its own,
  * and that rule is written wherever the button lives because the buttons are not one class
- * (`.button`, a pager's `.button`, the open button of a record, the button beside a date, the button
- * that sends a form, the tool of the editor of texts). Nothing counted them: a seventh could be added
+ * (`.button`, a pager's `.button`, the open button of a record, the button beside a date and beside
+ * a time, the button that sends a form, the tool of the editor of texts). Nothing counted them: another could be added
  * with `opacity`, which dims the focus ring along with the rest and which every one of the six says
  * in its own comment it leaves out (WCAG 2.2 SC 1.4.11), or one of the six could be deleted, and the
  * button would be live-looking beside a word that says it is refused. The count was FIVE when the
@@ -763,6 +763,7 @@ describe('what a held button wears', () => {
       ".choice__input[aria-disabled='true'] + .choice__label",
       ".form__submit[aria-disabled='true']",
     ],
+    'src/forms/TimeField.css': [".timebox__open[aria-disabled='true']"],
     'src/pages/Home.css': [".button[aria-disabled='true']"],
     /* The screen „Sponzori” (21.12.2026): an arrow of the manual order with nowhere to go („ostaje na svom mestu,
        providna”, the plan), and a switch whose press is out. Each a symbol or a track and not a `.button`, so the

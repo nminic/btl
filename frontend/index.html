@@ -15,6 +15,14 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
+    <!-- WHAT MAKES THE PORTAL INSTALLABLE ON A TELEPHONE (owner, PDL P24: „Sajt je responsivno PWA
+         rešenje i može da se instalira na telefon”): the manifest, which names the application, its
+         icons and that it opens without the address bar. No service worker: nothing is kept for use
+         without a network, so no telephone can stay on a version a deploy has replaced. The second
+         line is the name under the icon on an iPhone, which otherwise offers the long one. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="BTL" />
+
     <!-- The defaults, which is what the home page says. Every screen replaces
          the title, the description, the canonical address, the hreflang pair and
          the Open Graph texts the moment React takes over (src/app/head.ts); these
