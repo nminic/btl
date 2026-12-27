@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -29,6 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -129,6 +131,9 @@ class TwoWritesOfOneEventAtOnceTest {
 	/** What the requests threw, by message: an exception out of {@code perform} is a 500. */
 	private final List<String> thrown = new CopyOnWriteArrayList<>();
 
+	/** And what they answered, the last one last. */
+	private final List<String> said = new CopyOnWriteArrayList<>();
+
 	private long runner;
 
 	private long event;
@@ -142,6 +147,7 @@ class TwoWritesOfOneEventAtOnceTest {
 	@BeforeEach
 	void aMarathonWithOneCountedRun() {
 		thrown.clear();
+		said.clear();
 
 		db.sql("insert into btl_event (slug, name, date, place_id, city, country_id, kind, featured,"
 						+ " description, link) values (?, 'Maraton dve trke', ?,"
@@ -582,6 +588,127 @@ class TwoWritesOfOneEventAtOnceTest {
 		});
 	}
 
+	/**
+	 * THE ADDRESS A WRITE IS MOVING ITS EVENT TO IS TAKEN AFTER THE WRITE ASKED WHETHER IT WAS FREE, AND THE ANSWER IS
+	 * THE ONE AN ADDRESS TAKEN BEFORE THE QUESTION GETS, on every road that moves an event to another year. The other
+	 * writer is held open with the address written and not committed, so the question finds it free and the write stops
+	 * at {@code btl_event_slug_unique} until he commits: the order is forced, on every run. The copy is the road that
+	 * asks the index itself and always answered so.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"added", "changed", "deleted", "approved", "edited", "copied"})
+	void anAddressTakenWhileAWriteMovesItsEventToItIsRefusedAndNothingIsWritten(String road) throws Exception {
+		boolean forward = "deleted".equals(road);
+		long mine = anEdition(db, A_NEW_SERIES, forward ? "2026-05-02" : "2027-05-02", null);
+		long first = aRaceOf(mine, forward ? "2026-05-02" : "2027-05-02");
+		if (forward) {
+			aRaceOf(mine, "2027-05-02");
+		}
+		LocalDate earlier = LocalDate.parse("2026-05-02");
+		long waiting = "approved".equals(road) ? aRunWaiting(earlier) : 0;
+		List<String> before = theNewSeries();
+
+		int answer = answerBehind(by -> takeTheAddress(by, forward ? 2027 : 2026), () -> switch (road) {
+			case "added" -> addedTo(mine, "Druga", earlier);
+			case "changed" -> change(first, ofALength("Prva", earlier, "10"));
+			case "deleted" -> deleted(first);
+			case "approved" -> approvedOn(waiting, mine);
+			case "edited" -> eventDated(mine, earlier);
+			case "copied" -> written(A_NEW_SERIES, earlier, mine);
+			default -> throw new IllegalArgumentException(road);
+		});
+
+		assertThat(answer).as("what the database said: " + thrown).isEqualTo(409);
+		assertThat(said.getLast()).contains("approved".equals(road)
+				? "Trka bi pomerila događaj u godinu u kojoj" : "\"theAddressIsTaken\"");
+		assertThat(theNewSeries()).as("part of the refused write stayed").isEqualTo(before);
+		if ("approved".equals(road)) {
+			assertThat(db.sql("select state from verification where id = ?").param(waiting)
+					.query(String.class).single()).isEqualTo("waiting");
+			assertThat(db.sql("select count(*) from result where competitor_id = ?").param(runner)
+					.query(Long.class).single()).as("the marathon's run and no other").isOne();
+		}
+	}
+
+	/**
+	 * TWO EVENTS OF ONE NAME MOVED INTO ONE YEAR AT ONE INSTANT: one is written and the other refused. Both are made to
+	 * ask about the address before either writes it, by holding it for a writer who then takes it back.
+	 */
+	@Test
+	void ofTwoEventsOfOneNameMovedIntoOneYearAtOnceOneIsWrittenAndTheOtherRefused() throws Exception {
+		long one = anEdition(db, A_NEW_SERIES, "2027-05-02", null);
+		long two = anEdition(db, A_NEW_SERIES, "2027-06-06", null);
+		LocalDate earlier = LocalDate.parse("2026-05-02");
+		ExecutorService requests = Executors.newFixedThreadPool(2);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try {
+			try (AHeldTransaction theOther = new AHeldTransaction(pool)) {
+				takeTheAddress(theOther.db(), 2026);
+				submitted.add(requests.submit(() -> addedTo(one, "Prva", earlier)));
+				submitted.add(requests.submit(() -> addedTo(two, "Prva", earlier)));
+				theOther.untilBehind(2, submitted);
+			}
+
+			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS), submitted.get(1).get(30, TimeUnit.SECONDS)))
+					.as("what the database said: " + thrown)
+					.containsExactlyInAnyOrder(201, 409);
+			assertThat(db.sql("select count(*) from race where event_id in (?, ?)").params(one, two)
+					.query(Long.class).single()).as("the refused one wrote no race").isOne();
+			assertThat(db.sql("select count(*) from btl_event where id in (?, ?) and slug like 'dva-unosa-%'")
+					.params(one, two).query(Long.class).single()).as("and kept its address").isOne();
+		} finally {
+			requests.shutdownNow();
+		}
+	}
+
+	/**
+	 * ONLY THE ADDRESS IS ANSWERED AS A TAKEN ADDRESS: another refusal of the database at the same statement is not one.
+	 * The refusal is a constraint of the case's own, added for it and dropped after it.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"added", "edited"})
+	void anotherRefusalOfTheDatabaseIsNotAnsweredAsATakenAddress(String road) {
+		long mine = anEdition(db, A_NEW_SERIES, "2027-05-02", null);
+		aRaceOf(mine, "2027-05-02");
+		LocalDate earlier = LocalDate.parse("2026-05-02");
+
+		db.sql("alter table btl_event add constraint a_case_of_two_writes check (slug <> '"
+				+ EventAddress.of(A_NEW_SERIES, earlier) + "') not valid").update();
+
+		try {
+			int answer = "added".equals(road) ? addedTo(mine, "Druga", earlier) : eventDated(mine, earlier);
+
+			assertThat(answer).isEqualTo(500);
+			assertThat(thrown).singleElement().asString().contains("a_case_of_two_writes");
+		} finally {
+			db.sql("alter table btl_event drop constraint a_case_of_two_writes").update();
+		}
+	}
+
+	/** Another writer's event at the address the new series has in that year, written and not committed. */
+	private static void takeTheAddress(JdbcClient by, int year) {
+		by.sql("insert into btl_event (slug, name, date, place_id, kind, featured, description, link)"
+						+ " values (?, upper(?), make_date(?, 9, 1), (select id from place where rank = 1), 'training',"
+						+ " false, '', '')")
+				.params(EventAddress.of(A_NEW_SERIES, LocalDate.of(year, 9, 1)), A_NEW_SERIES, year)
+				.update();
+	}
+
+	private long aRaceOf(long of, String day) {
+		return db.sql("insert into race (event_id, name, renamed, date, kind, limit_seconds, distance_km, ascent_m,"
+						+ " descent_m) values (?, 'Prva', true, cast(? as date), 'length', 0, 10, 0, 0) returning id")
+				.params(of, day).query(Long.class).single();
+	}
+
+	/** The events of the new series with their addresses, days and races, as one reads them. */
+	private List<String> theNewSeries() {
+		return db.sql("select e.id || ' ' || e.slug || ' ' || e.date || ' ' || coalesce((select string_agg("
+						+ "r.id || '@' || r.date, ',' order by r.id) from race r where r.event_id = e.id), '-')"
+						+ " from btl_event e where e.name = ? order by e.id")
+				.param(A_NEW_SERIES).query(String.class).list();
+	}
+
 	/** A run of the runner's waiting in the queue, on a race the calendar does not hold. */
 	private long aRunWaiting(LocalDate day) {
 		long submission = db.sql("insert into result_submission (competitor_id, race_id, race_date, race_name,"
@@ -882,7 +1009,11 @@ class TwoWritesOfOneEventAtOnceTest {
 	/** The status a real server would answer: an exception out of {@code perform} is the 500 it becomes. */
 	private int answered(Callable<MockHttpServletResponse> request) {
 		try {
-			return request.call().getStatus();
+			MockHttpServletResponse answer = request.call();
+
+			said.add(answer.getContentAsString(StandardCharsets.UTF_8));
+
+			return answer.getStatus();
 		} catch (Exception failure) {
 			thrown.add(failure.toString());
 

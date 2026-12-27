@@ -2,6 +2,7 @@ package com.btl.portal.web;
 
 import com.btl.portal.domain.event.EventAddress;
 import com.btl.portal.domain.season.SeasonClock;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.sql.ResultSet;
@@ -138,12 +139,40 @@ final class TheDayOfAnEvent {
 				event.name(), event.date(), event.slug());
 	}
 
-	/** And writing that day and that address down, which is the one place either is set. */
+	/** And writing that day and that address down, for a write of a race. */
 	static void theEventNowBeginsOn(JdbcClient db, Standing event, LocalDate beginning,
 			String address) {
-		db.sql("update btl_event set date = ?, slug = ? where id = ?")
+		writingTheAddress(() -> db.sql("update btl_event set date = ?, slug = ? where id = ?")
 				.params(beginning, address, event.id())
-				.update();
+				.update());
+	}
+
+	/**
+	 * A STATEMENT THAT MOVES AN EVENT'S ADDRESS, where another writer may have taken that address after it was asked
+	 * about ({@link EventWriteApi#addressIsTakenBySomebodyElse}). The question holds nothing, so two writes may both
+	 * find one address free, and {@code btl_event_slug_unique} then refuses the second. Met here and not around the
+	 * transaction, so that no other unique index is ever answered as a taken address.
+	 */
+	static void writingTheAddress(Runnable statement) {
+		try {
+			statement.run();
+		} catch (DuplicateKeyException taken) {
+			throw new TheAddressWasTakenMeanwhile();
+		}
+	}
+
+	/**
+	 * <b>An exception and not an answer carried back</b>: the database has aborted the transaction, so nothing more
+	 * may be asked of it and all of it goes back. Each route answers it, outside the transaction, with the sentence an
+	 * address taken before the question gets. No stack: it is a refusal, not a fault.
+	 */
+	static final class TheAddressWasTakenMeanwhile extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+
+		private TheAddressWasTakenMeanwhile() {
+			super(null, null, false, false);
+		}
 	}
 
 	static Optional<Standing> theEvent(JdbcClient db, long id) {

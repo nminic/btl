@@ -1854,7 +1854,7 @@
       "theDistanceIsNotKeptExactly": "Dužina nije upisana u obliku koji portal čuva. Proveri broj decimala.",
       "theClimbOrTheFallIsNegative": "Uspon i spust se upisuju kao pozitivni brojevi.",
       "theRaceCountsInALeagueOfItsSeason": "Ova trka se broji u ligi svoje sezone, pa datum ne sme da izađe iz te godine.",
-      "theAddressIsTaken": "Na toj adresi već stoji jedna trka.",
+      "theAddressIsTaken": "Događaj bi prešao u godinu u kojoj događaj sa istim nazivom već postoji.",
       "theDateWouldMoveAResultToAnotherYear": "Datum ne može da pređe u drugu godinu dok je na trci upisan rezultat.",
       "theKindCannotChangeOnceRunsAreCounted": "Vrsta trke ne može da se promeni dok na trci stoji odobren rezultat.",
       "theRaceWouldMakeARunImpossible": "Trka nije sačuvana: nemoguć rezultat.",
