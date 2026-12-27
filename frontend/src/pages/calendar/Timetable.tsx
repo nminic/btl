@@ -4,6 +4,7 @@ import { raceMeasure } from '../../data/raceLabel'
 import { raceNameWithin } from '../../data/raceNameWithin'
 import { inEventOrder } from '../../data/raceOrder'
 import { startClock } from '../../data/startClock'
+import { townShown } from '../../data/townShown'
 import { byTheMoment } from '../../data/startOrder'
 import type { BtlEvent, Race } from '../../data/types'
 import { formatClock, formatDate, formatWeekday } from '../../i18n/format'
@@ -15,8 +16,8 @@ import { useWhoGoes } from './MembersGoing'
 import '../../styles/table.css'
 
 /** The town and its country in full, whichever of the two the event has. */
-function placeOf(event: BtlEvent): string {
-  return [event.city, event.country === '' ? '' : countryName(event.country)].filter(Boolean).join(', ')
+function placeOf(event: BtlEvent, locale: string): string {
+  return [townShown(event.city, event.country, locale), event.country === '' ? '' : countryName(event.country)].filter(Boolean).join(', ')
 }
 
 function Dots({ event, races }: { event: BtlEvent; races: readonly Race[] }) {
@@ -45,7 +46,7 @@ export function EventTimetable({ event, races }: { event: BtlEvent; races: reado
     <>
       <strong className="timetable__name">{event.name}</strong>
       <span className="timetable__said">{`${weekday}, ${said}`}</span>
-      <span className="timetable__said">{placeOf(event)}</span>
+      <span className="timetable__said">{placeOf(event, locale)}</span>
       {going > 0 && (
         <span className="timetable__going">
           <PersonMark />
@@ -112,7 +113,7 @@ export function DayTimetable({
             <span key={event.id} className="timetable__row">
               <b className="timetable__at">{formatClock(startClock(event, races, day))}</b>{' '}
               <span>
-                <b>{event.name}</b> <span className="timetable__said">{placeOf(event)}</span>
+                <b>{event.name}</b> <span className="timetable__said">{placeOf(event, locale)}</span>
               </span>{' '}
               <Dots event={event} races={races.filter((race) => race.date === day)} />
             </span>

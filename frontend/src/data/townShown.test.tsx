@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import { configure, screen, waitFor } from '@testing-library/react'
 import { anEvent, openEvent } from '../test/anEventPage'
 import { aRace } from '../test/aRace'
+import { must } from '../test/at'
+import { setupUser } from '../test/user'
+import { monthOf } from '../test/monthRecords'
 import { renderAt } from '../test/render'
 import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
@@ -110,6 +113,29 @@ describe('the public screens write a town by the language of the page', () => {
         stop()
       }
     })
+  })
+
+  it.each([
+    ['sr', 'Vienna', 'Beč'],
+    ['en', 'Beč', 'Vienna'],
+  ])('the calendar, in %s, writes %s as %s on the tile and in the box over it', async (locale, served, written) => {
+    const event = anEvent({ date: '2027-04-18', city: served, country: 'AT' })
+    const { stop } = monthOf([event], [aRace({ id: 1, eventId: event.id, date: event.date })])
+
+    try {
+      renderAt(`/${locale}/kalendar?mesec=2027-04`, 'visitor', null, undefined, '2027-04-01')
+
+      await waitFor(() => {
+        expect(document.querySelector('.tile__place')?.textContent).toContain(written)
+      })
+      await setupUser().hover(must(document.querySelector('.tile'), 'the tile'))
+      await waitFor(() => {
+        expect(document.querySelector('.timetable__name')?.parentElement?.textContent).toContain(written)
+      })
+      expect(document.body.textContent).not.toContain(served)
+    } finally {
+      stop()
+    }
   })
 
   it('finds a competitor by the name of his town in either language', async () => {
