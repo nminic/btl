@@ -276,6 +276,20 @@ class AttemptsAtTheDoorTest {
 		assertThat(register(network, form).getStatus()).isEqualTo(429);
 	}
 
+	/** Measured here and not beside the other machines, whose configuration allows a million an hour. */
+	@Test
+	void aBodyWithNoMomentFieldSpendsNothingOfTheHoursFive() throws Exception {
+		String network = aFreshNetwork();
+
+		for (int attempt = 0; attempt < 7; attempt++) {
+			assertThat(register(network, Map.of()).getStatus()).isEqualTo(403);
+		}
+
+		for (int one = 1; one <= 5; one++) {
+			assertThat(anIncompleteRegistration(network).getStatus()).as("attempt %d", one).isEqualTo(400);
+		}
+	}
+
 	@Test
 	void fiveRegistrationsFromOneNetworkAreLetInAndTheSixthIsRefusedForAnHour() throws Exception {
 		String network = aFreshNetwork();

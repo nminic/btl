@@ -203,26 +203,22 @@ class RegistrationFromAMachineTest {
 
 	/** A screen from before the stamp, and a machine that leaves the field out: the same answer. */
 	@Test
-	void aBodyWithNoMomentFieldAtAllIsAskedToReloadAndSpendsNothingOfTheHour(CapturedOutput log) throws Exception {
+	void aBodyWithNoMomentFieldAtAllIsAskedToReloadAndNothingIsWritten(CapturedOutput log) throws Exception {
 		Map<String, Object> old = aFilledForm();
 
 		old.remove("formOpened");
 		old.remove("formCheck");
 
-		for (int press = 0; press < 7; press++) {
-			MockHttpServletResponse answer = sentAfter(60_000, old);
+		MockHttpServletResponse answer = sentAfter(60_000, old);
 
-			assertThat(answer.getStatus()).isEqualTo(403);
-			assertThat(answer.getContentAsString()).isEmpty();
-		}
+		assertThat(answer.getStatus()).isEqualTo(403);
+		assertThat(answer.getContentAsString()).isEmpty();
 
 		assertThat(accounts()).isZero();
 		assertThat(SMTP.getReceivedMessages()).isEmpty();
 		assertThat(log.getOut()).contains("the form that sent it has no moment of opening")
 				.doesNotContain(ADDRESS).doesNotContain("Petrovic");
 
-		clock.now = OPENED;
-		assertThat(sentAfter(60_000, aFilledForm()).getStatus()).as("the hour is still whole").isEqualTo(204);
 	}
 
 	@Test
