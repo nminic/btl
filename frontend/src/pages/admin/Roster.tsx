@@ -21,7 +21,7 @@ import {
   type RosterRow,
   type RosterTaskKind,
 } from '../../data/types'
-import { dataOr, failed, useFrozenSeasons, useHowManyTimesDropped, useRoster, type ResourceState } from '../../data/useResource'
+import { dataOr, failed, useFrozenSeasons, useHowManyTimesDropped, useRoster, useRosterNotes, type ResourceState } from '../../data/useResource'
 import { formatMoment, formatNumericDate } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import {
@@ -95,6 +95,7 @@ import {
 import { goneIn } from './rosterGone'
 import { RosterShirtBox } from './RosterShirtParts'
 import { WHEN_GIVING_A_SHIRT } from './rosterShirts'
+import { useRole } from '../../roles/useRole'
 import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import '../member/Member.css'
 import './Roster.css'
@@ -123,6 +124,13 @@ export function Roster() {
   const [revision, setRevision] = useState(0)
   const { decisions } = useSession()
   const read = useRoster(revision)
+  /* THE NOTES ARE THE ADMINISTRATOR'S ALONE (PDL P21, „interne beleške o članu vidljive samo administraciji”): a moderator is
+     asked nothing, and his row has no place for them. A read that did not come marks nobody, and the window says it. */
+  const administrator = useRole().role === 'superadmin'
+  const notesRead = useRosterNotes(administrator)
+  const notesOf = new Map(
+    notesRead.status === 'ready' ? notesRead.data.competitors.map((one) => [one.competitorId, one.notes]) : [],
+  )
   const frozenRead = useFrozenSeasons()
   const frozen = failed(frozenRead) ? null : dataOr(frozenRead, []).map((one) => one.season)
   /* THE CHOICE OF THE FILTERS STANDS IN THE ADDRESS (`prikaz`, `vrsta`), not in the browser: it survives a refresh
@@ -496,6 +504,7 @@ export function Roster() {
                       onOpen={setOpened}
                       onViber={viber}
                       onShirt={shirt}
+                      notes={administrator ? (notesOf.get(row.competitorId) ?? 0) : null}
                     />
                   ))}
                 </TwoLinesTable>
@@ -534,6 +543,7 @@ function RosterLine({
   onOpen,
   onViber,
   onShirt,
+  notes,
 }: {
   row: RosterRow
   head: (column: RosterColumn) => string
@@ -544,6 +554,8 @@ function RosterLine({
   onOpen: (opened: Opened) => void
   onViber: (row: RosterRow, wants: boolean) => void
   onShirt: (row: RosterRow, season: number, given: boolean) => void
+  /** How many notes the administration keeps about him, or null where whoever reads is not told. */
+  notes: number | null
 }) {
   const { locale, t } = useI18n()
   const whose = `${row.firstName} ${row.lastName}`
@@ -770,6 +782,18 @@ function RosterLine({
       <span className="roster__acts">
         <span className="roster__act">{letterAct}</span>
         <span className="roster__act">{resetAct}</span>
+        {notes !== null && (
+          <span className="roster__act">
+            <RosterIcon
+              symbol={SYMBOL.note}
+              word={notes === 0 ? t('rosterNotes.action') : t('rosterNotes.actionWith', { count: notes })}
+              whose={whose}
+              look="plain"
+              marked={notes > 0}
+              onClick={() => onOpen({ act: 'notes', row })}
+            />
+          </span>
+        )}
         <span className="roster__act">
           {deletion === null ? null : (
             <RosterIcon
@@ -801,6 +825,7 @@ function RosterIcon({
   whose,
   name,
   look,
+  marked = false,
   onClick,
 }: {
   symbol: ActionSymbol
@@ -808,6 +833,8 @@ function RosterIcon({
   whose: string
   name?: string
   look: 'plain' | 'attention' | 'danger' | 'held'
+  /** A dot at the corner of the symbol: there is something behind it. The word and the name say it too. */
+  marked?: boolean
   onClick: () => void
 }) {
   const { t } = useI18n()
@@ -822,7 +849,9 @@ function RosterIcon({
         onClick={onClick}
         {...held}
       >
-        <ActionSymbolIcon of={symbol} className="roster__symbol" />
+        <span className={marked ? 'roster__face roster__face--marked' : 'roster__face'}>
+          <ActionSymbolIcon of={symbol} className="roster__symbol" />
+        </span>
         <span className="roster__icon-word" aria-hidden="true">
           {word}
         </span>

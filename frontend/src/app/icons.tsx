@@ -113,6 +113,13 @@ const DRAWN: Record<ActionSymbol, React.ReactNode> = {
       <path d="M12 7v5l3.5 2" />
     </>
   ),
+  /* A written sheet with its corner turned down: what the administration wrote about a competitor. */
+  note: (
+    <>
+      <path d="M5 3h9l5 5v13H5z" />
+      <path d="M14 3v5h5M8.5 13h7M8.5 17h5" />
+    </>
+  ),
 }
 
 /** One of the action symbols, drawn. */

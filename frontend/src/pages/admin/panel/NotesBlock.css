@@ -1,0 +1,47 @@
+/* „POSLEDNJE BELEŠKE O ČLANOVIMA” on the panel of the administration (27.12.2026), as the accepted draft draws them: one under
+   another with a line between. */
+.panel-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-notes > li {
+  padding-block: var(--space-10);
+  border-block-start: 1px solid var(--border);
+}
+
+.panel-notes > li:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.panel-notes > li:last-child {
+  padding-block-end: 0;
+}
+
+.panel-notes p,
+.panel-notes__none {
+  margin: 0;
+}
+
+.panel-notes__whose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-8);
+  overflow-wrap: anywhere;
+}
+
+.panel-notes .panel-notes__text {
+  margin-block: var(--space-4);
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.panel-notes__small,
+.panel-notes__none {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}

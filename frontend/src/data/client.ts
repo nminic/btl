@@ -167,6 +167,9 @@ export const RESOURCE_NAMES = [
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',
+  /* THE LAST THREE NOTES OF THE ADMINISTRATION ABOUT ANY COMPETITOR (`CompetitorNotesApi`, 27.12.2026), the administrator's
+     alone. They go with `roster`, since a deleted competitor takes his notes with him. */
+  'panel/notes',
   'pairs',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
@@ -197,6 +200,9 @@ export const RESOURCE_NAMES = [
      The same list, whole, to everybody who holds `entity:members`, and 404 to the rest (26.12.2026). A change of
      reader drops it all the same (`session/theCachesFollowTheReader.ts`). */
   'roster',
+  /* WHO HAS A NOTE AND HOW MANY (`CompetitorNotesApi`, 27.12.2026), the administrator's alone and so an address of its own:
+     `roster` is answered to a moderator as well, who may not learn that there is one. */
+  'roster/notes',
   /* THE SPONSOR OF THE DAY AND THE STRIP OF THE FRONT PAGE (`SponsorApi`, PDL 24.11.2026, „Strana za
      upravljanje sponzorima"), public as the front page is, and the second name on this list that asks in
      a LANGUAGE (after `pages`): the description is the reader's, and Serbian where no English is written,
@@ -572,7 +578,8 @@ const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
   results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
   events: [ONE_EVENTS_DOOR],
   races: [ONE_EVENTS_DOOR],
-  roster: ['panel/season'],
+  roster: ['panel/season', 'roster/notes', 'panel/notes'],
+  'roster/notes': ['panel/notes'],
 }
 
 /**

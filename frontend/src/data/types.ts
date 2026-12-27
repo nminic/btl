@@ -2481,6 +2481,23 @@ export type Roster = {
   competitors: RosterRow[]
 }
 
+/** The answer of `GET /api/roster/notes` (`CompetitorNotesApi`): how many notes the administration keeps about whom. */
+export type RosterNotesCounts = { competitors: { competitorId: number; notes: number }[] }
+
+/** The answer of `GET /api/panel/notes`: the last three notes written, the newest first. */
+export type PanelNotes = {
+  notes: {
+    id: number
+    competitorId: number
+    /** Absent on a registration that never got a number. */
+    memberNumber?: string
+    firstName: string
+    lastName: string
+    body: string
+    writtenOn: string
+  }[]
+}
+
 /** One row of the table „Po mesecima” of the panel (`PanelSeasonApi.Period`): a month, or everything before the first. */
 export type PanelPeriod = {
   /** The first day; absent on the row of everything before the first month, where those with no day of registration are. */
