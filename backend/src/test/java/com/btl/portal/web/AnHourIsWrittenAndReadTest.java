@@ -172,15 +172,19 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 	}
 
 	/** A shorter one already written stays as it is, through an edit that does not move it, and is moved only to one the
-	 *  form takes. */
+	 *  form takes: not to another short one, longer or shorter, and not to the limit another race has. */
 	@Test
 	void aShortLimitAlreadyWrittenStays() throws Exception {
-		db.sql("update race set cutoff_seconds = 60 where id = ?").param(hisRace).update();
+		db.sql("update race set cutoff_seconds = 200 where id = ?").param(hisRace).update();
 
-		hisRaceIs("09:00", 60);
-		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
-		assertThat(reasonIn(changesHisRace("09:00", 61))).isEqualTo("theCutoffIsNotOfThisRace");
-		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 60");
+		hisRaceIs("09:00", 200);
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 200");
+
+		for (int another : new int[] {201, 100, 60}) {
+			assertThat(reasonIn(changesHisRace("09:00", another))).isEqualTo("theCutoffIsNotOfThisRace");
+		}
+
+		assertThat(storedOf(hisRace)).isEqualTo("09:00:00 200");
 	}
 
 	private String aTimedRace(int cutoff) {

@@ -38,6 +38,19 @@ describe('the two boxes of the courses while who is going is on its way', () => 
     for (const part of ['.event-count', '.event__actions']) {
       expect(hidden).toContain(`.event-head--held ${part}`)
     }
+
+    /* And each thing the head marks as not read yet, or as not there, by the class it marks it with. */
+    for (const marked of [
+      '.event-head--awaiting .event__actions',
+      '.event-head--refused .event__actions',
+      '.event-count--awaited',
+      '.event-count--nobody',
+      '.event-count--room',
+      '.event-head__awaited',
+      '.event-leaf--awaited > span',
+    ]) {
+      expect(hidden).toContain(marked)
+    }
   })
 })
 

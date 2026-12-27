@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { countryName } from '../../data/countryName'
 import type { EventDays, EventMoment } from '../../data/eventDays'
 import { outsideLink } from '../../data/outsideLink'
 import type { BtlEvent, Result } from '../../data/types'
 import { daysBetween } from '../../forms/dateField'
 import { formatClock } from '../../i18n/format'
+import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { CalendarLeaf } from './CalendarLeaf'
 import { daysInWords } from './daysInWords'
@@ -28,6 +29,7 @@ export function EventHead({
   daysAwaited = false,
   figureAwaited = false,
   actionsAwaited = false,
+  refused = false,
   children,
 }: {
   event: BtlEvent
@@ -45,6 +47,8 @@ export function EventHead({
   figureAwaited?: boolean
   /** Whether what can be done with the event only keeps its place, for want of what it acts on. */
   actionsAwaited?: boolean
+  /** Whether what they act on could not be read, and only their room is left. */
+  refused?: boolean
   /** What this reader can do with the event (`EventActions.tsx`). */
   children: ReactNode
 }) {
@@ -58,7 +62,12 @@ export function EventHead({
 
   return (
     <header
-      className={['event-head', held && 'event-head--held', actionsAwaited && 'event-head--awaiting']
+      className={[
+        'event-head',
+        held && 'event-head--held',
+        actionsAwaited && 'event-head--awaiting',
+        refused && 'event-head--refused',
+      ]
         .filter(Boolean)
         .join(' ')}
     >
@@ -76,11 +85,15 @@ export function EventHead({
         <p className="event-head__meta">
           <b>{event.city}</b>
           {event.country !== '' && `, ${countryName(event.country)}`}
-          {' · '}
           {daysAwaited ? (
-            <span className="event-head__awaited">{day}</span>
+            /* The dot goes with the day it separates: it keeps its room and is not left at the end of the line. */
+            <span className="event-head__awaited">
+              {' · '}
+              {day}
+            </span>
           ) : (
             <>
+              {' · '}
               <span className="visually-hidden">{said}, </span>
               {day}
             </>
@@ -107,6 +120,7 @@ export function EventHead({
         today={today}
         results={results}
         awaited={figureAwaited}
+        held={held}
       />
     </header>
   )
@@ -125,6 +139,7 @@ function TheFigure({
   today,
   results,
   awaited,
+  held,
 }: {
   event: BtlEvent
   days: EventDays
@@ -132,8 +147,23 @@ function TheFigure({
   today: string
   results: readonly Result[] | null
   awaited: boolean
+  held: boolean
 }) {
   const { t } = useI18n()
+  /* Whether the head of an event of an earlier day was drawn before what the figure says was known. It then keeps one
+     room for whatever the figure turns out to be, so the name beside it stays where it was. */
+  const [waitedFor] = useState(today > event.date && (held || awaited))
+  const inItsRoom = (figure: ReactNode) =>
+    waitedFor ? (
+      <div className="event-count-room">
+        {figure}
+        {roomsOfTheFigure(event, today, t).map(([big, words]) => (
+          <span key={words} className="event-count event-count--room" aria-hidden="true" data-big={big} data-words={words} />
+        ))}
+      </div>
+    ) : (
+      figure
+    )
 
   if (moment === 'before') {
     const left = daysBetween(today, days.first)
@@ -156,10 +186,10 @@ function TheFigure({
   }
 
   if (moment === 'during') {
-    return (
+    return inItsRoom(
       <p className="event-count">
         <b className="event-count__word">{t('event.head.today')}</b> <span>{t(whichDay(event.kind, days, today), nthDay(days, today))}</span>
-      </p>
+      </p>,
     )
   }
 
@@ -169,21 +199,47 @@ function TheFigure({
       .map((one) => one.memberNumber),
   ).size
 
-  if (members === 0 && !awaited) {
+  /* Nobody of ours ran, and the room was already given out: it is kept, with no height of its own, so the name does
+     not move and no empty row is left under it. */
+  if (members === 0 && !awaited && !waitedFor) {
     return null
   }
 
-  return (
-    <p className={awaited ? 'event-count event-count--awaited' : 'event-count'} aria-hidden={awaited || undefined}>
-      {/* While the results are on their way, the room of two figures and of the words after them. */}
-      <b>{awaited ? '00' : members}</b>{' '}
+  const unsaid = awaited || members === 0
+
+  return inItsRoom(
+    <p
+      className={['event-count', awaited && 'event-count--awaited', !awaited && members === 0 && 'event-count--nobody']
+        .filter(Boolean)
+        .join(' ')}
+      aria-hidden={unsaid || undefined}
+    >
+      {/* While there is nothing to say, the room of two figures and of the words after them. */}
+      <b>{unsaid ? '00' : members}</b>{' '}
       <span>
         {/* A swim, a ride and a triathlon are not run: an event the league does not score says that members took
             part in it. */}
         {t(event.kind === 'unscored' ? 'event.head.tookPart' : 'event.head.ran', { count: members })}
       </span>
-    </p>
+    </p>,
   )
+}
+
+/**
+ * EVERYTHING THE FIGURE OF AN EVENT OF AN EARLIER DAY CAN TURN OUT TO SAY, drawn unseen under it: how many ran, in
+ * each form the words take, and which day of the event today is, where the races may yet say that it has not ended.
+ * Read off the event and the day alone, so the room is the same before and after anything is read.
+ */
+function roomsOfTheFigure(event: BtlEvent, today: string, t: Translate): [string, string][] {
+  const said = event.kind === 'unscored' ? 'event.head.tookPart' : 'event.head.ran'
+  const day = daysBetween(event.date, today) + 1
+  const days = day === 2 ? ['event.head.secondDay', 'event.head.nthDay'] : ['event.head.lastDay', 'event.head.nthDay']
+
+  return [
+    /* One, a few and many: the three forms a count takes. */
+    ...[1, 2, 5].map((count): [string, string] => ['00', t(said, { count })]),
+    ...days.map((key): [string, string] => [t('event.head.today'), t(key, { day })]),
+  ]
 }
 
 /** Which day of the event today is, counted by the calendar, so a day with no race in the middle is still a day of it. */
