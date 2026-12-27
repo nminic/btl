@@ -149,9 +149,14 @@ class MailTallyTest {
 
 		try (ExecutorService other = Executors.newSingleThreadExecutor()) {
 			Future<?> holding = other.submit(() -> inOneTransaction.executeWithoutResult(holder -> {
-				db.sql("select 1 from mail_count where day = ? and kind = 'account' for update").param(THE_SIXTH)
-						.query(Integer.class).single();
-				held.countDown();
+				try {
+					db.sql("select 1 from mail_count where day = ? and kind = 'account' for update").param(THE_SIXTH)
+							.query(Integer.class).single();
+				} finally {
+					/* Also when there was no such row to hold, so this case fails and does not wait for ever. */
+					held.countDown();
+				}
+
 				await(done);
 			}));
 
