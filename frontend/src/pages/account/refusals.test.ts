@@ -443,6 +443,9 @@ const NOT_A_REASON_OF_A_CLASS_NOT_ON_THE_TABLE: Record<string, string[]> = {
   'MemberDataApi.java': ['/api/members/unnumbered/{competitorId}/data'],
   /* A fragment of SQL both attendance routes share so that there is one spelling of „the race is still ahead”. */
   'AttendanceApi.java': ['r.date >= :today'],
+  /* A fragment of SQL, the country a member lives in, which `StatementApi` borrows to read the currency of many
+     members in one query (`HIS_COUNTRY`): no refusal. */
+  'CurrencyOfMember.java': ['coalesce(town_country.code, typed_country.code)'],
   /* The six states of a line of a bank statement that waits for a person: `StatementApi` answers 200 with
      them, so they are words of the answer, the same kind as the three states `NOT_A_REASON` holds for that
      class. The Payments screen draws a sentence for each (`statement.test.ts` reads `WhyALineWaits.java`). */

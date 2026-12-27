@@ -113,11 +113,11 @@ function EventPage({
      može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
   const hasRaces = kindHasRaces(event.kind)
 
-  /* Which day is the last the races say, so from the day of the event on the page is not drawn until they are in,
-     whether or not the results are: with them still on their way today can turn out to be the last day or one past it,
-     and a page drawn would be taken away. On the last day the runs say which page this is, so it waits for them as well.
-     Before the day of the event nothing waits, and neither does a read that failed: the page of the day is drawn and the
-     results say that they could not be read. */
+  /* Which day is the last the races say, so from the day of the event on the page under the head is not drawn until they
+     are in, whether or not the results are: with them still on their way today can turn out to be the last day or one
+     past it, and a page drawn would be taken away. On the last day the runs say which page this is, so it waits for them
+     as well. Before the day of the event nothing waits, and neither does a read that failed: the page of the day is drawn
+     and the results say that they could not be read. */
   const undecided =
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
   const waits = hasRaces && undecided
@@ -126,24 +126,21 @@ function EventPage({
      carries it: a read that hangs does not leave the page without a date. */
   const racesLate = useLate(hasRaces && races.status === 'loading')
 
-  if (waits && today <= event.date) {
-    return <Loader inline={false} />
-  }
-
-  /* An event of an earlier day has its head drawn while it is waited for, the leaf, the name and the line under it, so
-     the name stands where it will stand. How many members ran and what can be done with the event keep their place and are
-     not shown (`EventHead.tsx`, `held`): the races can still say that today is one of its days. The words about it wait
-     with them, so that what stands over them once it is drawn does not push them down; only where the races are late do
-     they stand there ahead of it, so a read that hangs does not leave the reader with a name alone.
+  /* The head is drawn while the page is waited for, the leaf, the name and the line under it, so the name stands where it
+     will stand: on the day of the event as on a day after it, since that is the day members stand on a weak network. The
+     figure of the moment and what can be done with the event keep their place and are not shown (`EventHead.tsx`,
+     `held`): neither is known yet. The words about the event wait with them, so that what stands over them once it is
+     drawn does not push them down; only where the races are late do they stand there ahead of it, so a read that hangs
+     does not leave the reader with a name alone.
 
      WHAT HAS NOT COME IS NOT SAID AND KEEPS ITS PLACE. Without the races only the first day is known, so the number on
      the leaf and the day of the week wait for them; without the results, how many ran and what can be done with the event
      wait, so that the name stays where it is when they come. */
   const eventRead = races.status === 'ready' && results.status === 'ready'
   const failed = races.status === 'error' || results.status === 'error'
-  /* A read that ends in a refusal takes the buttons away, and on a day after the event their room is kept, as the room of
-     the figure is (`EventHead.tsx`), so the name is not moved by it. */
-  const roomLeft = failed && today > event.date
+  /* A read that ends in a refusal takes the buttons away, and from the day of the event, when the head is drawn while it
+     is waited for, their room is kept, as the room of the figure is (`EventHead.tsx`), so the name is not moved by it. */
+  const roomLeft = failed && today >= event.date
 
   return (
     <div className="profile event-page">

@@ -117,7 +117,7 @@ describe('the day of the race once a result is in', () => {
     expect(figure()).toBe('1 naš član je učestvovao')
   }, SLOW)
 
-  it('is not drawn as one page and then the other: nothing of it stands until the results are in', async () => {
+  it('is not drawn as one page and then the other: only the head stands, held, until the results are in', async () => {
     let answer = (): void => undefined
     const until = new Promise<void>((done) => {
       answer = done
@@ -125,10 +125,15 @@ describe('the day of the race once a result is in', () => {
 
     await open({ held: { path: '/api/results', until } })
 
-    /* The events and the races have arrived by now, and the page still waits for the runs. */
+    /* The events and the races have arrived by now, and the page still waits for the runs: the name and the whole date
+       stand, the figure only keeps its place, and nothing of either page is under them. */
     await act(() => new Promise((done) => setTimeout(done, 50)))
     expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBeInTheDocument()
+    expect(head().querySelector('.event-leaf--awaited')).toBeNull()
+    expect(head().querySelector('.event-leaf')).toHaveTextContent('26')
+    expect(head()).toHaveClass('event-head--held')
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
 
     await act(async () => {
       answer()
@@ -405,21 +410,35 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(head()).not.toHaveClass('event-head--awaiting')
   }, SLOW)
 
-  /* On the day itself the races are what say there is a second one. */
-  it('draws nothing on the day of the event with the results in and the races on their way', async () => {
+  /* On the day itself the races are what say there is a second one, so the page under the head waits for them, and the
+     head does not: a member stands there on a weak network (owner's day of the race). */
+  it('draws the name, the town and the month on the day of the event while the races hang, and the day once they are late', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
     const races = kept()
 
     await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
-    await act(() => new Promise((done) => setTimeout(done, 50)))
-    expect(document.querySelector('.event-head')).toBeNull()
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    const name = await screen.findByRole('heading', { level: 1, name: today.name })
+    const leaf = () => must(head().querySelector('.event-leaf'), 'a leaf')
+
+    expect(head().querySelector('.event-head__meta b')).toHaveTextContent(today.city)
+    expect(leaf().querySelector('b')).toHaveTextContent('dec 2026')
+    expect(leaf()).toHaveClass('event-leaf--awaited')
+    expect(head()).toHaveClass('event-head--held')
     expect(screen.getByText(sr.data.loading)).toBeInTheDocument()
+
+    await act(() => vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS))
+    expect(leaf()).not.toHaveClass('event-leaf--awaited')
+    expect(leaf()).toHaveTextContent('26')
+    expect(head()).toHaveClass('event-head--held')
 
     await act(async () => {
       races.release()
       await races.until
     })
     await club()
+    expect(screen.getByRole('heading', { level: 1, name: today.name })).toBe(name)
+    expect(head()).not.toHaveClass('event-head--held')
     expect(figure()).toBe(`${sr.event.head.today} ${sr.event.head.firstDay}`)
   }, SLOW)
 

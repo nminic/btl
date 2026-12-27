@@ -150,9 +150,11 @@ function TheFigure({
   held: boolean
 }) {
   const { t } = useI18n()
-  /* Whether the head of an event of an earlier day was drawn before what the figure says was known. It then keeps one
-     room for whatever the figure turns out to be, so the name beside it stays where it was. */
-  const [waitedFor] = useState(today > event.date && (held || awaited))
+  /* Whether the head was drawn before what the figure says was known: while the page is waited for, or after the day
+     of the event with the runs still on their way. It then keeps one room for whatever the figure turns out to be, so
+     the name beside it keeps its width. On a day of the event whose page is not waited for the figure says the day,
+     which no run changes. */
+  const [waitedFor] = useState(held || (today > event.date && awaited))
   const inItsRoom = (figure: ReactNode) =>
     waitedFor ? (
       <div className="event-count-room">
@@ -226,14 +228,18 @@ function TheFigure({
 }
 
 /**
- * EVERYTHING THE FIGURE OF AN EVENT OF AN EARLIER DAY CAN TURN OUT TO SAY, drawn unseen under it: how many ran, in
- * each form the words take, and which day of the event today is, where the races may yet say that it has not ended.
+ * EVERYTHING A FIGURE THAT WAS WAITED FOR CAN TURN OUT TO SAY, drawn unseen under it: how many ran, in each form the
+ * words take, and which day of the event today is, where the races may yet say that it has not ended.
  * Read off the event and the day alone, so the room is the same before and after anything is read.
  */
 function roomsOfTheFigure(event: BtlEvent, today: string, t: Translate): [string, string][] {
   const said = event.kind === 'unscored' ? 'event.head.tookPart' : 'event.head.ran'
   const day = daysBetween(event.date, today) + 1
-  const days = day === 2 ? ['event.head.secondDay', 'event.head.nthDay'] : ['event.head.lastDay', 'event.head.nthDay']
+  /* On the first day it is the one day of the event or the first of several. */
+  const days =
+    day === 1
+      ? ['event.head.raceDay', 'event.head.firstDay']
+      : [day === 2 ? 'event.head.secondDay' : 'event.head.lastDay', 'event.head.nthDay']
 
   return [
     /* One, a few and many: the three forms a count takes. */
