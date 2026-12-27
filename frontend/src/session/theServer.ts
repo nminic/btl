@@ -391,6 +391,9 @@ export async function whoTheServerSaysIAm(): Promise<WhoTheServerSaysIAm | null>
     return null
   }
 
+  /* Said of the server and not of the person, so it is kept whoever the answer turns out to be about. */
+  googleWasOffered = Reflect.get(body, 'googleCalendarOffered') === true
+
   const said: unknown = Reflect.get(body, 'role')
   const account: unknown = Reflect.get(body, 'account')
   /* Looked for rather than declared, exactly as `RoleSwitch` looks for the word its
@@ -625,15 +628,19 @@ export async function whatTheServerSaysOfMyLeaving(): Promise<boolean> {
 }
 
 /**
- * WHETHER THE SERVER CAN PUT THE CALENDAR ON A GOOGLE ACCOUNT AT ALL (`MeApi.WhoIAm.googleCalendarOffered`), and `false`
- * for anything that is not a plain yes: asked where the read of the calendar itself failed, so a server without the
- * settings of Google draws no box for it.
+ * WHETHER THE SERVER CAN PUT THE CALENDAR ON A GOOGLE ACCOUNT AT ALL (`MeApi.WhoIAm.googleCalendarOffered`), as it said
+ * the last time the session asked it who is signed in ({@link whoTheServerSaysIAm}), and `false` for anything that was
+ * not a plain yes. Read where the read of the calendar itself failed, so a server without the settings of Google draws no
+ * box for it.
+ *
+ * <p><b>REMEMBERED AND NOT ASKED AGAIN</b>: a server that is away for a moment, as at every delivery, would answer
+ * neither question, and the box would go with the button that asks again.
  */
-export async function whatTheServerSaysOfGoogle(): Promise<boolean> {
-  const body = await whatTheServerAnswersMe()
-
-  return body !== null && Reflect.get(body, 'googleCalendarOffered') === true
+export function whetherGoogleWasOffered(): boolean {
+  return googleWasOffered
 }
+
+let googleWasOffered = false
 
 /**
  * HE DELETES HIS OWN ACCOUNT: `DELETE /api/me`, with no body the route reads (`MeLeavingApi`), through the
