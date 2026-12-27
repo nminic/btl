@@ -432,7 +432,7 @@ class ResultWriteApiTest {
 
 		assertThat(answered.getStatus()).as(answered.getContentAsString()).isEqualTo(201);
 		assertThat(theLineInTheInboxOf(ME).get(1)).contains("vreme 6:00:00, "
-				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " bodova");
+				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " boda");
 	}
 
 	@Test
@@ -444,7 +444,7 @@ class ResultWriteApiTest {
 
 		assertThat(answered.getStatus()).as(answered.getContentAsString()).isLessThan(300);
 		assertThat(theLineInTheInboxOf(FIRST_WRITTEN).get(1)).contains("vreme 6:00:00, "
-				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " bodova");
+				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " boda");
 	}
 
 	@Test
@@ -463,7 +463,7 @@ class ResultWriteApiTest {
 
 		assertThat(answered.getStatus()).as(answered.getContentAsString()).isEqualTo(201);
 		assertThat(theLineInTheInboxOf(ME).get(1)).contains("vreme 6:00:00, "
-				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " bodova");
+				+ asTheMemberReadsIt(BtlScoreCalculator.calculateAtALimit(170, 0, 0, 21600)) + " boda");
 	}
 
 	/** A FREE RACE FIXES NEITHER, so all four are the member's. */
@@ -2625,7 +2625,7 @@ class ResultWriteApiTest {
 		assertThat(lines.get(0)).contains("Plivanje").contains("vreme 1:00:00").doesNotContain("bod");
 		assertThat(lines.get(1)).contains("uspon 120 m, spust 80 m").doesNotContain("bod");
 		assertThat(lines.get(2)).as("a scored race lost its points in the line")
-				.contains(" bodova").contains("Bodovi su konačni kad rezultat bude potvrđen.");
+				.contains(" boda").contains("Bodovi su konačni kad rezultat bude potvrđen.");
 	}
 
 	/**
