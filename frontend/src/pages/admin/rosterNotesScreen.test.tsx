@@ -1,5 +1,6 @@
 import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
 import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
 import { moderatorWith, renderAt } from '../../test/render'
@@ -417,6 +418,50 @@ describe('what the window says when the server does not do it', () => {
     expect(field).toHaveValue('Tekst.')
     expect(theWrites()).toHaveLength(1)
     expect(notesIn(sheet)).toHaveLength(2)
+  }, SLOW)
+
+  it.each([
+    ['writes', 'POST'],
+    ['changes', 'PUT'],
+    ['deletes', 'DELETE'],
+  ])('says the site is locked and keeps what was typed, where he %s one', async (_, verb) => {
+    let locked = true
+    server = theNotesOnTheServer((path, init) =>
+      locked && path.startsWith('/api/roster/105/notes') && init?.method === verb
+        ? new Response('', { status: 401, headers: { 'www-authenticate': 'Basic realm="restricted"' } })
+        : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+
+    await within(sheet).findByRole('textbox', { name: 'Nova beleška' })
+
+    if (verb === 'DELETE') {
+      await user.click(within(sheet).getByRole('button', { name: 'Obriši belešku od 02.11.2026.' }))
+    } else {
+      if (verb === 'PUT') {
+        await user.click(within(sheet).getByRole('button', { name: 'Izmeni belešku od 02.11.2026.' }))
+      }
+
+      await user.type(within(sheet).getByRole('textbox'), ' Otkucano.')
+    }
+
+    const typed = within(sheet).queryByRole<HTMLTextAreaElement>('textbox')?.value
+    const send = { POST: 'Sačuvaj belešku', PUT: 'Sačuvaj izmenu', DELETE: 'Obriši belešku' }[verb] ?? ''
+
+    await user.click(within(sheet).getByRole('button', { name: send }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(sr.server.locked)
+    expect(within(sheet).getByRole('link', { name: sr.server.lockedOpen })).toBeVisible()
+    expect(within(sheet).queryByRole<HTMLTextAreaElement>('textbox')?.value).toBe(typed)
+    expect(notesIn(sheet)).toHaveLength(2)
+
+    locked = false
+    await user.click(within(sheet).getByRole('button', { name: send }))
+    await waitFor(() => expect(within(sheet).queryByRole('alert')).toBeNull())
+    await waitFor(() => expect(notesIn(sheet)).toHaveLength({ POST: 3, PUT: 2, DELETE: 1 }[verb] ?? 0))
+    expect(theWrites()).toHaveLength(2)
   }, SLOW)
 
   it('keeps the list it had where the note moved and the list cannot be read again', async () => {
