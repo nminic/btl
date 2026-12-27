@@ -262,6 +262,7 @@ function UnderTheHead({
             lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
             read={all[0]}
             editions={all[1]}
+            courses={all[2]}
           />
         )
       }

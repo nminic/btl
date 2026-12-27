@@ -62,6 +62,7 @@ import {
   WHEN_INVITING_INTO_A_TEAM,
 } from '../joiningThisTeam'
 import { WHEN_WRITING_AN_EVENT, WHEN_WRITING_A_RACE } from '../admin/eventWrites'
+import { WHEN_SENDING_A_COURSE } from '../admin/courseOfARace'
 import { THE_LEAGUE_ENTERING } from '../event/leagueResultWrites'
 import { SHARED_WITH_THE_MEMBERS_OWN, WHEN_CORRECTING_A_MEMBER } from '../profile/memberData'
 import { WHEN_SENDING_AN_INVITATION } from '../admin/memberInvitation'
@@ -145,9 +146,10 @@ function reasonsIn(file: string): string[] {
 const A_RIGHT = /^[a-z]+:[a-z]+$/
 
 /** The value `owner` gives `name`, if `owner` is a class beside the routes that declares it as a literal, or one of the
- *  rules of the written pages, whose words the route of the pages answers with (`PageDraftChecks`, 23.12.2026). */
+ *  rules of the written pages, whose words the route of the pages answers with (`PageDraftChecks`, 23.12.2026), or of what
+ *  is wrong with the file of a course (`NotACourse`, 27.12.2026). */
 function declaredBy(owner: string, name: string): string[] {
-  const path = [WEB, join(WEB, '..', 'domain', 'page')].map((where) => join(where, `${owner}.java`)).find((one) => existsSync(one))
+  const path = [WEB, join(WEB, '..', 'domain', 'page'), join(WEB, '..', 'domain', 'course')].map((where) => join(where, `${owner}.java`)).find((one) => existsSync(one))
 
   if (path === undefined) {
     return []
@@ -197,6 +199,7 @@ function answerableIn(file: string, java: string): string[] {
  */
 const ANSWERED_THROUGH_A_COLLABORATOR: Record<string, [call: string, collaborator: string][]> = {
   'MemberDataWriteApi.java': [['towns.named(', 'TownNamed.java']],
+  'CourseWriteApi.java': [['CourseFile.of(', join('..', 'domain', 'course', 'CourseFile.java')]],
 }
 
 /** {@link ANSWERED_THROUGH_A_COLLABORATOR} read for one route: the names its collaborators' code takes. */
@@ -333,6 +336,8 @@ const NOT_A_REASON: Record<string, string[]> = {
   /* Where Google sends a member back to, and the cookie that says the browser is the one that started. */
   'GoogleCalendarApi.java': ['/api/google-calendar/return', '__Secure-btl-google'],
   'PricingWriteApi.java': ['fee', 'referral'],
+  /* Warnings on a course that was taken, which `admin/RaceCourse.tsx` says beside its measures. */
+  'CourseWriteApi.java': ['theLengthDiffers', 'theAscentDiffers', 'theCourseHasNoHeights'],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
   'StatementApi.java': [
@@ -960,6 +965,9 @@ describe('the reasons the server can name', () => {
        refused. `aKindWithResultsDoesNotChange` is answered on the event form, so it does not stand in
        `NOT_YET_ON_ANY_SCREEN`. */
     ['EventWriteApi.java', [WHEN_WRITING_AN_EVENT], 14],
+    /* The course of a race (27.12.2026): what is wrong with a file is said by `CourseFile` in the words of `NotACourse`, and
+       three of the five words of the route itself are warnings on a course that was taken. */
+    ['CourseWriteApi.java', [WHEN_SENDING_A_COURSE], 5],
     /* Fifteen since 23.11.2026: `theRaceWouldMakeARunImpossible`, a race whose new figures would count a run at it
        over 999,99 points (PDL P4, 10.10.2026, „Nikad broj bodova nece biti veci nego trocifren uz jos dve decimale"). */
     ['RaceWriteApi.java', [WHEN_WRITING_A_RACE], 17],

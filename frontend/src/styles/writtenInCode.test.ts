@@ -282,6 +282,8 @@ describe('what a screen says in its own voice', () => {
          asks `components/Markdown.tsx` for (PDL „Ispravke sa ekrana 17.10.2026"). The only thing
          that writes it. Same kind of name as `dir` below. */
       'addresses',
+      /* Which end of a word stands at its place on the map of a course (27.12.2026, `event/route/marks.tsx`). Machinery. */
+      'anchor',
       'aria-autocomplete',
       'aria-controls',
       /* THE GROUP REVIEW OF „DOGAĐAJI”, 22.12.2026, and machinery rather than speech. It carries the word „step” and a
@@ -372,6 +374,8 @@ describe('what a screen says in its own voice', () => {
          which says which row or column goes. `components/markdownEditor/TableDialog.tsx` is the only thing that
          writes it. Same kind of name as `look` above. */
       'of',
+      /* Where a shade begins and ends under the heights of a course: `offset`, and the four below it. Machinery. */
+      'offset',
       /* WHERE TWO BOXES OF THE PAGE OF AN EVENT STAND, 26.12.2026, and it is machinery: a prop of `EarlierRunnings`
          (`pages/event/EarlierRunnings.tsx`), „pair" beside the others or „under" them over the whole page, which decides
          whether they are drawn there and never reaches the document. Same kind of name as `look` above. */
@@ -436,7 +440,11 @@ describe('what a screen says in its own voice', () => {
       /* The other half of `unknown` above: the key of the sentence where the number is known. */
       'words',
       'x',
+      'x1',
+      'x2',
       'y',
+      'y1',
+      'y2',
     ])
 
     /* And the two lists do not overlap, which is the whole claim: not one of the six

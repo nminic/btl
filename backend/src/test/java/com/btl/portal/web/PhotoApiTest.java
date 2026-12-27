@@ -187,6 +187,10 @@ class PhotoApiTest {
 	private static final Written A_SPONSORS_CUT = new Written("5c".repeat(32), "image/jpeg",
 			new byte[] {'c', 'u', 't', 'o', 'f', 'i', 't', (byte) 0xD8});
 
+	/** A PICTURE OF AN EVENT'S MAP, the sixth public holder since V150. A picture and a type of its own, as every other. */
+	private static final Written A_MAPS = new Written("6d".repeat(32), "image/jpeg",
+			new byte[] {'m', 'a', 'p', 'o', 'f', 'i', 't', (byte) 0xD8});
+
 	/** The shape of a digest, belonging to no row at all. */
 	private static final String NOBODY_WROTE = "f6".repeat(32);
 
@@ -298,6 +302,7 @@ class PhotoApiTest {
 				.update();
 		write(A_SPONSORS, true);
 		write(A_SPONSORS_CUT, true);
+		write(A_MAPS, true);
 
 		competitorHolding("000901", PNG, IN_THE_OPEN);
 		competitorHolding("000902", WITH_NO_FILE, IN_THE_OPEN);
@@ -317,6 +322,7 @@ class PhotoApiTest {
 		leagueHolding(A_LEAGUES);
 		sponsorHolding(A_SPONSORS);
 		cutHolding(A_SPONSORS_CUT);
+		mapHolding(A_MAPS);
 
 		account(A_MEMBER);
 		anActiveMemberWhoHoldsNothing("000907");
@@ -480,6 +486,18 @@ class PhotoApiTest {
 	private void cutHolding(Written picture) {
 		db.sql("insert into sponsor_logo_cut (sponsor_id, place, photo_id)"
 						+ " values ((select id from sponsor where name = 'Sponzor sa logom'), 'strip', ?)")
+				.param(ids.get(picture.digest()))
+				.update();
+	}
+
+	/** And the map under the courses of an event (V150), the sixth holder the portal publishes. */
+	private void mapHolding(Written picture) {
+		db.sql("with event as (insert into btl_event (slug, name, date, place_id, city, country_id, kind, featured,"
+						+ " description, link) values ('dogadjaj-sa-mapom', 'Događaj', date '2027-04-10',"
+						+ " (select id from place where rank = 1), null, null, 'race', false, '', '') returning id),"
+						+ " map as (insert into event_map (event_id) select id from event returning event_id)"
+						+ " insert into event_map_picture (event_id, size, width, height, west, north, east, south,"
+						+ " meters_per_pixel, photo_id) select event_id, 'wide', 1400, 940, 18, 46, 19, 45, 9, ? from map")
 				.param(ids.get(picture.digest()))
 				.update();
 	}
@@ -898,6 +916,7 @@ class PhotoApiTest {
 				new Held("league.logo_id", A_LEAGUES, 200),
 				new Held("sponsor.logo_id", A_SPONSORS, 200),
 				new Held("sponsor_logo_cut.photo_id", A_SPONSORS_CUT, 200),
+				new Held("event_map_picture.photo_id", A_MAPS, 200),
 				new Held("verification.photo_id", WAITING, 404),
 				new Held("team_proposal.logo_id", PROPOSED, 404));
 	}

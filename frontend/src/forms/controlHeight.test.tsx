@@ -488,6 +488,10 @@ describe('how tall a control in a form is', () => {
          between them is whom the change touches. Measured in Chrome over the built package by `geometry/priceTable.geometry.ts`
          at 360, 768, 1280 and 1366 and at 360 with twice the text: the boxes are of the shared height, the tick is square. */
       'pages/admin/PriceWindow.tsx',
+      /* THE FILE OF THE COURSE OF A RACE (27.12.2026), one box for a file and nothing that is a mark. Measured in Chrome over
+         the built package by `geometry/courseMap.geometry.ts` at 360, 768 and 1280 and at 360 and 1280 with twice the text: it
+         is 48px tall and 96, and so are the choices of what each point is, which stand under it outside a `.field`. */
+      'pages/admin/RaceCourse.tsx',
       /* THE THREE RADIOS OF WHAT A PROFILE SHOWS OF A BIRTHDAY (25.12.2026), written as the group right below is.
          Measured in Chrome over the built package and held there by `geometry/settings.geometry.ts`: each is square and
          the size of a radio of that group, at every width that file reads and at 200 % text. */

@@ -695,6 +695,18 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     })
   }
 
+  /* THE COURSE OF ONE RACE, AS THE ADMINISTRATION READS IT (`pages/admin/courseOfARace.ts`): 404 is a race that has none. A
+     case about one puts its own answer in front. */
+  if (/^\/api\/races\/\d+\/course$/.test(asked) && (init?.method ?? 'GET') === 'GET') {
+    return new Response(null, { status: 404 })
+  }
+
+  /* THE COURSES OF THE RACES OF AN EVENT (`data/courses.ts`), answered as the server answers an event none of whose races
+     has one. A case about a course puts its own answer in front (`test/nigdina.ts`). */
+  if (/^\/api\/events\/[^/]+\/courses$/.test(asked)) {
+    return wrote({ map: { state: 'none', all: null, places: [] }, courses: [] }, 200)
+  }
+
   /* WHERE ONE MEMBER STANDS AND WHICH RUNS ARE HIS RECORDS (`CompetitorStandingApi`), answered as the server
      answers a member who has neither: a place needs the ladder, which is the server's and is not copied here. A
      case about the places puts its own answer in front (`pages/profile/progress.test.tsx`). */

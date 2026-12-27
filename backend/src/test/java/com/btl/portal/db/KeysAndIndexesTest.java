@@ -363,6 +363,17 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("sponsor_logo_cut_pk", false, "a surrogate key nothing outside the portal sees"),
 			new Key("sponsor_logo_cut_one_per_place", false,
 					"one cut of a sponsor's logo for each place, replaced whole, never counted along"),
+			/* V150. A course is looked up by its race and read whole with its points; a point's place is written once with
+			   the file it came in, and a new file is a new course. The map of an event is one row, and its pictures are
+			   replaced together. */
+			new Key("course_pk", false, "a surrogate key nothing outside the portal sees"),
+			new Key("course_one_per_race", false, "one course of one race, looked up by it; a new file is a new row"),
+			new Key("course_point_pk", false, "a surrogate key the administration's page names a point by"),
+			new Key("course_point_one_per_place", false, "the place of a point in its file, written once and never moved"),
+			new Key("event_map_pk", false, "one map of one event"),
+			new Key("event_map_picture_pk", false, "a surrogate key nothing outside the portal sees"),
+			new Key("event_map_picture_once", false,
+					"one picture of each size of a course, or of all of them, replaced together and never counted along"),
 			/* V113. A translation and the stamp of when a text was sent are looked up by what they translate, and
 			   neither holds an order: nothing is ever moved along a range of them. */
 			new Key("text_translation_pk", false, "a surrogate key nothing outside the portal sees"),
@@ -623,6 +634,10 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"at most one sponsor is the main one; a partial index because a unique constraint takes no WHERE"),
 			/* V123. The cut a picture belongs to, asked by the photo's last-holder trigger and the picture route. */
 			new Index("sponsor_logo_cut_photo_idx", "the cut of a sponsor's logo a picture belongs to"),
+			/* V150. The pictures of a course, which go with it; and the one a photo belongs to, asked by the photo's
+			   last-holder trigger and the picture route. */
+			new Index("event_map_picture_course_idx", "the pictures drawn of one course, which go with it"),
+			new Index("event_map_picture_photo_idx", "the picture of a map a photo belongs to"),
 
 			/* V19. Asked from the race's side by the standings: which leagues does this race
 			   count towards. The league's side is already served by the primary key. */

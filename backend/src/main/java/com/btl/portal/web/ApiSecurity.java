@@ -146,6 +146,10 @@ class ApiSecurity {
 			   (EditionsOfAnEventApi): the rows /api/events, /api/races and the two lists of results
 			   already serve to anybody, so anybody's on the same terms. */
 			EditionsOfAnEventApi.ASKED_AT,
+			/* The courses of one event and the file of one of them for a watch (CoursesOfAnEventApi). Anybody, as the
+			   page of the event is; the owner, 27.12.2026, on offering the file: „Ukoliko budem imao problem, skinucu
+			   gpx", which is the deletion of the course. */
+			CoursesOfAnEventApi.ASKED_AT, CoursesOfAnEventApi.FOR_A_WATCH_AT,
 			/* His places month by month and his personal records (CompetitorStandingApi says what it is
 			   worked out from): both follow from the runs above and from the tables of a season, which are
 			   anybody's, so this is too. */

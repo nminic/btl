@@ -279,6 +279,12 @@ services:
       # and a variable would be one more line on the host before the exception exists. From
       # 1 January 2027 it opens nothing (SeasonClock.seasonsOpenForAReport) and may go.
       BTL_REPORT_TESTERS: "000002"
+      # WHERE THE GROUND UNDER THE COURSE OF A RACE IS ASKED FOR (PDL and ADL, owner,
+      # 27.12.2026): the public Overpass API over OpenStreetMap, which wants no key and
+      # no account. Written out and not taken from deploy/.env, for the reason
+      # BTL_PHOTOS_FOLDER gives. Without this line no map is drawn, and a course shows
+      # its line and its heights with nothing under them (CourseMapsAreDrawn).
+      BTL_MAPS_OVERPASS: https://overpass-api.de/api/interpreter
       # The JVM sizes the heap from the cgroup limit below, not from the host's
       # 3.7 GB, so this is what keeps it from taking a quarter of the machine.
       # SerialGC is what a 2 vCPU box would pick anyway and costs the least in

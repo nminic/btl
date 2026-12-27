@@ -29,6 +29,7 @@ import {
   type RaceCell,
   type RaceRow,
 } from './raceRows'
+import { RaceCourse } from './RaceCourse'
 import { RunsUntil } from './RunsUntil'
 import './Entity.css'
 import { SYMBOL } from '../../app/actionSymbol'
@@ -642,6 +643,11 @@ export function EventRaces({
                 {takesACutoff(row) && measure(row, at, 'cutoffHours')}
               </div>
               <RunsUntil row={row} />
+              <RaceCourse
+                raceId={row.id}
+                which={t('admin.form.raceNumber', { which: String(at + 1) })}
+                locked={locked}
+              />
 
               <div className="race__actions">
                 <ActionButton

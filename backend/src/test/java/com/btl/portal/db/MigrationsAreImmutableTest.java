@@ -1142,7 +1142,9 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			/* V140. Who was given the shirt of the season (owner, 27.12.2026: „Evidencija majica moze”): one new table, and
 			   nothing that stands is read or changed (ShirtGivenCarriedOverTest). Pinned LAST, when the file was final
 			   (CLAUDE.md, section 9). */
-			new Applied("140", "V140__who_was_given_the_shirt_of_the_season.sql", 1476786480));
+			new Applied("140", "V140__who_was_given_the_shirt_of_the_season.sql", 1476786480),
+			/* the course of a race and the map under it (27.12.2026); 141 to 149 are of other branches */
+			new Applied("150", "V150__a_race_has_a_course.sql", 245811688));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

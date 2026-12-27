@@ -22,7 +22,7 @@ const AFTER_A_VALUE = /\{\w+\}[”“")]?\s+\p{L}/u
 const A_NAME_OR_A_PHRASE = `
   seo.competitor.shareTitle editor.tableUnknown editor.tableMiswritten editor.tableMiswrittenSection
   registration.healthStatement registration.doneText pair.inviteBody pair.endedBody pair.endedBodyFemale
-  event.goingTo teams.proposeDone teams.editDone teams.joinNoSubject teams.joinNoBody teams.invited
+  event.goingTo event.route.nextNamedAid teams.proposeDone teams.editDone teams.joinNoSubject teams.joinNoBody teams.invited
   teams.inviteMissedBody teams.inviteMissedBodyFemale admin.dropRaceNamed admin.eventSaveTakes admin.eventDeleteTakes
   admin.teamMemberOutWhom ducats.sentence ducats.stepUp verification.refusedCardNamed
   leagueTable.highlighted leagueTable.highlightedLater leagueTable.notHighlighted leagueTable.viewNamed
@@ -52,7 +52,7 @@ const A_DATE_OR_A_TIME = `
 /** A number that names or orders, or one side of „at of so many": the word after it does not count it. */
 const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
   shell.waiting panel.season.held event.rating.stars profile.showingDucats profile.showingResults review.statement.taken
-  review.statement.onTheStatement admin.race.wrong.outOfBounds pager.showing pager.page rosterScreen.panel.shown
+  event.route.fromTo review.statement.onTheStatement admin.race.wrong.outOfBounds pager.showing pager.page rosterScreen.panel.shown
   eventTable.work.position groupReview.stepOf groupReview.where groupReview.sending pageTable.next
   pageVersions.compareNamed pageVersions.withdrawSays pageVersions.withdrawnSaid pageVersions.restoreSays
   pageEditor.withoutVersion pagePublish.kept pagePublish.done pageNumbers.article.one.are
@@ -64,6 +64,8 @@ const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
 /** An abbreviation of a unit or of a currency, „odsto", or an amount that already carries its own. */
 const AN_ABBREVIATION_OR_AN_AMOUNT = `
   units.kilometers units.meters event.lanes.climb event.after.finish.climb event.course.scale membership.junior
+  event.route.apart event.route.climb event.route.climbFromTheStart event.route.fromTheStart event.route.gone
+  raceCourse.upAndDown
   membership.priceNow membership.costs membership.referralNote review.ascentLine review.descentLine
   rosterScreen.creditCancelledPartly rosterScreen.creditAlreadySpent rosterScreen.creditTakenBack
   rosterScreen.creditStays rosterScreen.reactivateSays rosterScreen.historyBasisChanged rosterScreen.creditProposal

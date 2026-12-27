@@ -123,6 +123,8 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['pair.accept', { symbol: SYMBOL.check, word: 'Prihvati' }],
   /* A line of a bank statement on the row of its payer (owner, 25.10.2026, PDL „Učitavanje izvoda: dva odgovora od
      25.10.2026"): „Nije članarina” closes the line. */
+  /* The course of a race, held while something else of it is out: the button `DeleteSheet` opens with (27.12.2026). */
+  ['raceCourse.remove', { symbol: SYMBOL.cross, word: 'Obriši stazu' }],
   ['review.statement.setAside', { symbol: SYMBOL.cross, word: 'Nije članarina' }],
   ['pair.refuse', { symbol: SYMBOL.cross, word: 'Odbij' }],
   /* The two invitations at the end of the row of the name on a profile (owner, 22.11.2026, PDL „„Pozovi u trkački
@@ -169,6 +171,8 @@ const STAYS_A_WORD = new Map([
   /* What a member's profile shows of his birthday (owner, 26.12.2026): the choice holds once this is pressed. */
   ['account.save', FORM],
   ['admin.addRace', FORM],
+  /* The kinds of the points of a course (27.12.2026), chosen in a form under the race and sent at once. */
+  ['raceCourse.saveKinds', FORM],
   /* „Dodaj člana” under a team in the administration (PDL P13, 23.11.2026): the button of the box that asks for the
      member, the same kind of button as „Dodaj u ligu” just above. Derived from that row, not a new decision. */
   ['admin.teamMemberAdd', FORM],

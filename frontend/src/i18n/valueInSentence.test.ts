@@ -286,6 +286,9 @@ describe('a sentence with a value put into it', () => {
       '? (PageReview.tsx)',
       /* What is wrong with a box of a price, in the words of its form: a bound after „vrednost je". */
       '? (PriceWindow.tsx)',
+      /* The course of a race against what is entered for it (`raceCourse.length.*`, `raceCourse.ascent.*`): two measures with
+         their units, after „u fajlu” and „upisano”. */
+      '? (RaceCourse.tsx)',
       /* What is wrong with one box of the panel that names the race of a run the calendar does
          not hold, in the words of the form the box comes from (`forms/validate.ts`): the same
          call `ReviewQueue.tsx` makes for the panel over a run from the calendar, with the same
@@ -515,6 +518,21 @@ describe('a sentence with a value put into it', () => {
       'event.plan.value',
       'event.ratedBy',
       'event.rating.stars',
+      /* The course of a race on its map (27.12.2026): a race in brackets or after a comma, a measure with its unit, a number of
+         the kilometre in figures, and the name of a station between „okrepa” and „za”, as the organiser wrote it. None has a
+         case to be wrong in; the number of the courses together has its forms. */
+      'event.route.apart <- formatDistance',
+      'event.route.climb',
+      'event.route.climbFromTheStart',
+      'event.route.everyPoint',
+      'event.route.fromTheStart <- formatDistance',
+      'event.route.fromTo <- formatDistance, formatNumber',
+      'event.route.loop',
+      'event.route.many <- formatNumber',
+      'event.route.nextNamedAid',
+      'event.route.place',
+      'event.route.points',
+      'event.route.startOf',
       'event.writeTo',
       'event.written',
       /* THE SCREEN „DOGAĐAJI” (phase 1, 20.12.2026). MY REASONING, every one: the values are the name of an event or of a
@@ -932,6 +950,9 @@ describe('a sentence with a value put into it', () => {
       /* The word for the races the league does not score, with the noun: „1 nebodovana trka". The
          table says it in the reading of a row, where the count is one. */
       'profile.unscoredWord',
+      'raceCourse.of',
+      'raceCourse.removeAsks',
+      'raceCourse.upAndDown <- formatElevation',
       'rankings.rowCount',
       'rankings.rowCountWomen',
       'registration.bioFull',

@@ -86,7 +86,7 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
 				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "calendar_cancelled.name", "competitor.city", "competitor.father_name", "competitor.first_name",
-				"competitor.last_name", "country.name", "event_comment.who", "league.name",
+				"competitor.last_name", "country.name", "course_point.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
 				"payment.recorded_by_name", "price_change.changed_by_name", "shirt_given.given_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
@@ -103,6 +103,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
 				/* V128: which of four letters went, a word of the code. */
 				"letter_sent.kind",
+				/* V150: a word of the code, one of two sizes, and the name of a file its administration knows it by. */
+				"course.file_name", "course_point.kind", "event_map_picture.size",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */
 				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
 				/* V139: words of the code, secrets kept as hashes or sealed, and names only Google reads. */

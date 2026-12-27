@@ -1,0 +1,556 @@
+/* THE COURSE OF A RACE WITH A MAP (owner, 27.12.2026, the approved draft): the map and what is on the way beside it, the
+   heights under both, and every course of the event on one map. Every selector here is its own (`route`), and the box, its
+   head and the line of its figures are those of „Staza" (`EventPage.css`). */
+
+.route-what em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.event-course__what > .route-what__name {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-20);
+}
+
+@media (min-width: 51.25em) {
+  .route {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+  }
+}
+
+/* THE MAP. The ground under everything is dark whatever is drawn on it, so what is drawn is read before the picture
+   comes and where there is none. */
+.route-map {
+  position: relative;
+  align-self: start;
+  border-radius: var(--radius-8);
+  overflow: hidden;
+  background: #0a1324;
+}
+
+.route-map__ground {
+  position: relative;
+  aspect-ratio: var(--ratio);
+}
+
+.route-map__ground > img,
+.route-map__ground > svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* On a telephone the map goes from edge to edge of its box. */
+@media (max-width: 34.99875em) {
+  .route-map {
+    margin-inline: calc(-1 * var(--space-16));
+    border-radius: 0;
+  }
+}
+
+.route-map__credit {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-8);
+  margin: 0;
+  padding: var(--space-2) var(--space-8);
+  border-start-start-radius: var(--radius-6);
+  background: #060b16c7;
+  color: #dfe7f3;
+  font-size: 0.7rem;
+}
+
+.route-map__credit a {
+  color: inherit;
+}
+
+@media (max-width: 34.99875em) {
+  .route-map__credit {
+    position: static;
+    justify-content: end;
+    background: none;
+  }
+}
+
+.route-map path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.route-map__line {
+  stroke: var(--lane);
+  stroke-width: 4.5;
+}
+
+.route-map__line--under {
+  stroke: #0a1324;
+  stroke-width: 8;
+  stroke-opacity: 0.75;
+}
+
+.route-map__other {
+  stroke: var(--white);
+  stroke-width: 1.6;
+  stroke-opacity: 0.5;
+  stroke-dasharray: 1 5;
+}
+
+.route-map .route-map__arrow {
+  fill: var(--white);
+  stroke: #0a1324;
+  stroke-width: 1.2;
+}
+
+.route-map__scale {
+  stroke: var(--white);
+  stroke-width: 1.8;
+}
+
+.route-map__scale--under {
+  stroke: #0a1324;
+  stroke-width: 4;
+}
+
+.route-map .route-map__peak {
+  fill: #d8c9a0;
+  stroke: #0a1324;
+  stroke-width: 0.8;
+}
+
+/* All of them together: thinner by the room they share, so that lines side by side stay apart. */
+.route-map__together {
+  stroke: var(--lane);
+  stroke-width: calc((var(--gap) - 0.9) * 1px);
+}
+
+.route-map__together--under {
+  stroke: #0a1324;
+  stroke-width: calc((var(--gap) + 3.6) * 1px);
+}
+
+.route-pill > rect {
+  fill: var(--lane);
+  stroke: #0a1324;
+  stroke-width: 2;
+}
+
+.route-pill > text {
+  fill: #0a1324;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+/* THE MARKS, the same on the map, over the heights and in the list. */
+.route-mark > circle,
+.route-mark > rect {
+  fill: #0a1324;
+  stroke: var(--white);
+  stroke-width: 2;
+}
+
+.route-mark > text,
+.route-map .route-mark > path {
+  fill: var(--white);
+}
+
+.route-mark > path {
+  fill: var(--white);
+}
+
+.route-mark > text {
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+.route-mark--aid > circle,
+.route-mark--finish > rect {
+  fill: var(--white);
+  stroke: #0a1324;
+}
+
+.route-mark--aid > text {
+  fill: #0a1324;
+}
+
+.route-mark--finish > .route-mark__field {
+  fill: #0a1324;
+  stroke: none;
+}
+
+.route-dot {
+  fill: #0a1324;
+  stroke: var(--white);
+  stroke-width: 1.4;
+}
+
+.route-dot--aid {
+  fill: var(--white);
+  stroke: #0a1324;
+}
+
+.route-here > circle {
+  fill: var(--gold-text);
+  stroke: #0a1324;
+  stroke-width: 2.4;
+}
+
+.route-here > .route-here__glow {
+  fill-opacity: 0.3;
+  stroke: none;
+}
+
+.route-words {
+  fill: #dbe5f4;
+  font-weight: 600;
+  stroke: #0a1324;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.route-words--town,
+.route-words--end {
+  fill: var(--white);
+  font-weight: 700;
+}
+
+.route-words--peak {
+  fill: #d8c9a0;
+}
+
+.route-words--suburb,
+.route-words--hamlet,
+.route-words--locality {
+  fill: #b9c7dc;
+}
+
+.route-words--height {
+  fill: #c3d0e4;
+}
+
+/* WHAT STANDS BESIDE THE MAP. */
+.route__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-inline-size: 0;
+}
+
+.route-points {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A course with a hundred points is a list of its own beside the map, and not a page of it. */
+@media (min-width: 51.25em) {
+  .route-points {
+    max-block-size: 26rem;
+    overflow-y: auto;
+  }
+}
+
+.route-points__one {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 1.88rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  text-align: start;
+  cursor: pointer;
+}
+
+.route-points__one > span {
+  overflow-wrap: anywhere;
+}
+
+.route-points__one:hover,
+.route-points__one[aria-current='true'] {
+  background: var(--surface-hover);
+}
+
+.route-points__one small {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.route-points__mark {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  justify-self: center;
+}
+
+.route-points__km {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 51.24875em) {
+  .route-points__one {
+    min-block-size: 2.75rem;
+    font-size: 0.95rem;
+  }
+}
+
+.route-points--all {
+  gap: var(--space-6);
+}
+
+.route-points--all .route-points__one {
+  padding-block: var(--space-6);
+}
+
+.route-points__colour {
+  block-size: 5px;
+  border-radius: var(--radius-round);
+  background: var(--lane);
+}
+
+.route-points__mini {
+  grid-column: 2 / -1;
+  inline-size: 100%;
+  block-size: 41px;
+}
+
+.route-points__mini > path {
+  fill: none;
+  stroke: var(--lane);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.route-points__mini > path:first-child {
+  fill: var(--lane);
+  fill-opacity: 0.3;
+  stroke: none;
+}
+
+.route-together,
+.route-note,
+.route-climb {
+  margin: 0;
+}
+
+.route-together {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.route-note {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.route-climb {
+  padding-block-start: var(--space-12);
+  border-block-start: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.route-climb > b {
+  color: var(--white);
+}
+
+.route-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  align-self: start;
+  min-block-size: 2.75rem;
+  padding: var(--space-6) var(--space-16);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.route-file:hover {
+  background: var(--surface-hover);
+}
+
+.route-file > small {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.route-file > svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 34.99875em) {
+  .route-file {
+    align-self: stretch;
+  }
+}
+
+.route-fold > summary {
+  min-block-size: 2.75rem;
+  line-height: 2.75rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.route-fold > summary::marker {
+  color: var(--accent);
+}
+
+/* WHERE THE READER IS, with the room of two lines kept on a telephone, where the third does not fit beside the first two. */
+.route-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: 0 var(--space-24);
+  min-block-size: 1.8rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-read b {
+  white-space: nowrap;
+  color: var(--white);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.route-read > :first-child b {
+  color: var(--gold-text);
+}
+
+@media (max-width: 34.99875em) {
+  .route-read {
+    column-gap: var(--space-16);
+    min-block-size: 3.6rem;
+  }
+}
+
+/* THE HEIGHTS. */
+.route-profile {
+  position: relative;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.route-profile > svg {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: var(--ratio);
+  overflow: visible;
+}
+
+/* The slider is there for the keyboard and for whoever hears it; the pointer is answered by the box (`RouteProfile.tsx`). */
+.route-profile > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.route-profile:has(input:focus-visible) {
+  outline: 3px solid var(--white);
+  outline-offset: 3px;
+  border-radius: var(--radius-4);
+}
+
+.route-profile__shade {
+  stop-color: var(--lane);
+  stop-opacity: 0.62;
+}
+
+.route-profile__shade--low {
+  stop-opacity: 0.1;
+}
+
+.route-profile__line,
+.route-profile__climb {
+  fill: none;
+  stroke: var(--lane);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.route-profile__climb {
+  stroke: var(--white);
+  stroke-width: 2.8;
+}
+
+.route-profile__climb-ground {
+  fill: var(--white);
+  fill-opacity: 0.13;
+}
+
+.route-profile__height {
+  stroke: var(--white);
+  stroke-opacity: 0.16;
+  stroke-dasharray: 2 4;
+}
+
+.route-profile__point {
+  fill: none;
+  stroke: var(--white);
+  stroke-opacity: 0.38;
+}
+
+.route-profile__tick {
+  stroke: #8fa0ba;
+}
+
+.route-profile__foot {
+  stroke: #5a6c8f;
+}
+
+.route-profile__km {
+  fill: var(--text-muted);
+}
+
+.route-profile__km--last {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+.route-profile__here {
+  stroke: var(--gold-text);
+  stroke-width: 1.6;
+}

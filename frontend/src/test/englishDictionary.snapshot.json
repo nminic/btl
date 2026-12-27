@@ -765,6 +765,45 @@
         "other": "{count} hours"
       }
     },
+    "route": {
+      "all": "All courses",
+      "many": {
+        "one": "{figure} course",
+        "few": "{figure} courses",
+        "other": "{figure} courses"
+      },
+      "fromTo": "from {from} to {to}",
+      "ascent": "{figure} up",
+      "descent": "{figure} down",
+      "start": "Start",
+      "finish": "Finish",
+      "startAndFinish": "Start and finish",
+      "end": "End of the course",
+      "startOf": "Start of {which}",
+      "aid": "aid station",
+      "control": "checkpoint",
+      "whereItStarts": "same place as the start",
+      "fromTheStart": "{far} from the start",
+      "climb": "Longest climb: {gain} up, from kilometre {from} to {to}.",
+      "climbFromTheStart": "Longest climb: {gain} up, from the start to kilometre {to}.",
+      "gone": "{figure} from the start",
+      "height": "elevation {figure}",
+      "nextNamedAid": "aid station {name} in {figure}",
+      "toTheFinish": "{figure} to the finish",
+      "toTheEnd": "{figure} to the end of the course",
+      "place": "Place on the course, {race}",
+      "loop": "Map of the course, {race}. The start and the finish are in the same place. Every point is in the list beside the map.",
+      "apart": "Map of the course, {race}. The start and the finish are {far} apart. Every point is in the list beside the map.",
+      "allOnOneMap": "Every course of the event on one map.",
+      "points": "Aid stations and checkpoints ({count})",
+      "everyPoint": "Points on the course ({count})",
+      "download": "Download the course for your watch",
+      "others": "The dotted lines are the other courses.",
+      "preparing": "The map is being prepared.",
+      "beside": "Where courses share a road, their lines run side by side.",
+      "openOne": "Choose a course to see its aid stations and follow it kilometre by kilometre.",
+      "heights": "elevation: {source}"
+    },
     "plan": {
       "title": "How many points do you expect?",
       "choose": "Length for the points",
@@ -2490,6 +2529,61 @@
   "frozen": {
     "deletedMan": "<Deleted member>",
     "deletedWoman": "<Deleted member>"
+  },
+  "raceCourse": {
+    "title": "Course with a map",
+    "of": "Course, {race}",
+    "whenSaved": "You can add the course file once the event with this race is saved.",
+    "reading": "The course is loading.",
+    "unread": "We could not read whether this race has a course.",
+    "none": "This race has no course yet, so the page of the event shows no map and no elevation profile.",
+    "choose": "Add a course file",
+    "replace": "Replace the course file",
+    "atOnce": "The file is sent as soon as you choose it and takes effect at once, apart from saving the event.",
+    "sending": "Sending.",
+    "done": {
+      "saved": "The course is saved and stands on the page of the event.",
+      "removed": "The course is deleted from the page of the event.",
+      "kinds": "The kinds of the points are saved."
+    },
+    "remove": "Delete the course",
+    "removeAsks": "Delete the course of this race ({race})?",
+    "removeMeans": "The map of the course and the download button disappear from the event page at once. The race and its data stay.",
+    "length": {
+      "agrees": "The distance agrees: {file} in the file, {entered} entered.",
+      "differs": "The distance differs: {file} in the file, {entered} entered.",
+      "alone": "Distance of the course in the file: {file}."
+    },
+    "ascent": {
+      "agrees": "The ascent and the descent agree: about {file} in the file, {entered} entered.",
+      "differs": "The ascent and the descent do not agree: about {file} in the file, {entered} entered.",
+      "alone": "The ascent and the descent in the file: about {file}."
+    },
+    "upAndDown": "{up} up and {down} down",
+    "noHeights": "The file does not know the heights of the whole course, so the event page shows only the map, without the elevation profile.",
+    "nothingChanges": "What was entered stays as it is. If it is wrong, correct it above in the fields of the race.",
+    "map": {
+      "preparing": "The map is being drawn, usually in one to three minutes. The course is already on the event page.",
+      "ready": "The map is drawn.",
+      "failed": "The map is not drawn yet, and the portal tries again by itself. The course is on the event page without it too."
+    },
+    "look": "Check what each point is. The names stay as the organiser wrote them.",
+    "kind": {
+      "aid": "Aid station",
+      "control": "Checkpoint",
+      "other": "Other"
+    },
+    "saveKinds": "Save the kinds of the points",
+    "refused": {
+      "theFormIsNotComplete": "The file is empty or did not arrive. Choose it again.",
+      "theCourseIsTooBig": "The file is larger than 5 MB. Export the course without extra data and try again.",
+      "thisIsNotACourse": "This is not a valid course file. Export the course as a file for a watch and try again.",
+      "theCourseHasNoTrack": "There is no course in the file.",
+      "theCourseHasMoreThanOneTrack": "There is more than one course in the file. Send a file with only the course of this race.",
+      "theCourseHasTooManyPoints": "The file has too many points: at most 50,000 on the course and 200 beside it.",
+      "theCourseIsOffTheMap": "The coordinates in the file are not valid, or the course is too long for one map.",
+      "thePointsAreNotOfThisCourse": "The points have changed in the meantime. Close the event, open it again and choose the kinds once more."
+    }
   },
   "sponsorLogo": {
     "title": "Sponsor logo",

@@ -464,7 +464,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/AfterTheRace.tsx',
     how: 'says',
-    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the page that says it, where the boxes will stand, through `<Resource>` (`UnderTheHead`, `pages/EventDetail.tsx`); the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
+    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the page that says it, where the boxes will stand, through `<Resource>` (`UnderTheHead`, `pages/EventDetail.tsx`); the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). So are the courses with their maps, and without them there is one box fewer (`route/routes.ts`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
   },
   {
     file: 'pages/event/EarlierRunnings.tsx',
@@ -486,6 +486,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     file: 'pages/event/PlanCard.tsx',
     how: 'boundary',
     why: 'MY REASONING: the list of members is read here for one circle and for nothing else, the reader\'s own face on the slider of „Koliko bodova očekuješ?”. While it is on its way, where it failed, and for somebody the portal does not know the circle is a person with no face; what the box is for, the time and the points, needs no read at all. Not a list. Held by `pages/event/racesAhead.test.tsx`.',
+  },
+  {
+    file: 'pages/event/route/routes.ts',
+    how: 'boundary',
+    why: 'MY REASONING, and held by `pages/event/route/route.test.tsx`: the courses with their maps are an addition to what is entered for a race. Where they could not be read the box „Staza” is the one it was before there were any, told by the length and the climb of the race, and nothing says that a race has no map. While they are on their way the box keeps its place and is not shown, since its size depends on them.',
   },
   {
     file: 'pages/event/RacesAhead.tsx',

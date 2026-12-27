@@ -271,7 +271,7 @@ const THE_LANGUAGE_ASKED_FOR = 'lang'
  */
 export function addressOf(name: ReadableName, language?: string, member?: string): string {
   if (member !== undefined) {
-    return `${BASE}/${name === ONE_EVENTS_DOOR ? 'events' : 'competitors'}/${encodeURIComponent(member)}/${name}`
+    return `${BASE}/${isAnEventsDoor(name) ? 'events' : 'competitors'}/${encodeURIComponent(member)}/${name}`
   }
 
   return language === undefined
@@ -309,7 +309,19 @@ export type OneMembersDoor = (typeof ONE_MEMBERS_DOORS)[number]
  */
 export const ONE_EVENTS_DOOR = 'editions'
 
-export type OneEventsDoor = typeof ONE_EVENTS_DOOR
+/**
+ * AND THE OTHER ONE: the courses of its races with their maps, at `GET /api/events/{slug}/courses` (`data/courses.ts`).
+ * Dropped with the events and the races it hangs off, and by whoever sends, changes or takes away the course of one race
+ * ({@link dropTheCourses}).
+ */
+export const COURSES_DOOR = 'courses'
+
+/** Every name that is asked of one event. */
+export const ONE_EVENTS_DOORS = [ONE_EVENTS_DOOR, COURSES_DOOR] as const
+
+export type OneEventsDoor = (typeof ONE_EVENTS_DOORS)[number]
+
+const isAnEventsDoor = (name: ReadableName): boolean => ONE_EVENTS_DOORS.some((door) => door === name)
 
 async function request<T>(name: ReadableName, language?: string, member?: string): Promise<T> {
   const response = await fetch(addressOf(name, language, member))
@@ -522,21 +534,31 @@ export function clearResourceCache(name?: ResourceName, language?: string): void
   }
 
   for (const one of [name, ...(GO_WITH[name] ?? [])]) {
-    /* The name's own address and every member's answer of it (see {@link ONE_MEMBERS_DOORS}); and, asked with no
-       language, the name's answer in every language this visit holds, since 25.11.2026: the page of an event reads
-       `events` in the reader's language (`useEventsInTheReadersLanguage`), and the seven writes that drop `events`
-       name no language, so without this the page would go on drawing the event as it stood before the write. */
-    const inEveryLanguage = language === undefined ? everyLanguageOf(one) : []
-
-    for (const at of [addressOf(one, language), ...oneMembersAnswersOf(one), ...inEveryLanguage]) {
-      inFlight.delete(at)
-      arrived.delete(at)
-    }
-
-    oneMembersAnswersOf(one).clear()
-    wasDropped(one)
+    drop(one, language)
   }
 
+  tellWhoWatchesTheDrops()
+}
+
+function drop(one: ReadableName, language?: string): void {
+  /* The name's own address and every member's answer of it (see {@link ONE_MEMBERS_DOORS}); and, asked with no
+     language, the name's answer in every language this visit holds, since 25.11.2026: the page of an event reads
+     `events` in the reader's language (`useEventsInTheReadersLanguage`), and the seven writes that drop `events`
+     name no language, so without this the page would go on drawing the event as it stood before the write. */
+  const inEveryLanguage = language === undefined ? everyLanguageOf(one) : []
+
+  for (const at of [addressOf(one, language), ...oneMembersAnswersOf(one), ...inEveryLanguage]) {
+    inFlight.delete(at)
+    arrived.delete(at)
+  }
+
+  oneMembersAnswersOf(one).clear()
+  wasDropped(one)
+}
+
+/** The courses of every event this visit has read are out of date: one race was given a course, or lost it. */
+export function dropTheCourses(): void {
+  drop(COURSES_DOOR)
   tellWhoWatchesTheDrops()
 }
 
@@ -563,15 +585,15 @@ function everyLanguageOf(name: ReadableName): string[] {
  * with them as well; the unscored ones enter neither.
  *
  * <p>**The editions of an event are the events, the races and the results put together**, so they go with any of the
- * three.
+ * three. Its courses hang off the races and are asked for by the address of the event, so they go with those two.
  *
  * <p>**The season on the panel of the administration is counted over the competitors**, their memberships and their
  * payments, and whatever changes any of the three drops `roster`, so it goes with it.
  */
 const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
   results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
-  events: [ONE_EVENTS_DOOR],
-  races: [ONE_EVENTS_DOOR],
+  events: [ONE_EVENTS_DOOR, COURSES_DOOR],
+  races: [ONE_EVENTS_DOOR, COURSES_DOOR],
   roster: ['panel/season'],
 }
 
@@ -613,7 +635,7 @@ function tellWhoWatchesTheDrops(): void {
 }
 
 /** How many times this name has been dropped; the snapshot half of `useSyncExternalStore`. */
-export function timesDropped(name: ResourceName): number {
+export function timesDropped(name: ReadableName): number {
   return drops.get(name) ?? 0
 }
 
