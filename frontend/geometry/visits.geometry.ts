@@ -222,6 +222,9 @@ for (const width of [360, 1280]) {
 
     await expect(sheet.getByRole('textbox', { name: 'Naziv' })).toBeFocused()
 
+    /* The height every control of a form has (`forms/controlHeight.test.tsx`, which counts this window). */
+    expect((await sheet.getByRole('textbox', { name: 'Naziv' }).boundingBox())?.height).toBeCloseTo(48, 1)
+
     const box = await sheet.boundingBox()
 
     expect(box !== null && box.x >= 0 && box.x + box.width <= width).toBe(true)
