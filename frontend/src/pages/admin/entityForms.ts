@@ -192,8 +192,11 @@ export const EVENTS: EntityDef & ListedEntity = {
      And not highlighted: `highlighted` is the server's to work out from the event's own choice and the leagues
      that count it (owner, PDL 24.11.2026, „Istakni događaje"), and the form asks only the own choice. A record
      made here is drawn in the administration's list and nowhere gold; the calendar reads the server again,
-     because the save drops `/api/events`. */
-  blank: { copiedFrom: null, description: '', link: '', startTime: '', highlighted: false },
+     because the save drops `/api/events`.
+
+     Nor a moment it starts at: `startsAt` is the server's as well, worked out of the hour and the clock of the
+     country, and an empty one is what it answers where it knows none. */
+  blank: { copiedFrom: null, description: '', link: '', startTime: '', startsAt: '', highlighted: false },
   /* What a new event opens holding, and every one of the three is the answer
      nearly every event gives (owner, 10. and 11.08.2026): it is a race, it is
      not featured, and it is run in Serbia. A required field whose answer is the
