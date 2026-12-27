@@ -394,6 +394,8 @@ describe('a sentence with a value put into it', () => {
          ostaje, trke čekaju"). The name is the race's own and stands as the subject, in the
          nominative its name is written in, so it has no case to be wrong in; and the day is
          written in figures, inside the brackets, with no word for the month. */
+      'admin.race.endsLater',
+      'admin.race.endsNextDay',
       'admin.race.notDeleted <- formatShortDate',
       'admin.racesOf',
       'admin.referralSettled',
@@ -1040,6 +1042,15 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.rewardsOfTheDeleted',
       'rosterScreen.seasonsTitle',
       'rosterScreen.sentBy <- formatNumericDate',
+      /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
+         shirt, the name first and as a subject, and the day in figures after „data”. */
+      'rosterScreen.shirt.box',
+      'rosterScreen.shirt.boxOf',
+      'rosterScreen.shirt.givenOn <- formatNumericDate',
+      'rosterScreen.shirt.line',
+      'rosterScreen.shirt.saidGiven',
+      'rosterScreen.shirt.saidTakenBack',
+      'rosterScreen.shirt.title',
       'rosterScreen.standingHead',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',

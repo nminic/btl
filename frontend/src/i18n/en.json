@@ -378,7 +378,9 @@
       "number": "Enter a number.",
       "integer": "Enter a whole number.",
       "date": "Enter a date as dd/mm/yyyy.",
-      "clock": "Enter an hour, for example 9.00.",
+      "clock": "Enter an hour, for example 9:00.",
+      "hoursPast": "Hours go from 0 to 23.",
+      "minutesPast": "Minutes go from 0 to 59.",
       "matches": "Does not match the field above.",
       "taken": "This value is already taken.",
       "countryMissing": "Choose a country for the town."
@@ -387,6 +389,26 @@
     "region": "Region",
     "restOfWorld": "Rest of the world",
     "openCalendar": "Open the calendar",
+    "time": {
+      "hours": "hours",
+      "minutes": "minutes",
+      "theHours": "Hours",
+      "theMinutes": "Minutes",
+      "choose": {
+        "clock": "Choose the time",
+        "limit": "Choose the time limit",
+        "duration": "Choose the duration"
+      },
+      "offered": {
+        "limit": "Common limits",
+        "duration": "Common durations"
+      },
+      "none": {
+        "clock": "Clear",
+        "limit": "No limit"
+      },
+      "done": "Done"
+    },
     "pasteCut": {
       "one": "The pasted text was shortened by {count} character.",
       "few": "The pasted text was shortened by {count} characters.",
@@ -1495,13 +1517,13 @@
     "firstSeasonBand": "In the rookie category",
     "firstSeasonOpen": "The rookie category is still available to you.",
     "firstSeasonClosed": "The rookie category is unavailable to you, because you finished an official season with {points} points or more.",
-    "choiceRefused": "The deadline for choosing a category passed at 10.00 on 1 January.",
+    "choiceRefused": "The deadline for choosing a category passed at 10:00 on 1 January.",
     "categoryYouRunIn": "In the {season} season you compete in the category: {category}",
     "renew": "The payment details are below. Your membership renews once the payment is recorded.",
     "transferWindow": "Transfer window",
     "noTeam": "You are not in any team at the moment.",
     "inTeam": "You are in the team {team} at the moment.",
-    "transferOpen": "The transfer window is open until 31 December at 23.59. The change takes effect on 1 January {season}.",
+    "transferOpen": "The transfer window is open until 31 December at 23:59. The change takes effect on 1 January {season}.",
     "transferShut": "The transfer window is closed. It opens on 21 November and runs until 31 December.",
     "transferAlone": "Until 31 March you can still join a team or found your own, and you then bring it all your points of this season.",
     "askToJoin": "You join a team by applying on the team's page or by accepting an invitation that reaches your inbox.",
@@ -1697,8 +1719,11 @@
         },
         "notWhole": "Enter a whole number without a dot or a comma: 1200, not 1.200.",
         "outOfBounds": "The allowed values are from {least} to {most}.",
-        "notAnHour": "Enter an hour, for example 9.00."
+        "notAnHour": "Enter an hour, for example 9:00.",
+        "notALength": "Enter hours and minutes, for example 3:00."
       },
+      "endsNextDay": "{hour} the next day",
+      "endsLater": "{hour} (+{days} days)",
       "notSaved": "Races that were not saved",
       "notDeleted": "The race {name} ({date}) was not deleted"
     },
@@ -1758,9 +1783,9 @@
       "raceDate": "Date",
       "raceName": "Race",
       "distanceKm": "Length (km)",
-      "limitHours": "Duration (h)",
+      "limitHours": "Duration",
       "start": "Start",
-      "cutoffHours": "Time limit (h)",
+      "cutoffHours": "Time limit",
       "ascentM": "Ascent (m)",
       "descentM": "Descent (m)",
       "category": "Category",
@@ -1840,7 +1865,7 @@
       "theDateWouldMoveAResultToAnotherYear": "The date cannot cross into another year while a result stands at a race of this event.",
       "theRaceCountsInALeagueOfItsSeason": "A race of this event counts in a competition of its season, so the date may not leave that year.",
       "aKindWithResultsDoesNotChange": "The kind of an event cannot change between a scored and an unscored race while the event has results. If it is a mistake, delete the results and enter them again.",
-      "theStartIsNotAnHour": "The start is not written as an hour. Enter it, for example 9.00.",
+      "theStartIsNotAnHour": "The start is not written as an hour. Enter it, for example 9:00.",
       "theStartBelongsToTheRaces": "The start is entered beside each race, not beside the event."
     },
     "raceSaveRefused": {
@@ -1859,7 +1884,7 @@
       "theKindCannotChangeOnceRunsAreCounted": "The kind of a race cannot change while an approved result stands at it.",
       "theRaceWouldMakeARunImpossible": "The race was not saved: impossible result.",
       "anEventStillAheadWouldMoveIntoTheYearJustEnded": "The day of the race has to be in the year of the event.",
-      "theStartIsNotAnHour": "The start is not written as an hour. Enter it, for example 9.00.",
+      "theStartIsNotAnHour": "The start is not written as an hour. Enter it, for example 9:00.",
       "theCutoffIsNotOfThisRace": "A time limit is a positive number of hours. The limit of a timed race is its duration, so it is not entered separately."
     },
     "eventGone": "The event has been deleted, with its races and its results.",
@@ -2692,6 +2717,7 @@
         "basis": "Basis",
         "payment": "Payment",
         "category": "Category in {season}",
+        "shirt": "Shirt {season}",
         "country": "Country",
         "place": "Place",
         "viber": "Viber",
@@ -2728,6 +2754,10 @@
           "withdrew": "withdrew",
           "deactivated": "deactivated",
           "notPaid": "not paid"
+        },
+        "shirt": {
+          "given": "given",
+          "notGiven": "not given"
         },
         "viber": {
           "yes": "yes",
@@ -2874,7 +2904,28 @@
     "referralsUnreadable": "The referrals cannot be loaded right now. Try again in a moment.",
     "historyUnreadable": "The balance history cannot be loaded right now. Try again in a moment.",
     "openReferralsOf": "Referrals: {name}",
-    "openHistoryOf": "Balance history: {name}"
+    "openHistoryOf": "Balance history: {name}",
+    "shirt": {
+      "button": "Shirts",
+      "box": "Shirt · {size}",
+      "boxOf": "Shirt {season}, size {size}, {name}",
+      "line": "Shirt {season}",
+      "givenOn": "given {day} · {who}",
+      "notGiven": "not given",
+      "saidGiven": "{name}: the {season} shirt is recorded as given.",
+      "saidTakenBack": "{name}: the {season} shirt is no longer recorded as given.",
+      "title": "Shirts, {season}",
+      "says": "Every member of that season is counted, whatever the search and the filters. A shirt already given counts under the size that was given.",
+      "size": "Size",
+      "members": "Members",
+      "given": "Given",
+      "left": "Left",
+      "all": "Total",
+      "refused": {
+        "notAMemberOfTheSeason": "The competitor is not a member of that season, so the shirt was not recorded.",
+        "theFormIsNotComplete": "The shirt was not recorded. Refresh the page and try again."
+      }
+    }
   },
   "eventTable": {
     "title": "Events",

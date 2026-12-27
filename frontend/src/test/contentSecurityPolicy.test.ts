@@ -81,6 +81,8 @@ describe('the content security policy', () => {
     expect(directive('style-src')).toEqual(["'self'"])
     expect(directive('img-src')).toEqual(["'self'", 'data:'])
     expect(directive('connect-src')).toEqual(["'self'"])
+    /* Without it `default-src 'none'` refuses the manifest, and the portal cannot be installed. */
+    expect(directive('manifest-src')).toEqual(["'self'"])
     expect(directive('frame-ancestors')).toEqual(["'none'"])
     expect(directive('object-src')).toEqual(["'none'"])
     expect(directive('base-uri')).toEqual(["'none'"])

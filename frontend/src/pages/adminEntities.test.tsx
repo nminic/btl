@@ -136,7 +136,7 @@ describe('the races of an event', () => {
        query over the whole screen would find theirs once the first has none. */
     const firstRace = () => within(screen.getByRole('group', { name: '1. trka' }))
     const length = () => firstRace().queryByLabelText(/^Dužina \(km\),/)
-    const duration = () => firstRace().queryByLabelText(/^Trajanje \(h\),/)
+    const duration = () => firstRace().queryByLabelText(/^Trajanje, \d+\. trka, sati$/)
 
     expect(inputElement(must(length(), 'a race of a length has no length'))).toHaveAttribute(
       'aria-required',
@@ -162,12 +162,13 @@ describe('the races of an event', () => {
        box `min` and `max` announce nothing and hold nothing. What is left to announce is
        what is asked, swapped above, and the bounds are held by the save
        (`admin/raceRows.test.ts`). So neither cell claims a floor or a ceiling in either
-       kind, and both offer a keyboard with a separator, because both take decimals. */
+       kind. The length offers a keyboard with a separator, because it takes decimals; a duration is hours and
+       minutes in boxes of their own since 27.12.2026, so each of the two offers the figures alone. */
     const timed = inputElement(must(duration(), 'a timed race has no duration'))
 
     expect(timed, 'a cell claims a floor').not.toHaveAttribute('min')
     expect(timed, 'a cell claims a ceiling').not.toHaveAttribute('max')
-    expect(timed).toHaveAttribute('inputmode', 'decimal')
+    expect(timed).toHaveAttribute('inputmode', 'numeric')
 
     await user.selectOptions(kind, 'length')
 
@@ -193,7 +194,7 @@ describe('the races of an event', () => {
 
     expect(await screen.findByText(/Trke nisu sačuvane/)).toBeVisible()
     expect(
-      inputElement(screen.getAllByLabelText(/^Trajanje \(h\),/)[0]),
+      inputElement(screen.getAllByLabelText(/^Trajanje, \d+\. trka, sati$/)[0]),
       'the limit of a timed race is not marked as the thing that is missing',
     ).toHaveAttribute('aria-invalid', 'true')
     expect(
@@ -214,7 +215,7 @@ describe('the races of an event', () => {
       selectElement(screen.getAllByLabelText(/^Vrsta,/)[0]),
       'time',
     )
-    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje \(h\),/)[0]), '24')
+    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje, \d+\. trka, sati$/)[0]), '24')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     const written = whatWasSent(watching.asked).filter((one) => one.includes('limitSeconds='))
@@ -240,7 +241,7 @@ describe('the races of an event', () => {
     const kind = () => selectElement(screen.getAllByLabelText(/^Vrsta,/)[0])
 
     await user.selectOptions(kind(), 'time')
-    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje \(h\),/)[0]), '24')
+    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje, \d+\. trka, sati$/)[0]), '24')
     await user.selectOptions(kind(), 'length')
     /* AND THE NAME IS CHANGED, because the row is otherwise the race exactly as it was served, and a
        race nobody changed is not sent (owner, 20.10.2026, ADL „Čuvanje događaja šalje samo trke koje
@@ -282,7 +283,7 @@ describe('the races of an event', () => {
 
     await screen.findByRole('heading', { name: /^Trke na događaju/ })
     await user.selectOptions(selectElement(screen.getAllByLabelText(/^Vrsta,/)[0]), 'time')
-    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje \(h\),/)[0]), '24')
+    await user.type(inputElement(screen.getAllByLabelText(/^Trajanje, \d+\. trka, sati$/)[0]), '24')
     await user.click(screen.getByRole('button', { name: 'Sačuvaj' }))
 
     const written = whatWasSent(watching.asked).filter((one) => one.includes('limitSeconds='))
@@ -766,7 +767,7 @@ describe('the races of an event', () => {
     /* And the row is in the name, rather than the name merely being unique by
        accident of the column. */
     for (const one of named) {
-      expect(one).toMatch(/\d+\. trka$/)
+      expect(one).toMatch(/\d+\. trka(, (sati|minuti))?$/)
     }
   })
 

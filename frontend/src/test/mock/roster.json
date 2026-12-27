@@ -42,7 +42,16 @@
       "bio": "none",
       "photo": "approved",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "M",
+      "shirts": [
+        {
+          "season": 2027,
+          "size": "L",
+          "givenOn": "2027-01-10",
+          "givenBy": "Milena Savić"
+        }
+      ]
     },
     {
       "competitorId": 102,
@@ -97,7 +106,9 @@
       "bio": "approved",
       "photo": "none",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "L",
+      "shirts": []
     },
     {
       "competitorId": 103,
@@ -140,7 +151,9 @@
       "bio": "approved",
       "photo": "approved",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "XL",
+      "shirts": []
     },
     {
       "competitorId": 104,
@@ -200,7 +213,9 @@
       "bio": "waiting",
       "photo": "approved",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "S",
+      "shirts": []
     },
     {
       "competitorId": 105,
@@ -278,7 +293,9 @@
           "id": 4,
           "at": "2026-12-18T14:05:00Z"
         }
-      }
+      },
+      "shirtSize": "M",
+      "shirts": []
     },
     {
       "competitorId": 106,
@@ -338,7 +355,9 @@
       "bio": "approved",
       "photo": "waiting",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "L",
+      "shirts": []
     },
     {
       "competitorId": 107,
@@ -399,7 +418,9 @@
           "id": 5,
           "at": "2026-12-10T09:30:00Z"
         }
-      }
+      },
+      "shirtSize": "XXL",
+      "shirts": []
     },
     {
       "competitorId": 108,
@@ -443,7 +464,9 @@
       "bio": "none",
       "photo": "none",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "M",
+      "shirts": []
     },
     {
       "competitorId": 109,
@@ -489,7 +512,9 @@
           "id": 7,
           "at": "2026-12-05T08:12:00Z"
         }
-      }
+      },
+      "shirtSize": "S",
+      "shirts": []
     },
     {
       "competitorId": 110,
@@ -531,7 +556,9 @@
       "photo": "none",
       "letter": "reminder",
       "mayReset": true,
-      "lastSent": {}
+      "lastSent": {},
+      "shirtSize": "L",
+      "shirts": []
     }
   ]
 }

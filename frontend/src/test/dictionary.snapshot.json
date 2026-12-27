@@ -378,7 +378,9 @@
       "number": "Unesi broj.",
       "integer": "Unesi ceo broj.",
       "date": "Unesi datum u obliku dd/mm/gggg.",
-      "clock": "Upiši sat, na primer 9.00.",
+      "clock": "Upiši sat, na primer 9:00.",
+      "hoursPast": "Sati idu od 0 do 23.",
+      "minutesPast": "Minuti idu od 0 do 59.",
       "matches": "Ne poklapa se sa prethodnim poljem.",
       "taken": "Ova vrednost je već zauzeta.",
       "countryMissing": "Izaberi državu uz mesto."
@@ -387,6 +389,26 @@
     "region": "Region",
     "restOfWorld": "Ostatak sveta",
     "openCalendar": "Otvori kalendar",
+    "time": {
+      "hours": "sati",
+      "minutes": "minuti",
+      "theHours": "Sati",
+      "theMinutes": "Minuti",
+      "choose": {
+        "clock": "Izaberi vreme",
+        "limit": "Izaberi limit",
+        "duration": "Izaberi trajanje"
+      },
+      "offered": {
+        "limit": "Česti limiti",
+        "duration": "Česta trajanja"
+      },
+      "none": {
+        "clock": "Obriši",
+        "limit": "Bez limita"
+      },
+      "done": "Gotovo"
+    },
     "pasteCut": {
       "one": "Nalepljeni tekst je skraćen za {count} znak.",
       "few": "Nalepljeni tekst je skraćen za {count} znaka.",
@@ -1495,13 +1517,13 @@
     "firstSeasonBand": "U početničkoj kategoriji",
     "firstSeasonOpen": "Početnička kategorija ti je još uvek dostupna.",
     "firstSeasonClosed": "Početnička kategorija ti je nedostupna, jer si zvaničnu sezonu završio sa {points} i više bodova.",
-    "choiceRefused": "Rok za izbor kategorije je istekao 1. januara u 10.00.",
+    "choiceRefused": "Rok za izbor kategorije je istekao 1. januara u 10:00.",
     "categoryYouRunIn": "U sezoni {season} takmičiš se u kategoriji: {category}",
     "renew": "Podaci za uplatu su u nastavku. Članstvo se produžava kad uplata bude evidentirana.",
     "transferWindow": "Prelazni rok",
     "noTeam": "Trenutno nisi ni u jednom timu.",
     "inTeam": "Trenutno si u timu {team}.",
-    "transferOpen": "Prelazni rok je otvoren do 31. decembra u 23.59. Promena stupa na snagu 1. januara {season}.",
+    "transferOpen": "Prelazni rok je otvoren do 31. decembra u 23:59. Promena stupa na snagu 1. januara {season}.",
     "transferShut": "Prelazni rok je zatvoren. Otvara se 21. novembra i traje do 31. decembra.",
     "transferAlone": "Do 31. marta još možeš da uđeš u tim ili da osnuješ svoj, a timu tada donosiš sve svoje bodove ove sezone.",
     "askToJoin": "U tim ulaziš prijavom na strani tima ili prihvatanjem poziva koji ti stigne u sanduče.",
@@ -1697,8 +1719,11 @@
         },
         "notWhole": "Upiši ceo broj bez tačke i zareza: 1200, a ne 1.200.",
         "outOfBounds": "Dozvoljene su vrednosti od {least} do {most}.",
-        "notAnHour": "Upiši sat, na primer 9.00."
+        "notAnHour": "Upiši sat, na primer 9:00.",
+        "notALength": "Upiši sate i minute, na primer 3:00."
       },
+      "endsNextDay": "{hour} sutradan",
+      "endsLater": "{hour} (+{days} dana)",
       "notSaved": "Trke koje nisu sačuvane",
       "notDeleted": "Trka {name} ({date}) nije obrisana"
     },
@@ -1758,9 +1783,9 @@
       "raceDate": "Datum",
       "raceName": "Trka",
       "distanceKm": "Dužina (km)",
-      "limitHours": "Trajanje (h)",
+      "limitHours": "Trajanje",
       "start": "Start",
-      "cutoffHours": "Limit (h)",
+      "cutoffHours": "Limit",
       "ascentM": "Uspon (m)",
       "descentM": "Spust (m)",
       "category": "Kategorija",
@@ -1840,7 +1865,7 @@
       "theDateWouldMoveAResultToAnotherYear": "Datum ne može da pređe u drugu godinu dok je na trci ovog događaja upisan rezultat.",
       "theRaceCountsInALeagueOfItsSeason": "Trka ovog događaja se broji u ligi svoje sezone, pa datum ne sme da izađe iz te godine.",
       "aKindWithResultsDoesNotChange": "Vrsta događaja ne može da se promeni između bodovane i nebodovane trke dok događaj ima rezultate. Ako je greška, obriši rezultate pa ih unesi ponovo.",
-      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9.00.",
+      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9:00.",
       "theStartBelongsToTheRaces": "Start se upisuje uz svaku trku, a ne uz događaj."
     },
     "raceSaveRefused": {
@@ -1859,7 +1884,7 @@
       "theKindCannotChangeOnceRunsAreCounted": "Vrsta trke ne može da se promeni dok na trci stoji odobren rezultat.",
       "theRaceWouldMakeARunImpossible": "Trka nije sačuvana: nemoguć rezultat.",
       "anEventStillAheadWouldMoveIntoTheYearJustEnded": "Dan trke mora da bude u godini događaja.",
-      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9.00.",
+      "theStartIsNotAnHour": "Start nije upisan kao sat. Upiši ga, na primer 9:00.",
       "theCutoffIsNotOfThisRace": "Limit je pozitivan broj sati. Trci na vreme limit je njeno trajanje, pa se posebno ne upisuje."
     },
     "eventGone": "Događaj je obrisan, sa svojim trkama i rezultatima.",
@@ -2692,6 +2717,7 @@
         "basis": "Osnov",
         "payment": "Stanje uplate",
         "category": "Kategorija u {season}",
+        "shirt": "Majica {season}",
         "country": "Država",
         "place": "Mesto",
         "viber": "Viber",
@@ -2728,6 +2754,10 @@
           "withdrew": "odustao",
           "deactivated": "deaktiviran",
           "notPaid": "nije platio"
+        },
+        "shirt": {
+          "given": "data",
+          "notGiven": "nije data"
         },
         "viber": {
           "yes": "da",
@@ -2874,7 +2904,28 @@
     "referralsUnreadable": "Preporuke se trenutno ne mogu učitati. Pokušaj ponovo za koji trenutak.",
     "historyUnreadable": "Istorija balansa se trenutno ne može učitati. Pokušaj ponovo za koji trenutak.",
     "openReferralsOf": "Preporuke: {name}",
-    "openHistoryOf": "Istorija balansa: {name}"
+    "openHistoryOf": "Istorija balansa: {name}",
+    "shirt": {
+      "button": "Majice",
+      "box": "Majica · {size}",
+      "boxOf": "Majica {season}, veličina {size}, {name}",
+      "line": "Majica {season}",
+      "givenOn": "data {day} · {who}",
+      "notGiven": "nije data",
+      "saidGiven": "{name}: majica {season} je zabeležena kao data.",
+      "saidTakenBack": "{name}: majica {season} više nije zabeležena kao data.",
+      "title": "Majice, {season}",
+      "says": "Broje se svi članovi te sezone, bez obzira na pretragu i filtere. Data majica se broji u veličini u kojoj je data.",
+      "size": "Veličina",
+      "members": "Članovi",
+      "given": "Dato",
+      "left": "Preostalo",
+      "all": "Ukupno",
+      "refused": {
+        "notAMemberOfTheSeason": "Takmičar nije član te sezone, pa majica nije zabeležena.",
+        "theFormIsNotComplete": "Majica nije zabeležena. Osveži stranu i pokušaj ponovo."
+      }
+    }
   },
   "eventTable": {
     "title": "Događaji",

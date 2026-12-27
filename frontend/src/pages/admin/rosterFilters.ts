@@ -15,6 +15,7 @@ import {
   unconfirmed,
   type RosterColumn,
 } from './rosterList'
+import { shirtIn } from './rosterShirts'
 
 /**
  * THE PANEL „FILTERI” AND THE SORT OF THE SCREEN „TAKMIČARI”, PHASE 5a, with no screen in it, so every rule can be asked
@@ -40,6 +41,7 @@ export const FILTERS = [
   'basis',
   'payment',
   'category',
+  'shirt',
   'country',
   'place',
   'viber',
@@ -73,6 +75,8 @@ export const FIXED_VALUES = {
     deactivated: 'deaktiviran',
     notPaid: 'nije-platio',
   },
+  /* The shirt of the chosen season, of its members alone (owner, 27.12.2026). */
+  shirt: { given: 'data', notGiven: 'nije-data' },
   viber: { yes: 'da', no: 'ne' },
   bio: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
   photo: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
@@ -105,6 +109,7 @@ export const FILTER_PARAM: Record<FilterKey, string> = {
   basis: 'osnov',
   payment: 'uplata',
   category: 'kategorija',
+  shirt: 'majica',
   country: 'drzava',
   place: 'mesto',
   viber: 'viber',
@@ -186,6 +191,7 @@ export function filtersIn(params: URLSearchParams): Filters {
       basis: known('basis'),
       payment: known('payment'),
       category: open('category'),
+      shirt: known('shirt'),
       country: open('country'),
       place: open('place'),
       viber: known('viber'),
@@ -242,6 +248,7 @@ export const NO_FILTERS: Filters = {
     basis: [],
     payment: [],
     category: [],
+    shirt: [],
     country: [],
     place: [],
     viber: [],
@@ -347,6 +354,11 @@ export function valuesOf(key: ValuedFilter, row: RosterRow, season: number): str
       const category = categoryIn(row, season)
 
       return category === undefined ? [] : [categoryCodeFor(row.gender, category.ageBand, category.beginner)]
+    }
+    case 'shirt': {
+      const standing = shirtIn(row, season)
+
+      return standing === null ? [] : [standing.given ? 'given' : 'notGiven']
     }
     case 'country':
       return row.country === undefined ? [] : [row.country]

@@ -1139,6 +1139,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   that write down a permission that is over. Nothing that stands is read or changed. Pinned LAST, when the file was final
 			   (CLAUDE.md, section 9). */
 			new Applied("139", "V139__the_calendar_on_a_members_google_account.sql", -937497366),
+			/* V140. Who was given the shirt of the season (owner, 27.12.2026: „Evidencija majica moze”): one new table, and
+			   nothing that stands is read or changed (ShirtGivenCarriedOverTest). Pinned LAST, when the file was final
+			   (CLAUDE.md, section 9). */
+			new Applied("140", "V140__who_was_given_the_shirt_of_the_season.sql", 1476786480),
 			/* V145. Visits counted as totals (owner, 27.12.2026): six new tables. Nothing that stands is read or changed.
 			   Pinned LAST, when the file was final (CLAUDE.md, section 9). */
 			new Applied("145", "V145__visits_are_counted_as_totals.sql", -1602840015));

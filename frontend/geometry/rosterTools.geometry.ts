@@ -91,6 +91,8 @@ async function readTheTools(page: Page) {
       { name: 'the filters', at: document.querySelector('.roster-panel__button') },
       /* „Odobri sve” (22.12.2026), beside the filters while something waits that may go into a group. */
       { name: 'the group review', at: document.querySelector('.roster__group-review') },
+      /* „Majice” (27.12.2026), before the import. */
+      { name: 'the shirts', at: document.querySelector('.roster__shirts') },
       { name: 'the import', at: document.querySelector('.roster__import') },
     ]
 
@@ -195,7 +197,7 @@ for (const at of WIDTHS) {
       }
 
       if (at.width === 1280) {
-        expect(rows.length, 'at 1280 the five tools are not one row').toBe(1)
+        expect(rows.length, 'at 1280 the six tools are not one row').toBe(1)
 
         /* And the operational filters stand on the same middle as the tools beside them. */
         const filters = await page.evaluate(() => {
