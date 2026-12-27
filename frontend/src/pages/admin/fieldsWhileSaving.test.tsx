@@ -192,7 +192,12 @@ function tryOne(control: HTMLElement): void {
 /** A control that can be tried at all: not switched off, and not a step that is already on the day
  *  it offers (pressed again it writes what the box holds, so it could not move however it is held). */
 const canBeTried = (control: HTMLElement): boolean =>
-  !isSwitchedOff(control) && control.getAttribute('aria-pressed') !== 'true'
+  !isSwitchedOff(control) && control.getAttribute('aria-pressed') !== 'true' && !takesAFile(control)
+
+/** The file of the course of a race (27.12.2026) changes nothing of the form: it is sent at once and on its own, and the page
+ *  is not let write what a box of files holds. That it is held is asked with every other control (`expectHeld`), and that a held
+ *  one sends nothing is asked in `raceCourse.test.tsx`. */
+const takesAFile = (control: HTMLElement): boolean => control instanceof HTMLInputElement && control.type === 'file'
 
 /** Every control that can be tried, tried once, and the ones that moved something by name. Nothing
  *  moves where they are held. */

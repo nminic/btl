@@ -87,7 +87,7 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "calendar_cancelled.name", "competitor.city", "competitor.father_name", "competitor.first_name",
 				"competitor.last_name", "competitor_note.edited_by_name",
-				"competitor_note.written_by_name", "country.name", "event_comment.who", "league.name",
+				"competitor_note.written_by_name", "country.name", "course_point.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
 				"payment.recorded_by_name", "price_change.changed_by_name", "shirt_given.given_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
@@ -104,6 +104,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
 				/* V128: which of four letters went, a word of the code. */
 				"letter_sent.kind",
+				/* V150: a word of the code, one of two sizes, and the name of a file its administration knows it by. */
+				"course.file_name", "course_point.kind", "event_map_picture.size",
 				/* V148: one of three words of the code. */
 				"mail_count.kind",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */

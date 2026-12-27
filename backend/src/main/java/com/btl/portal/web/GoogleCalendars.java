@@ -241,7 +241,7 @@ class GoogleCalendars {
 	/** The term is kept here and not by {@code HttpRequest.timeout}, for {@link Translator}'s reason. */
 	private Answer sent(String what, HttpRequest request, boolean mayBeGone) {
 		CompletableFuture<HttpResponse<String>> exchange = client.sendAsync(request,
-				about -> new AnAnswerOfAtMost(AN_ANSWER_AT_MOST));
+				about -> AnAnswerOfAtMost.asText(AN_ANSWER_AT_MOST));
 
 		try {
 			HttpResponse<String> answer = exchange.copy().orTimeout(term.toMillis(), TimeUnit.MILLISECONDS).join();

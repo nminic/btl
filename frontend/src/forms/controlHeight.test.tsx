@@ -484,10 +484,17 @@ describe('how tall a control in a form is', () => {
       /* THE DAY, THE NOTE AND THE TICK OF PUBLISHING (23.12.2026). The two radios and the tick are 18px square there and
          36 at 200 %, never the height of a box: their own class says so, and the same file measures it. */
       'pages/admin/PagePublish.tsx',
+      /* THE NAME OF A POST ON „POSETE” (27.12.2026), one text field in a window. Measured in Chrome over the built package at
+         360 and 1280: 48,0px tall, which is the shared height, and held there by `geometry/visits.geometry.ts`. */
+      'pages/admin/PostName.tsx',
       /* THE NAME AND THE TWO AMOUNTS OF A PRICE, AND THE TICK „RAZUMEM” (23.12.2026), written by hand because what stands
          between them is whom the change touches. Measured in Chrome over the built package by `geometry/priceTable.geometry.ts`
          at 360, 768, 1280 and 1366 and at 360 with twice the text: the boxes are of the shared height, the tick is square. */
       'pages/admin/PriceWindow.tsx',
+      /* THE FILE OF THE COURSE OF A RACE (27.12.2026), one box for a file and nothing that is a mark. Measured in Chrome over
+         the built package by `geometry/courseMap.geometry.ts` at 360, 768 and 1280 and at 360 and 1280 with twice the text: it
+         is 48px tall and 96, and so are the choices of what each point is, which stand under it outside a `.field`. */
+      'pages/admin/RaceCourse.tsx',
       /* THE THREE RADIOS OF WHAT A PROFILE SHOWS OF A BIRTHDAY (25.12.2026), written as the group right below is.
          Measured in Chrome over the built package and held there by `geometry/settings.geometry.ts`: each is square and
          the size of a radio of that group, at every width that file reads and at 200 % text. */

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
 import { totalsOf } from '../../data/derive'
+import { useCourses, type EventCourses } from '../../data/courses'
 import type { EventDays, EventMoment } from '../../data/eventDays'
 import { inEventOrder } from '../../data/raceOrder'
 import { useEditions, type Edition } from '../../data/servedEditions'
@@ -9,7 +10,7 @@ import type { BtlEvent, Competitor, Race, Result } from '../../data/types'
 import { useUnscoredResults } from '../../data/unscoredResults'
 import {
   combineFour,
-  combinePair,
+  combineResources,
   settled,
   useCompetitors,
   useRaces,
@@ -33,6 +34,7 @@ import { inTheOrderOfThePage } from './pageOrder'
 import { ResultsTable } from './ResultsTable'
 import type { Readers } from './RunnerFace'
 import type { RunDeletion } from './runDeletion'
+import { RoutesRun } from './route/RoutesRun'
 import { useEntersForOthers, RunTools } from './RunTools'
 import { runningsOf, runsOf, runsOfMember } from './runs'
 import { useBand } from './useBand'
@@ -47,13 +49,13 @@ type Read = [
   races: Race[],
 ]
 
-/** All of it, and the other runnings beside it. */
-export type AllThatRan = [read: Read, editions: Settled<Edition[]>]
+/** All of it, the other runnings beside it, and the courses with their maps. */
+export type AllThatRan = [read: Read, editions: Settled<Edition[]>, courses: Settled<EventCourses>]
 
 /** What the page after the race is drawn from, in one read, so that nothing on it moves once it has been drawn. The other
- *  runnings are waited for and not depended on: a page without them is a page without two boxes. */
+ *  runnings and the maps are waited for and not depended on: a page without them is a page without three boxes. */
 export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<AllThatRan> {
-  return combinePair(
+  return combineResources(
     combineFour(
       useResults(deletion.revision),
       useUnscoredResults(deletion.revision),
@@ -61,6 +63,7 @@ export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): Resourc
       useRaces(),
     ),
     settled(useEditions(event.slug)),
+    settled(useCourses(event.slug)),
   )
 }
 
@@ -126,6 +129,7 @@ export function AfterTheRace({
   deletion,
   read,
   editions,
+  courses,
 }: {
   event: BtlEvent
   days: EventDays
@@ -133,6 +137,7 @@ export function AfterTheRace({
   deletion: RunDeletion
   read: Read
   editions: Settled<Edition[]>
+  courses: Settled<EventCourses>
 }) {
   const { t } = useI18n()
   const band = useBand()
@@ -281,6 +286,8 @@ export function AfterTheRace({
         </>
       )}
       {past('under')}
+      {/* The last of the boxes: after the race the day is first, and the course is there for whoever thinks of the next. */}
+      <RoutesRun event={event} races={races} read={courses} ran={(race) => mine.some((one) => one.raceId === race.id)} />
     </>
   )
 }

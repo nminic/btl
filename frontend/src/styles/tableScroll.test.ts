@@ -144,6 +144,8 @@ const NOT_A_CLASS = [
   'app/routes.ts',
   'components/markdownText.ts',
   'components/markdownEditor/convert.ts',
+  /* „table” is here the code of a kind of page the visits are counted by. */
+  'pages/admin/visitsReckoned.ts',
 ]
 
 /**

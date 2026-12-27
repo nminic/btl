@@ -81,7 +81,7 @@
       "description": "Sva takmičenja koja teku uporedo sa glavnom ligom, sa propozicijama, nagradama i brojem učesnika."
     },
     "calendar": {
-      "title": "BTL kalendar",
+      "title": "BTL kalendar trka {year}",
       "description": "Sve iz kalendara sezone po mesecima, sa datumom, mestom i dužinom."
     },
     "calendarDay": {
@@ -166,6 +166,10 @@
       "title": "Sponzori (administracija)",
       "description": "Sponzori lige: ko se smenjuje u boksu \"Sponzor dana\", ko stoji u traci na dnu naslovne strane, i kojim redom."
     },
+    "adminVisits": {
+      "title": "Posete (administracija)",
+      "description": "Koliko poseta ima portal, odakle dolaze i šta gledaju."
+    },
     "adminRoster": {
       "title": "Takmičari (administracija)",
       "description": "Svi takmičari na jednom mestu: članstvo, uplate, profil i komunikacija."
@@ -203,8 +207,10 @@
     "event": {
       "title": "Događaj iz kalendara",
       "description": "Sve trke jednog događaja iz kalendara lige, sa dužinom, usponom i spustom.",
-      "recordTitle": "{name}, {date}",
-      "recordDescription": "{name}, {city}: sve trke na ovom događaju, sa dužinom, usponom, spustom i kategorijom."
+      "recordTitle": "{name}, {days}, {city}",
+      "recordDescription": "{city}, {days}",
+      "andLast": "{first} i {last}",
+      "upTo": "{first} do {last}"
     },
     "team": {
       "title": "Tim u ligi",

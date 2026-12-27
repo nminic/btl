@@ -36,6 +36,12 @@ export type PageHead = {
   /** One sentence on what the page is for, at most 160 characters. */
   description: string
   /**
+   * Whether the title stands as it is written, with no name of the League after it: the calendar, whose title the owner
+   * gave whole on 27.12.2026 („BTL kalendar trka 2027 - to je pun naslov"), and an event, whose title in the draft he
+   * accepted the same day ends with the town.
+   */
+  whole?: boolean | undefined
+  /**
    * The title of a shared link where it is not the title of the tab (`PageMeta`). Written as it
    * stands, with no league added after it: the profile's says the league itself.
    */
@@ -157,7 +163,7 @@ export function applyHead(head: PageHead): void {
      The front page and the main competition already begin with it, so adding it
      again would read "Balkanska trkačka liga 2027 · Balkanska trkačka liga".
      One check, and nothing anywhere else has to know about the exception. */
-  const title = head.title.startsWith(head.siteName)
+  const title = head.whole === true || head.title.startsWith(head.siteName)
     ? head.title
     : `${head.title} · ${head.siteName}`
   const page = addressOfThePage(head.path)

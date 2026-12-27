@@ -1155,7 +1155,9 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("148", "V148__how_many_letters_went_and_were_refused_each_day.sql", 1861296368),
 			/* V149. The errors of the server, counted by the minute (PDL P21, 27.12.2026): one new table and nothing read of what
 			   stands. Pinned LAST, when the file was final (CLAUDE.md, section 9). */
-			new Applied("149", "V149__errors_of_the_server_are_counted.sql", -1216247130));
+			new Applied("149", "V149__errors_of_the_server_are_counted.sql", -1216247130),
+			/* the course of a race and the map under it (27.12.2026); 141 to 149 are of other branches */
+			new Applied("150", "V150__a_race_has_a_course.sql", 245811688));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

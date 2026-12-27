@@ -89,7 +89,10 @@ function Membership({ season }: { season: PanelSeason }) {
           <li key={key}>
             <Link to={to}>
               <span className={`panel-season__key panel-season__part--${key}`} aria-hidden="true" />
-              <strong>{count}</strong> <span>{t(`panel.season.${key}`)}</span>
+              {/* One run of text: apart, the number and the words are two items of the link, a gap between them and a line under each (owner, 27.12.2026). */}
+              <span>
+                <strong>{count}</strong> {t(`panel.season.${key}`)}
+              </span>
             </Link>
           </li>
         ))}

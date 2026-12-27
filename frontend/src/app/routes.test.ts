@@ -128,9 +128,9 @@ describe('the shape of the navigation', () => {
     expect(served).not.toContain('znacke')
   })
 
-  it('serves the eight screens of administration, the way into them and the form of somebody with no number, and nothing else under it', () => {
+  it('serves the nine screens of administration, the way into them and the form of somebody with no number, and nothing else under it', () => {
     /* „obrisi sve zastarele strane Admin sekcije I ostavi novih 8 strana” (owner, 23.12.2026), and the old addresses, which only sent
-       on, went with them (PDL „osam strana administracije”, (f)). Written out and not counted: an address that came back
+       on, went with them (PDL „osam strana administracije”, (f)). The ninth is „Posete” (owner, 27.12.2026). Written out and not counted: an address that came back
        would satisfy a count taken off the table itself. */
     expect(servedPaths().filter((path) => path.startsWith('administracija')).sort()).toEqual([
       'administracija',
@@ -139,6 +139,7 @@ describe('the shape of the navigation', () => {
       'administracija/lige',
       'administracija/moderatori',
       'administracija/podaci-clana/:competitorId',
+      'administracija/posete',
       'administracija/sponzori',
       'administracija/strane',
       'administracija/takmicari',

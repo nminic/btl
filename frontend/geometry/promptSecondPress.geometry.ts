@@ -10,6 +10,7 @@ import { answer, label, LATER_THAN_THE_SECOND_PRESS, notMeasured, settle, test }
 import type { Answers, At } from './support/harness.ts'
 import { THE_PAGES } from './support/writtenPages.ts'
 import { THE_PRICES } from './support/priceList.ts'
+import { visitsOf } from './support/visits.ts'
 import { ROSTER, THE_ROSTER, THE_ROSTER_IS_READY, WHOSE_CARDS, openTheModeration } from './support/moderation.ts'
 
 /**
@@ -533,6 +534,16 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.locator('#price-referral-name'),
     /* The window reads the price again as it opens, for the account of whom a change touches, which a locked row does not draw. */
     loaded: NOTHING_IT_DRAWS,
+  },
+  {
+    /* The name of a post on „Posete” (27.12.2026), opened with the pencil beside it. */
+    draws: 'pages/admin/PostName.tsx',
+    reaches: { width: 360, text: 200 },
+    path: '/sr/administracija/posete',
+    ready: '.visit-count__rename',
+    answers: { ...everyAnswer(), '/api/me': ADMIN, '/api/visits': visitsOf({ from: '2027-02-16', to: '2027-03-17', since: '2027-01-20' }) },
+    asks: 'Naziv objave',
+    opener: (page) => page.getByRole('button', { name: 'Upiši naziv, Objava od 15. marta', exact: true }),
   },
   {
     draws: 'pages/admin/PriceHistory.tsx',

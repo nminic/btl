@@ -26,6 +26,8 @@ export const ADMIN_SYMBOL = {
   key: 'key',
   /** Cenovnik: a price tag. */
   priceTag: 'priceTag',
+  /** Posete: three bars of a chart on their line. */
+  bars: 'bars',
 } as const
 
 export type AdminSymbol = (typeof ADMIN_SYMBOL)[keyof typeof ADMIN_SYMBOL]

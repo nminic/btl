@@ -301,6 +301,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'A failure of the price list is said in place of the two tables through `Resource`, with the button that asks again; the amounts alone stand under it where their own route answered, and where it did not the one sentence over them says it (held by `pages/admin/adminPricing.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
   },
   {
+    file: 'pages/admin/AdminVisits.tsx',
+    how: 'says',
+    why: 'A failure of the visits is said in place of the numbers through `Resource`, with the button that asks again (held by `pages/admin/adminVisits.test.tsx`). The state is looked into only to keep the period before on the screen while the next one is read.',
+  },
+  {
     file: 'pages/admin/PriceWindow.tsx',
     how: 'says',
     why: 'A failure to count whom a change touches is said inside the window, with what it means for a save and the button that asks again, and nothing is sent until it is counted (held by `pages/admin/priceWindow.test.tsx`).',
@@ -463,7 +468,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/AfterTheRace.tsx',
     how: 'says',
-    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the page that says it, where the boxes will stand, through `<Resource>` (`UnderTheHead`, `pages/EventDetail.tsx`); the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
+    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the page that says it, where the boxes will stand, through `<Resource>` (`UnderTheHead`, `pages/EventDetail.tsx`); the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). So are the courses with their maps, and without them there is one box fewer (`route/routes.ts`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
   },
   {
     file: 'pages/event/EarlierRunnings.tsx',
@@ -485,6 +490,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     file: 'pages/event/PlanCard.tsx',
     how: 'boundary',
     why: 'MY REASONING: the list of members is read here for one circle and for nothing else, the reader\'s own face on the slider of „Koliko bodova očekuješ?”. While it is on its way, where it failed, and for somebody the portal does not know the circle is a person with no face; what the box is for, the time and the points, needs no read at all. Not a list. Held by `pages/event/racesAhead.test.tsx`.',
+  },
+  {
+    file: 'pages/event/route/routes.ts',
+    how: 'boundary',
+    why: 'MY REASONING, and held by `pages/event/route/route.test.tsx`: the courses with their maps are an addition to what is entered for a race. Where they could not be read the box „Staza” is the one it was before there were any, told by the length and the climb of the race, and nothing says that a race has no map. While they are on their way the box keeps its place and is not shown, since its size depends on them.',
   },
   {
     file: 'pages/event/RacesAhead.tsx',

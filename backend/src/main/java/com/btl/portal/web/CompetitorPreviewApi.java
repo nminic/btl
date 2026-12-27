@@ -213,15 +213,15 @@ class CompetitorPreviewApi {
 		return "/" + words.code() + "/takmicar/" + (spelt.isEmpty() ? number : number + "-" + spelt);
 	}
 
-	private static String property(String key, String value) {
+	static String property(String key, String value) {
 		return "<meta property=\"" + key + "\" content=\"" + escaped(value) + "\" />";
 	}
 
-	private static String named(String key, String value) {
+	static String named(String key, String value) {
 		return "<meta name=\"" + key + "\" content=\"" + escaped(value) + "\" />";
 	}
 
-	private static String escaped(String value) {
+	static String escaped(String value) {
 		return HtmlUtils.htmlEscape(value, StandardCharsets.UTF_8.name());
 	}
 }

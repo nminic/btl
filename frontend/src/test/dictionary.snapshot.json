@@ -38,7 +38,7 @@
       "description": "Sva takmičenja koja teku uporedo sa glavnom ligom, sa propozicijama, nagradama i brojem učesnika."
     },
     "calendar": {
-      "title": "BTL kalendar",
+      "title": "BTL kalendar trka {year}",
       "description": "Sve iz kalendara sezone po mesecima, sa datumom, mestom i dužinom."
     },
     "calendarDay": {
@@ -127,6 +127,10 @@
       "title": "Statične strane (administracija)",
       "description": "Pisane strane portala: pravilnik, uslovi korišćenja i politika privatnosti."
     },
+    "adminVisits": {
+      "title": "Posete (administracija)",
+      "description": "Koliko poseta ima portal, odakle dolaze i šta gledaju."
+    },
     "adminModerators": {
       "title": "Moderatori (administracija)",
       "description": "Ko moderira portal i koja mu je prava Superadmin dodelio, po entitetu i po redu."
@@ -152,8 +156,10 @@
     "event": {
       "title": "Događaj iz kalendara",
       "description": "Sve trke jednog događaja iz kalendara lige, sa dužinom, usponom i spustom.",
-      "recordTitle": "{name}, {date}",
-      "recordDescription": "{name}, {city}: sve trke na ovom događaju, sa dužinom, usponom, spustom i kategorijom."
+      "recordTitle": "{name}, {days}, {city}",
+      "recordDescription": "{city}, {days}",
+      "andLast": "{first} i {last}",
+      "upTo": "{first} do {last}"
     },
     "team": {
       "title": "Tim u ligi",
@@ -768,6 +774,45 @@
         "few": "{count} sata",
         "other": "{count} sati"
       }
+    },
+    "route": {
+      "all": "Sve staze",
+      "many": {
+        "one": "{figure} staza",
+        "few": "{figure} staze",
+        "other": "{figure} staza"
+      },
+      "fromTo": "od {from} do {to}",
+      "ascent": "uspon {figure}",
+      "descent": "spust {figure}",
+      "start": "Start",
+      "finish": "Cilj",
+      "startAndFinish": "Start i cilj",
+      "end": "Kraj staze",
+      "startOf": "Start za {which}",
+      "aid": "okrepa",
+      "control": "kontrola",
+      "whereItStarts": "gde i start",
+      "fromTheStart": "{far} od starta",
+      "climb": "Najveći uspon: {gain} naviše, od kilometra {from} do {to}.",
+      "climbFromTheStart": "Najveći uspon: {gain} naviše, od starta do kilometra {to}.",
+      "gone": "{figure} od starta",
+      "height": "visina {figure}",
+      "nextNamedAid": "okrepa {name} za {figure}",
+      "toTheFinish": "do cilja još {figure}",
+      "toTheEnd": "do kraja staze još {figure}",
+      "place": "Mesto na stazi, {race}",
+      "loop": "Karta staze, {race}. Start i cilj su na istom mestu. Sve tačke su u spisku uz kartu.",
+      "apart": "Karta staze, {race}. Start i cilj su {far} jedan od drugog. Sve tačke su u spisku uz kartu.",
+      "allOnOneMap": "Sve staze događaja na jednoj karti.",
+      "points": "Okrepe i kontrolne tačke ({count})",
+      "everyPoint": "Tačke na stazi ({count})",
+      "download": "Preuzmi stazu za sat",
+      "others": "Tačkaste linije su ostale staze.",
+      "preparing": "Karta se priprema.",
+      "beside": "Gde se staze poklapaju, linije idu jedna uz drugu.",
+      "openOne": "Izaberi stazu da vidiš okrepe i pređeš je kilometar po kilometar.",
+      "heights": "visine: {source}"
     },
     "plan": {
       "title": "Koliko bodova očekuješ?",
@@ -1749,6 +1794,7 @@
     "leagues": "Lige",
     "pages": "Statične strane",
     "noEvents": "Bez događaja",
+    "visits": "Posete",
     "moderators": "Moderatori",
     "address": "Adresa",
     "form": {
@@ -2507,6 +2553,61 @@
   "frozen": {
     "deletedMan": "<Obrisani član>",
     "deletedWoman": "<Obrisana članica>"
+  },
+  "raceCourse": {
+    "title": "Staza sa kartom",
+    "of": "Staza, {race}",
+    "whenSaved": "Fajl staze možeš da dodaš kad sačuvaš događaj sa ovom trkom.",
+    "reading": "Učitava se staza.",
+    "unread": "Ne možemo da pročitamo da li ova trka ima stazu.",
+    "none": "Ova trka još nema stazu, pa se na strani događaja ne vide karta i visinski profil.",
+    "choose": "Dodaj fajl staze",
+    "replace": "Zameni fajl staze",
+    "atOnce": "Fajl se šalje čim ga izabereš i odmah važi, nezavisno od čuvanja događaja.",
+    "sending": "Šalje se.",
+    "done": {
+      "saved": "Staza je sačuvana i stoji na strani događaja.",
+      "removed": "Staza je obrisana sa strane događaja.",
+      "kinds": "Vrste tačaka su sačuvane."
+    },
+    "remove": "Obriši stazu",
+    "removeAsks": "Obrisati stazu za ovu trku ({race})?",
+    "removeMeans": "Karta staze i dugme za preuzimanje odmah nestaju sa strane događaja. Trka i njeni podaci ostaju.",
+    "length": {
+      "agrees": "Dužina se slaže: u fajlu {file}, upisano {entered}.",
+      "differs": "Dužina se razlikuje: u fajlu {file}, upisano {entered}.",
+      "alone": "Dužina staze u fajlu: {file}."
+    },
+    "ascent": {
+      "agrees": "Uspon i spust se slažu: u fajlu oko {file}, upisano {entered}.",
+      "differs": "Uspon i spust se ne slažu: u fajlu oko {file}, upisano {entered}.",
+      "alone": "Uspon i spust u fajlu: oko {file}."
+    },
+    "upAndDown": "{up} naviše i {down} naniže",
+    "noHeights": "Fajl ne zna visine cele staze, pa je na strani događaja samo karta, bez visinskog profila.",
+    "nothingChanges": "Upisane mere ostaju kakve jesu. Ako su pogrešne, ispravi ih gore u poljima trke.",
+    "map": {
+      "preparing": "Karta se crta, najčešće minut do tri. Staza je već na strani događaja.",
+      "ready": "Karta je nacrtana.",
+      "failed": "Karta još nije nacrtana, a portal pokušava ponovo sam. Staza je na strani događaja i bez nje."
+    },
+    "look": "Proveri šta je koja tačka. Nazivi ostaju kako ih je organizator napisao.",
+    "kind": {
+      "aid": "Okrepa",
+      "control": "Kontrola",
+      "other": "Drugo"
+    },
+    "saveKinds": "Sačuvaj vrste tačaka",
+    "refused": {
+      "theFormIsNotComplete": "Fajl je prazan ili nije stigao. Izaberi ga ponovo.",
+      "theCourseIsTooBig": "Fajl je veći od 5 MB. Izvezi stazu bez dodatnih podataka i pokušaj ponovo.",
+      "thisIsNotACourse": "Ovo nije ispravan fajl staze. Izvezi stazu kao fajl za sat i pokušaj ponovo.",
+      "theCourseHasNoTrack": "U fajlu nema nijedne staze.",
+      "theCourseHasMoreThanOneTrack": "U fajlu ima više staza. Pošalji fajl samo sa stazom ove trke.",
+      "theCourseHasTooManyPoints": "Fajl ima previše tačaka: najviše 50.000 na stazi i 200 uz nju.",
+      "theCourseIsOffTheMap": "Koordinate u fajlu nisu ispravne ili je staza preduga za jednu kartu.",
+      "thePointsAreNotOfThisCourse": "Tačke su se u međuvremenu promenile. Zatvori događaj, otvori ga ponovo i izaberi vrste još jednom."
+    }
   },
   "sponsorLogo": {
     "title": "Logo sponzora",
@@ -4210,6 +4311,169 @@
       "paid": "Uplate",
       "total": "Ukupno",
       "before": "Do {day}"
+    }
+  },
+  "visits": {
+    "title": "Posete",
+    "span": {
+      "label": "Period",
+      "week": "7 dana",
+      "month": "30 dana",
+      "season": "Sezona"
+    },
+    "lead": "Od {from} do {to}",
+    "leadSeason": "Sezona {season}, od {from} do {to}.",
+    "todaySoFar": {
+      "one": "Danas do sada: {number} poseta.",
+      "few": "Danas do sada: {number} posete.",
+      "other": "Danas do sada: {number} poseta."
+    },
+    "off": "Brojanje poseta je trenutno isključeno, pa se novi dani ne dodaju.",
+    "neverOn": "Brojanje poseta još nije uključeno, pa ovde nema šta da se prikaže.",
+    "nothing": "Još nema nijedne izbrojane posete.",
+    "nothingInThePeriod": "U ovom periodu nema nijedne posete.",
+    "noWholeDay": "Prosek stiže posle prvog celog dana.",
+    "tiles": {
+      "visits": "Posete",
+      "more": "do juče {share}% više nego prethodnih {days} dana",
+      "less": "do juče {share}% manje nego prethodnih {days} dana",
+      "same": "do juče isto kao prethodnih {days} dana",
+      "perDay": "do juče prosečno {number} na dan",
+      "opened": "Otvorene strane",
+      "perVisit": "{number} po poseti",
+      "phone": "Sa telefona",
+      "phoneOrNot": "{phone} sa telefona, {other} sa računara ili tableta",
+      "onePage": "Samo jedna strana",
+      "onePageOf": {
+        "one": "{number} od {visits} posete",
+        "few": "{number} od {visits} posete",
+        "other": "{number} od {visits} poseta"
+      },
+      "signedIn": "Prijavljeni članovi",
+      "signedInOf": {
+        "one": "{number} od {visits} posete",
+        "few": "{number} od {visits} posete",
+        "other": "{number} od {visits} poseta"
+      },
+      "registrations": "Nove registracije",
+      "perHundred": "{number} na 100 poseta bez prijave"
+    },
+    "chart": {
+      "days": "Posete po danima",
+      "weeks": "Posete po nedeljama",
+      "posted": {
+        "one": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}, računato do juče.",
+        "few": "Na dan objave na Facebooku u proseku {number} posete, ostalim danima {others}, računato do juče.",
+        "other": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}, računato do juče."
+      },
+      "plot": "{name}, grafikon. Strelicama levo i desno ide se kroz dane.",
+      "plotWeeks": "{name}, grafikon. Strelicama levo i desno ide se kroz nedelje.",
+      "facebook": "Sa Facebooka",
+      "others": "Sve ostale",
+      "postDay": "Dan objave",
+      "postWeek": "Nedelja sa objavom",
+      "all": "Posete",
+      "table": "Isto u tabeli",
+      "day": "Dan",
+      "week": "Nedelja",
+      "post": "Objava",
+      "range": "{from} – {to}"
+    },
+    "signed": {
+      "days": "Prijavljeni i neprijavljeni po danima",
+      "weeks": "Prijavljeni i neprijavljeni po nedeljama",
+      "sub": "Računa se da li je neko bio prijavljen na početku posete. Ovo nije broj članova: jedan član može da dođe više puta.",
+      "in": "Prijavljeni",
+      "out": "Neprijavljeni"
+    },
+    "posts": {
+      "title": "Objave na Facebooku",
+      "sub": "Broje se posete preko linka iz objave.",
+      "post": "Objava",
+      "day": "Dan",
+      "visits": "Posete",
+      "registrations": "Registracije",
+      "unnamed": "Objava od {day}",
+      "unnamedNext": "Objava od {day} ({number})",
+      "none": "U ovom periodu niko nije došao preko linka iz objave.",
+      "all": "Prikaži svih {number}",
+      "last": "Prikaži samo poslednjih {number}",
+      "rename": "Upiši naziv",
+      "renameOf": "Upiši naziv, {post}",
+      "window": "Naziv objave",
+      "name": "Naziv",
+      "hint": "Najviše {number} znakova. Ako ostane prazno, stoji datum objave.",
+      "save": "Sačuvaj",
+      "cancel": "Odustani",
+      "saved": "Naziv objave je sačuvan.",
+      "removed": "Naziv je uklonjen, pa stoji datum objave.",
+      "refused": {
+        "tooLong": "Naziv je predugačak.",
+        "gone": "Ove objave više nema među izbrojanim."
+      }
+    },
+    "pages": {
+      "title": "Šta gledaju",
+      "sub": "Odlazak je udeo otvaranja posle kojih niko nije išao dalje.",
+      "page": "Strana",
+      "opened": "Otvaranja",
+      "started": "Početak posete",
+      "left": "Odlazak",
+      "of": {
+        "home": "Naslovna",
+        "calendar": "Kalendar",
+        "event": "Strana događaja",
+        "table": "BTL tabele",
+        "competitors": "Takmičari",
+        "competitor": "Profil takmičara",
+        "topBoards": "Top liste",
+        "teams": "Timovi",
+        "leagues": "Lige",
+        "rulebook": "Pravilnik",
+        "register": "Registracija",
+        "others": "Ostale strane"
+      }
+    },
+    "sources": {
+      "title": "Odakle dolaze",
+      "sub": "Prvi dolazak u poseti, ne svaka strana.",
+      "source": "Odakle",
+      "visits": "Posete",
+      "share": "Udeo",
+      "onePage": "Samo jedna strana",
+      "registrations": "Registracije",
+      "of": {
+        "facebook": "Facebook",
+        "search": "Google i drugi pretraživači",
+        "direct": "Direktno ili nepoznato",
+        "site": "Drugi sajtovi"
+      },
+      "means": {
+        "direct": "ukucana adresa, Viber, WhatsApp, mejl",
+        "site": "RunTrace, sajtovi organizatora"
+      },
+      "elsewhere": {
+        "one": "Za još {number} registraciju ne znamo odakle je došla.",
+        "few": "Za još {number} registracije ne znamo odakle su došle.",
+        "other": "Za još {number} registracija ne znamo odakle su došle."
+      }
+    },
+    "registration": {
+      "title": "Od posete do registracije",
+      "sub": "Samo posete u kojima niko nije prijavljen.",
+      "visits": "Posete bez prijave",
+      "opened": "Otvorile registraciju",
+      "sent": "Poslate registracije"
+    },
+    "hours": {
+      "title": "Kada dolaze",
+      "sub": "Prosečan broj poseta, po danu i satu, računato do juče.",
+      "day": "Dan",
+      "from": "{from}–{to}"
+    },
+    "foot": {
+      "visit": "Poseta je jedno otvaranje portala. Ista osoba koja dođe sutra, ili sa drugog uređaja, broji se ponovo, pa ovo nije broj ljudi.",
+      "notCounted": "Tvoje posete i posete moderatora se ne broje dok ste prijavljeni, a prepoznati botovi se ne broje nikad."
     }
   },
   "panelHealth": {
