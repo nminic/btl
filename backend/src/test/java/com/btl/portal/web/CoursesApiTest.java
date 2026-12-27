@@ -210,6 +210,8 @@ class CoursesApiTest {
 			assertThat(sent(race, "a.gpx", planned("light"), email).getStatus()).isEqualTo(status);
 			assertThat(changed(theOtherRace, "{\"points\":[]}", email).getStatus()).isEqualTo(status);
 			assertThat(removed(theOtherRace, email).getStatus()).isEqualTo(status);
+			/* A race with no course says nothing of that to whoever may not ask. */
+			assertThat(answer(get("/api/races/" + race + "/course"), email).getStatus()).isEqualTo(status);
 		}
 
 		assertThat(theOthers()).isEqualTo(before).hasSize(2);
@@ -228,13 +230,24 @@ class CoursesApiTest {
 
 	@Test
 	void aRaceWithNoCourseHasNothingToReadOrCorrectAndNothingToTakeDown() throws Exception {
-		assertThat(answer(get("/api/races/" + race + "/course"), OVER_THE_EVENTS).getStatus()).isEqualTo(404);
+		assertThat(read(answer(get("/api/races/" + race + "/course"), OVER_THE_EVENTS)))
+				.isEqualTo(mapper.readTree("{\"raceId\":" + race + ",\"noCourse\":true}"));
 		assertThat(changed(race, "{\"points\":[]}", OVER_THE_EVENTS).getStatus()).isEqualTo(404);
 		assertThat(removed(race, OVER_THE_EVENTS).getStatus()).isEqualTo(204);
 		assertThat(theOthers()).hasSize(2);
 	}
 
 	// SENDING -----------------------------------------------------------------------------------------
+
+	@Test
+	void aMegabyteWrittenToHoldTheReaderIsAnsweredWithinASecond() throws Exception {
+		byte[] file = gpx(north(300, at -> 200) + beside(45.01, 20, "Voda", "")
+				.replace("<cmt></cmt>", "<sym>" + "left ".repeat((1 << 20) / 5) + "\nx</sym>"));
+		long from = System.nanoTime();
+
+		assertThat(sent(race, file).getStatus()).isEqualTo(200);
+		assertThat(Duration.ofNanos(System.nanoTime() - from)).isLessThan(Duration.ofSeconds(1));
+	}
 
 	@Test
 	void theAdministrationIsToldWhatTheFileSaysBesideWhatItTyped() throws Exception {

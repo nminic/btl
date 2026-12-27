@@ -53,8 +53,15 @@ public record CourseFile(List<CoursePoint> track, List<Beside> beside) {
 	/**
 	 * „Left_slight", „Right_at_fork_turn", „Straight": what a planner marks a turn with, so that a watch says it aloud. It is
 	 * no place by the course, and a file may hold hundreds of them.
+	 *
+	 * <p><b>Searched for and never matched against the whole text</b>: a pattern that takes anything before the word and
+	 * anything after it, matched as a whole, costs the square of the length of a text the file chooses, and a file of
+	 * 200 KB held a request for forty seconds. A text longer than {@link #A_TURN_AT_MOST} marks no turn and is not
+	 * searched at all.
 	 */
-	private static final Pattern A_TURN = Pattern.compile("(?i)(.*[_ ])?(left|right|straight|turn|u-?turn)([_ ].*)?");
+	private static final Pattern A_TURN = Pattern.compile("(?i)(?:^|[_ ])(?:left|right|straight|u-?turn|turn)(?:[_ ]|$)");
+
+	static final int A_TURN_AT_MOST = 100;
 
 	private static final double LOWEST = -500;
 
@@ -176,7 +183,7 @@ public record CourseFile(List<CoursePoint> track, List<Beside> beside) {
 					called[0] = text;
 				}
 				else if (name.equals("sym") || name.equals("type")) {
-					isATurn[0] |= A_TURN.matcher(text).matches();
+					isATurn[0] |= text.length() <= A_TURN_AT_MOST && A_TURN.matcher(text).find();
 				}
 
 				words.append(text).append('\n');

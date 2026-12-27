@@ -5,8 +5,10 @@ import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.stream.Stream;
@@ -17,6 +19,7 @@ import static com.btl.portal.domain.course.Courses.north;
 import static com.btl.portal.domain.course.Courses.point;
 import static com.btl.portal.domain.course.Courses.planned;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** A file read as a course, or refused by a reason of its own; and the file that is offered for a watch. */
@@ -206,6 +209,46 @@ class CourseFileTest {
 			"Aid station,aid", "Dom 2 - tea,aid", "Water Source,aid", "'KT 07, Kukov vrh',control", "Checkpoint and water,aid", "Said,other", "Vidikovac,other", "'',other"})
 	void whatStandsAtAPointIsGuessedFromItsWords(String words, String kind) {
 		assertThat(PointKind.guessedFrom(words).code()).isEqualTo(kind);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"Left", "right", "Straight", "Turn", "Uturn", "u-turn", "Turn_left", "Left_slight_at_fork_turn",
+			"Sharp Right", "keep-right turn"})
+	void aPointAPlannerMarksATurnWithIsNoPlace(String mark) throws Exception {
+		assertThat(CourseFile.of(gpx(north(300, at -> 200) + marked("sym", mark))).beside()).isEmpty();
+		assertThat(CourseFile.of(gpx(north(300, at -> 200) + marked("type", mark))).beside()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"Leftovers", "Straightaway", "Return", "Nocturne", "Turnpike", "bright"})
+	void aWordThatOnlyHoldsOneOfThoseIsAPlace(String word) throws Exception {
+		assertThat(CourseFile.of(gpx(north(300, at -> 200) + marked("sym", word))).beside()).hasSize(1);
+	}
+
+	/** A turn is marked in a few words; a longer text is something else, whatever it says, and is not searched. */
+	@Test
+	void aTextLongerThanAnyMarkOfATurnIsNotSearchedForOne() throws Exception {
+		String atMost = "x".repeat(CourseFile.A_TURN_AT_MOST - 5) + " left";
+
+		assertThat(CourseFile.of(gpx(north(300, at -> 200) + marked("sym", atMost))).beside()).isEmpty();
+		assertThat(CourseFile.of(gpx(north(300, at -> 200) + marked("sym", "x" + atMost))).beside()).hasSize(1);
+	}
+
+	/** A megabyte written to make a pattern try every place as the beginning, in each text of a point that is read. */
+	@ParameterizedTest
+	@CsvSource({"sym,'left ',x", "type,'left ',x", "name,'a   ',x", "cmt,'cp1 ',x", "desc,cp,x"})
+	void aMegabyteOfTextIsReadInTime(String element, String again, String after) {
+		byte[] file = gpx(north(300, at -> 200)
+				+ marked(element, again.repeat((1 << 20) / again.length()) + "\n" + after));
+
+		assertTimeoutPreemptively(Duration.ofSeconds(1),
+				() -> CourseMeasured.of(CourseFile.of(file)));
+	}
+
+	private static String marked(String element, String text) {
+		String named = element.equals("name") ? "" : "<name>Tačka</name>";
+
+		return "<wpt lat=\"45.01\" lon=\"20\">" + named + "<" + element + ">" + text + "</" + element + "></wpt>";
 	}
 
 	@Test

@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -77,10 +78,13 @@ class CourseWriteApi {
 
 	private final Clock clock;
 
-	CourseWriteApi(JdbcClient db, EventMaps maps, Clock clock) {
+	private final TransactionTemplate inOneTransaction;
+
+	CourseWriteApi(JdbcClient db, EventMaps maps, Clock clock, TransactionTemplate inOneTransaction) {
 		this.db = db;
 		this.maps = maps;
 		this.clock = clock;
+		this.inOneTransaction = inOneTransaction;
 	}
 
 	record Refused(String reason) {
@@ -94,6 +98,10 @@ class CourseWriteApi {
 	 * @param ascentM and {@code descentM}, null where the file does not say how high the course is
 	 */
 	record Measures(BigDecimal km, Integer ascentM, Integer descentM) {
+	}
+
+	/** What is read of a race that is there and has no course, which most races have not: an answer and no failure. */
+	record NoCourse(long raceId, boolean noCourse) {
 	}
 
 	/** The course as its administration reads it: the file's own numbers beside the typed ones. */
@@ -112,15 +120,22 @@ class CourseWriteApi {
 	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	@Transactional(readOnly = true)
 	ResponseEntity<?> course(@PathVariable long id) {
-		return kept(id);
+		ResponseEntity<?> kept = kept(id);
+
+		return kept.getStatusCode() == HttpStatus.NOT_FOUND
+				&& db.sql("select id from race where id = ?").param(id).query(Long.class).optional().isPresent()
+						? ResponseEntity.ok(new NoCourse(id, true))
+						: kept;
 	}
 
-	/** The file put on the race, in the place of the one that stood. */
+	/**
+	 * The file put on the race, in the place of the one that stood. <b>Read and measured before the transaction
+	 * begins</b>: what that costs is the file's to choose, and nobody else waits for a connection over it.
+	 */
 	@PostMapping(path = "/api/races/{id}/course", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
-	@Transactional(rollbackFor = Exception.class)
 	ResponseEntity<?> put(@PathVariable long id, @RequestPart(name = "file", required = false) MultipartFile sent)
-			throws IOException, XMLStreamException {
+			throws IOException {
 		if (sent == null || sent.isEmpty()) {
 			return no(new NotComplete(RaceWriteApi.THE_FORM_IS_NOT_COMPLETE, List.of("file")));
 		}
@@ -141,15 +156,29 @@ class CourseWriteApi {
 
 		CourseMeasured measured = CourseMeasured.of(file);
 
+		return inOneTransaction
+				.execute(status -> stored(id, aName(sent.getOriginalFilename()), bytes, file, measured));
+	}
+
+	private ResponseEntity<?> stored(long id, String name, byte[] bytes, CourseFile file, CourseMeasured measured) {
 		if (!theRaceUnderALock(id)) {
 			return ResponseEntity.notFound().build();
 		}
 
 		List<Placed> points = asTheyWereCalled(id, measured.points());
 		db.sql("delete from course where race_id = ?").param(id).update();
-		write(id, aName(sent.getOriginalFilename()), bytes, measured, CourseForAWatch.of(file.track(), points), points);
+		write(id, name, bytes, measured, forAWatch(file, points), points);
 
 		return kept(id);
+	}
+
+	private static byte[] forAWatch(CourseFile file, List<Placed> points) {
+		try {
+			return CourseForAWatch.of(file.track(), points);
+		}
+		catch (XMLStreamException cannot) {
+			throw new IllegalStateException(cannot);
+		}
 	}
 
 	/**
@@ -283,7 +312,7 @@ class CourseWriteApi {
 		return name.isEmpty() ? "gpx" : name.substring(0, Math.min(name.length(), A_FILE_NAME_AT_MOST)).strip();
 	}
 
-	/** 404 for a race that is not there and for one with no course alike. */
+	/** 404 where there is no course to answer, whether or not there is a race; the reading route tells the two apart. */
 	private ResponseEntity<?> kept(long race) {
 		return db.sql("select c.file_name, octet_length(c.original), c.added_at, c.length_m, c.ascent_m, c.descent_m,"
 						+ " r.kind, r.distance_km, r.ascent_m, r.descent_m, r.event_id"
