@@ -1,0 +1,189 @@
+/* AN HOUR OR A LENGTH OF TIME IN TWO SMALL BOXES (`TimeField.tsx`): one frame, a fixed colon, and the button that opens
+   the choice (the draft the owner accepted on 27.12.2026). */
+.timebox {
+  min-inline-size: 0;
+}
+
+/* One control to look at, so the border and the ground are the frame's and the boxes inside it have neither. */
+.timebox__frame {
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-6) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+/* The two dresses a field has besides its own, the ones of `.field__control` (`FormRenderer.css`). */
+.timebox__frame--held {
+  background: var(--surface-hover);
+}
+
+.timebox__frame--wrong {
+  border-color: var(--down);
+}
+
+/* Wide enough for three figures, which a race of a hundred hours has. */
+.timebox__figure {
+  flex: 0 1 2.5rem;
+  min-inline-size: 0;
+  inline-size: 2.5rem;
+  block-size: 2.25rem;
+  padding: 0;
+  font: inherit;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-6);
+}
+
+.timebox__figure::placeholder {
+  color: var(--text-muted);
+}
+
+.timebox__figure:focus {
+  background: var(--surface-hover);
+}
+
+.timebox__figure[aria-disabled='true'] {
+  cursor: default;
+}
+
+.timebox__colon {
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.timebox__unit {
+  padding-inline-end: var(--space-4);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.timebox__open {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin-inline-start: var(--space-4);
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-6);
+  transition:
+    background var(--fast),
+    color var(--fast);
+}
+
+.timebox__open:hover,
+.timebox__open[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--surface-hover);
+}
+
+/* And one that will not answer does not light up (`DatePicker.css`). */
+.timebox__open[aria-disabled='true'],
+.timebox__open[aria-disabled='true']:hover {
+  cursor: default;
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.timebox__open svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.timebox__fault {
+  margin-block-start: var(--space-4);
+}
+
+/* Where it stands is worked out when it opens (`besideItsField.ts`). As tall as the window at the most, and what does
+   not fit is scrolled to inside it: with the text at 200 % the whole day is taller than a telephone. */
+.timebox__pop {
+  position: fixed;
+  z-index: 6;
+  box-sizing: border-box;
+  inline-size: 20rem;
+  max-block-size: calc(100dvh - var(--space-16));
+  overflow-y: auto;
+  padding: var(--space-14);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-10);
+  box-shadow: 0 24px 50px -20px rgba(0, 0, 0, 0.45);
+}
+
+.timebox__word {
+  margin: 0 0 var(--space-6);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.timebox__grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-block-end: var(--space-12);
+}
+
+.timebox__grid--lengths {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.timebox__one {
+  min-block-size: 2.5rem;
+  padding: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface-hover);
+  border: 1px solid transparent;
+  border-radius: var(--radius-8);
+}
+
+.timebox__one:hover {
+  border-color: var(--accent);
+}
+
+/* The one that is chosen is filled and heavier, so it is not told by its colour alone. */
+.timebox__one[aria-pressed='true'] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.timebox__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.timebox__way {
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-4);
+  font: inherit;
+  cursor: pointer;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+}
+
+.timebox__way:hover {
+  color: var(--accent-hover);
+}
+
+.timebox__way--done {
+  margin-inline-start: auto;
+}

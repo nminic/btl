@@ -1,0 +1,61 @@
+/* THE TIME OF A RESULT IS THREE BOXES IN ONE FRAME WITH FIXED COLONS (owner, 27.12.2026: „vreme rezultata zadržava tri
+   polja i dobija isti izgled"), on the two forms of a result (`FormRenderer.tsx`, `partOfATime`) and in the row of the
+   administration's table (`pages/admin/EventTableEntry.tsx`). Three fields as before, each with its own name, its own
+   rule and its own fault: only the lines between them are gone. */
+.timeparts,
+.form__row.timeparts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 7rem));
+  gap: 0;
+  align-items: start;
+}
+
+.timeparts__one {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* The weight of three classes, because a field and a table each dress their own boxes with two. */
+.timeparts .timeparts__one input[type='text'] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
+  border-inline-width: 0;
+}
+
+.timeparts > :first-child .timeparts__one input[type='text'] {
+  border-inline-start-width: 1px;
+  border-start-start-radius: var(--radius-8);
+  border-end-start-radius: var(--radius-8);
+}
+
+.timeparts > :last-child .timeparts__one input[type='text'] {
+  border-inline-end-width: 1px;
+  border-start-end-radius: var(--radius-8);
+  border-end-end-radius: var(--radius-8);
+}
+
+/* Over the box before it, or the line of the focus is cut where the two meet. */
+.timeparts .timeparts__one input:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Between two boxes, and read by nobody: each box says what it holds. */
+.timeparts > :not(:first-child) .timeparts__one::before {
+  content: ':';
+  content: ':' / '';
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  font-weight: 700;
+  pointer-events: none;
+  transform: translateX(-50%);
+}

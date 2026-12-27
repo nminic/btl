@@ -102,6 +102,7 @@
     },
     {
       "name": "hours",
+      "partOfATime": true,
       "type": "number",
       "labelKey": "newResult.hours",
       "required": true,
@@ -112,6 +113,7 @@
     },
     {
       "name": "minutes",
+      "partOfATime": true,
       "type": "number",
       "labelKey": "newResult.minutes",
       "required": true,
@@ -122,6 +124,7 @@
     },
     {
       "name": "seconds",
+      "partOfATime": true,
       "type": "number",
       "labelKey": "newResult.seconds",
       "required": true,

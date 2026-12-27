@@ -8,6 +8,7 @@ import type { Suggestion } from '../../forms/types'
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
+import '../../forms/timeParts.css'
 import { MemberChoice } from '../event/MemberChoice'
 import {
   FIGURES,
@@ -117,29 +118,47 @@ function Figures({
   firstRef: (box: HTMLInputElement | null) => void
 }) {
   const { t } = useI18n()
+  const asked = figuresAskedOn(kind)
+  const course = asked.filter((box) => FIGURES.indexOf(box) < 3)
+  const time = asked.filter((box) => FIGURES.indexOf(box) > 2)
+
+  const input = (box: Box) => (
+    <input
+      id={idOf(box)}
+      ref={box === asked[0] ? firstRef : undefined}
+      className={heldControl(locked)}
+      type="text"
+      inputMode={FIGURES.indexOf(box) > 2 ? 'numeric' : 'decimal'}
+      autoComplete="off"
+      placeholder={t(`eventTable.hint.${box}`)}
+      aria-required={!mayBeLeftOut(box, scored) && FIGURES.indexOf(box) < 3}
+      aria-invalid={invalid && (only ?? box) === box}
+      aria-describedby={(only ?? box) === box ? describedBy : ''}
+      readOnly={locked}
+      value={typed[box]}
+      onChange={(changed) => onType(box, changed.target.value)}
+    />
+  )
 
   return (
     <>
-      {figuresAskedOn(kind).map((box, at) => (
-        <label key={box} className={`event-table__figure event-table__figure--${box}`}>
+      {course.map((box) => (
+        <label key={box} className="event-table__figure">
           <span className="event-table__figure-word">{t(`eventTable.figure.${box}`)}</span>
-          <input
-            id={idOf(box)}
-            ref={at === 0 ? firstRef : undefined}
-            className={heldControl(locked)}
-            type="text"
-            inputMode={FIGURES.indexOf(box) > 2 ? 'numeric' : 'decimal'}
-            autoComplete="off"
-            placeholder={t(`eventTable.hint.${box}`)}
-            aria-required={!mayBeLeftOut(box, scored) && FIGURES.indexOf(box) < 3}
-            aria-invalid={invalid && (only ?? box) === box}
-            aria-describedby={(only ?? box) === box ? describedBy : ''}
-            readOnly={locked}
-            value={typed[box]}
-            onChange={(changed) => onType(box, changed.target.value)}
-          />
+          {input(box)}
         </label>
       ))}
+      {/* The three boxes of the time in one frame (`forms/timeParts.css`). A race to a time limit asks for none of them. */}
+      {time.length > 0 && (
+        <span className="event-table__time timeparts">
+          {time.map((box) => (
+            <label key={box} className="event-table__figure">
+              <span className="event-table__figure-word">{t(`eventTable.figure.${box}`)}</span>
+              <span className="timeparts__one">{input(box)}</span>
+            </label>
+          ))}
+        </span>
+      )}
     </>
   )
 }
