@@ -1,6 +1,6 @@
 import { SLOW } from '../test/slow'
 import { theCookieNames } from '../test/setup'
-import { configure, getConfig, render, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, getConfig, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { ClockProvider } from '../clock/ClockProvider'
 import { registracija } from '../forms/definitions'
@@ -85,6 +85,12 @@ let server: { asked: Asked[]; stop: () => void } | null = null
  *  says otherwise: the button is only on the screen after a registration was taken. */
 let resendAnswer: (init: RequestInit | undefined) => Response | Promise<Response> = () => did()
 
+/** What the server hands out as the moment the form was opened, the next stamp on each asking. */
+let openings = 0
+let openedForm: () => Response | Promise<Response> = () =>
+  new Response(JSON.stringify({ formOpened: `opening-${++openings}` }), { status: 200 })
+const ANOTHER_OPENING = openedForm
+
 function registrationAnswered(
   answer: (init: RequestInit | undefined) => Response | Promise<Response>,
 ): void {
@@ -94,6 +100,10 @@ function registrationAnswered(
   server = serverThat((path, init) => {
     if (path === '/api/registration') {
       return answer(init)
+    }
+
+    if (path === '/api/registration/form') {
+      return openedForm()
     }
 
     return path === '/api/email-confirmation/resend' ? resendAnswer(init) : null
@@ -119,6 +129,8 @@ function theBodySent(): unknown {
 
 beforeEach(() => {
   resendAnswer = () => did()
+  openings = 0
+  openedForm = ANOTHER_OPENING
   forgetEveryCookie()
   /* The token already in the jar, so no case here spends a request being handed one.
      That the portal really can be handed one, and echoes it unchanged, is measured
@@ -135,6 +147,111 @@ afterEach(() => {
 
 /* The day goes on the clock above the screen, which is where the portal keeps
    it and what the switch in the header moves (src/clock). */
+/**
+ * THE FIELD NOBODY SEES AND THE MOMENT THE FORM WAS OPENED (owner, 27.12.2026, „Uradi korak 1"). The
+ * server judges both (`RegistrationFromAMachineTest`); this screen's half is that it sends them, that a
+ * person never meets the field, and that a refusal leaves him able to send again with what he typed.
+ */
+describe('what tells a machine from a person', () => {
+  async function fillAndSend(user: ReturnType<typeof setupUser>) {
+    await fillEverythingExceptBirthDate(user)
+    await user.type(screen.getByLabelText(/Datum rođenja/), '12041985')
+    await user.click(screen.getByRole('button', { name: 'Pošalji prijavu' }))
+  }
+
+  const theField = () =>
+    inputElement(must(document.querySelector('input[name="formCheck"]'), 'the field nobody sees'))
+
+  const bodies = () => whatWasSent().map((one): unknown => JSON.parse(String(one.init?.body)))
+
+  const openingsAsked = () =>
+    (server?.asked ?? []).filter((one) => one.path === '/api/registration/form')
+
+  it('draws the field for nobody: out of the order of the keyboard, hidden from a reader, asked to be left alone', () => {
+    renderForm()
+
+    const field = theField()
+
+    expect(field.closest('form')).not.toBeNull()
+    expect(field.tabIndex).toBe(-1)
+    expect(field.closest('[aria-hidden="true"]')).toHaveClass('visually-hidden')
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(field.value).toBe('')
+    expect(screen.getAllByRole('textbox')).not.toContain(field)
+  })
+
+  it('sends what was put into the field, and after a refusal empties it, keeps the rest and says the one sentence', async () => {
+    registrationAnswered(() => refused('registrationNotSent'))
+
+    const user = setupUser()
+    renderForm()
+
+    fireEvent.change(theField(), { target: { value: 'put there by a machine' } })
+    await fillAndSend(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Prijava ovog puta nije prošla\. Sve što piše u formi i dalje je tu, pa sačekaj koji trenutak i pošalji je ponovo\.$/,
+    )
+    expect(screen.queryByRole('heading', { name: 'Prijava je zabeležena' })).toBeNull()
+    expect(theField().value).toBe('')
+    expect(inputElement(screen.getByLabelText(/^Ime$/)).value).toBe('Vladan')
+
+    registrationAnswered(() => did())
+    await user.click(screen.getByRole('button', { name: 'Pošalji prijavu' }))
+
+    expect(await screen.findByRole('heading', { name: 'Prijava je zabeležena' })).toBeVisible()
+    /* The same moment both times: a new one would start the shortest time again. */
+    expect(bodies()).toEqual([
+      expect.objectContaining({ formCheck: '', formOpened: 'opening-1' }),
+    ])
+  }, SLOW)
+
+  it('sends the field as it stands', async () => {
+    const user = setupUser()
+    renderForm()
+
+    fireEvent.change(theField(), { target: { value: 'http://a-shop.invalid' } })
+    await fillAndSend(user)
+
+    await waitFor(() => {
+      expect(bodies()).toEqual([expect.objectContaining({ formCheck: 'http://a-shop.invalid' })])
+    })
+  }, SLOW)
+
+  it('asks when the form was opened again only where the server could not read it', async () => {
+    registrationAnswered(() => refused('registrationNotSentOpenAgain'))
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Prijava ovog puta nije prošla\./)
+    expect(openingsAsked()).toHaveLength(2)
+
+    registrationAnswered(() => refused('theFormIsNotComplete'))
+    await user.click(screen.getByRole('button', { name: 'Pošalji prijavu' }))
+
+    expect(await screen.findByText(/Prijava nije poslata/)).toBeVisible()
+    expect(bodies()).toEqual([expect.objectContaining({ formOpened: 'opening-2' })])
+    expect(openingsAsked()).toHaveLength(0)
+  }, SLOW)
+
+  it('sends an empty moment where the server gave none, and lets the server say so', async () => {
+    openedForm = () => Promise.reject(new TypeError('no network'))
+    registrationAnswered(() => refused('registrationNotSentOpenAgain'))
+
+    const user = setupUser()
+    renderForm()
+
+    await fillAndSend(user)
+
+    await waitFor(() => {
+      expect(bodies()).toEqual([expect.objectContaining({ formOpened: '' })])
+    })
+  }, SLOW)
+})
+
 function renderForm(today = OPEN, address = '/sr/registracija') {
   return render(
     <ClockProvider simulatedDay={today}>
@@ -1432,6 +1549,8 @@ describe('what the registration sends', () => {
       parentConsent: '',
       parentRelation: '',
       referredBy: null,
+      formOpened: 'opening-1',
+      formCheck: '',
       mailLanguage: 'sr',
     })
   }, SLOW)

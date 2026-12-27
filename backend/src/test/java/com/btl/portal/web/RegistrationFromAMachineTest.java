@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -48,11 +49,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Import({TestcontainersConfiguration.class, RegistrationFromAMachineTest.TheClockThisCaseUses.class})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
+@TestPropertySource(properties = "btl.calendar.secret=" + RegistrationFromAMachineTest.SECRET)
 @Transactional
 class RegistrationFromAMachineTest {
 
 	@RegisterExtension
 	static final GreenMailExtension SMTP = new GreenMailExtension(MailServerForACase.on(3338));
+
+	static final String SECRET = "an-invented-secret-of-thirty-two-chars";
 
 	private static final String ADDRESS = "covek.i.masina@primer.rs";
 
@@ -99,9 +103,6 @@ class RegistrationFromAMachineTest {
 
 	@Autowired
 	private AClockTheCaseMoves clock;
-
-	@Autowired
-	private FormStamp stamp;
 
 	private final ObjectMapper json = new ObjectMapper();
 
@@ -162,8 +163,8 @@ class RegistrationFromAMachineTest {
 	}
 
 	@Test
-	void theMomentHandedOutIsTheServersNowAndTheCasesOwnStampReadsIt() throws Exception {
-		assertThat(stamp.read(handedOut())).contains(OPENED);
+	void theMomentHandedOutIsTheServersNowSignedWithTheSecretThatOutlivesARestart() throws Exception {
+		assertThat(new FormStamp(SECRET).read(handedOut())).contains(OPENED);
 	}
 
 	@Test

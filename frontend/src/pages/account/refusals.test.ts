@@ -540,7 +540,8 @@ describe('the reasons the server can name', () => {
        address is a 409. That changes nothing in this file, and the reason it does not
        is the point - the gate is over the NAMES a route declares, and a name is what
        the screen looks a sentence up by, whichever number carried it. */
-    ['RegistrationApi.java', [WHEN_REGISTERING], 4],
+    /* And two more on 27.12.2026, with the field nobody sees and the shortest time (owner, „Uradi korak 1"). */
+    ['RegistrationApi.java', [WHEN_REGISTERING], 6],
     /* The fourth and fifth, added 22.09.2026 when ProposeTeam.tsx and RateEvent.tsx
        began to send: two more members' writes that answer 201 rather than 204, which
        is `askTheServer`'s own widening and not a fact this gate has any reason to

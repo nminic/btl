@@ -498,6 +498,7 @@
     "sending": "Sending the application...",
     "formIsNotComplete": "The application was not sent. Check the answers, the town and the country above all, then send again.",
     "passwordHasLeaked": "This password is on the blacklist. Choose another.",
+    "notSent": "Your registration did not go through this time. Everything you typed is still here, so wait a moment and send it again.",
     "addressIsTaken": "This address is already registered. Sign in with your password or use another address.",
     "password": "Password",
     "passwordRepeat": "Repeat the password",

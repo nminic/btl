@@ -258,6 +258,22 @@ class AttemptsAtTheDoorTest {
 	// ------------------------------------------------------------------ registering, by network
 
 	@Test
+	void aRegistrationTurnedAwayAsAMachinesSpendsOneOfTheHoursFive() throws Exception {
+		String network = aFreshNetwork();
+		Map<String, Object> form = aGrownUpAt(aFreshAddress());
+
+		form.put("formCheck", "filled");
+
+		for (int attempt = 0; attempt < 5; attempt++) {
+			assertThat(register(network, form).getContentAsString())
+					.isEqualTo("{\"reason\":\"" + RegistrationApi.THE_REGISTRATION_WAS_NOT_SENT + "\"}");
+		}
+
+		form.put("formCheck", "");
+		assertThat(register(network, form).getStatus()).isEqualTo(429);
+	}
+
+	@Test
 	void fiveRegistrationsFromOneNetworkAreLetInAndTheSixthIsRefusedForAnHour() throws Exception {
 		String network = aFreshNetwork();
 
