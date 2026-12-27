@@ -85,6 +85,10 @@ describe('what an event being entered carries over one being changed', () => {
     expect(creationFrom(values)).toEqual({ ...upsertFrom(values), copiedFrom: 1060 })
     expect(upsertFrom(values)).not.toHaveProperty('copiedFrom')
   })
+
+  it('does not say the moment it starts at, which the server works out', () => {
+    expect(upsertFrom({ name: 'Trka', startsAt: '2027-05-08T07:00:00Z' })).not.toHaveProperty('startsAt')
+  })
 })
 
 describe('what a race being written carries', () => {
@@ -121,6 +125,8 @@ describe('what a race being written carries', () => {
        `RaceWriteApi.Upsert` takes nine fields with `category` not among them. Sent anyway
        it would be a second opinion about a derived value. */
     expect(Object.keys(raceUpsertFrom(row, '77'))).not.toContain('category')
+    /* Nor the moment it starts at, which the server works out of the hour and the country. */
+    expect(Object.keys(raceUpsertFrom({ ...row, ...{ startsAt: '2027-05-08T07:00:00Z' } }, '77'))).not.toContain('startsAt')
   })
 
   it('turns the hours the table asks for into the seconds the column keeps', () => {

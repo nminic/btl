@@ -44,13 +44,13 @@ describe('an unscored race in the calendar', () => {
 
     const tile = screen.getByRole('link', { name: new RegExp(THE_EVENT) })
 
-    expect(tile.className).toBe('chip chip--unscored')
+    expect(tile).toHaveClass('tile', 'tile--unscored')
     /* The word beside the colour (WCAG 2.2 SC 1.4.1), spoken. */
     expect(tile).toHaveAccessibleName(new RegExp(sr.event.kind.unscored))
     /* And nothing of the five lengths, drawn or spoken, although the file carries `ultra` for this race. */
     expect(tile.querySelectorAll('.length-dot')).toHaveLength(0)
     expect(tile).not.toHaveTextContent(sr.category.ultra)
-    expect(container.querySelectorAll('.chip--unscored')).toHaveLength(1)
+    expect(container.querySelectorAll('.tile--unscored')).toHaveLength(1)
   }, SLOW)
 
   it('is named in the legend, in the plural, beside the three kinds it joins', async () => {

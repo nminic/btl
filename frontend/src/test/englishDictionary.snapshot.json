@@ -720,7 +720,11 @@
     "addOnDay": "New event on {date}",
     "spanDays": "from {from} to {to}",
     "featured": "featured event",
-    "legendUnscored": "Unscored races"
+    "legendUnscored": "Unscored races",
+    "mine": "you are going",
+    "kindAt": "{kind} at {at}",
+    "legendMine": "You are going",
+    "legendMembers": "How many members are going"
   },
   "race": {
     "kind": {
@@ -806,6 +810,10 @@
         "few": "days to the gathering",
         "other": "days to the gathering"
       },
+      "toStart": "to the start",
+      "toTraining": "to the training",
+      "toGathering": "to the gathering",
+      "dayLetter": "d",
       "today": "Today",
       "raceDay": "is race day",
       "trainingDay": "is training day",

@@ -14,6 +14,7 @@ const EVENT: BtlEvent = {
   description: 'Trka kroz gradsko jezgro, sa dva kruga.',
   link: 'https://organizator.example/trka',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
 }
 

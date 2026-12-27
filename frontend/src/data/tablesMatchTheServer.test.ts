@@ -196,6 +196,7 @@ function inputs(season: Fixture) {
     description: '',
     link: '',
     startTime: '',
+    startsAt: one.startsAt,
     copiedFrom: null,
   }))
 
@@ -209,6 +210,7 @@ function inputs(season: Fixture) {
     startTime: '',
     cutoffSeconds: 0,
     endsAt: '',
+    startsAt: '',
     limitSeconds: 0,
     distanceKm: Number(one.kilometers),
     ascentM: 0,

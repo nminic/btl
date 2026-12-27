@@ -49,6 +49,7 @@ const race = (id: number, of: ReturnType<typeof event>) => ({
   startTime: '09:00',
   cutoffSeconds: 12600,
   endsAt: `${of.date}T12:30`,
+  startsAt: '',
   distanceKm: 21.1,
   ascentM: 14,
   descentM: 14,

@@ -178,6 +178,7 @@ const anEvent = {
   link: '',
   copiedFrom: null,
   startTime: '',
+  startsAt: '',
 }
 
 const aRace = {
@@ -196,6 +197,7 @@ const aRace = {
   startTime: '09:00',
   cutoffSeconds: 21600,
   endsAt: '2010-05-08T15:00',
+  startsAt: '',
 }
 
 /** A result of somebody who has registered and has no member number yet, which is
