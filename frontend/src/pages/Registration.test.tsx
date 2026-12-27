@@ -531,7 +531,11 @@ describe('what tells a machine from a person', () => {
     })
     watch.observe(alert, { subtree: true, childList: true, characterData: true })
 
-    await user.type(screen.getByLabelText(/^Ime$/), 'Vladimir')
+    /* The cursor stands on the field still wrong, and its name stays all the same. */
+    act(() => {
+      screen.getByLabelText(/^Prezime$/).focus()
+    })
+    fireEvent.change(screen.getByLabelText(/^Ime$/), { target: { value: 'Vladimir' } })
 
     await waitFor(() => {
       expect(namesInTheAlert()).toEqual([`Prezime: ${sr.form.errors.required}`])
