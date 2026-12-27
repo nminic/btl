@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { must } from '../../test/at'
 import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
@@ -381,7 +381,11 @@ describe('what the window says when the server does not do it', () => {
     const save = within(sheet).getByRole('button', { name: 'Sačuvaj belešku' })
 
     await user.type(field, 'Tekst.')
-    await user.click(save)
+    /* Two presses before the window is drawn again, which the word of the window cannot stop, and one after. */
+    act(() => {
+      save.click()
+      save.click()
+    })
     await user.click(save)
     await within(sheet).findByText('Šalje se')
     answer(refused('theNoteIsTooLong'))
