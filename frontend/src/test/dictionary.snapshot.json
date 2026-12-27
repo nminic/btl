@@ -336,7 +336,11 @@
       "marathon": "Najviše maratona",
       "ultra": "Najviše ultramaratona"
     },
-    "pointsUnit": " BTL poena",
+    "pointsUnit": {
+      "one": " BTL poen",
+      "few": " BTL poena",
+      "other": " BTL poena"
+    },
     "pointsUnitShort": " p",
     "cities": "Gradova iz kojih dolaze članovi",
     "lengthKm": "km",
@@ -535,7 +539,16 @@
   "units": {
     "kilometers": "{value} km",
     "meters": "{value} m",
-    "btlPoints": "{value} BTL poena",
+    "btlPoints": {
+      "one": "{value} BTL poen",
+      "few": "{value} BTL poena",
+      "other": "{value} BTL poena"
+    },
+    "pointsWord": {
+      "one": "bod",
+      "few": "boda",
+      "other": "bodova"
+    },
     "raceCount": {
       "one": "{count} trka",
       "few": "{count} trke",
@@ -736,10 +749,13 @@
       "dragTime": "Prevuci svoj kružić do vremena koje planiraš.",
       "dragKilometres": "Prevuci svoj kružić do kilometara koje planiraš.",
       "brings": "donosi",
-      "points": "bodova",
       "timeOn": "Vreme na trci {race}",
       "kilometresOn": "Kilometri na trci {race}",
-      "value": "{plan}, {points} bodova",
+      "value": {
+        "one": "{plan}, {points} bod",
+        "few": "{plan}, {points} boda",
+        "other": "{plan}, {points} bodova"
+      },
       "hintTime": "Strelica desno: brže vreme i više bodova.",
       "hintKilometres": "Strelica desno: više kilometara i više bodova.",
       "before": "Naši članovi na prethodnim izdanjima",
@@ -916,7 +932,6 @@
       },
       "day": {
         "title": "Tvoj dan",
-        "points": "bodova",
         "years": "Ti na ovoj trci kroz godine"
       },
       "entry": {
@@ -1641,7 +1656,11 @@
       "choice": {
         "byName": "predlog po imenu uplatioca",
         "byReference": "predlog po pozivu na broj",
-        "severalNotChosen": "{count} predloga po imenu, nijedan nije izabran",
+        "severalNotChosen": {
+          "one": "{count} predlog po imenu, nijedan nije izabran",
+          "few": "{count} predloga po imenu, nijedan nije izabran",
+          "other": "{count} predloga po imenu, nijedan nije izabran"
+        },
         "unoffered": "predlog: {whose}"
       }
     },

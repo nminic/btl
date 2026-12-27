@@ -201,6 +201,22 @@ describe('a run of one’s own that is still waiting', () => {
     expect(row.queryByText(/bodova$/)).toBeNull()
   }, SLOW)
 
+  /* Owner, 27.12.2026: the noun agrees with the two decimals. 21,1 km with 540 up and 540 down in 1:00:06 is 116,01
+     and in 1:00:00 it is 116,54, so two rows ask for two forms and neither can borrow the other's number. */
+  it('writes „poen” beside a number that ends in one, and „poena” beside the one beside it', async () => {
+    answering(() => [
+      aRun(41, { state: 'waiting', reason: null, raceName: 'Jedan', seconds: 3606 }),
+      aRun(42, { state: 'waiting', reason: null, raceName: 'Cetiri', seconds: 3600 }),
+    ])
+    renderAt(MINE, 'competitor', ME, undefined, null)
+
+    const rows = (await sentRows()).map((one) => within(one))
+    const rowOf = (name: string) => must(rows.find((row) => row.queryByText(name) !== null), name)
+
+    expect(rowOf('Jedan').getByText(/116,01 BTL poen$/)).toBeVisible()
+    expect(rowOf('Cetiri').getByText(/116,54 BTL poena$/)).toBeVisible()
+  }, SLOW)
+
   it('counts a run at a race to a limit by the formula of such a race, and any other kind by the formula of a length', async () => {
     /* The same figures, the same 21,1 km with 540 up and 540 down in 1:52:10, are 24,95 at a race to
        a limit and 20,86 at every other (the formula of 27.11.2026, worked in Python; the server's

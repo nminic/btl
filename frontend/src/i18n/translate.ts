@@ -26,22 +26,31 @@ function resolve(dictionary: Dictionary, key: string): string | Dictionary | und
   return node
 }
 
-/* Kept per locale, like the formatters in ./format.ts and for the same reason:
+/* Kept per locale and per number of written decimals, like the formatters in ./format.ts and for the same reason:
  * building an Intl object costs, using one again does not. This one is the
  * hottest of the three, because a plural key is what the front page counters read
  * on every frame of the number they unroll. */
 const plurals = new Map<string, Intl.PluralRules>()
 
-function pluralRules(locale: string): Intl.PluralRules {
+/**
+ * @param decimals how many decimals the number is WRITTEN with, where the screen writes a fixed number of them.
+ *   The noun agrees with what is written: „2,00 bodova" and not „2,00 boda", which is what the bare number 2
+ *   would choose (owner, 27.12.2026). Nothing is the number as it is.
+ */
+function pluralRules(locale: string, decimals: number | undefined): Intl.PluralRules {
   const tag = intlTag(locale)
-  const found = plurals.get(tag)
+  const key = `${tag}|${decimals ?? ''}`
+  const found = plurals.get(key)
 
   if (found !== undefined) {
     return found
   }
 
-  const made = new Intl.PluralRules(tag)
-  plurals.set(tag, made)
+  const made = new Intl.PluralRules(
+    tag,
+    decimals === undefined ? {} : { minimumFractionDigits: decimals, maximumFractionDigits: decimals },
+  )
+  plurals.set(key, made)
 
   return made
 }
@@ -82,7 +91,8 @@ export function translate(
     return key
   }
 
-  const category = pluralRules(locale).select(count)
+  const decimals = typeof params.decimals === 'number' ? params.decimals : undefined
+  const category = pluralRules(locale, decimals).select(count)
   const form = node[category] ?? node.other
 
   if (typeof form !== 'string') {
