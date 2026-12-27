@@ -410,6 +410,9 @@ describe('a run that waits, changed', () => {
     renderAt(`${NEW}?izmena=91`, 'competitor', ME, undefined, TODAY)
     await user.type(await screen.findByLabelText(/^Komentar/, undefined, SOON), ' Još reči.')
     runs = [FIRST]
+
+    const read = reads('/api/me/result-submissions')
+
     await user.click(send())
 
     const alert = await screen.findByRole('alert', undefined, SOON)
@@ -419,6 +422,10 @@ describe('a run that waits, changed', () => {
     }
 
     expect(screen.getByLabelText(/^Komentar/)).toHaveValue('Moj komentar. Još reči.')
+
+    /* AND THE LIST IS NOT READ AGAIN UNDER THE FORM: without the run on it, the next press would send a new one. */
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(reads('/api/me/result-submissions')).toBe(read)
 
     await user.click(send())
     await waitFor(() => {
