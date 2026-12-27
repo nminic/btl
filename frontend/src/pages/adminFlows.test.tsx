@@ -453,7 +453,7 @@ describe('verification', () => {
     const served = globalThis.fetch
     // An empty league has nothing to approve, and a zero beside a name is noise.
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
-      String(input).endsWith('/api/panel/season')
+      String(input).includes('/api/panel/')
         ? served(input)
         : Response.json(String(input).endsWith('/api/roster') ? { seasonOnSale: 2027, competitors: [] } : []),
     )
