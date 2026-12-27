@@ -178,7 +178,9 @@ describe('the window „Beleške”', () => {
 
     const sheet = await theWindowOf(user, 'Petar Lazić')
 
-    await user.click(await within(sheet).findByRole('button', { name: 'Izmeni belešku od 20.12.2026.' }))
+    /* What was begun of a new one is there again after each, and nothing of the text given up. */
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Nova beleška' }), 'Započeto.')
+    await user.click(within(sheet).getByRole('button', { name: 'Izmeni belešku od 20.12.2026.' }))
     await user.click(within(sheet).getByRole('button', { name: 'Sačuvaj izmenu' }))
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Izmeni belešku od 20.12.2026.' })).toHaveFocus())
 
@@ -186,7 +188,7 @@ describe('the window „Beleške”', () => {
     await user.type(within(sheet).getByRole('textbox', { name: /^Izmena/ }), ' Još.')
     await user.click(within(sheet).getByRole('button', { name: 'Odustani' }))
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Izmeni belešku od 02.11.2026.' })).toHaveFocus())
-    expect(within(sheet).getByRole('textbox', { name: 'Nova beleška' })).toHaveValue('')
+    expect(within(sheet).getByRole('textbox', { name: 'Nova beleška' })).toHaveValue('Započeto.')
     expect(theWrites()).toEqual([])
   }, SLOW)
 
