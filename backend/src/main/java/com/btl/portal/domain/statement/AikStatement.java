@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -41,7 +42,10 @@ import java.util.stream.Collectors;
  * <p><b>THE REFERENCE is the receiver's one, and the bank prints it as „Poziv na br.(odobrenja):"</b> (measured
  * 27.12.2026 on the real statements), under the purpose, the model first: „99 -" with nothing after it, which is
  * no reference, or the model, a dash and the number. The model and the dashes are taken off, so ten digits are
- * ours and anything else is a number nobody knows, which waits for a person like every unknown one. „Poziv na
+ * ours and anything else is a number nobody knows, which waits for a person like every unknown one, but two.
+ * A number of nothing but zeros is no reference. And the portal's QR code writes its own number with no model in
+ * front, so a bank may print its first two digits as one, „20 - 27000001": a model that makes ten digits
+ * beginning with „20" together with a number that has fewer is part of the number. „Poziv na
  * br.(zaduženja):" is the payer's own number and is never read. Both lines stay in the purpose too, where the
  * owner has seen them so far. „Poziv na broj:", which no real statement has shown, is read as well and stays
  * out of the purpose. A reference is read only from a line that begins with a label in the column of labels
@@ -53,7 +57,7 @@ import java.util.stream.Collectors;
  * only the last item of a page whose totals are not on it can go on; it ends with its line of dates
  * („Datum izvršenja:"), on its own page or on a later one before the next item or the totals; a line of fields
  * under those dates refuses the file, so nothing about a payment is left behind unread, and a line there that names
- * no field is left out, being a footer or the top of the next page. A line between the top of a later page and the
+ * no field is left out, being a footer or the top of the next page, as is the heading of a later page. A line between the top of a later page and the
  * dates is left out only when it is surely the heading: down to the two column heads, or printed on another page
  * too. Any other stays with the item, so the purpose of a broken one may carry words of a heading; what a payment
  * is, its amount, payer, account, order and reference, is never read from such a line.
@@ -151,7 +155,12 @@ public final class AikStatement {
 			.withResolverStyle(ResolverStyle.STRICT);
 
 	/** The model the bank prints in front of its two numbers, „97 -", „99 -" or a dash alone. */
-	private static final Pattern A_BANKS_MODEL = Pattern.compile("^[0-9]{0,2} ?-");
+	private static final Pattern A_BANKS_MODEL = Pattern.compile("^([0-9]{0,2}) ?-");
+
+	/** Ten digits beginning with the century of a season, as the portal's own reference does. */
+	private static final Pattern OURS_WITH_ITS_YEAR = Pattern.compile("^20[0-9]{8}$");
+
+	private static final Pattern NOTHING_BUT_ZEROS = Pattern.compile("^0*$");
 
 	/** The labels of an item's fields, each as the words it is printed in. */
 	private static final List<List<String>> LABELS = List.of(
@@ -475,13 +484,10 @@ public final class AikStatement {
 					.filter(line -> line != opening && line.page() == here
 							&& (here < stop.page() || line.y() < stop.y() - ONE_LINE))
 					.toList();
-			int from = 0;
+			/* The heading of a later page is nobody's field, whether or not the item goes on under it. */
+			int from = page > opening.page() ? underTheHeading(onIt, lines, debitHead, creditHead) : 0;
 
 			if (!closed) {
-				if (page > opening.page()) {
-					from = underTheHeading(onIt, lines, debitHead, creditHead);
-				}
-
 				int dates = 0;
 
 				while (dates < onIt.size() && !onIt.get(dates).closesAnItem()) {
@@ -591,9 +597,16 @@ public final class AikStatement {
 		return switch (label) {
 			case "broj:" -> referenceOf(value);
 			case "br.(odobrenja):" -> {
-				String number = referenceOf(A_BANKS_MODEL.matcher(value).replaceFirst("")).replace("-", "");
+				Matcher model = A_BANKS_MODEL.matcher(value);
+				boolean modelled = model.find();
+				String number = referenceOf(modelled ? value.substring(model.end()) : value).replace("-", "");
+				String together = modelled ? model.group(1) + number : number;
 
-				yield number.isEmpty() ? null : number;
+				if (OURS_WITH_ITS_YEAR.matcher(together).matches()) {
+					yield together;
+				}
+
+				yield NOTHING_BUT_ZEROS.matcher(number).matches() ? null : number;
 			}
 			default -> null;
 		};

@@ -251,6 +251,29 @@ class StatementApiTest {
 				.containsExactly(child + "|2028000048");
 	}
 
+	/**
+	 * THE NUMBER OF THE PORTAL'S QR CODE, its first two digits printed as a model: „20 - 28000047". It names the
+	 * member, who pays for himself on one line and for his child on the other.
+	 */
+	@Test
+	void aNumberPrintedWithItsFirstTwoDigitsAsAModelNamesTheMemberAndTheChild() throws Exception {
+		long parent = competitor("000047", "Roditelj", "Placa", A_TOWN_IN_SERBIA);
+		long child = competitor("000048", "Dete", "Placa", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(4)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("20 - 28000048", null)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("20 - 28000047", null));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable", "reliable");
+		assertThat(candidates(taken, 0)).containsExactly(child);
+		assertThat(candidates(taken, 1)).containsExactly(parent);
+		assertThat(confirmedReliable(lineId(taken, 0), lineId(taken, 1))).containsExactly("booked", "booked");
+		assertThat(db.sql("select competitor_id || '|' || reference from payment").query(String.class).list())
+				.containsExactlyInAnyOrder(child + "|2028000048", parent + "|2028000047");
+	}
+
 	/* ------------------------------------------------------------------------------------
 	   A PAYMENT WITHOUT A REFERENCE
 	   ------------------------------------------------------------------------------------ */

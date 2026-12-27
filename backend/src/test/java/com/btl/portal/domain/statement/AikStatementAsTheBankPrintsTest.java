@@ -48,7 +48,22 @@ class AikStatementAsTheBankPrintsTest {
 			"99 -, none",
 			"-, none",
 			"97 - 12345, 12345",
-			"97 - 9x-999999-999, 9x999999999"})
+			"97 - 9x-999999-999, 9x999999999",
+			/* The number of the portal's QR code as a bank that takes its first two digits for a model prints it. */
+			"20 - 27000001, 2027000001",
+			"20-27000001, 2027000001",
+			"20 - 27-000001, 2027000001",
+			"20 - 2027000001, 2027000001",
+			"97 - 27000001, 27000001",
+			"20 - 7000001, 7000001",
+			"20 - 270000011, 270000011",
+			/* Nothing but zeros is no reference, and any other number is one. */
+			"0, none",
+			"00, none",
+			"97 - 00, none",
+			"- 0000000000, none",
+			"1, 1",
+			"97 - 10, 10"})
 	void theReceiversNumberIsTheReference(String printed, String reference) throws Exception {
 		assertThat(only(printed, "99 -").reference()).isEqualTo(reference);
 	}

@@ -288,6 +288,30 @@ class AikStatementPageBreakTest {
 	}
 
 	/**
+	 * The heading of a later page may print its account in the column of an item's labels, where it looks like a
+	 * field. It refuses nothing, also when the item above it was closed by its dates on the page before.
+	 */
+	@Test
+	void anAccountOfAHeadingInTheColumnOfLabelsRefusesNothing() throws Exception {
+		Endless endless = Endless.of(threeItems());
+		AikStatement.Read whole = AikStatement.of(endless.cutBefore(Set.of(), Heading.NONE, false));
+		int second = lineOfTheItem(endless, "2.");
+
+		for (int cut : new int[] {second, second - 2}) {
+			List<AikStatement.Word> words = endless.cutBefore(Set.of(cut), Heading.WHOLE, false);
+			float at = words.stream().filter(word -> word.page() == 2 && word.text().equals("Račun:")
+					&& word.x() < 40).findFirst().orElseThrow().y();
+			List<AikStatement.Word> moved = words.stream()
+					.map(word -> word.page() == 2 && word.y() == at && word.x() < 300
+							? new AikStatement.Word(2, word.x() + 38.8f, word.right() + 38.8f, word.y(), word.text())
+							: word)
+					.toList();
+
+			assertThat(AikStatement.of(moved)).as("cut before line %d", cut).isEqualTo(whole);
+		}
+	}
+
+	/**
 	 * RANDOM STATEMENTS CUT AT RANDOM, three thousand of them: any number of items up to twelve, with and without
 	 * a reference, purposes of one to six lines, up to five cuts.
 	 */
