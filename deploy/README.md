@@ -232,7 +232,7 @@ chose. Confirming proves somebody READS that mailbox, not that whoever holds the
 owns it.
 
 
-Twenty-one names, and no value of any of them belongs in this repository or in any
+Twenty-two names, and no value of any of them belongs in this repository or in any
 message:
 
 | name | what it is | required |
@@ -769,13 +769,14 @@ deleted from Google.
 
 The database name, role and password come from `/opt/btl-qa/deploy/.env`, which
 is gitignored and never committed. Compose reads the `.env` of the directory the
-deploy command runs from, and that is `deploy/`. Copy the thirteen `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
-of `.env.example` in the repository root and set a real password; the other six are
+deploy command runs from, and that is `deploy/`. Copy the fourteen `QA_*` lines (three `QA_POSTGRES_*` and four `QA_MAIL_*`) out
+of `.env.example` in the repository root and set a real password; the other seven are
 `QA_TRANSLATOR_KEY` and `QA_TRANSLATOR_REGION`, the Azure Translator pair, which may stay
 empty (QA then shows every text as it was written), `QA_CALENDAR_SECRET`, a value of QA's own
 as long as production's (without it no calendar address can be made on QA), and
 `QA_GOOGLE_CLIENT_ID`, `QA_GOOGLE_CLIENT_SECRET` and `QA_GOOGLE_TOKEN_KEY`, the last again a value of
-QA's own (without any one of them the calendar on a Google account is not offered):
+QA's own (without any one of them the calendar on a Google account is not offered), and
+`QA_VISITS_COUNTING`, where `true` counts visits and anything else does not:
 
 ```bash
 cd /opt/btl-qa/deploy
