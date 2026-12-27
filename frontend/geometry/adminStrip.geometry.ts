@@ -98,7 +98,8 @@ async function boxes(page: Page) {
           ink: getComputedStyle(one).color,
           current: one.getAttribute('aria-current') === 'page',
           ground: getComputedStyle(one).backgroundColor,
-          bar: getComputedStyle(one).boxShadow,
+          /* The golden trail: drawn whole, or shrunk to nothing (`styles/goldenTrail.css`). */
+          trail: getComputedStyle(one, '::after').transform,
         })),
       lane: (() => {
         const lane = document.querySelector('.terrain--lane')
@@ -225,12 +226,13 @@ for (const at of WIDE) {
       expect((tally?.right ?? 0) <= (column?.right ?? 0) + SLACK, 'the tally inside the strip').toBe(true)
     }
 
-    /* The screen in view: a ground the others do not have, and the bar down its side. */
+    /* The screen in view: the trail up its side and the ink, on the same ground as the others. Where the trail stands is
+       held by `goldenTrail.geometry.ts`. */
     const here = seen.links.filter((one) => one.current)
 
     expect(here).toHaveLength(1)
-    expect(here[0]?.bar).toContain('inset')
-    expect(seen.links.filter((one) => !one.current).every((one) => one.ground !== here[0]?.ground)).toBe(true)
+    expect(here[0]?.trail).toBe('none')
+    expect(seen.links.filter((one) => !one.current).every((one) => one.trail !== 'none' && one.ink !== here[0]?.ink && one.ground === here[0]?.ground)).toBe(true)
 
     expect(seen.lane, 'no lane beside administration').toBe('none')
   })
@@ -283,12 +285,12 @@ function theRowIsOne(seen: Seen, room: number, rem: number) {
     expect(firstCell?.height).toBeGreaterThanOrEqual(firstOfTheHeader.height - SLACK)
   }
 
-  /* The screen in view: the ink of the text and a bar under it, which the others do not have. */
+  /* The screen in view: the ink of the text and the trail under it, which the others do not have. */
   const here = seen.links.filter((one) => one.current)
 
   expect(here).toHaveLength(1)
-  expect(here[0]?.bar).toContain('inset')
-  expect(seen.links.filter((one) => !one.current).every((one) => one.bar === 'none' && one.ink !== here[0]?.ink)).toBe(true)
+  expect(here[0]?.trail).toBe('none')
+  expect(seen.links.filter((one) => !one.current).every((one) => one.trail !== 'none' && one.ink !== here[0]?.ink)).toBe(true)
 }
 
 for (const at of NARROW) {

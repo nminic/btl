@@ -17,9 +17,9 @@
  * new one grows from the left, in the direction of running; for a reader who asks for less movement it is simply there
  * (`index.css`, the rule for reduced motion).
  *
- * The words of an item on the ground of the header: 8,30:1 at rest, 12,17:1 under the pointer and 18,23:1 chosen. The
- * line: 8,03:1 where it is the step in its middle and 10,77:1 at its bright end; its faded beginning is a flourish and
- * carries nothing (`styles/goldenTrail.test.ts`). */
+ * The words of an item at the top of the header, the lighter end of it: 7,83:1 at rest, 11,48:1 under the pointer and
+ * 17,19:1 chosen. The line, on the lightest ground it lies on, the strip of the notice: 6,75:1 in its middle and 9,06:1
+ * at its bright end; its faded beginning is a flourish and carries nothing (`styles/goldenTrail.test.tsx`). */
 .shell__link,
 .adminsection__link {
   transition: color var(--fast);

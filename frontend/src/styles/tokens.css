@@ -254,7 +254,7 @@
      read as a caption on the thing rather than as the name of it. */
   --heading: var(--white);
   /* An item of the navigation under the pointer, a step short of the one that is chosen, so that the two are not the
-     same white (`styles/goldenTrail.css`). 12,17:1 on the header. */
+     same white (`styles/goldenTrail.css`). At least 11,48:1 on the header. */
   --nav-hover-ink: #c9d4e4;
   --nav-current-ink: var(--white);
   /* The golden trail, as the stops of its gradient, because it lies along a row and stands up in a column: from nothing

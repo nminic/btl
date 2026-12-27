@@ -149,7 +149,7 @@
 }
 
 /* THE FOOT HAS NO EDGE TO STAND ON: its three words are in the middle of it, over nothing, and break into rows on a
-   telephone. So the trail is a thinner line right under the word, as long as the word. MY derivation: the draft does not
+   telephone. So the trail is a thinner line right under the word, as long as the word. Derived from the draft, which does not
    draw the foot. */
 .shell__footer .shell__link::after {
   inset-inline: var(--space-10);
