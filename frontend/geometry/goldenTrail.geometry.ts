@@ -245,12 +245,14 @@ for (const at of [{ width: 360, text: 100 }, { width: 1280, text: 100, height: 3
 /* With the text at 200% the words take two rows from 1400px, where the header has them, because the column stops at 1100px. */
 const TWO_ROWS: At = { width: 1440, text: 200, height: 700 }
 
+/* The first word is always in the first row and the last one in the last. Where the one between them falls is the font's to say, and
+   it is not the same on every machine, so the row is read off the page and never written here. */
 for (const [address, name, row] of [
   ['/en/takmicari', 'Competitors', 'first'],
-  ['/en/kalendar', 'Calendar', 'first'],
+  ['/en/kalendar', 'Calendar', 'either'],
   ['/en/administracija/timovi', 'Administration', 'last'],
 ] as const) {
-  test(`of two rows of words the trail stands with its own, ${name} in the ${row}, at ${label(TWO_ROWS)}`, async ({ open }) => {
+  test(`of two rows of words the trail stands with its own, ${name} in ${row}, at ${label(TWO_ROWS)}`, async ({ open }) => {
     const { page, probe } = await open(TWO_ROWS, address, 'header .brand', THE_ADMINISTRATOR)
 
     await page.evaluate(() => { scrollTo(0, 0) })
@@ -272,7 +274,13 @@ for (const [address, name, row] of [
 
     expect((rows[1] ?? 0) - (first?.box.bottom ?? 0)).toBeCloseTo(8, 0)
 
-    if (row === 'last') {
+    const last = one.item.box.top === rows[1]
+
+    if (row !== 'either') {
+      expect(last, 'the row this word is in').toBe(row === 'last')
+    }
+
+    if (last) {
       await liesOnTheEdge(page, one)
     } else {
       expect(one.trail.bottom - one.trail.top).toBe(3)
