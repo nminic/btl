@@ -348,6 +348,25 @@ describe('what the server in front of the portal is told', () => {
   })
 
   /**
+   * AND THE MANIFEST THE PORTAL IS INSTALLED FROM GOES OUT AS ONE. Without a location of its own it is sent as
+   * `application/octet-stream`, and a file that is not in the build is answered with `index.html` and a 200, which
+   * reads as a portal that has a manifest when it has none (measured on production, 27.12.2026).
+   */
+  it('sends the manifest with its own type, a 404 when it is not there, and the policy', () => {
+    const conf = readFileSync(join(process.cwd(), 'nginx.conf'), 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+    const block = /location\s+=\s+\/manifest\.webmanifest\s*\{((?:[^{}]|\{[^{}]*\})*)\}/.exec(conf)?.[1]
+
+    expect(block, 'no exact-match location for the manifest').toBeDefined()
+    expect(block).toMatch(/types\s*\{\s*application\/manifest\+json\s+webmanifest;\s*\}/)
+    expect(block).toContain('try_files $uri =404;')
+    expect(block).toContain('add_header Cache-Control "no-cache";')
+    expect(block).toContain('add_header Content-Security-Policy $btl_content_security_policy always;')
+  })
+
+  /**
    * AND NOTHING IN PRODUCTION PUBLISHES A PORT.
    *
    * The sentence this holds up is in `nginx.conf`: the address of a connection is always
