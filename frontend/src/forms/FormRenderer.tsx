@@ -33,6 +33,7 @@ import type {
 } from './types'
 import { CountryOptions } from './CountryOptions'
 import { DatePicker } from './DatePicker'
+import { TimeField } from './TimeField'
 import { theOneNamedExactly } from './exactName'
 import { PlaceField } from './PlaceField'
 import { Suggesting } from './Suggesting'
@@ -46,6 +47,7 @@ import {
   validateForm,
 } from './validate'
 import './FormRenderer.css'
+import './timeParts.css'
 import { SYMBOL } from '../app/actionSymbol'
 import { ActionButton } from '../components/ActionButton'
 
@@ -384,10 +386,6 @@ function holds(value: string | boolean | undefined): boolean {
  * invites the refusal.
  */
 function boxFor(field: FieldDef): { type: string; inputMode: 'decimal' | 'numeric' | undefined } {
-  if (field.type === 'clock') {
-    return { type: 'text', inputMode: 'decimal' }
-  }
-
   if (field.type !== 'number') {
     return { type: field.type, inputMode: undefined }
   }
@@ -860,6 +858,16 @@ const Field = memo(function Field({
     )
   }
 
+  const typedInto = (
+    <input
+      {...shared}
+      readOnly={locked ? true : undefined}
+      {...boxFor(field)}
+      value={String(value)}
+      onChange={(e) => change(e.target.value)}
+    />
+  )
+
   /* The name of the field, which a label carries or, for the editor of a
      written text, a span (below). */
   const name = (
@@ -1067,6 +1075,22 @@ const Field = memo(function Field({
         />
       )}
 
+      {field.type === 'clock' && (
+        <TimeField
+          id={inputId}
+          name={field.name}
+          kind="clock"
+          value={String(value)}
+          label={t(field.labelKey)}
+          required={asked}
+          invalid={error !== undefined}
+          describedBy={describedBy === '' ? undefined : describedBy}
+          openAt={open}
+          locked={locked}
+          onChange={change}
+        />
+      )}
+
       {/* And only on a field somebody types into. The condition below asks the
           type and this one did not, so a `select`, a `textarea` or a picture given
           a list would draw two controls carrying the same `id`. Nothing on the
@@ -1088,16 +1112,13 @@ const Field = memo(function Field({
         (field.type === 'text' ||
           field.type === 'email' ||
           field.type === 'password' ||
-          field.type === 'number' ||
-          field.type === 'clock') && (
-          <input
-            {...shared}
-            readOnly={locked ? true : undefined}
-            {...boxFor(field)}
-            value={String(value)}
-            onChange={(e) => change(e.target.value)}
-          />
-        )}
+          field.type === 'number') &&
+        (field.partOfATime !== true ? (
+          typedInto
+        ) : (
+          /* One of the three boxes of the time of a result, which stand in one frame (`timeParts.css`). */
+          <span className="timeparts__one">{typedInto}</span>
+        ))}
 
       {error !== undefined && (
         <p className="field__error" id={errorId}>
@@ -1769,7 +1790,7 @@ export function FormRenderer({
 
           return (
             <div
-              className="form__row"
+              className={fields.some(({ field }) => field.partOfATime === true) ? 'form__row timeparts' : 'form__row'}
               key={key}
               /* How many columns this row has is counted here rather than written
                  in the definition, so moving a field between rows is one number in

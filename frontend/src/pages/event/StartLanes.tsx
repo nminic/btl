@@ -226,7 +226,7 @@ function Lane({
 }
 
 /**
- * WHEN A RACE STARTS AND UNTIL WHEN ITS COURSE IS OPEN, in the words the owner read before he chose them: „Start 9.00,
+ * WHEN A RACE STARTS AND UNTIL WHEN ITS COURSE IS OPEN, in the words the owner read before he chose them: „Start 9:00,
  * limit 6 sati, do 15.00", and „Kad limita nema, piše samo start." (26.12.2026). The end is the server's, worked out by
  * the clock of the place, and carries its day where that is another one. A timed race lasts what its lane already says,
  * so only its start and its end are here.
