@@ -10,6 +10,22 @@
   align-items: start;
 }
 
+/* The name, the box and what is wrong with it stand on three lines the three fields share, so a name that breaks („Sekunde"
+   on a telephone with the text at 200 %) moves no box off the frame. */
+.form__row.timeparts > .field {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-inline-size: 0;
+  row-gap: var(--space-4);
+}
+
+.form__row.timeparts .field__label {
+  align-self: end;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .timeparts__one {
   position: relative;
   display: grid;
