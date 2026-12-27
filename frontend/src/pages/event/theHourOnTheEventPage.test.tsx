@@ -10,8 +10,8 @@ configure({ asyncUtilTimeout: SLOW / 2 })
 vi.setConfig({ testTimeout: SLOW })
 
 /**
- * WHEN A RACE STARTS AND UNTIL WHEN ITS COURSE IS OPEN, ON THE PAGE OF THE EVENT (owner, 26.12.2026): „Start 9.00, limit
- * 6 sati, do 15.00", „Kad limita nema, piše samo start.", and once the race is over neither.
+ * WHEN A RACE STARTS AND UNTIL WHEN ITS COURSE IS OPEN, ON THE PAGE OF THE EVENT (owner, 26.12.2026): „Start 9:00, limit
+ * 6 sati, do 15:00", „Kad limita nema, piše samo start.", and once the race is over neither.
  *
  * No two races of the weekend start at one hour, have one limit or end at one time, and none of the hours is that of the
  * event of another day, so what stands on a lane can have come from its own race alone.
@@ -62,28 +62,28 @@ describe('the hours of a race on its lane', () => {
     const line = await under('2027-01-01')
 
     expect(line('Bez ičega')).toBe('sub 17.')
-    expect(line('Samo start')).toBe('sub 17. · Start 10.30')
-    expect(line('Sa limitom')).toMatch(/^ned 18\. · Start 9\.00, limit 6 sati, do 15\.00 · \+350/)
+    expect(line('Samo start')).toBe('sub 17. · Start 10:30')
+    expect(line('Sa limitom')).toMatch(/^ned 18\. · Start 9:00, limit 6 sati, do 15:00 · \+350/)
     /* A limit nobody gave a start to is still the limit, and no end is worked out of it. */
     expect(line('Samo limit')).toBe('ned 18. · Limit 3 h 30\'')
     /* What a timed race lasts is on its lane already; its end carries its day where that is another one. */
-    expect(line('Dan i noć')).toBe('sub 17. · Start 12.00, do 12.00, ned 18.')
-    expect(line('Šest sati')).toBe('ned 18. · Start 8.15, do 14.15')
+    expect(line('Dan i noć')).toBe('sub 17. · Start 12:00, do 12:00, ned 18.')
+    expect(line('Šest sati')).toBe('ned 18. · Start 8:15, do 14:15')
   })
 
   it('are said in English with the same figures', async () => {
     const line = await under('2027-01-01', 'en')
 
-    expect(line('Samo start')).toBe('Sat 17 · Start 10.30')
-    expect(line('Sa limitom')).toMatch(/^Sun 18 · Start 9\.00, time limit 6 hours, until 15\.00 · /)
+    expect(line('Samo start')).toBe('Sat 17 · Start 10:30')
+    expect(line('Sa limitom')).toMatch(/^Sun 18 · Start 9:00, time limit 6 hours, until 15:00 · /)
     expect(line('Samo limit')).toBe('Sun 18 · Time limit 3 h 30\'')
-    expect(line('Šest sati')).toBe('Sun 18 · Start 8.15, until 14.15')
+    expect(line('Šest sati')).toBe('Sun 18 · Start 8:15, until 14:15')
   })
 
   it('stand alone on an event of one morning whose race has no climb', async () => {
     const line = await under('2027-01-01', 'sr', [aRace({ id: 1, name: 'Ravna', date: SUNDAY, startTime: '09:00' })])
 
-    expect(line('Ravna')).toBe('Start 9.00')
+    expect(line('Ravna')).toBe('Start 9:00')
   })
 
   /* „Kad trka prođe, start i limit se sklanjaju" (owner, 26.12.2026), at the moment the lane itself is drawn as one of a
@@ -93,13 +93,13 @@ describe('the hours of a race on its lane', () => {
 
     expect(line('Samo start')).toBe('sub 17.')
     expect(line('Dan i noć')).toBe('sub 17.')
-    expect(line('Sa limitom')).toMatch(/Start 9\.00, limit 6 sati, do 15\.00/)
+    expect(line('Sa limitom')).toMatch(/Start 9:00, limit 6 sati, do 15:00/)
   })
 
   it('stand on the first morning of the weekend', async () => {
     const line = await under(SATURDAY)
 
-    expect(line('Samo start')).toBe('danas · Start 10.30')
+    expect(line('Samo start')).toBe('danas · Start 10:30')
   })
 
   it('are nowhere on the page once every race of it is over', async () => {
@@ -116,12 +116,12 @@ describe('the hour of a training and of a gathering', () => {
 
   it.each(['training', 'gathering'] as const)('stands beside the day of a %s, before it and on it', async (kind) => {
     await openEvent({ event: at(kind, '18:30'), races: [], today: '2027-01-01' })
-    expect(line()).toBe('Beograd, Srbija · 18. aprila 2027., nedelja u 18.30')
+    expect(line()).toBe('Beograd, Srbija · 18. aprila 2027., nedelja u 18:30')
   })
 
   it('stands there on the day itself, and is gone the day after', async () => {
     await openEvent({ event: at('training', '18:30'), races: [], today: SUNDAY })
-    expect(line()).toContain('nedelja u 18.30')
+    expect(line()).toContain('nedelja u 18:30')
   })
 
   it('is gone the day after', async () => {
@@ -131,7 +131,7 @@ describe('the hour of a training and of a gathering', () => {
 
   it('is not said where nobody wrote it, and is said in English', async () => {
     await openEvent({ event: at('training', '10:00'), races: [], today: '2027-01-01', locale: 'en' })
-    expect(line()).toMatch(/Sunday at 10\.00$/)
+    expect(line()).toMatch(/Sunday at 10:00$/)
   })
 })
 

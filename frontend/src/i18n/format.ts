@@ -34,7 +34,7 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
 
 /** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -65,6 +65,8 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
   weekday: { weekday: 'long', timeZone: 'UTC' },
   weekdayAndDay: { weekday: 'short', day: 'numeric', timeZone: 'UTC' },
   monthShort: { month: 'short', timeZone: 'UTC' },
+  /* „decembar”, a month in a table of months of one year (the panel of the administration, 27.12.2026). */
+  month: { month: 'long', timeZone: 'UTC' },
 }
 
 /** What the shapes are, for a guard that has to say every one of them still
@@ -195,10 +197,10 @@ export function formatCourseTime(totalSeconds: number, locale: string): string {
   return `${formatNumber(hours, locale)} h ${String(minutes).padStart(2, '0')}' ${String(rest).padStart(2, '0')}''`
 }
 
-/** An hour of a day as the portal writes one in both languages, „9.00" and „16.30", out of the „09:00" the server
- *  keeps; nothing of no hour. */
+/** An hour of a day as the portal writes one in both languages, „9:00" and „16:30" (owner, 27.12.2026: „ne treba da bude
+ *  sa tačkom npr 9.00, nego sa dvotačkom"), out of the „09:00" the server keeps; nothing of no hour. */
 export function formatClock(clock: string): string {
-  return clock === '' ? '' : `${String(Number(clock.slice(0, 2)))}.${clock.slice(3, 5)}`
+  return clock === '' ? '' : `${String(Number(clock.slice(0, 2)))}:${clock.slice(3, 5)}`
 }
 
 /**
@@ -380,6 +382,16 @@ export function formatYear(isoDate: string, locale: string): string {
 /** "maj 2027." from "2027-05", for a calendar heading. */
 export function formatMonth(month: string, locale: string): string {
   return dateFormat(locale, 'monthYear').format(new Date(`${month}-01T00:00:00Z`))
+}
+
+/** The same without the year, where everything around it says which one it is: „31. oktobra”, "31 October". */
+export function formatDayOfTheYearInSentence(isoDate: string, locale: Locale): string {
+  return formatDayInSentence(isoDate, locale).replace(/,?\s\d{4}\.?$/, '')
+}
+
+/** "decembar" from "2026-12", where the year is said by everything around it. */
+export function formatMonthAlone(month: string, locale: string): string {
+  return dateFormat(locale, 'month').format(new Date(`${month}-01T00:00:00Z`))
 }
 
 /** How many days a month has, which is the only thing that says whether a range

@@ -322,6 +322,8 @@ describe('a sentence with a value put into it', () => {
          draws it moved, unchanged, into a module of its own so the table of results could
          draw it too. A status is written in figures after „brojem", so it has no case to be
          wrong in. */
+      '? (WaitingBlock.tsx)',
+      '? (WaitingBlock.tsx) <- formatDayMonth',
       '? (WhatTheServerSaid.tsx)',
       /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
          in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
@@ -394,6 +396,8 @@ describe('a sentence with a value put into it', () => {
          ostaje, trke čekaju"). The name is the race's own and stands as the subject, in the
          nominative its name is written in, so it has no case to be wrong in; and the day is
          written in figures, inside the brackets, with no word for the month. */
+      'admin.race.endsLater',
+      'admin.race.endsNextDay',
       'admin.race.notDeleted <- formatShortDate',
       'admin.racesOf',
       'admin.referralSettled',
@@ -859,6 +863,12 @@ describe('a sentence with a value put into it', () => {
       'pair.sent',
       /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
          the name of the file, which is not a sentence at all. */
+      'panel.season.before',
+      'panel.season.held',
+      'panel.season.newcomers',
+      'panel.season.payments',
+      'panel.season.recent',
+      'panel.season.title',
       'passport.alt',
       'passport.file',
       /* The name the calendar has in his phone, by the language of his mail: a proper name, in no case. */
@@ -1041,6 +1051,15 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.rewardsOfTheDeleted',
       'rosterScreen.seasonsTitle',
       'rosterScreen.sentBy <- formatNumericDate',
+      /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
+         shirt, the name first and as a subject, and the day in figures after „data”. */
+      'rosterScreen.shirt.box',
+      'rosterScreen.shirt.boxOf',
+      'rosterScreen.shirt.givenOn <- formatNumericDate',
+      'rosterScreen.shirt.line',
+      'rosterScreen.shirt.saidGiven',
+      'rosterScreen.shirt.saidTakenBack',
+      'rosterScreen.shirt.title',
       'rosterScreen.standingHead',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',

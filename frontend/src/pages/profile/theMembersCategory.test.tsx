@@ -192,7 +192,7 @@ describe('the choice of a member’s category on his card', () => {
 
       expect(within(box).getByRole('radio', { name: sr.registration.categoryFirstSeason })).toBeDisabled()
       expect(within(box).getByRole('radio', { name: sr.registration.categoryByAge })).toBeDisabled()
-      expect(within(box).getByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeVisible()
+      expect(within(box).getByText('Rok za izbor kategorije je istekao 1. januara u 10:00.')).toBeVisible()
       expect(within(box).queryByRole('status')).toBeNull()
       /* Who has no right is told why beside the deadline; who has it is told nothing more. */
       expect(within(box).queryByText(sr.memberData.categoryClosed.replace('{points}', '12')) !== null).toBe(
@@ -209,7 +209,7 @@ describe('the choice of a member’s category on his card', () => {
 
     const box = await theBox()
 
-    expect(within(box).queryByText('Rok za izbor kategorije je istekao 1. januara u 10.00.')).toBeNull()
+    expect(within(box).queryByText('Rok za izbor kategorije je istekao 1. januara u 10:00.')).toBeNull()
   }, SLOW)
 
   it('holds the box and says the deadline once when the server refuses for it', async () => {

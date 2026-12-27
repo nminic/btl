@@ -76,7 +76,7 @@ function usePhonePanel(): boolean {
 /** The filters as the panel groups them (the draft: „nalog i prijava, članstvo u izabranoj sezoni, i mesto, profil i novac”). */
 const GROUPS: readonly { key: 'account' | 'membership' | 'place'; filters: readonly FilterKey[] }[] = [
   { key: 'account', filters: ['address', 'link', 'registered'] },
-  { key: 'membership', filters: ['membership', 'basis', 'payment', 'category'] },
+  { key: 'membership', filters: ['membership', 'basis', 'payment', 'category', 'shirt'] },
   { key: 'place', filters: ['country', 'place', 'viber', 'bio', 'photo', 'referrals', 'balance'] },
 ]
 

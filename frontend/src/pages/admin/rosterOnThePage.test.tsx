@@ -155,6 +155,32 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
     server.stop()
   }, SLOW)
 
+  /** Owner, 27.12.2026: „Evidencija majica moze”. The season of the page is the one on sale, as his membership beside it. */
+  it('says whether he was given the shirt of the season on sale, when and by whom, and nothing to whoever is not its member', async () => {
+    const held = (row: RosterRow): RosterRow => ({
+      ...row,
+      memberships: [2027, 2028].map((season) => ({ season, basis: 'feeExempt', ranked: true })),
+      shirts: [{ season: 2027, size: 'S', givenOn: '2027-01-09', givenBy: 'Nikola Minić' }],
+    })
+    const onSale = async (season: number, change: (row: RosterRow) => RosterRow) => {
+      clearResourceCache()
+
+      const server = serving({ roster: sample((rows) => rows.map((one) => (one.memberNumber === HIS ? change(one) : one)), season) })
+      const drawn = renderAt(`/sr/takmicar/${HIS}/podaci`, 'superadmin', null, undefined, '2026-12-19')
+      const line = within(await block(sr.rosterScreen.page.membershipTitle)).queryByText(`Majica ${season}`)
+      const said = line === null ? null : line.nextElementSibling?.textContent
+
+      drawn.unmount()
+      server.stop()
+
+      return said
+    }
+
+    expect(await onSale(2027, held)).toBe('S · data 09.01.2027. · Nikola Minić')
+    expect(await onSale(2028, held)).toBe('M · nije data')
+    expect(await onSale(2027, (row) => ({ ...held(row), memberships: [] }))).toBeNull()
+  }, SLOW)
+
   it('draws „Pošalji…” as the envelope of the column Akcije: the word is its name, and its box says „Pošalji pismo” (N9)', async () => {
     const server = serving({ roster: sample() })
     renderAt(`/sr/takmicar/${HIS}/podaci`, 'superadmin', null, undefined, '2026-12-19')

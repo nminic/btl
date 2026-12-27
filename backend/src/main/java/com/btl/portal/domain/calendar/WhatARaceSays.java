@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
- * A RACE AS ONE LINE OF THE DESCRIPTION: „Mrazaton: start 10.00, 10 km, uspon 42 m, limit 2 h".
+ * A RACE AS ONE LINE OF THE DESCRIPTION: „Mrazaton: start 10:00, 10 km, uspon 42 m, limit 2 h".
  *
  * <p>What it fixes is what it says (V7): a race of a length its length, a race to a limit its limit, a free race
  * nothing. An ascent of nought is not said, because nought is also what a race whose ascent nobody typed carries. The

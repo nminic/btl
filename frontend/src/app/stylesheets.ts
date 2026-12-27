@@ -42,6 +42,8 @@ import '../forms/FieldHint.css'
 import '../forms/DatePicker.css'
 import '../forms/PlaceField.css'
 import '../forms/Suggesting.css'
+import '../forms/TimeField.css'
+import '../forms/timeParts.css'
 import '../components/ActionButton.css'
 import '../pages/member/Member.css'
 import '../components/CategoryDonut.css'
@@ -101,6 +103,7 @@ import '../pages/admin/Roster.css'
 import '../pages/admin/RosterPanel.css'
 /* The windows „Preporuke” and „Istorija balansa” of the screen „Takmičari”, phase 5b (21.12.2026): every selector its own. */
 import '../pages/admin/RosterBookWindows.css'
+import '../pages/admin/RosterShirtParts.css'
 /* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
 import '../pages/admin/EventTable.css'
 /* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */
@@ -128,3 +131,9 @@ import '../pages/profile/Progress.css'
 /* The running passport (26.12.2026): every selector its own (`passport`, `passport-open`) but the grid of the head of a profile
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
+/* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
+   `panel-season`). */
+import '../pages/admin/panel/Panel.css'
+import '../pages/admin/panel/PanelCard.css'
+import '../pages/admin/panel/WaitingBlock.css'
+import '../pages/admin/panel/SeasonBlock.css'

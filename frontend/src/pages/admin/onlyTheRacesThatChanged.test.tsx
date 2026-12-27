@@ -244,7 +244,7 @@ describe('the races a save of an event sends', () => {
     await user.type(screen.getByLabelText(`Uspon (m), ${at}. trka`), '300')
     await user.type(screen.getByLabelText(`Spust (m), ${at}. trka`), '200')
     await user.selectOptions(screen.getByLabelText(`Vrsta, ${at}. trka`), 'time')
-    await user.type(screen.getByLabelText(`Trajanje (h), ${at}. trka`), '6')
+    await user.type(screen.getByLabelText(`Trajanje, ${at}. trka, sati`), '6')
     await save(user)
 
     const made = must(
@@ -271,7 +271,7 @@ describe('the races a save of an event sends', () => {
     const at = String(rowOf(length))
 
     await user.selectOptions(screen.getByLabelText(`Vrsta, ${at}. trka`), 'time')
-    await user.type(screen.getByLabelText(`Trajanje (h), ${at}. trka`), '3')
+    await user.type(screen.getByLabelText(`Trajanje, ${at}. trka, sati`), '3')
     await save(user)
 
     const copied = must(

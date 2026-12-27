@@ -2419,7 +2419,19 @@ export type RosterRow = {
   mayReset?: boolean
   /** When each letter last went to his account, with the key of that sending (V128), by its kind. */
   lastSent?: Partial<Record<RosterLetterKind, { id: number; at: string; afterTheAddress?: true }>>
+  /** His size of today. */
+  shirtSize?: ShirtSize
+  /** Every shirt of a season he was given (V140), oldest season first; a season not among them was not given. */
+  shirts?: RosterShirt[]
 }
+
+/** The seven sizes of a shirt, in their order (`competitor_shirt_size_known`, V8). */
+export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'] as const
+
+export type ShirtSize = (typeof SHIRT_SIZES)[number]
+
+/** One shirt that was given (`RosterShirtApi.Shirt`): the size he was given, the day and who wrote it down. */
+export type RosterShirt = { season: number; size: ShirtSize; givenOn: string; givenBy: string }
 
 /** The letters the first place of the column Akcije holds (owner, 20.12.2026: „podsetnik za uplatu, nova potvrda maila
  *  ili nova pozivnica”). */
@@ -2475,4 +2487,25 @@ export type RosterBook = {
 export type Roster = {
   seasonOnSale: number
   competitors: RosterRow[]
+}
+
+/** One row of the table „Po mesecima” of the panel (`PanelSeasonApi.Period`): a month, or everything before the first. */
+export type PanelPeriod = {
+  /** The first day; absent on the row of everything before the first month, where those with no day of registration are. */
+  from?: string
+  to: string
+  newcomers: number
+  payments: number
+  money: { RSD: number; EUR: number }
+}
+
+/** The answer of `GET /api/panel/season`: the season on sale, who holds it and on what, and the months, the newest first. */
+export type PanelSeason = {
+  season: number
+  competitors: number
+  payment: number
+  feeExempt: number
+  balance: number
+  recent: { from: string; newcomers: number; payments: number }
+  periods: PanelPeriod[]
 }
