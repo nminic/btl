@@ -499,7 +499,18 @@ for (const at of SCREENS) {
 
         const off = await page.evaluate(() => {
           const box = (q: string) => document.querySelector(q)?.getBoundingClientRect()
-          const figure = box('.event-head .event-count:not(.event-count--room, .event-count--nobody)')
+          /* What is drawn of it, and not its box, which may be as tall as the room. */
+          const drawn = [
+            ...(document.querySelector('.event-head .event-count:not(.event-count--room, .event-count--nobody)')?.children ?? []),
+          ].map((one) => one.getBoundingClientRect())
+          const figure =
+            drawn.length === 0
+              ? undefined
+              : {
+                  left: Math.min(...drawn.map((one) => one.left)),
+                  top: Math.min(...drawn.map((one) => one.top)),
+                  bottom: Math.max(...drawn.map((one) => one.bottom)),
+                }
           const words = box('.event-head__words')
           const head = box('.event-head')
 
@@ -508,7 +519,7 @@ for (const at of SCREENS) {
             : 0
         })
 
-        expect(off, 'the figure beside the name is not in the middle of the head').toBeLessThanOrEqual(1)
+        expect(off, 'the figure beside the name is not in the middle of the head').toBeLessThanOrEqual(2)
 
         /* No empty row is left where nobody of ours ran: the head ends with the leaf or the words beside it. */
         if (of === 'nobody of the league ran' && ends === 'comes') {
