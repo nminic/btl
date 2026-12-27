@@ -47,9 +47,12 @@ type Read = [
   races: Race[],
 ]
 
+/** All of it, and the other runnings beside it. */
+export type AllThatRan = [read: Read, editions: Settled<Edition[]>]
+
 /** What the page after the race is drawn from, in one read, so that nothing on it moves once it has been drawn. The other
  *  runnings are waited for and not depended on: a page without them is a page without two boxes. */
-export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<[Read, Settled<Edition[]>]> {
+export function useAfterTheRace(event: BtlEvent, deletion: RunDeletion): ResourceState<AllThatRan> {
   return combinePair(
     combineFour(
       useResults(deletion.revision),
@@ -114,31 +117,9 @@ const keep = () => undefined
  * with one run has no list and no table, because that run has a box of its own.
  *
  * @param lanes what is drawn where nobody of ours ran: the races themselves
+ * @param read what `useAfterTheRace` answered, which whoever draws this waits for (`EventDetail.tsx`)
  */
 export function AfterTheRace({
-  event,
-  days,
-  lanes,
-  deletion,
-}: {
-  event: BtlEvent
-  days: EventDays
-  lanes: ReactNode
-  deletion: RunDeletion
-}) {
-  const { t } = useI18n()
-  const state = useAfterTheRace(event, deletion)
-
-  return (
-    <Resource state={state} inline label={t('event.results')}>
-      {([read, editions]) => (
-        <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
-      )}
-    </Resource>
-  )
-}
-
-function TheDay({
   event,
   days,
   lanes,

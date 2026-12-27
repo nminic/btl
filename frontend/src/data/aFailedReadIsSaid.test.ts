@@ -449,7 +449,7 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/event/AfterTheRace.tsx',
     how: 'says',
-    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the boxes that say it through `<Resource>`; the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
+    why: 'MY REASONING, and held by `pages/event/eventWaiting.test.tsx` and `pages/event/afterTheRace.test.tsx`: the boxes and the table under them are drawn from one read, and it is the page that says it, where the boxes will stand, through `<Resource>` (`UnderTheHead`, `pages/EventDetail.tsx`); the table is silent until it is there, or one failure would be two alerts. The other runnings are read beside it (`settled`): where they failed the page stands, and the place of the two boxes they are drawn in says so with its way to ask again (`EarlierRunnings.tsx`, `PastUnreadable`). The empty list handed on in that case is the runnings beside this one, of which nothing is then said.',
   },
   {
     file: 'pages/event/EarlierRunnings.tsx',
