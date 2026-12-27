@@ -1061,6 +1061,71 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(GOOGLE.calendarsOf(HIS_ACCOUNT)).containsExactly(others);
 	}
 
+	private static final String LEFT_BEHIND = "ostavljen@group.calendar.google.com";
+
+	/**
+	 * The other member left once and is back with a new calendar on an account of his own, and the old one, on the asker's
+	 * account, still waits for its hour: only the permission of the asker can reach it now.
+	 */
+	private void theOldCalendarOfTheOtherWaitsOnHisAccount() {
+		GOOGLE.permissions.put(FROM_BEFORE, HIS_ACCOUNT);
+		GOOGLE.on.put(LEFT_BEHIND, HIS_ACCOUNT);
+		db.sql("insert into google_calendar_leaving (member, sealed_grant, calendar_id, retry_at)"
+						+ " values (?, ?, ?, '2026-09-14T23:30:00Z')")
+				.params(idOf(SOMEBODY_ELSE), settings.key().seal(FROM_BEFORE, idOf(SOMEBODY_ELSE)), LEFT_BEHIND).update();
+	}
+
+	/** As {@link #heLeaves}, where the row of another may be waiting already. */
+	private void askerSwitchesItOff() {
+		db.sql("delete from google_calendar where competitor_id = ?").param(idOf(ASKER)).update();
+	}
+
+	/** A calendar somebody left is kept by the row that names it, and not by whoever left it having another one now. */
+	@Test
+	void theOldCalendarOfAMemberWhoHasANewOneIsDeletedByWhoLeaves() {
+		theOldCalendarOfTheOtherWaitsOnHisAccount();
+		hisIsWritten("mine");
+		askerSwitchesItOff();
+
+		kept.tellGoogleWhoLeft();
+
+		assertThat(GOOGLE.on).containsOnlyKeys(OTHERS_CALENDAR);
+		assertThat(GOOGLE.permissions).containsOnlyKeys(OTHERS_PERMISSION);
+	}
+
+	/**
+	 * A 403 is not an answer that the calendar is not there, whatever reason it carries: Google says that with a 404
+	 * („Handle API errors"). Each refusal is one line in the log, which is how it would be found on the server.
+	 */
+	@ParameterizedTest
+	@CsvSource({"GET, 403, forbidden", "GET, 403, insufficientPermissions", "GET, 429, rateLimitExceeded",
+			"GET, 503, backendError", "DELETE, 403, forbidden", "DELETE, 403, insufficientPermissions",
+			"DELETE, 429, rateLimitExceeded", "DELETE, 503, backendError"})
+	void whatGoogleRefusesOfAnotherIsSaidInTheLogAndThePermissionWaits(String verb, int status, String reason,
+			CapturedOutput printed) {
+		boolean isLooked = "GET".equals(verb);
+		String asked = OTHERS_CALENDAR;
+		if (!isLooked) {
+			theOldCalendarOfTheOtherWaitsOnHisAccount();
+			asked = LEFT_BEHIND;
+		}
+		String refused = asked;
+		connecting("mine");
+		askerSwitchesItOff();
+		GOOGLE.instead = one -> verb.equals(one.verb()) && one.path().endsWith(refused)
+				? Reply.refusing(status, reason) : null;
+
+		kept.tellGoogleWhoLeft();
+
+		assertThat(GOOGLE.permissions).containsKey(HIS_PERMISSION);
+		assertThat(db.sql("select calendar_id from google_calendar_leaving where calendar_id is not null")
+				.query(String.class).list()).isEqualTo(isLooked ? List.of() : List.of(LEFT_BEHIND));
+		assertThat(printed.getAll())
+				.containsOnlyOnce("Google did not " + (isLooked ? "look at" : "delete") + " the calendar: " + status + " "
+						+ reason)
+				.doesNotContain("access-of-", HIS_PERMISSION, refused, "what-was-sent");
+	}
+
 	/** He deleted the calendar on the second account by hand: there is nothing there to keep the old permission for. */
 	@Test
 	void besideABrokenOneTheOldPermissionDoesNotWaitToBeForgotten() {

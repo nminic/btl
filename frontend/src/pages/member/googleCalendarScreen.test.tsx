@@ -1,6 +1,7 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
+import { whoTheServerSaysIAm } from '../../session/theServer'
 import { withClipboard } from '../../test/clipboard'
 import { aLapsedMembersPage } from '../../test/hisPage'
 import { renderAt } from '../../test/render'
@@ -960,6 +961,11 @@ describe('where there is nothing to offer', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect(again).toBeInTheDocument()
+
+    /* The session asks who is signed in again and hears nothing: what the server last said of Google still stands. */
+    await expect(whoTheServerSaysIAm()).resolves.toBeNull()
+    await user.click(again)
+    expect(await button('Pokušaj ponovo: Google kalendar')).toBeInTheDocument()
 
     away = false
     found = () => json(NONE)
