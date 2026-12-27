@@ -90,7 +90,9 @@ class PagePreviewApi {
 	@GetMapping(ASKED_AT)
 	ResponseEntity<byte[]> preview(@PathVariable String language, @RequestParam(required = false) String address,
 			HttpServletResponse response) throws IOException {
+		/* A zero character is in no address of ours, and the database takes no text that holds one. */
 		Optional<Page> page = WhatACardSays.of(language)
+				.filter(spoken -> !NoTextHoldsAZero.holdsAZero(address))
 				.flatMap(spoken -> pageAt(spoken, pathOf(spoken, String.valueOf(address))));
 
 		if (page.isEmpty()) {

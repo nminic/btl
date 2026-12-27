@@ -84,11 +84,11 @@ class WhatAnEventSaysTest {
 	}
 
 	@Test
-	void theCardSaysTheDaysTheNameInTheQuotesOfTheLanguageAndTheTownWithItsCountry() {
+	void theCardSaysTheDaysTheNameWithItsQuotesAsTypedAndTheTownWithItsCountry() {
 		EventCard.Face face = SERBIAN.face(event("race", "", race(10, 0, "short")));
 
 		assertThat(face.days()).isEqualTo("24. april 2027.");
-		assertThat(face.name()).isEqualTo("Trka „Kros”");
+		assertThat(face.name()).isEqualTo("Trka \"Kros\"");
 		assertThat(face.place()).isEqualTo("Bor, Srbija");
 		assertThat(face.address()).isEqualTo("balkanskatrkackaliga.net");
 		assertThat(ENGLISH.face(event("race", "", race(10, 0, "short"))).days()).isEqualTo("24 April 2027");

@@ -161,14 +161,9 @@ public final class WhatAnEventSays {
 			shown.add(new EventCard.Cell(REST, 1, serbian ? "još " + rest : rest + " more", language.racesWord(rest)));
 		}
 
-		return new EventCard.Face(days(event), quoted(event.name()), event.city() + ", " + event.country(),
+		return new EventCard.Face(days(event), event.name(), event.city() + ", " + event.country(),
 				holdsRaces(event) ? all.stream().map(EventCard.Cell::kind).toList() : List.of(WHOLE), shown,
 				WhatACardSays.ADDRESS);
-	}
-
-	/** Straight quotes in a name become the ones Serbian writes, as in the draft. */
-	private static String quoted(String name) {
-		return name.replaceAll("\"([^\"]*)\"", "„$1”");
 	}
 
 	private List<EventCard.Cell> cells(EventFacts event) {

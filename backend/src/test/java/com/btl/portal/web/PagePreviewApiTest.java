@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
+import java.net.URI;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -408,6 +409,26 @@ class PagePreviewApiTest {
 
 		assertThat(answered.getStatus()).as(address).isEqualTo(404);
 		assertThat(answered.getContentAsString()).doesNotContain("noindex");
+	}
+
+	/**
+	 * A ZERO CHARACTER IN THE ADDRESS IS NO PAGE ({@code NoTextHoldsAZeroTest}): the database takes no text that holds one,
+	 * so a slug carrying it would be a 500 in the middle of a statement.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"/sr/kalendar/a", "/sr/tim/a", "/sr/liga/a", "/sr/kalendar/dan/2027-04-17", "/sr/kalendar"})
+	void anAddressHoldingAZeroCharacterIsNotAnswered(String address) throws Exception {
+		MockHttpServletResponse answered = response(
+				get("/api/previews/page/sr").param("address", address + (char) 0), null);
+
+		assertThat(answered.getStatus()).as(address).isEqualTo(404);
+		assertThat(answered.getContentAsString()).doesNotContain("noindex");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"/api/cards/event/1%00.jpg", "/api/previews/page/s%00r"})
+	void aZeroCharacterInThePathOfEitherRouteIsRefusedBeforeItIsReached(String path) throws Exception {
+		assertThat(response(get(URI.create(path)), null).getStatus()).as(path).isEqualTo(400);
 	}
 
 	@Test
