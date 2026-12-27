@@ -187,6 +187,13 @@ describe('the six numbers', () => {
     expect(await tile('Posete')).toEqual(['412', 'prosečno 59 na dan'])
   })
 
+  it('decline the noun after how many there are', async () => {
+    await open({ of: (visits) => ({ ...visits, totals: { ...visits.totals, visits: 21, onePage: 3 }, signedIn: { ...visits.signedIn, visits: 5 } }) })
+
+    expect((await tile('Samo jedna strana')).at(1)).toBe('3 od 21 posete')
+    expect((await tile('Prijavljeni članovi')).at(1)).toBe('5 od 21 posete')
+  })
+
   it('divide by nothing nowhere: a dash stands where every visit was signed in', async () => {
     await open({
       of: (visits) => ({

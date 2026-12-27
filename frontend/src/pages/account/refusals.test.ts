@@ -333,6 +333,8 @@ const NOT_A_REASON: Record<string, string[]> = {
   /* Where Google sends a member back to, and the cookie that says the browser is the one that started. */
   'GoogleCalendarApi.java': ['/api/google-calendar/return', '__Secure-btl-google'],
   'PricingWriteApi.java': ['fee', 'referral'],
+  /* Two pieces of the questions `VisitsApi` puts to the tables, and nothing it answers. */
+  'VisitsApi.java': [' where day between ? and ?', " and source <> 'reopened'"],
   /* `StatementApi` (25.10.2026, PDL „Učitavanje izvoda iz banke") names the three states a payment on a
      statement can be in, which the route answers 200 with: they are words of the answer, not refusals. */
   'StatementApi.java': [
@@ -644,7 +646,7 @@ describe('the reasons the server can name', () => {
        began on (`admin/PriceWindow.tsx`). */
     ['PricingWriteApi.java', [WHEN_WRITING_A_PRICE], 11],
     /* „Posete”, 27.12.2026: the name of a post, and the period, which nobody writes (`NOT_YET_ON_ANY_SCREEN`). */
-    ['VisitsApi.java', [WHEN_NAMING_A_POST], 2],
+    ['VisitsApi.java', [WHEN_NAMING_A_POST], 4],
     /* THE SEVENTH, ADDED WITH B106: making a moderator, ticking his boxes and taking his
        moderatorship away are one class and one screen (`admin/AdminModerators.tsx`), so
        one dictionary covers all four reasons the class declares. */

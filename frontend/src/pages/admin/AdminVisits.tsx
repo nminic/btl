@@ -37,6 +37,7 @@ import {
   type Bucket,
   type Span,
 } from './visitsReckoned'
+import '../../styles/table.css'
 import './Visits.css'
 
 /** How many posts stand before „Prikaži svih”. */
@@ -88,7 +89,7 @@ export function AdminVisits() {
       </div>
 
       {standing !== null ? (
-        <div className="visits__waiting" aria-busy="true">
+        <div className="visits__waiting" aria-busy={true}>
           {drawn(standing.span, standing.visits)}
         </div>
       ) : state.status === 'loading' ? (
@@ -199,13 +200,13 @@ function Tiles({ span, visits }: { span: Span; visits: Visits }) {
         {t('visits.tiles.perVisit', { number: number(totals.opened / totals.visits, 1) })}
       </Tile>
       <Tile title={t('visits.tiles.onePage')} value={percent(totals.onePage, totals.visits, locale)}>
-        {t('visits.tiles.onePageOf', { number: number(totals.onePage), visits: number(totals.visits) })}
+        {t('visits.tiles.onePageOf', { count: totals.visits, number: number(totals.onePage), visits: number(totals.visits) })}
       </Tile>
       <Tile title={t('visits.tiles.phone')} value={percent(totals.onPhone, totals.visits, locale)}>
         {t('visits.tiles.phoneOrNot', { phone: number(totals.onPhone), other: number(totals.visits - totals.onPhone) })}
       </Tile>
       <Tile title={t('visits.tiles.signedIn')} value={percent(signedIn.visits, totals.visits, locale)}>
-        {t('visits.tiles.signedInOf', { number: number(signedIn.visits), visits: number(totals.visits) })}
+        {t('visits.tiles.signedInOf', { count: totals.visits, number: number(signedIn.visits), visits: number(totals.visits) })}
       </Tile>
       <Tile title={t('visits.tiles.registrations')} value={number(totals.registrations)}>
         {t('visits.tiles.perHundred', { number: perHundred === null ? NOTHING : number(perHundred, 1) })}
@@ -361,40 +362,40 @@ function SameInATable({ titled, heads, rows }: { titled: string; heads: string[]
   return (
     <details className="visits__same">
       <summary>{t('visits.chart.table')}</summary>
-      {/* It scrolls on its own, so it can be stood on from the keyboard. */}
-      <div role="group" aria-labelledby={titled} tabIndex={0}>
-        <Table titled={titled} heads={heads} rows={rows} />
-      </div>
+      <Table titled={titled} heads={heads} rows={rows} long />
     </details>
   )
 }
 
 type Row = { key: string; name: ReactNode; numbers: ReactNode[] }
 
-/** One table of the screen: a row is its name and its numbers. */
-function Table({ titled, heads, rows, of }: { titled: string; heads: string[]; rows: Row[]; of?: string }) {
+/** One table of the screen: a row is its name and its numbers. A long one scrolls in its box, so its box can be stood on from the
+ *  keyboard. */
+function Table({ titled, heads, rows, of, long = false }: { titled: string; heads: string[]; rows: Row[]; of?: string; long?: boolean }) {
   return (
-    <table className={of === undefined ? 'visits__table' : `visits__table visits__table--${of}`} aria-labelledby={titled}>
-      <thead>
-        <tr>
-          {heads.map((head) => (
-            <th key={head} scope="col">
-              {head}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.key}>
-            <th scope="row">{row.name}</th>
-            {row.numbers.map((number, at) => (
-              <td key={heads[at + 1]}>{number}</td>
+    <div className="table-scroll" {...(long ? { role: 'group', 'aria-labelledby': titled, tabIndex: 0 } : {})}>
+      <table className={of === undefined ? 'visits__table' : `visits__table visits__table--${of}`} aria-labelledby={titled}>
+        <thead>
+          <tr>
+            {heads.map((head) => (
+              <th key={head} scope="col">
+                {head}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row">{row.name}</th>
+              {row.numbers.map((number, at) => (
+                <td key={heads[at + 1]}>{number}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -451,7 +452,7 @@ function Posts({ posts, onName }: { posts: readonly VisitPost[]; onName: (post: 
             />
             {posts.length > FIRST_POSTS && (
               <button type="button" className="visits__more" onClick={() => setAll(!all)}>
-                {all ? t('visits.posts.few', { number: FIRST_POSTS }) : t('visits.posts.all', { number: posts.length })}
+                {all ? t('visits.posts.last', { number: FIRST_POSTS }) : t('visits.posts.all', { number: posts.length })}
               </button>
             )}
           </>
@@ -566,7 +567,7 @@ function Registering({ of }: { of: Visits['registration'] }) {
 }
 
 /** A Monday, for the names of the seven days. */
-const A_MONDAY = Date.UTC(2027, 0, 4)
+const A_MONDAY = Date.UTC(1970, 0, 5)
 
 const weekdayOf = (at: number) => new Date(A_MONDAY + at * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
@@ -580,34 +581,36 @@ function Hours({ visits }: { visits: Visits }) {
   return (
     <Card title={t('visits.hours.title')} sub={t('visits.hours.sub')}>
       {(titled) => (
-        <table className="visits__heat" aria-labelledby={titled}>
-          <thead>
-            <tr>
-              <th scope="col">
-                <span className="visually-hidden">{t('visits.hours.day')}</span>
-              </th>
-              {BLOCKS.map((block) => (
-                <th key={block} scope="col">
-                  {t('visits.hours.from', { from: block * HOURS_IN_A_BLOCK, to: (block + 1) * HOURS_IN_A_BLOCK })}
+        <div className="table-scroll">
+          <table className="visits__heat" aria-labelledby={titled}>
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="visually-hidden">{t('visits.hours.day')}</span>
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {week.map((blocks, day) => (
-              <tr key={weekdayOf(day)}>
-                <th scope="row" aria-label={formatWeekday(weekdayOf(day), locale)}>
-                  {formatWeekday(weekdayOf(day), locale).slice(0, 3)}
-                </th>
-                {blocks.map((average, block) => (
-                  <td key={BLOCKS[block]} style={{ '--heat': `${shareOf(average, most) ?? 0}%` }}>
-                    {average === 0 ? '0' : formatNumber(average, locale, digits)}
-                  </td>
+                {BLOCKS.map((block) => (
+                  <th key={block} scope="col">
+                    {t('visits.hours.from', { from: block * HOURS_IN_A_BLOCK, to: (block + 1) * HOURS_IN_A_BLOCK })}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {week.map((blocks, day) => (
+                <tr key={weekdayOf(day)}>
+                  <th scope="row" aria-label={formatWeekday(weekdayOf(day), locale)}>
+                    {formatWeekday(weekdayOf(day), locale).slice(0, 3)}
+                  </th>
+                  {blocks.map((average, block) => (
+                    <td key={BLOCKS[block]} style={{ '--heat': `${shareOf(average, most) ?? 0}%` }}>
+                      {average === 0 ? '0' : formatNumber(average, locale, digits)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   )

@@ -239,6 +239,9 @@ describe('a sentence with a value put into it', () => {
       /* The ones whose key is not written out: a template, or a name held in a variable.
          There is nowhere to look up which sentence that is, so the file stands in for it
          and several such calls in one file share this line. */
+      /* The tiles, the columns and the pages of „Posete” (27.12.2026), each named by a word of a closed list; the value two of
+         them take is a share or a number of days in figures, 7 or 30, with its noun fixed. */
+      '? (AdminVisits.tsx)',
       '? (CategoryDonut.tsx)',
       '? (Counters.tsx) <- formatNumber',
       /* What is wrong with one cell of the table of races. The key is built from the cell and
@@ -1277,6 +1280,29 @@ describe('a sentence with a value put into it', () => {
          (`pages/admin/PendingQueue.tsx`, `refusedElsewhere`). */
       'verification.refusedCardNamed',
       'verification.teamChangeOf',
+      /* The numbers of „Posete” (27.12.2026): written in figures, with forms wherever the noun after one follows it, and the
+         days written by the calendar in the case of the sentence. */
+      'visits.chart.plot',
+      'visits.chart.plotWeeks',
+      'visits.chart.posted',
+      'visits.chart.range <- formatDayOfTheYearInSentence',
+      'visits.hours.from',
+      'visits.lead <- formatDayInSentence',
+      'visits.leadSeason <- formatDayOfTheYearInSentence',
+      'visits.posts.all',
+      'visits.posts.hint',
+      'visits.posts.last',
+      'visits.posts.renameOf',
+      'visits.posts.unnamed',
+      'visits.posts.unnamedNext',
+      'visits.sources.elsewhere <- formatNumber',
+      'visits.tiles.onePageOf',
+      'visits.tiles.perDay',
+      'visits.tiles.perHundred',
+      'visits.tiles.perVisit',
+      'visits.tiles.phoneOrNot',
+      'visits.tiles.signedInOf',
+      'visits.todaySoFar <- formatNumber',
     ])
   }, SLOW)
 

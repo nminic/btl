@@ -4179,9 +4179,17 @@
       "phone": "Sa telefona",
       "phoneOrNot": "{phone} sa telefona, {other} sa računara ili tableta",
       "onePage": "Samo jedna strana",
-      "onePageOf": "{number} od {visits} poseta",
+      "onePageOf": {
+        "one": "{number} od {visits} posete",
+        "few": "{number} od {visits} posete",
+        "other": "{number} od {visits} poseta"
+      },
       "signedIn": "Prijavljeni članovi",
-      "signedInOf": "{number} od {visits} poseta",
+      "signedInOf": {
+        "one": "{number} od {visits} posete",
+        "few": "{number} od {visits} posete",
+        "other": "{number} od {visits} poseta"
+      },
       "registrations": "Nove registracije",
       "perHundred": "{number} na 100 poseta bez prijave"
     },
@@ -4224,7 +4232,7 @@
       "unnamedNext": "Objava od {day} ({number})",
       "none": "U ovom periodu niko nije došao preko linka iz objave.",
       "all": "Prikaži svih {number}",
-      "few": "Prikaži samo poslednjih {number}",
+      "last": "Prikaži samo poslednjih {number}",
       "rename": "Upiši naziv",
       "renameOf": "Upiši naziv, {post}",
       "window": "Naziv objave",

@@ -4161,6 +4161,7 @@
     "leadSeason": "Season {season}, from {from} to {to}.",
     "todaySoFar": {
       "one": "Today so far: {number} visit.",
+      "few": "Today so far: {number} visits.",
       "other": "Today so far: {number} visits."
     },
     "off": "The counting of visits is switched off at the moment, so no new days are added.",
@@ -4178,9 +4179,17 @@
       "phone": "From a phone",
       "phoneOrNot": "{phone} from a phone, {other} from a computer or a tablet",
       "onePage": "One page only",
-      "onePageOf": "{number} of {visits} visits",
+      "onePageOf": {
+        "one": "{number} of {visits} visit",
+        "few": "{number} of {visits} visits",
+        "other": "{number} of {visits} visits"
+      },
       "signedIn": "Signed-in members",
-      "signedInOf": "{number} of {visits} visits",
+      "signedInOf": {
+        "one": "{number} of {visits} visit",
+        "few": "{number} of {visits} visits",
+        "other": "{number} of {visits} visits"
+      },
       "registrations": "New registrations",
       "perHundred": "{number} per 100 visits without signing in"
     },
@@ -4189,6 +4198,7 @@
       "weeks": "Visits by week",
       "posted": {
         "one": "On the day of a Facebook post {number} visit on average, on other days {others}.",
+        "few": "On the day of a Facebook post {number} visits on average, on other days {others}.",
         "other": "On the day of a Facebook post {number} visits on average, on other days {others}."
       },
       "plot": "{name}, chart. The left and right arrows move through the days.",
@@ -4222,7 +4232,7 @@
       "unnamedNext": "Post of {day} ({number})",
       "none": "Nobody came through the link in a post in this period.",
       "all": "Show all {number}",
-      "few": "Show only the last {number}",
+      "last": "Show only the last {number}",
       "rename": "Enter a name",
       "renameOf": "Enter a name, {post}",
       "window": "Name of the post",
@@ -4279,6 +4289,7 @@
       },
       "elsewhere": {
         "one": "For {number} more registration we do not know where it came from.",
+        "few": "For {number} more registrations we do not know where they came from.",
         "other": "For {number} more registrations we do not know where they came from."
       }
     },

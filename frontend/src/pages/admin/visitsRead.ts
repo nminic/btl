@@ -8,7 +8,7 @@ import type { Period } from './visitsReckoned'
  * WHAT `GET /api/visits` ANSWERS WITH (`VisitsApi.Visits`), and what `PUT /api/visits/posts/{post}` takes.
  *
  * <p>Written against one file both sides read (`visitsOnTheWire.json`): `VisitsApiTest` holds that the route answers with
- * the fields of that file and no others, and `visitsOnTheWire.test.ts` that this shape takes it.
+ * the fields of that file and no others, and `adminVisits.test.tsx` that this shape takes it.
  */
 const totals = {
   visits: isNumber,

@@ -163,7 +163,7 @@ const NOT_AN_ACTION =
 /** THE BUTTONS THAT KEEP THEIR WORD, each with its reason. */
 const STAYS_A_WORD = new Map([
   ['visits.posts.all', NOT_AN_ACTION],
-  ['visits.posts.few', NOT_AN_ACTION],
+  ['visits.posts.last', NOT_AN_ACTION],
   ['account.passwordSubmit', FORM],
   /* The two of moving the address one signs in with (25.12.2026): the button of that form, and the one that brings
      the form back once its message has gone. */
