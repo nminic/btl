@@ -1129,6 +1129,47 @@ class GoogleCalendarsAreKeptTest extends AGoogleCalendarOfACase {
 		assertThat(leaving()).isEmpty();
 	}
 
+	/**
+	 * The other's permission is sealed under a number that is not his, as one under a key this server no longer has: the
+	 * portal can never write his calendar again, so it keeps nobody's permission.
+	 */
+	@Test
+	void aPermissionOfAnotherThatCannotBeOpenedKeepsNone() {
+		theOtherIsOnHisAccount();
+		db.sql("update google_calendar set sealed_grant = ? where competitor_id = ?")
+				.params(settings.key().seal(OTHERS_PERMISSION, idOf(ASKER)), idOf(SOMEBODY_ELSE)).update();
+		/* the change of his permission put the old one among those leaving, which is not what this case is about */
+		db.sql("delete from google_calendar_leaving").update();
+		connecting("mine");
+		heLeaves();
+
+		/* the look at his calendar is once a day, so only who left is told here */
+		kept.tellGoogleWhoLeft();
+
+		assertThat(column("state", SOMEBODY_ELSE)).as("not found out yet, so he is looked at").isEqualTo("on");
+		assertThat(GOOGLE.permissions).isEmpty();
+		assertThat(leaving()).isEmpty();
+	}
+
+	/** The first of the others is on an account of his own, and the second on the one of who leaves. */
+	@Test
+	void theCalendarOfEveryOtherMemberIsAskedAbout() {
+		long third = idOf(LAPSED);
+		GOOGLE.permissions.put("permission-of-treci", HIS_ACCOUNT);
+		GOOGLE.on.put("treci@g", HIS_ACCOUNT);
+		db.sql("insert into google_calendar (competitor_id, contents, state, sealed_grant, calendar_id, checked_at)"
+						+ " values (?, 'mine', 'on', ?, 'treci@g', ?)")
+				.params(third, settings.key().seal("permission-of-treci", third), java.sql.Timestamp.from(NOW)).update();
+		assertThat(third).isGreaterThan(idOf(SOMEBODY_ELSE));
+		connecting("mine");
+		heLeaves();
+
+		kept.tellGoogleWhoLeft();
+
+		assertThat(GOOGLE.permissions).containsKeys(HIS_PERMISSION, "permission-of-treci");
+		assertThat(leaving()).isEmpty();
+	}
+
 	private long anotherWithACalendarElsewhere() {
 		long third = idOf(LAPSED);
 		GOOGLE.permissions.put("permission-of-treci", "treci");
