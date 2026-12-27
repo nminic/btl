@@ -256,10 +256,49 @@
 .event-head--held .event-count,
 .event-head--held .event__actions,
 .event-head--awaiting .event__actions,
+.event-head--refused .event__actions,
 .event-count--awaited,
+.event-count--nobody,
+.event-count--room,
 .event-head__awaited,
 .event-leaf--awaited > span {
   visibility: hidden;
+}
+
+/* The one room of a figure that was waited for (`EventHead.tsx`): everything it can say stands in the same cell, unseen
+   but the one that is true. */
+.event-count-room {
+  display: grid;
+}
+
+.event-count-room > * {
+  grid-area: 1 / 1;
+  /* A figure lower than its room stands in the middle of it, as it does beside the name. */
+  align-self: center;
+  min-inline-size: 0;
+}
+
+.event-count--room::before {
+  content: attr(data-big);
+  display: block;
+  font-size: 3.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.event-count--room::after {
+  content: attr(data-words);
+  display: block;
+  margin-block-start: var(--space-4);
+  font-size: 0.92rem;
+}
+
+/* Nobody of ours ran: the width stays and the height goes, with the distance to the row above where the figure has a row
+   of its own. */
+.event-count-room:has(> .event-count--nobody) {
+  block-size: 0;
+  margin-block-start: calc(-1 * var(--space-8));
+  overflow: hidden;
 }
 
 .event-count > b {
@@ -291,6 +330,19 @@
   .event-head__link {
     display: block;
     inline-size: fit-content;
+  }
+
+  .event-count-room {
+    flex-basis: 100%;
+  }
+
+  /* On a telephone the figure has a row of its own under the name, so nothing beside the name needs its room. */
+  .event-count.event-count--room {
+    display: none;
+  }
+
+  .event-count-room:has(> .event-count--nobody) {
+    margin-block-start: calc(-1 * var(--space-10));
   }
 
   .event-count {

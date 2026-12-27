@@ -1006,6 +1006,11 @@ class RaceWriteApi {
 		return TheDayOfAnEvent.theEventOfTheRace(db, race);
 	}
 
+	/** How long the course of this race is said to be open now. */
+	private int theCutoffAsItStands(long id) {
+		return db.sql("select cutoff_seconds from race where id = ?").param(id).query(Integer.class).single();
+	}
+
 	/**
 	 * THIS RACE AS IT STANDS RIGHT NOW, BEFORE THE WRITE: its name, its own day and what it
 	 * fixes.
@@ -1021,11 +1026,6 @@ class RaceWriteApi {
 	 * of one row would be two moments, and the day and the figures would then belong to two
 	 * different races only in the case nobody would think to measure.
 	 */
-	/** How long the course of this race is said to be open now. */
-	private int theCutoffAsItStands(long id) {
-		return db.sql("select cutoff_seconds from race where id = ?").param(id).query(Integer.class).single();
-	}
-
 	private AsItStands theRaceHeldAsItStands(long id) {
 		return db.sql("select name, date, kind, distance_km, ascent_m, descent_m, limit_seconds"
 						+ " from race where id = ? for no key update")
