@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -98,6 +99,11 @@ class EventCards {
 	}
 
 	private record Found(long id, EventFacts facts) {
+
+		private Found with(List<EventFacts.Race> races) {
+			return new Found(id, new EventFacts(facts.name(), facts.date(), facts.city(), facts.country(), facts.kind(),
+					facts.startTime(), races));
+		}
 	}
 
 	private Optional<Found> found(String which, Object value, WhatACardSays language) {
@@ -105,20 +111,17 @@ class EventCards {
 						+ " coalesce(town_country.name, typed_country.name)"
 						+ " from btl_event e" + CalendarApi.JOINED_TO_ITS_TOWN + " where " + which)
 				.param(value)
-				.query((row, one) -> {
-					long id = row.getLong(1);
-					String kind = row.getString(6);
-					boolean holdsRaces = WhatAnEventCarries.holdsRaces(kind);
-					LocalTime start = row.getObject(7, LocalTime.class);
-
-					return new Found(id, new EventFacts(row.getString(2), row.getDate(3).toLocalDate(), row.getString(4),
-							/* In English as the running passport says it (MyPassport). */
-							language == WhatACardSays.SERBIAN ? row.getString(8)
-									: Locale.of("", row.getString(5)).getDisplayCountry(Locale.ENGLISH),
-							kind, start == null ? AStart.NOT_WRITTEN : start.toString(),
-							holdsRaces ? racesOf(id) : List.of()));
-				})
-				.optional();
+				.query((row, one) -> new Found(row.getLong(1), new EventFacts(row.getString(2), row.getDate(3).toLocalDate(),
+						row.getString(4),
+						/* In English as the running passport says it (MyPassport). */
+						language == WhatACardSays.SERBIAN ? row.getString(8)
+								: Locale.of("", row.getString(5)).getDisplayCountry(Locale.ENGLISH),
+						row.getString(6), Objects.toString(row.getObject(7, LocalTime.class), AStart.NOT_WRITTEN), List.of())))
+				.optional()
+				/* AFTER THE ROW IS READ AND ITS CONNECTION IS BACK, never inside the reading of it: with two connections a
+				   request, sixty networks at once held every one the server has and waited for each other half a minute
+				   (measured 27.12.2026, TheHeadOfAnEventTakesOneConnectionTest). */
+				.map(event -> WhatAnEventCarries.holdsRaces(event.facts().kind()) ? event.with(racesOf(event.id())) : event);
 	}
 
 	private List<EventFacts.Race> racesOf(long event) {
