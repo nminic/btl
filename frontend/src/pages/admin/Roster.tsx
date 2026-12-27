@@ -93,6 +93,8 @@ import {
   type Opened,
 } from './RosterRowParts'
 import { goneIn } from './rosterGone'
+import { RosterShirtBox } from './RosterShirtParts'
+import { WHEN_GIVING_A_SHIRT } from './rosterShirts'
 import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import '../member/Member.css'
 import './Roster.css'
@@ -235,7 +237,7 @@ export function Roster() {
     setSaid(words)
   }
 
-  /** An action that asks nothing first (the wish for Viber), through one guard. */
+  /** An action that asks nothing first (the wish for Viber, the shirt), through one guard. */
   function atOnce(request: () => Promise<Parameters<typeof settled>[0] | { refused: ReactNode }>) {
     if (outstanding.current) {
       return
@@ -271,6 +273,22 @@ export function Roster() {
       }
 
       return t(wants ? 'rosterScreen.viberOn' : 'rosterScreen.viberOff', { name: `${row.firstName} ${row.lastName}` })
+    })
+  }
+
+  /** The shirt of the chosen season, given or taken back (owner, 27.12.2026: „Evidencija majica moze”). */
+  function shirt(row: RosterRow, season: number, given: boolean) {
+    atOnce(async () => {
+      const answer = await askTheServer(`/api/roster/${row.competitorId}/shirt`, { season, given }, 'PUT')
+
+      if (answer.got !== 'done') {
+        return { refused: <ServerSaid answer={answer} refusals={WHEN_GIVING_A_SHIRT} announce={false} /> }
+      }
+
+      return t(given ? 'rosterScreen.shirt.saidGiven' : 'rosterScreen.shirt.saidTakenBack', {
+        season,
+        name: `${row.firstName} ${row.lastName}`,
+      })
     })
   }
 
@@ -397,6 +415,13 @@ export function Roster() {
                 )}
                 <button
                   type="button"
+                  className="button button--secondary roster__shirts"
+                  onClick={() => setOpened({ act: 'shirts', season: shownSeason })}
+                >
+                  {t('rosterScreen.shirt.button')}
+                </button>
+                <button
+                  type="button"
                   className="button button--secondary roster__import"
                   onClick={() => setOpened({ act: 'statement' })}
                 >
@@ -470,6 +495,7 @@ export function Roster() {
                       frozen={frozen}
                       onOpen={setOpened}
                       onViber={viber}
+                      onShirt={shirt}
                     />
                   ))}
                 </TwoLinesTable>
@@ -507,6 +533,7 @@ function RosterLine({
   frozen,
   onOpen,
   onViber,
+  onShirt,
 }: {
   row: RosterRow
   head: (column: RosterColumn) => string
@@ -516,6 +543,7 @@ function RosterLine({
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
   onViber: (row: RosterRow, wants: boolean) => void
+  onShirt: (row: RosterRow, season: number, given: boolean) => void
 }) {
   const { locale, t } = useI18n()
   const whose = `${row.firstName} ${row.lastName}`
@@ -639,7 +667,14 @@ function RosterLine({
           />
         )
       case 'actions':
-        return <TwoLinesCell key={column} head={head(column)} first={actions()} />
+        return (
+          <TwoLinesCell
+            key={column}
+            head={head(column)}
+            first={actions()}
+            second={<RosterShirtBox row={row} season={season} onShirt={onShirt} />}
+          />
+        )
     }
   }
 

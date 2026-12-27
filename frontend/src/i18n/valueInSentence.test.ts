@@ -1042,6 +1042,15 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.rewardsOfTheDeleted',
       'rosterScreen.seasonsTitle',
       'rosterScreen.sentBy <- formatNumericDate',
+      /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
+         shirt, the name first and as a subject, and the day in figures after „data”. */
+      'rosterScreen.shirt.box',
+      'rosterScreen.shirt.boxOf',
+      'rosterScreen.shirt.givenOn <- formatNumericDate',
+      'rosterScreen.shirt.line',
+      'rosterScreen.shirt.saidGiven',
+      'rosterScreen.shirt.saidTakenBack',
+      'rosterScreen.shirt.title',
       'rosterScreen.standingHead',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',
