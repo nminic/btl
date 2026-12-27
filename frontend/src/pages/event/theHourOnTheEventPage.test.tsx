@@ -1,4 +1,4 @@
-import { configure, screen, within } from '@testing-library/react'
+import { configure, screen, waitFor, within } from '@testing-library/react'
 import { globSync, readFileSync } from 'node:fs'
 import { must } from '../../test/at'
 import { anEvent, openEvent } from '../../test/anEventPage'
@@ -106,6 +106,24 @@ describe('the hours of a race on its lane', () => {
     await under('2027-04-19')
 
     expect(document.body.textContent).not.toMatch(/Start \d|[Ll]imit \d/)
+  })
+})
+
+/* The description of the page for a shared link is held to the same day as the lanes under it. */
+describe('the hour and the limit in the description of the page', () => {
+  const said = async (today: string) => {
+    await under(today, 'sr', [aRace({ id: 1, name: 'Jedina', date: SATURDAY, startTime: '10:30', cutoffSeconds: 5400 })])
+    await waitFor(() => expect(document.title).toMatch(/2027, 17\. april, Beograd$/))
+
+    return document.head.querySelector('meta[name="description"]')?.getAttribute('content')
+  }
+
+  it('stand there on the day of the race', async () => {
+    expect(await said(SATURDAY)).toMatch(/ Start u 10:30\. Ograničenje 1 h 30'\.$/)
+  })
+
+  it('are gone the day after', async () => {
+    expect(await said(SUNDAY)).not.toMatch(/Start|Ograničenje/)
   })
 })
 
