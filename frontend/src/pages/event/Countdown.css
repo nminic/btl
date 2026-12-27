@@ -1,0 +1,52 @@
+/* THE COUNTDOWN IN THE HEAD OF AN EVENT (`Countdown.tsx`; owner, 27.12.2026, the approved draft). It stands where the figure
+   of the moment does and is one (`.event-count`, `EventPage.css`): what is written here is the figure itself. */
+
+/* The days and the clock stay whole, and where the two do not fit on one line, with letters twice as big on a telephone,
+   the clock goes under the days. A little smaller where the head is narrow, so that the name beside it keeps its place. */
+.countdown > .countdown__figure {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  font-size: clamp(1.9rem, 5.7vw, 2.25rem);
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.countdown__days,
+.countdown__clock {
+  white-space: nowrap;
+}
+
+/* ONE PLACE, ONE WIDTH, for every figure and each of the marks between them, so nothing beside a figure moves when it
+   changes. Measured by the letters and not left to them: a font need not have figures of one width. */
+.countdown__digit,
+.countdown__letter,
+.countdown__colon {
+  display: inline-block;
+  text-align: center;
+  font-style: normal;
+}
+
+.countdown__digit {
+  inline-size: 0.6em;
+}
+
+.countdown__colon {
+  inline-size: 0.3em;
+}
+
+.countdown__letter {
+  inline-size: 0.7em;
+  margin-inline: 0.1em 0.4em;
+  font-size: 0.55em;
+  font-weight: 600;
+}
+
+/* On a telephone the figure of the moment has a row of its own and begins where the row does. */
+@media (max-width: 34.99875em) {
+  .countdown > .countdown__figure {
+    justify-content: flex-start;
+    font-size: 2.1rem;
+  }
+}

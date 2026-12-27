@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useSecondsTo } from '../../clock/useSecondsTo'
 import { countryName } from '../../data/countryName'
 import type { EventDays, EventMoment } from '../../data/eventDays'
 import { outsideLink } from '../../data/outsideLink'
@@ -8,6 +9,7 @@ import { formatClock } from '../../i18n/format'
 import type { Translate } from '../../i18n/context'
 import { useI18n } from '../../i18n/useI18n'
 import { CalendarLeaf } from './CalendarLeaf'
+import { Countdown, CountdownFigure } from './Countdown'
 import { daysInWords } from './daysInWords'
 import { OverallMark } from './OverallMark'
 
@@ -127,7 +129,12 @@ export function EventHead({
 }
 
 /**
- * THE ONE FIGURE OF THE MOMENT: how many days are left, that it is today, or how many members ran.
+ * THE ONE FIGURE OF THE MOMENT: how long there is to the start, that it is today, or how many members ran.
+ *
+ * TO THE FIRST START OF THE EVENT, by the clock of its place, which the server says (`startsAt`), for as long as that has
+ * not come, on the day of the race as before it (owner, 27.12.2026). Then it is the day of the race and the figure says so,
+ * as it says which day it is on every other day of a weekend. An event nobody wrote an hour for, or whose clock the portal
+ * does not know, says the days alone, as it did before.
  *
  * Nothing after the event where nobody ran, or until the results are in: a nought would say that somebody looked and
  * found nobody while the answer is still on its way. While it is, the figure keeps its place, neither seen nor heard.
@@ -155,6 +162,10 @@ function TheFigure({
      the name beside it keeps its width. On a day of the event whose page is not waited for the figure says the day,
      which no run changes. */
   const [waitedFor] = useState(held || (today > event.date && awaited))
+  const left = useSecondsTo(event.startsAt)
+  const started = left !== null && left <= 0
+  /* A countdown that was there when the head was drawn is part of that room, and the room outlives it. */
+  const [counted] = useState(left !== null && !started)
   const inItsRoom = (figure: ReactNode) =>
     waitedFor ? (
       <div className="event-count-room">
@@ -162,36 +173,50 @@ function TheFigure({
         {roomsOfTheFigure(event, today, t).map(([big, words]) => (
           <span key={words} className="event-count event-count--room" aria-hidden="true" data-big={big} data-words={words} />
         ))}
+        {counted && (
+          <span className="event-count event-count--room countdown" aria-hidden="true">
+            <CountdownFigure left={1} />
+            <span>{t(toThe(event.kind))}</span>
+          </span>
+        )}
       </div>
     ) : (
       figure
     )
 
-  if (moment === 'before') {
-    const left = daysBetween(today, days.first)
+  /* East of here a race may have started while it is still the day before in Belgrade: it is the day of the race there. */
+  if (moment === 'before' && !started) {
+    const nights = daysBetween(today, days.first)
+    const words = t(
+      event.kind === 'training'
+        ? 'event.head.daysToTraining'
+        : event.kind === 'gathering'
+          ? 'event.head.daysToGathering'
+          : 'event.head.daysToStart',
+      { count: nights },
+    )
 
-    return (
+    return left === null ? (
       <p className="event-count">
-        <b>{left}</b>{' '}
-        <span>
-          {t(
-            event.kind === 'training'
-              ? 'event.head.daysToTraining'
-              : event.kind === 'gathering'
-                ? 'event.head.daysToGathering'
-                : 'event.head.daysToStart',
-            { count: left },
-          )}
-        </span>
+        <b>{nights}</b> <span>{words}</span>
       </p>
+    ) : (
+      <Countdown left={left} said={`${String(nights)} ${words}`} to={t(toThe(event.kind))} />
     )
   }
 
-  if (moment === 'during') {
+  if (moment !== 'after') {
+    const day = moment === 'before' ? days.first : today
+    const which = t(whichDay(event.kind, days, day), nthDay(days, day))
+
     return inItsRoom(
-      <p className="event-count">
-        <b className="event-count__word">{t('event.head.today')}</b> <span>{t(whichDay(event.kind, days, today), nthDay(days, today))}</span>
-      </p>,
+      left === null || started ? (
+        <p className="event-count">
+          <b className="event-count__word">{t('event.head.today')}</b> <span>{which}</span>
+        </p>
+      ) : (
+        <Countdown left={left} said={`${t('event.head.today')} ${which}`} to={t(toThe(event.kind))} />
+      ),
     )
   }
 
@@ -226,6 +251,11 @@ function TheFigure({
       </span>
     </p>,
   )
+}
+
+/** What the figure counts down to, in words. */
+function toThe(kind: BtlEvent['kind']): string {
+  return kind === 'training' ? 'event.head.toTraining' : kind === 'gathering' ? 'event.head.toGathering' : 'event.head.toStart'
 }
 
 /**
