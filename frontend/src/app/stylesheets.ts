@@ -101,6 +101,7 @@ import '../pages/admin/Roster.css'
 import '../pages/admin/RosterPanel.css'
 /* The windows „Preporuke” and „Istorija balansa” of the screen „Takmičari”, phase 5b (21.12.2026): every selector its own. */
 import '../pages/admin/RosterBookWindows.css'
+import '../pages/admin/RosterShirtParts.css'
 /* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
 import '../pages/admin/EventTable.css'
 /* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */
