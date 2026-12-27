@@ -143,6 +143,13 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("calendar_cancelled_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("calendar_cancelled_once", false,
 					"one calendar is told of one deleted event once, and a second race of it deleted later rewrites that row"),
+			/* V145, the totals of visits: the key is the words the total stands under, and adding one is looking it up. */
+			new Key("visit_day_pk", false, "one total for a day and the four words a visit is counted under"),
+			new Key("visit_page_day_pk", false, "one total for a day, a kind of page and a side"),
+			new Key("visit_hour_pk", false, "one total for an hour of a day"),
+			new Key("visit_registration_day_pk", false, "one total for a day and a source"),
+			new Key("visit_post_day_pk", false, "one total for a day and a post"),
+			new Key("visit_post_name_pk", false, "a post is called one thing"),
 			/* V139, the calendar on a member's Google account. */
 			new Key("google_calendar_pk", false, "one member has one calendar there, and the row is his"),
 			new Key("google_calendar_entry_pk", false,
