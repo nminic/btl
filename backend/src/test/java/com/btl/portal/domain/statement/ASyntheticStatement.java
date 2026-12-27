@@ -79,6 +79,8 @@ public final class ASyntheticStatement {
 
 	private int blankPagesAfter;
 
+	private float lastItem = LAST_ITEM;
+
 	private boolean blankOnly;
 
 	private Consumer<PDDocument> beforeSaving = document -> {
@@ -166,6 +168,16 @@ public final class ASyntheticStatement {
 		return this;
 	}
 
+	/**
+	 * Every item on the first page however far below its edge that goes: the words of such a page are what a
+	 * case cuts into pages where it wants them cut.
+	 */
+	public ASyntheticStatement onOneEndlessPage() {
+		this.lastItem = Float.MAX_VALUE;
+
+		return this;
+	}
+
 	public ASyntheticStatement blankPagesAfter(int count) {
 		this.blankPagesAfter = count;
 
@@ -204,7 +216,7 @@ public final class ASyntheticStatement {
 			float y = FIRST_ITEM;
 
 			for (Item item : items) {
-				if (onThisPage == itemsPerPage || y > LAST_ITEM) {
+				if (onThisPage == itemsPerPage || y > lastItem) {
 					page.close();
 					page = new Page(document, fonts, false);
 					y = FIRST_ITEM;

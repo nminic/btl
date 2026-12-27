@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * A BANK STATEMENT OF AIK BANKA, READ OFF THE PAGE.
@@ -47,6 +48,15 @@ import java.util.regex.Pattern;
  * prints it otherwise, the line has no reference here and goes to the manual confirmation, which is
  * the safe direction; nothing is booked on a guess. The first statement that carries one confirms or
  * corrects this paragraph (coordinator, 25.10.2026, writing it as a boundary).
+ *
+ * <p><b>AN ITEM THE PAGE BREAKS IN TWO</b> is put together from both, or the file is refused. Every statement seen
+ * so far is one page, so how the bank breaks a long one is not measured, and what is asked holds however it does:
+ * only the last item of a page whose totals are not on it can go on; it ends with its line of dates
+ * („Datum izvršenja:"), on its own page or on a later one before the next item or the totals; a line in the columns
+ * of an item there which the dates do not account for refuses the file, so nothing of a payment is left
+ * behind unread; and what stands outside those columns there is left out only as a heading or a footer that another page has too.
+ * Measured 27.12.2026: read as far as the foot of its page, an item cut before its poziv na broj was read without
+ * it, and the totals cannot say so.
  *
  * <p><b>THE PAGE CHECKS ITSELF, and that is what makes a misreading a refusal rather than a wrong
  * booking.</b> The statement prints how many items it has on each side and what they add up to
@@ -119,6 +129,9 @@ public final class AikStatement {
 	 * written by the payer (security review of PR 647, S3; owner, 26.10.2026: fixed rather than refused).
 	 */
 	private static final float THE_VALUES = 85f;
+
+	/** Where nothing of an item begins any more: its labels start at 60.2 to 77.3, its purpose at 87.5. */
+	private static final float PAST_AN_ITEM = 90f;
 
 	private static final Pattern AN_ORDINAL = Pattern.compile("^([0-9]{1,4})\\.$");
 
@@ -297,6 +310,11 @@ public final class AikStatement {
 					.filter(word -> AN_AMOUNT.matcher(word.text()).matches()).findFirst()
 					.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "item " + item + " has no amount"));
 			BigDecimal amount = amountOf(amountWord.text());
+			boolean lastOfItsPage = i + 1 == ordinals.size() || ordinals.get(i + 1).page() != ordinal.page();
+
+			if (lastOfItsPage && endOfItemsOn(words, ordinal.page()) == Float.MAX_VALUE) {
+				block = withWhatIsCarriedOver(item, block, opening, lines, words);
+			}
 
 			boolean isCredit = Math.abs(amountWord.right() - creditHead.right())
 					< Math.abs(amountWord.right() - debitHead.right());
@@ -350,9 +368,9 @@ public final class AikStatement {
 	private static void checkedAgainstItsTotals(List<Line> lines, Word end, String side, Word head,
 			List<BigDecimal> read) throws NotTaken {
 		/* ONLY UNDER „UKUPNO ZA IZVOD" IN THE MARGIN, where the bank prints its totals: the same words in a
-		   purpose, above it, are what a payer wrote. */
+		   purpose, above it, are what a payer wrote. The totals may run on to a later page. */
 		Line totals = lines.stream()
-				.filter(line -> line.page() == end.page() && line.y() >= end.y())
+				.filter(line -> line.page() > end.page() || line.page() == end.page() && line.y() >= end.y())
 				.filter(line -> line.totalOf(side) >= 0)
 				.findFirst()
 				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "no total for " + side));
@@ -395,6 +413,74 @@ public final class AikStatement {
 				&& credit.purpose().length() <= 1000
 				&& (credit.reference() == null || credit.reference().length() <= 64)
 				&& credit.orderNumber().length() <= 100;
+	}
+
+	/**
+	 * The lines of the last item of a page that the totals are not on, down to its line of dates on this page or a
+	 * later one, before the next item or the totals (the head of this class says what is refused).
+	 *
+	 * <p>A line outside the columns of an item is left out only at the foot of a page the item goes on from and at
+	 * the head of a page it goes on to, and only as a heading or a footer: the same line at the same place on
+	 * another page. A purpose does print outside those columns (one of 42 real items has a line at x=31), so any
+	 * other line at the foot stays with the item, and any other line at the head, where it could as well be a
+	 * heading with words read as the payment's, refuses the file.
+	 */
+	private static List<Line> withWhatIsCarriedOver(int item, List<Line> block, Line opening, List<Line> lines,
+			List<Word> words) throws NotTaken {
+		Word stop = words.stream()
+				.filter(word -> word.page() > opening.page() && word.x() < THE_MARGIN
+						&& (word.text().equals("UKUPNO") || AN_ORDINAL.matcher(word.text()).matches()))
+				.min(Comparator.comparingInt(Word::page).thenComparingDouble(Word::y))
+				.orElseThrow(() -> new NotTaken(Refusal.NOT_A_STATEMENT, "nothing follows item " + item));
+		NotTaken broken = new NotTaken(Refusal.NOT_A_STATEMENT,
+				"item " + item + " is broken over pages and does not add up");
+		List<Line> own = new ArrayList<>(List.of(opening));
+		boolean closed = false;
+
+		for (int page = opening.page(); page <= stop.page(); page++) {
+			int here = page;
+			List<Line> onIt = (page == opening.page() ? block : lines).stream()
+					.filter(line -> line != opening && line.page() == here
+							&& (here < stop.page() || line.y() < stop.y() - ONE_LINE))
+					.toList();
+			int from = 0;
+
+			if (!closed) {
+				while (page > opening.page() && from < onIt.size() && !onIt.get(from).isInTheColumnsOfAnItem()) {
+					if (!onIt.get(from++).isPrintedOnAnotherPageToo(lines, true)) {
+						throw broken;
+					}
+				}
+
+				int dates = 0;
+
+				while (dates < onIt.size() && !onIt.get(dates).closesAnItem()) {
+					dates++;
+				}
+
+				closed = dates < onIt.size();
+				int to = closed ? dates + 1 : onIt.size();
+
+				while (!closed && to > from && !onIt.get(to - 1).isInTheColumnsOfAnItem()
+						&& onIt.get(to - 1).isPrintedOnAnotherPageToo(lines, false)) {
+					to--;
+				}
+
+				own.addAll(onIt.subList(from, to));
+				from = closed ? to : onIt.size();
+			}
+
+			/* Under the dates nothing of this item can stand, so a line in its columns there belongs to nobody. */
+			if (onIt.subList(from, onIt.size()).stream().anyMatch(Line::isInTheColumnsOfAnItem)) {
+				throw broken;
+			}
+		}
+
+		if (!closed) {
+			throw broken;
+		}
+
+		return own;
 	}
 
 	/** Where the items of a page stop: „UKUPNO ZA IZVOD" when it is on that page, the end of it otherwise. */
@@ -639,6 +725,40 @@ public final class AikStatement {
 			return at + 1 < words.size() && A_COUNT.matcher(words.get(at + 1).text()).matches()
 					? Optional.of(words.get(at + 1).text())
 					: Optional.empty();
+		}
+
+		/**
+		 * The same words at the same place on another page, and there too over every line of an item (a heading)
+		 * or under every one (a footer): the same words inside an item are its own.
+		 */
+		boolean isPrintedOnAnotherPageToo(List<Line> lines, boolean heading) {
+			return lines.stream().anyMatch(other -> other.page() != page && Math.abs(other.y() - y) <= ONE_LINE
+					&& Math.abs(other.words().getFirst().x() - words.getFirst().x()) <= ONE_LINE
+					&& other.asPrintedOnEveryPage().equals(asPrintedOnEveryPage())
+					&& lines.stream().noneMatch(line -> line.page() == other.page()
+							&& (heading ? line.y() < other.y() : line.y() > other.y())
+							&& line.isInTheColumnsOfAnItem()));
+		}
+
+		/**
+		 * The words, and on the line of the page number without the numbers, which is all that may differ between
+		 * two pages: two purposes that differ only in a number are two purposes.
+		 */
+		private String asPrintedOnEveryPage() {
+			String text = words.stream().map(Word::text).collect(Collectors.joining(" "));
+
+			return words.stream().anyMatch(word -> word.text().equals("Strana:")) ? text.replaceAll("[0-9]+", "0") : text;
+		}
+
+		boolean isInTheColumnsOfAnItem() {
+			float x = words.getFirst().x();
+
+			return x >= THE_MARGIN && x < PAST_AN_ITEM;
+		}
+
+		/** The line of dates, which is the last line of every item. */
+		boolean closesAnItem() {
+			return words.getFirst().x() < THE_VALUES && List.of("Datum", "izvršenja:").equals(labelAt(words, 0));
 		}
 
 		boolean has(String text) {
