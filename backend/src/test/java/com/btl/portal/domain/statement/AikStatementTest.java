@@ -150,8 +150,11 @@ class AikStatementTest {
 	void whatIsGluedToTheLabelOfATotalHasToBeTheCountOfItsItems() throws Exception {
 		List<AikStatement.Word> words = wordsOfAHundred();
 
+		/* FEWER AND MORE than the items, and two that hold the right digits and are no number. */
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:99"));
 		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:101"));
-		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:1OO"));
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:x100"));
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:1,00"));
 	}
 
 	@Test

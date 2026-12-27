@@ -1,6 +1,8 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import com.btl.portal.domain.pricing.Currency;
+import com.btl.portal.domain.pricing.MembershipPrice;
 import com.btl.portal.domain.statement.ASyntheticStatement;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -50,7 +52,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * its end, the first time the price list is asked for, which is after the men were read and before the last line has
  * been asked about.
  *
- * <p>The two lines are reliable, his first and hers second, so hers is asked about after the price list was.
+ * <p>Three lines are reliable, in this order: his, hers, and a junior's. The junior is the one deleted, and his
+ * line is asked about last, after the price list was asked for; his amount is the junior's, so it is reliable only
+ * while his own birth year is the one read.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,6 +68,8 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 	private static final String HIS_NUMBER = "094311";
 
 	private static final String HER_NUMBER = "094312";
+
+	private static final String JUNIOR_NUMBER = "094313";
 
 	private static final int STATEMENT = 9441;
 
@@ -96,9 +102,13 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 
 	private long her;
 
+	private long junior;
+
 	private long hisLine;
 
 	private long herLine;
+
+	private long juniorsLine;
 
 	private String cookie;
 
@@ -106,9 +116,14 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 	private String deleted;
 
 	@BeforeEach
-	void twoMembersTwoReliableLinesAndACashier() throws Exception {
+	void threeMembersThreeReliableLinesAndACashier() throws Exception {
 		him = competitor(HIS_NUMBER, "Probni", "Citani", "M", "00ccddeeff094311");
-		her = competitor(HER_NUMBER, "Probna", "Brisana", "F", "00ccddeeff094312");
+		her = competitor(HER_NUMBER, "Probna", "Druga", "F", "00ccddeeff094312");
+		junior = competitor(JUNIOR_NUMBER, "Probni", "Brisani", "M", "00ccddeeff094313");
+		db.sql("update competitor set birth_date = date '2015-05-15' where id = ?").param(junior).update();
+		String juniorsAmount = MembershipPrice.on(priceRows.all(), java.time.LocalDate.of(2027, 11, 26), 2015, 2028,
+				Currency.RSD).expected().setScale(2).toPlainString();
+		assertThat(juniorsAmount).as("or the case says nothing about the birth year").isNotEqualTo("4200.00");
 		db.sql("insert into account (first_name, last_name, email, role_id, email_confirmed_at) values"
 						+ " ('Blagajnik', 'Citanja', ?, (select id from role where code = 'moderator'), now())")
 				.param(MODERATOR).update();
@@ -120,8 +135,10 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 		byte[] bytes = ASyntheticStatement.number(STATEMENT).dated("16.11.2027")
 				.credit("PROBNI CITANI, ULICA 1, BEOGRAD", "4200.00", "2028" + HIS_NUMBER,
 						"59000000000944100 (19000000000944100-1)")
-				.credit("PROBNA BRISANA, ULICA 2, BEOGRAD", "4200.00", "2028" + HER_NUMBER,
+				.credit("PROBNA DRUGA, ULICA 2, BEOGRAD", "4200.00", "2028" + HER_NUMBER,
 						"59000000000944200 (19000000000944200-1)")
+				.credit("PROBNI BRISANI, ULICA 3, BEOGRAD", juniorsAmount, "2028" + JUNIOR_NUMBER,
+						"59000000000944300 (19000000000944300-1)")
 				.bytes();
 		MockHttpServletResponse taken = http.perform(multipart("/api/statements")
 						.file(new MockMultipartFile("statement", "izvod.pdf", "application/pdf", bytes))
@@ -132,8 +149,10 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 
 		hisLine = lineOf("59000000000944100");
 		herLine = lineOf("59000000000944200");
+		juniorsLine = lineOf("59000000000944300");
 		assertThat(wordOf(hisLine)).isEqualTo("reliable");
 		assertThat(wordOf(herLine)).isEqualTo("reliable");
+		assertThat(wordOf(juniorsLine)).isEqualTo("reliable");
 	}
 
 	@AfterEach
@@ -150,7 +169,7 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 			db.sql("delete from balance_entry where statement_line_id = ?").param(one).update();
 		}
 
-		for (long man : List.of(him, her)) {
+		for (long man : List.of(him, her, junior)) {
 			db.sql("delete from message where to_id = ?").param(man).update();
 			db.sql("delete from balance_entry where competitor_id = ?").param(man).update();
 			db.sql("delete from membership_change where competitor_id = ?").param(man).update();
@@ -169,26 +188,26 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 				.param(MODERATOR).update();
 		db.sql("delete from account where email = ?").param(MODERATOR).update();
 
-		for (long man : List.of(him, her)) {
+		for (long man : List.of(him, her, junior)) {
 			db.sql("delete from competitor where id = ?").param(man).update();
 		}
 	}
 
 	@Test
 	void theListAnswersWithEveryLineAndTheNextReadingSaysTheManIsGone() throws Exception {
-		herIsDeletedInTheMiddleOfTheReadingWhen(() -> true);
+		theJuniorIsDeletedInTheMiddleOfTheReadingWhen(() -> true);
 
 		MockHttpServletResponse answer = sent(get("/api/statements/lines"));
 
 		assertThat(deleted).isEqualTo("HTTP 204");
 		assertThat(answer.getStatus()).isEqualTo(200);
-		assertThat(wordIn(answer, herLine)).as("as she stood when the men were read").isEqualTo("reliable");
-		assertThat(wordOf(herLine)).isEqualTo("pairedMemberLeft");
+		assertThat(wordIn(answer, juniorsLine)).as("as he stood when the men were read").isEqualTo("reliable");
+		assertThat(wordOf(juniorsLine)).isEqualTo("pairedMemberLeft");
 	}
 
 	@Test
 	void theUnbindingIsDoneWhileAnotherManIsDeleted() throws Exception {
-		herIsDeletedInTheMiddleOfTheReadingWhen(() -> true);
+		theJuniorIsDeletedInTheMiddleOfTheReadingWhen(() -> true);
 
 		MockHttpServletResponse answer = sent(post("/api/statements/lines/" + hisLine + "/unbind").with(csrf())
 				.contentType(MediaType.APPLICATION_JSON).content("{\"competitorId\": " + him + "}"));
@@ -199,16 +218,16 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 	}
 
 	/**
-	 * THE ONE THAT LOSES MONEY'S TRAIL: the first line is booked and committed, and the man of the second is gone
-	 * while the second is being read. Every line still gets its outcome.
+	 * THE ONE THAT LOSES MONEY'S TRAIL: the first line is booked and committed, and the man of a later one is
+	 * gone while the second is being read. Every line still gets its outcome.
 	 */
 	@Test
 	void theGroupConfirmationAnswersForEveryLineWhenTheManOfALaterOneGoes() throws Exception {
-		herIsDeletedInTheMiddleOfTheReadingWhen(this::hisLineIsBooked);
+		theJuniorIsDeletedInTheMiddleOfTheReadingWhen(this::hisLineIsBooked);
 
 		MockHttpServletResponse answer = sent(post("/api/statements/lines/confirm-reliable").with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"lines\": [" + hisLine + ", " + herLine + "]}"));
+				.content("{\"lines\": [" + hisLine + ", " + herLine + ", " + juniorsLine + "]}"));
 
 		assertThat(deleted).isEqualTo("HTTP 204");
 		assertThat(answer.getStatus()).isEqualTo(200);
@@ -217,24 +236,24 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 		List<String> came = new ArrayList<>();
 		outcomes.forEach(one -> came.add(one.get("line").asLong() + " " + one.get("outcome").asString()));
 
-		assertThat(came).containsExactly(hisLine + " booked", herLine + " notReliable");
+		assertThat(came).containsExactly(hisLine + " booked", herLine + " booked", juniorsLine + " notReliable");
 		assertThat(hisLineIsBooked()).isTrue();
-		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(her).query(Long.class)
+		assertThat(db.sql("select count(*) from payment where competitor_id = ?").param(junior).query(Long.class)
 				.single()).isZero();
 	}
 
 	/**
-	 * Her deletion, run once and to its end, in its own thread and so on its own connection, the first time the
+	 * The junior's deletion, run once and to its end, in its own thread and so on its own connection, the first time the
 	 * price list is asked for after the condition holds. The condition is asked on that thread too, so it sees
 	 * only what is committed.
 	 */
-	private void herIsDeletedInTheMiddleOfTheReadingWhen(BooleanSupplier condition) {
+	private void theJuniorIsDeletedInTheMiddleOfTheReadingWhen(BooleanSupplier condition) {
 		doAnswer(call -> {
 			if (deleted == null) {
 				CompletableFuture.runAsync(() -> {
 					if (condition.getAsBoolean()) {
 						deleted = "started";
-						deleted = deletingHer();
+						deleted = deletingTheJunior();
 					}
 				}).get(30, TimeUnit.SECONDS);
 			}
@@ -243,9 +262,9 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 		}).when(priceRows).all();
 	}
 
-	private String deletingHer() {
+	private String deletingTheJunior() {
 		try {
-			return "HTTP " + sent(delete("/api/competitors/" + HER_NUMBER + "?account=delete").with(csrf()))
+			return "HTTP " + sent(delete("/api/competitors/" + JUNIOR_NUMBER + "?account=delete").with(csrf()))
 					.getStatus();
 		}
 		catch (Exception thrown) {
