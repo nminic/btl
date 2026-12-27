@@ -316,6 +316,30 @@ describe('two windows over one note', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Ova beleška je u međuvremenu obrisana.')
   }, SLOW)
 
+  it('has what it asked for where the note it deletes was changed and then deleted before the list was read again', async () => {
+    server = theNotesOnTheServer((path, init) => {
+      if (init?.method !== 'DELETE') {
+        return null
+      }
+
+      behindHisBack((his) => his.filter((one) => one.id !== 12))
+
+      return path === '/api/roster/105/notes/12/4' ? refused('theNoteHasMovedOn', 409) : null
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+
+    await user.click(await within(sheet).findByRole('button', { name: 'Obriši belešku od 02.11.2026.' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Obriši belešku' }))
+    await waitFor(() => expect(within(sheet).getByText('Beleška je obrisana.')).toHaveFocus())
+    expect(within(sheet).queryByRole('alert')).toBeNull()
+    expect(within(sheet).getByRole('textbox', { name: 'Nova beleška' })).toHaveValue('')
+    expect(notesIn(sheet)).toHaveLength(1)
+    expect(theWrites()).toHaveLength(1)
+  }, SLOW)
+
   it('does not delete a note somebody changed until its new text is read', async () => {
     server = theNotesOnTheServer()
     const user = setupUser()
@@ -347,7 +371,7 @@ describe('what the window says when the server does not do it', () => {
 
       times += 1
 
-      return times === 1 ? answeredWith(500) : times === 2 ? Response.json({ notes: [{ id: 1 }] }) : times === 3 ? Response.error() : null
+      return times === 1 ? answeredWith(500) : times === 2 ? Response.json({ notes: [{ id: 1 }] }) : times === 3 ? Promise.reject(new TypeError('Failed to fetch')) : null
     })
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
@@ -422,5 +446,59 @@ describe('what the window says when the server does not do it', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Obriši belešku' }))
     await within(sheet).findByText('Beleška je obrisana.')
     expect(theWrites().map(([path]) => String(path).slice(-2))).toEqual(['/4', '/4', '/7'])
+  }, SLOW)
+
+  it('says the notes cannot be read where the answer to a saved one is no list, and does not write it twice', async () => {
+    server = theNotesOnTheServer((path, init) =>
+      path === '/api/roster/105/notes' && init?.method === 'POST' ? Response.json({}, { status: 201 }) : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Nova beleška' }), 'Tekst.')
+    await user.click(within(sheet).getByRole('button', { name: 'Sačuvaj belešku' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(/^Beleške trenutno ne mogu da se učitaju\./)
+
+    await user.click(within(sheet).getByRole('button', { name: 'Pokušaj ponovo' }))
+    expect(await within(sheet).findByRole('textbox', { name: 'Nova beleška' })).toHaveValue('')
+    expect(theWrites()).toHaveLength(1)
+  }, SLOW)
+
+  it('keeps a new one that is refused as if it were a change, and says what the server said', async () => {
+    server = theNotesOnTheServer((path, init) =>
+      path === '/api/roster/105/notes' && init?.method === 'POST' ? refused('theNoteIsGone', 409) : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Nova beleška' }), 'Tekst.')
+    await user.click(within(sheet).getByRole('button', { name: 'Sačuvaj belešku' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(/^Ova beleška je u međuvremenu obrisana\./)
+    expect(within(sheet).getByRole('textbox', { name: 'Nova beleška' })).toHaveValue('Tekst.')
+    expect(notesIn(sheet)).toHaveLength(2)
+  }, SLOW)
+
+  it('closes while the notes are on their way, and what arrives after is of no window', async () => {
+    let answer: (said: Response) => void = () => undefined
+    server = theNotesOnTheServer((path) =>
+      path === '/api/roster/105/notes'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+
+    expect(within(sheet).getByText('Učitava se…')).toBeVisible()
+    await user.click(within(sheet).getByRole('button', { name: 'Zatvori' }))
+    await act(async () => answer(Response.json({ notes: [] })))
+    expect(screen.queryByRole('dialog')).toBeNull()
   }, SLOW)
 })

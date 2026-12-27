@@ -119,6 +119,12 @@ export function RosterNotesWindow({ row, onClose }: { row: RosterRow; onClose: (
       } else if (doing.act === 'edit') {
         setDoing({ ...doing, gone: true })
         named = { got: 'refused', reason: THE_NOTE_IS_GONE }
+      } else {
+        /* Changed and then deleted by somebody else, which is what was asked for. */
+        begin({ act: 'write' }, 'said')
+        setSaid(t('rosterNotes.deleted'))
+
+        return
       }
     }
 
