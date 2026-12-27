@@ -232,7 +232,7 @@ function UnderTheHead({
   const read = useAfterTheRace(event, deletion)
   /* The page of the day does not wait for this read: the table under it says how it ended. */
   const ofTheDay = !waits && moment !== 'after'
-  const drawn = ofTheDay || (!waits && read.status === 'ready')
+  const drawn = ofTheDay || read.status === 'ready'
   const late = useLate(!drawn)
   const [stand, setStand] = useState<'over' | 'under' | null>(null)
   const stands = drawn
@@ -246,12 +246,7 @@ function UnderTheHead({
   }
 
   const reading = (
-    <Resource<AllThatRan | null>
-      key="reading"
-      state={ofTheDay ? NOTHING_TO_READ : read}
-      inline
-      label={waits ? undefined : t('event.results')}
-    >
+    <Resource<AllThatRan | null> key="reading" state={ofTheDay ? NOTHING_TO_READ : read} inline label={waits ? undefined : t('event.results')}>
       {(all) =>
         all !== null && (
           <AfterTheRace

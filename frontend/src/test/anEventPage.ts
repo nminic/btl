@@ -50,6 +50,7 @@ export async function openEvent({
   failing,
   held,
   answering,
+  opened,
   as = 'visitor',
   member = null,
   today,
@@ -73,6 +74,8 @@ export async function openEvent({
   /** Answers an address in place of the server's own answer, request by request, where a case is about one that waits and
    *  then fails, or fails and is asked again. */
   answering?: (name: string) => Promise<Response> | null
+  /** Told the page once it is open, where a case goes on to another address. */
+  opened?: (page: ReturnType<typeof renderAt>) => void
   as?: Role
   member?: string | null
   today: string
@@ -129,7 +132,9 @@ export async function openEvent({
       return waits === undefined ? answer() : waits.until.then(answer)
     }).stop,
   )
-  renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
+  const page = renderAt(`/${locale}/kalendar/${event.slug}`, as, member, undefined, today)
+
+  opened?.(page)
 
   return held === undefined && answering === undefined ? screen.findByRole('heading', { level: 1, name: event.name }) : document.body
 }

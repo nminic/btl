@@ -3,7 +3,6 @@ import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
 import sr from '../../i18n/sr.json'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { must } from '../../test/at'
-import { noLanes } from '../../test/lanes'
 import { aRace, aResult } from '../../test/raceHistory'
 import { SLOW } from '../../test/slow'
 
@@ -41,6 +40,7 @@ function numbersOf(seed: number): () => number {
   }
 }
 
+/* By the elements and not by their roles, which would be worked out for the whole page some thirty times in a case. */
 const words = () => [...document.querySelectorAll<HTMLElement>('.event__said')]
 /** What says that the page is still being read, or that it could not be. The page of the day is drawn whatever became of
  *  the reads, and its own parts say what of them they lack. */
@@ -48,11 +48,9 @@ const unread = () =>
   figure().includes(sr.event.head.today)
     ? null
     : document.querySelector('.event-page__stack > .loader, .event-page__stack > .unreadable')
-const offered = () => [
-  ...screen.queryAllByRole('button', { name: /^Idem na trku/ }),
-  ...screen.queryAllByRole('link', { name: /^Unesi rezultat/ }),
-]
-const askingAgain = () => screen.queryAllByRole('button', { name: /^Pokušaj ponovo/ })
+const noRaces = () => document.querySelector('.event-lanes') === null
+const offered = () => [...document.querySelectorAll('.event-lane__act, .entry-way, .event-acts')]
+const askingAgain = () => [...document.querySelectorAll<HTMLElement>('.unreadable button')]
 /** The figure in the head, where it is said to anybody. */
 const figure = () =>
   document.querySelector('.event-head:not(.event-head--held) .event-count:not([aria-hidden])')?.textContent ?? ''
@@ -121,13 +119,13 @@ describe.each(PAGES)('%s', (_page, today, results) => {
       const reading = unread()
       const [said] = words()
 
+      if (racesOnce) {
+        expect(noRaces() && reading !== null, `the races went: ${so}`).toBe(false)
+      }
+
       if (saidOnce) {
         expect(words(), `the words went: ${so}`).toHaveLength(1)
         expect(document.activeElement, `the keyboard left the words: ${so}`).toHaveAttribute('href', 'https://primer.rs/prijave')
-      }
-
-      if (racesOnce) {
-        expect(noLanes() && reading !== null, `the races went: ${so}`).toBe(false)
       }
 
       if (reading !== null) {
@@ -159,15 +157,15 @@ describe.each(PAGES)('%s', (_page, today, results) => {
         expect(said !== undefined, `the words ahead of the page: ${so}`).toBe(late || failed)
         expect(over, `what stands first: ${so}`).toBe(said === undefined ? null : late)
         /* What the races are is said with the words, once they are in. */
-        expect(noLanes(), `the races ahead of the page: ${so}`).toBe(said === undefined || ended.get('/api/races') !== 'came')
+        expect(noRaces(), `the races ahead of the page: ${so}`).toBe(said === undefined || ended.get('/api/races') !== 'came')
       }
 
       if (said !== undefined && !saidOnce) {
         saidOnce = true
-        act(() => screen.getByRole('link', { name: /^ovde/ }).focus())
+        act(() => must(document.querySelector<HTMLElement>('.event__said a[href="https://primer.rs/prijave"]'), 'the link').focus())
       }
 
-      racesOnce ||= !noLanes()
+      racesOnce ||= !noRaces()
     }
 
     look()
@@ -210,5 +208,7 @@ describe.each(PAGES)('%s', (_page, today, results) => {
 
     expect(document.querySelector('.event-page .loader, .event-page .unreadable'), order.join(', ')).toBeNull()
     expect(words()).toHaveLength(1)
+    /* And what was looked for all along is there to be found. */
+    expect(offered().length).toBeGreaterThan(0)
   }, SLOW)
 })

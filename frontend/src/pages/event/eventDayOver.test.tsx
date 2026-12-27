@@ -731,6 +731,63 @@ describe('the page while the runs hang', () => {
     stillShown(said)
   }, SLOW)
 
+  /* The sentence and its button go when what failed has come, and the keyboard is then where what came begins. */
+  it.each([
+    ['after the day', '2026-12-28', '/api/results', earlierRuns],
+    ['on the day of the race, on a page that waits for the runs', today.date, '/api/races', earlierRuns],
+  ])('%s says a failure first and does not leave the keyboard on nothing when asking again works', async (_when, day, address, runs) => {
+    late()
+    const failing = asked(address)
+    const held = kept()
+
+    await open({
+      today: day,
+      event: described,
+      competitors: [],
+      results: runs,
+      answering: (name) => failing.answering(name),
+      held: { path: address === '/api/races' ? '/api/results' : '/api/unscored-results', until: held.until },
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await failing.fails()
+    const button = await screen.findByRole('button', { name: /^Pokušaj ponovo/ })
+
+    expect(standsBefore(button, screen.getByText(words))).toBe(true)
+    act(() => button.focus())
+    await askAgain()
+    await failing.comes(address === '/api/races' ? [...earlierRaces, theRace] : runs)
+    await letGo(held)
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    await vi.waitFor(() => expect(button).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    expect(document.activeElement).toHaveClass('visually-hidden')
+  }, SLOW)
+
+  it('begins with nothing drawn on another event, whatever was drawn of this one', async () => {
+    late()
+    const past = must(earlier[2], 'an event')
+    let goTo = (_address: string): unknown => undefined
+
+    await open({
+      opened: ({ router }) => {
+        goTo = (address) => router.navigate(address)
+      },
+      results: earlierRuns,
+      events: earlier.map((one) => ({ ...one, description: 'Reči o ranijoj trci.' })),
+      answering: (name) => (name === `/api/events/${past.slug}/editions` ? new Promise<Response>(() => undefined) : null),
+    })
+    await club()
+    await act(async () => void (await goTo(`/sr/kalendar/${past.slug}`)))
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+    expect(screen.queryByText('Reči o ranijoj trci.')).toBeNull()
+    expect(noLanes()).toBe(true)
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    expect(screen.getByText('Reči o ranijoj trci.')).toBeInTheDocument()
+  }, SLOW)
+
   it.each([
     ['after the day', '2026-12-28', earlierRuns],
     ['on the day of the race with a run in', today.date, [...earlierRuns, mineToday]],
