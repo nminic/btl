@@ -293,12 +293,6 @@
   font-size: 0.92rem;
 }
 
-/* Nobody of ours ran: the width stays beside the name and the height goes. */
-.event-count-room:has(> .event-count--nobody) {
-  block-size: 0;
-  overflow: hidden;
-}
-
 .event-count > b {
   display: block;
   font-size: 3.1rem;
@@ -339,7 +333,8 @@
     display: none;
   }
 
-  /* A row of its own is beside nothing, so it goes whole and leaves no distance under the name either. */
+  /* Nobody of ours ran. Above this width the room is kept, unseen, beside the name, where it is lower than the leaf and
+     adds no height. A row of its own is beside nothing, so it goes whole and leaves no distance under the name. */
   .event-count-room:has(> .event-count--nobody),
   .event-count--nobody {
     display: none;
