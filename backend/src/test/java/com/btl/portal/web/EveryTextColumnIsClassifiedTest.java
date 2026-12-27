@@ -86,7 +86,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
 				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "calendar_cancelled.name", "competitor.city", "competitor.father_name", "competitor.first_name",
-				"competitor.last_name", "country.name", "event_comment.who", "league.name",
+				"competitor.last_name", "competitor_note.edited_by_name",
+				"competitor_note.written_by_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
 				"payment.recorded_by_name", "price_change.changed_by_name", "shirt_given.given_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
@@ -138,7 +139,9 @@ class EveryTextColumnIsClassifiedTest {
 
 		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "email_change_token.new_email", "balance_entry.reason", "bank_statement_line.payer",
 				"bank_statement_line.purpose", "comment_submission.body",
-				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
+				"competitor.address", "competitor.phone",
+				/* V146: read by the administrator alone. */
+				"competitor_note.body", "competitor_document.document_number", "message.body",
 				"membership_change.note", "message.from_name", "message.subject", "page_version.note", "result_submission.comment",
 				"team_membership.left_reason",
 				/* V130: what a row of the price list was called, read by the administration alone. */

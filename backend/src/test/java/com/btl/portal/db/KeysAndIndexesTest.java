@@ -351,6 +351,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("season_competitor_month_pk", false, "one month of one frozen row of a member, written once by the freeze"),
 			/* V103. One address of a member's profile that Facebook's crawler read, and what it was last given there. */
 			new Key("shared_card_pk", false, "one address Facebook read of one member, never two in one row"),
+			/* V146. A note of the administration about a member, who may have several. */
+			new Key("competitor_note_pk", false, "a surrogate key: a member has as many notes as are written, and none has a place"),
 			/* V140. The shirt of a season, and also the other end of shirt_given_competitor_fk, which it leads with. */
 			new Key("shirt_given_pk", false, "one shirt of a season to one member, written once and deleted when it was a mistake"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the
@@ -743,6 +745,12 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of bank_statement_line_unbound_competitor_fk, which a deleted man takes with him"),
 			new Index("bank_statement_line_unbound_by_idx",
 					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
+			new Index("competitor_note_competitor_idx",
+					"the notes of one member, and the other end of competitor_note_competitor_fk, which a deleted man takes with him (V146)"),
+			new Index("competitor_note_written_by_idx",
+					"the other end of competitor_note_written_by_fk, which a deleted account empties (V146)"),
+			new Index("competitor_note_edited_by_idx",
+					"the other end of competitor_note_edited_by_fk, which a deleted account empties (V146)"),
 			new Index("shirt_given_given_by_idx",
 					"the other end of shirt_given_given_by_fk, which a deleted account empties (V140)"),
 			new Index("letter_sent_account_idx",
