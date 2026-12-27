@@ -165,6 +165,12 @@ class WhatAnEventSaysTest {
 	}
 
 	@Test
+	void aLengthBelowAKilometreIsInMetresAndATimeInHoursAndMinutes() {
+		assertThat(cellsOf(SERBIAN, "race", "", timed(5400), timed(2700), race(0.8, 0, "short"), race(1, 0, "short")))
+				.extracting(Cell::figure).containsExactly("1 h 30'", "45'", "1 km", "800 m");
+	}
+
+	@Test
 	void aTrainingAndAGatheringHaveAWholeRingAndTheirOwnWordAndHour() {
 		assertThat(SERBIAN.face(event("training", "18:00")).ring()).containsExactly("whole");
 		assertThat(cellsOf(SERBIAN, "training", "18:00")).containsExactly(new Cell("whole", 1, "Trening", "početak u 18:00"));

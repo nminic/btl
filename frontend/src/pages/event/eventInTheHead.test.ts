@@ -28,4 +28,11 @@ describe('the title and the description of an event', () => {
     expect(eventInTheHead(event(one), races(one), serbian, 'sr')).toEqual({ ...one.sr, whole: true })
     expect(eventInTheHead(event(one), races(one), english, 'en')).toEqual({ ...one.en, whole: true })
   })
+
+  /* As the server reads it: an event that holds no races is on the day it carries itself, whatever is written under it. */
+  it('reads a training off its own day and never off a race left under it', () => {
+    const left = { ...cases[0], event: { ...cases[0].event, kind: 'training', date: '2027-03-03' } }
+
+    expect(eventInTheHead(event(left), races(left), serbian, 'sr').description).toBe('Beograd, 3. mart 2027.')
+  })
 })

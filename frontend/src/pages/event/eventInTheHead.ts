@@ -19,8 +19,7 @@ import { formatDate, formatDayAndMonth } from '../../i18n/format'
 type TheEvent = Pick<BtlEvent, 'id' | 'name' | 'date' | 'city' | 'kind'>
 
 export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], t: Translate, locale: Locale): PageMeta {
-  const races = kindHasRaces(event.kind) ? everyRace.filter((race) => race.eventId === event.id) : []
-  const { first, last } = daysOf(event, races)
+  const { first, last } = daysOf(event, kindHasRaces(event.kind) ? everyRace : [])
   const year = first.slice(0, 4)
   const between = (one: string, other: string) =>
     first === last ? other : t(`seo.event.${daysBetween(first, last) === 1 ? 'andLast' : 'upTo'}`, { first: one, last: other })
