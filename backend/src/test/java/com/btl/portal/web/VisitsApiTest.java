@@ -131,6 +131,7 @@ class VisitsApiTest {
 		registrations("2027-01-09", "direct", 70);
 
 		hour("2027-01-01", 0, 6);
+		hour("2027-01-03", 23, 4);
 		hour("2027-01-05", 19, 20);
 		hour("2027-01-05", 8, 3);
 		hour("2027-01-06", 19, 5);
@@ -293,13 +294,14 @@ class VisitsApiTest {
 				""");
 	}
 
-	/** Two Fridays of a longer period are one row of that hour, and an hour nobody came in is none. */
+	/** Two Fridays of a longer period are one row of that hour, an hour nobody came in is none, and a Sunday ends the week. */
 	@Test
 	void theHoursAreSummedByTheDayOfTheWeek() throws Exception {
 		says(answer(THE_FOUR_DAYS).path("hours"), "[{'weekday':2,'hour':8,'visits':3},{'weekday':2,'hour':19,'visits':20},"
 				+ "{'weekday':3,'hour':19,'visits':5},{'weekday':5,'hour':0,'visits':9}]");
 		says(answer("?from=2027-01-01&to=2027-01-08").path("hours"), "[{'weekday':2,'hour':8,'visits':3},"
-				+ "{'weekday':2,'hour':19,'visits':20},{'weekday':3,'hour':19,'visits':5},{'weekday':5,'hour':0,'visits':15}]");
+				+ "{'weekday':2,'hour':19,'visits':20},{'weekday':3,'hour':19,'visits':5},{'weekday':5,'hour':0,'visits':15},"
+				+ "{'weekday':7,'hour':23,'visits':4}]");
 	}
 
 	@Test

@@ -480,10 +480,13 @@ describe('the other tables', () => {
   it('and with one decimal where they are few', async () => {
     await open({ of: (visits) => ({ ...visits, daysOfTheWeek: [4, 4, 4, 4, 4, 4, 8], hours: [{ weekday: 1, hour: 6, visits: 5 }, { weekday: 7, hour: 6, visits: 5 }] }) })
 
-    const rows = rowsOf(within(await card('Kada dolaze')).getByRole('table'))
+    const table = within(await card('Kada dolaze')).getByRole('table')
+    const rows = rowsOf(table)
 
     expect(rows.at(1)?.at(3)).toBe('1,3')
     expect(rows.at(7)?.at(3)).toBe('0,6')
+    /* The fullest hour in the full colour, one with half as many in half of it, and an empty one in none. */
+    expect(within(table).getAllByRole('cell').map((one) => one.style.getPropertyValue('--heat')).filter((heat) => heat !== '0%')).toEqual(['100%', '50%'])
   })
 })
 
