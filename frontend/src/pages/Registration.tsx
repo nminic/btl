@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router'
+import { seenPart } from '../components/seenPart'
+import { Toast } from '../components/Toast'
+import { useToast } from '../components/useToast'
 import { useFilterParams } from '../app/useFilterParams'
 import { registracija } from '../forms/definitions'
 import { FormRenderer } from '../forms/FormRenderer'
@@ -167,6 +170,32 @@ function asked(stamp: Promise<string>): Moment {
 /** A press that sent nothing although the reader did not ask it to stop, in the words the portal has for that. */
 const CALLED_OFF = { got: 'refused', reason: 'registrationNotSent', status: 400 } as const
 
+/**
+ * WHICH FIELDS ARE MARKED WRONG, AS „NAME: WHAT IS WRONG", in the words that stand on the screen, for a reader
+ * working by ear whose cursor was left where he was typing. Nothing where the cursor stands on one of them: he has
+ * heard that one by standing there.
+ */
+function whatIsWrong(): string[] {
+  /* A group of buttons is marked and so is each of its buttons; the group alone carries the name. */
+  const wrong = [...document.querySelectorAll('form [aria-invalid="true"]:not([type="radio"])')]
+
+  if (wrong.some((control) => control.contains(document.activeElement))) {
+    return []
+  }
+
+  return wrong.map((control) => {
+    const name =
+      document.getElementById(String(control.getAttribute('aria-labelledby'))) ??
+      document.querySelector(`label[for="${control.id}"]`)
+    const error = String(control.getAttribute('aria-describedby'))
+      .split(' ')
+      .map((id) => document.getElementById(id))
+      .find((one) => one?.classList.contains('field__error'))
+
+    return `${name?.textContent}: ${error?.textContent}`
+  })
+}
+
 /** What stands on the form at one instant, as it would be posted. */
 type Posting = { body: object; formCheck: string; email: string }
 
@@ -239,6 +268,14 @@ export function Registration() {
      ever holds is one the reader is owed a sentence about. */
   const [refusal, setRefusal] = useState<Exclude<Answer, { got: 'done' }> | null>(null)
   const [sending, setSending] = useState(false)
+  /* THE SENTENCE OF A SENDING CALLED OFF, once it is drawn under the button, and what a reader by ear hears with
+     it. A reader can be anywhere on the form when it appears, unlike every other answer, which follows his press. */
+  const [calledOff, setCalledOff] = useState<HTMLDivElement | null>(null)
+  const [wrong, setWrong] = useState<string[]>([])
+  const [bubble, say] = useToast()
+  /* The bubble is put in the page the first time it has something to say and then stays: it keeps room at the foot
+     of the page (`Toast.css`), and room taken away again would move the page under a reader at the bottom. */
+  const [bubbled, setBubbled] = useState(false)
   /* WHAT A SECOND PRESS COSTS HERE, WHICH IS NOT WHAT IT COSTS ELSEWHERE:
      `/api/registration` WRITES A ROW AND POSTS A LETTER, so a second request is answered
      409 BECAUSE OF THE FIRST, and this very person is told his own address belongs to
@@ -294,6 +331,33 @@ export function Registration() {
     },
     [pathname],
   )
+
+  /* WHERE THE SENTENCE IS OUT OF SIGHT, THE BUBBLE SAYS IT TOO (owner, 19.12.2026, the bubble „preko sadržaja",
+     which moves nothing under the fingers). The sentence stays where it is: the bubble goes after four seconds. It is
+     silent to a reader by ear, who has just been told by the sentence. */
+  useEffect(() => {
+    if (calledOff === null) {
+      setWrong([])
+      say(null)
+
+      return
+    }
+
+    setWrong(whatIsWrong())
+
+    const { top, bottom } = calledOff.getBoundingClientRect()
+
+    const seen = seenPart()
+
+    if (top < seen.top || bottom > seen.bottom) {
+      setBubbled(true)
+      say(
+        <span aria-hidden="true">
+          <ServerSaid answer={CALLED_OFF} refusals={WHEN_REGISTERING} announce={false} />
+        </span>,
+      )
+    }
+  }, [calledOff, locale, say])
 
   const [params] = useFilterParams()
   /* A referral code and not whatever the address carried.
@@ -676,7 +740,17 @@ export function Registration() {
         <p role="status">{t('registration.sending')}</p>
       )}
 
-      {refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_REGISTERING} />}
+      {/* One alert for the sentence and the names of the wrong fields, so that they are heard together. */}
+      {refusal === CALLED_OFF ? (
+        <div ref={setCalledOff} role="alert">
+          <ServerSaid answer={refusal} refusals={WHEN_REGISTERING} announce={false} />
+          {wrong.length > 0 && <p className="visually-hidden">{wrong.join(' ')}</p>}
+        </div>
+      ) : (
+        refusal !== null && <ServerSaid answer={refusal} refusals={WHEN_REGISTERING} />
+      )}
+
+      {bubbled && <Toast said={bubble} />}
     </>
   )
 }

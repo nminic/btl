@@ -17,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -2104,6 +2105,143 @@ class EventWriteApiTest {
 				() -> assertThat(change(one, form).getStatus()).isEqualTo(200));
 
 		assertThat(everyLink()).isEqualTo(before);
+	}
+
+	/**
+	 * A RACE THAT MOVES ITS EVENT'S DAY PUTS THE EVENT WHERE THAT DAY BELONGS IN ITS LINE, as an edit of the event's day
+	 * does, whether the race is added, put on another day or deleted.
+	 */
+	@ParameterizedTest
+	@CsvSource({"added, 2021 2022 2023, 2020 2021 2023", "changed, 2021 2022 2023, 2021 2023 2024",
+			"deleted, 2020 2021 2023, 2021 2023 2024"})
+	void aDayMovedThroughARacePutsItsEventWhereThatDayBelongs(String how, String before, String after)
+			throws Exception {
+		long moved;
+		long early;
+
+		if (how.equals("deleted")) {
+			moved = edition("2020-05-02", null);
+			early = edition("2021-05-02", moved);
+			edition("2023-05-02", early);
+			race(moved, "Prva", "2020-05-02");
+			race(moved, "Druga", "2024-05-02");
+		} else {
+			early = edition("2021-05-02", null);
+			moved = edition("2022-05-02", early);
+			edition("2023-05-02", moved);
+			race(moved, "Prva", "2022-05-02");
+		}
+
+		assertThat(theLineOf(early)).isEqualTo(before);
+		long first = db.sql("select id from race where event_id = ? order by date limit 1").param(moved)
+				.query(Long.class).single();
+
+		MockHttpServletRequestBuilder request = switch (how) {
+			case "added" -> post("/api/races").content(aRaceOf(moved, "Treća", "2020-05-02"));
+			case "changed" -> put("/api/races/" + first).content(aRaceOf(moved, "Prva", "2024-05-02"));
+			default -> delete("/api/races/" + first);
+		};
+		MockHttpServletResponse answer = http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.cookie(new Cookie(SessionCookie.NAME, session))).andReturn().getResponse();
+
+		assertThat(answer.getStatus()).as(answer.getContentAsString()).isBetween(200, 204);
+		assertThat(theLineOf(early)).isEqualTo(after);
+	}
+
+	private static String aRaceOf(long event, String name, String day) {
+		return "{\"eventId\": " + event + ", \"name\": \"" + name + "\", \"renamed\": true, \"date\": \"" + day
+				+ "\", \"kind\": \"length\", \"limitSeconds\": null, \"distanceKm\": 10, \"ascentM\": 0,"
+				+ " \"descentM\": 0, \"startTime\": \"\", \"cutoffSeconds\": 0}";
+	}
+
+	/**
+	 * AN EVENT ENTERED UNDER A YEAR A LINE OF EDITIONS HAS IS TIED TO NOTHING, and stays so when the year is put right: a
+	 * day or a year changed never adds an event that stands alone to a line.
+	 */
+	@Test
+	void anEventEnteredUnderATakenYearStaysApartWhenTheYearIsPutRight() throws Exception {
+		edition("2027-04-01", edition("2026-04-01", null));
+		long made = writtenId(add(theSeriesOf2028().withDay(LocalDate.parse("2027-04-10")), session));
+
+		assertThat(change(made, theSeriesOf2028()).getStatus()).isEqualTo(200);
+		assertThat(copiedFromOf(made)).isNull();
+		assertThat(db.sql("select count(*) from btl_event where copied_from = ?").param(made).query(Long.class).single())
+				.isZero();
+	}
+
+	/**
+	 * TWO EVENTS LEFT APART ARE NOT TIED BY A DAY (PDL, 27.12.2026: by their name and town made alike). The four series of
+	 * exactly two lone events, each event of each, moved to the next or the previous year by a race added there and then
+	 * changed back or deleted: it is tied to nothing on the way or after, also where the other one has been copied since
+	 * and the two of them are a line.
+	 */
+	@ParameterizedTest
+	@CsvSource({"2019-09-15, 2019-12-08", "2018-09-16, 2018-12-16", "2017-05-06, 2017-11-09", "2017-06-11, 2018-08-05"})
+	void twoEventsLeftApartAreNotTiedByADayPutWrongAndRight(String one, String other) throws Exception {
+		String[] days = {one, other};
+
+		/* Fresh for each, since the address an event is given by its new year stays with it. */
+		for (int which = 0; which < 2; which++) {
+			for (boolean deleted : new boolean[] {false, true}) {
+				for (boolean copied : new boolean[] {false, true}) {
+					long[] events = {edition(one, null), edition(other, null)};
+
+					race(events[0], "Prva", one);
+					race(events[1], "Prva", other);
+
+					if (copied) {
+						edition(LocalDate.parse(days[1 - which]).withYear(2027).toString(), events[1 - which]);
+					}
+
+					int by = which == 1 && one.startsWith("2017-06") ? -1 : 1;
+					String wrong = LocalDate.parse(days[which]).minusYears(by).toString();
+					MockHttpServletResponse added = written(
+							post("/api/races").content(aRaceOf(events[which], "Druga", wrong)));
+
+					assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(201);
+					assertThat(tiesOf(events[which])).isZero();
+
+					long second = writtenId(added);
+					MockHttpServletResponse back = written(deleted ? delete("/api/races/" + second)
+							: put("/api/races/" + second).content(aRaceOf(events[which], "Druga", days[which])));
+
+					assertThat(back.getStatus()).as(back.getContentAsString()).isBetween(200, 204);
+					assertThat(tiesOf(events[which])).isZero();
+
+					db.sql("delete from race where event_id in (?, ?)").params(events[0], events[1]).update();
+					db.sql("delete from btl_event where name = ?").param(A_SERIES).update();
+				}
+			}
+		}
+	}
+
+	/** How many links name this event, its own among them. */
+	private long tiesOf(long event) {
+		return db.sql("select count(*) from btl_event where copied_from = ? or id = ? and copied_from is not null")
+				.params(event, event).query(Long.class).single();
+	}
+
+	private MockHttpServletResponse written(MockHttpServletRequestBuilder request) throws Exception {
+		return http.perform(request.with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.cookie(new Cookie(SessionCookie.NAME, session))).andReturn().getResponse();
+	}
+
+	/**
+	 * OF TWO EDITIONS OF ONE DAY THAT A FORK OFFERS, the one of the higher key is the further down the line, and an event
+	 * moved past both follows that one.
+	 */
+	@Test
+	void anEventMovedPastAForkOfOneDayFollowsTheOneEnteredLater() throws Exception {
+		long moved = edition("2019-04-01", null);
+		long stem = edition("2021-04-01", moved);
+
+		edition("2022-04-01", stem);
+		long later = edition("2022-04-01", stem);
+
+		assertThat(change(moved, theSeriesOf2028().withDay(LocalDate.parse("2023-04-01"))).getStatus()).isEqualTo(200);
+
+		assertThat(copiedFromOf(moved)).isEqualTo(later);
+		assertThat(copiedFromOf(stem)).isNull();
 	}
 
 	/** The years of a line from its oldest on, each found by what it follows. */
