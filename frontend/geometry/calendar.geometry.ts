@@ -326,7 +326,8 @@ const theLines = () =>
       {
         which: tile.textContent ?? '',
         dotOff: dot === undefined ? null : dot.top + dot.height / 2 - ((narrow ? (middle(at) ?? middle(place)) : middle(name)) ?? Number.NaN),
-        goingOff: going === null ? null : going - ((narrow ? middle(place) : (middle(at) ?? middle(place))) ?? Number.NaN),
+        /* In a narrow tile with no hour the lengths stand beside the place, so the number has the line under both. */
+        goingOff: going === null || (narrow && at === null && dot !== undefined) ? null : going - ((narrow ? middle(place) : (middle(at) ?? middle(place))) ?? Number.NaN),
         underTheDots: going === null || dot === undefined ? null : going - (dot.top + dot.height / 2),
       },
     ]
@@ -474,7 +475,19 @@ for (const at of [{ width: 360, text: 100, touch: true }, { width: 1280, text: 1
       })
     }
 
-    await page.locator(linkTo(AFTER_IT)).tap()
+    /* A slow finger, on the glass for longer than the mouse has to wait for the box: a quick one is gone to the event before
+       a box that opens for it could have been drawn. */
+    await page.locator(linkTo(AFTER_IT)).scrollIntoViewIfNeeded()
+
+    const tile = await page.locator(linkTo(AFTER_IT)).boundingBox()
+    const glass = await page.context().newCDPSession(page)
+
+    await glass.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: (tile?.x ?? 0) + 20, y: (tile?.y ?? 0) + 12 }],
+    })
+    await page.waitForTimeout(300)
+    await glass.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await page.waitForURL(`**/sr/kalendar/${AFTER_IT.event.slug}`, { timeout: 10_000 })
     await page.waitForTimeout(400)
     expect(await page.evaluate(() => document.documentElement.dataset.opened)).toBeUndefined()
