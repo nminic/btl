@@ -411,66 +411,131 @@ for (const at of [...WIDTHS, ...NARROW]) {
 }
 
 /* A run event of an earlier day has its head drawn while its races or its results are on the way (`EventDetail.tsx`), and
-   the page that comes leaves the name where it was. */
-for (const at of WIDTHS) {
-  for (const [reader, read] of (['visitor', 'member', 'superadmin'] as const).flatMap((who) => [[who, 'races'], [who, 'results']] as const)) {
-    test(`the name of an event waiting for its ${read} stays where it is, ${reader}, ${label(at)}`, async ({ open }) => {
-      const { page } = await open({ ...at, height: 500 }, PATH, 'h1', ANSWERS)
-      let release = () => {}
-      const until = new Promise<void>((resolve) => {
-        release = resolve
-      })
+   the page that comes leaves the name where it was: after a race somebody of the league ran, after one nobody of the
+   league ran, on the second day of a weekend with nothing in yet, and where the read ends in a refusal. */
+const SECOND_DAY = event({ id: 7, slug: 'vikend-2027', date: '2027-01-31', copiedFrom: null })
+const HELD = [
+  { of: 'run by the league', slug: 'nasa-trka-2026', answers: ANSWERS },
+  { of: 'nobody of the league ran', slug: 'nasa-trka-2026', answers: { ...ANSWERS, '/api/results': [] } },
+  {
+    of: 'on its second day with nothing in',
+    slug: 'vikend-2027',
+    answers: {
+      ...ANSWERS,
+      '/api/events': [SECOND_DAY],
+      '/api/races': [race(1, 7, '2027-01-31'), race(2, 7, '2027-02-01')],
+      '/api/results': [],
+    },
+  },
+]
+const SCREENS = [...WIDTHS, { width: 768, text: 200 }] satisfies At[]
 
-      if (reader !== 'visitor') {
-        const role = reader === 'member' ? 'competitor' : 'superadmin'
-
-        await page.route('**/api/me', (route) =>
-          route.fulfill({ json: { role, account: 1, member: { memberNumber: '000001', feeStands: true } } }),
-        )
-      }
-
-      await page.route(`**/api/${read}*`, async (route) => {
-        await until
-        await route.fallback()
-      })
-      await page.goto(page.url().replace('nasa-trka-2027', 'nasa-trka-2026'))
-      if (read === 'races') {
-        await page.locator('.loader--inline').first().waitFor()
-      } else {
-        await page.locator('.event-page__stack .event-page__box-head, .event-page__stack .loader').first().waitFor()
-      }
-
-      await page.locator('.event-count').waitFor({ state: 'attached' })
-
-      const where = () =>
-        page.evaluate(() => {
-          const box = document.querySelector('h1')?.getBoundingClientRect()
-
-          return {
-            x: box?.left ?? Number.NaN,
-            y: (box?.top ?? Number.NaN) + window.scrollY,
-            over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          }
+for (const at of SCREENS) {
+  for (const { of, slug, answers } of HELD) {
+    for (const [reader, read, ends] of (['visitor', 'member', 'superadmin'] as const).flatMap((who) =>
+      (['races', 'results'] as const).flatMap((what) => [[who, what, 'comes'], [who, what, 'is refused']] as const),
+    )) {
+      test(`the name of an event ${of} stays where it is while its ${read} ${ends}, ${reader}, ${label(at)}`, async ({ open }) => {
+        /* Low enough that a page of one weekend with nothing in draws its scrollbar. */
+        const { page } = await open({ ...at, height: 400 }, PATH, 'h1', answers)
+        let release = () => {}
+        const until = new Promise<void>((resolve) => {
+          release = resolve
         })
-      const waiting = await where()
 
-      expect(await page.locator('.event-leaf > span').first().isVisible(), 'the number on the leaf').toBe(read === 'results')
-      expect(await page.locator('.event__actions button:visible').count(), 'buttons of what is not read yet').toBe(0)
-      expect(await page.locator('.event-count').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
-      expect(waiting.over).toBeLessThanOrEqual(0)
+        if (reader !== 'visitor') {
+          const role = reader === 'member' ? 'competitor' : 'superadmin'
 
-      release()
-      await page.locator('.event-head:not(.event-head--held) .event-count').waitFor()
-      await page.locator('.event-page .loader').first().waitFor({ state: 'detached' })
+          await page.route('**/api/me', (route) =>
+            route.fulfill({ json: { role, account: 1, member: { memberNumber: '000001', feeStands: true } } }),
+          )
+        }
 
-      if (reader === 'superadmin') {
-        await page.locator('.event__actions').waitFor()
-      }
+        await page.route(`**/api/${read}*`, async (route) => {
+          await until
 
-      const come = await where()
+          return ends === 'comes' ? route.fallback() : route.fulfill({ status: 500, json: {} })
+        })
+        await page.goto(page.url().replace('nasa-trka-2027', slug))
+        if (read === 'races') {
+          await page.locator('.loader--inline').first().waitFor()
+        } else {
+          await page.locator('.event-page__stack .event-page__box-head, .event-page__stack .loader').first().waitFor()
+        }
 
-      expect(Math.abs(come.x - waiting.x), `the name moved sideways: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
-      expect(Math.abs(come.y - waiting.y), `the name moved down or up: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
-    })
+        await page.locator('.event-count:not(.event-count--room)').waitFor({ state: 'attached' })
+
+        const where = () =>
+          page.evaluate(() => {
+            const box = document.querySelector('h1')?.getBoundingClientRect()
+
+            return {
+              x: box?.left ?? Number.NaN,
+              y: (box?.top ?? Number.NaN) + window.scrollY,
+              /* What is left to the name, which a figure of another width would take from it or give it. */
+              wide: document.querySelector('.event-head__words')?.getBoundingClientRect().width ?? Number.NaN,
+              over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            }
+          })
+        const waiting = await where()
+
+        expect(await page.locator('.event-leaf > span').first().isVisible(), 'the number on the leaf').toBe(read === 'results')
+        expect(await page.locator('.event__actions button:visible').count(), 'buttons of what is not read yet').toBe(0)
+        expect(await page.locator('.event-count:not(.event-count--room)').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
+        expect(waiting.over).toBeLessThanOrEqual(0)
+
+        release()
+        await page.locator('.event-head:not(.event-head--held)').waitFor()
+        await page.locator('.event-page .loader').first().waitFor({ state: 'detached' })
+        await page.waitForLoadState('networkidle')
+
+        const come = await where()
+
+        expect(come.over).toBeLessThanOrEqual(0)
+
+        /* Whatever the figure turned out to be, it takes from the row what was kept for it, and stands in the middle of
+           the head where it is beside the name. */
+        expect(Math.abs(come.wide - waiting.wide), `the room of the name changed: ${JSON.stringify([waiting, come])}`).toBeLessThanOrEqual(SLACK)
+
+        const off = await page.evaluate(() => {
+          const box = (q: string) => document.querySelector(q)?.getBoundingClientRect()
+          /* What is drawn of it, and not its box, which may be as tall as the room. */
+          const drawn = [
+            ...(document.querySelector('.event-head .event-count:not(.event-count--room, .event-count--nobody)')?.children ?? []),
+          ].map((one) => one.getBoundingClientRect())
+          const figure =
+            drawn.length === 0
+              ? undefined
+              : {
+                  left: Math.min(...drawn.map((one) => one.left)),
+                  top: Math.min(...drawn.map((one) => one.top)),
+                  bottom: Math.max(...drawn.map((one) => one.bottom)),
+                }
+          const words = box('.event-head__words')
+          const head = box('.event-head')
+
+          return figure !== undefined && words !== undefined && head !== undefined && figure.left >= words.right
+            ? Math.abs((figure.top + figure.bottom - head.top - head.bottom) / 2)
+            : 0
+        })
+
+        expect(off, 'the figure beside the name is not in the middle of the head').toBeLessThanOrEqual(2)
+
+        /* No empty row is left where nobody of ours ran: the head ends with the leaf or the words beside it. */
+        if (of === 'nobody of the league ran' && ends === 'comes') {
+          const spare = await page.evaluate(() => {
+            const bottom = (q: string) => document.querySelector(q)?.getBoundingClientRect().bottom ?? Number.NaN
+
+            return bottom('.event-head') - Math.max(bottom('.event-leaf'), bottom('.event-head__words'))
+          })
+
+          expect(spare, 'an empty row under the name').toBeLessThanOrEqual(SLACK)
+        }
+        expect(
+          Math.max(Math.abs(come.x - waiting.x), Math.abs(come.y - waiting.y)),
+          `the name moved: ${JSON.stringify([waiting, come])}`,
+        ).toBeLessThanOrEqual(SLACK)
+      })
+    }
   }
 }

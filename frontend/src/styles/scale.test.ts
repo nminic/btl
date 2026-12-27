@@ -508,6 +508,14 @@ describe('space and corners are chosen from the scale, not typed', () => {
         'the box with the name beside an icon of the strip, under the width where the strip is drawn: there the same icons are a row across the screen like the row of the header, which has no box either (owner, 23.12.2026: „na isti fazon”), and it is aria-hidden either way, the name being the link\'s own',
       ],
       [
+        'pages/event/EventPage.css .event-count-room:has(> .event-count--nobody), .event-count--nobody',
+        'the figure of an event nobody of ours ran and the room given out for it, which say nothing and are seen and heard by nobody at any width; under this width the figure is a row of its own, left out so no empty row stands under the name',
+      ],
+      [
+        'pages/event/EventPage.css .event-count.event-count--room',
+        'the unseen copies that only hold the width of the figure of an event beside its name (`EventHead.tsx`), seen and heard by nobody at any width; under this width the figure has a row of its own and there is no width beside the name to hold',
+      ],
+      [
         'pages/admin/GroupReview.css .group-review__steps',
         'the list of the groups of a review, which one line stands in place of on a telephone, saying which group of how many and of what kind (owner, 22.12.2026: „Spisak grupa na telefonu je jedan red”)',
       ],

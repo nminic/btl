@@ -15,9 +15,11 @@ import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -308,6 +310,45 @@ class StampComposerTest {
 					wrong.add(place.width() + " " + stamp.heading() + " / " + stamp.race());
 				}
 			});
+		}
+
+		assertThat(wrong).isEmpty();
+	}
+
+	/**
+	 * LINES PARTED STAY IN THE ROOM THERE IS: lower or higher lines that no longer touch one another are not taken where
+	 * they would come down on the heading, on a star or over the inner line. The names were drawn at random.
+	 */
+	@Test
+	void linesPartedStayClearOfTheHeadingAndInsideTheFrame() {
+		List<StampPlace> circles = Arrays.stream(Format.values()).flatMap(format -> circles(format).stream())
+				.filter(one -> one.width() == 220 || one.width() == 222).distinct().toList();
+		List<String> wrong = new ArrayList<>();
+
+		for (String race : List.of("Joqap\u0110\u015eq| /g} JgQJ)\u010c( |/ }\u017d j\u0122\u00c7-Q)q",
+				"\u0106/-\u010c{p\u0122\u0110\u0218 (p\u0106y |M\u0136-pQ \u017d\u015ea\u017d\u010c/ y-a{]j",
+				"\u0122\u00c7[\u021a-]\u017d |M}\u021a\u0106Q }gjoj\u0122 \u010cq/\u017do\u010cp/](p]J",
+				"\u0160a qM {/\u010c-g\u015e{)j \u021a}J\u0106\u0218{j| /\u017d\u0136j",
+				"|\u010c\u00c7g\u00c7\u010c|\u00c7\u010c }op][WWq\u0160 \u0218\u0106\u0106(|go\u017d\u0136\u015e( {|")) {
+			for (StampPlace place : circles) {
+				StampComposer.Set set = StampComposer.laid(stamp("RIM", race), place);
+				Shape heading = Lettering.HEADING.drawnAlongACircle(set.heading().text(), set.heading().size(),
+						set.heading().spacing(), -set.heading().y());
+				double inner = place.width() / 2 - 13 * place.scale();
+
+				for (StampComposer.Text text : set.texts()) {
+					Rectangle2D letters = text.drawn().getBounds2D();
+					/* A pixel round the letters of a line, and the four corners they reach. */
+					boolean onTheHeading = heading.intersects(letters.getX() - 1, letters.getY() - 1,
+							letters.getWidth() + 2, letters.getHeight() + 2);
+					boolean outside = Stream.of(letters.getMinX(), letters.getMaxX())
+							.anyMatch(x -> Math.hypot(x, letters.getMinY()) > inner || Math.hypot(x, letters.getMaxY()) > inner);
+
+					if (onTheHeading || outside) {
+						wrong.add(place.width() + " " + race + " / " + text.text() + (outside ? " outside" : " on the heading"));
+					}
+				}
+			}
 		}
 
 		assertThat(wrong).isEmpty();
