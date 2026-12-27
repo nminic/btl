@@ -37,6 +37,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -208,12 +209,16 @@ class AStatementIsReadAsAManItNamesIsDeletedTest {
 	@Test
 	void theUnbindingIsDoneWhileAnotherManIsDeleted() throws Exception {
 		theJuniorIsDeletedInTheMiddleOfTheReadingWhen(() -> true);
+		/* The setup read the list, which asks about every line. */
+		Mockito.clearInvocations(priceRows);
 
 		MockHttpServletResponse answer = sent(post("/api/statements/lines/" + hisLine + "/unbind").with(csrf())
 				.contentType(MediaType.APPLICATION_JSON).content("{\"competitorId\": " + him + "}"));
 
 		assertThat(deleted).isEqualTo("HTTP 204");
 		assertThat(answer.getStatus()).isEqualTo(204);
+		/* ONE LINE IS ASKED ABOUT, not every open one: the price list is read for his and for nobody else's. */
+		verify(priceRows).all();
 		assertThat(wordOf(hisLine)).isEqualTo("unbound");
 	}
 

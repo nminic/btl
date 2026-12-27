@@ -641,9 +641,16 @@ class StatementApi {
 				.param(id).query(Boolean.class).optional();
 	}
 
-	/** The line as {@link #stillOpen} answers it, or empty when it is settled or no line. */
+	/**
+	 * The line as {@link #stillOpen} answers it, or empty when it is settled or no line.
+	 *
+	 * <p><b>Only this line is asked why it waits</b>, over the same reading of the others that counts two lines of
+	 * one man ({@link #seen}). Asked of every open line, the group confirmation did that twice for each of its own:
+	 * measured 27.12.2026, a hundred lines took 40 s and 250 took 161 s, past the 60 s the proxy waits, so the
+	 * outcomes were lost.
+	 */
 	private Optional<Line> openLine(long id) {
-		return stillOpen().stream().filter(line -> line.id() == id).findFirst();
+		return seen(open().stream().filter(line -> line.id() == id).toList()).stream().findFirst();
 	}
 
 	/** In whole dinars, rounded down: the paras are not followed (owner, 26.10.2026). */
@@ -807,13 +814,14 @@ class StatementApi {
 
 		List<Known> known = everybody();
 		Map<Long, Set<Long>> unbound = unbound();
+		Set<String> held = memberships();
 		int onSale = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 
 		/* HOW MANY LINES THAT WAIT ARE PAIRED WITH ONE MAN IN ONE SEASON, the man a line names alone. */
 		Map<String, Integer> pairs = new HashMap<>();
 
 		for (Stored one : open()) {
-			pairedWith(read(one, known, unbound)).ifPresent(man -> pairs.merge(pairOf(man, one.season()), 1,
+			pairedWith(read(one, known, unbound, held)).ifPresent(man -> pairs.merge(pairOf(man, one.season()), 1,
 					Integer::sum));
 		}
 
@@ -830,7 +838,7 @@ class StatementApi {
 				return line(one, SET_ASIDE, null, List.of(), null);
 			}
 
-			Open read = read(one, known, unbound);
+			Open read = read(one, known, unbound, held);
 
 			if (read.alreadyRecorded()) {
 				return line(one, ALREADY_RECORDED, read.suggested().candidates().getFirst(), List.of(), null);
@@ -863,7 +871,7 @@ class StatementApi {
 	 * one member's name was found only inside the payer's text (owner, 27.11.2026): „stavka čeka i nudi „Drugi
 	 * član", a ne „Već evidentirano", jer adresa ume da nosi ime aktivnog člana dok je uplatio neko drugi."
 	 */
-	private Open read(Stored one, List<Known> known, Map<Long, Set<Long>> unbound) {
+	private Open read(Stored one, List<Known> known, Map<Long, Set<Long>> unbound, Set<String> held) {
 		Set<Long> from = unbound.getOrDefault(one.id(), Set.of());
 		Suggested suggested = candidatesFor(one, from.isEmpty() ? known
 				: known.stream().filter(k -> !from.contains(k.candidate().competitorId())).toList());
@@ -874,7 +882,7 @@ class StatementApi {
 		boolean unboundNow = !from.isEmpty() || unbound.containsKey(one.id()) && candidates.isEmpty();
 
 		return new Open(one, suggested, unboundNow, candidates.size() == 1 && !suggested.onlyInsideTheText()
-				&& holds(candidates.getFirst().competitorId(), one.season()));
+				&& held.contains(pairOf(candidates.getFirst().competitorId(), one.season())));
 	}
 
 	/**
@@ -1030,10 +1038,13 @@ class StatementApi {
 		}
 	}
 
-	private boolean holds(long competitorId, int season) {
-		return Boolean.TRUE.equals(db.sql("select exists(select 1 from membership"
-						+ " where competitor_id = ? and season = ?)")
-				.params(competitorId, season).query(Boolean.class).single());
+	/**
+	 * Every man and season there is a membership of, on whatever basis, as {@link #pairOf} writes the two: read
+	 * once for all the lines, not once a line.
+	 */
+	private Set<String> memberships() {
+		return new HashSet<>(db.sql("select competitor_id, season from membership where competitor_id is not null")
+				.query((row, i) -> pairOf(row.getLong(1), row.getInt(2))).list());
 	}
 
 	/**
