@@ -36,6 +36,7 @@ import type { RunDeletion } from './runDeletion'
 import { useEntersForOthers, RunTools } from './RunTools'
 import { runningsOf, runsOf, runsOfMember } from './runs'
 import { useBand } from './useBand'
+import { useLate } from './useLate'
 import { theRarest, WorthRemembering } from './WorthRemembering'
 
 type Read = [
@@ -114,27 +115,45 @@ const keep = () => undefined
  * with one run has no list and no table, because that run has a box of its own.
  *
  * @param lanes what is drawn where nobody of ours ran: the races themselves
+ * @param ahead what of the races stands before the read is in, once it is late
+ * @param children what stands under the page: it waits for the read, so that nothing drawn above it moves it, and once the
+ *   read is late it stands over the circle and does not leave the reader with nothing
+ * @param late whether the page was already waited for as long as that, so what was drawn then is not taken back
  */
 export function AfterTheRace({
   event,
   days,
   lanes,
+  ahead,
+  late,
   deletion,
+  children,
 }: {
   event: BtlEvent
   days: EventDays
   lanes: ReactNode
+  ahead: ReactNode
+  late: boolean
   deletion: RunDeletion
+  children: ReactNode
 }) {
   const { t } = useI18n()
   const state = useAfterTheRace(event, deletion)
+  const waiting = state.status === 'loading'
+  const long = useLate(waiting)
+  const early = waiting && (late || long)
 
   return (
-    <Resource state={state} inline label={t('event.results')}>
-      {([read, editions]) => (
-        <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
-      )}
-    </Resource>
+    <>
+      {early && children}
+      {early && ahead}
+      <Resource state={state} inline label={t('event.results')}>
+        {([read, editions]) => (
+          <TheDay event={event} days={days} lanes={lanes} deletion={deletion} read={read} editions={editions} />
+        )}
+      </Resource>
+      {!waiting && children}
+    </>
   )
 }
 

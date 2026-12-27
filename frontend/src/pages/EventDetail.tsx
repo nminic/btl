@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
@@ -14,7 +13,6 @@ import { formatDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
-import { HOW_LONG_THE_DOOR_WAITS } from '../session/useTheServersSession'
 import { AfterTheRace, EventResults } from './event/AfterTheRace'
 import { EarlierRunnings } from './event/EarlierRunnings'
 import { EventActions } from './event/EventActions'
@@ -25,6 +23,7 @@ import { NextDates } from './event/NextDates'
 import { RacesAhead } from './event/RacesAhead'
 import { useRunDeletion } from './event/runDeletion'
 import { StartLanes } from './event/StartLanes'
+import { useLate } from './event/useLate'
 import './Profile.css'
 import './event/EventPage.css'
 
@@ -113,6 +112,13 @@ function EventPage({
      može se otvoriti, i pokazuje detalje, opis i link ka strani organizatora ako postoji, ali bez trka"). */
   const hasRaces = kindHasRaces(event.kind)
 
+  /* The races as they stand while the runs they are read with are still waited for: what a race is and when it starts is
+     true whatever the runs say, and what can be done on a lane waits for them (`StartLanes.tsx`, `bare`). Titled as on the
+     page after the race, since „at the start today” would say that the day is not over. */
+  const lanesAsTheyStand = races.status === 'ready' && (
+    <StartLanes key="lanes" event={event} days={days} moment="after" today={today} going={null} bare />
+  )
+
   /* Which day is the last the races say, so from the day of the event on the page under the head is not drawn until they
      are in, whether or not the results are: with them still on their way today can turn out to be the last day or one
      past it, and a page drawn would be taken away. On the last day the runs say which page this is, so it waits for them
@@ -129,9 +135,9 @@ function EventPage({
   /* The head is drawn while the page is waited for, the leaf, the name and the line under it, so the name stands where it
      will stand: on the day of the event as on a day after it, since that is the day members stand on a weak network. The
      figure of the moment and what can be done with the event keep their place and are not shown (`EventHead.tsx`,
-     `held`): neither is known yet. The words about the event wait with them, so that what stands over them once it is
-     drawn does not push them down; only where the races are late do they stand there ahead of it, so a read that hangs
-     does not leave the reader with a name alone.
+     `held`): neither is known yet. The words about the event and the races wait with them, so that what stands over them
+     once it is drawn does not push them down; once a read is late they stand there ahead of it, with the circle under
+     them, so a read that hangs does not leave the reader with a name alone.
 
      WHAT HAS NOT COME IS NOT SAID AND KEEPS ITS PLACE. Without the races only the first day is known, so the number on
      the leaf and the day of the week wait for them; without the results, how many ran and what can be done with the event
@@ -174,22 +180,28 @@ function EventPage({
 
         {waits ? (
           <>
+            {/* The words first, which the page of the day has first too, so they stand still when it is drawn. */}
+            {late && <Description key="said" event={event} />}
+            {late && lanesAsTheyStand}
             {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
             <Loader inline />
-            {late && results.status === 'ready' && <Description event={event} />}
           </>
         ) : (
           <>
-          {hasRaces && moment === 'after' && (
+          {hasRaces && moment === 'after' ? (
             <AfterTheRace
               event={event}
               days={days}
               deletion={deletion}
               lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
-            />
+              ahead={lanesAsTheyStand}
+              late={late}
+            >
+              <Description event={event} />
+            </AfterTheRace>
+          ) : (
+            <Description key="said" event={event} />
           )}
-
-          <Description event={event} />
 
           {hasRaces && moment !== 'after' && (
             /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
@@ -229,24 +241,6 @@ function EventPage({
       {hasRaces && !waits && <EventComments eventId={event.id} date={event.date} />}
     </div>
   )
-}
-
-/** Whether a wait has gone on for as long as the portal waits before it draws without the answer
- *  (`HOW_LONG_THE_DOOR_WAITS`). */
-function useLate(waiting: boolean): boolean {
-  const [late, setLate] = useState(false)
-
-  useEffect(() => {
-    if (!waiting) {
-      return
-    }
-
-    const bound = setTimeout(() => setLate(true), HOW_LONG_THE_DOOR_WAITS)
-
-    return () => clearTimeout(bound)
-  }, [waiting])
-
-  return late
 }
 
 /**

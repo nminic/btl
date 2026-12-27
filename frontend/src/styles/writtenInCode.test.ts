@@ -361,6 +361,11 @@ describe('what a screen says in its own voice', () => {
          choose the words by it, out of the dictionary, and it is itself never drawn. Machinery. */
       'level',
       'look',
+      /* WHICH OF THE THREE PAGES OF AN EVENT A BOX STANDS ON, 27.12.2026, and it is machinery: a prop of `StartLanes`
+         (`pages/event/StartLanes.tsx`), here „after", which picks the title out of the dictionary and is itself never
+         drawn. `pages/EventDetail.tsx` writes it over the races of a page still waited for. Same kind of name as `look`
+         above. */
+      'moment',
       'name',
       /* WHAT A CROSS IN THE WINDOW OF A TABLE DELETES, 23.12.2026, and it is machinery rather than speech. It carries
          „row" or „column", which becomes a class and never a word: what a reader hears is the name of the button,

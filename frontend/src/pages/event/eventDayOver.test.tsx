@@ -3,7 +3,7 @@ import sr from '../../i18n/sr.json'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { must } from '../../test/at'
 import { sayYes } from '../../test/deleteSheet'
-import { everyLane, findTheLanes, noLanes } from '../../test/lanes'
+import { everyLane, findTheLanes, noLanes, theLanes } from '../../test/lanes'
 import { aRace, aResult } from '../../test/raceHistory'
 import { serverThat } from '../../test/serverAnswers'
 import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
@@ -417,8 +417,10 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     onTestFinished(() => void vi.useRealTimers())
     const races = kept()
 
-    await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
+    await open({ ...weekend, event: { ...today, description: 'Trka uz reku.' }, held: [{ path: '/api/races', until: races.until }] })
     const name = await screen.findByRole('heading', { level: 1, name: today.name })
+    /* Not yet: what comes in time is drawn over the words, which therefore do not stand there first. */
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
     const leaf = () => must(head().querySelector('.event-leaf'), 'a leaf')
 
     expect(head().querySelector('.event-head__meta b')).toHaveTextContent(today.city)
@@ -431,6 +433,10 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(leaf()).not.toHaveClass('event-leaf--awaited')
     expect(leaf()).toHaveTextContent('26')
     expect(head()).toHaveClass('event-head--held')
+    expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
+    /* The circle keeps to its own place under them, and is not the sheet over the page. */
+    expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
+    expect(standsBefore(screen.getByText('Trka uz reku.'), screen.getByText(sr.data.loading))).toBe(true)
 
     await act(async () => {
       races.release()
@@ -464,5 +470,163 @@ describe('a weekend whose first day is today, with a result of that day in', () 
 
     await club()
     expect(figure()).toBe(over ? '2 naša člana su trčala' : `${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+})
+
+/** Whether one stands before another on the page, neither holding the other. */
+const standsBefore = (one: Element, other: Element): boolean =>
+  !one.contains(other) && !other.contains(one) && Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+/**
+ * WHAT HAS COME IS NOT HELD BACK BY WHAT HAS NOT. On the day of the race the races and the words may be in while the runs
+ * hang, and the reader on a weak network then has them on the screen with the circle under them. Nothing that depends on
+ * the runs is said or offered with them.
+ */
+describe('the page while the runs hang', () => {
+  const words = 'Trka uz reku.'
+  const described = { ...today, description: words }
+  const races = [...earlierRaces, { ...theRace, startTime: '09:00' }]
+  /* Somebody who enters results for others, so both ways in are offered once the page is read. */
+  const asTheAdministration = { as: 'superadmin' as const, event: described, races }
+
+  const late = () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  const kept = () => {
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    return { until, release: () => release() }
+  }
+  const letGo = (held: ReturnType<typeof kept>) =>
+    act(async () => {
+      held.release()
+      await held.until
+    })
+  const offered = () => [
+    ...screen.queryAllByRole('button', { name: /^Idem na trku/ }),
+    ...screen.queryAllByRole('link', { name: /^Unesi rezultat/ }),
+  ]
+
+  it('shows the races and the words once it is late, with nothing to do on them, and keeps the words where they are', async () => {
+    late()
+    const results = kept()
+
+    await open({ ...asTheAdministration, results: earlierRuns, going: [going(theRace.id, OTHER)], held: [{ path: '/api/results', until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByText(words)).toBeNull()
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const said = screen.getByText(words)
+    const lanes = await findTheLanes()
+    const circle = screen.getByText(sr.data.loading)
+
+    /* „Trke", and not „at the start today": whether today is over is what the runs will say. */
+    expect(lanes).toHaveAccessibleName(sr.event.races)
+    expect(lanes).toHaveTextContent('Desetka')
+    expect(lanes).toHaveTextContent('9.00')
+    expect(offered()).toEqual([])
+    expect(screen.queryByText(sr.event.noResults)).toBeNull()
+    expect(standsBefore(said, lanes)).toBe(true)
+    expect(standsBefore(lanes, circle)).toBe(true)
+
+    await letGo(results)
+    await vi.waitFor(() => expect(offered().length).toBeGreaterThan(1))
+    expect(theLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    expect(screen.getByText(words)).toBe(said)
+  }, SLOW)
+
+  it('takes none of them back when a result turns the day into the page after the race, with more still to be read', async () => {
+    late()
+    const results = kept()
+
+    await open({
+      ...asTheAdministration,
+      /* The members are one more read of the page after the race, and the harness holds only what it answers. */
+      competitors: [],
+      held: [
+        { path: '/api/results', until: results.until },
+        { path: '/api/competitors', until: new Promise<void>(() => undefined) },
+      ],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    expect(screen.getByText(words)).toBeInTheDocument()
+
+    await letGo(results)
+    await vi.waitFor(() => expect(figure()).toBe('1 naš član je trčao'))
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(theLanes()).toHaveAccessibleName(sr.event.races)
+    expect(offered()).toEqual([])
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+  }, SLOW)
+
+  it('says the words and draws one circle where the races hang as well', async () => {
+    late()
+    const never = new Promise<void>(() => undefined)
+
+    await open({
+      event: described,
+      held: [
+        { path: '/api/races', until: never },
+        { path: '/api/results', until: never },
+      ],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(noLanes()).toBe(true)
+    expect(document.querySelectorAll('.loader')).toHaveLength(1)
+  }, SLOW)
+
+  /* The days after: the words stand under the boxes of the page once it is read, so they are not drawn under the circle
+     first and pushed down. */
+  it('after the day holds the words until the page is read, and once late stands them over the circle', async () => {
+    late()
+    const results = kept()
+
+    await open({ today: '2026-12-28', event: described, held: [{ path: '/api/results', until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+    expect(screen.queryByText(words)).toBeNull()
+    expect(noLanes()).toBe(true)
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const circle = screen.getByText('Učitavanje: Rezultati članova')
+
+    expect(standsBefore(screen.getByText(words), await findTheLanes())).toBe(true)
+    expect(standsBefore(theLanes(), circle)).toBe(true)
+
+    await letGo(results)
+    const total = await screen.findByRole('heading', { name: sr.event.after.day.title })
+
+    expect(noLanes()).toBe(true)
+    expect(screen.getAllByText(words)).toHaveLength(1)
+    expect(standsBefore(total, screen.getByText(words))).toBe(true)
+  }, SLOW)
+
+  it('after the day draws the words with the page where it is read in time', async () => {
+    late()
+    const results = kept()
+
+    await open({ today: '2026-12-28', event: described, held: [{ path: '/api/results', until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.queryByText(words)).toBeNull()
+
+    await letGo(results)
+    expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
+    expect(screen.getByText(words)).toBeInTheDocument()
   }, SLOW)
 })

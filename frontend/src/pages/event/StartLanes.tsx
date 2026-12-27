@@ -52,6 +52,7 @@ export function StartLanes({
   moment,
   today,
   going,
+  bare = false,
 }: {
   event: BtlEvent
   days: EventDays
@@ -59,6 +60,8 @@ export function StartLanes({
   today: string
   /** Who is going, for a reader who is shown it, and `null` for everybody else (`GoingToEvent.tsx`). */
   going: Going | null
+  /** Whether the lanes say only what a race is: nothing can be done on them yet, for want of the runs. */
+  bare?: boolean
 }) {
   const { t } = useI18n()
   const races = useRaces()
@@ -101,6 +104,7 @@ export function StartLanes({
                   moment={moment}
                   today={today}
                   going={going}
+                  bare={bare}
                 />
               ))}
             </ol>
@@ -133,6 +137,7 @@ function Lane({
   moment,
   today,
   going,
+  bare,
 }: {
   event: BtlEvent
   race: Race
@@ -142,6 +147,7 @@ function Lane({
   moment: EventMoment
   today: string
   going: Going | null
+  bare: boolean
 }) {
   const { locale, t } = useI18n()
   const { memberNumber, signedIn } = useSession()
@@ -167,8 +173,8 @@ function Lane({
   /* The way into the form, one per race, for whoever is signed in (owner, 23.08.2026). PDL P9 refuses a result dated in
      the future, and a race carries its own day, so on the Saturday of a weekend the two Saturday races can be reported
      and the Sunday one cannot. */
-  const canEnter = (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
-  const saysGoing = ahead && isActiveMember(signedIn)
+  const canEnter = !bare && (forOthers || (isActiveMember(signedIn) && mayBeReported(race, seasons))) && race.date <= today
+  const saysGoing = !bare && ahead && isActiveMember(signedIn)
   /* A race of an earlier day of the weekend, while the event still runs. */
   const over = moment === 'during' && !ahead
   const measure = raceMeasure(race, locale, 2, 0)

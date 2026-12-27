@@ -319,7 +319,9 @@ describe('the room of a figure that was waited for', () => {
     await aMoment()
 
     expect(rooms()).toHaveLength(5)
-    expect(head().querySelector('.event-count--nobody')).not.toBeNull()
+    /* Not gone yet: while the page is waited for the figure keeps its height, so nothing under it moves when the runs
+       come (a telephone gives a figure of nobody no row, `EventPage.css`). */
+    expect(head().querySelector('.event-count--nobody')).toBeNull()
   }, SLOW)
 
   it('is where the figure of a later day of a weekend comes to stand', async () => {

@@ -202,7 +202,8 @@ function TheFigure({
   ).size
 
   /* Nobody of ours ran, and the room was already given out: it is kept, with no height of its own, so the name does
-     not move and no empty row is left under it. */
+     not move and no empty row is left under it. While the page is still waited for it keeps its height, so the circle and
+     what stands over it do not move when the runs come. */
   if (members === 0 && !awaited && !waitedFor) {
     return null
   }
@@ -211,7 +212,7 @@ function TheFigure({
 
   return inItsRoom(
     <p
-      className={['event-count', awaited && 'event-count--awaited', !awaited && members === 0 && 'event-count--nobody']
+      className={['event-count', awaited && 'event-count--awaited', !awaited && !held && members === 0 && 'event-count--nobody']
         .filter(Boolean)
         .join(' ')}
       aria-hidden={unsaid || undefined}
