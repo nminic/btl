@@ -13,6 +13,7 @@ import {
   scaleOf,
   seasonNamed,
   shareOf,
+  wholeDaysOf,
 } from './visitsReckoned'
 
 /** A day whose five numbers are five different ones, so a bar that takes one for another is seen. */
@@ -47,6 +48,18 @@ describe('the days the screen asks for', () => {
     expect(countedFrom({ from: '2027-03-01', since: '2027-03-01' })).toBe('2027-03-01')
     expect(countedFrom({ from: '2027-03-01', since: '2027-01-20' })).toBe('2027-03-01')
     expect(countedFrom({ from: '2027-03-01', since: null })).toBe('2027-03-01')
+  })
+})
+
+describe('the days that are averaged', () => {
+  const days = ['15', '16', '17'].map((day) => aDay(`2027-03-${day}`, 1))
+  const averaged = (since: string | null) => wholeDaysOf({ days, since, to: '2027-03-17' }).map((one) => one.day)
+
+  it('are the whole ones: not today, and not the day the counting was switched on', () => {
+    expect(averaged('2027-01-20')).toEqual(['2027-03-15', '2027-03-16'])
+    expect(averaged('2027-03-15')).toEqual(['2027-03-16'])
+    expect(averaged('2027-03-17')).toEqual([])
+    expect(averaged(null)).toEqual([])
   })
 })
 
@@ -149,7 +162,9 @@ it('averages the hours over how many of that weekday the period had, three hours
   expect(week).toHaveLength(7)
   expect(week.at(0)).toEqual([0, 0, 3.5, 4, 0, 0, 0, 0])
   expect(week.at(5)).toEqual([0, 0, 0, 0, 0, 0, 0, 5])
-  expect(week.at(6)).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
+  /* The period had no such day, which is not a day nobody came on. */
+  expect(week.at(6)).toEqual([null, null, null, null, null, null, null, null])
+  expect(week.at(1)).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
 })
 
 it('draws at most five lines over the ground, on whole numbers a reader counts in, and none lower than the highest bar', () => {

@@ -37,6 +37,15 @@ export function countedFrom(visits: Pick<Visits, 'from' | 'since'>): string {
   return visits.since !== null && visits.since > visits.from ? visits.since : visits.from
 }
 
+/**
+ * The days that are averaged: whole ones, so neither today, which every period here ends with, nor the day the counting was
+ * switched on (owner, 27.12.2026, PDL „Strana Posete poredi samo završene dane, do juče”). `VisitsApi` compares and counts
+ * the hours by the same two edges.
+ */
+export function wholeDaysOf({ days, since, to }: Pick<Visits, 'days' | 'since' | 'to'>): VisitDay[] {
+  return days.filter((one) => since !== null && one.day > since && one.day < to)
+}
+
 /** One part of another, in percent, or nothing where there is nothing to be a part of. */
 export function shareOf(part: number, whole: number): number | null {
   return whole === 0 ? null : (100 * part) / whole
@@ -149,15 +158,16 @@ export function pageRows(pages: Visits['pages']): PageRow[] {
 export const HOURS_IN_A_BLOCK = 3
 export const BLOCKS = [0, 1, 2, 3, 4, 5, 6, 7] as const
 
-/** The average number of visits of every day of the week (Monday first) in every block of three hours. */
-export function blocksOf(visits: Pick<Visits, 'hours' | 'daysOfTheWeek'>): number[][] {
+/** The average number of visits of every day of the week (Monday first) in every block of three hours, and nothing for a day
+ *  of the week no whole day of the period was. */
+export function blocksOf(visits: Pick<Visits, 'hours' | 'daysOfTheWeek'>): (number | null)[][] {
   return visits.daysOfTheWeek.map((days, at) =>
     BLOCKS.map((block) => {
       const came = visits.hours
         .filter((one) => one.weekday === at + 1 && Math.floor(one.hour / HOURS_IN_A_BLOCK) === block)
         .reduce((sum, one) => sum + one.visits, 0)
 
-      return days === 0 ? 0 : came / days
+      return days === 0 ? null : came / days
     }),
   )
 }

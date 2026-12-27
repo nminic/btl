@@ -4219,12 +4219,13 @@
     "neverOn": "Brojanje poseta još nije uključeno, pa ovde nema šta da se prikaže.",
     "nothing": "Još nema nijedne izbrojane posete.",
     "nothingInThePeriod": "U ovom periodu nema nijedne posete.",
+    "noWholeDay": "Prosek stiže posle prvog celog dana.",
     "tiles": {
       "visits": "Posete",
-      "more": "{share}% više nego prethodnih {days} dana",
-      "less": "{share}% manje nego prethodnih {days} dana",
-      "same": "isto kao prethodnih {days} dana",
-      "perDay": "prosečno {number} na dan",
+      "more": "do juče {share}% više nego prethodnih {days} dana",
+      "less": "do juče {share}% manje nego prethodnih {days} dana",
+      "same": "do juče isto kao prethodnih {days} dana",
+      "perDay": "do juče prosečno {number} na dan",
       "opened": "Otvorene strane",
       "perVisit": "{number} po poseti",
       "phone": "Sa telefona",
@@ -4248,9 +4249,9 @@
       "days": "Posete po danima",
       "weeks": "Posete po nedeljama",
       "posted": {
-        "one": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}.",
-        "few": "Na dan objave na Facebooku u proseku {number} posete, ostalim danima {others}.",
-        "other": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}."
+        "one": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}, računato do juče.",
+        "few": "Na dan objave na Facebooku u proseku {number} posete, ostalim danima {others}, računato do juče.",
+        "other": "Na dan objave na Facebooku u proseku {number} poseta, ostalim danima {others}, računato do juče."
       },
       "plot": "{name}, grafikon. Strelicama levo i desno ide se kroz dane.",
       "plotWeeks": "{name}, grafikon. Strelicama levo i desno ide se kroz nedelje.",
@@ -4353,7 +4354,7 @@
     },
     "hours": {
       "title": "Kada dolaze",
-      "sub": "Prosečan broj poseta, po danu i satu.",
+      "sub": "Prosečan broj poseta, po danu i satu, računato do juče.",
       "day": "Dan",
       "from": "{from}–{to}"
     },

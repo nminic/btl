@@ -34,6 +34,7 @@ import {
   seasonNamed,
   shareOf,
   SPANS,
+  wholeDaysOf,
   type Bucket,
   type Span,
 } from './visitsReckoned'
@@ -183,18 +184,28 @@ function percent(part: number, whole: number, locale: Locale, digits = 0): strin
 
 function Tiles({ span, visits }: { span: Span; visits: Visits }) {
   const { t, locale } = useI18n()
-  const { totals, previous, signedIn, signedOut } = visits
+  const { totals, compared, signedIn, signedOut } = visits
   const number = (value: number, digits = 0) => formatNumber(value, locale, digits)
-  const moved = previous === null || span === 'season' ? null : movedBy(totals.visits, previous.visits)
-  const days = span === 'week' ? 7 : 30
   const perHundred = shareOf(totals.registrationsFromAKnownVisit, signedOut.visits)
+
+  /* Under a number that holds today, so each says that it does not: against as many days before, or else the average, or
+     that there is no whole day yet to say either of. A season has none before it. */
+  function said(): string {
+    const moved = compared === null || span === 'season' ? null : movedBy(compared.visits, compared.before)
+
+    if (compared !== null && moved !== null) {
+      return t(`visits.tiles.${moved === 0 ? 'same' : moved > 0 ? 'more' : 'less'}`, { share: number(Math.abs(moved)), days: compared.days })
+    }
+
+    const whole = wholeDaysOf(visits)
+
+    return whole.length === 0 ? t('visits.noWholeDay') : t('visits.tiles.perDay', { number: number(averageOf(whole)) })
+  }
 
   return (
     <div className="visit-count__tiles">
       <Tile title={t('visits.tiles.visits')} value={number(totals.visits)}>
-        {moved === null
-          ? t('visits.tiles.perDay', { number: number(averageOf(visits.days)) })
-          : t(`visits.tiles.${moved === 0 ? 'same' : moved > 0 ? 'more' : 'less'}`, { share: number(Math.abs(moved)), days })}
+        {said()}
       </Tile>
       <Tile title={t('visits.tiles.opened')} value={number(totals.opened)}>
         {t('visits.tiles.perVisit', { number: number(totals.opened / totals.visits, 1) })}
@@ -262,7 +273,7 @@ function Charts({ byWeek, visits }: { byWeek: boolean; visits: Visits }) {
   const { t, locale } = useI18n()
   const nameOf = useNameOf()
   const buckets = bucketsOf(visits.days, visits.posts, byWeek)
-  const averages = averagesByPost(visits.days, visits.posts)
+  const averages = averagesByPost(wholeDaysOf(visits), visits.posts)
   const each = byWeek ? 'weeks' : 'days'
   const titleOf = (one: Bucket) =>
     byWeek
@@ -574,13 +585,14 @@ const weekdayOf = (at: number) => new Date(A_MONDAY + at * 24 * 60 * 60 * 1000).
 function Hours({ visits }: { visits: Visits }) {
   const { t, locale } = useI18n()
   const week = blocksOf(visits)
-  const most = Math.max(...week.flat())
+  const most = Math.max(...week.flat().map((average) => average ?? 0))
   /* A quiet portal has less than one visit in most of the squares, and in whole numbers every one of them would be nought. */
   const digits = most < 10 ? 1 : 0
+  const whole = visits.daysOfTheWeek.some((days) => days > 0)
 
   return (
-    <Card title={t('visits.hours.title')} sub={t('visits.hours.sub')}>
-      {(titled) => (
+    <Card title={t('visits.hours.title')} sub={t(whole ? 'visits.hours.sub' : 'visits.noWholeDay')}>
+      {(titled) => whole && (
         <div className="table-scroll">
           <table className="visit-count__heat" aria-labelledby={titled}>
             <thead>
@@ -602,8 +614,8 @@ function Hours({ visits }: { visits: Visits }) {
                     {formatWeekday(weekdayOf(day), locale).slice(0, 3)}
                   </th>
                   {blocks.map((average, block) => (
-                    <td key={BLOCKS[block]} style={{ '--heat': `${(100 * average) / most}%` }}>
-                      {average === 0 ? '0' : formatNumber(average, locale, digits)}
+                    <td key={BLOCKS[block]} style={{ '--heat': `${shareOf(average ?? 0, most) ?? 0}%` }}>
+                      {average === null ? NOTHING : average === 0 ? '0' : formatNumber(average, locale, digits)}
                     </td>
                   ))}
                 </tr>

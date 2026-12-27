@@ -10,14 +10,14 @@ import type { Period } from './visitsReckoned'
  * <p>Written against one file both sides read (`visitsOnTheWire.json`): `VisitsApiTest` holds that the route answers with
  * the fields of that file and no others, and `adminVisits.test.tsx` that this shape takes it.
  */
-const totals = {
+const totals = isRecordOf({
   visits: isNumber,
   opened: isNumber,
   onPhone: isNumber,
   onePage: isNumber,
   registrations: isNumber,
   registrationsFromAKnownVisit: isNumber,
-}
+})
 
 const ofADay = isRecordOf({ visits: isNumber, opened: isNumber })
 const kind = isRecordOf({ visits: isNumber, opened: isNumber, onePage: isNumber })
@@ -30,8 +30,8 @@ export const isVisits = isRecordOf({
   from: isText,
   to: isText,
   today: isNumber,
-  totals: isRecordOf(totals),
-  previous: isNullOr(isRecordOf(totals)),
+  totals,
+  compared: isNullOr(isRecordOf({ days: isNumber, visits: isNumber, before: isNumber })),
   signedIn: kind,
   signedOut: kind,
   days: isListOf(

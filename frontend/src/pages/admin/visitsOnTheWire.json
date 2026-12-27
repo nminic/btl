@@ -13,14 +13,10 @@
     "registrationsFromAKnownVisit": 8,
     "reopened": 57
   },
-  "previous": {
-    "visits": 350,
-    "opened": 1050,
-    "onPhone": 245,
-    "onePage": 140,
-    "registrations": 7,
-    "registrationsFromAKnownVisit": 7,
-    "reopened": 40
+  "compared": {
+    "days": 7,
+    "visits": 420,
+    "before": 350
   },
   "signedIn": { "visits": 120, "opened": 510, "onePage": 31 },
   "signedOut": { "visits": 292, "opened": 643, "onePage": 140 },
@@ -54,7 +50,7 @@
   ],
   "registrationsFromElsewhere": 1,
   "registration": { "visits": 292, "openedTheForm": 38, "sent": 9 },
-  "daysOfTheWeek": [1, 1, 1, 1, 1, 1, 1],
+  "daysOfTheWeek": [1, 1, 0, 1, 1, 1, 1],
   "hours": [
     { "weekday": 1, "hour": 7, "visits": 3 },
     { "weekday": 7, "hour": 18, "visits": 14 },

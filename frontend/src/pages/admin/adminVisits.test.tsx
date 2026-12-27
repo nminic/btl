@@ -151,7 +151,7 @@ describe('the six numbers', () => {
   it('are each their own, with what each is out of', async () => {
     await open()
 
-    expect(await tile('Posete')).toEqual(['412', '18% više nego prethodnih 30 dana'])
+    expect(await tile('Posete')).toEqual(['412', 'do juče 20% više nego prethodnih 7 dana'])
     expect(await tile('Otvorene strane')).toEqual(['1.153', '2,8 po poseti'])
     expect(await tile('Samo jedna strana')).toEqual(['42%', '171 od 412 poseta'])
     expect(await tile('Sa telefona')).toEqual(['74%', '305 sa telefona, 107 sa računara ili tableta'])
@@ -161,13 +161,12 @@ describe('the six numbers', () => {
   })
 
   it.each([
-    ['fewer', { visits: 500 }, '18% manje nego prethodnih 7 dana'],
-    ['as many', { visits: 412 }, 'isto kao prethodnih 7 dana'],
-    ['none to compare with', { visits: 0 }, 'prosečno 59 na dan'],
-  ])('say %s than the seven days before', async (_, before, words) => {
+    ['fewer', { days: 7, visits: 420, before: 500 }, 'do juče 16% manje nego prethodnih 7 dana'],
+    ['as many', { days: 7, visits: 420, before: 420 }, 'do juče isto kao prethodnih 7 dana'],
+    ['none to compare with', { days: 7, visits: 420, before: 0 }, 'do juče prosečno 64 na dan'],
+  ])('say %s than the days before, of the days to yesterday', async (_, compared, words) => {
     const { user } = await open({
-      of: (visits, { from }) =>
-        from === '2027-03-11' ? { ...visits, previous: { ...must(visits.previous, 'the days before'), ...before } } : visits,
+      of: (visits, { from }) => (from === '2027-03-11' ? { ...visits, compared } : visits),
     })
 
     await tile('Posete')
@@ -177,14 +176,28 @@ describe('the six numbers', () => {
   })
 
   it('say the average of a day where the days before were not counted, and on a season always', async () => {
-    const { user } = await open({ of: (visits, { from }) => (from === '2027-01-01' ? visits : { ...visits, previous: null }) })
+    const { user } = await open({ of: (visits, { from }) => (from === '2027-01-01' ? visits : { ...visits, compared: null }) })
 
-    expect(await tile('Posete')).toEqual(['412', 'prosečno 59 na dan'])
+    expect(await tile('Posete')).toEqual(['412', 'do juče prosečno 64 na dan'])
 
     await user.click(screen.getByRole('button', { name: 'Sezona' }))
     await screen.findByRole('heading', { name: 'Posete po nedeljama' })
 
-    expect(await tile('Posete')).toEqual(['412', 'prosečno 59 na dan'])
+    expect(await tile('Posete')).toEqual(['412', 'do juče prosečno 64 na dan'])
+  })
+
+  it('and every average say in words that there is no whole day yet, on the day the counting was switched on', async () => {
+    await open({
+      of: (visits) => ({ ...visits, since: THE_DAY, compared: null, days: visits.days.slice(-1), daysOfTheWeek: [0, 0, 0, 0, 0, 0, 0], hours: [] }),
+    })
+
+    expect(await tile('Posete')).toEqual(['412', 'Prosek stiže posle prvog celog dana.'])
+    expect(await card('Posete po danima')).not.toHaveTextContent('u proseku')
+
+    const hours = await card('Kada dolaze')
+
+    expect(hours).toHaveTextContent('Prosek stiže posle prvog celog dana.')
+    expect(within(hours).queryByRole('table')).toBeNull()
   })
 
   it('decline the noun after how many there are', async () => {
@@ -219,7 +232,7 @@ describe('the two charts', () => {
     const { user } = await open()
     const posted = await card('Posete po danima')
 
-    expect(posted).toHaveTextContent('Na dan objave na Facebooku u proseku 121 poseta, ostalim danima 49.')
+    expect(posted).toHaveTextContent('Na dan objave na Facebooku u proseku 121 poseta, ostalim danima 52, računato do juče.')
     expect(within(posted).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['Sa Facebooka', 'Sve ostale', 'Dan objave'])
 
     await user.click(within(posted).getByText('Isto u tabeli'))
@@ -473,8 +486,19 @@ describe('the other tables', () => {
 
     expect(rows.at(0)).toEqual(['Dan', '0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24'])
     expect(rows.at(1)).toEqual(['pon', '0', '0', '3', '0', '0', '0', '0', '0'])
+    /* Wednesday is today and nothing else in these seven days, so there is no average of it. */
+    expect(rows.at(3)).toEqual(['sre', '–', '–', '–', '–', '–', '–', '–', '–'])
     expect(rows.at(7)).toEqual(['ned', '0', '0', '0', '0', '0', '0', '66', '0'])
     expect(screen.getByRole('rowheader', { name: 'nedelja' })).toBeVisible()
+  })
+
+  it('and with nought in every square where nobody came on a day that is over', async () => {
+    await open({ of: (visits) => ({ ...visits, hours: [] }) })
+
+    const table = within(await card('Kada dolaze')).getByRole('table')
+
+    expect(rowsOf(table).at(1)).toEqual(['pon', '0', '0', '0', '0', '0', '0', '0', '0'])
+    expect(within(table).getAllByRole('cell').map((one) => one.style.getPropertyValue('--heat'))).toEqual(Array.from({ length: 56 }, () => '0%'))
   })
 
   it('and with one decimal where they are few', async () => {
@@ -514,7 +538,7 @@ describe('where there is nothing to draw', () => {
     await open({ of: (visits) => ({ ...visits, counting: false }) })
 
     expect(await screen.findByText('Brojanje poseta je trenutno isključeno, pa se novi dani ne dodaju.')).toBeVisible()
-    expect(await tile('Posete')).toEqual(['412', '18% više nego prethodnih 30 dana'])
+    expect(await tile('Posete')).toEqual(['412', 'do juče 20% više nego prethodnih 7 dana'])
   })
 })
 
@@ -522,7 +546,10 @@ describe('while it is read', () => {
   it('waits with a word first, and keeps the period before on the screen after that', async () => {
     const waiting: ((said: Response) => void)[] = []
     const { user } = await open({
-      of: (visits, { from }) => (from === '2027-03-11' ? { ...visits, totals: { ...visits.totals, opened: 700 } } : visits),
+      of: (visits, { from }) => 
+        from === '2027-03-11'
+          ? { ...visits, totals: { ...visits.totals, opened: 700 } }
+          : { ...visits, compared: { days: 30, visits: 118, before: 100 } },
       answers: (visits) => new Promise((said) => waiting.push(() => said(json(visits)))),
     })
 
@@ -534,13 +561,13 @@ describe('while it is read', () => {
     expect(screen.getByRole('button', { name: '7 dana' })).toHaveAttribute('aria-pressed', 'true')
     expect(await tile('Otvorene strane')).toEqual(['1.153', '2,8 po poseti'])
     /* Still the words of the period that is drawn, and not of the one that was asked for. */
-    expect((await tile('Posete')).at(1)).toBe('18% više nego prethodnih 30 dana')
+    expect((await tile('Posete')).at(1)).toBe('do juče 18% više nego prethodnih 30 dana')
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull()
 
     await waitFor(() => expect(waiting).toHaveLength(2))
     await act(async () => waiting.at(1)?.(did()))
     await waitFor(async () => expect((await tile('Otvorene strane')).at(0)).toBe('700'))
-    expect((await tile('Posete')).at(1)).toBe('18% više nego prethodnih 7 dana')
+    expect((await tile('Posete')).at(1)).toBe('do juče 20% više nego prethodnih 7 dana')
     expect(document.querySelector('[aria-busy="true"]')).toBeNull()
   })
 

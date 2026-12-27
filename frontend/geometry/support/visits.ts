@@ -62,7 +62,7 @@ export function visitsOf({ from, to, since, times = 1 }: Said) {
     to,
     today: 31 * times,
     totals,
-    previous: { ...totals, visits: of(0.85) },
+    compared: { days: days.length, visits, before: of(0.85) },
     signedIn: { visits: signedIn, opened: signedIn * 4, onePage: of(0.26, signedIn) },
     signedOut: { visits: visits - signedIn, opened: (visits - signedIn) * 2, onePage: of(0.47, visits - signedIn) },
     days,
@@ -76,7 +76,7 @@ export function visitsOf({ from, to, since, times = 1 }: Said) {
     ],
     registrationsFromElsewhere: 2 * times,
     registration: { visits: visits - signedIn, openedTheForm: of(0.09), sent: 23 * times },
-    daysOfTheWeek: Array.from({ length: 7 }, (_, at) => days.filter((one) => (new Date(one.day).getUTCDay() + 6) % 7 === at).length),
+    daysOfTheWeek: Array.from({ length: 7 }, (_, at) => days.filter((one) => one.day > since && one.day < to && (new Date(one.day).getUTCDay() + 6) % 7 === at).length),
     hours: Array.from({ length: 7 * 24 }, (_, at) => ({
       weekday: Math.floor(at / 24) + 1,
       hour: at % 24,

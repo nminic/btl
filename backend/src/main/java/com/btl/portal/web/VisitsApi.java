@@ -35,6 +35,9 @@ import java.util.stream.Stream;
  * <li>one page is a visit nobody went on in; leaving a kind of page is its openings less those gone on from, and never
  * under nothing: a page left after midnight is written on the day it was left, so the days of a period may not agree;
  * <li>signed in is what the visit was when it began;
+ * <li>what is compared and what is averaged is of <b>whole days</b> alone, to yesterday (the owner, 27.12.2026, PDL „Strana
+ * Posete poredi samo završene dane, do juče”): today is not over, and the day the counting was switched on began in the
+ * middle. Today stays in the sums and in {@code days};
  * <li>no share is worked out here. The screen divides, so what it shows and what it rounds are one place.
  * </ul>
  *
@@ -73,13 +76,22 @@ class VisitsApi {
 		this.counting = counting;
 	}
 
-	record Visits(boolean counting, LocalDate since, LocalDate from, LocalDate to, int today, Totals totals, Totals previous,
+	record Visits(boolean counting, LocalDate since, LocalDate from, LocalDate to, int today, Totals totals, Compared compared,
 			Kind signedIn, Kind signedOut, List<Day> days, List<Post> posts, List<Opened> pages, List<From> sources,
 			int registrationsFromElsewhere, Registration registration, List<Integer> daysOfTheWeek, List<Hour> hours) {
 	}
 
 	record Totals(int visits, int opened, int onPhone, int onePage, int registrations, int registrationsFromAKnownVisit,
 			int reopened) {
+	}
+
+	/**
+	 * The visits of whole days against those of as many right before them.
+	 *
+	 * @param days   how many, which is as many as the period asked for has
+	 * @param visits of the last so many days that are over, so of a period that ends today the ones to yesterday
+	 */
+	record Compared(int days, int visits, int before) {
 	}
 
 	/** One of the two kinds of visit: signed in, or not. */
@@ -135,6 +147,11 @@ class VisitsApi {
 			return ChronoUnit.DAYS.between(from, to) + 1;
 		}
 
+		/** This one, or as many days that end with the last one that is over. */
+		Period whole(LocalDate today) {
+			return to.isBefore(today) ? this : new Period(today.minusDays(days()), today.minusDays(1));
+		}
+
 		/** As many days, right before this one. */
 		Period before() {
 			return new Period(from.minusDays(days()), from.minusDays(1));
@@ -158,14 +175,12 @@ class VisitsApi {
 		LocalDate today = LocalDate.ofInstant(clock.instant(), SeasonClock.ZONE);
 		/* `min` over nothing is a row holding NULL, which `single` refuses and `list` keeps. */
 		LocalDate since = db.sql("select min(day) from visit_day").query(LocalDate.class).list().getFirst();
-		Period before = asked.before();
 		Totals totals = totals(asked);
 		Kind signedOut = kind(asked, false);
 		List<Day> days = since == null ? List.of() : days(asked, since, today);
 
-		return new Visits(counting, since, asked.from(), asked.to(), totals(new Period(today, today)).visits(), totals,
-				/* The day the counting was switched on is not a whole day, so a period holding it is not compared with. */
-				since != null && before.from().isAfter(since) ? totals(before) : null,
+		return new Visits(counting, since, asked.from(), asked.to(), visits(new Period(today, today)), totals,
+				compared(asked.whole(today), since),
 				kind(asked, true), signedOut, days, posts(asked), pages(asked), sources(asked),
 				count("select coalesce(sum(registrations), 0) from visit_registration_day" + IN_THE_PERIOD
 						+ " and source in ('reopened', 'unknown')", asked),
@@ -174,9 +189,21 @@ class VisitsApi {
 								+ " and not signed_in", asked),
 						totals.registrations()),
 				Stream.of(DayOfWeek.values())
-						.map(one -> (int) days.stream().filter(day -> day.day().getDayOfWeek() == one).count())
+						.map(one -> (int) days.stream()
+								.filter(day -> day.day().getDayOfWeek() == one && day.day().isAfter(since) && day.day().isBefore(today))
+								.count())
 						.toList(),
-				hours(asked));
+				hours(asked, since, today));
+	}
+
+	/** Nothing where the period before holds the day the counting was switched on or one before it. */
+	private Compared compared(Period whole, LocalDate since) {
+		return since == null || !whole.before().from().isAfter(since) ? null
+				: new Compared((int) whole.days(), visits(whole), visits(whole.before()));
+	}
+
+	private int visits(Period asked) {
+		return count("select coalesce(sum(visits), 0) from visit_day" + IN_THE_PERIOD + COUNTED, asked);
 	}
 
 	private Totals totals(Period asked) {
@@ -276,10 +303,11 @@ class VisitsApi {
 				.toList();
 	}
 
-	private List<Hour> hours(Period asked) {
+	/** Of whole days alone, as {@code daysOfTheWeek} counts them: the screen divides one by the other. */
+	private List<Hour> hours(Period asked, LocalDate since, LocalDate today) {
 		return db.sql("select extract(isodow from day)::int as weekday, hour, sum(visits) as visits from visit_hour"
-						+ IN_THE_PERIOD + " group by weekday, hour having sum(visits) > 0 order by weekday, hour")
-				.params(asked.from(), asked.to()).query(Hour.class).list();
+						+ IN_THE_PERIOD + " and day > ? and day < ? group by weekday, hour having sum(visits) > 0 order by weekday, hour")
+				.params(asked.from(), asked.to(), since, today).query(Hour.class).list();
 	}
 
 	private int count(String sql, Period asked) {

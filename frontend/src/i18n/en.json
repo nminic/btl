@@ -4219,12 +4219,13 @@
     "neverOn": "The counting of visits has not been switched on yet, so there is nothing to show here.",
     "nothing": "No visit has been counted yet.",
     "nothingInThePeriod": "There is no visit in this period.",
+    "noWholeDay": "The average comes after the first whole day.",
     "tiles": {
       "visits": "Visits",
-      "more": "{share}% more than in the previous {days} days",
-      "less": "{share}% fewer than in the previous {days} days",
-      "same": "the same as in the previous {days} days",
-      "perDay": "{number} a day on average",
+      "more": "up to yesterday, {share}% more than in the previous {days} days",
+      "less": "up to yesterday, {share}% fewer than in the previous {days} days",
+      "same": "up to yesterday, the same as in the previous {days} days",
+      "perDay": "up to yesterday, {number} a day on average",
       "opened": "Pages opened",
       "perVisit": "{number} per visit",
       "phone": "From a phone",
@@ -4248,9 +4249,9 @@
       "days": "Visits by day",
       "weeks": "Visits by week",
       "posted": {
-        "one": "On the day of a Facebook post {number} visit on average, on other days {others}.",
-        "few": "On the day of a Facebook post {number} visits on average, on other days {others}.",
-        "other": "On the day of a Facebook post {number} visits on average, on other days {others}."
+        "one": "On the day of a Facebook post {number} visit on average, on other days {others}, counted up to yesterday.",
+        "few": "On the day of a Facebook post {number} visits on average, on other days {others}, counted up to yesterday.",
+        "other": "On the day of a Facebook post {number} visits on average, on other days {others}, counted up to yesterday."
       },
       "plot": "{name}, chart. The left and right arrows move through the days.",
       "plotWeeks": "{name}, chart. The left and right arrows move through the weeks.",
@@ -4353,7 +4354,7 @@
     },
     "hours": {
       "title": "When they come",
-      "sub": "Average number of visits, by day and hour.",
+      "sub": "Average number of visits, by day and hour, counted up to yesterday.",
       "day": "Day",
       "from": "{from}–{to}"
     },

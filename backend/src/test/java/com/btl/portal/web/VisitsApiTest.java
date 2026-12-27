@@ -130,6 +130,8 @@ class VisitsApiTest {
 		registrations("2027-01-08", "site", 1);
 		registrations("2027-01-09", "direct", 70);
 
+		hour("2026-12-29", 10, 7);
+		hour("2026-12-30", 19, 2);
 		hour("2027-01-01", 0, 6);
 		hour("2027-01-03", 23, 4);
 		hour("2027-01-05", 19, 20);
@@ -260,8 +262,8 @@ class VisitsApiTest {
 		said.path("days").forEach(one -> days.add(one.path("day").asString()));
 
 		assertThat(days).hasSize(11).startsWith("2026-12-29", "2026-12-30").endsWith("2027-01-07", "2027-01-08");
-		says(said.path("daysOfTheWeek"), "[1,2,2,2,2,1,1]");
-		says(answer(THE_FOUR_DAYS).path("daysOfTheWeek"), "[0,1,1,1,1,0,0]");
+		says(said.path("daysOfTheWeek"), "[1,1,2,2,1,1,1]");
+		says(answer(THE_FOUR_DAYS).path("daysOfTheWeek"), "[0,1,1,1,0,0,0]");
 	}
 
 	@Test
@@ -294,27 +296,51 @@ class VisitsApiTest {
 				""");
 	}
 
-	/** Two Fridays of a longer period are one row of that hour, an hour nobody came in is none, and a Sunday ends the week. */
+	/**
+	 * Two Wednesdays of a longer period are one row of that hour, an hour nobody came in is none, and a Sunday ends the week.
+	 * Neither the hours of today nor those of the day the counting was switched on are among them, for they are averaged.
+	 */
 	@Test
 	void theHoursAreSummedByTheDayOfTheWeek() throws Exception {
 		says(answer(THE_FOUR_DAYS).path("hours"), "[{'weekday':2,'hour':8,'visits':3},{'weekday':2,'hour':19,'visits':20},"
-				+ "{'weekday':3,'hour':19,'visits':5},{'weekday':5,'hour':0,'visits':9}]");
-		says(answer("?from=2027-01-01&to=2027-01-08").path("hours"), "[{'weekday':2,'hour':8,'visits':3},"
-				+ "{'weekday':2,'hour':19,'visits':20},{'weekday':3,'hour':19,'visits':5},{'weekday':5,'hour':0,'visits':15},"
+				+ "{'weekday':3,'hour':19,'visits':5}]");
+		says(answer("?from=2026-12-29&to=2027-01-08").path("hours"), "[{'weekday':2,'hour':8,'visits':3},"
+				+ "{'weekday':2,'hour':19,'visits':20},{'weekday':3,'hour':19,'visits':7},{'weekday':5,'hour':0,'visits':6},"
 				+ "{'weekday':7,'hour':23,'visits':4}]");
 	}
 
 	@Test
-	void thePeriodBeforeIsAsManyDaysRightBeforeThisOne() throws Exception {
-		says(answer(THE_FOUR_DAYS).path("previous"), "{'visits':7,'opened':11,'onPhone':5,'onePage':4,'registrations':3,"
-				+ "'registrationsFromAKnownVisit':1,'reopened':50}");
+	void onlyDaysThatAreOverAreComparedAndAsManyOnEachSide() throws Exception {
+		/* To today: the four days to yesterday, 4 to 7 January, against 31 December to 3 January. */
+		says(answer(THE_FOUR_DAYS).path("compared"), "{'days':4,'visits':49,'before':7}");
+		/* To a day that is over, yesterday the last of them: the days asked for themselves. */
+		says(answer("?from=2027-01-06&to=2027-01-07").path("compared"), "{'days':2,'visits':13,'before':36}");
+		/* Today alone is yesterday against the day before it. */
+		says(answer("?from=2027-01-08&to=2027-01-08").path("compared"), "{'days':1,'visits':0,'before':13}");
 	}
 
 	/** The day the counting began is not a whole one: a period that begins on it is not compared with, the next one is. */
 	@ParameterizedTest
-	@CsvSource({"2027-01-03, 2027-01-07, true", "2027-01-04, 2027-01-08, false", "2027-01-02, 2027-01-08, true"})
+	@CsvSource({"2027-01-03, 2027-01-07, true", "2027-01-04, 2027-01-07, false", "2027-01-04, 2027-01-08, true",
+			"2027-01-05, 2027-01-08, false", "2027-01-02, 2027-01-08, true"})
 	void aPeriodFromBeforeTheCountingIsNotComparedWith(String from, String to, boolean nothing) throws Exception {
-		assertThat(answer("?from=" + from + "&to=" + to).path("previous").isNull()).isEqualTo(nothing);
+		assertThat(answer("?from=" + from + "&to=" + to).path("compared").isNull()).isEqualTo(nothing);
+	}
+
+	/** Today stands in the sums and among the days, and there is not one whole day to compare or to average. */
+	@Test
+	void theDayTheCountingBeganHasNothingToBeAveraged() throws Exception {
+		for (String table : List.of("visit_day", "visit_page_day", "visit_hour", "visit_registration_day", "visit_post_day")) {
+			db.sql("delete from " + table + " where day < '2027-01-08'").update();
+		}
+
+		JsonNode said = answer(THE_FOUR_DAYS);
+
+		assertThat(said.path("totals").path("visits").intValue()).isEqualTo(9);
+		assertThat(said.path("days").size()).isEqualTo(1);
+		assertThat(said.path("compared").isNull()).isTrue();
+		assertThat(said.path("hours").size()).isZero();
+		says(said.path("daysOfTheWeek"), "[0,0,0,0,0,0,0]");
 	}
 
 	@Test
@@ -326,7 +352,7 @@ class VisitsApiTest {
 		JsonNode said = answer(THE_FOUR_DAYS);
 
 		assertThat(said.path("since").isNull()).isTrue();
-		assertThat(said.path("previous").isNull()).isTrue();
+		assertThat(said.path("compared").isNull()).isTrue();
 		says(said.path("totals"), "{'visits':0,'opened':0,'onPhone':0,'onePage':0,'registrations':0,"
 				+ "'registrationsFromAKnownVisit':0,'reopened':0}");
 		says(said.path("signedIn"), "{'visits':0,'opened':0,'onePage':0}");
@@ -418,7 +444,7 @@ class VisitsApiTest {
 		fields("", new ObjectMapper().readTree(Files.readString(ON_THE_WIRE, StandardCharsets.UTF_8)), written);
 		fields("", answer(THE_FOUR_DAYS), answered);
 
-		assertThat(written).isEqualTo(answered).contains("previous.visits", "days[].signedIn.opened", "posts[].name");
+		assertThat(written).isEqualTo(answered).contains("compared.visits", "days[].signedIn.opened", "posts[].name");
 	}
 
 	private static void fields(String at, JsonNode one, TreeSet<String> found) {
