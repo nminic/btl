@@ -324,17 +324,17 @@ export const COLUMN_WIDTHS = {
   /* WHAT THE NAME AND THE PLACE MAY LOSE, THE OTHERS NEED. A name, a number and a town may be cut, with the whole of it
      in the box; an action, a telephone and the age of a registration never. So every other column is as wide as two
      measures ask (the owner's „Akcioni linkovi se nikad ne skraćuju”, 19.12.2026): nothing of those is cut in the
-     narrowest table (a window of 1160px), and at 1280px every action keeps 8px to spare even in letters as wide as
-     Verdana, which stands in for the wider letters of other systems. */
-  who: 9.5,
-  registered: 11.65,
-  location: 7.4,
-  phone: 11.05,
+     narrowest table (about 1140px of content, `Roster.css`), and at 1280px every action keeps 8px to spare even in
+     letters as wide as Verdana, which stands in for the wider letters of other systems. */
+  who: 10.65,
+  registered: 11.9,
+  location: 7.6,
+  phone: 10.1,
   membership: 19.15,
   referrals: 9.15,
   profile: 13,
-  shirt: 6.4,
-  actions: 12.7,
+  shirt: 6.35,
+  actions: 12.1,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
