@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.account.SessionLife;
 import com.btl.portal.domain.token.SecretToken;
@@ -26,6 +27,7 @@ import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -185,6 +187,14 @@ class MeWriteApiTest {
 	 * against rather than compared with a number written down.
 	 */
 	private static final String NOTHING_IS_THERE = "/api/nema-ovoga";
+
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
+
+	@Autowired
+	private Clock clock;
 
 	@Autowired
 	private MockMvc http;
@@ -3057,6 +3067,7 @@ class MeWriteApiTest {
 		registering.put("idNumber", "AB1234567");
 		registering.put("shirtSize", "M");
 		registering.put("healthStatement", true);
+		registering.put("formOpened", opened.openedAt(clock.instant().minusSeconds(60)));
 
 		assertThat(http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 						.post("/api/registration").with(csrf())

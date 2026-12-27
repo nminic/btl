@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { useFilterParams } from '../app/useFilterParams'
 import { registracija } from '../forms/definitions'
 import { FormRenderer } from '../forms/FormRenderer'
 import type { FormValues } from '../forms/types'
 import { REFERRAL_CODE } from '../data/pricing'
 import { askTheServer, type Answer } from './account/askTheServer'
+import { aStampOldEnough, untilOldEnough, whenTheFormWasOpened } from './account/formOpened'
 import { WHEN_ASKING_FOR_THE_LINK_AGAIN, WHEN_REGISTERING } from './account/refusals'
 import { ServerSaid } from './account/ServerSaid'
 import { useSend, useSent } from './sent'
@@ -145,6 +146,32 @@ function theBody(
   }
 }
 
+/** The moment the form was opened, as it is being asked for, and whether it has already arrived. */
+type Moment = { stamp: Promise<string>; here: boolean }
+
+function asked(stamp: Promise<string>): Moment {
+  const moment = { stamp, here: false }
+
+  void stamp.then(() => {
+    moment.here = true
+  })
+
+  return moment
+}
+
+/** What stands on the form at one instant, as it would be posted. */
+type Posting = { body: object; formCheck: string; email: string }
+
+/** One press and everything it still has to do. */
+type Flight = {
+  /** The reader has gone to another address since the press: another screen, or another language. */
+  left: boolean
+  /** A request is out, which nothing on this side can take back. */
+  posting: boolean
+  /** Given up while it was waiting, so it may touch nothing any more: another press may have followed. */
+  dropped: boolean
+}
+
 /* The form itself is the JSON definition; this screen only decides what happens with the
  * values. ~~Until the backend exists, it carries two of them on the confirmation's own
  * entry in the history, long enough to say where the letter of confirmation went.~~
@@ -219,6 +246,46 @@ export function Registration() {
      measured is the ordinary double press, and that the guard lets go again once the
      server has answered. */
   const outstanding = useRef(false)
+  /* THE TWO THINGS THE SERVER TELLS A MACHINE BY (owner, 27.12.2026, „Uradi korak 1"): when this
+     form was opened, asked for as it is drawn, and a field nobody sees. */
+  const opened = useRef<Moment>({ stamp: Promise.resolve(''), here: true })
+  const [unseen, setUnseen] = useState('')
+
+  useEffect(() => {
+    opened.current = asked(whenTheFormWasOpened())
+  }, [])
+
+  /* The field nobody sees is also the handle on the form it stands in (`theFormAsItStands`). */
+  const unseenBox = useRef<HTMLInputElement>(null)
+  /* Set only while the form is being read, and holds what it answered. */
+  const reading = useRef<{ took: Posting | null } | null>(null)
+  const flight = useRef<Flight | null>(null)
+  const { pathname } = useLocation()
+
+  /* A PRESS STILL WAITING IS CALLED OFF WHEN THE READER GOES ELSEWHERE (another screen, or this one in
+     another language): nothing may be written in his name while he is not looking at the form, and no
+     confirmation may fetch him back. What has already left cannot be called off; only what would
+     follow it is (`Flight.left`). */
+  useEffect(
+    () => () => {
+      const gone = flight.current
+
+      if (gone === null) {
+        return
+      }
+
+      gone.left = true
+
+      if (!gone.posting) {
+        gone.dropped = true
+        flight.current = null
+        outstanding.current = false
+        setSending(false)
+      }
+    },
+    [pathname],
+  )
+
   const [params] = useFilterParams()
   /* A referral code and not whatever the address carried.
    *
@@ -350,7 +417,10 @@ export function Registration() {
    * on a confirmation of nothing, with the form he has to correct no longer in his
    * history at all.
    */
-  async function send(body: object, email: string): Promise<void> {
+  async function send(): Promise<void> {
+    const mine = { left: false, posting: false, dropped: false }
+
+    flight.current = mine
     /* Turned before the first `await`, so the next press finds it already turned. */
     outstanding.current = true
     setSending(true)
@@ -359,10 +429,23 @@ export function Registration() {
        still in flight, and cannot tell whether it is about the press he just made. */
     setRefusal(null)
 
-    const answer = await askTheServer('/api/registration', body)
+    const ended = await registered(mine)
 
+    if (mine.dropped) {
+      return
+    }
+
+    flight.current = null
     outstanding.current = false
     setSending(false)
+
+    /* Nothing was sent: the reader has left, or what stands on the form by now does not pass its own
+       rules, and the form has said which field. */
+    if (ended === null) {
+      return
+    }
+
+    const { answer, email } = ended
 
     if (answer.got === 'done') {
       /* The same two facts as before and no others, which is what the entry has carried
@@ -375,6 +458,92 @@ export function Registration() {
     }
 
     setRefusal(answer)
+    /* A PERSON CAN ALWAYS SEND IT AGAIN, AND WHAT HE TYPED STAYS. The field he cannot see is emptied,
+       in case something on his machine filled it in for him. */
+    setUnseen('')
+  }
+
+  /**
+   * WHAT IS ON THE FORM NOW, or nothing where it does not pass the form's own rules, in which case the
+   * form marks the field and takes the cursor to it as on any press.
+   *
+   * <p>Asked of the form itself, by handing it the event a press hands it, so that there is one home
+   * for what may be sent. A press can be seconds older than the request it leads to, and what goes is
+   * what the reader sees when it goes.
+   */
+  function theFormAsItStands(): Posting | null {
+    const read: { took: Posting | null } = { took: null }
+
+    reading.current = read
+    unseenBox.current?.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    reading.current = null
+
+    return read.took
+  }
+
+  /**
+   * Sends one registration with the moment the form was opened, seeing to that moment itself: ONE PRESS
+   * IS ENOUGH and costs at most one refused attempt of the hour's five.
+   *
+   * <p>A moment that arrives only after the press is held until it is old enough. Where it never arrived,
+   * a new one is asked for and waited on before anything is sent, so nothing is spent. Where the server
+   * could not take the one it was sent (restarted with another key, a form open for more than a day, a
+   * clock set back), the same is done and the form is sent once more, and once only. Meanwhile the screen
+   * says it is sending, and further presses are refused as they are while a request is out. Where no
+   * moment can be had at all, nothing is sent: the server would only refuse it and count it, and the
+   * reader is told what he is told when the server cannot be reached.
+   *
+   * @return what the server said and where the letter goes, or `null` where nothing was sent
+   */
+  async function registered(mine: Flight): Promise<{ answer: Answer; email: string } | null> {
+    const unreachable = { answer: { got: 'nothing' } as const, email: '' }
+
+    const posted = async (formOpened: string) => {
+      const now = mine.left ? null : theFormAsItStands()
+
+      if (now === null) {
+        return null
+      }
+
+      mine.posting = true
+      const answer = await askTheServer('/api/registration', {
+        ...now.body,
+        formOpened,
+        formCheck: now.formCheck,
+      })
+      mine.posting = false
+
+      return { answer, email: now.email }
+    }
+
+    const again = async () => {
+      if (mine.left) {
+        return null
+      }
+
+      opened.current = asked(aStampOldEnough())
+      const stamp = await opened.current.stamp
+
+      return stamp === '' ? unreachable : posted(stamp)
+    }
+
+    const moment = opened.current
+    const early = !moment.here
+    const stamp = await moment.stamp
+
+    if (stamp === '') {
+      return again()
+    }
+
+    if (early) {
+      await untilOldEnough()
+    }
+
+    const ended = await posted(stamp)
+
+    return ended?.answer.got === 'refused' && ended.answer.reason === 'registrationNotSentOpenAgain'
+      ? again()
+      : ended
   }
 
   /**
@@ -431,7 +600,41 @@ export function Registration() {
            svakako bude default u prijavi"): `beginner: 'no'` is the age category and the choice stays the
            member's to change. */
         initial={{ viberCommunity: true, beginner: 'no' }}
+        /* THE FIELD NOBODY SEES. Not drawn for the eye, out of the order of the keyboard and hidden from
+           a reader working by ear; a machine that fills in every box of the form fills this one too. Its
+           name says nothing a browser or a password manager fills by itself, and the last three
+           attributes ask the managers to leave it alone. It stands last, so that no password box is
+           below it for a browser to take it for a user name. */
+        unseen={
+          <div className="visually-hidden" aria-hidden="true">
+            <input
+              ref={unseenBox}
+              type="text"
+              name="formCheck"
+              tabIndex={-1}
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              value={unseen}
+              onChange={(event) => {
+                setUnseen(event.target.value)
+              }}
+            />
+          </div>
+        }
         onSubmit={(values, agreeing) => {
+          /* The reading of the form just before a request leaves (`theFormAsItStands`), and not a press. */
+          if (reading.current !== null) {
+            reading.current.took = {
+              body: theBody(values, agreeing, referral, locale),
+              formCheck: unseen,
+              email: written(values, 'email'),
+            }
+
+            return
+          }
+
           /* A second press while the first is still out would write a second account, or
              rather try to and be told the address is taken - by the address this very
              person has just been given. */
@@ -439,13 +642,7 @@ export function Registration() {
             return
           }
 
-          /* BUILT HERE AND NOT INSIDE THE SENDING, so that anything building it throws in
-             the press that React is already holding - where the portal's error boundary
-             is - rather than in a promise nobody kept a handle on. The one conversion that
-             can throw, an unreadable date, now happens a step earlier and in the same
-             press (`forms/records.ts`, `storedDates`), and the reason stands for whatever
-             is built here next. */
-          void send(theBody(values, agreeing, referral, locale), written(values, 'email'))
+          void send()
         }}
       />
 

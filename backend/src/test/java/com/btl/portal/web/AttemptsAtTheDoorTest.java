@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.registration.FormStamp;
 import com.btl.portal.TestcontainersConfiguration;
 import com.btl.portal.domain.season.SeasonClock;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
@@ -98,6 +99,11 @@ class AttemptsAtTheDoorTest {
 		}
 	}
 
+	/* A form opened long ago, so that what each case measures is what it says and not the shortest time
+	   of filling one in (RegistrationFromAMachineTest measures that). */
+	@Autowired
+	private FormStamp opened;
+
 	@Autowired
 	private MockMvc http;
 
@@ -189,9 +195,12 @@ class AttemptsAtTheDoorTest {
 		return send(post("/api/registration").header(AttemptsAtTheDoor.THE_CALLERS_ADDRESS, network), form);
 	}
 
+	/** Nothing filled in, from a screen that names the moment field: a body without it is not counted at all. */
+	private static final Map<String, Object> AN_EMPTY_FORM = Map.of("formOpened", "");
+
 	/** An attempt the form would never send: refused 400, and every attempt counts all the same. */
 	private MockHttpServletResponse anIncompleteRegistration(String network) throws Exception {
-		return register(network, Map.of());
+		return register(network, AN_EMPTY_FORM);
 	}
 
 	private MockHttpServletResponse resend(String address) throws Exception {
@@ -222,6 +231,7 @@ class AttemptsAtTheDoorTest {
 		form.put("phone", "+381601234567");
 		form.put("shirtSize", "L");
 		form.put("healthStatement", true);
+		form.put("formOpened", opened.openedAt(clock.instant().minusSeconds(60)));
 
 		return form;
 	}
@@ -249,6 +259,36 @@ class AttemptsAtTheDoorTest {
 	}
 
 	// ------------------------------------------------------------------ registering, by network
+
+	@Test
+	void aRegistrationTurnedAwayAsAMachinesSpendsOneOfTheHoursFive() throws Exception {
+		String network = aFreshNetwork();
+		Map<String, Object> form = aGrownUpAt(aFreshAddress());
+
+		form.put("formCheck", "filled");
+
+		for (int attempt = 0; attempt < 5; attempt++) {
+			assertThat(register(network, form).getContentAsString())
+					.isEqualTo("{\"reason\":\"" + RegistrationApi.THE_REGISTRATION_WAS_NOT_SENT + "\"}");
+		}
+
+		form.put("formCheck", "");
+		assertThat(register(network, form).getStatus()).isEqualTo(429);
+	}
+
+	/** Measured here and not beside the other machines, whose configuration allows a million an hour. */
+	@Test
+	void aBodyWithNoMomentFieldSpendsNothingOfTheHoursFive() throws Exception {
+		String network = aFreshNetwork();
+
+		for (int attempt = 0; attempt < 7; attempt++) {
+			assertThat(register(network, Map.of()).getStatus()).isEqualTo(400);
+		}
+
+		for (int one = 1; one <= 5; one++) {
+			assertThat(anIncompleteRegistration(network).getStatus()).as("attempt %d", one).isEqualTo(400);
+		}
+	}
 
 	@Test
 	void fiveRegistrationsFromOneNetworkAreLetInAndTheSixthIsRefusedForAnHour() throws Exception {
@@ -339,10 +379,10 @@ class AttemptsAtTheDoorTest {
 				.header("X-Real-IP", "203.0.113." + one);
 
 		for (int one = 1; one <= 5; one++) {
-			assertThat(send(claiming.apply(one), Map.of()).getStatus()).isEqualTo(400);
+			assertThat(send(claiming.apply(one), AN_EMPTY_FORM).getStatus()).isEqualTo(400);
 		}
 
-		assertThat(send(claiming.apply(6), Map.of()).getStatus()).as("a new address claimed every time")
+		assertThat(send(claiming.apply(6), AN_EMPTY_FORM).getStatus()).as("a new address claimed every time")
 				.isEqualTo(429);
 
 		/* AND THE OTHER WAY ROUND: one claim made every time, a different network behind it. */
@@ -350,7 +390,7 @@ class AttemptsAtTheDoorTest {
 			assertThat(send(post("/api/registration")
 					.header(AttemptsAtTheDoor.THE_CALLERS_ADDRESS, aFreshNetwork())
 					.header("CF-Connecting-IP", network)
-					.header("X-Forwarded-For", network), Map.of()).getStatus()).isEqualTo(400);
+					.header("X-Forwarded-For", network), AN_EMPTY_FORM).getStatus()).isEqualTo(400);
 		}
 	}
 
@@ -362,7 +402,7 @@ class AttemptsAtTheDoorTest {
 				return send(post("/api/registration").with(request -> {
 					request.setRemoteAddr(remote);
 					return request;
-				}), Map.of());
+				}), AN_EMPTY_FORM);
 			} catch (Exception failed) {
 				throw new IllegalStateException(failed);
 			}

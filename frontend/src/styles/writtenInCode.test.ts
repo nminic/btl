@@ -312,6 +312,11 @@ describe('what a screen says in its own voice', () => {
       'cx',
       'cy',
       'd',
+      /* What asks a password manager to leave the field nobody sees alone (`pages/Registration.tsx`, 27.12.2026):
+         machinery, read by the managers and by no reader. */
+      'data-1p-ignore',
+      'data-bwignore',
+      'data-lpignore',
       'decoding',
       'describedBy',
       /* A DIRECTION, 03.10.2026, and it is machinery rather than speech. It carries the word

@@ -91,7 +91,9 @@ class ApiSecurity {
 					/* Which seasons are frozen: public as their tables are (Član 73), see FrozenSeasonApi. */
 					"/api/frozen-seasons",
 					/* The sponsor of the day and the strip of the front page, public as the front page is (SponsorApi). */
-					"/api/sponsors");
+					"/api/sponsors",
+					/* The moment the registration form was opened, asked before anybody is anybody (RegistrationFormApi). */
+					"/api/registration/form");
 
 	/**
 	 * AND THE ONE THING ANYBODY MAY READ THAT IS NOT A WHOLE ADDRESS.

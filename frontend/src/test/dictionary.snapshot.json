@@ -498,6 +498,7 @@
     "sending": "Šaljemo prijavu...",
     "formIsNotComplete": "Prijava nije poslata. Proveri odgovore, posebno mesto i državu, pa pošalji ponovo.",
     "passwordHasLeaked": "Ova lozinka je na crnoj listi. Izaberi drugu.",
+    "notSent": "Prijava ovog puta nije prošla. Sve što piše u formi i dalje je tu, pa sačekaj koji trenutak i pošalji je ponovo.",
     "addressIsTaken": "Ova adresa je već registrovana. Prijavi se svojom lozinkom ili koristi drugu adresu.",
     "password": "Lozinka",
     "passwordRepeat": "Ponovi lozinku",
