@@ -177,7 +177,7 @@ describe('what the server is told of a visit', () => {
   })
 
   it('is nothing at all where a program drives the browser', async () => {
-    const router = await opened('/sr?fb=270314', { automated: true, search: '?fb=270314' })
+    const router = await opened('/sr', { automated: true, search: '?fb=270314' })
 
     await router.navigate('/sr/kalendar')
     await settled()
@@ -224,7 +224,7 @@ describe('what the server answers', () => {
   })
 
   it('takes over a visit the server began because the day turned', async () => {
-    const router = await opened('/sr?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/sr', { search: '?fb=270314' })
 
     ask.mockResolvedValueOnce(done({ day: '2027-03-15', signedIn: true, source: 'direct' }))
     await router.navigate('/sr/kalendar')
@@ -242,19 +242,15 @@ describe('what the server answers', () => {
 })
 
 describe('the mark of a post', () => {
-  it('is said once and taken out of the address, where nothing else is changed', async () => {
-    const router = await opened('/sr/kalendar?mesec=2027-03&fb=270314b#dan', {
-      search: '?mesec=2027-03&fb=270314b',
-    })
+  it('is said once, with the visit it began', async () => {
+    await opened('/sr/kalendar?mesec=2027-03#dan', { search: '?mesec=2027-03&fb=270314b' })
 
     expect(said()).toEqual([{ page: 'calendar', source: 'facebook', post: '270314b', again: false }])
-    expect(router.state.location).toMatchObject({ pathname: '/sr/kalendar', search: '?mesec=2027-03', hash: '#dan' })
-    expect(router.state.preventScrollReset).toBe(true)
     expect(portal.whereThisVisitCameFrom()).toEqual({ visitSource: 'site', visitPost: '270314b' })
   })
 
   it('is said where the address was only the way to another', async () => {
-    const router = await opened('/?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/', { search: '?fb=270314' })
 
     await router.navigate('/sr', { replace: true })
     await settled()
@@ -273,7 +269,7 @@ describe('what is written into the browser', () => {
   it('is nothing', async () => {
     const wrote = vi.spyOn(Storage.prototype, 'setItem')
     const cookies = document.cookie
-    const router = await opened('/sr?fb=270314', { search: '?fb=270314' })
+    const router = await opened('/sr', { search: '?fb=270314' })
 
     await router.navigate('/sr/kalendar')
     await settled()

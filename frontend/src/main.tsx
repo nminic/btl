@@ -7,7 +7,7 @@ import App from './app/App.tsx'
 import { countVisits } from './app/countVisits'
 import { loadTheDevControlsBeforeDrawing } from './app/devControls'
 import { forgetTheChosenTheme } from './app/forgetTheTheme'
-import { router } from './app/router'
+import { openedWith, router } from './app/router'
 import { howThePageWasLoaded, reloadOnceWhenAPieceIsGone } from './app/staleChunks'
 import { startTheFirstDictionary } from './i18n/config'
 
@@ -30,7 +30,7 @@ startTheFirstDictionary(window).catch(() => undefined)
 countVisits(
   router,
   {
-    search: window.location.search,
+    search: openedWith,
     host: window.location.hostname,
     referrer: document.referrer,
     how: howThePageWasLoaded(window),

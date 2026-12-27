@@ -1,9 +1,9 @@
-import type { Location, NavigationType, To } from 'react-router'
+import type { Location, NavigationType } from 'react-router'
 import { isLocale } from '../i18n/config'
 import { askTheServer } from '../pages/account/askTheServer'
 import { canonicalPath } from './head'
 import { seoKeyFor } from './routes'
-import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereFrom'
+import { arrival, type Opened, type VisitSource } from './whereFrom'
 
 /**
  * TELLS THE SERVER THAT A PAGE WAS OPENED, so that visits can be counted as totals (owner, 27.12.2026).
@@ -17,6 +17,9 @@ import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereF
  * change of language and the same page once more are none. An address the portal replaces with another one by itself is
  * one page and not two, and the one counted is the one asked for.
  *
+ * **It only listens.** The router tells of itself while a screen is still on its way, with the address before it, so
+ * whoever answered it by asking it to go somewhere would be told again, and ask again, until the page fell over.
+ *
  * **It is listened to from outside React** (`main.tsx`), on the router: no screen waits for it and none can be broken
  * by it. What is said goes out one after another, and whatever becomes of it is said to nobody.
  */
@@ -25,7 +28,6 @@ import { arrival, withoutTheMark, type Opened, type VisitSource } from './whereF
 export type ARouter = {
   state: { location: Location; historyAction: `${NavigationType}` }
   subscribe: (listener: (state: ARouter['state']) => void) => () => void
-  navigate: (to: To, how: { replace: true; preventScrollReset: true; state: unknown }) => Promise<void> | void
 }
 
 export type ABrowser = Opened & {
@@ -129,16 +131,6 @@ export function countVisits(router: ARouter, browser: ABrowser, settled: Promise
 
     last = path
     owed = false
-
-    /* After the lines above, because the router tells of this at once and it is the same page. */
-    const clean = withoutTheMark(location.search)
-
-    if (clean !== null) {
-      void router.navigate(
-        { pathname: location.pathname, search: clean, hash: location.hash },
-        { replace: true, preventScrollReset: true, state: location.state },
-      )
-    }
 
     if (!counted) {
       return

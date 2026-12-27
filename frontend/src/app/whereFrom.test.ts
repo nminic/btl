@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { arrival, withoutTheMark, type Opened } from './whereFrom'
+import { describe, expect, it, vi } from 'vitest'
+import { arrival, takeTheMarkOut, withoutTheMark, type Opened } from './whereFrom'
 
 /** Opened by hand, with nothing said; each case changes the one thing it is about. */
 const TYPED: Opened = { search: '', host: 'balkanskatrkackaliga.net', referrer: '', how: 'navigate' }
@@ -80,5 +80,36 @@ describe('the query without the mark', () => {
   it('is nothing to do where there is no mark', () => {
     expect(withoutTheMark('')).toBeNull()
     expect(withoutTheMark('?fb=medalje&mesec=2027-03')).toBeNull()
+  })
+})
+
+describe('the mark taken out of the address', () => {
+  const page = (search: string) => {
+    const replaceState = vi.fn()
+
+    return {
+      replaceState,
+      window: {
+        location: { origin: 'https://portal.example', pathname: '//sr/kalendar', search, hash: '#dan' },
+        history: { state: { key: 'kept' }, replaceState },
+      },
+    }
+  }
+
+  it('leaves the rest of the address and what the entry holds, and answers with the query as it was', () => {
+    const { window, replaceState } = page('?fb=270314&mesec=2027-03')
+
+    expect(takeTheMarkOut(window)).toBe('?fb=270314&mesec=2027-03')
+    /* Whole and not from the path on: a path of two slashes is another host, which the browser refuses. */
+    expect(replaceState.mock.calls).toEqual([
+      [{ key: 'kept' }, '', 'https://portal.example//sr/kalendar?mesec=2027-03#dan'],
+    ])
+  })
+
+  it('touches nothing where there is none', () => {
+    const { window, replaceState } = page('?mesec=2027-03')
+
+    expect(takeTheMarkOut(window)).toBe('?mesec=2027-03')
+    expect(replaceState).not.toHaveBeenCalled()
   })
 })
