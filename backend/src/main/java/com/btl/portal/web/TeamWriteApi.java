@@ -1138,12 +1138,13 @@ class TeamWriteApi {
 		   the column is filled, so it is null for a proposal and the team for a change.
 		   `place_id` and `country_id` are the town in the shape the member sent it, which is the
 		   second of the two V11 allows. */
+		TypedTown.Columns town = TypedTown.written(db, null, typed.city().strip(), country.orElseThrow());
 		long proposal = db.sql("insert into team_proposal"
-						+ " (competitor_id, team_id, name, bio, link, city, country_id)"
-						+ " values (?, ?, ?, ?, ?, ?, ?)"
+						+ " (competitor_id, team_id, name, bio, link, place_id, city, country_id)"
+						+ " values (?, ?, ?, ?, ?, ?, ?, ?)"
 						+ " returning id")
 				.params(me, team, name, orEmpty(typed.bio()), orEmpty(typed.link()),
-						typed.city().strip(), country.orElseThrow())
+						town.placeKey(), town.city(), town.countryId())
 				.query(Long.class)
 				.single();
 
@@ -1232,10 +1233,11 @@ class TeamWriteApi {
 
 		String name = typed.name().strip();
 
+		TypedTown.Columns town = TypedTown.written(db, null, typed.city().strip(), country);
 		db.sql("update team_proposal set competitor_id = ?, name = ?, bio = ?, link = ?, city = ?,"
-						+ " place_id = null, country_id = ? where id = ?")
-				.params(me, name, orEmpty(typed.bio()), orEmpty(typed.link()), typed.city().strip(),
-						country, kept)
+						+ " place_id = ?, country_id = ? where id = ?")
+				.params(me, name, orEmpty(typed.bio()), orEmpty(typed.link()), town.city(), town.placeKey(),
+						town.countryId(), kept)
 				.update();
 		db.sql("update verification set competitor_id = ?, subject = ? where team_proposal_id = ?"
 						+ " and state = 'waiting'")

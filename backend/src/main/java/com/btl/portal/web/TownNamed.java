@@ -98,7 +98,8 @@ class TownNamed {
 
 		return Optional.of(db.sql("select id from country where code = ?")
 				.param(country.strip()).query(Long.class).optional()
-				.map(one -> new Town(null, city.strip(), one, null))
+				.map(one -> TypedTown.written(db, null, city.strip(), one))
+				.map(town -> new Town(town.placeKey(), town.city(), town.countryId(), null))
 				.orElseGet(() -> Town.refusedWith(MeWriteApi.THE_TOWN_IS_NOT_KNOWN)));
 	}
 
