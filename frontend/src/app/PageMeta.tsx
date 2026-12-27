@@ -30,14 +30,14 @@ function useDeclareMeta(): DeclareMeta {
  * recordDescription under `seo` puts the name first, ahead of a colon, where no
  * case is asked of it.
  */
-export function PageMeta({ title, description, shareTitle }: Meta) {
+export function PageMeta({ title, description, whole, shareTitle }: Meta) {
   const declare = useDeclareMeta()
 
   useEffect(() => {
-    declare({ title, description, shareTitle })
+    declare({ title, description, whole, shareTitle })
 
     return () => declare(null)
-  }, [declare, title, description, shareTitle])
+  }, [declare, title, description, whole, shareTitle])
 
   return null
 }

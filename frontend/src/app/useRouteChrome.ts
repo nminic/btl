@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { dictionaryLocale } from '../i18n/config'
 import { useI18n } from '../i18n/useI18n'
+import { useToday } from '../clock/useClock'
+import { seasonShown } from '../data/season'
 import { applyHead, canonicalPath } from './head'
 import type { DeclareMeta, PageMeta } from './pageMetaContext'
 import { ROUTES, seoKeyFor } from './routes'
@@ -32,7 +34,10 @@ export function useRouteChrome(): { pageTitle: string; declare: DeclareMeta } {
   const route = ROUTES.find((candidate) => candidate.path === path)
   const seoKey = seoKeyFor(path) ?? NOT_FOUND
 
-  const title = declared?.title ?? t(`seo.${seoKey}.title`)
+  /* The title of the calendar carries the year, which changes by itself: „BTL kalendar trka 2027 - to je pun naslov" (owner,
+     27.12.2026), so it is whole as well. The heading on the screen carries no year. */
+  const year = seasonShown(useToday())
+  const title = declared?.title ?? t(`seo.${seoKey}.title`, { year })
   const description = declared?.description ?? t(`seo.${seoKey}.description`)
   /* The address being read, always.
    *
@@ -76,17 +81,19 @@ export function useRouteChrome(): { pageTitle: string; declare: DeclareMeta } {
   }, [locale])
 
   const shareTitle = declared?.shareTitle
+  const whole = declared === null ? seoKey === 'calendar' : declared.whole
 
   useEffect(() => {
     applyHead({
       title,
       description,
+      whole,
       shareTitle,
       siteName: t('app.name'),
       path,
       textLocale: dictionaryLocale(locale),
     })
-  }, [title, description, shareTitle, path, locale, t])
+  }, [title, description, whole, shareTitle, path, locale, t])
 
   return { pageTitle, declare: setDeclared }
 }

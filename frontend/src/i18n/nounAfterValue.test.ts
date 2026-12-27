@@ -20,7 +20,7 @@ const AFTER_A_VALUE = /\{\w+\}[”“")]?\s+\p{L}/u
 
 /** A name, a text or a phrase already declined where it was made: the word after it does not count it. */
 const A_NAME_OR_A_PHRASE = `
-  seo.competitor.shareTitle editor.tableUnknown editor.tableMiswritten editor.tableMiswrittenSection
+  seo.competitor.shareTitle seo.event.andLast seo.event.upTo editor.tableUnknown editor.tableMiswritten editor.tableMiswrittenSection
   registration.healthStatement registration.doneText pair.inviteBody pair.endedBody pair.endedBodyFemale
   event.goingTo event.route.nextNamedAid teams.proposeDone teams.editDone teams.joinNoSubject teams.joinNoBody teams.invited
   teams.inviteMissedBody teams.inviteMissedBodyFemale admin.dropRaceNamed admin.eventSaveTakes admin.eventDeleteTakes

@@ -331,6 +331,8 @@ describe('a sentence with a value put into it', () => {
       '? (WaitingBlock.tsx)',
       '? (WaitingBlock.tsx) <- formatDayMonth',
       '? (WhatTheServerSaid.tsx)',
+      /* „{first} i {last}" and „{first} do {last}", two days of an event in figures and the name of a month. */
+      '? (eventInTheHead.ts)',
       /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
          in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
          here it is, a figure before its noun. None has a case to be wrong in. */
@@ -345,6 +347,9 @@ describe('a sentence with a value put into it', () => {
          event's press did not save can say it without an alert per race
          (`admin/EventRaces.tsx`); `ServerSaid` calls it and has no such call left. */
       '? (serverWords.ts)',
+      /* The title of the calendar, „BTL kalendar trka {year}" (owner, 27.12.2026): a year in figures at the end. Every other
+         page is titled by the same call and has nothing put into it. */
+      '? (useRouteChrome.ts)',
       /* „Na {email} šaljemo poruku za potvrdu." (PDL P28b, 25.12.2026): the address as it was typed, which has no
          case to be wrong in. */
       'account.emailSent',
@@ -1128,9 +1133,10 @@ describe('a sentence with a value put into it', () => {
       /* „{name} u Balkanskoj trkačkoj ligi": the name opens the sentence as its subject (owner,
          15.11.2026), and the server writes the same sentence for a shared profile. */
       'seo.competitor.shareTitle',
+      /* „{city}, {days}": the town and the days, both named (owner, 27.12.2026, „Samo mesto i datum"). */
       'seo.event.recordDescription',
-      /* „{name}, {date}": the race and then the day it is run, both named. */
-      'seo.event.recordTitle <- formatDate',
+      /* „{name}, {days}, {city}": the event, the days it is run and the town, all named. */
+      'seo.event.recordTitle <- formatDayAndMonth',
       'seo.league.recordDescription',
       'seo.league.recordTitle',
       'seo.team.recordDescription',

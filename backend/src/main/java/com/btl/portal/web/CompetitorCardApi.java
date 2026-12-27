@@ -45,8 +45,11 @@ class CompetitorCardApi {
 	@GetMapping(CompetitorCards.ASKED_AT)
 	ResponseEntity<byte[]> card(@PathVariable String card, HttpServletResponse response)
 			throws IOException {
-		CompetitorCards.Answer answer = cards.card(card);
+		return answered(cards.card(card), response);
+	}
 
+	/** The answer to a request for a card, whichever card it is ({@link EventCardApi}). */
+	static ResponseEntity<byte[]> answered(CompetitorCards.Answer answer, HttpServletResponse response) throws IOException {
 		if (answer instanceof CompetitorCards.Drawn drawn) {
 			return ResponseEntity.ok()
 					.contentType(MediaType.IMAGE_JPEG)

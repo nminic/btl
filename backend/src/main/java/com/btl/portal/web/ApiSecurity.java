@@ -166,6 +166,10 @@ class ApiSecurity {
 			   language (CompetitorPreviewApi). Anybody, because nginx asks it for whoever opens the
 			   profile, and it says what a visitor is answered and the address of the card above. */
 			CompetitorPreviewApi.ASKED_AT,
+			/* The title, the description and the picture of every other public page, named by the language, and the card
+			   of an event, named by its number and a digest of what it shows (PagePreviewApi, EventCardApi). Anybody, on
+			   the terms of the two above: both say what the calendar and the lists already say to a visitor. */
+			PagePreviewApi.ASKED_AT, EventCards.ASKED_AT,
 			/* The short mark of the state of a card, which the address of a member's own profile carries
 			   (CompetitorCardMarkApi, PDL P11, 16.11.2026). Anybody, because it is a piece of the digest the
 			   address of the card above already carries in the head of every profile, and it is there
