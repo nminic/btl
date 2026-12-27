@@ -158,10 +158,11 @@ it('is read by the page of the event, by the form of the administration and by n
 })
 
 /* And the moment of a start is what a list is put in order by, never what is shown: it is not the clock of the place. */
-it('and its moment is read where the order is decided and nowhere else', () => {
+/* The head of the page counts down to it (27.12.2026), and says no hour of it either. */
+it('and its moment is read where the order is decided, where it is counted down to, and nowhere else', () => {
   const readers = globSync('src/**/*.{ts,tsx}')
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => !/\.test\.|^src\/test\//.test(file) && /\bstartsAt\b/.test(readFileSync(file, 'utf-8')))
 
-  expect(readers.sort()).toEqual(['src/data/derive.ts', 'src/data/startOrder.ts', 'src/data/types.ts'])
+  expect(readers.sort()).toEqual(['src/data/derive.ts', 'src/data/startOrder.ts', 'src/data/types.ts', 'src/pages/event/EventHead.tsx'])
 })

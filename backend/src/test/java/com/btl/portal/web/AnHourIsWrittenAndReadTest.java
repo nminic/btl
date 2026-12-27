@@ -317,7 +317,7 @@ class AnHourIsWrittenAndReadTest extends ACalendarOfACase {
 		assertThat(read("/api/events", twoDays)).containsEntry("startsAt", "2027-06-05T08:00:00Z");
 		assertThat(read("/api/races", firstMorning)).containsEntry("startsAt", "2027-06-05T08:00:00Z");
 
-		heldIn("US");
+		heldIn("AU");
 
 		assertThat(read("/api/events", hisEvent)).containsEntry("startsAt", "");
 		assertThat(read("/api/races", hisRace)).containsEntry("startsAt", "").containsEntry("startTime", "09:00");

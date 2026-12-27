@@ -164,13 +164,14 @@ function TheFigure({
   const [waitedFor] = useState(held || (today > event.date && awaited))
   const left = useSecondsTo(event.startsAt)
   const started = left !== null && left <= 0
-  /* A countdown that was there when the head was drawn is part of that room, and the room outlives it. */
+  /* A countdown that was there when the head was drawn keeps its own room, waited for or not: it ends while somebody is
+     looking, and the name must not move then either. */
   const [counted] = useState(left !== null && !started)
   const inItsRoom = (figure: ReactNode) =>
-    waitedFor ? (
+    waitedFor || counted ? (
       <div className="event-count-room">
         {figure}
-        {roomsOfTheFigure(event, today, t).map(([big, words]) => (
+        {(waitedFor ? roomsOfTheFigure(event, today, t) : []).map(([big, words]) => (
           <span key={words} className="event-count event-count--room" aria-hidden="true" data-big={big} data-words={words} />
         ))}
         {counted && (

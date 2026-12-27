@@ -158,7 +158,7 @@ describe('the countdown while the page of the day is waited for', () => {
     })
 
     await openEvent({ event: anEvent({ startsAt }), races: [aRace({ date: SUNDAY })], today: SUNDAY, held: { path: '/api/results', until } })
-    expect(document.querySelector('.event-head')).toHaveClass('event-head--held')
+    await vi.waitFor(() => expect(document.querySelector('.event-head')).toHaveClass('event-head--held'))
 
     return async () => {
       await act(async () => {
@@ -176,6 +176,14 @@ describe('the countdown while the page of the day is waited for', () => {
     await come()
     expect(rooms()).toEqual(['00:00:01do starta'])
     expect(seen()).toEqual(['06:00:00', 'do starta'])
+  })
+
+  /* A training is never waited for, and neither is a page whose runs were read before it was drawn. */
+  it('keeps its own room and no other where nothing is waited for', async () => {
+    await open(SUNDAY, { kind: 'training', startTime: '18:00', startsAt: `${SUNDAY}T16:00:00Z` }, [])
+
+    expect(rooms()).toEqual(['00:00:01do treninga'])
+    expect(document.querySelectorAll('.event-count--room')).toHaveLength(1)
   })
 
   it.each([

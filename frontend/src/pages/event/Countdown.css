@@ -19,7 +19,8 @@
 }
 
 /* ONE PLACE, ONE WIDTH, for every figure and each of the marks between them, so nothing beside a figure moves when it
-   changes. Measured by the letters and not left to them: a font need not have figures of one width. */
+   changes. Given and not left to the letters, because a font need not have figures of one width; the width of its nought
+   where that is more, so that wide letters do not run into one another. */
 .countdown__digit,
 .countdown__letter,
 .countdown__colon {
@@ -29,7 +30,7 @@
 }
 
 .countdown__digit {
-  inline-size: 0.6em;
+  inline-size: max(0.6em, 1ch);
 }
 
 .countdown__colon {
