@@ -38,8 +38,8 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 		List<Town> towns = new ArrayList<>();
 
 		for (JsonNode row : rows) {
-			towns.add(new Town(row.get(0).longValue(), row.get(1).stringValue(), row.get(2).stringValue(),
-					row.get(3).stringValue()));
+			towns.add(new Town(row.get("mark").longValue(), row.get("country").stringValue(),
+					row.get("serbian").stringValue(), row.get("english").stringValue()));
 		}
 
 		return towns;

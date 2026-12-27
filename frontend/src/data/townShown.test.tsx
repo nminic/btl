@@ -13,21 +13,20 @@ import { townShown } from './townShown'
 configure({ asyncUtilTimeout: SLOW / 2 })
 vi.setConfig({ testTimeout: SLOW })
 
-const LIST = foreignTowns as [number, string, string, string][]
-const disc = (name: string): unknown => JSON.parse(readFileSync(join(__dirname, `../test/mock/${name}.json`), 'utf8'))
-const CODEBOOK = disc('places') as Place[]
+const disc = (name: string) => JSON.parse(readFileSync(join(__dirname, `../test/mock/${name}.json`), 'utf8'))
+const CODEBOOK: Place[] = disc('places')
 
 describe('the foreign towns the Serbian portal calls by their Serbian names (owner, 27.12.2026)', () => {
   it('holds every one of the forty four under both names in the codebook', () => {
-    expect(LIST).toHaveLength(44)
+    expect(foreignTowns).toHaveLength(44)
 
-    for (const [mark, country, serbian, english] of LIST) {
+    for (const { mark, country, serbian, english } of foreignTowns) {
       expect(CODEBOOK.filter((place) => place[0] === mark)).toEqual([[mark, serbian, country, english]])
     }
   })
 
   it('is found by the Serbian name, without its marks and by the English one', () => {
-    for (const [mark, , serbian, english] of LIST) {
+    for (const { mark, serbian, english } of foreignTowns) {
       const bare = serbian.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'dj')
 
       for (const typed of [serbian, bare.toLowerCase(), english]) {
@@ -37,7 +36,7 @@ describe('the foreign towns the Serbian portal calls by their Serbian names (own
   })
 
   it('writes the name of the language, whichever of the two the town arrived under', () => {
-    for (const [, country, serbian, english] of LIST) {
+    for (const { country, serbian, english } of foreignTowns) {
       expect(townShown(serbian, country, 'sr')).toBe(serbian)
       expect(townShown(english, country, 'sr')).toBe(serbian)
       expect(townShown(serbian, country, 'en')).toBe(english)
@@ -83,8 +82,8 @@ function everybodyInVienna(city: string): () => void {
 }
 
 describe('the public screens write a town by the language of the page', () => {
-  const competitor = (disc('competitors') as { memberNumber: string }[])[0]?.memberNumber ?? ''
-  const team = (disc('teams') as { slug: string }[])[0]?.slug ?? ''
+  const competitor = String(disc('competitors')[0].memberNumber)
+  const team = String(disc('teams')[0].slug)
 
   const screens: [string, string][] = [
     ['the list of competitors', 'takmicari'],
