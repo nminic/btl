@@ -463,7 +463,7 @@ for (const at of SCREENS) {
           await page.locator('.event-page__stack .event-page__box-head, .event-page__stack .loader').first().waitFor()
         }
 
-        await page.locator('.event-count').waitFor({ state: 'attached' })
+        await page.locator('.event-count:not(.event-count--room)').waitFor({ state: 'attached' })
 
         const where = () =>
           page.evaluate(() => {
@@ -481,7 +481,7 @@ for (const at of SCREENS) {
 
         expect(await page.locator('.event-leaf > span').first().isVisible(), 'the number on the leaf').toBe(read === 'results')
         expect(await page.locator('.event__actions button:visible').count(), 'buttons of what is not read yet').toBe(0)
-        expect(await page.locator('.event-count').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
+        expect(await page.locator('.event-count:not(.event-count--room)').isVisible(), 'the page was drawn, so nothing was measured').toBe(false)
         expect(waiting.over).toBeLessThanOrEqual(0)
 
         release()

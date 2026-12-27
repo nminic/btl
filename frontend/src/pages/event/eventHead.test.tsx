@@ -269,6 +269,7 @@ describe('the head while what it says is not all read', () => {
     expect(leafWaits()).toBe(true)
     /* The dot keeps its room with the day, and nothing of either is seen. */
     expect(head().querySelector('.event-head__awaited')?.textContent).toBe(' · nedelja')
+    expect(line()).toBe('Beograd, Srbija · nedelja')
 
     await act(() => vi.advanceTimersByTimeAsync(HOW_LONG_THE_DOOR_WAITS))
     expect(leafWaits()).toBe(false)
