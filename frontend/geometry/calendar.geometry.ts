@@ -99,6 +99,7 @@ const BEFORE_IT = anEvent('Novogodišnji Ultrabalaton', [9], { country: 'HU', ci
 const UNDER_IT = anEvent('Teljesítménytúra dezorijentiring', [10], { country: 'HU', city: 'Budapest' })
 const ACROSS = anEvent('Zagrebački proljetni polumaraton', [17, 18, 19, 20], { city: 'Zagreb', country: 'HR' }, ['half', 'short'])
 const SIX_DOTS = anEvent('Šest dužina', [14], {}, [...DOTS], '18:00')
+const NO_HOUR = anEvent('Bez sata', [13], {}, ['short', 'half'], '')
 const HIS = anEvent('Beogradski maraton', [24], { city: 'Beograd' }, ['marathon', 'half'])
 const HIS_GOLD = anEvent('Ljubljanski maraton', [25], { city: 'Ljubljana', country: 'SI', ...gold }, DOTS.slice(0, 5))
 const KINDS = (['race', 'training', 'gathering', 'unscored'] as const).flatMap((kind, index) => [
@@ -106,7 +107,7 @@ const KINDS = (['race', 'training', 'gathering', 'unscored'] as const).flatMap((
   anEvent(`Zlatna ${kind}`, [index + 5], { kind, ...gold }, kind === 'race' ? DOTS.slice(0, 5) : []),
 ])
 const CROWD = [1, 2, 3, 4, 5, 6].map((one) => anEvent(`Trka ${one}`, [28], {}, ['short'], `0${one}:00`))
-const ALL = [BAR, AFTER_IT, BEFORE_IT, UNDER_IT, ACROSS, SIX_DOTS, HIS, HIS_GOLD, ...KINDS, ...CROWD]
+const ALL = [BAR, AFTER_IT, BEFORE_IT, UNDER_IT, ACROSS, SIX_DOTS, NO_HOUR, HIS, HIS_GOLD, ...KINDS, ...CROWD]
 
 const ANSWERS = {
   '/api/events': ALL.map((one) => one.event),
@@ -324,7 +325,7 @@ const theLines = () =>
     return [
       {
         which: tile.textContent ?? '',
-        dotOff: dot === undefined ? null : dot.top + dot.height / 2 - ((narrow ? middle(at) : middle(name)) ?? Number.NaN),
+        dotOff: dot === undefined ? null : dot.top + dot.height / 2 - ((narrow ? (middle(at) ?? middle(place)) : middle(name)) ?? Number.NaN),
         goingOff: going === null ? null : going - ((narrow ? middle(place) : (middle(at) ?? middle(place))) ?? Number.NaN),
         underTheDots: going === null || dot === undefined ? null : going - (dot.top + dot.height / 2),
       },
