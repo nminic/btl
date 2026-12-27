@@ -1,0 +1,118 @@
+/* „SEZONA”: the number, the bar of who holds it on what, and the table by months. */
+.panel-season__held {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+}
+
+.panel-season__held strong {
+  margin-inline-end: var(--space-4);
+  color: var(--text);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.panel-season__bar {
+  display: flex;
+  gap: var(--space-2);
+  block-size: 0.6rem;
+  margin-block-start: var(--space-4);
+}
+
+.panel-season__part {
+  flex: 1 1 0;
+  border-radius: var(--radius-4);
+}
+
+.panel-season__part--payment {
+  background: var(--standing-overall);
+}
+
+.panel-season__part--feeExempt {
+  background: var(--length-unmeasured);
+}
+
+.panel-season__part--balance {
+  background: var(--standing-category);
+}
+
+.panel-season__part--notPaid {
+  background: var(--control-border);
+}
+
+.panel-season__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-20);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.panel-season__legend a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-4);
+}
+
+.panel-season__legend strong {
+  color: var(--text);
+}
+
+.panel-season__key {
+  flex: 0 0 auto;
+  block-size: 0.6rem;
+  inline-size: 0.6rem;
+  border-radius: 3px;
+}
+
+.panel-season__recent {
+  margin: var(--space-8) 0 0;
+  font-size: 0.9rem;
+}
+
+.panel-season__by-month {
+  margin: var(--space-20) 0 0;
+  font-size: 0.85rem;
+}
+
+.panel-season__months {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.panel-season__months :is(th, td) {
+  padding: var(--space-8) 0 var(--space-8) var(--space-8);
+  border-block-end: 1px solid var(--border);
+  font-weight: 400;
+  text-align: end;
+}
+
+.panel-season__months th:first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.panel-season__months thead th {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.panel-season__months tbody th::first-letter {
+  text-transform: uppercase;
+}
+
+.panel-season__months tfoot :is(th, td) {
+  border-block-end: 0;
+  font-weight: 700;
+}
+
+.panel-season__months a {
+  display: inline-block;
+  padding-inline: var(--space-4);
+  margin-inline-end: calc(-1 * var(--space-4));
+}
