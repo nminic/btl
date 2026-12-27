@@ -270,6 +270,123 @@ for (const at of [...GRID, ...LIST]) {
   })
 }
 
+/* A TOWN LONGER THAN ITS TILE (owner, 27.12.2026: „Ispravi i dugačka imena mesta u kalendaru"; review of PR 1098, S1): real
+   towns of the codebook ran out of a weekday column, and a made up one pushed a telephone sideways. A word is never broken:
+   what does not fit ends in three dots, and the country, the hour and the number of members stay whole. */
+const SZEGED_WAY = [
+  anEvent('Prvi', [6], { city: 'Hódmezővásárhely', country: 'HU' }),
+  anEvent('Drugi', [7], { city: 'Hajdúböszörmény', country: 'HU' }),
+  anEvent('Treći', [8], { city: 'Hódmezővásárhely', country: 'HU' }),
+  anEvent('Traka', [13, 14], { city: 'Hajdúböszörmény', country: 'HU' }),
+  anEvent('Vikend', [17], { city: 'Törökszentmiklós', country: 'HU' }),
+  anEvent('Izmišljen', [21], { city: 'Llanfairpwllgwyngyllgogerychwyrndrobwll', country: 'GB' }),
+]
+
+/** One other member goes to each but the third, so a tile with no number of members is measured too. */
+const FAR_ANSWERS = {
+  '/api/events': SZEGED_WAY.map((one) => one.event),
+  '/api/races': SZEGED_WAY.flatMap((one) => one.races),
+  '/api/me': him(),
+  '/api/attendance': SZEGED_WAY.filter((_, nth) => nth !== 2).map((one) => ({
+    raceId: one.races[0]?.id ?? 0,
+    memberNumber: '000032',
+    resultEntered: false,
+  })),
+}
+
+const thePlaces = () =>
+  [...document.querySelectorAll('a.tile')].map((tile) => {
+    const outer = tile.getBoundingClientRect()
+    const place = tile.querySelector('.tile__place')
+    const box = place?.getBoundingClientRect()
+    const wrong: string[] = []
+    const inside = (its: DOMRect, what: string) => {
+      if (its.left < outer.left - 0.5 || its.right > outer.right + 0.5 || its.bottom > outer.bottom + 0.5) {
+        wrong.push(`${what} of ${tile.getAttribute('href') ?? ''} by ${Math.round(its.right - outer.right)} and ${Math.round(its.bottom - outer.bottom)}`)
+      }
+    }
+
+    if (!place || !box) {
+      return { wrong: ['no place'], shown: 0 }
+    }
+
+    inside(box, 'the place')
+    for (const one of tile.querySelectorAll('.tile__at, .tile__going, .tile__lengths')) {
+      /* The words of it and not its box: the hour of a line that begins a tile hangs its padding off the edge. */
+      const words = document.createRange()
+
+      words.selectNodeContents(one)
+      inside(one.classList.contains('tile__at') ? words.getBoundingClientRect() : one.getBoundingClientRect(), one.className)
+    }
+
+    const sheet = getComputedStyle(place)
+
+    for (const node of place.querySelectorAll(':scope > [aria-hidden]')) {
+      /* The two letters themselves: the comma before them belongs to the town and may go with its end. */
+      const text = node.lastChild
+
+      if (!(text instanceof Text)) {
+        wrong.push('no country')
+        continue
+      }
+
+      const code = document.createRange()
+
+      code.setStart(text, text.length - 2)
+      code.setEnd(text, text.length)
+
+      const its = code.getBoundingClientRect()
+
+      if (its.width === 0 || its.left < box.left - 0.5 || its.right > box.right + 0.5 || its.bottom > outer.bottom + 0.5) {
+        wrong.push('the country is cut')
+      }
+    }
+
+    const town = place.firstChild
+
+    if (!(town instanceof Text)) {
+      return { wrong: ['no town'], shown: 0 }
+    }
+
+    for (const word of town.data.matchAll(/[^\s-]+/g)) {
+      const range = document.createRange()
+
+      range.setStart(town, word.index)
+      range.setEnd(town, word.index + word[0].length)
+
+      const drawn = [...range.getClientRects()]
+
+      if (new Set(drawn.map((one) => Math.round(one.top))).size > 1) {
+        wrong.push(`broken: ${word[0]}`)
+      }
+      if (drawn.some((one) => one.right > box.right + 0.5) && (sheet.overflowX !== 'clip' || sheet.textOverflow !== 'ellipsis')) {
+        wrong.push(`runs out with no three dots: ${word[0]}`)
+      }
+    }
+
+    /* How much of the town can be seen, in letters of its own size. */
+    return { wrong, shown: box.width / Number.parseFloat(sheet.fontSize) }
+  })
+
+for (const at of [...GRID, ...LIST]) {
+  for (const font of ['', WIDE_LETTERS]) {
+    test(`a long town stays inside its tile, ${font === '' ? 'the letters of this machine' : 'wider letters'}, ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, CALENDAR, '.tile__going', FAR_ANSWERS)
+
+      if (font !== '') {
+        await page.addStyleTag({ content: `:root { --sans: ${font}; }` })
+      }
+
+      const places = await page.evaluate(thePlaces)
+
+      expect(places.length, 'every one of them is drawn').toBeGreaterThanOrEqual(SZEGED_WAY.length)
+      expect(places.flatMap((one) => one.wrong)).toEqual([])
+      expect(Math.min(...places.map((one) => one.shown)), 'the beginning of the town is seen').toBeGreaterThan(4)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'the page scrolls sideways').toBeLessThanOrEqual(0)
+    })
+  }
+}
+
 for (const at of GRID) {
   test(`a bar stands over the days of its event and its lengths at its right end, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, CALENDAR, READY, ANSWERS)

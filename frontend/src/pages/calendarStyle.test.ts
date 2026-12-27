@@ -12,9 +12,10 @@ const calendar = read('src/pages/Calendar.css')
 describe('the month', () => {
   it('writes the name of an event in full, in as many lines as it takes, broken between words', () => {
     /* [REPLACES the ellipsis of 22.09.2026 and the one line of 31.07.2026] Owner, 27.12.2026, the approved draft. Nothing
-       in the sheet cuts letters, whatever part of the tile they are in. */
+       in the sheet cuts letters, whatever part of the tile they are in, but the end of a town longer than its tile (owner,
+       27.12.2026: „Ispravi i dugačka imena mesta u kalendaru"). */
     for (const rule of everyRule(month, 'Month.css')) {
-      expect(rule.style.getPropertyValue('text-overflow'), rule.selectorText).toBe('')
+      expect(rule.style.getPropertyValue('text-overflow'), rule.selectorText).toBe(rule.selectorText === '.tile__place' ? 'ellipsis' : '')
       expect(rule.style.getPropertyValue('-webkit-line-clamp'), rule.selectorText).toBe('')
       expect(rule.style.getPropertyValue('word-break'), rule.selectorText).toBe('')
       expect(rule.style.getPropertyValue('hyphens'), rule.selectorText).toBe('')
