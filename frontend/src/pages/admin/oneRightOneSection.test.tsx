@@ -151,7 +151,7 @@ const controls = () =>
 describe('one right', () => {
   it('has one row here for each there is, and each opens another screen of the strip', () => {
     expect(SECTIONS.map((one) => one.right)).toEqual(RIGHTS.map((one) => one.key))
-    expect(SECTIONS.map((one) => one.path)).toEqual(ENTITY_FORMS.map((one) => one.path).filter((path) => path !== 'administracija/moderatori'))
+    expect(SECTIONS.map((one) => one.path)).toEqual(ENTITY_FORMS.map((one) => one.path).filter((path) => !['administracija/posete', 'administracija/moderatori'].includes(path)))
   })
 
   it.each(SECTIONS)('$right leads into its own section, whole, and asks for nothing of another', async ({ right, path, asks }) => {
@@ -173,7 +173,7 @@ describe('one right', () => {
     cleanup()
     theServerNames('superadmin', [])
     renderAt(where)
-    await waitFor(() => expect(document.querySelectorAll('nav.adminsection__sector a')).toHaveLength(8))
+    await waitFor(() => expect(document.querySelectorAll('nav.adminsection__sector a')).toHaveLength(9))
     await settled()
 
     expect(his.length).toBeGreaterThan(0)

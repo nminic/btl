@@ -141,6 +141,11 @@ class NoTextHoldsAZeroTest {
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
 			Map.entry("CoursesOfAnEventApi#forAWatch:raceId (path)",
 					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("VisitsApi#visits:from (parameter)",
+					"read as a day before anything is asked, and a text that is not one is the route's own 400"),
+			Map.entry("VisitsApi#visits:to (parameter)", "read as a day, as the one above"),
+			Map.entry("VisitsApi#name:post (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MePassportApi#passport:format (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("MePassportApi#passport:language (path)",

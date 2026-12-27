@@ -3,6 +3,7 @@ import {
   formatDayOfTheYearInSentence,
   formatCourseTime,
   formatDate,
+  formatDayAndShortMonth,
   formatDayInSentence,
   formatDistance,
   formatDuration,
@@ -97,17 +98,23 @@ describe('what a date is on this portal', () => {
     expect(format.formatShortMonth('2019-01-01', 'sr'), 'the month on the leaf of a calendar').toBe('jan')
     expect(format.formatDayAndMonth('2019-01-01', 'sr'), 'the day of an event in its title').toBe('1. januar')
     expect(format.formatMonthAlone('2019-01', 'sr'), 'the month of a table of one year').toBe('januar')
+    expect(format.formatDayAndShortMonth('2019-01-01', 'sr'), 'the day and month under a bar').toBe('1. jan')
   })
 
-  it('has nine shapes, so a tenth cannot be added past the case above', () => {
-    /* What the case above cannot say: it names the nine writers there are, so a
-       tenth shape added tomorrow would be measured by nobody. This one fails the
+  it('writes a day and its short month under a bar in both languages', () => {
+    expect(formatDayAndShortMonth('2027-03-14', 'sr')).toBe('14. mar')
+    expect(formatDayAndShortMonth('2027-03-14', 'en')).toBe('14 Mar')
+  })
+
+  it('has ten shapes, so an eleventh cannot be added past the case above', () => {
+    /* What the case above cannot say: it names the ten writers there are, so an
+       eleventh shape added tomorrow would be measured by nobody. This one fails the
        day the table grows, and whoever grows it has to give the new shape a case
        of its own. The option is read here as well, because a shape with no writer
        yet has nothing else to be read by. */
     const shapes = Object.entries(DATE_SHAPE_OPTIONS)
 
-    expect(shapes.length, 'the portal no longer has nine shapes of date').toBe(9)
+    expect(shapes.length, 'the portal no longer has ten shapes of date').toBe(10)
 
     for (const [name, options] of shapes) {
       expect(options.timeZone, `the ${name} date reads in the browser's own zone`).toBe('UTC')

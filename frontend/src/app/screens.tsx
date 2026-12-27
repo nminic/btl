@@ -76,6 +76,7 @@ export const SCREENS: Record<string, Load> = {
   'administracija/lige': of(() => import('../pages/admin/AdminLeagues'), (m) => <m.AdminLeagues />),
   'administracija/sponzori': of(() => import('../pages/admin/AdminSponsors'), (m) => <m.AdminSponsors />),
   'administracija/strane': of(() => import('../pages/admin/AdminPages'), (m) => <m.AdminPages />),
+  'administracija/posete': of(() => import('../pages/admin/AdminVisits'), (m) => <m.AdminVisits />),
   'administracija/moderatori': of(() => import('../pages/admin/AdminModerators'), (m) => <m.AdminModerators />),
   pravilnik: of(() => import('../pages/Rulebook'), (m) => <m.Rulebook />),
   'politika-privatnosti': of(() => import('../pages/StaticPage'), (m) => <m.StaticPage slug="politika-privatnosti" />),

@@ -22,6 +22,7 @@ public enum VisitedPage {
 	ADMIN_ROSTER("adminRoster"),
 	ADMIN_SPONSORS("adminSponsors"),
 	ADMIN_TEAMS("adminTeams"),
+	ADMIN_VISITS("adminVisits"),
 	CALENDAR("calendar"),
 	CALENDAR_DAY("calendarDay"),
 	COMPETITOR("competitor"),

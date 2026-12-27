@@ -387,6 +387,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 21.12.2026: a press of a switch and of an arrow says every answer that is not done through `ServerSaid` in the bubble in the corner (owner, 20.12.2026, „Poruka o ishodu”); the windows are `SponsorWindows.tsx`. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
+    file: 'pages/admin/PostName.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 27.12.2026: every answer that is not done to the name of a post goes whole into `ServerSaid`, under the box in the window that is still open, and what was typed stays in the box. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
+  },
+  {
     file: 'pages/admin/PagePublish.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 23.12.2026: publishing keeps every answer that is not done and draws it through `WriteSaid.tsx` in its window, with the note and the day as they were typed; only the refusal over the missing note is said at the note. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

@@ -404,6 +404,25 @@ describe('what the server in front of the portal is told', () => {
   })
 
   /**
+   * AND WHAT A SEARCH ENGINE ASKS FOR FIRST IS NEVER THE PORTAL'S OWN PAGE (owner, 27.12.2026, PDL, step 1 of the first SEO
+   * package). Until then both addresses fell through to `index.html` with a 200. What nginx makes of these lines is
+   * asked of a running one in `TheProxyInFrontOfThePortalTest`; here is the limit, as for the routes above.
+   */
+  it('limits the map of the site with a zone of its own and leaves its address to the backend', () => {
+    const conf = readFileSync(join(process.cwd(), 'nginx.conf'), 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('#'))
+      .join('\n')
+    const block = /location\s+=\s+\/sitemap\.xml\s*\{([^}]*)\}/.exec(conf)?.[1]
+
+    expect(block, 'no exact-match location for /sitemap.xml').toBeDefined()
+    expect(block).toContain('limit_req zone=sitemap burst=10 nodelay;')
+    expect(conf).toContain('limit_req_zone $btl_counted_as zone=sitemap:10m rate=10r/m;')
+    expect(conf.match(/zone=sitemap\b/g), 'the zone is shared with something else').toHaveLength(2)
+    expect(block, 'the map never reaches the backend').toContain('include /etc/nginx/nginx-to-backend.conf;')
+  })
+
+  /**
    * AND NOTHING IN PRODUCTION PUBLISHES A PORT.
    *
    * The sentence this holds up is in `nginx.conf`: the address of a connection is always

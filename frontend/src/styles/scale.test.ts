@@ -149,7 +149,7 @@ const ALLOWED = new Map([
   ],
   [
     'pages/admin/SectionNav.css | padding | 0 0.4em',
-    'in em on purpose: the padding of the tally in the row of a telephone grows with its own letters, which stop growing where „99+” would reach the cell beside it (`min(0.68rem, 3.2vw)`), and a step in rem would go on',
+    'in em on purpose: the padding of the tally in the row of a telephone grows with its own letters, which stop growing where „99+” would reach the cell beside it (`min(0.68rem, 3vw)`), and a step in rem would go on',
   ],
   [
     'pages/admin/SectionNav.css | margin | -1px',
