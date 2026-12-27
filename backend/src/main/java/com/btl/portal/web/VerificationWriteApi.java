@@ -20,7 +20,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -763,15 +762,10 @@ class VerificationWriteApi {
 	/** What makes a team with its founder in it, and what stops it: the one home both doors share. */
 	private final FoundingATeam founding;
 
-	/** The league's own address, which the letter about an approved run is blind-copied to
-	 *  ({@link #post} carries why). Configured rather than written here for the reason
-	 *  {@code application.properties} gives beside it. */
-	private final String theLeague;
-
 	VerificationWriteApi(JdbcClient db, WhatHeMayDo mayHe, TransactionTemplate inOneTransaction,
 			Clock clock, MemberOfAccount memberOfAccount, BestOfficialSeason bestOfficialSeason,
 			Postman postman, ObjectMapper json, FoundingATeam founding,
-			@Value("${btl.mail.league}") String theLeague, DucatsFollowTheResults ducats) {
+			DucatsFollowTheResults ducats) {
 		this.db = db;
 		this.ducats = ducats;
 		this.founding = founding;
@@ -782,7 +776,6 @@ class VerificationWriteApi {
 		this.bestOfficialSeason = bestOfficialSeason;
 		this.postman = postman;
 		this.json = json;
-		this.theLeague = theLeague;
 	}
 
 	/** Why something was refused, the shape every writing route on this server answers with. */
@@ -3043,19 +3036,8 @@ class VerificationWriteApi {
 	 * 27.09.2026). So this asks {@code optional()} and writes nothing when there is nobody to
 	 * write to, the same shape {@link #tell} has for the inbox.
 	 *
-	 * <p><b>The league is blind-copied, and since 09.10.2026 that rests on a reading of a
-	 * decision rather than on a precedent.</b> Until then the reason written here was that every
-	 * other message about a member's result already did it ({@link ResultWriteApi}), and that
-	 * route now carries out two decisions which make it untrue: what a member does to his own
-	 * result is not copied (PDL P9, 25.09.2026, „Skrivena kopija ligi NE ide kad član sam menja ili
-	 * briše svoj rezultat"), and a run sent in is not posted at all (PDL P9, 09.10.2026, „Pri
-	 * slanju rezultata član dobija samo red u sandučetu"). What still stands is the rule those two
-	 * narrow, „Skrivena kopija svakog takvog obaveštenja ide na administrativnu adresu lige",
-	 * whose one written exception is the member acting on his own result - and an approval is
-	 * the moderator's act, not his. That is my reading and not a decision naming this message,
-	 * since whether „takvog" reaches a letter carrying no old value at all is a question put to
-	 * the owner on 09.10.2026. The case that turns round if he decides otherwise is
-	 * {@code VerificationWriteApiTest.theLetterAboutAnApprovedRunIsCopiedToTheLeagueInBlind}.
+	 * <p><b>The member is its only recipient.</b> Owner, 27.12.2026, PDL „Nijedan mejl više ne ide
+	 * u kopiji ligi”: „Zelim da kopije vise ne idu ligi i da cuvam limite”.
 	 *
 	 * <p><b>A relay that will not take it is logged and nothing else</b>, exactly as
 	 * {@link ResultWriteApi} decided: the result is written and the answer is already the
@@ -3091,7 +3073,7 @@ class VerificationWriteApi {
 				: WhatAResultChangeSays.approved(approved, to.get().language());
 
 		try {
-			postman.send(said, to.get().address(), theLeague);
+			postman.send(said, to.get().address());
 		} catch (MailException theRelayDidNotTakeIt) {
 			LOG.warn("the message about the approved result of member {} did not go out; the"
 					+ " result is written and the decision stands either way ({})", member,

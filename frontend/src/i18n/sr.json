@@ -4555,7 +4555,7 @@
     },
     "sentToday": "poslato danas",
     "meter": "Potrošeno {spent} od {limit} za danas",
-    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}. Mejl o upisanom ili odobrenom rezultatu troši dva, jer kopija ide i ligi.",
+    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}.",
     "kind": {
       "account": "Nalog i prijava",
       "payment": "Uplate",

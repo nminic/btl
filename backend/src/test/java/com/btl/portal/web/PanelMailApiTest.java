@@ -69,9 +69,9 @@ class PanelMailApiTest {
 				+ " where a.email = 'moderator@mejlovi.rs'").update();
 	}
 
-	private void counted(LocalDate day, String kind, int sent, int refused, int copies) {
-		db.sql("insert into mail_count (day, kind, sent, refused, copies) values (?, ?, ?, ?, ?)")
-				.params(day, kind, sent, refused, copies).update();
+	private void counted(LocalDate day, String kind, int sent, int refused) {
+		db.sql("insert into mail_count (day, kind, sent, refused) values (?, ?, ?, ?)")
+				.params(day, kind, sent, refused).update();
 	}
 
 	private MockHttpServletResponse askedBy(String role) throws Exception {
@@ -104,15 +104,14 @@ class PanelMailApiTest {
 	}
 
 	/**
-	 * EACH NUMBER COMES FROM ITS OWN COLUMN AND ITS OWN DAY: every one written here is another, so no two could be exchanged. What
-	 * is spent is every letter that went and one more for each blind copy, and a refused one spends nothing.
+	 * EACH NUMBER COMES FROM ITS OWN COLUMN AND ITS OWN DAY: every one written here is another, so no two could be exchanged.
 	 */
 	@Test
 	void aDaySaysWhatWentWhatWasRefusedAndWhatWasSpent() throws Exception {
-		counted(TODAY.minusDays(1), "account", 7, 1, 0);
-		counted(TODAY, "account", 11, 2, 0);
-		counted(TODAY, "payment", 5, 0, 0);
-		counted(TODAY, "result", 3, 6, 2);
+		counted(TODAY.minusDays(1), "account", 7, 1);
+		counted(TODAY, "account", 11, 2);
+		counted(TODAY, "payment", 5, 0);
+		counted(TODAY, "result", 3, 6);
 
 		JsonNode answer = answer();
 
@@ -120,29 +119,29 @@ class PanelMailApiTest {
 		assertThat(answer.path("since").asString()).isEqualTo("2031-06-09");
 		assertThat(answer.path("limit").asInt()).isEqualTo(300);
 		assertThat(answer.path("days").toString()).isEqualTo(
-				"[{\"day\":\"2031-06-09\",\"sent\":{\"account\":7,\"payment\":0,\"result\":0},\"refused\":1,\"spent\":7},"
-						+ "{\"day\":\"2031-06-10\",\"sent\":{\"account\":11,\"payment\":5,\"result\":3},\"refused\":8,\"spent\":21}]");
+				"[{\"day\":\"2031-06-09\",\"sent\":{\"account\":7,\"payment\":0,\"result\":0},\"refused\":1},"
+						+ "{\"day\":\"2031-06-10\",\"sent\":{\"account\":11,\"payment\":5,\"result\":3},\"refused\":8}]");
 	}
 
 	/** A day nothing went is answered with noughts; a day before the counting began is not answered at all. */
 	@Test
 	void aDayWithNothingIsThereAndADayNobodyCountedIsNot() throws Exception {
-		counted(TODAY.minusDays(3), "account", 0, 0, 0);
-		counted(TODAY.minusDays(1), "result", 4, 0, 4);
+		counted(TODAY.minusDays(3), "account", 0, 0);
+		counted(TODAY.minusDays(1), "result", 4, 0);
 
 		JsonNode answer = answer();
 
 		assertThat(days(answer)).containsExactly("2031-06-07", "2031-06-08", "2031-06-09", "2031-06-10");
-		assertThat(answer.path("days").get(1).path("spent").asInt()).isZero();
-		assertThat(answer.path("days").get(2).path("spent").asInt()).isEqualTo(8);
+		assertThat(answer.path("days").get(1).path("sent").toString()).isEqualTo("{\"account\":0,\"payment\":0,\"result\":0}");
+		assertThat(answer.path("days").get(2).path("sent").path("result").asInt()).isEqualTo(4);
 	}
 
 	/** Thirty days and no more, today among them, and {@code since} still says when it all began. */
 	@Test
 	void itGoesThirtyDaysBackAndNoFurther() throws Exception {
-		counted(TODAY.minusDays(200), "account", 9, 0, 0);
-		counted(TODAY.minusDays(30), "account", 8, 0, 0);
-		counted(TODAY.minusDays(29), "account", 6, 0, 0);
+		counted(TODAY.minusDays(200), "account", 9, 0);
+		counted(TODAY.minusDays(30), "account", 8, 0);
+		counted(TODAY.minusDays(29), "account", 6, 0);
 
 		JsonNode answer = answer();
 

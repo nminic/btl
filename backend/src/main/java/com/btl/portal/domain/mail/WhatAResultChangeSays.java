@@ -49,10 +49,9 @@ import java.util.ResourceBundle;
  * obavestenja ide na administrativnu adresu lige, i ISTA PORUKA ide u portalski inboks."
  * One value, built once here, written into {@code message} and, wherever there is a letter at
  * all, handed to the relay - rather than a second wording for the inbox, which is exactly how
- * two copies of one record come to disagree. WHETHER there is a letter, and who is copied on
- * it, is the route's to decide and not this class's: by the owner's decisions of 09.10.2026
- * and 25.09.2026, a run sent in gets the line in the inbox and no letter, and what a member
- * does to his own result is not copied to the league. Both are carried out, and cited, in
+ * two copies of one record come to disagree. WHETHER there is a letter is the route's to decide
+ * and not this class's: by the owner's decision of 09.10.2026 a run sent in gets the line in the
+ * inbox and no letter. No letter is copied to the league (27.12.2026). Cited in
  * {@code ResultWriteApi}.
  *
  * <p><b>The words live in {@code notices/results.properties}</b> and deliberately not beside the

@@ -54,28 +54,24 @@ public class MailTally {
 		this.onItsOwn.setTimeout(SECONDS);
 	}
 
-	/**
-	 * The relay took it.
-	 *
-	 * @param copied whether a blind copy went with it, which the relay counts as one more letter of the day
-	 */
-	void went(WhatItIsAbout about, boolean copied) {
-		add(about, 1, 0, copied ? 1 : 0);
+	/** The relay took it. */
+	void went(WhatItIsAbout about) {
+		add(about, 1, 0);
 	}
 
 	/** The relay did not take it, or there was no letter to give it. */
 	void refused(WhatItIsAbout about) {
-		add(about, 0, 1, 0);
+		add(about, 0, 1);
 	}
 
 	/* ONE STATEMENT, so two letters going at the same instant are two and not one: the second waits for the row and adds to
 	   what the first left, and the first letter of a day and the hundredth are written the same way. */
-	private void add(WhatItIsAbout about, int sent, int refused, int copies) {
+	private void add(WhatItIsAbout about, int sent, int refused) {
 		try {
-			onItsOwn.executeWithoutResult(counting -> db.sql("insert into mail_count (day, kind, sent, refused, copies)"
-							+ " values (?, ?, ?, ?, ?) on conflict (day, kind) do update set sent = mail_count.sent + excluded.sent,"
-							+ " refused = mail_count.refused + excluded.refused, copies = mail_count.copies + excluded.copies")
-					.params(clock.instant().atZone(SeasonClock.ZONE).toLocalDate(), about.code(), sent, refused, copies)
+			onItsOwn.executeWithoutResult(counting -> db.sql("insert into mail_count (day, kind, sent, refused)"
+							+ " values (?, ?, ?, ?) on conflict (day, kind) do update set sent = mail_count.sent + excluded.sent,"
+							+ " refused = mail_count.refused + excluded.refused")
+					.params(clock.instant().atZone(SeasonClock.ZONE).toLocalDate(), about.code(), sent, refused)
 					.update());
 		} catch (RuntimeException notCounted) {
 			LOG.warn("a letter was not counted, and what became of the letter does not depend on it", notCounted);
