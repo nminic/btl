@@ -112,4 +112,13 @@ describe('the mark taken out of the address', () => {
     expect(takeTheMarkOut(window)).toBe('?mesec=2027-03')
     expect(replaceState).not.toHaveBeenCalled()
   })
+  it('stays where the browser refuses, and nothing is thrown', () => {
+    const { window, replaceState } = page('?fb=270314')
+
+    replaceState.mockImplementation(() => {
+      throw new DOMException('Attempt to use history.replaceState() more than 100 times', 'SecurityError')
+    })
+    expect(takeTheMarkOut(window)).toBe('?fb=270314')
+    expect(replaceState).toHaveBeenCalledTimes(1)
+  })
 })

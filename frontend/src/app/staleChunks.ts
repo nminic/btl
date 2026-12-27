@@ -91,7 +91,8 @@ export type APage = {
     pushState: (data: unknown, unused: string, url: string) => void
     replaceState: (data: unknown, unused: string, url: string) => void
   }
-  performance: { getEntriesByType: (type: string) => readonly unknown[] }
+  /** Not in every browser, and not in jsdom at all. */
+  performance?: { getEntriesByType?: (type: string) => readonly unknown[] }
 }
 
 /** Where a navigation is going, as the router keeps it. */
@@ -102,7 +103,7 @@ export type Underway = { state: string; location: Destination | undefined; histo
 
 /** How the browser says this page was loaded (`navigate`, `reload`, `back_forward`), or nothing where it cannot say. */
 export function howThePageWasLoaded(page: Pick<APage, 'performance'>): string | undefined {
-  const how: unknown = Reflect.get(Object(page.performance.getEntriesByType('navigation')[0]), 'type')
+  const how: unknown = Reflect.get(Object(page.performance?.getEntriesByType?.('navigation')[0]), 'type')
 
   return typeof how === 'string' ? how : undefined
 }

@@ -111,7 +111,12 @@ export function takeTheMarkOut(page: {
   const left = withoutTheMark(search)
 
   if (left !== null) {
-    page.history.replaceState(page.history.state, '', `${origin}${pathname}${left}${hash}`)
+    try {
+      page.history.replaceState(page.history.state, '', `${origin}${pathname}${left}${hash}`)
+    } catch {
+      /* A browser may refuse it (Safari does after a hundred in half a minute). The mark then stays in the address, and
+         the portal is drawn all the same. */
+    }
   }
 
   return search

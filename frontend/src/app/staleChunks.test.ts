@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   aLanguageIsChosen,
   aReaderWaitsFor,
+  howThePageWasLoaded,
   lookAhead,
   reloadOnceWhenAPieceIsGone,
   type APage,
@@ -125,6 +126,12 @@ describe('a piece that is gone after a deploy', () => {
       expect(event.defaultPrevented).toBe(false)
       expect(entries.length, JSON.stringify(loaded)).toBe(2)
     }
+  })
+
+  it('is told nothing, and not that something fell over, by a browser that keeps no times', () => {
+    expect(howThePageWasLoaded({})).toBeUndefined()
+    expect(howThePageWasLoaded({ performance: {} })).toBeUndefined()
+    expect(howThePageWasLoaded({ performance: { getEntriesByType: () => [{ type: 'reload' }] } })).toBe('reload')
   })
 
   it('answers no failure but the one Vite names', () => {

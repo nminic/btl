@@ -99,13 +99,29 @@ async function tellAnother(mine: Visit, page: string, from: string): Promise<voi
   visit = anew ?? { ...mine, pages: mine.pages + 1, form: mine.form || form }
 }
 
+/** Does it, and whatever goes wrong in it goes no further: no page of the portal is worth less than a total of them. */
+function quietly(counting: () => void): void {
+  try {
+    counting()
+  } catch {
+    /* This one is not counted. */
+  }
+}
+
 /**
- * Listens to the router for as long as the page is open.
+ * Listens to the router for as long as the page is open, and **never throws**: it is started before the portal is drawn
+ * and called from inside the router, so an error here would be a portal that is not drawn or a link that does not open.
  *
+ * @param read    reads the browser. Handed over and not read by the caller, so that what a browser does not have, or
+ *                refuses to say, is met in here.
  * @param settled when the first word may go out. Not at once: the first requests of a page are the portal's own, and
  *                the token they are answered with is the one this uses (`askTheServer.ts`).
  */
-export function countVisits(router: ARouter, browser: ABrowser, settled: Promise<unknown>): void {
+export function countVisits(router: ARouter, read: () => ABrowser, settled: Promise<unknown>): void {
+  quietly(() => listen(router, read(), settled))
+}
+
+function listen(router: ARouter, browser: ABrowser, settled: Promise<unknown>): void {
   if (browser.automated) {
     return
   }
@@ -151,5 +167,5 @@ export function countVisits(router: ARouter, browser: ABrowser, settled: Promise
   }
 
   look(router.state)
-  router.subscribe(look)
+  router.subscribe((state) => quietly(() => look(state)))
 }

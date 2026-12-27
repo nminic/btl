@@ -34,7 +34,7 @@ async function opened(address: string) {
 
   countVisits(
     router,
-    { search: openedWith, host: 'portal.example', referrer: '', how: 'navigate', automated: false },
+    () => ({ search: openedWith, host: 'portal.example', referrer: '', how: 'navigate', automated: false }),
     Promise.resolve(),
   )
 

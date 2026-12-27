@@ -29,13 +29,13 @@ startTheFirstDictionary(window).catch(() => undefined)
    total may stand in front of what the reader came for. */
 countVisits(
   router,
-  {
+  () => ({
     search: openedWith,
     host: window.location.hostname,
     referrer: document.referrer,
     how: howThePageWasLoaded(window),
     automated: navigator.webdriver,
-  },
+  }),
   new Promise((settled) => setTimeout(settled, 500)),
 )
 

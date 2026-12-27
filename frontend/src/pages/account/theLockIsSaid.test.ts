@@ -297,6 +297,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'Owner, 25.10.2026 (PDL, „Poruka o probnoj šifri na svakom ekranu koji upisuje: odgovori od 25.10.2026”): signing out stays silent under the lock, because there is no form to send again and the portal forgets the session on the screen either way. The price, shown to him before he chose: the session on the server lives until it runs out. `void signOutOfTheServer()` is the answer thrown away.',
   },
   {
+    file: 'app/countVisits.ts',
+    how: 'boundary',
+    why: 'MY REASONING, read off the code on 27.12.2026: the count of a visit is sent by the page by itself, so there is no control that was pressed and no form to send again, and a reader is told nothing of it whatever is answered. Under the lock the visit has not begun or that one page is not in the total; `app/countVisits.test.ts` holds that nothing more is said where no visit began.',
+  },
+  {
     file: 'pages/AskingThisTeam.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 25.10.2026: every answer that is not done goes whole into `ServerSaid`, which draws the lock (`TheSiteIsLocked`). A refusal that says the screen is stale is drawn after the list is read again; the lock is not one of those. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

@@ -80,6 +80,28 @@ for (const [address, left, kind, post] of LINKS) {
   })
 }
 
+/* WHAT COUNTS IS STARTED BEFORE THE PORTAL IS DRAWN, so what it reads of a browser must not be able to stop the drawing
+   (review of the same day, V1: `performance.getEntriesByType` missing left the page empty). */
+test('a browser that keeps no times and refuses to say where the reader came from is drawn the portal', async ({ page, portal }) => {
+  const fell: string[] = []
+
+  page.on('pageerror', (error) => fell.push(error.message))
+  await page.addInitScript(() => {
+    Object.defineProperty(performance, 'getEntriesByType', { value: undefined })
+    Object.defineProperty(document, 'referrer', {
+      get: () => {
+        throw new Error('refused')
+      },
+    })
+  })
+  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }))
+  await page.goto(`${portal}/sr/kalendar?fb=261227`)
+  await settle(page, THE_SCREEN)
+
+  expect(fell).toEqual([])
+  expect(page.url()).toBe(`${portal}/sr/kalendar`)
+})
+
 test('no way back leads to the mark, and no step is added to the history', async ({ page, portal }) => {
   const fell: string[] = []
 
