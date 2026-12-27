@@ -71,6 +71,9 @@ public final class ASyntheticStatement {
 	/** Lines of fields printed again under an item's purpose, by the item they follow. */
 	private final java.util.Map<Item, List<String[]>> againUnder = new java.util.IdentityHashMap<>();
 
+	/** The bank's two numbers under an item's purpose, the receiver's and the payer's, as it prints them. */
+	private final java.util.Map<Item, String[]> numbersUnder = new java.util.IdentityHashMap<>();
+
 	private Integer saysCredits;
 
 	private BigDecimal saysCreditTotal;
@@ -78,6 +81,8 @@ public final class ASyntheticStatement {
 	private int itemsPerPage = Integer.MAX_VALUE;
 
 	private int blankPagesAfter;
+
+	private float lastItem = LAST_ITEM;
 
 	private boolean blankOnly;
 
@@ -152,6 +157,17 @@ public final class ASyntheticStatement {
 		return this;
 	}
 
+	/**
+	 * The two numbers of the last item as every real statement prints them, under its purpose: „Poziv na
+	 * br.(odobrenja):", the receiver's, and „Poziv na br.(zaduženja):", the payer's, each the model, a dash and
+	 * the number, either of which may be missing. Null leaves that line out.
+	 */
+	public ASyntheticStatement numbers(String receivers, String payers) {
+		numbersUnder.put(items.getLast(), new String[] {receivers, payers});
+
+		return this;
+	}
+
 	/** Prints another count of credits than the items have, for the statement that does not add up. */
 	public ASyntheticStatement sayingTheCreditsAre(int count, String total) {
 		this.saysCredits = count;
@@ -162,6 +178,16 @@ public final class ASyntheticStatement {
 
 	public ASyntheticStatement itemsPerPage(int count) {
 		this.itemsPerPage = count;
+
+		return this;
+	}
+
+	/**
+	 * Every item on the first page however far below its edge that goes: the words of such a page are what a
+	 * case cuts into pages where it wants them cut.
+	 */
+	public ASyntheticStatement onOneEndlessPage() {
+		this.lastItem = Float.MAX_VALUE;
 
 		return this;
 	}
@@ -204,7 +230,7 @@ public final class ASyntheticStatement {
 			float y = FIRST_ITEM;
 
 			for (Item item : items) {
-				if (onThisPage == itemsPerPage || y > LAST_ITEM) {
+				if (onThisPage == itemsPerPage || y > lastItem) {
 					page.close();
 					page = new Page(document, fonts, false);
 					y = FIRST_ITEM;
@@ -321,6 +347,24 @@ public final class ASyntheticStatement {
 				at(fonts.boldItalic, 8, 61.4f, y, again[0]);
 				at(fonts.regular, 8, 120.0f, y - 0.1f, again[1]);
 				y += 8.3f;
+			}
+
+			String[] numbers = numbersUnder.get(item);
+
+			if (numbers != null) {
+				y += 2f;
+
+				if (numbers[0] != null) {
+					at(fonts.boldItalic, 8, 52.7f, y, "Poziv na br.(odobrenja):");
+					at(fonts.courier, 8, 156.9f, y - 0.7f, numbers[0]);
+					y += 12f;
+				}
+
+				if (numbers[1] != null) {
+					at(fonts.boldItalic, 8, 53.2f, y, "Poziv na br.(zaduženja):");
+					at(fonts.courier, 8, 136.9f, y - 0.8f, numbers[1]);
+					y += 12f;
+				}
 			}
 
 			y += 4.9f;

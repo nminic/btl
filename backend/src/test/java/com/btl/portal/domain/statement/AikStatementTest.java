@@ -104,6 +104,59 @@ class AikStatementTest {
 		assertThat(read.credits()).extracting(AikStatement.Credit::position).containsExactly(1, 2, 3, 4, 5);
 	}
 
+	/**
+	 * A LONG STATEMENT IS READ WHOLE. From a hundred items on, the count of the side has three digits and,
+	 * right aligned where the bank's own count stands, begins where its label ends, so the two are one word.
+	 * Both sides, on both sides of that edge, and well past it.
+	 */
+	@Test
+	void aStatementOfAHundredItemsAndMoreIsReadWholeWithItsCountsGluedToTheirLabels() throws Exception {
+		for (int items : new int[] {99, 100, 101, 250}) {
+			ASyntheticStatement statement = ASyntheticStatement.number(5);
+
+			for (int i = 1; i <= items; i++) {
+				statement.credit("CLAN " + i + ", ULICA", "4200.00", null, "590" + i);
+			}
+
+			AikStatement.Read read = AikStatement.read(statement.bytes());
+
+			assertThat(read.credits()).as("credits of " + items).hasSize(items);
+			assertThat(read.credits().getLast().position()).isEqualTo(items);
+			assertThat(read.credits().getLast().orderNumber()).isEqualTo("590" + items);
+		}
+
+		ASyntheticStatement charges = ASyntheticStatement.number(6).credit(DUSAN, "4200.00", null, "590");
+
+		for (int i = 1; i <= 100; i++) {
+			charges.fee("19.50", "(" + i + ")");
+		}
+
+		assertThat(AikStatement.read(charges.bytes()).credits()).hasSize(1);
+		assertThat(wordsOfAHundred()).extracting(AikStatement.Word::text).contains("potražuje:100");
+	}
+
+	private static List<AikStatement.Word> wordsOfAHundred() throws AikStatement.NotTaken {
+		ASyntheticStatement statement = ASyntheticStatement.number(7);
+
+		for (int i = 1; i <= 100; i++) {
+			statement.credit("CLAN " + i + ", ULICA", "4200.00", null, "590" + i);
+		}
+
+		return AikStatement.wordsOf(statement.bytes(), AikStatement.AT_MOST_WORDS);
+	}
+
+	/** A count glued to its label is still compared with the items, and anything but a number is no count. */
+	@Test
+	void whatIsGluedToTheLabelOfATotalHasToBeTheCountOfItsItems() throws Exception {
+		List<AikStatement.Word> words = wordsOfAHundred();
+
+		/* FEWER AND MORE than the items, and two that hold the right digits and are no number. */
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:99"));
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:101"));
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:x100"));
+		assertNotAStatement(renamed(words, "potražuje:100", "potražuje:1,00"));
+	}
+
 	@Test
 	void aStatementWithNoPaymentAtAllReadsAsNone() throws Exception {
 		byte[] statement = ASyntheticStatement.number(4).fee("19.50", "(f)").bytes();
@@ -247,6 +300,19 @@ class AikStatementTest {
 		/* THE NUMBER OF THE STATEMENT, which leaves the two words of its heading the last on their line. */
 		assertNotAStatement(words.stream()
 				.filter(word -> !(word.text().equals("1") && word.y() > 110 && word.y() < 120)).toList());
+	}
+
+	/** A line of a total cut short: after „Ukupno stavki", and after the label of its side. */
+	@Test
+	void aTotalWithoutItsLabelOrWithoutAnythingAfterItIsNotAStatement() throws Exception {
+		List<AikStatement.Word> words = aStatementsWords();
+		AikStatement.Word label = words.stream().filter(word -> word.text().equals("potražuje:")).findFirst()
+				.orElseThrow();
+
+		assertNotAStatement(words.stream()
+				.filter(word -> !(Math.abs(word.y() - label.y()) < 2.5f && word.x() >= label.x())).toList());
+		assertNotAStatement(words.stream()
+				.filter(word -> !(Math.abs(word.y() - label.y()) < 2.5f && word.x() > label.x())).toList());
 	}
 
 	@Test

@@ -230,6 +230,50 @@ class StatementApiTest {
 				.doesNotContain(byName);
 	}
 
+	/**
+	 * A PARENT PAYS FOR HIS CHILD, with the child's number where the bank prints the receiver's one, „Poziv na
+	 * br.(odobrenja):", and his own number where it prints the payer's. The line is the child's. Measured
+	 * 27.12.2026: with that label unread the line was reliable for the parent, by his name.
+	 */
+	@Test
+	void theReceiversNumberNamesTheChildAndTheParentWhoPaidIsNotAsked() throws Exception {
+		long parent = competitor("000047", "Roditelj", "Placa", A_TOWN_IN_SERBIA);
+		long child = competitor("000048", "Dete", "Placa", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(4)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("97 - 2028000048", "97 - 2028000047"));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable");
+		assertThat(candidates(taken, 0)).containsExactly(child).doesNotContain(parent);
+		assertThat(confirmedReliable(lineId(taken, 0))).containsExactly("booked");
+		assertThat(db.sql("select competitor_id || '|' || reference from payment").query(String.class).list())
+				.containsExactly(child + "|2028000048");
+	}
+
+	/**
+	 * THE NUMBER OF THE PORTAL'S QR CODE, its first two digits printed as a model: „20 - 28000047". It names the
+	 * member, who pays for himself on one line and for his child on the other.
+	 */
+	@Test
+	void aNumberPrintedWithItsFirstTwoDigitsAsAModelNamesTheMemberAndTheChild() throws Exception {
+		long parent = competitor("000047", "Roditelj", "Placa", A_TOWN_IN_SERBIA);
+		long child = competitor("000048", "Dete", "Placa", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(4)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("20 - 28000048", null)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("20 - 28000047", null));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable", "reliable");
+		assertThat(candidates(taken, 0)).containsExactly(child);
+		assertThat(candidates(taken, 1)).containsExactly(parent);
+		assertThat(confirmedReliable(lineId(taken, 0), lineId(taken, 1))).containsExactly("booked", "booked");
+		assertThat(db.sql("select competitor_id || '|' || reference from payment").query(String.class).list())
+				.containsExactlyInAnyOrder(child + "|2028000048", parent + "|2028000047");
+	}
+
 	/* ------------------------------------------------------------------------------------
 	   A PAYMENT WITHOUT A REFERENCE
 	   ------------------------------------------------------------------------------------ */
