@@ -133,17 +133,23 @@ function functionsExportedBy(code: string, path: string): string[] {
  * The portal's own word for a number of BTL points, taken out of the sentence that exists to
  * write one rather than typed in here.
  *
- * `units.btlPoints` is „{value} BTL poena", so what is left when the value is taken out is
- * the two words a reader recognises. Read this way, a rename of the unit carries the needle
+ * `units.btlPoints` is „{value} BTL poena" for every number but one that ends in 1, so what is left of that
+ * form when the value is taken out is the two words a reader recognises. Read this way, a rename of the unit carries the needle
  * with it, instead of leaving a guard hunting for a word the portal has stopped using.
  */
-const THE_WORD = sr.units.btlPoints.replaceAll(/\{[^}]*\}/g, '').trim()
+const THE_WORD = sr.units.btlPoints.other.replaceAll(/\{[^}]*\}/g, '').trim()
 
 /** Every key of the dictionary whose Serbian sentence names BTL points. */
 function keysNamingPoints(): string[] {
   const walk = (value: unknown, path: string): string[] => {
     if (typeof value === 'string') {
       return value.includes(THE_WORD) ? [path] : []
+    }
+
+    /* A sentence with forms by the number is one sentence under one key, and that key is what a screen asks. A
+       branch with an „other" among other names, `rosterScreen.reason`, is a branch like any. */
+    if (typeof value === 'object' && value !== null && 'few' in value && 'other' in value) {
+      return walk(value.other, path)
     }
 
     return typeof value === 'object' && value !== null

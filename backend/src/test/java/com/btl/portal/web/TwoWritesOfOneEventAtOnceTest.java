@@ -1,6 +1,10 @@
 package com.btl.portal.web;
 
 import com.btl.portal.TestcontainersConfiguration;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.btl.portal.domain.scoring.BtlScoreCalculator;
 import com.btl.portal.domain.token.SecretToken;
 import jakarta.servlet.http.Cookie;
@@ -9,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -84,6 +89,8 @@ class TwoWritesOfOneEventAtOnceTest {
 	private static final String THE_NUMBER = "000988";
 
 	private static final String THE_MODERATOR = "dve-trke-odjednom-moderator@primer.rs";
+
+	private static final String THE_SUPERADMIN = "dve-trke-odjednom-superadmin@primer.rs";
 
 	private static final String THE_ADDRESS = "dve-trke-odjednom-2027";
 
@@ -179,8 +186,15 @@ class TwoWritesOfOneEventAtOnceTest {
 	@AfterEach
 	void andNothingOfItIsLeftBehind() {
 		db.sql("delete from message where to_id = ?").param(runner).update();
+		db.sql("delete from verification where competitor_id = ?").param(runner).update();
+		db.sql("delete from ducat_award where competitor_id = ?").param(runner).update();
 		db.sql("delete from result where competitor_id = ?").param(runner).update();
-		db.sql("delete from race where event_id = ?").param(event).update();
+		db.sql("delete from result_submission where competitor_id = ?").param(runner).update();
+		db.sql("delete from account_session where account_id = (select id from account where email = ?)")
+				.param(THE_SUPERADMIN).update();
+		db.sql("delete from account where email = ?").param(THE_SUPERADMIN).update();
+		db.sql("delete from race where event_id = ? or event_id in (select id from btl_event where name in (?, upper(?)))")
+				.params(event, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from btl_event where id = ? or slug = ? or name in (?, upper(?))")
 				.params(event, THE_COPY, A_NEW_SERIES, A_NEW_SERIES).update();
 		db.sql("delete from competitor where id = ?").param(runner).update();
@@ -455,6 +469,159 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	/**
+	 * TWO RACES THAT MOVE THE DAYS OF TWO EDITIONS OF ONE LINE AT ONCE are both written, and each then waits for its turn
+	 * of the links holding nothing: both races are there to be seen and every event of the line can be taken from under
+	 * them while the turn is held. The line is in the order of its days once both have had it.
+	 */
+	@Test
+	void twoRacesThatMoveDaysOfOneLineAreWrittenAndThenTakeTurnsAtTheLink() throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2020-05-02", null);
+		long second = anEdition(db, A_NEW_SERIES, "2021-05-02", first);
+		long third = anEdition(db, A_NEW_SERIES, "2022-05-07", second);
+		ExecutorService requests = Executors.newFixedThreadPool(2);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theTurn = new AHeldTransaction(pool)) {
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(theTurn.db());
+
+			submitted.add(requests.submit(() -> addedTo(third, "Prva", LocalDate.parse("2019-05-05"))));
+			submitted.add(requests.submit(() -> addedTo(second, "Druga", LocalDate.parse("2021-06-06"))));
+			theTurn.untilBehind(2, submitted);
+
+			assertThat(theTurn.db().sql("select count(*) from race where event_id in (?, ?)").params(second, third)
+					.query(Long.class).single()).isEqualTo(2);
+			assertThatNoException().isThrownBy(() -> theTurn.db()
+					.sql("select id from btl_event where id in (?, ?, ?) for update nowait")
+					.params(first, second, third).query(Long.class).list());
+			theTurn.commit();
+
+			assertThat(List.of(submitted.get(0).get(30, TimeUnit.SECONDS), submitted.get(1).get(30, TimeUnit.SECONDS)))
+					.as("what the database said: " + thrown).containsExactly(201, 201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows(third)).isNull();
+		assertThat(whatItFollows(first)).isEqualTo(third);
+		assertThat(whatItFollows(second)).isEqualTo(first);
+	}
+
+	/**
+	 * A WRITER OF A RACE OF THE SAME EVENT, WHO TAKES NO TURN, IS NOT IN A CIRCLE WITH THE LINK BEING PUT RIGHT. He holds the
+	 * event while the link waits for it, and then writes its address, as a race that moves its year does. The link holds
+	 * the line before it writes a neighbour, so nothing of it stands in his way.
+	 */
+	@Test
+	void aWriterOfTheSameEventIsNotInACircleWithItsLinkBeingPutRight() throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+		long moved = anEdition(db, A_NEW_SERIES, "2022-05-07", first);
+		ExecutorService requests = Executors.newFixedThreadPool(1);
+		List<Future<Integer>> submitted = new ArrayList<>();
+
+		try (AHeldTransaction theTurn = new AHeldTransaction(pool); AHeldTransaction theOther = new AHeldTransaction(pool)) {
+			TheEditionsOfAName.oneWriterOfTheLinksAtATime(theTurn.db());
+			submitted.add(requests.submit(() -> addedTo(moved, "Prva", LocalDate.parse("2019-05-05"))));
+			theTurn.untilBehind(1, submitted);
+			theOther.db().sql("select id from btl_event where id = ? for no key update").param(moved)
+					.query(Long.class).single();
+			theTurn.commit();
+			theOther.untilBehind(1, submitted);
+
+			assertThatNoException().isThrownBy(() -> theOther.db()
+					.sql("update btl_event set slug = slug || '-b' where id = ?").param(moved).update());
+			theOther.commit();
+
+			assertThat(submitted.get(0).get(30, TimeUnit.SECONDS))
+					.as("what the database said: " + thrown).isEqualTo(201);
+		} finally {
+			requests.shutdownNow();
+		}
+
+		assertThat(whatItFollows(moved)).isNull();
+		assertThat(whatItFollows(first)).isEqualTo(moved);
+	}
+
+	/**
+	 * AND A LINK THAT CANNOT BE PUT RIGHT LEAVES THE WRITE MADE AND ANSWERED AS MADE, an approval's as much as a race's,
+	 * and says so in the log with the key of the event and what the database said.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = {"race", "approval"})
+	void aLinkThatCannotBePutRightLeavesTheWriteAnswered(String write) throws Exception {
+		long first = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+		long moved = anEdition(db, A_NEW_SERIES, "2022-05-07", first);
+		long item = write.equals("approval") ? aRunWaiting(LocalDate.parse("2019-05-05")) : 0;
+		Logger logger = (Logger) LoggerFactory.getLogger(TheEditionsOfAName.class);
+		ListAppender<ILoggingEvent> heard = new ListAppender<>();
+		int answer;
+
+		db.sql("create function no_link_is_written() returns trigger language plpgsql"
+				+ " as 'begin raise exception ''no link is written''; end'").update();
+		db.sql("create trigger no_link_is_written before update of copied_from on btl_event"
+				+ " for each row execute function no_link_is_written()").update();
+		heard.start();
+		logger.addAppender(heard);
+
+		try {
+			answer = write.equals("race") ? addedTo(moved, "Prva", LocalDate.parse("2019-05-05")) : approvedOn(item, moved);
+		} finally {
+			logger.detachAppender(heard);
+			db.sql("drop trigger no_link_is_written on btl_event").update();
+			db.sql("drop function no_link_is_written()").update();
+		}
+
+		assertThat(answer).as("what the database said: " + thrown).isEqualTo(write.equals("race") ? 201 : 200);
+		assertThat(db.sql("select count(*) from race where event_id = ?").param(moved).query(Long.class).single())
+				.isEqualTo(1);
+		assertThat(whatItFollows(moved)).isEqualTo(first);
+		assertThat(heard.list).singleElement().satisfies(line -> {
+			assertThat(line.getLevel()).isEqualTo(Level.WARN);
+			assertThat(line.getFormattedMessage()).contains("event " + moved + " ");
+			assertThat(line.getThrowableProxy()).isNotNull();
+			assertThat(line.getThrowableProxy().getMessage()).contains("no link is written");
+		});
+	}
+
+	/** A run of the runner's waiting in the queue, on a race the calendar does not hold. */
+	private long aRunWaiting(LocalDate day) {
+		long submission = db.sql("insert into result_submission (competitor_id, race_id, race_date, race_name,"
+						+ " race_kind, event_kind, place_id, distance_km, ascent_m, descent_m, seconds, link, comment)"
+						+ " values (?, null, ?, 'Prva', 'length', 'race', (select id from place where rank = 1), 10, 0, 0,"
+						+ " 3000, 'https://primer.rs/r', '') returning id")
+				.params(runner, day).query(Long.class).single();
+
+		db.sql("insert into account (first_name, last_name, email, role_id) values ('Super', 'Admin', ?,"
+				+ " (select id from role where code = 'superadmin'))").param(THE_SUPERADMIN).update();
+
+		return db.sql("insert into verification (queue, competitor_id, subject, body, result_submission_id)"
+						+ " values ('results', ?, 'Prva', '', ?) returning id")
+				.params(runner, submission).query(Long.class).single();
+	}
+
+	private int approvedOn(long item, long on) {
+		String session = ASessionOfACase.openFor(db, THE_SUPERADMIN, clock.instant()).secret();
+		String body = "{\"approved\":true,\"newRace\":{\"eventId\":" + on
+				+ ",\"raceName\":\"Prva\",\"raceKind\":\"length\"}}";
+
+		return answered(() -> http.perform(post("/api/verification/" + item + "/decision").with(csrf())
+						.contentType(MediaType.APPLICATION_JSON).content(TheTeamHeSaw.beside(db, item, body))
+						.cookie(new Cookie(SessionCookie.NAME, session)))
+				.andReturn().getResponse());
+	}
+
+	/** And an event deleted before the race that moved its day had its turn is an answered race all the same. */
+	@Test
+	void anEventDeletedBeforeItsRaceHadItsTurnAtTheLinkLeavesTheRaceAnswered() throws Exception {
+		long edition = anEdition(db, A_NEW_SERIES, "2021-05-02", null);
+
+		assertThat(answerBehind(by -> TheEditionsOfAName.oneWriterOfTheLinksAtATime(by),
+				() -> addedTo(edition, "Prva", LocalDate.parse("2019-05-05")), by -> {
+					by.sql("delete from race where event_id = ?").param(edition).update();
+					by.sql("delete from btl_event where id = ?").param(edition).update();
+				})).as("what the database said: " + thrown).isEqualTo(201);
+	}
+
+	/**
 	 * WHOEVER WRITES A LINK WAITS FOR HIS TURN AND HOLDS NOTHING WHILE HE WAITS (review of PR 1058, round 2, N1). A deletion
 	 * that had held its event and what followed it came late for an event handed to it meanwhile, and closed a circle with
 	 * the writer who held that one. The turn is held here and nothing else is, and every event of the line is then taken
@@ -481,8 +648,8 @@ class TwoWritesOfOneEventAtOnceTest {
 
 	/**
 	 * AN EDITION PUT ON ITS RIGHT DAY WHILE A RACE OF ANOTHER ONE MOVES THAT ONE'S DAY goes to its place among the days that
-	 * stand once both are written. A write of a race does not write links and takes no turn of theirs, so the whole line is
-	 * held before a day of it is read, the event's own line too, which no event of the name typed is in.
+	 * stand once both are written. A write of a race moves the day before it takes the turn of the links, so the whole line
+	 * is held before a day of it is read, the event's own line too, which no event of the name typed is in.
 	 */
 	@Test
 	void anEditionPutOnItsDayWhileAnotherOnesDayIsMovedReadsTheDayItIsMovedTo() throws Exception {
@@ -732,7 +899,14 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	private int added(String name, LocalDate day, String km) {
-		Form typed = new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140, "", 0);
+		return posted(new Form(event, name, true, day, "length", null, new BigDecimal(km), 150, 140, "", 0));
+	}
+
+	private int addedTo(long another, String name, LocalDate day) {
+		return posted(new Form(another, name, true, day, "length", null, new BigDecimal("10"), 0, 0, "", 0));
+	}
+
+	private int posted(Form typed) {
 
 		return answered(() -> http.perform(post("/api/races").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON)

@@ -334,6 +334,29 @@ describe('what it would bring', () => {
     expect(said()[0]).toBe('42:30')
   }, SLOW)
 
+  /* Owner, 27.12.2026: the noun agrees with the two decimals, on the line a reader sees and in what a screen reader
+     is told. Each time is found by what it brings, and the three are moved to one after another, so no form can be
+     that of the plan the box opened on or of the one before. */
+  it.each([
+    ['boda', /(?<!1)[234]$/],
+    ['bod', /(?<!1)1$/],
+    ['bodova', /[05-9]$/],
+  ] as const)('writes „%s” where what the plan brings asks for it', async (word, ending) => {
+    await openEvent({ races: RACES.slice(0, 1), today: BEFORE })
+    await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })
+
+    const [low, high] = [Number(slider().min), Number(slider().max)]
+    const seconds = must(
+      Array.from({ length: (high - low) / 10 + 1 }, (_, at) => low + at * 10).find((one) => ending.test(bringing(one))),
+      `a time that brings points ending as ${String(ending)}`,
+    )
+
+    fireEvent.change(slider(), { target: { value: String(low + high - seconds) } })
+
+    expect(plan().querySelector('.event-plan__out')).toHaveTextContent(new RegExp(`donosi ${bringing(seconds)} ${word}$`))
+    expect(slider().getAttribute('aria-valuetext')).toMatch(new RegExp(`, ${bringing(seconds)} ${word}$`))
+  }, SLOW)
+
   it('is kilometres on a limit, by a whole one, and to the right they are more', async () => {
     await openEvent({ races: RACES.filter((one) => one.id === 4), today: BEFORE })
     await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })

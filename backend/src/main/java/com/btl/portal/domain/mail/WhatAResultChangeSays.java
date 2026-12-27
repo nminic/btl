@@ -1,6 +1,7 @@
 package com.btl.portal.domain.mail;
 
 import com.btl.portal.domain.mail.WhatTheMessageSays.Said;
+import com.btl.portal.domain.words.SerbianNoun;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -486,7 +487,16 @@ public final class WhatAResultChangeSays {
 		return run.raceName() + ", " + asADay(run.day()) + ", "
 				+ twoDecimals(run.distanceKm(), ',') + " km, uspon " + run.ascentM()
 				+ " m, spust " + run.descentM() + " m, vreme " + asAClock(run.seconds())
-				+ (run.scored() ? ", " + twoDecimals(run.points(), ',') + " bodova" : "");
+				+ (run.scored() ? ", " + withItsNoun(twoDecimals(run.points(), ',')) : "");
+	}
+
+	/** „2,23 boda": „bod", „boda" or „bodova", by the two decimals the figure is written with. */
+	private static String withItsNoun(String points) {
+		return points + " " + switch (SerbianNoun.beside(points)) {
+			case ONE -> "bod";
+			case FEW -> "boda";
+			case OTHER -> "bodova";
+		};
 	}
 
 	/**

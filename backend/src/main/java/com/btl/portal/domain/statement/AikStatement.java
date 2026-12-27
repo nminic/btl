@@ -602,11 +602,12 @@ public final class AikStatement {
 				String number = referenceOf(modelled ? value.substring(model.end()) : value).replace("-", "");
 				String together = modelled ? model.group(1) + number : number;
 
-				if (OURS_WITH_ITS_YEAR.matcher(together).matches()) {
-					yield together;
+				/* Asked first: „20 - 00000000" would otherwise join into ten digits and be a reference. */
+				if (NOTHING_BUT_ZEROS.matcher(number).matches()) {
+					yield null;
 				}
 
-				yield NOTHING_BUT_ZEROS.matcher(number).matches() ? null : number;
+				yield OURS_WITH_ITS_YEAR.matcher(together).matches() ? together : number;
 			}
 			default -> null;
 		};

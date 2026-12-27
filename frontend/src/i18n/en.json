@@ -336,7 +336,11 @@
       "marathon": "Most marathons",
       "ultra": "Most ultramarathons"
     },
-    "pointsUnit": " BTL points",
+    "pointsUnit": {
+      "one": " BTL point",
+      "few": " BTL points",
+      "other": " BTL points"
+    },
     "pointsUnitShort": " pts",
     "cities": "Cities the members come from",
     "lengthKm": "km",
@@ -535,7 +539,16 @@
   "units": {
     "kilometers": "{value} km",
     "meters": "{value} m",
-    "btlPoints": "{value} BTL points",
+    "btlPoints": {
+      "one": "{value} BTL point",
+      "few": "{value} BTL points",
+      "other": "{value} BTL points"
+    },
+    "pointsWord": {
+      "one": "point",
+      "few": "points",
+      "other": "points"
+    },
     "raceCount": {
       "one": "{count} race",
       "few": "{count} races",
@@ -736,10 +749,13 @@
       "dragTime": "Drag your circle to the time you plan.",
       "dragKilometres": "Drag your circle to the kilometres you plan.",
       "brings": "brings",
-      "points": "points",
       "timeOn": "Time in the race {race}",
       "kilometresOn": "Kilometres in the race {race}",
-      "value": "{plan}, {points} points",
+      "value": {
+        "one": "{plan}, {points} point",
+        "few": "{plan}, {points} points",
+        "other": "{plan}, {points} points"
+      },
       "hintTime": "Right arrow: a faster time and more points.",
       "hintKilometres": "Right arrow: more kilometres and more points.",
       "before": "Our members at earlier editions",
@@ -916,7 +932,6 @@
       },
       "day": {
         "title": "Your day",
-        "points": "points",
         "years": "You at this race over the years"
       },
       "entry": {
@@ -1641,7 +1656,11 @@
       "choice": {
         "byName": "suggested by the payer's name",
         "byReference": "suggested by the reference number",
-        "severalNotChosen": "{count} suggestions by name, none chosen",
+        "severalNotChosen": {
+          "one": "{count} suggestion by name, none chosen",
+          "few": "{count} suggestions by name, none chosen",
+          "other": "{count} suggestions by name, none chosen"
+        },
         "unoffered": "suggested: {whose}"
       }
     },
