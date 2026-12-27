@@ -660,9 +660,8 @@ describe('the page while the runs hang', () => {
     const circle = screen.getByText('Učitavanje: Rezultati članova')
     const link = screen.getByRole('link', { name: /^Prijave/ })
 
-    if (inTheWords) {
-      act(() => link.focus())
-    }
+    /* The reader who is not in the words has the keyboard all the same, elsewhere on the page. */
+    act(() => (inTheWords ? link : screen.getByRole('main')).focus())
 
     const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (circle.isConnected ? 300 : 0))
 
@@ -672,6 +671,132 @@ describe('the page while the runs hang', () => {
     await screen.findByRole('heading', { name: sr.event.after.day.title })
     expect(vi.mocked(window.scrollTo).mock.calls).toEqual(scrolled)
     expect(document.activeElement === link).toBe(inTheWords)
+  }, SLOW)
+
+  /* Said first and asked again, the words stay under what is read: what comes is drawn over them, and Chrome keeps the
+     reader on the words as the page grows. To put him back where he was on the page would take him off them. */
+  it('leaves the scroll to Chrome when what came is drawn over words that did not change places', async () => {
+    late()
+    const failing = asked('/api/results')
+
+    await open({
+      today: '2026-12-28',
+      event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
+      competitors: [],
+      answering: (name) => failing.answering(name),
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await failing.fails()
+    await screen.findByRole('button', { name: /^Pokušaj ponovo/ })
+    await askAgain()
+    const reading = must(document.querySelector('.event-page__stack > .unreadable'), 'what is read')
+    const link = screen.getByRole('link', { name: /^Prijave/ })
+    act(() => link.focus())
+    const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (reading.isConnected ? 300 : 900))
+
+    onTestFinished(() => stands.mockRestore())
+    vi.mocked(window.scrollTo).mockClear()
+    await failing.comes(earlierRuns)
+    await vi.waitFor(() => expect(reading).not.toBeInTheDocument())
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([])
+    expect(document.activeElement).toBe(link)
+  }, SLOW)
+
+  /* Over what was read and then over the page of the day: what is read is what moves, past words that stay, and Chrome
+     keeps the reader on them as what stood over them goes. */
+  it('leaves the scroll to Chrome when what is read is moved past the words to stand under them', async () => {
+    late()
+    const members = asked('/api/competitors')
+    const results = kept()
+
+    await open({
+      event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
+      competitors: [],
+      /* No run of today among them, so what comes is the page of the day. */
+      results: earlierRuns,
+      held: { path: '/api/results', until: results.until },
+      answering: (name) => members.answering(name),
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await members.fails()
+    const reading = must(document.querySelector('.event-page__stack > .unreadable'), 'what is read')
+    const link = screen.getByRole('link', { name: /^Prijave/ })
+    expect(standsBefore(reading, link)).toBe(true)
+    act(() => link.focus())
+    const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (reading.isConnected ? 300 : 0))
+
+    onTestFinished(() => stands.mockRestore())
+    vi.mocked(window.scrollTo).mockClear()
+    await letGo(results)
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    /* The page of the day, on which the words stand first: they did change places. */
+    expect(standsBefore(screen.getByText('Prijave'), theLanes())).toBe(true)
+    expect(reading).not.toBeInTheDocument()
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([])
+    expect(document.activeElement).toBe(link)
+  }, SLOW)
+
+  /* The page of the day is drawn when the runs cannot be read. Where the other list of runs is still on its way, asking
+     again for the one that failed leaves the runs unread, and the page is one that is waited for once more. The words
+     stood over what is read on the page of the day, and stay there, whether or not a failure was said under them before. */
+  it.each([
+    ['after a failure said over the words', true],
+    ['straight from the page of the day', false],
+  ])('keeps the words over what is read when the page of the day is waited for again, %s', async (_how, saidFirst) => {
+    late()
+    const members = asked('/api/competitors')
+    const results = asked('/api/results')
+
+    await open({
+      event: described,
+      competitors: [],
+      held: { path: '/api/unscored-results', until: new Promise<void>(() => undefined) },
+      answering: (name) => (saidFirst ? members.answering(name) : null) ?? results.answering(name),
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+
+    if (saidFirst) {
+      await members.fails()
+      expect(standsBefore(await screen.findByRole('button', { name: /^Pokušaj ponovo/ }), screen.getByText(words))).toBe(true)
+    }
+
+    await results.fails()
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    /* The table under the page asks for the runs itself once it is drawn, and is told the same. */
+    await results.fails()
+    await askAgain()
+    await results.comes(earlierRuns)
+
+    await vi.waitFor(() => expect(head()).toHaveClass('event-head--held'))
+    const reading = must(document.querySelector<HTMLElement>('.event-page__stack > .loader, .event-page__stack > .unreadable'), 'what is read')
+    expect(standsBefore(screen.getByText(words), reading)).toBe(true)
+  }, SLOW)
+
+  /* What the races are is said with the words once they are in. Until then there is one thing being read and it is said
+     once: the lanes are not drawn to say a second time that the races could not be read, or are on their way. */
+  it('draws no lanes to say again that the races could not be read or are on their way', async () => {
+    late()
+    const failing = asked('/api/races')
+
+    await open({
+      today: '2026-12-28',
+      event: described,
+      answering: (name) => failing.answering(name),
+      held: { path: '/api/results', until: new Promise<void>(() => undefined) },
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await failing.fails()
+    await screen.findByRole('button', { name: /^Pokušaj ponovo/ })
+    const said = () => document.querySelectorAll('.event-page__stack .loader, .event-page__stack .unreadable')
+
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(said()).toHaveLength(1)
+    await askAgain()
+    expect(said()).toHaveLength(1)
   }, SLOW)
 
   it('after the day draws the words with the page where it is read in time', async () => {
@@ -711,9 +836,9 @@ describe('the page while the runs hang', () => {
     })
   /* The sentence and its button go when what failed has come, and the keyboard is then where what came begins. */
   it.each([
-    ['after the day', '2026-12-28', '/api/results', earlierRuns],
-    ['on the day of the race, on a page that waits for the runs', today.date, '/api/races', earlierRuns],
-  ])('%s says a failure first and does not leave the keyboard on nothing when asking again works', async (_when, day, address, runs) => {
+    ['after the day', '2026-12-28', '/api/results', earlierRuns, 'Rezultati članova'],
+    ['on the day of the race, on a page that waits for the runs', today.date, '/api/races', earlierRuns, today.name],
+  ])('%s says a failure first and does not leave the keyboard on nothing when asking again works', async (_when, day, address, runs, heard) => {
     late()
     const failing = asked(address)
     const held = kept()
@@ -740,6 +865,8 @@ describe('the page while the runs hang', () => {
     await vi.waitFor(() => expect(button).not.toBeInTheDocument())
     await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body))
     expect(document.activeElement).toHaveClass('visually-hidden')
+    /* What is heard there. On the day the results are not read at that place, so it is not their name. */
+    expect(document.activeElement).toHaveTextContent(heard)
   }, SLOW)
 
   it('begins with nothing drawn on another event, whatever was drawn of this one', async () => {
