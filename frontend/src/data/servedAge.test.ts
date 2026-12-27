@@ -384,7 +384,9 @@ describe('which fields the portal serves', () => {
     /* **Thirty since the box „Google kalendar” of the settings (26.12.2026): `me/google-calendar.json`**, answered to the member alone: whether the
        portal can offer it, where it stands, what goes in and when it was last written. Nothing in it is about how old anybody is.
        Added to the snapshot by hand. */
-    expect(Object.keys(served)).toHaveLength(30)
+    /* **Thirty-one since the panel of the administration (27.12.2026): `panel/mail.json`** (`PanelMailApi`): how many letters went
+       and were refused each day. Counts and days, about nobody. Added to the snapshot by hand. */
+    expect(Object.keys(served)).toHaveLength(31)
     expect(Object.values(served).flat().length).toBeGreaterThan(100)
     expect(Object.values(served).flat().filter((one) => one.includes('.')).length).toBeGreaterThan(
       10,

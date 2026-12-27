@@ -53,7 +53,7 @@
   width: 10px;
   height: 10px;
   margin-inline-end: var(--space-6);
-  border-radius: 3px;
+  border-radius: var(--radius-4);
 }
 
 .mail-block__colour--account {
@@ -134,7 +134,7 @@
 .mail-block__stack {
   display: flex;
   flex-direction: column-reverse;
-  gap: 2px;
+  gap: var(--space-2);
   height: 100%;
   overflow: hidden;
   border-radius: var(--radius-4) var(--radius-4) 0 0;

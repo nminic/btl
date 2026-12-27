@@ -267,6 +267,9 @@ describe('a sentence with a value put into it', () => {
       '? (EventTableWindows.tsx)',
       '? (EventTableWork.tsx)',
       '? (FormRenderer.tsx)',
+      /* The block „Mejlovi” of the panel (27.12.2026): how many letters were refused, chosen by the period, with a count in
+         the form its number asks for and a day in figures in brackets. The other names those calls make take no value. */
+      '? (MailBlock.tsx)',
       /* The rule beside the password, whose name is declared as a `hintKey` on the
          screen rather than written into the call: `t(PASSWORD_FIELD.hintKey, { count })`.
          That shape is not an accident and is not avoidable either. `forms/fieldHint.test.tsx`
@@ -856,6 +859,11 @@ describe('a sentence with a value put into it', () => {
          writes it, the reason given below for the team's two that went with T5. */
       'pair.received',
       'pair.sent',
+      /* The letters of a day against the limit, and of one day altogether: every value a count in figures after „od”,
+         „potrošeno”, „najviše” or „ukupno”, with no noun behind it. */
+      'panelMail.meter',
+      'panelMail.spent',
+      'panelMail.total <- formatNumber',
       /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
          the name of the file, which is not a sentence at all. */
       'passport.alt',

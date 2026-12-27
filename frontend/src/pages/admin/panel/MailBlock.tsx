@@ -149,7 +149,7 @@ function Columns({ days, period }: { days: MailDay[]; period: Period }) {
       </div>
       <details className="mail-block__table">
         <summary>{t('panelMail.asATable')}</summary>
-        <div className="mail-block__scroll">
+        <div className="table-scroll mail-block__scroll">
           <table>
             <caption className="visually-hidden">{t('panelMail.caption')}</caption>
             <thead>

@@ -4030,5 +4030,54 @@
     "notCopied": "Kopiranje nije uspelo. Kopiraj adresu ručno.",
     "notChosen": "Izaberi šta želiš da vidiš.",
     "withTheFee": "BTL kalendar u Google kalendaru ide uz važeću članarinu."
+  },
+  "panelMail": {
+    "title": "Mejlovi",
+    "period": "Period",
+    "days": {
+      "14": "14 dana",
+      "30": "30 dana"
+    },
+    "sentToday": "poslato danas",
+    "meter": "Potrošeno {spent} od {limit} za danas",
+    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}. Mejl o upisanom ili odobrenom rezultatu troši dva, jer kopija ide i ligi.",
+    "kind": {
+      "account": "Nalog i prijava",
+      "payment": "Uplate",
+      "result": "Rezultati"
+    },
+    "short": {
+      "account": "Nalog",
+      "payment": "Uplate",
+      "result": "Rezultati"
+    },
+    "today": "danas",
+    "total": "ukupno {number}",
+    "asATable": "Prikaži kao tabelu",
+    "caption": "Poslati mejlovi po danima",
+    "day": "Dan",
+    "altogether": "Ukupno",
+    "noneRefused": {
+      "14": "Nijedan mejl nije odbijen pri slanju u poslednjih 14 dana.",
+      "30": "Nijedan mejl nije odbijen pri slanju u poslednjih 30 dana.",
+      "since": "Nijedan mejl nije odbijen pri slanju otkad se mejlovi broje ({day})."
+    },
+    "refused": {
+      "14": {
+        "one": "U poslednjih 14 dana {number} mejl je odbijen pri slanju.",
+        "few": "U poslednjih 14 dana {number} mejla su odbijena pri slanju.",
+        "other": "U poslednjih 14 dana {number} mejlova je odbijeno pri slanju."
+      },
+      "30": {
+        "one": "U poslednjih 30 dana {number} mejl je odbijen pri slanju.",
+        "few": "U poslednjih 30 dana {number} mejla su odbijena pri slanju.",
+        "other": "U poslednjih 30 dana {number} mejlova je odbijeno pri slanju."
+      },
+      "since": {
+        "one": "Otkad se mejlovi broje ({day}) {number} mejl je odbijen pri slanju.",
+        "few": "Otkad se mejlovi broje ({day}) {number} mejla su odbijena pri slanju.",
+        "other": "Otkad se mejlovi broje ({day}) {number} mejlova je odbijeno pri slanju."
+      }
+    }
   }
 }
