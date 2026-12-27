@@ -322,6 +322,8 @@ describe('the room of a figure that was waited for', () => {
     /* Not gone yet: while the page is waited for the figure keeps its height, so nothing under it moves when the runs
        come (a telephone gives a figure of nobody no row, `EventPage.css`). */
     expect(head().querySelector('.event-count--nobody')).toBeNull()
+    /* And the room is that of the figure a past day will say, how many ran, and not of „today". */
+    expect(figure()).toMatch(/^0/)
   }, SLOW)
 
   it('is where the figure of a later day of a weekend comes to stand', async () => {
