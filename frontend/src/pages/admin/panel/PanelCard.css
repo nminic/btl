@@ -1,0 +1,31 @@
+/* THE FRAME OF ONE BLOCK OF THE PANEL (`PanelCard.tsx`): the edge, the space and the row of the heading, after the approved
+   drawing of 27.12.2026. What is inside a block is styled in the sheet of that block. */
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-16) var(--space-20);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-14);
+}
+
+/* The block over both columns is the one that asks for a decision, and its edge is the louder one. */
+.panel-card--wide {
+  grid-column: 1 / -1;
+  border-color: var(--control-border);
+}
+
+/* The heading, what stands beside it, and a choice pushed to the far end by its own `margin-inline-start: auto`. */
+.panel-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-10);
+}
+
+.panel-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}

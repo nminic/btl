@@ -2480,3 +2480,24 @@ export type Roster = {
   seasonOnSale: number
   competitors: RosterRow[]
 }
+
+/** One row of the table „Po mesecima” of the panel (`PanelSeasonApi.Period`): a month, or everything before the first. */
+export type PanelPeriod = {
+  /** The first day; absent on the row of everything before the first month, where those with no day of registration are. */
+  from?: string
+  to: string
+  newcomers: number
+  payments: number
+  money: { RSD: number; EUR: number }
+}
+
+/** The answer of `GET /api/panel/season`: the season on sale, who holds it and on what, and the months, the newest first. */
+export type PanelSeason = {
+  season: number
+  competitors: number
+  payment: number
+  feeExempt: number
+  balance: number
+  recent: { from: string; newcomers: number; payments: number }
+  periods: PanelPeriod[]
+}
