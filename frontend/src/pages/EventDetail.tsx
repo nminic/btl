@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
@@ -334,13 +334,24 @@ function useLate(waiting: boolean): boolean {
 function Description({ event }: { event: BtlEvent }) {
   const { t } = useI18n()
   const shown = shownOf(event)
+  const box = useRef<HTMLDivElement>(null)
+  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they move (`UnderTheHead`). Chrome lays the
+     page out as an element with the focus is taken from its place, with the page half drawn and short, and on a telephone
+     that threw him to its top (measured 27.12.2026: from 297px to 0). */
+  const from = window.scrollY
+
+  useLayoutEffect(() => {
+    if (window.scrollY !== from && box.current?.contains(document.activeElement)) {
+      window.scrollTo(0, from)
+    }
+  })
 
   if (shown.text === '') {
     return null
   }
 
   return (
-    <div className="profile__card event__said">
+    <div className="profile__card event__said" ref={box}>
       <Markdown text={shown.text} under={1} addresses="mail" outward lang={shown.language ?? undefined} />
       {shown.machine && <p className="event__translated">{t('translation.machine')}</p>}
     </div>

@@ -642,6 +642,38 @@ describe('the page while the runs hang', () => {
     expect(standsBefore(total, screen.getByText(words))).toBe(true)
   }, SLOW)
 
+  /* What Chrome does to the page as the words with the keyboard in them are moved: here it is at 300 until the circle goes. */
+  it.each([
+    ['puts a reader in the words back where he was on the page', true, [[0, 300]]],
+    ['leaves the page to a reader who is not in them', false, []],
+  ])('%s when they move under what came', async (_what, inTheWords, scrolled) => {
+    late()
+    const results = kept()
+
+    await open({
+      today: '2026-12-28',
+      event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
+      held: [{ path: '/api/results', until: results.until }],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const circle = screen.getByText('Učitavanje: Rezultati članova')
+    const link = screen.getByRole('link', { name: /^Prijave/ })
+
+    if (inTheWords) {
+      act(() => link.focus())
+    }
+
+    const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (circle.isConnected ? 300 : 0))
+
+    onTestFinished(() => stands.mockRestore())
+    vi.mocked(window.scrollTo).mockClear()
+    await letGo(results)
+    await screen.findByRole('heading', { name: sr.event.after.day.title })
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual(scrolled)
+    expect(document.activeElement === link).toBe(inTheWords)
+  }, SLOW)
+
   it('after the day draws the words with the page where it is read in time', async () => {
     late()
     const results = kept()
