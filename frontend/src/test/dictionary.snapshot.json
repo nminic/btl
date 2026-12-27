@@ -2717,6 +2717,7 @@
         "basis": "Osnov",
         "payment": "Stanje uplate",
         "category": "Kategorija u {season}",
+        "shirt": "Majica {season}",
         "country": "Država",
         "place": "Mesto",
         "viber": "Viber",
@@ -2753,6 +2754,10 @@
           "withdrew": "odustao",
           "deactivated": "deaktiviran",
           "notPaid": "nije platio"
+        },
+        "shirt": {
+          "given": "data",
+          "notGiven": "nije data"
         },
         "viber": {
           "yes": "da",
@@ -2899,7 +2904,28 @@
     "referralsUnreadable": "Preporuke se trenutno ne mogu učitati. Pokušaj ponovo za koji trenutak.",
     "historyUnreadable": "Istorija balansa se trenutno ne može učitati. Pokušaj ponovo za koji trenutak.",
     "openReferralsOf": "Preporuke: {name}",
-    "openHistoryOf": "Istorija balansa: {name}"
+    "openHistoryOf": "Istorija balansa: {name}",
+    "shirt": {
+      "button": "Majice",
+      "box": "Majica · {size}",
+      "boxOf": "Majica {season}, veličina {size}, {name}",
+      "line": "Majica {season}",
+      "givenOn": "data {day} · {who}",
+      "notGiven": "nije data",
+      "saidGiven": "{name}: majica {season} je zabeležena kao data.",
+      "saidTakenBack": "{name}: majica {season} više nije zabeležena kao data.",
+      "title": "Majice, {season}",
+      "says": "Broje se svi članovi te sezone, bez obzira na pretragu i filtere. Data majica se broji u veličini u kojoj je data.",
+      "size": "Veličina",
+      "members": "Članovi",
+      "given": "Dato",
+      "left": "Preostalo",
+      "all": "Ukupno",
+      "refused": {
+        "notAMemberOfTheSeason": "Takmičar nije član te sezone, pa majica nije zabeležena.",
+        "theFormIsNotComplete": "Majica nije zabeležena. Osveži stranu i pokušaj ponovo."
+      }
+    }
   },
   "eventTable": {
     "title": "Događaji",
