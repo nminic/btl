@@ -201,6 +201,27 @@ describe('the reader’s own day', () => {
     expect(within(day).getByRole('link', { name: sr.event.addComment })).toHaveAttribute('href', '/sr/kalendar/trka-10/ocena')
   })
 
+  /* Owner, 27.12.2026: „Mislim da treba da piše 2.23 boda." The running of the year before and the other members
+     carry points that take another form, so the word cannot be chosen by anybody else's number. */
+  it.each([
+    [2.23, 1.05, '2,23 boda'],
+    [2.21, 2.23, '2,21 bod'],
+    [1.05, 2.21, '1,05 bodova'],
+    /* Written with a nought at the end, which the bare numbers 2.2 and 21 do not have. */
+    [2.2, 2.23, '2,20 bodova'],
+    [21, 2.21, '21,00 bodova'],
+  ])('writes the noun by the two decimals of his own %f points', async (points, lastYear, written) => {
+    await afterTheRace({
+      ...competitor,
+      earlier: EARLIER.map((one) => (one.id === 30 ? { ...one, points: lastYear } : one)),
+      runs: RUNS.map((one) => (one.id === 22 ? { ...one, points } : one)),
+    })
+
+    const day = await findBox('Tvoj dan')
+
+    expect(said(day.querySelector('.my-day__figures'))).toBe(`1:40:00 ${written}`)
+  })
+
   it('lists every run of his on this race with the length each was, and none of anybody else’s', async () => {
     await afterTheRace(competitor)
 

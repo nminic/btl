@@ -4,7 +4,7 @@ import { Portrait } from '../../components/Portrait'
 import { raceKind } from '../../data/raceKind'
 import type { Race } from '../../data/types'
 import { useCompetitors } from '../../data/useResource'
-import { formatDistance, formatDuration, formatPoints } from '../../i18n/format'
+import { formatDistance, formatDuration, pointsSaid } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { colourOf, type Course } from './courseChoice'
@@ -105,7 +105,7 @@ export function PlanCard({
   /* A limit is written under the line as it is over it, so an end says what the circle on it says. */
   const valueAt = (at: number) => reach.low + (reach.high - reach.low) * at
   const written = (at: number) => (timed ? inWords(valueAt(at)) : tickOf(race, valueAt(at)))
-  const points = formatPoints(pointsOfPlan(race, plan), locale)
+  const worth = pointsSaid(pointsOfPlan(race, plan), locale)
 
   return (
     <section className="profile__card event-plan" aria-labelledby={title}>
@@ -119,8 +119,8 @@ export function PlanCard({
       <p className="event-page__note">{t(timed ? 'event.plan.dragKilometres' : 'event.plan.dragTime')}</p>
 
       <p className="event-plan__out">
-        <b>{said}</b> <span>{t('event.plan.brings')}</span> <b className="event-plan__points">{points}</b>{' '}
-        <span>{t('event.plan.points')}</span>
+        <b>{said}</b> <span>{t('event.plan.brings')}</span> <b className="event-plan__points">{worth.value}</b>{' '}
+        <span>{t('units.pointsWord', worth)}</span>
       </p>
 
       <div
@@ -154,7 +154,7 @@ export function PlanCard({
           step={reach.step}
           value={turned(plan)}
           aria-label={t(timed ? 'event.plan.kilometresOn' : 'event.plan.timeOn', { race: course.label })}
-          aria-valuetext={t('event.plan.value', { plan: said, points })}
+          aria-valuetext={t('event.plan.value', { ...worth, plan: said, points: worth.value })}
           aria-describedby={hint}
           onChange={(event) => {
             setMoved(toStep(turned(Number(event.target.value)), reach.step))

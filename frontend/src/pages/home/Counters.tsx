@@ -133,7 +133,9 @@ function Row({
   label: string
   value: number
   text?: ReactNode
-  unit?: string
+  /** A word, or for a unit that declines the word a number takes, asked with that number and with the decimals
+   *  it is written with: „2,23 BTL poena", „1 BTL poen". */
+  unit?: string | ((count: number, decimals: number) => string)
   /** Key of a counted phrase, for the one row whose unit declines: trka, trke. */
   counted?: string
   decimals?: number
@@ -159,6 +161,9 @@ function Row({
      untouched. */
   const shown = decimals === 0 ? Math.round(running) : running
 
+  /* The word is chosen by the number the row is unrolling TOWARDS, so it stands still while the figure runs. */
+  const unitOf = (count: number, places: number) => (typeof unit === 'function' ? unit(count, places) : unit)
+
   function reading(): ReactNode {
     if (text !== undefined) {
       return text
@@ -170,7 +175,7 @@ function Row({
       return t(counted, { count: shown, number: formatNumber(shown, locale) })
     }
 
-    return `${formatNumber(shown, locale, decimals)}${unit}`
+    return `${formatNumber(shown, locale, decimals)}${unitOf(value, decimals)}`
   }
 
   return (
@@ -194,7 +199,7 @@ function Row({
               </span>
               <span className="visually-hidden">
                 {formatNumber(Math.round(running), locale)}
-                {unit}
+                {unitOf(Math.round(value), 0)}
               </span>
             </span>
           </>
@@ -350,7 +355,7 @@ export function Counters({
             </>
           )
         }
-        unit={t('home.pointsUnit')}
+        unit={(count, places) => t('home.pointsUnit', { count, decimals: places })}
         shortUnit={row ? undefined : t('home.pointsUnitShort')}
         decimals={2}
       />

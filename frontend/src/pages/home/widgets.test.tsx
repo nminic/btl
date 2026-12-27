@@ -838,6 +838,33 @@ describe('Counters', () => {
     expect(screen.getByText('34.922 BTL poena')).toHaveClass('visually-hidden')
   })
 
+  /* Owner, 27.12.2026: the noun agrees with what is written, the two decimals in the whole sentence and the rounded
+     whole number in what is read out of the short one. Each pair asks for two different forms, so neither can be
+     chosen by the other's number. */
+  it.each([
+    [34.21, '34,21 BTL poen', '34 BTL poena'],
+    [20.6, '20,60 BTL poena', '21 BTL poen'],
+    [21, '21,00 BTL poena', '21 BTL poen'],
+  ])('writes the noun of %f points by each figure it writes', (points, whole, rounded) => {
+    renderWidget(<Counters totals={{ ...totals, points }} title="Sezona 2027." countMs={0} />)
+
+    expect(screen.getByText(whole)).toBeVisible()
+    expect(screen.getByText(rounded)).toHaveClass('visually-hidden')
+  })
+
+  it('says „1 BTL point” of the one whole point in English', () => {
+    render(
+      <I18nProvider locale="en">
+        <MemoryRouter>
+          <Counters totals={{ ...totals, points: 1.2 }} title="Season 2027" countMs={0} />
+        </MemoryRouter>
+      </I18nProvider>,
+    )
+
+    expect(screen.getByText('1.20 BTL points')).toBeVisible()
+    expect(screen.getByText('1 BTL point')).toHaveClass('visually-hidden')
+  })
+
   it('writes the short unit in English as „pts"', () => {
     render(
       <I18nProvider locale="en">

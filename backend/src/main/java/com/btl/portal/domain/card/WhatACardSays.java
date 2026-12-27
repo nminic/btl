@@ -6,9 +6,12 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.btl.portal.domain.words.SerbianNoun;
 
 /**
  * EVERY WORD THE SHARED CARD OF A PROFILE PRINTS, IN THE TWO LANGUAGES THE PORTAL SPEAKS.
@@ -119,23 +122,15 @@ public enum WhatACardSays {
 
 	/**
 	 * WHICH OF THE THREE FORMS A WHOLE NUMBER TAKES, by the rules of CLDR that
-	 * {@code Intl.PluralRules} applies. Serbian: one when it ends in 1 but not in 11, few when it
-	 * ends in 2, 3 or 4 but not in 12, 13 or 14, other for the rest. English: one for 1, other for
-	 * the rest, and English has no few.
+	 * {@code Intl.PluralRules} applies. Serbian: {@link SerbianNoun#of}, the one home of that rule.
+	 * English: one for 1, other for the rest, and English has no few.
 	 */
 	public String formOf(long count) {
 		if (this == ENGLISH) {
 			return count == 1 ? "one" : "other";
 		}
 
-		long last = count % 10;
-		long lastTwo = count % 100;
-
-		if (last == 1 && lastTwo != 11) {
-			return "one";
-		}
-
-		return last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? "few" : "other";
+		return SerbianNoun.of(count).name().toLowerCase(Locale.ROOT);
 	}
 
 	/** The word under the count of all races, declined for the count. */
