@@ -71,6 +71,9 @@ public final class ASyntheticStatement {
 	/** Lines of fields printed again under an item's purpose, by the item they follow. */
 	private final java.util.Map<Item, List<String[]>> againUnder = new java.util.IdentityHashMap<>();
 
+	/** The bank's two numbers under an item's purpose, the receiver's and the payer's, as it prints them. */
+	private final java.util.Map<Item, String[]> numbersUnder = new java.util.IdentityHashMap<>();
+
 	private Integer saysCredits;
 
 	private BigDecimal saysCreditTotal;
@@ -150,6 +153,17 @@ public final class ASyntheticStatement {
 	 */
 	public ASyntheticStatement secondFieldsLine(String label, String value) {
 		againUnder.computeIfAbsent(items.getLast(), item -> new ArrayList<>()).add(new String[] {label, value});
+
+		return this;
+	}
+
+	/**
+	 * The two numbers of the last item as every real statement prints them, under its purpose: „Poziv na
+	 * br.(odobrenja):", the receiver's, and „Poziv na br.(zaduženja):", the payer's, each the model, a dash and
+	 * the number, either of which may be missing. Null leaves that line out.
+	 */
+	public ASyntheticStatement numbers(String receivers, String payers) {
+		numbersUnder.put(items.getLast(), new String[] {receivers, payers});
 
 		return this;
 	}
@@ -333,6 +347,24 @@ public final class ASyntheticStatement {
 				at(fonts.boldItalic, 8, 61.4f, y, again[0]);
 				at(fonts.regular, 8, 120.0f, y - 0.1f, again[1]);
 				y += 8.3f;
+			}
+
+			String[] numbers = numbersUnder.get(item);
+
+			if (numbers != null) {
+				y += 2f;
+
+				if (numbers[0] != null) {
+					at(fonts.boldItalic, 8, 52.7f, y, "Poziv na br.(odobrenja):");
+					at(fonts.courier, 8, 156.9f, y - 0.7f, numbers[0]);
+					y += 12f;
+				}
+
+				if (numbers[1] != null) {
+					at(fonts.boldItalic, 8, 53.2f, y, "Poziv na br.(zaduženja):");
+					at(fonts.courier, 8, 136.9f, y - 0.8f, numbers[1]);
+					y += 12f;
+				}
 			}
 
 			y += 4.9f;

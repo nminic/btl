@@ -24,9 +24,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AikStatementPageBreakTest {
 
 	/** Above this the words of the first page are its heading; the first item stands at 243.8. */
-	private static final float UNDER_THE_HEADING = 236f;
+	static final float UNDER_THE_HEADING = 236f;
 
-	private enum Heading {
+	enum Heading {
 		/** The next page starts straight with what did not fit. */
 		NONE,
 		/** The line at the top only, with „Strana". */
@@ -36,7 +36,7 @@ class AikStatementPageBreakTest {
 	}
 
 	/** One statement on one endless page, with its lines. */
-	private record Endless(List<AikStatement.Word> heading, List<List<AikStatement.Word>> lines) {
+	record Endless(List<AikStatement.Word> heading, List<List<AikStatement.Word>> lines) {
 
 		static Endless of(ASyntheticStatement statement) throws AikStatement.NotTaken {
 			List<AikStatement.Word> words = AikStatement.wordsOf(statement.onOneEndlessPage().bytes(),
@@ -102,7 +102,7 @@ class AikStatementPageBreakTest {
 		}
 	}
 
-	private static ASyntheticStatement threeItems() {
+	static ASyntheticStatement threeItems() {
 		return ASyntheticStatement.number(8)
 				.item(new ASyntheticStatement.Item(true, "PRVI PLATILAC, ULICA", "200-0000000000001-11",
 						new BigDecimal("4200.00"), "289", List.of("Članarina", "za 2027."), "2027000001", "5901"))
@@ -154,8 +154,8 @@ class AikStatementPageBreakTest {
 
 	/**
 	 * A PURPOSE ALSO PRINTS OUTSIDE THE COLUMNS OF AN ITEM (one real item has a line at x=31). In the middle of a
-	 * broken item and at the foot of its page such a line stays with it; at the head of the next page, where it
-	 * cannot be told from a heading, the file is refused. Nothing is dropped from the payment.
+	 * broken item, at the foot of its page and at the head of the next one, where it cannot be told from a heading,
+	 * such a line stays with it. Nothing is dropped from the payment.
 	 */
 	@Test
 	void aLineOutsideTheColumnsIsNeverDroppedFromABrokenItem() throws Exception {
@@ -170,7 +170,7 @@ class AikStatementPageBreakTest {
 		assertThat(AikStatement.of(with(words, 1, 30.72f, last + 6f, "dodatak")).credits().getFirst().purpose())
 				.isEqualTo("Članarina dodatak za 2027.");
 
-		assertRefused(with(words, 2, 30.72f, 50f, "dodatak"));
+		assertThat(purposeOfTheFirst(with(words, 2, 30.72f, 50f, "dodatak"))).isEqualTo("Članarina dodatak za 2027.");
 	}
 
 	/**
@@ -197,14 +197,14 @@ class AikStatementPageBreakTest {
 		assertThat(purposeOfTheFirst(with(with(words, 1, 15.5f, foot, "list 1"), 2, 15.5f, foot, "list 2")))
 				.contains("list 1");
 
-		/* The same at the head of the next page, where nothing unknown is taken. */
+		/* The same at the head of the next page, where what is not surely the heading stays with the item. */
 		List<AikStatement.Word> headed = with(words, 2, 15.5f, 40f, "list");
 
 		assertThat(purposeOfTheFirst(with(headed, 1, 15.5f, 40f, "list"))).isEqualTo("Članarina za 2027.");
-		assertRefused(headed);
-		assertRefused(with(headed, 1, 15.5f, 30f, "list"));
-		assertRefused(with(headed, 1, 25f, 40f, "list"));
-		assertRefused(with(headed, 1, 15.5f, 40f, "nešto"));
+		assertThat(purposeOfTheFirst(headed)).contains("list");
+		assertThat(purposeOfTheFirst(with(headed, 1, 15.5f, 30f, "list"))).contains("list");
+		assertThat(purposeOfTheFirst(with(headed, 1, 25f, 40f, "list"))).contains("list");
+		assertThat(purposeOfTheFirst(with(headed, 1, 15.5f, 40f, "nešto"))).contains("list");
 	}
 
 	/** The same words with a line of an item beyond them, on the other page, are not a heading or a footer. */
@@ -219,21 +219,26 @@ class AikStatementPageBreakTest {
 
 		List<AikStatement.Word> headed = with(with(words, 1, 15.5f, 40f, "list"), 2, 15.5f, 40f, "list");
 
-		assertRefused(with(headed, 1, 60.2f, 30f, "još"));
+		assertThat(purposeOfTheFirst(with(headed, 1, 60.2f, 30f, "još"))).contains("list");
 	}
 
 	private static String purposeOfTheFirst(List<AikStatement.Word> words) throws AikStatement.NotTaken {
 		return AikStatement.of(words).credits().getFirst().purpose();
 	}
 
-	/** Under its dates nothing more of an item can stand, on that page or on the next. */
+	/**
+	 * Under its dates nothing more of an item can stand, on that page or on the next: a field there belongs to
+	 * nobody, and a line that names none is a footer or the top of a page and is left out.
+	 */
 	@Test
-	void aLineInTheColumnsUnderTheDatesOfABrokenPageIsRefused() throws Exception {
+	void aFieldUnderTheDatesOfABrokenPageIsRefusedAndAnyOtherLineIsLeftOut() throws Exception {
 		Endless endless = Endless.of(threeItems());
 		int second = lineOfTheItem(endless, "2.");
 		List<AikStatement.Word> words = endless.cutBefore(Set.of(second), Heading.NONE, false);
+		float under = yOf(endless, second - 1) + 12f;
 
-		assertRefused(with(words, 1, 60.2f, yOf(endless, second - 1) + 12f, "još"));
+		assertThat(AikStatement.of(with(words, 1, 60.2f, under, "još"))).isEqualTo(AikStatement.of(words));
+		assertRefused(with(words, 1, 61.4f, under, "Nalog:"));
 	}
 
 	/** A page in the middle of an item with nothing on it but the heading of a page. */
@@ -269,18 +274,17 @@ class AikStatementPageBreakTest {
 	}
 
 	/**
-	 * What could belong to nobody is never dropped: a line in the columns of an item at the top of a page whose
-	 * item above was already closed by its dates. It would be a layout with something printed under the dates.
+	 * The same at the top of a page whose item above was already closed by its dates: a field there would be a
+	 * layout with something printed under the dates, and a bare line is not one.
 	 */
 	@Test
-	void aLineInTheColumnsOfAnItemThatNoItemAccountsForIsRefused() throws Exception {
+	void aFieldAtTheTopOfAPageThatNoItemAccountsForIsRefused() throws Exception {
 		Endless endless = Endless.of(threeItems());
 		int second = lineOfTheItem(endless, "2.");
-		List<AikStatement.Word> words = new ArrayList<>(endless.cutBefore(Set.of(second), Heading.WHOLE, false));
+		List<AikStatement.Word> words = endless.cutBefore(Set.of(second), Heading.WHOLE, false);
 
-		words.add(new AikStatement.Word(2, 87.5f, 120f, 232f, "2027000009"));
-
-		assertRefused(words);
+		assertThat(AikStatement.of(with(words, 2, 87.5f, 232f, "2027000009"))).isEqualTo(AikStatement.of(words));
+		assertRefused(with(words, 2, 61.4f, 232f, "Nalog:"));
 	}
 
 	/**
@@ -377,11 +381,11 @@ class AikStatementPageBreakTest {
 		return statement;
 	}
 
-	private static float yOf(Endless endless, int line) {
+	static float yOf(Endless endless, int line) {
 		return endless.lines().get(line).getFirst().y();
 	}
 
-	private static List<AikStatement.Word> with(List<AikStatement.Word> words, int page, float x, float y,
+	static List<AikStatement.Word> with(List<AikStatement.Word> words, int page, float x, float y,
 			String text) {
 		List<AikStatement.Word> more = new ArrayList<>(words);
 		more.add(new AikStatement.Word(page, x, x + 30f, y, text));
@@ -401,11 +405,7 @@ class AikStatementPageBreakTest {
 		}
 	}
 
-	private static int lineOfTheTotals(Endless endless) {
-		return lineOfTheItem(endless, "UKUPNO");
-	}
-
-	private static int lineOfTheItem(Endless endless, String first) {
+	static int lineOfTheItem(Endless endless, String first) {
 		for (int i = 0; i < endless.lines().size(); i++) {
 			if (endless.lines().get(i).stream().anyMatch(word -> word.x() < 40 && word.text().equals(first))) {
 				return i;

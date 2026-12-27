@@ -230,6 +230,27 @@ class StatementApiTest {
 				.doesNotContain(byName);
 	}
 
+	/**
+	 * A PARENT PAYS FOR HIS CHILD, with the child's number where the bank prints the receiver's one, „Poziv na
+	 * br.(odobrenja):", and his own number where it prints the payer's. The line is the child's. Measured
+	 * 27.12.2026: with that label unread the line was reliable for the parent, by his name.
+	 */
+	@Test
+	void theReceiversNumberNamesTheChildAndTheParentWhoPaidIsNotAsked() throws Exception {
+		long parent = competitor("000047", "Roditelj", "Placa", A_TOWN_IN_SERBIA);
+		long child = competitor("000048", "Dete", "Placa", A_TOWN_IN_SERBIA);
+
+		JsonNode taken = taken(statement(4)
+				.credit("RODITELJ PLACA, ULICA 1", EXPECTED, null, order())
+				.numbers("97 - 2028000048", "97 - 2028000047"));
+
+		assertThat(field(taken, "waitsBecause")).containsExactly("reliable");
+		assertThat(candidates(taken, 0)).containsExactly(child).doesNotContain(parent);
+		assertThat(confirmedReliable(lineId(taken, 0))).containsExactly("booked");
+		assertThat(db.sql("select competitor_id || '|' || reference from payment").query(String.class).list())
+				.containsExactly(child + "|2028000048");
+	}
+
 	/* ------------------------------------------------------------------------------------
 	   A PAYMENT WITHOUT A REFERENCE
 	   ------------------------------------------------------------------------------------ */
