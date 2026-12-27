@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useToday } from '../../../clock/useClock'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS, type RosterTaskKind } from '../../../data/types'
-import type { ResourceState } from '../../../data/useResource'
+import { combineResources, type ResourceState } from '../../../data/useResource'
 import { formatDayMonth } from '../../../i18n/format'
 import { useI18n } from '../../../i18n/useI18n'
 import { EVENT_TASKS, type EventTaskKind } from '../eventWork'
@@ -13,7 +13,7 @@ import { useEventTableWork } from '../useEventTableCount'
 import { eventsAddress, rosterAddress, teamsAddress } from '../useQueueCounts'
 import { useRosterWork } from '../useRosterCount'
 import { useTeamTableWork } from '../useTeamTableCount'
-import type { WaitingWork } from '../waitingWork'
+import { worked, type WaitingWork } from '../waitingWork'
 import { PanelCard } from './PanelCard'
 import './WaitingBlock.css'
 
@@ -35,14 +35,13 @@ export function WaitingBlock() {
   const competitors = useRosterWork()
   const events = useEventTableWork()
   const teams = useTeamTableWork()
-  const all = [competitors, events, teams].flatMap((one) => (one.status === 'ready' ? [one.data.total] : []))
-  const total = all.reduce((sum, one) => sum + one, 0)
+  const all = worked(combineResources(competitors, events, teams), (three) => three.reduce((sum, one) => sum + one.total, 0))
 
   return (
     <PanelCard
       wide
       title={t('panel.waiting.title')}
-      beside={all.length === 3 && total > 0 ? <span className="panel-tally">{total}</span> : undefined}
+      beside={all.status === 'ready' && all.data > 0 ? <span className="panel-tally">{all.data}</span> : undefined}
     >
       <div className="panel-waiting">
         <Column

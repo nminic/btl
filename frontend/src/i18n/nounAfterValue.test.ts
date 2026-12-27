@@ -50,7 +50,7 @@ const A_DATE_OR_A_TIME = `
 
 /** A number that names or orders, or one side of „at of so many": the word after it does not count it. */
 const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
-  shell.waiting event.rating.stars profile.showingDucats profile.showingResults review.statement.taken
+  shell.waiting panel.season.held event.rating.stars profile.showingDucats profile.showingResults review.statement.taken
   review.statement.onTheStatement admin.race.wrong.outOfBounds pager.showing pager.page rosterScreen.panel.shown
   eventTable.work.position groupReview.stepOf groupReview.where groupReview.sending pageTable.next
   pageVersions.compareNamed pageVersions.withdrawSays pageVersions.withdrawnSaid pageVersions.restoreSays

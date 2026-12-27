@@ -1,4 +1,4 @@
-/* „ČEKA TVOJU ODLUKU”: the three screens one under another, and side by side from the width at which a phone ends. */
+/* „ČEKA TVOJU ODLUKU”: the three screens side by side, and one under another where the portal turns into a phone. */
 .panel-tally {
   min-width: 1.8rem;
   padding: var(--space-2) var(--space-8);
@@ -12,13 +12,19 @@
 
 .panel-waiting {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-16);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-block-start: var(--space-8);
 }
 
 .panel-waiting__column {
   min-width: 0;
+  padding-inline: var(--space-20) var(--space-12);
+  border-inline-start: 1px solid var(--border);
+}
+
+.panel-waiting__column:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
 }
 
 .panel-waiting__screen {
@@ -84,19 +90,14 @@
   font-size: 0.8rem;
 }
 
-@media (min-width: 43.75em) {
+@media (max-width: 43.74875em) {
   .panel-waiting {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-16);
   }
 
   .panel-waiting__column {
-    padding-inline: var(--space-20) var(--space-12);
-    border-inline-start: 1px solid var(--border);
-  }
-
-  .panel-waiting__column:first-child {
-    padding-inline-start: 0;
+    padding-inline: 0;
     border-inline-start: 0;
   }
 }

@@ -164,13 +164,13 @@ export const RESOURCE_NAMES = [
   /* THE SCREEN „STATIČNE STRANE” (`PageWriteApi.standing`, 23.12.2026): one row per page, under the right
      `entity:pages` and 404 to whoever has not got it, the same list to everybody who may read it. */
   'pages/standing',
+  'pairs',
   /* THE BLOCK „SEZONA” OF THE PANEL OF THE ADMINISTRATION (`PanelSeasonApi`), the administrator's alone: counted over the
      competitors and their payments, so it goes with `roster` ({@link GO_WITH}). */
   'panel/season',
   /* THE LAST THREE NOTES OF THE ADMINISTRATION ABOUT ANY COMPETITOR (`CompetitorNotesApi`, 27.12.2026), the administrator's
      alone. They go with `roster`, since a deleted competitor takes his notes with him. */
   'panel/notes',
-  'pairs',
   /* Every town in the region from five hundred people up, and every town in the
      world from fifteen thousand up, with the country each belongs to (owner,
      10.08.2026). The codebook is 1300 KB, which is why it is a resource and not

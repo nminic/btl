@@ -4056,5 +4056,118 @@
     "notCopied": "Copying failed. Copy the address by hand.",
     "notChosen": "Choose what you want to see.",
     "withTheFee": "The BTL calendar in Google Calendar comes with a membership fee that is in force."
+  },
+  "panel": {
+    "waiting": {
+      "title": "Waiting for your decision",
+      "nothing": "Nothing is waiting.",
+      "payment": {
+        "one": "payment",
+        "few": "payments",
+        "other": "payments"
+      },
+      "bio": {
+        "one": "biography",
+        "few": "biographies",
+        "other": "biographies"
+      },
+      "photo": {
+        "one": "photo",
+        "few": "photos",
+        "other": "photos"
+      },
+      "unconfirmed": {
+        "one": "unconfirmed registration",
+        "few": "unconfirmed registrations",
+        "other": "unconfirmed registrations"
+      },
+      "reminder": {
+        "one": "reminder",
+        "few": "reminders",
+        "other": "reminders"
+      },
+      "report": {
+        "one": "result to check",
+        "few": "results to check",
+        "other": "results to check"
+      },
+      "correction": {
+        "one": "correction of a result",
+        "few": "corrections of results",
+        "other": "corrections of results"
+      },
+      "newRace": {
+        "one": "new race",
+        "few": "new races",
+        "other": "new races"
+      },
+      "comment": {
+        "one": "comment",
+        "few": "comments",
+        "other": "comments"
+      },
+      "proposal": {
+        "one": "new team",
+        "few": "new teams",
+        "other": "new teams"
+      },
+      "edit": {
+        "one": "change to a team",
+        "few": "changes to teams",
+        "other": "changes to teams"
+      },
+      "logo": {
+        "one": "logo",
+        "few": "logos",
+        "other": "logos"
+      },
+      "since": {
+        "only": {
+          "today": "since today",
+          "yesterday": "since yesterday",
+          "day": "since {day}"
+        },
+        "feminine": {
+          "today": "oldest since today",
+          "yesterday": "oldest since yesterday",
+          "day": "oldest since {day}"
+        },
+        "masculine": {
+          "today": "oldest since today",
+          "yesterday": "oldest since yesterday",
+          "day": "oldest since {day}"
+        }
+      }
+    },
+    "season": {
+      "title": "Season {season}",
+      "unknown": "Season",
+      "held": "{held} of {count} competitors hold a membership",
+      "payment": "paid",
+      "feeExempt": "exempt from the fee",
+      "balance": "from their balance",
+      "notPaid": "have not paid yet",
+      "recent": {
+        "one": "The last 30 days brought {newcomers} and {payments}.",
+        "few": "The last 30 days brought {newcomers} and {payments}.",
+        "other": "The last 30 days brought {newcomers} and {payments}."
+      },
+      "newcomers": {
+        "one": "{count} new competitor",
+        "few": "{count} new competitors",
+        "other": "{count} new competitors"
+      },
+      "payments": {
+        "one": "{count} payment",
+        "few": "{count} payments",
+        "other": "{count} payments"
+      },
+      "byMonth": "By month",
+      "month": "Month",
+      "new": "New",
+      "paid": "Payments",
+      "total": "Total",
+      "before": "Until {day}"
+    }
   }
 }

@@ -65,7 +65,7 @@
   flex: 0 0 auto;
   block-size: 0.6rem;
   inline-size: 0.6rem;
-  border-radius: 3px;
+  border-radius: var(--radius-4);
 }
 
 .panel-season__recent {
@@ -80,6 +80,7 @@
 
 .panel-season__months {
   inline-size: 100%;
+  margin-block-start: var(--space-2);
   border-collapse: collapse;
   font-size: 0.85rem;
 }
