@@ -212,13 +212,13 @@ for (const { at, name } of DESKTOPS) {
 /* THE NARROWEST TABLE, AND THE CARDS JUST UNDER IT: a window of 1260px leaves the content just over the width below which
    the rows of this screen are cards (`Roster.css`), so there every column is at its smallest, and at 1160px there are
    cards. The name, the number and the town may be cut; what is done and who is called may not. Asked of every line, and
-   of the telephone's own box, which is cut inside its line. The registrations of the sample are dated far back, so the
-   age has its three figures on whatever day the suite is read as. */
+   of the telephone's own box, which is cut inside its line. The registrations of the sample are dated back, so the
+   age has three figures on both days the suite is read as. */
 const LONG_AGO: Answers = {
   ...SAMPLE,
   '/api/roster': {
     seasonOnSale: SERVED.seasonOnSale,
-    competitors: SERVED.competitors.map((one) => ({ ...one, registeredOn: '2025-01-01' })),
+    competitors: SERVED.competitors.map((one) => ({ ...one, registeredOn: '2026-03-01' })),
   },
 }
 
