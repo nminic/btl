@@ -863,7 +863,7 @@ describe('a sentence with a value put into it', () => {
       'pair.sent',
       /* The running passport (26.12.2026): what its picture is, with his name after a colon and his number after its word, and
          the name of the file, which is not a sentence at all. */
-      'panel.season.before <- formatDayInSentence',
+      'panel.season.before',
       'panel.season.held',
       'panel.season.newcomers',
       'panel.season.payments',

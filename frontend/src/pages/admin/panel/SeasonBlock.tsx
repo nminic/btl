@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS, type PanelPeriod, type PanelSeason } from '../../../data/types'
 import { usePanelSeason } from '../../../data/useResource'
-import { formatDayInSentence, formatMonth, formatMonthAlone, money } from '../../../i18n/format'
+import { formatDayInSentence, formatDayOfTheYearInSentence, formatMonth, formatMonthAlone, money } from '../../../i18n/format'
 import { Sentence } from '../../../i18n/Sentence'
 import { useI18n } from '../../../i18n/useI18n'
 import { addressWithFilters, NO_FILTERS, SEASON_PARAM, type Filters } from '../rosterFilters'
@@ -125,6 +125,7 @@ function Months({ season }: { season: PanelSeason }) {
   /* The year is written only where the months are of two of them. */
   const ofTwoYears = new Set(season.periods.flatMap(({ from }) => (from === undefined ? [] : [from.slice(0, 4)]))).size > 1
   const nameOf = ofTwoYears ? formatMonth : formatMonthAlone
+  const before = ofTwoYears ? formatDayInSentence : formatDayOfTheYearInSentence
 
   return (
     <>
@@ -147,7 +148,7 @@ function Months({ season }: { season: PanelSeason }) {
               <tr key={one.to}>
                 <th scope="row">
                   {one.from === undefined
-                    ? t('panel.season.before', { day: formatDayInSentence(one.to, locale) })
+                    ? t('panel.season.before', { day: before(one.to, locale) })
                     : nameOf(one.to.slice(0, 7), locale)}
                 </th>
                 <td>

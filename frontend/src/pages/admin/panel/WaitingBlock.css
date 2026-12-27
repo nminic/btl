@@ -65,6 +65,7 @@
 
 .panel-waiting__link {
   display: inline-flex;
+  min-width: 0;
   align-items: baseline;
   gap: var(--space-8);
   padding-block: var(--space-2);
@@ -80,6 +81,8 @@
 }
 
 .panel-waiting__what {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
