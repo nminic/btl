@@ -63,6 +63,12 @@ describe('a day goes from the first start to the last', () => {
     expect(listed(events.toReversed(), theRacesOf(events))).toEqual(FROM_THE_FIRST)
   })
 
+  it('and two of one name that nobody wrote an hour for go by their numbers', () => {
+    const two = [4, 3].map((id) => anEvent({ id, slug: `t-${String(id)}`, name: 'Trening', kind: 'training', date: THE_DAY }))
+
+    expect(eventsOnDay(two, [], THE_DAY).map((one) => one.id)).toEqual([3, 4])
+  })
+
   it('and the day before it stands before it, whatever its hour', () => {
     const late = anEvent({ id: 50, name: 'Subota uveče', date: '2027-05-08', startsAt: '2027-05-08T20:00:00Z' })
     const early = anEvent({ id: 40, name: 'Ponoć', date: '2027-05-10', startsAt: '2027-05-09T04:00:00Z' })
@@ -77,6 +83,17 @@ describe('a day goes from the first start to the last', () => {
 
 describe('a list from the newest goes from the last start of its day', () => {
   const events = aDayOfStarts()
+
+  it('and its days from the last one, whatever their hours', () => {
+    const days = [
+      anEvent({ id: 1, name: 'Petak', date: '2027-05-07', startsAt: '2027-05-07T20:00:00Z' }),
+      anEvent({ id: 2, name: 'Nedelja', date: '2027-05-09', startsAt: '2027-05-09T05:00:00Z' }),
+      anEvent({ id: 3, name: 'Subota', date: '2027-05-08', startsAt: '2027-05-08T10:00:00Z' }),
+    ]
+
+    expect(inPeriod(days, 'past', null, '2027-06-01').map((one) => one.id)).toEqual([2, 3, 1])
+    expect(everyEventToOffer(days, '2027-06-01').map((one) => one.value)).toEqual(['Nedelja', 'Subota', 'Petak'])
+  })
 
   it('in „Prošli” of the administration', () => {
     expect(inPeriod(events, 'past', null, '2027-06-01').map((one) => one.name)).toEqual(FROM_THE_LAST)
@@ -134,6 +151,8 @@ describe('an event of more days goes by the first start of the day it is drawn o
     weekend,
     anEvent({ id: 2, name: 'Subotnja', date: '2027-05-08', startsAt: '2027-05-08T08:00:00Z' }),
     anEvent({ id: 3, name: 'Nedeljna', date: '2027-05-09', startsAt: '2027-05-09T07:00:00Z' }),
+    /* Before the weekend's Sunday, though the weekend began the day before. */
+    anEvent({ id: 4, name: 'Zora', date: '2027-05-09', startsAt: '2027-05-09T03:00:00Z' }),
   ]
   const races = [
     aRace({ id: 1, eventId: 1, date: '2027-05-08', startsAt: '2027-05-08T16:00:00Z' }),
@@ -150,7 +169,7 @@ describe('an event of more days goes by the first start of the day it is drawn o
 
   it('on the page of each day', () => {
     expect(on('2027-05-08')).toEqual(['Subotnja', 'Vikend'])
-    expect(on('2027-05-09')).toEqual(['Vikend', 'Nedeljna'])
+    expect(on('2027-05-09')).toEqual(['Zora', 'Vikend', 'Nedeljna'])
   })
 
   it('and has no start on a day between, on which nothing of it is run', () => {
@@ -162,6 +181,20 @@ describe('an event of more days goes by the first start of the day it is drawn o
 })
 
 describe('the month of the calendar', () => {
+  it('goes by the start of the day a tile stands on, not of the day its event was entered under', () => {
+    const events = [
+      anEvent({ id: 1, name: 'Prvog u mesecu', date: '2027-05-01' }),
+      anEvent({ id: 2, name: 'Raniji', date: THE_DAY, startsAt: '2027-05-09T06:00:00Z' }),
+      anEvent({ id: 3, name: 'Kasniji', date: THE_DAY, startsAt: '2027-05-09T08:00:00Z' }),
+    ]
+    const races = [
+      aRace({ id: 1, eventId: 1, date: THE_DAY, startsAt: '2027-05-09T07:00:00Z' }),
+      ...theRacesOf(events.slice(1)),
+    ]
+
+    expect(tilesOfMay(events, races)[8]).toEqual(['Raniji', 'Prvog u mesecu', 'Kasniji'])
+  })
+
   it('sends to the page of the day what is run last', () => {
     const events = aDayOfStarts()
     const [day] = monthDrawing(events, theRacesOf(events), 2027, 5, 2).slice(8)
