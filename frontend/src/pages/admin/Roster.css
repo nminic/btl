@@ -137,13 +137,14 @@
   text-decoration-color: var(--control-border);
 }
 
-/* THE COLUMN AKCIJE (phase 4, owner, 20.12.2026): three places in the same order on every row, a place with no command
+/* THE COLUMN AKCIJE (phase 4, owner, 20.12.2026): three places in the same order on every row, and for the administrator a
+   fourth, his notes, before the deletion (27.12.2026; six pixels between them, so four leave the column its room), a place with no command
    kept empty so the symbols stand one under another down the table; on a computer the symbol alone, centred in its
    own box, and in a card the words beside it. The shape of `TeamTable.css`'s symbols. */
 .roster__acts {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-6);
 }
 
 .roster__act {
@@ -191,15 +192,35 @@
   display: none;
 }
 
+/* There is something behind the symbol (a note about him): a dot at its corner, ringed in the colour of the card so it is a
+   shape of its own and not a thickening of the line. The number is in the word beside it, in the box and in the name. */
+.roster__face {
+  position: relative;
+  display: inline-flex;
+}
+
+.roster__face--marked::after {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-4));
+  inset-inline-end: calc(-1 * var(--space-4));
+  inline-size: 8px;
+  block-size: 8px;
+  border: 1px solid var(--surface);
+  border-radius: 50%;
+  background: var(--attention);
+}
+
 @container (width < 65em) {
-  /* ON A CARD THE PLACES WRAP INSIDE THE CELL: an action of a line never shrinks (`TwoLines.css`), so the box of the
-     three is let shrink to the cell instead and its actions go under one another, where the line, grown to the words
+  /* ON A CARD THE PLACES WRAP INSIDE THE CELL: an action of a line never shrinks (`TwoLines.css`), so the box of them
+     all is let shrink to the cell instead and its actions go under one another, where the line, grown to the words
      it holds, keeps every one of them in reach (found in Chrome at 768px, 21.12.2026: „Obriši prijavu” stood outside
      the line and under nothing a pointer could press). */
   .roster .two-lines__first > .roster__acts {
     flex: 1 1 auto;
     min-width: 0;
     flex-wrap: wrap;
+    gap: var(--space-8);
   }
 
   .roster__act {

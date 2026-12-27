@@ -62,6 +62,10 @@ const SECTIONS: { right: string; path: string; asks: string[] }[] = [
   { right: 'entity:pricing', path: 'administracija/cenovnik', asks: ['/api/competitors', '/api/me', '/api/pricing/standing'] },
 ]
 
+/** THE ONE ACT OF A SECTION THAT IS NOT ITS MODERATOR'S: the notes of the administration about a competitor, which the
+    administrator alone sees (PDL P21 and 27.12.2026), in the row of „Takmičari”. */
+const OF_THE_ADMINISTRATOR = /^BUTTON \| button \| Beleške(?: \(\d+\))?, /
+
 /** THE READS THE SERVER GUARDS, and the rights that open each (`@RightIsNeeded` over its route, and the queue of `VerificationApi`,
     which answers whoever holds a section with a queue). Whoever holds none of them is answered 404, as he is there. */
 const GUARDED: Record<string, string[]> = {
@@ -173,7 +177,8 @@ describe('one right', () => {
     await settled()
 
     expect(his.length).toBeGreaterThan(0)
-    expect(controls()).toEqual(his)
+    expect(his.filter((one) => OF_THE_ADMINISTRATOR.test(one))).toEqual([])
+    expect(controls().filter((one) => !OF_THE_ADMINISTRATOR.test(one))).toEqual(his)
   }, SLOW * 2)
 })
 

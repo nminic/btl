@@ -31,6 +31,7 @@ import {
   RosterToTheExemption,
 } from './RosterWindows'
 import { RosterShirtsWindow } from './RosterShirtParts'
+import { RosterNotesWindow } from './RosterNotesWindow'
 import { type StatementLine } from './statement'
 import { dropWhatActiveMoves } from './whatActiveMoves'
 
@@ -67,6 +68,7 @@ export type Opened =
   | { act: 'referrals'; row: RosterRow; season: number }
   | { act: 'history'; row: RosterRow }
   | { act: 'shirts'; season: number }
+  | { act: 'notes'; row: RosterRow }
 
 /** Who went, as the page tells the list after a deletion: a member with a number, or a registration without one. */
 export type Gone = 'member' | 'registration'
@@ -525,6 +527,9 @@ export function RosterWindow({
       return <RosterBalanceHistoryWindow row={opened.row} onClose={onClose} />
     case 'shirts':
       return <RosterShirtsWindow rows={roster.competitors} season={opened.season} onClose={onClose} />
+    case 'notes':
+      /* What it writes says itself to whoever draws a note (`rosterNotes.ts`), so the list is not read again on the way out. */
+      return <RosterNotesWindow row={opened.row} onClose={onClose} />
     case 'letter':
       return (
         <RosterLetterWindow

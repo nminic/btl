@@ -457,6 +457,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 20.12.2026: the deletion of a team keeps every answer that is not done and draws it through `ServerSaid` in its window, and the form of a team hands its refusal to `EntityEditor` through `ServerSaid` as the old screen does; the windows of the members, of the logo and of moderation are the old screens\' own components. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
   },
   {
+    file: 'pages/admin/RosterNotesWindow.tsx',
+    how: 'says',
+    why: 'MY REASONING, read off the code on 27.12.2026: the window of the notes about a competitor keeps every answer that is not done and draws it through `ServerSaid` under the field, over the note that stays as typed; a refusal that the note has moved on or is gone is said the same way, after the list is read again. Held by „says the site is locked and keeps what was typed” in `rosterNotesScreen.test.tsx`.',
+  },
+  {
     file: 'pages/admin/RosterWindows.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 19.12.2026: every window of the roster (activation, cancelling, the grant, the exemption, the seasons, the deletion of a registration) sends through `useOneAtATime`, which keeps every answer that is not done and draws it through `ServerSaid` under the window, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',

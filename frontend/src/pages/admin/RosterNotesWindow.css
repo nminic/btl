@@ -1,0 +1,80 @@
+/* THE WINDOW „BELEŠKE” (27.12.2026): his notes in a box of their own that scrolls, so the field under them is in reach however
+   many there are, and the field with its answers under it. */
+.prompt__body .roster-notes__says {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.roster-notes {
+  max-block-size: min(20rem, 40dvh);
+  margin: var(--space-12) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.roster-notes__one {
+  padding: var(--space-10) var(--space-8);
+  border-block-start: 1px solid var(--border);
+}
+
+/* The one being changed or deleted: a bar at its start, beside the words of the field that name its day. */
+.roster-notes__one--chosen {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* AS TYPED: the lines he broke stay broken, and a word longer than the sheet breaks by its letters. */
+.prompt__body .roster-notes__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.roster-notes__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-block-start: var(--space-4);
+}
+
+.prompt__body .roster-notes__when {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.roster-notes__acts {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-8);
+}
+
+.roster-notes__write {
+  display: grid;
+  gap: var(--space-6);
+  margin-block-start: var(--space-16);
+}
+
+.prompt__body .roster-notes__question,
+.prompt__body .roster-notes__write .field__error {
+  margin: 0;
+}
+
+.prompt__body .roster-notes__quote {
+  max-block-size: 7rem;
+  padding-inline-start: var(--space-12);
+  border-inline-start: 3px solid var(--border);
+  overflow-y: auto;
+}
+
+.prompt__body .roster-notes__said > p {
+  margin: var(--space-8) 0 0;
+}
+
+.prompt__body .roster-notes__said > p:empty {
+  margin: 0;
+}

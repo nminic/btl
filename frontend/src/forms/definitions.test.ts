@@ -200,6 +200,9 @@ describe('every form definition in the portal', () => {
          held to it by `pageWrites.test.ts`. */
       'pages/admin/PageBoxFields.tsx',
       'pages/admin/PendingQueue.tsx',
+      /* A note of the administration about a competitor (27.12.2026), one box for writing and changing, limited by its own
+         definition as the note below. */
+      'pages/admin/RosterNotesWindow.tsx',
       /* The note of a deactivation of a membership (owner, 19.12.2026, „Uz svaki napomena po želji”), limited by its
          own definition through `limitOf`, the shape of the note to a member below. */
       'pages/admin/RosterWindows.tsx',

@@ -24,6 +24,7 @@ import type {
   InboxLine,
   League,
   Moderator,
+  PanelNotes,
   PanelSeason,
   PageDays,
   PageInBrief,
@@ -33,6 +34,7 @@ import type {
   RacingPair,
   Result,
   Roster,
+  RosterNotesCounts,
   Runner,
   SentRun,
   ServedMessage,
@@ -822,6 +824,12 @@ export const useLeaguesInTheReadersLanguage = () => {
 /** The block „Sezona” of the panel of the administration, asked again whenever the list it is counted over is dropped. */
 export const usePanelSeason = () =>
   useResource<PanelSeason>('panel/season', { revision: useHowManyTimesDropped('panel/season') })
+/** The block „Poslednje beleške” of the panel, asked again whenever a note is written or a competitor goes. */
+export const usePanelNotes = () =>
+  useResource<PanelNotes>('panel/notes', { revision: useHowManyTimesDropped('panel/notes') })
+/** Who of „Takmičari” has a note, asked for only where the administrator reads: a moderator is answered 404. */
+export const useRosterNotes = (asked: boolean) =>
+  useResource<RosterNotesCounts>('roster/notes', { revision: useHowManyTimesDropped('roster/notes'), asked })
 export const useModerators = () => useResource<Moderator[]>('moderators')
 /**
  * THE WRITTEN PAGES, IN THE LANGUAGE OF THE ADDRESS THE READER IS ON.

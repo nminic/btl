@@ -4194,5 +4194,41 @@
       "total": "Total",
       "before": "Until {day}"
     }
+  },
+  "rosterNotes": {
+    "action": "Notes",
+    "actionWith": "Notes ({count})",
+    "title": "Notes: {name}",
+    "says": "Only the administrator sees the notes. The competitor does not see them and is not told about them.",
+    "unreadable": "The notes cannot be loaded right now. Wait a moment, then try again.",
+    "none": "There are no notes about this competitor yet.",
+    "written": "{day} · {who}",
+    "edited": "edited {day} · {who}",
+    "new": "New note",
+    "save": "Save the note",
+    "saved": "The note has been saved.",
+    "edit": "Edit",
+    "editOf": "Edit the note of {day}",
+    "editing": "Editing the note of {day}",
+    "saveEdit": "Save the change",
+    "changed": "The note has been changed.",
+    "delete": "Delete",
+    "deleteOf": "Delete the note of {day}",
+    "question": "This note will be deleted for good:",
+    "yes": "Delete the note",
+    "deleted": "The note has been deleted.",
+    "cancel": "Cancel",
+    "empty": "Write the text of the note.",
+    "refused": {
+      "theFormIsNotComplete": "The note was not saved because it has no text. Write it and try again.",
+      "theNoteIsTooLong": "A note can have at most 500 characters. Shorten it and save it again.",
+      "theNoteHasMovedOn": "Somebody has changed this note in the meantime, and its new text now stands above. Your text is still in the field. If you save it, it will replace the one above.",
+      "theNoteIsGone": "This note has been deleted in the meantime. Your text is still in the field and you can save it as a new note.",
+      "movedBeforeTheDeletion": "Somebody has changed this note in the meantime. Read its new text, then delete it if you still want to."
+    }
+  },
+  "panelNotes": {
+    "title": "Latest notes about members",
+    "none": "There are no notes yet. They are written on the Competitors screen, in the row of a member."
   }
 }

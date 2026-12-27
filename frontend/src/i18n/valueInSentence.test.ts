@@ -974,6 +974,13 @@ describe('a sentence with a value put into it', () => {
       'rights.granted',
       /* THE SCREEN „TAKMIČARI” (19.12.2026): the season a window or a box is about, the name of the man, the
          number of referrals and the days a registration has waited, each a value put into its sentence. */
+      'rosterNotes.actionWith',
+      'rosterNotes.deleteOf',
+      'rosterNotes.editOf',
+      'rosterNotes.edited <- formatNumericDate',
+      'rosterNotes.editing',
+      'rosterNotes.title',
+      'rosterNotes.written',
       'rosterScreen.actionOf',
       'rosterScreen.activateTitle',
       /* AND OF PHASE 5b: the windows „Preporuke” and „Istorija balansa”, the season, the name, the amount of today and
