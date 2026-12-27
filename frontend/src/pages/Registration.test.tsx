@@ -1,7 +1,8 @@
 import { SLOW } from '../test/slow'
 import { theCookieNames } from '../test/setup'
 import { act, configure, fireEvent, getConfig, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { createMemoryRouter, MemoryRouter, Route, Routes } from 'react-router'
+import { countVisits, whereThisVisitCameFrom } from '../app/countVisits'
 import { ClockProvider } from '../clock/ClockProvider'
 import { registracija } from '../forms/definitions'
 import { I18nProvider } from '../i18n/I18nProvider'
@@ -2886,4 +2887,40 @@ describe('what a case of this file may end in', () => {
        (`test/setup.ts`). Asked of the number that decides and not of the text of the file. */
     expect(getConfig().asyncUtilTimeout).toBeLessThan(SLOW)
   })
+})
+
+/* THE TOTALS OF THE DAY KNOW WHERE A NEW MEMBER CAME FROM (owner, 27.12.2026), and only from what the registration itself
+   says: the word the server gave the visit and the mark of the post it came through. The visit is a real one, begun over
+   the wire, and ended at the end of the case, because it lives as long as the page does. */
+describe('where the registration came from', () => {
+  const visitAnswered = async (answer: () => Response) => {
+    server?.stop()
+    server = serverThat((path) => (path === '/api/visits' ? answer() : null))
+    countVisits(
+      createMemoryRouter([{ path: '*', element: null }], { initialEntries: ['/sr/registracija?fb=260927'] }),
+      () => ({ search: '?fb=260927', host: 'portal.example', referrer: '', how: 'navigate', automated: false }),
+      Promise.resolve(),
+    )
+    await waitFor(() => expect(server?.asked.map((one) => one.path)).toContain('/api/visits'))
+  }
+
+  it('is said with it where a visit is counted', async () => {
+    await visitAnswered(
+      () => new Response(JSON.stringify({ day: '2026-10-02', signedIn: false, source: 'facebook' }), { status: 200 }),
+    )
+    await waitFor(() => expect(whereThisVisitCameFrom()).toEqual({ visitSource: 'facebook', visitPost: '260927' }))
+
+    registrationAnswered(() => did())
+    const user = setupUser()
+    renderForm()
+    await fillEverythingExceptBirthDate(user)
+    await user.type(screen.getByLabelText(/Datum rođenja/), '12041985')
+    await user.click(screen.getByRole('button', { name: 'Pošalji prijavu' }))
+    await waitFor(() => expect(whatWasSent()).toHaveLength(1))
+
+    expect(theBodySent()).toMatchObject({ visitSource: 'facebook', visitPost: '260927' })
+
+    await visitAnswered(() => did())
+    await waitFor(() => expect(whereThisVisitCameFrom()).toEqual({}))
+  }, SLOW)
 })

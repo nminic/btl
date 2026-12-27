@@ -1174,6 +1174,28 @@ export type Moderator = {
   rights: string[]
 }
 
+/** What a run of the backup left of itself (`WhatTheBackupLeft`): a good one past its age is `old`, never `good`. */
+export type BackupRecord = {
+  state: 'good' | 'failed' | 'old' | 'unknown'
+  run: string | null
+  good: string | null
+  bytes: number | null
+}
+
+/** How the system is, for the administrator (`PanelHealthApi`). */
+export type SystemHealth = {
+  errors: {
+    lastDay: number
+    last: string | null
+    kinds: { at: string; place: string; kind: string; times: number }[]
+  }
+  builtAt: string | null
+  copy: BackupRecord
+  proof: BackupRecord
+  disk: { state: 'good' | 'low' | 'unknown'; free: number | null; total: number | null }
+  calendars: { offered: boolean; linked: number; failing: number; broken: number; lastWritten: string | null }
+}
+
 export type PageSection = {
   heading: string
   body: string
@@ -2459,6 +2481,27 @@ export type RosterReferrals = {
   balance: { amount: number; currency: 'RSD' | 'EUR' }
 }
 
+/** What a letter is about, in the three words the server counts the post by (`WhatItIsAbout.java`), in the order they are drawn. */
+export const MAIL_KINDS = ['account', 'payment', 'result'] as const
+
+export type MailKind = (typeof MAIL_KINDS)[number]
+
+/** One day of the post (`PanelMailApi.Day`). `spent` is how much of the limit it took: a blind copy is one more. */
+export type MailDay = {
+  day: string
+  sent: Record<MailKind, number>
+  refused: number
+  spent: number
+}
+
+/** The answer of `GET /api/panel/mail`: every day from the one the counting began, thirty at the most, today the last. */
+export type PanelMail = {
+  today: string
+  since: string
+  limit: number
+  days: MailDay[]
+}
+
 /** The five reasons of a line of the book (`BookLine.Reason`, `balance_entry_reason_known`). */
 export const BOOK_REASONS = ['referral', 'membership', 'overpayment', 'conversion', 'reversal'] as const
 
@@ -2487,6 +2530,23 @@ export type RosterBook = {
 export type Roster = {
   seasonOnSale: number
   competitors: RosterRow[]
+}
+
+/** The answer of `GET /api/roster/notes` (`CompetitorNotesApi`): how many notes the administration keeps about whom. */
+export type RosterNotesCounts = { competitors: { competitorId: number; notes: number }[] }
+
+/** The answer of `GET /api/panel/notes`: the last three notes written, the newest first. */
+export type PanelNotes = {
+  notes: {
+    id: number
+    competitorId: number
+    /** Null for a registration that never got a number. */
+    memberNumber: string | null
+    firstName: string
+    lastName: string
+    body: string
+    writtenOn: string
+  }[]
 }
 
 /** One row of the table „Po mesecima” of the panel (`PanelSeasonApi.Period`): a month, or everything before the first. */

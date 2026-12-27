@@ -104,6 +104,8 @@ import '../pages/admin/RosterPanel.css'
 /* The windows „Preporuke” and „Istorija balansa” of the screen „Takmičari”, phase 5b (21.12.2026): every selector its own. */
 import '../pages/admin/RosterBookWindows.css'
 import '../pages/admin/RosterShirtParts.css'
+/* The window „Beleške” of the same screen (27.12.2026): every selector its own (`roster-notes`). */
+import '../pages/admin/RosterNotesWindow.css'
 /* The screen „Događaji” of the administration, phase 1 (20.12.2026): every selector its own (`event-table`). */
 import '../pages/admin/EventTable.css'
 /* The screen „Timovi” of the administration, phase 1 (20.12.2026): every selector its own (`team-table`). */
@@ -132,8 +134,11 @@ import '../pages/profile/Progress.css'
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'
 /* The panel of the administration (27.12.2026): every selector its own (`panel`, `panel-card`, `panel-tally`, `panel-waiting`,
-   `panel-season`). */
+   `panel-season`, `panel-notes`, `health`). */
 import '../pages/admin/panel/Panel.css'
 import '../pages/admin/panel/PanelCard.css'
 import '../pages/admin/panel/WaitingBlock.css'
 import '../pages/admin/panel/SeasonBlock.css'
+import '../pages/admin/panel/MailBlock.css'
+import '../pages/admin/panel/HealthBlock.css'
+import '../pages/admin/panel/NotesBlock.css'

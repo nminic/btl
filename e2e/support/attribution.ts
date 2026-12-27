@@ -100,7 +100,7 @@ export function whatTheServerOwes(signedIn: boolean, doorIsOpen: boolean): numbe
 export type Allowed = { address: string; request: string; reason: string; door: 'shut' | 'open' }
 
 /**
- * THE TWO EXCEPTIONS OF A1. The first, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
+ * THE EXCEPTIONS OF A1, for two reasons. The first, from the owner's decision of 20.12.2026 on the screen „Događaji” (PDL, block
  * „ODLUKE 20.12.2026, vlasnik, Događaji faza 1, PR 941”, (i)): „Ekran broji komentare preko iste rute `/api/comments`
  * koju čita strana događaja svakog člana, bez posebne rute; savetodavni e2e test koji traži 404 za rute zatvorenog
  * ekrana dobija izuzetak sa tim razlogom”. The route is read by the page of an event of every member and of every
@@ -109,6 +109,10 @@ export type Allowed = { address: string; request: string; reason: string; door: 
  * <p>The second, from the decision of 27.12.2026 (PDL, „Početni panel administracije se pravi po nacrtu”): one address leads
  * two people to two places. The administrator is drawn the panel there, whose routes answer him alone, and a moderator is let
  * through the same door only to be sent on to his own work, so his page never asks for them and the server owes him 404.
+ *
+ * <p>The third, from the same decision and from PDL P21 („interne beleške o članu vidljive samo administraciji”): the screen
+ * „Takmičari” is a moderator's as well, and the notes about a competitor are the administrator's alone, so his screen draws no
+ * mark of them and never asks (`Roster.tsx`), and the server owes him 404.
  */
 export const ALLOWED: readonly Allowed[] = [
   {
@@ -122,6 +126,30 @@ export const ALLOWED: readonly Allowed[] = [
     request: '/api/panel/season',
     door: 'open',
     reason: 'the panel is drawn to the administrator alone, and a moderator who opens the same address is sent on to his own work (owner, 27.12.2026)',
+  },
+  {
+    address: 'administracija',
+    request: '/api/panel/notes',
+    door: 'open',
+    reason: 'a block of the same panel: the notes about a competitor are read by the administrator alone (owner, 27.12.2026)',
+  },
+  {
+    address: 'administracija/takmicari',
+    request: '/api/roster/notes',
+    door: 'open',
+    reason: 'the notes about a competitor are read by the administrator alone, on a screen a moderator with the right opens without them (PDL P21)',
+  },
+  {
+    address: 'administracija',
+    request: '/api/panel/mail',
+    door: 'open',
+    reason: 'the panel is drawn to the administrator alone, and a moderator who opens the same address is sent on to his own work (owner, 27.12.2026)',
+  },
+  {
+    address: 'administracija',
+    request: '/api/panel/health',
+    door: 'open',
+    reason: 'the health of the system is a block of the same panel, drawn to the administrator alone (owner, 27.12.2026)',
   },
 ]
 

@@ -621,6 +621,11 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				   league, both are the register of members, and the register keeps nothing about
 				   somebody who is no longer in it. */
 				"competitor_document.competitor_document_competitor_fk cascade",
+				/* V146. A note about him goes with him (owner, 27.12.2026: the draft of the front page of the administration);
+				   whoever wrote or changed it may go and the names stay. */
+				"competitor_note.competitor_note_competitor_fk cascade",
+				"competitor_note.competitor_note_edited_by_fk set null",
+				"competitor_note.competitor_note_written_by_fk set null",
 				/* V15. Vrsta velicine je sifarnik pa RESTRICT, kao i svaki drugi. Priznanje ide sa
 				   clanom, ali definicija NE odlazi dok je neko ima: sta je osvojeno ostaje osvojeno,
 				   pa prepisivanje spiska znacaka ne sme tiho da odnese tudja priznanja. */

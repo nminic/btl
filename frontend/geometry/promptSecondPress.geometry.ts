@@ -208,6 +208,25 @@ const SHEETS: Sheet[] = [
     opener: (page) => page.getByRole('button', { name: 'Aktiviraj', exact: true }).filter({ visible: true }),
   },
   {
+    /* „Beleške” (27.12.2026), the window of the notes about one member, which reads them as it opens: while the read is
+       out it has „Zatvori” alone. */
+    draws: 'pages/admin/RosterNotesWindow.tsx',
+    reaches: { width: 360, text: 100 },
+    path: '/sr/administracija/takmicari?prikaz=svi',
+    ready: THE_ROSTER_IS_READY,
+    answers: {
+      ...everyAnswer(),
+      '/api/me': ADMIN,
+      '/api/frozen-seasons': [],
+      '/api/roster/105/notes': {
+        notes: [{ id: 7, body: 'Majicu preuzima na trci.', revision: 0, writtenOn: '2026-12-02', writtenBy: 'Milena Savić', editedOn: null, editedBy: null }],
+      },
+    },
+    asks: /^Beleške: Petar Lazić/,
+    opener: (page) => page.getByRole('button', { name: /^Beleške( \(\d+\))?, Petar Lazić$/ }).filter({ visible: true }),
+    loaded: (dialog) => dialog.getByText('Majicu preuzima na trci.', { exact: true }),
+  },
+  {
     /* „Majice” (27.12.2026), the window of the sizes of the shirts, which asks nothing: „Zatvori” is its one button,
        under the table of the sizes. The window stands at the top of the screen and its button below the one that opens
        it, at every width, so no scroll of the page puts the one under the other (measured 27.12.2026 at 360px: 561px

@@ -97,9 +97,16 @@ describe('the list of resources', () => {
       'pages',
       'pages/standing',
       'pairs',
+      /* Thirty-five since the same day, with the block „Zdravlje sistema” of the panel (`PanelHealthApi`). */
+      'panel/health',
       /* Thirty-one since 27.12.2026, with the panel of the administration: the season on sale in numbers (`PanelSeasonApi`),
          answered to the administrator alone. */
       'panel/season',
+      /* Thirty-four since the same day, with the letters counted day by day (`PanelMailApi`). */
+      'panel/mail',
+      /* Thirty-three since the same day, with the notes of the administration about a competitor (`CompetitorNotesApi`), answered to
+         the administrator alone: the last three on the panel, and how many there are about whom, for the mark in the row. */
+      'panel/notes',
       'places',
       'pricing',
       /* Twenty-nine since 23.12.2026, with the screen „Cenovnik” of the administration: the price list together with whom a
@@ -115,6 +122,7 @@ describe('the list of resources', () => {
       /* Twenty-six since 19.12.2026, with the screen „Takmičari” of the administration (`RosterApi`): one row per
          competitor, each column served only where the reader's rights open it. */
       'roster',
+      'roster/notes',
       /* Twenty-five since 24.11.2026, with the sponsors entered in the administration (PDL, „Strana za
          upravljanje sponzorima"): the front page's sponsor of the day and strip at `/api/sponsors`
          (`SponsorApi`), asked in the reader's language as `pages` is, and the administration's list at

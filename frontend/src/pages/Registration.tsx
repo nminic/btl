@@ -9,6 +9,7 @@ import { FormRenderer } from '../forms/FormRenderer'
 import type { FormValues } from '../forms/types'
 import { REFERRAL_CODE } from '../data/pricing'
 import { askTheServer, type Answer } from './account/askTheServer'
+import { whereThisVisitCameFrom } from '../app/countVisits'
 import { aStampOldEnough, untilOldEnough, whenTheFormWasOpened } from './account/formOpened'
 import { WHEN_ASKING_FOR_THE_LINK_AGAIN, WHEN_REGISTERING } from './account/refusals'
 import { ServerSaid } from './account/ServerSaid'
@@ -619,6 +620,7 @@ export function Registration() {
         ...now.body,
         formOpened,
         formCheck: now.formCheck,
+        ...whereThisVisitCameFrom(),
       })
       mine.posting = false
 

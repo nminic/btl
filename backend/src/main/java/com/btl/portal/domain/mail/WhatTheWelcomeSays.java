@@ -145,7 +145,7 @@ public final class WhatTheWelcomeSays {
 	 * that asks for money begins with that one sentence and an empty line, and the reminder keeps the empty line.
 	 */
 	public static Said asAReminder(Said letter, MailLanguage in, int season) {
-		return new Said(letter.subject(), asAReminder(letter.body(), in, season));
+		return new Said(letter.subject(), asAReminder(letter.body(), in, season), letter.about());
 	}
 
 	/** The same, for the words of the HTML version, which begin as the plain ones do. */
@@ -161,7 +161,7 @@ public final class WhatTheWelcomeSays {
 	 * nam je što si sa nama.""; „ostatak pisma ostaje isti"). A woman reads the feminine one, as everywhere else.
 	 */
 	public static Said asAWelcome(Said letter, MailLanguage in, Gender reader) {
-		return new Said(letter.subject(), asAWelcome(letter.body(), in, reader));
+		return new Said(letter.subject(), asAWelcome(letter.body(), in, reader), letter.about());
 	}
 
 	/** The same, for the words of the HTML version. */
@@ -311,7 +311,8 @@ public final class WhatTheWelcomeSays {
 
 		return new Said(
 				new MessageFormat(reader.words(words, woman, letter.key() + ".subject"), Locale.ROOT).format(values),
-				new MessageFormat(reader.words(words, woman, letter.key() + ".body"), Locale.ROOT).format(values));
+				new MessageFormat(reader.words(words, woman, letter.key() + ".body"), Locale.ROOT).format(values),
+				WhatItIsAbout.PAYMENT);
 	}
 
 	/**

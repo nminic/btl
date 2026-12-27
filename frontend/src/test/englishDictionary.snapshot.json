@@ -4203,5 +4203,160 @@
       "total": "Total",
       "before": "Until {day}"
     }
+  },
+  "panelHealth": {
+    "title": "Health of the system",
+    "noRecord": "The server left no record of it.",
+    "lastGood": "Tried {run}, and the last good one was {when}",
+    "neverGood": "Tried {run}, and there is no good one before it on record",
+    "errors": {
+      "some": {
+        "one": "{count} error in 24 hours",
+        "few": "{count} errors in 24 hours",
+        "other": "{count} errors in 24 hours"
+      },
+      "none": "No errors in 24 hours",
+      "last": "The last one {when}",
+      "lastWas": "The last one was {when}",
+      "never": "None has been recorded yet",
+      "show": "Show the errors",
+      "times": {
+        "one": "({count} time)",
+        "few": "({count} times)",
+        "other": "({count} times)"
+      }
+    },
+    "version": {
+      "is": "The last version went up",
+      "unknown": "It is not known when the last version went up"
+    },
+    "copy": {
+      "good": "The backup succeeded",
+      "failed": "The backup failed",
+      "old": "The backup is late",
+      "unknown": "It is not known whether the backup succeeded",
+      "size": "{when}, {size} MB",
+      "oldSince": "The last good one was {when}, and one is made every night"
+    },
+    "proof": {
+      "good": "The trial restore of the backup succeeded",
+      "failed": "The trial restore of the backup failed",
+      "old": "The trial restore of the backup is late",
+      "unknown": "It is not known whether the trial restore of the backup succeeded",
+      "oldSince": "The last good one was {when}, and one is made every month"
+    },
+    "disk": {
+      "good": "There is room on the disk",
+      "low": "The disk is running out of room",
+      "unknown": "It is not known how much room there is on the disk",
+      "free": "{free} of {total} GB free"
+    },
+    "google": {
+      "written": "Google calendars are being written",
+      "stuck": "Writing into Google calendars is failing",
+      "nobody": "Nobody has linked a Google calendar yet",
+      "notOffered": "Google Calendar is not switched on for this server",
+      "linked": {
+        "one": "{count} linked account",
+        "few": "{count} linked accounts",
+        "other": "{count} linked accounts"
+      },
+      "failing": {
+        "one": "writing into {count} is failing now",
+        "few": "writing into {count} is failing now",
+        "other": "writing into {count} is failing now"
+      },
+      "broken": {
+        "one": "{count} has lost its link",
+        "few": "{count} have lost their link",
+        "other": "{count} have lost their link"
+      },
+      "last": "last written {when}"
+    }
+  },
+  "panelMail": {
+    "title": "E-mails",
+    "period": "Period",
+    "days": {
+      "14": "14 days",
+      "30": "30 days"
+    },
+    "sentToday": "sent today",
+    "meter": "{spent} of {limit} used today",
+    "spent": "{spent} of {limit} have been used today, so at most {left} are left. An e-mail about an entered or approved result uses two, because a copy goes to the league as well.",
+    "kind": {
+      "account": "Account and sign-in",
+      "payment": "Payments",
+      "result": "Results"
+    },
+    "short": {
+      "account": "Account",
+      "payment": "Payments",
+      "result": "Results"
+    },
+    "today": "today",
+    "total": "{number} in total",
+    "asATable": "Show as a table",
+    "caption": "E-mails sent, by day",
+    "day": "Day",
+    "altogether": "Total",
+    "noneRefused": {
+      "14": "No e-mail was refused on sending in the last 14 days.",
+      "30": "No e-mail was refused on sending in the last 30 days.",
+      "since": "No e-mail has been refused on sending since the counting began ({day})."
+    },
+    "refused": {
+      "14": {
+        "one": "{number} e-mail was refused on sending in the last 14 days.",
+        "few": "{number} e-mails were refused on sending in the last 14 days.",
+        "other": "{number} e-mails were refused on sending in the last 14 days."
+      },
+      "30": {
+        "one": "{number} e-mail was refused on sending in the last 30 days.",
+        "few": "{number} e-mails were refused on sending in the last 30 days.",
+        "other": "{number} e-mails were refused on sending in the last 30 days."
+      },
+      "since": {
+        "one": "{number} e-mail has been refused on sending since the counting began ({day}).",
+        "few": "{number} e-mails have been refused on sending since the counting began ({day}).",
+        "other": "{number} e-mails have been refused on sending since the counting began ({day})."
+      }
+    }
+  },
+  "rosterNotes": {
+    "action": "Notes",
+    "actionWith": "Notes ({count})",
+    "title": "Notes: {name}",
+    "says": "Only the administrator sees the notes. The competitor does not see them and is not told about them.",
+    "unreadable": "The notes cannot be loaded right now. Wait a moment, then try again.",
+    "none": "There are no notes about this competitor yet.",
+    "written": "{day} · {who}",
+    "edited": "edited {day} · {who}",
+    "new": "New note",
+    "save": "Save the note",
+    "saved": "The note has been saved.",
+    "edit": "Edit",
+    "editOf": "Edit the note of {day}",
+    "editing": "Editing the note of {day}",
+    "saveEdit": "Save the change",
+    "changed": "The note has been changed.",
+    "delete": "Delete",
+    "deleteOf": "Delete the note of {day}",
+    "question": "This note will be deleted for good:",
+    "yes": "Delete the note",
+    "deleted": "The note has been deleted.",
+    "cancel": "Cancel",
+    "empty": "Write the text of the note.",
+    "refused": {
+      "theFormIsNotComplete": "The note was not saved because it has no text. Write it and try again.",
+      "theNoteIsTooLong": "A note can have at most 500 characters. Shorten it and save it again.",
+      "theNoteHasMovedOn": "Somebody has changed this note in the meantime, and its new text now stands above. Your text is still in the field. If you save it, it will replace the one above.",
+      "theNoteIsGone": "This note has been deleted in the meantime. Your text is still in the field and you can save it as a new note.",
+      "movedBeforeTheDeletion": "Somebody has changed this note in the meantime. Read its new text, then delete it if you still want to."
+    }
+  },
+  "panelNotes": {
+    "title": "Latest notes about members",
+    "none": "There are no notes yet. They are written on the Competitors screen, in the row of a member."
   }
 }

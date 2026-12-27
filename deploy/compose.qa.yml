@@ -245,6 +245,9 @@ services:
       BTL_GOOGLE_CLIENT_ID: ${QA_GOOGLE_CLIENT_ID:-}
       BTL_GOOGLE_CLIENT_SECRET: ${QA_GOOGLE_CLIENT_SECRET:-}
       BTL_GOOGLE_TOKEN_KEY: ${QA_GOOGLE_TOKEN_KEY:-}
+      # Whether visits are counted: `true` counts, anything else does not. Turned on together with the
+      # sentence of the privacy policy that says so, and never before it.
+      BTL_VISITS_COUNTING: ${QA_VISITS_COUNTING:-false}
       # The JVM sizes the heap from the cgroup limit below, not from the host's
       # 3.7 GB, so this is what keeps it from taking a quarter of the machine.
       # SerialGC is what a 2 vCPU box would pick anyway and costs the least in
