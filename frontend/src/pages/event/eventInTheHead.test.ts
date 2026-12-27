@@ -31,8 +31,9 @@ describe('the title and the description of an event', () => {
 
   /* As the server reads it: an event that holds no races is on the day it carries itself, whatever is written under it. */
   it('reads a training off its own day and never off a race left under it', () => {
-    const left = { ...cases[0], event: { ...cases[0].event, kind: 'training', date: '2027-03-03' } }
+    const training = cases.filter((one) => one.what === 'a training with an hour')
+    const left: Race[] = JSON.parse('[{ "eventId": 1, "date": "2027-04-17" }]')
 
-    expect(eventInTheHead(event(left), races(left), serbian, 'sr').description).toBe('Beograd, 3. mart 2027.')
+    expect(training.map((one) => eventInTheHead(event(one), left, serbian, 'sr').description)).toEqual(['Beograd, 3. mart 2027.'])
   })
 })
