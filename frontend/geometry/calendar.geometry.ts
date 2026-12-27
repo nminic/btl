@@ -244,6 +244,32 @@ for (const at of [...GRID, ...LIST]) {
   })
 }
 
+/* A READER'S LETTERS ARE OFTEN WIDER THAN THIS MACHINE'S. The sheet asks for the system's sans, and the one of the runner
+   broke „Novogodišnji” in a weekday column and „Teljesítménytúra” on a telephone at 200% text while Windows drew both whole
+   (CI of PR 1098). So the same claims are read once more in Arial, or Liberation Sans, which has its widths and is what
+   the runner draws in. */
+const WIDE_LETTERS = "Arial, 'Liberation Sans', sans-serif"
+
+for (const at of [...GRID, ...LIST]) {
+  test(`no word is broken or runs out in wider letters, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY_HIS, HIS_ANSWERS)
+
+    await page.addStyleTag({ content: `:root { --sans: ${WIDE_LETTERS}; }` })
+
+    const family = await page.locator('.tile__name').first().evaluate((one) => getComputedStyle(one).fontFamily)
+
+    expect(family, 'NOT MEASURED: the wider letters did not take').toMatch(/^Arial/)
+
+    const wrong = await page.evaluate(whatIsWrong)
+
+    expect(wrong.tiles, 'every event is drawn').toBeGreaterThanOrEqual(ALL.length - 1)
+    expect(wrong.broken, 'words broken in the middle').toEqual([])
+    expect(wrong.out, 'what runs out of its tile').toEqual([])
+    expect(wrong.over, 'tiles over one another').toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'the page scrolls sideways').toBeLessThanOrEqual(0)
+  })
+}
+
 for (const at of GRID) {
   test(`a bar stands over the days of its event and its lengths at its right end, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, CALENDAR, READY, ANSWERS)

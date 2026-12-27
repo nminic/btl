@@ -337,12 +337,20 @@
 @container (width < 12.4em) {
   .tile {
     grid-auto-flow: row dense;
+    --tile-pad: var(--space-6);
+
     column-gap: var(--space-4);
-    padding-inline: var(--space-6);
+    padding-inline: var(--tile-pad);
   }
 
+  /* A name whose longest word is wider than its room takes the padding at the end of the tile as well: a reader's letters
+     may be wider than this machine's, and „Novogodišnji” in a weekday column was then broken in the middle. As wide as its
+     room otherwise, so where the words fit nothing is wrapped any differently. */
   .tile .tile__name {
     grid-column: 1 / -1;
+    inline-size: min-content;
+    min-inline-size: 100%;
+    max-inline-size: calc(100% + var(--tile-pad));
   }
 
   .tile__note {
@@ -519,6 +527,8 @@
 }
 
 .agenda .tile {
+  --tile-pad: var(--space-10);
+
   min-block-size: 2.75rem;
   padding: var(--space-8) var(--space-10);
   font-size: 0.95rem;
@@ -566,7 +576,9 @@
   }
 
   .agenda .tile {
-    padding-inline: var(--space-8);
+    --tile-pad: var(--space-8);
+
+    padding-inline: var(--tile-pad);
   }
 }
 
