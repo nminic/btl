@@ -95,7 +95,8 @@ class EveryTextColumnIsClassifiedTest {
 				"season_award.who", "season_board.race_name", "season_board.who", "season_competitor.who",
 				"season_league_column.name", "season_league_standing.league_name", "season_league_standing.who",
 				"season_pair_half.who", "season_team.name", "season_team_member.who", "sponsor.name", "team.city",
-				"team.name", "verification.decided_by_name", "visit_post_name.name");
+				"team.name", "verification.decided_by_name", "visit_post_name.name",
+				"typed_town_position.name");
 
 		put(kinds, Kind.NOT_PROSE, "account.mail_language", "account.password_hash", "account_admin_right.right_code",
 				"account_session.token_hash", "admin_right.code", "admin_right.scope", "admin_right.target",
