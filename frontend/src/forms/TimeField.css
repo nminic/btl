@@ -38,21 +38,21 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   color: var(--text);
-  background: transparent;
   border: 0;
   border-radius: var(--radius-6);
+}
+
+/* The ground is the frame's, and that of a held box is the one every held control wears (`FormRenderer.css`). */
+.timebox__figure:read-write {
+  background: transparent;
 }
 
 .timebox__figure::placeholder {
   color: var(--text-muted);
 }
 
-.timebox__figure:focus {
+.timebox__figure:read-write:focus {
   background: var(--surface-hover);
-}
-
-.timebox__figure[aria-disabled='true'] {
-  cursor: default;
 }
 
 .timebox__colon {
@@ -92,9 +92,11 @@
 }
 
 /* And one that will not answer does not light up (`DatePicker.css`). */
-.timebox__open[aria-disabled='true'],
-.timebox__open[aria-disabled='true']:hover {
+.timebox__open[aria-disabled='true'] {
   cursor: default;
+}
+
+.timebox__open[aria-disabled='true']:hover {
   color: var(--text-muted);
   background: transparent;
 }

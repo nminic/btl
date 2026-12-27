@@ -3,6 +3,7 @@ import { outsideOf } from '../components/outsideOf'
 import { useI18n } from '../i18n/useI18n'
 import { standBesideItsField } from './besideItsField'
 import { clockFault, inTwoBoxes, lengthFault, outOfTwoBoxes, readClock, readLength, writtenLength } from './clockField'
+import { heldFigure } from './held'
 import './TimeField.css'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
@@ -245,7 +246,7 @@ export function TimeField({
 
   /** What both boxes are, which is everything but whose figure they hold. */
   const either = {
-    className: 'timebox__figure',
+    className: heldFigure(locked),
     type: 'text',
     inputMode: 'numeric',
     autoComplete: 'off',

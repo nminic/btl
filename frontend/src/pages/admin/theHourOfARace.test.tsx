@@ -8,6 +8,7 @@ import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { boxesOfTime, emptyTime, timeField, timeIn, typeTime } from '../../test/timeField'
 import { setupUser, type Pressing } from '../../test/user'
 
 /* Every wait is half of the case's own clock (btl/CLAUDE.md, section 25). */
@@ -36,9 +37,9 @@ const RACES = [
   of(5, 'Nedeljna', { distanceKm: 3, category: 'short', startTime: '09:00', date: SUNDAY }),
 ]
 
-const start = (n: number) => screen.getByRole<HTMLInputElement>('textbox', { name: `Start, ${String(n)}. trka` })
-const limit = (n: number) => screen.getByRole<HTMLInputElement>('textbox', { name: `Limit (h), ${String(n)}. trka` })
-const starts = () => screen.getAllByRole<HTMLInputElement>('textbox', { name: /^Start, / }).map((one) => one.value)
+const start = (n: number) => timeField(`Start, ${String(n)}. trka`)
+const limit = (n: number) => timeField(`Limit, ${String(n)}. trka`)
+const starts = () => screen.getAllByRole('group', { name: /^Start, / }).map(timeIn)
 
 describe('the start and the limit of the races of an event', () => {
   let server: ReturnType<typeof serverThat>
@@ -95,16 +96,16 @@ describe('the start and the limit of the races of an event', () => {
   it('open as they were written, each beside its own race', async () => {
     await open('izmena=710')
 
-    expect(starts()).toEqual(['9.00', '9.00', '11.15', '9.00', '9.00'])
-    expect([limit(1).value, limit(2).value]).toEqual(['6', ''])
+    expect(starts()).toEqual(['09:00', '09:00', '11:15', '09:00', '09:00'])
+    expect([timeIn(limit(1)), timeIn(limit(2))]).toEqual(['6:00', ''])
   })
 
   it('are written once for the races of a day that start together, and not for one that starts apart or on another day', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(1), '8.30')
+    await typeTime(user, start(1), '8.30')
 
-    expect(starts()).toEqual(['8.30', '8.30', '11.15', '8.30', '9.00'])
+    expect(starts()).toEqual(['08:30', '08:30', '11:15', '08:30', '09:00'])
 
     await save(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
@@ -119,28 +120,28 @@ describe('the start and the limit of the races of an event', () => {
   it('are changed on one race alone where it is not the first of its day', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(2), '10')
+    await typeTime(user, start(2), '10')
 
-    expect(starts()).toEqual(['9.00', '10', '11.15', '9.00', '9.00'])
+    expect(starts()).toEqual(['09:00', '10:00', '11:15', '09:00', '09:00'])
   })
 
   /* A box emptied on the way to another hour holds for a moment what a race with no hour holds. */
   it('do not reach a race with no hour on the way from one hour to another', async () => {
     const user = await open('izmena=710')
 
-    await user.clear(start(3))
-    await type(user, start(1), '7')
+    await emptyTime(user, start(3))
+    await typeTime(user, start(1), '7')
 
-    expect(starts()).toEqual(['7', '7', '', '7', '9.00'])
+    expect(starts()).toEqual(['07:00', '07:00', '', '07:00', '09:00'])
   })
 
   it('open on a new row at the hour of the first race of its day', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(1), '7.45')
+    await typeTime(user, start(1), '7.45')
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
 
-    expect(starts().at(-1)).toBe('7.45')
+    expect(starts().at(-1)).toBe('07:45')
   })
 
   const day = (n: number) => screen.getByRole<HTMLInputElement>('textbox', { name: `Datum, ${String(n)}. trka` })
@@ -148,32 +149,32 @@ describe('the start and the limit of the races of an event', () => {
   it('follow the day of a new row until an hour is typed into it', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(5), '10.30')
+    await typeTime(user, start(5), '10.30')
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
-    expect(start(6).value).toBe('9.00')
+    expect(timeIn(start(6))).toBe('09:00')
 
     await type(user, day(6), '19/04/2026')
-    expect(start(6).value).toBe('10.30')
+    expect(timeIn(start(6))).toBe('10:30')
 
     await type(user, day(6), '20/04/2026')
-    expect(start(6).value).toBe('')
+    expect(timeIn(start(6))).toBe('')
 
-    await type(user, start(6), '12')
+    await typeTime(user, start(6), '12:')
     await type(user, day(6), '19/04/2026')
-    expect(start(6).value).toBe('12')
+    expect(timeIn(start(6))).toBe('12:00')
   })
 
   /* The hour that comes to a new row with its day was not typed into it, so it still goes where the row goes. */
   it('follow the day of a new row whose hour was typed for the whole day', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(5), '10.30')
+    await typeTime(user, start(5), '10.30')
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
-    await type(user, start(1), '8')
-    expect(start(6).value).toBe('8')
+    await typeTime(user, start(1), '8')
+    expect(timeIn(start(6))).toBe('08:00')
 
     await type(user, day(6), '19/04/2026')
-    expect(start(6).value).toBe('10.30')
+    expect(timeIn(start(6))).toBe('10:30')
   })
 
   it('are not lost on a new row moved to a day before the race whose hour it follows there', async () => {
@@ -181,13 +182,13 @@ describe('the start and the limit of the races of an event', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
     await type(user, day(6), '20/04/2026')
-    await type(user, start(6), '10')
+    await typeTime(user, start(6), '10:')
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
     await type(user, day(7), '21/04/2026')
-    expect(start(7).value).toBe('')
+    expect(timeIn(start(7))).toBe('')
 
     await type(user, day(6), '21/04/2026')
-    expect([start(6).value, start(7).value]).toEqual(['10', '10'])
+    expect([timeIn(start(6)), timeIn(start(7))]).toEqual(['10:00', '10:00'])
   })
 
   it('stay away from a new row emptied with the first race of its day, when another race is moved onto it', async () => {
@@ -195,18 +196,18 @@ describe('the start and the limit of the races of an event', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nova trka' }))
     await type(user, day(6), '19/04/2026')
-    await user.clear(start(5))
-    expect(start(6).value).toBe('')
+    await emptyTime(user, start(5))
+    expect(timeIn(start(6))).toBe('')
 
     await type(user, day(3), '19/04/2026')
-    expect([start(5).value, start(6).value]).toEqual(['', ''])
+    expect([timeIn(start(5)), timeIn(start(6))]).toEqual(['', ''])
   })
 
-  it('are taken away by emptying the box, and a limit is written with a comma', async () => {
+  it('are taken away by emptying the boxes, and a limit is written as hours and minutes', async () => {
     const user = await open('izmena=710')
 
-    await user.clear(start(3))
-    await type(user, limit(3), '1,5')
+    await emptyTime(user, start(3))
+    await typeTime(user, limit(3), '1:30')
     await save(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
 
@@ -218,20 +219,22 @@ describe('the start and the limit of the races of an event', () => {
   it('are refused in words beside the box where they are no hour and no limit, and nothing is sent', async () => {
     const user = await open('izmena=710')
 
-    await type(user, start(3), '25.00')
-    await type(user, limit(2), '300')
+    await typeTime(user, start(3), '25')
+    await typeTime(user, limit(2), '300:')
     await save(user)
 
-    expect(start(3)).toHaveAccessibleDescription('Upiši sat, na primer 9.00.')
-    expect(start(3)).toBeInvalid()
-    expect(limit(2)).toHaveAccessibleDescription('Dozvoljene su vrednosti od 0,1 do 200.')
+    const [hour] = boxesOfTime(start(3))
+
+    expect(hour).toHaveAccessibleDescription('Sati idu od 0 do 23.')
+    expect(hour).toBeInvalid()
+    expect(boxesOfTime(limit(2))[0]).toHaveAccessibleDescription('Dozvoljene su vrednosti od 0:06 do 200:00.')
     expect(sent).toEqual([])
   })
 
   it('go with a copy of the event into the next year, on every race of it', async () => {
     const user = await open('kopija=710')
 
-    expect(starts()).toEqual(['9.00', '9.00', '11.15', '9.00', '9.00'])
+    expect(starts()).toEqual(['09:00', '09:00', '11:15', '09:00', '09:00'])
 
     await save(user)
     await screen.findByRole('status', { name: 'Sačuvano' })
@@ -247,14 +250,14 @@ describe('the start and the limit of the races of an event', () => {
   })
 
   describe('and the hour of a training', () => {
-    const its = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Start/ })
+    const its = () => timeField('Start')
 
     it('is written on the event, once', async () => {
       const user = await open('izmena=720')
 
-      expect(its().value).toBe('18.30')
+      expect(timeIn(its())).toBe('18:30')
 
-      await type(user, its(), '9')
+      await typeTime(user, its(), '9')
       await save(user)
       await screen.findByRole('status', { name: 'Sačuvano' })
 
@@ -264,14 +267,15 @@ describe('the start and the limit of the races of an event', () => {
     it('goes with its copy, and is refused where it is no hour', async () => {
       const user = await open('kopija=720')
 
-      expect(its().value).toBe('18.30')
+      expect(timeIn(its())).toBe('18:30')
 
-      await type(user, its(), 'uveče')
+      await emptyTime(user, its())
+      await user.type(boxesOfTime(its())[1], '30')
       await save(user)
-      expect(its()).toHaveAccessibleDescription('Upiši sat, na primer 9.00.')
+      expect(boxesOfTime(its())[0]).toHaveAccessibleDescription('Upiši sat, na primer 9:00.')
       expect(sent).toEqual([])
 
-      await type(user, its(), '18.30')
+      await typeTime(user, its(), '18.30')
       await save(user)
       await screen.findByRole('status', { name: 'Sačuvano' })
       expect(sent.map((one) => [one.what, one.body.startTime])).toEqual([['POST /api/events', '18:30']])

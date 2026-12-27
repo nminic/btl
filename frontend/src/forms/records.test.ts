@@ -145,12 +145,12 @@ describe('the values a form opens with', () => {
 })
 
 describe('the hour a form opens with', () => {
-  it('is empty for a record that keeps no start, and written the portal way for one that does', () => {
+  it('is empty for a record that keeps no start, and holds the hour of one that does', () => {
     /* A hole and a null open an empty box, as every other field does: the word "undefined" read as an hour
        would open as „NaN." and be sent back to the server on the next save. */
     expect(valuesFor(dogadjaj, {}).startTime).toBe('')
     expect(valuesFor(dogadjaj, { startTime: null }).startTime).toBe('')
-    expect(valuesFor(dogadjaj, { startTime: '09:00' }).startTime).toBe('9.00')
+    expect(valuesFor(dogadjaj, { startTime: '09:00' }).startTime).toBe('09:00')
   })
 })
 

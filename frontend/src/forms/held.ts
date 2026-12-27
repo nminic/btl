@@ -25,5 +25,13 @@
  * into one condition would be inventing a fact rather than housing one.
  */
 export function heldControl(held: boolean): string {
-  return held ? 'field__control field__control--held' : 'field__control'
+  return `field__control${dress(held)}`
 }
+
+/** The same for one box of a field of time (`TimeField.tsx`), which stands inside a frame and is no control of its own to
+ *  look at. */
+export function heldFigure(held: boolean): string {
+  return `timebox__figure${dress(held)}`
+}
+
+const dress = (held: boolean) => (held ? ' field__control--held' : '')

@@ -55,9 +55,9 @@ class WhatARaceSaysTest {
 	void aRaceSaysItsStartFirstAndItsLimitLast() {
 		WhatARaceSays marathon = race("Maraton", SATURDAY, "09:05", "42.20", 250, 0, 6 * 3600);
 
-		assertThat(said(SERBIAN, marathon)).startsWith("Maraton: start 9.05, 42,2 km, uspon 250 m, limit 6 h\n");
-		assertThat(said(ENGLISH, marathon)).startsWith("Maraton: start 9.05, 42.2 km, ascent 250 m, time limit 6 h\n");
-		assertThat(said(SERBIAN, race("Slobodna", SATURDAY, "17:30", "0.00", 0, 0, 0))).startsWith("Slobodna: start 17.30\n");
+		assertThat(said(SERBIAN, marathon)).startsWith("Maraton: start 9:05, 42,2 km, uspon 250 m, limit 6 h\n");
+		assertThat(said(ENGLISH, marathon)).startsWith("Maraton: start 9:05, 42.2 km, ascent 250 m, time limit 6 h\n");
+		assertThat(said(SERBIAN, race("Slobodna", SATURDAY, "17:30", "0.00", 0, 0, 0))).startsWith("Slobodna: start 17:30\n");
 		assertThat(said(SERBIAN, race("Bez starta", SATURDAY, null, "5.00", 0, 0, 5400)))
 				.startsWith("Bez starta: 5 km, limit 1 h 30 min\n");
 	}
@@ -66,7 +66,7 @@ class WhatARaceSaysTest {
 	@Test
 	void aTimedRaceSaysNoLimitBesideItsTime() {
 		assertThat(said(SERBIAN, race("Vremenska", SATURDAY, "10:00", "0.00", 0, 24 * 3600, 6 * 3600)))
-				.startsWith("Vremenska: start 10.00, 24 h\n");
+				.startsWith("Vremenska: start 10:00, 24 h\n");
 	}
 
 	@Test

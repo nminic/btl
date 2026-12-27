@@ -20,7 +20,7 @@ import { setupUser } from '../../test/user'
  *
  * <p>- „U prvom redu mora da se vidi Trka, Datum, Vrsta, a onda u drugom redu: Ako je obeleženo
  * Dužinska ili Slobodna, onda Dužina, Uspon, Spust", and for a timed race, chosen between the
- * outcomes he was offered, only „Trajanje (h)".
+ * outcomes he was offered, only „Trajanje".
  *
  * <p><b>What is asked is where a control stands and which line it is on</b>, found by its label and
  * its name as a reader finds it. `.form__row` and `.race__row` are named only to say „the same
@@ -75,14 +75,17 @@ async function open(way: Way, races = 2) {
 
 const raceNumber = (n: number) => within(screen.getByRole('group', { name: `${n}. trka` }))
 
-/** The names of the boxes of one race, in the order they stand on the screen. */
-const boxesOf = (n: number): string[] =>
-  [
-    ...raceNumber(n).queryAllByRole('textbox'),
-    ...raceNumber(n).queryAllByRole('combobox'),
-  ]
-    .sort((left, right) => (follows(left, right) ? -1 : 1))
-    .map((one) => (one.getAttribute('aria-label') ?? '').replace(/, \d+\. trka$/, ''))
+/** What a box of a race is called without the race it is of. A field of time is two boxes and is named once. */
+const named = (box: Element) => (box.getAttribute('aria-label') ?? '').replace(/, \d+\. trka(, sati|, minuti)?$/, '')
+
+/** The names of the fields of one race, in the order they stand on the screen. */
+const boxesOf = (n: number): string[] => [
+  ...new Set(
+    [...raceNumber(n).queryAllByRole('textbox'), ...raceNumber(n).queryAllByRole('combobox')]
+      .sort((left, right) => (follows(left, right) ? -1 : 1))
+      .map(named),
+  ),
+]
 
 /** The lines of one race and what stands on each, by the first word of the box's name. */
 function linesOf(n: number): string[][] {
@@ -94,10 +97,7 @@ function linesOf(n: number): string[][] {
   ].sort((left, right) => (follows(left, right) ? -1 : 1))) {
     const line = must(box.closest('.race__row'), 'the line a box of a race stands on')
 
-    lines.set(line, [
-      ...(lines.get(line) ?? []),
-      (box.getAttribute('aria-label') ?? '').replace(/, \d+\. trka$/, ''),
-    ])
+    lines.set(line, [...new Set([...(lines.get(line) ?? []), named(box)])])
   }
 
   return [...lines.values()]
@@ -233,7 +233,7 @@ describe('the fields of an event, line by line', () => {
     await user.click(await screen.findByRole('button', { name: 'Novi događaj' }))
     await user.selectOptions(screen.getByLabelText(/^Vrsta događaja/), kind)
 
-    expect(screen.queryByRole('textbox', { name: /^Start/ }) !== null).toBe(asked)
+    expect(screen.queryByRole('group', { name: 'Start' }) !== null).toBe(asked)
   }, SLOW)
 })
 
@@ -246,7 +246,7 @@ describe('a race, in two lines', () => {
       for (const n of [1, 2]) {
         expect(linesOf(n), `race ${String(n)}`).toEqual([
           ['Trka', 'Datum', 'Vrsta'],
-          ['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit (h)'],
+          ['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit'],
         ])
       }
     },
@@ -256,7 +256,7 @@ describe('a race, in two lines', () => {
   it('stands in the order the owner wrote, which the date does not lead', async () => {
     await open('change')
 
-    expect(boxesOf(1)).toEqual(['Trka', 'Datum', 'Vrsta', 'Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit (h)'])
+    expect(boxesOf(1)).toEqual(['Trka', 'Datum', 'Vrsta', 'Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit'])
   }, SLOW)
 
   it.each(WAYS)(
@@ -266,7 +266,7 @@ describe('a race, in two lines', () => {
 
       await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'time')
 
-      expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Trajanje (h)', 'Start']])
+      expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Trajanje', 'Start']])
       /* The three it is not asked for are not drawn at all, and not merely not asked: a cell that
          is not on the screen cannot be the reason a press is refused. */
       for (const gone of [/^Dužina/, /^Uspon/, /^Spust/]) {
@@ -290,8 +290,8 @@ describe('a race, in two lines', () => {
 
       await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'free')
 
-      expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit (h)']])
-      expect(boxesOf(1), 'a free race draws more than its name, day, kind and hours').toEqual(['Trka', 'Datum', 'Vrsta', 'Start', 'Limit (h)'])
+      expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit']])
+      expect(boxesOf(1), 'a free race draws more than its name, day, kind and hours').toEqual(['Trka', 'Datum', 'Vrsta', 'Start', 'Limit'])
       for (const gone of [/^Dužina/, /^Uspon/, /^Spust/, /^Trajanje/]) {
         expect(raceNumber(1).queryByLabelText(gone), `a free race draws ${String(gone)}`).toBeNull()
       }
@@ -309,7 +309,7 @@ describe('a race, in two lines', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'free')
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'length')
 
-    expect(linesOf(1)[1]).toEqual(['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit (h)'])
+    expect(linesOf(1)[1]).toEqual(['Dužina (km)', 'Uspon (m)', 'Spust (m)', 'Start', 'Limit'])
   }, SLOW)
 
   it('draws no duration on a race of a length', async () => {
@@ -323,13 +323,13 @@ describe('a race, in two lines', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 2. trka' }), 'time')
 
-    expect(linesOf(2)[1]).toEqual(['Trajanje (h)', 'Start'])
+    expect(linesOf(2)[1]).toEqual(['Trajanje', 'Start'])
     expect(linesOf(1)[1], 'the first race followed the kind of the second').toEqual([
       'Dužina (km)',
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 2. trka' }), 'length')
@@ -339,7 +339,7 @@ describe('a race, in two lines', () => {
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
   }, SLOW)
 
@@ -351,13 +351,13 @@ describe('a race, in two lines', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'time')
 
-    expect(linesOf(1)[1]).toEqual(['Trajanje (h)', 'Start'])
+    expect(linesOf(1)[1]).toEqual(['Trajanje', 'Start'])
     expect(linesOf(2)[1], 'the second race drew the second line of the first').toEqual([
       'Dužina (km)',
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'length')
@@ -368,9 +368,9 @@ describe('a race, in two lines', () => {
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
-    expect(linesOf(2)[1]).toEqual(['Trajanje (h)', 'Start'])
+    expect(linesOf(2)[1]).toEqual(['Trajanje', 'Start'])
   }, SLOW)
 
   it('reads the kind of ITS OWN race when an event has a race of a length and a free one', async () => {
@@ -381,13 +381,13 @@ describe('a race, in two lines', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'free')
 
-    expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit (h)']])
+    expect(linesOf(1)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit']])
     expect(linesOf(2)[1], 'the second race drew the second line of the first').toEqual([
       'Dužina (km)',
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'length')
@@ -398,9 +398,9 @@ describe('a race, in two lines', () => {
       'Uspon (m)',
       'Spust (m)',
       'Start',
-      'Limit (h)',
+      'Limit',
     ])
-    expect(linesOf(2)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit (h)']])
+    expect(linesOf(2)).toEqual([['Trka', 'Datum', 'Vrsta'], ['Start', 'Limit']])
   }, SLOW)
 
   it('asks a timed race for how long it lasts, and says so in the box', async () => {
@@ -408,9 +408,10 @@ describe('a race, in two lines', () => {
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Vrsta, 1. trka' }), 'time')
 
-    const duration = raceNumber(1).getByLabelText(/^Trajanje \(h\)/)
+    const [hours, minutes] = raceNumber(1).getAllByRole('textbox', { name: /^Trajanje/ })
 
-    expect(duration).toHaveAttribute('aria-required', 'true')
-    expect(duration).toHaveAttribute('inputmode', 'decimal')
+    expect(hours).toBeRequired()
+    expect(minutes).toBeRequired()
+    expect(hours).toHaveAttribute('inputmode', 'numeric')
   }, SLOW)
 })
