@@ -18,9 +18,11 @@ const WORDS = 'Mapa je [tamo](https://primer.rs/mapa), prijave su [ovde](https:/
 const DAY = '2026-12-26'
 const before = anEvent({ id: 3, slug: 'trka-2025', date: '2025-12-26' })
 const event = anEvent({ id: 4, slug: 'trka-2026', name: 'Trka uz reku', date: DAY, copiedFrom: 3, description: WORDS })
-const races = [aRace(30, before), { ...aRace(40, event, { name: 'Desetka' }), startTime: '09:00' }]
-const ranBefore = aResult(300, races[0]!, before, '000002')
-const ran = aResult(400, races[1]!, event, '000002')
+const raceBefore = aRace(30, before)
+const race = { ...aRace(40, event, { name: 'Desetka' }), startTime: '09:00' }
+const races = [raceBefore, race]
+const ranBefore = aResult(300, raceBefore, before, '000002')
+const ran = aResult(400, race, event, '000002')
 
 const EDITIONS = `/api/events/${event.slug}/editions`
 const READS = ['/api/races', '/api/results', '/api/unscored-results', '/api/competitors', EDITIONS] as const
