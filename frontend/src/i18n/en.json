@@ -1163,22 +1163,27 @@
       "noCoasts": "The borders of the countries cannot be loaded, so the map shows only the lights. The list of countries is complete.",
       "countryWord": {
         "one": "country",
+        "few": "countries",
         "other": "countries"
       },
       "placeWord": {
         "one": "place",
+        "few": "places",
         "other": "places"
       },
       "countries": {
         "one": "{count} country",
+        "few": "{count} countries",
         "other": "{count} countries"
       },
       "places": {
         "one": "{count} place",
+        "few": "{count} places",
         "other": "{count} places"
       },
       "races": {
         "one": "{count} race",
+        "few": "{count} races",
         "other": "{count} races"
       },
       "said": "Race map: {countries}, {places}, {races}. The list of countries holds the same.",
@@ -1187,17 +1192,19 @@
       "untilYear": "Races up to the year",
       "upTo": "{year}, {races}",
       "allYears": "all years, {races}",
-      "back": "Back",
+      "back": "Starting view",
       "andMore": "and {count} more",
       "list": "Races by country and place",
       "planned": "planned",
       "noPlace": "Without a place: {races}",
       "moreCountries": {
         "one": "{count} more country",
+        "few": "{count} more countries",
         "other": "{count} more countries"
       },
       "morePlaces": {
         "one": "{count} more place",
+        "few": "{count} more places",
         "other": "{count} more places"
       }
     }

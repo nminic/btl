@@ -1,0 +1,183 @@
+import { act } from '@testing-library/react'
+import { vi } from 'vitest'
+import { intersecting, watcher } from './intersection'
+import { must } from './at'
+
+/** One thing the pen was asked for, with what it held at that moment. */
+export type Stroke = { did: string; with: unknown[]; fill: string; line: string; alpha: number; dash: number[]; mix: string }
+
+/**
+ * THE SCREEN A MAP IS DRAWN ON, for the cases that need one: a canvas that writes down what it is asked for, frames that
+ * come when the case says so, and the two watchers of the browser, told by the case what is on the screen.
+ *
+ * jsdom has none of the four, so without this a map in a case is the list and the words around it, which is what a browser
+ * without a canvas shows as well.
+ */
+export function aMapScreen(size = { width: 720, height: 500 }, { canvas = true } = {}) {
+  const strokes: Stroke[] = []
+  const frames = new Map<number, FrameRequestCallback>()
+  const sights = new Set<{ tell: (seen: boolean) => void; ahead: boolean }>()
+  const sizes = new Set<() => void>()
+  let [now, handed] = [1000, 0]
+  let hidden = false
+  const box = { ...size }
+
+  class Sight {
+    private readonly held
+
+    constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      this.held = {
+        tell: (seen: boolean) => tell([intersecting({ isIntersecting: seen })], watcher()),
+        ahead: options?.rootMargin !== undefined,
+      }
+    }
+
+    observe() {
+      sights.add(this.held)
+    }
+
+    disconnect() {
+      sights.delete(this.held)
+    }
+  }
+
+  class Sizes {
+    private readonly tell: () => void
+
+    constructor(tell: ResizeObserverCallback) {
+      this.tell = () => tell([], new ResizeObserver(() => {}))
+    }
+
+    observe() {
+      sizes.add(this.tell)
+    }
+
+    unobserve() {}
+
+    disconnect() {
+      sizes.delete(this.tell)
+    }
+  }
+
+  function aPen(of: HTMLCanvasElement) {
+    const held: Record<string, unknown> = { fillStyle: '', strokeStyle: '', globalAlpha: 1, globalCompositeOperation: 'source-over', canvas: of }
+    let dash: number[] = []
+
+    return new Proxy(held, {
+      get: (_, name) => {
+        if (Object.hasOwn(held, name)) {
+          return Reflect.get(held, name)
+        }
+
+        return (...given: unknown[]) => {
+          if (name === 'setLineDash') {
+            dash = Array.isArray(given[0]) ? given[0].map(Number) : []
+          }
+
+          strokes.push({
+            did: String(name),
+            with: given,
+            fill: String(held.fillStyle),
+            line: String(held.strokeStyle),
+            alpha: Number(held.globalAlpha),
+            dash,
+            mix: String(held.globalCompositeOperation),
+          })
+
+          return name === 'measureText' ? { width: String(given[0]).length * 7 } : name === 'createRadialGradient' ? { addColorStop: () => {} } : undefined
+        }
+      },
+    })
+  }
+
+  vi.stubGlobal('IntersectionObserver', Sight)
+  vi.stubGlobal('ResizeObserver', Sizes)
+  /* jsdom scrolls nothing. */
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: () => {} })
+  vi.stubGlobal('Path2D', class { moveTo() {} lineTo() {} closePath() {} })
+  vi.stubGlobal('requestAnimationFrame', (tell: FrameRequestCallback) => {
+    handed += 1
+    frames.set(handed, tell)
+
+    return handed
+  })
+  vi.stubGlobal('cancelAnimationFrame', (one: number) => frames.delete(one))
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'))
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const map = this.closest('.racemap__map') !== null || this.dataset.map === 'yes'
+
+    return new DOMRect(0, 0, map ? box.width : 0, map ? box.height : 0)
+  })
+  /* Written over and not spied on: the type of `getContext` is one overload for each kind of drawing. */
+  const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')
+  const pens = new WeakMap<HTMLCanvasElement, object>()
+
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value(this: HTMLCanvasElement) {
+      if (!canvas) {
+        return null
+      }
+
+      const pen = pens.get(this) ?? aPen(this)
+
+      pens.set(this, pen)
+
+      return pen
+    },
+  })
+
+  const tellAll = (seen: boolean, ahead: boolean) =>
+    act(() => {
+      for (const one of [...sights].filter((each) => each.ahead === ahead)) {
+        one.tell(seen)
+      }
+    })
+
+  return {
+    strokes,
+    /** How many frames are asked for and have not come: none is a map that stands still. */
+    waiting: () => frames.size,
+    watched: () => sights.size + sizes.size,
+    /** The map comes on the screen or leaves it. */
+    see: (seen: boolean) => tellAll(seen, false),
+    /** It comes near, which is when the coasts are asked for. */
+    comeNear: (near = true) => tellAll(near, true),
+    hide: (away: boolean) => {
+      hidden = away
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    },
+    resize: (width: number, height: number) => {
+      Object.assign(box, { width, height })
+      act(() => sizes.forEach((tell) => tell()))
+    },
+    /** Lets this many frames come, each this many milliseconds after the one before; fewer where the map stops asking. */
+    frames: (count = 1, apart = 16) => {
+      let came = 0
+
+      act(() => {
+        for (; came < count && frames.size > 0; came++) {
+          now += apart
+
+          const [[key, tell]] = [must([...frames][0], 'frame that is waiting')]
+
+          frames.delete(key)
+          tell(now)
+        }
+      })
+
+      return came
+    },
+    takeDown: () => {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+
+      if (real !== undefined) {
+        Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', real)
+      }
+    },
+  }
+}

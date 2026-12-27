@@ -1,0 +1,425 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { anAtlas, goingTo, SQUARES, type Ran } from '../../../test/aMap'
+import { must } from '../../../test/at'
+import { aMapScreen } from '../../../test/mapScreen'
+import { matchingMedia } from '../../../test/media'
+import { outlinesOf } from './outlines'
+import type { View } from './paint'
+import { Stage } from './stage'
+
+/* THE AXES: on the screen against away from it, and the tab in front against behind; the end against the last moment of
+   the playing; a place chosen in the list against one pressed on the map; a tip under the mouse against one that is pinned;
+   a reader who asked for less motion. */
+
+const RAN: Ran[] = [
+  ['2023-03-05', 'beograd'],
+  ['2023-04-05', 'nis'],
+  ['2025-03-05', 'zagreb'],
+]
+
+let screen: ReturnType<typeof aMapScreen>
+let box: HTMLElement
+let views: View[]
+let sizes: [number, number][]
+
+beforeEach(() => {
+  screen = aMapScreen()
+  box = document.createElement('div')
+  box.dataset.map = 'yes'
+  document.body.append(box)
+  views = []
+  sizes = []
+})
+
+afterEach(() => {
+  screen.takeDown()
+  vi.useRealTimers()
+  box.remove()
+})
+
+const painter = () => ({ draw: (view: View) => views.push(view), resize: ({ width }: { width: number }, dots: number) => sizes.push([width, dots]) })
+
+function stageOf(ran = RAN, seen = true, over: Parameters<typeof anAtlas>[1] = {}) {
+  const stage = new Stage(anAtlas(ran, over))
+  const down = stage.attach(box, painter)
+
+  if (seen) {
+    screen.see(true)
+    screen.frames(500)
+  }
+
+  return { stage, down }
+}
+
+const latest = () => must(views.at(-1), 'picture that was drawn')
+const placeOf = (stage: Stage, name: string) => must([...stage.atlas.lit, ...stage.atlas.ahead].find((one) => one.name === name), name)
+const spotOf = (name: string) => must(latest().spots.find((one) => one.place.name === name), `light of ${name}`)
+
+describe('when it is drawn', () => {
+  it('is only while it is on the screen, and once for a map that stands still', () => {
+    const made = vi.fn(painter)
+    const stage = new Stage(anAtlas(RAN))
+
+    stage.attach(box, made)
+    expect(screen.waiting()).toBe(0)
+    expect(made).not.toHaveBeenCalled()
+
+    screen.see(true)
+    expect(screen.frames(500)).toBe(1)
+    expect(views).toHaveLength(1)
+    expect(made).toHaveBeenCalledOnce()
+
+    screen.see(false)
+    screen.see(true)
+    expect(made).toHaveBeenCalledOnce()
+  })
+
+  it('stops while the map is away or the tab is behind, and goes on from where it stood', () => {
+    const { stage } = stageOf()
+
+    stage.toggle()
+    screen.frames(60)
+
+    const second = latest().moment.second
+
+    screen.see(false)
+    expect(screen.frames(60)).toBeLessThanOrEqual(1)
+
+    screen.see(true)
+    screen.hide(true)
+    expect(screen.frames(60)).toBeLessThanOrEqual(1)
+
+    screen.hide(false)
+    screen.frames(1)
+    expect(latest().moment.second - second).toBeLessThan(0.2)
+    expect(screen.waiting()).toBe(1)
+    expect(stage.playing).toBe(true)
+  })
+
+  it('is taken down whole: no frame, no watcher, nothing playing', () => {
+    const { stage, down } = stageOf()
+    const heard = vi.fn()
+
+    stage.subscribe(heard)
+    stage.toggle()
+    heard.mockClear()
+    down()
+
+    expect(screen.waiting()).toBe(0)
+    expect(screen.watched()).toBe(0)
+    expect(stage.playing).toBe(false)
+    screen.hide(false)
+    expect(screen.waiting()).toBe(0)
+    expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('takes the size of its box, at most two dots for a pixel, and measures nothing that has not changed', () => {
+    vi.stubGlobal('devicePixelRatio', 3)
+    const { stage } = stageOf()
+
+    screen.resize(720, 500)
+    expect(sizes).toEqual([[720, 2]])
+
+    vi.stubGlobal('devicePixelRatio', 0)
+    screen.resize(300, 360)
+    screen.frames(1)
+    expect(sizes.at(-1)).toEqual([300, 1])
+    expect(latest().size).toEqual({ width: 300, height: 360 })
+    expect(latest().letter).toBe(1)
+    expect(stage.away).toBe(false)
+  })
+
+  it('writes the names in the letters of the reader', () => {
+    document.documentElement.style.fontSize = '32px'
+    stageOf()
+    expect(latest().letter).toBe(2)
+    document.documentElement.style.fontSize = ''
+  })
+
+  it('draws nothing in a browser without a canvas, and nothing at all where the watchers are missing', () => {
+    const without = new Stage(anAtlas(RAN))
+
+    without.attach(box, () => null)
+    screen.see(true)
+    expect(screen.frames(500)).toBe(1)
+    expect(views).toHaveLength(0)
+
+    vi.stubGlobal('IntersectionObserver', undefined)
+    vi.stubGlobal('ResizeObserver', undefined)
+
+    const down = new Stage(anAtlas(RAN)).attach(box, painter)
+
+    expect(screen.waiting()).toBe(0)
+    down()
+  })
+
+  it('takes the coasts when they come, without moving a picture the reader chose', () => {
+    const { stage } = stageOf()
+    const country = must(stage.atlas.countries[0], 'country')
+
+    stage.draw(outlinesOf(SQUARES))
+    screen.frames(500)
+    expect(latest().outlines.size).toBe(Object.keys(SQUARES).length)
+    expect(latest().hops.get('HR')).toBe(0)
+    expect(latest().hops.get('AT')).toBe(1)
+
+    stage.chooseCountry(country)
+    screen.frames(500)
+
+    const { camera } = latest()
+
+    stage.draw(outlinesOf(SQUARES))
+    screen.frames(500)
+    expect(latest().camera).toEqual(camera)
+  })
+})
+
+describe('the years', () => {
+  it('are played from the first run to the last, and end with everything lit', () => {
+    const { stage } = stageOf()
+    const counted: number[] = []
+
+    stage.subscribe(() => counted.push(stage.counted.runs))
+    expect([stage.part, stage.year, stage.counted.runs]).toEqual([1, null, 3])
+
+    stage.toggle()
+    expect([stage.part, stage.year, stage.counted.runs]).toEqual([0, 2023, 0])
+    screen.frames(2000)
+
+    expect([...new Set(counted)]).toEqual([0, 1, 2, 3])
+    expect([stage.playing, stage.part, stage.year]).toEqual([false, 1, null])
+    expect(latest().moment).toEqual({ second: Infinity, playing: false, end: true })
+    expect(screen.waiting()).toBe(0)
+  })
+
+  it('are held where they stand and go on from there', () => {
+    const { stage } = stageOf()
+
+    stage.toggle()
+    screen.frames(120)
+    stage.toggle()
+
+    const { part } = stage
+
+    screen.frames(500)
+    expect(stage.playing).toBe(false)
+    expect(stage.part).toBe(part)
+    expect(part).toBeGreaterThan(0.2)
+
+    stage.toggle()
+    screen.frames(1)
+    expect(stage.part).toBeGreaterThanOrEqual(part)
+    expect(stage.part).toBeLessThan(part + 0.05)
+  })
+
+  it('are drawn to a moment by the slider, which puts away what was chosen', () => {
+    const { stage } = stageOf()
+
+    stage.chooseCountry(must(stage.atlas.countries[0], 'country'))
+    stage.seek(0.6)
+    expect([stage.chosen, stage.away, stage.year, stage.counted.runs]).toEqual([null, false, 2024, 2])
+    expect(stage.isLit(placeOf(stage, 'Beograd'))).toBe(true)
+    expect(stage.isLit(placeOf(stage, 'Zagreb'))).toBe(false)
+
+    stage.seek(1)
+    expect([stage.year, stage.counted.runs]).toEqual([null, 3])
+  })
+
+  it('go by whole years for the arrows, from either side and not past the ends', () => {
+    const { stage } = stageOf()
+    const steps = (by: 1 | -1, count: number) =>
+      Array.from({ length: count }, () => {
+        stage.stepAYear(by)
+
+        return [stage.year, stage.counted.runs]
+      })
+
+    expect(steps(-1, 3)).toEqual([
+      [2024, 2],
+      [2023, 2],
+      [2023, 2],
+    ])
+    expect(steps(1, 3)).toEqual([
+      [2024, 2],
+      [null, 3],
+      [null, 3],
+    ])
+  })
+
+  it('are shown one whole year at a time to a reader who asked for less motion', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.stubGlobal('matchMedia', matchingMedia((query) => query.includes('reduce')))
+    const { stage } = stageOf()
+    const seen: unknown[] = []
+    const look = () => {
+      expect(screen.frames(500)).toBeLessThanOrEqual(1)
+      seen.push([stage.year, stage.counted.runs])
+    }
+
+    stage.toggle()
+    look()
+
+    for (let at = 0; at < 3; at++) {
+      vi.advanceTimersByTime(900)
+      look()
+    }
+
+    expect(seen).toEqual([
+      [2023, 2],
+      [2024, 2],
+      [2025, 3],
+      [null, 3],
+    ])
+    expect(latest().moment.playing).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+
+    stage.toggle()
+    screen.see(false)
+    vi.advanceTimersByTime(9000)
+    expect(stage.year).toBe(2023)
+
+    stage.chooseCountry(must(stage.atlas.countries[0], 'country'))
+    expect([stage.year, vi.getTimerCount()]).toEqual([null, 0])
+  })
+})
+
+describe('what is chosen', () => {
+  it('is a country and its picture, and the picture at rest when pressed again', () => {
+    const { stage } = stageOf()
+    const rest = latest().camera
+    const [serbia, croatia] = [must(stage.atlas.countries[0], 'Serbia'), must(stage.atlas.countries[1], 'Croatia')]
+
+    stage.chooseCountry(croatia)
+    expect([stage.chosen, stage.away]).toEqual(['HR', true])
+    expect(screen.frames(500)).toBeGreaterThan(5)
+    expect(latest().chosen).toBe('HR')
+    expect(latest().camera.x).toBeCloseTo(15.98)
+
+    stage.chooseCountry(serbia)
+    expect(stage.chosen).toBe('RS')
+    stage.chooseCountry(serbia)
+    expect([stage.chosen, stage.away]).toEqual([null, false])
+    screen.frames(500)
+    expect(latest().camera).toEqual(rest)
+  })
+
+  it('is a place with its races, near when it comes from the list and where it stands when pressed on the map', () => {
+    const { stage } = stageOf()
+    const { scale } = latest().camera
+
+    stage.openPlace(placeOf(stage, 'Niš'), false)
+    screen.frames(500)
+    expect(stage.tip).toEqual({ place: placeOf(stage, 'Niš'), pinned: true })
+    expect([stage.away, latest().camera.scale]).toEqual([false, scale])
+
+    stage.openPlace(placeOf(stage, 'Beograd'), true)
+    screen.frames(500)
+    expect(stage.away).toBe(true)
+    expect(latest().camera.scale).toBeGreaterThan(scale * 1.5)
+
+    const near = latest().camera
+
+    stage.openPlace(placeOf(stage, 'Niš'), true)
+    screen.frames(500)
+    expect(latest().camera).toEqual(near)
+
+    stage.back()
+    expect([stage.tip, stage.away]).toEqual([null, false])
+  })
+
+  it('goes near a place pressed where many stand too close to be told apart', () => {
+    const { stage } = stageOf([...RAN, ['2025-04-01', 'sombor'], ['2025-05-01', 'losAngeles'], ['2025-05-01', 'tokio']])
+
+    stage.openPlace(placeOf(stage, 'Beograd'), false)
+    expect(stage.away).toBe(true)
+  })
+
+  it('opens a place that nothing has drawn yet, and ends the playing', () => {
+    const { stage } = stageOf(RAN, false)
+
+    stage.toggle()
+    stage.openPlace(placeOf(stage, 'Niš'), true)
+    expect([stage.playing, stage.counted.runs, stage.tip?.place.name]).toEqual([false, 3, 'Niš'])
+  })
+
+  it('is everything with the far journeys', () => {
+    const home = Array.from({ length: 30 }, (_, at): Ran => [`2024-05-${String((at % 28) + 1).padStart(2, '0')}`, (['beograd', 'nis', 'sombor', 'zagreb'] as const)[at % 4] ?? 'nis'])
+    const { stage } = stageOf([...home, ['2025-01-02', 'losAngeles']])
+
+    expect(spotOf('Los Angeles').x).toBeLessThan(0)
+    stage.showAll()
+    screen.frames(900)
+    expect(stage.away).toBe(true)
+    expect(spotOf('Los Angeles').x).toBeGreaterThan(0)
+  })
+})
+
+describe('the mouse and the finger', () => {
+  it('shows the last races of what is under the mouse and takes them away with it', () => {
+    const { stage } = stageOf()
+    const { x, y } = spotOf('Niš')
+    const heard = vi.fn()
+
+    stage.subscribe(heard)
+    expect(stage.hover(x + 3, y)).toBe(true)
+    expect(stage.tip).toEqual({ place: placeOf(stage, 'Niš'), pinned: false })
+    stage.hover(x + 4, y)
+    expect(heard).toHaveBeenCalledOnce()
+
+    expect(stage.hover(5, 5)).toBe(false)
+    expect(stage.tip).toBeNull()
+
+    stage.hover(x, y)
+    stage.leave()
+    expect(stage.tip).toBeNull()
+  })
+
+  it('leaves the pressed ones open until they are closed or the sea is pressed', () => {
+    const { stage } = stageOf()
+    const [nis, zagreb] = [spotOf('Niš'), spotOf('Zagreb')]
+
+    stage.press(nis.x + 22, nis.y, false)
+    expect(stage.tip).toBeNull()
+    stage.press(nis.x + 22, nis.y, true)
+    expect(stage.tip?.pinned).toBe(true)
+
+    stage.hover(zagreb.x, zagreb.y)
+    stage.leave()
+    expect(stage.tip?.place.name).toBe('Niš')
+
+    stage.press(5, 5, true)
+    expect(stage.tip).toBeNull()
+  })
+
+  it('stands the races beside the place, on the side with room and inside the map', () => {
+    const { stage } = stageOf()
+    const tip = document.createElement('div')
+
+    tip.className = 'racemap__tip'
+    box.append(tip)
+    Object.defineProperties(tip, { offsetWidth: { value: 240 }, offsetHeight: { value: 120 } })
+
+    const standing = (name: string) => {
+      stage.openPlace(placeOf(stage, name), false)
+      screen.frames(1)
+
+      return [tip.style.getPropertyValue('--x'), tip.style.getPropertyValue('--y')].map(parseFloat)
+    }
+    const [zagreb, nis] = [spotOf('Zagreb'), spotOf('Niš')]
+    const [x, y] = standing('Zagreb')
+    const [x2, y2] = standing('Niš')
+
+    expect(x).toBeCloseTo(zagreb.x + zagreb.reach + 14)
+    expect(x2).toBeCloseTo(nis.x - nis.reach - 14 - 240)
+    expect([y, y2]).toEqual([Math.max(8, zagreb.y - 60), Math.min(500 - 128, nis.y - 60)])
+  })
+})
+
+it('shows a town he only plans to run in as soon as the years stand at their end', () => {
+  const { stage } = stageOf(RAN, true, { going: [[8, 'bec']], planned: [goingTo(8, 'Bečki maraton', '2027-10-17')] })
+
+  expect(latest().spots.map((one) => one.place.name)).toContain('Beč')
+  stage.seek(0.9)
+  screen.frames(1)
+  expect(latest().spots.map((one) => one.place.name)).not.toContain('Beč')
+})

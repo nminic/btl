@@ -261,19 +261,19 @@
   cursor: pointer;
 }
 
-.racemap__track input::-webkit-slider-runnable-track {
+.racemap__track > input::-webkit-slider-runnable-track {
   block-size: 4px;
   border-radius: var(--radius-4);
   background: linear-gradient(90deg, var(--gold-300) var(--lit), var(--control-border) var(--lit));
 }
 
-.racemap__track input::-moz-range-track {
+.racemap__track > input::-moz-range-track {
   block-size: 4px;
   border-radius: var(--radius-4);
   background: linear-gradient(90deg, var(--gold-300) var(--lit), var(--control-border) var(--lit));
 }
 
-.racemap__track input::-webkit-slider-thumb {
+.racemap__track > input::-webkit-slider-thumb {
   appearance: none;
   inline-size: 16px;
   block-size: 16px;
@@ -282,7 +282,7 @@
   background: var(--gold-300);
 }
 
-.racemap__track input::-moz-range-thumb {
+.racemap__track > input::-moz-range-thumb {
   inline-size: 16px;
   block-size: 16px;
   border: 0;
@@ -357,7 +357,7 @@
 .racemap__bar {
   grid-column: 1 / -1;
   display: flex;
-  gap: 1px;
+  gap: var(--space-2);
   inline-size: var(--long);
   block-size: 5px;
   border-radius: var(--radius-4);

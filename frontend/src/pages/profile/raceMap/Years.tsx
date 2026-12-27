@@ -14,10 +14,10 @@ export function Figures({ stage }: { stage: Stage }) {
     <p className="racemap__figures">
       <span>
         <b>{countries}</b> {t('profile.map.countryWord', { count: countries })}
-      </span>
+      </span>{' '}
       <span>
         <b>{places}</b> {t('profile.map.placeWord', { count: places })}
-      </span>
+      </span>{' '}
       <span>
         <b>{runs}</b> {t('profile.racesWord', { count: runs })}
       </span>
