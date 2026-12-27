@@ -187,7 +187,7 @@ export function MonthGrid({ month, today, events, races }: MonthOf) {
         ))}
       </div>
       {weeks.map(({ days, lanes }) => (
-        <div key={days[0]?.day} className="month__week" style={{ '--lanes': lanes }}>
+        <div key={days[0]?.day} className="month__week" style={{ '--lanes': Math.max(lanes, 1) }}>
           {days.map(ofDay)}
         </div>
       ))}

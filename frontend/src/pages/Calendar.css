@@ -22,17 +22,17 @@
 
 .calendar__month {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   text-transform: capitalize;
 }
 
 .calendar__step {
   font: inherit;
-  /* An arrow and nothing else (owner, 01.08.2026). Square and two rem across, so
+  /* An arrow and nothing else (owner, 01.08.2026). Square, so
      the pair reads as two steps of one control and so a finger finds them: SC
-     2.5.8 asks for 24 by 24 and this is 32. */
-  inline-size: 2rem;
-  block-size: 2rem;
+     2.5.8 asks for 24 by 24 and this is 36. */
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
   display: grid;
   place-items: center;
   line-height: 1;
