@@ -15,8 +15,8 @@ export class KeepsThePlaceInTheWords extends Component<{ children: ReactNode }> 
   }
 
   componentDidUpdate(_props: unknown, _state: unknown, at: number): void {
-    /* Only a keyboard left on nothing is given back: one that has been put somewhere else stays there. */
-    if (at >= 0 && document.activeElement === document.body) {
+    /* Where the link is still the same one, asking it to take the keyboard again does nothing. */
+    if (at >= 0) {
       linksInTheWords()
         .slice(at, at + 1)
         .forEach((link) => link.focus())

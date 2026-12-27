@@ -740,7 +740,8 @@ describe('the page while the runs hang', () => {
 
     await open({
       today: day,
-      event: { ...today, description: 'Prijave su [ovde](https://primer.rs/prijave).' },
+      /* Two links and the keyboard on the second, so that it is the one that was held and not the first of them. */
+      event: { ...today, description: 'Mapa je [tamo](https://primer.rs/mapa), a prijave su [ovde](https://primer.rs/prijave).' },
       races,
       competitors: [],
       results: runs,
