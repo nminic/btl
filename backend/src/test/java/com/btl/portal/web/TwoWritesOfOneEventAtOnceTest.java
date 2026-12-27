@@ -502,6 +502,25 @@ class TwoWritesOfOneEventAtOnceTest {
 	}
 
 	/**
+	 * AND THE LINE UNDER THE NAME TYPED IS HELD BY AN EDIT TOO, which the event's own line does not stand for: an event
+	 * entered under a wrong name is alone until the edit ties it to that line. The day of the edition it goes beside is
+	 * being moved past it, by a writer who takes no turn of the links, and the edit goes beside it where that day leaves
+	 * it (review of 27.12.2026, N4).
+	 */
+	@Test
+	void anEventPutRightWaitsForTheLineOfTheNameTypedAndReadsTheDayItIsMovedTo() throws Exception {
+		long standing = anEdition(db, A_NEW_SERIES, "2026-05-02", null);
+		long mistaken = anEdition(db, "Stara staza", "2028-05-07", null);
+
+		assertThat(answerBehind(by -> by.sql("update btl_event set date = date '2030-05-02' where id = ?").param(standing)
+				.update(), () -> eventDated(mistaken, LocalDate.parse("2028-05-07"))))
+				.as("what the database said: " + thrown).isEqualTo(200);
+
+		assertThat(whatItFollows(standing)).isEqualTo(mistaken);
+		assertThat(whatItFollows(mistaken)).isNull();
+	}
+
+	/**
 	 * A COPY AND THE DELETION OF WHAT IT WAS COPIED FROM, AT ONE INSTANT (review of PR 1058, round 2, N3): whichever comes
 	 * first, the copy stays in the line. The deletion first: the copy names nothing any more, and is tied by its name and
 	 * town.
