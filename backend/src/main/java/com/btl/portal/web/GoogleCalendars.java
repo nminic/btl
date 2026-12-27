@@ -189,6 +189,19 @@ class GoogleCalendars {
 		return asked("delete the calendar", access, "DELETE", "/" + part(calendar), null);
 	}
 
+	/**
+	 * As {@link #calendar}, for one that is expected not to be there: {@link How#GONE} is then an answer and no trouble, so it
+	 * is not put in the log.
+	 */
+	Answer isThereACalendar(String access, String calendar) {
+		return askedWhetherThere("look at the calendar", access, "GET", "/" + part(calendar));
+	}
+
+	/** As {@link #deleteTheCalendar}, on the same terms as {@link #isThereACalendar}. */
+	Answer deleteTheCalendarIfThere(String access, String calendar) {
+		return askedWhetherThere("delete the calendar", access, "DELETE", "/" + part(calendar));
+	}
+
 	Answer add(String access, String calendar, Map<String, Object> entry) {
 		return asked("add an entry", access, "POST", "/" + part(calendar) + "/events", entry);
 	}
@@ -204,21 +217,29 @@ class GoogleCalendars {
 	private Answer posted(String what, String path, Map<String, String> fields) {
 		return sent(what, HttpRequest.newBuilder(URI.create(permissions + path))
 				.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-				.POST(BodyPublishers.ofString(form(fields))).build());
+				.POST(BodyPublishers.ofString(form(fields))).build(), false);
 	}
 
 	private Answer asked(String what, String access, String verb, String path, Map<String, ?> body) {
+		return sent(what, toTheCalendars(access, verb, path, body), false);
+	}
+
+	private Answer askedWhetherThere(String what, String access, String verb, String path) {
+		return sent(what, toTheCalendars(access, verb, path, null), true);
+	}
+
+	private HttpRequest toTheCalendars(String access, String verb, String path, Map<String, ?> body) {
 		BodyPublisher sending = body == null ? BodyPublishers.noBody()
 				: BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8);
 
-		return sent(what, HttpRequest.newBuilder(URI.create(calendars + path))
+		return HttpRequest.newBuilder(URI.create(calendars + path))
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + access)
 				.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-				.method(verb, sending).build());
+				.method(verb, sending).build();
 	}
 
 	/** The term is kept here and not by {@code HttpRequest.timeout}, for {@link Translator}'s reason. */
-	private Answer sent(String what, HttpRequest request) {
+	private Answer sent(String what, HttpRequest request, boolean mayBeGone) {
 		CompletableFuture<HttpResponse<String>> exchange = client.sendAsync(request,
 				about -> new AnAnswerOfAtMost(AN_ANSWER_AT_MOST));
 
@@ -227,7 +248,7 @@ class GoogleCalendars {
 			JsonNode body = treeOf(answer.body());
 			How how = howOf(answer.statusCode(), body);
 
-			if (how != How.DONE) {
+			if (how != How.DONE && !(mayBeGone && how == How.GONE)) {
 				LOG.warn("Google did not {}: {} {}", what, answer.statusCode(), reasonIn(body));
 			}
 

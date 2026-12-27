@@ -50,7 +50,14 @@ const WHO = {
     googleCalendarOffered: true,
   },
   /* The same member on a server without the settings of Google. */
-  unconfigured: { role: 'competitor', account: 1, member: { ...aLapsedMembersPage, active: true } },
+  unconfigured: {
+    role: 'competitor',
+    account: 1,
+    member: { ...aLapsedMembersPage, active: true },
+    googleCalendarOffered: false,
+  },
+  /* And on a server older than the page, which does not say. */
+  silent: { role: 'competitor', account: 1, member: { ...aLapsedMembersPage, active: true } },
   lapsed: { role: 'competitor', account: 1, member: aLapsedMembersPage },
   /* An administration account with no member (PDL P21). */
   account: { role: 'moderator', account: 11 },
@@ -79,13 +86,13 @@ type Answers = () => Response | Promise<Response>
 
 function theServer(
   found: Answers,
-  wrote: { start?: Answers; put?: Answers; remove?: Answers; everybody?: Answers } = {},
+  wrote: { start?: Answers; put?: Answers; remove?: Answers; everybody?: Answers; me?: Answers } = {},
   who: keyof typeof WHO = 'standing',
 ): Asked[] {
   const no: Answers = () => answeredWith(500)
   const server = serverThat((path, init) => {
     if (path === '/api/me') {
-      return json(WHO[who])
+      return wrote.me === undefined ? json(WHO[who]) : wrote.me()
     }
 
     if (path === '/api/competitors' && wrote.everybody !== undefined) {
@@ -918,8 +925,12 @@ describe('where there is nothing to offer', () => {
     expect(await button('Dodaj u Google kalendar')).toBeVisible()
   }, SLOW)
 
-  it.each([500, 429])('and none for a read that failed on a server without Google: %i', async (status) => {
-    const asked = theServer(() => answeredWith(status), {}, 'unconfigured')
+  it.each([
+    [500, 'unconfigured'],
+    [429, 'unconfigured'],
+    [500, 'silent'],
+  ] as const)('and none for a read that failed on a server without Google: %i, %s', async (status, who) => {
+    const asked = theServer(() => answeredWith(status), {}, who)
     renderAt(`${AT}?google=failed`, 'visitor', null)
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Pošta' })).toBeVisible()
@@ -930,6 +941,30 @@ describe('where there is nothing to offer', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect(document.getElementById('google-kalendar')).toBeNull()
+  }, SLOW)
+
+  /* As at a delivery: the server goes away after the page is open, and neither question is answered. */
+  it('stays with the button that asks again while the whole server is away', async () => {
+    const user = setupUser()
+    let away = false
+    let found: Answers = () => {
+      away = true
+
+      return answeredWith(503)
+    }
+    theServer(() => found(), { me: () => (away ? answeredWith(503) : json(WHO.standing)) })
+    renderAt(AT, 'visitor', null)
+
+    const again = await screen.findByRole('button', { name: 'Pokušaj ponovo: Google kalendar' })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(again).toBeInTheDocument()
+
+    away = false
+    found = () => json(NONE)
+    await user.click(again)
+    expect(await button('Dodaj u Google kalendar')).toBeVisible()
   }, SLOW)
 
   it.each([

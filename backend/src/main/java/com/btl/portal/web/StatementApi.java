@@ -238,12 +238,16 @@ class StatementApi {
 
 		int season = SeasonClock.seasonBeingPaidFor(ZonedDateTime.now(clock));
 
-		inOneTransaction.executeWithoutResult(committing -> keep(read, season, asking));
-
 		List<String> orders = read.credits().stream().map(AikStatement.Credit::orderNumber).toList();
 
-		return ResponseEntity.ok(new Taken(read.number(), read.dated(),
-				orders.isEmpty() ? List.of() : seen(linesWithOrders(orders))));
+		/* AND THE ANSWER IS READ BEFORE THE COMMIT: it asks about each man a line names in a statement of its own, and a
+		   deletion that waits for this taking ({@link #keep}) would take one of them between two of those, a 500. */
+		return ResponseEntity.ok(inOneTransaction.execute(committing -> {
+			keep(read, season, asking);
+
+			return new Taken(read.number(), read.dated(),
+					orders.isEmpty() ? List.of() : seen(linesWithOrders(orders)));
+		}));
 	}
 
 	/**
@@ -321,13 +325,20 @@ class StatementApi {
 	 * out: no route gives either back.
 	 *
 	 * <p><b>And a line unbound from him</b>: whom a line names is asked here WITHOUT the unbindings (same review). The
-	 * row of an unbinding is emptied of the man when he goes ({@code on delete set null}, V127), so afterwards nothing
-	 * would hold the line away from a namesake, standing or new. A line with no unbinding reads the same either way; one
-	 * whose reference names a man and was unbound from him is written down when that man goes, and until then the
-	 * unbinding keeps it for a person.
+	 * row of an unbinding is emptied of the man when he goes ({@code on delete set null}, V127), so afterwards it does
+	 * not say from whom.
 	 *
 	 * <p><b>Named at the moment he goes</b>: names are read and never kept, so a line that stopped naming him before
-	 * that, because he was renamed, is not written down.
+	 * that, because he was renamed, is not written down. If a person had unbound it from him, the row of that unbinding
+	 * is what says so once he is gone, and {@link #LINES} reads it as the same fact (review of ffe41a407, S1).
+	 *
+	 * <p><b>No statement is taken between this reading and the end of the deletion</b> (same review, N2). A line kept in
+	 * that time was shown naming him and was written down by nobody. So the deleting holds the table it writes into in
+	 * {@code row exclusive} mode, the mode of its own insert, BEFORE it reads the lines, and the taking of a statement
+	 * holds it in {@code share} mode before its first line ({@link #keep}): the two modes wait for each other and
+	 * neither waits for itself, so deletions do not queue behind deletions nor statements behind statements. No cycle:
+	 * the taking holds only its own new rows and the key of the account that takes it, the deleting took every account
+	 * and member it needs before this, and after the lock the taking waits for nothing but another taking.
 	 *
 	 * <p><b>Whom a line names is asked by the one rule that suggests them</b> ({@link #candidatesFor}), and not through
 	 * the word a line waits with, so the deletion of a man does not read the price list (review of PR 943, round 2, N2).
@@ -335,6 +346,8 @@ class StatementApi {
 	 * why they wait. Nothing is written for a man no line names, which is almost every deletion.
 	 */
 	void writeDownTheLinesPairedWith(long gone) {
+		db.sql("lock table bank_statement_line_man_gone in row exclusive mode").update();
+
 		List<Stored> lines = openOrBooked();
 
 		if (lines.isEmpty()) {
@@ -648,6 +661,10 @@ class StatementApi {
 	 * statements in two sessions: `deadlock detected` after one second (PENDING, PR 843, 28.11.2026). Taken in one
 	 * order by both, the second waits for the first and then finds the lines already kept. The `position` is each
 	 * line's own and does not follow the order they are inserted in.
+	 *
+	 * <p><b>AND NOT WHILE A MEMBER IS BEING DELETED</b> ({@link #writeDownTheLinesPairedWith}): the first line waits for
+	 * every deletion that has read the lines, and a deletion waits for the last. So a statement is taken before he goes,
+	 * and its lines that name him are written down, or after, and none of them ever named him.
 	 */
 	private void keep(AikStatement.Read read, int season, WhoIsAsking.Member asking) {
 		db.sql("insert into bank_statement (account, number, dated, loaded_at, loaded_by, loaded_by_name)"
@@ -659,6 +676,8 @@ class StatementApi {
 		long statementId = db.sql("select id from bank_statement where account = ? and number = ? and dated = ?")
 				.params(read.account(), read.number(), read.dated())
 				.query(Long.class).single();
+
+		db.sql("lock table bank_statement_line_man_gone in share mode").update();
 
 		List<AikStatement.Credit> inTheOrderOfTheNumbers = read.credits().stream()
 				.sorted(Comparator.comparing(AikStatement.Credit::orderNumber)).toList();
@@ -689,6 +708,11 @@ class StatementApi {
 	 * @param bookedTo whose payment or credit it is, and null when it names none OR when its member has since been
 	 *                 deleted: since V79 the payment outlives him without a pointer at him (PDL, 29.10.2026), so the
 	 *                 line stays booked and there is nobody left to draw beside it
+	 * @param pairedMemberLeft whether a man this line was about is gone: it named him the moment he was deleted
+	 *                         ({@link #writeDownTheLinesPairedWith}), or a person had unbound it from him, whatever it
+	 *                         named by then (review of ffe41a407, S1: he was renamed first, or the number in its
+	 *                         reference was given to another member). The row of an unbinding says that by itself, its
+	 *                         man emptied when he goes (V127), for the deletions before this was read too
 	 */
 	private record Stored(long id, LocalDate dated, int statement, int position, String payer,
 			String payerAccount, BigDecimal amount, String paymentCode, String purpose, String reference,
@@ -703,6 +727,7 @@ class StatementApi {
 			+ " limit 1) end),"
 			+ " l.set_aside_at is not null, l.payment_id is not null, l.credited_at is not null,"
 			+ " exists (select 1 from bank_statement_line_man_gone g where g.line_id = l.id)"
+			+ " or exists (select 1 from bank_statement_line_unbound u where u.line_id = l.id and u.competitor_id is null)"
 			+ " from bank_statement_line l"
 			+ " join bank_statement s on s.id = l.statement_id"
 			+ " left join payment p on p.id = l.payment_id";
@@ -937,8 +962,9 @@ class StatementApi {
 		}
 
 		/* NEVER RELIABLE ONCE A MAN IT NAMED AT THE MOMENT OF HIS DELETION IS GONE (review of PR 1062, N2), whether
-		   it waited, was booked or was unbound from him then ({@link #writeDownTheLinesPairedWith}). Asked last, so a
-		   line that has another reason to wait keeps saying that one. */
+		   it waited, was booked or was unbound from him then ({@link #writeDownTheLinesPairedWith}), NOR ONCE A MAN A
+		   PERSON UNBOUND IT FROM IS, whatever it named when he went. Asked last, so a line that has another reason to
+		   wait keeps saying that one. */
 		if (one.pairedMemberLeft()) {
 			return WhyALineWaits.PAIRED_MEMBER_LEFT;
 		}

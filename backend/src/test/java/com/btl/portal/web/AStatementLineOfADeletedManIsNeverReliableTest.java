@@ -41,9 +41,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * A LINE OF A STATEMENT THAT NAMED A DELETED MAN IS NEVER RELIABLE FOR A NAMESAKE (review of e31b5ab2f, S1): the three
- * roads it was measured on, over each of the three ways a member is deleted, and the same property over random runs of
- * everything that moves a line.
+ * A LINE OF A STATEMENT THAT NAMED A DELETED MAN IS NEVER RELIABLE FOR A NAMESAKE (review of e31b5ab2f, S1), nor one a
+ * person had unbound from him, whatever it named when he went (review of ffe41a407, S1): the five roads it was measured
+ * on, over each of the three ways a member is deleted, and the same property over random runs of everything that moves a
+ * line.
  *
  * <p>A group confirmation books money, so what is asserted is what it does: the line is answered {@code notReliable}
  * and booked to nobody, while a person may still confirm it.
@@ -160,6 +161,49 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 	}
 
 	/**
+	 * UNBOUND, HE IS RENAMED, A NAMESAKE STANDS, AND HE GOES: the line does not name him any more when he is deleted, and
+	 * a person had said it is not for a group to decide. Beside it a line that nobody unbound, of a man who stays, is
+	 * reliable all along: what is read is the unbinding of this line and not that one exists.
+	 */
+	@ParameterizedTest
+	@EnumSource(Gone.class)
+	void aLineUnboundFromAManWhoIsRenamedAndThenGoes(Gone how) throws Exception {
+		long first = member(NAME);
+		long line = line(NAME, null);
+		long staying = member(OTHER_NAME);
+		long others = line(OTHER_NAME, null);
+
+		unbound(line, first);
+		renamed(first, "NOVO PREZIME");
+		member(NAME);
+		assertThat(wordOf(line)).as("while he stands").isEqualTo("unbound");
+		deleted(first, how);
+
+		assertThat(wordOf(others)).isEqualTo("reliable");
+		assertThat(confirmedInAGroup(List.of(others))).containsExactly("booked");
+		assertThat(bookedTo(others)).isEqualTo(staying);
+		isForAPersonOnly(line);
+	}
+
+	/**
+	 * UNBOUND WHILE ITS REFERENCE NAMED NOBODY, THE NUMBER GIVEN TO ANOTHER MEMBER, AND THE MAN IT WAS UNBOUND FROM GOES:
+	 * from the day the number is given the line names its holder and not him.
+	 */
+	@ParameterizedTest
+	@EnumSource(Gone.class)
+	void aLineUnboundFromAManWhoseReferenceBecomesTheNumberOfAnother(Gone how) throws Exception {
+		long first = member(NAME);
+		long line = line(NAME, "2028" + theNextNumber());
+
+		unbound(line, first);
+		member(OTHER_NAME);
+		assertThat(wordOf(line)).as("while he stands").isEqualTo("unbound");
+		deleted(first, how);
+
+		isForAPersonOnly(line);
+	}
+
+	/**
 	 * AND WHAT NAMED NOBODY WHO WENT STAYS RELIABLE, beside a deletion: a line of another name, and a line whose
 	 * reference names a man who stands although the payer carries the name of the one who goes.
 	 */
@@ -185,12 +229,14 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 
 	/**
 	 * THE PROPERTY, over runs drawn from a fixed seed: lines taken, members registering and renamed, lines unbound,
-	 * confirmed one by one and in a group, cancelled, set aside, and members deleted by each of the three ways.
+	 * confirmed one by one and in a group, cancelled for either reason, set aside, credited to a balance, and members
+	 * deleted by each of the three ways. The payers, the addresses that carry a second name, the references of a number
+	 * nobody holds yet and the lines of a man already gone are drawn as the review of ffe41a407 drew them.
 	 *
 	 * <p><b>What „named him” is, is counted here by itself</b> and never asked of the server: at the moment a man goes,
 	 * every line that is neither set aside nor credited and either carries the reference of his number, or names no
-	 * standing man by a reference and carries his name as it then is. After every step the lines that wait are read:
-	 * none of those is reliable, and no other line is said to have lost its man.
+	 * standing man by a reference and carries his name as it then is, and every line that was unbound from him. After
+	 * every step the lines that wait are read: none of those is reliable, and no other line is said to have lost its man.
 	 */
 	@ParameterizedTest
 	@ValueSource(longs = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24})
@@ -226,11 +272,14 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 		switch (draw.nextInt(12)) {
 			case 0 -> {
 				String payer = draw.nextInt(3) == 0 ? OTHER_NAME : NAME;
+				String address = draw.nextInt(6) == 0 ? ", " + OTHER_NAME + " 7" : ", ULICA 1";
 				List<String> numbers = numbersStanding();
-				String reference = draw.nextInt(4) == 0 && !numbers.isEmpty()
-						? "2028" + numbers.get(draw.nextInt(numbers.size()))
-						: null;
-				return "line " + line(payer, reference) + " of " + payer + " " + reference;
+				String reference = switch (draw.nextInt(8)) {
+					case 0, 1 -> numbers.isEmpty() ? null : "2028" + numbers.get(draw.nextInt(numbers.size()));
+					case 2 -> "2028" + theNextNumber();
+					default -> null;
+				};
+				return "line " + printed(payer + address, reference) + " of " + payer + address + " " + reference;
 			}
 			case 1 -> {
 				String name = List.of(NAME, NAME, OTHER_NAME, "TRECI CLAN").get(draw.nextInt(4));
@@ -242,8 +291,7 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 				}
 				long whom = standing.get(draw.nextInt(standing.size()));
 				String name = draw.nextBoolean() ? NAME : OTHER_NAME;
-				db.sql("update competitor set first_name = ?, last_name = ? where id = ?")
-						.params(name.split(" ")[0], name.split(" ")[1], whom).update();
+				renamed(whom, name);
 				return "renamed " + whom + " " + name;
 			}
 			case 3, 4 -> {
@@ -294,25 +342,35 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 					return "nothing";
 				}
 				long whom = booked.get(draw.nextInt(booked.size()));
-				return "cancelled " + whom + " " + cancelled(whom);
+				String reason = draw.nextBoolean() ? "recordingError" : "paymentReversed";
+				return "cancelled " + whom + " " + reason + " " + cancelled(whom, reason);
 			}
 			default -> {
 				if (open.isEmpty() || draw.nextInt(3) != 0) {
 					return "nothing";
 				}
 				long which = open.get(draw.nextInt(open.size()));
+				if (!standing.isEmpty() && draw.nextBoolean()) {
+					long whom = standing.get(draw.nextInt(standing.size()));
+					return "credited " + which + " to " + whom + " " + credited(which, whom);
+				}
 				sent(post("/api/statements/lines/" + which + "/set-aside"));
 				return "set aside " + which;
 			}
 		}
 	}
 
-	/** The lines that name him as he stands: by the reference of his number, or without such a one by his name. */
+	/**
+	 * The lines that name him as he stands: by the reference of his number, or without such a one by his name anywhere
+	 * in what the payer prints; and the lines unbound from him.
+	 */
 	private List<Long> linesNaming(long whom) {
 		return db.sql("select l.id from bank_statement_line l, competitor c where c.id = ?"
 						+ " and l.set_aside_at is null and l.credited_at is null and (l.reference = '2028' || c.member_number"
 						+ " or (not exists (select 1 from competitor o where l.reference = '2028' || o.member_number)"
-						+ " and l.payer = c.first_name || ' ' || c.last_name || ', ULICA 1'))")
+						+ " and position(c.first_name || ' ' || c.last_name in l.payer) > 0)"
+						+ " or exists (select 1 from bank_statement_line_unbound u where u.line_id = l.id"
+						+ " and u.competitor_id = c.id))")
 				.param(whom).query(Long.class).list();
 	}
 
@@ -342,6 +400,16 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 				.query(Long.class).single();
 	}
 
+	private void renamed(long whom, String name) {
+		db.sql("update competitor set first_name = ?, last_name = ? where id = ?")
+				.params(name.split(" ")[0], name.split(" ")[1], whom).update();
+	}
+
+	/** The number the next {@link #member} is given, which nobody holds yet. */
+	private String theNextNumber() {
+		return String.format("0944%02d", issued + 1);
+	}
+
 	private String numberOf(long whom) {
 		return db.sql("select member_number from competitor where id = ?").param(whom).query(String.class).single();
 	}
@@ -352,12 +420,16 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 	}
 
 	private long line(String payer, String reference) {
+		return printed(payer + ", ULICA 1", reference);
+	}
+
+	private long printed(String payer, String reference) {
 		int next = ++lines;
 
 		return db.sql("insert into bank_statement_line (statement_id, position, order_number, payer, amount, purpose,"
 						+ " reference, season) values ((select id from bank_statement where number = 9433), ?, ?, ?,"
 						+ " 4200.00, 'Clanarina', ?, 2028) returning id")
-				.params(next, "I" + next, payer + ", ULICA 1", reference).query(Long.class).single();
+				.params(next, "I" + next, payer, reference).query(Long.class).single();
 	}
 
 	private void deleted(long whom, Gone how) throws Exception {
@@ -400,8 +472,21 @@ class AStatementLineOfADeletedManIsNeverReliableTest {
 	}
 
 	private int cancelled(long whom) throws Exception {
+		return cancelled(whom, "recordingError");
+	}
+
+	private int cancelled(long whom, String reason) throws Exception {
 		return sent(delete("/api/members/" + numberOf(whom) + "/membership").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"basis\": \"payment\", \"season\": 2028, \"reason\": \"recordingError\"}")).getStatus();
+				.content("{\"basis\": \"payment\", \"season\": 2028, \"reason\": \"" + reason + "\"}")).getStatus();
+	}
+
+	/** The line credited whole to the balance of a member, who is made exempt first when he holds nothing. */
+	private int credited(long line, long whom) throws Exception {
+		db.sql("insert into membership (competitor_id, season, basis, decided_by_name, decided_at)"
+				+ " values (?, 2028, 'feeExempt', 'Odbor', now()) on conflict do nothing").param(whom).update();
+
+		return sent(post("/api/statements/lines/" + line + "/to-the-balance").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"competitorId\": " + whom + "}")).getStatus();
 	}
 
 	private long bookedTo(long line) {
