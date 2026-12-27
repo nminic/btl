@@ -289,6 +289,7 @@ describe('a race carried into a copy of its event', () => {
     startTime: '',
     cutoffSeconds: 0,
     endsAt: '',
+    startsAt: '',
     limitSeconds: 86_400,
     distanceKm: 0,
     ascentM: 0,

@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -79,6 +80,14 @@ class CalendarApi {
 			+ " left join country town_country on town_country.id = town.country_id"
 			+ " left join country typed_country on typed_country.id = e.country_id";
 
+	/**
+	 * THE HOUR OF THE FIRST RACE OF THE DAY AN EVENT BEGINS ON, of {@code btl_event e}, or null where no race of that day
+	 * has one. {@link TheTablesOfASeason} asks it as well: the columns of a frozen league stand in the order the screen
+	 * drew them in.
+	 */
+	static final String THE_FIRST_START_OF_ITS_RACES =
+			"(select min(r.start_time) from race r where r.event_id = e.id and r.date = e.date)";
+
 	/** The server's one clock ({@code WhatTimeItIs}), which is what the day a league becomes public is read off. */
 	private final Clock clock;
 
@@ -117,6 +126,10 @@ class CalendarApi {
 	 *                    of an event carries into the next year (`event/copyOf.ts`), so it is
 	 *                    never a translation: a translation saved back as the original would
 	 *                    be the machine's words standing as the administration's
+	 * @param startsAt    the moment of the first start on the day of the event, „2027-05-09T07:00:00Z", or an empty text
+	 *                    where nobody wrote an hour or the portal does not know the clock of the country. It is what two
+	 *                    events of one day are put in order by (owner, 27.12.2026: „hronološki od prve do poslednje") and
+	 *                    is never shown: the hour that is shown is the clock of the place
 	 * @param descriptionShown what a reader of the language asked for is shown of the
 	 *                    description (TranslatedText#shown), and only in an answer asked for in
 	 *                    a language: the answer with no {@code lang} is the answer it always
@@ -124,7 +137,7 @@ class CalendarApi {
 	 */
 	record Event(long id, String slug, String name, LocalDate date, String city, String country,
 			String kind, boolean featured, boolean highlighted, String description, String link,
-			Long copiedFrom, String startTime,
+			Long copiedFrom, String startTime, String startsAt,
 			@JsonInclude(JsonInclude.Include.NON_NULL) TranslatedText.Shown descriptionShown) {
 	}
 
@@ -177,10 +190,12 @@ class CalendarApi {
 	 *                      {@code limitSeconds}
 	 * @param endsAt        „2027-05-09T15:00" by the same clock, worked out of the start and of whichever of the two
 	 *                      limits is the race's, or an empty text where either is missing ({@link WhenARaceRuns#endsAt})
+	 * @param startsAt      the moment of its start, as an {@link Event} says it and for the same reason
 	 */
 	record Race(long id, long eventId, String name, boolean renamed, LocalDate date, String kind,
 			int limitSeconds, BigDecimal distanceKm, int ascentM, int descentM, String category,
-			List<String> dots, String startTime, int cutoffSeconds, String endsAt) {
+			List<String> dots, String startTime, int cutoffSeconds, String endsAt,
+			String startsAt) {
 	}
 
 	/**
@@ -243,21 +258,28 @@ class CalendarApi {
 		return ResponseEntity.ok(db.sql("select e.id, e.slug, e.name, e.date,"
 						+ " " + ITS_TOWN_AND_COUNTRY + ","
 						+ " e.kind, e.featured, " + HIGHLIGHTED + " as highlighted,"
-						+ " e.description, e.link, e.copied_from, e.start_time"
+						+ " e.description, e.link, e.copied_from, e.start_time, " + THE_FIRST_START_OF_ITS_RACES
 						+ (lang == null ? "" : ", " + description.joinedColumns())
 						+ " from btl_event e" + JOINED_TO_ITS_TOWN
 						+ (lang == null ? "" : description.joinedOver("e"))
 						+ " order by e.date, e.id")
 				.params(theyAreAskedWith(lang))
-				.query((row, one) -> new Event(row.getLong(1), row.getString(2), row.getString(3),
-						row.getDate(4).toLocalDate(), row.getString(5), row.getString(6),
-						row.getString(7), row.getBoolean(8), row.getBoolean(9), row.getString(10),
-						row.getString(11), row.getObject(12) == null ? null : row.getLong(12),
-						/* An event that holds races has no hour of its own: each of them has. */
-						WhatAnEventCarries.holdsRaces(row.getString(7)) ? AStart.NOT_WRITTEN : hour(row.getObject(13, LocalTime.class)),
-						lang == null ? null : TranslatedText.shown(row.getString(10), lang, row.getString(14),
-								row.getString(15), row.getBoolean(16))))
+				.query((row, one) -> eventOf(row, lang))
 				.list());
+	}
+
+	private static Event eventOf(ResultSet row, String lang) throws SQLException {
+		LocalDate day = row.getDate(4).toLocalDate();
+		/* An event that holds races has no hour of its own: each of them has. */
+		boolean holdsRaces = WhatAnEventCarries.holdsRaces(row.getString(7));
+		LocalTime its = holdsRaces ? null : row.getObject(13, LocalTime.class);
+
+		return new Event(row.getLong(1), row.getString(2), row.getString(3), day, row.getString(5), row.getString(6),
+				row.getString(7), row.getBoolean(8), row.getBoolean(9), row.getString(10), row.getString(11),
+				row.getObject(12) == null ? null : row.getLong(12), hour(its),
+				moment(day, holdsRaces ? row.getObject(14, LocalTime.class) : its, row.getString(6)),
+				lang == null ? null : TranslatedText.shown(row.getString(10), lang, row.getString(15), row.getString(16),
+						row.getBoolean(17)));
 	}
 
 	@GetMapping("/api/races")
@@ -303,7 +325,13 @@ class CalendarApi {
 		return new Race(row.getLong(1), row.getLong(2), row.getString(3),
 				row.getBoolean(4), day, row.getString(6), row.getInt(7), row.getBigDecimal(8), row.getInt(9),
 				row.getInt(10), row.getString(11), List.of((String[]) row.getArray(12).getArray()), hour(start),
-				cutoff, end == null ? AStart.NOT_WRITTEN : end.toString());
+				cutoff, end == null ? AStart.NOT_WRITTEN : end.toString(), moment(day, start, row.getString(15)));
+	}
+
+	private static String moment(LocalDate day, LocalTime start, String country) {
+		Instant at = WhenARaceRuns.startsAt(day, start, ZoneOfACountry.of(country));
+
+		return at == null ? AStart.NOT_WRITTEN : at.toString();
 	}
 
 	/** „09:00", or the empty text of none, which is how it is sent as well ({@link AStart}). */

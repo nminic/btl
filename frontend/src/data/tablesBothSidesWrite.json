@@ -342,32 +342,68 @@
     {
       "id": 1,
       "date": "2028-03-05",
-      "name": "Prolecni krug"
+      "name": "Prolecni krug",
+      "startsAt": ""
     },
     {
       "id": 2,
       "date": "2028-06-10",
-      "name": "Letnja trka"
+      "name": "Letnja trka",
+      "startsAt": ""
     },
     {
       "id": 3,
       "date": "2028-09-15",
-      "name": "Jesenji ultra"
+      "name": "Jesenji ultra",
+      "startsAt": ""
     },
     {
       "id": 4,
       "date": "2028-11-20",
-      "name": "Zimski krug"
+      "name": "Zimski krug",
+      "startsAt": ""
     },
     {
       "id": 5,
       "date": "2028-12-01",
-      "name": "Decembarski krug"
+      "name": "Decembarski krug",
+      "startsAt": ""
+    },
+    {
+      "id": 6,
+      "date": "2028-12-20",
+      "name": "Cer",
+      "startsAt": "2028-12-20T10:00:00Z"
+    },
+    {
+      "id": 7,
+      "date": "2028-12-20",
+      "name": "Bulevar",
+      "startsAt": "2028-12-20T08:00:00Z"
+    },
+    {
+      "id": 8,
+      "date": "2028-12-20",
+      "name": "Drina",
+      "startsAt": ""
+    },
+    {
+      "id": 9,
+      "date": "2028-12-20",
+      "name": "Avala",
+      "startsAt": ""
+    },
+    {
+      "id": 10,
+      "date": "2028-12-20",
+      "name": "Arena",
+      "startsAt": "2028-12-20T08:00:00Z"
     },
     {
       "id": 99,
       "date": "2027-05-05",
-      "name": "Prosla sezona"
+      "name": "Prosla sezona",
+      "startsAt": ""
     }
   ],
   "races": [
@@ -482,6 +518,41 @@
       "kilometers": "10",
       "length": "short",
       "name": "Lanjska"
+    },
+    {
+      "id": 601,
+      "event": 6,
+      "kilometers": "10",
+      "length": "short",
+      "name": "Cer"
+    },
+    {
+      "id": 701,
+      "event": 7,
+      "kilometers": "10",
+      "length": "short",
+      "name": "Bulevar"
+    },
+    {
+      "id": 801,
+      "event": 8,
+      "kilometers": "10",
+      "length": "short",
+      "name": "Drina"
+    },
+    {
+      "id": 901,
+      "event": 9,
+      "kilometers": "10",
+      "length": "short",
+      "name": "Avala"
+    },
+    {
+      "id": 1001,
+      "event": 10,
+      "kilometers": "10",
+      "length": "short",
+      "name": "Arena"
     }
   ],
   "runs": [
@@ -1441,7 +1512,12 @@
       "name": "Druga liga",
       "races": [
         102,
-        401
+        401,
+        601,
+        701,
+        801,
+        901,
+        1001
       ]
     }
   ],
@@ -1865,7 +1941,12 @@
       "2": {
         "columns": [
           1,
-          4
+          4,
+          10,
+          7,
+          6,
+          9,
+          8
         ],
         "M": [
           "000105",

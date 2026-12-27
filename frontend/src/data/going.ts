@@ -1,3 +1,5 @@
+import { inEventOrder } from './raceOrder'
+import { byTheMoment } from './startOrder'
 import type { Attending, Race } from './types'
 
 /**
@@ -45,13 +47,14 @@ export function membersGoingByEvent(
 }
 
 /**
- * THE RACES ONE MEMBER SAID HE IS GOING TO AND THAT ARE STILL AHEAD, nearest first.
+ * THE RACES ONE MEMBER SAID HE IS GOING TO AND THAT ARE STILL AHEAD, nearest first: by the day and by the moment of
+ * their start (owner, 27.12.2026, `startOrder.ts`).
  *
  * Owner, 28.11.2026 (PDL P6, „Izgled i zatečene najave"): on the profile the planned race stands „na vrhu
  * … najbliža prva, i nestaje kad datum trke prođe". The server already answers only races still ahead
  * (`AttendanceApi.STILL_AHEAD`); the screen asks the day again by the clock it draws with, so a page left
  * open across midnight does not keep yesterday's race until the next read. A race run today is still
- * ahead (owner, 07.11.2026). Two races of one day keep the order the races are listed in.
+ * ahead (owner, 07.11.2026). Two races the start does not part go the way the races of one event do (`raceOrder.ts`).
  *
  * And gone as well once a result of his on THAT race is in (owner, 07.12.2026, PDL P6, „Planirana trka nestaje
  * sa liste planiranih": „Kad prodje datum planirane trke ILI kad se clanu unese rezultat sa planirane trke, ona
@@ -71,7 +74,7 @@ export function plannedBy(
       .map((one) => one.raceId),
   )
 
-  return races
-    .filter((race) => his.has(race.id) && race.date >= today)
-    .sort((left, right) => left.date.localeCompare(right.date))
+  return inEventOrder(races.filter((race) => his.has(race.id) && race.date >= today)).sort((left, right) =>
+    byTheMoment(left, right),
+  )
 }

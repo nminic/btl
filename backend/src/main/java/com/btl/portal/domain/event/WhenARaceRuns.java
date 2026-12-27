@@ -2,6 +2,7 @@ package com.btl.portal.domain.event;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -54,6 +55,15 @@ public final class WhenARaceRuns {
 	 */
 	public static int limitOf(int limitSeconds, int cutoffSeconds) {
 		return limitSeconds > 0 ? limitSeconds : cutoffSeconds;
+	}
+
+	/**
+	 * THE MOMENT OF A START, which is what two starts in two countries are compared by: ten in the morning in London is
+	 * after half past ten in Belgrade. Or null where nobody wrote the hour, or where the portal does not know whose clock
+	 * it is by ({@link ZoneOfACountry}).
+	 */
+	public static Instant startsAt(LocalDate day, LocalTime start, ZoneId zone) {
+		return start == null || zone == null ? null : day.atTime(start).atZone(zone).toInstant();
 	}
 
 	/**

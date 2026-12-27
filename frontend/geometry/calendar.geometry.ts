@@ -90,6 +90,7 @@ const anEvent = (id: number, slug: string, name: string): BtlEvent => ({
   link: '',
   copiedFrom: null,
   startTime: '',
+  startsAt: '',
 })
 
 const aRace = (id: number, eventId: number, day: number, category: RaceCategory = 'short'): Race => ({
@@ -102,6 +103,7 @@ const aRace = (id: number, eventId: number, day: number, category: RaceCategory 
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   date: `${MONTH}-${String(day).padStart(2, '0')}`,
   distanceKm: 10,
   ascentM: 0,

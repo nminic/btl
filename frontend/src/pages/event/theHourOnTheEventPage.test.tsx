@@ -29,6 +29,7 @@ const RACES = [
     startTime: '09:00',
     cutoffSeconds: 21600,
     endsAt: `${SUNDAY}T15:00`,
+    startsAt: '',
   }),
   aRace({ id: 4, name: 'Samo limit', date: SUNDAY, cutoffSeconds: 12600 }),
   aRace({
@@ -40,6 +41,7 @@ const RACES = [
     date: SATURDAY,
     startTime: '12:00',
     endsAt: `${SUNDAY}T12:00`,
+    startsAt: '',
   }),
   aRace({ id: 6, name: 'Šest sati', kind: 'time', distanceKm: 0, limitSeconds: 21600, date: SUNDAY, startTime: '08:15', endsAt: `${SUNDAY}T14:15` }),
 ]

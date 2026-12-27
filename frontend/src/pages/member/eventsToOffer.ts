@@ -1,4 +1,5 @@
 import { kindHasRaces, type BtlEvent, type Race } from '../../data/types'
+import { byStart } from '../../data/startOrder'
 import type { Suggestion } from '../../forms/types'
 import { fieldDate } from '../../forms/dateField'
 import { formatNumericDate } from '../../i18n/format'
@@ -24,7 +25,7 @@ import { racesToOffer } from './racesToOffer'
  * dalje menjati" (owner, 19.10.2026). The event's key rides in the values as `eventId`, which no box
  * draws, the way `raceId` rides beside a race (`racesToOffer.ts`).
  *
- * <p>Newest first, the order the races under it are offered in.
+ * <p>Newest first, and inside a day as well (`data/startOrder.ts`).
  *
  * @param open  the seasons the server says are open, possibly none (before 2027, owner: „NIŠTA!")
  * @param today the day the portal agrees on, as every screen compares days
@@ -51,7 +52,7 @@ function offered(events: BtlEvent[], today: string, wanted: (year: number) => bo
   return events
     /* An unscored race as well as a scored one (PDL, 14.11.2026): both hold races a run is at. */
     .filter((one) => kindHasRaces(one.kind) && wanted(yearOf(one.date)) && one.date <= today)
-    .toSorted((left, right) => right.date.localeCompare(left.date))
+    .toSorted((left, right) => byStart(left, right, -1))
     .map((one) => ({
       id: String(one.id),
       value: one.name,

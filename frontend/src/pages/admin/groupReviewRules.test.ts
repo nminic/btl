@@ -46,6 +46,7 @@ const event = (id: number): BtlEvent => ({
   description: '',
   link: '',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
 })
 
@@ -59,6 +60,7 @@ const race = (id: number, eventId: number): Race => ({
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   distanceKm: 10,
   ascentM: 0,
