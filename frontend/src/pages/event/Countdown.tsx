@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n/useI18n'
+import './Countdown.css'
 
 const A_DAY = 24 * 60 * 60
 

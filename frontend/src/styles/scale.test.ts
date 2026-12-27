@@ -98,6 +98,10 @@ const ALLOWED = new Map([
   ],
   ['pages/event/EventPage.css | inset-block-end | 2.35rem', 'the slider over that line, on the same middle'],
   ['pages/event/EventPage.css | inset-block-end | 2.4rem', 'the circle on that line, on the same middle'],
+  [
+    'pages/event/Countdown.css | margin-inline | 0.1em 0.4em',
+    'not a step: the room of the letter after the days, a part of the letter itself, so that it grows with the figures it stands among',
+  ],
   ['index.css | margin | -1px', 'a hairline pulled back over its own border'],
   [
     'pages/TopBoards.css | margin | -1px',
