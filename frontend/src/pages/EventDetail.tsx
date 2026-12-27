@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
 import { useToday } from '../clock/useClock'
-import { Loader } from '../components/Loader'
 import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
-import { daysOf, momentOf, ranOnTheLastDay } from '../data/eventDays'
+import { daysOf, momentOf, ranOnTheLastDay, type EventDays, type EventMoment } from '../data/eventDays'
 import { kindHasRaces } from '../data/types'
 import type { BtlEvent, Race, Result, ShownText } from '../data/types'
 import { useEveryResult } from '../data/unscoredResults'
@@ -15,7 +14,7 @@ import { useI18n } from '../i18n/useI18n'
 import { useRole } from '../roles/useRole'
 import { useSession } from '../session/useSession'
 import { HOW_LONG_THE_DOOR_WAITS } from '../session/useTheServersSession'
-import { AfterTheRace, EventResults } from './event/AfterTheRace'
+import { AfterTheRace, EventResults, useAfterTheRace, type AllThatRan } from './event/AfterTheRace'
 import { EarlierRunnings } from './event/EarlierRunnings'
 import { EventActions } from './event/EventActions'
 import { EventComments } from './event/EventComments'
@@ -23,7 +22,7 @@ import { EventHead } from './event/EventHead'
 import { readsWhoIsGoing, WhoIsGoing } from './event/GoingToEvent'
 import { NextDates } from './event/NextDates'
 import { RacesAhead } from './event/RacesAhead'
-import { useRunDeletion } from './event/runDeletion'
+import { useRunDeletion, type RunDeletion } from './event/runDeletion'
 import { StartLanes } from './event/StartLanes'
 import './Profile.css'
 import './event/EventPage.css'
@@ -102,8 +101,6 @@ function EventPage({
   results: ResourceState<Result[]>
 }) {
   const today = useToday()
-  const { signedIn } = useSession()
-  const { role } = useRole()
   const deletion = useRunDeletion(event.kind === 'unscored')
   const entered = races.status === 'ready' ? races.data : []
   const days = daysOf(event, entered)
@@ -121,7 +118,10 @@ function EventPage({
   const undecided =
     (today >= event.date && races.status === 'loading') || (today === days.last && results.status === 'loading')
   const waits = hasRaces && undecided
-  const late = useLate(waits)
+  /* What the page is taken for while it is waited for, by the calendar alone: on a day of the event, that it is today.
+     The figure keeps the height of that one and the lanes are titled for it, so that nothing moves where the runs turn out
+     to leave it so. */
+  const taken = waits ? (today > days.last ? 'after' : 'during') : moment
   /* Races that are still not in after that long say nothing about the days, so the first day is said as the event
      carries it: a read that hangs does not leave the page without a date. */
   const racesLate = useLate(hasRaces && races.status === 'loading')
@@ -129,9 +129,7 @@ function EventPage({
   /* The head is drawn while the page is waited for, the leaf, the name and the line under it, so the name stands where it
      will stand: on the day of the event as on a day after it, since that is the day members stand on a weak network. The
      figure of the moment and what can be done with the event keep their place and are not shown (`EventHead.tsx`,
-     `held`): neither is known yet. The words about the event wait with them, so that what stands over them once it is
-     drawn does not push them down; only where the races are late do they stand there ahead of it, so a read that hangs
-     does not leave the reader with a name alone.
+     `held`): neither is known yet. What stands under it is `UnderTheHead`.
 
      WHAT HAS NOT COME IS NOT SAID AND KEEPS ITS PLACE. Without the races only the first day is known, so the number on
      the leaf and the day of the week wait for them; without the results, how many ran and what can be done with the event
@@ -148,7 +146,7 @@ function EventPage({
         <EventHead
           event={event}
           days={days}
-          moment={waits ? 'after' : moment}
+          moment={taken}
           today={today}
           results={results.status === 'ready' ? results.data : null}
           held={waits}
@@ -172,48 +170,12 @@ function EventPage({
           )}
         </EventHead>
 
-        {waits ? (
-          <>
-            {/* Not the sheet over the whole page, which would blur the head drawn over it. */}
-            <Loader inline />
-            {late && results.status === 'ready' && <Description event={event} />}
-          </>
+        {hasRaces ? (
+          <UnderTheHead event={event} races={races} days={days} moment={taken} waits={waits} deletion={deletion} />
         ) : (
           <>
-          {hasRaces && moment === 'after' && (
-            <AfterTheRace
-              event={event}
-              days={days}
-              deletion={deletion}
-              lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
-            />
-          )}
-
-          <Description event={event} />
-
-          {hasRaces && moment !== 'after' && (
-            /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
-               dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the
-               server for him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open
-               on the race the reader is going to. */
-            <WhoIsGoing reads={readsWhoIsGoing(role, signedIn)}>
-              {(going) => (
-                <>
-                  <StartLanes event={event} days={days} moment={moment} today={today} going={going} />
-                  {races.status === 'ready' && (
-                    <>
-                      <RacesAhead event={event} races={races.data} today={today} going={going}>
-                        <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
-                      </RacesAhead>
-                      <EarlierRunnings event={event} races={races.data} place="under" going={going} />
-                    </>
-                  )}
-                </>
-              )}
-            </WhoIsGoing>
-          )}
-
-          {!hasRaces && <NextDates event={event} today={today} />}
+            <Description event={event} />
+            <NextDates event={event} today={today} />
           </>
         )}
       </div>
@@ -230,6 +192,105 @@ function EventPage({
     </div>
   )
 }
+
+/**
+ * WHAT STANDS UNDER THE HEAD OF AN EVENT OF RACES: the words about it, the races, the boxes of its day, and whatever of
+ * that is still being read.
+ *
+ * ONE RULE, KEPT IN ONE PLACE: WHAT WAS DRAWN OF THIS EVENT STAYS UNTIL THE PAGE THAT TAKES ITS PLACE IS DRAWN, however the
+ * reads end meanwhile. So `stand` remembers that the words and the races were drawn, and is not worked out from how the
+ * reads stand. Until then a page not yet read is a circle and nothing else, since what is drawn over the words would push
+ * them down. Once it is late the words and the races stand over the circle; a read that fails before that is said first,
+ * where a telephone shows it, and they stand under it. Another event is another page (`key`, above), with nothing drawn.
+ *
+ * The words, the races and what is being read are each one element of one list on every page, so a reader in the words or on
+ * the button that asks again keeps the keyboard when they change places.
+ *
+ * @param moment which page it is, or, while `waits`, which it is taken for: the races are titled for it, so that nothing
+ *   moves where the runs turn out to leave it so
+ * @param waits whether it is not known yet which page this is
+ */
+function UnderTheHead({
+  event,
+  races,
+  days,
+  moment,
+  waits,
+  deletion,
+}: {
+  event: BtlEvent
+  races: ResourceState<Race[]>
+  days: EventDays
+  moment: EventMoment
+  waits: boolean
+  deletion: RunDeletion
+}) {
+  const { t } = useI18n()
+  const today = useToday()
+  const { signedIn } = useSession()
+  const { role } = useRole()
+  const read = useAfterTheRace(event, deletion)
+  /* The page of the day does not wait for this read: the table under it says how it ended. */
+  const ofTheDay = !waits && moment !== 'after'
+  const drawn = ofTheDay || read.status === 'ready'
+  const late = useLate(!drawn)
+  /* Where the words stand to what is read, over it or under it, and nothing while they have not been drawn. */
+  const [stand, setStand] = useState<'over' | 'under' | null>(null)
+  const unread = stand ?? (late ? 'over' : read.status === 'error' ? 'under' : null)
+  const stands = ofTheDay ? 'over' : drawn ? 'under' : unread
+
+  if (stands !== stand) {
+    setStand(stands)
+  }
+
+  const reading = (
+    <Resource<AllThatRan | null> key="reading" state={ofTheDay ? NOTHING_TO_READ : read} inline label={waits ? undefined : t('event.results')}>
+      {(all) =>
+        all !== null && (
+          <AfterTheRace
+            event={event}
+            days={days}
+            deletion={deletion}
+            lanes={<StartLanes event={event} days={days} moment={moment} today={today} going={null} />}
+            read={all[0]}
+            editions={all[1]}
+          />
+        )
+      }
+    </Resource>
+  )
+
+  return (
+    /* WHO IS GOING TO EACH RACE, for an active member and the administration (owner, 28.11.2026, PDL P6, „Najava
+       dolaska ide na nivo TRKE"; readers of 03.10.2026). Nobody else is drawn it and nothing is asked of the server for
+       him (`event/GoingToEvent.tsx`). One answer for the lanes and for the boxes under them, which open on the race the
+       reader is going to. */
+    <WhoIsGoing reads={ofTheDay && readsWhoIsGoing(role, signedIn)}>
+      {(going) => (
+        <>
+          {stands !== 'over' && reading}
+          {stands !== null && <Description key="said" event={event} />}
+          {/* While the page is waited for the races say what they are, which is true whatever the runs say, and nothing can
+              be done on them (`StartLanes.tsx`, `bare`). Once it has been run they are the page's own. */}
+          {(ofTheDay || (!drawn && stands !== null && races.status === 'ready')) && (
+            <StartLanes key="races" event={event} days={days} moment={moment} today={today} going={going} bare={!drawn} />
+          )}
+          {stands === 'over' && reading}
+          {ofTheDay && races.status === 'ready' && (
+            <>
+              <RacesAhead event={event} races={races.data} today={today} going={going}>
+                <EarlierRunnings event={event} races={races.data} place="pair" going={going} />
+              </RacesAhead>
+              <EarlierRunnings event={event} races={races.data} place="under" going={going} />
+            </>
+          )}
+        </>
+      )}
+    </WhoIsGoing>
+  )
+}
+
+const NOTHING_TO_READ = { status: 'ready', data: null } as const
 
 /** Whether a wait has gone on for as long as the portal waits before it draws without the answer
  *  (`HOW_LONG_THE_DOOR_WAITS`). */
@@ -273,13 +334,24 @@ function useLate(waiting: boolean): boolean {
 function Description({ event }: { event: BtlEvent }) {
   const { t } = useI18n()
   const shown = shownOf(event)
+  const box = useRef<HTMLDivElement>(null)
+  /* A READER WITH THE KEYBOARD IN THE WORDS STAYS WHERE HE IS ON THE PAGE when they move (`UnderTheHead`). Chrome lays the
+     page out as an element with the focus is taken from its place, with the page half drawn and short, and on a telephone
+     that threw him to its top (measured 27.12.2026: from 297px to 0). */
+  const from = window.scrollY
+
+  useLayoutEffect(() => {
+    if (window.scrollY !== from && box.current?.contains(document.activeElement)) {
+      window.scrollTo(0, from)
+    }
+  })
 
   if (shown.text === '') {
     return null
   }
 
   return (
-    <div className="profile__card event__said">
+    <div className="profile__card event__said" ref={box}>
       <Markdown text={shown.text} under={1} addresses="mail" outward lang={shown.language ?? undefined} />
       {shown.machine && <p className="event__translated">{t('translation.machine')}</p>}
     </div>

@@ -1,9 +1,9 @@
-import { act, configure, getConfig, screen, within } from '@testing-library/react'
+import { act, fireEvent, configure, getConfig, screen, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { anEvent, openEvent } from '../../test/anEventPage'
 import { must } from '../../test/at'
 import { sayYes } from '../../test/deleteSheet'
-import { everyLane, findTheLanes, noLanes } from '../../test/lanes'
+import { everyLane, findTheLanes, noLanes, theLanes } from '../../test/lanes'
 import { aRace, aResult } from '../../test/raceHistory'
 import { serverThat } from '../../test/serverAnswers'
 import { HOW_LONG_THE_DOOR_WAITS } from '../../session/useTheServersSession'
@@ -417,8 +417,10 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     onTestFinished(() => void vi.useRealTimers())
     const races = kept()
 
-    await open({ ...weekend, held: [{ path: '/api/races', until: races.until }] })
+    await open({ ...weekend, event: { ...today, description: 'Trka uz reku.' }, held: [{ path: '/api/races', until: races.until }] })
     const name = await screen.findByRole('heading', { level: 1, name: today.name })
+    /* Not yet: what comes in time is drawn over the words, which therefore do not stand there first. */
+    expect(screen.queryByText('Trka uz reku.')).toBeNull()
     const leaf = () => must(head().querySelector('.event-leaf'), 'a leaf')
 
     expect(head().querySelector('.event-head__meta b')).toHaveTextContent(today.city)
@@ -431,6 +433,10 @@ describe('a weekend whose first day is today, with a result of that day in', () 
     expect(leaf()).not.toHaveClass('event-leaf--awaited')
     expect(leaf()).toHaveTextContent('26')
     expect(head()).toHaveClass('event-head--held')
+    expect(screen.getByText('Trka uz reku.')).toBeInTheDocument()
+    /* The circle keeps to its own place under them, and is not the sheet over the page. */
+    expect(document.querySelector('.loader')?.className).toBe('loader loader--inline')
+    expect(standsBefore(screen.getByText('Trka uz reku.'), screen.getByText(sr.data.loading))).toBe(true)
 
     await act(async () => {
       races.release()
@@ -464,5 +470,299 @@ describe('a weekend whose first day is today, with a result of that day in', () 
 
     await club()
     expect(figure()).toBe(over ? '2 naša člana su trčala' : `${sr.event.head.today} ${sr.event.head.secondDay}`)
+  }, SLOW)
+})
+
+/** Whether one stands before another on the page, neither holding the other. */
+const standsBefore = (one: Element, other: Element): boolean =>
+  !one.contains(other) && !other.contains(one) && Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+/**
+ * WHAT HAS COME IS NOT HELD BACK BY WHAT HAS NOT. On the day of the race the races and the words may be in while the runs
+ * hang, and the reader on a weak network then has them on the screen with the circle under them. Nothing that depends on
+ * the runs is said or offered with them.
+ */
+describe('the page while the runs hang', () => {
+  const words = 'Trka uz reku.'
+  const described = { ...today, description: words }
+  const races = [...earlierRaces, { ...theRace, startTime: '09:00' }]
+  /* Somebody who enters results for others, so both ways in are offered once the page is read. */
+  const asTheAdministration = { as: 'superadmin' as const, event: described, races }
+
+  const late = () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    onTestFinished(() => void vi.useRealTimers())
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  const kept = () => {
+    let release = () => {}
+    const until = new Promise<void>((resolve) => {
+      release = resolve
+    })
+
+    return { until, release: () => release() }
+  }
+  const letGo = (held: ReturnType<typeof kept>) =>
+    act(async () => {
+      held.release()
+      await held.until
+    })
+  const offered = () => [
+    ...screen.queryAllByRole('button', { name: /^Idem na trku/ }),
+    ...screen.queryAllByRole('link', { name: /^Unesi rezultat/ }),
+  ]
+
+  /* On the second of two days as on the only one: it is the last of them that says whether the event is past. */
+  it.each([
+    ['its only day', described, races],
+    ['the last of its two days', { ...described, date: '2026-12-25' }, [...races, aRace(42, today, { name: 'Petkom', date: '2026-12-25' })]],
+  ])('on %s shows the races and the words once it is late, with nothing to do on them, and keeps the words where they are', async (_day, event, its) => {
+    late()
+    const results = kept()
+    const asked: string[] = []
+
+    await open({
+      ...asTheAdministration,
+      event,
+      races: its,
+      results: earlierRuns,
+      going: [going(theRace.id, OTHER)],
+      held: [{ path: '/api/results', until: results.until }],
+      answering: (name) => {
+        asked.push(name)
+
+        return null
+      },
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByText(words)).toBeNull()
+    /* Nor just short of the bound: it is the bound of the portal and not one of this page's own. */
+    await wait(HOW_LONG_THE_DOOR_WAITS * 0.4)
+    expect(noLanes()).toBe(true)
+    expect(screen.queryByText(words)).toBeNull()
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const said = screen.getByText(words)
+    const lanes = await findTheLanes()
+    const circle = screen.getByText(sr.data.loading)
+
+    /* Titled as the page of the day is with no run in, so nothing under the title moves when that is the one drawn. */
+    expect(lanes).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    expect(lanes).toHaveTextContent('Desetka')
+    expect(lanes).toHaveTextContent('9.00')
+    expect(offered()).toEqual([])
+    /* Not an empty row where the ways in will stand either. */
+    expect(lanes.querySelector('.event-lane__act')).toBeNull()
+    expect(screen.queryByText(sr.event.noResults)).toBeNull()
+    expect(standsBefore(said, lanes)).toBe(true)
+    expect(standsBefore(lanes, circle)).toBe(true)
+    /* Who is going is the page of the day's, and is asked for by that page alone. */
+    expect(asked).not.toContain('/api/attendance')
+
+    await letGo(results)
+    await vi.waitFor(() => expect(offered().length).toBeGreaterThan(1))
+    expect(asked).toContain('/api/attendance')
+    expect(theLanes()).toHaveAccessibleName(sr.event.lanes.atTheStartToday)
+    expect(screen.getByText(words)).toBe(said)
+  }, SLOW)
+
+  it('takes none of them back when a result turns the day into the page after the race, with more still to be read', async () => {
+    late()
+    const results = kept()
+
+    await open({
+      ...asTheAdministration,
+      /* The members are one more read of the page after the race, and the harness holds only what it answers. */
+      competitors: [],
+      held: [
+        { path: '/api/results', until: results.until },
+        { path: '/api/competitors', until: new Promise<void>(() => undefined) },
+      ],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    expect(screen.getByText(words)).toBeInTheDocument()
+
+    await letGo(results)
+    await vi.waitFor(() => expect(figure()).toBe('1 naš član je trčao'))
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(theLanes()).toHaveAccessibleName(sr.event.races)
+    expect(offered()).toEqual([])
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+  }, SLOW)
+
+  it('says the words and draws one circle where the races hang as well', async () => {
+    late()
+    const never = new Promise<void>(() => undefined)
+
+    await open({
+      event: described,
+      held: [
+        { path: '/api/races', until: never },
+        { path: '/api/results', until: never },
+      ],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+
+    expect(screen.getByText(words)).toBeInTheDocument()
+    expect(noLanes()).toBe(true)
+    expect(document.querySelectorAll('.loader')).toHaveLength(1)
+  }, SLOW)
+
+  /* The days after: the words stand under the boxes of the page once it is read, so they are not drawn under the circle
+     first and pushed down. */
+  it('after the day holds the words until the page is read, and once late stands them over the circle', async () => {
+    late()
+    const results = kept()
+
+    await open({ today: '2026-12-28', event: described, held: [{ path: '/api/results', until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+    expect(screen.queryByText(words)).toBeNull()
+    expect(noLanes()).toBe(true)
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const circle = screen.getByText('Učitavanje: Rezultati članova')
+
+    expect(standsBefore(screen.getByText(words), await findTheLanes())).toBe(true)
+    expect(standsBefore(theLanes(), circle)).toBe(true)
+
+    await letGo(results)
+    const total = await screen.findByRole('heading', { name: sr.event.after.day.title })
+
+    expect(noLanes()).toBe(true)
+    expect(screen.getAllByText(words)).toHaveLength(1)
+    expect(standsBefore(total, screen.getByText(words))).toBe(true)
+  }, SLOW)
+
+  /* What Chrome does to the page as the words with the keyboard in them are moved: here it is at 300 until the circle goes. */
+  it.each([
+    ['puts a reader in the words back where he was on the page', true, [[0, 300]]],
+    ['leaves the page to a reader who is not in them', false, []],
+  ])('%s when they move under what came', async (_what, inTheWords, scrolled) => {
+    late()
+    const results = kept()
+
+    await open({
+      today: '2026-12-28',
+      event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
+      held: [{ path: '/api/results', until: results.until }],
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    const circle = screen.getByText('Učitavanje: Rezultati članova')
+    const link = screen.getByRole('link', { name: /^Prijave/ })
+
+    if (inTheWords) {
+      act(() => link.focus())
+    }
+
+    const stands = vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => (circle.isConnected ? 300 : 0))
+
+    onTestFinished(() => stands.mockRestore())
+    vi.mocked(window.scrollTo).mockClear()
+    await letGo(results)
+    await screen.findByRole('heading', { name: sr.event.after.day.title })
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual(scrolled)
+    expect(document.activeElement === link).toBe(inTheWords)
+  }, SLOW)
+
+  it('after the day draws the words with the page where it is read in time', async () => {
+    late()
+    const results = kept()
+
+    await open({ today: '2026-12-28', event: described, held: [{ path: '/api/results', until: results.until }] })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.queryByText(words)).toBeNull()
+
+    await letGo(results)
+    expect(await screen.findByRole('heading', { name: sr.event.after.day.title })).toBeInTheDocument()
+    expect(screen.getByText(words)).toBeInTheDocument()
+  }, SLOW)
+
+  /** An address whose every asking waits until the case says how it ends. */
+  const asked = (address: string) => {
+    const waiting: ((response: Response) => void)[] = []
+    const end = (response: () => Response) => () =>
+      act(async () => {
+        waiting.splice(0).forEach((answer) => answer(response()))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+    return {
+      answering: (name: string) => (name === address ? new Promise<Response>((answer) => waiting.push(answer)) : null),
+      fails: end(() => new Response(null, { status: 500 })),
+      comes: (body: unknown) => end(() => Response.json(body))(),
+      out: () => waiting.length,
+    }
+  }
+  const askAgain = () =>
+    act(async () => {
+      fireEvent.click(must(screen.getAllByRole('button', { name: /^Pokušaj ponovo/ })[0], 'the button that asks again'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  /* The sentence and its button go when what failed has come, and the keyboard is then where what came begins. */
+  it.each([
+    ['after the day', '2026-12-28', '/api/results', earlierRuns],
+    ['on the day of the race, on a page that waits for the runs', today.date, '/api/races', earlierRuns],
+  ])('%s says a failure first and does not leave the keyboard on nothing when asking again works', async (_when, day, address, runs) => {
+    late()
+    const failing = asked(address)
+    const held = kept()
+
+    await open({
+      today: day,
+      event: described,
+      competitors: [],
+      results: runs,
+      answering: (name) => failing.answering(name),
+      held: { path: address === '/api/races' ? '/api/results' : '/api/unscored-results', until: held.until },
+    })
+    await screen.findByRole('heading', { level: 1, name: today.name })
+    await wait(HOW_LONG_THE_DOOR_WAITS / 10)
+    await failing.fails()
+    const button = await screen.findByRole('button', { name: /^Pokušaj ponovo/ })
+
+    expect(standsBefore(button, screen.getByText(words))).toBe(true)
+    act(() => button.focus())
+    await askAgain()
+    await failing.comes(address === '/api/races' ? [...earlierRaces, theRace] : runs)
+    await letGo(held)
+    await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    await vi.waitFor(() => expect(button).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body))
+    expect(document.activeElement).toHaveClass('visually-hidden')
+  }, SLOW)
+
+  it('begins with nothing drawn on another event, whatever was drawn of this one', async () => {
+    late()
+    const past = must(earlier[2], 'an event')
+    let goTo = (_address: string): unknown => undefined
+
+    await open({
+      opened: ({ router }) => {
+        goTo = (address) => router.navigate(address)
+      },
+      results: earlierRuns,
+      events: earlier.map((one) => ({ ...one, description: 'Reči o ranijoj trci.' })),
+      answering: (name) => (name === `/api/events/${past.slug}/editions` ? new Promise<Response>(() => undefined) : null),
+    })
+    await club()
+    await act(async () => void (await goTo(`/sr/kalendar/${past.slug}`)))
+    await wait(HOW_LONG_THE_DOOR_WAITS / 2)
+    expect(screen.getByText('Učitavanje: Rezultati članova')).toBeInTheDocument()
+    expect(screen.queryByText('Reči o ranijoj trci.')).toBeNull()
+    expect(noLanes()).toBe(true)
+
+    await wait(HOW_LONG_THE_DOOR_WAITS)
+    expect(screen.getByText('Reči o ranijoj trci.')).toBeInTheDocument()
   }, SLOW)
 })

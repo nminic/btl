@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { raceKind } from '../../data/raceKind'
 import { raceMeasure } from '../../data/raceLabel'
-import { formatPoints, formatYear } from '../../i18n/format'
+import { formatPoints, formatYear, pointsSaid } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
 import { EventCard } from './EventCard'
 import { limitInWords } from './limitInWords'
@@ -76,7 +76,7 @@ export function MyDay({
         <b>{figureOfRun(run, locale)}</b>{' '}
         <span className="my-day__points">
           <Points run={run} scored={scored} />
-          {scored && <small> {t('event.after.day.points')}</small>}
+          {scored && <small> {t('units.pointsWord', pointsSaid(run.result.points, locale))}</small>}
         </span>
       </p>
       <p className="my-day__what">

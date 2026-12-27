@@ -123,8 +123,19 @@ export function money(amount: number, locale: string): string {
 }
 
 /** BTL points are always shown with two decimals (see CLAUDE.md, domain). */
+const POINTS_DECIMALS = 2
+
 export function formatPoints(value: number, locale: string): string {
-  return formatNumber(value, locale, 2)
+  return formatNumber(value, locale, POINTS_DECIMALS)
+}
+
+/**
+ * A number of points as a sentence with a noun beside it takes it: the figure as it is written, and what the
+ * noun is chosen by, which is that number with the decimals it is written with („2,23 boda", „1,05 bodova").
+ * One answer for both, so the figure and the word cannot part (`translate.ts`).
+ */
+export function pointsSaid(value: number, locale: string) {
+  return { value: formatPoints(value, locale), count: value, decimals: POINTS_DECIMALS }
 }
 
 /**
