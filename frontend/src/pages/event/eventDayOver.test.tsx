@@ -713,6 +713,8 @@ describe('the page while the runs hang', () => {
     await open({
       event: { ...described, description: '[Prijave](https://primer.rs/prijave)' },
       competitors: [],
+      /* No run of today among them, so what comes is the page of the day. */
+      results: earlierRuns,
       held: { path: '/api/results', until: results.until },
       answering: (name) => members.answering(name),
     })
@@ -729,6 +731,9 @@ describe('the page while the runs hang', () => {
     vi.mocked(window.scrollTo).mockClear()
     await letGo(results)
     await vi.waitFor(() => expect(head()).not.toHaveClass('event-head--held'))
+    /* The page of the day, on which the words stand first: they did change places. */
+    expect(standsBefore(screen.getByText('Prijave'), theLanes())).toBe(true)
+    expect(reading).not.toBeInTheDocument()
     expect(vi.mocked(window.scrollTo).mock.calls).toEqual([])
     expect(document.activeElement).toBe(link)
   }, SLOW)
