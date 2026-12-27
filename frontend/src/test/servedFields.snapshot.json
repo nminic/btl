@@ -314,6 +314,60 @@
     "season",
     "since"
   ],
+  "panel/health.json": [
+    "builtAt",
+    "calendars",
+    "calendars.broken",
+    "calendars.failing",
+    "calendars.lastWritten",
+    "calendars.linked",
+    "calendars.offered",
+    "copy",
+    "copy.bytes",
+    "copy.good",
+    "copy.run",
+    "copy.state",
+    "disk",
+    "disk.free",
+    "disk.state",
+    "disk.total",
+    "errors",
+    "errors.kinds",
+    "errors.kinds.at",
+    "errors.kinds.kind",
+    "errors.kinds.place",
+    "errors.kinds.times",
+    "errors.last",
+    "errors.lastDay",
+    "proof",
+    "proof.bytes",
+    "proof.good",
+    "proof.run",
+    "proof.state"
+  ],
+  "panel/mail.json": [
+    "days",
+    "days.day",
+    "days.refused",
+    "days.sent",
+    "days.sent.account",
+    "days.sent.payment",
+    "days.sent.result",
+    "days.spent",
+    "limit",
+    "since",
+    "today"
+  ],
+  "panel/notes.json": [
+    "notes",
+    "notes.body",
+    "notes.competitorId",
+    "notes.firstName",
+    "notes.id",
+    "notes.lastName",
+    "notes.memberNumber",
+    "notes.writtenOn"
+  ],
   "panel/season.json": [
     "balance",
     "competitors",
@@ -496,6 +550,11 @@
     "competitors.tasks.since",
     "competitors.viber",
     "seasonOnSale"
+  ],
+  "roster/notes.json": [
+    "competitors",
+    "competitors.competitorId",
+    "competitors.notes"
   ],
   "sponsors.json": [
     "ofTheDay",

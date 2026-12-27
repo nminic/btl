@@ -138,6 +138,13 @@
   --standing-category: #c98500;
   --standing-bar: #1f7ad6;
 
+  /* What a letter is about, in the columns of the block „Mejlovi” of the panel of the administration (owner, 27.12.2026,
+     the approved drawing). On `--surface` they stand at 4,77, 5,66 and 4,61 to 1, over the 3 to 1 a graphic needs, two
+     neighbours are told apart by a reader who does not see red or green, and none of them is a colour of words. */
+  --mail-account: #3987e5;
+  --mail-payment: #c98500;
+  --mail-result: #9b6fd0;
+
   /* How wide a dot is drawn, in one place, because the calendar's ceiling on a
      row of them is written from it: a row may be as wide as five dots and the
      four gaps between them and no wider, which is what a day was measured to

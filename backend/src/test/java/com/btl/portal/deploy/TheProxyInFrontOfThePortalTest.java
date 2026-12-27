@@ -332,7 +332,7 @@ class TheProxyInFrontOfThePortalTest {
 	@CsvSource({"/api/sign-in, b1", "/api/registration, b2", "/api/me/password, b3", "/api/cards/x, b4",
 			"/api/my-calendar/x, b5", "/api/me/passport/x, b6",
 			"/api/me/google-calendar, b7", "/api/me/google-calendar/start, b8",
-			"/api/google-calendar/return, b9"})
+			"/api/google-calendar/return, b9", "/api/visits, ba"})
 	void aNewAddressOfTheSameNetworkDoesNotStartAnew(String path, String network) {
 		GenericContainer<?> proxy = path.startsWith("/api/my-") ? broughtBack : portal;
 		int refused = 0;
@@ -449,6 +449,30 @@ class TheProxyInFrontOfThePortalTest {
 
 		assertThat(refused).isPositive();
 		assertThat(portal.getLogs()).doesNotContain("THE-CODE").doesNotContain("google-calendar/return");
+	}
+
+	/**
+	 * THE COUNT OF VISITS IS KEPT WITH NOBODY'S ADDRESS BESIDE IT, so the proxy writes down nothing of it: not where it is
+	 * answered, not where the limit refuses it, which is the line nginx writes with the address in it. A reader who opens
+	 * a page a second for a minute is not refused, and the limit is no other route's.
+	 */
+	@Test
+	void whoOpensAPageIsInNoLogAndOpeningSixtyOfThemIsNotRefused() {
+		Map<String, String> caller = fromTheEdge(CLOUDFLARE, aFreshVisitor());
+
+		for (int one = 1; one <= 60; one++) {
+			assertThat(ask("POST", "/api/visits", caller).statusCode()).as("page %d", one).isEqualTo(200);
+		}
+
+		int refused = 0;
+
+		for (int one = 0; one < 30; one++) {
+			refused += ask("POST", "/api/visits", caller).statusCode() == 429 ? 1 : 0;
+		}
+
+		assertThat(refused).isPositive();
+		assertThat(ask("GET", "/api/places?LOGGED-beside-visits", caller).statusCode()).isEqualTo(200);
+		assertThat(portal.getLogs()).contains("LOGGED-beside-visits").doesNotContain("/api/visits");
 	}
 
 	@Test

@@ -88,14 +88,18 @@ THROWAWAY=btl-backup-proof
 [ -d "$BACKUP" ] || fail "no $BACKUP; this tool is a shell script AND the folder beside it"
 
 # The superadmin is told, through the relay, whenever the run ends with anything but 0. The text is
-# the line the run refused with and nothing a database said (backup/alert.sh).
+# the line the run refused with and nothing a database said (backup/alert.sh). The panel is told first (backup/record.sh),
+# because a run whose relay is not configured mails nobody.
 alert() {
+  record failed
   [ -s "$WORK/mail.curl" ] || { say 'the relay is not configured, so nobody can be mailed about this'; return 1; }
   hostname > "$WORK/host" 2>/dev/null || true
   container -v "$WORK":/work -v "$BACKUP":/backup:ro --entrypoint sh "$TRANSFER_IMAGE" \
     /backup/alert.sh /work "$WHAT"
 }
 
+# shellcheck source=backup/record.sh
+. "$BACKUP/record.sh"
 # shellcheck source=backup/in-memory.sh
 . "$BACKUP/in-memory.sh"
 # shellcheck source=backup/stack.sh
@@ -138,6 +142,7 @@ if [ "$MODE" = copy ]; then
     || fail "the copy was sent as $KEY, but some photo rows in it have no file that matches them (listed above); the database in it is good"
   say ''
   say "DONE: $KEY"
+  record ok
   exit 0
 fi
 
@@ -202,3 +207,4 @@ transfer put /copy/copy.gpg "monthly/btl-$(TZ=Europe/Belgrade date +%Y-%m).gpg" 
 
 say ''
 say "PROVEN: $KEY restores, and is kept under monthly/"
+record ok

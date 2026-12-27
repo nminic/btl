@@ -1795,29 +1795,34 @@ describe('phase 4: the column Akcije and its letters', () => {
     expect(actsOf('Sara Nikolić')).toEqual([
       'Podsetnik za uplatu, Sara Nikolić [roster__icon--attention]',
       'Reset lozinke, Sara Nikolić [roster__icon--plain]',
+      'Beleške, Sara Nikolić [roster__icon--plain]',
       'Obriši prijavu, Sara Nikolić [roster__icon--danger]',
     ])
     expect(actsOf('Nikola Jovanović')).toEqual([
       'Nova potvrda maila, Nikola Jovanović [roster__icon--attention]',
+      'Beleške, Nikola Jovanović [roster__icon--plain]',
       'Obriši prijavu, Nikola Jovanović [roster__icon--danger]',
     ])
     expect(actsOf('Ivana Đorđević-Vukmirović')).toEqual([
       'Pošalji pozivnicu, Ivana Đorđević-Vukmirović [roster__icon--plain]',
+      'Beleške, Ivana Đorđević-Vukmirović [roster__icon--plain]',
       'Obriši profil, Ivana Đorđević-Vukmirović [roster__icon--danger]',
     ])
     expect(actsOf('Stevan Ilić')).toEqual([
       'Reset lozinke, Stevan Ilić [roster__icon--plain]',
+      'Beleške, Stevan Ilić [roster__icon--plain]',
       'Obriši profil, Stevan Ilić [roster__icon--danger]',
     ])
     /* A REGISTRATION A PAIRED PAYMENT HOLDS: the deletion dimmed, and the name says why. */
     expect(actsOf('Milica Tasić')).toEqual([
       'Reset lozinke, Milica Tasić [roster__icon--plain]',
+      'Beleške, Milica Tasić [roster__icon--plain]',
       'Obriši prijavu: Milica Tasić, nije dostupno dok uparena uplata čeka [roster__icon--held]',
     ])
     /* AND ONE THAT MAY NOT BE DELETED AND IS HELD BY NOTHING offers no deletion at all. */
     expect(actsOf('Jovana Radić').some((one) => one.startsWith('Obriši prijavu'))).toBe(false)
-    /* EVERY ROW KEEPS ITS THREE PLACES, the empty ones too, so the symbols stand one under another. */
-    expect(rowOf('Stevan Ilić').querySelectorAll('.roster__act')).toHaveLength(3)
+    /* EVERY ROW KEEPS ITS FOUR PLACES (the notes of the administration are the third since 27.12.2026), the empty ones too, so the symbols stand one under another. */
+    expect(rowOf('Stevan Ilić').querySelectorAll('.roster__act')).toHaveLength(4)
     /* THE WORDS OF A SYMBOL ARE IN THE BOX THE POINTER OPENS, and in the card beside it. */
     expect(within(rowOf('Stevan Ilić')).getByText('Reset lozinke', { selector: '.roster__icon-word' })).toBeInTheDocument()
     /* THE LAST SENDING OF THE LINK IS IN THE BOX OVER THE AGE, and the age is orange once the link ran out. */

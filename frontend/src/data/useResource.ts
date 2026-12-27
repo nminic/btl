@@ -24,20 +24,24 @@ import type {
   InboxLine,
   League,
   Moderator,
+  PanelNotes,
   PanelSeason,
   PageDays,
   PageInBrief,
+  PanelMail,
   PriceStanding,
   Price,
   Race,
   RacingPair,
   Result,
   Roster,
+  RosterNotesCounts,
   Runner,
   SentRun,
   ServedMessage,
   ShownText,
   SponsorEntered,
+  SystemHealth,
   StaticPage,
   Team,
   WhatIsWaiting,
@@ -822,7 +826,14 @@ export const useLeaguesInTheReadersLanguage = () => {
 /** The block „Sezona” of the panel of the administration, asked again whenever the list it is counted over is dropped. */
 export const usePanelSeason = () =>
   useResource<PanelSeason>('panel/season', { revision: useHowManyTimesDropped('panel/season') })
+/** The block „Poslednje beleške” of the panel, asked again whenever a note is written or a competitor goes. */
+export const usePanelNotes = () =>
+  useResource<PanelNotes>('panel/notes', { revision: useHowManyTimesDropped('panel/notes') })
+/** Who of „Takmičari” has a note, asked for only where the administrator reads: a moderator is answered 404. */
+export const useRosterNotes = (asked: boolean) =>
+  useResource<RosterNotesCounts>('roster/notes', { revision: useHowManyTimesDropped('roster/notes'), asked })
 export const useModerators = () => useResource<Moderator[]>('moderators')
+export const useSystemHealth = () => useResource<SystemHealth>('panel/health')
 /**
  * THE WRITTEN PAGES, IN THE LANGUAGE OF THE ADDRESS THE READER IS ON.
  *
@@ -890,6 +901,9 @@ export const usePagesInBrief = () =>
 
 /** The day each written page last changed and the day it changes next. */
 export const usePageDays = () => useResource<PageDays[]>('page-days')
+
+/** The letters of the portal day by day, for the block „Mejlovi” of the panel of the administration. */
+export const usePanelMail = () => useResource<PanelMail>('panel/mail')
 
 /** The price list as the administration reads it, asked again after every write (`admin/priceWrites.ts`). */
 export const usePriceStanding = () =>

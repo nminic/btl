@@ -120,6 +120,11 @@ const SYMBOL_OF = new Map<string, { symbol: ActionSymbol; word: string }>([
   ['myResults.change', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
   ['myResults.sendAgain', { symbol: SYMBOL.again, word: 'Ispravi i pošalji ponovo' }],
   /* An invitation into a racing pair, as one into a team (PDL 20.10.2026, derived). */
+  /* The act of the row that opens the window „Beleške” (27.12.2026, the accepted drawing of the panel), and the two acts on a
+     note inside it, derived from the map. */
+  ['rosterNotes.action', { symbol: SYMBOL.note, word: 'Beleške' }],
+  ['rosterNotes.edit', { symbol: SYMBOL.pencil, word: 'Izmeni' }],
+  ['rosterNotes.delete', { symbol: SYMBOL.cross, word: 'Obriši' }],
   ['pair.accept', { symbol: SYMBOL.check, word: 'Prihvati' }],
   /* A line of a bank statement on the row of its payer (owner, 25.10.2026, PDL „Učitavanje izvoda: dva odgovora od
      25.10.2026"): „Nije članarina” closes the line. */

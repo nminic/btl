@@ -86,7 +86,8 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement.loaded_by_name", "bank_statement_line.set_aside_by_name",
 				"bank_statement_line.credited_by_name", "bank_statement_line_unbound.unbound_by_name", "btl_event.city",
 				"btl_event.name", "calendar_cancelled.name", "competitor.city", "competitor.father_name", "competitor.first_name",
-				"competitor.last_name", "country.name", "event_comment.who", "league.name",
+				"competitor.last_name", "competitor_note.edited_by_name",
+				"competitor_note.written_by_name", "country.name", "event_comment.who", "league.name",
 				"membership.decided_by_name", "membership_change.decided_by_name", "parental_consent.guardian_name",
 				"page_draft.saved_by_name", "page_version.published_by_name", "page_version.withdrawn_by_name",
 				"payment.recorded_by_name", "price_change.changed_by_name", "shirt_given.given_by_name", "place.english_name", "place.name", "race.name", "result_submission.city",
@@ -94,7 +95,7 @@ class EveryTextColumnIsClassifiedTest {
 				"season_award.who", "season_board.race_name", "season_board.who", "season_competitor.who",
 				"season_league_column.name", "season_league_standing.league_name", "season_league_standing.who",
 				"season_pair_half.who", "season_team.name", "season_team_member.who", "sponsor.name", "team.city",
-				"team.name", "verification.decided_by_name");
+				"team.name", "verification.decided_by_name", "visit_post_name.name");
 
 		put(kinds, Kind.NOT_PROSE, "account.mail_language", "account.password_hash", "account_admin_right.right_code",
 				"account_session.token_hash", "admin_right.code", "admin_right.scope", "admin_right.target",
@@ -103,14 +104,21 @@ class EveryTextColumnIsClassifiedTest {
 				"bank_statement_line.payment_code", "bank_statement_line.reference", "btl_event.kind", "btl_event.link",
 				/* V128: which of four letters went, a word of the code. */
 				"letter_sent.kind",
+				/* V148: one of three words of the code. */
+				"mail_count.kind",
 				/* V134: a word of the code, and the two halves of an address nobody reads. */
 				"calendar_address.contents", "calendar_address.salt", "calendar_address.token_hash",
+				/* V145: words of closed lists, and the mark of a post. */
+				"visit_day.first_page", "visit_day.source", "visit_page_day.page", "visit_post_day.post",
+				"visit_post_name.post", "visit_registration_day.source",
 				/* V139: words of the code, secrets kept as hashes or sealed, and names only Google reads. */
 				"google_calendar.calendar_id", "google_calendar.contents", "google_calendar.sealed_grant",
 				"google_calendar.state", "google_calendar_entry.google_id", "google_calendar_entry.sent_sha256",
 				"google_calendar_leaving.calendar_id", "google_calendar_leaving.sealed_grant",
 				"google_calendar_start.browser_sha256", "google_calendar_start.contents",
 				"google_calendar_start.language", "google_calendar_start.state_sha256",
+				/* V149: names out of the code, and never what an error said. */
+				"server_error.kind", "server_error.place",
 				"btl_event.slug", "competitor.birthday_shown", "competitor.gender", "competitor.member_number",
 				"competitor.referral_code", "competitor.shirt_size", "country.code", "ducat.art", "ducat.code",
 				"ducat.kind", "ducat.mark", "ducat.period", "ducat.period_at", "ducat_award.kind", "ducat_award.period",
@@ -138,7 +146,9 @@ class EveryTextColumnIsClassifiedTest {
 
 		put(kinds, Kind.NOT_FOR_A_VISITOR, "account.email", "email_change_token.new_email", "balance_entry.reason", "bank_statement_line.payer",
 				"bank_statement_line.purpose", "comment_submission.body",
-				"competitor.address", "competitor.phone", "competitor_document.document_number", "message.body",
+				"competitor.address", "competitor.phone",
+				/* V146: read by the administrator alone. */
+				"competitor_note.body", "competitor_document.document_number", "message.body",
 				"membership_change.note", "message.from_name", "message.subject", "page_version.note", "result_submission.comment",
 				"team_membership.left_reason",
 				/* V130: what a row of the price list was called, read by the administration alone. */

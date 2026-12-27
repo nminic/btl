@@ -50,6 +50,8 @@ const ANSWERS = {
       { to: '2026-10-31', newcomers: 38, payments: 0, money: { RSD: 0, EUR: 0 } },
     ],
   },
+  /* The other blocks of the panel, so that all of them are measured standing together, each off its served file. */
+  ...Object.fromEntries(['panel/mail', 'panel/health', 'panel/notes'].map((name) => [`/api/${name}`, mock(name)])),
 }
 
 const SCREENS: At[] = [
@@ -64,7 +66,9 @@ for (const at of SCREENS) {
   test(`the panel stands inside the page at ${label(at)}`, async ({ open, theDay }) => {
     const { page, probe } = await open(at, '/sr/administracija', '.panel-season__months', ANSWERS)
 
-    await page.locator('.panel-waiting__kinds').first().waitFor()
+    for (const drawn of ['.panel-waiting__kinds', '.mail-block__days', '.health', '.panel-notes li']) {
+      await page.locator(drawn).first().waitFor()
+    }
 
     expect(probe, 'the page is pushed sideways').toEqual({ widened: 0, sideways: 0 })
 
@@ -94,6 +98,14 @@ for (const at of SCREENS) {
 
       return { cards, columns, past, met, scrolls: table === null ? -1 : table.scrollWidth - table.clientWidth }
     })
+
+    expect(seen.cards, 'the blocks of the panel').toHaveLength(5)
+
+    const lying = seen.cards.flatMap((one, i) =>
+      seen.cards.slice(i + 1).filter((two) => one.left < two.right - SLACK && two.left < one.right - SLACK && one.top < two.bottom - SLACK && two.top < one.bottom - SLACK),
+    )
+
+    expect(lying, 'two blocks lie over each other').toEqual([])
 
     const [waiting, season] = seen.cards
     const [first, second] = seen.columns

@@ -175,8 +175,17 @@ public final class WhatTheMessageSays {
 		}
 	}
 
-	/** What was said, ready to be handed to whatever sends it. */
-	public record Said(String subject, String body) {
+	/**
+	 * What was said, ready to be handed to whatever sends it.
+	 *
+	 * @param about what it is about, which is what a letter is counted under ({@code mail.MailTally}); no words are made
+	 *              without it, so no letter goes that the panel of the administration has no name for
+	 */
+	public record Said(String subject, String body, WhatItIsAbout about) {
+
+		public Said {
+			Objects.requireNonNull(about, "about");
+		}
 	}
 
 	/**
@@ -552,7 +561,7 @@ public final class WhatTheMessageSays {
 
 			return new Said(old.getString(message.key() + ".subject"),
 					new MessageFormat(old.getString(message.key() + ".body"), ONE_SET_OF_WORDS)
-							.format(new Object[] {link, howLong}));
+							.format(new Object[] {link, howLong}), WhatItIsAbout.ACCOUNT);
 		}
 
 		String subject = sex == null ? Gender.wordsOfNoOne(words, woman, message.key() + ".subject")
@@ -560,7 +569,8 @@ public final class WhatTheMessageSays {
 		String body = sex == null ? Gender.wordsOfNoOne(words, woman, message.key() + ".body")
 				: sex.words(words, woman, message.key() + ".body");
 
-		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(new Object[] {link, howLong}));
+		return new Said(subject, new MessageFormat(body, ONE_SET_OF_WORDS).format(new Object[] {link, howLong}),
+				WhatItIsAbout.ACCOUNT);
 	}
 
 	/**

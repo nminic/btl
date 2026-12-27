@@ -118,9 +118,20 @@ function theBookOfThePageNamedInIt(): Plugin {
   }
 }
 
+/** WHEN THE SCREENS WERE BUILT, for the panel of the administration (`HealthBlock.tsx`). In the page and not in the code,
+    so no file named by its content changes because of the hour. */
+function whenThisWasBuilt(): Plugin {
+  return {
+    name: 'when-this-was-built',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'btl-built', content: new Date().toISOString() } }],
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),
+    whenThisWasBuilt(),
     theBookOfThePageNamedInIt(),
     /* The graph read above belongs to one build, and a process may build twice (`dev/productionPackage.test.ts`
        builds production and QA one after the other). */

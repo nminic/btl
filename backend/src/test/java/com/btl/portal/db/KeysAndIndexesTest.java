@@ -143,6 +143,13 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("calendar_cancelled_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("calendar_cancelled_once", false,
 					"one calendar is told of one deleted event once, and a second race of it deleted later rewrites that row"),
+			/* V145, the totals of visits: the key is the words the total stands under, and adding one is looking it up. */
+			new Key("visit_day_pk", false, "one total for a day and the four words a visit is counted under"),
+			new Key("visit_page_day_pk", false, "one total for a day, a kind of page and a side"),
+			new Key("visit_hour_pk", false, "one total for an hour of a day"),
+			new Key("visit_registration_day_pk", false, "one total for a day and a source"),
+			new Key("visit_post_day_pk", false, "one total for a day and a post"),
+			new Key("visit_post_name_pk", false, "a post is called one thing"),
 			/* V139, the calendar on a member's Google account. */
 			new Key("google_calendar_pk", false, "one member has one calendar there, and the row is his"),
 			new Key("google_calendar_entry_pk", false,
@@ -153,6 +160,9 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"one start a member, so a second one takes the place of the first"),
 			new Key("google_calendar_start_state_unique", false,
 					"whoever comes back is looked up by the digest of what he brings, and one digest is one member"),
+			/* V149, the errors of the server. */
+			new Key("server_error_pk", false,
+					"one minute, one place and one kind are one row, and the second error of them adds to its number"),
 			new Key("race_pk", false, "a surrogate key nothing outside the portal sees, so nothing moves it"),
 			new Key("race_day_unique", false,
 					"it exists only to be pointed at: result_race_fk names (id, date) so a race that moves carries "
@@ -351,6 +361,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("season_competitor_month_pk", false, "one month of one frozen row of a member, written once by the freeze"),
 			/* V103. One address of a member's profile that Facebook's crawler read, and what it was last given there. */
 			new Key("shared_card_pk", false, "one address Facebook read of one member, never two in one row"),
+			/* V146. A note of the administration about a member, who may have several. */
+			new Key("competitor_note_pk", false, "a surrogate key: a member has as many notes as are written, and none has a place"),
 			/* V140. The shirt of a season, and also the other end of shirt_given_competitor_fk, which it leads with. */
 			new Key("shirt_given_pk", false, "one shirt of a season to one member, written once and deleted when it was a mistake"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the
@@ -491,6 +503,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"a surrogate key: the row outlives the man it was made for (his key empties, review of PR 943, N3)"),
 			new Key("bank_statement_line_unbound_one_man_once", false,
 					"a line is unbound from one man once (V127), and „Odveži” asks the line and the man together"),
+			new Key("mail_count_pk", false,
+					"one count a day of what one kind of letter came to, so the next letter adds to it and never writes a second"),
 			new Key("letter_sent_pk", false,
 					"the key of one sending (V128), which a window sends back so that a newer sending is refused"),
 			new Key("price_change_pk", false,
@@ -743,6 +757,12 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of bank_statement_line_unbound_competitor_fk, which a deleted man takes with him"),
 			new Index("bank_statement_line_unbound_by_idx",
 					"the other end of bank_statement_line_unbound_by_fk, which a deleted account empties"),
+			new Index("competitor_note_competitor_idx",
+					"the notes of one member, and the other end of competitor_note_competitor_fk, which a deleted man takes with him (V146)"),
+			new Index("competitor_note_written_by_idx",
+					"the other end of competitor_note_written_by_fk, which a deleted account empties (V146)"),
+			new Index("competitor_note_edited_by_idx",
+					"the other end of competitor_note_edited_by_fk, which a deleted account empties (V146)"),
 			new Index("shirt_given_given_by_idx",
 					"the other end of shirt_given_given_by_fk, which a deleted account empties (V140)"),
 			new Index("letter_sent_account_idx",
