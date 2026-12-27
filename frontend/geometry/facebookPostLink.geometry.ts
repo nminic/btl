@@ -17,6 +17,9 @@ test.use({
   },
 })
 
+/** The screen itself, inside the frame: its heading, or the sentence that its data did not come (the rulebook here). */
+const THE_SCREEN = 'main :is(h1, [role="alert"])'
+
 /** The address opened, the one it is drawn at, the kind of page, and the mark that is said. */
 const LINKS: readonly [string, string, string, string | undefined][] = [
   ['/sr?fb=261227', '/sr', 'home', '261227'],
@@ -33,7 +36,8 @@ const LINKS: readonly [string, string, string, string | undefined][] = [
   ['/en/pravilnik?fb=261227', '/en/pravilnik', 'rulebook', '261227'],
   ['/sr/lige?mesec=1&fb=261227b#vrh', '/sr/lige?mesec=1#vrh', 'leagues', '261227b'],
   ['/en/lige?mesec=1&fb=261227b', '/en/lige?mesec=1', 'leagues', '261227b'],
-  ['/sr/nema-ovoga?fb=261227', '/sr/nema-ovoga', 'notFound', '261227'],
+  /* An address the portal does not have sends the reader to the front page (`NotFound`), and it is still one page. */
+  ['/sr/nema-ovoga?fb=261227', '/sr', 'notFound', '261227'],
   ['/sr/kalendar', '/sr/kalendar', 'calendar', undefined],
   ['/sr/kalendar?fb=medalje', '/sr/kalendar?fb=medalje', 'calendar', undefined],
 ]
@@ -63,7 +67,7 @@ for (const [address, left, kind, post] of LINKS) {
       throw notMeasured('Chrome says a program drives it, and then the portal counts nothing')
     }
 
-    await settle(page, 'main h1')
+    await settle(page, THE_SCREEN)
     await expect.poll(() => said.length).toBeGreaterThan(0)
     /* Longer than the half second a first word waits, so a second one would be here. */
     await page.waitForTimeout(1_200)
@@ -80,9 +84,14 @@ test('no way back leads to the mark, and no step is added to the history', async
   const fell: string[] = []
 
   page.on('pageerror', (error) => fell.push(error.message))
-  await page.route('**/api/**', (route) => route.fulfill({ status: 404, json: {} }))
+  /* And with the counting switched off (204), which is how the portal ships. */
+  await page.route('**/api/**', (route) => {
+    const off = new URL(route.request().url()).pathname === '/api/visits'
+
+    return off ? route.fulfill({ status: 204 }) : route.fulfill({ status: 404, json: {} })
+  })
   await page.goto(`${portal}/sr/kalendar?fb=261227`)
-  await settle(page, 'main h1')
+  await settle(page, THE_SCREEN)
 
   const steps = await page.evaluate(() => history.length)
 
@@ -90,7 +99,7 @@ test('no way back leads to the mark, and no step is added to the history', async
   await page.waitForURL(`${portal}/sr`)
   await page.goBack()
   await page.waitForURL(`${portal}/sr/kalendar`)
-  await settle(page, 'main h1')
+  await settle(page, THE_SCREEN)
   await page.goForward()
   await page.waitForURL(`${portal}/sr`)
 
