@@ -109,6 +109,7 @@ const held: BtlEvent = {
   description: '',
   link: '',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
 }
 const shaped = (over: Partial<Race>): Race => ({
@@ -121,6 +122,7 @@ const shaped = (over: Partial<Race>): Race => ({
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   distanceKm: 0,
   ascentM: 0,

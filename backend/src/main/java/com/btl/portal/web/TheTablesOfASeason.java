@@ -1,5 +1,6 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.event.WhenARaceRuns;
 import com.btl.portal.web.SeasonTables.BestRace;
 import com.btl.portal.web.SeasonTables.Event;
 import com.btl.portal.web.SeasonTables.League;
@@ -20,6 +21,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -359,12 +362,18 @@ class TheTablesOfASeason {
 		Map<Long, Long> eventOfRace = new HashMap<>();
 		Map<Long, Event> events = new HashMap<>();
 
-		db.sql("select ra.id, e.id, e.date, e.name from race ra join btl_event e on e.id = ra.event_id"
+		db.sql("select ra.id, e.id, e.date, e.name, " + CalendarApi.THE_FIRST_START_OF_ITS_RACES + ", "
+						+ CalendarApi.ITS_TOWN_AND_COUNTRY + ", " + CalendarApi.ITS_TOWNS_NUMBER
+						+ " from race ra join btl_event e on e.id = ra.event_id" + CalendarApi.JOINED_TO_ITS_TOWN
 						+ " where ra.season = ?")
 				.param(season)
 				.query(row -> {
 					eventOfRace.put(row.getLong(1), row.getLong(2));
-					events.put(row.getLong(2), new Event(row.getLong(2), row.getDate(3).toLocalDate(), row.getString(4)));
+
+					LocalDate day = row.getDate(3).toLocalDate();
+
+					events.put(row.getLong(2), new Event(row.getLong(2), day, WhenARaceRuns.startsAt(day,
+							row.getObject(5, LocalTime.class), CalendarApi.zoneOf(row)), row.getString(4)));
 				});
 
 		List<League> leagues = db.sql("select id, name from league where season = ? order by id")

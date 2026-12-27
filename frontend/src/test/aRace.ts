@@ -14,6 +14,7 @@ export function aRace(over: Partial<Race> = {}): Race {
     startTime: '',
     cutoffSeconds: 0,
     endsAt: '',
+    startsAt: '',
     distanceKm: 21.1,
     ascentM: 0,
     descentM: 0,

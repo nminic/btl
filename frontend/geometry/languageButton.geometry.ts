@@ -28,7 +28,9 @@ const ANSWERS: Answers = everyAnswer()
 const WIDTHS: At[] = [
   { width: 360, text: 100 },
   { width: 768, text: 100 },
-  { width: 1280, text: 100 },
+  /* 500px high, so the page is taller than the window and the desktop draws its scrollbar, which the harness asks for
+     (`support/harness.ts`): the month of the calendar is shorter than a window of 900px (owner, 27.12.2026, PR 1098). */
+  { width: 1280, text: 100, height: 500 },
 ]
 
 /* THE ROOM BEFORE THE ARROW IS THE ROOM AFTER IT (owner, 20.12.2026: „koliko ima između strelice i desne linije, da

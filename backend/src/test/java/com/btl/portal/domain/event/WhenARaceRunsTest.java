@@ -6,6 +6,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -45,6 +46,25 @@ class WhenARaceRunsTest {
 	void withoutAStartOrWithoutALimitThereIsNoEnd() {
 		assertThat(WhenARaceRuns.endsAt(LocalDate.parse("2027-05-09"), null, 3600, BELGRADE)).isNull();
 		assertThat(endsAt("2027-05-09", "09:00", 0, BELGRADE)).isNull();
+	}
+
+	private static Instant startsAt(String day, String start, String zone) {
+		return WhenARaceRuns.startsAt(LocalDate.parse(day), LocalTime.parse(start), ZoneId.of(zone));
+	}
+
+	/** Ten in London is after half past ten in Belgrade, and the clock of a place is two things in a year. */
+	@Test
+	void theMomentOfAStartIsReadByTheClockOfThePlace() {
+		assertThat(startsAt("2027-05-09", "10:00", "Europe/London")).isEqualTo("2027-05-09T09:00:00Z")
+				.isAfter(startsAt("2027-05-09", "10:30", "Europe/Belgrade"));
+		assertThat(startsAt("2027-05-09", "10:30", "Europe/Belgrade")).isEqualTo("2027-05-09T08:30:00Z");
+		assertThat(startsAt("2027-12-19", "10:30", "Europe/Belgrade")).isEqualTo("2027-12-19T09:30:00Z");
+	}
+
+	@Test
+	void withoutAnHourOrWithoutAZoneNobodyKnowsTheMoment() {
+		assertThat(WhenARaceRuns.startsAt(LocalDate.parse("2027-05-09"), null, BELGRADE)).isNull();
+		assertThat(WhenARaceRuns.startsAt(LocalDate.parse("2027-05-09"), LocalTime.NOON, null)).isNull();
 	}
 
 	@Test

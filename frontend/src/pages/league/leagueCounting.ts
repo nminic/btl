@@ -1,4 +1,5 @@
 import { inEventOrder } from '../../data/raceOrder'
+import { byStart } from '../../data/startOrder'
 import type { BtlEvent, League, Race } from '../../data/types'
 
 /** One event of a competition, with the races of it that the competition counts. */
@@ -48,8 +49,8 @@ export function leagueRaces(league: League, races: Race[]): Race[] {
  * first race does.
  *
  * **The order is the one the season is run in**, oldest first, which is the order the calendar
- * and the standing above it already show. Two events on one day keep the order their names sort
- * in, so the list does not shuffle between renders; the data holds such a pair (two half
+ * and the standing above it already show. Two events on one day go by their starts (owner,
+ * 27.12.2026, `data/startOrder.ts`), and two that start together keep the order their names sort in, so the list does not shuffle between renders; the data holds such a pair (two half
  * marathons in Mandarine, 3.11.2019).
  *
  * **Inside an event, the owner's order** (PDL P6, 18.10.2026, `data/raceOrder.ts`), which is the
@@ -77,7 +78,7 @@ export function racesByEvent(races: Race[], events: BtlEvent[]): EventRaces[] {
     })
     .sort(
       (left, right) =>
-        left.event.date.localeCompare(right.event.date) ||
+        byStart(left.event, right.event) ||
         left.event.name.localeCompare(right.event.name),
     )
 }

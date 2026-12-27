@@ -29,6 +29,7 @@ const FLOOR_GRAPHIC = 3
 
 const tokens = readFileSync(join(process.cwd(), 'src/styles/tokens.css'), 'utf-8')
 const calendar = readFileSync(join(process.cwd(), 'src/pages/Calendar.css'), 'utf-8')
+const month = readFileSync(join(process.cwd(), 'src/pages/calendar/Month.css'), 'utf-8')
 
 /** Every value a token is given in the sheet of tokens: one, and a second would be a second palette. */
 const given = (name: string): string[] =>
@@ -67,6 +68,26 @@ describe.each(EVENT_KINDS)('the tile of the kind „%s"', (kind) => {
       )
 
       expect(others, `${kind} shares its edge in ${theme}`).not.toContain(mine)
+    }
+  })
+
+  it('is legible on the month, its name and the line under it, at rest and under the pointer', () => {
+    /* Owner, 27.12.2026. A race and a training have a ground of their own there; the other two keep the one above. */
+    const tile = kind === 'race' ? '.tile' : `.tile--${kind}`
+    const own = kind === 'race' || kind === 'training'
+    const read = (selector: string, property: string) => {
+      const named = ruleFor(month, selector, 'Month.css').getPropertyValue(property).match(/^var\((--[a-z-]+)\)$/)
+
+      return colourOf(at(given(at(named ?? [], 1)), 0))
+    }
+    const grounds = own
+      ? [read(tile, 'background'), read(`${tile}:hover`, 'background')]
+      : [read(`${tile}, ${tile}:hover`, 'background')]
+    const ink = read(own ? tile : `${tile}, ${tile}:hover`, 'color')
+
+    for (const ground of grounds) {
+      expect(contrast(ink, ground), `${kind}: the name`).toBeGreaterThanOrEqual(FLOOR_TEXT)
+      expect(contrast(read('.tile__note', 'color'), ground), `${kind}: the hour and the place`).toBeGreaterThanOrEqual(FLOOR_TEXT)
     }
   })
 

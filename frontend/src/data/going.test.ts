@@ -17,6 +17,7 @@ function race(id: number, eventId: number, date: string): Race {
     startTime: '',
     cutoffSeconds: 0,
     endsAt: '',
+    startsAt: '',
     limitSeconds: 0,
     distanceKm: 10,
     ascentM: 0,

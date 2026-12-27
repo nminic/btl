@@ -24,6 +24,7 @@ function edition(id: number, copiedFrom: number | null = null): BtlEvent {
     featured: false,
     highlighted: false,
     startTime: '',
+    startsAt: '',
     copiedFrom,
   }
 }

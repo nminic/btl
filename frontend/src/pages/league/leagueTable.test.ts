@@ -35,7 +35,7 @@ const event = (id: number, date: string, name = `Događaj ${String(id)}`): BtlEv
   date,
   city: 'Beograd',
   country: 'RS',
-  kind: 'race', description: '', link: '', startTime: '', copiedFrom: null, featured: false, highlighted: false,
+  kind: 'race', description: '', link: '', startTime: '', startsAt: '', copiedFrom: null, featured: false, highlighted: false,
 })
 
 const race = (
@@ -56,6 +56,7 @@ const race = (
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   date,
   distanceKm,

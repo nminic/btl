@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -128,7 +129,9 @@ class SeasonTablesTest {
 
 		for (JsonNode one : file.get("events")) {
 			events.put(one.get("id").asLong(), new Event(one.get("id").asLong(),
-					LocalDate.parse(one.get("date").asString()), one.get("name").asString()));
+					LocalDate.parse(one.get("date").asString()),
+					one.get("startsAt").asString().isEmpty() ? null : Instant.parse(one.get("startsAt").asString()),
+					one.get("name").asString()));
 		}
 
 		return new Season(members, runs, before, teams, pairs, leagues, eventOfRace, events, file.get("expected"));

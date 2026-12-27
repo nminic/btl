@@ -436,7 +436,9 @@ test('the box with the name opens on the keyboard reaching an icon, at 1280px', 
 })
 
 test('a public screen keeps its column of 1100px and its lane, at 1280px', async ({ open }) => {
-  const at: At = { width: 1280, text: 100 }
+  /* 500px high: the month of the calendar is shorter than a window of 900px (owner, 27.12.2026, PR 1098), and the harness
+     asks a desktop for its scrollbar. */
+  const at: At = { width: 1280, text: 100, height: 500 }
   const { page } = await open(at, '/sr/kalendar', '.shell__main', ANSWERS)
   const seen = await page.evaluate(() => ({
     main: document.querySelector('.shell__main')?.getBoundingClientRect().width ?? 0,
