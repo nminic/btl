@@ -98,10 +98,10 @@ alert() {
     /backup/alert.sh /work "$WHAT"
 }
 
-# shellcheck source=backup/in-memory.sh
-. "$BACKUP/in-memory.sh"
 # shellcheck source=backup/record.sh
 . "$BACKUP/record.sh"
+# shellcheck source=backup/in-memory.sh
+. "$BACKUP/in-memory.sh"
 # shellcheck source=backup/stack.sh
 . "$BACKUP/stack.sh"
 say "work files, in memory: $WORK. The encrypted copy, on disk: $SPOOL. Both removed on exit; a SIGKILL leaves them, and then they are yours to remove."

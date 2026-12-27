@@ -1,9 +1,10 @@
 # WHAT A RUN LEAVES BEHIND FOR THE PANEL OF THE ADMINISTRATION: when it began, whether it passed, and when the last one that
 # passed began and how large its copy was (PDL P21, the panel accepted by the owner on 27.12.2026).
 #
-# SOURCED by deploy/backup.sh, after in-memory.sh, and run on its own, in a real Linux, by BackupRecordTest.
+# SOURCED by deploy/backup.sh, BEFORE in-memory.sh, whose way out may need it before it is itself read to its end (a disk with no
+# room for the encrypted copy ends the run there), and run on its own, in a real Linux, by BackupRecordTest.
 #
-# IT NEEDS from the shell that sources it: MODE (`copy` or `prove`, which is also the name of the file), WORK, SPOOL and say.
+# IT NEEDS, by the time `record` is called: MODE (`copy` or `prove`, which is also the name of the file), WORK, SPOOL and say.
 #
 # A FILE AND NOT A ROW OF THE DATABASE, because a run whose database is down is the run that has to be able to say so. The
 # folder is the host's and the backend has it mounted READ ONLY (compose.prod.yml), so what the internet can reach can read
