@@ -18,5 +18,5 @@ export function seenPart(): { top: number; bottom: number } {
     return { top: 0, bottom: window.innerHeight }
   }
 
-  return { top: view.offsetTop, bottom: Math.min(window.innerHeight, view.offsetTop + view.height) }
+  return { top: view.offsetTop, bottom: view.offsetTop + view.height }
 }
