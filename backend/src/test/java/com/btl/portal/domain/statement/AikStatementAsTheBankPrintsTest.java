@@ -167,6 +167,10 @@ class AikStatementAsTheBankPrintsTest {
 		assertThat(AikStatement.of(with(with(with(cut, 2, 30.7f, 20f, "dodatak"), 2, 418.3f, 30f, "Duguje"), 2,
 				130f, 30f, "Potražuje")).credits().getFirst().purpose()).contains("dodatak");
 
+		/* One of the two words alone is no row of heads. */
+		assertThat(AikStatement.of(with(with(cut, 2, 30.7f, 20f, "dodatak"), 2, 512.4f, 30f, "Potražuje")).credits()
+				.getFirst().purpose()).contains("dodatak");
+
 		/* And heads under a field of the item end no heading: the fields above them are read, not left out. */
 		List<AikStatement.Word> under = endless.cutBefore(Set.of(1), AikStatementPageBreakTest.Heading.NONE, false);
 		float order = 60f + yOf(endless, 2) - yOf(endless, 1) + 5f;
