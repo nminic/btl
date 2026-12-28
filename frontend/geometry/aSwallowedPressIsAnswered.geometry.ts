@@ -122,7 +122,7 @@ async function timeTheClicksFromTheChange(page: Page): Promise<void> {
 
     Reflect.set(globalThis, 'moments', moments)
     new MutationObserver(() => {
-      const second = document.querySelectorAll('li[tabindex]')[1]
+      const second = document.querySelectorAll('li.pending__item')[1]
 
       if (moments.length === 0 && second?.textContent?.includes('Nove reči.') === true) {
         moments.push(performance.now())
