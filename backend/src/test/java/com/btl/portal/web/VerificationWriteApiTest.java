@@ -3117,7 +3117,7 @@ class VerificationWriteApiTest {
 	void aRunOnAChosenEventApprovedOntoANewEventMakesItInTheTownOfTheEventHeChose() throws Exception {
 		long chosen = db.sql("insert into btl_event (slug, name, date, city, country_id, kind,"
 						+ " featured, description, link) values ('izabran-u-strugi-2027', 'Izabran u"
-						+ " Strugi', date '2027-03-01', 'Struga', (select id from country where code ="
+						+ " Strugi', date '2027-03-01', 'Struško Polje', (select id from country where code ="
 						+ " 'MK'), 'race', false, '', '') returning id")
 				.query(Long.class).single();
 		long run = describedRun(ANA, "Uz jezero", "length", THE_DAY_HE_RAN, "7.0000", 10, 10, 2100);
@@ -3129,7 +3129,7 @@ class VerificationWriteApiTest {
 
 		AnEvent made = theEventAt("jezerska-trka-2027");
 
-		assertThat(made.city() + " " + made.countryId()).isEqualTo("Struga " + countryCoded("MK"));
+		assertThat(made.city() + " " + made.countryId()).isEqualTo("Struško Polje " + countryCoded("MK"));
 		assertThat(made.placeId()).isNull();
 		assertThat(racesOf(chosen)).as("the race went on the event he chose, not the new one").isEmpty();
 	}
@@ -3209,18 +3209,18 @@ class VerificationWriteApiTest {
 		theMemberNamed(onTheChosen, chosen, null);
 
 		assertThat(decideWith(THE_SUPERADMIN, ownTown, makingTheRaceIn("Recna trka", "Recna desetka",
-				"Vukovar", "HR")).getStatus()).isEqualTo(200);
+				"Vukovarsko Polje", "HR")).getStatus()).isEqualTo(200);
 		assertThat(decideWith(THE_SUPERADMIN, onTheChosen, makingTheRaceIn("Jezerska trka",
-				"Jezerska desetka", "Struga", "MK")).getStatus()).isEqualTo(200);
+				"Jezerska desetka", "Struško Polje", "MK")).getStatus()).isEqualTo(200);
 
 		AnEvent river = theEventAt("recna-trka-2027");
 		AnEvent lake = theEventAt("jezerska-trka-2027");
 
 		assertThat(List.of(String.valueOf(river.placeId()), river.city(),
-				String.valueOf(river.countryId()))).containsExactly("null", "Vukovar",
+				String.valueOf(river.countryId()))).containsExactly("null", "Vukovarsko Polje",
 						String.valueOf(countryCoded("HR")));
 		assertThat(List.of(String.valueOf(lake.placeId()), lake.city(),
-				String.valueOf(lake.countryId()))).containsExactly("null", "Struga",
+				String.valueOf(lake.countryId()))).containsExactly("null", "Struško Polje",
 						String.valueOf(countryCoded("MK")));
 	}
 
@@ -3277,7 +3277,7 @@ class VerificationWriteApiTest {
 
 		assertThat(reasonIn(aCountry)).startsWith("Događaj je zadat dvaput");
 
-		for (String[] place : new String[][] { { "Vukovar", "XX" }, { "Vukovar", "" }, { "", "HR" },
+		for (String[] place : new String[][] { { "Vukovarsko Polje", "XX" }, { "Vukovarsko Polje", "" }, { "", "HR" },
 				{ "V".repeat(ResultWriteApi.A_TYPED_TOWN_HOLDS_AT_MOST + 1), "HR" },
 				{ "Vuko\u200bvar", "HR" } }) {
 			MockHttpServletResponse wrong = decideWith(THE_SUPERADMIN, run, makingTheRaceIn("Nova",
@@ -3293,7 +3293,7 @@ class VerificationWriteApiTest {
 		AnEvent before = theEventAt("postojeci-sa-mestom-2027");
 
 		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceIn("Postojeci sa mestom", "Neka",
-				"Vukovar", "HR")).getStatus()).isEqualTo(200);
+				"Vukovarsko Polje", "HR")).getStatus()).isEqualTo(200);
 		assertThat(howManyEvents()).isEqualTo(events);
 
 		AnEvent after = theEventAt("postojeci-sa-mestom-2027");

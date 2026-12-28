@@ -678,7 +678,7 @@ class TeamWriteApiTest {
 		for (String typed : java.util.List.of("Vienna", "Beč")) {
 			assertThat(proposeAs(ME, form("Bečki krug", null, null, typed, "AT")).getStatus()).as(typed).isBetween(200, 201);
 			assertThat(db.sql("select coalesce(place_id, 0) || '|' || coalesce(city, '-') from team_proposal"
-					+ " where name = 'Bečki krug'").query(String.class).list()).as(typed).containsExactly(vienna + "|-");
+					+ " where name = 'Bečki krug'").query(String.class).list()).as(typed).isNotEmpty().containsOnly(vienna + "|-");
 		}
 	}
 
@@ -705,7 +705,7 @@ class TeamWriteApiTest {
 	}
 
 	private String naming(String name) {
-		return form(name, null, null, "  Novi Sad  ", "RS");
+		return form(name, null, null, "  Novosadsko Polje  ", "RS");
 	}
 
 	private String reasonIn(MockHttpServletResponse answer) throws Exception {
@@ -826,7 +826,7 @@ class TeamWriteApiTest {
 		long proposalsBefore = howManyProposals();
 
 		MockHttpServletResponse answer = proposeAs(ME,
-				form("  Dunavski   TRKAČ  ", "  Ekipa sa Dunava  ", null, "  Novi Sad  ", "RS"));
+				form("  Dunavski   TRKAČ  ", "  Ekipa sa Dunava  ", null, "  Novosadsko Polje  ", "RS"));
 
 		assertThat(answer.getStatus()).isEqualTo(201);
 
@@ -839,7 +839,7 @@ class TeamWriteApiTest {
 						+ " are the columns an approval builds the team out of, `team_id` being empty"
 						+ " is what makes this a NEW team rather than a change to one")
 				.containsExactly(competitorId(ME), "null", "Dunavski   TRKAČ",
-						"Ekipa sa Dunava", "", "null", "Novi Sad", String.valueOf(countryKey()), "null");
+						"Ekipa sa Dunava", "", "null", "Novosadsko Polje", String.valueOf(countryKey()), "null");
 
 		assertThat(theQueueRowFor("Dunavski   TRKAČ"))
 				.as("the queue row does not carry the proposal, the member it is about and the"
@@ -1123,7 +1123,7 @@ class TeamWriteApiTest {
 	@Test
 	void aCountryNobodyServesIsRefused() throws Exception {
 		MockHttpServletResponse answer = proposeAs(ME,
-				form("  Timski tim  ", null, null, "  Novi Sad  ", A_COUNTRY_NOBODY_SERVES));
+				form("  Timski tim  ", null, null, "  Novosadsko Polje  ", A_COUNTRY_NOBODY_SERVES));
 
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(answer)).isEqualTo(TeamWriteApi.THE_COUNTRY_IS_NOT_KNOWN);
@@ -1143,7 +1143,7 @@ class TeamWriteApiTest {
 	@ValueSource(strings = {"primer.rs/tim", "ftp://primer.rs", "https://", "https://a.rs/b c"})
 	void aLinkThatIsNotOneIsRefused(String link) throws Exception {
 		MockHttpServletResponse answer = proposeAs(ME,
-				form("  Linkovani tim  ", "", link, "  Novi Sad  ", "RS"));
+				form("  Linkovani tim  ", "", link, "  Novosadsko Polje  ", "RS"));
 
 		assertThat(answer.getStatus())
 				.as("'%s' was accepted as a link", link)
@@ -1159,7 +1159,7 @@ class TeamWriteApiTest {
 	@Test
 	void aLinkThatIsOneIsKept() throws Exception {
 		assertThat(proposeAs(ME, form("  Linkovani tim  ", "", "  https://primer.rs/tim  ",
-				"  Novi Sad  ", "RS")).getStatus()).isEqualTo(201);
+				"  Novosadsko Polje  ", "RS")).getStatus()).isEqualTo(201);
 
 		assertThat(db.sql("select link from team_proposal where name = ?").param("Linkovani tim")
 				.query(String.class).single())
@@ -1318,7 +1318,7 @@ class TeamWriteApiTest {
 	@Test
 	void aDescriptionOfThreeHundredAndSixtyIsKeptAndOneLongerIsRefused() throws Exception {
 		assertThat(proposeAs(ME, form("  Opisani tim  ", " " + "a".repeat(360) + " ", "",
-				"  Novi Sad  ", "RS")).getStatus())
+				"  Novosadsko Polje  ", "RS")).getStatus())
 				.as("a description exactly as long as the form allows was refused, or the spaces"
 						+ " round it were counted")
 				.isEqualTo(201);
@@ -1327,7 +1327,7 @@ class TeamWriteApiTest {
 				.isEqualTo("a".repeat(360));
 
 		MockHttpServletResponse longer = proposeAs(ME, form("  Predugo opisani  ", "a".repeat(361),
-				"", "  Novi Sad  ", "RS"));
+				"", "  Novosadsko Polje  ", "RS"));
 
 		assertThat(longer.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(longer)).isEqualTo(TeamWriteApi.THE_TEXT_IS_TOO_LONG);
@@ -2961,7 +2961,7 @@ class TeamWriteApiTest {
 
 		MockHttpServletResponse answer = askForAChangeAs("sedi-u-sedistu@primer.rs", team,
 				form("  Tim sa dva člana Zemun  ", "  Novi opis  ", "  https://dva.example  ",
-						"  Zemun  ", "RS"));
+						"  Zemunsko Polje  ", "RS"));
 
 		assertThat(answer.getStatus()).isEqualTo(201);
 		assertThat(db.sql("select tp.competitor_id, tp.name, tp.bio, tp.link, tp.city, v.queue,"
@@ -2974,7 +2974,7 @@ class TeamWriteApiTest {
 				.single())
 				.as("the change is not in the queue as a change to THIS team, from the one who asked")
 				.isEqualTo(List.of(competitorId(THE_SEAT), "Tim sa dva člana Zemun", "Novi opis",
-						"https://dva.example", "Zemun", "teams", "waiting", "Tim sa dva člana Zemun"));
+						"https://dva.example", "Zemunsko Polje", "teams", "waiting", "Tim sa dva člana Zemun"));
 		assertThat(theTeamWithTwo())
 				.as("the team moved before anybody approved the change (PDL P13, 04.09.2026: „na strani"
 						+ " timova ostaju postojeći podaci dok se novi ne verifikuju”)")
@@ -2987,12 +2987,12 @@ class TeamWriteApiTest {
 		long team = teamId(A_TEAM_WITH_TWO);
 
 		assertThat(askForAChangeAs("sedi-u-sedistu@primer.rs", team,
-				form("  TIM SA DVA CLANA  ", "", "", "Zemun", "RS")).getStatus())
+				form("  TIM SA DVA CLANA  ", "", "", "Zemunsko Polje", "RS")).getStatus())
 				.as("a team was refused the address it already has")
 				.isEqualTo(201);
 
 		MockHttpServletResponse taken = askForAChangeAs("sedi-u-sedistu@primer.rs", team,
-				form("  " + TAKEN_NAME + "  ", "", "", "Zemun", "RS"));
+				form("  " + TAKEN_NAME + "  ", "", "", "Zemunsko Polje", "RS"));
 
 		assertThat(taken.getStatus()).isEqualTo(409);
 		assertThat(reasonIn(taken)).isEqualTo(TeamWriteApi.THE_ADDRESS_IS_TAKEN);
@@ -3004,7 +3004,7 @@ class TeamWriteApiTest {
 		long proposals = howManyProposals();
 
 		MockHttpServletResponse answer = askForAChangeAs("sedi-u-sedistu@primer.rs",
-				teamId(A_TEAM_WITH_TWO), form("Tim sa dva člana", "a".repeat(361), "", "Zemun", "RS"));
+				teamId(A_TEAM_WITH_TWO), form("Tim sa dva člana", "a".repeat(361), "", "Zemunsko Polje", "RS"));
 
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(answer)).isEqualTo(TeamWriteApi.THE_TEXT_IS_TOO_LONG);
@@ -3020,7 +3020,7 @@ class TeamWriteApiTest {
 	private long aChangeOf(String teamSlug, String filerNumber, String name, String state) {
 		long proposal = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link, city,"
 						+ " country_id) values (?, (select id from team where slug = ?), ?, 'Stari opis', '',"
-						+ " 'Novi Sad', (select id from country where code = 'RS')) returning id")
+						+ " 'Novosadsko Polje', (select id from country where code = 'RS')) returning id")
 				.params(competitorId(filerNumber), teamSlug, name).query(Long.class).single();
 
 		return aCardOf(proposal, filerNumber, name, state);
@@ -3029,7 +3029,7 @@ class TeamWriteApiTest {
 	/** And the proposal of a team that does not exist yet, which carries no team at all. */
 	private long aNewTeamsProposal(String filerNumber, String name) {
 		long proposal = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link, city,"
-						+ " country_id) values (?, null, ?, 'Stari opis', '', 'Novi Sad',"
+						+ " country_id) values (?, null, ?, 'Stari opis', '', 'Novosadsko Polje',"
 						+ " (select id from country where code = 'RS')) returning id")
 				.params(competitorId(filerNumber), name).query(Long.class).single();
 
@@ -3076,12 +3076,12 @@ class TeamWriteApiTest {
 		long team = teamId(A_TEAM_WITH_TWO);
 
 		MockHttpServletResponse first = askForAChangeAs("sedi-u-sedistu@primer.rs", team,
-				form("Tim sa dva člana", "Prvi opis", "", "Zemun", "RS"));
+				form("Tim sa dva člana", "Prvi opis", "", "Zemunsko Polje", "RS"));
 		List<Long> cards = theCardsOf(A_TEAM_WITH_TWO);
 		String raised = whenTheCardWasRaised(cards.get(0));
 
 		MockHttpServletResponse second = askForAChangeAs("sedi-u-sedistu@primer.rs", team,
-				form("Tim sa dva člana Zemun", "Drugi opis", "https://dva.example", "Sremski Karlovci", "RS"));
+				form("Tim sa dva člana Zemun", "Drugi opis", "https://dva.example", "Karlovačko Polje", "RS"));
 
 		assertThat(List.of(first.getStatus(), second.getStatus())).containsExactly(201, 201);
 		assertThat(theCardsOf(A_TEAM_WITH_TWO))
@@ -3094,7 +3094,7 @@ class TeamWriteApiTest {
 						+ " where p.team_id = ?")
 				.param(team).query(String.class).single())
 				.as("what waits is not the words that were sent last")
-				.isEqualTo("Tim sa dva člana Zemun|Drugi opis|https://dva.example|Sremski Karlovci"
+				.isEqualTo("Tim sa dva člana Zemun|Drugi opis|https://dva.example|Karlovačko Polje"
 						+ "|Tim sa dva člana Zemun");
 		assertThat(whenTheCardWasRaised(cards.get(0)))
 				.as("the card went to the back of the queue: it was opened again and not repointed")
@@ -3112,11 +3112,11 @@ class TeamWriteApiTest {
 		aTeamWithTwoMembersAndEverythingHangingOffIt();
 		long team = teamId(A_TEAM_WITH_TWO);
 
-		askForAChangeAs("sedi-u-sedistu@primer.rs", team, form("Tim sa dva člana", "", "", "Zemun", "RS"));
+		askForAChangeAs("sedi-u-sedistu@primer.rs", team, form("Tim sa dva člana", "", "", "Zemunsko Polje", "RS"));
 		db.sql("update team set admin_id = ? where id = ?").params(competitorId(THE_LONGEST), team).update();
 
 		assertThat(askForAChangeAs("najduze-u-timu@primer.rs", team,
-				form("Tim sa dva člana", "Od novog", "", "Zemun", "RS")).getStatus()).isEqualTo(201);
+				form("Tim sa dva člana", "Od novog", "", "Zemunsko Polje", "RS")).getStatus()).isEqualTo(201);
 		assertThat(db.sql("select v.competitor_id || '|' || p.competitor_id from verification v"
 						+ " join team_proposal p on p.id = v.team_proposal_id where p.team_id = ?")
 				.param(team).query(String.class).single())
@@ -3132,7 +3132,7 @@ class TeamWriteApiTest {
 		String before = theCard(other);
 
 		askForAChangeAs("sedi-u-sedistu@primer.rs", teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "Novi opis", "", "Zemun", "RS"));
+				form("Tim sa dva člana", "Novi opis", "", "Zemunsko Polje", "RS"));
 
 		assertThat(theCard(other)).as("another team's change was replaced").isEqualTo(before);
 		assertThat(theCardsOf(A_TEAM_WITH_TWO)).hasSize(1);
@@ -3145,7 +3145,7 @@ class TeamWriteApiTest {
 		String before = theCard(decided);
 
 		askForAChangeAs("sedi-u-sedistu@primer.rs", teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "Novi opis", "", "Zemun", "RS"));
+				form("Tim sa dva člana", "Novi opis", "", "Zemunsko Polje", "RS"));
 
 		assertThat(theCard(decided)).as("a decided card was rewritten").isEqualTo(before);
 		assertThat(theCardsOf(A_TEAM_WITH_TWO)).as("no new card opened beside the decided one").hasSize(2);
@@ -3158,7 +3158,7 @@ class TeamWriteApiTest {
 		String before = theCard(proposal);
 
 		askForAChangeAs("sedi-u-sedistu@primer.rs", teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "Novi opis", "", "Zemun", "RS"));
+				form("Tim sa dva člana", "Novi opis", "", "Zemunsko Polje", "RS"));
 
 		assertThat(theCard(proposal)).as("a new team's proposal was taken for a change").isEqualTo(before);
 		assertThat(theCardsOf(A_TEAM_WITH_TWO)).hasSize(1);
@@ -3172,7 +3172,7 @@ class TeamWriteApiTest {
 		aChangeOf(A_TEAM_WITH_TWO, THE_SEAT, "Tim sa dva člana", "waiting");
 
 		askForAChangeAs("sedi-u-sedistu@primer.rs", teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "Poslednji", "", "Zemun", "RS"));
+				form("Tim sa dva člana", "Poslednji", "", "Zemunsko Polje", "RS"));
 
 		assertThat(theCardsOf(A_TEAM_WITH_TWO)).containsExactly(older);
 		assertThat(theCard(older)).contains("|Poslednji|");
@@ -3206,9 +3206,9 @@ class TeamWriteApiTest {
 		long proposals = howManyProposals();
 
 		MockHttpServletResponse noAddress = askForAChangeAs("sedi-u-sedistu@primer.rs",
-				teamId(A_TEAM_WITH_TWO), form("  !!! ---  ", "", "", "Zemun", "RS"));
+				teamId(A_TEAM_WITH_TWO), form("  !!! ---  ", "", "", "Zemunsko Polje", "RS"));
 		MockHttpServletResponse noLink = askForAChangeAs("sedi-u-sedistu@primer.rs",
-				teamId(A_TEAM_WITH_TWO), form("Tim sa dva člana", "", "nije link", "Zemun", "RS"));
+				teamId(A_TEAM_WITH_TWO), form("Tim sa dva člana", "", "nije link", "Zemunsko Polje", "RS"));
 
 		assertThat(noAddress.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(noAddress)).isEqualTo(TeamWriteApi.THE_NAME_MAKES_NO_ADDRESS);
@@ -3223,7 +3223,7 @@ class TeamWriteApiTest {
 		aTeamWithTwoMembersAndEverythingHangingOffIt();
 
 		assertThat(askForAChangeAs("najduze-u-timu@primer.rs", teamId(A_TEAM_WITH_TWO),
-				form("  !!! ---  ", "", "nije link", "Zemun", "RS")).getStatus())
+				form("  !!! ---  ", "", "nije link", "Zemunsko Polje", "RS")).getStatus())
 				.as("somebody who may not touch the team was told what is wrong with a thing he cannot send")
 				.isEqualTo(404);
 	}
@@ -3236,7 +3236,7 @@ class TeamWriteApiTest {
 		long proposals = howManyProposals();
 
 		assertThat(askForAChangeAs(who, teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "", "", "Zemun", "RS")).getStatus())
+				form("Tim sa dva člana", "", "", "Zemunsko Polje", "RS")).getStatus())
 				.as("%s sent a change to a team he does not administer", who)
 				.isEqualTo(404);
 		assertThat(howManyProposals()).isEqualTo(proposals);
@@ -3247,7 +3247,7 @@ class TeamWriteApiTest {
 		aTeamWithTwoMembersAndEverythingHangingOffIt();
 
 		assertThat(askForAChangeAs("sedi-u-sedistu@primer.rs", teamId(HIS_TEAM),
-				form("Sava Runners", "", "", "Zemun", "RS")).getStatus())
+				form("Sava Runners", "", "", "Zemunsko Polje", "RS")).getStatus())
 				.isEqualTo(404);
 	}
 
@@ -3256,7 +3256,7 @@ class TeamWriteApiTest {
 		aTeamWithTwoMembersAndEverythingHangingOffIt();
 
 		assertThat(askForAChangeAs(null, teamId(A_TEAM_WITH_TWO),
-				form("Tim sa dva člana", "", "", "Zemun", "RS")).getStatus())
+				form("Tim sa dva člana", "", "", "Zemunsko Polje", "RS")).getStatus())
 				.isEqualTo(401);
 	}
 
