@@ -311,8 +311,15 @@ for (const at of [{ width: 360, text: 100 }, { width: 360, text: 200 }, { width:
   })
 }
 
-for (const at of [{ width: 820, text: 100 }, { width: 1280, text: 100, height: 600 }, { width: 1700, text: 200, height: 900 }] satisfies At[]) {
-  test(`the trail of the column of administration stands on its left edge beside the chosen icon, at ${label(at)}`, async ({ open }) => {
+/* The last two are windows so low that the column scrolls inside itself, and its scrollbar takes from its width. */
+for (const at of [
+  { width: 820, text: 100 },
+  { width: 1280, text: 100, height: 600 },
+  { width: 1700, text: 200, height: 900 },
+  { width: 1280, text: 100, height: 390 },
+  { width: 1280, text: 150, height: 560 },
+] satisfies At[]) {
+  test(`the trail of the column of administration stands on its left edge beside the chosen icon, at ${label(at)}${at.height === undefined ? '' : ` and ${String(at.height)}px high`}`, async ({ open }) => {
     const { page } = await open(at, '/sr/administracija/takmicari', '.adminsection__link.active', THE_ADMINISTRATOR)
     const before = await standing(page)
 
@@ -322,7 +329,16 @@ for (const at of [{ width: 820, text: 100 }, { width: 1280, text: 100, height: 6
       await settle(page, '.adminsection__link.active')
 
       const [header, column] = await theTrailIsUnder(page, ['Administracija', name])
-      const edge = await page.evaluate(() => document.querySelector('.adminsection__sectors')?.getBoundingClientRect().left)
+      const { edge, scrolls } = await page.evaluate(() => {
+        const sectors = document.querySelector('.adminsection__sectors')
+
+        return {
+          edge: document.querySelector('.adminsection')?.getBoundingClientRect().left,
+          scrolls: sectors !== null && sectors.scrollHeight > sectors.clientHeight,
+        }
+      })
+
+      expect(scrolls, 'the column scrolls in a low window and in no other').toBe((at.height ?? 0) === 390 || (at.height ?? 0) === 560)
 
       if (header === undefined || column === undefined) {
         throw notMeasured('no trail')
@@ -331,7 +347,10 @@ for (const at of [{ width: 820, text: 100 }, { width: 1280, text: 100, height: 6
       await liesOnTheEdge(page, header)
       expect(column.upright, 'it stands').toBe(true)
       expect(column.trail.right - column.trail.left, 'and nothing cuts it').toBe(3)
-      expect(Math.abs(column.trail.left - (edge ?? Number.NaN)), 'on the edge of the column').toBeLessThanOrEqual(1)
+      /* In a column that scrolls the fields have moved over to make room for the scrollbar, and the trail with them. */
+      if (!scrolls) {
+        expect(Math.abs(column.trail.left - (edge ?? Number.NaN)), 'on the edge of the column').toBeLessThanOrEqual(1)
+      }
       expect(await standing(page), 'nothing moved').toEqual(before)
     }
   })

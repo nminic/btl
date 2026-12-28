@@ -60,7 +60,7 @@ class VisitsAreCountedOnlyWhenTheServerIsToldToTest {
 	void aTotalThatCannotBeWrittenIsNoRefusalOfARegistration(CapturedOutput log) {
 		db.sql("alter table visit_registration_day rename to visit_registration_day_gone").update();
 
-		new VisitCounter(db, clock, true).aRegistration("direct", null);
+		new VisitCounter(db, clock, "true").aRegistration("direct", null);
 
 		assertThat(log.getOut()).contains("a registration was written and not added to the totals of the day");
 	}

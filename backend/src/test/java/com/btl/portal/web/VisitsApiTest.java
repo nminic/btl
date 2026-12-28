@@ -366,7 +366,7 @@ class VisitsApiTest {
 	@ParameterizedTest
 	@ValueSource(booleans = {true, false})
 	void itSaysWhetherAnythingIsBeingCounted(boolean counting) {
-		VisitsApi.Visits said = (VisitsApi.Visits) new VisitsApi(db, Clock.fixed(NOW, ZoneOffset.UTC), counting)
+		VisitsApi.Visits said = (VisitsApi.Visits) new VisitsApi(db, Clock.fixed(NOW, ZoneOffset.UTC), String.valueOf(counting))
 				.visits("2027-01-05", "2027-01-08").getBody();
 
 		assertThat(said.counting()).isEqualTo(counting);

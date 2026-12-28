@@ -1,10 +1,10 @@
-import { Link } from 'react-router'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS } from '../../../data/types'
 import { usePanelNotes } from '../../../data/useResource'
 import { formatNumericDate } from '../../../i18n/format'
 import { useI18n } from '../../../i18n/useI18n'
 import { addressWithChoice, ROSTER_PATH } from '../rosterList'
+import { RosterLink } from './RosterLink'
 import { PanelCard } from './PanelCard'
 import './NotesBlock.css'
 
@@ -30,9 +30,9 @@ export function NotesBlock() {
               {notes.map((note) => (
                 <li key={note.id}>
                   <p className="panel-notes__whose">
-                    <Link to={everybody}>
+                    <RosterLink to={everybody}>
                       {note.firstName} {note.lastName}
-                    </Link>
+                    </RosterLink>
                     {note.memberNumber !== null && <span className="panel-notes__small">{note.memberNumber}</span>}
                   </p>
                   <p className="panel-notes__text">{note.body}</p>

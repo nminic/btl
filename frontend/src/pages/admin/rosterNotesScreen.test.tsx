@@ -547,3 +547,42 @@ describe('what the window says when the server does not do it', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   }, SLOW)
 })
+
+describe('while a note is being saved', () => {
+  it('holds the box and the two buttons of every note, so nothing typed or begun meanwhile can be lost', async () => {
+    let answer: (said: Response) => void = () => undefined
+    server = theNotesOnTheServer((path, init) =>
+      path === '/api/roster/105/notes' && init?.method === 'POST'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : null,
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theWindowOf(user, 'Petar Lazić')
+    const field = await within(sheet).findByRole('textbox', { name: 'Nova beleška' })
+
+    await user.type(field, 'Prvi deo.')
+    expect(field).not.toHaveAttribute('readonly')
+    await user.click(within(sheet).getByRole('button', { name: 'Sačuvaj belešku' }))
+    await within(sheet).findByText('Šalje se')
+
+    await user.type(field, ' Drugi deo.')
+    expect(field).toHaveValue('Prvi deo.')
+
+    for (const name of ['Izmeni belešku od 02.11.2026.', 'Obriši belešku od 20.12.2026.']) {
+      const one = within(sheet).getByRole('button', { name })
+
+      expect(one).toHaveAttribute('aria-disabled', 'true')
+      await user.click(one)
+    }
+
+    expect(within(sheet).getByRole('textbox')).toHaveAccessibleName('Nova beleška')
+
+    await act(async () => answer(Response.json({ notes: [] }, { status: 201 })))
+    expect(field).not.toHaveAttribute('readonly')
+    expect(field).toHaveValue('')
+  }, SLOW)
+})

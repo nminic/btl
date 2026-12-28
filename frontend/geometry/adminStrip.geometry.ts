@@ -77,7 +77,14 @@ async function boxes(page: Page) {
 
     return {
       body: box(document.querySelector('.adminsection__body')),
-      sectors: box(document.querySelector('.adminsection__sectors')),
+      /* The strip without the room it reaches into the gutter for its own trail (`SectionNav.css`). */
+      sectors: (() => {
+        const strip = document.querySelector('.adminsection__sectors')
+        const whole = box(strip)
+        const room = strip === null ? 0 : parseFloat(getComputedStyle(strip).paddingLeft)
+
+        return whole === null ? null : { ...whole, left: whole.left + room, width: whole.width - room }
+      })(),
       nav: box(document.querySelector('.adminsection__sector')),
       navGround: groundOf(document.querySelector('.adminsection__sector')),
       header: box(document.querySelector('.shell__header')),
