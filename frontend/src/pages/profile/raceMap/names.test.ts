@@ -135,6 +135,10 @@ describe('the names of a picture at rest', () => {
 
   it('that go to another side take the place of no other', () => {
     expect(
+      resting(picture([spot(beograd, 300, 200), small('x'.repeat(200), 330, 200)], { buttons: [[230, 190, 280, 210]] })).map((one) => one.side),
+      'it goes under a button',
+    ).toEqual([2])
+    expect(
       resting(picture([spot(beograd, 300, 200), small('Niš', 230, 200), small('x'.repeat(200), 330, 200)])).map((one) => [one.said, one.side]),
     ).toEqual([
       ['Beograd', 2],
