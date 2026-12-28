@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
-import { plainly } from '../../data/places'
+import { holds, plainly } from '../../data/places'
 import { useI18n } from '../../i18n/useI18n'
 import type { References, Target } from '../references'
 import '../Prompt.css'
@@ -11,7 +11,7 @@ function found(targets: readonly Target[], typed: string): Target[] {
 
   return /^\d+$/.test(asked)
     ? targets.filter(({ number }) => String(number).startsWith(asked))
-    : targets.filter(({ title, within }) => plainly(`${title} ${within}`).includes(asked))
+    : targets.filter(({ title, within }) => holds(`${title} ${within}`, asked))
 }
 
 /**

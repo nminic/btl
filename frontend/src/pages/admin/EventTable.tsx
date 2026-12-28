@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import { townBothWays } from '../../data/townShown'
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -69,7 +70,6 @@ import {
   periodIn,
   racesOf,
   everyResult,
-  folded,
   membersMatching,
   resultsAt,
   resultsOf,
@@ -505,11 +505,11 @@ export function EventTable() {
 
 /** Whether a new race standing on its own answers what was typed: by its names, its town or its member. */
 function looseMatches(task: RunTask, runners: readonly Runner[], term: string): boolean {
-  const asked = folded(term.trim())
+  const asked = term.trim()
 
   return (
     asked === '' ||
-    folded(`${task.item.subject} ${task.item.eventName ?? ''} ${task.item.city} ${townBothWays(task.item.city, task.item.country)}`).includes(asked) ||
+    holds(`${task.item.subject} ${task.item.eventName ?? ''} ${task.item.city} ${townBothWays(task.item.city, task.item.country)}`, asked) ||
     membersMatching(runners, term).has(task.item.memberNumber)
   )
 }

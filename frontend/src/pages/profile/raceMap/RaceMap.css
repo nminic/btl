@@ -255,6 +255,7 @@
   place-items: center;
 }
 
+.racemap__figures--awaited,
 .racemap__list--awaited {
   visibility: hidden;
 }
