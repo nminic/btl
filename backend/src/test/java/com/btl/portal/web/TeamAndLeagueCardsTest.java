@@ -303,11 +303,17 @@ class TeamAndLeagueCardsTest {
 		assertThat(cards.team("dunavski-trkaci", WhatACardSays.SERBIAN)).isEmpty();
 	}
 
+	/** After the number of a team and of a league that have a card, so that the shape alone is what refuses it. */
 	@ParameterizedTest
-	@ValueSource(strings = {"1", "1-de1-0123456789abcdef", "1-sr1-0123456789ABCDEF", "x-sr1-0123456789abcdef"})
-	void aNameOfAnotherShapeIsNoCard(String name) throws Exception {
-		assertThat(answered("/api/cards/team/" + name + ".jpg").getStatus()).isEqualTo(404);
-		assertThat(answered("/api/cards/league/" + name + ".jpg").getStatus()).isEqualTo(404);
+	@ValueSource(strings = {"", "-de1-0123456789abcdef", "-sr1-0123456789ABCDEF", "-sr1-0123456789abcde", "-sr0-0123456789abcdef",
+			"x-sr1-0123456789abcdef"})
+	void aNameOfAnotherShapeIsNoCard(String after) throws Exception {
+		for (String address : List.of(team("dunavski-trkaci", WhatACardSays.SERBIAN).card(), league("runtrace-2028").card())) {
+			String number = address.replaceAll("-.*$", "");
+
+			assertThat(answered(number + "-sr1-0123456789abcdef.jpg").getStatus()).isEqualTo(200);
+			assertThat(answered(number + after + ".jpg").getStatus()).isEqualTo(404);
+		}
 	}
 
 	// ------------------------------------------------------------------------------------- the queue
