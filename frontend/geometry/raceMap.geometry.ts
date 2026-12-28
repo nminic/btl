@@ -351,8 +351,10 @@ const namedOnTheEdge = (page: Page) =>
         marked: getComputedStyle(name).textOverflow,
         inside: left >= map.left && right <= map.right,
         share: (right - left) / map.width,
-        /* What is left of the arrow and the dot, which a name that is cut must not take. */
-        signs: [...button.querySelectorAll('svg, .profile__dot')].map((one) => one.getBoundingClientRect()).filter((one) => one.width > 1 && one.left >= left && one.right <= right).length,
+        /* The arrow and the dot whole, as wide as they are high: a name that is cut must not take from them. */
+        signs: [...button.querySelectorAll('svg, .profile__dot')].map((one) => one.getBoundingClientRect()).filter((one) => one.width > 8 && Math.abs(one.width - one.height) < 1 && one.left >= left && one.right <= right).length,
+        /* How many of its own letter heights the name is given: less than this is a letter and three dots. */
+        room: name.clientWidth / parseFloat(getComputedStyle(name).fontSize),
       }
     }),
   )
@@ -364,6 +366,10 @@ for (const at of PHONES) {
     const two = await namedOnTheEdge(page)
 
     expect(two.map((one) => [one.lines, one.inside, one.signs])).toEqual([[1, true, 2], [1, true, 2]])
+
+    for (const one of two.filter((each) => each.cut)) {
+      expect(one.room, 'a name is cut to nothing').toBeGreaterThan(3)
+    }
 
     if (at.text === 100) {
       expect(two.map((one) => one.cut), 'a short name is cut while there is room for it').toEqual([false, false])

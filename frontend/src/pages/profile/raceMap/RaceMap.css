@@ -504,6 +504,12 @@
     white-space: nowrap;
   }
 
+  /* The name is what gives way, never the dot and the arrow. */
+  .racemap__far .profile__dot,
+  .racemap__far svg {
+    flex: none;
+  }
+
   .racemap__far-name {
     min-inline-size: 0;
     overflow: hidden;
@@ -524,6 +530,24 @@
 /* With the letters enlarged on a telephone a day beside the name leaves the name no room, so it goes under it,
    and the edges give the name what they can. */
 @container (width < 16em) {
+  /* One over the other, since half the map would leave a name a letter. */
+  .racemap__journeys {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-8);
+  }
+
+  .racemap__far:empty {
+    display: none;
+  }
+
+  .racemap__far button {
+    padding-inline: var(--space-6);
+  }
+
+  .racemap__far svg {
+    margin-inline: var(--space-2);
+  }
+
   .racemap__tip--pinned {
     padding-inline: var(--space-6);
   }
