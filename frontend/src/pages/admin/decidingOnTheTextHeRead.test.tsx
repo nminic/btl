@@ -829,7 +829,9 @@ describe('what is said over the list', () => {
           expect(lineOverTheCards()).toBeEmptyDOMElement()
           await act(async () => answer())
 
-          await waitFor(() => expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"'))
+          await cardOf('Neda Nedić').findByRole('alert')
+
+          expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"')
         } finally {
           server.stop()
         }
