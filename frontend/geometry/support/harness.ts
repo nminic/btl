@@ -100,7 +100,8 @@ export type At = {
   ownScale?: boolean
 }
 
-/** What `/api` answers with 200, by path. Everything else is a 404, and `/api/me` a 401. */
+/** What `/api` answers with 200, by path; a promise is an answer that comes when it is kept. Everything else is a 404, and
+ *  `/api/me` a 401. */
 export type Answers = Readonly<Record<string, unknown>>
 
 /** What every page was checked for before a guard read it, kept for the guards that hold it. */
@@ -312,7 +313,7 @@ export const test = base.extend<Geometry, Worker>({
         }
 
         return Object.hasOwn(answers, asked)
-          ? route.fulfill({ status: 200, json: answers[asked] })
+          ? Promise.resolve(answers[asked]).then((json) => route.fulfill({ status: 200, json }))
           : route.fulfill({ status: asked === '/api/me' ? 401 : 404, json: {} })
       })
 
