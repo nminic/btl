@@ -245,7 +245,11 @@ export function TeamTable() {
     )
   }
 
+  /* A NEW ANSWER STARTS WITH NOTHING SAID UNDER THE TABLE: that an item had been decided by somebody else, left there
+     after the last one, read as the outcome of the next answer (review of PR 1131, S1). Every answer of this screen about a
+     waiting item is sent from one of the two windows that start here: of one item, and of the group review. */
   function moderate(task: TeamTask) {
+    tell(null)
     setOpened({ act: 'moderate', item: task.item.id, order: workOrder(), before: null })
   }
 
@@ -394,6 +398,7 @@ export function TeamTable() {
                     onClick={() => {
                       const ids = new Set(inAction.map((task) => task.item.id))
 
+                      tell(null)
                       setGroup({
                         scope: { fit: fitNow, barred: scopeNow.barred },
                         ids,

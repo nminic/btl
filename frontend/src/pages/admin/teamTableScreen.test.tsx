@@ -928,6 +928,135 @@ describe('the screen „Timovi”', () => {
     expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(decided('Dunavski galebovi'))
   }, SLOW)
 
+  /* AN EDIT AND A LOGO ARE NOT NAMED, unlike a proposal (owner, 28.12.2026), in either place the sentence stands. */
+  it.each([
+    ['a change', EDIT],
+    ['a logo', LOGO],
+  ])('keeps the unnamed sentence for %s somebody else decided', async (_kind, item) => {
+    const DECIDED = 'O stavci je već odlučeno.'
+    const LAST = { ...item, id: '40', date: '2026-12-19' }
+    const queue = [{ ...item }, LAST]
+    const server = serving(queue, () => {
+      queue.shift()
+
+      return refused(DECIDED, 409)
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    const list = await table()
+    await user.click(must(within(list).getAllByRole('button', { name: /^Odobri (izmenu|logo)/ })[0], 'the first of the two'))
+    const first = await screen.findByRole('dialog')
+    await user.click(within(first).getByRole('button', { name: /^Odobri/ }))
+
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).toBe(DECIDED))
+    /* Once: in the window that came next, and not under the table as well. */
+    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(DECIDED)
+  }, SLOW)
+
+  it('says nothing under the table after an answer on the last item was taken', async () => {
+    const queue = [PROPOSAL]
+    const server = serving(queue, () => {
+      queue.shift()
+
+      return did()
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
+
+    expect(await screen.findByText('Nema više zahteva.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+  }, SLOW)
+
+  /* THE SENTENCE UNDER THE TABLE IS ABOUT THE LAST ANSWER, so it goes when the next one is begun and not before
+     (review of PR 1131, S1). */
+  it('takes the sentence from under the table when the next item is opened, and not before', async () => {
+    const DECIDED = 'O stavci je već odlučeno.'
+    const queue: (typeof PROPOSAL)[] = [EDIT]
+    const answers = [refused(DECIDED, 409), did()]
+    const server = serving(queue, () => {
+      queue.shift()
+
+      return must(answers.shift(), 'an answer')
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS.replace('?prikaz=akcija', ''), 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    const said = () => must(document.querySelector('.team-table__said'), 'the outcome').textContent
+    const open = () => user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
+
+    await open()
+    queue.push({ ...PROPOSAL })
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(said()).toBe(DECIDED)
+
+    /* Another view and a search are no answer, and leave it where it is. */
+    await user.click(screen.getByRole('button', { name: /^Svi timovi/ }))
+    await user.type(screen.getByRole('searchbox'), 'vukovi')
+    expect(said()).toBe(DECIDED)
+
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const next = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    expect(said()).toBe('')
+
+    await user.click(within(next).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(said()).toBe('')
+  }, SLOW)
+
+  it('takes the sentence from under the table when the group review is opened', async () => {
+    const DECIDED = 'O stavci je već odlučeno.'
+    const queue: (typeof PROPOSAL)[] = [EDIT]
+    const server = serving(queue, () => {
+      queue.splice(0, 1, { ...PROPOSAL })
+
+      return refused(DECIDED, 409)
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(DECIDED)
+
+    await user.click(await screen.findByRole('button', { name: /^Odobri sve/ }))
+    await screen.findByRole('dialog')
+    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+  }, SLOW)
+
+  it('names the team, not its member, on the box that sends a proposal back', async () => {
+    serving([PROPOSAL])
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    await user.click(within(proposal).getByRole('button', { name: /^Odbij/ }))
+
+    expect(within(proposal).getByRole('group', { name: 'Odbijanje: Fruškogorski vukovi' })).toBeInTheDocument()
+  }, SLOW)
+
   it('does not say that a proposal was decided where the server said something else of it and it left', async () => {
     const HELD = 'Stavku trenutno drži drugi moderator.'
     const queue = [PROPOSAL, EDIT]
