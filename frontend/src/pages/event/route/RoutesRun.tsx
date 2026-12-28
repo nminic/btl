@@ -27,7 +27,7 @@ export function RoutesRun({ event, races, read, ran }: { event: BtlEvent; races:
     races.filter((race) => race.eventId === event.id),
     AFTER_EVERYTHING,
     locale,
-    (race) => routes.of(race) !== undefined,
+    routes.wayOf,
   )
   const chosen = courses.find((one) => one.key === picked) ?? openingCourse(courses, () => false, ran)
 

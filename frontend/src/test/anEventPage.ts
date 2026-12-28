@@ -83,7 +83,8 @@ export async function openEvent({
   opened?: (page: ReturnType<typeof renderAt>) => void
   as?: Role
   member?: string | null
-  today: string
+  /** Null where the case moves the portal's own day under the page. */
+  today: string | null
   locale?: 'sr' | 'en'
 }): Promise<HTMLElement> {
   const theEvents = [
