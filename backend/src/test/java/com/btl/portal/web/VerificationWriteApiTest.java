@@ -5615,6 +5615,25 @@ class VerificationWriteApiTest {
 				.query(Long.class).single();
 	}
 
+	/** Owner, 27.12.2026: what an approval makes stands on the codebook's row, whichever name was typed. */
+	@Test
+	void anApprovalPutsAnEventAndATeamOfATypedTownOfTheCodebookOnItsRow() throws Exception {
+		long vienna = db.sql("select id from place where geonames_id = 2761369").query(Long.class).single();
+		long run = describedRun(ANA, "Uz Dunav", "length", THE_DAY_HE_RAN, "7.0000", 10, 10, 2100);
+
+		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceIn("Becka trka", "Becka desetka", "Vienna", "AT"))
+				.getStatus()).isEqualTo(200);
+		assertThat(theEventAt("becka-trka-2027").placeId()).isEqualTo(vienna);
+
+		/* A proposal that was waiting with the town typed, as one sent before V152 would be. */
+		db.sql("update team_proposal set place_id = null, city = 'Vienna',"
+				+ " country_id = (select id from country where code = 'AT') where name = ?").param(THE_TEAM).update();
+
+		assertThat(decide(THE_SUPERADMIN, bojansTeam, true, null).getStatus()).isEqualTo(200);
+		assertThat(db.sql("select place_id from team where name = ?").param(THE_TEAM).query(Long.class).single())
+				.isEqualTo(vienna);
+	}
+
 	private long teamProposalWaitingFor(String memberNumber, String name) {
 		long proposal = db.sql("insert into team_proposal (competitor_id, name, bio, link, place_id)"
 						+ " values ((select id from competitor where member_number = ?), ?,"

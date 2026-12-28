@@ -34,6 +34,12 @@ class MyCalendarApiTest extends ACalendarOfACase {
 	@org.springframework.beans.factory.annotation.Autowired
 	private EventWriteApi events;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private ATownFromTheCodebookOrTyped entered;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private TownNamed changed;
+
 	// -------------------------------------------------------------------------- what is in it
 
 	@Test
@@ -633,6 +639,17 @@ class MyCalendarApiTest extends ACalendarOfACase {
 				+ " and name <> 'Beč' order by rank limit 1)").param(austria).update();
 
 		assertThat(TypedTown.written(db, null, "Vienna", austria)).isEqualTo(new TypedTown.Columns(null, "Vienna", austria));
+	}
+
+	/** The town of a member, at registration and entry and at his own and the administration's change. */
+	@Test
+	void theTownOfAMemberTypedByEitherNameIsTheCodebooksRow() {
+		long vienna = db.sql("select id from place where geonames_id = 2761369").query(Long.class).single();
+
+		for (String typed : List.of("Vienna", " Beč ")) {
+			assertThat(entered.of(null, typed, "AT")).isEqualTo(new ATownFromTheCodebookOrTyped.Town(vienna, null, null));
+			assertThat(changed.named(null, typed, "AT")).contains(new TownNamed.Town(vienna, null, null, null));
+		}
 	}
 
 	@Test

@@ -670,6 +670,18 @@ class TeamWriteApiTest {
 				.param(memberNumber).query(String.class).single()).secret();
 	}
 
+	/** A town of the codebook typed under either of its names is kept as its row, at the first sending and over it. */
+	@Test
+	void aProposalInATownOfTheCodebookTypedByEitherNameStandsOnItsRow() throws Exception {
+		long vienna = db.sql("select id from place where geonames_id = 2761369").query(Long.class).single();
+
+		for (String typed : java.util.List.of("Vienna", "Beč")) {
+			assertThat(proposeAs(ME, form("Bečki krug", null, null, typed, "AT")).getStatus()).as(typed).isBetween(200, 201);
+			assertThat(db.sql("select coalesce(place_id, 0) || '|' || coalesce(city, '-') from team_proposal"
+					+ " where name = 'Bečki krug'").query(String.class).list()).as(typed).containsExactly(vienna + "|-");
+		}
+	}
+
 	private MockHttpServletResponse proposeAs(String memberNumber, String body) throws Exception {
 		return sent(body, new Cookie(SessionCookie.NAME, cookieOf(memberNumber)));
 	}

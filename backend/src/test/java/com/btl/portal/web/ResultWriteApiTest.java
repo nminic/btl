@@ -697,6 +697,21 @@ class ResultWriteApiTest {
 	 * arrives is „RS" and what is written is the row it names.
 	 */
 	@Test
+	void aRunInATownOfTheCodebookTypedByItsEnglishNameStandsOnItsRow() throws Exception {
+		Map<String, Object> described = new HashMap<>(Map.of("raceName", "Trka na Prateru", "day", "2027-02-02",
+				"raceKind", "free", "city", "Vienna", "country", "AT", "distanceKm", "15.00", "ascentM", 0,
+				"descentM", 0, "seconds", 3600));
+		described.put("link", "https://rezultati.rs/prater");
+		described.put("eventName", AN_EVENT_HE_TYPED);
+
+		assertThat(theSubmission(idIn(reportedAs(ME, form(described)))))
+				.containsEntry("city", null)
+				.containsEntry("country_id", null)
+				.containsEntry("place_id", db.sql("select id from place where geonames_id = 2761369")
+						.query(Long.class).single());
+	}
+
+	@Test
 	void aTownTypedByHandComesWithItsCountryAndTheCodeIsResolved() throws Exception {
 		Map<String, Object> described = new HashMap<>(Map.of(
 				"raceName", "Trka na Zlatiboru",

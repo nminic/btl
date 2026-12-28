@@ -1343,6 +1343,23 @@ class TeamAdministrationWriteApiTest {
 	 * @param email who asks, or null for somebody with no session at all - a request with no
 	 *              cookie header, the way a browser that has never signed in sends one
 	 */
+	@Test
+	void aTownOfTheCodebookTypedByTheAdministrationStandsOnItsRowWhenATeamIsMadeAndWhenItIsChanged() throws Exception {
+		assertThat(makeAs(THE_SUPERADMIN, whole("Probni krug", THE_LONGEST, "", "").replace("  Zemun  ", "Vienna")
+				.replace("\"RS\"", "\"AT\"")).getStatus()).isEqualTo(201);
+		assertThat(theTownOf("probni-krug")).isEqualTo("2761369|-");
+
+		assertThat(changeAs(THE_SUPERADMIN, theTeam(), form("Dunavski trkači", "Beč", "AT", THE_LONGEST)).getStatus())
+				.isEqualTo(200);
+		assertThat(theTownOf(db.sql("select slug from team where id = ?").param(theTeam()).query(String.class).single()))
+				.isEqualTo("2761369|-");
+	}
+
+	private String theTownOf(String slug) {
+		return db.sql("select coalesce(p.geonames_id, 0) || '|' || coalesce(t.city, '-') from team t"
+				+ " left join place p on p.id = t.place_id where t.slug = ?").param(slug).query(String.class).single();
+	}
+
 	private MockHttpServletResponse changeAs(String email, long team, String body) throws Exception {
 		MockHttpServletRequestBuilder asking = put("/api/teams/" + team).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON).content(body);
