@@ -120,11 +120,13 @@ class TownsOfTheRegionCarriedOverTest extends DatabaseTest {
 		anEvent("v154-englesko", null, "Manhattan (New York City)", "US");
 		anEvent("v154-srpsko", null, "Menhetn (Njujork)", "US");
 		anEvent("v154-druga-drzava", null, "Novaci", "RO");
+		/* The one English name that is not the old name of its town. */
+		anEvent("v154-atina", null, "Kallithéa (Athens)", "GR");
 
 		v154();
 
 		assertThat(events()).containsExactly("v154-staro: 3190101|-", "v154-novo: 787624|-",
-				"v154-englesko: 5125771|-", "v154-srpsko: 5125771|-", "v154-druga-drzava: -|Novaci");
+				"v154-englesko: 5125771|-", "v154-srpsko: 5125771|-", "v154-druga-drzava: -|Novaci", "v154-atina: 261414|-");
 	}
 
 	@Test
