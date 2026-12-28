@@ -114,6 +114,18 @@ const ALLOWED = new Map([
   ['components/DucatGallery.css | margin | -1px', 'a hairline pulled back over its own border'],
   ['app/Shell.css | left | -9999px', 'not a distance: the old way of putting a thing off the screen'],
   [
+    'app/Shell.css | bottom | calc(-1 * var(--space-12) - 1px)',
+    'not a step: the room under the row, a token, and the line of 1px the header ends with, which the golden trail lies over (styles/goldenTrail.css)',
+  ],
+  [
+    'app/Shell.css | bottom | clamp(-1px, (anchor(bottom) - var(--space-16)) * 999, anchor(bottom) - var(--space-4))',
+    'the same line of 1px under the last row of the words, and the gap between two rows under any other',
+  ],
+  [
+    'pages/admin/SectionNav.css | bottom | calc(-1 * var(--space-4) - 1px)',
+    'the same, over the line of 1px the row of administration ends with',
+  ],
+  [
     'app/RaceInMotion.css | right | max(var(--space-16), calc((100% - 1100px) / 2 - 145px))',
     'not a step: the runner of the reference stands as far in from the edge as the gutter beside the column (1100px, app/Shell.css) less the 145px the reference leaves between him and the last tool, owner 15.11.2026',
   ],

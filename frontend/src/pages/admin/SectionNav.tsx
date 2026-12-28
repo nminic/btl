@@ -13,6 +13,7 @@ import { useRosterCount } from './useRosterCount'
 import { useTeamTableCount } from './useTeamTableCount'
 import { useEventTableCount } from './useEventTableCount'
 import { TEAM_TABLE_PATH } from './teamTableList'
+import '../../styles/goldenTrail.css'
 import './SectionNav.css'
 
 /* Administration is worked through rather than visited: whoever works in it opens a

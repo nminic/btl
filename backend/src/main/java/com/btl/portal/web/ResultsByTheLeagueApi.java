@@ -15,7 +15,6 @@ import com.btl.portal.mail.WhatFailed;
 import com.btl.portal.mail.Postman;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -146,11 +145,8 @@ import java.util.Optional;
  * and the inbox copy is in the same language (PDL P18, 10.10.2026: „u sandučetu kopija
  * rezultatskih poruka prati jezik mejla"). A member with no account gets the inbox line, in
  * Serbian, and no letter.
- * <li>The league is copied in blind on every letter of this road, an entry included, because the
- * approval it equals is copied ({@link VerificationWriteApi#post}). <b>And on the moderator's own
- * result too</b>: the exception of 25.09.2026, „Skrivena kopija ligi NE ide kad član sam menja ili
- * briše svoj rezultat", rests on „Ispravka svakako ide Adminu na odobrenje", and nothing here goes
- * to anybody for approval. That is the coordinator's derivation from P22, not the owner's words.
+ * <li>No letter of this road is copied to anybody, the moderator's own result included (owner,
+ * 27.12.2026, PDL „Nijedan mejl više ne ide u kopiji ligi”).
  * <li>An entry is told with the words of an approval where the season counts it, and with words of
  * its own where it does not: before 2027, or in a year he holds no membership of („Rezultat za datum
  * pre 2027 ili za godinu kad čovek nije bio član ... ne ulazi ni u jednu sezonsku tabelu, Top
@@ -268,19 +264,15 @@ class ResultsByTheLeagueApi {
 	/** The bean, so „a race in the future" and „a frozen season" are things a case can state. */
 	private final Clock clock;
 
-	/** The league's own address, which every letter of this road is copied to in blind. */
-	private final String theLeague;
-
 	ResultsByTheLeagueApi(JdbcClient db, TransactionTemplate inOneTransaction, Postman postman,
 			BestOfficialSeason bestOfficialSeason, Clock clock,
-			@Value("${btl.mail.league}") String theLeague, DucatsFollowTheResults ducats) {
+			DucatsFollowTheResults ducats) {
 		this.db = db;
 		this.ducats = ducats;
 		this.inOneTransaction = inOneTransaction;
 		this.postman = postman;
 		this.bestOfficialSeason = bestOfficialSeason;
 		this.clock = clock;
-		this.theLeague = theLeague;
 	}
 
 	/** Somebody who may be chosen in the list: a member number and the name on his record. */
@@ -768,11 +760,11 @@ class ResultsByTheLeagueApi {
 				.orElse(new Reader(null, MailLanguage.SERBIAN));
 	}
 
-	/** The letters, after the commit, each copied to the league in blind (see the class note). */
+	/** The letters, after the commit, each to its member alone. */
 	private ResponseEntity<?> postAfterwards(Done done) {
 		for (Letter letter : done.letters()) {
 			try {
-				postman.send(letter.said(), letter.address(), theLeague);
+				postman.send(letter.said(), letter.address());
 			} catch (MailException theRelayDidNotTakeIt) {
 				LOG.warn("the letter about the result of member {} did not go out; the inbox holds"
 						+ " what it said and the row is written either way ({})", letter.member(),

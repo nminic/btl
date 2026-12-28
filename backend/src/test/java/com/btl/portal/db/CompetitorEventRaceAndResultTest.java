@@ -882,6 +882,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"text_translation_asked.text_translation_asked_league_fk cascade",
 				"text_translation_asked.text_translation_asked_price_row_fk restrict",
 				"text_translation_asked.text_translation_asked_team_fk cascade",
+				"typed_town_position.typed_town_position_country_fk restrict",
 				/* V9, and each of the four says something different about what a queue row is.
 				   The member's rows go with him, as his results do (owner, 11.09.2026, ADL A42).
 				   The moderator's name empties rather than taking the decision with it, because the

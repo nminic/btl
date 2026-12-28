@@ -317,27 +317,30 @@ export function seasonsOffered(first: number, onSale: number): number[] {
 }
 
 /**
- * THE WIDTHS OF THE EIGHT COLUMNS, in per cent of the table, as the draft v3 measured them at 1280px with
- * at least 8px to spare in every column that carries an action (owner, 19.12.2026).
+ * THE WIDTHS OF THE NINE COLUMNS, in per cent of the table, measured at 1280px with at least 8px to spare in every
+ * column that carries an action (owner, 19.12.2026).
  */
 export const COLUMN_WIDTHS = {
-  who: 13.7,
-  /* WIDER THAN THE DRAFT v3 BY WHAT THE COLUMN AKCIJE GAVE UP (phase 4): its second line holds the age of an unconfirmed
-     registration, „Nepotvrđena · 14 d.” (owner, 20.12.2026), and Akcije holds three symbols where Komunikacija held
-     words. */
-  registered: 12.2,
-  location: 9.96,
-  phone: 11.59,
-  membership: 18.2,
-  referrals: 9.39,
-  profile: 12.46,
-  actions: 12.5,
+  /* WHAT THE NAME AND THE PLACE MAY LOSE, THE OTHERS NEED. A name, a number and a town may be cut, with the whole of it
+     in the box; an action, a telephone and the age of a registration never. So every other column is as wide as two
+     measures ask (the owner's „Akcioni linkovi se nikad ne skraćuju”, 19.12.2026): nothing of those is cut in the
+     narrowest table (about 1140px of content, `Roster.css`), and at 1280px every action keeps 8px to spare even in
+     letters as wide as Verdana, which stands in for the wider letters of other systems. */
+  who: 10.65,
+  registered: 11.9,
+  location: 7.6,
+  phone: 10.1,
+  membership: 19.15,
+  referrals: 9.15,
+  profile: 13,
+  shirt: 6.35,
+  actions: 12.1,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS
 
 /**
- * THE EIGHT COLUMNS, EVERY ONE TO WHOEVER THE SCREEN OPENS TO, since a right is the whole section (owner, 26.12.2026,
+ * THE NINE COLUMNS, EVERY ONE TO WHOEVER THE SCREEN OPENS TO, since a right is the whole section (owner, 26.12.2026,
  * `rights.ts`). Until that day three rights reached the screen on the server and each drew its own columns.
  */
 export const COLUMNS: readonly RosterColumn[] = [
@@ -348,6 +351,7 @@ export const COLUMNS: readonly RosterColumn[] = [
   'membership',
   'referrals',
   'profile',
+  'shirt',
   'actions',
 ]
 

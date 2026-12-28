@@ -279,6 +279,12 @@ export const test = base.extend<Geometry, Worker>({
           return route.fulfill({ status: 200, json: { records: [], seasons: [] } })
         }
 
+        /* WHERE HE RAN AND WHERE HE PLANS TO: a case that does not say is answered as of a member the server may say
+           nothing of, whose profile has no map. */
+        if (/^\/api\/competitors\/[^/]+\/map$/.test(asked) && !Object.hasOwn(answers, asked)) {
+          return route.fulfill({ status: 200, json: { places: [], races: [], planned: [] } })
+        }
+
         /* EVERY RUNNING OF ONE RACE, put together out of the doors the case answers, as the suite does it. */
         const editions = /^\/api\/events\/([^/]+)\/editions$/.exec(asked)
 

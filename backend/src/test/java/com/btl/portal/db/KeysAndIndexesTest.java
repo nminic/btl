@@ -160,6 +160,11 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"one start a member, so a second one takes the place of the first"),
 			new Key("google_calendar_start_state_unique", false,
 					"whoever comes back is looked up by the digest of what he brings, and one digest is one member"),
+			/* V153, where the towns stand that are typed because the codebook has none of the name. */
+			new Key("typed_town_position_pk", false,
+					"a surrogate key; its negative is the mark of the town on the map, so nothing moves it"),
+			new Key("typed_town_position_country_name_unique", false,
+					"an event finds its typed town by the country and the name, and one name there is one place"),
 			/* V149, the errors of the server. */
 			new Key("server_error_pk", false,
 					"one minute, one place and one kind are one row, and the second error of them adds to its number"),

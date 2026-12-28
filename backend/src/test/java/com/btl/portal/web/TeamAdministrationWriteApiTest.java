@@ -1356,6 +1356,13 @@ class TeamAdministrationWriteApiTest {
 				.isEqualTo("2761369|-");
 	}
 
+	@Test
+	void aTeamSavedInSremskiKarlovciStaysInTheTownAsItWasTyped() throws Exception {
+		assertThat(changeAs(THE_SUPERADMIN, theTeam(), form("Dunavski trkači", "Sremski Karlovci", "RS", THE_LONGEST))
+				.getStatus()).isEqualTo(200);
+		assertThat(theRowOf(theTeam())).containsSubsequence("no place", "Sremski Karlovci", "RS");
+	}
+
 	private String theTownOf(String slug) {
 		return db.sql("select coalesce(p.geonames_id, 0) || '|' || coalesce(t.city, '-') from team t"
 				+ " left join place p on p.id = t.place_id where t.slug = ?").param(slug).query(String.class).single();

@@ -958,6 +958,18 @@ describe('a sentence with a value put into it', () => {
       'profile.allDucats',
       'profile.allResults',
       'profile.inTeam',
+      'profile.map.allYears',
+      'profile.map.andMore',
+      'profile.map.countries',
+      'profile.map.countryWord',
+      'profile.map.moreCountries',
+      'profile.map.morePlaces',
+      'profile.map.noPlace',
+      'profile.map.placeWord',
+      'profile.map.places',
+      'profile.map.races',
+      'profile.map.said',
+      'profile.map.upTo',
       'profile.memberNumberLabel',
       'profile.memberSince',
       /* The year or the season as a number after the word it belongs to, and a place as an ordinal beside its
@@ -1113,7 +1125,6 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.sentBy <- formatNumericDate',
       /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
          shirt, the name first and as a subject, and the day in figures after „data”. */
-      'rosterScreen.shirt.box',
       'rosterScreen.shirt.boxOf',
       'rosterScreen.shirt.givenOn <- formatNumericDate',
       'rosterScreen.shirt.line',

@@ -1209,6 +1209,57 @@
       "noPlacesBefore": "Mesta se vode od sezone {season}, zato za ovu godinu nema plasmana.",
       "nothingTitle": "Plasman, rekordi i grafikon",
       "nothingYet": "Još nemaš nijednu trku. Čim ti prva bude potvrđena, ovde će stajati tvoje mesto, tvoji lični rekordi i grafikon po mesecima."
+    },
+    "map": {
+      "title": "Mapa trka",
+      "unreadable": "Mapa trka se ne može učitati.",
+      "noCoasts": "Granice država se ne mogu učitati, pa su na mapi samo svetla. Spisak država je potpun.",
+      "countryWord": {
+        "one": "država",
+        "few": "države",
+        "other": "država"
+      },
+      "placeWord": {
+        "one": "mesto",
+        "few": "mesta",
+        "other": "mesta"
+      },
+      "countries": {
+        "one": "{count} država",
+        "few": "{count} države",
+        "other": "{count} država"
+      },
+      "places": {
+        "one": "{count} mesto",
+        "few": "{count} mesta",
+        "other": "{count} mesta"
+      },
+      "races": {
+        "one": "{count} trka",
+        "few": "{count} trke",
+        "other": "{count} trka"
+      },
+      "said": "Mapa trka: {countries}, {places}, {races}. Isti podaci su u spisku država.",
+      "play": "Pusti godine",
+      "stop": "Zaustavi",
+      "untilYear": "Trke do godine",
+      "upTo": "{year}., {races}",
+      "allYears": "sve godine, {races}",
+      "back": "Početni prikaz",
+      "andMore": "i još {count}",
+      "list": "Trke po državama i mestima",
+      "planned": "planirano",
+      "noPlace": "Bez mesta: {races}",
+      "moreCountries": {
+        "one": "Još {count} država",
+        "few": "Još {count} države",
+        "other": "Još {count} država"
+      },
+      "morePlaces": {
+        "one": "Još {count} mesto",
+        "few": "Još {count} mesta",
+        "other": "Još {count} mesta"
+      }
     }
   },
   "teams": {
@@ -2650,6 +2701,7 @@
       "membership": "Članstvo",
       "referrals": "Preporuke",
       "profile": "Profil",
+      "shirt": "Majica",
       "actions": "Akcije"
     },
     "allSeasons": "Sve sezone",
@@ -2784,6 +2836,7 @@
         "standing": "Poređaj po stanju članstva",
         "referrals": "Poređaj po broju preporuka",
         "bio": "Poređaj po biografiji",
+        "shirt": "Poređaj po veličini majice",
         "actions": "Poređaj po akcijama"
       },
       "detail": {
@@ -2802,6 +2855,7 @@
         "balance": "balans",
         "bio": "biografija",
         "photo": "fotografija",
+        "shirt": "veličina majice",
         "actions": "akcije"
       },
       "defaultAll": "Podrazumevano: po članskom broju",
@@ -3025,7 +3079,6 @@
     "openHistoryOf": "Istorija balansa: {name}",
     "shirt": {
       "button": "Majice",
-      "box": "Majica · {size}",
       "boxOf": "Majica {season}, veličina {size}, {name}",
       "line": "Majica {season}",
       "givenOn": "data {day} · {who}",
@@ -4555,7 +4608,7 @@
     },
     "sentToday": "poslato danas",
     "meter": "Potrošeno {spent} od {limit} za danas",
-    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}. Mejl o upisanom ili odobrenom rezultatu troši dva, jer kopija ide i ligi.",
+    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}.",
     "kind": {
       "account": "Nalog i prijava",
       "payment": "Uplate",

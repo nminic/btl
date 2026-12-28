@@ -722,6 +722,13 @@ vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     })
   }
 
+  /* WHERE ONE MEMBER RAN AND WHERE HE PLANS TO (`GET /api/competitors/{memberNumber}/map`), answered as the server answers
+     of a member it may say nothing of: which town a name of the generated files stands for is the server's to know. A
+     case about the map puts its own answer in front (`pages/profile/raceMap/raceMap.test.tsx`). */
+  if (/^\/api\/competitors\/[^/]+\/map$/.test(asked)) {
+    return wrote({ places: [], races: [], planned: [] }, 200)
+  }
+
   /* EVERY RUNNING OF ONE RACE (`GET /api/events/{slug}/editions`), put together out of the four files the other doors
      are answered from. A case that answers those doors itself answers this one too (`test/serverAnswers.ts`). */
   const editions = /^\/api\/events\/([^/]+)\/editions$/.exec(asked)

@@ -1209,6 +1209,57 @@
       "noPlacesBefore": "Places are kept from the {season} season, so there is no standing for this year.",
       "nothingTitle": "Standing, records and chart",
       "nothingYet": "You have no race yet. As soon as your first one is confirmed, your place, your personal records and the chart by month will stand here."
+    },
+    "map": {
+      "title": "Race map",
+      "unreadable": "The race map cannot be loaded.",
+      "noCoasts": "The borders of the countries cannot be loaded, so the map shows only the lights. The list of countries is complete.",
+      "countryWord": {
+        "one": "country",
+        "few": "countries",
+        "other": "countries"
+      },
+      "placeWord": {
+        "one": "place",
+        "few": "places",
+        "other": "places"
+      },
+      "countries": {
+        "one": "{count} country",
+        "few": "{count} countries",
+        "other": "{count} countries"
+      },
+      "places": {
+        "one": "{count} place",
+        "few": "{count} places",
+        "other": "{count} places"
+      },
+      "races": {
+        "one": "{count} race",
+        "few": "{count} races",
+        "other": "{count} races"
+      },
+      "said": "Race map: {countries}, {places}, {races}. The list of countries holds the same.",
+      "play": "Play the years",
+      "stop": "Stop",
+      "untilYear": "Races up to the year",
+      "upTo": "{year}, {races}",
+      "allYears": "all years, {races}",
+      "back": "Starting view",
+      "andMore": "and {count} more",
+      "list": "Races by country and place",
+      "planned": "planned",
+      "noPlace": "Without a place: {races}",
+      "moreCountries": {
+        "one": "{count} more country",
+        "few": "{count} more countries",
+        "other": "{count} more countries"
+      },
+      "morePlaces": {
+        "one": "{count} more place",
+        "few": "{count} more places",
+        "other": "{count} more places"
+      }
     }
   },
   "teams": {
@@ -2650,6 +2701,7 @@
       "membership": "Membership",
       "referrals": "Referrals",
       "profile": "Profile",
+      "shirt": "Shirt",
       "actions": "Actions"
     },
     "allSeasons": "All seasons",
@@ -2784,6 +2836,7 @@
         "standing": "Sort by membership standing",
         "referrals": "Sort by number of referrals",
         "bio": "Sort by bio",
+        "shirt": "Sort by shirt size",
         "actions": "Sort by actions"
       },
       "detail": {
@@ -2802,6 +2855,7 @@
         "balance": "balance",
         "bio": "bio",
         "photo": "photo",
+        "shirt": "shirt size",
         "actions": "actions"
       },
       "defaultAll": "Default: by member number",
@@ -3025,7 +3079,6 @@
     "openHistoryOf": "Balance history: {name}",
     "shirt": {
       "button": "Shirts",
-      "box": "Shirt · {size}",
       "boxOf": "Shirt {season}, size {size}, {name}",
       "line": "Shirt {season}",
       "givenOn": "given {day} · {who}",
@@ -4555,7 +4608,7 @@
     },
     "sentToday": "sent today",
     "meter": "{spent} of {limit} used today",
-    "spent": "{spent} of {limit} have been used today, so at most {left} are left. An e-mail about an entered or approved result uses two, because a copy goes to the league as well.",
+    "spent": "{spent} of {limit} have been used today, so at most {left} are left.",
     "kind": {
       "account": "Account and sign-in",
       "payment": "Payments",

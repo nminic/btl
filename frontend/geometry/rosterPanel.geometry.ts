@@ -258,7 +258,7 @@ for (const { path, language } of LANGUAGES) {
         }).length,
       )
 
-      expect(taking).toBe(at.width === 1280 ? 8 : 0)
+      expect(taking).toBe(at.width === 1280 ? 9 : 0)
 
       /* AND EVERY COLUMN KEEPS A NAME for a reader, off the tree of accessibility and not off the sheet (review of PR
          994, S1): the head of a table is named by its button, and on a card, where there is none, by the word the card
@@ -267,7 +267,7 @@ for (const { path, language } of LANGUAGES) {
         ? await page.locator('th button').evaluateAll((buttons) => buttons.map((one) => one.getAttribute('aria-label') ?? ''))
         : await page.locator('tbody tr').first().locator('.two-lines__label').allTextContents()
 
-      expect(names).toHaveLength(8)
+      expect(names).toHaveLength(9)
 
       for (const [column, name] of names.entries()) {
         await expect(page.getByRole('columnheader').nth(column)).toHaveAccessibleName(name)
@@ -286,7 +286,7 @@ for (const { path, language } of LANGUAGES) {
 
     const heads = await page.locator('th .two-lines__sort').count()
 
-    expect(heads, 'not every head sorts').toBe(8)
+    expect(heads, 'not every head sorts').toBe(9)
 
     /* The height of the head and where every first line of the first row stands inside its row: the row of the choice comes
        over the table once a sort is chosen and moves the whole table down, which is the draft's and not the arrow's. */

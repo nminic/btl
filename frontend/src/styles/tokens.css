@@ -10,9 +10,15 @@
  * system about the scheme it prefers, and `app/oneTheme.test.ts` refuses all three
  * anywhere in the portal.
  *
- * Gold means achievement, never decoration, so it is reserved for podium places,
- * medals and ducats, the weekend and today in the calendar, and, since 12.11.2026, a
- * featured event's tile there (owner: „neka cela pločica bude zlatna").
+ * Gold as a FILL means achievement and is never an ornament, so it is reserved for podium
+ * places, medals and ducats, the weekend and today in the calendar, and, since 12.11.2026, a
+ * featured event's tile there (owner: „neka cela pločica bude zlatna"); and it is the colour
+ * of the one button that asks a visitor to join (`.button--cta`, `app/Shell.css`).
+ *
+ * Gold as a thin LINE is something else, and the owner accepted it twice: the lines of „Race
+ * in Motion" (`app/RaceInMotion.css`, 14.11.2026), which are an ornament, and the golden trail
+ * under the chosen item of the navigation (`styles/goldenTrail.css`, 27.12.2026: „Prihvatam
+ * Zlatni trag"), which is not one: it says which screen is in view.
  */
 :root {
   /* Blue and gold come from the league logo and are the only official colors. */
@@ -247,6 +253,13 @@
   /* The name of a widget or of a card: white (owner, 31.07.2026). Muted grey
      read as a caption on the thing rather than as the name of it. */
   --heading: var(--white);
+  /* An item of the navigation under the pointer, a step short of the one that is chosen, so that the two are not the
+     same white (`styles/goldenTrail.css`). At least 11,48:1 on the header. */
+  --nav-hover-ink: #c9d4e4;
+  --nav-current-ink: var(--white);
+  /* The golden trail, as the stops of its gradient, because it lies along a row and stands up in a column: from nothing
+     to the two golds of the scale. */
+  --trail: #d9ab2e00, var(--gold-400) 45%, var(--gold-300) 85%;
   --gold-text: var(--gold-300);
   /* The gold of a figure written on the page itself (the mark of an event's comments): lighter than the
      step of the scale, so it clears 4,5:1 where a contour crosses the route (`styles/raceInMotion.test.ts`;

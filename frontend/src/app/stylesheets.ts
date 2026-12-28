@@ -70,6 +70,8 @@ import '../pages/TopBoards.css'
 import '../components/TeamMark.css'
 import '../pages/StaticPage.css'
 import '../pages/WhenItChanges.css'
+/* The golden trail (27.12.2026): before the two sheets that say where it stands, so they win. */
+import '../styles/goldenTrail.css'
 import '../pages/admin/SectionNav.css'
 import '../pages/admin/Activation.css'
 import '../pages/admin/Rights.css'
@@ -132,6 +134,8 @@ import '../components/Toast.css'
    space under `.seg` in a title of its cards; every other selector is its own (`progress`, `records`, `places`, `bars`,
    `record-mark`). */
 import '../pages/profile/Progress.css'
+/* The map of the races of a profile (28.12.2026): every selector its own (`racemap`). */
+import '../pages/profile/raceMap/RaceMap.css'
 /* The running passport (26.12.2026): every selector its own (`passport`, `passport-open`) but the grid of the head of a profile
    and the sheet of the window, each asked for by what it holds, and the choice and the buttons inside its own window. */
 import '../pages/profile/Passport.css'

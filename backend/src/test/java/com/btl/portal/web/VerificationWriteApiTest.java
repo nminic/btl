@@ -303,12 +303,6 @@ class VerificationWriteApiTest {
 	@Autowired
 	private BestOfficialSeason bestOfficialSeason;
 
-	/** Read off the configuration rather than written here, so „where the blind copy goes" is
-	 *  one fact and not two that can drift - the arrangement {@code ResultWriteApiTest} made
-	 *  first, for the letters that copied the league until 09.10.2026. */
-	@Value("${btl.mail.league}")
-	private String theLeague;
-
 	private final Map<String, SecretToken> sessions = new HashMap<>();
 
 	private int issued;
@@ -4502,56 +4496,22 @@ class VerificationWriteApiTest {
 	}
 
 	/**
-	 * AND THE LEAGUE IS COPIED ON IT IN BLIND, WHICH SINCE 09.10.2026 NO OTHER LETTER ABOUT A
-	 * RESULT IS.
-	 *
-	 * <p>Until then {@code ResultWriteApiTest} asked the envelope of every letter about a
-	 * member's own result for the member and the league, and that was the one place on this
-	 * server where a blind copy was ever seen to arrive. Those letters copy nobody now (PDL P9,
-	 * 25.09.2026, „Skrivena kopija ligi NE ide kad član sam menja ili briše svoj rezultat"), so
-	 * this case holds the copy that stays - and with it the half of {@code Postman} that puts
-	 * one on a message at all. Why this letter keeps it is written at
-	 * {@code VerificationWriteApi.post}, and it is a reading put to the owner on 09.10.2026: if
-	 * he decides an approval is not copied, this is the case that turns round.
+	 * AND THE MEMBER IS ITS ONLY RECIPIENT (owner, 27.12.2026, PDL „Nijedan mejl više ne ide u kopiji ligi”:
+	 * „Zelim da kopije vise ne idu ligi i da cuvam limite”).
 	 *
 	 * <p>Asked of the ENVELOPE, because a blind copy leaves no header behind
-	 * ({@code ResultWriteApiTest.everyAddressThatGotACopy} carries the measurement), and of the
-	 * headers of every stored copy as well, because the league written into {@code Cc} would be
-	 * reached just the same and would be named in a letter the member may forward anywhere.
+	 * ({@code ResultWriteApiTest.everyAddressThatGotACopy} carries the measurement).
 	 */
 	@Test
-	void theLetterAboutAnApprovedRunIsCopiedToTheLeagueInBlind() throws Exception {
+	void theLetterAboutAnApprovedRunGoesToTheMemberAlone() throws Exception {
 		assertThat(answer(THE_SUPERADMIN, anasMarathon, true, null)).isEqualTo(200);
 
 		assertThat(SMTP.getUserManager().listUser().stream().map(GreenMailUser::getEmail))
-				.as("the letter about an approved run did not reach the member and the league,"
-						+ " and nobody else")
-				.containsExactlyInAnyOrder(A_COMPETITOR, theLeague);
+				.as("the letter about an approved run did not reach the member, or reached somebody besides her")
+				.containsExactly(A_COMPETITOR);
 
-		for (MimeMessage one : SMTP.getReceivedMessages()) {
-			assertThat(Arrays.stream(one.getAllRecipients()).map(Object::toString))
-					.as("the copy to the league was not blind: an address beside the member's"
-							+ " stands in the letter itself")
-					.containsExactly(A_COMPETITOR);
-		}
-
-		/* ONE LETTER, ONE SMTP TRANSACTION: the member's copy and the league's, two stored copies of one
-		   message and so one Message-ID. A letter posted twice stores four copies, and a second letter
-		   to the runner alone stores three, and both pass everything above (measured 06.11.2026:
-		   `postAfterwards` called twice, and a second `post` without the copy, 103 of 103 green). */
-		assertThat(SMTP.getReceivedMessages())
-				.as("the approval stored other than the two copies of one letter, the member's and the league's")
-				.hasSize(2);
-		assertThat(Arrays.stream(SMTP.getReceivedMessages()).map(one -> {
-			try {
-				return Arrays.toString(one.getHeader("Message-ID"));
-			}
-			catch (jakarta.mail.MessagingException e) {
-				throw new IllegalStateException(e);
-			}
-		}).distinct().count())
-				.as("the two copies are not of one message, so the member was written to twice")
-				.isEqualTo(1);
+		/* AND IT IS ONE LETTER: posted twice, the envelope above would read the same. */
+		assertThat(SMTP.getReceivedMessages()).hasSize(1);
 	}
 
 	/**
@@ -4731,7 +4691,7 @@ class VerificationWriteApiTest {
 			.doesNotContain("2028");
 	}
 
-	/** The one letter the member got, waited for: the league's blind copy is the same letter. */
+	/** The one letter the member got, waited for. */
 	private MimeMessage theOneLetterTo(String member) throws Exception {
 		assertThat(SMTP.waitForIncomingEmail(5000, 1)).as("no letter went out about the approval").isTrue();
 
