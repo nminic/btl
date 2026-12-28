@@ -24,9 +24,11 @@ const NINE: [number, string][] = [
 
 describe.each(NINE)('the town %i, %s', (mark, name) => {
   it('is written the same on both portals', () => {
-    const town = towns.find((one) => one[0] === mark)!
+    const written = towns
+      .filter((one) => one[0] === mark)
+      .map((town) => [placeName(town, 'sr'), placeName(town, 'en')])
 
-    expect([placeName(town, 'sr'), placeName(town, 'en')]).toEqual([name, name])
+    expect(written).toEqual([[name, name]])
   })
 
   it.each([name.toLowerCase(), name.toLowerCase().replaceAll('\u0111', 'dj')])('is found by „%s"', (typed) => {
