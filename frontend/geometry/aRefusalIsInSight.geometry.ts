@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { oneOf, seeded } from '../src/test/randomText.ts'
 import { test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
@@ -72,6 +73,14 @@ const answersFor = (list: Row[]): Answers => ({
 
 const notAccepted = (name: string) => `Odgovor za "${name}" nije prihvaćen. Otvori karticu.`
 
+/** Six frames: the two after which the screen looks where things stand, and room for what it draws then. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+  })
+
 type Open = (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page }>
 
 /** A window of cards, and the answers of the route held back by the item until they are let go. */
@@ -124,8 +133,8 @@ async function aQueueOf(open: Open, at: At, list: Row[]) {
       await expect.poll(() => held.has(String(id))).toBe(true)
       held.get(String(id))?.()
       held.delete(String(id))
-      await page.waitForResponse((one) => one.url().endsWith('/decision')).catch(() => null)
-      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await expect(window.getByText(HELD)).toHaveCount(1)
+      await settled(page)
     },
   }
 }
@@ -212,7 +221,6 @@ for (const at of SCREENS) {
 
       expect(before, 'what he is at is in sight, so its place says something').toBeGreaterThan(-1)
       await refuse(path.list[path.refused]?.id)
-      await expect(window.getByText(HELD)).toHaveCount(1)
 
       const now = await seen(window)
       const words = notAccepted(String(path.list[path.refused]?.subject))
@@ -237,7 +245,6 @@ test('a comment refused under the hand is said on its card alone, and the bubble
 
   await pressAt(page, buttons.nth(5))
   await refuse(COMMENTS[5]?.id)
-  await expect(window.getByText(HELD)).toHaveCount(1)
   expect(await seen(window)).toMatchObject({ onACard: 1, bubble: '' })
 
   await pressAt(page, buttons.nth(5))
@@ -274,5 +281,154 @@ for (const at of SCREENS) {
 
     expect(places.foot).toBeLessThanOrEqual(places.bubble)
     expect(places.under).toBeNull()
+  })
+}
+
+/**
+ * WHATEVER HE DOES, drawn from a seed: he scrolls, approves, opens a box and writes, and the answers come in any order, each a
+ * refusal, a decision made by somebody else or one that is taken. After every refusal the place that says it is in sight, and
+ * the bubble says nothing of a card whose own sentence is in sight.
+ */
+const SEEDS = Array.from({ length: Number(process.env.VEST_SEEDS ?? 6) }, (_, at) => at + 1)
+
+for (const seed of SEEDS) {
+  test(`every refusal is in sight, whatever he does (seed ${String(seed)})`, async ({ open }) => {
+    test.setTimeout(90_000)
+
+    const at = SCREENS[seed % SCREENS.length] ?? { width: 360, height: 740 }
+    const random = seeded(seed * 104729)
+    const DECIDED = 'O stavci je već odlučeno.'
+    let list = seed % 2 === 0 ? COMMENTS : [BIOGRAPHY, PHOTOGRAPH, { ...BIOGRAPHY, id: 'ver-bio-3', subject: 'Biografija Ane' }]
+    const { page, window } = await aQueueOf(open, at, list === COMMENTS ? COMMENTS : list)
+    const held = new Map<string, (answer: 'refused' | 'decided' | 'taken') => void>()
+    const story: string[] = []
+    const found: string[] = []
+
+    await page.route(
+      (url) => url.pathname === '/api/verification',
+      (route) => route.fulfill({ json: list }),
+    )
+    await page.route('**/api/verification/*/decision', async (route) => {
+      const id = new URL(route.request().url()).pathname.split('/')[3] ?? ''
+      const answer = await new Promise<'refused' | 'decided' | 'taken'>((done) => {
+        held.set(id, done)
+      })
+
+      if (answer !== 'refused') {
+        list = list.filter((one) => String(one.id) !== id)
+      }
+
+      return answer === 'taken'
+        ? route.fulfill({ json: { id: 1, state: 'approved' } })
+        : route.fulfill({ status: 409, json: { reason: answer === 'decided' ? DECIDED : HELD } })
+    })
+
+    const cardOf = (name: unknown) =>
+      window.locator('li.pending__item').filter({ has: page.getByRole('heading', { name: String(name), exact: true }) })
+
+    for (let step = 0; step < 22 && list.length > 0; step += 1) {
+      const waiting = list.filter((one) => held.has(String(one.id)))
+      const one = oneOf(random, list)
+      const act = random()
+
+      if (act < 0.35 && waiting.length > 0) {
+        const answered = oneOf(random, waiting)
+        const id = String(answered.id)
+        const answer = oneOf(random, ['refused', 'refused', 'refused', 'decided', 'taken'] as const)
+        const mark = await page.evaluate(() => {
+          const his = document.activeElement
+          const box = his?.getBoundingClientRect()
+          const own = his !== null && his !== document.body && box !== undefined && box.top >= 0 && box.bottom <= innerHeight
+          const hand = own ? his : document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+
+          hand?.setAttribute('data-hand', '')
+
+          return hand?.getBoundingClientRect().top ?? 0
+        })
+
+        held.get(id)?.(answer)
+        held.delete(id)
+        await page.waitForTimeout(250)
+        await settled(page)
+
+        const now = await seen(window)
+        const moved = await page.evaluate((was) => {
+          const hand = document.querySelector('[data-hand]')
+          const top = hand?.getBoundingClientRect().top
+
+          hand?.removeAttribute('data-hand')
+
+          return top === undefined ? null : Math.round(top - was)
+        }, mark)
+        const name = `"${String(answered.subject)}"`
+        const card = cardOf(answered.subject)
+        const onHisCard = await card.evaluateAll(
+          (drawn, said) =>
+            drawn.some((his) =>
+              [...his.querySelectorAll('.field__error')].some((line) => {
+                const box = line.getBoundingClientRect()
+
+                return line.textContent === said && box.height > 0 && box.top >= -0.5 && box.bottom <= innerHeight + 0.5
+              }),
+            ),
+          HELD,
+        )
+        const overTheList = await window.getByText(DECIDED).evaluateAll((all) =>
+          all.some((line) => {
+            const box = line.getBoundingClientRect()
+
+            return box.height > 0 && box.top >= -0.5 && box.bottom <= innerHeight + 0.5
+          }),
+        )
+
+        story.push(`${String(step)} ${answer} ${name} moved ${String(moved)} ${JSON.stringify({ ...now, onHisCard, overTheList })}`)
+
+        if (answer === 'refused' && !onHisCard && !now.line.includes(name) && !now.bubble.includes(name)) {
+          found.push(`step ${String(step)}: ${name} was refused and nothing in sight says so`)
+        }
+
+        if (answer === 'refused' && onHisCard && now.bubble.includes(name)) {
+          found.push(`step ${String(step)}: ${name} is said on its card and in the bubble`)
+        }
+
+        if (answer === 'decided' && !overTheList && !now.line.includes(name) && !now.bubble.includes(name) && now.bubble !== DECIDED) {
+          found.push(`step ${String(step)}: ${name} was already decided and nothing in sight says so`)
+        }
+      } else if (act < 0.6 && !held.has(String(one.id))) {
+        const approve = cardOf(one.subject).getByRole('button', { name: 'Odobri', exact: true })
+
+        if ((await approve.count()) > 0) {
+          await pressAt(page, approve.first())
+          await page.waitForTimeout(120)
+        }
+
+        story.push(`${String(step)} approve ${String(one.subject)} sent ${String(held.has(String(one.id)))}`)
+      } else if (act < 0.72) {
+        const opens = cardOf(one.subject).getByRole('button', { name: /^(Odbij|Obriši)/ })
+
+        if ((await opens.count()) > 0) {
+          await pressAt(page, opens.first())
+        }
+
+        const box = window.getByRole('textbox').last()
+
+        if ((await box.count()) > 0 && (await box.isEditable())) {
+          await box.fill('Razlog koji pišem')
+        }
+
+        story.push(`${String(step)} box of ${String(one.subject)}`)
+      } else {
+        const to = oneOf(random, ['start', 'center', 'end'] as const)
+
+        await cardOf(one.subject).evaluate((his, block) => his.scrollIntoView({ block }), to)
+        story.push(`${String(step)} scroll ${String(one.subject)} ${to}`)
+      }
+    }
+
+    if (process.env.VEST_STORY !== undefined) {
+      console.log(`STORY ${JSON.stringify({ seed, at, story, found })}`)
+    }
+
+    expect(found, story.join('\n')).toEqual([])
   })
 }
