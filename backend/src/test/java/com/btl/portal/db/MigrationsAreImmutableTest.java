@@ -1171,7 +1171,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("155", "V155__more_towns_are_called_correctly.sql", -1250056944),
 			/* V156. The English names of nine Croatian towns lose the Eth (owner, 28.12.2026), typed towns of that list
 			   are tied to them; nothing is added to the schema. */
-			new Applied("156", "V156__the_english_names_of_nine_croatian_towns_lose_the_eth.sql", -940887142));
+			new Applied("156", "V156__the_english_names_of_nine_croatian_towns_lose_the_eth.sql", -940887142),
+			/* V157. Naples is called Napulj, typed towns of Napulj and Valeta are tied to their towns and Jahorina takes a
+			   position (owner, 28.12.2026); nothing is added to the schema. */
+			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
