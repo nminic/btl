@@ -660,7 +660,7 @@ describe('a text that changes where its card stands', () => {
       clock.mockReturnValue(1_000_800)
       await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
 
-      await waitFor(() => expect(server.toMira()).toHaveLength(1))
+      expect(server.toMira()).toHaveLength(1)
     } finally {
       vi.restoreAllMocks()
       server.stop()
