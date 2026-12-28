@@ -463,6 +463,26 @@ class WhatEachStackRequiresTest {
 					.as("%s hands its backend no BTL_VISITS_COUNTING carrying %s", stack, setting)
 					.isEqualTo(distinct.get(setting));
 
+			/* AND NOTHING IS COUNTED WHERE THE HOST SETS NOTHING (review of PR 1113): an empty value would stop the backend
+			   and `true` would count without anybody having asked for it. */
+			Ran unset = withoutOne(stack, settingsOf(stack), setting);
+
+			assertThat(unset.code()).as("%s could not be rendered without %s:%n%s", stack, setting, unset.errors()).isZero();
+			assertThat(backendEnvironmentOf(unset.output(), stack).get("BTL_VISITS_COUNTING"))
+					.as("%s with %s unset", stack, setting)
+					.isEqualTo("false");
+
+			Map<String, String> empty = everythingSet(settingsOf(stack));
+
+			empty.put(setting, "");
+
+			Ran emptied = compose(stack, List.of("config"), empty);
+
+			assertThat(emptied.code()).as("%s could not be rendered with an empty %s", stack, setting).isZero();
+			assertThat(backendEnvironmentOf(emptied.output(), stack).get("BTL_VISITS_COUNTING"))
+					.as("%s with %s empty", stack, setting)
+					.isEqualTo("false");
+
 			asked.add(stack);
 		}
 

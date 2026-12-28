@@ -443,9 +443,11 @@
   text-align: center;
 }
 
-/* Room between the hours of two columns: broken over two lines with large letters, „0–" of one read as part of the next. */
+/* Room between the hours of two columns with large letters, where each is broken over two lines and „0–" of one read as
+   part of the next. None with the letters a browser starts with, where it would break „9–12" on a telephone: what the step
+   is over its own size there, so it grows with the letters. */
 .visit-count__heat thead th {
-  padding-inline: var(--space-4);
+  padding-inline: max(0px, calc(var(--space-8) - 8px));
 }
 
 .visit-count__heat td,

@@ -613,7 +613,7 @@ describe('a race without a course', () => {
       event: { ...NIGDINA, copiedFrom: earlier.id },
       events: [earlier],
       races: [...RACES, ran],
-      results: [aRun({ memberNumber: '000002', raceId: ran.id, eventSlug: earlier.slug, date: earlier.date, distanceKm: ran.distanceKm, runner: { firstName: 'Ana', lastName: 'Ana' } })],
+      results: [aRun({ memberNumber: '000002', raceId: ran.id, eventSlug: earlier.slug, date: earlier.date, distanceKm: ran.distanceKm, runner: { firstName: 'Ana', lastName: 'Ana', gender: 'F', ageBand: null, beginner: null } })],
       courses: only(nigdinasCourses(), 8122, 8123),
       as: 'competitor',
       member: '000002',
