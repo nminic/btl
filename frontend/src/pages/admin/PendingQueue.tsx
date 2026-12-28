@@ -39,7 +39,12 @@ import {
   photoPath,
   type Answered,
 } from './verificationWrites'
-import { THE_CHANGE_OF_THE_TEAM_WAS_CHANGED, THE_PICTURE_WAS_CHANGED, THE_TEXT_WAS_CHANGED } from './groupReviewRules'
+import {
+  CHANGED_MEANWHILE,
+  THE_CHANGE_OF_THE_TEAM_WAS_CHANGED,
+  THE_PICTURE_WAS_CHANGED,
+  THE_TEXT_WAS_CHANGED,
+} from './groupReviewRules'
 import { useTheQuiet } from './useTheQuiet'
 import { usePending, waitingIn } from './pending'
 import {
@@ -1206,6 +1211,11 @@ export function PendingQueue({
   /** The sentences that have stood where they are seen, on their card, so one that outlives its card is not read out again. */
   const readOnACard = useRef(new WeakSet<ServerRefusal>())
 
+  /** The name each card was last drawn under, so a sentence that outlives its card can still say which it is about. */
+  const namedAs = useRef(new Map<string, string>())
+  /** The sentences the line over the cards has said in the very words they keep once their card is gone. */
+  const saidOverTheCards = useRef(new WeakSet<ServerRefusal>())
+
   /** A decision the route took: what was said about THAT card goes, and what was said about another stays. */
   const forget = (id: string): void => {
     setSaid((now) => now.filter((one) => one.id !== id))
@@ -1525,7 +1535,7 @@ export function PendingQueue({
 
           /** What a card is called on the screen: the team's name as it will be if the card is taken,
            *  the subject for every other queue. One home for the heading of a card and for the sentence
-           *  that names a card elsewhere (`refusedElsewhere`). */
+           *  that names a card elsewhere (`overTheCards`). */
           const headingOf = (one: PendingItem) =>
             queue.id === 'teams' ? teamOn(one).name : one.subject
 
@@ -1540,12 +1550,45 @@ export function PendingQueue({
            *  screen holds it out of sight. Nothing where the card has left the queue (the stray sentence below says
            *  that).
            *  A press the silence swallowed was never sent, so the card is named for it only where it is folded shut,
-           *  by the same words, which say it was refused: the dictionary holds no sentence for it. */
+           *  and by other words: that the submission has changed (owner, 28.12.2026, PDL „Rečenica za prijavu koja se
+           *  promenila a njena kartica se ne vidi"). „nije prihvaćen" is for an answer that was sent and not taken. */
           const namedFor = (each: ServerRefusal) =>
             waiting.find(
               (one) => one.id === each.id && (each.swallowed === undefined ? shown !== one.id : folded(one)),
             )
-          const refusedElsewhere = said.map(namedFor).findLast((one) => one !== undefined)
+          const elsewhere = said.findLast((each) => namedFor(each) !== undefined)
+          const elsewhereCard = elsewhere === undefined ? undefined : namedFor(elsewhere)
+          let overTheCards = ''
+
+          if (elsewhereCard !== undefined) {
+            const name = headingOf(elsewhereCard)
+
+            if (elsewhere?.swallowed === undefined) {
+              overTheCards = t('verification.refusedCardNamed', { name })
+            } else {
+              overTheCards = t('verification.changedCardNamed', { name })
+              saidOverTheCards.current.add(elsewhere)
+            }
+          }
+
+          for (const one of waiting) {
+            namedAs.current.set(one.id, headingOf(one))
+          }
+
+          /**
+           * WHAT IS SAID OF A CARD THE LIST NO LONGER HOLDS. Where the sentence about it is that it was changed
+           * (`CHANGED_MEANWHILE`: the route's own word, or ours to a swallowed press), the card is named (owner,
+           * 28.12.2026, the same decision as above). Every other answer stands as it came: a card that went because
+           * it had been decided did not change.
+           */
+          const ofNoCard = (each: ServerRefusal): ServerRefusal['answer'] => {
+            /* Every sentence is about a card this screen has drawn, so there is a name. */
+            const name = String(namedAs.current.get(each.id))
+
+            return each.answer.got === 'refused' && CHANGED_MEANWHILE.includes(each.answer.reason)
+              ? { got: 'refused', reason: t('verification.changedCardNamed', { name }) }
+              : each.answer
+          }
 
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
@@ -1655,9 +1698,7 @@ export function PendingQueue({
                   PDL „Red za proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"),
                   standing in the document with nothing in it when there is nothing to say (WCAG 2.2 SC 4.1.3). */}
               <p className="pending__elsewhere" role="status">
-                {refusedElsewhere === undefined
-                  ? ''
-                  : t('verification.refusedCardNamed', { name: headingOf(refusedElsewhere) })}
+                {overTheCards}
               </p>
 
               {/* A SENTENCE ABOUT A CARD THE LIST NO LONGER HOLDS, said over the list where the card
@@ -1665,7 +1706,11 @@ export function PendingQueue({
               {said
                 .filter((each) => !waiting.some((one) => one.id === each.id))
                 .map((each) => (
-                  <WhatTheServerSaid key={each.id} answer={each.answer} quiet={readOnACard.current.has(each)} />
+                  <WhatTheServerSaid
+                    key={each.id}
+                    answer={ofNoCard(each)}
+                    quiet={readOnACard.current.has(each) || saidOverTheCards.current.has(each)}
+                  />
                 ))}
 
               {waiting.length === 0 ? (

@@ -2261,6 +2261,7 @@
     "foldCard": "Hide",
     "foldCardNamed": "Hide: {name}",
     "refusedCardNamed": "The answer for \"{name}\" was not accepted. Open the card.",
+    "changedCardNamed": "The submission \"{name}\" has changed, take another look.",
     "shortCount": "One source of data is unavailable, so some numbers may be smaller than the real ones. Refresh the page; if it happens again, report the fault.",
     "empty": "There is no item waiting at all.",
     "teamChange": "A change to an existing team",

@@ -42,6 +42,11 @@ configure({ asyncUtilTimeout: SLOW / 2 })
  *  read off the route so that a reworded route fails the case instead of agreeing with itself. */
 const THE_TEXT_WAS_CHANGED = 'Tekst je promenjen, pogledaj ga ponovo.'
 
+/** The owner's words of 28.12.2026 for a submission that changed and whose card is not seen. */
+const changed = (name: string) => `Prijava "${name}" je promenjena, pogledaj je ponovo.`
+
+const notAccepted = (name: string) => `Odgovor za "${name}" nije prihvaćen. Otvori karticu.`
+
 const RATING = { organisation: 0, value: 0, ambience: 0 }
 
 /** A row the schema really produces for a biography waiting in the profiles tab: no picture, no circle. */
@@ -525,14 +530,16 @@ describe('a text that changes where its card stands', () => {
   }, SLOW)
 
   /** Neda's words are refused once, Mira's change with that reading, and Neda's second decision is held until answered. */
-  async function withOneDecisionOut(second: 'approval' | 'refusal') {
+  async function withOneDecisionOut(second: 'approval' | 'refusal', readLater?: unknown[]) {
     let read = 0
     let answer: (response: Response) => void = () => {}
     const server = serverThat((path) => {
       if (path === '/api/verification') {
         read += 1
 
-        return asTheList(read === 1 ? [neda(), mira()] : [neda(), mira('Volim kratke staze.')])
+        return asTheList(
+          read === 1 ? [neda(), mira()] : (read > 2 && readLater) || [neda(), mira('Volim kratke staze.')],
+        )
       }
 
       return path === decisionPath('21')
@@ -575,8 +582,11 @@ describe('a text that changes where its card stands', () => {
       await waitFor(() => expect(cardOf('Neda Nedić').getByRole('alert')).toHaveTextContent('O stavci je već odlučeno.'))
       expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
       expect(screen.getAllByRole('alert')).toHaveLength(2)
-      /* Neda's answer opened her card, and Mira's, which an answer had opened, is named over the list. */
-      expect(document.querySelector('.pending__elsewhere')).toHaveTextContent('Odgovor za "Mira Mirić"')
+      /* Neda's answer opened her card, and Mira's, which an answer had opened, is named over the list: her press was
+         never sent, so what is said of it is that her submission has changed. */
+      expect(document.querySelector('.pending__elsewhere')).toHaveTextContent(changed('Mira Mirić'), {
+        normalizeWhitespace: false,
+      })
     } finally {
       vi.restoreAllMocks()
       server.stop()
@@ -598,6 +608,22 @@ describe('a text that changes where its card stands', () => {
 
       expect(screen.getAllByRole('alert')).toHaveLength(2)
       expect(line).toBeEmptyDOMElement()
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('names a card that left after a swallowed press on it, and does not read out what the line has said', async () => {
+    const server = await withOneDecisionOut('approval', [neda()])
+
+    try {
+      server.answer(refused('O stavci je već odlučeno.', 409))
+
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull())
+      expect(screen.getByText(changed('Mira Mirić'))).not.toHaveAttribute('role')
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+      expect(document.querySelector('.pending__elsewhere')).toBeEmptyDOMElement()
     } finally {
       vi.restoreAllMocks()
       server.stop()
@@ -840,7 +866,7 @@ describe('what is said over the list', () => {
   }
 
   /** Neda's approval is refused, and the list read after it no longer holds her. */
-  async function nedaLeaves(folded: boolean) {
+  async function nedaLeaves(folded: boolean, reason = 'O stavci je već odlučeno.') {
     let read = 0
     const server = serverThat((path) => {
       if (path === '/api/verification') {
@@ -849,7 +875,7 @@ describe('what is said over the list', () => {
         return asTheList(read === 1 ? [neda(), mira()] : [mira()])
       }
 
-      return path === decisionPath('21') ? refused('O stavci je već odlučeno.', 409) : null
+      return path === decisionPath('21') ? refused(reason, 409) : null
     })
     const user = setupUser()
 
@@ -882,6 +908,102 @@ describe('what is said over the list', () => {
       }
     }, SLOW)
   }
+
+  it('names the card that changed and left, and reads that out where nothing of it was heard', async () => {
+    const server = await nedaLeaves(true, THE_TEXT_WAS_CHANGED)
+
+    try {
+      expect(screen.getByRole('alert').textContent).toBe(changed('Neda Nedić'))
+      expect(screen.queryByText(THE_TEXT_WAS_CHANGED)).toBeNull()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('names the card that changed and left where its sentence was seen, without reading it out again', async () => {
+    onA('desk')
+    const server = await nedaLeaves(false, THE_TEXT_WAS_CHANGED)
+
+    try {
+      expect(screen.getByText(changed('Neda Nedić'))).not.toHaveAttribute('role')
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  const drawn = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
+  /**
+   * Three cards on a telephone, Ana the one he reads. Neda's approval is out; the box of Ana's card is refused as
+   * changed, and the list read after it holds Mira's new words, so a press on her card is swallowed.
+   */
+  async function aRefusalAndASwallowedPress(order: 'refused first' | 'swallowed first') {
+    let read = 0
+    let answerNeda: () => void = () => {}
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira(), ana()] : [neda(), mira('Volim kratke staze.'), ana()])
+      }
+
+      if (path === decisionPath('25')) {
+        return refused(THE_TEXT_WAS_CHANGED, 409)
+      }
+
+      return path === decisionPath('21')
+        ? new Promise<Response>((done) => {
+            answerNeda = () => done(refused('O stavci je već odlučeno.', 409))
+          })
+        : null
+    })
+    const user = setupUser()
+
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+    vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+    await user.click(toggleOf('Ana Anić'))
+    await user.click(cardOf('Ana Anić').getByRole('button', { name: 'Odobri' }))
+    await screen.findByText('Volim kratke staze.')
+    await drawn()
+    await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+
+    if (order === 'refused first') {
+      await act(async () => answerNeda())
+      expect(lineOverTheCards().textContent).toBe(notAccepted('Neda Nedić'))
+    }
+
+    await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+
+    return { server, answerNeda: () => act(async () => answerNeda()) }
+  }
+
+  it('says the change over a refusal that came before it, which stays on its own card', async () => {
+    const { server } = await aRefusalAndASwallowedPress('refused first')
+
+    try {
+      expect(lineOverTheCards().textContent).toBe(changed('Mira Mirić'))
+      expect(cardOf('Neda Nedić').getByRole('alert', { hidden: true })).toHaveTextContent('O stavci je već odlučeno.')
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('says a refusal that came after a swallowed press, which stays on its own card', async () => {
+    const { server, answerNeda } = await aRefusalAndASwallowedPress('swallowed first')
+
+    try {
+      expect(lineOverTheCards().textContent).toBe(changed('Mira Mirić'))
+      await answerNeda()
+      expect(lineOverTheCards().textContent).toBe(notAccepted('Neda Nedić'))
+      expect(cardOf('Mira Mirić').getByRole('alert', { hidden: true })).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
 
   it('reads out the sentence of a card that has left where it was folded shut and so never heard', async () => {
     const server = await nedaLeaves(true)
