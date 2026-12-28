@@ -88,6 +88,26 @@ for (const at of WIDTHS) {
   })
 }
 
+for (const at of WIDTHS) {
+  test(`everything on the button of the file for a watch stands inside it, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, PATH, READY, ANSWERS)
+    /* How far the arrow or a word reaches past either edge of the button, the words measured as they are written. */
+    const out = await page.locator('.route-file').evaluate((button) => {
+      const box = button.getBoundingClientRect()
+      const written = document.createRange()
+
+      written.selectNodeContents(button)
+
+      return Math.max(
+        ...[...written.getClientRects(), ...[...button.children].map((one) => one.getBoundingClientRect())]
+          .flatMap((one) => [box.left - one.left, one.right - box.right, box.top - one.top, one.bottom - box.bottom]),
+      )
+    })
+
+    expect(out).toBeLessThanOrEqual(SLACK)
+  })
+}
+
 /** A finger put down at one place and taken to another, as a telephone sends it. */
 async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   const devtools = await page.context().newCDPSession(page)
