@@ -335,6 +335,7 @@
 }
 
 .visit-count__table--posts td:nth-child(2) {
+  padding-inline: var(--space-4);
   white-space: nowrap;
 }
 
@@ -440,6 +441,11 @@
 .visit-count__heat td {
   padding: var(--space-4) 0;
   text-align: center;
+}
+
+/* Room between the hours of two columns: broken over two lines with large letters, „0–" of one read as part of the next. */
+.visit-count__heat thead th {
+  padding-inline: var(--space-4);
 }
 
 .visit-count__heat td,

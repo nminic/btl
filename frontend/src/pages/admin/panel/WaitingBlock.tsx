@@ -77,7 +77,7 @@ function Column<K extends Kind>({
   one,
 }: {
   /** The link of the column: the one of „Takmičari” opens a list that shows the number it promised. */
-  as?: ComponentType<LinkProps>
+  as?: ComponentType<Omit<LinkProps, 'onClick'>>
   title: string
   state: ResourceState<WaitingWork<K>>
   /** The screen with its whole work list. */
