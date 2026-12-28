@@ -33,7 +33,7 @@ const HELD = 'Stavku trenutno drži drugi moderator.'
 
 const PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#369"/></svg>'
 
-const BIOGRAPHY = {
+const BIOGRAPHY: Row = {
   ...VERIFICATION.find((one) => one.id === 'ver-bio-1'),
   memberNumber: '000010',
   subject: 'Biografija Jovane',
@@ -48,7 +48,7 @@ const PHOTOGRAPH = {
   photoId: 9,
   crop: { x: 0.2, y: 0.6, size: 0.6 },
 }
-const COMMENTS = Array.from({ length: 12 }, (_, at) => ({
+const COMMENTS: Row[] = Array.from({ length: 12 }, (_, at) => ({
   ...VERIFICATION.find((one) => one.queue === 'comments'),
   id: `91${String(10 + at)}`,
   date: `2026-09-${String(10 + at)}`,
@@ -289,17 +289,17 @@ for (const at of SCREENS) {
  * refusal, a decision made by somebody else or one that is taken. After every refusal the place that says it is in sight, and
  * the bubble says nothing of a card whose own sentence is in sight.
  */
-const SEEDS = Array.from({ length: Number(process.env.VEST_SEEDS ?? 6) }, (_, at) => at + 1)
+const SEEDS = [1, 2, 3, 4, 5, 6]
 
 for (const seed of SEEDS) {
   test(`every refusal is in sight, whatever he does (seed ${String(seed)})`, async ({ open }) => {
     test.setTimeout(90_000)
 
-    const at = SCREENS[seed % SCREENS.length] ?? { width: 360, height: 740 }
+    const at = SCREENS[seed % SCREENS.length] ?? { width: 360, height: 740, text: 100 }
     const random = seeded(seed * 104729)
     const DECIDED = 'O stavci je već odlučeno.'
-    let list = seed % 2 === 0 ? COMMENTS : [BIOGRAPHY, PHOTOGRAPH, { ...BIOGRAPHY, id: 'ver-bio-3', subject: 'Biografija Ane' }]
-    const { page, window } = await aQueueOf(open, at, list === COMMENTS ? COMMENTS : list)
+    let list: Row[] = seed % 2 === 0 ? COMMENTS : [BIOGRAPHY, PHOTOGRAPH, { ...BIOGRAPHY, id: 'ver-bio-3', subject: 'Biografija Ane' }]
+    const { page, window } = await aQueueOf(open, at, list)
     const held = new Map<string, (answer: 'refused' | 'decided' | 'taken') => void>()
     const story: string[] = []
     const found: string[] = []
@@ -423,10 +423,6 @@ for (const seed of SEEDS) {
         await cardOf(one.subject).evaluate((his, block) => his.scrollIntoView({ block }), to)
         story.push(`${String(step)} scroll ${String(one.subject)} ${to}`)
       }
-    }
-
-    if (process.env.VEST_STORY !== undefined) {
-      console.log(`STORY ${JSON.stringify({ seed, at, story, found })}`)
     }
 
     expect(found, story.join('\n')).toEqual([])
