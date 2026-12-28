@@ -372,12 +372,13 @@ describe('the words searched for on „Takmičari”', () => {
       expect(rememberedRosterTerm(), one.outerHTML).toBe('Petar')
     }
 
-    /* A press that opens the list elsewhere (another tab or window, the middle button, a download) leaves this tab on the
+    /* A press that opens the list elsewhere (another tab or window, a download) leaves this tab on the
        panel, with its words. */
     for (const one of roster) {
-      for (const how of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      for (const how of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
         rememberRosterTerm('Petar')
         fireEvent.click(one, how)
+        /* The middle button makes no click in a browser, only this. */
         fireEvent(one, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
         expect(rememberedRosterTerm(), `${JSON.stringify(how)} ${one.outerHTML}`).toBe('Petar')
       }
