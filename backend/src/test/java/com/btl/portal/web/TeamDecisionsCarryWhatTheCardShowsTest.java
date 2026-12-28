@@ -153,7 +153,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		assertThat(theTeam())
 				.as("the change did not write into the team it names, address included")
 				.containsExactly("dunavski-trkaci-zemun", "Dunavski trkači Zemun", "Novi opis",
-						"https://novi.example", "Zemun", String.valueOf(id(THE_LEADER)));
+						"https://novi.example", "Zemunsko Polje", String.valueOf(id(THE_LEADER)));
 		assertThat(count("team")).as("an approved change made a team").isEqualTo(teams);
 		assertThat(count("team_membership")).as("an approved change moved somebody").isEqualTo(memberships);
 		assertThat(db.sql("select subject from message where to_id = ?").param(id(THE_LEADER))
@@ -180,14 +180,14 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long item = aProposalWaiting();
 
 		assertThat(decide(item, "{\"approved\":true,\"team\":{\"name\":\"  Ispravljen naziv  \","
-				+ "\"city\":\"  Pančevo  \",\"country\":\"RS\",\"bio\":\"  Ispravljen opis  \","
+				+ "\"city\":\"  Pančevačko Polje  \",\"country\":\"RS\",\"bio\":\"  Ispravljen opis  \","
 				+ "\"link\":\"  https://ispravljen.example  \"}}").getStatus()).isEqualTo(200);
 
 		assertThat(db.sql("select slug || '|' || name || '|' || city || '|' || bio || '|' || link"
 						+ " || '|' || (place_id is null) || '|' || admin_id from team where name = ?")
 				.param("Ispravljen naziv").query(String.class).single())
 				.as("the team does not carry what the moderator left on the card")
-				.isEqualTo("ispravljen-naziv|Ispravljen naziv|Pančevo|Ispravljen opis|"
+				.isEqualTo("ispravljen-naziv|Ispravljen naziv|Pančevačko Polje|Ispravljen opis|"
 						+ "https://ispravljen.example|true|"
 						+ id(THE_FOUNDER));
 		assertThat(db.sql("select count(*) from team where name = ?").param("Poslat naziv")
@@ -217,12 +217,12 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long teams = count("team");
 
 		for (String team : List.of(
-				"{\"name\":\"Ispravljen\",\"city\":\"Zemun\",\"country\":\"RS\",\"bio\":\""
+				"{\"name\":\"Ispravljen\",\"city\":\"Zemunsko Polje\",\"country\":\"RS\",\"bio\":\""
 						+ "a".repeat(361) + "\",\"link\":\"\"}",
-				"{\"name\":\"Ispravljen\",\"city\":\"Zemun\",\"country\":\"RS\",\"bio\":\"\","
+				"{\"name\":\"Ispravljen\",\"city\":\"Zemunsko Polje\",\"country\":\"RS\",\"bio\":\"\","
 						+ "\"link\":\"ispravljen.example\"}",
-				"{\"name\":\"   \",\"city\":\"Zemun\",\"country\":\"RS\"}",
-				"{\"name\":\"Ispravljen\",\"city\":\"Zemun\",\"country\":\"QQ\"}")) {
+				"{\"name\":\"   \",\"city\":\"Zemunsko Polje\",\"country\":\"RS\"}",
+				"{\"name\":\"Ispravljen\",\"city\":\"Zemunsko Polje\",\"country\":\"QQ\"}")) {
 			assertThat(decide(item, "{\"approved\":true,\"team\":" + team + "}").getStatus())
 					.as("%s was taken as a team", team)
 					.isEqualTo(400);
@@ -237,7 +237,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long item = aProposalWaiting();
 
 		assertThat(decide(item, "{\"approved\":true,\"team\":{\"name\":\"Ispravljen\","
-				+ "\"city\":\"Zemun\",\"country\":\"RS\",\"bio\":\"" + "a".repeat(360) + "\"}}")
+				+ "\"city\":\"Zemunsko Polje\",\"country\":\"RS\",\"bio\":\"" + "a".repeat(360) + "\"}}")
 				.getStatus()).isEqualTo(200);
 	}
 
@@ -309,7 +309,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long messages = count("message");
 
 		MockHttpServletResponse approving = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis", "https://prvi.example") + "}");
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Prvi opis", "https://prvi.example") + "}");
 
 		assertThat(approving.getStatus()).as("an approval over the first words went through").isEqualTo(409);
 		assertThat(mapper.readTree(approving.getContentAsString()).path("reason").asString())
@@ -319,7 +319,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				.isEqualTo(before);
 
 		MockHttpServletResponse refusing = decideAsSent(item, "{\"approved\":false,\"reason\":\"Ne.\","
-				+ "\"seenTeam\":" + words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis",
+				+ "\"seenTeam\":" + words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Prvi opis",
 				"https://prvi.example") + "}");
 
 		assertThat(refusing.getStatus()).as("a refusal over the first words went through (the picture's"
@@ -334,7 +334,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long item = aChangeThatWasWrittenOver("bio");
 
 		MockHttpServletResponse answer = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Drugi opis", "https://prvi.example") + "}");
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Drugi opis", "https://prvi.example") + "}");
 
 		assertThat(answer.getStatus()).isEqualTo(200);
 		assertThat(theTeam().get(2)).as("the team did not take the words he saw").isEqualTo("Drugi opis");
@@ -350,7 +350,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 	@Test
 	void aProposalWithItsNoteInTheBodyIsComparedAtTheNoteTheCardShowsAndNotAtAnEmptyDescription() throws Exception {
 		long proposal = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link, city, country_id)"
-						+ " values (?, ?, 'Dunavski trkači Zemun', '', 'https://prvi.example', 'Zemun',"
+						+ " values (?, ?, 'Dunavski trkači Zemun', '', 'https://prvi.example', 'Zemunsko Polje',"
 						+ " (select id from country where code = 'RS')) returning id")
 				.params(id(THE_LEADER), teamKey(THE_TEAM)).query(Long.class).single();
 		long item = db.sql("insert into verification (queue, competitor_id, subject, body, team_proposal_id)"
@@ -358,14 +358,14 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				.params(id(THE_LEADER), proposal).query(Long.class).single();
 
 		MockHttpServletResponse sawNothing = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "", "https://prvi.example") + "}");
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "", "https://prvi.example") + "}");
 
 		assertThat(sawNothing.getStatus()).as("an empty description was taken for the note the card shows")
 				.isEqualTo(409);
 		assertThat(stateOf(item)).isEqualTo("waiting");
 
 		MockHttpServletResponse sawTheNote = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Stara beleška", "https://prvi.example") + "}");
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Stara beleška", "https://prvi.example") + "}");
 
 		assertThat(sawTheNote.getStatus()).as(sawTheNote.getContentAsString()).isEqualTo(200);
 	}
@@ -375,8 +375,8 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long item = aChangeWaiting("Dunavski trkači Zemun", "Prvi opis", "https://prvi.example");
 
 		MockHttpServletResponse answer = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis", "https://prvi.example")
-				+ ",\"team\":" + words("Dunavski ispravljen", "Zemun", "RS", "Prvi opis",
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Prvi opis", "https://prvi.example")
+				+ ",\"team\":" + words("Dunavski ispravljen", "Zemunsko Polje", "RS", "Prvi opis",
 				"https://prvi.example") + "}");
 
 		assertThat(answer.getStatus()).as("a correction was taken for a change of the words").isEqualTo(200);
@@ -393,7 +393,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		List<String> theirs = theCardsWords(other);
 
 		assertThat(decideAsSent(item, "{\"approved\":true,\"seenTeam\":" + words("Dunavski trkači Zemun",
-				"Zemun", "RS", "Prvi opis", "https://prvi.example") + "}").getStatus())
+				"Zemunsko Polje", "RS", "Prvi opis", "https://prvi.example") + "}").getStatus())
 				.as("a change was refused over the words of the card of another team that waits")
 				.isEqualTo(200);
 		assertThat(stateOf(other)).as("the card of another team was decided").isEqualTo("waiting");
@@ -404,7 +404,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				"https://prvi.example");
 
 		assertThat(decideAsSent(again, "{\"approved\":true,\"seenTeam\":" + words("Savski trkači Nov",
-				"Zemun", "RS", "Opis drugog", "https://drugi.example") + "}").getStatus())
+				"Zemunsko Polje", "RS", "Opis drugog", "https://drugi.example") + "}").getStatus())
 				.as("the words of another team's card were taken for the words of this one")
 				.isEqualTo(409);
 	}
@@ -446,7 +446,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 				.param(id(THE_FOUNDER)).query(Long.class).single();
 
 		MockHttpServletResponse answer = decideAsSent(text, "{\"approved\":true,\"seenText\":\"Trčim.\","
-				+ "\"seenTeam\":" + words("Tim", "Zemun", "RS", "", "") + "}");
+				+ "\"seenTeam\":" + words("Tim", "Zemunsko Polje", "RS", "", "") + "}");
 
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(stateOf(text)).isEqualTo("waiting");
@@ -462,7 +462,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		List<String> before = theTeam();
 
 		MockHttpServletResponse answer = decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis", "https://prvi.example")
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Prvi opis", "https://prvi.example")
 				+ ",\"team\":" + words(name, city, country, bio, link) + "}");
 
 		assertThat(answer.getStatus()).isEqualTo(400);
@@ -475,15 +475,15 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 		long item = aChangeWaiting("Dunavski trkači Zemun", "Prvi opis", "https://prvi.example");
 
 		assertThat(decideAsSent(item, "{\"approved\":true,\"seenTeam\":"
-				+ words("Dunavski trkači Zemun", "Zemun", "RS", "Prvi opis", "https://prvi.example")
-				+ ",\"team\":" + words("Nov naziv", "Zemun", "RS", "x".repeat(361), "")
+				+ words("Dunavski trkači Zemun", "Zemunsko Polje", "RS", "Prvi opis", "https://prvi.example")
+				+ ",\"team\":" + words("Nov naziv", "Zemunsko Polje", "RS", "x".repeat(361), "")
 				+ "}").getStatus()).isEqualTo(400);
 		assertThat(stateOf(item)).isEqualTo("waiting");
 	}
 
 	private long aChangeFor(String slug, String name, String bio, String link) {
 		long proposal = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link,"
-						+ " city, country_id) values (?, ?, ?, ?, ?, 'Zemun',"
+						+ " city, country_id) values (?, ?, ?, ?, ?, 'Zemunsko Polje',"
 						+ " (select id from country where code = 'RS')) returning id")
 				.params(id(THE_LEADER), teamKey(slug), name, bio, link)
 				.query(Long.class).single();
@@ -507,7 +507,7 @@ class TeamDecisionsCarryWhatTheCardShowsTest {
 
 	private long aChangeWaiting(String name, String bio, String link) {
 		long proposal = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link,"
-						+ " city, country_id) values (?, ?, ?, ?, ?, 'Zemun',"
+						+ " city, country_id) values (?, ?, ?, ?, ?, 'Zemunsko Polje',"
 						+ " (select id from country where code = 'RS')) returning id")
 				.params(id(THE_LEADER), teamKey(THE_TEAM), name, bio, link)
 				.query(Long.class).single();
