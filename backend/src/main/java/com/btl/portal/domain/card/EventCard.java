@@ -21,12 +21,17 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * THE CARD AN EVENT IS SHARED WITH, 1200 BY 630, DRAWN AS A JPEG BY THE HAND THAT DRAWS THE CARD OF A PROFILE.
+ * THE CARD AN EVENT, A TEAM AND A LEAGUE ARE SHARED WITH, 1200 BY 630, DRAWN AS A JPEG BY THE HAND THAT DRAWS THE CARD OF A
+ * PROFILE.
  *
  * <p>Owner, 27.12.2026, of the draft in {@code btl-produkt/predlozi/seo/kartica}: „Prihvatam logo kao znak lige, kreni sa
  * izradom”. It is variant B of that draft, coordinate for coordinate: the ring of the card of a profile with one slice for
  * each race and the logo of the League in it, and beside it the days, the name, the town and the races. The letters, the
  * colours, the ring and the pen are {@link CompetitorCard}'s own, so the two are one family and not two that look alike.
+ *
+ * <p><b>A team and a league have the same card</b> (owner, 27.12.2026: „Kartica za deljenje za tim i ligu, u istom izgledu kao
+ * kartica trke”), so there is one drawing and not three. What theirs says is {@link WhatATeamOrALeagueSays}'s. Where one of
+ * them has a mark of its own the mark stands in the ring, and the logo of the League where it has none.
  *
  * <p>No sponsor stands on it (owner), and nothing of who is going or of what was commented: {@link EventFacts} has neither.
  */
@@ -62,12 +67,23 @@ public final class EventCard {
 	public record Cell(String kind, long count, String figure, String word) {
 	}
 
-	/** Everything drawn, word for word. The ring is told apart from the cells: it carries every race, they at most four. */
-	public record Face(String days, String name, String place, List<String> ring, List<Cell> cells, String address) {
+	/**
+	 * Everything drawn, word for word. The ring is told apart from the cells: it carries every race, they at most four.
+	 *
+	 * @param days what the golden pill says: the days of an event, and what a team and a league say in it
+	 * @param mark which picture stands in the ring and which circle of it, or null for the logo of the League
+	 */
+	public record Face(String days, String name, String place, List<String> ring, List<Cell> cells, String address,
+			String mark) {
 
 		public Face {
 			ring = List.copyOf(ring);
 			cells = List.copyOf(cells);
+		}
+
+		/** Under the logo of the League, as every event is. */
+		public Face(String days, String name, String place, List<String> ring, List<Cell> cells, String address) {
+			this(days, name, place, ring, cells, address, null);
 		}
 
 		/** A digest of everything drawn and of the version of the drawing, as {@link CompetitorCard.Face#digest} is. */
@@ -77,6 +93,10 @@ public final class EventCard {
 			put(text, days, name, place, address);
 			ring.forEach(kind -> put(text, kind));
 			cells.forEach(cell -> put(text, "cell " + cell.kind(), cell.figure(), cell.word()));
+
+			if (mark != null) {
+				put(text, "mark " + mark);
+			}
 
 			return WhatAPictureIs.digestOf(text.toString().getBytes(StandardCharsets.UTF_8));
 		}
@@ -110,14 +130,19 @@ public final class EventCard {
 		}
 	}
 
+	/** The card under the logo of the League. */
 	public static byte[] jpeg(Face face) throws IOException {
+		return jpeg(face, null);
+	}
+
+	/** @param mark the square of the mark, or null for the logo of the League */
+	public static byte[] jpeg(Face face, BufferedImage mark) throws IOException {
 		BufferedImage card = new BufferedImage(CompetitorCard.WIDTH, CompetitorCard.HEIGHT, BufferedImage.TYPE_INT_RGB);
 		Graphics2D pen = CompetitorCard.penOn(card);
 
 		try {
 			ring(pen, face.ring());
-			pen.drawImage(LOGO, CompetitorCard.CENTRE_X - CompetitorCard.PORTRAIT / 2,
-					CompetitorCard.CENTRE_Y - CompetitorCard.PORTRAIT / 2, null);
+			sign(pen, mark);
 			column(pen, face);
 			CompetitorCard.line(pen, face.address(), CompetitorCard.RIGHT, 598, CompetitorCard.REGULAR, 26, 18,
 					CompetitorCard.MUTED, COLUMN, Anchor.END);
@@ -126,6 +151,21 @@ public final class EventCard {
 		}
 
 		return CompetitorCard.written(card);
+	}
+
+	/** What stands in the ring. A mark with holes in it has the ground the page of its team gives it ({@code TeamMark.css}). */
+	private static void sign(Graphics2D pen, BufferedImage mark) {
+		int left = CompetitorCard.CENTRE_X - CompetitorCard.PORTRAIT / 2;
+		int top = CompetitorCard.CENTRE_Y - CompetitorCard.PORTRAIT / 2;
+
+		if (mark == null) {
+			pen.drawImage(LOGO, left, top, null);
+			return;
+		}
+
+		pen.setColor(CompetitorCard.SURFACE);
+		pen.fill(new Ellipse2D.Double(left, top, CompetitorCard.PORTRAIT, CompetitorCard.PORTRAIT));
+		pen.drawImage(CompetitorCard.rounded(mark, CompetitorCard.PORTRAIT), left, top, null);
 	}
 
 	/** One slice for each race, all of them alike in length; the whole ring for one, and in gold where there is none. */
@@ -155,8 +195,9 @@ public final class EventCard {
 		int rows = (face.cells().size() + 1) / 2;
 		double cells = rows == 0 ? 0 : 32 + rows * CELL + (rows - 1) * CELL_GAP;
 		double pill = 7 + 42 * LINE + 8;
-		double place = 37 * LINE;
-		double at = MIDDLE - (pill + 20 + name.lines().size() * name.size() * NAME_LINE + 10 + place + cells) / 2;
+		/* A league is in no town, so its line takes no room. */
+		double place = face.place().isEmpty() ? 0 : 10 + 37 * LINE;
+		double at = MIDDLE - (pill + 20 + name.lines().size() * name.size() * NAME_LINE + place + cells) / 2;
 
 		Font day = CompetitorCard.BOLD.deriveFont(42f);
 		double width = Math.min(COLUMN, CompetitorCard.widthOf(pen, face.days(), day) + 52);
@@ -173,8 +214,7 @@ public final class EventCard {
 			at += name.size() * NAME_LINE;
 		}
 
-		at += 10;
-		CompetitorCard.line(pen, face.place(), LEFT, at + 37 * ASCENT, CompetitorCard.REGULAR, 37, 20,
+		CompetitorCard.line(pen, face.place(), LEFT, at + 10 + 37 * ASCENT, CompetitorCard.REGULAR, 37, 20,
 				CompetitorCard.MUTED, COLUMN, Anchor.START);
 		cells(pen, face.cells(), at + place + 32);
 	}
