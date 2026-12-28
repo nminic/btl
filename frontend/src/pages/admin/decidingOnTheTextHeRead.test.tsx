@@ -767,9 +767,11 @@ describe('what is said over the list', () => {
 
     try {
       await server.answer('23', 'O stavci je već odlučeno.')
-      await waitFor(() => expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Mira Mirić"'))
+      await screen.findByText('O stavci je već odlučeno.')
+      expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Mira Mirić"')
       await server.answer('21', 'Stavku trenutno drži drugi moderator.')
-      await waitFor(() => expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"'))
+      await screen.findByText('Stavku trenutno drži drugi moderator.')
+      expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"')
     } finally {
       server.stop()
     }

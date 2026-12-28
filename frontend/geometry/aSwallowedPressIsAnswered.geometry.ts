@@ -472,6 +472,14 @@ for (const at of LOW) {
 
         await expect(second.getByRole('alert')).toHaveText(CHANGED)
         expect(sent).toHaveLength(2)
+
+        /* On a computer every card is open, so nothing is named over the list and nothing pushes the list down. */
+        const line = window.locator('.pending__elsewhere')
+
+        if (at.width === 1280) {
+          await expect(line).toHaveText('')
+        }
+
         release()
 
         if (answered === 'taken') {
@@ -482,8 +490,112 @@ for (const at of LOW) {
 
         await expect(window.getByText(CHANGED)).toHaveCount(1)
 
+        if (at.width === 1280) {
+          await expect(line).toHaveText('')
+        }
+
         return null
       })
+    })
+  }
+}
+
+/*
+ * THE MOUSE IS HELD ON THE PICTURE WHEN THE LIST ARRIVES (review of PR 1121). The list is held back until the button is
+ * down, so no machine is too slow for the order of the two.
+ */
+for (const at of SCREENS) {
+  for (const circle of ['has moved', 'stands'] as const) {
+    test(`a carry under way when the list arrives, where the member's circle ${circle}, ${String(at.width)}px`, async ({ open }) => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+        ...ANSWERS,
+        '/api/verification': [PICTURE],
+      })
+      const sent: { crop?: unknown; seenCrop?: unknown }[] = []
+      const served = { x: circle === 'has moved' ? 0.3 : 0.2, y: 0.6, size: 0.6 }
+      let release: () => void = () => {}
+      const held = new Promise<void>((done) => {
+        release = done
+      })
+
+      await page.route(
+        (url) => url.pathname === '/api/verification',
+        async (route) => {
+          if (sent.length === 0) {
+            return route.fulfill({ json: [{ ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }] })
+          }
+
+          await held
+
+          return route.fulfill({ json: [{ ...PICTURE, crop: served }] })
+        },
+      )
+      await page.route('**/api/verification/*/photo*', (route) =>
+        route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+      )
+      await page.route('**/api/verification/*/decision', (route) => {
+        sent.push(route.request().postDataJSON())
+
+        return route.fulfill({ status: 409, json: { reason: 'Stavku trenutno drži drugi moderator.' } })
+      })
+      await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+      const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+      await window.waitFor({ state: 'visible' })
+      await page.waitForTimeout(600)
+
+      const approve = window.getByRole('button', { name: 'Odobri' })
+      const sliders = window.locator('.crop__choosing input')
+      const drawn = async () => Promise.all((await sliders.all()).map((one) => one.inputValue()))
+
+      await expect(approve).toHaveAttribute('aria-disabled', 'false')
+      await pressAt(page, approve)
+      await window.getByText('Stavku trenutno drži drugi moderator.').waitFor({ state: 'attached' })
+
+      const frame = window.getByText(/Na profilu se vidi deo slike u krugu/).locator('..')
+
+      await frame.scrollIntoViewIfNeeded()
+
+      const lit = await frame.boundingBox()
+
+      if (lit === null) {
+        throw new Error('the circle draws no box')
+      }
+
+      const x = lit.x + lit.width / 2
+      const y = lit.y + lit.height / 2
+
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+
+      const listRead = page.waitForResponse((one) => new URL(one.url()).pathname === '/api/verification')
+
+      release()
+      await listRead
+      await expect.poll(async () => (await drawn())[0]).toBe(String(served.x))
+      /* Past the silence of the change, so that nothing but the change itself is what lets go. */
+      await page.waitForTimeout(700)
+      await page.mouse.move(x + 1, y)
+
+      if (circle === 'has moved') {
+        expect(await drawn()).toEqual(['0.3', '0.6', '0.6'])
+        await page.mouse.move(x + 20, y - 20, { steps: 4 })
+        await page.mouse.up()
+        expect(await drawn()).toEqual(['0.3', '0.6', '0.6'])
+        await pressAt(page, approve)
+        await expect.poll(() => sent.length).toBe(2)
+        expect(sent[1]?.seenCrop).toEqual(served)
+        expect(sent[1]?.crop).toBeUndefined()
+      } else {
+        await page.mouse.move(x + 20, y - 20, { steps: 4 })
+        await page.mouse.up()
+        expect(await drawn()).not.toEqual(['0.2', '0.6', '0.6'])
+        await pressAt(page, approve)
+        await expect.poll(() => sent.length).toBe(2)
+        expect(sent[1]?.seenCrop).toEqual(served)
+        expect(sent[1]?.crop).not.toBeUndefined()
+      }
     })
   }
 }
