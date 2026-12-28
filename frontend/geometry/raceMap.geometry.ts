@@ -427,7 +427,7 @@ const COUNTRIES = {
 }
 
 const TALL: (At & { height: number })[] = [
-  { width: 360, height: 1100, text: 100 },
+  { width: 360, height: 780, text: 100 },
   { width: 768, height: 1024, text: 100 },
 ]
 
@@ -476,5 +476,78 @@ for (const screen of TALL) {
     await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
     await page.waitForTimeout(200)
     expect((await under.boundingBox())?.y, 'what he reads moved under his eyes').toBeCloseTo(200, 0)
+  })
+}
+
+/** Opens the profile with the places still on their way, and hands back the way to send them, or to fail the read. */
+async function onItsWay(open: (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page }>, screen: At) {
+  const door = `/api/competitors/${HE}/map`
+  const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap', ANSWERS)
+  let send: (status: number) => void = () => {}
+  const late = new Promise<number>((done) => {
+    send = done
+  })
+
+  await page.route(`**${door}`, async (route) => {
+    const status = await late
+
+    await route.fulfill({ status, json: status === 200 ? HIS_MAP : {} })
+  })
+  await page.reload()
+  await page.locator('.racemap__map--awaited').waitFor()
+  await page.locator('.racemap + * *').first().waitFor()
+  await page.waitForTimeout(300)
+
+  return { page, send }
+}
+
+/** Scrolls until the foot of the map stands this far under the middle line of the screen, or over it where negative. */
+async function footOfTheMap(page: Page, fromTheMiddle: number) {
+  await page.locator('.racemap__map').evaluate((map, by) => scrollBy(0, map.getBoundingClientRect().bottom - innerHeight / 2 - by), fromTheMiddle)
+  await page.waitForTimeout(300)
+}
+
+const topOf = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())?.y ?? NaN
+
+for (const screen of TALL) {
+  for (const [said, by, held] of [
+    ['just reaches the middle', 40, '.racemap__map'],
+    ['has just left the middle', -40, '.racemap + *'],
+  ] as const) {
+    test(`a map whose foot ${said} of the screen leaves ${held} where it stood at ${label(screen)}`, async ({ open }) => {
+      const { page, send } = await onItsWay(open, screen)
+
+      await footOfTheMap(page, by)
+
+      const was = await topOf(page, held)
+
+      send(200)
+      await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+      await page.waitForTimeout(300)
+      expect(Math.abs((await topOf(page, held)) - was), 'what is at the middle of the screen moved').toBeLessThanOrEqual(1)
+
+      /* And the drawn map is asked about as the one on its way was. */
+      await footOfTheMap(page, 40)
+      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
+      await footOfTheMap(page, -40)
+      await expect(page.locator('.racemap')).not.toHaveAttribute('data-watched', '')
+    })
+  }
+}
+
+for (const screen of [...TALL, { width: 1280, height: 900, text: 100 as const }]) {
+  test(`a read that fails under a watched map moves nothing and leaves the way to ask again on the screen at ${label(screen)}`, async ({ open }) => {
+    const { page, send } = await onItsWay(open, screen)
+
+    await footOfTheMap(page, 40)
+    await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
+
+    const was = await topOf(page, '.racemap + *')
+
+    send(500)
+    await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+    await page.waitForTimeout(300)
+    expect(Math.abs((await topOf(page, '.racemap + *')) - was), 'the page jumped').toBeLessThanOrEqual(1)
+    await expect(page.locator('.racemap').getByRole('button')).toBeInViewport()
   })
 }

@@ -132,26 +132,34 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
   )
 }
 
-/** How much of the map has to be on the screen for the reader to be watching it. */
-const WATCHED = 0.5
+/** The middle line of the screen, as a margin of the root that leaves nothing of it above and below. */
+const THE_MIDDLE = '-50% 0px'
 
-/** Writes on the card whether its map is being watched, which decides what the browser holds the page by (`RaceMap.css`).
- *  Asked again with every picture, since the one on its way and the drawn one are two elements. */
+/** Writes on the card whether its map is what is being watched, the thing at the middle of the screen, which decides what
+ *  the browser holds the page by (`RaceMap.css`). Asked again with every picture, since the one on its way and the drawn
+ *  one are two elements; and taken off before the browser lays out a card with no map, so that the words of a read that
+ *  failed stay where the map was. */
 function useWatched(stage: Stage | null, status: string) {
   const card = useRef<HTMLElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const map = card.current?.querySelector('.racemap__map')
 
-    if (!map || typeof IntersectionObserver === 'undefined') {
+    if (!map) {
+      card.current?.removeAttribute('data-watched')
+
+      return
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
       return
     }
 
     const sight = new IntersectionObserver(
       (entries) => {
-        card.current?.toggleAttribute('data-watched', entries.some((one) => one.intersectionRatio >= WATCHED))
+        card.current?.toggleAttribute('data-watched', entries.at(-1)?.isIntersecting === true)
       },
-      { threshold: WATCHED },
+      { rootMargin: THE_MIDDLE },
     )
 
     sight.observe(map)
