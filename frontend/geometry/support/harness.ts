@@ -100,7 +100,8 @@ export type At = {
   ownScale?: boolean
 }
 
-/** What `/api` answers with 200, by path. Everything else is a 404, and `/api/me` a 401. */
+/** What `/api` answers with 200, by path; a promise is an answer that comes when it is kept. Everything else is a 404, and
+ *  `/api/me` a 401. */
 export type Answers = Readonly<Record<string, unknown>>
 
 /** What every page was checked for before a guard read it, kept for the guards that hold it. */
@@ -279,6 +280,12 @@ export const test = base.extend<Geometry, Worker>({
           return route.fulfill({ status: 200, json: { records: [], seasons: [] } })
         }
 
+        /* WHERE HE RAN AND WHERE HE PLANS TO: a case that does not say is answered as of a member the server may say
+           nothing of, whose profile has no map. */
+        if (/^\/api\/competitors\/[^/]+\/map$/.test(asked) && !Object.hasOwn(answers, asked)) {
+          return route.fulfill({ status: 200, json: { places: [], races: [], planned: [] } })
+        }
+
         /* EVERY RUNNING OF ONE RACE, put together out of the doors the case answers, as the suite does it. */
         const editions = /^\/api\/events\/([^/]+)\/editions$/.exec(asked)
 
@@ -306,7 +313,7 @@ export const test = base.extend<Geometry, Worker>({
         }
 
         return Object.hasOwn(answers, asked)
-          ? route.fulfill({ status: 200, json: answers[asked] })
+          ? Promise.resolve(answers[asked]).then((json) => route.fulfill({ status: 200, json }))
           : route.fulfill({ status: asked === '/api/me' ? 401 : 404, json: {} })
       })
 

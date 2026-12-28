@@ -1,3 +1,4 @@
+import { townBothWays } from '../../data/townShown'
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { SYMBOL, type ActionSymbol } from '../../app/actionSymbol'
@@ -508,7 +509,7 @@ function looseMatches(task: RunTask, runners: readonly Runner[], term: string): 
 
   return (
     asked === '' ||
-    folded(`${task.item.subject} ${task.item.eventName ?? ''} ${task.item.city}`).includes(asked) ||
+    folded(`${task.item.subject} ${task.item.eventName ?? ''} ${task.item.city} ${townBothWays(task.item.city, task.item.country)}`).includes(asked) ||
     membersMatching(runners, term).has(task.item.memberNumber)
   )
 }

@@ -56,8 +56,14 @@ class WhatAnEventSaysTest {
 
 			assertThat(SERBIAN.title(event)).isEqualTo(one.get("sr").get("title").asString());
 			assertThat(SERBIAN.description(event)).isEqualTo(one.get("sr").get("description").asString());
-			assertThat(ENGLISH.title(event)).isEqualTo(one.get("en").get("title").asString());
-			assertThat(ENGLISH.description(event)).isEqualTo(one.get("en").get("description").asString());
+			/* The server reads the town of each language out of the codebook; a case says the English one where it differs. */
+			EventFacts inEnglish = one.get("event").has("englishCity")
+					? new EventFacts(event.name(), event.date(), one.get("event").get("englishCity").asString(),
+							event.country(), event.kind(), event.startTime(), event.races())
+					: event;
+
+			assertThat(ENGLISH.title(inEnglish)).isEqualTo(one.get("en").get("title").asString());
+			assertThat(ENGLISH.description(inEnglish)).isEqualTo(one.get("en").get("description").asString());
 		}));
 	}
 

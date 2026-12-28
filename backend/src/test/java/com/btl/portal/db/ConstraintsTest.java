@@ -216,6 +216,16 @@ class ConstraintsTest extends DatabaseTest {
 				Violation.of("place_english_name_differs",
 						"insert into place (geonames_id, name, country_id, english_name, rank) "
 								+ "select 99000001, 'Probno Mesto', id, 'Probno Mesto', 900001 from country where code = 'RS'"),
+				/* V153. Half of a position is no position, and degrees written the wrong way round are caught
+				   wherever the longitude is past 90. */
+				Violation.of("place_position_is_whole",
+						"update place set longitude = null where rank = 1"),
+				Violation.of("place_position_is_whole",
+						"update place set latitude = null where rank = 1"),
+				Violation.of("place_position_is_on_the_earth",
+						"update place set latitude = 90.0001 where rank = 1"),
+				Violation.of("place_position_is_on_the_earth",
+						"update place set longitude = -180.0001 where rank = 1"),
 				Violation.notNull("place_id_not_null", "id",
 						"insert into place (id, geonames_id, name, country_id, rank) "
 								+ "select null, 99000001, 'Probno Mesto', id, 900001 from country where code = 'RS'"),
@@ -409,7 +419,8 @@ class ConstraintsTest extends DatabaseTest {
 						TextTranslationConstraintsTest.TABLES, LetterSentConstraintsTest.TABLES,
 						EmailChangeTokenConstraintsTest.TABLES, GoogleCalendarConstraintsTest.TABLES,
 						ShirtGivenConstraintsTest.TABLES, VisitConstraintsTest.TABLES, CompetitorNoteConstraintsTest.TABLES,
-						MailCountConstraintsTest.TABLES, ServerErrorConstraintsTest.TABLES)
+						MailCountConstraintsTest.TABLES, ServerErrorConstraintsTest.TABLES,
+						TypedTownPositionConstraintsTest.TABLES)
 				.flatMap(List::stream)
 				.toList();
 

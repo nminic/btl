@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -176,10 +177,13 @@ class PagePreviewApi {
 	}
 
 	private Page team(WhatACardSays language, String slug) {
-		return db.sql("select t.name, coalesce(town.name, t.city) from team t left join place town on town.id = t.place_id"
+		return db.sql("select t.name, coalesce(town.name, t.city), town.english_name"
+						+ " from team t left join place town on town.id = t.place_id"
 						+ " where t.slug = ?")
 				.param(slug)
-				.query((row, one) -> Map.of("name", row.getString(1), "city", row.getString(2)))
+				.query((row, one) -> Map.of("name", row.getString(1), "city",
+						language == WhatACardSays.SERBIAN ? row.getString(2)
+								: Objects.toString(row.getString(3), row.getString(2))))
 				.optional()
 				.map(values -> record(language, "team", values, "tim/" + slug))
 				.orElseGet(() -> missing(language, "team", "tim/" + slug));

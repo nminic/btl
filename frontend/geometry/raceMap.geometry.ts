@@ -1,0 +1,324 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { SLACK, label, notMeasured, test } from './support/harness.ts'
+import type { Answers, At } from './support/harness.ts'
+
+/**
+ * THE MAP OF THE RACES ON A PROFILE, ASKED OF CHROME at 360, 768 and 1280, at 360, 390 and 412 with the text at
+ * 150% and 200%, and at 1280 with it at 200%
+ * (owner, 28.12.2026: „Kreni sa izradom mape, pravac Svetla", over the approved drawing).
+ *
+ * <ol>
+ * <li><b>Nothing pushes the page sideways and nothing leaves the card</b>, with eighty places in thirty countries, a
+ * far journey on either edge, and with the races of a place open.
+ * <li><b>It stands between the records and the standing, over the whole width.</b>
+ * <li><b>The list stands beside the map on a desk and under it elsewhere.</b>
+ * <li><b>The lights are drawn</b>: the picture is not one colour, and is as sharp as the screen.
+ * <li><b>A finger over the map moves the page</b>: the map takes no gesture for itself.
+ * <li><b>What is written over the dark map is read</b>, at 4.5 to 1 (WCAG 1.4.3).
+ * <li><b>The card holds its room while its places are on their way</b>, so nothing on the page moves when they come but
+ * what stands under the list, where the list is under the map.
+ * <li><b>What is pressed has room for a finger</b>: 24 by 24 at least (WCAG 2.5.8).
+ * </ol>
+ */
+
+test.use({ theDay: '2027-12-20' })
+
+const MOCK = fileURLToPath(new URL('../src/test/mock/', import.meta.url))
+const HE = '000002'
+const CODES = ['HR', 'BA', 'ME', 'MK', 'GR', 'BG', 'RO', 'HU', 'AT', 'DE', 'IT', 'SI', 'SK', 'CZ', 'PL', 'FR', 'ES', 'PT', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'EE', 'LV', 'LT', 'IE', 'GB']
+
+const places = [
+  ...Array.from({ length: 79 }, (_, at) => ({
+    id: at + 1,
+    name: ['Bosansko Petrovo Selo kod Gračanice', 'Hajdúböszörmény', 'Drégelypalánk'][at] ?? `Mesto ${at}`,
+    englishName: null,
+    country: at < 50 ? 'RS' : (CODES[at - 50] ?? 'RS'),
+    latitude: at < 50 ? 42.5 + (at % 10) * 0.35 : 40 + (at % 7) * 2,
+    longitude: at < 50 ? 19 + Math.floor(at / 10) * 0.7 : 4 + (at - 50) * 0.7,
+  })),
+  { id: 80, name: 'Los Angeles', englishName: null, country: 'US', latitude: 34.05, longitude: -118.24 },
+  { id: 81, name: 'Tokio', englishName: 'Tokyo', country: 'JP', latitude: 35.68, longitude: 139.69 },
+]
+const KINDS = ['short', 'long', 'half', 'marathon', 'ultra']
+/** Two runs at each place, and twelve at the first. */
+const at = [...places, ...places, ...Array.from({ length: 10 }, () => places[0])]
+const runs = at.map((_, index) => ({
+  id: at.length - index,
+  memberNumber: HE,
+  raceId: index + 1,
+  raceName: `Trka sa veoma dugačkim imenom koje ne staje ${index}`,
+  eventName: `Događaj ${index}`,
+  eventSlug: `trka-${index}`,
+  date: `${2027 - Math.floor(index / 15)}-0${(index % 9) + 1}-10`,
+  distanceKm: 10,
+  ascentM: 100,
+  descentM: 100,
+  seconds: 3600,
+  points: 10,
+  category: KINDS[index % 5],
+  inItsSeason: true,
+  inItsStanding: true,
+  runner: null,
+})).sort((one, other) => (one.date < other.date ? 1 : -1))
+
+const ANSWERS: Answers = {
+  '/api/competitors': JSON.parse(readFileSync(join(MOCK, 'competitors.json'), 'utf-8')),
+  '/api/teams': [],
+  '/api/pairs': [],
+  '/api/results': runs,
+  '/api/unscored-results': [],
+  '/api/frozen-seasons': [],
+  [`/api/competitors/${HE}/standing`]: {
+    records: [],
+    seasons: [{ season: 2027, frozen: false, category: 'M40-54', overallOf: 240, categoryOf: 71, months: [{ month: 1, overall: 182, category: 60 }] }],
+  },
+  [`/api/competitors/${HE}/map`]: {
+    places,
+    races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: at[one.raceId - 1]?.country ?? 'RS' })),
+    planned: [],
+  },
+}
+
+const SCREENS: At[] = [
+  { width: 360, height: 780, text: 100 },
+  { width: 768, height: 1024, text: 100 },
+  { width: 1280, height: 900, text: 100 },
+  { width: 360, height: 780, text: 150 },
+  { width: 390, height: 844, text: 150 },
+  { width: 412, height: 915, text: 150 },
+  { width: 360, height: 780, text: 200 },
+  { width: 390, height: 844, text: 200 },
+  { width: 412, height: 915, text: 200 },
+  { width: 1280, height: 900, text: 200 },
+]
+
+const measure = (page: Page) =>
+  page.evaluate(() => {
+    const card = document.querySelector('.racemap')
+    const canvas = card?.querySelector('canvas') ?? null
+
+    if (card === null || canvas === null) {
+      return null
+    }
+
+    const around = (one: Element | null) => {
+      const { left, right, top, bottom, width, height } = one?.getBoundingClientRect() ?? new DOMRect()
+
+      return { left, right, top, bottom, width, height }
+    }
+    const box = (selector: string) => around(document.querySelector(selector))
+    const inside = card.getBoundingClientRect()
+    const drawn = [...card.querySelectorAll('*')].filter((one) => one.getClientRects().length > 0)
+    const bright = [...(canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data ?? [])].filter((one, index) => index % 4 !== 3 && one > 150).length
+
+    return {
+      card: box('.racemap'),
+      records: around(card.previousElementSibling),
+      standing: around(card.nextElementSibling),
+      over: card.previousElementSibling?.querySelector('.records') !== null,
+      under: card.nextElementSibling?.querySelector('.places') !== null,
+      map: box('.racemap__map'),
+      list: box('.racemap__list'),
+      sharp: canvas.width / canvas.clientWidth / devicePixelRatio,
+      bright,
+      touch: getComputedStyle(canvas).touchAction,
+      sideways: document.documentElement.scrollWidth - innerWidth,
+      outside: drawn
+        .filter((one) => {
+          const { left, right } = one.getBoundingClientRect()
+
+          return left < inside.left - 0.5 || right > inside.right + 0.5
+        })
+        .map((one) => `${one.tagName}.${one.getAttribute('class')}`),
+      small: drawn
+        .filter((one) => one.matches('button, a, input'))
+        .map((one) => ({ of: `${one.className} ${one.textContent}`, width: one.getBoundingClientRect().width, height: one.getBoundingClientRect().height }))
+        .filter((one) => one.width < 23.5 || one.height < 23.5),
+      far: [...card.querySelectorAll('.racemap__far button')].map((one) => one.textContent),
+    }
+  })
+
+/** How each word over the map stands against what is behind it, both flattened over the darkest and the lightest sea. */
+const contrast = (page: Page, selector: string) =>
+  page.evaluate((selector) => {
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+
+    if (pen === null) {
+      return []
+    }
+
+    const flat = (colours: string[]) => {
+      for (const one of colours) {
+        pen.fillStyle = one
+        pen.fillRect(0, 0, 1, 1)
+      }
+
+      return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    }
+    const light = (rgb: number[]) => {
+      const [r = 0, g = 0, b = 0] = rgb.map((one) => (one / 255 <= 0.04045 ? one / 255 / 12.92 : ((one / 255 + 0.055) / 1.055) ** 2.4))
+
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    return [...document.querySelectorAll(selector)].map((one) => {
+      const behind: string[] = []
+
+      for (let up: Element | null = one; up !== null; up = up.parentElement) {
+        behind.unshift(getComputedStyle(up).backgroundColor)
+      }
+
+      const [ink, paper] = [light(flat([...behind, getComputedStyle(one).color])), light(flat(behind))]
+
+      return { said: one.textContent, ratio: (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05) }
+    })
+  }, selector)
+
+for (const at of SCREENS) {
+  test(`the map stands in its card and the page does not move sideways at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap', ANSWERS)
+
+    await page.locator('.racemap').scrollIntoViewIfNeeded()
+    await expect.poll(async () => (await measure(page))?.bright ?? 0, 'no light was drawn').toBeGreaterThan(500)
+
+    const seen = await measure(page)
+
+    if (seen === null) {
+      throw notMeasured('there is no map')
+    }
+
+    expect(seen.sideways, 'the page is pushed sideways').toBeLessThanOrEqual(0)
+    expect(seen.outside, 'something leaves the card').toEqual([])
+    expect(seen.far).toEqual(['Los Angeles', 'Tokio'])
+    expect(seen.sharp).toBeCloseTo(1, 1)
+    expect(['auto', 'pan-y', 'manipulation'], 'the map takes the gesture that moves the page').toContain(seen.touch)
+    expect(seen.small, 'too small for a finger').toEqual([])
+    expect([seen.over, seen.under], 'the cards beside the map are not the records and the standing').toEqual([true, true])
+    expect(seen.records.bottom, 'the map is not under the records').toBeLessThanOrEqual(seen.card.top)
+    expect(seen.card.bottom, 'the map is not over the standing').toBeLessThanOrEqual(seen.standing.top)
+    expect(Math.abs(seen.card.width - seen.records.width), 'the map is not as wide as the card over it').toBeLessThanOrEqual(SLACK)
+
+    if (at.width === 1280 && at.text === 100) {
+      expect(seen.list.left, 'the list is not beside the map').toBeGreaterThanOrEqual(seen.map.right)
+    } else {
+      expect(seen.list.top, 'the list is not under the map').toBeGreaterThanOrEqual(seen.map.bottom - SLACK)
+    }
+
+    /* The country with the most, and its place with the longest name and twelve races, all open at once. */
+    await page.locator('.racemap__country').first().click()
+    await page.getByRole('button', { name: /^Bosansko Petrovo Selo/ }).last().click()
+    await expect(page.locator('.racemap__tip--pinned')).toBeVisible()
+
+    /* A name longer than its row breaks inside it and pushes nothing (review of PR 1108, at 360 with the text at 200%). */
+    const cut = await page.locator('.racemap__place').evaluateAll((all) =>
+      all.flatMap((row) =>
+        [...row.children]
+          /* By the letters as well as by the box: a word that cannot break runs out of a box that stays in the row. */
+          .filter((one) => one.scrollWidth > one.clientWidth + 1 || one.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5)
+          .map((one) => one.textContent),
+      ),
+    )
+
+    expect(cut, 'a name leaves its row').toEqual([])
+
+    const open_ = await measure(page)
+
+    expect(open_?.sideways, 'the races of a place push the page sideways').toBeLessThanOrEqual(0)
+    expect(open_?.outside, 'the races of a place leave the card').toEqual([])
+    expect(open_?.small).toEqual([])
+
+    /* THE NAME OF A RACE HAS ROOM TO BE READ, and its day stands beside it with the usual letters (review of PR 1108: at
+       360 with the text at 200% the day left the name 17 pixels, a letter in a line). */
+    const rows = await page.locator('.racemap__tip--pinned li').evaluateAll((all) =>
+      all.map((row) => {
+        const [name, day] = [row.querySelector('a'), row.querySelector('time')]
+
+        if (name === null || day === null || name.parentElement === null) {
+          return null
+        }
+
+        return {
+          letters: name.parentElement.getBoundingClientRect().width / parseFloat(getComputedStyle(name).fontSize),
+          beside: day.getBoundingClientRect().left >= name.getBoundingClientRect().right,
+          cut: day.getBoundingClientRect().right - row.getBoundingClientRect().right,
+        }
+      }),
+    )
+
+    expect(rows, 'the races of the place were not measured').toHaveLength(12)
+
+    for (const row of rows) {
+      expect(row?.letters, 'the name of a race has no room').toBeGreaterThan(4.5)
+      expect(row?.cut, 'the day leaves its row').toBeLessThanOrEqual(SLACK)
+
+      if (at.text === 100) {
+        expect(row?.beside, 'the day is not beside the name').toBe(true)
+      }
+    }
+
+    for (const one of await contrast(page, '.racemap__tip h3, .racemap__tip h3 span, .racemap__tip a, .racemap__tip time, .racemap__back, .racemap__country b, .racemap__country small, .racemap__count, .racemap__place span, .racemap__figures span, .racemap__scale span')) {
+      expect(one.ratio, `„${one.said}" is hard to read`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+}
+
+/** Where everything of the page that is not the list of the countries stands, against the top of the page. */
+const stands = (page: Page) =>
+  page.evaluate(() => {
+    const from = document.querySelector('main')?.getBoundingClientRect().top ?? NaN
+    const top = (one: Element | null | undefined) => Math.round((one?.getBoundingClientRect().top ?? NaN) - from)
+    const card = document.querySelector('.racemap')
+
+    return {
+      busy: card?.getAttribute('aria-busy'),
+      records: top(card?.previousElementSibling),
+      card: top(card),
+      map: top(card?.querySelector('.racemap__map')),
+      years: top(card?.querySelector('.racemap__years')),
+      list: top(card?.querySelector('.racemap__list')),
+      high: Math.round(card?.querySelector('.racemap__map')?.getBoundingClientRect().height ?? NaN),
+      standing: top(card?.nextElementSibling),
+    }
+  })
+
+for (const at of SCREENS.filter((one) => one.text === 100)) {
+  test(`the profile stands before the places come and does not move when they do at ${label(at)}`, async ({ open }) => {
+    const door = `/api/competitors/${HE}/map`
+    let come: (answer: unknown) => void = () => {}
+    const late = new Promise((done) => {
+      come = done
+    })
+    const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap', { ...ANSWERS, [door]: late })
+    const under = page.locator('.racemap + *')
+    /* The reader is already at the standing, with the foot of the card still over it. */
+    await under.evaluate((one) => scrollBy(0, one.getBoundingClientRect().top - 200))
+    await page.waitForTimeout(200)
+
+    const before = await stands(page)
+    const read = await under.boundingBox()
+
+    expect(read?.y, 'the standing was not scrolled to').toBeCloseTo(200, 0)
+    expect(before.busy, 'the places were already there').toBe('true')
+    come(ANSWERS[door])
+    await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+
+    await page.waitForTimeout(200)
+    expect((await under.boundingBox())?.y, 'what he reads moved under his eyes').toBeCloseTo(200, 0)
+
+    const { standing, busy, ...after } = await stands(page)
+    const { standing: stood, busy: _, ...was } = before
+
+    expect(busy).toBe('false')
+    expect(after, 'the page moved').toEqual(was)
+
+    if (at.width === 1280) {
+      expect(standing, 'what is under the card moved').toBe(stood)
+    } else {
+      expect(standing, 'the card drew back').toBeGreaterThanOrEqual(stood)
+    }
+  })
+}

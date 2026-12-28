@@ -1,5 +1,5 @@
 import countries from './countries.json'
-import { countryName } from './countryName'
+import { countryName, countryNameIn } from './countryName'
 
 /**
  * The words for a country code.
@@ -59,5 +59,11 @@ describe('what a country code is called', () => {
        way, and the code at least says which. */
     expect(countryName('XX')).toBe('XX')
     expect(countryName('')).toBe('')
+  })
+
+  it('is the Serbian name on the Serbian page and the English one on the English', () => {
+    expect([countryNameIn('RS', 'sr'), countryNameIn('AT', 'sr')]).toEqual(['Srbija', 'Austrija'])
+    expect([countryNameIn('RS', 'en'), countryNameIn('AT', 'en')]).toEqual(['Serbia', 'Austria'])
+    expect([countryNameIn('XX', 'sr'), countryNameIn('XX', 'en')]).toEqual(['XX', 'XX'])
   })
 })

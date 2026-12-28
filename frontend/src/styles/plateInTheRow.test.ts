@@ -178,9 +178,9 @@ function everyShapeOfThePlate(): HTMLElement[] {
  *  the text. A selector jsdom cannot evaluate is not judged either way: the sweep stops and names
  *  it, because „I could not tell" is not „nothing moves the box". */
 function reaches(selector: string, shapes: HTMLElement[]): boolean {
-  /* The thumb of a slider as Firefox names it, which jsdom does not read. It is a box the browser draws inside an
-     `input`, so it is no element of anybody's and no plate. */
-  if (/ > input::-moz-range-thumb$/.test(selector)) {
+  /* The thumb and the track of a slider as Firefox names them, which jsdom does not read. Each is a box the browser draws
+     inside an `input`, so it is no element of anybody's and no plate. */
+  if (/ > input::-moz-range-(thumb|track)$/.test(selector)) {
     return false
   }
 

@@ -140,7 +140,7 @@ class ConventionsTest extends DatabaseTest {
 				"season_team", "season_team_length", "season_team_member", "server_error", "shared_card", "shirt_given", "sponsor", "sponsor_logo_cut", "static_page", "static_page_include", "static_page_section",
 				"static_page_section_translation", "static_page_translation", "team", "team_application",
 				"team_invitation", "team_membership", "team_proposal", "text_translation", "text_translation_asked",
-				"verification", "verification_lock", "visit_day", "visit_hour", "visit_page_day", "visit_post_day",
+				"typed_town_position", "verification", "verification_lock", "visit_day", "visit_hour", "visit_page_day", "visit_post_day",
 				"visit_post_name", "visit_registration_day");
 	}
 

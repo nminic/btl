@@ -166,6 +166,24 @@ class AttendanceApi {
 	 */
 	static final String STILL_AHEAD = "r.date >= :today";
 
+	/**
+	 * A RESULT OF HIS ON THE RACE HE SAID HE IS GOING TO IS IN, as far as the reader may know: a condition over
+	 * {@code attending a} and {@code competitor c}, with {@code :theQueue} and {@code :himself} bound, both
+	 * explained on {@link Attendance}. {@link CompetitorMapApi} leaves the same planned race out by the same
+	 * words, so the map of a profile and the list beside it cannot disagree about which races are still planned.
+	 */
+	static final String A_RESULT_OF_HIS_IS_IN =
+			/* A COUNTED RESULT, which every reader may know. By the race and by the member, never by the event: a
+			   run of the other race of one event leaves this one planned. */
+			"(exists (select 1 from result res"
+			+ "   where res.race_id = a.race_id and res.competitor_id = c.id)"
+			/* OR ONE STILL WAITING, to the two readers who already see it. */
+			+ " or ((:theQueue or coalesce(c.id = cast(:himself as bigint), false))"
+			+ "   and exists (select 1 from result_submission rs"
+			+ "     join verification v on v.result_submission_id = rs.id"
+			+ "     where rs.race_id = a.race_id and rs.competitor_id = c.id"
+			+ "     and v.state = 'waiting')))";
+
 	private final JdbcClient db;
 
 	private final Clock clock;
@@ -254,18 +272,8 @@ class AttendanceApi {
 		boolean theQueue = mayHe.may(asking, EventWriteApi.OVER_THE_EVENTS);
 		Long himself = readers.activeMember(asking, now).orElse(null);
 
-		return db.sql("select a.race_id, c.member_number,"
-						/* A COUNTED RESULT OF HIS ON THIS RACE, which every reader may know. By the
-						   race and by the member, never by the event: a run of the other race of one
-						   event leaves this one planned. */
-						+ " exists (select 1 from result res"
-						+ "   where res.race_id = a.race_id and res.competitor_id = c.id)"
-						/* OR ONE STILL WAITING, to the two readers who already see it. */
-						+ " or ((:theQueue or coalesce(c.id = cast(:himself as bigint), false))"
-						+ "   and exists (select 1 from result_submission rs"
-						+ "     join verification v on v.result_submission_id = rs.id"
-						+ "     where rs.race_id = a.race_id and rs.competitor_id = c.id"
-						+ "     and v.state = 'waiting'))"
+		return db.sql("select a.race_id, c.member_number, "
+						+ A_RESULT_OF_HIS_IS_IN
 						+ " as result_entered"
 						+ " from attending a"
 						/* INNER, safely: both of attending's foreign keys are `on delete

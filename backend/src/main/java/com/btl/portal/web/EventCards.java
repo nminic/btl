@@ -113,11 +113,14 @@ class EventCards {
 
 	private Optional<Found> found(String which, Object value, WhatACardSays language) {
 		return db.sql("select e.id, e.name, e.date, " + CalendarApi.ITS_TOWN_AND_COUNTRY + ", e.kind, e.start_time,"
-						+ " coalesce(town_country.name, typed_country.name)"
+						+ " coalesce(town_country.name, typed_country.name), town.english_name"
 						+ " from btl_event e" + CalendarApi.JOINED_TO_ITS_TOWN + " where " + which)
 				.param(value)
 				.query((row, one) -> new Found(row.getLong(1), new EventFacts(row.getString(2), row.getDate(3).toLocalDate(),
-						row.getString(4),
+						/* The town by the language of the card (owner, 27.12.2026): a town of the codebook has its
+						   English name beside its own, where it has one. */
+						language == WhatACardSays.SERBIAN ? row.getString(4)
+								: Objects.toString(row.getString(9), row.getString(4)),
 						/* In English as the running passport says it (MyPassport). */
 						language == WhatACardSays.SERBIAN ? row.getString(8)
 								: Locale.of("", row.getString(5)).getDisplayCountry(Locale.ENGLISH),

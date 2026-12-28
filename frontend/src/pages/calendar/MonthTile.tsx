@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { countryName } from '../../data/countryName'
 import { dotsAt } from '../../data/derive'
 import { startClock } from '../../data/startClock'
+import { townShown } from '../../data/townShown'
 import type { BtlEvent, Race } from '../../data/types'
 import { formatClock } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -85,7 +86,7 @@ export function MonthTile({
         {at !== '' && <span className="tile__at">{at}</span>}{' '}
         {event.city !== '' && (
           <span className="tile__place">
-            {event.city}
+            {townShown(event.city, event.country, locale)}
             {/* The two letters for the eye and the name of the country for the ear. */}
             {event.country !== '' && (
               <>

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useSecondsTo } from '../../clock/useSecondsTo'
 import { countryName } from '../../data/countryName'
+import { townShown } from '../../data/townShown'
 import type { EventDays, EventMoment } from '../../data/eventDays'
 import { outsideLink } from '../../data/outsideLink'
 import type { BtlEvent, Result } from '../../data/types'
@@ -85,7 +86,7 @@ export function EventHead({
         </div>
 
         <p className="event-head__meta">
-          <b>{event.city}</b>
+          <b>{townShown(event.city, event.country, locale)}</b>
           {event.country !== '' && `, ${countryName(event.country)}`}
           {daysAwaited ? (
             /* The dot goes with the day it separates: it keeps its room and is not left at the end of the line. */

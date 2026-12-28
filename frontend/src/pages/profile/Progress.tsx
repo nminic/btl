@@ -42,6 +42,7 @@ export function Progress({
   standing,
   own,
   neverRan,
+  map,
 }: {
   competitor: Competitor
   /** His scored runs, of every year. */
@@ -53,13 +54,15 @@ export function Progress({
   own: boolean
   /** He has no run of any kind, the unscored ones included. */
   neverRan: boolean
+  /** The map of all his races, which is drawn for a member with unscored runs alone as well. */
+  map: ReactNode
 }) {
   const { t } = useI18n()
   const today = useToday()
 
   if (runs.length === 0) {
     /* Written to the member himself, so nobody else is shown it. */
-    return own && neverRan ? <NothingYet /> : null
+    return own && neverRan ? <NothingYet /> : map
   }
 
   const years = seasonsWithResults(runs)
@@ -93,6 +96,7 @@ export function Progress({
       ) : (
         <Records runs={runs} records={answered.records} />
       )}
+      {map}
       <div className={place === null || long ? 'progress progress--one' : 'progress'}>
         {place}
         {chart}

@@ -1,0 +1,535 @@
+/* THE MAP OF THE RACES OF A MEMBER (owner, 28.12.2026), over the approved drawing „Svetla": the map with the years under
+   it, and the list of the countries beside it on a desk and under it elsewhere.
+
+   WHAT CHANGES WITH THE ROOM ASKS THE CARD AND NOT THE WINDOW, in the reader's own letters: with letters twice as large
+   the list goes under the map sooner. The canvas is drawn by `paint.ts`, which reads its colours from here. */
+
+.profile__card.racemap {
+  --map-sea: #081226;
+  --map-depth: #050a14;
+  --map-land: #0e1a31;
+  --map-coast: #22324f;
+  --map-lit-land: #143f86;
+  --map-lit-coast: #5f93e6;
+  --map-town: #ffbc72;
+  --map-planned-name: #b4c0d3;
+  --map-face: #0b1527;
+
+  container-type: inline-size;
+}
+
+.racemap__figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-24);
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.racemap__figures b {
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.racemap__figures span:first-child b {
+  font-size: 2.3rem;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.racemap__body {
+  display: grid;
+  gap: var(--space-14) var(--space-20);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A finger that goes up or down over the map moves the page. */
+.racemap__map {
+  position: relative;
+  block-size: 360px;
+  border-radius: var(--radius-8);
+  overflow: clip;
+  background: var(--map-depth);
+  touch-action: pan-y;
+  scroll-margin-block: var(--space-48);
+}
+
+.racemap__map canvas {
+  outline-offset: -2px;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.racemap__year {
+  position: absolute;
+  inset-inline-start: var(--space-16);
+  inset-block-start: var(--space-8);
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(2.6rem, 10cqi, 4.4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px var(--map-depth);
+  pointer-events: none;
+}
+
+/* What is pressed over the map: the way back, and the journeys on its edge. */
+.racemap__over {
+  max-inline-size: 100%;
+  min-block-size: 1.75rem;
+  padding: var(--space-4) var(--space-10);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-round);
+  background: var(--map-face);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.racemap__over:hover {
+  background: var(--surface-hover);
+}
+
+.racemap__over svg {
+  margin-inline: var(--space-4);
+  vertical-align: -0.125rem;
+}
+
+.racemap__back {
+  position: absolute;
+  inset-inline-end: var(--space-10);
+  inset-block-start: var(--space-10);
+}
+
+.racemap__far {
+  position: absolute;
+  inset-block-end: var(--space-10);
+  display: grid;
+  gap: var(--space-8);
+  max-inline-size: calc(50% - var(--space-10));
+}
+
+.racemap__far--left {
+  inset-inline-start: var(--space-8);
+  justify-items: start;
+}
+
+.racemap__far--right {
+  inset-inline-end: var(--space-8);
+  justify-items: end;
+}
+
+/* Where it stands is written on it by `stage.ts` with every frame. */
+.racemap__tip {
+  position: absolute;
+  inset-inline-start: var(--x, var(--space-8));
+  inset-block-start: var(--y, var(--space-8));
+  z-index: 1;
+  inline-size: 17rem;
+  max-inline-size: calc(100% - var(--space-16));
+  max-block-size: calc(100% - var(--space-16));
+  overflow: auto;
+  padding: var(--space-10) var(--space-12);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-10);
+  background: var(--map-face);
+  box-shadow: 0 10px 30px var(--map-depth);
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+.racemap__tip--pinned {
+  pointer-events: auto;
+}
+
+.racemap__tip h3 {
+  margin: 0;
+  padding-inline-end: var(--space-24);
+  font-size: 1.05rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.racemap__tip h3 span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.racemap__tip ul {
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.racemap__tip--pinned ul {
+  max-block-size: 10.5rem;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--control-border) transparent;
+}
+
+.racemap__tip li {
+  display: grid;
+  grid-template-columns: 0.75rem minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-8);
+  align-items: baseline;
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.racemap__tip .profile__dot {
+  margin: 0;
+}
+
+.racemap__tip time {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.racemap__more {
+  margin: var(--space-6) 0 0;
+  color: var(--text-muted);
+}
+
+.racemap__close {
+  position: absolute;
+  inset-inline-end: var(--space-4);
+  inset-block-start: var(--space-4);
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+/* A race he plans to run: a ring and not a light. */
+.racemap__ring {
+  box-sizing: border-box;
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+}
+
+/* The list under the map is as long as it turns out to be once the places come. Unless the reader is in the card, the
+   browser holds the page by what stands around it, so whoever is already under it stays where he reads. */
+.racemap:not(:hover, :focus-within) {
+  overflow-anchor: none;
+}
+
+.racemap__map--awaited {
+  display: grid;
+  place-items: center;
+}
+
+.racemap__list--awaited {
+  visibility: hidden;
+}
+
+.racemap__years--awaited {
+  min-block-size: 2.75rem;
+}
+
+.racemap__years {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: var(--space-14);
+  align-items: center;
+}
+
+.racemap__play {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--control-border);
+  border-radius: 50%;
+  background: var(--blue-700);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.racemap__play:hover {
+  background: var(--map-lit-land);
+}
+
+.racemap__track input {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 1.5rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.racemap__track > input::-webkit-slider-runnable-track {
+  block-size: 4px;
+  border-radius: var(--radius-4);
+  background: linear-gradient(90deg, var(--gold-300) var(--lit), var(--control-border) var(--lit));
+}
+
+.racemap__track > input::-moz-range-track {
+  block-size: 4px;
+  border-radius: var(--radius-4);
+  background: linear-gradient(90deg, var(--gold-300) var(--lit), var(--control-border) var(--lit));
+}
+
+.racemap__track > input::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: calc(-1 * var(--space-6));
+  border-radius: 50%;
+  background: var(--gold-300);
+}
+
+.racemap__track > input::-moz-range-thumb {
+  inline-size: 16px;
+  block-size: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold-300);
+}
+
+.racemap__scale {
+  position: relative;
+  block-size: 1.125rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.racemap__scale span {
+  position: absolute;
+  inset-inline-start: var(--at);
+  transform: translateX(-50%);
+}
+
+.racemap__list ul,
+.racemap__list p {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.racemap__country {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-10);
+  align-items: baseline;
+  inline-size: 100%;
+  padding: var(--space-8) var(--space-6);
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.racemap__list > ul > li:first-child > .racemap__country {
+  border-block-start-color: transparent;
+}
+
+.racemap__country > span:first-child,
+.racemap__place > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.racemap__country:hover,
+.racemap__place:hover {
+  background: var(--surface-hover);
+}
+
+.racemap__country b {
+  font-weight: 600;
+}
+
+.racemap__country[aria-expanded='true'] b {
+  color: var(--gold-text);
+}
+
+.racemap__country small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.racemap__count {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.racemap__bar {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--space-2);
+  inline-size: var(--long);
+  block-size: 5px;
+  border-radius: var(--radius-4);
+  overflow: clip;
+}
+
+.racemap__part {
+  flex: 1 1 0;
+  background: var(--text-muted);
+}
+
+.racemap__part--short {
+  background: var(--length-short);
+}
+
+.racemap__part--half {
+  background: var(--length-half);
+}
+
+.racemap__part--long {
+  background: var(--length-long);
+}
+
+.racemap__part--marathon {
+  background: var(--length-marathon);
+}
+
+.racemap__part--ultra {
+  background: var(--length-ultra);
+}
+
+.racemap__places {
+  padding: var(--space-2) 0 var(--space-8) var(--space-14);
+}
+
+/* The number goes under a name that needs the whole row. */
+.racemap__place {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-10);
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.racemap__place span:last-child {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.racemap__places p {
+  margin: var(--space-4) var(--space-6);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.racemap__unfold {
+  min-block-size: 2rem;
+  margin-block-start: var(--space-6);
+  padding: var(--space-6) var(--space-14);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-round);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Under the map the first of a long list, and a button that shows the rest (`CountryList.tsx`). */
+.racemap__folded--5 > li:nth-child(n + 6),
+.racemap__folded--8 > li:nth-child(n + 9) {
+  display: none;
+}
+
+/* On a telephone the races of a place lie along the foot of the map, under the place itself. */
+@container (max-width: 34em) {
+  .racemap__tip--pinned {
+    inset-inline: var(--space-8);
+    inset-block: auto var(--space-8);
+    inline-size: auto;
+  }
+
+  .racemap__tip--pinned ul {
+    max-block-size: 7rem;
+  }
+}
+
+/* With the letters enlarged on a telephone a day beside the name leaves the name no room, so it goes under it,
+   and the edges give the name what they can. */
+@container (width < 16em) {
+  .racemap__tip--pinned {
+    padding-inline: var(--space-6);
+  }
+
+  .racemap__tip li {
+    grid-template-columns: 0.75rem minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .racemap__tip time {
+    grid-column: 2;
+  }
+}
+
+@container (min-width: 39em) {
+  .racemap__map {
+    block-size: 440px;
+  }
+}
+
+/* The list beside the map, as high as the map with the years under it, scrolled in itself. */
+@container (min-width: 56em) {
+  .racemap__body {
+    grid-template-columns: minmax(0, 1fr) 18.5rem;
+  }
+
+  .racemap__map {
+    block-size: 500px;
+  }
+
+  .racemap__list {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    max-block-size: 556px;
+    padding-inline-end: var(--space-6);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--control-border) transparent;
+  }
+
+  .racemap__folded--5 > li:nth-child(n + 6),
+  .racemap__folded--8 > li:nth-child(n + 9) {
+    display: list-item;
+  }
+
+  .racemap__unfold {
+    display: none;
+  }
+}

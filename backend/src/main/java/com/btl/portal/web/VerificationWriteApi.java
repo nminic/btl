@@ -2811,12 +2811,13 @@ class VerificationWriteApi {
 
 		if (there == null) {
 			String address = EventAddress.of(on.made().eventName(), on.day());
+			TypedTown.Columns town = TypedTown.written(db, on.made().town().placeId(), on.made().town().city(),
+					on.made().town().countryId());
 			Optional<Long> made = db.sql("insert into btl_event (slug, name, date, place_id, city,"
 							+ " country_id, kind, featured, description, link)"
 							+ " values (?, ?, ?, ?, ?, ?, ?, false, '', '')"
 							+ " on conflict (slug) do nothing returning id")
-					.params(address, on.made().eventName(), on.day(), on.made().town().placeId(),
-							on.made().town().city(), on.made().town().countryId(),
+					.params(address, on.made().eventName(), on.day(), town.placeKey(), town.city(), town.countryId(),
 							sent.eventKind())
 					.query(Long.class)
 					.optional();
@@ -3143,11 +3144,13 @@ class VerificationWriteApi {
 		   verifikaciju, dok na strani timova ostaju postojeći podaci dok se novi ne verifikuju". The
 		   address goes with the name, because the team's page answers at what its name makes. Who is
 		   in it, its seat, its mark and its first season are not what a change asks about. */
+		TypedTown.Columns town = TypedTown.written(db, proposal.placeId(), proposal.city(), proposal.countryId());
+
 		if (proposal.teamId() != null) {
 			db.sql("update team set slug = ?, name = ?, bio = ?, link = ?, place_id = ?, city = ?,"
 							+ " country_id = ? where id = ?")
 					.params(EventAddress.written(proposal.name()), proposal.name(), proposal.bio(),
-							proposal.link(), proposal.placeId(), proposal.city(), proposal.countryId(),
+							proposal.link(), town.placeKey(), town.city(), town.countryId(),
 							proposal.teamId())
 					.update();
 
@@ -3163,8 +3166,7 @@ class VerificationWriteApi {
 		   (PDL 06.09.2026: „javlja se bez obzira kojim putem je član ušao"), by the one home both
 		   doors share, inside the transaction the claim runs in. */
 		founding.found(new FoundingATeam.Founded(proposal.competitorId(), proposal.name(),
-				proposal.bio(), proposal.link(), proposal.placeId(), proposal.city(),
-				proposal.countryId()), season, clock.instant().atZone(SeasonClock.ZONE));
+				proposal.bio(), proposal.link(), town.placeKey(), town.city(), town.countryId()), season, clock.instant().atZone(SeasonClock.ZONE));
 
 		tell(proposal.competitorId(), "Tim je prihvaćen",
 				"Tvoj tim \"" + proposal.name() + "\" je prihvaćen i od sada ga vodiš.");

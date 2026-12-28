@@ -346,6 +346,17 @@ describe('the work list', () => {
     expect(screen.getByRole('button', { name: `Podaci događaja: ${E1.name}` })).toBeInTheDocument()
   }, SLOW)
 
+  it.each(['Beč', 'Vienna'])('finds a new race in a foreign town of the list typed as %s', async (typed) => {
+    const user = setupUser()
+
+    theServer(WAITING.map((one) => (one === F ? { ...F, city: 'Beč', country: 'AT' } : one)))
+    await opened()
+    await user.type(screen.getByRole('searchbox'), typed)
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Podaci događaja: ${E1.name}` })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' })).toBeInTheDocument()
+  }, SLOW)
+
   it('finds a member by a report he has waiting, where he has no result', async () => {
     const user = setupUser()
 

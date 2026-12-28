@@ -305,9 +305,10 @@ export function addressOf(name: ReadableName, language?: string, member?: string
  * <p><b>`standing` IS THE ONE THAT HAS NO LEAGUE'S ANSWER BESIDE IT</b> (`CompetitorStandingApi`, owner,
  * 25.12.2026): his places month by month and his personal records are worked out from the results and are
  * asked of one member at a time, so there is no `/api/standing` and the name is not in
- * {@link RESOURCE_NAMES}. It is dropped with `results`, which it follows from ({@link GO_WITH}).
+ * {@link RESOURCE_NAMES}. It is dropped with `results`, which it follows from ({@link GO_WITH}). `map` is the second
+ * such (`data/hisMap.ts`, 28.12.2026): where he ran and where he plans to, dropped with everything it is put together of.
  */
-export const ONE_MEMBERS_DOORS = ['results', 'unscored-results', 'standing'] as const
+export const ONE_MEMBERS_DOORS = ['results', 'unscored-results', 'standing', 'map'] as const
 
 /** One of {@link ONE_MEMBERS_DOORS}: the only names a member number may be handed with. */
 export type OneMembersDoor = (typeof ONE_MEMBERS_DOORS)[number]
@@ -599,13 +600,18 @@ function everyLanguageOf(name: ReadableName): string[] {
  * <p>**The editions of an event are the events, the races and the results put together**, so they go with any of the
  * three. Its courses hang off the races and are asked for by the address of the event, so they go with those two.
  *
+ * <p>**The map of a member is his runs, the ones the league does not score too, and the races he is going to**, each at the
+ * town of its event, so it goes with all five.
+ *
  * <p>**The season on the panel of the administration is counted over the competitors**, their memberships and their
  * payments, and whatever changes any of the three drops `roster`, so it goes with it.
  */
 const GO_WITH: Partial<Record<ResourceName, readonly ReadableName[]>> = {
-  results: ['unscored-results', 'standing', ONE_EVENTS_DOOR],
-  events: [ONE_EVENTS_DOOR, COURSES_DOOR],
-  races: [ONE_EVENTS_DOOR, COURSES_DOOR],
+  results: ['unscored-results', 'standing', 'map', ONE_EVENTS_DOOR],
+  'unscored-results': ['map'],
+  attendance: ['map'],
+  events: ['map', ONE_EVENTS_DOOR, COURSES_DOOR],
+  races: ['map', ONE_EVENTS_DOOR, COURSES_DOOR],
   roster: ['panel/season', 'roster/notes', 'panel/notes'],
   'roster/notes': ['panel/notes'],
 }

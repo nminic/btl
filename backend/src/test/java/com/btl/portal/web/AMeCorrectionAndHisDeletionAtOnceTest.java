@@ -175,7 +175,7 @@ class AMeCorrectionAndHisDeletionAtOnceTest {
 
 			assertThat(hisRow).as("the deletion could not take his row").isEqualTo("held");
 			assertThat(pressed.getFirst().get(30, TimeUnit.SECONDS)).as("the correction").isEqualTo(200);
-			assertThat(db.sql("select c.code from competitor m join country c on c.id = m.country_id where m.id = ?")
+			assertThat(db.sql("select c.code from competitor m left join place p on p.id = m.place_id join country c on c.id = coalesce(p.country_id, m.country_id) where m.id = ?")
 					.param(him).query(String.class).single()).as("his country").isEqualTo("DE");
 			assertThat(db.sql("select count(*) from balance_entry where competitor_id = ? and currency = 'EUR'")
 					.param(him).query(Long.class).single()).as("his balance restated in euro").isPositive();

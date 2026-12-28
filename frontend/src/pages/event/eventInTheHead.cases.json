@@ -444,5 +444,26 @@
       "title": "BTL sredom 2027, 3 March, ",
       "description": "3 March 2027."
     }
+  },
+  {
+    "what": "a foreign town of the list",
+    "event": {
+      "name": "Trka kroz park",
+      "date": "2027-05-15",
+      "city": "Beč",
+      "country": "AT",
+      "englishCity": "Vienna",
+      "kind": "gathering",
+      "startTime": "",
+      "races": []
+    },
+    "sr": {
+      "title": "Trka kroz park 2027, 15. maj, Beč",
+      "description": "Beč, 15. maj 2027."
+    },
+    "en": {
+      "title": "Trka kroz park 2027, 15 May, Vienna",
+      "description": "Vienna, 15 May 2027."
+    }
   }
 ]

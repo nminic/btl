@@ -765,6 +765,19 @@ class MemberDataWriteApiTest {
 		assertThat(rowOf(corrected)).contains("|Treca 3|-|");
 	}
 
+	/** Saved as it stands, „Sremski Karlovci” stays typed, and nothing was changed to tell him of. */
+	@Test
+	void aMemberFromSremskiKarlovciKeepsHisTownAndIsNotToldItWasChanged() throws Exception {
+		db.sql("update competitor set place_id = null, city = 'Sremski Karlovci',"
+				+ " country_id = (select id from country where code = 'RS') where id = ?").param(corrected).update();
+
+		assertThat(corrected("000005", "{\"city\": \"Sremski Karlovci\", \"country\": \"RS\"}", OVER_THE_MEMBERS)
+				.getStatus()).isEqualTo(200);
+		assertThat(db.sql("select coalesce(place_id, 0) || '|' || city from competitor where id = ?").param(corrected)
+				.query(String.class).single()).isEqualTo("0|Sremski Karlovci");
+		assertThat(count("select count(*) from message")).as("a member was told of a change nobody made").isZero();
+	}
+
 	/**
 	 * THE TELEPHONE OF A MEMBER WHO ASKED TO JOIN THE COMMUNITY ON VIBER IS NOT EMPTIED FOR HIM (owner,
 	 * 20.11.2026, chosen with the recommendation: „server to odbija rečenicom „Član je prijavljen za Viber

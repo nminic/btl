@@ -154,6 +154,9 @@ class ApiSecurity {
 			   worked out from): both follow from the runs above and from the tables of a season, which are
 			   anybody's, so this is too. */
 			"/api/competitors/{memberNumber}/standing",
+			/* Where his races are, for the map on his profile (CompetitorMapApi): anybody asks, and the class
+			   answers a visitor what the profile shows a visitor, so a hidden profile is three empty lists. */
+			"/api/competitors/{memberNumber}/map",
 			/* The card a profile is shared with, named by the member number and a digest of what it
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
