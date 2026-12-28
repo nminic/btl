@@ -405,6 +405,17 @@ describe('the names on the way', () => {
     expect(names.map(([name]) => name)).not.toContain('Ada')
   })
 
+  it('leave no room for a first name that has its own side already', () => {
+    const eight = nine.slice(0, 8)
+    const [first, other] = [small('Eva', 200, 200), small('Ada', 150, 200)]
+    /* By a small light a first name would go to the left now, and it is to the right at the end and all the way there. */
+    const [by, free] = [[...eight, first, small('x'.repeat(200), 225, 200), other], [...eight, first, other]].map((spots) => picture(spots, { size: TELEPHONE }))
+    const plays = planOf([{ at: 0, picture: must(by, 'by') }], { at: 1, picture: must(free, 'free') }, LETTERS, 1)
+    const names = namesOn(must(by, 'by'), LETTERS, plays, 0, new Map()).map((one) => [one.said, one.side])
+
+    expect(names.slice(-2)).toEqual([['Eva', 0], ['Ada', 0]])
+  })
+
   it('go to another side at rest where a button has come over their own', () => {
     const one = spot(beograd, 300, 200)
     const made = planOf([], { at: 0, picture: picture([one]) }, LETTERS)
