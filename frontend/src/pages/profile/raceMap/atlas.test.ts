@@ -96,7 +96,7 @@ describe('the map of one member', () => {
     const after = anAtlas(ran, {
       going: [
         [7, 'bec'],
-        [8, 'ME'],
+        [8, 'SK'],
         [9, 'HR'],
         [10, 'HR'],
       ],
@@ -104,7 +104,7 @@ describe('the map of one member', () => {
     })
 
     expect(before.countries.map((one) => one.code)).toEqual(['RS', 'AT'])
-    expect(after.countries.map((one) => one.code)).toEqual(['RS', 'AT', 'HR', 'ME'])
+    expect(after.countries.map((one) => one.code)).toEqual(['RS', 'AT', 'HR', 'SK'])
     expect(after.lit.map((one) => one.name)).toEqual(before.lit.map((one) => one.name))
     expect(after.countries[1]?.planned).toHaveLength(1)
   })
