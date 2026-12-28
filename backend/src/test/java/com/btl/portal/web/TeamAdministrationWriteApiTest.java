@@ -373,12 +373,12 @@ class TeamAdministrationWriteApiTest {
 	@ValueSource(strings = {MODERATOR_OVER_TEAMS, THE_SUPERADMIN})
 	void theAdministrationChangesTheNameTheTownAndTheSeat(String who) throws Exception {
 		MockHttpServletResponse answer = changeAs(who, theTeam(),
-				form("  Dunavski trkači Vukovar  ", "  Vukovar  ", "HR", THE_LONGEST));
+				form("  Dunavski trkači Vukovar  ", "  Vukovarsko Polje  ", "HR", THE_LONGEST));
 
 		assertThat(answer.getStatus()).as("%s could not change a team", who).isEqualTo(200);
 
 		assertThat(theRowOf(theTeam())).containsExactly(
-				"dunavski-trkaci-vukovar", "Dunavski trkači Vukovar", "no place", "Vukovar", "HR",
+				"dunavski-trkaci-vukovar", "Dunavski trkači Vukovar", "no place", "Vukovarsko Polje", "HR",
 				String.valueOf(competitorId(THE_LONGEST)));
 
 		JsonNode said = mapper.readTree(answer.getContentAsString());
@@ -421,13 +421,13 @@ class TeamAdministrationWriteApiTest {
 				.as("the team was not given a typed town, so the change below replaces nothing")
 				.containsExactly("no place", "Banja Luka", "BA");
 
-		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form(THE_TEAMS_NAME, "Vukovar", "HR"))
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form(THE_TEAMS_NAME, "Vukovarsko Polje", "HR"))
 				.getStatus())
 				.isEqualTo(200);
 
 		assertThat(theRowOf(theTeam()).subList(2, 5))
 				.as("a town that was already typed was kept, or the country it stands in was")
-				.containsExactly("no place", "Vukovar", "HR");
+				.containsExactly("no place", "Vukovarsko Polje", "HR");
 	}
 
 	/**
@@ -444,7 +444,7 @@ class TeamAdministrationWriteApiTest {
 		List<String> memberships = theMemberships();
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("  Dunavski trkači Vukovar  ", "  Vukovar  ", "HR", THE_LONGEST)).getStatus())
+				form("  Dunavski trkači Vukovar  ", "  Vukovarsko Polje  ", "HR", THE_LONGEST)).getStatus())
 				.isEqualTo(200);
 
 		assertThat(db.sql("select bio, link, logo_id, first_season from team where id = ?")
@@ -478,7 +478,7 @@ class TeamAdministrationWriteApiTest {
 	@ParameterizedTest
 	@ValueSource(strings = {"  Dunavski trkači  ", "  DUNAVSKI TRKACI  ", "  Дунавски тркачи  "})
 	void theTeamsOwnAddressNeverClashesWithItself(String name) throws Exception {
-		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form(name, "Novi Sad", "RS")).getStatus())
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form(name, "Novosadsko Polje", "RS")).getStatus())
 				.as("%s was refused for clashing with the team it is the name of", name)
 				.isEqualTo(200);
 
@@ -495,7 +495,7 @@ class TeamAdministrationWriteApiTest {
 	@ValueSource(strings = {"  Prvi tim  ", "  PRVI TIM!  ", "  Први тим  "})
 	void aNameAnotherTeamAnswersAtIsRefused(String name) throws Exception {
 		MockHttpServletResponse answer = changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form(name, "Vukovar", "HR", THE_LONGEST));
+				form(name, "Vukovarsko Polje", "HR", THE_LONGEST));
 
 		assertThat(answer.getStatus()).isEqualTo(409);
 		assertThat(reasonIn(answer)).isEqualTo(TeamAdministrationWriteApi.THE_ADDRESS_IS_TAKEN);
@@ -507,7 +507,7 @@ class TeamAdministrationWriteApiTest {
 	@ValueSource(strings = {"  !!! ---  ", "  Υψηλάντειος  ", "  ...  "})
 	void aNameNoPageCouldBeOpenedAtIsRefused(String name) throws Exception {
 		MockHttpServletResponse answer = changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form(name, "Vukovar", "HR"));
+				form(name, "Vukovarsko Polje", "HR"));
 
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(answer)).isEqualTo(TeamAdministrationWriteApi.THE_NAME_MAKES_NO_ADDRESS);
@@ -532,7 +532,7 @@ class TeamAdministrationWriteApiTest {
 	@Test
 	void aCountryNobodyServesIsRefused() throws Exception {
 		MockHttpServletResponse answer = changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dobar tim", "Vukovar", A_COUNTRY_NOBODY_SERVES, THE_LONGEST));
+				form("Dobar tim", "Vukovarsko Polje", A_COUNTRY_NOBODY_SERVES, THE_LONGEST));
 
 		assertThat(answer.getStatus()).isEqualTo(400);
 		assertThat(reasonIn(answer)).isEqualTo(TeamAdministrationWriteApi.THE_COUNTRY_IS_NOT_KNOWN);
@@ -562,7 +562,7 @@ class TeamAdministrationWriteApiTest {
 		seatOf(THE_TEAM, sitting);
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("  Dunavski trkači Vukovar  ", "Vukovar", "HR")).getStatus())
+				form("  Dunavski trkači Vukovar  ", "Vukovarsko Polje", "HR")).getStatus())
 				.isEqualTo(200);
 
 		assertThat(theSeat()).as("the seat held by %s moved", whoSits).isEqualTo(sitting);
@@ -585,7 +585,7 @@ class TeamAdministrationWriteApiTest {
 
 		assertThat(theSeat()).as("the seat is not empty, so this case starts from a held one").isNull();
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači", "Novi Sad", "RS", THE_SEAT)).getStatus())
+				form("Dunavski trkači", "Novosadsko Polje", "RS", THE_SEAT)).getStatus())
 				.isEqualTo(200);
 
 		assertThat(theSeat())
@@ -605,7 +605,7 @@ class TeamAdministrationWriteApiTest {
 		seatOf(THE_TEAM, competitorId(LAPSED));
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", organizer)).getStatus())
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", organizer)).getStatus())
 				.isEqualTo(200);
 
 		assertThat(theSeat()).isEqualTo(competitorId(LAPSED));
@@ -619,7 +619,7 @@ class TeamAdministrationWriteApiTest {
 	@ValueSource(strings = {ELSEWHERE, LAPSED, NOBODY_HAS_IT})
 	void theSeatGoesOnlyToSomebodyStandingInTheTeam(String number) throws Exception {
 		MockHttpServletResponse answer = changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", number));
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", number));
 
 		assertThat(answer.getStatus()).as("the seat went to %s", number).isEqualTo(409);
 		assertThat(reasonIn(answer)).isEqualTo(TeamAdministrationWriteApi.HE_IS_NOT_IN_THE_TEAM);
@@ -639,7 +639,7 @@ class TeamAdministrationWriteApiTest {
 		seatOf(THE_TEAM, competitorId(THE_LONGEST));
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači", "Novi Sad", "RS", THE_SEAT)).getStatus())
+				form("Dunavski trkači", "Novosadsko Polje", "RS", THE_SEAT)).getStatus())
 				.isEqualTo(200);
 
 		assertThat(theSeat()).isEqualTo(competitorId(THE_SEAT));
@@ -661,15 +661,15 @@ class TeamAdministrationWriteApiTest {
 		seatOf(THE_TEAM, competitorId(THE_LONGEST));
 		db.sql("update team set admin_named_by_the_turn = true where id = ?").param(theTeam()).update();
 
-		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", "")).getStatus())
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novosadsko Polje", "RS", "")).getStatus())
 				.isEqualTo(200);
 		assertThat(namedByTheTurn()).as("a change that named no seat took the mark away").isTrue();
 
-		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", THE_LONGEST))
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novosadsko Polje", "RS", THE_LONGEST))
 				.getStatus()).isEqualTo(200);
 		assertThat(namedByTheTurn()).as("the same member sent again took the mark away").isTrue();
 
-		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novi Sad", "RS", THE_SEAT))
+		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(), form("Dunavski trkači", "Novosadsko Polje", "RS", THE_SEAT))
 				.getStatus()).isEqualTo(200);
 		assertThat(theSeat()).isEqualTo(competitorId(THE_SEAT));
 		assertThat(namedByTheTurn()).as("another member chosen by hand still reads as named by the turn").isFalse();
@@ -681,7 +681,7 @@ class TeamAdministrationWriteApiTest {
 		List<String> before = everyTeam();
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, nobodysKey,
-				form("Dobar tim", "Vukovar", "HR", THE_LONGEST)).getStatus())
+				form("Dobar tim", "Vukovarsko Polje", "HR", THE_LONGEST)).getStatus())
 				.isEqualTo(404);
 
 		assertThat(everyTeam()).isEqualTo(before);
@@ -698,7 +698,7 @@ class TeamAdministrationWriteApiTest {
 		clock.moveTo(Instant.parse(moment));
 
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", THE_LONGEST)).getStatus())
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", THE_LONGEST)).getStatus())
 				.as("a change was refused on %s", moment)
 				.isEqualTo(200);
 
@@ -712,7 +712,7 @@ class TeamAdministrationWriteApiTest {
 	@Test
 	void aChangeWaitingInTheQueueIsLeftWhereItIs() throws Exception {
 		assertThat(changeAs(MODERATOR_OVER_TEAMS, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", THE_LONGEST)).getStatus())
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", THE_LONGEST)).getStatus())
 				.isEqualTo(200);
 
 		assertThat(theWaitingChange())
@@ -730,7 +730,7 @@ class TeamAdministrationWriteApiTest {
 			THE_TEAMS_OWN_ADMINISTRATOR, A_PLAIN_MEMBER})
 	void nobodyButTheAdministrationGetsPastTheDoor(String who) throws Exception {
 		assertThat(changeAs(who, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", THE_LONGEST)).getStatus())
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", THE_LONGEST)).getStatus())
 				.as("%s changed a team", who)
 				.isEqualTo(404);
 
@@ -740,7 +740,7 @@ class TeamAdministrationWriteApiTest {
 	@Test
 	void somebodyWhoIsNotSignedInIsAskedToSignIn() throws Exception {
 		assertThat(changeAs(null, theTeam(),
-				form("Dunavski trkači Vukovar", "Vukovar", "HR", THE_LONGEST)).getStatus())
+				form("Dunavski trkači Vukovar", "Vukovarsko Polje", "HR", THE_LONGEST)).getStatus())
 				.isEqualTo(401);
 
 		assertThat(theRowOf(theTeam())).isEqualTo(asItStood());
@@ -828,7 +828,7 @@ class TeamAdministrationWriteApiTest {
 	private String whole(String name, String organizer, String bio, String link) {
 		Map<String, String> fields = new LinkedHashMap<>();
 		fields.put("name", name);
-		fields.put("city", "  Zemun  ");
+		fields.put("city", "  Zemunsko Polje  ");
 		fields.put("country", "RS");
 		fields.put("organizerMemberNumber", organizer);
 		fields.put("bio", bio);
@@ -863,7 +863,7 @@ class TeamAdministrationWriteApiTest {
 		assertThat(theNewTeam())
 				.as("the team is not in the database as the form named it, with its organizer in it"
 						+ " from the season a change of team takes effect in and in its seat")
-				.containsExactly("Zemunski trkači|Zemun|RS|true|Trčimo uz Savu.|https://zemun.example|"
+				.containsExactly("Zemunski trkači|Zemunsko Polje|RS|true|Trčimo uz Savu.|https://zemun.example|"
 						+ season + "|" + competitorId(FREE) + "|" + competitorId(FREE) + "|" + season
 						+ "|true");
 
@@ -1111,7 +1111,7 @@ class TeamAdministrationWriteApiTest {
 		freeMembersInsideTheWindow();
 		Map<String, String> fields = new LinkedHashMap<>();
 		fields.put("name", THE_NEW_TEAMS_NAME);
-		fields.put("city", "Zemun");
+		fields.put("city", "Zemunsko Polje");
 		fields.put("country", A_COUNTRY_NOBODY_SERVES);
 		fields.put("organizerMemberNumber", FREE);
 
@@ -1212,7 +1212,7 @@ class TeamAdministrationWriteApiTest {
 	private String changing(String bio, String link) {
 		Map<String, String> fields = new LinkedHashMap<>();
 		fields.put("name", THE_TEAMS_NAME);
-		fields.put("city", "Novi Sad");
+		fields.put("city", "Novosadsko Polje");
 		fields.put("country", "RS");
 		fields.put("bio", bio);
 		fields.put("link", link);
@@ -1287,7 +1287,7 @@ class TeamAdministrationWriteApiTest {
 		long change = db.sql("insert into team_proposal (competitor_id, team_id, name, bio, link,"
 						+ " city, country_id)"
 						+ " values ((select id from competitor where member_number = ?),"
-						+ " (select id from team where slug = ?), ?, '', '', 'Zemun',"
+						+ " (select id from team where slug = ?), ?, '', '', 'Zemunsko Polje',"
 						+ " (select id from country where code = 'RS'))"
 						+ " returning id")
 				.params(memberNumber, teamSlug, name)
@@ -1343,6 +1343,24 @@ class TeamAdministrationWriteApiTest {
 	 * @param email who asks, or null for somebody with no session at all - a request with no
 	 *              cookie header, the way a browser that has never signed in sends one
 	 */
+	@Test
+	void aTownOfTheCodebookTypedByTheAdministrationStandsOnItsRowWhenATeamIsMadeAndWhenItIsChanged() throws Exception {
+		freeMembersInsideTheWindow();
+		assertThat(makeAs(THE_SUPERADMIN, whole("Probni krug", FREE, "", "").replace("  Zemunsko Polje  ", "Vienna")
+				.replace("\"RS\"", "\"AT\"")).getStatus()).isEqualTo(201);
+		assertThat(theTownOf("probni-krug")).isEqualTo("2761369|-");
+
+		assertThat(changeAs(THE_SUPERADMIN, theTeam(), form("Dunavski trkači", "Beč", "AT", THE_LONGEST)).getStatus())
+				.isEqualTo(200);
+		assertThat(theTownOf(db.sql("select slug from team where id = ?").param(theTeam()).query(String.class).single()))
+				.isEqualTo("2761369|-");
+	}
+
+	private String theTownOf(String slug) {
+		return db.sql("select coalesce(p.geonames_id, 0) || '|' || coalesce(t.city, '-') from team t"
+				+ " left join place p on p.id = t.place_id where t.slug = ?").param(slug).query(String.class).single();
+	}
+
 	private MockHttpServletResponse changeAs(String email, long team, String body) throws Exception {
 		MockHttpServletRequestBuilder asking = put("/api/teams/" + team).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON).content(body);

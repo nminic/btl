@@ -121,7 +121,7 @@ export function PlaceField({
    * a control that lets it be contradicted is a control that files a race in the
    * wrong country. Only a town entered by hand leaves the choice open.
    *
-   * Recognised means the codebook holds this name **and holds it once**. 862
+   * Recognised means the codebook holds this name **and holds it once**. 864
    * names in it stand in more than one country, counted the way this counts
    * them (`countriesByName`), which is folded (`plainly`) rather than letter for
    * letter, and with the bracket a namesake carries read away: London is British
@@ -467,7 +467,7 @@ export function PlaceField({
           {offered.map((place, index) => (
             <li
               /* The town's own mark, which is what it is for. The name alone is
-                 not a key, since 644 names in the codebook stand in more than
+                 not a key, since 638 names in the codebook stand in more than
                  one country. Name and country do tell towns apart since
                  02.10.2026, when namesakes were given the nearest bigger town in
                  brackets, but a name is what a town is called today and not what

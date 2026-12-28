@@ -41,6 +41,7 @@ import { ServerSaid } from './account/ServerSaid'
 import { WHEN_DELETING_A_TEAM } from './admin/teamWrites'
 import { formatNumber, formatPoints } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { townShown } from '../data/townShown'
 import { podiumClass } from '../components/podium'
 import { teamOf } from '../data/derive'
 import { aTeamMayBeEntered, inYearlyWindow, seasonShown, transfersTakeEffect } from '../data/season'
@@ -322,7 +323,7 @@ export function TeamDetail() {
         const drawn = (totals: Totals, rows: Shown[], ring: Map<RaceCategory, number>) => (
           <>
             <PageMeta
-              title={t('seo.team.recordTitle', { name: team.name, city: team.city })}
+              title={t('seo.team.recordTitle', { name: team.name, city: townShown(team.city, team.country, locale) })}
               description={t('seo.team.recordDescription', { name: team.name })}
             />
 
@@ -432,7 +433,7 @@ export function TeamDetail() {
                   )}
                 </AskingThisTeam>
                 <p className="profile__meta">
-                  {team.city}
+                  {townShown(team.city, team.country, locale)}
                   {' · '}
                   {t('units.memberCount', { count: everMembers.length, number: formatNumber(everMembers.length, locale) })}
                 </p>

@@ -31,6 +31,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ExtendWith(OutputCaptureExtension.class)
 class MyCalendarApiTest extends ACalendarOfACase {
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private EventWriteApi events;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ATownFromTheCodebookOrTyped entered;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private TownNamed changed;
+
 	// -------------------------------------------------------------------------- what is in it
 
 	@Test
@@ -586,6 +595,63 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		assertThat(new String(reads(his).getContentAsByteArray())).contains("X-WR-CALNAME:BTL calendar\r\n");
 		assertThat(AnotherReader.said(eventsAt(addressOf(THE_OTHER, "whole")).get(hisEvent), "DESCRIPTION"))
 				.contains("uspon 120 m");
+	}
+
+	/**
+	 * The form sends a town as the page it stands on writes it (owner, 27.12.2026): „Beč" from the Serbian portal and
+	 * „Vienna" from the English one. Saved either way the event stands in the codebook's Vienna, and the calendar of each
+	 * language says its own name.
+	 */
+	@Test
+	void anEventSavedUnderEitherNameOfATownStandsInTheOneTownAndEachCalendarSaysItsOwnName() throws Exception {
+		long vienna = db.sql("select id from place where geonames_id = 2761369").query(Long.class).single();
+		String his = addressOf(THE_ASKER, "whole");
+
+		for (String typed : List.of("Beč", "Vienna", "Beč")) {
+			var standing = db.sql("select name, date from btl_event where id = ?").param(hisEvent)
+					.query((row, one) -> Map.entry(row.getString(1), row.getDate(2).toLocalDate())).single();
+			events.change(hisEvent, new EventWriteApi.Upsert(standing.getKey(), standing.getValue(), null, typed, "AT",
+					"race", false, "", "", null, null));
+
+			assertThat(db.sql("select place_id || '|' || coalesce(city, '-') from btl_event where id = ?").param(hisEvent)
+					.query(String.class).single()).as(typed).isEqualTo(vienna + "|-");
+
+			db.sql("update account set mail_language = 'sr' where email = ?").param(THE_ASKER).update();
+			assertThat(AnotherReader.said(eventsAt(his).get(hisEvent), "LOCATION")).as(typed).startsWith("Beč, ");
+			db.sql("update account set mail_language = 'en' where email = ?").param(THE_ASKER).update();
+			assertThat(AnotherReader.said(eventsAt(his).get(hisEvent), "LOCATION")).as(typed).isEqualTo("Vienna, Austria");
+		}
+	}
+
+	/**
+	 * A town is tied only where the name is one town's of that country, letter for letter: a name of another country, a
+	 * name the codebook does not hold and a name two towns answer to are kept as they were typed.
+	 */
+	@Test
+	void aNameThatIsNotExactlyOneTownOfItsCountryStaysAsTyped() {
+		long austria = db.sql("select id from country where code = 'AT'").query(Long.class).single();
+		long serbia = db.sql("select id from country where code = 'RS'").query(Long.class).single();
+
+		assertThat(TypedTown.written(db, null, "Vienna", serbia)).isEqualTo(new TypedTown.Columns(null, "Vienna", serbia));
+		// The one row of that name stands in Austria, so under Serbia it is not that town.
+		assertThat(TypedTown.written(db, null, "Beč", serbia)).isEqualTo(new TypedTown.Columns(null, "Beč", serbia));
+		assertThat(TypedTown.written(db, null, "vienna", austria)).isEqualTo(new TypedTown.Columns(null, "vienna", austria));
+
+		db.sql("update place set english_name = 'Vienna' where id = (select id from place where country_id = ?"
+				+ " and name <> 'Beč' order by rank limit 1)").param(austria).update();
+
+		assertThat(TypedTown.written(db, null, "Vienna", austria)).isEqualTo(new TypedTown.Columns(null, "Vienna", austria));
+	}
+
+	/** The town of a member, at registration and entry and at his own and the administration's change. */
+	@Test
+	void theTownOfAMemberTypedByEitherNameIsTheCodebooksRow() {
+		long vienna = db.sql("select id from place where geonames_id = 2761369").query(Long.class).single();
+
+		for (String typed : List.of("Vienna", " Beč ")) {
+			assertThat(entered.of(null, typed, "AT")).isEqualTo(new ATownFromTheCodebookOrTyped.Town(vienna, null, null));
+			assertThat(changed.named(null, typed, "AT")).contains(new TownNamed.Town(vienna, null, null, null));
+		}
 	}
 
 	@Test

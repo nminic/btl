@@ -1484,11 +1484,12 @@ class MeWriteApi {
 		   record would be the one place in the portal where a member's own row hands back a
 		   number he could not have sent. */
 		Standing standing = db.sql("select c.bio, c.profile_hidden, c.first_name, c.last_name,"
-						+ " c.address, c.phone, p.geonames_id, c.city, k.code, c.shirt_size,"
+						+ " c.address, c.phone, p.geonames_id, coalesce(p.name, c.city), coalesce(pk.code, k.code), c.shirt_size,"
 						+ " c.viber_community_at is not null, c.birthday_shown"
 						+ " from competitor c"
 						+ " left join place p on p.id = c.place_id"
 						+ " left join country k on k.id = c.country_id"
+						+ " left join country pk on pk.id = p.country_id"
 						+ " where c.id = ?")
 				.param(me)
 				.query((row, one) -> new Standing(row.getString(1), row.getBoolean(2),

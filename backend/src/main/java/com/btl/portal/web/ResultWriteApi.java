@@ -1255,10 +1255,12 @@ class ResultWriteApi {
 						pointsFor(typed.raceKind(), figures.distanceKm(), figures.ascentM(),
 								figures.descentM(), figures.seconds())));
 
-		return write(me, null, typed.day(), named, typed.raceKind(),
+		TypedTown.Columns town = TypedTown.written(db,
 				fromTheCodebook ? placeKey(typed.placeId()).orElseThrow() : null,
 				chosen || fromTheCodebook ? null : typed.city().strip(),
-				chosen || fromTheCodebook ? null : countryKey(typed.country()).orElseThrow(),
+				chosen || fromTheCodebook ? null : countryKey(typed.country()).orElseThrow());
+
+		return write(me, null, typed.day(), named, typed.raceKind(), town.placeKey(), town.city(), town.countryId(),
 				chosen ? new TheEvent(typed.eventId(), null)
 						: new TheEvent(null, typed.eventName().strip()),
 				kind, run, typed, named, picture, over);

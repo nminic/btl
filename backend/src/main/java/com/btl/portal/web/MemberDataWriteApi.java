@@ -861,9 +861,10 @@ class MemberDataWriteApi {
 		movedIf(moved, Field.ADDRESS, before.address(), after.address());
 		movedIf(moved, Field.PHONE, before.phone(), after.phone());
 		movedIf(moved, Field.VIBER_COMMUNITY, before.viberCommunity(), after.viberCommunity());
-		movedIf(moved, Field.TOWN, List.of(Objects.toString(before.placeId()), Objects.toString(before.city()),
-				Objects.toString(before.country())), List.of(Objects.toString(after.placeId()),
-				Objects.toString(after.city()), Objects.toString(after.country())));
+		/* BY THE NAME AND THE COUNTRY AND NOT BY THE MARK: a typed town the codebook holds is written as the codebook's
+		   row (`TypedTown`), which moves nothing the member can see, and no two towns of one country share a name. */
+		movedIf(moved, Field.TOWN, List.of(Objects.toString(before.city()), Objects.toString(before.country())),
+				List.of(Objects.toString(after.city()), Objects.toString(after.country())));
 		movedIf(moved, Field.SHIRT_SIZE, before.shirtSize(), after.shirtSize());
 
 		return moved;

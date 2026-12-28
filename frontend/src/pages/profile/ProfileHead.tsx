@@ -12,6 +12,7 @@ import type { Competitor, RacingPair, Team } from '../../data/types'
 import { fieldDate } from '../../forms/dateField'
 import { Sentence } from '../../i18n/Sentence'
 import { useI18n } from '../../i18n/useI18n'
+import { townShown } from '../../data/townShown'
 import { useProfileLink } from './useProfileLink'
 import { THE_DATA, useWhoReadsTheData } from './whoReadsTheData'
 
@@ -122,7 +123,7 @@ export function ProfileHead({
               {' · '}
             </>
           )}
-          {competitor.city}
+          {townShown(competitor.city, competitor.country, locale)}
           {' · '}
           {t('profile.memberSince', { season: competitor.firstSeason })}
           {' · '}
