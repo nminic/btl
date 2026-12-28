@@ -391,6 +391,28 @@ describe('the names on the way', () => {
     expect(stood(3, free, [])).toEqual([['Beograd', 0]])
   })
 
+  it('leave the first ones their room while the years play', () => {
+    const eight = nine.slice(0, 8)
+    const [first, other, wall] = [small('Eva', 200, 200), small('Ada', 150, 200), { ...small('x'.repeat(200), 225, 200), reach: 8 }]
+    const [taken, free] = [[...eight, first, wall, other], [...eight, first, other]].map((spots) => picture(spots, { size: TELEPHONE }))
+    const way = [{ at: 0, picture: must(taken, 'taken') }]
+    const plays = planOf(way, { at: 1, picture: must(free, 'free') }, LETTERS, 1)
+    const names = namesOn(must(taken, 'taken'), LETTERS, plays, 0, new Map()).map((one) => [one.said, one.side])
+
+    /* At the end both stand to the right of their lights. Until the light beside it is gone, the first has only the left. */
+    expect(resting(must(free, 'free')).slice(-2).map((one) => [one.said, one.side])).toEqual([['Eva', 0], ['Ada', 0]])
+    expect(names).toContainEqual(['Eva', 1])
+    expect(names.map(([name]) => name)).not.toContain('Ada')
+  })
+
+  it('go to another side at rest where a button has come over their own', () => {
+    const one = spot(beograd, 300, 200)
+    const made = planOf([], { at: 0, picture: picture([one]) }, LETTERS)
+    const under = picture([one], { buttons: [[320, 190, 340, 210]] })
+
+    expect(namesOn(under, LETTERS, made, 0, null).map((name) => name.side)).toEqual([1])
+  })
+
   it('that will not be there at the end stay while they have room, and none of them comes', () => {
     const one = spot(beograd, 300, 200)
     const goes = planOf([], { at: 1, picture: picture([]) }, LETTERS)

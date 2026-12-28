@@ -630,6 +630,17 @@ describe('the names on the map', () => {
     expect(played()).toEqual(once)
   })
 
+  it('that are among the first of a moment are there while the years play', () => {
+    const stage = full(5, 720, 440)
+
+    views.length = 0
+    stage.toggle()
+    screen.frames(450)
+
+    /* Fourteen and a half in the middle of it, and two fewer where only those come that stay to the end. */
+    expect(views.reduce((all, view) => all + view.labels.length, 0) / views.length).toBeGreaterThan(13.5)
+  })
+
   it('go under no button while the years play', () => {
     screen.stand('.racemap__over', 250, 150, 200, 120)
     over('racemap__over')

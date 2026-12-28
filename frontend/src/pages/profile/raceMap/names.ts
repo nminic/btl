@@ -299,9 +299,11 @@ export function planOf(way: Coming[], rest: Coming, letters: Letters, loose = 0)
   let later = rest.at
 
   for (const { at, picture } of [...way].reverse()) {
+    const placesOf = (names: Put[]) => new Set(names.map((one) => one.spot.place))
+    const own = placesOf(standing(picture, letters, { first, beyond: new Map() }, [], 0))
     /* While they may stand elsewhere the first names have their room before any beyond them. */
-    const elsewhere = at < loose ? firstNames(picture, letters).filter(({ spot }) => !first.has(spot.place)) : []
-    const there = new Set(standing(picture, letters, { first, beyond }, elsewhere, 0).map((one) => one.spot.place))
+    const elsewhere = at < loose ? firstNames(picture, letters).filter(({ spot }) => !own.has(spot.place)) : []
+    const there = placesOf(standing(picture, letters, { first, beyond }, elsewhere, 0))
 
     for (const names of [first, beyond]) {
       for (const [place, one] of [...names].filter(([place]) => !there.has(place))) {

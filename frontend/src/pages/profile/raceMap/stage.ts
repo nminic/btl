@@ -29,8 +29,6 @@ const ASKED = 3
 /** The most steps from where nothing plays any more: every picture comes in far fewer, and none that goes nowhere is waited
  *  for. */
 const MOST = 1000
-/** How long before the playing ends its names begin to stand as they will at rest, in seconds. */
-const SETTLES = 1
 const AT_THE_END: Moment = { second: Infinity, playing: false, end: true }
 
 /** Whether the reader asked for less motion. */
@@ -565,7 +563,7 @@ export class Stage {
       })
 
       if ((next === null && !plays) || step === most) {
-        return planOf(way, { at, picture: picture(going.goal) }, letters, left - SETTLES)
+        return planOf(way, { at, picture: picture(going.goal) }, letters, left)
       }
 
       if (step % ASKED === 0) {
