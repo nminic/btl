@@ -31,7 +31,8 @@ import type { Answers, At } from './support/harness.ts'
  *    geometry and differs with every row and every width: `detail` 2 answers no button of the sheet
  *    (`components/Prompt.tsx`).
  * 4. **After a deletion the sentence stands in the window**, between the controls of the screen and the
- *    table, and moves nothing sideways.
+ *    table, and moves nothing sideways. On the teams it is in the bubble at the foot of
+ *    the screen (`teamTable.geometry.ts` asks where that stands under a long table).
  */
 
 test.use({ theDay: '2026-10-20' })
@@ -376,6 +377,11 @@ for (const screen of SCREENS) {
 
         const seen = await said.evaluate((one) => {
           const box = one.getBoundingClientRect()
+
+          /* THE BUBBLE LETS THE POINTER THROUGH (`components/Toast.css`; the teams say it there since 28.12.2026), so it is
+             given the pointer for this one question, which is about what is drawn and not about what is pressed. */
+          one.closest<HTMLElement>('.toast')?.style.setProperty('pointer-events', 'auto')
+
           /* WHAT STANDS AT THE MIDDLE OF IT: itself, or its own words. A box cut off by an ancestor, or covered, answers
              with something else, which is what „not cut off" is asked through. */
           const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
