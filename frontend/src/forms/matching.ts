@@ -21,7 +21,7 @@ const FROM_LETTERS = 2
  * through the form with a keyboard, so an unbounded list is a form somebody has
  * to tab through a hundred times to reach the next field. Eight of them stand in
  * about twenty rem, which is what the fields under the box move down by while it
- * is open; the list is the newest eight, so typing a third letter is how the older
+ * is open; the list is the newest eight (of those that hold the letters as typed, then of the rest), so typing a third letter is how the older
  * ones are reached.
  *
  * **Except the entries the box names exactly, which all stand, however many.** Owner,
