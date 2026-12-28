@@ -115,6 +115,42 @@ async function pressAt(page: Page, button: Locator): Promise<void> {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
+/** Keeps, on the page's own clock, when the new words were put on the second card and when every click after that came. */
+async function timeTheClicksFromTheChange(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const moments: number[] = []
+
+    Reflect.set(globalThis, 'moments', moments)
+    new MutationObserver(() => {
+      const second = document.querySelectorAll('li[tabindex]')[1]
+
+      if (moments.length === 0 && second?.textContent?.includes('Nove reči.') === true) {
+        moments.push(performance.now())
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+    document.addEventListener(
+      'click',
+      () => {
+        if (moments.length > 0) {
+          moments.push(performance.now())
+        }
+      },
+      true,
+    )
+  })
+}
+
+/** The longest the hand rested since the change, or for ever where the change was never seen. */
+async function longestRest(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const moments = Reflect.get(globalThis, 'moments') as number[]
+
+    return moments.length < 2
+      ? Number.MAX_SAFE_INTEGER
+      : Math.max(...moments.slice(1).map((moment, at) => moment - (moments[at] ?? 0)))
+  })
+}
+
 for (const at of SCREENS) {
   const where = `${String(at.width)}px`
 
@@ -125,6 +161,8 @@ for (const at of SCREENS) {
       const second = window.locator('li[tabindex]').nth(1)
       const approve = second.getByRole('button', { name: 'Odobri' })
 
+      /* Before the change, so that the moment it is drawn is read on the page and not when this case gets to see it. */
+      await timeTheClicksFromTheChange(page)
       await window.locator('li[tabindex]').first().getByRole('button', { name: 'Odobri' }).click()
       await expect.poll(() => sent.length).toBe(1)
       await expect.poll(() => approve.getAttribute('aria-disabled')).toBe('false')
@@ -133,21 +171,17 @@ for (const at of SCREENS) {
       await expect.poll(() => sent.length).toBe(2)
       await second.getByText('Nove reči.').waitFor({ state: 'attached' })
 
-      let last = Date.now()
-      let longest = 0
-
-      /* From before one press to after the next: what a slow machine spends inside a press is rest of the hand too. */
       for (let press = 0; press < 9; press += 1) {
-        const begun = Date.now()
-
         await pressAt(page, approve)
-        longest = Math.max(longest, Date.now() - last)
-        last = begun
         await page.waitForTimeout(180)
       }
 
+      /* From the change to the first click and from each click to the next: the silence is counted from the change, so
+         what a slow machine spends before the first click is rest of the hand too. */
+      const longest = await longestRest(page)
+
       if (longest >= 450) {
-        return `the hand rested for ${String(longest)} ms between two clicks`
+        return `the hand rested for ${String(Math.round(longest))} ms after the change or between two clicks`
       }
 
       expect(sent).toHaveLength(2)
