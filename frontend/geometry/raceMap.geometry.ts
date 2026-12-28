@@ -437,6 +437,8 @@ for (const screen of TALL) {
 
       /* The card begins at the head of the screen, and the standing under it is already seen. */
       await page.locator('.racemap').evaluate((one) => scrollBy(0, one.getBoundingClientRect().top))
+      /* The browser tells the card when it next has time, which on a busy machine is later than the pause below. */
+      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
       await page.waitForTimeout(200)
 
       const map = async () => (await page.locator('.racemap__map').boundingBox())?.y ?? NaN
