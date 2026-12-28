@@ -6,7 +6,9 @@ import { useTip } from '../../components/ActionButton'
 import { FilterRow } from '../../components/FilterRow'
 import { Prompt } from '../../components/Prompt'
 import { Resource } from '../../components/Resource'
+import { Toast } from '../../components/Toast'
 import { Datum, TwoLinesCell, TwoLinesRow, TwoLinesTable } from '../../components/TwoLines'
+import { useToast } from '../../components/useToast'
 import { useToday } from '../../clock/useClock'
 import { clearResourceCache } from '../../data/client'
 import { countryName } from '../../data/countryName'
@@ -80,8 +82,9 @@ type Opened =
  * (`TeamLogoModeration`) and the card of the queue of teams (`PendingQueue`, one item), so the rules, the keys and
  * the checks are one code with „Timovi” and „Novi timovi”, which stay as they are.
  *
- * <p><b>THE SENTENCE OF AN OUTCOME</b> stands in one place, under the table, until the bubble of PR 935 is merged
- * (owner, 20.12.2026: „oblačić u donjem uglu”); `tell` is the one door it is said through, so moving it is one line.
+ * <p><b>THE SENTENCE OF AN OUTCOME</b> is said in the bubble at the foot of the screen, as on „Takmičari” (owner, 28.12.2026,
+ * „Poruke o ishodu na strani Timovi u administraciji”: under a table longer than the screen it was out of sight), and `say`
+ * is the one door it is said through. What the server refuses stays in the window or on the card it is about.
  */
 export function TeamTable() {
   const { t } = useI18n()
@@ -100,7 +103,7 @@ export function TeamTable() {
   const kinds: ReadonlySet<TeamTaskKind> = own?.kinds ?? new Set(TEAM_TASKS)
   const [term, setTerm] = useState('')
   const [opened, setOpened] = useState<Opened | null>(null)
-  const [outcome, setOutcome] = useState<ReactNode>(null)
+  const [outcome, say] = useToast()
   /** The view the screen first opened on, so the rule of opening holds only at the first entry (the plan). */
   const [firstView, setFirstView] = useState<Operational | null>(null)
 
@@ -193,9 +196,9 @@ export function TeamTable() {
       setOpened((now) => (now?.act === 'members' && now.team.id === emptied ? null : now))
       setWritten(null)
       setDeleted(emptied)
-      setOutcome(t('admin.teamGone'))
+      say(t('admin.teamGone'))
     }
-  }, [emptied, t])
+  }, [emptied, say, t])
 
   /* AFTER A DECISION THE WINDOW GOES ON TO THE NEXT ITEM OF THE WORK LIST (the plan: „Posle odluke prozor sam prelazi
      na sledeću stavku radne liste”), chosen by its identity in the order the window was opened with, so a row that
@@ -203,7 +206,8 @@ export function TeamTable() {
   const waitingKey = waitingIds.join(',')
   /* WHAT THE SERVER SAID OF THE ITEM THE WINDOW STOOD ON goes on with the window, because the card that would have said it
      has gone: that an item was decided meanwhile by somebody else (review of PR 1130, S4). In the bubble
-     of the next window, or where every outcome of this screen is said when there is no next. */
+     of the next window, or where every outcome of this screen is said when there is no next. The two bubbles stand at one
+     place, so what is said in the window takes away what stood in the bubble of the screen, as in one bubble (`Toast`). */
   const lastSaid = useRef<string | null>(null)
 
   useEffect(() => {
@@ -218,15 +222,10 @@ export function TeamTable() {
 
     setOpened(next === undefined ? null : { ...opened, item: next, before })
 
-    if (next === undefined && before !== null) {
-      setOutcome(before)
+    if (before !== null) {
+      say(next === undefined ? before : null)
     }
-  }, [opened, ready, waitingKey])
-
-  /** The one door the sentence of an outcome is said through (see the note on this screen). */
-  function tell(words: ReactNode) {
-    setOutcome(words)
-  }
+  }, [opened, ready, say, waitingKey])
 
   /** Both resources a write of a team moves, read again: the team, and its members' `teamId`. */
   function readAgain() {
@@ -245,7 +244,12 @@ export function TeamTable() {
     )
   }
 
+  /* A NEW ANSWER STARTS WITH NOTHING SAID: that an item had been decided by somebody else, said after the last one and still
+     standing, read as the outcome of the next answer where that one is given within its four seconds (review of PR 1131, S1),
+     and it would stand over the bubble of the window. Every answer of this screen about a
+     waiting item is sent from one of the two windows that start here: of one item, and of the group review. */
   function moderate(task: TeamTask) {
+    say(null)
     setOpened({ act: 'moderate', item: task.item.id, order: workOrder(), before: null })
   }
 
@@ -315,7 +319,7 @@ export function TeamTable() {
               setDeleted(opened.team.id)
               readAgain()
               close()
-              tell(t('admin.teamGone'))
+              say(t('admin.teamGone'))
             }}
             onClose={close}
           />
@@ -394,6 +398,7 @@ export function TeamTable() {
                     onClick={() => {
                       const ids = new Set(inAction.map((task) => task.item.id))
 
+                      say(null)
                       setGroup({
                         scope: { fit: fitNow, barred: scopeNow.barred },
                         ids,
@@ -436,9 +441,6 @@ export function TeamTable() {
                   ))}
                 </TwoLinesTable>
               )}
-              <p role="status" className="team-table__said">
-                {outcome}
-              </p>
               {theWindow(teams, competitors, items)}
             </>
           )
@@ -458,6 +460,7 @@ export function TeamTable() {
           }}
         />
       )}
+      <Toast said={outcome} />
     </div>
   )
 }
