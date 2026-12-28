@@ -396,7 +396,11 @@
   background: var(--surface-hover);
 }
 
-.route-file > small {
+.route-file > span {
+  text-align: center;
+}
+
+.route-file > span > small {
   white-space: nowrap;
   color: var(--text-muted);
   font-size: 0.85rem;

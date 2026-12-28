@@ -161,7 +161,8 @@ it('is read by the page of the event, by the month of the calendar, by the form 
   ])
 })
 
-/* And the moment of a start is what a list is put in order by and what the head of the page counts down to (27.12.2026),
+/* And the moment of a start is what a list is put in order by, what the head of the page counts down to (27.12.2026) and
+   what the page asks before it takes the day of the race for over,
    never what is shown: it is not the clock of the place. `entityForms.ts` leaves it empty on a record just made, where the
    server has not said it yet. */
 it('and its moment is read where the order is decided, where it is counted down to, and nowhere else', () => {
@@ -173,6 +174,7 @@ it('and its moment is read where the order is decided, where it is counted down 
     'src/data/derive.ts',
     'src/data/startOrder.ts',
     'src/data/types.ts',
+    'src/pages/EventDetail.tsx',
     'src/pages/admin/entityForms.ts',
     'src/pages/event/EventHead.tsx',
   ])

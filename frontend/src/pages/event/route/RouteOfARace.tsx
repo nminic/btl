@@ -184,7 +184,10 @@ function Download({ line: { file } }: { line: CourseLine }) {
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
         <path d="M9 2.5v8.5M5.5 7.8 9 11.2l3.5-3.4M3 15h12" />
       </svg>
-      {t('event.route.download')} <small>GPX, {formatNumber(Math.max(1, Math.round(file.bytes / 1024)), locale)} KB</small>
+      {/* One thing beside the arrow, so that where the letters are large it breaks into lines inside the button. */}
+      <span>
+        {t('event.route.download')} <small>GPX, {formatNumber(Math.max(1, Math.round(file.bytes / 1024)), locale)} KB</small>
+      </span>
     </a>
   )
 }

@@ -1,6 +1,7 @@
 package com.btl.portal.web;
 
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.domain.town.ForeignTowns;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,7 +59,7 @@ class CompetitorMapApi {
 	private static final String ITS_TOWN = " case when town.latitude is not null then town.geonames_id"
 			+ " else -typed.id end as place,"
 			+ " coalesce(town.name, typed.name) as town_name,"
-			+ " town.english_name,"
+			+ " town.english_name, town.geonames_id,"
 			+ " coalesce(town.latitude, typed.latitude) as latitude,"
 			+ " coalesce(town.longitude, typed.longitude) as longitude,"
 			+ " its_country.code as country";
@@ -90,7 +91,7 @@ class CompetitorMapApi {
 	/**
 	 * @param id          the number GeoNames gives the town, as {@code /api/places} answers it, and a negative
 	 *                    number for a town somebody typed
-	 * @param englishName null when the town has no other name in English
+	 * @param englishName null when the English portal writes the town as the Serbian one does ({@link ForeignTowns})
 	 */
 	record Place(long id, String name, String englishName, String country, BigDecimal latitude, BigDecimal longitude) {
 	}
@@ -177,7 +178,8 @@ class CompetitorMapApi {
 				return null;
 			}
 
-			met.putIfAbsent(mark, new Place(mark, row.getString("town_name"), row.getString("english_name"),
+			met.putIfAbsent(mark, new Place(mark, row.getString("town_name"),
+					ForeignTowns.englishName(row.getObject("geonames_id", Long.class), row.getString("english_name")),
 					row.getString("country"), row.getBigDecimal("latitude"), row.getBigDecimal("longitude")));
 
 			return mark;

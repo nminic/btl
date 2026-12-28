@@ -31,6 +31,8 @@ export function coloursOf(courses: readonly Course[]): string[] {
 export type Routes = {
   map: EventCourses['map']
   of: (race: Race) => CourseLine | undefined
+  /** What tells the way of a race from every other: its line, its heights and its points, as they are drawn. */
+  wayOf: (race: Race) => string | undefined
   /** Every course but the one. */
   others: (line: CourseLine) => readonly CourseLine[]
   none: boolean
@@ -42,9 +44,18 @@ function routesOf({ map, courses }: EventCourses): Routes {
   const lines = courses.map(lineOf)
   const byRace = new Map(lines.map((one) => [one.raceId, one]))
 
+  const ways = new Map(
+    lines.map(({ raceId, heights, line, points }) => [
+      raceId,
+      /* The number of a point is its own with every race, so it is no part of the way. */
+      JSON.stringify([heights, line, points.map(({ name, kind, km, lat, lon }) => [name, kind, km, lat, lon])]),
+    ]),
+  )
+
   return {
     map,
     of: (race) => byRace.get(race.id),
+    wayOf: (race) => ways.get(race.id),
     others: (line) => lines.filter((other) => other !== line),
     none: lines.length === 0,
   }
