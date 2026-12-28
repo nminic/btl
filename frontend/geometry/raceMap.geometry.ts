@@ -413,16 +413,16 @@ for (const at of PHONES.filter((one) => one.text === 100)) {
   }
 }
 
+/** The same member with every one of his runs in one country. */
+const ONE_COUNTRY = {
+  places: places.map((one) => ({ ...one, country: 'RS', ...(one.id > 79 ? { latitude: 44, longitude: 20 } : {}) })),
+  races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: 'RS' })),
+  planned: [],
+}
+
 /** A member who ran in one country, and one who ran in many. */
 const COUNTRIES = {
-  one: {
-    ...ANSWERS,
-    [`/api/competitors/${HE}/map`]: {
-      places: places.map((one) => ({ ...one, country: 'RS', ...(one.id > 79 ? { latitude: 44, longitude: 20 } : {}) })),
-      races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: 'RS' })),
-      planned: [],
-    },
-  } satisfies Answers,
+  one: { ...ANSWERS, [`/api/competitors/${HE}/map`]: ONE_COUNTRY } satisfies Answers,
   many: ANSWERS,
 }
 
@@ -511,7 +511,7 @@ const PLANNED = (['HR', 'ME', 'MK'] as const).map((country, index) => ({ id: 900
 const PLANNING: Answers = {
   ...COUNTRIES.one,
   [`/api/competitors/${HE}/map`]: {
-    ...(COUNTRIES.one[`/api/competitors/${HE}/map`] as typeof HIS_MAP),
+    ...ONE_COUNTRY,
     planned: PLANNED.map(({ id, country }) => ({ race: id, place: null, country })),
   },
   '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },

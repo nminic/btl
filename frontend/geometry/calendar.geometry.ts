@@ -654,7 +654,7 @@ for (const at of [LIST[0], GRID[1], GRID[3]].filter((one) => one !== undefined))
     /* The same box and not another: one that closed would be opened again by the tile the mouse then found under it. */
     const held = await page.locator('.timetable').elementHandle()
 
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await page.locator(':focus').blur()
     await page.waitForTimeout(600)
     expect(await held?.evaluate((one) => one.isConnected), 'it closed under the mouse').toBe(true)
     await page.mouse.move(1, 1)
