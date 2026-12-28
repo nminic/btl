@@ -18,6 +18,11 @@ for (const { country, serbian, english } of foreignTowns) {
   TOWNS.set(`${country} ${english}`, { serbian, english })
 }
 
+/** Both names of a town, for a search: the owner had it find either (27.12.2026), on either portal. */
+export function townBothWays(city: string, country: string): string {
+  return `${townShown(city, country, 'sr')} ${townShown(city, country, 'en')}`
+}
+
 export function townShown(city: string, country: string, locale: string): string {
   const town = TOWNS.get(`${country} ${city}`)
 

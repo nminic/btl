@@ -526,6 +526,24 @@ class PagePreviewApiTest {
 		return json.readTree(Files.readString(Path.of("..", "frontend", "src", "i18n", language + ".json")));
 	}
 
+	/** Owner, 27.12.2026: the Serbian pages say „Beč", the English ones „Vienna", of an event and of a team alike. */
+	@Test
+	void aForeignTownIsSaidByTheLanguageOfThePageAndOfItsCard() throws Exception {
+		String vienna = "(select id from place where geonames_id = 2761369)";
+		db.sql("update btl_event set place_id = " + vienna + " where slug = 'beogradski-maraton-2027'").update();
+		db.sql("update team set place_id = " + vienna + ", city = null, country_id = null where slug = 'prvi-tim'").update();
+
+		for (Map.Entry<String, String> said : Map.of("sr", "Beč", "en", "Vienna").entrySet()) {
+			assertThat(content(page("/" + said.getKey() + "/kalendar/beogradski-maraton-2027", null).getContentAsString(),
+					"og:title")).as(said.getKey()).endsWith(", " + said.getValue());
+			assertThat(content(page("/" + said.getKey() + "/tim/prvi-tim", null).getContentAsString(), "og:title"))
+					.as(said.getKey()).startsWith("Prvi tim, " + said.getValue() + " ");
+		}
+
+		assertThat(shown("beogradski-maraton-2027", WhatACardSays.SERBIAN).facts().city()).isEqualTo("Beč");
+		assertThat(shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).facts().city()).isEqualTo("Vienna");
+	}
+
 	private String theCard() {
 		return shown("beogradski-maraton-2027", WhatACardSays.SERBIAN).card();
 	}

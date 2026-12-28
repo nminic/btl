@@ -1,5 +1,6 @@
 import type { PageMeta } from '../../app/pageMetaContext'
 import { daysOf } from '../../data/eventDays'
+import { townShown } from '../../data/townShown'
 import { kindHasRaces, type BtlEvent, type Race } from '../../data/types'
 import { daysBetween } from '../../forms/dateField'
 import type { Locale } from '../../i18n/config'
@@ -16,9 +17,10 @@ import { formatDate, formatDayAndMonth } from '../../i18n/format'
  * tab says a moment later.
  */
 
-type TheEvent = Pick<BtlEvent, 'id' | 'name' | 'date' | 'city' | 'kind'>
+type TheEvent = Pick<BtlEvent, 'id' | 'name' | 'date' | 'city' | 'country' | 'kind'>
 
 export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], t: Translate, locale: Locale): PageMeta {
+  const city = townShown(event.city, event.country, locale)
   const { first, last } = daysOf(event, kindHasRaces(event.kind) ? everyRace : [])
   const year = first.slice(0, 4)
   const between = (one: string, other: string) =>
@@ -37,10 +39,10 @@ export function eventInTheHead(event: TheEvent, everyRace: readonly Race[], t: T
     title: t('seo.event.recordTitle', {
       name: event.name.split(/\D+/).includes(year) ? event.name : `${event.name} ${year}`,
       days: between(shortened, formatDayAndMonth(last, locale)),
-      city: event.city,
+      city,
     }),
     whole: true,
     /* The days alone where there is no town; the calendar keeps no event without one. */
-    description: t('seo.event.recordDescription', { city: event.city, days }).replace(/^, /, ''),
+    description: t('seo.event.recordDescription', { city, days }).replace(/^, /, ''),
   }
 }

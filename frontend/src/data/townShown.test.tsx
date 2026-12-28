@@ -11,6 +11,7 @@ import { serverThat } from '../test/serverAnswers'
 import { SLOW } from '../test/slow'
 import foreignTowns from './foreignTowns.json'
 import { placesLike, type Place } from './places'
+import { search } from '../pages/admin/eventTableList'
 import { townShown } from './townShown'
 
 configure({ asyncUtilTimeout: SLOW / 2 })
@@ -138,19 +139,41 @@ describe('the public screens write a town by the language of the page', () => {
     }
   })
 
-  it('finds a competitor by the name of his town in either language', async () => {
-    const stop = everybodyInVienna('Beč')
+  /* A name nobody has finds nobody, so the two that find him are findings and not a box that was never read. */
+  it.each([
+    ['sr', 'Beč', 'Beč'],
+    ['en', 'Beč', 'Vienna'],
+  ] as const)('finds, in %s, a competitor by the name of his town in either language', async (locale, served, written) => {
+    const stop = everybodyInVienna(served)
 
     try {
       for (const typed of ['Beč', 'Vienna']) {
-        const page = renderAt(`/en/takmicari?q=${encodeURIComponent(typed)}`)
+        const page = renderAt(`/${locale}/takmicari?trazi=${encodeURIComponent(typed)}`)
 
-        await screen.findAllByText('Vienna')
+        await screen.findAllByText(written)
         page.unmount()
       }
+
+      renderAt(`/${locale}/takmicari?trazi=Budimpesta`)
+      await waitFor(() => {
+        expect(screen.getByRole('searchbox')).toHaveProperty('value', 'Budimpesta')
+      })
+      await waitFor(() => {
+        expect(document.querySelectorAll('.card__city')).toHaveLength(0)
+      })
     } finally {
       stop()
     }
+  })
+
+  it.each([['Beč'], ['Vienna']])('the administration finds an event in a town served as %s by either name', (served) => {
+    const event = anEvent({ city: served, country: 'AT' })
+
+    for (const typed of ['Beč', 'bec', 'Vienna']) {
+      expect(search([event], [], [], [], typed)?.events.has(event.id), typed).toBe(true)
+    }
+
+    expect(search([event], [], [], [], 'Budimpesta')?.events.size).toBe(0)
   })
 
   it.each([
