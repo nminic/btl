@@ -17,6 +17,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -112,7 +113,7 @@ class RosterShirtApi {
 	}
 
 	/** @param at what {@link Written} answered that order with */
-	record Undo(Integer season, OffsetDateTime at) {
+	record Undo(Integer season, Instant at) {
 	}
 
 	/**
@@ -284,13 +285,15 @@ class RosterShirtApi {
 			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
+		OffsetDateTime at = undo.at().atOffset(ZoneOffset.UTC);
+
 		return ResponseEntity.ok(inOneTransaction.execute(committing -> {
 			int shirts = db.sql("delete from member_shirt where season = ? and ordered_at = ? and ordered_by = ?"
-					+ " and given_at is null").params(undo.season(), undo.at(), asking.account()).update();
+					+ " and given_at is null").params(undo.season(), at, asking.account()).update();
 
 			if (shirts > 0) {
 				db.sql("update shirt_file set ordered_at = null where season = ? and ordered_at = ?")
-						.params(undo.season(), undo.at()).update();
+						.params(undo.season(), at).update();
 			}
 
 			return new TakenBack(shirts);
