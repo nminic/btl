@@ -562,8 +562,8 @@ describe('the names on the map', () => {
 
     const came = beyond.flatMap((one) => views.filter((view, at) => said(view).includes(one) && !(at > 0 && said(must(views[at - 1], 'view')).includes(one))))
 
-    /* Two are among the first of a moment before they stay. Reckoned from where the picture stands, eight come again. */
-    expect(came.length - beyond.length).toBe(2)
+    /* Three are among the first of a moment before they stay. Reckoned from where the picture stands, six come again. */
+    expect(came.length - beyond.length).toBe(3)
   })
 
   it('that had no room come when a place is chosen and the picture goes to it', () => {

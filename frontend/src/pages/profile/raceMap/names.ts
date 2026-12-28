@@ -35,6 +35,8 @@ type Put = { spot: Spot; label: Label; box: Box }
 
 /** To the right of the light, to the left, under it and over it, in the order they are tried. */
 const SIDES = [0, 1, 2, 3]
+/** And after those aslant: over the light and then under it, where the name begins at the light, or ends at it. */
+const ASLANT = [4, 5, 6, 7]
 /** How near to touching a name beyond the first ones may come on the way, in pixels, so that it does not blink where the
  *  frames go a little otherwise than was reckoned. */
 const APART = 3
@@ -45,8 +47,13 @@ const firstOf = ({ width }: Size) => (width < 500 ? 9 : width < 800 ? 16 : 26)
 function put(spot: Spot, side: number, { letter, wide }: Letters): Put {
   const said = spot.place.name
   const long = wide(said)
-  const x = side === 0 ? spot.x + spot.reach + 7 : side === 1 ? spot.x - spot.reach - 7 - long : spot.x - long / 2
-  const y = side === 2 ? spot.y + spot.reach + 13 * letter : side === 3 ? spot.y - spot.reach - 12 * letter : spot.y
+  /* Aslant it begins beside the light, and beside the middle of a large one, not at its far end. */
+  const aside = Math.min(spot.reach, 8)
+  const aslant = side % 2 === 0 ? spot.x + aside : spot.x - aside - long
+  const x =
+    side === 0 ? spot.x + spot.reach + 7 : side === 1 ? spot.x - spot.reach - 7 - long : side < 4 ? spot.x - long / 2 : aslant
+  const y =
+    side < 2 ? spot.y : side === 2 || side > 5 ? spot.y + spot.reach + 13 * letter : spot.y - spot.reach - 12 * letter
 
   return {
     spot,
@@ -122,39 +129,98 @@ function firstNames(picture: Picture, letters: Letters): Put[] {
   const names = fill([], [])
   const clear = names.filter(({ box }) => !picture.buttons.some((one) => meet(box, one)))
 
-  return apartFromOthers(clear.length === names.length ? names : fill(clear, picture.buttons), picture, letters)
+  return apartFromOthers(clear.length === names.length ? names : fill(clear, picture.buttons), SIDES, picture, letters)
 }
 
-/** One that has moved is by no light any more, so it moves once; it may leave room for another, hence again from the first. */
-function apartFromOthers(names: Put[], picture: Picture, letters: Letters): Put[] {
+/** The names with this one instead of that. */
+const instead = (names: Put[], one: Put, that: Put) => names.map((name) => (name === that ? one : name))
+
+/** These names, with every one that is by the light of another place on such a side where it is not. One that has moved is by
+ *  no light any more, so it moves once; it may leave room for another, hence again from the first. */
+function apartFromOthers(names: Put[], sides: number[], picture: Picture, letters: Letters): Put[] {
   for (const one of names.filter((name) => isBy(name, picture.spots, fromItsOwn(name)))) {
     const others = names.filter((name) => name !== one)
-    const free = onItsOwn(SIDES.map((side) => put(one.spot, side, letters)), picture, boxesOf(others, picture.buttons))
+    const free = onItsOwn(sides.map((side) => put(one.spot, side, letters)), picture, boxesOf(others, picture.buttons))
 
     if (free !== undefined) {
-      return apartFromOthers(names.map((name) => (name === one ? free : name)), picture, letters)
+      return apartFromOthers(instead(names, free, one), sides, picture, letters)
     }
   }
 
   return names
 }
 
-/** The names of a picture at rest: the first ones, and beyond them every other that covers no light at all. */
-function atRest(picture: Picture, letters: Letters): Plan {
-  const names = firstNames(picture, letters)
-  const plan: Plan = { first: new Map(names.map(({ label }) => [label.place, label.side])), beyond: new Map() }
+/** The names with one more, of this place, where a single name stands in its way and has another side to go to; the same
+ *  names where there is none such. */
+function withRoomMade(names: Put[], spot: Spot, picture: Picture, letters: Letters): Put[] {
+  const boxes = [...picture.buttons, ...picture.over]
 
-  for (const spot of namedOf(picture).filter((one) => !plan.first.has(one.place))) {
-    const taken = boxesOf(names, [...picture.buttons, ...picture.over])
-    const free = onItsOwn(SIDES.map((side) => put(spot, side, letters)), picture, taken)
+  for (const side of [...SIDES, ...ASLANT]) {
+    const one = put(spot, side, letters)
+    const [inTheWay, second] = names.filter((name) => meet(name.box, one.box))
 
-    if (free !== undefined) {
-      names.push(free)
-      plan.beyond.set(spot.place, { side: free.label.side, from: -Infinity })
+    if (inTheWay !== undefined && second === undefined && onItsOwn([one], picture, boxes) !== undefined) {
+      const others = names.filter((name) => name !== inTheWay)
+      const tried = [...SIDES, ...ASLANT].map((other) => put(inTheWay.spot, other, letters))
+      const free = onItsOwn(tried, picture, boxesOf([...others, one], boxes))
+
+      if (free !== undefined) {
+        return [...instead(names, free, inTheWay), one]
+      }
     }
   }
 
-  return plan
+  return names
+}
+
+/**
+ * The names of a picture at rest: the first ones, and beyond them every other that is by no light but its own. The places
+ * aslant are asked about when nothing more has room on the four sides, and a name is moved for another one last of all, so
+ * that both add names and take none away.
+ */
+function atRest(picture: Picture, letters: Letters): Plan {
+  let names = firstNames(picture, letters)
+  const first = new Set(names.map((one) => one.spot))
+  const nameless = () => {
+    const written = new Set(names.map((one) => one.spot))
+
+    return namedOf(picture).filter((one) => !written.has(one))
+  }
+  const fill = (sides: number[]) => {
+    for (const spot of nameless()) {
+      const taken = boxesOf(names, [...picture.buttons, ...picture.over])
+      const free = onItsOwn(sides.map((side) => put(spot, side, letters)), picture, taken)
+
+      names = free === undefined ? names : [...names, free]
+    }
+  }
+
+  fill(SIDES)
+  names = apartFromOthers(names, ASLANT, picture, letters)
+
+  for (const one of names.filter((name) => isBy(name, picture.spots, fromItsOwn(name)))) {
+    const others = names.filter((name) => name !== one)
+    const made = withRoomMade(others, one.spot, picture, letters)
+
+    names = made === others ? names : made
+  }
+
+  /* A name that is moved leaves room behind it, so all of it is asked again until nothing comes. */
+  for (let before = 0; before < names.length; ) {
+    before = names.length
+    fill([...SIDES, ...ASLANT])
+
+    for (const spot of nameless()) {
+      names = withRoomMade(names, spot, picture, letters)
+    }
+  }
+
+  const [there, beyond] = [names.filter((one) => first.has(one.spot)), names.filter((one) => !first.has(one.spot))]
+
+  return {
+    first: new Map(there.map(({ label }) => [label.place, label.side])),
+    beyond: new Map(beyond.map(({ label }) => [label.place, { side: label.side, from: -Infinity }])),
+  }
 }
 
 /** The side each name stood on in the picture before; none where the picture is at rest. */

@@ -150,7 +150,7 @@ describe('the names of a picture at rest', () => {
     const lights = [[330, 200], [300, 223], [300, 178], [190, 211]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
     const names = (more: Spot[]) => resting(picture([spot(beograd, 300, 200), small('Dugačko ime1', 150, 200), ...more])).map((one) => one.side)
 
-    expect(names(lights.slice(0, 3)), 'the room was free already').toEqual([0, 0])
+    expect(names([]), 'they are by no light').toEqual([0, 0])
     expect(names(lights)).toEqual([1, 1])
   })
 
@@ -181,6 +181,124 @@ describe('the names of a picture at rest', () => {
 
     expect(at([210, 190, 260, 210]).find((one) => one.said === 'Deseti')?.side).toBe(1)
     expect(at([21, 0, 60, 500]).map((one) => one.side)).toEqual(Array.from({ length: 10 }, () => 0))
+  })
+})
+
+/* Where nothing has room beside a light, under it or over it. */
+describe('the names aslant', () => {
+  const long = 'x'.repeat(200)
+  /** Lights on both sides of a small light at 300, 200, and these over it and under it. */
+  const about = (over: number[], under: number[]) => [
+    ...[330, 270].map((x) => small(long, x, 200)),
+    ...over.map((x) => small(long, x, 183)),
+    ...under.map((x) => small(long, x, 217)),
+  ]
+  const where = (names: Label[], name = 'Niš') => names.filter((one) => one.said === name).map(({ side, x, y }) => [side, x, y])
+
+  it('begin over the light, end over it, begin under it and end under it', () => {
+    const at = (over: number[], under: number[]) =>
+      where(resting(picture([...nine, small('Ime', 300, 200), ...about(over, under)], { size: { width: 499, height: 500 } })), 'Ime')
+
+    expect(at([290], [290])).toEqual([[4, 303, 185]])
+    expect(at([310], [290])).toEqual([[5, 276, 185]])
+    expect(at([290, 310], [290])).toEqual([[6, 303, 216]])
+    expect(at([290, 310], [310])).toEqual([[7, 276, 216]])
+    expect(at([290, 310], [290, 310])).toEqual([])
+  })
+
+  it('begin beside the middle of a large light, and as much farther as the letters are larger', () => {
+    const large = { letter: 2, wide: (one: string) => one.length * 14 }
+    const lights = [[340, 200], [260, 200], [290, 245], [290, 155]].map(([x = 0, y = 0]) => small(long, x, y))
+
+    expect(where(resting(picture([spot(beograd, 300, 200, { reach: 20 }), ...lights]), large), 'Beograd')).toEqual([[4, 308, 156]])
+  })
+
+  it('are a side to go to for one of the first that is by the light of another place', () => {
+    expect(where(resting(picture([small('Niš', 300, 200), ...about([290], [290])])))).toEqual([[4, 303, 185]])
+  })
+
+  it('take the room of no name that has it on the four sides', () => {
+    /* The first has room over its light and to the right alone, and the second to its left alone, which is the same. */
+    const [first, second] = [small('Prvi', 300, 200), small('Dva', 343, 183)]
+    const lights = [...about([], [290, 310]), ...[[343, 167], [346, 201], [375, 183]].map(([x = 0, y = 0]) => small(long, x, y))]
+    const names = resting(picture([...nine, first, second, ...lights], { size: { width: 499, height: 500 }, buttons: [[284, 175, 298, 190]] }))
+
+    expect(where(names, 'Dva').map(([side]) => side)).toEqual([1])
+    expect(where(names, 'Prvi')).toEqual([])
+  })
+})
+
+describe('a name in the way of another', () => {
+  const sidesOf = (spots: Spot[], most: Spot[] = nine, buttons: Box[] = []) =>
+    Object.fromEntries(resting(picture([...most, ...spots], { size: { width: 499, height: 500 }, buttons })).slice(most.length).map((one) => [one.said, one.side]))
+  /** Lights that leave a small light at 200, 200 its right side alone. */
+  const about = [[180, 200], [190, 183], [210, 183], [190, 217], [210, 217]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
+  const only = small('Jedini', 200, 200)
+
+  it('goes to another side where it has one, so that both stand', () => {
+    const right = small('x'.repeat(200), 294, 200)
+
+    expect(sidesOf([small('Ada', 264, 200), right, only, ...about])).toEqual({ Ada: 2, Jedini: 0 })
+  })
+
+  it('goes to no side where a third one stands, and not at all for one that a button would cover', () => {
+    const right = small('x'.repeat(200), 294, 200)
+    const two = [small('Ada', 264, 200), right, only, ...about]
+
+    expect(sidesOf([small('Dar', 235, 216), ...two])).toEqual({ Ada: 4, Dar: 0, Jedini: 0 })
+    expect(sidesOf(two, nine, [[212, 195, 226, 205]])).toEqual({ Ada: 1 })
+  })
+
+  it('goes also for one of the first that is by the light of another place', () => {
+    const large = { ...small('x'.repeat(200), 299, 200), reach: 8 }
+
+    expect(sidesOf([small('Ada', 264, 200), only, large, ...about], [])).toEqual({ Ada: 2, Jedini: 0 })
+  })
+
+  it('stays where there is a second one in the way', () => {
+    const lights = [[328, 200], [268, 224], [212, 224], [240, 241]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
+
+    expect(sidesOf([small('Ada', 298, 200), small('Bea', 240, 224), small('Jedini dugi', 200, 200), ...lights, ...about])).toEqual({ Ada: 1, Bea: 3 })
+  })
+})
+
+/* Owner, 28.12.2026: „za Sarajevo baš ima prostora da bude lepo ispisano”. His own map as it is on a screen 607 wide: where
+   each place is, how far its light reaches and how wide its name is. */
+describe('the names about Sarajevo', () => {
+  const MAP: [string, number, number, number, number][] = [
+    ['Beograd', 371, 158, 23.5, 48], ['Novi Sad', 338, 125, 12.9, 51], ['Kula', 322, 98, 9.7, 25],
+    ['Sombor', 300, 86, 8.9, 45], ['Veliko Gradište', 426, 161, 8.9, 85], ['Petrovac na Mlavi', 421, 190, 8.9, 100],
+    ['Apatin', 293, 93, 7.7, 37], ['Ljubljana', 58, 65, 7.7, 51], ['Kostolac', 408, 165, 7.7, 58],
+    ['Mukinje', 117, 153, 7, 46], ['Novi Grad', 156, 140, 7, 58], ['Zrenjanin', 367, 115, 7, 53],
+    ['Skoplje', 422, 361, 6.3, 41], ['Odžaci', 308, 106, 6.3, 38], ['Kruševac', 417, 248, 6.3, 50],
+    ['Dubrovnik', 247, 315, 6.3, 59], ['Ruma', 338, 143, 6.3, 33], ['Subotica', 329, 61, 6.3, 49],
+    ['Šabac', 330, 162, 6.3, 33], ['Pančevo', 381, 153, 5.4, 50], ['Kragujevac', 395, 216, 5.4, 62],
+    ['Crikvenica', 68, 130, 5.4, 58], ['Baja', 292, 55, 5.4, 24], ['Osijek', 278, 102, 5.4, 35],
+    ['Banja Luka', 200, 160, 5.4, 61], ['Tuzla', 277, 178, 5.4, 29], ['Svilajnac', 410, 200, 5.4, 49],
+    ['Surčin', 362, 159, 4.4, 43], ['Palić', 334, 60, 4.4, 36], ['Irig', 339, 140, 4.4, 29],
+    ['Split', 160, 253, 4.4, 25], ['Zagreb', 135, 83, 4.4, 40], ['Kovačica', 380, 135, 4.4, 58],
+    ['Kanjiža', 350, 64, 4.4, 40], ['Brčko', 285, 153, 4.4, 32], ['Ilok', 314, 127, 4.4, 29],
+    ['Mostar', 232, 265, 4.4, 40], ['Čačak', 365, 225, 4.4, 33], ['Jagodina', 413, 219, 4.4, 51],
+    ['Bor', 457, 212, 4.4, 20], ['Ugrinovci', 357, 153, 4.4, 65], ['Niš', 447, 266, 3, 18],
+    ['Čortanovci', 348, 132, 3, 72], ['Tekeriš', 322, 176, 3, 50], ['Bijeljina', 306, 162, 3, 65],
+    ['Nikšić', 291, 306, 3, 34], ['Bileća', 264, 299, 3, 33], ['Kučevo', 435, 182, 3, 41],
+    ['Sarajevo', 260, 228, 3, 48], ['Bečej', 349, 98, 3, 30], ['Vukovar', 294, 117, 3, 46],
+    ['Konjic', 240, 243, 3, 35], ['Murter', 115, 230, 3, 40], ['Ram', 417, 158, 3, 25], ['Ečka', 370, 120, 3, 29],
+  ]
+  const wide = new Map(MAP.map(([name, , , , long]) => [name, long]))
+  const spots = MAP.map(([name, x, y, reach]) => ({ ...small(name, x, y), reach }))
+  const buttons: Box[] = [
+    [9, 367, 129, 402],
+    [400, 367, 506, 402],
+  ]
+  const names = resting(picture(spots, { size: { width: 515, height: 412 }, buttons }), {
+    letter: 1,
+    wide: (name) => must(wide.get(name), name),
+  })
+
+  it('are there, Sarajevo and Konjic among them', () => {
+    expect(said(names)).toEqual(expect.arrayContaining(['Sarajevo', 'Konjic', 'Mostar', 'Tuzla', 'Split', 'Bileća', 'Nikšić', 'Čačak']))
+    expect(names).toHaveLength(33)
   })
 })
 
@@ -282,7 +400,7 @@ describe('the names of somebody who ran in many places', () => {
     expect(clear.filter((one) => buttons.some((button) => meet(boxOf(one), button)))).toEqual([])
 
     for (const one of free.slice(0, most).filter((name) => !buttons.some((button) => meet(boxOf(name), button)))) {
-      expect(clear.find((name) => name.said === one.said)).toEqual(one)
+      expect(said(clear), 'a name is lost').toContain(one.said)
     }
 
     const large = free.slice(most).filter((one) =>
@@ -290,5 +408,40 @@ describe('the names of somebody who ran in many places', () => {
     )
 
     expect(large, 'a name beyond the first ones covers a light').toEqual([])
+  })
+
+  /** The eight boxes a name may have, each with how far it stands from its light. */
+  const boxesFor = ({ x, y, reach, place }: Spot): [Box, number][] => {
+    const long = place.name.length * 7
+    const [over, under, aside] = [y - reach - 12, y + reach + 13, Math.min(reach, 8)]
+    const box = (from: number, middle: number): Box => [from - 4, middle - 8, from + long + 4, middle + 8]
+
+    return [
+      [box(x + reach + 7, y), 3],
+      [box(x - reach - 7 - long, y), 3],
+      ...[x - long / 2, x + aside, x - aside - long].flatMap((from): [Box, number][] => [
+        [box(from, over), 4],
+        [box(from, under), 5],
+      ]),
+    ]
+  }
+
+  it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))('leave no place without one that has room for it (%i)', (seed) => {
+    const size = { width: 326 + (seed % 3) * 200, height: 400 }
+    const full = aFullAtlas(40 + seed, seed)
+    const spots = spotsOf(full, restingFrame(full, size, Infinity, new Map()), size, END)
+    const names = resting(picture(spots, { size }))
+    const inside = ([left, top, right, bottom]: Box) => left >= 0 && right <= size.width && top >= 2 && bottom <= size.height - 2
+    const free = (one: Spot) =>
+      boxesFor(one).some(
+        ([box, apart]) =>
+          inside(box) &&
+          !names.some((name) => meet(box, boxOf(name))) &&
+          !spots.some(({ place, x, y, reach }) => place !== one.place && meet(box, [x - reach - apart, y - reach - apart, x + reach + apart, y + reach + apart])),
+      )
+    const nameless = spots.filter(({ place, x, y }) => x >= 8 && x <= size.width - 8 && y >= 8 && y <= size.height - 8 && !names.some((one) => one.place === place))
+
+    expect(nameless.length, 'every place has a name, so nothing is asked').toBeGreaterThan(0)
+    expect(nameless.filter(free).map((one) => one.place.name)).toEqual([])
   })
 })
