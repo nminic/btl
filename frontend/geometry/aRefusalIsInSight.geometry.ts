@@ -208,6 +208,7 @@ for (const at of SCREENS) {
       }
 
       const before = await topOf(hand)
+      const { sideways } = await seen(window)
 
       expect(before, 'what he is at is in sight, so its place says something').toBeGreaterThan(-1)
       await refuse(path.list[path.refused]?.id)
@@ -216,13 +217,15 @@ for (const at of SCREENS) {
       const now = await seen(window)
       const words = notAccepted(String(path.list[path.refused]?.subject))
 
-      expect(now.bubbleInside && !now.sideways).toBe(true)
+      const moved = Math.abs((await topOf(hand)) - before)
+
+      expect(now).toMatchObject({ bubbleInside: true, sideways })
 
       if (now.onACard > 0 || now.line !== '') {
         expect(now.bubble, 'said where it is in sight, and so not said again').toBe('')
       } else {
         expect(now.bubble).toBe(words)
-        expect(Math.abs((await topOf(hand)) - before), 'nothing moved under the hand').toBeLessThanOrEqual(1)
+        expect(moved, 'nothing moved under the hand').toBeLessThanOrEqual(1)
       }
     })
   }

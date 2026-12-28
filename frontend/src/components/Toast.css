@@ -25,9 +25,10 @@ body:has(.toast) {
 }
 
 /* AND AT THE FOOT OF A WINDOW THAT HOLDS A BUBBLE OF ITS OWN (`pages/admin/PendingQueue.tsx`), which scrolls by itself
-   over the page: the same room, for the same reason, always. */
+   over the page: room for the same reason, always. Half as much again, because the sentence it says there carries a name
+   and takes five lines at 360px with the text at 200 %. */
 .prompt:has(.toast) {
-  padding-block-end: calc(var(--space-48) * 2);
+  padding-block-end: calc(var(--space-48) * 3);
 }
 
 .toast__bubble {

@@ -1295,8 +1295,15 @@ export function PendingQueue({
     })
   }, [])
 
-  /* Before the page is painted, and after the button that takes the focus back and a swallowed press have scrolled it. */
-  useLayoutEffect(look)
+  /* In the second frame: the browser moves the page to hold what the reader is at in its place only as the first is drawn, and
+     the button that takes the focus back and a swallowed press have scrolled it by then. */
+  useEffect(() => {
+    if (placed.current.length > 0 || unseen.of.length > 0) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(look)
+      })
+    }
+  })
 
   const somethingUnseen = unseen.of.length > 0
 
