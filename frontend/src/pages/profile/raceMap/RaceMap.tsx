@@ -18,7 +18,7 @@ import { loadOutlines } from './outlines'
 import { BackButton, FarJourneys, TipBox, YearShown } from './OverTheMap'
 import { painterOn } from './paint'
 import { Stage } from './stage'
-import { Figures, Years } from './Years'
+import { Figures, FiguresLine, Years } from './Years'
 import './RaceMap.css'
 
 type His = {
@@ -126,7 +126,7 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
       ) : map.status === 'error' ? (
         <Unreadable said={t('profile.map.unreadable')} reading={map.reading} onRetry={map.readAgain} />
       ) : (
-        <Awaited />
+        <Awaited runs={scored.length + unscored.length} />
       )}
     </section>
   )
@@ -137,19 +137,18 @@ const THE_MIDDLE = '-50% 0px'
 
 /**
  * Writes on the card whether it is what is being watched, the thing at the middle of the screen, which decides what the
- * browser holds the page by (`RaceMap.css`). While the places are on their way the whole card is asked about: it grows
- * only at the foot of its list, so whatever of it stands at the middle stays where it is. Of the drawn one the map is
- * asked about. Taken off before the browser lays out a card with no map, so that the words of a read that failed stay
- * where the map was.
+ * browser holds the page by (`RaceMap.css`). The whole card is asked about, on its way and drawn: what comes later, the
+ * places and then the planned races, lengthens its list at the foot, and the figures over the map are held at their lines
+ * from the start (`Awaited`), so whatever of it stands at the middle stays where it is. Taken off before the browser lays
+ * out a card with no map, so that the words of a read that failed stay where the map was.
  */
 function useWatched(stage: Stage | null, status: string) {
   const card = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
     const whole = card.current
-    const map = whole?.querySelector('.racemap__map')
 
-    if (!whole || !map) {
+    if (!whole?.querySelector('.racemap__map')) {
       whole?.removeAttribute('data-watched')
 
       return
@@ -166,7 +165,7 @@ function useWatched(stage: Stage | null, status: string) {
       { rootMargin: THE_MIDDLE },
     )
 
-    sight.observe(map.classList.contains('racemap__map--awaited') ? whole : map)
+    sight.observe(whole)
 
     return () => sight.disconnect()
   }, [stage, status])
@@ -175,21 +174,15 @@ function useWatched(stage: Stage | null, status: string) {
 }
 
 /** The room of the map while its places are on their way, so that what is under it does not move when they come: the
- *  figures, the map and the years as high as they will be, and the one country everybody has. */
-function Awaited() {
+ *  figures, the map and the years as high as they will be, and the one country everybody has. The figures are written and
+ *  not shown, in the words they will have, so that with large letters they take as many lines as they will. The races are
+ *  known from the profile; a country and half as many places are a guess at how wide the other two will be. */
+function Awaited({ runs }: { runs: number }) {
   const { t } = useI18n()
 
   return (
     <>
-      <p className="racemap__figures">
-        {/* A large number and a small one, which stand on one line and make its height. */}
-        <span>
-          <b>&nbsp;</b>
-        </span>
-        <span>
-          <b>&nbsp;</b>
-        </span>
-      </p>
+      <FiguresLine countries={1} places={Math.ceil(runs / 2)} runs={runs} awaited />
       <div className="racemap__body">
         <div className="racemap__map racemap__map--awaited">
           <Loader inline label={t('profile.map.title')} />
