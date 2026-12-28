@@ -4,6 +4,8 @@ import com.btl.portal.TestcontainersConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -48,8 +50,18 @@ class TheHeadOfAnEventTakesOneConnectionTest {
 				+ " where slug = ?").param(SLUG).update();
 	}
 
+	/** The mark, the members and the counted races of these two are read with their own row, and have to stay so. */
+	@BeforeEach
+	void aTeamAndALeague() {
+		db.sql("insert into team (slug, name, bio, link, city, country_id, first_season) values (?, 'Jedna veza', '', '', 'Niš',"
+				+ " (select id from country where code = 'RS'), 2027)").param(SLUG).update();
+		db.sql("insert into league (slug, name, season, rules, prizes) values (?, 'Jedna veza', 2027, '', '')").param(SLUG).update();
+	}
+
 	@AfterEach
 	void gone() {
+		db.sql("delete from team where slug = ?").param(SLUG).update();
+		db.sql("delete from league where slug = ?").param(SLUG).update();
 		db.sql("delete from race where event_id = (select id from btl_event where slug = ?)").param(SLUG).update();
 		db.sql("delete from btl_event where slug = ?").param(SLUG).update();
 	}
@@ -62,6 +74,17 @@ class TheHeadOfAnEventTakesOneConnectionTest {
 
 		/* The second of the two days is a day of a race alone, so this says the races were read and not only the event. */
 		assertThat(block).contains("5. i 6. maj 2027.");
+		assertThat(card.find()).isTrue();
+		assertThat(http.perform(get(card.group(1))).andReturn().getResponse().getStatus()).isEqualTo(200);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"tim", "liga"})
+	void soAreTheOnesOfATeamAndOfALeague(String page) throws Exception {
+		String block = http.perform(get("/api/previews/page/sr").param("address", "/sr/" + page + "/" + SLUG)).andReturn()
+				.getResponse().getContentAsString();
+		Matcher card = Pattern.compile("(/api/cards/(team|league)/[^\"]*)\"").matcher(block);
+
 		assertThat(card.find()).isTrue();
 		assertThat(http.perform(get(card.group(1))).andReturn().getResponse().getStatus()).isEqualTo(200);
 	}

@@ -6,7 +6,6 @@ import com.btl.portal.domain.card.WhatACardSays;
 import com.btl.portal.domain.card.WhatAnEventSays;
 import com.btl.portal.domain.event.AStart;
 import com.btl.portal.domain.event.WhatAnEventCarries;
-import com.btl.portal.domain.photo.SmallPicture;
 import com.btl.portal.domain.season.SeasonClock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,8 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * THE CARDS OF EVENTS: what one shows as the calendar stands now, the address it is asked for at, and the picture.
@@ -43,11 +40,6 @@ class EventCards {
 	static final String ASKED_AT = "/api/cards/event/{card}.jpg";
 
 	private static final String THE_FOLDER = "/api/cards/event/";
-
-	/** The number of the event, the language, the version of the drawing and the digest of what is drawn. */
-	private static final Pattern A_NAME = Pattern.compile("^([0-9]{1,18})-(sr|en)[1-9][0-9]{0,3}-[0-9a-f]{16}$");
-
-	private static final int SHORT = 16;
 
 	private final JdbcClient db;
 	private final CalendarApi calendar;
@@ -74,29 +66,15 @@ class EventCards {
 	/** The event at an address of the calendar, as it is now, or nothing where there is none. */
 	Optional<Shown> at(String slug, WhatACardSays language) {
 		return found("e.slug = ?", slug, language).map(one -> new Shown(one.facts(), slug,
-				THE_FOLDER + one.id() + "-" + language.code() + EventCard.DESIGN + "-"
-						+ faceOf(one, language).digest().substring(0, SHORT) + ".jpg"));
+				CardsByNumber.addressOf(THE_FOLDER, one.id(), language, faceOf(one, language))));
 	}
 
 	/** The card of a name, drawn as the event stands now. */
 	CompetitorCards.Answer card(String name) {
-		Matcher spelt = A_NAME.matcher(name);
-
-		if (!spelt.matches()) {
-			return new CompetitorCards.NothingIsHere();
-		}
-
-		WhatACardSays language = WhatACardSays.of(spelt.group(2)).orElseThrow();
-		Optional<Found> event = found("e.id = ?", Long.valueOf(spelt.group(1)), language);
-
-		if (event.isEmpty()) {
-			return new CompetitorCards.NothingIsHere();
-		}
-
-		EventCard.Face face = faceOf(event.get(), language);
-
-		return CompetitorCards.answerOf(drawn.of(new SmallPictures.Key(face.digest(), "event"),
-				() -> Optional.of(new SmallPicture.Cut(EventCard.jpeg(face), "image/jpeg"))));
+		return CardsByNumber.read(name)
+				.flatMap(asked -> found("e.id = ?", asked.id(), asked.language())
+						.map(event -> CardsByNumber.drawn(drawn, faceOf(event, asked.language()), () -> null)))
+				.orElseGet(CompetitorCards.NothingIsHere::new);
 	}
 
 	private static EventCard.Face faceOf(Found event, WhatACardSays language) {

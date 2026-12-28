@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -77,13 +75,13 @@ class PagePreviewApi {
 			Map.entry("uslovi-koriscenja", "terms"));
 
 	private final EventCards events;
-	private final JdbcClient db;
+	private final TeamAndLeagueCards teamsAndLeagues;
 	private final Clock clock;
 	private final Portal portal;
 
-	PagePreviewApi(EventCards events, JdbcClient db, Clock clock, @Value("${btl.portal.address}") String portal) {
+	PagePreviewApi(EventCards events, TeamAndLeagueCards teamsAndLeagues, Clock clock, @Value("${btl.portal.address}") String portal) {
 		this.events = events;
-		this.db = db;
+		this.teamsAndLeagues = teamsAndLeagues;
 		this.clock = clock;
 		this.portal = new Portal(portal);
 	}
@@ -159,7 +157,7 @@ class PagePreviewApi {
 			LocalDate day = LocalDate.parse(asked);
 			Map<String, String> values = Map.of("date", new WhatAnEventSays(language).day(day));
 
-			return Optional.of(record(language, "calendarDay", values, "kalendar/dan/" + day));
+			return Optional.of(record(language, "calendarDay", values, "kalendar/dan/" + day, null, null));
 		} catch (DateTimeException notADay) {
 			return Optional.empty();
 		}
@@ -177,31 +175,24 @@ class PagePreviewApi {
 	}
 
 	private Page team(WhatACardSays language, String slug) {
-		return db.sql("select t.name, coalesce(town.name, t.city), town.english_name"
-						+ " from team t left join place town on town.id = t.place_id"
-						+ " where t.slug = ?")
-				.param(slug)
-				.query((row, one) -> Map.of("name", row.getString(1), "city",
-						language == WhatACardSays.SERBIAN ? row.getString(2)
-								: Objects.toString(row.getString(3), row.getString(2))))
-				.optional()
-				.map(values -> record(language, "team", values, "tim/" + slug))
+		return teamsAndLeagues.team(slug, language)
+				.map(shown -> record(language, "team", Map.of("name", shown.name(), "city", shown.also()), "tim/" + slug,
+						shown.card(), (language == WhatACardSays.SERBIAN ? "Kartica tima: " : "Team card: ") + shown.name()))
 				.orElseGet(() -> missing(language, "team", "tim/" + slug));
 	}
 
 	private Page league(WhatACardSays language, String slug) {
-		return db.sql("select name, season from league where slug = ? and season <= ?")
-				.param(slug)
-				.param(SeasonClock.theLatestSeasonOfAPublicLeague(ZonedDateTime.now(clock)))
-				.query((row, one) -> Map.of("name", row.getString(1), "season", row.getString(2)))
-				.optional()
-				.map(values -> record(language, "league", values, "liga/" + slug))
+		return teamsAndLeagues.league(slug, language)
+				/* A league is a competition in the English of the portal ({@code leagues.name}). */
+				.map(shown -> record(language, "league", Map.of("name", shown.name(), "season", shown.also()), "liga/" + slug,
+						shown.card(), (language == WhatACardSays.SERBIAN ? "Kartica lige: " : "Competition card: ") + shown.name()))
 				.orElseGet(() -> missing(language, "league", "liga/" + slug));
 	}
 
-	private static Page record(WhatACardSays language, String key, Map<String, String> values, String path) {
-		return logo(language, withTheLeague(WhatAPageSays.say(language, "seo." + key + ".recordTitle", values)),
-				WhatAPageSays.say(language, "seo." + key + ".recordDescription", values), path, true);
+	private static Page record(WhatACardSays language, String key, Map<String, String> values, String path, String card,
+			String cardAlt) {
+		return new Page(language, withTheLeague(WhatAPageSays.say(language, "seo." + key + ".recordTitle", values)),
+				WhatAPageSays.say(language, "seo." + key + ".recordDescription", values), path, true, card, cardAlt);
 	}
 
 	private static Page missing(WhatACardSays language, String key, String path) {
