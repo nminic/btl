@@ -567,7 +567,7 @@ describe('the picture', () => {
   })
 
   /* What the browser does with it is asked of Chrome (`geometry/raceMap.geometry.ts`). */
-  it('writes on the card whether its map is being watched', async () => {
+  it('writes on the card whether its map, or anything of it over the list, is being watched', async () => {
     answers()
     open()
     await shown()
@@ -576,6 +576,21 @@ describe('the picture', () => {
 
     expect(await written()).toBe(true)
     drawing.see(false)
+    expect(await written()).toBe(false)
+
+    /* The years or the figures, on the card and over the list. */
+    drawing.see(true, '.racemap')
+    expect(await written()).toBe(true)
+    drawing.see(true, '.racemap__list')
+    expect(await written()).toBe(false)
+    /* On a desk the list stands beside the map. */
+    drawing.see(true, '.racemap__map')
+    expect(await written()).toBe(true)
+    drawing.see(false, '.racemap__map')
+    expect(await written()).toBe(false)
+    drawing.see(false, '.racemap__list')
+    expect(await written()).toBe(true)
+    drawing.see(false, '.racemap')
     expect(await written()).toBe(false)
   })
 

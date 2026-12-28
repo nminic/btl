@@ -140,6 +140,17 @@ class SiteMapApiTest {
 		run(FIVE.get(1), five);
 		event("niko-2028", "2028-09-30", "race");
 
+		/* Three days that began before today: one goes on today, one ends tomorrow, and one ended yesterday. */
+		long over = event("tri-dana-do-danas-2028", "2028-09-29", "race");
+		race(over, "Prvi dan", "2028-09-29", 10);
+		race(over, "Poslednji dan", "2028-10-01", 10);
+		long on = event("tri-dana-do-sutra-2028", "2028-09-30", "race");
+		race(on, "Prvi dan", "2028-09-30", 10);
+		race(on, "Poslednji dan", "2028-10-02", 10);
+		long ended = event("dva-dana-do-juce-2028", "2028-09-29", "race");
+		race(ended, "Prvi dan", "2028-09-29", 10);
+		race(ended, "Poslednji dan", "2028-09-30", 10);
+
 		/* The same four with the member whose fee has lapsed: this season his run is shown to nobody, last season's is. */
 		long withLapsedNow = race(event("cetiri-i-bivsi-2028", "2028-05-05", "race"), "10 km", "2028-05-05", 10);
 		long withLapsedThen = race(event("cetiri-i-bivsi-2027", "2027-05-05", "race"), "10 km", "2027-05-05", 10);
@@ -169,7 +180,8 @@ class SiteMapApiTest {
 
 		below.addAll(List.of("kalendar/cetiri-i-bivsi-2027", "kalendar/plivanje-pet-clanova-2028",
 				"kalendar/pet-clanova-2028", "kalendar/danas-2028", "kalendar/sutra-2028", "kalendar/plivanje-sutra-2028",
-				"kalendar/druzenje-sutra-2028", "takmicar/000741-clan-broj-1", "takmicar/000742-clan-broj-2",
+				"kalendar/druzenje-sutra-2028",
+				"kalendar/tri-dana-do-danas-2028", "kalendar/tri-dana-do-sutra-2028", "takmicar/000741-clan-broj-1", "takmicar/000742-clan-broj-2",
 				"takmicar/000743-clan-broj-3", "takmicar/000744-clan-broj-4", "takmicar/" + TYPED + "-dorde-dole-jovanovic-sin",
 				"takmicar/" + GREEK, "tim/tim-sa-clanom", "tim/tim-bez-clana", "liga/liga-ove-sezone"));
 
