@@ -205,6 +205,14 @@ describe('the names on the way', () => {
     expect(said(namesOn(FREE, LETTERS, free, 0, new Map()))).toEqual([...names9, 'Deseti'])
   })
 
+  it('come beyond the first ones when the year that stood over their room is gone', () => {
+    const under = { ...FREE, over: [[190, 180, 300, 220] satisfies Box] }
+    const played = planOf([{ at: 0, picture: under }], { at: 1, picture: FREE }, LETTERS)
+
+    expect(said(namesOn(under, LETTERS, played, 0, new Map()))).toEqual(names9)
+    expect(said(namesOn(FREE, LETTERS, played, 1, new Map()))).toEqual([...names9, 'Deseti'])
+  })
+
   it('do not come where a light passes nearer than a name may be sure of', () => {
     const near = (x: number) => said(namesOn(FREE, LETTERS, planOf([{ at: 0, picture: at(x) }], { at: 1, picture: FREE }, LETTERS), 0, new Map()))
 
