@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest'
 import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../../data/client'
@@ -359,6 +360,7 @@ describe('the words searched for on „Takmičari”', () => {
     }
 
     document.addEventListener('click', stay, true)
+    onTestFinished(() => document.removeEventListener('click', stay, true))
 
     for (const one of roster) {
       rememberRosterTerm('Petar')
@@ -384,7 +386,6 @@ describe('the words searched for on „Takmičari”', () => {
       }
     }
 
-    document.removeEventListener('click', stay, true)
     rememberRosterTerm('')
   })
 
