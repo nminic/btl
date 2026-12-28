@@ -146,7 +146,7 @@ describe('every box that searches', () => {
   })
 
   it('offers nothing beside more than eight editions of the name typed', () => {
-    const editions = Array.from({ length: 10 }, (_, index) => offer(String(index), 'Carska bara'))
+    const editions = Array.from({ length: 9 }, (_, index) => offer(String(index), 'Carska bara'))
     const others = [offer('x', 'Carska bara zimi'), offer('y', 'Carska bara leti')]
 
     expect(ids(matching('carska bara', [...others, ...editions]))).toEqual(editions.map((one) => one.id))
