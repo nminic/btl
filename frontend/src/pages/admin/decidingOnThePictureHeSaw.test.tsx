@@ -1,6 +1,7 @@
 import { configure, fireEvent, getConfig, screen, waitFor, within } from '@testing-library/react'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
+import { atRest } from '../../test/atRest'
 import { renderAt } from '../../test/render'
 import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
 import { did, refused, serverThat } from '../../test/serverAnswers'
@@ -337,6 +338,7 @@ describe('when the route says the picture is not the one the card drew', () => {
         'true',
       )
       thePictureArrives(cardOf('Neda Nedić'))
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
 
       const bodies = asked
@@ -387,8 +389,10 @@ describe('when the route says the picture is not the one the card drew', () => {
 
       /* The new picture is waited for before the card's Odbij answers, as the first was. */
       thePictureArrives(cardOf('Neda Nedić'))
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odbij' }))
       await user.type(screen.getByLabelText('Razlog odbijanja'), 'Slika je i dalje mutna.')
+      await atRest()
       await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
 
       const bodies = asked
@@ -451,6 +455,7 @@ describe('when the route says the picture is not the one the card drew', () => {
         'false',
       )
 
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
 
       const bodies = asked
@@ -550,6 +555,43 @@ describe('when the route says the picture is not the one the card drew', () => {
  * other card's circle or the placeholder is another request. And the print stays beside it: `seenCrop` is
  * still what the queue served.
  */
+describe('a circle that moves where its card stands', () => {
+  it('is not approved by the next press, which says why in the sentence of a picture', async () => {
+    let read = 0
+    const { asked, stop } = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(9), mira()] : [neda(9, NEDA_DRAGGED), mira(12, NEDA_CROP)])
+      }
+
+      return path === decisionPath('21') ? refused(THE_PICTURE_WAS_CHANGED, 409) : path === decisionPath('23') ? did() : null
+    })
+
+    try {
+      const user = setupUser()
+
+      openQueue()
+      await screen.findByRole('list', { name: /Čeka/ })
+      thePictureArrives(cardOf('Neda Nedić'))
+      thePictureArrives(cardOf('Mira Mirić'))
+      vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      await waitFor(() => expect(read).toBe(2))
+      /* Her card was read again with another circle and nothing is said on it. */
+      expect(cardOf('Mira Mirić').queryByRole('alert')).toBeNull()
+
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+
+      expect(asked.filter((one) => one.path === decisionPath('23'))).toEqual([])
+      expect(await cardOf('Mira Mirić').findByRole('alert')).toHaveTextContent(THE_PICTURE_WAS_CHANGED)
+    } finally {
+      vi.restoreAllMocks()
+      stop()
+    }
+  }, SLOW)
+})
+
 describe('the circle the moderator moves', () => {
   /** The browser tells the page the picture arrived, with a size, so the sliders know their floor. */
   const thePictureArrivesAt = (name: string, width: number, height: number) => {
@@ -768,6 +810,7 @@ describe('the circle the moderator moves', () => {
 
       await waitFor(() => expect(cardOf('Neda Nedić').getByLabelText(sr.crop.x)).toHaveValue(String(NEDA_DRAGGED.x)))
 
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
 
       const bodies = asked

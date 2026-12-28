@@ -1,4 +1,5 @@
 import { act, configure, fireEvent, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { atRest } from '../../test/atRest'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { did, refused, serverThat, type Asked } from '../../test/serverAnswers'
@@ -635,6 +636,7 @@ describe('a picture that replaces another', () => {
 
       expect(send).toHaveAttribute('aria-disabled', 'false')
 
+      await atRest()
       await user.click(send)
 
       expect(decisionsIn(asked).filter((one) => one.path === decisionPath('21'))).toEqual([

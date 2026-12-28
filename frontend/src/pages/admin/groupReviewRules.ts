@@ -251,11 +251,15 @@ export const ALREADY_DECIDED = 'O stavci je već odlučeno.'
  * the run he sent, so what was reviewed is not what waits (the plan, §5: „Promenjeno, pogledaj
  * ponovo”). Held to the Java constants by `groupReviewRules.test.ts`, as the sentence above is.
  */
+export const THE_CHANGE_OF_THE_TEAM_WAS_CHANGED = 'Izmena tima je promenjena, pogledaj je ponovo.'
+export const THE_PICTURE_WAS_CHANGED = 'Slika je promenjena, pogledaj je ponovo.'
+export const THE_TEXT_WAS_CHANGED = 'Tekst je promenjen, pogledaj ga ponovo.'
+export const THE_RUN_WAS_CHANGED = 'Prijava je promenjena, pogledaj je ponovo.'
 export const CHANGED_MEANWHILE: readonly string[] = [
-  'Izmena tima je promenjena, pogledaj je ponovo.',
-  'Slika je promenjena, pogledaj je ponovo.',
-  'Tekst je promenjen, pogledaj ga ponovo.',
-  'Prijava je promenjena, pogledaj je ponovo.',
+  THE_CHANGE_OF_THE_TEAM_WAS_CHANGED,
+  THE_PICTURE_WAS_CHANGED,
+  THE_TEXT_WAS_CHANGED,
+  THE_RUN_WAS_CHANGED,
 ]
 
 /**

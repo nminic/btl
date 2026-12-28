@@ -1,5 +1,6 @@
-import { configure, getConfig, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
+import { atRest } from '../../test/atRest'
 import { renderAt } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -249,6 +250,7 @@ describe('when the route says the text is not the one the card drew', () => {
          it tells the moderator why the text under him is another one. */
       expect(cardOf('Neda Nedić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
 
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
 
       const bodies = asked
@@ -294,8 +296,10 @@ describe('when the route says the text is not the one the card drew', () => {
       })
       expect(reads()).toBe(2)
 
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odbij' }))
       await user.type(screen.getByLabelText('Razlog odbijanja'), 'Još uvek prekratko.')
+      await atRest()
       await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
 
       const bodies = asked
@@ -308,6 +312,124 @@ describe('when the route says the text is not the one the card drew', () => {
       ])
     } finally {
       stop()
+    }
+  }, SLOW)
+})
+
+describe('a text that changes where its card stands', () => {
+  /*
+   * Neda's decision is refused, so the list is read again, and it is Mira's words that have changed: her card holds them
+   * with nothing said about it, and the hand that was deciding is still pressing. Neda's card is the first of the list and
+   * its words are the same, so a silence asked of the wrong card shows. The clock the silence reads is held, so no
+   * machine is slow enough to let the half second go by between two lines of a case.
+   */
+  function hersChange() {
+    let read = 0
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira()] : [neda(), mira('Volim kratke staze.')])
+      }
+
+      if (path === decisionPath('21')) {
+        return refused(THE_TEXT_WAS_CHANGED, 409)
+      }
+
+      return path === decisionPath('23') ? did() : null
+    })
+    const toMira = () => server.asked.filter((one) => one.path === decisionPath('23')).map((one) => JSON.parse(String(one.init?.body)))
+
+    return { ...server, toMira }
+  }
+
+  async function openedAndChanged(user: ReturnType<typeof setupUser>) {
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+    await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+    await screen.findByText('Volim kratke staze.')
+
+    return clock
+  }
+
+  /** Two frames, which is when the half second of the silence begins to be counted. */
+  const drawn = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
+  for (const how of ['the button', 'the letter', 'the box that hands it back'] as const) {
+    it(`is not decided by ${how} while the hand does not rest, says why, and is once it has`, async () => {
+      const server = hersChange()
+
+      try {
+        const user = setupUser()
+        const clock = await openedAndChanged(user)
+
+        await drawn()
+        expect(cardOf('Mira Mirić').queryByRole('alert'), 'something was said before anything was pressed').toBeNull()
+
+        const press = async () => {
+          if (how === 'the button') {
+            await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+          } else if (how === 'the letter') {
+            act(() => cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }).focus())
+            await user.keyboard('o')
+          } else {
+            await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+          }
+        }
+
+        if (how === 'the box that hands it back') {
+          await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odbij' }))
+          await user.type(screen.getByLabelText('Razlog odbijanja'), 'Prekratko.')
+          expect(cardOf('Mira Mirić').queryByRole('alert'), 'typing decides nothing and says nothing').toBeNull()
+        }
+
+        await press()
+
+        expect(server.toMira()).toEqual([])
+        expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+
+        /* A press inside the half second makes it last that much longer. */
+        clock.mockReturnValue(1_000_400)
+        await press()
+        clock.mockReturnValue(1_000_800)
+        await press()
+        expect(server.toMira()).toEqual([])
+
+        clock.mockReturnValue(1_002_000)
+        await press()
+        await waitFor(() => expect(server.toMira()).toHaveLength(1))
+        expect(server.toMira()[0]).toMatchObject({ seenText: 'Volim kratke staze.' })
+      } finally {
+        vi.restoreAllMocks()
+        server.stop()
+      }
+    }, SLOW)
+  }
+
+  it('keeps silent longer for any key pressed on the card, one that decides nothing included', async () => {
+    const server = hersChange()
+
+    try {
+      const user = setupUser()
+      const clock = await openedAndChanged(user)
+
+      await drawn()
+      /* The card whose words did not change is silent about nothing: its press goes at once. */
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      expect(server.asked.filter((one) => one.path === decisionPath('21'))).toHaveLength(2)
+      act(() => cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }).focus())
+      clock.mockReturnValue(1_000_400)
+      await user.keyboard('z')
+      clock.mockReturnValue(1_000_800)
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+
+      expect(server.toMira()).toEqual([])
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
     }
   }, SLOW)
 })

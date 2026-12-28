@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
@@ -18,6 +18,7 @@ import { overall, rated } from '../event/overall'
 import { cardPictureOf, mayApprove, mayRefuse } from './cardPicture'
 import { authorHasAResult, figureOf, nameOfANewRace, seasonSentenceOf, type EventTask, type RunTask } from './eventWork'
 import type { CarriedComment } from './eventTableList'
+import { THE_RUN_WAS_CHANGED } from './groupReviewRules'
 import { PendingQueue } from './PendingQueue'
 import { thePublishedCommentDeleted } from './publishedCommentWrites'
 import type { Placing } from './placingTheRace'
@@ -31,10 +32,10 @@ import {
   hand,
   isTheQuickSecondPress,
   putTheLetterDown,
-  SECOND_PRESS_WITHIN,
   theLetterThatCameBefore,
   windowLeft,
 } from './lettersHand'
+import { useTheQuiet } from './useTheQuiet'
 import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import '../../styles/outsideLink.css'
 
@@ -67,22 +68,12 @@ const TYPING = 'input:focus, textarea:focus, select:focus'
  * press that is a repeat of the one before it is no press, so a hand still on the O when the window goes on to the next
  * task decides nothing of it.
  */
-function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQuick: (letter: string) => boolean): void {
+function keyedControl(pressed: KeyboardEvent, within: HTMLElement): HTMLElement | null {
   if (pressed.repeat || pressed.altKey || pressed.ctrlKey || pressed.metaKey || within.querySelector(TYPING) !== null) {
-    return
+    return null
   }
 
-  const letter = pressed.key.toLowerCase()
-  const control = within.querySelector<HTMLElement>(`[data-key="${letter}"]`)
-
-  if (control !== null) {
-    pressed.preventDefault()
-
-    if (!wasQuick(letter)) {
-      hand.letter = letter
-      control.click()
-    }
-  }
+  return within.querySelector<HTMLElement>(`[data-key="${pressed.key.toLowerCase()}"]`)
 }
 
 /**
@@ -95,55 +86,23 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQu
  * first has been painted), and a letter pressed before that is not counted.
  *
  * <p>**A RUN ITS MEMBER CHANGED UNDER THE OPEN WINDOW IS A TASK NOBODY HAS SEEN** ({@code shown} is the moment of the run
- * the window stands on): nothing is heard until it has been drawn and for {@link SECOND_PRESS_WITHIN} after, so a second
+ * the window stands on): nothing is heard until it has been drawn and the hand has stopped (`useTheQuiet`), so a second
  * O of the press the route refused, or an „o” still being typed into a field that went with the old run, approves nothing.
  * Every letter and not only the one that decided (MY reading, from the review of PR 1089: the hand that was typing decided
  * nothing, so it has no letter to be compared with).
  *
- * <p>**THE SILENCE LASTS UNTIL THE HAND HAS STOPPED FOR {@link SECOND_PRESS_WITHIN}, AND IT HOLDS FOR THE BUTTONS THAT
- * DECIDE AS WELL** (MY reading, from the review of PR 1113, not a decision of the owner's): every key pressed and every
- * decision asked for while it lasts makes it last that much longer. A hand that goes on typing would otherwise approve the
- * changed run after half a second, and then the next one, and Enter, the space bar or a click on „Odobri” would approve it
- * at once. The buttons are not switched off and keep the focus, so nothing is said to a screen reader; {@code stillQuiet}
- * is what a decision asks before it goes. A window that came on after a decision is not a changed run and is never quiet.
+ * <p>**THE SILENCE HOLDS FOR THE BUTTONS THAT DECIDE AS WELL** (MY reading, from the review of PR 1113, not a decision of
+ * the owner's): Enter, the space bar or a click on „Odobri” would otherwise approve the changed run at once. The buttons are
+ * not switched off and keep the focus; {@code stillQuiet} is what a decision asks before it goes. A window that came on
+ * after a decision is not a changed run and is never quiet.
+ *
+ * <p>**A PRESS THE SILENCE SWALLOWS THAT WOULD HAVE DECIDED IS ANSWERED** ({@code onSwallowed}, MY reading, from the review
+ * of PR 1115), because nothing else shows why nothing happened. A letter typed into a field, or one that decides nothing,
+ * is swallowed without a word.
  */
-function useTheKeysOfTheWindow(shown: string | null) {
-  /* Heard from this time on. */
-  const quietUntil = useRef(0)
-  const drawnAs = useRef(shown)
-
-  /* Whether the changed run is still not to be acted on, and if so, one more half second from this press. */
-  const stillQuiet = useCallback((): boolean => {
-    const now = performance.now()
-
-    if (now >= quietUntil.current) {
-      return false
-    }
-
-    quietUntil.current = Math.max(quietUntil.current, now + SECOND_PRESS_WITHIN)
-
-    return true
-  }, [])
-
-  useLayoutEffect(() => {
-    if (drawnAs.current === shown) {
-      return
-    }
-
-    drawnAs.current = shown
-    quietUntil.current = Number.POSITIVE_INFINITY
-    let second = 0
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => {
-        quietUntil.current = performance.now() + SECOND_PRESS_WITHIN
-      })
-    })
-
-    return () => {
-      cancelAnimationFrame(first)
-      cancelAnimationFrame(second)
-    }
-  }, [shown])
+function useTheKeysOfTheWindow(shown: string, onSwallowed: () => void) {
+  const quiet = useTheQuiet(new Map([['run', shown]]))
+  const stillQuiet = useCallback((): boolean => quiet('run'), [quiet])
 
   const body = useCallback((body: HTMLDivElement) => {
     let drawn = false
@@ -155,9 +114,27 @@ function useTheKeysOfTheWindow(shown: string | null) {
       putTheLetterDown()
     }
     const hear = (pressed: KeyboardEvent) => {
-      /* The key first, so one pressed before the window is drawn still counts as a hand that has not stopped. */
-      if (!stillQuiet() && drawn) {
-        pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
+      /* The silence first, so a key pressed before the window is drawn still counts as a hand that has not stopped. */
+      const swallowed = stillQuiet()
+      const control = keyedControl(pressed, body)
+
+      if (control === null) {
+        return
+      }
+
+      const letter = pressed.key.toLowerCase()
+
+      if (swallowed) {
+        if (letter === KEY.approve.toLowerCase()) {
+          onSwallowed()
+        }
+      } else if (drawn) {
+        pressed.preventDefault()
+
+        if (!isTheQuickSecondPress(letter, before, shownAt)) {
+          hand.letter = letter
+          control.click()
+        }
       }
     }
     let second = 0
@@ -178,7 +155,7 @@ function useTheKeysOfTheWindow(shown: string | null) {
       cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
     }
-  }, [stillQuiet])
+  }, [stillQuiet, onSwallowed])
 
   return { body, stillQuiet }
 }
@@ -244,7 +221,7 @@ export function RunWindow({
 }) {
   const { locale, t } = useI18n()
   const one = task.item
-  const { deciding, outFor, said, proofs, reportTheProof, decide } = useRunDecisions()
+  const { deciding, outFor, said, setSaid, proofs, reportTheProof, decide } = useRunDecisions()
   const figures = task.counted
   const [reason, setReason] = useState<string | null>(null)
   const [fixing, setFixing] = useState<Fixing | null>(null)
@@ -274,7 +251,11 @@ export function RunWindow({
     }
   }, [one.runSentAt])
 
-  const { body, stillQuiet } = useTheKeysOfTheWindow(one.runSentAt)
+  /* What the route says about a run changed under the hand, said where it is said, for a press the silence swallowed. */
+  const sayItIsChanged = useCallback(() => {
+    setSaid({ id: one.id, answer: { got: 'refused', reason: THE_RUN_WAS_CHANGED } })
+  }, [setSaid, one.id])
+  const { body, stillQuiet } = useTheKeysOfTheWindow(String(one.runSentAt), sayItIsChanged)
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
   const day = task.day
@@ -292,6 +273,8 @@ export function RunWindow({
   const send = (answered: Parameters<typeof decide>[1]) => {
     /* Every button that decides comes through here: not yet, on a run changed under the hand (`useTheKeysOfTheWindow`). */
     if (stillQuiet()) {
+      sayItIsChanged()
+
       return
     }
 

@@ -431,8 +431,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
   {
     file: 'pages/admin/PendingQueue.tsx',
     how: 'boundary',
-    why: 'THE FILE\'S OWN: the queue of teams is drawn only in the window of one item over the screen „Timovi” since phase 3 of it (21.12.2026), and that screen draws nothing until the list of members has arrived (`combineResources`, held by `pages/member/proposeTeam.test.tsx`, „the queue of teams without the members”): a window never stands over a list that failed or is on its way, so this read has no state to say of its own. Until then the file said `verification.membersFailed` and refused the decision while the list failed; the sentence is gone with the state that could not be reached (the coverage threshold named it).',
-    calls: [{ shape: 'dataOr', call: 'dataOr(membersState, [])' }],
+    why: 'THE FILE\'S OWN: the queue of teams is drawn only in the window of one item over the screen „Timovi” since phase 3 of it (21.12.2026), and that screen draws nothing until the list of members has arrived (`combineResources`, held by `pages/member/proposeTeam.test.tsx`, „the queue of teams without the members”): a window never stands over a list that failed or is on its way, so this read has no state to say of its own. Until then the file said `verification.membersFailed` and refused the decision while the list failed; the sentence is gone with the state that could not be reached (the coverage threshold named it). MY REASONING for the second place, `state.status === \'ready\' ? state.data[0] : []`: it draws no list, it only names the cards whose change under the hand is watched (`useTheQuiet`), and a failed read has no card to watch; the failure of that same `state` is said on the screen by the `<Resource state={state}>` the queue is drawn through.',
+    calls: [
+      { shape: 'dataOr', call: 'dataOr(membersState, [])' },
+      { shape: 'condition', call: "state.status === 'ready' ? state.data[0] : []" },
+    ],
   },
   {
     file: 'pages/admin/useQueueCounts.ts',
