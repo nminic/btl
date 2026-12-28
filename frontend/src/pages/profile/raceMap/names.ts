@@ -58,16 +58,26 @@ function put(spot: Spot, side: number, { letter, wide }: Letters): Put {
 const meet = (one: Box, other: Box, apart = 0) =>
   one[0] < other[2] + apart && one[2] > other[0] - apart && one[1] < other[3] + apart && one[3] > other[1] - apart
 
+const boxOf = ({ x, y, reach }: Spot): Box => [x - reach, y - reach, x + reach, y + reach]
+
+/** Whether a name comes so near one of these lights, its own not counted. */
+const isBy = ({ box, spot }: Put, lights: Spot[], apart: number) => lights.some((one) => one !== spot && meet(box, boxOf(one), apart))
+
+/** How far a name stands from its own light. Nearer than that to another one, it reads as the name of that one. */
+function fromItsOwn({ box, spot }: Put): number {
+  const own = boxOf(spot)
+
+  return Math.max(box[0] - own[2], own[0] - box[2], box[1] - own[3], own[1] - box[3])
+}
+
 /** Inside the picture, and clear of these boxes and of these lights but its own. */
-const isClear = ({ box, spot }: Put, { width, height }: Size, boxes: Box[], lights: Spot[], apart = 0) =>
-  box[0] >= 0 &&
-  box[2] <= width &&
-  box[1] >= 2 &&
-  box[3] <= height - 2 &&
-  !boxes.some((one) => meet(box, one, apart)) &&
-  !lights.some(
-    (one) => one !== spot && meet(box, [one.x - one.reach, one.y - one.reach, one.x + one.reach, one.y + one.reach], apart),
-  )
+const isClear = (one: Put, { width, height }: Size, boxes: Box[], lights: Spot[], apart = 0) =>
+  one.box[0] >= 0 &&
+  one.box[2] <= width &&
+  one.box[1] >= 2 &&
+  one.box[3] <= height - 2 &&
+  !boxes.some((other) => meet(one.box, other, apart)) &&
+  !isBy(one, lights, apart)
 
 /** The places whose light is far enough inside the picture to be named. */
 const namedOf = ({ spots, size, shown }: Picture) =>
@@ -78,9 +88,15 @@ const largeOf = ({ spots }: Picture) => spots.filter((one) => one.reach > 7 || o
 
 const boxesOf = (names: Put[], more: Box[]) => [...more, ...names.map((one) => one.box)]
 
+/** The first of these where a name has room and is by no light but its own. */
+const onItsOwn = (tried: Put[], picture: Picture, boxes: Box[], apart = 0) =>
+  tried.find((one) => isClear(one, picture.size, boxes, [], apart) && !isBy(one, picture.spots, fromItsOwn(one) + apart))
+
 /**
  * THE FIRST NAMES, of the places with the most runs, as many as there always were. The buttons are asked about after all
- * of them have their room, so that a name moved off a button takes the place of no other.
+ * of them have their room, so that a name moved off a button takes the place of no other. The small lights are asked about
+ * last and for the same reason: a name that stands by the light of another place goes to a side where it stands by none,
+ * and where there is no such side it stays.
  */
 function firstNames(picture: Picture, letters: Letters): Put[] {
   const large = largeOf(picture)
@@ -106,7 +122,21 @@ function firstNames(picture: Picture, letters: Letters): Put[] {
   const names = fill([], [])
   const clear = names.filter(({ box }) => !picture.buttons.some((one) => meet(box, one)))
 
-  return clear.length === names.length ? names : fill(clear, picture.buttons)
+  return apartFromOthers(clear.length === names.length ? names : fill(clear, picture.buttons), picture, letters)
+}
+
+/** One that has moved is by no light any more, so it moves once; it may leave room for another, hence again from the first. */
+function apartFromOthers(names: Put[], picture: Picture, letters: Letters): Put[] {
+  for (const one of names.filter((name) => isBy(name, picture.spots, fromItsOwn(name)))) {
+    const others = names.filter((name) => name !== one)
+    const free = onItsOwn(SIDES.map((side) => put(one.spot, side, letters)), picture, boxesOf(others, picture.buttons))
+
+    if (free !== undefined) {
+      return apartFromOthers(names.map((name) => (name === one ? free : name)), picture, letters)
+    }
+  }
+
+  return names
 }
 
 /** The names of a picture at rest: the first ones, and beyond them every other that covers no light at all. */
@@ -116,9 +146,7 @@ function atRest(picture: Picture, letters: Letters): Plan {
 
   for (const spot of namedOf(picture).filter((one) => !plan.first.has(one.place))) {
     const taken = boxesOf(names, [...picture.buttons, ...picture.over])
-    const free = SIDES.map((side) => put(spot, side, letters)).find((one) =>
-      isClear(one, picture.size, taken, picture.spots),
-    )
+    const free = onItsOwn(SIDES.map((side) => put(spot, side, letters)), picture, taken)
 
     if (free !== undefined) {
       names.push(free)
@@ -164,11 +192,10 @@ function lasting(
     const known = beyond.get(spot.place)
 
     if (known !== undefined) {
-      const name = put(spot, known.side, letters)
-      const taken = boxesOf(names, [...picture.buttons, ...picture.over])
+      const free = onItsOwn([put(spot, known.side, letters)], picture, boxesOf(names, [...picture.buttons, ...picture.over]), apart)
 
-      if (isClear(name, picture.size, taken, picture.spots, apart)) {
-        names.push(name)
+      if (free !== undefined) {
+        names.push(free)
       }
     }
   }
@@ -230,9 +257,9 @@ export function namesOn(picture: Picture, letters: Letters, plan: Plan, since: n
     ...others.filter(({ place }) => !before.has(place) && now.has(place)),
   ]) {
     const taken = boxesOf(names, picture.buttons)
-    const free = sidesFrom(before.get(spot.place), beyond.get(spot.place)?.side)
-      .map((side) => put(spot, side, letters))
-      .find((one) => isClear(one, picture.size, taken, large))
+    const tried = sidesFrom(before.get(spot.place), beyond.get(spot.place)?.side).map((side) => put(spot, side, letters))
+    const own = before.has(spot.place) ? undefined : onItsOwn(tried, picture, taken)
+    const free = own ?? tried.find((one) => isClear(one, picture.size, taken, large))
 
     if (free !== undefined && names.length < most) {
       names.push(free)

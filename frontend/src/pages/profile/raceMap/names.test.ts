@@ -101,15 +101,53 @@ describe('the names of a picture at rest', () => {
     [500, 16],
     [799, 16],
     [800, 26],
-  ])('may stand on a small light as one of the first, on a picture %i wide %i of them, and beyond them on none', (width, most) => {
-    const pairs = Array.from({ length: 40 }, (_, at) => [small(`Ime ${at}`, 40 + (at % 4) * 110, 30 + Math.floor(at / 4) * 40)])
-    const dots = pairs.map(([one]) => small('x'.repeat(200), must(one, 'one').x + 30, must(one, 'one').y))
-    const names = resting(picture([...pairs.flat(), ...dots], { size: { width, height: 500 } }))
+  ])('stand on a small light where there is no other side, as one of the first, on a picture %i wide %i of them, and beyond them on none', (width, most) => {
+    const all = Array.from({ length: 40 }, (_, at) => small(`Ime ${at}`, 60 + (at % 4) * 110, 40 + Math.floor(at / 4) * 60))
+    const around = (one: Spot, sides: number[][]) => sides.map(([x = 0, y = 0]) => small('x'.repeat(200), one.x + x, one.y + y))
+    const RIGHT = [30, 0]
+    const dots = all.flatMap((one, at) => around(one, at < 32 ? [RIGHT, [-30, 0], [0, 16], [0, -16]] : [RIGHT]))
+    const names = resting(picture([...all, ...dots], { size: { width, height: 700 } }))
     const over = names.filter((one) => dots.some((dot) => dot.x > one.x && dot.x < one.x + one.said.length * 7 && Math.abs(dot.y - one.y) < 3))
 
     expect(over).toHaveLength(most)
     expect(said(over)).toEqual(Array.from({ length: most }, (_, at) => `Ime ${at}`))
     expect(names.length).toBeGreaterThan(most)
+  })
+
+  /* A name that covers the light of another place, or stands as near to it as to its own, reads as the name of that place. */
+  it('stand on the first side where they are nearer to their own light than to any other', () => {
+    const at = (...lights: [number, number][]) =>
+      resting(picture([spot(beograd, 300, 200), ...lights.map(([x, y]) => small('x'.repeat(200), x, y))])).map((one) => one.side)
+    const [LEFT, UNDER, OVER]: [number, number][] = [
+      [250, 200],
+      [300, 223],
+      [300, 178],
+    ]
+
+    expect(at([330, 200])).toEqual([1])
+    expect(at([330, 200], must(LEFT, 'left'))).toEqual([2])
+    expect(at([330, 200], must(LEFT, 'left'), must(UNDER, 'under'))).toEqual([3])
+    expect(at([330, 200], must(LEFT, 'left'), must(UNDER, 'under'), must(OVER, 'over')), 'it is lost').toEqual([0])
+    /* The name ends at 300 + 8 + 7 + 49 + 4, three from its own light as it begins, and the other light reaches 3. */
+    expect(at([368 + 3 + 2.9, 200])).toEqual([1])
+    expect(at([368 + 3 + 3, 200])).toEqual([0])
+  })
+
+  it('that go to another side take the place of no other', () => {
+    expect(
+      resting(picture([spot(beograd, 300, 200), small('Niš', 230, 200), small('x'.repeat(200), 330, 200)])).map((one) => [one.said, one.side]),
+    ).toEqual([
+      ['Beograd', 2],
+      ['Niš', 0],
+    ])
+  })
+
+  it('go also where one that went before them has left the room', () => {
+    const lights = [[330, 200], [300, 223], [300, 178], [190, 211]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
+    const names = (more: Spot[]) => resting(picture([spot(beograd, 300, 200), small('Dugačko ime1', 150, 200), ...more])).map((one) => one.side)
+
+    expect(names(lights.slice(0, 3)), 'the room was free already').toEqual([0, 0])
+    expect(names(lights)).toEqual([1, 1])
   })
 
   it('go under no button, and one moved off it takes the place of no other', () => {
@@ -166,9 +204,9 @@ describe('the names on the way', () => {
   it('do not come where a light passes nearer than a name may be sure of', () => {
     const near = (x: number) => said(namesOn(FREE, LETTERS, planOf([{ at: 0, picture: at(x) }], { at: 1, picture: FREE }, LETTERS), 0, new Map()))
 
-    /* The name ends at 200 + 3 + 7 + 42 + 4, and the light reaches 3. */
-    expect(near(256 + 3 + 2.9)).toEqual(names9)
-    expect(near(256 + 3 + 3)).toEqual([...names9, 'Deseti'])
+    /* The name ends at 200 + 3 + 7 + 42 + 4, as far from another light as from its own, and the light reaches 3. */
+    expect(near(256 + 3 + 3 + 2.9)).toEqual(names9)
+    expect(near(256 + 3 + 3 + 3)).toEqual([...names9, 'Deseti'])
   })
 
   it('keep the side they had while it is free, and take the one of the end when the picture is at rest', () => {
@@ -178,6 +216,16 @@ describe('the names on the way', () => {
 
     expect(sideOf(on(FREE, 0, before))).toBe(2)
     expect(sideOf(on(FREE, 0, null))).toBe(0)
+  })
+
+  it('come on a side of their own, and do not leave the one they had for it', () => {
+    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS)
+    const one = spot(beograd, 300, 200)
+    const sides = (before: Map<Spot['place'], number>) =>
+      namesOn(picture([one, small('x'.repeat(200), 330, 200)]), LETTERS, nothing, 0, before).map((name) => name.side)
+
+    expect(sides(new Map())).toEqual([1])
+    expect(sides(new Map([[one.place, 0]]))).toEqual([0])
   })
 
   it('keep their place ahead of the ones of more runs that were not there', () => {
