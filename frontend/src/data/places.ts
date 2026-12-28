@@ -96,6 +96,31 @@ export function holds(text: string, typed: string): boolean {
   return plainly(text).includes(wanted) || (withPlainD(text)?.includes(wanted) ?? false)
 }
 
+/**
+ * Which entries of a list take the places of one that offers no more than `most` of them. Those that hold what was
+ * typed as it stands, in any case, take places first, and those found only by {@link holds} fill what is left: the
+ * second reading pushes nothing out of a bounded list (the coordinator's rule over PR 1122, after its review found
+ * „Carska bara” gone from the events offered for „car”). A set and not a list, because the caller draws them in the
+ * order of its own list.
+ */
+export function takingThePlaces<T>(all: readonly T[], most: number, textOf: (one: T) => string, typed: string): Set<T> {
+  const wanted = typed.toLocaleLowerCase()
+  const asTyped: T[] = []
+  const otherwise: T[] = []
+
+  for (const one of all) {
+    const text = textOf(one)
+
+    if (text.toLocaleLowerCase().includes(wanted)) {
+      asTyped.push(one)
+    } else if (holds(text, typed)) {
+      otherwise.push(one)
+    }
+  }
+
+  return new Set([...asTyped, ...otherwise].slice(0, Math.max(0, most)))
+}
+
 /** How many suggestions a list may hold. Enough to make the right town likely
  *  and few enough to read without scrolling past the form. */
 export const SUGGESTIONS = 8

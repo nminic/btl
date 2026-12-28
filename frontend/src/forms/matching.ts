@@ -1,4 +1,4 @@
-import { holds } from '../data/places'
+import { takingThePlaces } from '../data/places'
 import { everyOneNamedExactly } from './exactName'
 import type { Suggestion } from './types'
 
@@ -40,7 +40,8 @@ const AT_MOST = 8
  *
  * Case and marks are folded on both sides (`holds`), because somebody typing a race name types it the
  * way they say it and not the way it was entered; a name typed exactly is still told letter for letter. The order is the order it was
- * handed in, which is by date, newest first (owner).
+ * handed in, which is by date, newest first (owner). Of the eight, those that hold the letters as typed take places
+ * first (`takingThePlaces`), so folding the marks offers more and takes nothing away.
  */
 export function matching(value: string, all: readonly Suggestion[]): Suggestion[] {
   const asked = value.trim().toLocaleLowerCase()
@@ -52,19 +53,12 @@ export function matching(value: string, all: readonly Suggestion[]): Suggestion[
   /* The ones named exactly are each kept, and the others fill what is left of the eight, all in the order
      handed in. */
   const named = new Set(everyOneNamedExactly(all, asked))
-  let room = AT_MOST - named.size
+  const others = takingThePlaces(
+    all.filter((one) => !named.has(one)),
+    AT_MOST - named.size,
+    (one) => one.value,
+    asked,
+  )
 
-  return all.filter((one) => {
-    if (named.has(one)) {
-      return true
-    }
-
-    if (room > 0 && holds(one.value, asked)) {
-      room -= 1
-
-      return true
-    }
-
-    return false
-  })
+  return all.filter((one) => named.has(one) || others.has(one))
 }
