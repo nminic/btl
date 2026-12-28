@@ -97,7 +97,7 @@ class ATownKnowsWhereItStandsCarriedOverTest extends DatabaseTest {
 	/** Every town typed for want of one in the codebook lies in its own country: near a town of that country. */
 	@Test
 	void everyTypedTownStandsInItsOwnCountryAndIsNoTownOfTheCodebook() {
-		assertThat(db.sql("select count(*) from typed_town_position").query(Integer.class).single()).isEqualTo(75);
+		assertThat(db.sql("select count(*) from typed_town_position").query(Integer.class).single()).as("the 75 of V153 and Glavica of V154").isEqualTo(76);
 		assertThat(db.sql("select t.name from typed_town_position t where not exists (select 1 from place p"
 						+ " where p.country_id = t.country_id and abs(p.latitude - t.latitude) < 0.4"
 						+ " and abs(p.longitude - t.longitude) < 0.5)").query(String.class).list()).isEmpty();
