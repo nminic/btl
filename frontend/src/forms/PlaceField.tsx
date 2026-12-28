@@ -467,7 +467,7 @@ export function PlaceField({
           {offered.map((place, index) => (
             <li
               /* The town's own mark, which is what it is for. The name alone is
-                 not a key, since 638 names in the codebook stand in more than
+                 not a key, since 637 names in the codebook stand in more than
                  one country. Name and country do tell towns apart since
                  02.10.2026, when namesakes were given the nearest bigger town in
                  brackets, but a name is what a town is called today and not what

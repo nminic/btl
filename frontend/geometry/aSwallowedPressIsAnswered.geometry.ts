@@ -722,3 +722,136 @@ for (const { at, first, refused } of PATHS) {
       .toBe(true)
   })
 }
+
+/*
+ * THE NEW SENTENCE OF A SUBMISSION THAT CHANGED (owner, 28.12.2026), in the two places it stands: over the list for a
+ * press swallowed on a folded card, and where a card that changed and left used to be. With a long name and with letters
+ * twice as large, where it must wrap and not push the window sideways.
+ */
+const LONG_NAME = 'Aleksandra-Konstantina Stojanović-Radosavljević'
+
+const NAMED = [
+  { ...BIOGRAPHIES[0], id: 'ver-bio-1', date: '2026-12-11' },
+  { ...BIOGRAPHIES[0], id: 'ver-bio-2', date: '2026-12-12', who: LONG_NAME, subject: LONG_NAME },
+  { ...BIOGRAPHIES[0], id: 'ver-bio-3', date: '2026-12-13' },
+]
+
+const SAID = `Prijava "${LONG_NAME}" je promenjena, pogledaj je ponovo.`
+
+/** Whether the sentence is drawn whole inside its window, which is not pushed sideways, and can be brought into sight. */
+async function standsWhole(window: Locator, sentence: Locator): Promise<void> {
+  await sentence.scrollIntoViewIfNeeded()
+  expect(
+    await sentence.evaluate((one) => {
+      const drawn = one.getBoundingClientRect()
+      const frame = (one.closest('dialog, [role="dialog"]') ?? document.body).getBoundingClientRect()
+
+      return {
+        height: drawn.height > 0,
+        inside: drawn.left >= frame.left - 0.5 && drawn.right <= frame.right + 0.5,
+        uncut: one.scrollWidth <= one.clientWidth,
+      }
+    }),
+  ).toEqual({ height: true, inside: true, uncut: true })
+  expect(
+    await window.evaluate((one) =>
+      [one, ...one.querySelectorAll('*')]
+        .filter((each) => /auto|scroll/.test(getComputedStyle(each).overflowX) && each.scrollWidth > each.clientWidth)
+        .map((each) => each.className),
+    ),
+  ).toEqual([])
+}
+
+async function theNamedWindow(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+  const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+  await window.waitFor({ state: 'visible' })
+  await page.waitForTimeout(600)
+
+  return window
+}
+
+for (const at of [
+  { width: 360, text: 100 },
+  { width: 360, text: 200 },
+] satisfies At[]) {
+  test(`a press swallowed on a folded card is said over the list as a change, ${String(at.width)}px at ${String(at.text)}%`, async ({
+    open,
+  }) => {
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+        ...ANSWERS,
+        '/api/verification': NAMED.map((one) => ({ ...one, body: 'Stare reči.' })),
+      })
+      const sent: string[] = []
+
+      await page.route(
+        (url) => url.pathname === '/api/verification',
+        (route) =>
+          route.fulfill({
+            json: NAMED.map((one, place) => ({ ...one, body: place === 1 && sent.length > 0 ? 'Nove reči.' : 'Stare reči.' })),
+          }),
+      )
+      await page.route('**/api/verification/*/decision', (route) => {
+        sent.push(route.request().url())
+
+        return route.fulfill({ status: 409, json: { reason: CHANGED } })
+      })
+
+      const window = await theNamedWindow(page)
+      const cards = window.locator('li.pending__item')
+
+      await cards.nth(2).getByRole('button', { name: /^Prikaži: / }).click()
+      await pressAt(page, cards.first().getByRole('button', { name: 'Odobri' }))
+      await cards.nth(1).getByText('Nove reči.').waitFor({ state: 'attached' })
+
+      const started = Date.now()
+
+      await pressAt(page, cards.nth(1).getByRole('button', { name: 'Odobri' }))
+
+      if (Date.now() - started >= 450) {
+        return `the press came ${String(Date.now() - started)} ms after the change`
+      }
+
+      const line = window.locator('.pending__elsewhere')
+
+      await expect(line).toHaveText(SAID)
+      expect(sent).toHaveLength(1)
+      await standsWhole(window, line)
+
+      return null
+    })
+  })
+}
+
+for (const at of [...SCREENS, { width: 360, text: 200 }] satisfies At[]) {
+  test(`a card that changed and left is named where it stood, ${String(at.width)}px at ${String(at.text)}%`, async ({ open }) => {
+    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+      ...ANSWERS,
+      '/api/verification': [NAMED[0], NAMED[1]],
+    })
+    let pressed = false
+
+    await page.route(
+      (url) => url.pathname === '/api/verification',
+      (route) => route.fulfill({ json: pressed ? [NAMED[0]] : [NAMED[0], NAMED[1]] }),
+    )
+    await page.route('**/api/verification/*/decision', (route) => {
+      pressed = true
+
+      return route.fulfill({ status: 409, json: { reason: CHANGED } })
+    })
+
+    const window = await theNamedWindow(page)
+
+    await pressAt(page, window.locator('li.pending__item').nth(1).getByRole('button', { name: 'Odobri' }))
+    await expect(window.locator('li.pending__item')).toHaveCount(1)
+
+    const sentence = window.getByText(SAID)
+
+    await expect(sentence).toBeVisible()
+    await standsWhole(window, sentence)
+  })
+}

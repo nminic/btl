@@ -28,7 +28,7 @@ final class TypedTown {
 
 	/**
 	 * The marks ({@code geonames_id}) of the towns that are asked for by their English name too: the foreign towns
-	 * of V152, V154 and V155 ({@link ForeignTowns}), which a case reads out of those migrations in both directions, and
+	 * of V152, V154, V155 and V157 ({@link ForeignTowns}), which a case reads out of those migrations in both directions, and
 	 * Belgrade (792680), which the portal called so until the foreign towns got their two names.
 	 */
 	static final List<Long> ASKED_BY_THEIR_ENGLISH_NAME =
