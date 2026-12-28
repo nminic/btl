@@ -61,6 +61,8 @@ describe('the picture at rest', () => {
     expect(isInside(corners('RS'), restingFrame(atlas, WIDE, 0, SQUARE), WIDE, 14)).toBe(true)
     expect(isInside(corners('HR'), restingFrame(nowhere, WIDE, Infinity, SQUARE), WIDE, 14)).toBe(true)
     expect(restingFrame(nowhere, WIDE, Infinity, NONE)).toEqual({ x: 21, y: -47, scale: 45 })
+    /* A map of no width has a scale too, from which there is a way to another picture. */
+    expect(restingFrame(nowhere, { width: 0, height: 0 }, Infinity, NONE).scale).toBeGreaterThan(0)
   })
 
   it('stands over one town in its region and not over the town alone', () => {
