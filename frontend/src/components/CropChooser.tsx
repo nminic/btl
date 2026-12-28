@@ -114,6 +114,8 @@ export type Standing = {
   /** Asked at every press on the picture, and false where that press may not carry or size the circle: the card has just
    *  changed under the hand (`admin/useTheQuiet.ts`). The sliders and the keyboard are not asked. */
   mayDrag: () => boolean
+  /** What the circle on the screen was served as. A carry the hand began over another is let go (`CropWindow`). */
+  served: string
 }
 
 /**
@@ -164,6 +166,7 @@ function MovingTheCircleOfOneThatStands({ id, alt, chosen, onChange, standing }:
         }}
         onFailed={standing.onFailed}
         mayDrag={standing.mayDrag}
+        served={standing.served}
       >
         {shape !== null && (
           <CropSliders

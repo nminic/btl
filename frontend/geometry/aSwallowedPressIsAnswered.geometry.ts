@@ -115,6 +115,42 @@ async function pressAt(page: Page, button: Locator): Promise<void> {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
 }
 
+/** Keeps, on the page's own clock, when the new words were put on the second card and when every click after that came. */
+async function timeTheClicksFromTheChange(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const moments: number[] = []
+
+    Reflect.set(globalThis, 'moments', moments)
+    new MutationObserver(() => {
+      const second = document.querySelectorAll('li.pending__item')[1]
+
+      if (moments.length === 0 && second?.textContent?.includes('Nove reči.') === true) {
+        moments.push(performance.now())
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+    document.addEventListener(
+      'click',
+      () => {
+        if (moments.length > 0) {
+          moments.push(performance.now())
+        }
+      },
+      true,
+    )
+  })
+}
+
+/** The longest the hand rested since the change, or for ever where the change was never seen. */
+async function longestRest(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const moments: number[] = Reflect.get(globalThis, 'moments')
+
+    return moments.length < 2
+      ? Number.MAX_SAFE_INTEGER
+      : Math.max(...moments.slice(1).map((moment, at) => moment - (moments[at] ?? 0)))
+  })
+}
+
 for (const at of SCREENS) {
   const where = `${String(at.width)}px`
 
@@ -125,6 +161,8 @@ for (const at of SCREENS) {
       const second = window.locator('li[tabindex]').nth(1)
       const approve = second.getByRole('button', { name: 'Odobri' })
 
+      /* Before the change, so that the moment it is drawn is read on the page and not when this case gets to see it. */
+      await timeTheClicksFromTheChange(page)
       await window.locator('li[tabindex]').first().getByRole('button', { name: 'Odobri' }).click()
       await expect.poll(() => sent.length).toBe(1)
       await expect.poll(() => approve.getAttribute('aria-disabled')).toBe('false')
@@ -133,21 +171,17 @@ for (const at of SCREENS) {
       await expect.poll(() => sent.length).toBe(2)
       await second.getByText('Nove reči.').waitFor({ state: 'attached' })
 
-      let last = Date.now()
-      let longest = 0
-
-      /* From before one press to after the next: what a slow machine spends inside a press is rest of the hand too. */
       for (let press = 0; press < 9; press += 1) {
-        const begun = Date.now()
-
         await pressAt(page, approve)
-        longest = Math.max(longest, Date.now() - last)
-        last = begun
         await page.waitForTimeout(180)
       }
 
+      /* From the change to the first click and from each click to the next: the silence is counted from the change, so
+         what a slow machine spends before the first click is rest of the hand too. */
+      const longest = await longestRest(page)
+
       if (longest >= 450) {
-        return `the hand rested for ${String(longest)} ms between two clicks`
+        return `the hand rested for ${String(Math.round(longest))} ms after the change or between two clicks`
       }
 
       expect(sent).toHaveLength(2)
@@ -472,6 +506,14 @@ for (const at of LOW) {
 
         await expect(second.getByRole('alert')).toHaveText(CHANGED)
         expect(sent).toHaveLength(2)
+
+        /* On a computer every card is open, so nothing is named over the list and nothing pushes the list down. */
+        const line = window.locator('.pending__elsewhere')
+
+        if (at.width === 1280) {
+          await expect(line).toHaveText('')
+        }
+
         release()
 
         if (answered === 'taken') {
@@ -482,8 +524,201 @@ for (const at of LOW) {
 
         await expect(window.getByText(CHANGED)).toHaveCount(1)
 
+        if (at.width === 1280) {
+          await expect(line).toHaveText('')
+        }
+
         return null
       })
     })
   }
+}
+
+/*
+ * THE MOUSE IS HELD ON THE PICTURE WHEN THE LIST ARRIVES (review of PR 1121). The list is held back until the button is
+ * down, so no machine is too slow for the order of the two.
+ */
+for (const at of SCREENS) {
+  for (const circle of ['has moved', 'stands'] as const) {
+    test(`a carry under way when the list arrives, where the member's circle ${circle}, ${String(at.width)}px`, async ({ open }) => {
+      const before = { ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+        ...ANSWERS,
+        '/api/verification': [before],
+      })
+      const sent: { crop?: unknown; seenCrop?: unknown }[] = []
+      const served = { x: circle === 'has moved' ? 0.3 : 0.2, y: 0.6, size: 0.6 }
+      let release: () => void = () => {}
+      const held = new Promise<void>((done) => {
+        release = done
+      })
+
+      await page.route(
+        (url) => url.pathname === '/api/verification',
+        async (route) => {
+          if (sent.length === 0) {
+            return route.fulfill({ json: [before] })
+          }
+
+          await held
+
+          return route.fulfill({ json: [{ ...PICTURE, crop: served }] })
+        },
+      )
+      await page.route('**/api/verification/*/photo*', (route) =>
+        route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+      )
+      await page.route('**/api/verification/*/decision', (route) => {
+        sent.push(route.request().postDataJSON())
+
+        return route.fulfill({ status: 409, json: { reason: 'Stavku trenutno drži drugi moderator.' } })
+      })
+      await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+      const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+      await window.waitFor({ state: 'visible' })
+      await page.waitForTimeout(600)
+
+      const approve = window.getByRole('button', { name: 'Odobri' })
+      const sliders = window.locator('.crop__choosing input')
+      const drawn = async () => Promise.all((await sliders.all()).map((one) => one.inputValue()))
+
+      await expect(approve).toHaveAttribute('aria-disabled', 'false')
+      await expect.poll(async () => (await drawn())[0]).toBe('0.2')
+      await pressAt(page, approve)
+      await window.getByText('Stavku trenutno drži drugi moderator.').waitFor({ state: 'attached' })
+
+      const frame = window.getByText(/Na profilu se vidi deo slike u krugu/).locator('..')
+
+      await frame.scrollIntoViewIfNeeded()
+
+      const lit = await frame.boundingBox()
+
+      if (lit === null) {
+        throw new Error('the circle draws no box')
+      }
+
+      const x = lit.x + lit.width / 2
+      const y = lit.y + lit.height / 2
+
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+
+      const listRead = page.waitForResponse((one) => new URL(one.url()).pathname === '/api/verification')
+
+      release()
+      await listRead
+      await expect.poll(async () => (await drawn())[0]).toBe(String(served.x))
+      /* Past the silence of the change, so that nothing but the change itself is what lets go. */
+      await page.waitForTimeout(700)
+      await page.mouse.move(x + 1, y)
+
+      if (circle === 'has moved') {
+        expect(await drawn()).toEqual(['0.3', '0.6', '0.6'])
+        await page.mouse.move(x + 20, y - 20, { steps: 4 })
+        await page.mouse.up()
+        expect(await drawn()).toEqual(['0.3', '0.6', '0.6'])
+        await pressAt(page, approve)
+        await expect.poll(() => sent.length).toBe(2)
+        expect(sent[1]?.seenCrop).toEqual(served)
+        expect(sent[1]?.crop).toBeUndefined()
+      } else {
+        await page.mouse.move(x + 20, y - 20, { steps: 4 })
+        await page.mouse.up()
+        expect(await drawn()).not.toEqual(['0.2', '0.6', '0.6'])
+        await pressAt(page, approve)
+        await expect.poll(() => sent.length).toBe(2)
+        expect(sent[1]?.seenCrop).toEqual(served)
+        expect(sent[1]?.crop).not.toBeUndefined()
+      }
+    })
+  }
+}
+
+/*
+ * A REFUSAL THE ROUTE SENT IS IN SIGHT ON ONE OF THE TWO, the card or the line over the cards (review of PR 1124). The
+ * moderator writes a reason on the other card when the answer comes, and on a window taller than the screen the refused
+ * card is out of sight though nothing folds it.
+ */
+const HELD = 'Stavku trenutno drži drugi moderator.'
+
+const PATHS = [
+  { at: { width: 1280, text: 100 }, first: 'picture', refused: 'biography' },
+  { at: { width: 1280, text: 100 }, first: 'biography', refused: 'picture' },
+  { at: { width: 1280, height: 720, text: 100 }, first: 'picture', refused: 'biography' },
+  { at: { width: 1280, height: 720, text: 100 }, first: 'biography', refused: 'picture' },
+  { at: { width: 360, height: 740, text: 100 }, first: 'biography', refused: 'picture' },
+] satisfies { at: At; first: string; refused: string }[]
+
+for (const { at, first, refused } of PATHS) {
+  const where = `${String(at.width)}x${String(at.height ?? 900)}`
+
+  test(`the refusal of the ${refused} is in sight while he writes on the other card, ${first} first, ${where}`, async ({ open }) => {
+    const bio = { ...VERIFICATION.find((one) => one.id === 'ver-bio-1'), id: 'ver-bio-1', memberNumber: '000010', body: 'Trčim od 2010. godine i volim duge staze. '.repeat(8) }
+    const picture = { ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }
+    const list =
+      first === 'picture'
+        ? [{ ...picture, date: '2026-12-11' }, { ...bio, date: '2026-12-12' }]
+        : [{ ...bio, date: '2026-12-11' }, { ...picture, date: '2026-12-12' }]
+    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+      ...ANSWERS,
+      '/api/verification': list,
+    })
+    let release: () => void = () => {}
+    const held = new Promise<void>((done) => {
+      release = done
+    })
+
+    await page.route(
+      (url) => url.pathname === '/api/verification',
+      (route) => route.fulfill({ json: list }),
+    )
+    await page.route('**/api/verification/*/photo*', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+    )
+    await page.route('**/api/verification/*/decision', async (route) => {
+      await held
+
+      return route.fulfill({ status: 409, json: { reason: HELD } })
+    })
+    await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+    const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+    await window.waitFor({ state: 'visible' })
+    await page.waitForTimeout(600)
+
+    const cards = window.locator('li.pending__item')
+    const has = { has: page.locator('.pending__picture') }
+    const pictured = cards.filter(has)
+    const written = cards.filter({ hasNot: page.locator('.pending__picture') })
+    const [asked, other] = refused === 'picture' ? [pictured, written] : [written, pictured]
+
+    await expect(pictured.getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
+    await pressAt(page, asked.getByRole('button', { name: 'Odobri' }))
+    await other.getByRole('button', { name: /^(Odbij|Vrati)/ }).first().click()
+
+    const box = window.getByRole('textbox').last()
+
+    await box.scrollIntoViewIfNeeded()
+    await box.fill('Razlog koji pišem')
+    release()
+    await expect(window.getByText(HELD)).toBeAttached()
+
+    const inSight = (one: Element) => {
+      const drawn = one.getBoundingClientRect()
+
+      return drawn.height > 0 && drawn.top >= 0 && drawn.bottom <= innerHeight
+    }
+
+    await expect
+      .poll(async () => {
+        const onTheCard = await window.getByText(HELD).evaluate(inSight)
+        const overTheCards = await window.locator('.pending__elsewhere').evaluate(inSight)
+
+        return onTheCard || overTheCards
+      })
+      .toBe(true)
+  })
 }

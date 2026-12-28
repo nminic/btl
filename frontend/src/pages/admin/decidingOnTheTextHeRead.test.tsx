@@ -1,6 +1,7 @@
 import { act, configure, getConfig, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
 import { atRest } from '../../test/atRest'
+import { onA } from '../../test/band'
 import { renderAt } from '../../test/render'
 import { recordScrolls } from '../../test/scrolls'
 import { did, refused, serverThat } from '../../test/serverAnswers'
@@ -582,6 +583,27 @@ describe('a text that changes where its card stands', () => {
     }
   }, SLOW)
 
+  it('names no card over the list on a computer, where both sentences are on the screen and one was never sent', async () => {
+    onA('desk')
+    const server = await withOneDecisionOut('approval')
+
+    try {
+      const line = must(document.querySelector('.pending__elsewhere'), 'the line over the cards')
+
+      /* Mira's press was swallowed while Neda's decision is still out. */
+      expect(line).toBeEmptyDOMElement()
+
+      server.answer(refused('O stavci je već odlučeno.', 409))
+      await waitFor(() => expect(cardOf('Neda Nedić').getByRole('alert')).toHaveTextContent('O stavci je već odlučeno.'))
+
+      expect(screen.getAllByRole('alert')).toHaveLength(2)
+      expect(line).toBeEmptyDOMElement()
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
   it('keeps the sentence of the other card when the box that hands a card back is answered', async () => {
     const server = await withOneDecisionOut('refusal')
 
@@ -687,6 +709,186 @@ describe('a text that changes where its card stands', () => {
       expect(server.toMira()).toEqual([])
     } finally {
       vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+})
+
+/*
+ * THE LINE OVER THE CARDS, AND A SENTENCE THAT OUTLIVES ITS CARD. Three biographies on a telephone, where each is folded
+ * unless it is the open one, or on a computer, where every card is seen.
+ */
+describe('what is said over the list', () => {
+  const ana = () => aBiographyOf(25, 'Ana Anić', '000014', 'Trčim uz reku.')
+  const lineOverTheCards = () => must(document.querySelector('.pending__elsewhere'), 'the line over the cards')
+  const toggleOf = (name: string) => cardOf(name).getByRole('button', { name: /^(Prikaži|Sakrij): / })
+
+  /** Neda's and Mira's boxes both send, both are held, and then Ana is the card he reads. */
+  async function twoRefusalsOut(readAgain: unknown[][]) {
+    let read = 0
+    const answers = new Map<string, (response: Response) => void>()
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(readAgain[read - 2] ?? [neda(), mira(), ana()])
+      }
+
+      return path === decisionPath('21') || path === decisionPath('23')
+        ? new Promise<Response>((done) => {
+            answers.set(path, done)
+          })
+        : null
+    })
+    const user = setupUser()
+
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+
+    for (const name of ['Neda Nedić', 'Mira Mirić']) {
+      await user.click(cardOf(name).getByRole('button', { name: 'Odbij' }))
+      await user.type(screen.getByLabelText('Razlog odbijanja'), 'Prekratko.')
+      await atRest()
+      await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    }
+
+    await user.click(toggleOf('Ana Anić'))
+
+    const answer = (id: string, reason: string) =>
+      act(async () => {
+        must(answers.get(decisionPath(id)), `the request for ${id}`)(refused(reason, 409))
+      })
+
+    return { ...server, answer }
+  }
+
+  it('names the card whose answer came last among those folded shut, not the first of the list', async () => {
+    const server = await twoRefusalsOut([])
+
+    try {
+      await server.answer('23', 'O stavci je već odlučeno.')
+      await screen.findByText('O stavci je već odlučeno.')
+      expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Mira Mirić"')
+      await server.answer('21', 'Stavku trenutno drži drugi moderator.')
+      await screen.findByText('Stavku trenutno drži drugi moderator.')
+      expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"')
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  it('says every sentence about a card that has left, and reads out one that was folded shut on it', async () => {
+    const server = await twoRefusalsOut([[neda(), mira(), ana()], [ana()]])
+
+    try {
+      await server.answer('23', 'O stavci je već odlučeno.')
+      await waitFor(() => expect(screen.getByRole('alert', { hidden: true })).toHaveTextContent('O stavci'))
+      await server.answer('21', 'Stavku trenutno drži drugi moderator.')
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+
+      expect(lineOverTheCards()).toBeEmptyDOMElement()
+      expect(screen.getAllByRole('alert').map((one) => one.textContent)).toEqual([
+        'O stavci je već odlučeno.',
+        'Stavku trenutno drži drugi moderator.',
+      ])
+    } finally {
+      server.stop()
+    }
+  }, SLOW)
+
+  for (const [how, answered] of [
+    ['the route refused', () => refused('Stavku trenutno drži drugi moderator.', 409)],
+    ['the connection did not bring', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ] as const) {
+    for (const [where, band] of [
+      ['on a telephone', 'phone'],
+      ['on a computer', 'desk'],
+    ] as const) {
+      it(`names the card whose answer ${how} while he writes on another, ${where}`, async () => {
+        onA(band)
+        let answer: () => void = () => {}
+        const server = serverThat((path) => {
+          if (path === '/api/verification') {
+            return asTheList([neda(), mira()])
+          }
+
+          return path === decisionPath('21')
+            ? new Promise<Response>((done, failed) => {
+                answer = () => void Promise.resolve(answered()).then(done, failed)
+              })
+            : null
+        })
+
+        try {
+          const user = setupUser()
+
+          openQueue()
+          await screen.findByRole('list', { name: /Čeka/ })
+          await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+          await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odbij' }))
+          expect(lineOverTheCards()).toBeEmptyDOMElement()
+          await act(async () => answer())
+
+          await cardOf('Neda Nedić').findByRole('alert')
+
+          expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"')
+        } finally {
+          server.stop()
+        }
+      }, SLOW)
+    }
+  }
+
+  /** Neda's approval is refused, and the list read after it no longer holds her. */
+  async function nedaLeaves(folded: boolean) {
+    let read = 0
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira()] : [mira()])
+      }
+
+      return path === decisionPath('21') ? refused('O stavci je već odlučeno.', 409) : null
+    })
+    const user = setupUser()
+
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+
+    if (folded) {
+      await user.click(toggleOf('Mira Mirić'))
+    }
+
+    await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+
+    return server
+  }
+
+  for (const [where, band, folded] of [
+    ['on a telephone, where an answer opened it', 'phone', false],
+    ['on a computer, where it is seen though another card was opened', 'desk', true],
+  ] as const) {
+    it(`leaves the sentence of a card that has left standing and does not read it out again, ${where}`, async () => {
+      onA(band)
+      const server = await nedaLeaves(folded)
+
+      try {
+        expect(screen.getByText('O stavci je već odlučeno.')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).toBeNull()
+      } finally {
+        server.stop()
+      }
+    }, SLOW)
+  }
+
+  it('reads out the sentence of a card that has left where it was folded shut and so never heard', async () => {
+    const server = await nedaLeaves(true)
+
+    try {
+      expect(screen.getByRole('alert')).toHaveTextContent('O stavci je već odlučeno.')
+    } finally {
       server.stop()
     }
   }, SLOW)

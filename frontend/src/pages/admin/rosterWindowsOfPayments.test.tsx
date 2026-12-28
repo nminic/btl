@@ -909,3 +909,30 @@ describe('what is read again after an act of a row', () => {
     server.stop()
   }, SLOW)
 })
+
+describe('the eight men offered for a corrected line', () => {
+  /* The first men of the list hold „cir" only without their marks, the rest as typed. */
+  it.each([
+    [1, [1, 2, 3, 4, 5, 6, 7, 8]],
+    [3, [0, 3, 4, 5, 6, 7, 8, 9]],
+  ])('gives the places to those the letters name as typed, %i of ten marked, in the order of the list', async (marked, places) => {
+    const ten = sample((rows) => rows.map((one, at) => ({ ...one, firstName: at < marked ? 'Ćira' : 'Cira', lastName: `Broj${String(at)}` })))
+    const server = serving(ten, () => did(), () => json([aLine()]))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await theStatement(user)
+    const line = lineOf(sheet, 'MILICA TASIC')
+
+    await user.click(within(line).getByRole('button', { name: 'Ispravi' }))
+    await user.type(within(line).getByRole('searchbox'), 'cir')
+
+    const offered = within(line)
+      .getAllByRole('button', { name: /Broj/ })
+      .map((one) => Number(/Broj(\d)/.exec(one.textContent)?.[1]))
+
+    expect(offered).toEqual(places)
+
+    server.stop()
+  }, SLOW)
+})

@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ReferenceDialog } from '../components/markdownEditor/ReferenceDialog'
+import { theOneNamedExactly } from '../forms/exactName'
 import { matching } from '../forms/matching'
 import type { Suggestion } from '../forms/types'
 import { search } from '../pages/admin/eventTableList'
@@ -77,6 +78,17 @@ describe('the towns a đ is dropped from', () => {
     expect(found.slice(SUGGESTIONS - fitted)).toEqual(stroked.slice(0, fitted))
   })
 
+  /* „Starts with” holds for the second reading too: a đ inside the name is not the start of it. */
+  it('reads the plain d only at the start of a name, the local one and the English one', () => {
+    const inside = town(20, 'Sveti Đurađ')
+    const insideEnglish = town(21, 'Grad', 'RS', 'Sveta Đala')
+
+    expect(placesLike([inside, insideEnglish], 'dura')).toEqual([])
+    expect(placesLike([inside, insideEnglish], 'dala')).toEqual([])
+    expect(placesLike([inside, insideEnglish], 'sveti dura')).toEqual([inside])
+    expect(placesLike([inside, insideEnglish], 'sveta dala')).toEqual([insideEnglish])
+  })
+
   it('recognises no country by the plain d, so a name written by hand is not taken for the other town', () => {
     const byName = countriesByName([town(1, 'Đol', 'HR')])
 
@@ -100,6 +112,44 @@ describe('every box that searches', () => {
   it('keeps an exact name exact', () => {
     expect(ids(membersOffered('Đorđe Minić', offers))).toEqual(['1', '2'])
     expect(ids(membersOffered('Dorde Minic', offers))).toEqual(['2'])
+  })
+
+  /* The pair differs by the marks over č, ć, š and ž alone; đ reads as „dj" and so tells nothing here. */
+  it('compares an exact name with its marks', () => {
+    const marked = [offer('1', 'Ćuk Šešić'), offer('2', 'Žika Čačić')]
+
+    expect(theOneNamedExactly(marked, 'cuk sesic')).toBeUndefined()
+    expect(theOneNamedExactly(marked, 'zika cacic')).toBeUndefined()
+    expect(theOneNamedExactly(marked, 'žika čačić')?.id).toBe('2')
+    expect(ids(membersOffered('Cuk Sesic', marked))).toEqual(['1'])
+  })
+
+  /* Events come newest first. The three newest hold „car" only without their marks; more than enough older ones
+     hold it as typed. */
+  it.each([
+    [9, ['old0', 'old1', 'old2', 'old3', 'old4', 'old5', 'old6', 'old7']],
+    [8, ['old0', 'old1', 'old2', 'old3', 'old4', 'old5', 'old6', 'old7']],
+    [6, ['new0', 'new1', 'old0', 'old1', 'old2', 'old3', 'old4', 'old5']],
+    [0, ['new0', 'new1', 'new2']],
+  ])('gives the eight places to %i names holding the letters as typed, and the rest to the others', (count, expected) => {
+    const marked = ['new0', 'new1', 'new2'].map((id) => offer(id, `Dunavske čarolije ${id}`))
+    const asTyped = Array.from({ length: count }, (_, index) => offer(`old${String(index)}`, `Carska bara ${String(index)}`))
+
+    expect(ids(matching('car', [...marked, ...asTyped]))).toEqual(expected)
+  })
+
+  /* The order stays the one handed in, also where one found only without its marks gets in between. */
+  it('draws the eight in the order handed in', () => {
+    const list = [offer('a', 'Carska bara'), offer('b', 'Čarolije'), offer('c', 'Stari car')]
+
+    expect(ids(matching('car', list))).toEqual(['a', 'b', 'c'])
+  })
+
+  it('offers nothing beside more than eight editions of the name typed', () => {
+    const editions = Array.from({ length: 9 }, (_, index) => offer(String(index), 'Carska bara'))
+    const others = [offer('x', 'Carska bara zimi'), offer('y', 'Carska bara leti')]
+
+    expect(ids(matching('carska bara', [...others, ...editions]))).toEqual(editions.map((one) => one.id))
   })
 
   it.each(['minic', 'dorde'])('the roster finds a member by „%s"', (typed) => {

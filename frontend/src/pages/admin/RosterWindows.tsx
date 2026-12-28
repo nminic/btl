@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { Unreadable } from '../../components/Unreadable'
-import { holds } from '../../data/places'
+import { takingThePlaces } from '../../data/places'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
 import type { FormDef } from '../../forms/types'
@@ -1361,14 +1361,12 @@ export function RosterStatement({
 
     return row !== undefined && dueOf(row)?.currency === currency && heldIn(row, seasonOnSale) === undefined
   }
-  const found =
+  /* Eight men, those the letters as typed name taking places first, all in the order of the list. */
+  const taken =
     term.trim() === ''
-      ? []
-      : rows
-          .filter((row) =>
-            holds(`${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`, term.trim()),
-          )
-          .slice(0, 8)
+      ? new Set<RosterRow>()
+      : takingThePlaces(rows, 8, (row) => `${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`, term.trim())
+  const found = rows.filter((row) => taken.has(row))
   const reliable = shown.filter((one) => groupOf(one) === 'reliable')
 
   return (

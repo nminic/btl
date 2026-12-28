@@ -1,6 +1,7 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { CropWindow } from '../../components/CropWindow'
 import { atRest } from '../../test/atRest'
+import { onA } from '../../test/band'
 import { must } from '../../test/at'
 import { renderAt, renderWithI18n } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
@@ -377,6 +378,147 @@ describe('the circle on a card the moderator is deciding about', () => {
       stop()
     }
   }, SLOW)
+
+  /* The hand comes down in the middle of the circle of a box 200 by 400, and is moved and lifted by the case. */
+  const boxOf = (name: string) => {
+    const box = must(pictureOn(cardOf(name)).parentElement, 'the box')
+
+    box.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON: () => '' })
+
+    return box
+  }
+  const down = (name: string) => fireEvent.pointerDown(boxOf(name), { clientX: 100, clientY: 200, pointerId: 1 })
+  const to = (name: string, by: number) =>
+    fireEvent.pointerMove(boxOf(name), { clientX: 100 + by, clientY: 200 + by, pointerId: 1 })
+  const up = (name: string) => fireEvent.pointerUp(boxOf(name), { clientX: 100, clientY: 200, pointerId: 1 })
+  const topOf = (name: string) => frameOf(cardOf(name)).style.insetBlockStart
+
+  /** Neda's decision is refused and the list read after it holds Mira's picture with the circle she has moved. */
+  async function mirasCircleMovesWhileAHandIsDown(on: 'Neda Nedić' | 'Mira Mirić') {
+    const moved = { x: 0.125, y: 0.3, size: 0.8 }
+    let read = 0
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList([neda(), mira(12, read === 1 ? MIRA_CROP : moved)])
+      }
+
+      return path === decisionPath('21')
+        ? refused('Slika je promenjena, pogledaj je ponovo.', 409)
+        : path === decisionPath('23')
+          ? did()
+          : null
+    })
+    const user = setupUser()
+
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+    theFileArrives(cardOf('Neda Nedić'), 2000, 1000)
+    theFileArrives(cardOf('Mira Mirić'), 200, 400)
+
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+    down(on)
+    await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+    await waitFor(() => expect(topOf('Mira Mirić')).toBe('18%'))
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    /* Long after the silence of the change. */
+    clock.mockReturnValue(1_002_000)
+
+    return { ...server, moved, user }
+  }
+
+  it('is let go where the card changes under the hand, and the member’s new circle stands until a new press', async () => {
+    const server = await mirasCircleMovesWhileAHandIsDown('Mira Mirić')
+
+    try {
+      to('Mira Mirić', 2)
+      to('Mira Mirić', 40)
+      up('Mira Mirić')
+      expect(topOf('Mira Mirić'), 'the circle she was replaced by was carried by a press older than it').toBe('18%')
+
+      await server.user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      await waitFor(() => expect(server.asked.filter((one) => one.path === decisionPath('23'))).toHaveLength(1))
+      expect(JSON.parse(String(server.asked.find((one) => one.path === decisionPath('23'))?.init?.body))).toEqual({
+        approved: true,
+        reason: '',
+        seenPhotoId: 12,
+        seenCrop: server.moved,
+      })
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('is begun again by a new press on the card that changed', async () => {
+    const server = await mirasCircleMovesWhileAHandIsDown('Mira Mirić')
+
+    try {
+      to('Mira Mirić', 2)
+      up('Mira Mirić')
+      down('Mira Mirić')
+      to('Mira Mirić', 40)
+
+      expect(topOf('Mira Mirić')).not.toBe('18%')
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('goes on, move after move, on a card that did not change while another one did', async () => {
+    const server = await mirasCircleMovesWhileAHandIsDown('Neda Nedić')
+
+    try {
+      const lit = () => frameOf(cardOf('Neda Nedić')).getAttribute('style')
+      const stood = lit()
+
+      to('Neda Nedić', -10)
+      const once = lit()
+
+      expect(once).not.toBe(stood)
+      to('Neda Nedić', -30)
+      expect(lit()).not.toBe(once)
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  for (const [where, band] of [
+    ['on a telephone', 'phone'],
+    ['on a computer', 'desk'],
+  ] as const) {
+  it(`names a card of a picture over the list as well, for one that is not folded may stand out of sight, ${where}`, async () => {
+    onA(band)
+    const { stop } = serverThat((path) =>
+      path === '/api/verification'
+        ? asTheList([aBiography, mira()])
+        : path === decisionPath('23')
+          ? refused('Stavku trenutno drži drugi moderator.', 409)
+          : null,
+    )
+
+    try {
+      const user = setupUser()
+
+      openQueue()
+      await screen.findByRole('list', { name: /Čeka/ })
+      theFileArrives(cardOf('Mira Mirić'), 200, 400)
+      await user.click(cardOf('Petar Petrović').getByRole('button', { name: 'Odbij' }))
+      await atRest()
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      await cardOf('Mira Mirić').findByRole('alert')
+
+      expect(document.querySelector('.pending__elsewhere')).toHaveTextContent('Odgovor za "Mira Mirić"')
+    } finally {
+      stop()
+    }
+  }, SLOW)
+  }
 
   it('takes a drag and is capped in height as the member’s is, since the owner gave him the circle to move', async () => {
     /* Owner, 24.11.2026, chosen between the outcomes offered: „Na kartici slike koja čeka administrator krug

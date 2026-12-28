@@ -51,7 +51,17 @@ export type Swallowed = { silence: number }
  * line under the number of the silence as its `key`, so a sentence that already stood there is put on the page anew once
  * per silence and a screen reader says it again (WCAG 2.2 SC 4.1.3), not at every press of it.
  */
-export function WhatTheServerSaid({ answer, swallowed }: { answer: Exclude<Answer, { got: 'done' }>; swallowed?: Swallowed }) {
+export function WhatTheServerSaid({
+  answer,
+  swallowed,
+  quiet = false,
+}: {
+  answer: Exclude<Answer, { got: 'done' }>
+  swallowed?: Swallowed
+  /** True where the reader has already heard this sentence elsewhere on the screen, so it stands without being read
+   *  out a second time. */
+  quiet?: boolean
+}) {
   const { t } = useI18n()
   const line = useRef<HTMLParagraphElement>(null)
 
@@ -92,7 +102,7 @@ export function WhatTheServerSaid({ answer, swallowed }: { answer: Exclude<Answe
   }
 
   return (
-    <p ref={line} className="field__error" role="alert">
+    <p ref={line} className="field__error" role={quiet ? undefined : 'alert'}>
       {said()}
     </p>
   )

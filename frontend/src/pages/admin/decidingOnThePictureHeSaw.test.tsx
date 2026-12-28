@@ -493,7 +493,9 @@ describe('when the route says the picture is not the one the card drew', () => {
         expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull()
       })
 
-      expect(screen.getByRole('alert')).toHaveTextContent(SOMEBODY_ANSWERED_IT_ALREADY)
+      /* It was read out where it first stood, on the card, so it stands here without being read out again. */
+      expect(screen.getByText(SOMEBODY_ANSWERED_IT_ALREADY)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
     } finally {
       stop()
     }
