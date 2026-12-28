@@ -1362,7 +1362,7 @@ describe('a sentence with a value put into it', () => {
          `data/theRealAnswer.test.tsx` is written against exactly this literal call. */
       'verification.pictureAlt',
       /* „Odgovor za "{name}" nije prihvaćen. Otvori karticu." (approved 20.10.2026): the heading of the
-         card the route refused, as the card shows it, between quotation marks - the name of a team or of
+         card the route refused, as the card shows it (for a comment the member who wrote it, owner, 28.12.2026), between quotation marks - the name of a team or of
          a subject, so there is nothing to format and no case to get wrong
          (`pages/admin/PendingQueue.tsx`, `overTheCards`). */
       'verification.refusedCardNamed',

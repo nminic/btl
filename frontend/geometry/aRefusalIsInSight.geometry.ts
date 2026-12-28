@@ -53,9 +53,12 @@ const COMMENTS: Row[] = Array.from({ length: 12 }, (_, at) => ({
   id: `91${String(10 + at)}`,
   date: `2026-09-${String(10 + at)}`,
   subjectId: String(EVENT?.id),
-  subject: `Komentar ${String(at + 1)}`,
-  who: `Član ${String(at + 1)}`,
+  subject: EVENT?.name,
+  who: `Član ${String.fromCharCode(65 + at)}`,
 }))
+
+/** What a sentence calls an item: every comment of a window is about one event, so a comment is called by who wrote it. */
+const called = (one: Row | undefined) => String(one?.queue === 'comments' ? one.who : one?.subject)
 
 const answersFor = (list: Row[]): Answers => ({
   ...Object.fromEntries(
@@ -85,7 +88,7 @@ type Open = (at: At, path: string, ready: string, answers: Answers) => Promise<{
 
 /** A window of cards, and the answers of the route held back by the item until they are let go. */
 async function aQueueOf(open: Open, at: At, list: Row[]) {
-  const comments = list === COMMENTS
+  const comments = list[0]?.queue === 'comments'
   const { page } = await open(
     at,
     comments
@@ -129,11 +132,11 @@ async function aQueueOf(open: Open, at: At, list: Row[]) {
     window,
     cards,
     /** The answer to the decision about an item comes, and has been drawn. */
-    refuse: async (id: unknown) => {
+    refuse: async (id: unknown, refusals = 1) => {
       await expect.poll(() => held.has(String(id))).toBe(true)
       held.get(String(id))?.()
       held.delete(String(id))
-      await expect(window.getByText(HELD)).toHaveCount(1)
+      await expect(window.getByText(HELD)).toHaveCount(refusals)
       await settled(page)
     },
   }
@@ -223,7 +226,7 @@ for (const at of SCREENS) {
       await refuse(path.list[path.refused]?.id)
 
       const now = await seen(window)
-      const words = notAccepted(String(path.list[path.refused]?.subject))
+      const words = notAccepted(called(path.list[path.refused]))
 
       const moved = Math.abs((await topOf(hand)) - before)
 
@@ -250,7 +253,7 @@ test('a comment refused under the hand is said on its card alone, and the bubble
   await pressAt(page, buttons.nth(5))
   await cards.last().evaluate((one) => one.scrollIntoView({ block: 'end' }))
   await refuse(COMMENTS[5]?.id)
-  await expect(window.locator('.toast__bubble')).toHaveText(notAccepted('Komentar 6'))
+  await expect(window.locator('.toast__bubble')).toHaveText(notAccepted('Član F'))
   await window.getByText(HELD).evaluate((one) => one.scrollIntoView({ block: 'center' }))
   await expect(window.locator('.toast__bubble')).toHaveCount(0)
 })
@@ -300,6 +303,54 @@ for (const at of SCREENS) {
   })
 }
 
+/* THE LONGEST NAME THE PORTAL TAKES (60 letters and 60), and two refusals of members with long names, on a telephone with the
+   text at 200 %: the bubble stays on the screen, whole, and „Zatvori” above it. */
+const LONGEST = `${'Aleksandra Marija '.repeat(4).slice(0, 60)} ${'Stefanović Milosavljević '.repeat(3).slice(0, 60)}`
+const LONG_NAMES: { title: string; names: string[] }[] = [
+  { title: 'the longest name', names: [LONGEST] },
+  { title: 'two long names', names: ['Aleksandra Stefanović-Milosavljević', 'Vladimir Konstantinović-Radosavljević'] },
+]
+
+for (const height of [640, 740]) {
+  for (const { title, names } of LONG_NAMES) {
+    test(`the bubble with ${title} is whole and over nothing, 360x${String(height)} at 200%`, async ({ open }) => {
+      /* Far enough apart that the first of two is never in sight where the second stands. */
+      const cardAt = (nth: number) => 1 + 4 * nth
+      const list = COMMENTS.map((one, at): Row => ({ ...one, who: names[(at - 1) / 4] ?? one.who }))
+      const { page, window, cards, refuse } = await aQueueOf(open, { width: 360, height, text: 200 }, list)
+
+      for (const nth of names.keys()) {
+        await cards.nth(cardAt(nth)).getByRole('button', { name: /^Obriši/ }).first().click()
+        await page.waitForTimeout(600)
+        await cards.nth(cardAt(nth)).getByRole('button', { name: 'Obriši komentar' }).click()
+      }
+
+      await page.locator('.prompt').evaluate((one) => one.scrollTo(0, one.scrollHeight))
+
+      for (const nth of names.keys()) {
+        await page.locator('.prompt').evaluate((one) => one.scrollTo(0, one.scrollHeight))
+        await refuse(list[cardAt(nth)]?.id, nth + 1)
+      }
+
+      await expect(window.locator('.toast__bubble')).toHaveText(names.map((name) => notAccepted(name.replaceAll(/\s+/g, ' '))).join(' '))
+      await page.locator('.prompt').evaluate((one) => one.scrollTo(0, one.scrollHeight))
+
+      const foot = await window.getByRole('button', { name: 'Zatvori' }).evaluate((one) => one.getBoundingClientRect().bottom)
+      const bubble = await window.locator('.toast__bubble').evaluate((one) => {
+        const box = one.getBoundingClientRect()
+
+        return { top: box.top, bottom: box.bottom, left: box.left, right: box.right, cut: one.scrollWidth > one.clientWidth + 1 }
+      })
+
+      expect(bubble.top).toBeGreaterThanOrEqual(foot)
+      expect(bubble.bottom).toBeLessThanOrEqual(height)
+      expect(bubble.left).toBeGreaterThanOrEqual(0)
+      expect(bubble.right).toBeLessThanOrEqual(360)
+      expect(bubble.cut).toBe(false)
+    })
+  }
+}
+
 /**
  * WHATEVER HE DOES, drawn from a seed: he scrolls, approves, opens a box and writes, and the answers come in any order, each a
  * refusal, a decision made by somebody else or one that is taken. After every refusal the place that says it is in sight, and
@@ -339,8 +390,13 @@ for (const seed of SEEDS) {
         : route.fulfill({ status: 409, json: { reason: answer === 'decided' ? DECIDED : HELD } })
     })
 
-    const cardOf = (name: unknown) =>
-      window.locator('li.pending__item').filter({ has: page.getByRole('heading', { name: String(name), exact: true }) })
+    const cardOf = (one: Row) =>
+      window.locator('li.pending__item').filter({
+        has:
+          one.queue === 'comments'
+            ? page.locator('.pending__who', { hasText: called(one) })
+            : page.getByRole('heading', { name: called(one), exact: true }),
+      })
 
     for (let step = 0; step < 22 && list.length > 0; step += 1) {
       const waiting = list.filter((one) => held.has(String(one.id)))
@@ -376,8 +432,8 @@ for (const seed of SEEDS) {
 
           return top === undefined ? null : Math.round(top - was)
         }, mark)
-        const name = `"${String(answered.subject)}"`
-        const card = cardOf(answered.subject)
+        const name = `"${called(answered)}"`
+        const card = cardOf(answered)
         const onHisCard = await card.evaluateAll(
           (drawn, said) =>
             drawn.some((his) =>
@@ -411,16 +467,16 @@ for (const seed of SEEDS) {
           found.push(`step ${String(step)}: ${name} was already decided and nothing in sight says so`)
         }
       } else if (act < 0.6 && !held.has(String(one.id))) {
-        const approve = cardOf(one.subject).getByRole('button', { name: 'Odobri', exact: true })
+        const approve = cardOf(one).getByRole('button', { name: 'Odobri', exact: true })
 
         if ((await approve.count()) > 0) {
           await pressAt(page, approve.first())
           await page.waitForTimeout(120)
         }
 
-        story.push(`${String(step)} approve ${String(one.subject)} sent ${String(held.has(String(one.id)))}`)
+        story.push(`${String(step)} approve ${called(one)} sent ${String(held.has(String(one.id)))}`)
       } else if (act < 0.72) {
-        const opens = cardOf(one.subject).getByRole('button', { name: /^(Odbij|Obriši)/ })
+        const opens = cardOf(one).getByRole('button', { name: /^(Odbij|Obriši)/ })
 
         if ((await opens.count()) > 0) {
           await pressAt(page, opens.first())
@@ -432,12 +488,12 @@ for (const seed of SEEDS) {
           await box.fill('Razlog koji pišem')
         }
 
-        story.push(`${String(step)} box of ${String(one.subject)}`)
+        story.push(`${String(step)} box of ${called(one)}`)
       } else {
         const to = oneOf(random, ['start', 'center', 'end'] as const)
 
-        await cardOf(one.subject).evaluate((his, block) => his.scrollIntoView({ block }), to)
-        story.push(`${String(step)} scroll ${String(one.subject)} ${to}`)
+        await cardOf(one).evaluate((his, block) => his.scrollIntoView({ block }), to)
+        story.push(`${String(step)} scroll ${called(one)} ${to}`)
       }
     }
 

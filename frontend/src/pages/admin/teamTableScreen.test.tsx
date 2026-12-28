@@ -1,5 +1,5 @@
 import { configure, screen, within, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import type { LeadingGround, Team } from '../../data/types'
 import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
@@ -852,6 +852,119 @@ describe('the screen „Timovi”', () => {
     /* The last one decided: the window closes, and „Zahteva akciju” stays chosen (the plan, „Rešen poslednji zahtev”). */
     expect(await screen.findByText('Nema više zahteva.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
+  /* THE ITEM GOES, AND ITS WINDOW WITH IT (review of PR 1130, S4): what the server said of it goes on with the window. */
+  it('says of an item somebody else decided that it was decided, in the window that comes next and under the table after the last', async () => {
+    const DECIDED = 'O stavci je već odlučeno.'
+    const HELD = 'Stavku trenutno drži drugi moderator.'
+    const bubble = (dialog: HTMLElement) => must(dialog.querySelector('.toast'), 'the region of the bubble')
+    const queue = [LOGO, PROPOSAL, EDIT]
+    const reasons = [DECIDED, HELD, DECIDED]
+    /* The proposal and the change are decided meanwhile, and the logo is not. */
+    const server = serving(queue, (path) => {
+      const reason = must(reasons.shift(), 'an answer')
+
+      if (reason === DECIDED) {
+        queue.splice(queue.findIndex((one) => path.includes(`/${one.id}/`)), 1)
+      }
+
+      return refused(reason, 409)
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    expect(bubble(proposal)).toBeEmptyDOMElement()
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+
+    const edit = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
+    await waitFor(() => expect(bubble(edit)).toHaveTextContent(DECIDED))
+    expect(bubble(edit).closest('[aria-hidden="true"]')).toBeNull()
+    /* On its own card there is nothing of the kind: it is the item before that was decided. */
+    expect(within(edit).queryByRole('alert')).toBeNull()
+
+    /* The next press puts it away, whatever becomes of that press. */
+    await user.click(within(edit).getByRole('button', { name: /^Odobri/ }))
+    expect(await within(edit).findByRole('alert')).toHaveTextContent(HELD)
+    expect(bubble(edit)).toBeEmptyDOMElement()
+
+    await user.click(within(edit).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toHaveTextContent(DECIDED)
+
+    server.stop()
+  }, SLOW)
+
+  it('names the team and not the member who asked, where the refusal on its card is out of sight', async () => {
+    const HELD = 'Stavku trenutno drži drugi moderator.'
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.textContent === HELD ? 5000 : 100, 300, 20)
+    })
+    const server = serving([PROPOSAL], () => refused(HELD, 409))
+
+    onTestFinished(() => {
+      rects.mockRestore()
+      server.stop()
+    })
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+
+    await waitFor(() =>
+      expect(must(proposal.querySelector('.toast'), 'the region of the bubble')).toHaveTextContent(
+        'Odgovor za "Fruškogorski vukovi" nije prihvaćen. Otvori karticu.',
+      ),
+    )
+  }, SLOW)
+
+  it('says nothing of an item that was refused and then taken, nor in a window opened by hand after one that said it', async () => {
+    const DECIDED = 'O stavci je već odlučeno.'
+    const queue = [LOGO, PROPOSAL, EDIT]
+    const answers = [refused('Stavku trenutno drži drugi moderator.', 409), did(), refused(DECIDED, 409)]
+    const server = serving(queue, (path) => {
+      const answer = must(answers.shift(), 'an answer')
+
+      if (answers.length < 2) {
+        queue.splice(queue.findIndex((one) => path.includes(`/${one.id}/`)), 1)
+      }
+
+      return answer
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+    await within(proposal).findByRole('alert')
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+
+    const edit = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
+    await user.click(within(edit).getByRole('button', { name: 'Zatvori' }))
+    await user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
+    const again = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
+
+    for (const one of [edit, again]) {
+      expect(must(one.querySelector('.toast'), 'the region of the bubble')).toBeEmptyDOMElement()
+    }
+
+    await user.click(within(again).getByRole('button', { name: /^Odobri/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toHaveTextContent(DECIDED)
+
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Odobri logo' }))
+    const logo = await screen.findByRole('dialog', { name: 'Logo tima: Nišavski maraton klub' })
+    expect(must(logo.querySelector('.toast'), 'the region of the bubble')).toBeEmptyDOMElement()
 
     server.stop()
   }, SLOW)

@@ -1,10 +1,12 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { must } from '../../test/at'
+import eventsServed from '../../test/mock/events.json'
 import { atRest } from '../../test/atRest'
 import { onA } from '../../test/band'
 import { renderAt } from '../../test/render'
 import { refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
+import { openTheWaitingComments, THE_COMMENTS_WAITING } from '../../test/theScreenOfEvents'
 import { THE_WINDOW } from '../../test/theWindowOfModeration'
 import { setupUser } from '../../test/user'
 import { decisionPath } from './verificationWrites'
@@ -48,9 +50,18 @@ const ana = () => aBiographyOf(25, 'Ana Anić', '000014', 'Trčim uz reku.')
 
 const IDS = { 'Neda Nedić': '21', 'Mira Mirić': '23', 'Ana Anić': '25' } as const
 
+/** The event every comment of a window is about, so the heading of every card in it is this one name. */
+const EVENT = must(eventsServed.find((one) => one.id === 1), 'the event with the comments')
+
 type Name = keyof typeof IDS
 
-const cardOf = (name: Name) => within(must(screen.getByRole('heading', { name }).closest('li'), `the card of ${name}`))
+/** The three comments that wait on one event, by the same three members. */
+const comments = () =>
+  [neda(), mira(), ana()].map((one) => ({ ...one, queue: 'comments', kind: '', subject: EVENT.name, subjectId: String(EVENT.id) }))
+
+/** The card of a member, found by the heading or by the line under it, where a comment says who wrote it. */
+const cardOf = (name: Name) =>
+  within(must([...document.querySelectorAll<HTMLElement>('.prompt li.pending__item')].find((one) => one.querySelector('.pending__who')?.textContent.includes(name)), `the card of ${name}`))
 const region = () => must(document.querySelector('.prompt .toast'), 'the region of the bubble')
 const bubble = () => region().textContent
 const line = () => must(document.querySelector('.pending__elsewhere'), 'the line over the cards').textContent
@@ -68,14 +79,15 @@ const outOfSight = new Set<string>()
 let where = 5000
 
 /** A window of three biographies, whose decisions are answered when a case says, and what the list is when read again. */
-async function theQueue(readAgain: () => unknown[] | Promise<unknown[]> = () => [neda(), mira(), ana()]) {
+async function theQueue(readAgain?: () => unknown[] | Promise<unknown[]>, about: 'profiles' | 'comments' = 'profiles') {
+  const first = () => (about === 'comments' ? comments() : [neda(), mira(), ana()])
   let read = 0
   const answers = new Map<string, (answer: Response | Error) => void>()
   const server = serverThat((path) => {
     if (path === '/api/verification') {
       read += 1
 
-      return Promise.resolve(read === 1 ? [neda(), mira(), ana()] : readAgain()).then(
+      return Promise.resolve(read === 1 || readAgain === undefined ? first() : readAgain()).then(
         (list) => new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } }),
       )
     }
@@ -88,7 +100,12 @@ async function theQueue(readAgain: () => unknown[] | Promise<unknown[]> = () => 
   })
   const user = setupUser()
 
-  renderAt(`/sr/${THE_WINDOW}`, 'superadmin')
+  renderAt(about === 'comments' ? THE_COMMENTS_WAITING : `/sr/${THE_WINDOW}`, 'superadmin')
+
+  if (about === 'comments') {
+    await openTheWaitingComments(user)
+  }
+
   await screen.findByRole('list', { name: /Čeka/ })
 
   return {
@@ -100,6 +117,14 @@ async function theQueue(readAgain: () => unknown[] | Promise<unknown[]> = () => 
       await user.type(screen.getByLabelText('Razlog odbijanja'), 'Prekratko.')
       await atRest()
       await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    },
+    /** The box of the note opened on the card of a comment, and the deletion sent from it. */
+    drop: async (name: Name) => {
+      await user.click(cardOf(name).getByRole('button', { name: `Obriši: ${name}` }))
+      await atRest()
+      await user.click(
+        within(cardOf(name).getByRole('group', { name: `Brisanje komentara: ${name}` })).getByRole('button', { name: 'Obriši komentar' }),
+      )
     },
     answer: async (name: Name, said: string | Error) => {
       await act(async () => {
@@ -253,6 +278,61 @@ describe('a refusal nobody sees', () => {
     await server.answer('Mira Mirić', HELD)
     expect(bubble()).toBe(notAccepted('Mira Mirić'))
   }, SLOW)
+
+  it('is said of the next card too, once the four seconds of the bubble have passed', async () => {
+    onA('desk')
+    outOfSight.add(HELD)
+    server = await theQueue()
+    await server.approve('Mira Mirić')
+    await server.answer('Mira Mirić', HELD)
+    expect(bubble()).toBe(notAccepted('Mira Mirić'))
+    await waitFor(() => expect(bubble()).toBe(''))
+    await server.approve('Ana Anić')
+    await server.answer('Ana Anić', HELD)
+    expect(bubble()).toBe(notAccepted('Ana Anić'))
+  }, SLOW)
+
+  it('is said in the bubble where the line over the cards is in sight and names another card', async () => {
+    onA('desk')
+    outOfSight.add(HELD)
+    server = await theQueue()
+    await server.handBack('Mira Mirić')
+    await server.handBack('Ana Anić')
+    await server.answer('Mira Mirić', HELD)
+    expect(line()).toBe(notAccepted('Mira Mirić'))
+    expect(bubble()).toBe('')
+    await server.answer('Ana Anić', HELD)
+    expect(line()).toBe(notAccepted('Mira Mirić'))
+    expect(bubble()).toBe(notAccepted('Ana Anić'))
+  }, SLOW)
+
+  /* EVERY COMMENT OF A WINDOW IS ABOUT ONE EVENT (owner, 28.12.2026), so a sentence names the member and the heading stays. */
+  describe('about a comment', () => {
+    const headings = () => within(must(document.querySelector<HTMLElement>('.prompt'), 'the window')).getAllByRole('heading', { level: 3 }).map((one) => one.textContent)
+
+    it('names the member who wrote it, in the bubble', async () => {
+      onA('desk')
+      outOfSight.add(HELD)
+      server = await theQueue(undefined, 'comments')
+      await server.approve('Mira Mirić')
+      await server.answer('Mira Mirić', HELD)
+
+      expect(bubble()).toBe(notAccepted('Mira Mirić'))
+      expect(headings()).toEqual([EVENT.name, EVENT.name, EVENT.name])
+    }, SLOW)
+
+    it('names the member who wrote it, in the line over the cards, on the button and on the box that delete it', async () => {
+      onA('desk')
+      server = await theQueue(undefined, 'comments')
+      await server.drop('Mira Mirić')
+      await server.drop('Ana Anić')
+      await server.answer('Mira Mirić', HELD)
+      /* The later one marks its own card as the open one, and the line names the one before it. */
+      await server.answer('Ana Anić', HELD)
+
+      expect(line()).toBe(notAccepted('Mira Mirić'))
+    }, SLOW)
+  })
 
   for (const [said, words] of [
     [CHANGED, changed('Mira Mirić')],

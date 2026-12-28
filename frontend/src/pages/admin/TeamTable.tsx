@@ -66,7 +66,7 @@ type Opened =
   | { act: 'members'; team: Team }
   | { act: 'logo'; team: Team }
   | { act: 'delete'; team: Team; members: number }
-  | { act: 'moderate'; item: string; order: readonly string[] }
+  | { act: 'moderate'; item: string; order: readonly string[]; before: string | null }
 
 /**
  * THE SCREEN „TIMOVI” OF THE ADMINISTRATION, PHASE 1 (owner, 19.12.2026 and 20.12.2026, „Timovi: konačan plan
@@ -201,6 +201,10 @@ export function TeamTable() {
      na sledeću stavku radne liste”), chosen by its identity in the order the window was opened with, so a row that
      moved does not skip a task („Sledeća stavka se bira po stabilnom identifikatoru zadatka”). */
   const waitingKey = waitingIds.join(',')
+  /* WHAT THE SERVER SAID OF THE ITEM THE WINDOW STOOD ON goes on with the window, because the card that would have said it
+     has gone: „O stavci je već odlučeno.” of an item somebody else decided meanwhile (review of PR 1130, S4). In the bubble
+     of the next window, or where every outcome of this screen is said when there is no next. */
+  const lastSaid = useRef<string | null>(null)
 
   useEffect(() => {
     if (opened?.act !== 'moderate' || ready === null || waitingKey.split(',').includes(opened.item)) {
@@ -210,7 +214,13 @@ export function TeamTable() {
     const still = new Set(waitingKey.split(','))
     const next = opened.order.slice(opened.order.indexOf(opened.item) + 1).find((id) => still.has(id))
 
-    setOpened(next === undefined ? null : { ...opened, item: next })
+    const before = lastSaid.current
+
+    setOpened(next === undefined ? null : { ...opened, item: next, before })
+
+    if (next === undefined && before !== null) {
+      setOutcome(before)
+    }
   }, [opened, ready, waitingKey])
 
   /** The one door the sentence of an outcome is said through (see the note on this screen). */
@@ -236,7 +246,7 @@ export function TeamTable() {
   }
 
   function moderate(task: TeamTask) {
-    setOpened({ act: 'moderate', item: task.item.id, order: workOrder() })
+    setOpened({ act: 'moderate', item: task.item.id, order: workOrder(), before: null })
   }
 
   function theWindow(teams: readonly Team[], competitors: readonly Competitor[], items: readonly PendingItem[]): ReactNode {
@@ -315,7 +325,14 @@ export function TeamTable() {
         return items
           .filter((one) => one.id === opened.item)
           .map((item) => (
-            <Moderation key={item.id} item={item} team={teams.find((one) => String(one.id) === item.subjectId)} onClose={close} />
+            <Moderation
+              key={item.id}
+              item={item}
+              team={teams.find((one) => String(one.id) === item.subjectId)}
+              lastSaid={lastSaid}
+              saidBefore={opened.before}
+              onClose={close}
+            />
           ))
       }
     }
@@ -868,7 +885,20 @@ function TeamData({
  * screen's own (the plan: „sa svim današnjim radnjama, prečicama i proverama”). A change shows the team as it is now
  * beside what it asks („Sada” and „Traži”, all five fields, the country a row of its own, R2 09).
  */
-function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | undefined; onClose: () => void }) {
+function Moderation({
+  item,
+  team,
+  lastSaid,
+  saidBefore,
+  onClose,
+}: {
+  item: PendingItem
+  team: Team | undefined
+  /** What was said of this item, and of the one the window stood on before it (`PendingQueue`). */
+  lastSaid: { current: string | null }
+  saidBefore: string | null
+  onClose: () => void
+}) {
   const { t } = useI18n()
   /* WHAT IS TYPED IN A CORRECTION AND NOT SENT is asked before the window closes (owner, 21.12.2026, PDL „ODLUKE 21.12.2026 … Timovi
      faza 3 (PR 946)", (a): „Ispravka otkucana u prozoru stavke koja nije poslata se pre zatvaranja prozora pita „Odbaciti
@@ -889,7 +919,7 @@ function Moderation({ item, team, onClose }: { item: PendingItem; team: Team | u
         <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
         {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
         <div {...letters} className="team-moderation">
-          <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} />
+          <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} lastSaid={lastSaid} saidBefore={saidBefore} />
         </div>
       </Prompt>
       {asking && (

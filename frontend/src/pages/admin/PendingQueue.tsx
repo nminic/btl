@@ -748,6 +748,8 @@ export function PendingQueue({
   warningOf,
   wholeText = false,
   unsent,
+  lastSaid,
+  saidBefore = null,
 }: {
   queue: Queue
   only?: string
@@ -773,6 +775,15 @@ export function PendingQueue({
    * is one the press cannot wait for.
    */
   unsent?: { current: boolean }
+  /**
+   * Written on every render, as `unsent` is, with what would be said of the one item shown (`onlyItem`) if it left the list
+   * now, or nothing: the window over the table „Timovi” goes on to the next item once this one is gone, and takes the
+   * sentence with it.
+   */
+  lastSaid?: { current: string | null }
+  /** What was said of the item this window stood on before, for the bubble of this one: the window that would have said it
+   *  has left with its item. */
+  saidBefore?: string | null
 }) {
   const { locale, t } = useI18n()
   const { decisions, edit, edits, notify, settle } = useSession()
@@ -1234,6 +1245,7 @@ export function PendingQueue({
    */
   const putTheLineAway = (): void => {
     setSaid([])
+    setBefore(null)
   }
 
   /** The sentences that have stood where they are seen, on their card, so one that outlives its card is not read out again. */
@@ -1264,6 +1276,14 @@ export function PendingQueue({
    * did; the bubble takes no room, so nothing under a finger moves, and nothing is scrolled.
    */
   const [unseen, setUnseen] = useState<{ of: readonly ServerRefusal[]; stamp: number }>({ of: [], stamp: 0 })
+  /** `saidBefore`, put into the bubble once the window stands, because a region created together with its words is often not
+   *  announced (`Toast`). The next press puts it away with everything else that was said (`putTheLineAway`). */
+  const [before, setBefore] = useState<string | null>(null)
+
+  useEffect(() => {
+    setBefore(saidBefore)
+  }, [saidBefore])
+
   /**
    * WHETHER WHAT WAS SAID IS IN SIGHT, asked of the page and not of which card is open: a card that is open can be out of
    * sight. Asked of a refusal when it comes and again when its card leaves the list, because its sentence then stands
@@ -1642,6 +1662,10 @@ export function PendingQueue({
           const headingOf = (one: PendingItem) =>
             queue.id === 'teams' ? teamOn(one).name : one.subject
 
+          /** What a sentence calls a card: its heading, and for a comment the member who wrote it (owner, 28.12.2026, PDL
+           *  „Kod komentara {naziv} u rečenici”), because every comment of a window is about the one event its heading says. */
+          const nameOf = (one: PendingItem) => (queue.id === 'comments' ? senderOf(one) : headingOf(one))
+
           /** Whether a card is folded shut, so nothing drawn in it is seen: only on a telephone, only a card that folds
            *  (`foldsAway`) and is not the open one. */
           const folded = (one: PendingItem): boolean => !wide && foldsAway(queue, one) && shown !== one.id
@@ -1664,7 +1688,7 @@ export function PendingQueue({
           let overTheCards = ''
 
           if (elsewhereCard !== undefined) {
-            const name = headingOf(elsewhereCard)
+            const name = nameOf(elsewhereCard)
 
             if (elsewhere?.swallowed === undefined) {
               overTheCards = t('verification.refusedCardNamed', { name })
@@ -1675,7 +1699,7 @@ export function PendingQueue({
           }
 
           for (const one of waiting) {
-            namedAs.current.set(one.id, headingOf(one))
+            namedAs.current.set(one.id, nameOf(one))
           }
 
           /**
@@ -1695,6 +1719,17 @@ export function PendingQueue({
 
           const isGone = (each: ServerRefusal): boolean => !waiting.some((one) => one.id === each.id)
 
+          /** What the bubble says of a card that has left the list, or nothing where the route had no words of its own. */
+          const onceGone = (each: ServerRefusal): string | null => {
+            const answer = ofNoCard(each)
+
+            return answer.got === 'refused' ? answer.reason : null
+          }
+
+          if (lastSaid !== undefined) {
+            lastSaid.current = said.map(onceGone)[0] ?? null
+          }
+
           /**
            * WHAT THE BUBBLE SAYS OF A REFUSAL NOBODY SAW: the words of the line over the cards, and where the card has left
            * the list the words that stand over the list. Nothing for a card that left after an answer that brought no words
@@ -1702,9 +1737,7 @@ export function PendingQueue({
            */
           const bubbleOf = (each: ServerRefusal): string | null => {
             if (isGone(each)) {
-              const answer = ofNoCard(each)
-
-              return answer.got === 'refused' ? answer.reason : null
+              return onceGone(each)
             }
 
             /* The card was drawn, so there is a name (`namedAs`). */
@@ -1850,7 +1883,13 @@ export function PendingQueue({
 
               <div className="pending__unseen" aria-hidden={somethingUnseen && readElsewhere ? true : undefined}>
                 <Toast
-                  said={somethingUnseen ? { words: unseen.of.map(bubbleOf).join(' '), stamp: unseen.stamp } : null}
+                  said={
+                    somethingUnseen
+                      ? { words: unseen.of.map(bubbleOf).join(' '), stamp: unseen.stamp }
+                      : before === null
+                        ? null
+                        : { words: before, stamp: 0 }
+                  }
                 />
               </div>
 
@@ -1945,7 +1984,7 @@ export function PendingQueue({
                                       word={t('verification.delete')}
                                       className="button button--secondary"
                                       /* The visible word inside the name it is read by (WCAG 2.2 SC 2.5.3). */
-                                      name={t('verification.deleteNamed', { name: one.subject })}
+                                      name={t('verification.deleteNamed', { name: nameOf(one) })}
                                       autoFocus={one.id === closed}
                                       onClick={() => {
                                         setOpen(one.id)
@@ -2179,7 +2218,7 @@ export function PendingQueue({
                                     ? 'verification.deleteBox'
                                     : 'review.sendBackNamed'
                                 }
-                                subject={one.subject}
+                                subject={queue.id === 'comments' ? nameOf(one) : one.subject}
                                 labelKey={
                                   outcomeFor(queue, one) === 'delete'
                                     ? 'verification.deleteNote'
