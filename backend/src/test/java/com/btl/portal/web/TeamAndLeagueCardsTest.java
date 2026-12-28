@@ -181,6 +181,15 @@ class TeamAndLeagueCardsTest {
 		}
 	}
 
+	/** The codebook calls it „Belgrade" too, and the English portal does not: only the foreign towns have an English name. */
+	@Test
+	void aTownOfHereIsCalledTheSameOnTheEnglishCard() {
+		db.sql("update team set place_id = (select id from place where geonames_id = 792680), city = null, country_id = null"
+				+ " where slug = 'dunavski-trkaci'").update();
+
+		assertThat(team("dunavski-trkaci", WhatACardSays.ENGLISH).also()).isEqualTo("Beograd");
+	}
+
 	/** Owner, 27.12.2026: the Serbian card says „Beč", the English one „Vienna". */
 	@Test
 	void aForeignTownIsSaidByTheLanguageOfTheCard() throws Exception {

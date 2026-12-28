@@ -573,6 +573,22 @@ class PagePreviewApiTest {
 		assertThat(shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).facts().city()).isEqualTo("Vienna");
 	}
 
+	/** Owner, 27.12.2026: the English portal keeps the English names of FOREIGN towns; Beograd is „Beograd" on it, as the
+	 * page the link leads to writes it, although the codebook holds „Belgrade". */
+	@Test
+	void beogradIsSaidSoOnAnEnglishPageAndOnItsCardToo() throws Exception {
+		String beograd = "(select id from place where geonames_id = 792680)";
+		db.sql("update btl_event set place_id = " + beograd + " where slug = 'beogradski-maraton-2027'").update();
+		db.sql("update team set place_id = " + beograd + ", city = null, country_id = null where slug = 'prvi-tim'").update();
+
+		assertThat(db.sql("select english_name from place where geonames_id = 792680").query(String.class).single())
+				.isEqualTo("Belgrade");
+		assertThat(content(page("/en/kalendar/beogradski-maraton-2027", null).getContentAsString(), "og:title"))
+				.endsWith(", Beograd");
+		assertThat(content(page("/en/tim/prvi-tim", null).getContentAsString(), "og:title")).startsWith("Prvi tim, Beograd ");
+		assertThat(shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).facts().city()).isEqualTo("Beograd");
+	}
+
 	private String theCard() {
 		return shown("beogradski-maraton-2027", WhatACardSays.SERBIAN).card();
 	}

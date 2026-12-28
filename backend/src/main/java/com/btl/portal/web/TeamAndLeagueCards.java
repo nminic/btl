@@ -5,6 +5,7 @@ import com.btl.portal.domain.card.EventCard;
 import com.btl.portal.domain.card.WhatACardSays;
 import com.btl.portal.domain.card.WhatATeamOrALeagueSays;
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.domain.town.ForeignTowns;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -95,14 +96,15 @@ class TeamAndLeagueCards {
 	private Optional<Found> teamWhere(String which, Object value, WhatACardSays language) {
 		return db.sql("select " + THE_MARK + ", t.id, t.name, coalesce(town.name, t.city), town.english_name,"
 						+ " (select count(*) from team_membership m where m.team_id = t.id and m.season_to is null and "
-						+ AMemberIsActive.of("m.competitor_id", ZonedDateTime.now(clock)) + ")"
+						+ AMemberIsActive.of("m.competitor_id", ZonedDateTime.now(clock)) + "), town.geonames_id"
 						+ " from team t left join place town on town.id = t.place_id"
 						+ " left join photo mark on mark.id = t.logo_id where " + which)
 				.param(value)
 				.query((row, one) -> {
 					/* The town by the language of the card (owner, 27.12.2026), as the page of the team says it. */
 					String city = language == WhatACardSays.SERBIAN ? row.getString(9)
-							: Objects.toString(row.getString(10), row.getString(9));
+							: Objects.toString(ForeignTowns.englishName(row.getObject(12, Long.class), row.getString(10)),
+									row.getString(9));
 
 					return new Found(row.getLong(7), city, new WhatATeamOrALeagueSays(language)
 							.team(row.getString(8), city, row.getLong(11), whichMark(row)), markIn(row));

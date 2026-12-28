@@ -11,11 +11,18 @@ vi.setConfig({ testTimeout: SLOW })
 
 /* THE HOUR IT IS READ AT: noon in Belgrade, standing still, on whichever day a case says. The seconds themselves are
    `clock/useSecondsTo.test.tsx`. */
+/* A case that moves the day of a page left open writes it here, and the hour with it. */
+const clock = vi.hoisted(() => ({ now: '2026-09-30T10:00:00Z' }))
+
 vi.mock('../../clock/context', async (whatItReallyIs) => ({
   ...(await whatItReallyIs<typeof import('../../clock/context')>()),
-  realNow: () => Date.parse('2026-09-30T10:00:00Z'),
-  realToday: () => '2026-09-30',
+  realNow: () => Date.parse(clock.now),
+  realToday: () => clock.now.slice(0, 10),
 }))
+
+afterEach(() => {
+  clock.now = '2026-09-30T10:00:00Z'
+})
 
 /**
  * HOW LONG THERE IS TO THE START (owner, 27.12.2026): „d hh:mm:ss" over „do starta", to the first start of the event.
@@ -144,6 +151,70 @@ describe('a race that started while it is still the day before in Belgrade', () 
     await screen.findByText('prvi dan')
 
     expect(figure().textContent).toBe('Danas prvi dan')
+  })
+})
+
+/* Eight on Sunday evening in Boston is one in the night of Monday here, and noon on Monday is read an hour before it
+   would be had it been run a day later. */
+describe('a race that starts after midnight in Belgrade', () => {
+  const evening = { startsAt: `${SUNDAY}T23:00:00Z` }
+  const MONDAY = '2027-04-19'
+
+  it('is still counted to, on the page of its day', async () => {
+    await open(SUNDAY, evening)
+    await screen.findByText('Danas je dan trke')
+
+    expect(seen()).toEqual(['13:00:00', 'do starta'])
+  })
+
+  it('is counted to after that midnight too, on the same page', async () => {
+    /* Noon on Monday by the clock of the machine, and the start is that evening. */
+    await open(MONDAY, { startsAt: `${MONDAY}T23:00:00Z` })
+    await screen.findByText('Danas je dan trke')
+
+    expect(seen()).toEqual(['13:00:00', 'do starta'])
+    expect(heard()).toEqual(['Danas je dan trke'])
+  })
+
+  it('is over once it has started, and the day of the race with it', async () => {
+    await open(MONDAY, evening)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(document.querySelector('.event-head .countdown')).toBeNull()
+    expect(document.body).not.toHaveTextContent('Danas je dan trke')
+  })
+})
+
+/* The tab is left open: the portal's own day moves under it, as it does for whoever comes back to it. */
+describe('a page opened before the start and left open', () => {
+  async function leftOpen(startsAt: string) {
+    clock.now = `${SUNDAY}T05:00:00Z`
+    await openEvent({ event: anEvent({ startsAt }), races: [aRace({ date: SUNDAY })], today: null })
+    await screen.findByText('Danas je dan trke')
+  }
+
+  function comeBackAtNoonOn(day: string) {
+    clock.now = `${day}T10:00:00Z`
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
+
+  const theDayOfTheRace = () => (document.body.textContent ?? '').includes('Danas je dan trke')
+
+  /* Half past nine in Belgrade, and eight in the evening in Los Angeles, which is Monday here. */
+  it.each([
+    ['in Belgrade, a day later', `${SUNDAY}T07:30:00Z`, '2027-04-19', false],
+    ['in Belgrade, ten days later', `${SUNDAY}T07:30:00Z`, '2027-04-28', false],
+    ['in Los Angeles, on the day of its start in Belgrade', '2027-04-19T03:00:00Z', '2027-04-19', true],
+    ['in Los Angeles, a day after that', '2027-04-19T03:00:00Z', '2027-04-20', false],
+    ['in Los Angeles, ten days later', '2027-04-19T03:00:00Z', '2027-04-28', false],
+  ])('%s', async (_where, startsAt, day, still) => {
+    await leftOpen(startsAt)
+
+    comeBackAtNoonOn(day)
+
+    expect(theDayOfTheRace()).toBe(still)
   })
 })
 

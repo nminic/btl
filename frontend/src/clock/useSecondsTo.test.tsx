@@ -86,6 +86,21 @@ describe('the seconds to a moment', () => {
     expect(left()).toBe('10')
   })
 
+  /* A browser that guards against being recognised hands out its time in coarse steps, and a timer may be answered with
+     the reading it was set by. */
+  it('are asked for again where the clock has not moved since the last reading', () => {
+    open('2026-07-10T12:30:03Z')
+    const stands = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(NOW))
+    goesOn(750)
+    goesOn(750)
+    expect(left()).toBe('3')
+
+    stands.mockRestore()
+    goesOn(750)
+
+    expect(left()).toBe('1')
+  })
+
   it('and so are they where a timer was late', () => {
     open('2026-07-10T18:00:00Z')
     vi.setSystemTime(new Date('2026-07-10T17:00:00Z'))
