@@ -303,7 +303,14 @@ describe('the stylesheet of the bubble', () => {
   })
 
   it('leaves more of it at the foot of a window with a bubble of its own, whose sentence carries a name', () => {
-    expect(ruleFor(CSS, '.prompt:has(.toast)', 'Toast.css').getPropertyValue('padding-block-end')).toBe('calc(var(--space-48) * 3)')
+    expect(ruleFor(CSS, '.prompt:has(.toast)', 'Toast.css').getPropertyValue('padding-block-end')).toBe(
+      'max(calc(var(--space-48) * 3), calc(var(--space-48) * 9 - 100vw))',
+    )
+  })
+
+  it('keeps the box in the corner from 35em in a window too: what a window asks for the bubble weighs no more than the rule of the corner', () => {
+    expect(CSS).toMatch(/\n:where\(\.prompt\) \.toast \{/)
+    expect(CSS.indexOf(':where(.prompt) .toast {')).toBeLessThan(CSS.indexOf('@media (min-width: 35em)'))
   })
 
   it('is the whole width at the bottom on a telephone and a box in the corner from 35em', () => {

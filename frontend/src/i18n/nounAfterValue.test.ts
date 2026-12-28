@@ -25,6 +25,7 @@ const A_NAME_OR_A_PHRASE = `
   event.goingTo event.route.nextNamedAid teams.proposeDone teams.editDone teams.joinNoSubject teams.joinNoBody teams.invited
   teams.inviteMissedBody teams.inviteMissedBodyFemale admin.dropRaceNamed admin.eventSaveTakes admin.eventDeleteTakes
   admin.teamMemberOutWhom ducats.sentence ducats.stepUp verification.refusedCardNamed verification.changedCardNamed
+  verification.decidedProposalNamed
   leagueTable.highlighted leagueTable.highlightedLater leagueTable.notHighlighted leagueTable.viewNamed
   leagueTable.dataSaved account.emailSent rosterScreen.viberOn rosterScreen.viberOff eventTable.raceGone
   rosterScreen.shirt.saidGiven rosterScreen.shirt.saidTakenBack
