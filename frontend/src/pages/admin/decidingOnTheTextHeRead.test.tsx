@@ -938,14 +938,16 @@ describe('what is said over the list', () => {
    * Three cards on a telephone, Ana the one he reads. Neda's approval is out; the box of Ana's card is refused as
    * changed, and the list read after it holds Mira's new words, so a press on her card is swallowed.
    */
-  async function aRefusalAndASwallowedPress(order: 'refused first' | 'swallowed first') {
+  async function aRefusalAndASwallowedPress(order: 'refused first' | 'swallowed first', readLast?: unknown[]) {
     let read = 0
     let answerNeda: () => void = () => {}
     const server = serverThat((path) => {
       if (path === '/api/verification') {
         read += 1
 
-        return asTheList(read === 1 ? [neda(), mira(), ana()] : [neda(), mira('Volim kratke staze.'), ana()])
+        return asTheList(
+          read === 1 ? [neda(), mira(), ana()] : (read > 2 && readLast) || [neda(), mira('Volim kratke staze.'), ana()],
+        )
       }
 
       if (path === decisionPath('25')) {
@@ -999,6 +1001,22 @@ describe('what is said over the list', () => {
       await answerNeda()
       expect(lineOverTheCards().textContent).toBe(notAccepted('Neda Nedić'))
       expect(cardOf('Mira Mirić').getByRole('alert', { hidden: true })).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('does not read out again what the line said of a folded card, once that card has left', async () => {
+    /* Mira's card is never opened: nothing on it was heard, and the line over the cards is where the words were said. */
+    const { server, answerNeda } = await aRefusalAndASwallowedPress('swallowed first', [neda(), ana()])
+
+    try {
+      expect(lineOverTheCards().textContent).toBe(changed('Mira Mirić'))
+      await answerNeda()
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull())
+
+      expect(screen.getByText(changed('Mira Mirić'), { ignore: '.pending__elsewhere' })).not.toHaveAttribute('role')
     } finally {
       vi.restoreAllMocks()
       server.stop()
