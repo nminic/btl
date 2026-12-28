@@ -26,7 +26,7 @@ import './Crop.css'
  * two components drawing the same three numbers is two chances to draw them
  * differently.
  */
-export function CropWindow({ picture, crop, alt, children, onChange, tallest, onLoaded, onFailed }: {
+export function CropWindow({ picture, crop, alt, children, onChange, tallest, onLoaded, onFailed, mayDrag }: {
   /** The picture itself. In the prototype this is what the browser read off the
    *  member's own disc; after F5 it is a path, and nothing here changes. */
   picture: string
@@ -92,6 +92,11 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
    *  one that has read the file, so it is asked rather than a second `<img>`. */
   onLoaded?: (shape: Shape) => void
   onFailed?: () => void
+  /** Asked at every press on the picture, before anything is taken from it: where it answers false the gesture that begins
+   *  there moves nothing, however far it goes (MY reading, from the review of PR 1118: the screen scrolls to the sentence
+   *  that answers a swallowed press and puts this picture under the finger, so the next quick click would move a circle
+   *  nobody meant to). Missing where nothing can change under the hand. */
+  mayDrag?: () => boolean
 }) {
   const { t } = useI18n()
   const cap = tallest ?? (onChange === undefined ? undefined : '60svh')
@@ -261,6 +266,10 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
           onChange === undefined
             ? undefined
             : (event) => {
+                if (mayDrag?.() === false) {
+                  return
+                }
+
                 const spot = spotOf(event)
                 /* The same reading the cursor has been showing all along, asked
                    of the one place that answers it (`aimAt` in components/crop.ts).

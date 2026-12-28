@@ -1763,6 +1763,38 @@ describe('a run its member changes under the open window', () => {
     }, SLOW)
   }
 
+  it('reads the sentence out once again for the next change, to the letter as to the button', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+    const o = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'o' })
+    const said = () => within(screen.getByRole('dialog')).getByRole('alert')
+
+    try {
+      list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+      await readAgain(list)
+      await drawn()
+      o()
+      const first = said()
+
+      expect(first).toHaveTextContent(NOTE)
+      o()
+      expect(said()).toBe(first)
+
+      list.becomes({ ...A, seconds: 3334, runSentAt: T3 })
+      await readAgain(list)
+      await drawn()
+      o()
+      expect(said()).not.toBe(first)
+      expect(said()).toHaveTextContent(NOTE)
+      expect(list.sent()).toEqual([])
+    } finally {
+      clock.mockRestore()
+    }
+  }, SLOW)
+
   it('says why to the letter that would have approved, and nothing to a letter that decides nothing or is typed into a box', async () => {
     const list = aListThatChanges({ ...A, runSentAt: T1 })
 
