@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import { townBothWays } from '../../data/townShown'
 import { PER_PAGE } from '../../components/pageOf'
 import { editionsOf } from '../../data/editions'
@@ -103,15 +104,6 @@ export function yearsOf(events: readonly BtlEvent[]): number[] {
   return [...new Set(events.map(yearOf))].toSorted((left, right) => right - left)
 }
 
-/** Text as it is compared: no case and no letters with marks told apart from the plain ones („Đorđe” is „djordje” too). */
-export function folded(text: string): string {
-  return text
-    .toLocaleLowerCase('sr')
-    .replaceAll('đ', 'dj')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-}
-
 /**
  * WHAT A SEARCH FOUND: the events, and of each the races to unfold because the member asked for ran there.
  *
@@ -133,7 +125,7 @@ export type Found = {
 
 /** Every member whose name or number holds what was typed. */
 export function membersMatching(runners: readonly Runner[], needle: string): Set<string> {
-  const asked = folded(needle.trim())
+  const asked = needle.trim()
 
   if (asked === '') {
     return new Set()
@@ -141,7 +133,7 @@ export function membersMatching(runners: readonly Runner[], needle: string): Set
 
   return new Set(
     runners
-      .filter((runner) => folded(`${runner.firstName} ${runner.lastName} ${runner.memberNumber}`).includes(asked))
+      .filter((runner) => holds(`${runner.firstName} ${runner.lastName} ${runner.memberNumber}`, asked))
       .map((runner) => runner.memberNumber),
   )
 }
@@ -154,7 +146,7 @@ export function search(
   term: string,
   waiting: readonly WaitingRun[] = [],
 ): Found | null {
-  const asked = folded(term.trim())
+  const asked = term.trim()
 
   if (asked === '') {
     return null
@@ -163,7 +155,7 @@ export function search(
   const found: Found = { events: new Set(), unfold: new Map() }
 
   for (const event of events) {
-    if (folded(`${event.name} ${event.city} ${townBothWays(event.city, event.country)}`).includes(asked)) {
+    if (holds(`${event.name} ${event.city} ${townBothWays(event.city, event.country)}`, asked)) {
       found.events.add(event.id)
     }
   }

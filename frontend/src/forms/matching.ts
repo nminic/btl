@@ -1,3 +1,4 @@
+import { holds } from '../data/places'
 import { everyOneNamedExactly } from './exactName'
 import type { Suggestion } from './types'
 
@@ -37,8 +38,8 @@ const AT_MOST = 8
 /**
  * What is offered for what has been typed.
  *
- * Case is folded on both sides, because somebody typing a race name types it the
- * way they say it and not the way it was entered. The order is the order it was
+ * Case and marks are folded on both sides (`holds`), because somebody typing a race name types it the
+ * way they say it and not the way it was entered; a name typed exactly is still told letter for letter. The order is the order it was
  * handed in, which is by date, newest first (owner).
  */
 export function matching(value: string, all: readonly Suggestion[]): Suggestion[] {
@@ -58,7 +59,7 @@ export function matching(value: string, all: readonly Suggestion[]): Suggestion[
       return true
     }
 
-    if (room > 0 && one.value.toLocaleLowerCase().includes(asked)) {
+    if (room > 0 && holds(one.value, asked)) {
       room -= 1
 
       return true

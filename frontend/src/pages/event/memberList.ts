@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import { everyOneNamedExactly } from '../../forms/exactName'
 import type { Suggestion } from '../../forms/types'
 
@@ -17,7 +18,7 @@ import type { Suggestion } from '../../forms/types'
  * The members offered for what stands in the box: every one of them while it is empty, and every one of them
  * while it holds the name of one (somebody opening a box already answered is looking for another member, as at a
  * select); otherwise each whose label holds what was typed, from the first letter and with no upper bound.
- * Case is folded on both sides, and the order is the order handed in.
+ * Case and marks are folded on both sides (`holds`), and the order is the order handed in.
  */
 export function membersOffered(value: string, all: readonly Suggestion[]): Suggestion[] {
   const asked = value.trim().toLocaleLowerCase()
@@ -26,7 +27,7 @@ export function membersOffered(value: string, all: readonly Suggestion[]): Sugge
     return [...all]
   }
 
-  return all.filter((one) => one.value.toLocaleLowerCase().includes(asked))
+  return all.filter((one) => holds(one.value, asked))
 }
 
 /** The pixels kept between the list and the edge of the window, a little above the gap the list stands off the

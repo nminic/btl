@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Prompt } from '../../components/Prompt'
 import { Unreadable } from '../../components/Unreadable'
+import { holds } from '../../data/places'
 import { FIRST_SEASON } from '../../data/season'
 import { limitOf } from '../../forms/records'
 import type { FormDef } from '../../forms/types'
@@ -1365,7 +1366,7 @@ export function RosterStatement({
       ? []
       : rows
           .filter((row) =>
-            `${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`.toLowerCase().includes(term.trim().toLowerCase()),
+            holds(`${row.firstName} ${row.lastName} ${row.memberNumber ?? ''}`, term.trim()),
           )
           .slice(0, 8)
   const reliable = shown.filter((one) => groupOf(one) === 'reliable')
