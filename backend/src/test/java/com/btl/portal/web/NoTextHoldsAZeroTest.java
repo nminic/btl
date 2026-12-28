@@ -263,6 +263,12 @@ class NoTextHoldsAZeroTest {
 					"a zero in a path is a 400 before any route is chosen, and the name is strictly shaped (the"
 							+ " number of the event, the language, the version of the drawing and sixteen hexadecimal"
 							+ " digits) and matched whole before anything is read off it"),
+			Map.entry("TeamAndLeagueCardApi#team:card (path)",
+					"a zero in a path is a 400 before any route is chosen, and the name is held to the shape of the one of an"
+							+ " event before anything is read off it"),
+			Map.entry("TeamAndLeagueCardApi#league:card (path)",
+					"a zero in a path is a 400 before any route is chosen, and the name is held to the shape of the one of an"
+							+ " event before anything is read off it"),
 			Map.entry("PagePreviewApi#preview:language (path)",
 					"a zero in a path is a 400 before any route is chosen, and the language is compared whole with"
 							+ " the two the portal has"),
