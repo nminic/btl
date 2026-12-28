@@ -1259,6 +1259,26 @@
         "one": "Još {count} mesto",
         "few": "Još {count} mesta",
         "other": "Još {count} mesta"
+      },
+      "plannedCountries": {
+        "one": "{count} planirana",
+        "few": "{count} planirane",
+        "other": "{count} planiranih"
+      },
+      "morePlannedCountries": {
+        "one": "Još {count} planirana država",
+        "few": "Još {count} planirane države",
+        "other": "Još {count} planiranih država"
+      },
+      "plannedPlaces": {
+        "one": "{count} planirano",
+        "few": "{count} planirana",
+        "other": "{count} planiranih"
+      },
+      "morePlannedPlaces": {
+        "one": "Još {count} planirano mesto",
+        "few": "Još {count} planirana mesta",
+        "other": "Još {count} planiranih mesta"
       }
     }
   },

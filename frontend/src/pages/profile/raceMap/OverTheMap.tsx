@@ -105,18 +105,18 @@ function Passing({ tip: { place } }: { tip: Tip }) {
 
 function shut(stage: Stage, opener: RefObject<HTMLElement | null>) {
   stage.closeTip()
-  opener.current?.focus()
+  opener.current?.focus({ preventScroll: opener.current instanceof HTMLCanvasElement })
   opener.current = null
 }
 
-/** Opened from the list it takes the focus, and closed it gives it back to what opened it. */
+/** Opened from the list it takes the focus, and closed it gives it back to what opened it, the list or the map. */
 function Pinned({ tip: { place }, stage, opener }: { tip: Tip; stage: Stage; opener: RefObject<HTMLElement | null> }) {
   const { t } = useI18n()
   const heading = useId()
   const close = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (opener.current !== null) {
+    if (!(opener.current instanceof HTMLCanvasElement)) {
       close.current?.focus({ preventScroll: true })
     }
 

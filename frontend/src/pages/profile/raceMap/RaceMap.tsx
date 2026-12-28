@@ -1,16 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useToday } from '../../../clock/useClock'
+import { Loader } from '../../../components/Loader'
 import { Unreadable } from '../../../components/Unreadable'
 import { countryNameIn } from '../../../data/countryName'
 import { plannedBy } from '../../../data/going'
 import type { HisMap } from '../../../data/hisMap'
 import type { Result } from '../../../data/types'
-import { useAttendance, useEvents, useRaces, type Settled } from '../../../data/useResource'
+import { useAttendance, useEvents, useRaces, type ResourceState } from '../../../data/useResource'
 import { useI18n } from '../../../i18n/useI18n'
 import { isActiveMemberOrAdministration } from '../../../roles/activeMemberOrAdministration'
 import { useRole } from '../../../roles/useRole'
 import { useSession } from '../../../session/useSession'
-import { atlasOf, type Atlas, type Planned } from './atlas'
+import { atlasOf, type Planned } from './atlas'
 import { coloursOn } from './colours'
 import { CountryList } from './CountryList'
 import { loadOutlines } from './outlines'
@@ -22,8 +23,8 @@ import './RaceMap.css'
 
 type His = {
   memberNumber: string
-  /** Where he ran, or the read that did not bring it. */
-  map: Settled<HisMap>
+  /** Where he ran, the read of it that did not bring it, or the one still on its way: the profile does not wait for it. */
+  map: ResourceState<HisMap>
   scored: Result[]
   unscored: Result[]
 }
@@ -39,11 +40,15 @@ const NOTHING_PLANNED: Planned[] = []
  * Of all his races, whatever season is chosen above: the map is of a whole life of running, and has years of its own.
  *
  * The planned races are read only for a reader who may see them, the readers of who is going (`PlannedRaces.tsx`), and
- * the server names their places to nobody else.
+ * the server names their places to nobody else. They come after the map is drawn, and are added to the one that stands.
  */
 export function RaceMap(his: His) {
   const { role } = useRole()
   const { signedIn } = useSession()
+
+  if (his.scored.length + his.unscored.length === 0) {
+    return null
+  }
 
   return isActiveMemberOrAdministration(role, signedIn) ? (
     <WithPlanned {...his} />
@@ -76,48 +81,95 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
   const title = useId()
   /* By what was read and not by the state around it, so that a season chosen above does not begin the map anew. */
   const read = map.status === 'ready' ? map.data : null
-  const atlas = useMemo(
-    () =>
+  const make = useMemo(
+    () => (withThese: Planned[]) =>
       read !== null
         ? atlasOf({
             map: read,
             scored,
             unscored,
-            planned,
+            planned: withThese,
             english: locale === 'en',
             countryName: (code) => countryNameIn(code, locale),
           })
         : null,
-    [read, scored, unscored, planned, locale],
+    [read, scored, unscored, locale],
   )
+  const stage = useMemo(() => {
+    const atlas = make(NOTHING_PLANNED)
 
-  if (map.status === 'ready' && atlas === null) {
+    return atlas === null ? null : new Stage(atlas)
+  }, [make])
+  const withPlanned = useMemo(() => make(planned), [make, planned])
+
+  /* The planned ones are added to the map that stands and do not begin it anew: by the time they come the reader may have
+     opened a place or be watching the years. */
+  useLayoutEffect(() => {
+    if (stage !== null && withPlanned !== null) {
+      stage.learn(withPlanned)
+    }
+  }, [stage, withPlanned])
+
+  if (map.status === 'ready' && stage === null) {
     return null
   }
 
   return (
-    <section className="profile__card racemap" aria-labelledby={title}>
+    <section className="profile__card racemap" aria-labelledby={title} aria-busy={map.status === 'loading'}>
       <h2 className="profile__card-title" id={title}>
         {t('profile.map.title')}
       </h2>
-      {atlas !== null ? (
-        <Drawn atlas={atlas} />
+      {stage !== null ? (
+        <Drawn stage={stage} />
+      ) : map.status === 'error' ? (
+        <Unreadable said={t('profile.map.unreadable')} reading={map.reading} onRetry={map.readAgain} />
       ) : (
-        map.status === 'error' && (
-          <Unreadable said={t('profile.map.unreadable')} reading={map.reading} onRetry={map.readAgain} />
-        )
+        <Awaited />
       )}
     </section>
   )
 }
 
-function Drawn({ atlas }: { atlas: Atlas }) {
+/** The room of the map while its places are on their way, so that what is under it does not move when they come: the
+ *  figures, the map and the years as high as they will be, and the one country everybody has. */
+function Awaited() {
   const { t } = useI18n()
-  const stage = useMemo(() => new Stage(atlas), [atlas])
+
+  return (
+    <>
+      <p className="racemap__figures">
+        {/* A large number and a small one, which stand on one line and make its height. */}
+        <span>
+          <b>&nbsp;</b>
+        </span>
+        <span>
+          <b>&nbsp;</b>
+        </span>
+      </p>
+      <div className="racemap__body">
+        <div className="racemap__map racemap__map--awaited">
+          <Loader inline label={t('profile.map.title')} />
+        </div>
+        <div className="racemap__years racemap__years--awaited" />
+        <div className="racemap__list racemap__list--awaited">
+          <div className="racemap__country">
+            <span>&nbsp;</span>
+            <span className="racemap__bar" />
+          </div>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function Drawn({ stage }: { stage: Stage }) {
+  const { t } = useI18n()
+  const { runs, lit, countries } = stage.atlas
   /* Held as state and not as a ref, so that what stands on it is attached when it is there. */
   const [box, setBox] = useState<HTMLElement | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  /* What the reader pressed in the list, so that the focus goes back to it when the races of the place are closed. */
+  /* What the races of a place were opened from, a button of the list or the canvas, so that the focus goes back to it when
+     they are closed. */
   const opener = useRef<HTMLElement | null>(null)
   const touched = useRef(false)
   const coasts = useOutlines(box, stage)
@@ -141,9 +193,9 @@ function Drawn({ atlas }: { atlas: Atlas }) {
             /* Takes the focus when the button over it that was pressed is gone. */
             tabIndex={-1}
             aria-label={t('profile.map.said', {
-              countries: t('profile.map.countries', { count: atlas.countries.filter((one) => one.runs.length > 0).length }),
-              places: t('profile.map.places', { count: atlas.lit.length }),
-              races: t('profile.map.races', { count: atlas.runs.length }),
+              countries: t('profile.map.countries', { count: countries.filter((one) => one.runs.length > 0).length }),
+              places: t('profile.map.places', { count: lit.length }),
+              races: t('profile.map.races', { count: runs.length }),
             })}
             onPointerDown={(event) => {
               touched.current = event.pointerType === 'touch'
@@ -158,7 +210,7 @@ function Drawn({ atlas }: { atlas: Atlas }) {
             onClick={(event) => {
               const { left, top } = event.currentTarget.getBoundingClientRect()
 
-              opener.current = null
+              opener.current = event.currentTarget
               stage.press(event.clientX - left, event.clientY - top, touched.current)
             }}
           />
