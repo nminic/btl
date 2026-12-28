@@ -58,7 +58,7 @@ class MailTallyTest {
 		db.sql("delete from mail_count where day > date '2031-01-01'").update();
 	}
 
-	/** Every row of these cases, as {@code day kind sent refused copies}. */
+	/** Every row of these cases, as {@code day kind sent refused copies}; a letter is one, so the last is always nought. */
 	private List<String> counted() {
 		return db.sql("select day || ' ' || kind || ' ' || sent || ' ' || refused || ' ' || copies from mail_count"
 				+ " where day > date '2031-01-01' order by day, kind").query(String.class).list();
@@ -67,25 +67,25 @@ class MailTallyTest {
 	/** Three kinds and three different counts of each, so none could be read off another. */
 	@Test
 	void eachLetterAddsToTheCountOfItsOwnKindOnTheDayItIsInBelgrade() {
-		tally.went(WhatItIsAbout.ACCOUNT, false);
+		tally.went(WhatItIsAbout.ACCOUNT);
 		tally.refused(WhatItIsAbout.PAYMENT);
 		tally.refused(WhatItIsAbout.PAYMENT);
-		tally.went(WhatItIsAbout.PAYMENT, false);
-		tally.went(WhatItIsAbout.RESULT, true);
-		tally.went(WhatItIsAbout.RESULT, true);
-		tally.went(WhatItIsAbout.RESULT, false);
+		tally.went(WhatItIsAbout.PAYMENT);
+		tally.went(WhatItIsAbout.RESULT);
+		tally.went(WhatItIsAbout.RESULT);
+		tally.went(WhatItIsAbout.RESULT);
 		tally.refused(WhatItIsAbout.RESULT);
 
 		assertThat(counted()).containsExactly(THE_SIXTH + " account 1 0 0", THE_SIXTH + " payment 1 2 0",
-				THE_SIXTH + " result 3 1 2");
+				THE_SIXTH + " result 3 1 0");
 	}
 
 	/** And the next day begins from nothing, with the day before it left as it was. */
 	@Test
 	void theNextDayHasACountOfItsOwn() {
-		tally.went(WhatItIsAbout.ACCOUNT, false);
+		tally.went(WhatItIsAbout.ACCOUNT);
 		new MailTally(db, Clock.fixed(NOW.plus(Duration.ofDays(1)), ZoneOffset.UTC), inOneTransaction)
-				.went(WhatItIsAbout.ACCOUNT, false);
+				.went(WhatItIsAbout.ACCOUNT);
 
 		assertThat(counted()).containsExactly(THE_SIXTH + " account 1 0 0", THE_SIXTH.plusDays(1) + " account 1 0 0");
 	}
@@ -104,7 +104,7 @@ class MailTallyTest {
 					together.await();
 
 					for (int letter = 0; letter < each; letter++) {
-						tally.went(WhatItIsAbout.RESULT, true);
+						tally.went(WhatItIsAbout.RESULT);
 					}
 
 					return null;
@@ -118,14 +118,14 @@ class MailTallyTest {
 			}
 		}
 
-		assertThat(counted()).containsExactly(THE_SIXTH + " result " + senders * each + " 0 " + senders * each);
+		assertThat(counted()).containsExactly(THE_SIXTH + " result " + senders * each + " 0 0");
 	}
 
 	/** A LETTER THAT HAS GONE CANNOT BE TAKEN BACK, so whoever sent it taking back his own work leaves the count standing. */
 	@Test
 	void aCallerWhoTakesHisWorkBackDoesNotTakeTheCountBack() {
 		inOneTransaction.executeWithoutResult(callers -> {
-			tally.went(WhatItIsAbout.ACCOUNT, false);
+			tally.went(WhatItIsAbout.ACCOUNT);
 			callers.setRollbackOnly();
 		});
 
@@ -141,7 +141,7 @@ class MailTallyTest {
 	 */
 	@Test
 	void aCountThatCannotBeWrittenLeavesTheCallerAlone() throws Exception {
-		tally.went(WhatItIsAbout.ACCOUNT, false);
+		tally.went(WhatItIsAbout.ACCOUNT);
 
 		CountDownLatch held = new CountDownLatch(1);
 		CountDownLatch done = new CountDownLatch(1);
@@ -168,7 +168,7 @@ class MailTallyTest {
 
 					long began = System.nanoTime();
 
-					tally.went(WhatItIsAbout.ACCOUNT, false);
+					tally.went(WhatItIsAbout.ACCOUNT);
 					took[0] = Duration.ofNanos(System.nanoTime() - began).toMillis();
 				});
 			} finally {

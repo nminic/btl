@@ -205,7 +205,8 @@ import java.util.Optional;
  * administrator moze da iskljuci", that such a notice „mora da sadrzi staru vrednost"
  * because „Mejl je dnevnik" and nothing else keeps the old one, and that „skrivena kopija
  * svakog takvog obavestenja ide na administrativnu adresu lige, i ista poruka ide u
- * portalski inboks". Every word of that is about a message the PORTAL writes when an
+ * portalski inboks" (the copy to the league was struck out on 27.12.2026, PDL „Nijedan mejl više
+ * ne ide u kopiji ligi”). Every word of that is about a message the PORTAL writes when an
  * administrator edits, deletes or overwrites somebody's RESULT, and it belongs to the
  * increment that does those things; so does the team's own („Tim ciji je poziv ostao
  * neodgovoren dobija poruku u sandusetu portala", PDL P13, 06.09.2026). What those senders

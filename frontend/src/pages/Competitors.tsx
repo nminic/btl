@@ -8,6 +8,7 @@ import { useCompetitors } from '../data/useResource'
 import { MEMBERS, recordsOf } from './admin/entityForms'
 import { useOverlay } from './admin/overlay'
 import { useI18n } from '../i18n/useI18n'
+import { townBothWays, townShown } from '../data/townShown'
 import './Rankings.css'
 import './Competitors.css'
 import { useFilterParams } from '../app/useFilterParams'
@@ -35,7 +36,7 @@ function CompetitorCards({
   search: string
   onSearch: (value: string) => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
 
   const cards = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -50,11 +51,11 @@ function CompetitorCards({
        out of (owner, 13.09.2026). A function that answers everything it is asked
        is a sentence dressed as a guard, so the sentence is written here. */
     return competitors.filter((competitor) =>
-      `${competitor.firstName} ${competitor.lastName} ${competitor.memberNumber} ${competitor.city}`
+      `${competitor.firstName} ${competitor.lastName} ${competitor.memberNumber} ${competitor.city} ${townBothWays(competitor.city, competitor.country)}`
         .toLowerCase()
         .includes(needle),
     )
-  }, [competitors, search])
+  }, [competitors, search, locale])
 
   return (
     <>
@@ -99,7 +100,7 @@ function CompetitorCards({
                   {cardCategoryLabel(competitor, t) !== '' && (
                     <span className="card__chip">{cardCategoryLabel(competitor, t)}</span>
                   )}
-                  <span className="card__city">{competitor.city}</span>
+                  <span className="card__city">{townShown(competitor.city, competitor.country, locale)}</span>
                 </span>
               </ProfileLink>
             </li>

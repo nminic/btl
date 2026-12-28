@@ -146,10 +146,17 @@ class ApiSecurity {
 			   (EditionsOfAnEventApi): the rows /api/events, /api/races and the two lists of results
 			   already serve to anybody, so anybody's on the same terms. */
 			EditionsOfAnEventApi.ASKED_AT,
+			/* The courses of one event and the file of one of them for a watch (CoursesOfAnEventApi). Anybody, as the
+			   page of the event is; the owner, 27.12.2026, on offering the file: „Ukoliko budem imao problem, skinucu
+			   gpx", which is the deletion of the course. */
+			CoursesOfAnEventApi.ASKED_AT, CoursesOfAnEventApi.FOR_A_WATCH_AT,
 			/* His places month by month and his personal records (CompetitorStandingApi says what it is
 			   worked out from): both follow from the runs above and from the tables of a season, which are
 			   anybody's, so this is too. */
 			"/api/competitors/{memberNumber}/standing",
+			/* Where his races are, for the map on his profile (CompetitorMapApi): anybody asks, and the class
+			   answers a visitor what the profile shows a visitor, so a hidden profile is three empty lists. */
+			"/api/competitors/{memberNumber}/map",
 			/* The card a profile is shared with, named by the member number and a digest of what it
 			   shows (CompetitorCardApi). Anybody, because whoever asks is a network's crawler or the
 			   phone the link was sent to, and what it draws is what a visitor is answered. */
@@ -162,6 +169,10 @@ class ApiSecurity {
 			   language (CompetitorPreviewApi). Anybody, because nginx asks it for whoever opens the
 			   profile, and it says what a visitor is answered and the address of the card above. */
 			CompetitorPreviewApi.ASKED_AT,
+			/* The title, the description and the picture of every other public page, named by the language, and the card
+			   of an event, named by its number and a digest of what it shows (PagePreviewApi, EventCardApi). Anybody, on
+			   the terms of the two above: both say what the calendar and the lists already say to a visitor. */
+			PagePreviewApi.ASKED_AT, EventCards.ASKED_AT,
 			/* The short mark of the state of a card, which the address of a member's own profile carries
 			   (CompetitorCardMarkApi, PDL P11, 16.11.2026). Anybody, because it is a piece of the digest the
 			   address of the card above already carries in the head of every profile, and it is there

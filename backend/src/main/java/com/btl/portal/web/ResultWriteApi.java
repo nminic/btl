@@ -93,17 +93,14 @@ import java.util.Optional;
  * nista." Deleting is the cheapest way to change a result without leaving a trace, and that is
  * the hole this closes.
  *
- * <p><b>ONE MESSAGE, BUILT ONCE, AND IT GOES TO THE MEMBER AND TO NOBODY ELSE.</b> „Skrivena
- * kopija svakog takvog obavestenja ide na administrativnu adresu lige, i ista poruka ide u
- * portalski inboks" - and its exception, which is every message this class sends: PDL P9,
- * 25.09.2026, „Skrivena kopija ligi NE ide kad clan sam menja ili brise svoj rezultat". The
- * owner's own words for it: „Covek ima pravo da obrise svoj rezultat bez javljanja i time se i
- * tabele i obracuni automatski azuriraju. Ispravka svakako ide Adminu na odobrenje." So one
+ * <p><b>ONE MESSAGE, BUILT ONCE, AND IT GOES TO THE MEMBER AND TO NOBODY ELSE.</b> No letter of
+ * the portal is copied to the league (owner, 27.12.2026, PDL „Nijedan mejl više ne ide u kopiji
+ * ligi”: „Zelim da kopije vise ne idu ligi i da cuvam limite”). So one
  * {@link Said} is written into {@code message} and, for a correction and a deletion, handed to
  * {@link Postman} for his own address with nobody copied - rather than a second wording for the
  * inbox, which is how two copies of one record come to disagree. A copy of anything the member
  * did NOT do to his own result is not this class's to decide: the moderator's approval sends
- * its own letter, copied to the league ({@link VerificationWriteApi}). What decides the words
+ * its own letter, to him alone ({@link VerificationWriteApi}). What decides the words
  * is {@link WhatAResultChangeSays} and not this class.
  *
  * <p><b>A CORRECTION DOES NOT TOUCH THE RESULT, AND THAT IS AN OWNER'S DECISION MADE
@@ -1258,10 +1255,12 @@ class ResultWriteApi {
 						pointsFor(typed.raceKind(), figures.distanceKm(), figures.ascentM(),
 								figures.descentM(), figures.seconds())));
 
-		return write(me, null, typed.day(), named, typed.raceKind(),
+		TypedTown.Columns town = TypedTown.written(db,
 				fromTheCodebook ? placeKey(typed.placeId()).orElseThrow() : null,
 				chosen || fromTheCodebook ? null : typed.city().strip(),
-				chosen || fromTheCodebook ? null : countryKey(typed.country()).orElseThrow(),
+				chosen || fromTheCodebook ? null : countryKey(typed.country()).orElseThrow());
+
+		return write(me, null, typed.day(), named, typed.raceKind(), town.placeKey(), town.city(), town.countryId(),
 				chosen ? new TheEvent(typed.eventId(), null)
 						: new TheEvent(null, typed.eventName().strip()),
 				kind, run, typed, named, picture, over);
@@ -1731,13 +1730,7 @@ class ResultWriteApi {
 	}
 
 	/**
-	 * THE MESSAGE, SENT AFTER THE COMMIT AND THEREFORE UNABLE TO UNDO IT, TO HIM AND WITH
-	 * NOBODY COPIED.
-	 *
-	 * <p><b>Nobody copied, and that is the owner's exception to the league's copy rather than
-	 * an omission.</b> Both callers are the member acting on his own result - a correction and
-	 * a deletion - and PDL P9, 25.09.2026, „Skrivena kopija ligi NE ide kad clan sam menja ili
-	 * brise svoj rezultat" (see the class note). A run sent in does not come here at all.
+	 * THE MESSAGE, SENT AFTER THE COMMIT AND THEREFORE UNABLE TO UNDO IT, TO HIM ALONE.
 	 *
 	 * <p>{@link RegistrationApi}'s decision, made again here because it is a different
 	 * answer for a different route and is supposed to be: a relay that will not take it is

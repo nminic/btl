@@ -675,10 +675,12 @@ class EventWriteApi {
 	private Checked checked(Upsert typed) {
 		boolean fromTheCodebook = typed.placeId() != null;
 
-		return new Checked(kindOf(typed),
+		TypedTown.Columns town = TypedTown.written(db,
 				fromTheCodebook ? placeKey(typed.placeId()).orElseThrow() : null,
 				fromTheCodebook ? null : typed.city().strip(),
-				fromTheCodebook ? null : countryKey(typed.country()).orElseThrow(),
+				fromTheCodebook ? null : countryKey(typed.country()).orElseThrow());
+
+		return new Checked(kindOf(typed), town.placeKey(), town.city(), town.countryId(),
 				Boolean.TRUE.equals(typed.featured()),
 				orEmpty(typed.description()),
 				orEmpty(typed.link()));

@@ -139,6 +139,8 @@ class NoTextHoldsAZeroTest {
 					+ " upload takes apart on its own");
 
 	private static final Map<String, String> THE_OTHER_TEXTS = Map.ofEntries(
+			Map.entry("CoursesOfAnEventApi#forAWatch:raceId (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("VisitsApi#visits:from (parameter)",
 					"read as a day before anything is asked, and a text that is not one is the route's own 400"),
 			Map.entry("VisitsApi#visits:to (parameter)", "read as a day, as the one above"),
@@ -231,11 +233,17 @@ class NoTextHoldsAZeroTest {
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("DucatAwardApi#heldBy:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("CoursesOfAnEventApi#courses:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("CoursesOfAnEventApi#forAWatch:slug (path)",
+					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("EditionsOfAnEventApi#editions:slug (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#resultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("CompetitorStandingApi#standingOf:memberNumber (path)",
+					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("CompetitorMapApi#mapOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("ResultApi#unscoredResultsOf:memberNumber (path)",
 					"a zero in a path is a 400 before any handler is reached"),
@@ -251,6 +259,16 @@ class NoTextHoldsAZeroTest {
 					"a zero in a path is a 400 before any handler is reached"),
 			Map.entry("PhotoApi#small:circle (path)",
 					"a zero in a path is a 400 before any handler is reached"),
+			Map.entry("EventCardApi#card:card (path)",
+					"a zero in a path is a 400 before any route is chosen, and the name is strictly shaped (the"
+							+ " number of the event, the language, the version of the drawing and sixteen hexadecimal"
+							+ " digits) and matched whole before anything is read off it"),
+			Map.entry("PagePreviewApi#preview:language (path)",
+					"a zero in a path is a 400 before any route is chosen, and the language is compared whole with"
+							+ " the two the portal has"),
+			Map.entry("PagePreviewApi#preview:address (parameter)",
+					"an address that holds one is no page, so the 404 of an address that is none of ours, before"
+							+ " anything is asked of the database"),
 			Map.entry("CompetitorCardApi#card:card (path)",
 					"a zero in a path is a 400 before any route is chosen, and the name is strictly shaped (six"
 							+ " digits, the language, the version of the drawing and sixteen hexadecimal digits) and"

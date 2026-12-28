@@ -1,3 +1,4 @@
+import { townBothWays } from '../../data/townShown'
 import { PER_PAGE } from '../../components/pageOf'
 import { editionsOf } from '../../data/editions'
 import { inEventOrder } from '../../data/raceOrder'
@@ -162,7 +163,7 @@ export function search(
   const found: Found = { events: new Set(), unfold: new Map() }
 
   for (const event of events) {
-    if (folded(`${event.name} ${event.city}`).includes(asked)) {
+    if (folded(`${event.name} ${event.city} ${townBothWays(event.city, event.country)}`).includes(asked)) {
       found.events.add(event.id)
     }
   }

@@ -1,7 +1,7 @@
 import { AGE_BANDS, categoryCodeFor } from '../../data/categories'
 import { countryName } from '../../data/countryName'
 import { townKey } from '../../data/derive'
-import { MEMBERSHIP_BASES, type ProfileState, type RosterRow } from '../../data/types'
+import { MEMBERSHIP_BASES, SHIRT_SIZES, type ProfileState, type RosterRow } from '../../data/types'
 import {
   categoryIn,
   dueOf,
@@ -460,6 +460,7 @@ export const DETAILS_OF: Record<RosterColumn, readonly [SortDetail, ...SortDetai
   membership: ['standing', 'basis', 'amount'],
   referrals: ['referrals', 'balance'],
   profile: ['bio', 'photo'],
+  shirt: ['shirt'],
   actions: ['actions'],
 }
 
@@ -479,6 +480,7 @@ export const SORT_DETAILS = [
   'balance',
   'bio',
   'photo',
+  'shirt',
   'actions',
 ] as const
 
@@ -504,6 +506,7 @@ const DETAIL_IN_ADDRESS: Record<SortDetail, string> = {
   balance: 'balans',
   bio: 'biografija',
   photo: 'fotografija',
+  shirt: 'majica',
   /* The words phase 4 wrote („redosled=akcije”), so an address kept from it still means what it meant. */
   actions: 'akcije',
 }
@@ -526,6 +529,7 @@ const COLUMN_OF: Record<SortDetail, RosterColumn> = {
   balance: 'referrals',
   bio: 'profile',
   photo: 'profile',
+  shirt: 'shirt',
   actions: 'actions',
 }
 
@@ -575,12 +579,13 @@ export function nextSortOf(column: RosterColumn, now: Sort | null): Sort | null 
 /**
  * What a row is sorted by for one detail: where it goes when it has nothing (`missing`, at the end in both directions),
  * the group of its money (dinars before euros, in both directions: „smer menja redosled unutar valute, ne redosled
- * valuta”), and the value itself.
+ * valuta”), the value itself, and what orders two of one value the same way in both directions (of one size of shirt,
+ * whoever has not been given it first).
  */
-type Key = { missing: boolean; group: number; value: number | string }
+type Key = { missing: boolean; group: number; value: number | string; then: number }
 
-const PRESENT = (value: number | string, group = 0): Key => ({ missing: false, group, value })
-const MISSING: Key = { missing: true, group: 0, value: 0 }
+const PRESENT = (value: number | string, group = 0, then = 0): Key => ({ missing: false, group, value, then })
+const MISSING: Key = { missing: true, group: 0, value: 0, then: 0 }
 
 /** Dinars first, then euros; a currency the portal does not know after both. */
 function moneyGroup(currency: string | undefined): number {
@@ -668,6 +673,12 @@ function keyOf(detail: Exclude<SortDetail, 'actions'>, row: RosterRow, season: n
       return profileKey(row, row.bio)
     case 'photo':
       return profileKey(row, row.photo)
+    case 'shirt': {
+      const standing = shirtIn(row, season)
+
+      /* By the size the cell writes, in the order of the sizes; of one size, those still to be given it first. */
+      return standing === null ? MISSING : PRESENT(SHIRT_SIZES.indexOf(standing.size), 0, standing.given ? 1 : 0)
+    }
   }
 }
 
@@ -700,6 +711,7 @@ export function inTheOrderOf(rows: readonly RosterRow[], sort: Sort, season: num
         Number(one.key.missing) - Number(other.key.missing) ||
         one.key.group - other.key.group ||
         sign * compareValues(one.key.value, other.key.value) ||
+        one.key.then - other.key.then ||
         one.row.competitorId - other.row.competitorId,
     )
     .map(({ row }) => row)

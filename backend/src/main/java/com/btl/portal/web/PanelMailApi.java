@@ -45,14 +45,14 @@ class PanelMailApi {
 
 	/**
 	 * @param sent    how many letters the relay took, by what they were about ({@link WhatItIsAbout#code}), every one of the
-	 *                three named every day
+	 *                three named every day. They are also what is spent of the limit: a letter has one recipient and is
+	 *                one of the day's three hundred, and a refused one is none
 	 * @param refused how many it did not take
-	 * @param spent   how much of the limit that is: every letter that went, and one more for every blind copy
 	 */
-	record Day(LocalDate day, Map<String, Integer> sent, int refused, int spent) {
+	record Day(LocalDate day, Map<String, Integer> sent, int refused) {
 	}
 
-	private record Row(LocalDate day, String kind, int sent, int refused, int copies) {
+	private record Row(LocalDate day, String kind, int sent, int refused) {
 	}
 
 	@GetMapping("/api/panel/mail")
@@ -62,7 +62,7 @@ class PanelMailApi {
 		LocalDate since = db.sql("select least(min(day), ?) from mail_count").param(today).query(LocalDate.class).single();
 		LocalDate thirtyBack = today.minusDays(DAYS - 1);
 		LocalDate from = since.isBefore(thirtyBack) ? thirtyBack : since;
-		List<Row> rows = db.sql("select day, kind, sent, refused, copies from mail_count where day between ? and ?")
+		List<Row> rows = db.sql("select day, kind, sent, refused from mail_count where day between ? and ?")
 				.params(from, today).query(Row.class).list();
 
 		return new Post(today, since, MailTally.A_DAY,
@@ -72,7 +72,6 @@ class PanelMailApi {
 	private static Day dayOf(LocalDate day, List<Row> rows) {
 		Map<String, Integer> sent = new LinkedHashMap<>();
 		int refused = 0;
-		int spent = 0;
 
 		for (WhatItIsAbout about : WhatItIsAbout.values()) {
 			sent.put(about.code(), 0);
@@ -82,10 +81,9 @@ class PanelMailApi {
 			if (row.day().equals(day)) {
 				sent.put(row.kind(), row.sent());
 				refused += row.refused();
-				spent += row.sent() + row.copies();
 			}
 		}
 
-		return new Day(day, sent, refused, spent);
+		return new Day(day, sent, refused);
 	}
 }

@@ -13,9 +13,9 @@
  * outline there, about a quarter; the lanes are a grey blue at about a fifth, one pixel, as faint
  * as the header's text lets them be (4,5:1 at the lighter end of the gradient).
  *
- * GOLD AS DECORATION, AND ONLY HERE. The head of `styles/tokens.css` says gold means achievement
- * and never decoration. The gold line and the runner in the header and the waypoints of the page
- * are the one exception, asked for by the owner in the same task that asked for the rest of this
+ * GOLD AS DECORATION, AND ONLY HERE. The head of `styles/tokens.css` says what gold means where it
+ * is a fill, and that is never an ornament. The gold line and the runner in the header and the
+ * waypoints of the page are the one exception, asked for by the owner in the same task that asked for the rest of this
  * sheet. Where the header's line is strongest it stands at least 3:1 against the header (WCAG 2.2
  * SC 1.4.11, the measure of a mark meant to be seen), as the reference's does.
  *

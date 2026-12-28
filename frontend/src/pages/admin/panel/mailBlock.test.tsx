@@ -26,12 +26,11 @@ afterEach(() => {
   stop = () => {}
 })
 
-function day(on: number, account: number, payment: number, result: number, refused = 0, copies = result): MailDay {
+function day(on: number, account: number, payment: number, result: number, refused = 0): MailDay {
   return {
     day: `2027-03-${String(on).padStart(2, '0')}`,
     sent: { account, payment, result },
     refused,
-    spent: account + payment + result + copies,
   }
 }
 
@@ -86,17 +85,17 @@ const legend = () => screen.getAllByRole('listitem').slice(0, 3).map((one) => on
 
 describe('the block of the post', () => {
   it('says how many went today, how much of the limit they took and how much is left at the most', async () => {
-    served(post(thirty([day(29, 40, 30, 20), day(30, 5, 3, 2, 0, 1)])))
+    served(post(thirty([day(29, 40, 30, 20), day(30, 5, 3, 2)])))
     drawn()
 
     expect(await screen.findByText('poslato danas')).toHaveTextContent('10 poslato danas')
     expect(screen.getByRole('region', { name: 'Mejlovi' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Potrošeno 11 od 300 za danas' }).firstElementChild).toHaveStyle({
-      width: `${(11 / 300) * 100}%`,
+    expect(screen.getByRole('img', { name: 'Potrošeno 10 od 300 za danas' }).firstElementChild).toHaveStyle({
+      width: `${(10 / 300) * 100}%`,
     })
     expect(
       screen.getByText(
-        'Za danas je potrošeno 11 od 300, pa je ostalo najviše 289. Mejl o upisanom ili odobrenom rezultatu troši dva, jer kopija ide i ligi.',
+        'Za danas je potrošeno 10 od 300, pa je ostalo najviše 290.',
       ),
     ).toBeInTheDocument()
   })
@@ -196,7 +195,7 @@ describe('the block of the post', () => {
 
     expect(await screen.findByText('sent today')).toHaveTextContent('2 sent today')
     expect(screen.getByText('2 e-mails were refused on sending in the last 14 days.')).toBeInTheDocument()
-    expect(screen.getByText(/^3 of 300 have been used today, so at most 297 are left\./)).toBeInTheDocument()
+    expect(screen.getByText('2 of 300 have been used today, so at most 298 are left.')).toBeInTheDocument()
   })
 
   it('says that the numbers did not come, and asks for them again', async () => {

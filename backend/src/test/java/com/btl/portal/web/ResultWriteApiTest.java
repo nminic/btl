@@ -697,6 +697,21 @@ class ResultWriteApiTest {
 	 * arrives is „RS" and what is written is the row it names.
 	 */
 	@Test
+	void aRunInATownOfTheCodebookTypedByItsEnglishNameStandsOnItsRow() throws Exception {
+		Map<String, Object> described = new HashMap<>(Map.of("raceName", "Trka na Prateru", "day", "2027-02-02",
+				"raceKind", "free", "city", "Vienna", "country", "AT", "distanceKm", "15.00", "ascentM", 0,
+				"descentM", 0, "seconds", 3600));
+		described.put("link", "https://rezultati.rs/prater");
+		described.put("eventName", AN_EVENT_HE_TYPED);
+
+		assertThat(theSubmission(idIn(reportedAs(ME, form(described)))))
+				.containsEntry("city", null)
+				.containsEntry("country_id", null)
+				.containsEntry("place_id", db.sql("select id from place where geonames_id = 2761369")
+						.query(Long.class).single());
+	}
+
+	@Test
 	void aTownTypedByHandComesWithItsCountryAndTheCodeIsResolved() throws Exception {
 		Map<String, Object> described = new HashMap<>(Map.of(
 				"raceName", "Trka na Zlatiboru",
@@ -2022,20 +2037,14 @@ class ResultWriteApiTest {
 	/**
 	 * THE LEAGUE GETS NO COPY OF WHAT HE DOES TO HIS OWN RESULT, for either verb.
 	 *
-	 * <p>PDL P9, 25.09.2026, „Skrivena kopija ligi NE ide kad clan sam menja ili brise svoj
-	 * rezultat", and the owner's own words for it: „Covek ima pravo da obrise svoj rezultat bez
-	 * javljanja i time se i tabele i obracuni automatski azuriraju. Ispravka svakako ide Adminu
-	 * na odobrenje." It is the one written exception to „Skrivena kopija svakog takvog
-	 * obavestenja ide na administrativnu adresu lige", and a copy that came back would read
-	 * exactly like the rule.
+	 * <p>Owner, 27.12.2026, PDL „Nijedan mejl više ne ide u kopiji ligi”; for these two verbs the same had stood
+	 * since 25.09.2026 („Covek ima pravo da obrise svoj rezultat bez javljanja”).
 	 *
 	 * <p><b>Both verbs, and the member's letters counted as well as the league's absence</b>,
-	 * because no letter at all satisfies „the league got none" just as well. The copy that stays
-	 * - the approval's - is {@code VerificationWriteApiTest}'s.
+	 * because no letter at all satisfies „the league got none" just as well.
 	 *
 	 * <p>Every case that reads a letter asks the same of its envelope through
-	 * {@link #theMessageThatWentOut}; this one names the league's address, which is the copy the
-	 * decision is about, and asks the headers too, where a copy written into {@code Cc} rather
+	 * {@link #theMessageThatWentOut}; this one names the league's address, which is where a copy would go, and asks the headers too, where a copy written into {@code Cc} rather
 	 * than {@code Bcc} would show.
 	 */
 	@Test

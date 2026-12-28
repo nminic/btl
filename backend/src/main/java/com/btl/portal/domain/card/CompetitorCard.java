@@ -109,14 +109,14 @@ public final class CompetitorCard {
 
 	static final int CENTRE_X = 330;
 	static final int CENTRE_Y = 315;
-	private static final int RING_RADIUS = 208;
-	private static final int RING_BAND = 24;
-	private static final double GAP = Math.toRadians(3);
+	static final int RING_RADIUS = 208;
+	static final int RING_BAND = 24;
+	static final double GAP = Math.toRadians(3);
 
 	/** The right column: from here to {@link #RIGHT}, 540 pixels. */
-	private static final int LEFT = 600;
-	private static final int RIGHT = 1140;
-	private static final int COLUMN = RIGHT - LEFT;
+	static final int LEFT = 600;
+	static final int RIGHT = 1140;
+	static final int COLUMN = RIGHT - LEFT;
 
 	static final Font REGULAR = fontAt("/fonts/Roboto-Regular.ttf");
 	static final Font BOLD = fontAt("/fonts/Roboto-Bold.ttf");
@@ -195,24 +195,9 @@ public final class CompetitorCard {
 	 */
 	public static byte[] jpeg(Face face, BufferedImage portrait) throws IOException {
 		BufferedImage card = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
-		Graphics2D pen = card.createGraphics();
+		Graphics2D pen = penOn(card);
 
 		try {
-			pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
-					RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-			pen.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
-					RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-			pen.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-			pen.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-			pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-					RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-
-			pen.setColor(BACKGROUND);
-			pen.fillRect(0, 0, WIDTH, HEIGHT);
-			pen.setColor(GOLD);
-			pen.fillRect(0, 0, WIDTH, 6);
-
 			ring(pen, face.slices());
 			circle(pen, face, portrait);
 			column(pen, face);
@@ -221,6 +206,28 @@ public final class CompetitorCard {
 		}
 
 		return written(card);
+	}
+
+	/** The pen of a card, over its background and the gold line across its top: every card starts with these. */
+	static Graphics2D penOn(BufferedImage card) {
+		Graphics2D pen = card.createGraphics();
+
+		pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+				RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		pen.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,
+				RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		pen.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		pen.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+				RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+
+		pen.setColor(BACKGROUND);
+		pen.fillRect(0, 0, WIDTH, HEIGHT);
+		pen.setColor(GOLD);
+		pen.fillRect(0, 0, WIDTH, 6);
+
+		return pen;
 	}
 
 	/**
@@ -246,14 +253,19 @@ public final class CompetitorCard {
 			double from = at + GAP / 2;
 			double to = at + sweep - GAP / 2;
 
-			/* Java2D measures angles from three o'clock, counter-clockwise and in degrees; the model
-			   measures them from twelve, clockwise and in radians. */
-			pen.setColor(KIND_COLOURS.get(slice.kind()));
-			pen.draw(new Arc2D.Double(CENTRE_X - RING_RADIUS, CENTRE_Y - RING_RADIUS,
-					2.0 * RING_RADIUS, 2.0 * RING_RADIUS, 90 - Math.toDegrees(from),
-					-Math.toDegrees(to - from), Arc2D.OPEN));
+			arc(pen, KIND_COLOURS.get(slice.kind()), from, to);
 			at += sweep;
 		}
+	}
+
+	/** One slice of the ring, from one angle to another. */
+	static void arc(Graphics2D pen, Color colour, double from, double to) {
+		/* Java2D measures angles from three o'clock, counter-clockwise and in degrees; the model
+		   measures them from twelve, clockwise and in radians. */
+		pen.setColor(colour);
+		pen.draw(new Arc2D.Double(CENTRE_X - RING_RADIUS, CENTRE_Y - RING_RADIUS,
+				2.0 * RING_RADIUS, 2.0 * RING_RADIUS, 90 - Math.toDegrees(from),
+				-Math.toDegrees(to - from), Arc2D.OPEN));
 	}
 
 	/** The portrait in its circle, or the initials on the colour of the circle. */
@@ -269,6 +281,13 @@ public final class CompetitorCard {
 			return;
 		}
 
+		pen.drawImage(rounded(portrait, PORTRAIT), left, top, null);
+	}
+
+	/** A picture cut to the circle of a portrait, drawn at a side of its own around the same centre. */
+	static BufferedImage rounded(BufferedImage picture, int side) {
+		int edge = (PORTRAIT - side) / 2;
+
 		/* Cut through a mask drawn with antialiasing rather than through a clip, which Java2D draws
 		   with a hard edge. */
 		BufferedImage round = new BufferedImage(PORTRAIT, PORTRAIT, BufferedImage.TYPE_INT_ARGB);
@@ -281,12 +300,12 @@ public final class CompetitorCard {
 			mask.setColor(Color.WHITE);
 			mask.fill(new Ellipse2D.Double(0, 0, PORTRAIT, PORTRAIT));
 			mask.setComposite(AlphaComposite.SrcIn);
-			mask.drawImage(portrait, 0, 0, PORTRAIT, PORTRAIT, null);
+			mask.drawImage(picture, edge, edge, side, side, null);
 		} finally {
 			mask.dispose();
 		}
 
-		pen.drawImage(round, left, top, null);
+		return round;
 	}
 
 	/** Everything right of the ring, top to bottom, at the model's coordinates. */
@@ -440,7 +459,7 @@ public final class CompetitorCard {
 		return new String(points, 0, count).strip() + ELLIPSIS;
 	}
 
-	private static double widthOf(Graphics2D pen, String text, Font font) {
+	static double widthOf(Graphics2D pen, String text, Font font) {
 		return font.getStringBounds(text, pen.getFontRenderContext()).getWidth();
 	}
 

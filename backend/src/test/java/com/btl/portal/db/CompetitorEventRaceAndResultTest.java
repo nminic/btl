@@ -629,6 +629,9 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				/* V15. Vrsta velicine je sifarnik pa RESTRICT, kao i svaki drugi. Priznanje ide sa
 				   clanom, ali definicija NE odlazi dok je neko ima: sta je osvojeno ostaje osvojeno,
 				   pa prepisivanje spiska znacaka ne sme tiho da odnese tudja priznanja. */
+				/* V150. A course is of its race and its points are of the course. */
+				"course.course_race_fk cascade",
+				"course_point.course_point_course_fk cascade",
 				"ducat.ducat_kind_fk restrict",
 				"ducat_award.ducat_award_competitor_fk cascade",
 				"ducat_award.ducat_award_ducat_fk restrict",
@@ -645,6 +648,12 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				// the comment outlives its author and keeps his name as text
 				"event_comment.event_comment_competitor_fk set null",
 				"event_comment.event_comment_event_fk cascade",
+				/* V150. A map is of its event, a picture of it of the map and of the course it shows, and it empties when
+				   its photo goes, as every other holder does. */
+				"event_map.event_map_event_fk cascade",
+				"event_map_picture.event_map_picture_course_fk cascade",
+				"event_map_picture.event_map_picture_map_fk cascade",
+				"event_map_picture.event_map_picture_photo_fk set null",
 				/* V139. The calendar on a member's Google account, what stands in it and a start he has not come back
 				   from are his alone and go with him; what Google is still to be told of it names nobody by a key. */
 				"google_calendar.google_calendar_competitor_fk cascade",
@@ -873,6 +882,7 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"text_translation_asked.text_translation_asked_league_fk cascade",
 				"text_translation_asked.text_translation_asked_price_row_fk restrict",
 				"text_translation_asked.text_translation_asked_team_fk cascade",
+				"typed_town_position.typed_town_position_country_fk restrict",
 				/* V9, and each of the four says something different about what a queue row is.
 				   The member's rows go with him, as his results do (owner, 11.09.2026, ADL A42).
 				   The moderator's name empties rather than taking the decision with it, because the

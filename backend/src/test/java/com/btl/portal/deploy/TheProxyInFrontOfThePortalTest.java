@@ -102,6 +102,21 @@ class TheProxyInFrontOfThePortalTest {
 			    location ~ ^/api/previews/competitor/000001-(sr|en)$ {
 			        return 200 "<title>PROFILE-PREVIEW $uri</title>";
 			    }
+			    location /api/previews/page/ {
+			        if ($arg_address ~ "(asked|top-liste|registracija|^/(sr|en)/?$|dan/)") {
+			            return 200 "<title>PAGE-PREVIEW $uri $args cookie[$http_cookie]</title>";
+			        }
+			        if ($arg_address ~ "not-there") {
+			            return 200 "<title>PAGE-PREVIEW</title><meta name=\\"robots\\" content=\\"noindex\\" />";
+			        }
+			        if ($arg_address ~ "broken") {
+			            return 500 "<meta name=\\"robots\\" content=\\"noindex\\" />";
+			        }
+			        if ($arg_address ~ "unanswered") {
+			            return 444;
+			        }
+			        return 404;
+			    }
 			}
 			""".formatted("one line of a calendar ".repeat(80));
 
@@ -633,16 +648,17 @@ class TheProxyInFrontOfThePortalTest {
 				.doesNotContain("PROFILE-PREVIEW");
 	}
 
+	/** The stand in answers 404 for these, which is what the backend says of an address it does not know. */
 	@Test
 	void everyEnglishAddressIsSentWithTheEnglishTagsAMessengerReads() {
-		for (String path : new String[] {"/en", "/en/", "/en/kalendar", "/en/top-liste", "/en/kalendar/some-race"}) {
+		for (String path : new String[] {"/en/prijava", "/en/administracija/cenovnik", "/en/kalendar", "/en/kalendar/some-race"}) {
 			isTheEnglishFrontPage(path);
 		}
 	}
 
 	@Test
 	void theSerbianAddressesAndTheFrontPageStaySerbian() {
-		for (String path : new String[] {"/", "/sr", "/sr/", "/sr/kalendar", "/sr/top-liste", "/enx", "/entry"}) {
+		for (String path : new String[] {"/", "/sr/prijava", "/sr/kalendar", "/sr/tim/a/izmena/b", "/enx", "/entry"}) {
 			isTheSerbianFrontPage(path);
 		}
 	}
@@ -660,6 +676,49 @@ class TheProxyInFrontOfThePortalTest {
 	void aProfileTheBackendHasNothingToSayOfIsTheFrontPageOfItsOwnLanguage() {
 		isTheEnglishFrontPage("/en/takmicar/000999-nobody");
 		isTheSerbianFrontPage("/sr/takmicar/000999-nikoga");
+	}
+
+	/**
+	 * EVERY PUBLIC PAGE IS ASKED FOR ITS OWN BLOCK, by its language and its address, and with nothing of the reader's: neither
+	 * his cookie nor what stands after the question mark (PagePreviewApi; owner, 27.12.2026, step 2 of the SEO package).
+	 */
+	@Test
+	void aPublicPageIsAskedForItsOwnBlockAndNothingOfTheReaderGoesAlong() {
+		for (String path : new String[] {"/sr", "/en/", "/sr/top-liste", "/en/kalendar/asked-2027", "/sr/tim/asked", "/sr/liga/asked/",
+				"/sr/registracija/ABC123", "/en/kalendar/dan/2027-04-17", "/sr/KALENDAR/asked"}) {
+			String language = path.substring(1, 3);
+			Map<String, String> asking = fromTheEdge(NOT_CLOUDFLARE, null);
+			asking.put("Cookie", "btl_session=secret");
+			String page = ask("GET", path + "?sezona=2027&address=/sr/tim/another", asking).body();
+
+			assertThat(page).as(path)
+					.contains("<title>PAGE-PREVIEW /api/previews/page/" + language + " address=" + path + " cookie[]</title>")
+					.doesNotContain("svaka trka se broji").doesNotContain("every race counts");
+		}
+	}
+
+	/** What does not exist is not to be indexed; a server that fails, or says nothing at all, never takes a page out of a search. */
+	@Test
+	void aRecordThatDoesNotExistIsNotIndexedAndAServerThatFailsIsTheFrontPage() {
+		assertThat(theHeadOf("/sr/kalendar/not-there")).contains("PAGE-PREVIEW").contains("content=\"noindex\"")
+				.doesNotContain("svaka trka se broji");
+
+		for (String failing : new String[] {"broken", "unanswered"}) {
+			for (String page : new String[] {"/kalendar/", "/tim/", "/liga/"}) {
+				isTheSerbianFrontPage("/sr" + page + failing);
+				isTheEnglishFrontPage("/en" + page + failing);
+				assertThat(theHeadOf("/sr" + page + failing)).doesNotContain("\"noindex\"");
+			}
+		}
+	}
+
+	/** An address cannot say anything to the backend beside itself: a sign that ends a value never gets as far. */
+	@Test
+	void anAddressWithASignInItIsTheFrontPage() {
+		for (String path : new String[] {"/sr/kalendar/asked%26x=1", "/sr/kalendar/asked%3Fx", "/sr/kalendar/asked%22%3E", "/sr/kalendar/asked%0a",
+				"/sr/kalendar/asked/x/y"}) {
+			isTheSerbianFrontPage(path);
+		}
 	}
 
 	// ------------------------------------------------------------------- what a page may load

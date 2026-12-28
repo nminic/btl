@@ -1,0 +1,75 @@
+/* THE CHOSEN ITEM OF THE NAVIGATION: THE GOLDEN TRAIL (owner, 27.12.2026: „Prihvatam Zlatni trag, kreni sa izradom”).
+ *
+ * A short gold line that brightens in the direction of running, on the edge of the bar the item stands in, under the
+ * item of the screen in view. What it takes the place of was a blue line drawn inside a field with round corners, which
+ * bent up the two sides of it („ovo plavičasto poluokviravanje”). An item under the pointer only brightens and gets no
+ * ground, so the two are never read for one another, and the focus keeps the ring every control has (`index.css`).
+ *
+ * WHAT IS SAID HERE AND WHAT IS NOT. Here: what the trail looks like and when it is drawn, once for every place that
+ * draws it. Where it stands is said by the sheet of the place: the header and the foot in `app/Shell.css`, the row and
+ * the column of administration in `pages/admin/SectionNav.css`.
+ *
+ * ASKED BY `aria-current` AND NOT BY THE CLASS `active`, so the line stands exactly where a reader by ear is told the
+ * screen in view is. react-router writes both, and so does `MarkedAlsoOn` (`app/Shell.tsx`).
+ *
+ * NOTHING MOVES. The line is out of the flow and every item carries one, drawn or shrunk to nothing, so a choice, a
+ * pointer and a focus change no box (`geometry/goldenTrail.geometry.ts`). The old one shrinks away to the right and the
+ * new one grows from the left, in the direction of running; for a reader who asks for less movement it is simply there
+ * (`index.css`, the rule for reduced motion).
+ *
+ * The words of an item at the top of the header, the lighter end of it: 7,83:1 at rest, 11,48:1 under the pointer and
+ * 17,19:1 chosen. The line, on the lightest ground it lies on, the strip of the notice: 6,75:1 in its middle and 9,06:1
+ * at its bright end; its faded beginning is a flourish and carries nothing (`styles/goldenTrail.test.tsx`). */
+.shell__link,
+.adminsection__link {
+  transition: color var(--fast);
+}
+
+.shell__link:hover,
+.adminsection__link:hover {
+  color: var(--nav-hover-ink);
+}
+
+.shell__link[aria-current='page'],
+.adminsection__link[aria-current='page'] {
+  color: var(--nav-current-ink);
+}
+
+/* Over the strip of the notice, which starts on the line the trail stands on (`app/NoticeBar.css`), and under the panels
+   that hang from the header (5 and 6 in `app/Shell.css`). It takes no press: what lies on the edge is nobody's target. */
+.shell__link::after,
+.adminsection__link::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  height: 3px;
+  border-radius: 0 var(--radius-4) var(--radius-4) 0;
+  background: linear-gradient(90deg, var(--trail));
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* While an item is pressed the line sets off under it. */
+.shell__link:active::after,
+.adminsection__link:active::after {
+  transform: scaleX(0.4);
+  transform-origin: left;
+}
+
+.shell__link[aria-current='page']::after,
+.adminsection__link[aria-current='page']::after {
+  transform: none;
+  transform-origin: left;
+}
+
+/* Where the reader has asked the system for its own colours a gradient is dropped by Chrome (measured, `index.css`), so
+   the line is drawn in the colour the system marks a chosen thing with. */
+@media (forced-colors: active) {
+  .shell__link[aria-current='page']::after,
+  .adminsection__link[aria-current='page']::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

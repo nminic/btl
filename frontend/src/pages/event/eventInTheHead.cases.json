@@ -1,0 +1,469 @@
+[
+  {
+    "what": "two days, three lengths, an hour of each and a limit",
+    "event": {
+      "name": "Beogradski maraton",
+      "date": "2027-04-17",
+      "city": "Beograd",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-04-17",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 21.0975,
+          "ascentM": 0,
+          "category": "half",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-17",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "18:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-18",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 42.195,
+          "ascentM": 0,
+          "category": "marathon",
+          "startTime": "08:00",
+          "cutoffSeconds": 19800
+        }
+      ]
+    },
+    "sr": {
+      "title": "Beogradski maraton 2027, 17. i 18. april, Beograd",
+      "description": "Beograd, 17. i 18. april 2027."
+    },
+    "en": {
+      "title": "Beogradski maraton 2027, 17 and 18 April, Beograd",
+      "description": "Beograd, 17 and 18 April 2027."
+    }
+  },
+  {
+    "what": "one race on one day",
+    "event": {
+      "name": "Memorijal \"Dragutin Tomašević\"",
+      "date": "2027-05-15",
+      "city": "Petrovac na Mlavi",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-05-15",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 23,
+          "category": "short",
+          "startTime": "18:00",
+          "cutoffSeconds": 5400
+        }
+      ]
+    },
+    "sr": {
+      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15. maj, Petrovac na Mlavi",
+      "description": "Petrovac na Mlavi, 15. maj 2027."
+    },
+    "en": {
+      "title": "Memorijal \"Dragutin Tomašević\" 2027, 15 May, Petrovac na Mlavi",
+      "description": "Petrovac na Mlavi, 15 May 2027."
+    }
+  },
+  {
+    "what": "three days of races, a name with the year in it",
+    "event": {
+      "name": "Trka 2027",
+      "date": "2027-04-02",
+      "city": "Sokobanja",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-04-02",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 0.8,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "10:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-03",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 5,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "10:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-04-04",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 1250.55,
+          "ascentM": 0,
+          "category": "ultra",
+          "startTime": "",
+          "cutoffSeconds": 0
+        }
+      ]
+    },
+    "sr": {
+      "title": "Trka 2027, 2. do 4. april, Sokobanja",
+      "description": "Sokobanja, 2. do 4. april 2027."
+    },
+    "en": {
+      "title": "Trka 2027, 2 to 4 April, Sokobanja",
+      "description": "Sokobanja, 2 to 4 April 2027."
+    }
+  },
+  {
+    "what": "over the end of a month, a number in the name that holds the year",
+    "event": {
+      "name": "Praznik 12027",
+      "date": "2027-04-30",
+      "city": "Niš",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-04-30",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "09:30",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-05-01",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "09:30",
+          "cutoffSeconds": 0
+        }
+      ]
+    },
+    "sr": {
+      "title": "Praznik 12027 2027, 30. april i 1. maj, Niš",
+      "description": "Niš, 30. april i 1. maj 2027."
+    },
+    "en": {
+      "title": "Praznik 12027 2027, 30 April and 1 May, Niš",
+      "description": "Niš, 30 April and 1 May 2027."
+    }
+  },
+  {
+    "what": "over the end of a year",
+    "event": {
+      "name": "Doček",
+      "date": "2027-12-31",
+      "city": "Novi Sad",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-12-31",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 5,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "23:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-01-01",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 5,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "00:15",
+          "cutoffSeconds": 0
+        }
+      ]
+    },
+    "sr": {
+      "title": "Doček 2027, 31. decembar i 1. januar, Novi Sad",
+      "description": "Novi Sad, 31. decembar 2027. i 1. januar 2028."
+    },
+    "en": {
+      "title": "Doček 2027, 31 December and 1 January, Novi Sad",
+      "description": "Novi Sad, 31 December 2027 and 1 January 2028."
+    }
+  },
+  {
+    "what": "six races on the last day of February",
+    "event": {
+      "name": "Fruškogorski maraton",
+      "date": "2028-02-29",
+      "city": "Novi Sad",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10.1,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 31,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 42.2,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 134.3,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 108.2,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2028-02-29",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 10.1,
+          "ascentM": 900,
+          "category": "long",
+          "startTime": "09:00",
+          "cutoffSeconds": 0
+        }
+      ]
+    },
+    "sr": {
+      "title": "Fruškogorski maraton 2028, 29. februar, Novi Sad",
+      "description": "Novi Sad, 29. februar 2028."
+    },
+    "en": {
+      "title": "Fruškogorski maraton 2028, 29 February, Novi Sad",
+      "description": "Novi Sad, 29 February 2028."
+    }
+  },
+  {
+    "what": "races to a clock and one of a length, with a limit",
+    "event": {
+      "name": "Ultramaraton Palić",
+      "date": "2027-06-05",
+      "city": "Palić",
+      "kind": "race",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-06-05",
+          "kind": "time",
+          "limitSeconds": 21600,
+          "distanceKm": 0,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "12:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-06-05",
+          "kind": "time",
+          "limitSeconds": 86400,
+          "distanceKm": 0,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "12:00",
+          "cutoffSeconds": 0
+        },
+        {
+          "date": "2027-06-05",
+          "kind": "length",
+          "limitSeconds": 0,
+          "distanceKm": 100,
+          "ascentM": 0,
+          "category": "ultra",
+          "startTime": "12:00",
+          "cutoffSeconds": 50400
+        }
+      ]
+    },
+    "sr": {
+      "title": "Ultramaraton Palić 2027, 5. jun, Palić",
+      "description": "Palić, 5. jun 2027."
+    },
+    "en": {
+      "title": "Ultramaraton Palić 2027, 5 June, Palić",
+      "description": "Palić, 5 June 2027."
+    }
+  },
+  {
+    "what": "a race of no length, with a limit",
+    "event": {
+      "name": "BTL Round 'n' Around",
+      "date": "2027-09-12",
+      "city": "Zagreb",
+      "kind": "unscored",
+      "startTime": "",
+      "races": [
+        {
+          "date": "2027-09-12",
+          "kind": "free",
+          "limitSeconds": 0,
+          "distanceKm": 0,
+          "ascentM": 0,
+          "category": "short",
+          "startTime": "",
+          "cutoffSeconds": 2700
+        }
+      ]
+    },
+    "sr": {
+      "title": "BTL Round 'n' Around 2027, 12. septembar, Zagreb",
+      "description": "Zagreb, 12. septembar 2027."
+    },
+    "en": {
+      "title": "BTL Round 'n' Around 2027, 12 September, Zagreb",
+      "description": "Zagreb, 12 September 2027."
+    }
+  },
+  {
+    "what": "races nobody has entered yet",
+    "event": {
+      "name": "Zimski kros",
+      "date": "2027-01-24",
+      "city": "Vršac",
+      "kind": "race",
+      "startTime": "",
+      "races": []
+    },
+    "sr": {
+      "title": "Zimski kros 2027, 24. januar, Vršac",
+      "description": "Vršac, 24. januar 2027."
+    },
+    "en": {
+      "title": "Zimski kros 2027, 24 January, Vršac",
+      "description": "Vršac, 24 January 2027."
+    }
+  },
+  {
+    "what": "a training with an hour",
+    "event": {
+      "name": "BTL sredom",
+      "date": "2027-03-03",
+      "city": "Beograd",
+      "kind": "training",
+      "startTime": "18:00",
+      "races": []
+    },
+    "sr": {
+      "title": "BTL sredom 2027, 3. mart, Beograd",
+      "description": "Beograd, 3. mart 2027."
+    },
+    "en": {
+      "title": "BTL sredom 2027, 3 March, Beograd",
+      "description": "Beograd, 3 March 2027."
+    }
+  },
+  {
+    "what": "a gathering with an hour",
+    "event": {
+      "name": "Skupština",
+      "date": "2027-02-06",
+      "city": "Beograd",
+      "kind": "gathering",
+      "startTime": "09:15",
+      "races": []
+    },
+    "sr": {
+      "title": "Skupština 2027, 6. februar, Beograd",
+      "description": "Beograd, 6. februar 2027."
+    },
+    "en": {
+      "title": "Skupština 2027, 6 February, Beograd",
+      "description": "Beograd, 6 February 2027."
+    }
+  },
+  {
+    "what": "no town, which the calendar does not keep",
+    "event": {
+      "name": "BTL sredom",
+      "date": "2027-03-03",
+      "city": "",
+      "kind": "training",
+      "startTime": "18:00",
+      "races": []
+    },
+    "sr": {
+      "title": "BTL sredom 2027, 3. mart, ",
+      "description": "3. mart 2027."
+    },
+    "en": {
+      "title": "BTL sredom 2027, 3 March, ",
+      "description": "3 March 2027."
+    }
+  },
+  {
+    "what": "a foreign town of the list",
+    "event": {
+      "name": "Trka kroz park",
+      "date": "2027-05-15",
+      "city": "Beč",
+      "country": "AT",
+      "englishCity": "Vienna",
+      "kind": "gathering",
+      "startTime": "",
+      "races": []
+    },
+    "sr": {
+      "title": "Trka kroz park 2027, 15. maj, Beč",
+      "description": "Beč, 15. maj 2027."
+    },
+    "en": {
+      "title": "Trka kroz park 2027, 15 May, Vienna",
+      "description": "Vienna, 15 May 2027."
+    }
+  }
+]

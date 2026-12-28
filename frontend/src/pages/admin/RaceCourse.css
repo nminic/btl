@@ -1,0 +1,81 @@
+/* The course of one race, under its fields (`RaceCourse.tsx`): written at once, so it stands apart from them. */
+.race-course {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  min-inline-size: 0;
+  padding-block-start: var(--space-16);
+  border-block-start: 1px solid var(--border);
+}
+
+.race-course p,
+.race-course ul,
+.race-course ol {
+  margin: 0;
+}
+
+.race-course__title {
+  font-weight: 700;
+}
+
+.race-course__note,
+.race-course small {
+  color: var(--text-muted);
+}
+
+.race-course small {
+  white-space: nowrap;
+}
+
+.race-course__name {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.race-course__name > p {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.race-course__says {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+/* A difference is said by its own words and carries the mark beside them. */
+.race-course__differs {
+  padding-inline-start: var(--space-12);
+  border-inline-start: 3px solid var(--gold-text);
+  font-weight: 700;
+}
+
+.race-course__points,
+.race-course__points > ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+}
+
+.race-course__points > ol {
+  padding: 0;
+  list-style: none;
+}
+
+.race-course__points li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem);
+  gap: var(--space-12);
+  align-items: center;
+}
+
+.race-course__points label {
+  overflow-wrap: anywhere;
+}
+
+/* As tall as every control of the form it stands in. */
+.race-course__points select {
+  min-block-size: var(--control-height);
+}

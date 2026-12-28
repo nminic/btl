@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -147,9 +146,6 @@ class ResultsByTheLeagueApiTest {
 
 	@Autowired
 	private AClockTheCaseMoves clock;
-
-	@Value("${btl.mail.league}")
-	private String theLeague;
 
 	private final Map<String, SecretToken> sessions = new HashMap<>();
 
@@ -544,7 +540,7 @@ class ResultsByTheLeagueApiTest {
 	 * u sanduče i mejlom"). Nobody else hears a word, and no line is addressed to everybody.
 	 */
 	@Test
-	void anEntryInHisSeasonIsToldAsAnApprovalAndCopiedToTheLeague() throws Exception {
+	void anEntryInHisSeasonIsToldAsAnApprovalAndToNobodyElse() throws Exception {
 		assertThat(entered(RESULTS_MODERATOR, theTen, rows(row(ANA, null, null, null, AN_HOUR)))
 				.getStatus()).isEqualTo(201);
 
@@ -555,7 +551,7 @@ class ResultsByTheLeagueApiTest {
 		MimeMessage letter = theOneLetterTo(ANAS_ADDRESS);
 
 		assertThat(letter.getSubject()).isEqualTo("Tvoj rezultat je verifikovan");
-		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS);
 		assertThat(bodiesTo(ANA).get(0)).isEqualTo(letter.getContent().toString()
 				.replace("\r\n", "\n").strip());
 	}
@@ -583,7 +579,7 @@ class ResultsByTheLeagueApiTest {
 		assertThat(letter.getSubject()).isEqualTo("A result has been entered for you");
 		assertThat(letter.getContent().toString()).contains("The table of the frozen season 2027 stays the same");
 		assertThat(subjectsTo(BOJAN)).containsExactly("A result has been entered for you");
-		assertThat(envelope()).containsExactlyInAnyOrder(BOJANS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(BOJANS_ADDRESS);
 	}
 
 	/** And the other way round: a moderator who chose English does not turn Ana's letter English. */
@@ -610,7 +606,7 @@ class ResultsByTheLeagueApiTest {
 		assertThat(subjectsTo(ANA)).containsExactly("Unet ti je rezultat");
 		assertThat(bodiesTo(ANA).get(0)).contains("pre prve zvanične sezone lige (2027)")
 				.doesNotContain("Za godinu");
-		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS);
 	}
 
 	/** A MEMBER WITH NO ACCOUNT gets the line in his inbox, in Serbian, and no letter at all. */
@@ -624,19 +620,17 @@ class ResultsByTheLeagueApiTest {
 	}
 
 	/**
-	 * A MODERATOR WHO ENTERS HER OWN RUN IS COPIED TO THE LEAGUE TOO: the exception of 25.09.2026 is
-	 * for a member acting on his own result while a correction goes to the admin anyway, and nothing
-	 * here goes to anybody (the coordinator's derivation, written on {@link ResultsByTheLeagueApi}).
+	 * A MODERATOR WHO ENTERS HER OWN RUN is told as anybody is, and the league gets no copy (owner, 27.12.2026).
 	 * Mira is already over the threshold, so nothing is said about her category.
 	 */
 	@Test
-	void aModeratorEnteringHerOwnRunIsCopiedToTheLeagueAndIsNotToldAboutACategoryAlreadyClosed()
+	void aModeratorEnteringHerOwnRunIsToldToHerAloneAndIsNotToldAboutACategoryAlreadyClosed()
 			throws Exception {
 		assertThat(entered(MIRAS_ADDRESS, theTen, rows(row(MIRA, null, null, null, AN_HOUR)))
 				.getStatus()).isEqualTo(201);
 
 		theOneLetterTo(MIRAS_ADDRESS);
-		assertThat(envelope()).containsExactlyInAnyOrder(MIRAS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(MIRAS_ADDRESS);
 		assertThat(subjectsTo(MIRA)).containsExactly("Tvoj rezultat je verifikovan");
 	}
 
@@ -845,8 +839,7 @@ class ResultsByTheLeagueApiTest {
 			.contains("The result is entered in your history. The table of the frozen season 2027 stays"
 				+ " the same.");
 		assertThat(SMTP.waitForIncomingEmail(5000, 3)).isTrue();
-		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS, DRAGANS_ADDRESS, BOJANS_ADDRESS,
-			theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS, DRAGANS_ADDRESS, BOJANS_ADDRESS);
 	}
 
 	/**
@@ -887,8 +880,8 @@ class ResultsByTheLeagueApiTest {
 
 	/**
 	 * THE PENCIL CHANGES THE FIGURES AT ONCE, AND THE LETTER CARRIES THE OLD RUN BEFORE THE NEW ONE,
-	 * copied to the league (PDL P9, „izmena i brisanje rade po P22 (mejl sa starom vrednošću i
-	 * skrivenom kopijom ligi)"). The race stays the one it was.
+	 * to her alone (owner, 27.12.2026, PDL
+	 * „Nijedan mejl više ne ide u kopiji ligi”). The race stays the one it was.
 	 */
 	@Test
 	void thePencilChangesTheFiguresAtOnceAndTellsTheOldValueBeforeTheNew() throws Exception {
@@ -906,7 +899,7 @@ class ResultsByTheLeagueApiTest {
 		assertThat(subjectsTo(ANA).get(0)).isEqualTo("Tvoj rezultat je izmenjen");
 		assertThat(body.indexOf("12,00 km")).isGreaterThan(0).isLessThan(body.indexOf("11,50 km"));
 		assertThat(theOneLetterTo(ANAS_ADDRESS).getSubject()).isEqualTo("Tvoj rezultat je izmenjen");
-		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(ANAS_ADDRESS);
 	}
 
 	/** On a race of a length the pencil changes the time and nothing the race fixes. */
@@ -1089,7 +1082,7 @@ class ResultsByTheLeagueApiTest {
 		assertThat(removed(RESULTS_MODERATOR, theHill, veras).getStatus()).isEqualTo(204);
 	}
 
-	/** THE X DELETES AT ONCE, AND THE LETTER CARRIES WHAT IT WAS, copied to the league. */
+	/** THE X DELETES AT ONCE, AND THE LETTER CARRIES WHAT IT WAS, to him alone. */
 	@Test
 	void theXDeletesAtOnceAndTheLetterCarriesWhatItWas() throws Exception {
 		long bojans = resultAlreadyCounted(BOJAN, theHill, LocalDate.of(2027, 5, 8), 4321, "5.00",
@@ -1103,7 +1096,7 @@ class ResultsByTheLeagueApiTest {
 
 		assertThat(letter.getSubject()).isEqualTo("Your result has been deleted");
 		assertThat(letter.getContent().toString()).contains("13.70 km").contains("1:12:01");
-		assertThat(envelope()).containsExactlyInAnyOrder(BOJANS_ADDRESS, theLeague);
+		assertThat(envelope()).containsExactlyInAnyOrder(BOJANS_ADDRESS);
 		assertThat(subjectsTo(BOJAN)).containsExactly("Your result has been deleted");
 	}
 
@@ -1313,7 +1306,7 @@ class ResultsByTheLeagueApiTest {
 				.param(number).query(Integer.class).single() == 0;
 	}
 
-	/** Every address the relay was asked to deliver to, the blind copy among them. */
+	/** Every address the relay was asked to deliver to, a blind copy among them had there been one. */
 	private List<String> envelope() {
 		return SMTP.getUserManager().listUser().stream().map(GreenMailUser::getEmail).toList();
 	}

@@ -38,7 +38,7 @@
       "description": "Sva takmičenja koja teku uporedo sa glavnom ligom, sa propozicijama, nagradama i brojem učesnika."
     },
     "calendar": {
-      "title": "BTL kalendar",
+      "title": "BTL kalendar trka {year}",
       "description": "Sve iz kalendara sezone po mesecima, sa datumom, mestom i dužinom."
     },
     "calendarDay": {
@@ -156,8 +156,10 @@
     "event": {
       "title": "Događaj iz kalendara",
       "description": "Sve trke jednog događaja iz kalendara lige, sa dužinom, usponom i spustom.",
-      "recordTitle": "{name}, {date}",
-      "recordDescription": "{name}, {city}: sve trke na ovom događaju, sa dužinom, usponom, spustom i kategorijom."
+      "recordTitle": "{name}, {days}, {city}",
+      "recordDescription": "{city}, {days}",
+      "andLast": "{first} i {last}",
+      "upTo": "{first} do {last}"
     },
     "team": {
       "title": "Tim u ligi",
@@ -772,6 +774,45 @@
         "few": "{count} sata",
         "other": "{count} sati"
       }
+    },
+    "route": {
+      "all": "Sve staze",
+      "many": {
+        "one": "{figure} staza",
+        "few": "{figure} staze",
+        "other": "{figure} staza"
+      },
+      "fromTo": "od {from} do {to}",
+      "ascent": "uspon {figure}",
+      "descent": "spust {figure}",
+      "start": "Start",
+      "finish": "Cilj",
+      "startAndFinish": "Start i cilj",
+      "end": "Kraj staze",
+      "startOf": "Start za {which}",
+      "aid": "okrepa",
+      "control": "kontrola",
+      "whereItStarts": "gde i start",
+      "fromTheStart": "{far} od starta",
+      "climb": "Najveći uspon: {gain} naviše, od kilometra {from} do {to}.",
+      "climbFromTheStart": "Najveći uspon: {gain} naviše, od starta do kilometra {to}.",
+      "gone": "{figure} od starta",
+      "height": "visina {figure}",
+      "nextNamedAid": "okrepa {name} za {figure}",
+      "toTheFinish": "do cilja još {figure}",
+      "toTheEnd": "do kraja staze još {figure}",
+      "place": "Mesto na stazi, {race}",
+      "loop": "Karta staze, {race}. Start i cilj su na istom mestu. Sve tačke su u spisku uz kartu.",
+      "apart": "Karta staze, {race}. Start i cilj su {far} jedan od drugog. Sve tačke su u spisku uz kartu.",
+      "allOnOneMap": "Sve staze događaja na jednoj karti.",
+      "points": "Okrepe i kontrolne tačke ({count})",
+      "everyPoint": "Tačke na stazi ({count})",
+      "download": "Preuzmi stazu za sat",
+      "others": "Tačkaste linije su ostale staze.",
+      "preparing": "Karta se priprema.",
+      "beside": "Gde se staze poklapaju, linije idu jedna uz drugu.",
+      "openOne": "Izaberi stazu da vidiš okrepe i pređeš je kilometar po kilometar.",
+      "heights": "visine: {source}"
     },
     "plan": {
       "title": "Koliko bodova očekuješ?",
@@ -2584,6 +2625,61 @@
     "deletedMan": "<Obrisani član>",
     "deletedWoman": "<Obrisana članica>"
   },
+  "raceCourse": {
+    "title": "Staza sa kartom",
+    "of": "Staza, {race}",
+    "whenSaved": "Fajl staze možeš da dodaš kad sačuvaš događaj sa ovom trkom.",
+    "reading": "Učitava se staza.",
+    "unread": "Ne možemo da pročitamo da li ova trka ima stazu.",
+    "none": "Ova trka još nema stazu, pa se na strani događaja ne vide karta i visinski profil.",
+    "choose": "Dodaj fajl staze",
+    "replace": "Zameni fajl staze",
+    "atOnce": "Fajl se šalje čim ga izabereš i odmah važi, nezavisno od čuvanja događaja.",
+    "sending": "Šalje se.",
+    "done": {
+      "saved": "Staza je sačuvana i stoji na strani događaja.",
+      "removed": "Staza je obrisana sa strane događaja.",
+      "kinds": "Vrste tačaka su sačuvane."
+    },
+    "remove": "Obriši stazu",
+    "removeAsks": "Obrisati stazu za ovu trku ({race})?",
+    "removeMeans": "Karta staze i dugme za preuzimanje odmah nestaju sa strane događaja. Trka i njeni podaci ostaju.",
+    "length": {
+      "agrees": "Dužina se slaže: u fajlu {file}, upisano {entered}.",
+      "differs": "Dužina se razlikuje: u fajlu {file}, upisano {entered}.",
+      "alone": "Dužina staze u fajlu: {file}."
+    },
+    "ascent": {
+      "agrees": "Uspon i spust se slažu: u fajlu oko {file}, upisano {entered}.",
+      "differs": "Uspon i spust se ne slažu: u fajlu oko {file}, upisano {entered}.",
+      "alone": "Uspon i spust u fajlu: oko {file}."
+    },
+    "upAndDown": "{up} naviše i {down} naniže",
+    "noHeights": "Fajl ne zna visine cele staze, pa je na strani događaja samo karta, bez visinskog profila.",
+    "nothingChanges": "Upisane mere ostaju kakve jesu. Ako su pogrešne, ispravi ih gore u poljima trke.",
+    "map": {
+      "preparing": "Karta se crta, najčešće minut do tri. Staza je već na strani događaja.",
+      "ready": "Karta je nacrtana.",
+      "failed": "Karta još nije nacrtana, a portal pokušava ponovo sam. Staza je na strani događaja i bez nje."
+    },
+    "look": "Proveri šta je koja tačka. Nazivi ostaju kako ih je organizator napisao.",
+    "kind": {
+      "aid": "Okrepa",
+      "control": "Kontrola",
+      "other": "Drugo"
+    },
+    "saveKinds": "Sačuvaj vrste tačaka",
+    "refused": {
+      "theFormIsNotComplete": "Fajl je prazan ili nije stigao. Izaberi ga ponovo.",
+      "theCourseIsTooBig": "Fajl je veći od 5 MB. Izvezi stazu bez dodatnih podataka i pokušaj ponovo.",
+      "thisIsNotACourse": "Ovo nije ispravan fajl staze. Izvezi stazu kao fajl za sat i pokušaj ponovo.",
+      "theCourseHasNoTrack": "U fajlu nema nijedne staze.",
+      "theCourseHasMoreThanOneTrack": "U fajlu ima više staza. Pošalji fajl samo sa stazom ove trke.",
+      "theCourseHasTooManyPoints": "Fajl ima previše tačaka: najviše 50.000 na stazi i 200 uz nju.",
+      "theCourseIsOffTheMap": "Koordinate u fajlu nisu ispravne ili je staza preduga za jednu kartu.",
+      "thePointsAreNotOfThisCourse": "Tačke su se u međuvremenu promenile. Zatvori događaj, otvori ga ponovo i izaberi vrste još jednom."
+    }
+  },
   "sponsorLogo": {
     "title": "Logo sponzora",
     "none": "Sponzor još nema logo, pa se ne prikazuje ni u boksu \"Sponzor dana\" ni u traci na dnu naslovne.",
@@ -2625,6 +2721,7 @@
       "membership": "Članstvo",
       "referrals": "Preporuke",
       "profile": "Profil",
+      "shirt": "Majica",
       "actions": "Akcije"
     },
     "allSeasons": "Sve sezone",
@@ -2759,6 +2856,7 @@
         "standing": "Poređaj po stanju članstva",
         "referrals": "Poređaj po broju preporuka",
         "bio": "Poređaj po biografiji",
+        "shirt": "Poređaj po veličini majice",
         "actions": "Poređaj po akcijama"
       },
       "detail": {
@@ -2777,6 +2875,7 @@
         "balance": "balans",
         "bio": "biografija",
         "photo": "fotografija",
+        "shirt": "veličina majice",
         "actions": "akcije"
       },
       "defaultAll": "Podrazumevano: po članskom broju",
@@ -3000,7 +3099,6 @@
     "openHistoryOf": "Istorija balansa: {name}",
     "shirt": {
       "button": "Majice",
-      "box": "Majica · {size}",
       "boxOf": "Majica {season}, veličina {size}, {name}",
       "line": "Majica {season}",
       "givenOn": "data {day} · {who}",
@@ -4530,7 +4628,7 @@
     },
     "sentToday": "poslato danas",
     "meter": "Potrošeno {spent} od {limit} za danas",
-    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}. Mejl o upisanom ili odobrenom rezultatu troši dva, jer kopija ide i ligi.",
+    "spent": "Za danas je potrošeno {spent} od {limit}, pa je ostalo najviše {left}.",
     "kind": {
       "account": "Nalog i prijava",
       "payment": "Uplate",

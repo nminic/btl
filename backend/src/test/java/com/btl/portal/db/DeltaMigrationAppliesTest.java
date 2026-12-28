@@ -1069,7 +1069,11 @@ class DeltaMigrationAppliesTest extends DatabaseTest {
 			Verdict.measuredBy("team_proposal_place_fk",
 					"a proposed team stands on a town the codebook drops"),
 			Verdict.measuredBy("team_proposal_country_fk",
-					"a proposed team stands on a country the codebook drops"));
+					"a proposed team stands on a country the codebook drops"),
+			/* V153. The country of a typed town has towns of the codebook around it, and those hold it first:
+			   ATownKnowsWhereItStandsCarriedOverTest asks for one beside every typed town. */
+			Verdict.outOfReach("typed_town_position_country_fk",
+					"a delta takes no country out, and the country of a typed town is held by its own towns first"));
 
 	/**
 	 * Both sides of a codebook, and the second side is what this asked nothing

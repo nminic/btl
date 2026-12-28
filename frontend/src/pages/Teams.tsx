@@ -13,6 +13,7 @@ import { useFrozenTables } from '../data/useFrozenTables'
 import { formatNumber, formatPoints } from '../i18n/format'
 import { TeamMark } from '../components/TeamMark'
 import { useI18n } from '../i18n/useI18n'
+import { townShown } from '../data/townShown'
 import { useSession } from '../session/useSession'
 import { DeletionSaid } from './admin/DeletionSaid'
 import { teamWasDeleted } from './teamDeleted'
@@ -249,7 +250,7 @@ export function Teams() {
                             </Link>
                           )}
                         </td>
-                        <td className="table__hide-phone">{row.team.city}</td>
+                        <td className="table__hide-phone">{townShown(row.team.city, row.team.country, locale)}</td>
                         <td className="table__hide-phone">{formatNumber(row.members, locale)}</td>
                         <td className="table__points">{formatPoints(row.totals.points, locale)}</td>
                       </tr>

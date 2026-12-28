@@ -1455,6 +1455,10 @@ class RightsAtTheDoorTest {
 						/* 24.11.2026, V111: a sponsor's logo is sent as multipart, as a league's mark is. Its door is measured
 						   by `SponsorLogoApiTest`, where a moderator over the leagues and a member are answered 404. */
 						"SponsorLogoApi#setTheLogo is not the handler the dispatcher gives the request the sweeps send",
+						/* 27.12.2026, V150: the file of a race's course is sent as multipart too, and what stands at its points is
+						   read after the course is found. Both doors are measured by `CoursesApiTest`, where a moderator
+						   over the leagues and a member are answered 404. */
+						"CourseWriteApi#put is not the handler the dispatcher gives the request the sweeps send",
 						/* 25.11.2026, V112: a team's logo set by the administration is sent as multipart, as a league's mark
 						   is. Its door is measured by `TeamLogoApiTest`, where a moderator over the teams' queue, a moderator
 						   over the leagues and the team's own editor are answered 404. */

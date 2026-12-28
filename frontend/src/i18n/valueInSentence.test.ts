@@ -292,6 +292,9 @@ describe('a sentence with a value put into it', () => {
       '? (PageReview.tsx)',
       /* What is wrong with a box of a price, in the words of its form: a bound after „vrednost je". */
       '? (PriceWindow.tsx)',
+      /* The course of a race against what is entered for it (`raceCourse.length.*`, `raceCourse.ascent.*`): two measures with
+         their units, after „u fajlu” and „upisano”. */
+      '? (RaceCourse.tsx)',
       /* What is wrong with one box of the panel that names the race of a run the calendar does
          not hold, in the words of the form the box comes from (`forms/validate.ts`): the same
          call `ReviewQueue.tsx` makes for the panel over a run from the calendar, with the same
@@ -331,6 +334,8 @@ describe('a sentence with a value put into it', () => {
       '? (WaitingBlock.tsx)',
       '? (WaitingBlock.tsx) <- formatDayMonth',
       '? (WhatTheServerSaid.tsx)',
+      /* „{first} i {last}" and „{first} do {last}", two days of an event in figures and the name of a month. */
+      '? (eventInTheHead.ts)',
       /* What is worth remembering of a run (26.12.2026, `pages/event/said.ts`), chosen by what it is: a difference in time or
          in kilometres before „brži", „brže" or „više", a year in figures after „ovde" or „u", and which time of coming
          here it is, a figure before its noun. None has a case to be wrong in. */
@@ -345,6 +350,9 @@ describe('a sentence with a value put into it', () => {
          event's press did not save can say it without an alert per race
          (`admin/EventRaces.tsx`); `ServerSaid` calls it and has no such call left. */
       '? (serverWords.ts)',
+      /* The title of the calendar, „BTL kalendar trka {year}" (owner, 27.12.2026): a year in figures at the end. Every other
+         page is titled by the same call and has nothing put into it. */
+      '? (useRouteChrome.ts)',
       /* „Na {email} šaljemo poruku za potvrdu." (PDL P28b, 25.12.2026): the address as it was typed, which has no
          case to be wrong in. */
       'account.emailSent',
@@ -523,6 +531,21 @@ describe('a sentence with a value put into it', () => {
       'event.plan.value',
       'event.ratedBy',
       'event.rating.stars',
+      /* The course of a race on its map (27.12.2026): a race in brackets or after a comma, a measure with its unit, a number of
+         the kilometre in figures, and the name of a station between „okrepa” and „za”, as the organiser wrote it. None has a
+         case to be wrong in; the number of the courses together has its forms. */
+      'event.route.apart <- formatDistance',
+      'event.route.climb',
+      'event.route.climbFromTheStart',
+      'event.route.everyPoint',
+      'event.route.fromTheStart <- formatDistance',
+      'event.route.fromTo <- formatDistance, formatNumber',
+      'event.route.loop',
+      'event.route.many <- formatNumber',
+      'event.route.nextNamedAid',
+      'event.route.place',
+      'event.route.points',
+      'event.route.startOf',
       'event.writeTo',
       'event.written',
       /* THE SCREEN „DOGAĐAJI” (phase 1, 20.12.2026). MY REASONING, every one: the values are the name of an event or of a
@@ -976,6 +999,9 @@ describe('a sentence with a value put into it', () => {
       /* The word for the races the league does not score, with the noun: „1 nebodovana trka". The
          table says it in the reading of a row, where the count is one. */
       'profile.unscoredWord',
+      'raceCourse.of',
+      'raceCourse.removeAsks',
+      'raceCourse.upAndDown <- formatElevation',
       'rankings.rowCount',
       'rankings.rowCountWomen',
       'registration.bioFull',
@@ -1103,7 +1129,6 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.sentBy <- formatNumericDate',
       /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
          shirt, the name first and as a subject, and the day in figures after „data”. */
-      'rosterScreen.shirt.box',
       'rosterScreen.shirt.boxOf',
       'rosterScreen.shirt.givenOn <- formatNumericDate',
       'rosterScreen.shirt.line',
@@ -1126,9 +1151,10 @@ describe('a sentence with a value put into it', () => {
       /* „{name} u Balkanskoj trkačkoj ligi": the name opens the sentence as its subject (owner,
          15.11.2026), and the server writes the same sentence for a shared profile. */
       'seo.competitor.shareTitle',
+      /* „{city}, {days}": the town and the days, both named (owner, 27.12.2026, „Samo mesto i datum"). */
       'seo.event.recordDescription',
-      /* „{name}, {date}": the race and then the day it is run, both named. */
-      'seo.event.recordTitle <- formatDate',
+      /* „{name}, {days}, {city}": the event, the days it is run and the town, all named. */
+      'seo.event.recordTitle <- formatDayAndMonth',
       'seo.league.recordDescription',
       'seo.league.recordTitle',
       'seo.team.recordDescription',

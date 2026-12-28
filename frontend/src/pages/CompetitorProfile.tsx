@@ -45,6 +45,7 @@ import { useHisStanding, type HisStanding } from '../data/hisStanding'
 import { useHisResults, useHisUnscoredResults } from '../data/hisResults'
 import { formatDuration, formatNumber, formatPoints, formatShortDate } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { townShown } from '../data/townShown'
 import { MachineNote } from '../components/MachineNote'
 import { shownOr } from '../data/shownText'
 import { shortBio } from './profile/bio'
@@ -680,7 +681,7 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
               <PageMeta
                 title={t('seo.competitor.recordTitle', {
                   name,
-                  city: competitor.city,
+                  city: townShown(competitor.city, competitor.country, locale),
                 })}
                 description={t('seo.competitor.recordDescription', { name })}
                 shareTitle={t('seo.competitor.shareTitle', { name })}
