@@ -83,6 +83,41 @@ export function anAtlas(ran: Ran[], over: { unscored?: Ran[]; going?: [number, T
   return made
 }
 
+/** Somebody who ran in so many places of one region, more often in some of them, in an order of its own: the same one for
+ *  the same seed. */
+export function aFullAtlas(count: number, seed: number): Atlas {
+  let held = seed
+  const chance = () => {
+    held = (held * 48271) % 2147483647
+
+    return held / 2147483647
+  }
+  const places = Array.from({ length: count }, (_, at) => ({
+    id: at + 1,
+    name: `Mesto ${'dalje '.repeat(Math.floor(chance() * 3))}${at}`,
+    englishName: null,
+    country: 'RS',
+    latitude: 42 + 5 * chance(),
+    longitude: 16 + 9 * chance(),
+  }))
+  const at = places.flatMap((place) => Array.from({ length: 1 + Math.floor(8 * chance() ** 4) }, () => place))
+  const ran = at.map((place, index) => ({ place, id: 5000 - index, date: `${2015 + Math.floor(chance() * 12)}-0${1 + Math.floor(chance() * 9)}-10` }))
+  const made = atlasOf({
+    map: { places, races: ran.map(({ id, place }) => ({ result: id, place: place.id, country: 'RS' })), planned: [] },
+    scored: ran.map(({ id, date }) => aRun({ id, raceId: id, date })),
+    unscored: [],
+    planned: [],
+    english: false,
+    countryName: (code) => code,
+  })
+
+  if (made === null) {
+    throw new Error('somebody who ran has a map')
+  }
+
+  return made
+}
+
 /** Square countries, in hundredths of a degree and steps, as the generator writes them: Serbia with an island close to it
  *  and one far away, its neighbours in a chain, and one that nobody touches. */
 export const SQUARES: Written = {

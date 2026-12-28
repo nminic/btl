@@ -22,7 +22,8 @@ class ZoneOfAPlaceTest extends DatabaseTest {
 	private static final Map<String, String> CLOCKS = Map.of("Boston US", "America/New_York",
 			"Njujork US", "America/New_York", "Čikago US", "America/Chicago",
 			"Los Anđeles US", "America/Los_Angeles", "San Francisko US", "America/Los_Angeles",
-			"Toronto CA", "America/Toronto", "Moskva RU", "Europe/Moscow", "Sankt Peterburg RU", "Europe/Moscow");
+			"Toronto CA", "America/Toronto", "Moskva RU", "Europe/Moscow", "Sankt Peterburg RU", "Europe/Moscow",
+			"Rio de Žaneiro BR", "America/Sao_Paulo");
 
 	/** A number that is another town's, or nobody's, and a clock that is another town's, both fail here. */
 	@Test

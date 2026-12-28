@@ -6,8 +6,8 @@ import java.util.List;
  * THE FOREIGN TOWNS THE PORTAL CALLS BY TWO NAMES (owner, 27.12.2026): „Beč" on the Serbian portal and „Vienna" on the
  * English one, the 44 towns of the list he approved (V152) and the
  * six of Greece and America with a town in brackets (owner, 28.12.2026, V154) and seven more of America, Japan and
- * Austria with one (owner, 28.12.2026, V155), and Naples (owner, 28.12.2026, V157), by their marks
- * ({@code geonames_id}).
+ * Austria with one (owner, 28.12.2026, V155), Naples (owner, 28.12.2026, V157), and Warsaw, Alicante,
+ * Rio de Janeiro and Shanghai (owner, 28.12.2026, V158), by their marks ({@code geonames_id}).
  *
  * <p>Every other town is written the same in both languages, although the codebook holds an English name of many: Beograd
  * is „Beograd" on the English portal too, where the browser writes it so ({@code townShown.ts}), and what the server writes
@@ -25,7 +25,8 @@ public final class ForeignTowns {
 			261414L, 5125771L, 5112540L, 5101798L, 5352423L, 5367929L,
 			4883817L, 4885565L, 4509177L, 4921100L, 5336477L, 8715035L,
 			2766447L,
-			3172394L);
+			3172394L,
+			756135L, 2521978L, 3451190L, 1796236L);
 
 	private ForeignTowns() {
 	}

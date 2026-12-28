@@ -32,9 +32,10 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 	private static final Map<String, String> WAS_CALLED = Map.of("Atina", "Atena", "Stoni Beograd",
 			"Stolni Biograd", "Sentandreja", "Senandrija");
 
-	/** The list of the portal without the towns V154, V155 and V157 added to it. */
+	/** The list of the portal without the towns V154, V155, V157 and V158 added to it. */
 	private List<Town> list() {
-		String later = migrationSql("154") + migrationSql("155") + migrationSql("157");
+		String later = migrationSql("154") + migrationSql("155") + migrationSql("157")
+				+ migrationSql("158");
 		JsonNode rows = new ObjectMapper()
 				.readTree(repositoryRoot().resolve("frontend/src/data/foreignTowns.json"));
 		List<Town> towns = new ArrayList<>();
@@ -86,7 +87,8 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 
 	private static final long ATHENS = 264_371L;
 
-	/** The towns asked for by their English name are those of V152, V154, V155 and V157, read out of the migrations, and Belgrade. */
+	/** The towns asked for by their English name are those of V152, V154, V155, V157 and V158, read out of the migrations,
+	 * and Belgrade. */
 	@Test
 	void theTownsAskedByTheirEnglishNameAreTheTownsOfTheMigrationAndBelgrade() throws Exception {
 		var rows = java.util.regex.Pattern.compile("\\('([A-Z]{2})', '([^']+)', '([^']+)'\\)[,;]")
@@ -105,11 +107,12 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 		marks.add(792680L);
 
 		var later = java.util.regex.Pattern.compile("\\((\\d+), '[^']+', '[^']+', '[^']+'\\)[,;]")
-				.matcher(migrationSql("154") + migrationSql("155") + migrationSql("157"));
+				.matcher(migrationSql("154") + migrationSql("155") + migrationSql("157")
+				+ migrationSql("158"));
 		while (later.find()) {
 			marks.add(Long.valueOf(later.group(1)));
 		}
-		assertThat(marks).hasSize(59);
+		assertThat(marks).hasSize(63);
 
 		var list = Class.forName("com.btl.portal.web.TypedTown").getDeclaredField("ASKED_BY_THEIR_ENGLISH_NAME");
 
