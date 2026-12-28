@@ -39,6 +39,8 @@ import {
   photoPath,
   type Answered,
 } from './verificationWrites'
+import { THE_CHANGE_OF_THE_TEAM_WAS_CHANGED, THE_PICTURE_WAS_CHANGED, THE_TEXT_WAS_CHANGED } from './groupReviewRules'
+import { useTheQuiet } from './useTheQuiet'
 import { usePending, waitingIn } from './pending'
 import {
   cardPictureOf,
@@ -301,6 +303,15 @@ function refusalOf(one: PendingItem, reason: string): Answered {
   }
 
   return one.kind === 'bio' ? aRefusalOfTheText(reason, one.body) : aRefusal(reason)
+}
+
+/** What the route says when the thing a card drew is no longer the thing that waits (`VerificationWriteApi`). */
+function changedSentenceOf(one: PendingItem): string {
+  if (one.photoId !== null) {
+    return THE_PICTURE_WAS_CHANGED
+  }
+
+  return one.queue === 'teams' ? THE_CHANGE_OF_THE_TEAM_WAS_CHANGED : THE_TEXT_WAS_CHANGED
 }
 
 /**
@@ -974,6 +985,12 @@ export function PendingQueue({
      there and nowhere else. */
   const membersState = useCompetitors(teamsWritten)
   const allMembers = recordsOf(MEMBERS, dataOr(membersState, []), overlay)
+  /* A CARD WHOSE WORDS, PICTURE OR TEAM CHANGE WHERE IT STANDS (the list read again) is silent until the hand stops
+     (`useTheQuiet`), so the next press of the hand that was refused does not approve what nobody has looked at. The mark is
+     what a decision about the card names (`refusalOf`), which is what the route compares. */
+  const stillQuiet = useTheQuiet(
+    new Map((state.status === 'ready' ? state.data[0] : []).map((one) => [one.id, JSON.stringify(refusalOf(one, ''))])),
+  )
 
   /**
    * THE LIST READ AGAIN, after the route refused a decision about a picture.
@@ -1193,6 +1210,17 @@ export function PendingQueue({
         now === null || now.by === 'answer' ? { card: refusal.id, by: 'answer' } : now,
       )
     }
+  }
+
+  /** A decision asked about a card that is still silent is not sent, and the card says why in the route's own sentence. */
+  const swallowed = (one: PendingItem): boolean => {
+    if (!stillQuiet(one.id)) {
+      return false
+    }
+
+    sayIt({ id: one.id, answer: { got: 'refused', reason: changedSentenceOf(one) } })
+
+    return true
   }
 
   /**
@@ -1490,6 +1518,7 @@ export function PendingQueue({
           const approveOne = (one: PendingItem): void => {
             if (
               !outstanding.current &&
+              !swallowed(one) &&
               mayApprove(cardPictureOf(one, pictureOutcomesRef.current))
             ) {
               const after = nextAfter(one)
@@ -1518,6 +1547,9 @@ export function PendingQueue({
            * cannot be undone (approved draft 07b).
            */
           const onCardKey = (pressed: KeyboardEvent<HTMLLIElement>, one: PendingItem): void => {
+            /* Every key pressed in a changed card keeps it silent that much longer. */
+            stillQuiet(one.id)
+
             if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || typedInto(pressed.target)) {
               return
             }
@@ -1922,7 +1954,11 @@ export function PendingQueue({
                                     ? 'verification.confirmDelete'
                                     : 'review.confirmSendBack'
                                 }
-                                onConfirm={(reason) => void handBackGuarded(one, reason)}
+                                onConfirm={(reason) => {
+                                  if (!swallowed(one)) {
+                                    void handBackGuarded(one, reason)
+                                  }
+                                }}
                                 working={handingBack.has(one.id)}
                                 /* AND THE THIRD DOOR TO THE REFUSAL waits for the picture as the two buttons
                                    do (PDL, 11.10.2026; derived for this one). */

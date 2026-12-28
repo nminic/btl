@@ -1,5 +1,6 @@
 import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { CropWindow } from '../../components/CropWindow'
+import { atRest } from '../../test/atRest'
 import { must } from '../../test/at'
 import { renderAt, renderWithI18n } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
@@ -282,6 +283,7 @@ describe('the circle on a card the moderator is deciding about', () => {
         'false',
       )
 
+      await atRest()
       await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
 
       const sent = asked.filter((one) => one.path === decisionPath('21'))

@@ -534,8 +534,13 @@ for (const at of SCREENS) {
         await page.waitForTimeout(150)
       }
 
+      const why = page.getByRole('dialog').getByText('Prijava je promenjena, pogledaj je ponovo.')
+
+      await expect(why).toHaveCount(0)
       await approve.focus()
       await pressed(() => page.keyboard.press('Enter'))
+      /* The swallowed Enter is answered on the screen (review of PR 1115), before any letter has been pressed. */
+      await expect(why).toBeInViewport()
       await pressed(() => page.keyboard.press('Space'))
       await pressed(() => approve.click())
 
