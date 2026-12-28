@@ -591,13 +591,15 @@ describe('the picture', () => {
     expect(drawing.strokes.length).toBeGreaterThan(0)
 
     await router.navigate(`/sr/takmicar/${ANOTHER}`)
+    /* By what only his map has. The numbers over the first one, a moment into its years, are these same ones, so waiting
+       for them was over while the map that was left still stood and was still being drawn. */
     await waitFor(async () => {
-      expect(await figures()).toBe('1 država 1 mesto 1 trka')
+      expect(await rows()).toEqual(['Srbija 1'])
     })
     drawing.strokes.length = 0
     drawing.frames(50)
     expect(drawing.strokes).toEqual([])
-    expect(await rows()).toEqual(['Srbija 1'])
+    expect(await figures()).toBe('1 država 1 mesto 1 trka')
 
     await router.navigate('/sr/kalendar')
     await waitFor(() => {
