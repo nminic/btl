@@ -65,6 +65,12 @@ const runs = at.map((_, index) => ({
   runner: null,
 })).sort((one, other) => (one.date < other.date ? 1 : -1))
 
+const HIS_MAP = {
+  places,
+  races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: at[one.raceId - 1]?.country ?? 'RS' })),
+  planned: [],
+}
+
 const ANSWERS: Answers = {
   '/api/competitors': JSON.parse(readFileSync(join(MOCK, 'competitors.json'), 'utf-8')),
   '/api/teams': [],
@@ -76,11 +82,7 @@ const ANSWERS: Answers = {
     records: [],
     seasons: [{ season: 2027, frozen: false, category: 'M40-54', overallOf: 240, categoryOf: 71, months: [{ month: 1, overall: 182, category: 60 }] }],
   },
-  [`/api/competitors/${HE}/map`]: {
-    places,
-    races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: at[one.raceId - 1]?.country ?? 'RS' })),
-    planned: [],
-  },
+  [`/api/competitors/${HE}/map`]: HIS_MAP,
 }
 
 const SCREENS: At[] = [
@@ -327,7 +329,7 @@ for (const at of SCREENS.filter((one) => one.text === 100)) {
 const journeys = (west: string, east: string | null): Answers => ({
   ...ANSWERS,
   [`/api/competitors/${HE}/map`]: {
-    ...(ANSWERS[`/api/competitors/${HE}/map`] as object),
+    ...HIS_MAP,
     places: places.map((one) => (one.id === 80 ? { ...one, name: west } : one.id === 81 ? { ...one, name: east ?? one.name, ...(east === null ? { longitude: 20, latitude: 44 } : {}) } : one)),
   },
 })
@@ -414,7 +416,12 @@ const COUNTRIES = {
   many: ANSWERS,
 }
 
-for (const screen of [{ width: 360, height: 1100, text: 100 }, { width: 768, height: 1024, text: 100 }] as At[]) {
+const TALL: (At & { height: number })[] = [
+  { width: 360, height: 1100, text: 100 },
+  { width: 768, height: 1024, text: 100 },
+]
+
+for (const screen of TALL) {
   for (const many of ['one', 'many'] as const) {
     test(`the map being watched does not move when the places of ${many} come at ${label(screen)}`, async ({ open }) => {
       const door = `/api/competitors/${HE}/map`
@@ -432,7 +439,7 @@ for (const screen of [{ width: 360, height: 1100, text: 100 }, { width: 768, hei
       const under = async () => (await page.locator('.racemap + *').boundingBox())?.y ?? NaN
       const [was, stood] = [await map(), await under()]
 
-      expect(stood, 'the standing is not seen, so nothing is asked').toBeLessThan(screen.height ?? 0)
+      expect(stood, 'the standing is not seen, so nothing is asked').toBeLessThan(screen.height)
       come(COUNTRIES[many][door])
       await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
       await page.waitForTimeout(200)
