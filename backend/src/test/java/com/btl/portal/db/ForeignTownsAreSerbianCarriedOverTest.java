@@ -87,6 +87,9 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 				.matcher(migrationSql("152"));
 		java.util.List<Long> marks = new java.util.ArrayList<>();
 
+		/* The setup put the towns back under their old names, so the migration names them again. */
+		jdbc.execute(migrationSql("152"));
+
 		while (rows.find()) {
 			marks.add(jdbc.queryForObject("select p.geonames_id from place p join country c on c.id = p.country_id"
 					+ " where c.code = ? and p.name = ?", Long.class, rows.group(1), rows.group(3)));
