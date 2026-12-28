@@ -68,17 +68,16 @@ const outOfSight = new Set<string>()
 let where = 5000
 
 /** A window of three biographies, whose decisions are answered when a case says, and what the list is when read again. */
-async function theQueue(readAgain: () => unknown[] = () => [neda(), mira(), ana()]) {
+async function theQueue(readAgain: () => unknown[] | Promise<unknown[]> = () => [neda(), mira(), ana()]) {
   let read = 0
   const answers = new Map<string, (answer: Response | Error) => void>()
   const server = serverThat((path) => {
     if (path === '/api/verification') {
       read += 1
 
-      return new Response(JSON.stringify(read === 1 ? [neda(), mira(), ana()] : readAgain()), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      })
+      return Promise.resolve(read === 1 ? [neda(), mira(), ana()] : readAgain()).then(
+        (list) => new Response(JSON.stringify(list), { status: 200, headers: { 'content-type': 'application/json' } }),
+      )
     }
 
     return path.endsWith('/decision')
@@ -280,6 +279,27 @@ describe('a refusal nobody sees', () => {
       expect(region().closest('[aria-hidden="true"]')).not.toBeNull()
     }, SLOW)
   }
+
+  it('is asked again when its card leaves the list after it had been seen on the card', async () => {
+    onA('desk')
+    let arrives: (list: unknown[]) => void = () => undefined
+
+    server = await theQueue(
+      () =>
+        new Promise((done) => {
+          arrives = done
+        }),
+    )
+    await server.approve('Mira Mirić')
+    await server.answer('Mira Mirić', CHANGED)
+    expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(CHANGED)
+    expect(bubble()).toBe('')
+    outOfSight.add(changed('Mira Mirić'))
+    await act(async () => arrives([neda(), ana()]))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull())
+    await looked()
+    expect(bubble()).toBe(changed('Mira Mirić'))
+  }, SLOW)
 
   it('is not said again of a card that left after the connection had brought no answer', async () => {
     onA('desk')
