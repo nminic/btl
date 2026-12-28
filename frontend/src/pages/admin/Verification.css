@@ -67,7 +67,9 @@
 /* The refusal on a card that is folded, named over the cards (PDL, 20.10.2026). In the colour of a
    refusal like the sentence it points at (`.field__error`). Standing in the document with nothing in it,
    for the reason `.pending__blocked` gives: a live region that arrives with its words is one nobody is
-   told about. Taken out of the flow while empty, so it takes no space between the bar and the cards. */
+   told about. Empty, it gives back the gap of the column it stands in (`.member`), so it takes no space between the bar and
+   the cards. NOT taken out of the flow for that: a box that goes in or out of the flow makes Chrome let go of what the reader
+   is at, and the line pushed the box he was writing in down by its height (45 to 259px, `geometry/aRefusalIsInSight.geometry.ts`). */
 .pending__elsewhere {
   margin-block: var(--space-8);
   font-size: 0.85rem;
@@ -76,8 +78,13 @@
 }
 
 .pending__elsewhere:empty {
-  position: absolute;
-  margin: 0;
+  margin: 0 0 calc(-1 * var(--space-16));
+}
+
+/* The box round the bubble of a refusal nobody saw (`PendingQueue.tsx`, `look`) draws nothing of its own, so it adds no gap
+   between the line over the cards and the list. */
+.pending__unseen {
+  display: contents;
 }
 
 /* The place the picture a moderator is deciding about stands in (`WaitingPicture`

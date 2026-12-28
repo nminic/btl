@@ -87,6 +87,28 @@ describe('the map of one member', () => {
     ])
   })
 
+  it('leaves those of as many runs where they stood as the planned races come, and orders by them only where he has not run', () => {
+    const ran: Ran[] = [
+      ['2025-01-02', 'nis'],
+      ['2025-01-03', 'bec'],
+    ]
+    const before = anAtlas(ran)
+    const after = anAtlas(ran, {
+      going: [
+        [7, 'bec'],
+        [8, 'SK'],
+        [9, 'HR'],
+        [10, 'HR'],
+      ],
+      planned: [7, 8, 9, 10].map((id) => goingTo(id, `Trka ${String(id)}`, '2027-10-10')),
+    })
+
+    expect(before.countries.map((one) => one.code)).toEqual(['RS', 'AT'])
+    expect(after.countries.map((one) => one.code)).toEqual(['RS', 'AT', 'HR', 'SK'])
+    expect(after.lit.map((one) => one.name)).toEqual(before.lit.map((one) => one.name))
+    expect(after.countries[1]?.planned).toHaveLength(1)
+  })
+
   it('writes the towns in the language of the page, and in Serbian where there is no English name', () => {
     const ran: Ran[] = [
       ['2025-01-02', 'bec'],

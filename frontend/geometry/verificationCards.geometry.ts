@@ -227,7 +227,10 @@ for (const at of WIDTHS) {
       expect(seen.acts.every(Boolean), JSON.stringify(seen.acts)).toBe(true)
       expect(seen.page.split('/')[0], 'the page scrolls sideways with the window open').toBe(seen.page.split('/')[1])
 
-      /* The window is put away without a decision, so the table is as it was and the next proposal is the next of it. */
+      /* The window is put away without a decision, so the table is as it was and the next proposal is the next of it.
+         After the half second in which a second press where the window was opened from is not taken (`Prompt.tsx`): at 360px with
+         the text at 200 % „Zatvori" can stand on the very spot. */
+      await page.waitForTimeout(600)
       await window.getByRole('button', { name: 'Zatvori' }).click()
       await window.waitFor({ state: 'detached' })
     }

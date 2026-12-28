@@ -622,8 +622,11 @@ for (const at of [{ width: 1280, text: 100, height: 800 }, ...NARROW] satisfies 
             width: document.documentElement.clientWidth,
             inner: one.scrollWidth - one.clientWidth,
             cards: one.querySelectorAll('.submissions__item').length,
+            /* THE BUBBLE OF THE WINDOW IS MEASURED AGAINST THE SCREEN, not against the window: it is fixed in the corner of
+               the screen from 35em (`components/Toast.css`), so it stands past the window by its design. */
             past: [...one.querySelectorAll('*')]
-              .filter((inside) => inside.getBoundingClientRect().right > rect.right + 0.5)
+              .filter((inside) => inside.getBoundingClientRect().right
+                > (inside.closest('.toast') === null ? rect.right : document.documentElement.clientWidth) + 0.5)
               .map((inside) => `${inside.tagName.toLowerCase()}.${inside.className} by ${(inside.getBoundingClientRect().right - rect.right).toFixed(1)}px: ${(inside.textContent ?? '').slice(0, 40)}`),
             cut: [...one.querySelectorAll('button')]
               .filter((inside) => inside.scrollWidth > inside.clientWidth + 0.5)

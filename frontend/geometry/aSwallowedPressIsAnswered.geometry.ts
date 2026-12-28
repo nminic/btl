@@ -849,7 +849,8 @@ for (const at of [...SCREENS, { width: 360, text: 200 }] satisfies At[]) {
     await pressAt(page, window.locator('li.pending__item').nth(1).getByRole('button', { name: 'Odobri' }))
     await expect(window.locator('li.pending__item')).toHaveCount(1)
 
-    const sentence = window.getByText(SAID)
+    /* Where the card stood; the bubble says it too while that is out of sight (`aRefusalIsInSight.geometry.ts`). */
+    const sentence = window.locator('.field__error').filter({ hasText: SAID })
 
     await expect(sentence).toBeVisible()
     await standsWhole(window, sentence)

@@ -302,6 +302,10 @@ describe('the stylesheet of the bubble', () => {
     expect(room).toBe('calc(var(--space-48) * 2)')
   })
 
+  it('leaves more of it at the foot of a window with a bubble of its own, whose sentence carries a name', () => {
+    expect(ruleFor(CSS, '.prompt:has(.toast)', 'Toast.css').getPropertyValue('padding-block-end')).toBe('calc(var(--space-48) * 3)')
+  })
+
   it('is the whole width at the bottom on a telephone and a box in the corner from 35em', () => {
     const narrow = ruleFor(CSS, '.toast', 'Toast.css')
 

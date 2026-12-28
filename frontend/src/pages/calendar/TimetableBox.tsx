@@ -54,14 +54,22 @@ export function useTimetableBox(): {
       window.clearTimeout(timer.current)
       setShown(next)
     }
-    const soon = (next: Shown | null, after: number) => {
+    /* A box the mouse opens by another tile puts away the one the keyboard opened, and the focus holds it no longer: also
+       opened again by the mouse, it goes with the mouse. */
+    const soon = (next: Shown, after: number) => {
       window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setShown(next), after)
+      timer.current = window.setTimeout(() => {
+        if (keyboard.current !== next.on) {
+          keyboard.current = null
+        }
+
+        setShown(next)
+      }, after)
     }
 
     /* The pointer leaving does not take away what the keyboard holds open, nor the focus leaving what the pointer is on
-       (WCAG 2.2 SC 1.4.13, „persistent"). A box that was put away is held by nothing: opened again by the mouse, it goes
-       with the mouse, also where the focus is still on its tile. */
+       (WCAG 2.2 SC 1.4.13, „persistent"). A box that was put away, by Escape, a press or the box of another tile, is held
+       by nothing: opened again by the mouse, it goes with the mouse, also where the focus is still on its tile. */
     const goSoon = () => {
       window.clearTimeout(timer.current)
       timer.current = window.setTimeout(
