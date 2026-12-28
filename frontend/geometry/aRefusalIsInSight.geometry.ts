@@ -255,6 +255,22 @@ test('a comment refused under the hand is said on its card alone, and the bubble
   await expect(window.locator('.toast__bubble')).toHaveCount(0)
 })
 
+test('what says nothing takes no room between the heading and the cards', async ({ open }) => {
+  const { window } = await aQueueOf(open, { width: 1280, height: 720, text: 100 }, COMMENTS)
+  const room = await window.evaluate((dialog) => {
+    const bar = dialog.querySelector('.pending__bar')
+    const list = dialog.querySelector('li.pending__item')?.parentElement
+    const column = bar?.parentElement
+
+    return {
+      between: (list?.getBoundingClientRect().top ?? 0) - (bar?.getBoundingClientRect().bottom ?? 0),
+      gap: column ? Number.parseFloat(getComputedStyle(column).rowGap) : Number.NaN,
+    }
+  })
+
+  expect(Math.abs(room.between - room.gap)).toBeLessThanOrEqual(1)
+})
+
 for (const at of SCREENS) {
   test(`the foot of the window can be scrolled above the bubble, and a click goes through it, ${String(at.width)}x${String(at.height)} at ${String(at.text)}%`, async ({
     open,

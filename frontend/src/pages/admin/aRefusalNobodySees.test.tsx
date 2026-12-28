@@ -63,8 +63,9 @@ const looked = () =>
     }
   })
 
-/** The words that are out of sight, below the foot of the window. */
+/** The words that are out of sight, below the foot of the window unless a case says where. */
 const outOfSight = new Set<string>()
+let where = 5000
 
 /** A window of three biographies, whose decisions are answered when a case says, and what the list is when read again. */
 async function theQueue(readAgain: () => unknown[] = () => [neda(), mira(), ana()]) {
@@ -115,13 +116,15 @@ describe('a refusal nobody sees', () => {
 
   beforeEach(() => {
     outOfSight.clear()
+    where = 5000
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return outOfSight.has(this.textContent ?? '') ? new DOMRect(0, 5000, 300, 20) : new DOMRect(0, 100, 300, 20)
+      return outOfSight.has(this.textContent ?? '') ? new DOMRect(0, where, 300, 20) : new DOMRect(0, 100, 300, 20)
     })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.stubGlobal('visualViewport', undefined)
     server?.stop()
     server = undefined
   })
@@ -138,6 +141,28 @@ describe('a refusal nobody sees', () => {
     expect(region().closest('[aria-hidden]')).toBeNull()
     expect(region()).toHaveAttribute('role', 'status')
   }, SLOW)
+
+  for (const [title, top, seen] of [
+    ['cut by the top edge', -10, null],
+    ['cut by the foot', window.innerHeight - 10, null],
+    ['under the keyboard of a telephone', window.innerHeight - 200, { height: window.innerHeight - 300, offsetTop: 0, scale: 1 }],
+  ] as const) {
+    it(`is named in the bubble where its sentence is ${title}`, async () => {
+      onA('desk')
+      where = top
+      outOfSight.add(HELD)
+
+      if (seen !== null) {
+        vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), seen))
+      }
+
+      server = await theQueue()
+      await server.approve('Mira Mirić')
+      await server.answer('Mira Mirić', HELD)
+
+      expect(bubble()).toBe(notAccepted('Mira Mirić'))
+    }, SLOW)
+  }
 
   it('is said on the card alone where the card is in sight', async () => {
     onA('desk')
