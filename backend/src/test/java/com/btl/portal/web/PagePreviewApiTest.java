@@ -84,6 +84,9 @@ class PagePreviewApiTest {
 	private EventCards cards;
 
 	@Autowired
+	private TeamAndLeagueCards teamsAndLeagues;
+
+	@Autowired
 	private CalendarApi calendar;
 
 	@Autowired
@@ -340,7 +343,7 @@ class PagePreviewApiTest {
 	// ------------------------------------------------------------------------------------- a team, a league, a day
 
 	@Test
-	void aTeamAndALeagueAreNamedByTheirOwnNameUnderTheLogo() throws Exception {
+	void aTeamAndALeagueAreNamedByTheirOwnNameWithTheirOwnCard() throws Exception {
 		String team = page("/sr/tim/dunavski-trkaci", null).getContentAsString();
 		String league = page("/en/liga/runtrace-2028", null).getContentAsString();
 
@@ -352,15 +355,41 @@ class PagePreviewApiTest {
 		assertThat(content(league, "description")).contains("2028").contains("RunTrace liga");
 
 		for (String block : List.of(team, league)) {
-			assertThat(content(block, "og:image")).isEqualTo(portal + "/icon-512.png");
-			assertThat(content(block, "og:image:type")).isEqualTo("image/png");
-			assertThat(content(block, "og:image:width")).isEqualTo("512");
-			assertThat(content(block, "og:image:height")).isEqualTo("512");
-			assertThat(content(block, "twitter:card")).isEqualTo("summary");
+			assertThat(content(block, "og:image:type")).isEqualTo("image/jpeg");
+			assertThat(content(block, "og:image:width")).isEqualTo("1200");
+			assertThat(content(block, "og:image:height")).isEqualTo("630");
+			assertThat(content(block, "twitter:card")).isEqualTo("summary_large_image");
+			assertThat(content(block, "twitter:image")).isEqualTo(content(block, "og:image"));
+			assertThat(response(get(content(block, "og:image").substring(portal.length())), null).getStatus()).isEqualTo(200);
 		}
 
-		assertThat(content(team, "og:image:alt")).isEqualTo("Logo Balkanske trkačke lige");
-		assertThat(content(league, "og:image:alt")).isEqualTo("Logo of the Balkan Running League");
+		assertThat(content(team, "og:image")).isEqualTo(portal
+				+ teamsAndLeagues.team("dunavski-trkaci", WhatACardSays.SERBIAN).orElseThrow().card());
+		assertThat(content(league, "og:image")).isEqualTo(portal
+				+ teamsAndLeagues.league("runtrace-2028", WhatACardSays.ENGLISH).orElseThrow().card());
+		assertThat(content(team, "og:image:alt")).isEqualTo("Kartica tima: Dunavski &quot;trkači&quot;");
+		assertThat(content(league, "og:image:alt")).isEqualTo("Competition card: RunTrace liga");
+		assertThat(content(page("/en/tim/dunavski-trkaci", null).getContentAsString(), "og:image:alt"))
+				.isEqualTo("Team card: Dunavski &quot;trkači&quot;");
+		assertThat(content(page("/sr/liga/runtrace-2028", null).getContentAsString(), "og:image:alt"))
+				.isEqualTo("Kartica lige: RunTrace liga");
+	}
+
+	/** The pages that are nobody's own keep the logo. */
+	@Test
+	void aPageWithNoCardOfItsOwnIsSentWithTheLogo() throws Exception {
+		for (String path : List.of("timovi", "lige", "kalendar/dan/2028-02-29", "tim/nema-ga")) {
+			String serbian = page("/sr/" + path, null).getContentAsString();
+
+			assertThat(content(serbian, "og:image")).as(path).isEqualTo(portal + "/icon-512.png");
+			assertThat(content(serbian, "og:image:type")).isEqualTo("image/png");
+			assertThat(content(serbian, "og:image:width")).isEqualTo("512");
+			assertThat(content(serbian, "og:image:height")).isEqualTo("512");
+			assertThat(content(serbian, "twitter:card")).isEqualTo("summary");
+			assertThat(content(serbian, "og:image:alt")).isEqualTo("Logo Balkanske trkačke lige");
+			assertThat(content(page("/en/" + path, null).getContentAsString(), "og:image:alt"))
+					.isEqualTo("Logo of the Balkan Running League");
+		}
 	}
 
 	/** A team whose town is one of the codebook is said by it, as the list of teams says it. */
@@ -426,7 +455,7 @@ class PagePreviewApiTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {"/api/cards/event/1%00.jpg", "/api/previews/page/s%00r"})
+	@ValueSource(strings = {"/api/cards/event/1%00.jpg", "/api/cards/team/1%00.jpg", "/api/cards/league/1%00.jpg", "/api/previews/page/s%00r"})
 	void aZeroCharacterInThePathOfEitherRouteIsRefusedBeforeItIsReached(String path) throws Exception {
 		assertThat(response(get(URI.create(path)), null).getStatus()).as(path).isEqualTo(400);
 	}
@@ -471,7 +500,7 @@ class PagePreviewApiTest {
 
 		for (Map.Entry<String, String> at : Map.of("2026-12-27T20:00:00Z", "2027", "2027-12-31T22:59:59Z", "2027",
 				"2027-12-31T23:00:00Z", "2028").entrySet()) {
-			PagePreviewApi then = new PagePreviewApi(cards, db, Clock.fixed(Instant.parse(at.getKey()), ZoneOffset.UTC), portal);
+			PagePreviewApi then = new PagePreviewApi(cards, teamsAndLeagues, Clock.fixed(Instant.parse(at.getKey()), ZoneOffset.UTC), portal);
 
 			assertThat(new String(then.preview("sr", "/sr/kalendar", new MockHttpServletResponse()).getBody(), StandardCharsets.UTF_8))
 					.as(at.getKey()).startsWith("<title>BTL kalendar trka " + at.getValue() + "</title>");

@@ -122,6 +122,58 @@ class EventCardTest {
 		assertThatThrownBy(() -> EventCard.picture("/card/broken.jpg")).isInstanceOf(UncheckedIOException.class);
 	}
 
+	private static Face marked(String days, String name, String place, List<Cell> cells, String mark) {
+		return new Face(days, name, place, List.of("whole"), cells, WhatACardSays.ADDRESS, mark);
+	}
+
+	/** A mark stands where the logo does, cut to its circle, on the ground of the team's page where it has holes. */
+	@Test
+	void aMarkStandsInTheRingInPlaceOfTheLogo() throws IOException {
+		BufferedImage mark = new BufferedImage(CompetitorCard.PORTRAIT, CompetitorCard.PORTRAIT, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D pen = mark.createGraphics();
+		pen.setColor(Color.RED);
+		pen.fillRect(0, 0, CompetitorCard.PORTRAIT, CompetitorCard.PORTRAIT / 2);
+		pen.dispose();
+
+		BufferedImage card = ImageIO.read(new ByteArrayInputStream(EventCard.jpeg(
+				marked("Tim", "Dunavski trkači", "Novi Sad", List.of(new Cell("whole", 1, "9", "članova")), "a mark"), mark)));
+
+		isAbout(new Color(card.getRGB(330, 200)), Color.RED);
+		isAbout(new Color(card.getRGB(330, 430)), CompetitorCard.SURFACE);
+		isAbout(new Color(card.getRGB(158, 143)), CompetitorCard.BACKGROUND);
+
+		for (double at : new double[] {0, 90, 180, 270}) {
+			isAbout(ringAt(card, at), CompetitorCard.GOLD);
+		}
+	}
+
+	/** A league is in no town: what stands under its name moves up into the room of the line, and the whole stays in the middle. */
+	@Test
+	void withNoTownTheLineTakesNoRoom() throws IOException {
+		List<Cell> one = List.of(new Cell("whole", 1, "10", "događaja"));
+		int[] with = goldInTheColumn(drawn("sa-mestom", marked("Sezona 2027", "RunTrace", "Beograd", one, null)));
+		int[] without = goldInTheColumn(drawn("bez-mesta", marked("Sezona 2027", "RunTrace", "", one, null)));
+
+		/* The first and the last row of gold right of the ring: the top of the pill and the foot of the dot. */
+		assertThat(without[0] - with[0]).isBetween(28, 31);
+		assertThat(with[1] - without[1]).isBetween(28, 31);
+	}
+
+	private static int[] goldInTheColumn(BufferedImage card) {
+		int[] rows = {-1, -1};
+
+		for (int y = 20; y < 560; y++) {
+			Color there = new Color(card.getRGB(611, y));
+
+			if (Math.abs(there.getRed() - 0xf0) + Math.abs(there.getGreen() - 0xc9) + Math.abs(there.getBlue() - 0x4a) < 40) {
+				rows[0] = rows[0] < 0 ? y : rows[0];
+				rows[1] = y;
+			}
+		}
+
+		return rows;
+	}
+
 	@Test
 	void nothingTypedRunsPastTheColumn() throws IOException {
 		List<Cell> four = List.of(new Cell("ultra", 1, "12.345,6 km", "ultramaraton sa veoma dugim opisom"),
@@ -180,7 +232,9 @@ class EventCardTest {
 				new Face(face.days(), face.name(), face.place(), List.of("half"), face.cells(), face.address()),
 				new Face(face.days(), face.name(), face.place(), List.of("short", "short"), face.cells(), face.address()),
 				new Face(face.days(), face.name(), face.place(), face.ring(), THREE.subList(0, 2), face.address()),
-				new Face(face.days(), face.name(), face.place(), face.ring(), face.cells(), "elsewhere")));
+				new Face(face.days(), face.name(), face.place(), face.ring(), face.cells(), "elsewhere"),
+				new Face(face.days(), face.name(), face.place(), face.ring(), face.cells(), face.address(), "a mark"),
+				new Face(face.days(), face.name(), face.place(), face.ring(), face.cells(), face.address(), "another mark")));
 		others.add(face("Kros", List.of("short"), List.of(new Cell("marathon", 1, "42,2 km", "uspon 5 m"), THREE.get(1), THREE.get(2))));
 		others.add(face("Kros", List.of("short"), List.of(new Cell("marathon", 1, "42,3 km", "maraton"), THREE.get(1), THREE.get(2))));
 		others.add(face("Kros", List.of("short"), List.of(new Cell("ultra", 1, "42,2 km", "maraton"), THREE.get(1), THREE.get(2))));
