@@ -188,6 +188,9 @@ const STAYS_A_WORD = new Map([
   ['admin.form.new.races', LISTED],
   ['bio.send', FORM],
   ['calendar.today', NOT_AN_ACTION],
+  /* The map of the races as it stands at rest: where the reader looks, and a word in the approved drawing (owner,
+     28.12.2026). */
+  ['profile.map.back', NOT_AN_ACTION],
   ['data.retry', LISTED],
   /* The one button that opens and shortens a list on the page of an event, a word in the approved draft (owner, 26.12.2026). */
   ['event.after.showAll', DRAWN_AS_WORDS],
