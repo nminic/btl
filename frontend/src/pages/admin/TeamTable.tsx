@@ -202,7 +202,7 @@ export function TeamTable() {
      moved does not skip a task („Sledeća stavka se bira po stabilnom identifikatoru zadatka”). */
   const waitingKey = waitingIds.join(',')
   /* WHAT THE SERVER SAID OF THE ITEM THE WINDOW STOOD ON goes on with the window, because the card that would have said it
-     has gone: „O stavci je već odlučeno.” of an item somebody else decided meanwhile (review of PR 1130, S4). In the bubble
+     has gone: that an item was decided meanwhile by somebody else (review of PR 1130, S4). In the bubble
      of the next window, or where every outcome of this screen is said when there is no next. */
   const lastSaid = useRef<string | null>(null)
 
@@ -919,7 +919,15 @@ function Moderation({
         <p className="team-table__who">{t('teamTable.sentBy', { who: item.who, number: item.memberNumber, day: formatNumericDate(item.date) })}</p>
         {kind === 'edit' && team !== undefined && <NowAndAsked team={team} item={item} />}
         <div {...letters} className="team-moderation">
-          <PendingQueue queue={QUEUE.teams} onlyItem={item.id} unsent={unsent} lastSaid={lastSaid} saidBefore={saidBefore} />
+          <PendingQueue
+            queue={QUEUE.teams}
+            onlyItem={item.id}
+            unsent={unsent}
+            lastSaid={lastSaid}
+            /* The proposal is named, because the sentence stands over the next one (owner, 28.12.2026). */
+            decidedElsewhere={kind === 'proposal' ? t('verification.decidedProposalNamed', { name: item.subject }) : null}
+            saidBefore={saidBefore}
+          />
         </div>
       </Prompt>
       {asking && (

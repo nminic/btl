@@ -47,6 +47,7 @@ import {
   THE_CHANGE_OF_THE_TEAM_WAS_CHANGED,
   THE_PICTURE_WAS_CHANGED,
   THE_TEXT_WAS_CHANGED,
+  ALREADY_DECIDED,
 } from './groupReviewRules'
 import { useTheQuiet } from './useTheQuiet'
 import { usePending, waitingIn } from './pending'
@@ -749,6 +750,7 @@ export function PendingQueue({
   wholeText = false,
   unsent,
   lastSaid,
+  decidedElsewhere = null,
   saidBefore = null,
 }: {
   queue: Queue
@@ -781,6 +783,9 @@ export function PendingQueue({
    * sentence with it.
    */
   lastSaid?: { current: string | null }
+  /** What `lastSaid` says instead of the route's own sentence for an item somebody else decided, where the one item shown has
+   *  a sentence that names it: the words are read after its window has left. */
+  decidedElsewhere?: string | null
   /** What was said of the item this window stood on before, for the bubble of this one: the window that would have said it
    *  has left with its item. */
   saidBefore?: string | null
@@ -1727,7 +1732,9 @@ export function PendingQueue({
           }
 
           if (lastSaid !== undefined) {
-            lastSaid.current = said.map(onceGone)[0] ?? null
+            const words = said.map(onceGone)[0] ?? null
+
+            lastSaid.current = words === ALREADY_DECIDED ? (decidedElsewhere ?? words) : words
           }
 
           /**

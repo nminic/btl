@@ -1339,6 +1339,8 @@ describe('a sentence with a value put into it', () => {
       'verification.askShortfallShort',
       /* The same name in the same marks, in the owner's words of 28.12.2026 for a card that changed. */
       'verification.changedCardNamed',
+      /* The name of the proposal of a team that somebody else decided, in the same marks (owner, 28.12.2026). */
+      'verification.decidedProposalNamed',
       'verification.deleteNamed',
       'verification.foldCardNamed',
       /* „uključi balans ({amount})" - the owner's own label for the tick box, with the amount

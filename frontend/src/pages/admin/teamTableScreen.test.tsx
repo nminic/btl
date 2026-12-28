@@ -883,7 +883,7 @@ describe('the screen „Timovi”', () => {
     await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
 
     const edit = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
-    await waitFor(() => expect(bubble(edit)).toHaveTextContent(DECIDED))
+    await waitFor(() => expect(bubble(edit).textContent).toBe('O predlogu "Fruškogorski vukovi" je već odlučeno.'))
     expect(bubble(edit).closest('[aria-hidden="true"]')).toBeNull()
     /* On its own card there is nothing of the kind: it is the item before that was decided. */
     expect(within(edit).queryByRole('alert')).toBeNull()
@@ -898,6 +898,34 @@ describe('the screen „Timovi”', () => {
     expect(must(document.querySelector('.team-table__said'), 'the outcome')).toHaveTextContent(DECIDED)
 
     server.stop()
+  }, SLOW)
+
+  /* THE SENTENCE NAMES THE PROPOSAL IT IS ABOUT, because it stands over the next one (owner, 28.12.2026). */
+  it.each([
+    ['sr', (name: string) => `O predlogu "${name}" je već odlučeno.`],
+    ['en', (name: string) => `The proposal "${name}" has already been decided.`],
+  ])('names the proposal somebody else decided, over the next one and under the table after the last (%s)', async (locale, decided) => {
+    const NEXT = { ...PROPOSAL, id: '21', date: '2026-12-18', subject: 'Dunavski galebovi', who: 'Petar Petrović', memberNumber: '000059' }
+    const queue = [PROPOSAL, NEXT]
+    const server = serving(queue, () => {
+      queue.shift()
+
+      return refused('O stavci je već odlučeno.', 409)
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS.replace('/sr/', `/${locale}/`), 'superadmin', null, undefined, '2026-12-20')
+    await user.click(await screen.findByRole('button', { name: 'Fruškogorski vukovi' }))
+    await user.click(within(await screen.findByRole('dialog', { name: /Fruškogorski vukovi$/ })).getByRole('button', { name: /^(Odobri|Approve)/ }))
+
+    const next = await screen.findByRole('dialog', { name: /Dunavski galebovi$/ })
+    await waitFor(() => expect(must(next.querySelector('.toast'), 'the bubble').textContent).toBe(decided('Fruškogorski vukovi')))
+
+    await user.click(within(next).getByRole('button', { name: /^(Odobri|Approve)/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(decided('Dunavski galebovi'))
   }, SLOW)
 
   it('names the team and not the member who asked, where the refusal on its card is out of sight', async () => {

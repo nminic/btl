@@ -2262,6 +2262,7 @@
     "foldCardNamed": "Sakrij: {name}",
     "refusedCardNamed": "Odgovor za \"{name}\" nije prihvaćen. Otvori karticu.",
     "changedCardNamed": "Prijava \"{name}\" je promenjena, pogledaj je ponovo.",
+    "decidedProposalNamed": "O predlogu \"{name}\" je već odlučeno.",
     "shortCount": "Jedan izvor podataka nije dostupan, pa neki brojevi mogu biti manji od stvarnih. Osveži stranu; ako se ponovi, prijavi grešku.",
     "empty": "Nema nijedne stavke na čekanju.",
     "teamChange": "Izmena postojećeg tima",
