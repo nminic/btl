@@ -359,7 +359,7 @@ class RosterShirtApiTest {
 	/** One of them is not as he was counted, whichever way, and then nobody is ordered for. */
 	@Test
 	void aCountThatMovedOrdersNothing() throws Exception {
-		for (String moved : List.of(order(2027, olga, "L", "F", rade, "S", "M"), order(2027, olga, "L", "M", rade, "M", "M"),
+		for (String moved : List.of(order(2027, olga, "L", "F", rade, "S", "M"), order(2027, olga, "L", "F", rade, "M", "F"),
 				order(2028, olga, "L", "F", rade, "M", "M"),
 				order(2027, olga, "L", "F", treci, "S", "M"), order(2027, olga, "L", "F", olga, "L", "F"),
 				order(2027, olga, "L", "F", 999_999_999L, "M", "M"))) {
@@ -367,11 +367,13 @@ class RosterShirtApiTest {
 
 			assertThat(answer.getStatus()).as(moved).isEqualTo(409);
 			assertThat(answer.getContentAsString()).isEqualTo("{\"reason\":\"theCountHasMoved\"}");
+			assertThat(shirtsOf("Rade")).as(moved).isEmpty();
+			/* Olga is ordered by each of them until the transaction goes, and the next is not to be refused for that. */
+			db.sql("delete from member_shirt where competitor_id = ?").param(olga).update();
 		}
 
 		/* The requests of this class share the transaction of the case, so what a refusal took back is asked in
 		   AnOrderOfShirtsSentTwiceAtOnceTest, where every request has its own. */
-		assertThat(shirtsOf("Rade")).isEmpty();
 		assertThat(shirtsOf("Treci")).containsExactly(OF_THE_THIRD);
 	}
 
