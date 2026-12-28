@@ -1,7 +1,7 @@
 import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { addressOf, clearResourceCache, dropTheCourses, timesDropped } from '../../../data/client'
 import type { EventCourses } from '../../../data/courses'
-import type { Race } from '../../../data/types'
+import type { BtlEvent, Race } from '../../../data/types'
 import { openEvent } from '../../../test/anEventPage'
 import { at, must } from '../../../test/at'
 import { NIGDINA, NIGDINAS_RACES, nigdinasCourses } from '../../../test/nigdina'
@@ -603,6 +603,24 @@ describe('a race without a course', () => {
 
     expect(choice().getByRole('button', { name: /\(42,7 km\)$/ })).toHaveAttribute('aria-pressed', 'true')
     expect(document.querySelector('.route')).toBeNull()
+  })
+
+  it('opens on the course he ran at an earlier running, before a longer one with a map', async () => {
+    const earlier: BtlEvent = { ...NIGDINA, id: 800, slug: 'nigdina-2026', date: '2026-01-17' }
+    const ran: Race = { ...must(RACES.find((one) => one.id === 8123), 'the 15 km'), id: 8023, eventId: earlier.id, date: earlier.date }
+
+    await open({
+      event: { ...NIGDINA, copiedFrom: earlier.id },
+      events: [earlier],
+      races: [...RACES, ran],
+      results: [aRun({ memberNumber: '000002', raceId: ran.id, eventSlug: earlier.slug, date: earlier.date, distanceKm: ran.distanceKm, runner: { firstName: 'Ana', lastName: 'Ana' } })],
+      courses: only(nigdinasCourses(), 8122, 8123),
+      as: 'competitor',
+      member: '000002',
+    })
+    await screen.findByRole('group', { name: 'Trka' })
+
+    await waitFor(() => expect(choice().getByRole('button', { name: /\(15,9 km\)$/ })).toHaveAttribute('aria-pressed', 'true'))
   })
 
   /* The first morning is behind the reader, and its race has a map. */
