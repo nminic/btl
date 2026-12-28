@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { clearResourceCache, loadResource, RESOURCE_NAMES } from './client'
 import { myOwnRecordFromMe, whoIAm } from '../test/theAnswer'
-import { countriesByName, plainly, type Place } from './places'
+import { countriesByName, placesLike, plainly, type Place } from './places'
 import { componentsOf } from '../test/javaRecords'
 import { bare, sources, WHOLE_PORTAL } from '../test/sources'
 
@@ -597,6 +597,34 @@ describe('what the portal writes down about the codebook of towns', () => {
   /** Both names a town is written under, which is what the portal folds and
    *  searches: the local one always, the English one where the town has one. */
   const written = (town: Place) => (town[3] === undefined ? [town[1]] : [town[1], town[3]])
+
+  /**
+   * **The Icelandic Eth is not the letter D with stroke**, and the two look alike. „Ðurđevo" written with U+00D0
+   * folds to „durdevo", so nobody who types „đurđevo" or „djurdjevo" finds the town (V155). The one language of
+   * the codebook's countries that writes the letter is Icelandic (and Faroese), so a name may carry it, capital
+   * U+00D0 or small U+00F0, only in IS or FO.
+   *
+   * The English names of nine Croatian towns carry it too and are not on the owner's list of V155, so they are
+   * named here by mark, in both directions: a new one fails, and so does one of the nine once it is put right.
+   */
+  const ETH = /[\u00d0\u00f0]/
+  const outsideIceland = towns.filter((town) => town[2] !== 'IS' && town[2] !== 'FO')
+
+  it('writes no town outside Iceland with the Icelandic Eth', () => {
+    expect(outsideIceland.filter((town) => ETH.test(town[1])).map((town) => town[1])).toEqual([])
+    expect(
+      outsideIceland
+        .filter((town) => ETH.test(town[3] ?? ''))
+        .map((town) => town[0])
+        .sort((a, b) => a - b),
+    ).toEqual([3189350, 3189351, 3191126, 3191249, 3195069, 3200943, 3200962, 3200963, 3202109])
+    /* And the letter is really looked for: Iceland writes it and the sweep above passes it by. */
+    expect(towns.some((town) => town[2] === 'IS' && ETH.test(town[1]))).toBe(true)
+  })
+
+  it.each(['đurđevo', 'djurdjevo'])('finds Đurđevo of Serbia by „%s"', (typed) => {
+    expect(placesLike(towns, typed).map((town) => town[0])).toContain(790898)
+  })
 
   /** How many names stand in more than one country, counted over whichever
    *  spelling of a town's names is handed in. */

@@ -48,5 +48,12 @@
   {"mark": 5112540, "country": "US", "serbian": "Chinatown (Njujork)", "english": "Chinatown (New York City)"},
   {"mark": 5101798, "country": "US", "serbian": "Newark (Njujork)", "english": "Newark (New York City)"},
   {"mark": 5352423, "country": "US", "serbian": "Glendale (Los Anđeles)", "english": "Glendale (Los Angeles)"},
-  {"mark": 5367929, "country": "US", "serbian": "Long Beach (Los Anđeles)", "english": "Long Beach (Los Angeles)"}
+  {"mark": 5367929, "country": "US", "serbian": "Long Beach (Los Anđeles)", "english": "Long Beach (Los Angeles)"},
+  {"mark": 4883817, "country": "US", "serbian": "Aurora (Čikago)", "english": "Aurora (Chicago)"},
+  {"mark": 4885565, "country": "US", "serbian": "Bridgeport (Čikago)", "english": "Bridgeport (Chicago)"},
+  {"mark": 4509177, "country": "US", "serbian": "Columbus (Čikago)", "english": "Columbus (Chicago)"},
+  {"mark": 4921100, "country": "US", "serbian": "Hammond (Čikago)", "english": "Hammond (Chicago)"},
+  {"mark": 5336477, "country": "US", "serbian": "Chinatown (San Francisko)", "english": "Chinatown (San Francisco)"},
+  {"mark": 8715035, "country": "JP", "serbian": "Nakano (Tokio)", "english": "Nakano (Tokyo)"},
+  {"mark": 2766447, "country": "AT", "serbian": "Sankt Peter (Klagenfurt)", "english": "Sankt Peter (Klagenfurt am Wörthersee)"}
 ]
