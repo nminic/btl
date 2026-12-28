@@ -100,9 +100,9 @@ function keyedControl(pressed: KeyboardEvent, within: HTMLElement): HTMLElement 
  * of PR 1115), because nothing else shows why nothing happened. A letter typed into a field, or one that decides nothing,
  * is swallowed without a word.
  */
-function useTheKeysOfTheWindow(shown: string, onSwallowed: () => void) {
+function useTheKeysOfTheWindow(shown: string, onSwallowed: (silence: number) => void) {
   const quiet = useTheQuiet(new Map([['run', shown]]))
-  const stillQuiet = useCallback((): boolean => quiet('run'), [quiet])
+  const stillQuiet = useCallback((): number | false => quiet('run'), [quiet])
 
   const body = useCallback((body: HTMLDivElement) => {
     let drawn = false
@@ -115,7 +115,7 @@ function useTheKeysOfTheWindow(shown: string, onSwallowed: () => void) {
     }
     const hear = (pressed: KeyboardEvent) => {
       /* The silence first, so a key pressed before the window is drawn still counts as a hand that has not stopped. */
-      const swallowed = stillQuiet()
+      const silence = stillQuiet()
       const control = keyedControl(pressed, body)
 
       if (control === null) {
@@ -124,9 +124,9 @@ function useTheKeysOfTheWindow(shown: string, onSwallowed: () => void) {
 
       const letter = pressed.key.toLowerCase()
 
-      if (swallowed) {
+      if (silence !== false) {
         if (letter === KEY.approve.toLowerCase()) {
-          onSwallowed()
+          onSwallowed(silence)
         }
       } else if (drawn) {
         pressed.preventDefault()
@@ -252,8 +252,8 @@ export function RunWindow({
   }, [one.runSentAt])
 
   /* What the route says about a run changed under the hand, said where it is said, for a press the silence swallowed. */
-  const sayItIsChanged = useCallback(() => {
-    setSaid({ id: one.id, answer: { got: 'refused', reason: THE_RUN_WAS_CHANGED } })
+  const sayItIsChanged = useCallback((silence: number) => {
+    setSaid({ id: one.id, answer: { got: 'refused', reason: THE_RUN_WAS_CHANGED }, swallowed: { silence } })
   }, [setSaid, one.id])
   const { body, stillQuiet } = useTheKeysOfTheWindow(String(one.runSentAt), sayItIsChanged)
   const working = outFor === one.id
@@ -272,8 +272,10 @@ export function RunWindow({
   /** The window's own decision, and the boxes over it closed on any answer (owner, 02.10.2026). */
   const send = (answered: Parameters<typeof decide>[1]) => {
     /* Every button that decides comes through here: not yet, on a run changed under the hand (`useTheKeysOfTheWindow`). */
-    if (stillQuiet()) {
-      sayItIsChanged()
+    const silence = stillQuiet()
+
+    if (silence !== false) {
+      sayItIsChanged(silence)
 
       return
     }
@@ -446,7 +448,9 @@ export function RunWindow({
         </div>
 
         {/* The decisions of this window are about this run alone, so what the route said is about it. */}
-        {said !== null && <WhatTheServerSaid answer={said.answer} />}
+        {said !== null && (
+          <WhatTheServerSaid key={said.swallowed?.silence} answer={said.answer} swallowed={said.swallowed} />
+        )}
 
         {fixing !== null && (
           <AmendPanel

@@ -2,6 +2,7 @@ import { act, configure, getConfig, screen, waitFor, within } from '@testing-lib
 import { must } from '../../test/at'
 import { atRest } from '../../test/atRest'
 import { renderAt } from '../../test/render'
+import { recordScrolls } from '../../test/scrolls'
 import { did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { setupUser } from '../../test/user'
@@ -408,6 +409,117 @@ describe('a text that changes where its card stands', () => {
       }
     }, SLOW)
   }
+
+  it('brings its answer into sight at every press and reads a sentence that already stood out once again', async () => {
+    let read = 0
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira()] : [neda(NEDA_CORRECTED), mira()])
+      }
+
+      return path === decisionPath('21') ? refused(THE_TEXT_WAS_CHANGED, 409) : null
+    })
+    const scrolls = recordScrolls()
+
+    try {
+      const user = setupUser()
+
+      openQueue()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      await screen.findByText(NEDA_CORRECTED)
+      await drawn()
+
+      /* What the server said stands, and nothing has moved the screen for it. */
+      const stood = cardOf('Neda Nedić').getByRole('alert')
+      expect(stood).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+      expect(scrolls.seen).toEqual([])
+
+      const approve = cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' })
+
+      await user.click(approve)
+      const again = cardOf('Neda Nedić').getByRole('alert')
+
+      expect(again).not.toBe(stood)
+      expect(again).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+      expect(scrolls.seen).toEqual([{ at: again, how: { block: 'nearest' } }])
+      expect(approve).toHaveFocus()
+
+      clock.mockReturnValue(1_000_400)
+      await user.click(approve)
+      expect(cardOf('Neda Nedić').getByRole('alert')).toBe(again)
+      expect(scrolls.seen).toHaveLength(2)
+      expect(cardOf('Neda Nedić').getAllByRole('alert')).toHaveLength(1)
+    } finally {
+      scrolls.stop()
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('is kept silent by a press made while another decision is still out', async () => {
+    let read = 0
+    let answer: (response: Response) => void = () => {}
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira()] : [neda(), mira('Volim kratke staze.')])
+      }
+
+      if (path === decisionPath('21')) {
+        return read === 1
+          ? refused(THE_TEXT_WAS_CHANGED, 409)
+          : new Promise<Response>((done) => {
+              answer = done
+            })
+      }
+
+      return path === decisionPath('23') ? did() : null
+    })
+    const sent = (id: string) => server.asked.filter((one) => one.path === decisionPath(id))
+
+    try {
+      const user = setupUser()
+
+      openQueue()
+      await screen.findByRole('list', { name: /Čeka/ })
+
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      await screen.findByText('Volim kratke staze.')
+      await drawn()
+
+      /* Neda's second decision is out. */
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      expect(sent('21')).toHaveLength(2)
+
+      clock.mockReturnValue(1_000_400)
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+
+      act(() => answer(did()))
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+
+      /* Past the half second of the change, inside the half second of the press made while the other was out. */
+      clock.mockReturnValue(1_000_800)
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      expect(sent('23')).toEqual([])
+
+      clock.mockReturnValue(1_002_000)
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      await waitFor(() => expect(sent('23')).toHaveLength(1))
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
 
   it('keeps silent longer for any key pressed on the card, one that decides nothing included', async () => {
     const server = hersChange()

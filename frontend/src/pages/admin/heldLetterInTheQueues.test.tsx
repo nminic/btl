@@ -1,5 +1,5 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../data/client'
 import { forgetTheTeamTableChoice } from '../../session/theTeamTableChoiceOfTheReader'
 import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
@@ -324,3 +324,66 @@ for (const one of SCREENS) {
     }, SLOW)
   })
 }
+
+/**
+ * AND A HELD LETTER KEEPS A CHANGED CARD SILENT, as in the window of a run (review of PR 1116): the box stops the repeats
+ * before the card hears them, and the silence has to count them all the same.
+ */
+describe('a card that changed under a held O', () => {
+  it('is silent for half a second after the last repeat, and then heard', async () => {
+    let posted = 0
+    const roster: { competitorId: number; memberNumber: string }[] = JSON.parse(JSON.stringify(rosterServed.competitors))
+    const server = serverThat((path, init) =>
+      (init?.method ?? 'GET') !== 'GET'
+        ? /decision$/.test(path)
+          ? (posted += 1) === 1
+            ? new Response(JSON.stringify({ reason: 'Tekst je promenjen, pogledaj ga ponovo.' }), { status: 409, headers: { 'content-type': 'application/json' } })
+            : json({ id: 1, state: 'approved' })
+          : null
+        : path === '/api/roster'
+          ? json({ seasonOnSale: 2027, competitors: roster.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one)) })
+          : path === '/api/frozen-seasons'
+            ? json([{ season: 2027 }])
+            : path === '/api/statements/lines'
+              ? json([])
+              : path === '/api/verification'
+                ? json(biographies(2).map((row) => ({ ...row, body: posted === 0 ? 'Stare reči.' : 'Nove reči.' })))
+                : null,
+    )
+    stops.push(server.stop)
+
+    const user = setupUser()
+
+    renderAt('/sr/administracija/takmicari', 'superadmin')
+    await screen.findByRole('table', { name: 'Takmičari (administracija)' })
+    const row = must(screen.getByRole('link', { name: 'Jovana Radić' }).closest('tr'), 'the row')
+    await user.click(within(row).getByRole('button', { name: 'Odobri biografiju' }))
+    const window = await screen.findByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+    await drawn()
+    await halfASecond()
+
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+    try {
+      await user.click(must(within(window).getAllByRole('button', { name: /^Odobri/ })[0], 'the button'))
+      await waitFor(() => expect(within(window).getAllByText('Nove reči.')).toHaveLength(2))
+      await drawn()
+
+      const card = theCardIn(window)
+
+      act(() => card.focus())
+      clock.mockReturnValue(1_000_400)
+      fireEvent.keyDown(card, { key: 'o', repeat: true })
+      clock.mockReturnValue(1_000_800)
+      fireEvent.keyDown(card, { key: 'o' })
+      expect(decisions(server.asked)).toHaveLength(1)
+      expect(within(card).getByRole('alert')).toHaveTextContent('Tekst je promenjen')
+
+      clock.mockReturnValue(1_002_000)
+      fireEvent.keyDown(card, { key: 'o' })
+      await waitFor(() => expect(decisions(server.asked)).toHaveLength(2))
+    } finally {
+      clock.mockRestore()
+    }
+  }, SLOW)
+})
