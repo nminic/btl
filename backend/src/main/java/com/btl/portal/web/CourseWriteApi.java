@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.xml.stream.XMLStreamException;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -167,18 +166,9 @@ class CourseWriteApi {
 
 		List<Placed> points = asTheyWereCalled(id, measured.points());
 		db.sql("delete from course where race_id = ?").param(id).update();
-		write(id, name, bytes, measured, forAWatch(file, points), points);
+		write(id, name, bytes, measured, CourseForAWatch.of(file.track(), points), points);
 
 		return kept(id);
-	}
-
-	private static byte[] forAWatch(CourseFile file, List<Placed> points) {
-		try {
-			return CourseForAWatch.of(file.track(), points);
-		}
-		catch (XMLStreamException cannot) {
-			throw new IllegalStateException(cannot);
-		}
 	}
 
 	/**
@@ -188,7 +178,7 @@ class CourseWriteApi {
 	@PutMapping("/api/races/{id}/course")
 	@RightIsNeeded(EventWriteApi.OVER_THE_EVENTS)
 	@Transactional(rollbackFor = Exception.class)
-	ResponseEntity<?> change(@PathVariable long id, @RequestBody Kinds typed) throws NotACourse, XMLStreamException {
+	ResponseEntity<?> change(@PathVariable long id, @RequestBody Kinds typed) throws NotACourse {
 		if (typed.points() == null || typed.points().stream()
 				.anyMatch(point -> point == null || point.id() == null || point.kind() == null)) {
 			return no(new NotComplete(RaceWriteApi.THE_FORM_IS_NOT_COMPLETE, List.of("points")));

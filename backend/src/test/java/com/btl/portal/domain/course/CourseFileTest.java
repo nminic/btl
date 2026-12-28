@@ -8,6 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -273,5 +275,20 @@ class CourseFileTest {
 
 		assertThat(again.track()).hasSameSizeAs(sent.track());
 		assertThat(CourseMeasured.of(again).lengthM()).isCloseTo(CourseMeasured.of(sent).lengthM(), Offset.offset(5.0));
+	}
+
+	@Test
+	void aFileForAWatchThatCouldNotBeWrittenIsAFaultAndNeverHalfAFile() throws Exception {
+		CourseFile sent = CourseFile.of(planned("light"));
+		OutputStream full = new OutputStream() {
+
+			@Override
+			public void write(int one) throws IOException {
+				throw new IOException("nothing more fits");
+			}
+		};
+
+		assertThatThrownBy(() -> CourseForAWatch.onto(full, sent.track(), List.of()))
+				.isInstanceOf(IllegalStateException.class).hasRootCauseMessage("nothing more fits");
 	}
 }

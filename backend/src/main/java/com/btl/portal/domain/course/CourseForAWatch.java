@@ -4,6 +4,7 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -22,9 +23,25 @@ public final class CourseForAWatch {
 	private CourseForAWatch() {
 	}
 
-	public static byte[] of(List<CoursePoint> track, List<CourseMeasured.Placed> points)
-			throws XMLStreamException {
+	public static byte[] of(List<CoursePoint> track, List<CourseMeasured.Placed> points) {
 		ByteArrayOutputStream file = new ByteArrayOutputStream();
+		onto(file, track, points);
+
+		return file.toByteArray();
+	}
+
+	/** Memory never refuses what is written to it, so where the file is written is a parameter: a test hands one that does. */
+	static void onto(OutputStream file, List<CoursePoint> track, List<CourseMeasured.Placed> points) {
+		try {
+			written(file, track, points);
+		}
+		catch (XMLStreamException refused) {
+			throw new IllegalStateException("the course for a watch was not written", refused);
+		}
+	}
+
+	private static void written(OutputStream file, List<CoursePoint> track, List<CourseMeasured.Placed> points)
+			throws XMLStreamException {
 		XMLStreamWriter xml = XMLOutputFactory.newDefaultFactory()
 				.createXMLStreamWriter(file, StandardCharsets.UTF_8.name());
 		xml.writeStartDocument(StandardCharsets.UTF_8.name(), "1.0");
@@ -55,8 +72,6 @@ public final class CourseForAWatch {
 
 		xml.writeEndDocument();
 		xml.close();
-
-		return file.toByteArray();
 	}
 
 	private static void at(XMLStreamWriter xml, String element, double lat, double lon) throws XMLStreamException {
