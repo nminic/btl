@@ -345,7 +345,7 @@ for (const at of LOW) {
 
       const approve = window.getByRole('button', { name: 'Odobri' })
       const sliders = window.locator('.crop__choosing input')
-      const circle = () => sliders.evaluateAll((all) => all.map((one) => (one as HTMLInputElement).value))
+      const circle = async () => Promise.all((await sliders.all()).map((one) => one.inputValue()))
 
       await expect(approve).toHaveAttribute('aria-disabled', 'false')
       await pressAt(page, approve)
