@@ -1659,6 +1659,11 @@ describe('a run its member changes under the open window', () => {
 
   const box = (label: RegExp | string) => within(screen.getByRole('dialog')).getByRole('textbox', { name: label })
   const press = (name: string) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }))
+  /** A changed run is answered once it is drawn and the hand has rested for half a second. */
+  const atRest = async () => {
+    await drawn()
+    await halfASecond()
+  }
   const NEW_RACE = { ...F, runSentAt: T1 }
   const CHANGED = { ...F, subject: 'Zimska trka 8,5', distanceKm: 8.5, ascentM: 61, descentM: 62, seconds: 2603, runSentAt: T2 }
 
@@ -1677,6 +1682,7 @@ describe('a run its member changes under the open window', () => {
     expect(box(/^Naziv trke/)).toHaveValue('Zimska trka 8,5')
     expect(screen.getByText(NOTE), 'the sentence went with the figures it is about').toBeInTheDocument()
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri sa ovom trkom' })).toHaveAttribute('aria-disabled', 'false'))
+    await atRest()
     press('Odobri sa ovom trkom')
 
     await waitFor(() => expect(list.sent()).toHaveLength(2))
@@ -1706,6 +1712,7 @@ describe('a run its member changes under the open window', () => {
     expect(within(window).getByText(NOTE)).toBeInTheDocument()
     await waitFor(() => expect(window.contains(document.activeElement), 'the focus fell to the page behind the window').toBe(true))
     await waitFor(() => expect(within(window).getByRole('button', { name: 'Odobri sa ovom trkom' })).toHaveAttribute('aria-disabled', 'false'))
+    await atRest()
     press('Odobri sa ovom trkom')
 
     await waitFor(() => expect(list.sent()).toHaveLength(2))
@@ -1729,6 +1736,7 @@ describe('a run its member changes under the open window', () => {
     expect(within(window).getByText(NOTE)).toBeInTheDocument()
     expect(window.contains(document.activeElement), 'the focus fell to the page behind the window').toBe(true)
     await waitFor(() => expect(within(window).getByRole('button', { name: 'Odobri (O)' })).toHaveAttribute('aria-disabled', 'false'))
+    await atRest()
     press('Odobri (O)')
 
     await waitFor(() => expect(list.sent()).toHaveLength(2))
@@ -1749,6 +1757,7 @@ describe('a run its member changes under the open window', () => {
     list.becomes({ ...CHANGED, city: 'Xqzrtgrad', country: 'BA' })
     await readAgain(list)
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByLabelText(sr.review.placeTown)).toHaveValue('Xqzrtgrad'))
+    await atRest()
     press('Odobri sa ovom trkom')
 
     await waitFor(() => expect(list.sent()).toHaveLength(1))
@@ -1833,6 +1842,71 @@ describe('a run its member changes under the open window', () => {
     key('o')
     await act(() => new Promise((done) => setTimeout(done, 50)))
     expect(list.sent()).toHaveLength(0)
+  }, SLOW)
+
+  const wait = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)))
+
+  /** The window of the first report, its approval refused as stale and the changed run drawn over it, one decision sent. */
+  async function changedUnderTheHand() {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await drawn()
+    list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+    press('Odobri (O)')
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri (O)' })).toHaveAttribute('aria-disabled', 'false'))
+    await drawn()
+    expect(list.sent()).toHaveLength(1)
+
+    return list
+  }
+
+  it('stays quiet for as long as the hand goes on typing, whatever it types, and hears it half a second after it stops', async () => {
+    const list = await changedUnderTheHand()
+
+    for (const letter of ['z', 'i', 'm', 'o', 'v', 'o']) {
+      key(letter)
+      await wait(200)
+    }
+
+    expect(within(screen.getByRole('dialog')).queryByRole('textbox'), 'a panel was opened by the typing').toBeNull()
+    expect(list.sent(), 'a changed run was approved by a hand that never stopped typing').toHaveLength(1)
+
+    await halfASecond()
+    key('o')
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[1]).toMatchObject({ approved: true, seenRunSentAt: T2 })
+  }, SLOW)
+
+  it('answers no press of the button that approves while it is quiet, and each such press makes the silence longer', async () => {
+    const list = await changedUnderTheHand()
+
+    for (let at = 0; at < 4; at += 1) {
+      press('Odobri (O)')
+      await wait(200)
+    }
+
+    expect(list.sent(), 'a changed run was approved by a press made at once').toHaveLength(1)
+
+    await halfASecond()
+    press('Odobri (O)')
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[1]).toMatchObject({ approved: true, seenRunSentAt: T2 })
+  }, SLOW)
+
+  it('counts no decision of the next window as quiet: a run that waits after another is not a changed one', async () => {
+    const asked = theServer([{ ...A, runSentAt: T1 }, { ...B, runSentAt: T2 }])
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await drawn()
+    press('Odobri (O)')
+    await waitFor(() => expect(screen.getByText(/Bojan Drugi · 000902/)).toBeInTheDocument())
+    press('Odobri (O)')
+
+    await waitFor(() => expect(writes(asked.asked)).toHaveLength(2))
   }, SLOW)
 })
 
