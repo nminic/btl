@@ -219,8 +219,8 @@ describe('the names aslant', () => {
 
   it('take the room of no name that has it on the four sides', () => {
     /* The first has room over its light and to the right alone, and the second to its left alone, which is the same. */
-    const [first, second] = [small('Prvi', 300, 200), small('Dva', 340, 183)]
-    const lights = [...about([], [290, 310]), ...[[340, 167], [340, 199], [372, 183]].map(([x = 0, y = 0]) => small(long, x, y))]
+    const [first, second] = [small('Prvi', 300, 200), small('Dva', 343, 183)]
+    const lights = [...about([], [290, 310]), ...[[343, 167], [346, 201], [375, 183]].map(([x = 0, y = 0]) => small(long, x, y))]
     const names = resting(picture([...nine, first, second, ...lights], { size: { width: 499, height: 500 }, buttons: [[284, 175, 298, 190]] }))
 
     expect(where(names, 'Dva').map(([side]) => side)).toEqual([1])
@@ -229,8 +229,8 @@ describe('the names aslant', () => {
 })
 
 describe('a name in the way of another', () => {
-  const sidesOf = (spots: Spot[], most: Spot[] = nine) =>
-    Object.fromEntries(resting(picture([...most, ...spots], { size: { width: 499, height: 500 } })).slice(most.length).map((one) => [one.said, one.side]))
+  const sidesOf = (spots: Spot[], most: Spot[] = nine, buttons: Box[] = []) =>
+    Object.fromEntries(resting(picture([...most, ...spots], { size: { width: 499, height: 500 }, buttons })).slice(most.length).map((one) => [one.said, one.side]))
   /** Lights that leave a small light at 200, 200 its right side alone. */
   const about = [[180, 200], [190, 183], [210, 183], [190, 217], [210, 217]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
   const only = small('Jedini', 200, 200)
@@ -241,14 +241,24 @@ describe('a name in the way of another', () => {
     expect(sidesOf([small('Ada', 264, 200), right, only, ...about])).toEqual({ Ada: 2, Jedini: 0 })
   })
 
-  it('goes also for one of the first that is by the light of another place', () => {
+  it('goes to no side where a third one stands, and not at all for one that a button would cover', () => {
     const right = small('x'.repeat(200), 294, 200)
-    const names = resting(picture([small('Ada', 264, 200), right, only, ...about], { size: { width: 499, height: 500 } }))
+    const two = [small('Ada', 264, 200), right, only, ...about]
 
-    expect(names.map((one) => [one.said, one.side])).toEqual([
-      ['Ada', 2],
-      ['Jedini', 0],
-    ])
+    expect(sidesOf([small('Dar', 235, 216), ...two])).toEqual({ Ada: 4, Dar: 0, Jedini: 0 })
+    expect(sidesOf(two, nine, [[212, 195, 226, 205]])).toEqual({ Ada: 1 })
+  })
+
+  it('goes also for one of the first that is by the light of another place', () => {
+    const large = { ...small('x'.repeat(200), 299, 200), reach: 8 }
+
+    expect(sidesOf([small('Ada', 264, 200), only, large, ...about], [])).toEqual({ Ada: 2, Jedini: 0 })
+  })
+
+  it('stays where there is a second one in the way', () => {
+    const lights = [[328, 200], [268, 224], [212, 224], [240, 241]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))
+
+    expect(sidesOf([small('Ada', 298, 200), small('Bea', 240, 224), small('Jedini dugi', 200, 200), ...lights, ...about])).toEqual({ Ada: 1, Bea: 3 })
   })
 })
 
