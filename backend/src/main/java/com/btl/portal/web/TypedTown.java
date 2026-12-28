@@ -40,7 +40,7 @@ final class TypedTown {
 
 	/** A town already from the codebook, or no town at all, comes back as it was. */
 	static Columns written(JdbcClient db, Long placeKey, String city, Long countryId) {
-		if (city == null || countryId == null) {
+		if (city == null) {
 			return new Columns(placeKey, city, countryId);
 		}
 
