@@ -88,7 +88,7 @@ class AnAmountMatchesTheSchemaTest extends DatabaseTest {
 			+ " MembershipPrice.amountIsKeptExactly of it: it is written out of figures that have"
 			+ " already been through the price list or the payment";
 
-	private static final String NOT_MONEY = "not an amount of money: a count of points, a distance"
+	private static final String NOT_MONEY = "not an amount of money: a count of points, a distance, a position"
 			+ " or a ducat threshold, with a scale of its own";
 
 	/**
@@ -108,6 +108,8 @@ class AnAmountMatchesTheSchemaTest extends DatabaseTest {
 			Map.entry("photo.crop_diameter", NOT_MONEY),
 			Map.entry("photo.crop_x", NOT_MONEY),
 			Map.entry("photo.crop_y", NOT_MONEY),
+			Map.entry("place.latitude", NOT_MONEY),
+			Map.entry("place.longitude", NOT_MONEY),
 			Map.entry("race.distance_km", NOT_MONEY),
 			Map.entry("result.distance_km", NOT_MONEY),
 			Map.entry("result.points", NOT_MONEY),
@@ -126,7 +128,9 @@ class AnAmountMatchesTheSchemaTest extends DatabaseTest {
 			Map.entry("season_team.kilometers", NOT_MONEY),
 			Map.entry("season_team.points", NOT_MONEY),
 			Map.entry("season_team_member.kilometers", NOT_MONEY),
-			Map.entry("season_team_member.points", NOT_MONEY)));
+			Map.entry("season_team_member.points", NOT_MONEY),
+			Map.entry("typed_town_position.latitude", NOT_MONEY),
+			Map.entry("typed_town_position.longitude", NOT_MONEY)));
 
 	/** The precision and the scale of one column, as the catalogue gives them. */
 	private record Shape(String table, String column, int precision, int scale) {

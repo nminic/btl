@@ -1161,7 +1161,8 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			/* V152. Foreign towns are called by their Serbian names (owner, 27.12.2026): forty four rows of the town
 			   codebook renamed, typed towns of that list tied to them, and nothing added to the schema. 150 is another
 			   branch's and goes to production first; 151 is skipped. */
-			new Applied("152", "V152__foreign_towns_are_called_by_their_serbian_names.sql", -2020164551));
+			new Applied("152", "V152__foreign_towns_are_called_by_their_serbian_names.sql", -2020164551),
+			new Applied("153", "V153__a_town_knows_where_it_stands.sql", 1082649083));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
