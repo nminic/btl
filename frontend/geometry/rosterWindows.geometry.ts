@@ -424,6 +424,7 @@ for (const { at, name } of [...WIDTHS, WIDEST]) {
       await picture(page, `majice-prozor-${language}-${name}.png`)
       await page.getByRole('button', { name: /^(Označi kao naručene|Mark as ordered) \(4\)$/ }).click()
       await standsInside(page, 'the question of the window of the shirts')
+      await expect(page.getByRole('button', { name: /^(Odustani|Cancel)$/ })).toBeInViewport({ ratio: 1 })
       expect(await table.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sizes scroll sideways').toBe(0)
       await picture(page, `majice-potvrda-${language}-${name}.png`)
       await page.keyboard.press('Escape')

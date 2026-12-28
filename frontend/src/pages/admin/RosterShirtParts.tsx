@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Prompt } from '../../components/Prompt'
 import { Datum } from '../../components/TwoLines'
 import type { RosterRow } from '../../data/types'
@@ -177,11 +178,14 @@ export function RosterShirtsWindow({
   const nobody = count + total.ordered.M + total.ordered.F === 0
 
   /* THE FOCUS STAYS IN THE WINDOW when the button that was pressed is replaced by others (WCAG 2.2, 2.4.3): on the box
-     that holds them, which is always there. */
+     that holds them, which is always there. Once they are drawn, so what is brought into sight on a telephone is the
+     question and its answers. */
   function now(next: { asking?: boolean; said?: string | null; written?: { at: string; count: number } | null }) {
-    setAsking(next.asking ?? false)
-    setSaid(next.said ?? null)
-    setWritten(next.written ?? null)
+    flushSync(() => {
+      setAsking(next.asking ?? false)
+      setSaid(next.said ?? null)
+      setWritten(next.written ?? null)
+    })
     acts.current?.focus()
   }
 
