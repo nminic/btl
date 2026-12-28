@@ -409,4 +409,39 @@ describe('the names of somebody who ran in many places', () => {
 
     expect(large, 'a name beyond the first ones covers a light').toEqual([])
   })
+
+  /** The eight boxes a name may have, each with how far it stands from its light. */
+  const boxesFor = ({ x, y, reach, place }: Spot): [Box, number][] => {
+    const long = place.name.length * 7
+    const [over, under, aside] = [y - reach - 12, y + reach + 13, Math.min(reach, 8)]
+    const box = (from: number, middle: number): Box => [from - 4, middle - 8, from + long + 4, middle + 8]
+
+    return [
+      [box(x + reach + 7, y), 3],
+      [box(x - reach - 7 - long, y), 3],
+      ...[x - long / 2, x + aside, x - aside - long].flatMap((from): [Box, number][] => [
+        [box(from, over), 4],
+        [box(from, under), 5],
+      ]),
+    ]
+  }
+
+  it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))('leave no place without one that has room for it (%i)', (seed) => {
+    const size = { width: 326 + (seed % 3) * 200, height: 400 }
+    const full = aFullAtlas(40 + seed, seed)
+    const spots = spotsOf(full, restingFrame(full, size, Infinity, new Map()), size, END)
+    const names = resting(picture(spots, { size }))
+    const inside = ([left, top, right, bottom]: Box) => left >= 0 && right <= size.width && top >= 2 && bottom <= size.height - 2
+    const free = (one: Spot) =>
+      boxesFor(one).some(
+        ([box, apart]) =>
+          inside(box) &&
+          !names.some((name) => meet(box, boxOf(name))) &&
+          !spots.some(({ place, x, y, reach }) => place !== one.place && meet(box, [x - reach - apart, y - reach - apart, x + reach + apart, y + reach + apart])),
+      )
+    const nameless = spots.filter(({ place, x, y }) => x >= 8 && x <= size.width - 8 && y >= 8 && y <= size.height - 8 && !names.some((one) => one.place === place))
+
+    expect(nameless.length, 'every place has a name, so nothing is asked').toBeGreaterThan(0)
+    expect(nameless.filter(free).map((one) => one.place.name)).toEqual([])
+  })
 })
