@@ -98,6 +98,7 @@ describe('when it is drawn', () => {
   })
 
   it('is taken down whole: no frame, no watcher, nothing playing', () => {
+    const [began, ended] = [vi.spyOn(document, 'addEventListener'), vi.spyOn(document, 'removeEventListener')]
     const { stage, down } = stageOf()
     const heard = vi.fn()
 
@@ -106,6 +107,8 @@ describe('when it is drawn', () => {
     heard.mockClear()
     down()
 
+    expect(began.mock.calls).toHaveLength(1)
+    expect(ended.mock.calls).toEqual(began.mock.calls)
     expect(screen.waiting()).toBe(0)
     expect(screen.watched()).toBe(0)
     expect(stage.playing).toBe(false)

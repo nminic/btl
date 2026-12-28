@@ -193,23 +193,16 @@ function useOutlines(box: HTMLElement | null, stage: Stage) {
       return
     }
 
-    let here = true
     const near = new IntersectionObserver(
       (entries) => {
         if (entries.some((one) => one.isIntersecting)) {
           near.disconnect()
           loadOutlines().then(
             (outlines) => {
-              if (here) {
-                stage.draw(outlines)
-                setState('waiting')
-              }
+              stage.draw(outlines)
+              setState('waiting')
             },
-            () => {
-              if (here) {
-                setState('failed')
-              }
-            },
+            () => setState('failed'),
           )
         }
       },
@@ -218,10 +211,7 @@ function useOutlines(box: HTMLElement | null, stage: Stage) {
 
     near.observe(box)
 
-    return () => {
-      here = false
-      near.disconnect()
-    }
+    return () => near.disconnect()
   }, [box, stage, asked])
 
   return {

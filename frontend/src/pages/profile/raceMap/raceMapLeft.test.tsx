@@ -40,6 +40,8 @@ it.each([500, 200])('are neither drawn nor missed, answered %i', async (status) 
     const { unmount } = renderAt('/sr/takmicar/000002')
 
     await screen.findByRole('region', { name: 'Mapa trka' })
+    drawing.comeNear(false)
+    expect(asked.filter((one) => one.path.includes('outlines')), 'the coasts were asked for from far').toHaveLength(0)
     drawing.comeNear()
     expect(asked.filter((one) => one.path.includes('outlines'))).toHaveLength(1)
     unmount()

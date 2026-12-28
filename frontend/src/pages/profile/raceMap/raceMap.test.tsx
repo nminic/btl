@@ -117,12 +117,12 @@ const lightOf = (town: string) => {
 
 describe('the map on a profile', () => {
   it('counts countries, places and races, and says all of it in the list', async () => {
-    answers({ unscored: [['2025-07-05', 'nis']] })
+    answers({ unscored: [['2025-07-05', 'nis'], ['2025-08-05', 'sombor']] })
     open()
 
-    expect(await figures()).toBe('3 države 3 mesta 6 trka')
-    expect(await rows()).toEqual(['Srbija 2 mesta4', 'Austrija 1', 'Slovačka 1'])
-    expect(await canvas()).toHaveAccessibleName('Mapa trka: 3 države, 3 mesta, 6 trka. Isti podaci su u spisku država.')
+    expect(await figures()).toBe('3 države 4 mesta 7 trka')
+    expect(await rows()).toEqual(['Srbija 3 mesta5', 'Austrija 1', 'Slovačka 1'])
+    expect(await canvas()).toHaveAccessibleName('Mapa trka: 3 države, 4 mesta, 7 trka. Isti podaci su u spisku država.')
 
     const parts = [...must((await listOf()).getAllByRole('button')[0], 'Serbia').querySelectorAll<HTMLElement>('.racemap__part')]
 
@@ -130,7 +130,7 @@ describe('the map on a profile', () => {
       ['racemap__part racemap__part--short', '1'],
       ['racemap__part racemap__part--half', '1'],
       ['racemap__part racemap__part--ultra', '1'],
-      ['racemap__part racemap__part--unscored', '1'],
+      ['racemap__part racemap__part--unscored', '2'],
     ])
   })
 
@@ -300,6 +300,7 @@ describe('the planned races', () => {
     const races = await screen.findByRole('group', { name: 'Zagreb' })
 
     expect(within(races).getByRole('listitem')).toHaveTextContent('planirano: Zagrebački maraton10. 11. 2099.')
+    expect([races.querySelectorAll('.racemap__ring').length, races.querySelectorAll('.profile__dot').length]).toEqual([1, 0])
     expect(within(races).getByRole('link')).toHaveAttribute('href', '/sr/kalendar/plan-9')
   })
 
