@@ -289,6 +289,8 @@ test('twelve ordinary names are each read whole in the table, at 1366x800', asyn
   const { page } = await open({ width: 1366, text: 100, height: 800 }, '/sr/administracija/takmicari', 'table.two-lines__table tbody tr', answers)
 
   await page.getByRole('button', { name: /^Svi takmičari/ }).click()
+  /* Read only once all twelve are drawn: a slower machine still showed the work list the screen opens on. */
+  await expect(page.locator('table.two-lines__table tbody tr')).toHaveCount(12)
   await page.addStyleTag({ content: '* { font-family: Arial, "Liberation Sans" !important }' })
 
   const read = await page.evaluate(() => {
