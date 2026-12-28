@@ -2,9 +2,10 @@ import { act, configure, fireEvent, screen, waitFor, within } from '@testing-lib
 import { beforeEach, vi } from 'vitest'
 import sr from '../../i18n/sr.json'
 import { must } from '../../test/at'
+import { atRest } from '../../test/atRest'
 import { matchingMedia } from '../../test/media'
 import { renderAt } from '../../test/render'
-import { did, serverThat } from '../../test/serverAnswers'
+import { did, refused, serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { openTheCardOf } from '../../test/theCardOfTeams'
 import { THE_COMMENTS_WAITING, openTheWaitingComments } from '../../test/theScreenOfEvents'
@@ -1017,6 +1018,48 @@ describe('the correction of a team', () => {
 
   const card = () =>
     within(must(within(screen.getByRole('dialog', { name: /^Predlog tima:/ })).getAllByRole('listitem')[0], 'the card in the window'))
+
+  it('sends nothing of a change written over under the hand until it rests, from the head or from the correction', async () => {
+    const WAS_CHANGED = 'Izmena tima je promenjena, pogledaj je ponovo.'
+    let read = 0
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList([read === 1 ? MORAVA : { ...MORAVA, city: 'Niš' }])
+      }
+
+      return path === decisionPath('32') ? (read === 1 ? refused(WAS_CHANGED, 409) : did()) : null
+    })
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+    try {
+      const user = setupUser()
+
+      openTeams()
+      await openedOn(user, 'Moravski maratonci')
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
+      expect(await card().findByRole('alert')).toHaveTextContent(WAS_CHANGED)
+      await waitFor(() => expect(card().getByText(/· Niš/)).toBeVisible())
+
+      await user.click(card().getByRole('button', { name: 'Odobri' }))
+      await user.click(card().getByRole('button', { name: 'Ispravi' }))
+      await user.click(card().getByRole('button', { name: 'Odobri sa ispravkom' }))
+
+      expect(decisionsIn(server.asked)).toHaveLength(1)
+      expect(card().getByRole('alert')).toHaveTextContent(WAS_CHANGED)
+
+      clock.mockReturnValue(1_002_000)
+      await atRest()
+      await user.click(card().getByRole('button', { name: 'Odobri sa ispravkom' }))
+
+      await waitFor(() => expect(decisionsIn(server.asked)).toHaveLength(2))
+      expect(decisionsIn(server.asked)[1]?.body.seenTeam).toMatchObject({ city: 'Niš' })
+    } finally {
+      clock.mockRestore()
+      server.stop()
+    }
+  }, SLOW)
 
   it('draws no field until „Ispravi”, and while it is open the head has no Odobri', async () => {
     const server = aQueueOf([TIMOK, MORAVA, NISAVA])

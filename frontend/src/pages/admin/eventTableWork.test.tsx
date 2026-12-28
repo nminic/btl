@@ -1664,6 +1664,106 @@ describe('a run its member changes under the open window', () => {
     await drawn()
     await halfASecond()
   }
+  /* THE BUTTONS THAT DECIDE, EACH ASKED WHILE THE CHANGED RUN IS STILL SILENT. The change arrives with the list read again,
+     so nothing has been said before the press: the sentence is the answer to the press itself. The clock the silence reads
+     is held, so no machine is slow enough to let the half second go by between two lines of a case. */
+  const DECIDING = [
+    {
+      name: 'Odobri (O)',
+      first: { ...A, runSentAt: T1 },
+      next: { ...A, seconds: 3333, runSentAt: T2 },
+      opened: `Odobri prijavu: Ana Prva, ${R1.name}`,
+      made: () => {},
+    },
+    {
+      name: 'Odbij uz ovaj razlog',
+      first: { ...A, runSentAt: T1 },
+      next: { ...A, seconds: 3333, runSentAt: T2 },
+      opened: `Odobri prijavu: Ana Prva, ${R1.name}`,
+      made: () => {
+        press('Odbij, uz razlog (V)')
+        fireEvent.change(box(/Razlog odbijanja/), { target: { value: 'Nema dokaza' } })
+      },
+    },
+    {
+      name: 'Odobri sa ispravkom',
+      first: { ...A, runSentAt: T1 },
+      next: { ...A, seconds: 3333, runSentAt: T2 },
+      opened: `Odobri prijavu: Ana Prva, ${R1.name}`,
+      made: () => press('Ispravi (I)'),
+    },
+    {
+      name: 'Odobri sa ovom trkom',
+      first: { ...F, runSentAt: T1 },
+      next: { ...F, seconds: 2603, runSentAt: T2 },
+      opened: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti',
+      made: () => {},
+    },
+  ]
+
+  for (const one of DECIDING) {
+    it(`sends nothing from „${one.name}” on a run just changed, says why, and sends it once the hand has rested`, async () => {
+      const list = aListThatChanges(one.first)
+
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: one.opened }))
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+      try {
+        list.becomes(one.next)
+        await readAgain(list)
+        await drawn()
+        one.made()
+        expect(screen.queryByText(NOTE), 'the sentence is there before anything was pressed').toBeNull()
+
+        press(one.name)
+
+        expect(list.sent()).toEqual([])
+        expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(NOTE)
+
+        clock.mockReturnValue(1_002_000)
+        press(one.name)
+        await waitFor(() => expect(list.sent()).toHaveLength(1))
+        expect(list.sent()[0]).toMatchObject({ seenRunSentAt: T2 })
+      } finally {
+        clock.mockRestore()
+      }
+    }, SLOW)
+  }
+
+  it('says why to the letter that would have approved, and nothing to a letter that decides nothing or is typed into a box', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+    try {
+      list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+      await readAgain(list)
+      await drawn()
+
+      for (const key of ['v', 'i', 'z', 'Enter', 'Shift', 'Tab']) {
+        fireEvent.keyDown(document.body, { key })
+      }
+
+      fireEvent.keyDown(document.body, { key: 'o', repeat: true })
+      press('Ispravi (I)')
+      const typed = within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Ispravka pre odluke' })).getAllByRole('textbox')[0] as HTMLElement
+
+      act(() => typed.focus())
+      fireEvent.keyDown(typed, { key: 'o' })
+      expect(screen.queryByText(NOTE)).toBeNull()
+
+      act(() => typed.blur())
+      fireEvent.keyDown(document.body, { key: 'o' })
+      expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(NOTE)
+      expect(list.sent()).toEqual([])
+    } finally {
+      clock.mockRestore()
+    }
+  }, SLOW)
+
   const NEW_RACE = { ...F, runSentAt: T1 }
   const CHANGED = { ...F, subject: 'Zimska trka 8,5', distanceKm: 8.5, ascentM: 61, descentM: 62, seconds: 2603, runSentAt: T2 }
 
