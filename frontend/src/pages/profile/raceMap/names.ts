@@ -267,11 +267,11 @@ function atTheEnd(picture: Picture, letters: Letters, { first, beyond }: Plan): 
   const large = largeOf(picture)
   const names: Put[] = []
 
-  for (const spot of namedOf(picture).filter((one) => first.has(one.place))) {
+  for (const spot of namedOf(picture)) {
+    const known = first.get(spot.place)
     const taken = boxesOf(names, picture.buttons)
-    const free = sidesFrom(first.get(spot.place)?.side)
-      .map((side) => put(spot, side, letters))
-      .find((one) => isClear(one, picture.size, taken, large))
+    const tried = known === undefined ? [] : sidesFrom(known.side).map((side) => put(spot, side, letters))
+    const free = tried.find((one) => isClear(one, picture.size, taken, large))
 
     if (free !== undefined) {
       names.push(free)
