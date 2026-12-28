@@ -281,6 +281,41 @@ function atTheEnd(picture: Picture, letters: Letters, { first, beyond }: Plan): 
   return [...names, ...standing(picture, letters, { first: new Map(), beyond }, names, 0)]
 }
 
+/** The same letters, with every name measured once: the whole way asks about each of them many times. */
+function measuredOnce({ letter, wide }: Letters): Letters {
+  const known = new Map<string, number>()
+
+  return {
+    letter,
+    wide: (said) => {
+      const long = known.get(said) ?? wide(said)
+
+      known.set(said, long)
+
+      return long
+    },
+  }
+}
+
+/** The first names that have no room on their own side in this picture, each on the first other one where it has. */
+function onOtherSides(picture: Picture, letters: Letters, staying: Plan['first'], all: Plan['first']): Put[] {
+  const large = largeOf(picture)
+  const own = standing(picture, letters, { first: staying, beyond: new Map() }, [], 0)
+  const there = new Set(own.map((one) => one.spot))
+  const names: Put[] = []
+
+  for (const spot of namedOf(picture).filter((one) => all.has(one.place) && !there.has(one))) {
+    const taken = boxesOf([...own, ...names], picture.buttons)
+    const free = SIDES.map((side) => put(spot, side, letters)).find((one) => isClear(one, picture.size, taken, large))
+
+    if (free !== undefined) {
+      names.push(free)
+    }
+  }
+
+  return names
+}
+
 /**
  * WHAT THE NAMES DO ON THE WAY TO A PICTURE AT REST (owner, 28.12.2026: „zašto se u ovoj animaciji ne ispiše veći broj
  * mesta? Npr, za Sarajevo baš ima prostora da bude lepo ispisano”).
@@ -293,17 +328,16 @@ function atTheEnd(picture: Picture, letters: Letters, { first, beyond }: Plan): 
  * @param rest  the one at rest, where the way ends
  * @param loose until which second the first names may stand elsewhere, which is while the years play
  */
-export function planOf(way: Coming[], rest: Coming, letters: Letters, loose = 0): Plan {
+export function planOf(way: Coming[], rest: Coming, asked: Letters, loose = 0): Plan {
+  const letters = measuredOnce(asked)
   const plan = { ...atRest(rest.picture, letters), loose }
   const [first, beyond] = [new Map(plan.first), new Map(plan.beyond)]
   let later = rest.at
 
   for (const { at, picture } of [...way].reverse()) {
     const placesOf = (names: Put[]) => new Set(names.map((one) => one.spot.place))
-    const own = placesOf(standing(picture, letters, { first, beyond: new Map() }, [], 0))
     /* While they may stand elsewhere the first names have their room before any beyond them. */
-    const waits = ({ spot: { place } }: Put) => plan.first.has(place) && !own.has(place)
-    const elsewhere = at < loose ? firstNames(picture, letters).filter(waits) : []
+    const elsewhere = at < loose ? onOtherSides(picture, letters, first, plan.first) : []
     const there = placesOf(standing(picture, letters, { first, beyond }, elsewhere, 0))
 
     for (const names of [first, beyond]) {
