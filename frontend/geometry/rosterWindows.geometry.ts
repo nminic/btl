@@ -56,6 +56,8 @@ const SAMPLE: Answers = {
 /** The window most readers at a desk have, beside the four below. */
 const WIDEST: { at: At; name: string } = { at: { width: 1440, text: 100, height: 900 }, name: '1440' }
 
+const NARROWEST: { at: At; name: string } = { at: { width: 1260, text: 100, height: 800 }, name: '1260' }
+
 const WIDTHS: { at: At; name: string }[] = [
   { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
   { at: { width: 768, text: 100, height: 1024 }, name: '768' },
@@ -437,7 +439,20 @@ for (const { at, name } of [...WIDTHS, WIDEST]) {
     })
   }
 
-  /** The hardest line there is: a long name, the longest standing, and the widest size ordered with another one worn today. */
+  test(`the line of the shirt stands on the page of a competitor, at ${label(at)}`, async ({ open }) => {
+    const { page, probe } = await open(at, '/sr/takmicar/000003/podaci', '.roster-page dl, dl', SAMPLE)
+    const line = page.getByText('L · naručena 04.01.2027. · Nikola Minić · predata 10.01.2027. · Milena Savić · sada M')
+
+    await line.scrollIntoViewIfNeeded()
+    await expect(line).toBeInViewport({ ratio: 1 })
+    expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+    await picture(page, `majice-strana-takmicara-sr-${name}.png`)
+  })
+}
+
+/** The hardest line there is: a long name, and the widest size ordered with another one worn today. At 1260 the list is the
+ *  narrowest table there is (`Roster.css`). */
+for (const { at, name } of [...WIDTHS, WIDEST, NARROWEST]) {
   test(`the widest size that was ordered stands whole beside his size of today, at ${label(at)}`, async ({ open }) => {
     const served = readRoster()
     const hardest = served.competitors.map((one) =>
@@ -471,16 +486,6 @@ for (const { at, name } of [...WIDTHS, WIDEST]) {
       expect(probe.sideways, 'the page scrolls sideways').toBe(0)
       await picture(page, `majice-najteze-${language}-${name}.png`)
     }
-  })
-
-  test(`the line of the shirt stands on the page of a competitor, at ${label(at)}`, async ({ open }) => {
-    const { page, probe } = await open(at, '/sr/takmicar/000003/podaci', '.roster-page dl, dl', SAMPLE)
-    const line = page.getByText('L · naručena 04.01.2027. · Nikola Minić · predata 10.01.2027. · Milena Savić · sada M')
-
-    await line.scrollIntoViewIfNeeded()
-    await expect(line).toBeInViewport({ ratio: 1 })
-    expect(probe.sideways, 'the page scrolls sideways').toBe(0)
-    await picture(page, `majice-strana-takmicara-sr-${name}.png`)
   })
 }
 
