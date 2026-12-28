@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
+import { belgradeDay } from '../clock/context'
 import { useToday } from '../clock/useClock'
 import { useWasAhead } from '../clock/useSecondsTo'
 import { Markdown } from '../components/Markdown'
@@ -98,10 +99,11 @@ function EventPage({
   const entered = races.status === 'ready' ? races.data : []
   const days = daysOf(event, entered)
   /* AN EVENING WEST OF HERE STARTS AFTER BELGRADE'S MIDNIGHT: the day of its race is over in Belgrade and nobody has set
-     off. Until the first start, which the server says by the clock of the place (`startsAt`), the page is that of the last
-     day, and it stays so for as long as it is open. */
+     off. Opened before the first start, which the server says by the clock of the place (`startsAt`), the page is that of
+     the last day until the day of that start is over in Belgrade, and from then on it moves on as any page left open. */
   const toStart = useWasAhead(event.startsAt)
-  const today = toStart && portalDay > days.last ? days.last : portalDay
+  const today =
+    toStart && portalDay > days.last && portalDay <= belgradeDay(new Date(event.startsAt)) ? days.last : portalDay
   const ran = results.status === 'ready' && ranOnTheLastDay(event, days, entered, results.data)
   const moment = momentOf(days, today, ran)
   /* Nothing of races at all for a gathering or a training (owner, 23.08.2026: such an event „i dalje stoji u kalendaru,
