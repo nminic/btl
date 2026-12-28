@@ -1,5 +1,8 @@
 import { DOTS, EVENT_KINDS } from '../../data/types'
 import { useI18n } from '../../i18n/useI18n'
+import { isActiveMember } from '../../roles/activeMemberOrAdministration'
+import { useSession } from '../../session/useSession'
+import { GoingTick, PersonMark } from './marks'
 /* For the five colours of `.length-dot`, which live in the table sheet because
    the results table draws them too (styles/table.css). Asked for here rather
    than left to the screen, since this file has no sheet of its own to ask
@@ -20,13 +23,18 @@ import '../../styles/table.css'
  * The front page carries the same dots and no legend, which is deliberate: six
  * rows of events do not teach a colour code, and the calendar is where somebody
  * learns it.
+ *
+ * **Under the month** (owner, 27.12.2026, the approved draft) it starts at the left with the marks themselves, its word is
+ * for the ear, and an active member is told the two marks only he has: the tick of what he is going to and the head beside
+ * the number of members going („Gde se vidi koliko se ljudi prijavilo na trku vec?").
  */
-export function LengthLegend() {
+export function LengthLegend({ month = false }: { month?: boolean }) {
   const { t } = useI18n()
+  const { signedIn } = useSession()
 
   return (
-    <div className="legend">
-      <span className="legend__title" id="legend-title">
+    <div className={month ? 'legend legend--month' : 'legend'}>
+      <span className={month ? 'visually-hidden' : 'legend__title'} id="legend-title">
         {t('calendar.legend')}
       </span>
       {/* Named by the words beside it, so a screen reader meets the list already
@@ -55,6 +63,18 @@ export function LengthLegend() {
             {t(`category.${one}`)}
           </li>
         ))}
+        {month && isActiveMember(signedIn) && (
+          <>
+            <li className="legend__item">
+              <GoingTick />
+              {t('calendar.legendMine')}
+            </li>
+            <li className="legend__item">
+              <PersonMark />
+              {t('calendar.legendMembers')}
+            </li>
+          </>
+        )}
       </ul>
     </div>
   )

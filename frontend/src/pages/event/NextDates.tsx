@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { useEvents } from '../../data/useResource'
 import { editionsOf } from '../../data/editions'
+import { byStart } from '../../data/startOrder'
 import type { BtlEvent } from '../../data/types'
 import { formatDayInSentence } from '../../i18n/format'
 import { useI18n } from '../../i18n/useI18n'
@@ -58,6 +59,6 @@ function datesAhead(events: BtlEvent[], event: BtlEvent, today: string): BtlEven
 
   return events
     .filter((one) => one.date >= today && one.date >= event.date && editionsOf(events, one.id).at(-1)?.id === oldest)
-    .sort((left, right) => left.date.localeCompare(right.date))
+    .sort((left, right) => byStart(left, right))
     .slice(0, MOST)
 }

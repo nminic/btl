@@ -1385,6 +1385,8 @@ describe('the section of entities', () => {
       'Sponzori',
       'Statične strane',
       'Cenovnik',
+      /* Before the last (owner, 27.12.2026: „Dugme moderatora ide na kraju, nakon statistika”). */
+      'Posete',
       /* Last since 26.12.2026 (owner: „Moderatori treba da budu poslednja stavka”). */
       'Moderatori',
     ]
@@ -1392,7 +1394,7 @@ describe('the section of entities', () => {
     await openSection()
     /* Written out and not counted off the list under test: an entity that fell
        out of it would have satisfied a count taken from itself. */
-    expect(names).toHaveLength(8)
+    expect(names).toHaveLength(9)
     expect(ENTITY_FORMS.map((one) => one.id)).toEqual([
       'members',
       'events',
@@ -1401,6 +1403,7 @@ describe('the section of entities', () => {
       'sponsors',
       'pages',
       'pricing',
+      'visits',
       'moderators',
     ])
 

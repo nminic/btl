@@ -1,0 +1,469 @@
+/* THE SCREEN „POSETE” OF THE ADMINISTRATION (`AdminVisits.tsx`), the accepted draft `predlozi/posete/posete.html` of
+   27.12.2026 in the portal's own steps, corners and breakpoints. The accent is the marked part of a chart (Facebook, and
+   whoever is signed in) and the quiet blue the rest; a name or a number beside each says the same, so no colour is alone. */
+.visit-count {
+  gap: var(--space-12);
+}
+
+.visit-count__span {
+  display: grid;
+}
+
+/* The days over the choice of them on a telephone, as the draft has them, and one line of the two from here up. */
+.visit-count__lead {
+  order: -1;
+}
+
+@media (min-width: 51.25em) {
+  .visit-count {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .visit-count > *,
+  .visit-count__waiting > * {
+    grid-column: 1 / -1;
+  }
+
+  .visit-count > .visit-count__span {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .visit-count .visit-count__lead {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+}
+
+.visit-count__lead,
+.visit-count__off {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.visit-count__lead b {
+  color: var(--text);
+}
+
+.visit-count__off {
+  color: var(--attention);
+}
+
+/* The period before, while the next one is read. */
+.visit-count__waiting {
+  display: contents;
+}
+
+.visit-count__waiting .visit-count__grid {
+  opacity: 0.6;
+}
+
+.visit-count__grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+
+.visit-count__card {
+  min-width: 0;
+  padding: var(--space-14);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-14);
+  background: var(--surface);
+}
+
+.visit-count__card--whole,
+.visit-count__tiles,
+.visit-count__stack {
+  grid-column: 1 / -1;
+}
+
+.visit-count__stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-12);
+  align-content: start;
+}
+
+.visit-count__card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* The six numbers, three in a row where a third of the room holds one, two on a telephone, and one under another at the
+   reader's 200%, where half a telephone would break the number itself. */
+.visit-count__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9.5rem, (100% - 2 * var(--space-12)) / 3)), 1fr));
+  gap: var(--space-12);
+}
+
+.visit-count__card.visit-count__tile h2 {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.visit-count__tile strong {
+  display: block;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.visit-count__tile p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+@media (min-width: 35em) {
+  .visit-count__card {
+    padding: var(--space-16) var(--space-20);
+  }
+
+  .visit-count__table :is(th, td) + :is(th, td) {
+    padding-inline-start: var(--space-8);
+  }
+
+  .visit-count__tile strong {
+    font-size: 2rem;
+  }
+}
+
+@media (min-width: 62.5em) {
+  .visit-count__stack {
+    grid-column: span 5;
+  }
+
+  .visit-count__stack--wide {
+    grid-column: span 7;
+  }
+}
+
+.visit-count__sub {
+  margin: var(--space-2) 0 var(--space-12);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* THE CHART. */
+.visit-count__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  margin: var(--space-8) 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.visit-count__legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.visit-count__swatch {
+  flex: none;
+  inline-size: 0.7rem;
+  block-size: 0.7rem;
+  border-radius: var(--radius-4);
+  background: var(--bar-quiet);
+}
+
+.visit-count__swatch--marked {
+  background: var(--accent);
+}
+
+.visit-count__legend svg {
+  flex: none;
+  inline-size: 0.7rem;
+  fill: var(--text);
+}
+
+.visits-chart {
+  --visits-box: min(13rem, 100%);
+
+  position: relative;
+  border-radius: var(--radius-8);
+}
+
+.visits-chart svg {
+  display: block;
+  inline-size: 100%;
+}
+
+.visits-chart text {
+  fill: var(--text-muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.visits-chart .visits-chart__top {
+  fill: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.visits-chart__line {
+  stroke: var(--border);
+}
+
+.visits-chart__ground {
+  stroke: var(--control-border);
+}
+
+.visits-chart__quiet {
+  fill: var(--bar-quiet);
+}
+
+.visits-chart__marked {
+  fill: var(--accent);
+}
+
+.visits-chart__note {
+  fill: var(--text);
+}
+
+.visits-chart__bar--back {
+  opacity: 0.45;
+}
+
+/* It stands over the bars and takes no pointer, so the bar under it is still the one that is pointed at. */
+.visits-chart__box {
+  position: absolute;
+  inset-block-start: 0;
+  z-index: 3;
+  inline-size: var(--visits-box);
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-10);
+  background: var(--bg);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.visits-chart__box p {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-16);
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.visits-chart__box b,
+.visits-chart__box .visits-chart__box-title {
+  color: var(--text);
+}
+
+.visits-chart__box .visits-chart__box-title {
+  font-weight: 600;
+}
+
+.visits-chart__box .visits-chart__box-note {
+  display: block;
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.visit-count__same {
+  margin-block-start: var(--space-8);
+  font-size: 0.85rem;
+}
+
+.visit-count__same summary {
+  inline-size: fit-content;
+  padding: var(--space-4) 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.visit-count__same div {
+  max-block-size: 16rem;
+  overflow: auto;
+}
+
+/* THE TABLES. */
+.visit-count__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.visit-count__table th,
+.visit-count__table td {
+  padding: var(--space-8) 0 var(--space-8) var(--space-6);
+  border-bottom: 1px solid var(--border);
+  text-align: end;
+  font-weight: 400;
+}
+
+.visit-count__table tr > :first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.visit-count__table thead th {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+.visit-count__table tbody th {
+  inline-size: 50%;
+  font-weight: 600;
+}
+
+.visit-count__table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.visit-count__table small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.visit-count__table--posts td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.visit-count__measure {
+  display: block;
+  min-inline-size: 2px;
+  block-size: 6px;
+  margin-block-start: var(--space-4);
+  border-radius: 0 var(--radius-4) var(--radius-4) 0;
+  background: var(--bar-quiet);
+}
+
+.visit-count__measure--marked {
+  background: var(--accent);
+}
+
+.visit-count__named {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+/* Never narrower than a word: at the reader's 200% the table then scrolls in its box, and the name is not a column of letters. */
+.visit-count__name {
+  min-inline-size: 4.7rem;
+}
+
+.visit-count__rename {
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-8);
+  background: none;
+  color: var(--accent);
+}
+
+.visit-count__rename:hover {
+  background: var(--surface-hover);
+}
+
+.visit-count__more {
+  min-block-size: var(--row-control);
+  margin-block-start: var(--space-10);
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-10);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.visit-count__more:hover {
+  background: var(--surface-hover);
+}
+
+.visit-count__after {
+  margin: var(--space-8) 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.visit-count__steps {
+  display: grid;
+  gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.visit-count__steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-12);
+}
+
+.visit-count__steps .visit-count__measure {
+  grid-column: 1 / -1;
+  block-size: 10px;
+}
+
+.visit-count__quietly {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* THE SQUARES OF THE WEEK: the fuller of one blue the more came, with the number in every one of them. */
+.visit-count__heat {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.78rem;
+}
+
+.visit-count__heat th,
+.visit-count__heat td {
+  padding: var(--space-4) 0;
+  text-align: center;
+}
+
+.visit-count__heat thead th {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.visit-count__heat tr > :first-child {
+  inline-size: 2.1rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: start;
+}
+
+.visit-count__heat td {
+  border-radius: var(--radius-4);
+  background: color-mix(in srgb, var(--bar-quiet) var(--heat), var(--surface-hover));
+  color: var(--text);
+}
+
+.visit-count__foot {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.visit-count__foot p {
+  margin: 0 0 var(--space-6);
+}

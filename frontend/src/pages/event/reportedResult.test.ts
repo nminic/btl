@@ -26,6 +26,7 @@ const race = (over: Partial<Race> = {}): Race => ({
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: 0,
   distanceKm: 21.1,
   ascentM: 300,

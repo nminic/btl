@@ -192,8 +192,11 @@ export const EVENTS: EntityDef & ListedEntity = {
      And not highlighted: `highlighted` is the server's to work out from the event's own choice and the leagues
      that count it (owner, PDL 24.11.2026, „Istakni događaje"), and the form asks only the own choice. A record
      made here is drawn in the administration's list and nowhere gold; the calendar reads the server again,
-     because the save drops `/api/events`. */
-  blank: { copiedFrom: null, description: '', link: '', startTime: '', highlighted: false },
+     because the save drops `/api/events`.
+
+     Nor a moment it starts at: `startsAt` is the server's as well, worked out of the hour and the clock of the
+     country, and an empty one is what it answers where it knows none. */
+  blank: { copiedFrom: null, description: '', link: '', startTime: '', startsAt: '', highlighted: false },
   /* What a new event opens holding, and every one of the three is the answer
      nearly every event gives (owner, 10. and 11.08.2026): it is a race, it is
      not featured, and it is run in Serbia. A required field whose answer is the
@@ -499,6 +502,15 @@ export const PAGES: ListedEntity = {
   path: 'administracija/strane',
 }
 
+/** The visits of the portal (owner, 27.12.2026): numbers to read and no form, the superadmin's alone. */
+export const VISITS: ListedEntity = {
+  id: 'visits',
+  symbol: ADMIN_SYMBOL.bars,
+  labelKey: 'admin.visits',
+  path: 'administracija/posete',
+  superadminOnly: true,
+}
+
 /**
  * The sixth, and the one that is unlike the other six in what it is for rather
  * than in how it is entered (PDL P28a, 30.07.2026).
@@ -549,6 +561,8 @@ export const ENTITY_FORMS: ListedEntity[] = [
   SPONSORS,
   PAGES,
   PRICING,
+  /* Before the moderators and after everything else (owner, 27.12.2026: „Dugme moderatora ide na kraju, nakon statistika”). */
+  VISITS,
   /* The last (owner, 26.12.2026: „Moderatori treba da budu poslednja stavka”). Every menu of administration and every
      column of the moderators' table is drawn in this order. */
   MODERATORS,

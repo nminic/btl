@@ -437,8 +437,9 @@ class ApiSecurity {
 	/**
 	 * And everything outside {@code /api} is left alone.
 	 *
-	 * <p>The portal itself is served by nginx and never reaches this application;
-	 * what does reach it is the health check, which Spring Boot leaves open on
+	 * <p>The map of the site is here since 27.12.2026 ({@link SiteMapApi}), for anybody and the same for everybody.
+	 * The portal itself is served by nginx and never reaches this application;
+	 * what else does reach it is the health check, which Spring Boot leaves open on
 	 * purpose and which the container's own probe calls. Without this second chain
 	 * the default one would apply and would ask a machine-to-machine probe to log
 	 * in.

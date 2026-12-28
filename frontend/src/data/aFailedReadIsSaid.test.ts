@@ -301,6 +301,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'A failure of the price list is said in place of the two tables through `Resource`, with the button that asks again; the amounts alone stand under it where their own route answered, and where it did not the one sentence over them says it (held by `pages/admin/adminPricing.test.tsx`). The first read alone is drawn by the screen itself, as the empty table.',
   },
   {
+    file: 'pages/admin/AdminVisits.tsx',
+    how: 'says',
+    why: 'A failure of the visits is said in place of the numbers through `Resource`, with the button that asks again (held by `pages/admin/adminVisits.test.tsx`). The state is looked into only to keep the period before on the screen while the next one is read.',
+  },
+  {
     file: 'pages/admin/PriceWindow.tsx',
     how: 'says',
     why: 'A failure to count whom a change touches is said inside the window, with what it means for a save and the button that asks again, and nothing is sent until it is counted (held by `pages/admin/priceWindow.test.tsx`).',

@@ -1,0 +1,60 @@
+{
+  "counting": true,
+  "since": "2027-01-20",
+  "from": "2027-03-11",
+  "to": "2027-03-17",
+  "today": 31,
+  "totals": {
+    "visits": 412,
+    "opened": 1153,
+    "onPhone": 305,
+    "onePage": 171,
+    "registrations": 9,
+    "registrationsFromAKnownVisit": 8,
+    "reopened": 57
+  },
+  "compared": {
+    "days": 7,
+    "visits": 420,
+    "before": 350
+  },
+  "signedIn": { "visits": 120, "opened": 510, "onePage": 31 },
+  "signedOut": { "visits": 292, "opened": 643, "onePage": 140 },
+  "days": [
+    { "day": "2027-03-11", "visits": 48, "facebook": 6, "signedIn": { "visits": 15, "opened": 61 }, "signedOut": { "visits": 33, "opened": 72 } },
+    { "day": "2027-03-12", "visits": 52, "facebook": 9, "signedIn": { "visits": 17, "opened": 75 }, "signedOut": { "visits": 35, "opened": 80 } },
+    { "day": "2027-03-13", "visits": 44, "facebook": 5, "signedIn": { "visits": 14, "opened": 58 }, "signedOut": { "visits": 30, "opened": 66 } },
+    { "day": "2027-03-14", "visits": 121, "facebook": 74, "signedIn": { "visits": 25, "opened": 104 }, "signedOut": { "visits": 96, "opened": 205 } },
+    { "day": "2027-03-15", "visits": 71, "facebook": 22, "signedIn": { "visits": 20, "opened": 88 }, "signedOut": { "visits": 51, "opened": 112 } },
+    { "day": "2027-03-16", "visits": 45, "facebook": 8, "signedIn": { "visits": 18, "opened": 79 }, "signedOut": { "visits": 27, "opened": 63 } },
+    { "day": "2027-03-17", "visits": 31, "facebook": 4, "signedIn": { "visits": 11, "opened": 45 }, "signedOut": { "visits": 20, "opened": 45 } }
+  ],
+  "posts": [
+    { "post": "270314b", "day": "2027-03-14", "name": "Nove medalje", "visits": 23, "registrations": 0 },
+    { "post": "270314", "day": "2027-03-14", "name": null, "visits": 64, "registrations": 3 },
+    { "post": "270307", "day": "2027-03-07", "name": null, "visits": 5, "registrations": 1 }
+  ],
+  "pages": [
+    { "page": "home", "opened": 301, "started": 210, "startedOnePage": 77, "left": 96 },
+    { "page": "event", "opened": 264, "started": 98, "startedOnePage": 51, "left": 131 },
+    { "page": "calendar", "opened": 201, "started": 60, "startedOnePage": 22, "left": 55 },
+    { "page": "register", "opened": 58, "started": 9, "startedOnePage": 4, "left": 21 },
+    { "page": "messages", "opened": 40, "started": 4, "startedOnePage": 1, "left": 9 },
+    { "page": "privacy", "opened": 12, "started": 2, "startedOnePage": 2, "left": 7 }
+  ],
+  "sources": [
+    { "source": "direct", "visits": 190, "onePage": 80, "registrations": 3 },
+    { "source": "facebook", "visits": 128, "onePage": 66, "registrations": 4 },
+    { "source": "search", "visits": 71, "onePage": 17, "registrations": 1 },
+    { "source": "site", "visits": 23, "onePage": 8, "registrations": 0 }
+  ],
+  "registrationsFromElsewhere": 1,
+  "registration": { "visits": 292, "openedTheForm": 38, "sent": 9 },
+  "daysOfTheWeek": [1, 1, 0, 1, 1, 1, 1],
+  "hours": [
+    { "weekday": 1, "hour": 7, "visits": 3 },
+    { "weekday": 7, "hour": 18, "visits": 14 },
+    { "weekday": 7, "hour": 19, "visits": 30 },
+    { "weekday": 7, "hour": 20, "visits": 22 }
+  ]
+}

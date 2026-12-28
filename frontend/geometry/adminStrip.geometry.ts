@@ -176,8 +176,8 @@ for (const at of WIDE) {
     expect(probe.sideways, 'sideways').toBe(0)
     expect(
       seen.links.length,
-      'eight screens for the superadmin, all of the section Podaci: the section Verifikacija left the strip with its last two rows (phase 5d of Takmičari, 22.12.2026)',
-    ).toBe(8)
+      'nine screens for the superadmin, all of the section Podaci („Posete” joined them on 27.12.2026): the section Verifikacija left the strip with its last two rows (phase 5d of Takmičari, 22.12.2026)',
+    ).toBe(9)
 
     for (const one of seen.links) {
       expect(one.box?.width).toBeCloseTo(2.5 * rem, 0)
@@ -292,7 +292,7 @@ function theRowIsOne(seen: Seen, room: number, rem: number) {
 }
 
 for (const at of NARROW) {
-  test(`below 820px the eight icons are one row under the main navigation, at ${label(at)}`, async ({ open }) => {
+  test(`below 820px the nine icons are one row under the main navigation, at ${label(at)}`, async ({ open }) => {
     const { page, probe } = await open(at, SCREEN, '.adminsection__link.active', WITH_MUCH_WAITING)
 
     await expect(page.getByRole('link', { name: 'Događaji, 120 na čekanju' })).toBeVisible()
@@ -302,16 +302,15 @@ for (const at of NARROW) {
     const room = await page.evaluate(() => document.documentElement.clientWidth)
 
     expect(probe.sideways, 'sideways').toBe(0)
-    expect(seen.links).toHaveLength(8)
-    expect(seen.links.map((one) => one.says), 'the widest a tally gets').toEqual(['99+', '99+', '99+', null, null, null, null, null])
+    expect(seen.links).toHaveLength(9)
+    expect(seen.links.map((one) => one.says), 'the widest a tally gets').toEqual(['99+', '99+', '99+', null, null, null, null, null, null])
     theRowIsOne(seen, room, (16 * at.text) / 100)
 
-    /* As the row of the header is: eight cells over eight, one under the other. */
+    /* Over the same ends as the row of the header. The cells stood one under the other while both had eight; since „Posete”
+       (27.12.2026) nine stand under eight, each a little narrower. */
     if (seen.headerCells.length === 8) {
-      for (const [which, cell] of seen.headerCells.entries()) {
-        expect(seen.links[which]?.box?.left, `the cell ${String(which)} under the one of the header`).toBeCloseTo(cell?.left ?? -9, 0)
-        expect(seen.links[which]?.box?.width).toBeCloseTo(cell?.width ?? -9, 0)
-      }
+      expect(seen.links[0]?.box?.left).toBeCloseTo(seen.headerCells[0]?.left ?? -9, 0)
+      expect(seen.links.at(-1)?.box?.right).toBeCloseTo(seen.headerCells.at(-1)?.right ?? -9, 0)
     }
 
     if (at.width < 700) {
@@ -436,7 +435,9 @@ test('the box with the name opens on the keyboard reaching an icon, at 1280px', 
 })
 
 test('a public screen keeps its column of 1100px and its lane, at 1280px', async ({ open }) => {
-  const at: At = { width: 1280, text: 100 }
+  /* 500px high: the month of the calendar is shorter than a window of 900px (owner, 27.12.2026, PR 1098), and the harness
+     asks a desktop for its scrollbar. */
+  const at: At = { width: 1280, text: 100, height: 500 }
   const { page } = await open(at, '/sr/kalendar', '.shell__main', ANSWERS)
   const seen = await page.evaluate(() => ({
     main: document.querySelector('.shell__main')?.getBoundingClientRect().width ?? 0,

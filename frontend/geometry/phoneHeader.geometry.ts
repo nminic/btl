@@ -104,11 +104,13 @@ const ON_A_TELEPHONE: At[] = [
 /** The widths at which the first row is the mark, the name on one line, and the language. */
 const NAME_ON_ONE_LINE = new Set(['360px, text 100%', '375px, text 100%', '414px, text 100%', '699px, text 100%'])
 
+/* From 1000px the harness asks a desktop for its scrollbar, and the month of the calendar is shorter than a window of 900px
+   (owner, 27.12.2026, PR 1098): 500px high there. */
 const ON_A_DESKTOP: At[] = [
   { width: 700, text: 100 },
   { width: 768, text: 100 },
-  { width: 1024, text: 100 },
-  { width: 1280, text: 100 },
+  { width: 1024, text: 100, height: 500 },
+  { width: 1280, text: 100, height: 500 },
 ]
 
 type Box = { left: number; right: number; top: number; bottom: number; width: number; height: number }
@@ -328,7 +330,8 @@ for (const at of [
   { width: 700, text: 100 },
   { width: 768, text: 100 },
   { width: 820, text: 100 },
-  { width: 1024, text: 100 },
+  /* 500px high for the reason beside `ON_A_DESKTOP`. */
+  { width: 1024, text: 100, height: 500 },
 ] satisfies At[]) {
   for (const reader of READERS) {
     test(`a tablet keeps the language and the controls of ${reader.who} in the row of the mark at ${label(at)}`, async ({ open }) => {

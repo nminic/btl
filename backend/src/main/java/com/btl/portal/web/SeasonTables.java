@@ -3,6 +3,7 @@ package com.btl.portal.web;
 import com.btl.portal.domain.category.Category;
 import java.math.BigDecimal;
 import java.text.Collator;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -157,7 +158,7 @@ final class SeasonTables {
 	record League(long id, String name, Set<Long> races) {
 	}
 
-	record Event(long id, LocalDate date, String name) {
+	record Event(long id, LocalDate date, Instant startsAt, String name) {
 	}
 
 	/** One member's row of a league: what he took in each column, and the sum of it. */
@@ -452,8 +453,8 @@ final class SeasonTables {
 	}
 
 	/**
-	 * {@code leagueTable} and {@code leagueGroups}: the events of which the league counts a race, by day
-	 * and name, and for each gender the members who took points in them, by their total and then their
+	 * {@code leagueTable} and {@code leagueGroups}: the events of which the league counts a race, by day,
+	 * by the moment of their first start and by name ({@code data/startOrder.ts}), and for each gender the members who took points in them, by their total and then their
 	 * member number.
 	 */
 	static LeagueTable league(League league, Map<Long, Long> eventOfRace, Map<Long, Event> events,
@@ -467,7 +468,9 @@ final class SeasonTables {
 		league.races().forEach(race -> raced.add(eventOfRace.get(race)));
 
 		List<Event> columns = raced.stream().map(events::get)
-				.sorted(Comparator.comparing(Event::date).thenComparing(Event::name, serbian))
+				.sorted(Comparator.comparing(Event::date)
+						.thenComparing(Event::startsAt, Comparator.nullsLast(Comparator.naturalOrder()))
+						.thenComparing(Event::name, serbian).thenComparing(Event::id))
 				.toList();
 
 		Map<Long, Map<Long, BigDecimal>> cells = new HashMap<>();

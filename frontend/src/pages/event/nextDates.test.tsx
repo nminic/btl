@@ -65,6 +65,20 @@ describe('the next dates of a training', () => {
     expect(dates()).toEqual(['31. marta 2027.', '7. aprila 2027.', '14. aprila 2027.', '21. aprila 2027.', '28. aprila 2027.'])
   }, SLOW)
 
+  it('go by the hour inside one day, and the one opened is marked where it stands', async () => {
+    /* The evening one has the smaller number and is the one the other was copied from. */
+    const evening = { ...training(51, '2027-04-10', null), startsAt: '2027-04-10T16:00:00Z' }
+    const morning = { ...training(52, '2027-04-10', 51), startsAt: '2027-04-10T07:00:00Z' }
+
+    await openEvent({ event: evening, events: [morning], races: [], today: '2027-04-01' })
+
+    expect(
+      within(await screen.findByRole('region', { name: 'Sledeći termini' }))
+        .getAllByRole('listitem')
+        .map((one) => one.getAttribute('aria-current')),
+    ).toEqual([null, 'date'])
+  }, SLOW)
+
   it('are not drawn for the last of a series, for one that does not repeat, or under a race', async () => {
     await openEvent({ ...opened(29), today: '2027-04-20' })
     expect(screen.queryByRole('region', { name: 'Sledeći termini' })).toBeNull()

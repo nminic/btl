@@ -1,4 +1,5 @@
 import { nextSeasonOnOffer, seasonShown } from '../../data/season'
+import { byStart } from '../../data/startOrder'
 import type { BtlEvent, League, Race } from '../../data/types'
 
 /**
@@ -133,8 +134,8 @@ export type EventInTheLeague = {
 
 /**
  * THE EVENTS A LEAGUE COUNTS AT LEAST ONE RACE OF, each with the races it counts and those of it that it does not
- * though it could: „2 od 3 trke” in the window (owner, 21.12.2026, Lige (2)). In the order of the calendar, the day of
- * the event first; a race the league counts is listed however the questions above answer for it now, because a race
+ * though it could: „2 od 3 trke” in the window (owner, 21.12.2026, Lige (2)). In the order of the calendar
+ * (`data/startOrder.ts`); a race the league counts is listed however the questions above answer for it now, because a race
  * that counts is a fact of the record and the window offers to take it out.
  */
 export function eventsInTheLeague(
@@ -147,7 +148,7 @@ export function eventsInTheLeague(
 
   return events
     .filter((event) => ids.has(event.id))
-    .sort((one, other) => one.date.localeCompare(other.date) || one.id - other.id)
+    .sort((one, other) => byStart(one, other) || one.id - other.id)
     .map((event) => {
       const its = races.filter((race) => race.eventId === event.id)
 
@@ -198,7 +199,7 @@ export function offersFor(
   const counted = new Set(league.raceIds)
 
   return [...events]
-    .sort((one, other) => one.date.localeCompare(other.date) || one.id - other.id)
+    .sort((one, other) => byStart(one, other) || one.id - other.id)
     .flatMap((event) => {
       const free = races.filter(
         (race) => race.eventId === event.id && !counted.has(race.id) && mayCount(race, events, league.season),

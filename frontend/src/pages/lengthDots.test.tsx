@@ -67,6 +67,7 @@ const event: BtlEvent = {
   description: '',
   link: '',
   startTime: '',
+  startsAt: '',
   copiedFrom: null,
   featured: false,
   highlighted: false,
@@ -81,6 +82,7 @@ const race = (id: number, kind: RaceKind, category: RaceCategory, dots: readonly
   startTime: '',
   cutoffSeconds: 0,
   endsAt: '',
+  startsAt: '',
   limitSeconds: kind === 'time' ? 86_400 : 0,
   date: '2027-05-08',
   /* A length on the record even where the kind says it fixes none, which is the
