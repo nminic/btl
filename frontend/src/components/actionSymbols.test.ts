@@ -342,6 +342,7 @@ const STAYS_A_WORD = new Map([
   ['rosterScreen.confirmPayment', 'a word in the line of the column Članstvo (owner, 19.12.2026: „„2027 · Potvrdi uplatu” umesto „2027 · čeka potvrdu””)'],
   ['rosterScreen.importStatement', 'the button over the table the specification names „Import izvoda”, accepted by the owner (19.12.2026)'],
   ['rosterScreen.shirt.button', 'the button over the table that opens the count of the shirts by size, beside „Import izvoda”, not an action on one thing (27.12.2026)'],
+  ['rosterScreen.shirt.undo', 'takes back the whole order of shirts just written down, in the window of the count (28.12.2026), the same word and the same reason as `pageNumbers.takeBack`'],
   /* Phase 5a (owner, 21.12.2026, N1; the draft `finalno/takmicari-faza5-nacrt-v1.html`, „Filteri · Filteri (2)”). */
   ['rosterScreen.panel.button', 'the button over the table that opens the panel „Filteri”, not an action on one thing (owner, 21.12.2026, N1)'],
   ['rosterScreen.panel.buttonWith', 'the same button with how many filters are chosen (the draft: „Filteri (2)”)'],

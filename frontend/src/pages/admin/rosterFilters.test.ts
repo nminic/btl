@@ -401,21 +401,23 @@ describe('the order', () => {
     expect(ids(inTheOrderOf([row({ competitorId: 5, country: 'ME' }), row({ competitorId: 6, country: 'DE' })], { detail: 'country', order: 'ascending' }, 2027, 2027))).toEqual([5, 6])
   })
 
-  it('the shirt by the size the cell writes, and of one size whoever has not been given it first, in both directions', () => {
+  it('the shirt by the size the cell writes, and of one size whoever has none first and whoever was given it last, in both directions', () => {
     const held = [{ season: 2027, basis: 'feeExempt' as const, ranked: true }]
-    const given = (size: 'XS' | 'S') => [{ season: 2027, size, givenOn: '2027-01-09', givenBy: 'Milena Savić' }]
+    const ordered = (size: 'XS' | 'S') => ({ season: 2027, size, gender: 'M' as const, orderedOn: '2027-01-03', orderedBy: 'Milena Savić' })
+    const given = (size: 'XS' | 'S') => [{ ...ordered(size), givenOn: '2027-01-09', givenBy: 'Milena Savić' }]
     const rows = [
       row({ competitorId: 1, shirtSize: 'XXL', memberships: held }),
       row({ competitorId: 2, shirtSize: 'S', memberships: held, shirts: given('S') }),
       row({ competitorId: 3, shirtSize: 'S', memberships: held }),
       /* No member of 2027: nothing in the column, so at the end however small his size is. */
       row({ competitorId: 4, shirtSize: 'XS', memberships: [{ season: 2028, basis: 'feeExempt', ranked: true }] }),
+      row({ competitorId: 6, shirtSize: 'S', memberships: held, shirts: [ordered('S')] }),
       /* An M today who was given an XS stands among the XS. */
       row({ competitorId: 5, shirtSize: 'M', memberships: held, shirts: given('XS') }),
     ]
 
-    expect(ids(inTheOrderOf(rows, { detail: 'shirt', order: 'ascending' }, 2027, 2027))).toEqual([5, 3, 2, 1, 4])
-    expect(ids(inTheOrderOf(rows, { detail: 'shirt', order: 'descending' }, 2027, 2027))).toEqual([1, 3, 2, 5, 4])
+    expect(ids(inTheOrderOf(rows, { detail: 'shirt', order: 'ascending' }, 2027, 2027))).toEqual([5, 3, 6, 2, 1, 4])
+    expect(ids(inTheOrderOf(rows, { detail: 'shirt', order: 'descending' }, 2027, 2027))).toEqual([1, 3, 6, 2, 5, 4])
   })
 
   it('two rows of one value stand in the order they were written in, in both directions (F12)', () => {

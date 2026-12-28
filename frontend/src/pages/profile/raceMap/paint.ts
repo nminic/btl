@@ -1,8 +1,9 @@
 import type { Atlas, Kind } from './atlas'
 import type { Camera, Size } from './camera'
 import { lighter, withAlpha, type Colour, type Rgb } from './colours'
+import type { Label } from './names'
 import type { Outline, Outlines } from './outlines'
-import { labelsOf, lightAt, lightSize, litBy, type Moment, type Spot } from './scene'
+import { lightAt, lightSize, litBy, type Moment, type Spot } from './scene'
 
 /** Everything one picture is drawn from. */
 export type View = {
@@ -18,9 +19,12 @@ export type View = {
   /** The country chosen in the list; the lights of the others are dimmed. */
   chosen: string | null
   spots: Spot[]
+  labels: Label[]
 }
 
 export type Painter = {
+  /** How wide a name is drawn. */
+  wide: (said: string, letter: number) => number
   resize: (size: Size, density: number) => void
   draw: (view: View) => void
 }
@@ -54,6 +58,7 @@ export function painterOn(canvas: HTMLCanvasElement | null, colour: (name: Colou
   }
 
   const paths = new Map<Outline, Path2D>()
+  const widths = new Map<string, number>()
   const sprites = new Map<string, HTMLCanvasElement>()
   let density = 1
 
@@ -132,6 +137,24 @@ export function painterOn(canvas: HTMLCanvasElement | null, colour: (name: Colou
   }
 
   return {
+    /* Kept, because every name is asked about with every frame. */
+    wide(said, letter) {
+      const key = `${letter} ${said}`
+      const known = widths.get(key)
+
+      if (known !== undefined) {
+        return known
+      }
+
+      pen.font = fontOf(letter)
+
+      const { width } = pen.measureText(said)
+
+      widths.set(key, width)
+
+      return width
+    },
+
     resize(size, dots) {
       density = dots
       pen.canvas.width = Math.round(size.width * dots)
@@ -341,20 +364,14 @@ function planned(pen: CanvasRenderingContext2D, view: View, colour: (name: Colou
   pen.globalAlpha = 1
 }
 
-function names(pen: CanvasRenderingContext2D, view: View, colour: (name: Colour) => Rgb) {
-  pen.font = `600 ${12.5 * view.letter}px ${FONT}`
+const fontOf = (letter: number) => `600 ${12.5 * letter}px ${FONT}`
+
+function names(pen: CanvasRenderingContext2D, { labels, letter }: View, colour: (name: Colour) => Rgb) {
+  pen.font = fontOf(letter)
   pen.textBaseline = 'middle'
   pen.lineJoin = 'round'
   pen.strokeStyle = withAlpha(colour('depth'), 0.88)
   pen.lineWidth = 4
-
-  const labels = labelsOf(
-    view.spots,
-    view.size,
-    (said) => pen.measureText(said).width,
-    view.letter,
-    (spot) => strength(view, spot.place.country, 0) === 1,
-  )
 
   for (const { said, x, y, lit } of labels) {
     pen.strokeText(said, x, y)

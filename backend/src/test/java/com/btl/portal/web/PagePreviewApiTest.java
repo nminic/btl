@@ -159,8 +159,8 @@ class PagePreviewApiTest {
 	void theEnglishPageOfAnEventIsInEnglishWithAnEnglishCard() throws Exception {
 		String block = page("/en/kalendar/beogradski-maraton-2027", null).getContentAsString();
 
-		assertThat(block).startsWith("<title>Beogradski maraton 2027, 17 and 18 April, " + town() + "</title>");
-		assertThat(content(block, "og:description")).isEqualTo(town() + ", 17 and 18 April 2027.");
+		assertThat(block).startsWith("<title>Beogradski maraton 2027, 17 and 18 April, " + englishTown() + "</title>");
+		assertThat(content(block, "og:description")).isEqualTo(englishTown() + ", 17 and 18 April 2027.");
 		assertThat(content(block, "og:image")).isEqualTo(portal + shown("beogradski-maraton-2027", WhatACardSays.ENGLISH).card())
 				.contains("-en1-");
 		assertThat(content(block, "og:image:alt")).isEqualTo("Event card: Beogradski maraton");
@@ -599,6 +599,11 @@ class PagePreviewApiTest {
 
 	private String town() {
 		return db.sql("select name from place where rank = 1").query(String.class).single();
+	}
+
+	/** The same town as the English pages say it: Shanghai, whose Serbian name is another since V158. */
+	private String englishTown() {
+		return db.sql("select coalesce(english_name, name) from place where rank = 1").query(String.class).single();
 	}
 
 	private static String content(String block, String key) {

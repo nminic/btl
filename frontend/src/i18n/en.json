@@ -2950,8 +2950,9 @@
           "notPaid": "not paid"
         },
         "shirt": {
-          "given": "given",
-          "notGiven": "not given"
+          "none": "not ordered",
+          "ordered": "ordered, not given",
+          "given": "given"
         },
         "viber": {
           "yes": "yes",
@@ -3101,22 +3102,81 @@
     "openHistoryOf": "Balance history: {name}",
     "shirt": {
       "button": "Shirts",
-      "boxOf": "Shirt {season}, size {size}, {name}",
+      "headOrdered": "ordered",
+      "headGiven": "given",
+      "orderedWord": "Ordered",
+      "givenWord": "Given",
+      "orderedBox": "Ordered: shirt {season}, size {size}, {name}",
+      "givenBox": "Given: shirt {season}, size {size}, {name}",
       "line": "Shirt {season}",
+      "orderedOn": "ordered {day} · {who}",
+      "notOrdered": "not ordered",
       "givenOn": "given {day} · {who}",
       "notGiven": "not given",
-      "saidGiven": "{name}: the {season} shirt is recorded as given.",
-      "saidTakenBack": "{name}: the {season} shirt is no longer recorded as given.",
+      "now": "now {size}",
+      "said": {
+        "ordered": "{name}: the {season} shirt is recorded as ordered.",
+        "notOrdered": "{name}: the {season} shirt is no longer recorded as ordered.",
+        "given": "{name}: the {season} shirt is recorded as given.",
+        "notGiven": "{name}: the {season} shirt is no longer recorded as given."
+      },
       "title": "Shirts, {season}",
-      "says": "Every member of that season is counted, whatever the search and the filters. A shirt already given counts under the size that was given.",
+      "says": "Every member of that season is counted, whatever the search and the filters. The Excel file holds what is not ordered yet.",
       "size": "Size",
-      "members": "Members",
+      "waiting": "Not ordered",
+      "ordered": "Ordered",
       "given": "Given",
-      "left": "Left",
+      "men": "M",
+      "menWord": "men’s",
+      "women": "F",
+      "womenWord": "women’s",
       "all": "Total",
+      "acts": "Order",
+      "download": "Download Excel",
+      "sheet": "Shirts {season}",
+      "file": "BTL-shirts-{season}.xlsx",
+      "downloaded": {
+        "one": "The Excel file was downloaded: {count} shirt.",
+        "few": "The Excel file was downloaded: {count} shirts.",
+        "other": "The Excel file was downloaded: {count} shirts."
+      },
+      "mark": "Mark as ordered ({count})",
+      "ask": {
+        "one": "Mark {count} shirt as ordered?",
+        "few": "Mark {count} shirts as ordered?",
+        "other": "Mark {count} shirts as ordered?"
+      },
+      "askSays": "Men’s {men}, women’s {women}. All of them move to the column Ordered.",
+      "notDownloaded": "The Excel file for this order has not been downloaded yet.",
+      "takenOn": "The Excel file was downloaded on {when} ({who}).",
+      "sameAsTheFile": "Its numbers are the same as now.",
+      "changedSinceTheFile": "The list has changed since then:",
+      "difference": {
+        "M": "{size}, men’s: {before} in the file, {now} now",
+        "F": "{size}, women’s: {before} in the file, {now} now"
+      },
+      "takeItAgain": "Download the Excel file again and send it instead of the old one.",
+      "yes": "Yes, they are ordered",
+      "no": "Cancel",
+      "done": {
+        "one": "Marked as ordered: {count} shirt.",
+        "few": "Marked as ordered: {count} shirts.",
+        "other": "Marked as ordered: {count} shirts."
+      },
+      "undo": "Undo",
+      "undone": {
+        "one": "Back among those not ordered: {count} shirt.",
+        "few": "Back among those not ordered: {count} shirts.",
+        "other": "Back among those not ordered: {count} shirts."
+      },
+      "undoneNotAll": "The others were given or changed in the meantime and were left as they are.",
+      "everybody": "Every shirt is ordered. When somebody joins, they appear in the column Not ordered.",
+      "nobody": "That season has no members yet.",
       "refused": {
         "notAMemberOfTheSeason": "The competitor is not a member of that season, so the shirt was not recorded.",
-        "theFormIsNotComplete": "The shirt was not recorded. Refresh the page and try again."
+        "theFormIsNotComplete": "The shirt was not recorded. Refresh the page and try again.",
+        "theShirtIsGiven": "The shirt is given, so it stays ordered too. Untick Given first.",
+        "theCountHasMoved": "The list changed in the meantime, so no shirt was marked. The numbers above are now new: download the Excel file again."
       }
     }
   },

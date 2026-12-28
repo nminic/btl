@@ -877,7 +877,7 @@ const aRosterAnswer: Roster = {
       mayReset: true,
       lastSent: { newPassword: { id: 3, at: '2027-11-20T09:00:00Z' } },
       shirtSize: 'M',
-      shirts: [{ season: 2027, size: 'L', givenOn: '2027-01-10', givenBy: 'Mira Clanovic' }],
+      shirts: [{ season: 2027, size: 'L', gender: 'F', orderedOn: '2027-01-04', orderedBy: 'Pera Naruceni', givenOn: '2027-01-10', givenBy: 'Mira Clanovic' }],
     },
     {
       competitorId: 42,
@@ -888,6 +888,9 @@ const aRosterAnswer: Roster = {
       tasks: [{ kind: 'reminder', since: '2027-11-24' }],
       letter: 'reminder',
     },
+  ],
+  shirtFiles: [
+    { season: 2027, takenAt: '2026-12-28T18:30:00Z', takenBy: 'Mira Clanovic', men: [0, 0, 1, 0, 0, 0, 0], women: [0, 0, 0, 2, 0, 0, 0] },
   ],
 }
 

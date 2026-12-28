@@ -186,6 +186,8 @@ export async function settle(page: Page, ready: string): Promise<void> {
   await page.mouse.move(1, 1)
 }
 
+const LETTERS = process.env.BTL_GEOMETRY_FONT
+
 export const test = base.extend<Geometry, Worker>({
   theDay: [THE_DAY_THE_SUITE_IS_READ_AS, { option: true }],
 
@@ -334,6 +336,17 @@ export const test = base.extend<Geometry, Worker>({
              and nothing on the portal is drawn in the monospace this sets. */
           fontSizes: { standard: (16 * at.text) / 100, fixed: Math.round((13 * at.text) / 100) },
         })
+      }
+
+      /* THE LETTERS OF ANOTHER MACHINE (28.12.2026). CI draws the portal in Liberation Sans, whose widths are Arial's and are
+         wider than Segoe UI's, so a table that fits here can be cut there. `BTL_GEOMETRY_FONT=Arial` measures any case here
+         in the letters it is measured in there; without it nothing is changed. */
+      if (LETTERS !== undefined) {
+        await page.addInitScript((letters) => {
+          addEventListener('DOMContentLoaded', () => {
+            document.documentElement.style.setProperty('--sans', letters)
+          })
+        }, LETTERS)
       }
 
       await page.clock.setFixedTime(new Date(`${theDay}T12:00:00Z`))

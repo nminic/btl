@@ -54,6 +54,7 @@ function drawn(moment: Moment = END, over: Partial<View> = {}) {
     moment,
     chosen: null,
     spots: spotsOf(atlas, camera, SIZE, moment),
+    labels: [],
     ...over,
   }
   const canvas = document.createElement('canvas')
@@ -132,20 +133,42 @@ describe('the map drawn', () => {
     expect(last.with.slice(1)).toEqual([0, 0, 720, 500])
   })
 
-  it('writes the names, the planned ones dimmer', () => {
-    const said = drawn(END, { spots: spotsOf(atlas, WIDE, SIZE, END), camera: WIDE }).did('fillText').map((one) => [one.with[0], one.fill])
+  it('writes the names it is given, the planned ones dimmer, in letters as large as the reader has them', () => {
+    const [place] = atlas.lit
+    const label = { place: must(place, 'a place'), side: 0, y: 40 }
+    const { canvas, did } = drawn(END, {
+      letter: 2,
+      labels: [
+        { ...label, said: 'Beograd', x: 10, lit: true },
+        { ...label, said: 'Beč', x: 90, lit: false },
+      ],
+    })
 
-    expect(said).toContainEqual(['Beograd', withAlpha(colour('name'), 1)])
-    expect(said).toContainEqual(['Beč', withAlpha(colour('plannedName'), 1)])
+    expect(did('fillText').map((one) => [...one.with, one.fill])).toEqual([
+      ['Beograd', 10, 40, withAlpha(colour('name'), 1)],
+      ['Beč', 90, 40, withAlpha(colour('plannedName'), 1)],
+    ])
+    expect(did('strokeText').map((one) => one.with)).toEqual(did('fillText').map((one) => one.with))
+    expect(canvas.getContext('2d')?.font).toMatch(/^600 25px /)
   })
 
-  it('dims everything but the chosen country, and names only that one', () => {
-    const { did, view, strokes } = drawn(END, { chosen: 'HR' })
+  it('says how wide a name is, asking the browser once for each size of the letters', () => {
+    const { painter, canvas } = drawn()
+    const pen = must(canvas.getContext('2d'), 'pen')
+
+    expect([painter.wide('Niš', 1), painter.wide('Niš', 1), painter.wide('Beograd', 1)]).toEqual([21, 21, 49])
+    expect(pen.font).toMatch(/^600 12.5px /)
+    expect(painter.wide('Niš', 2)).toBe(21)
+    expect(pen.font).toMatch(/^600 25px /)
+    expect(screen.strokes.filter((one) => one.did === 'measureText').map((one) => one.with[0])).toEqual(['Niš', 'Beograd', 'Niš'])
+  })
+
+  it('dims everything but the chosen country', () => {
+    const { view, strokes } = drawn(END, { chosen: 'HR' })
     const lights = strokes.filter((one, at) => one.did === 'fill' && strokes[at - 1]?.did === 'arc')
     const wanted = view.spots.flatMap((spot) => spot.place.runs.map(() => (spot.place.country === 'HR' ? 1 : 0.3)))
 
     expect(lights.map((one) => one.alpha)).toEqual(wanted)
-    expect(did('fillText').map((one) => one.with[0])).toEqual(['Zagreb'])
   })
 
   it('flashes a run as it is lit, and lets a ring run out from it, both gone a second later', () => {

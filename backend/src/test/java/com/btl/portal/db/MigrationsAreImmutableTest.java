@@ -1174,7 +1174,16 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("156", "V156__the_english_names_of_nine_croatian_towns_lose_the_eth.sql", -940887142),
 			/* V157. Naples is called Napulj, typed towns of Napulj and Valeta are tied to their towns and Jahorina takes a
 			   position (owner, 28.12.2026); nothing is added to the schema. */
-			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551));
+			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551),
+			/* V158. Warsaw, Alicante, Rio de Janeiro and Shanghai have Serbian names and typed towns of theirs are tied to
+			   them (owner, 28.12.2026); nothing is added to the schema. */
+			new Applied("158", "V158__warsaw_alicante_rio_and_shanghai_have_serbian_names.sql", 82651974),
+			/* V159. The shirt of a season is ordered before it is given (owner, 28.12.2026): `shirt_given` becomes `member_shirt`
+			   with every row carried over (MemberShirtCarriedOverTest). */
+			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", 1989101415),
+			/* V160. An ordered shirt keeps the sex it was ordered in, and `shirt_file` remembers the last Excel file of a
+			   season (OrderedShirtTakesItsSexCarriedOverTest). Pinned LAST. */
+			new Applied("160", "V160__an_ordered_shirt_keeps_its_sex_and_its_excel_file_is_remembered.sql", -1391929426));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

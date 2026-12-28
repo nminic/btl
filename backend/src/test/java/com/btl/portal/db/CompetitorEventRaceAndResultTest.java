@@ -675,6 +675,11 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"league_race.league_race_race_fk cascade",
 				/* V128. A letter that went is a fact about an account and nothing once the account is gone. */
 				"letter_sent.letter_sent_account_fk cascade",
+				/* V159. The shirt of a season is a fact about him and goes with him; whoever wrote it down may go and
+				   the name it was written under stays, as V35 and V63 have it. */
+				"member_shirt.member_shirt_competitor_fk cascade",
+				"member_shirt.member_shirt_given_by_fk set null",
+				"member_shirt.member_shirt_ordered_by_fk set null",
 				/* V22, AND ITS FIRST HALF HELD UNTIL V79. A membership is a fact ABOUT a member and
 				   means nothing without him, the same as his payment and his team membership, so both
 				   keys CASCADE - until the owner decided on 29.10.2026 that the bookkeeping outlives
@@ -819,10 +824,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"season_team_member.season_team_member_team_fk cascade",
 				/* V103. What Facebook was last asked about a profile carries his name in the address, and goes with him. */
 				"shared_card.shared_card_member_fk cascade",
-				/* V140. That he was given a shirt is a fact about him and goes with him; whoever wrote it down may go and
-				   the name it was written under stays, as V35 and V63 have it. */
-				"shirt_given.shirt_given_competitor_fk cascade",
-				"shirt_given.shirt_given_given_by_fk set null",
+				/* V160. The administrator who took the file goes, and the name he took it under stays. */
+				"shirt_file.shirt_file_taken_by_fk set null",
 				/* V111. A sponsor's logo empties when its picture goes, as a league's mark does (`league_logo_fk`): a
 				   sponsor with no logo is a row the administration still has, and the front page leaves it out. */
 				"sponsor.sponsor_logo_fk set null",

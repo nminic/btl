@@ -22,6 +22,13 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
   let hidden = false
   let given = 0
   const box = { ...size }
+  /* The map does not stand in the corner of the screen, so what is measured on the screen is not yet measured on it. */
+  const at = { x: 0, y: 0 }
+  /** What stands over the map takes no room until a case says where it stands on the screen. */
+  const standing = new Map([
+    ['.racemap__over', new DOMRect()],
+    ['.racemap__year', new DOMRect()],
+  ])
 
   class Sight {
     private readonly held
@@ -121,9 +128,10 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
   vi.stubGlobal('cancelAnimationFrame', (one: number) => frames.delete(one))
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => (hidden ? 'hidden' : 'visible'))
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const map = this.closest('.racemap__map') !== null || this.dataset.map === 'yes'
+    const over = [...standing].find(([what]) => this.matches(what))
+    const map = over === undefined && (this.closest('.racemap__map') !== null || this.dataset.map === 'yes')
 
-    return new DOMRect(0, 0, map ? box.width : 0, map ? box.height : 0)
+    return over === undefined ? new DOMRect(at.x, at.y, map ? box.width : 0, map ? box.height : 0) : over[1]
   })
   /* Written over and not spied on: the type of `getContext` is one overload for each kind of drawing. */
   const real = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')
@@ -162,6 +170,10 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
     see: (seen: boolean, ...only: string[]) => tellAll(seen, false, only),
     /** It comes near, which is when the coasts are asked for. */
     comeNear: (near = true) => tellAll(near, true),
+    /** Where the map begins on the screen. */
+    move: (x: number, y: number) => Object.assign(at, { x, y }),
+    /** Where on the screen something over the map stands. */
+    stand: (what: string, x: number, y: number, width: number, height: number) => standing.set(what, new DOMRect(x, y, width, height)),
     hide: (away: boolean) => {
       hidden = away
       act(() => {

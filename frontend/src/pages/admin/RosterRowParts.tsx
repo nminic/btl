@@ -4,6 +4,7 @@ import { theInboxHasChanged } from '../../data/useResource'
 import type {
   MembershipBasis,
   MembershipDue,
+  Roster,
   RosterLetterKind,
   RosterPaid,
   RosterRow,
@@ -363,15 +364,18 @@ export function RosterWindow({
   onOpen,
   onClose,
   onSettled,
+  onChanged,
   onGone,
 }: {
   opened: Opened
-  roster: { seasonOnSale: number; competitors: RosterRow[] }
+  roster: Roster
   frozen: readonly number[] | null
   today: string
   onOpen: (opened: Opened) => void
   onClose: () => void
   onSettled: (words: ReactNode) => void
+  /** Something was written and the window stays open: the list is read again under it. */
+  onChanged: () => void
   /** Who went, or nothing where a deletion found him gone already, which is said by nothing. */
   onGone: (gone: Gone | null) => void
 }): ReactNode {
@@ -526,7 +530,15 @@ export function RosterWindow({
     case 'history':
       return <RosterBalanceHistoryWindow row={opened.row} onClose={onClose} />
     case 'shirts':
-      return <RosterShirtsWindow rows={roster.competitors} season={opened.season} onClose={onClose} />
+      return (
+        <RosterShirtsWindow
+          rows={roster.competitors}
+          season={opened.season}
+          file={roster.shirtFiles?.find((one) => one.season === opened.season)}
+          onChanged={onChanged}
+          onClose={onClose}
+        />
+      )
     case 'notes':
       /* What it writes says itself to whoever draws a note (`rosterNotes.ts`), so the list is not read again on the way out. */
       return <RosterNotesWindow row={opened.row} onClose={onClose} />

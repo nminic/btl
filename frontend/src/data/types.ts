@@ -2448,7 +2448,7 @@ export type RosterRow = {
   lastSent?: Partial<Record<RosterLetterKind, { id: number; at: string; afterTheAddress?: true }>>
   /** His size of today. */
   shirtSize?: ShirtSize
-  /** Every shirt of a season he was given (V140), oldest season first; a season not among them was not given. */
+  /** Every shirt of a season ordered for him (V159), oldest season first; a season not among them was not ordered. */
   shirts?: RosterShirt[]
 }
 
@@ -2457,8 +2457,16 @@ export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'] as const
 
 export type ShirtSize = (typeof SHIRT_SIZES)[number]
 
-/** One shirt that was given (`RosterShirtApi.Shirt`): the size he was given, the day and who wrote it down. */
-export type RosterShirt = { season: number; size: ShirtSize; givenOn: string; givenBy: string }
+/** One shirt that was ordered (`RosterShirtApi.Shirt`): the size and the sex it was ordered in, the day and who wrote it down, and the
+ *  same of its giving, which is both or neither. */
+export type RosterShirt = { season: number; size: ShirtSize; gender: Gender; orderedOn: string; orderedBy: string } & (
+  | { givenOn: string; givenBy: string }
+  | { givenOn?: undefined; givenBy?: undefined }
+)
+
+/** The last Excel file of the shirts of a season (`RosterShirtApi.TakenFile`), while no order was written down after it: its
+ *  two columns, each the seven sizes in their order. */
+export type RosterShirtFile = { season: number; takenAt: string; takenBy: string; men: number[]; women: number[] }
 
 /** The letters the first place of the column Akcije holds (owner, 20.12.2026: „podsetnik za uplatu, nova potvrda maila
  *  ili nova pozivnica”). */
@@ -2534,6 +2542,7 @@ export type RosterBook = {
 export type Roster = {
   seasonOnSale: number
   competitors: RosterRow[]
+  shirtFiles?: RosterShirtFile[]
 }
 
 /** The answer of `GET /api/roster/notes` (`CompetitorNotesApi`): how many notes the administration keeps about whom. */

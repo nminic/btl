@@ -833,8 +833,9 @@ describe('the reasons the server can name', () => {
        through the number as well). Two constants of its own: the third word is `MemberInvitationApi`'s, read from there. */
     ['RosterLetterApi.java', [WHEN_SENDING_A_LETTER], 2],
     /* ADDED 27.12.2026 WITH THE BOX „MAJICA” OF THE SCREEN „TAKMIČARI” (V140): not a member of that season, and a request
-       that says no season or no answer. */
-    ['RosterShirtApi.java', [WHEN_GIVING_A_SHIRT], 2],
+       that says no season or no answer. AND ITS ORDER SINCE 28.12.2026 (V159): a shirt he has stays ordered, and an order
+       whose count is not the list any more. */
+    ['RosterShirtApi.java', [WHEN_GIVING_A_SHIRT], 4],
     /* ADDED 27.12.2026 WITH THE WINDOW „BELEŠKE” (V146): no text, too long, moved on since it was read, and gone. */
     ['CompetitorNotesApi.java', [WHEN_SAVING_A_NOTE, WHEN_DELETING_A_NOTE], 4],
     /* ADDED 28.09.2026 WITH THE SCREEN THAT ANSWERS A SERVED INVITATION INTO A RACING PAIR.

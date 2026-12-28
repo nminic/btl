@@ -56,8 +56,9 @@ export function restingFrame(atlas: Atlas, size: Size, second: number, outlines:
 function firstFrame(atlas: Atlas, size: Size, outlines: Outlines): Camera {
   const country = outlines.get(atlas.first)?.main
 
-  /* The middle of the Balkans, until the outline of that country arrives. */
-  return country === undefined ? { x: 21, y: -47, scale: size.width / 16 } : frame(size, [], NARROWEST, country)
+  /* The middle of the Balkans, until the outline of that country arrives. A map of no width has a scale all the same: from
+     a scale of nought there is no way to any other picture. */
+  return country === undefined ? { x: 21, y: -47, scale: Math.max(1, size.width) / 16 } : frame(size, [], NARROWEST, country)
 }
 
 /** All of it, the far journeys too. */
@@ -95,6 +96,25 @@ export const wayTo = (from: Camera, to: Camera): number =>
   Math.abs(to.x - from.x) * from.scale +
   Math.abs(to.y - from.y) * from.scale +
   Math.abs(Math.log(to.scale / from.scale)) * 200
+
+/** The picture that goes and where: `soft` follows the goal and the camera follows it, which is what makes it start as
+ *  softly as it stops. */
+export type Going = { camera: Camera; soft: Camera; goal: Camera }
+
+/** The picture this many seconds nearer to where it is going, or none where it is there. */
+export function nearer({ camera, soft, goal }: Going, passed: number, playing: boolean): Going | null {
+  if (wayTo(camera, goal) <= 0.15) {
+    return null
+  }
+
+  const part = 1 - Math.exp(-passed * (playing ? 4.5 : 9))
+  const next = between(soft, goal, part)
+
+  return { camera: between(camera, next, part), soft: next, goal }
+}
+
+/** A picture that has come. */
+export const there = (goal: Camera): Going => ({ camera: goal, soft: goal, goal })
 
 export const onScreen = (one: { x: number; y: number }, camera: Camera, size: Size): [number, number] => [
   (one.x - camera.x) * camera.scale + size.width / 2,

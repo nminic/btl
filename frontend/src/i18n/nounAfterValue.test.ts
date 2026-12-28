@@ -28,7 +28,7 @@ const A_NAME_OR_A_PHRASE = `
   verification.decidedProposalNamed
   leagueTable.highlighted leagueTable.highlightedLater leagueTable.notHighlighted leagueTable.viewNamed
   leagueTable.dataSaved account.emailSent rosterScreen.viberOn rosterScreen.viberOff eventTable.raceGone
-  rosterScreen.shirt.saidGiven rosterScreen.shirt.saidTakenBack
+  rosterScreen.shirt.said.given rosterScreen.shirt.said.notGiven rosterScreen.shirt.said.ordered rosterScreen.shirt.said.notOrdered
   teamTable.nextLeads sponsorTable.unseenBox sponsorTable.unseenStrip sponsorTable.unseenBoth sponsorTable.inTheBox
   sponsorTable.outOfTheBox sponsorTable.inTheStrip sponsorTable.outOfTheStrip sponsorTable.onWithoutALogo
   sponsorTable.mainTakesOver sponsorTable.saved sponsorTable.savedLogoNot pageEditor.typedByHand

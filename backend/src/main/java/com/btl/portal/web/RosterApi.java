@@ -207,8 +207,9 @@ class RosterApi {
 	 *                     owner, 21.12.2026, „Poslednje slanje” and „Server odbija drugo slanje ako je u međuvremenu
 	 *                     poslato novije”)
 	 * @param shirtSize    his size of today, one of the seven
-	 * @param shirts       every shirt of a season he was given ({@link RosterShirtApi}), oldest season first; a season
-	 *                     that is not among them is one whose shirt he was not given
+	 * @param shirts       every shirt of a season that was ordered for him, and whether he was given it
+	 *                     ({@link RosterShirtApi}), oldest season first; a season that is not among them is one whose
+	 *                     shirt was not ordered
 	 */
 	record Competitor(long competitorId,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
@@ -260,8 +261,9 @@ class RosterApi {
 	 *                     (owner, 19.12.2026: „Godina u koloni je uvek izabrana sezona; podrazumevana je
 	 *                     sezona u prodaji”), read once off {@link SeasonClock#seasonBeingPaidFor}, the one
 	 *                     home of that question
+	 * @param shirtFiles   the Excel file of the shirts of every season it was taken for and not ordered by yet
 	 */
-	record Roster(int seasonOnSale, List<Competitor> competitors) {
+	record Roster(int seasonOnSale, List<Competitor> competitors, List<RosterShirtApi.TakenFile> shirtFiles) {
 	}
 
 	@GetMapping("/api/roster")
@@ -339,7 +341,7 @@ class RosterApi {
 					List.copyOf(shirts.getOrDefault(one.id(), List.of())));
 		}).toList();
 
-		return new Roster(sold, competitors);
+		return new Roster(sold, competitors, RosterShirtApi.files(db));
 	}
 
 	/** Whether somebody is a row of the screen, which every route of one row asks first. */

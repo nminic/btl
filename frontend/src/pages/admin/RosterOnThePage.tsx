@@ -58,11 +58,15 @@ export function RosterOnThePage({ on, children }: { on: OnThePage; children: Rea
   const row = roster === null ? undefined : roster.competitors.find((one) => isOnThePage(one, on))
   const deletion = row === undefined ? null : deletionOf(row)
 
+  function readAgain() {
+    afterARosterAction()
+    setRevision((was) => was + 1)
+  }
+
   /** After an action has gone through: the page reads the row again, and so will the list on the way back. */
   function settled(words: ReactNode) {
     setOpened(null)
-    afterARosterAction()
-    setRevision((was) => was + 1)
+    readAgain()
     setSaid(words)
   }
 
@@ -107,6 +111,7 @@ export function RosterOnThePage({ on, children }: { on: OnThePage; children: Rea
           onOpen={setOpened}
           onClose={() => setOpened(null)}
           onSettled={settled}
+          onChanged={readAgain}
           onGone={gone}
         />
       )}

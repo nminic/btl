@@ -2950,8 +2950,9 @@
           "notPaid": "nije platio"
         },
         "shirt": {
-          "given": "data",
-          "notGiven": "nije data"
+          "none": "nije naručena",
+          "ordered": "naručena, nije predata",
+          "given": "predata"
         },
         "viber": {
           "yes": "da",
@@ -3101,22 +3102,81 @@
     "openHistoryOf": "Istorija balansa: {name}",
     "shirt": {
       "button": "Majice",
-      "boxOf": "Majica {season}, veličina {size}, {name}",
+      "headOrdered": "naručena",
+      "headGiven": "predata",
+      "orderedWord": "Naručena",
+      "givenWord": "Predata",
+      "orderedBox": "Naručena: majica {season}, veličina {size}, {name}",
+      "givenBox": "Predata: majica {season}, veličina {size}, {name}",
       "line": "Majica {season}",
-      "givenOn": "data {day} · {who}",
-      "notGiven": "nije data",
-      "saidGiven": "{name}: majica {season} je zabeležena kao data.",
-      "saidTakenBack": "{name}: majica {season} više nije zabeležena kao data.",
+      "orderedOn": "naručena {day} · {who}",
+      "notOrdered": "nije naručena",
+      "givenOn": "predata {day} · {who}",
+      "notGiven": "nije predata",
+      "now": "sada {size}",
+      "said": {
+        "ordered": "{name}: majica {season} je zabeležena kao naručena.",
+        "notOrdered": "{name}: majica {season} više nije zabeležena kao naručena.",
+        "given": "{name}: majica {season} je zabeležena kao predata.",
+        "notGiven": "{name}: majica {season} više nije zabeležena kao predata."
+      },
       "title": "Majice, {season}",
-      "says": "Broje se svi članovi te sezone, bez obzira na pretragu i filtere. Data majica se broji u veličini u kojoj je data.",
+      "says": "Broje se svi članovi te sezone, bez obzira na pretragu i filtere. U Excel ide ono što je nenaručeno.",
       "size": "Veličina",
-      "members": "Članovi",
-      "given": "Dato",
-      "left": "Preostalo",
+      "waiting": "Nenaručeno",
+      "ordered": "Naručeno",
+      "given": "Predato",
+      "men": "M",
+      "menWord": "muške",
+      "women": "Ž",
+      "womenWord": "ženske",
       "all": "Ukupno",
+      "acts": "Narudžbina",
+      "download": "Preuzmi Excel",
+      "sheet": "Majice {season}",
+      "file": "BTL-majice-{season}.xlsx",
+      "downloaded": {
+        "one": "Excel je preuzet: {count} majica.",
+        "few": "Excel je preuzet: {count} majice.",
+        "other": "Excel je preuzet: {count} majica."
+      },
+      "mark": "Označi kao naručene ({count})",
+      "ask": {
+        "one": "Označiti kao naručene: {count} majica?",
+        "few": "Označiti kao naručene: {count} majice?",
+        "other": "Označiti kao naručene: {count} majica?"
+      },
+      "askSays": "Muških {men}, ženskih {women}. Sve prelaze u kolonu Naručeno.",
+      "notDownloaded": "Excel za ovu narudžbinu još nije preuzet.",
+      "takenOn": "Excel je preuzet {when} ({who}).",
+      "sameAsTheFile": "Brojevi u njemu su isti kao sada.",
+      "changedSinceTheFile": "Od tada se spisak promenio:",
+      "difference": {
+        "M": "{size}, muške: u Excelu {before}, sada {now}",
+        "F": "{size}, ženske: u Excelu {before}, sada {now}"
+      },
+      "takeItAgain": "Preuzmi Excel ponovo, pa ga pošalji umesto starog.",
+      "yes": "Da, naručene su",
+      "no": "Odustani",
+      "done": {
+        "one": "Označeno kao naručeno: {count} majica.",
+        "few": "Označeno kao naručeno: {count} majice.",
+        "other": "Označeno kao naručeno: {count} majica."
+      },
+      "undo": "Poništi",
+      "undone": {
+        "one": "Vraćeno među nenaručene: {count} majica.",
+        "few": "Vraćeno među nenaručene: {count} majice.",
+        "other": "Vraćeno među nenaručene: {count} majica."
+      },
+      "undoneNotAll": "Ostale su u međuvremenu predate ili izmenjene, pa nisu dirane.",
+      "everybody": "Sve majice su naručene. Kad se neko učlani, pojaviće se u koloni Nenaručeno.",
+      "nobody": "Te sezone još nema članova.",
       "refused": {
         "notAMemberOfTheSeason": "Takmičar nije član te sezone, pa majica nije zabeležena.",
-        "theFormIsNotComplete": "Majica nije zabeležena. Osveži stranu i pokušaj ponovo."
+        "theFormIsNotComplete": "Majica nije zabeležena. Osveži stranu i pokušaj ponovo.",
+        "theShirtIsGiven": "Majica je predata, pa ostaje i naručena. Prvo skini Predata.",
+        "theCountHasMoved": "Spisak se u međuvremenu promenio, pa nijedna majica nije označena. Brojevi iznad su sada novi: preuzmi Excel ponovo."
       }
     }
   },

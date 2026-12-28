@@ -472,6 +472,11 @@ const OPENING: { file: string; how: How; why: string }[] = [
     why: 'MY REASONING, read off the code on 27.12.2026: the window of the notes about a competitor keeps every answer that is not done and draws it through `ServerSaid` under the field, over the note that stays as typed; a refusal that the note has moved on or is gone is said the same way, after the list is read again. Held by „says the site is locked and keeps what was typed” in `rosterNotesScreen.test.tsx`.',
   },
   {
+    file: 'pages/admin/RosterShirtParts.tsx',
+    how: 'hands on',
+    why: 'MY REASONING, read off the code on 28.12.2026: the window of the order of shirts sends the taking of the Excel file, the order and its taking back through `useOneAtATime` of `RosterWindows.tsx` and draws its `Said`, so the lock is said by that file, under the numbers; the field read here (`got`) only keeps the focus in the window after a refusal, and what was answered goes on whole. The file is handed over only after `done`. Held by „says the site is locked where …” in `rosterShirtScreen.test.tsx`, for each of the three.',
+  },
+  {
     file: 'pages/admin/RosterWindows.tsx',
     how: 'says',
     why: 'MY REASONING, read off the code on 19.12.2026: every window of the roster (activation, cancelling, the grant, the exemption, the seasons, the deletion of a registration) sends through `useOneAtATime`, which keeps every answer that is not done and draws it through `ServerSaid` under the window, so nothing stands over the sentence. No case puts the lock on this screen; what says it is drawn is `ServerSaid`\'s own case in `theSiteIsLocked.test.tsx`.',
