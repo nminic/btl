@@ -137,9 +137,10 @@ const THE_MIDDLE = '-50% 0px'
 
 /**
  * Writes on the card whether it is what is being watched, the thing at the middle of the screen, which decides what the
- * browser holds the page by (`RaceMap.css`). The whole card is asked about, on its way and drawn: what comes later, the
- * places and then the planned races, lengthens its list at the foot, and the figures over the map are held at their lines
- * from the start (`Awaited`), so whatever of it stands at the middle stays where it is. Taken off before the browser lays
+ * browser holds the page by (`RaceMap.css`). The whole card is asked about, on its way and drawn: the figures over the map
+ * take as many lines on their way as drawn (`RaceMap.css`), and what the places and then the planned races add to its list
+ * goes under the countries of as many runs or more (`atlasOf`). Where the planned ones make it long enough to be folded
+ * under the map (`CountryList.tsx`), its rows past the first five go behind the button. Taken off before the browser lays
  * out a card with no map, so that the words of a read that failed stay where the map was.
  */
 function useWatched(stage: Stage | null, status: string) {
@@ -175,8 +176,9 @@ function useWatched(stage: Stage | null, status: string) {
 
 /** The room of the map while its places are on their way, so that what is under it does not move when they come: the
  *  figures, the map and the years as high as they will be, and the one country everybody has. The figures are written and
- *  not shown, in the words they will have, so that with large letters they take as many lines as they will. The races are
- *  known from the profile; a country and half as many places are a guess at how wide the other two will be. */
+ *  not shown: they stand in one line or each in its own by the room of the card and not by their numbers (`RaceMap.css`),
+ *  so with large letters they take as many lines as they will. The races are known from the profile; a country and half as
+ *  many places are a guess. */
 function Awaited({ runs }: { runs: number }) {
   const { t } = useI18n()
 

@@ -643,6 +643,20 @@ for (const at of [LIST[0], GRID[1], GRID[3]].filter((one) => one !== undefined))
     await expect(box(page), 'it stayed after the mouse had left').toHaveCount(0)
   })
 
+  test(`a timetable the keyboard opened and another tile put away goes with the mouse when opened again, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+    const tile = await openedByTheKeyboard(page)
+
+    await page.locator(linkTo(HIS)).first().hover()
+    await expect(box(page)).toContainText(HIS.event.name)
+    await page.mouse.move(1, 1)
+    await expect(box(page)).toHaveCount(0)
+    await tile.hover()
+    await expect(box(page)).toBeVisible()
+    await page.mouse.move(1, 1)
+    await expect(box(page), 'it stayed after the mouse had left').toHaveCount(0)
+  })
+
   test(`a timetable stays under the mouse when the focus leaves its tile, ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, CALENDAR, READY, ANSWERS)
 

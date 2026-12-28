@@ -362,6 +362,47 @@ describe('the box with the timetable', () => {
     expect(tileOf(FESTIVAL)).toHaveFocus()
   })
 
+  it('goes with the mouse when the box of another tile had put away what the keyboard opened, though the focus is still there', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.hover(tileOf(PLAIN))
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Obična'))
+    await user.unhover(tileOf(PLAIN))
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await user.hover(tileOf(FESTIVAL))
+    expect(await box()).toHaveTextContent('Festival')
+    await user.unhover(tileOf(FESTIVAL))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(tileOf(FESTIVAL)).toHaveFocus()
+  })
+
+  it('is still held by the keyboard after the mouse has rested on its own tile and left', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.hover(tileOf(FESTIVAL))
+    /* Long enough for the mouse to open it over again. */
+    await nothingOpensFor(OPENS_AFTER * 2)
+    await user.unhover(tileOf(FESTIVAL))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+  })
+
+  it('is still held by the keyboard when the mouse only passes another tile', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.hover(tileOf(PLAIN))
+    await user.unhover(tileOf(PLAIN))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+  })
+
   it('goes with the mouse where the focus was given by a press and the ring came later', async () => {
     const user = setupUser()
 

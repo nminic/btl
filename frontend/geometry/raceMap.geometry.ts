@@ -506,6 +506,36 @@ for (const screen of [
   }
 }
 
+/* The figures stand as high on their way as drawn, whatever the numbers turn out to be, so the map under them does not
+   move: with large letters they did by a line (review of PR 1123). */
+for (const at of SCREENS) {
+  for (const language of ['sr', 'en']) {
+    test(`the figures stand as high on their way as drawn, in ${language} at ${label(at)}`, async ({ open }) => {
+      for (const many of ['one', 'many'] as const) {
+        const door = `/api/competitors/${HE}/map`
+        let come: (answer: unknown) => void = () => {}
+        const late = new Promise((done) => {
+          come = done
+        })
+        const { page } = await open(at, `/${language}/takmicar/${HE}`, '.racemap', { ...COUNTRIES[many], [door]: late })
+        const high = () =>
+          page.locator('.racemap').evaluate((card) => {
+            const figures = card.querySelector('.racemap__figures')?.getBoundingClientRect()
+            const map = card.querySelector('.racemap__map')?.getBoundingClientRect()
+
+            return { figures: Math.round(figures?.height ?? NaN), over: Math.round((map?.top ?? NaN) - card.getBoundingClientRect().top) }
+          })
+
+        const was = await high()
+
+        come(COUNTRIES[many][door])
+        await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+        expect(await high(), `the map moved in its card, ${many} countries`).toEqual(was)
+      }
+    })
+  }
+}
+
 /** A reader who may see the planned races, and three of them in countries he has not run in. */
 const PLANNED = (['HR', 'ME', 'MK'] as const).map((country, index) => ({ id: 9001 + index, country }))
 const PLANNING: Answers = {
@@ -538,6 +568,43 @@ for (const screen of TALL) {
       await expect(page.locator('.racemap__country')).toHaveCount(4)
       await page.waitForTimeout(300)
       expect(Math.abs((await topOf(page, read)) - was), 'what is at the middle of the screen moved').toBeLessThanOrEqual(1)
+    })
+  }
+}
+
+/** The same member with half of his runs in each of two countries. */
+const TWO_COUNTRIES = {
+  ...ONE_COUNTRY,
+  races: ONE_COUNTRY.races.map((one, index) => ({ ...one, place: null, country: index % 2 === 0 ? 'RS' : 'HR' })),
+}
+
+/* Planned where he has already run, so that the list has no row more and no country may go past another of as many runs:
+   asked of each of the two, since one of them stands second. */
+for (const screen of TALL) {
+  for (const country of ['RS', 'HR']) {
+    test(`the countries of as many runs stay in their places as a race planned in ${country} comes at ${label(screen)}`, async ({ open }) => {
+      let come: (answer: unknown) => void = () => {}
+      const late = new Promise((done) => {
+        come = done
+      })
+      const planned = [{ race: PLANNED[0]?.id, place: null, country }]
+      const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap canvas', {
+        ...PLANNING,
+        [`/api/competitors/${HE}/map`]: { ...TWO_COUNTRIES, planned },
+        '/api/attendance': late,
+      })
+      const named = () => page.locator('.racemap__country b').allTextContents()
+      const was = await named()
+
+      expect(was, 'the two countries are not listed').toHaveLength(2)
+
+      const asked = page.waitForResponse((one) => one.url().endsWith('/api/attendance'))
+
+      come(GOING)
+      await asked
+      /* Nothing of a planned race shows on a country he has run in until it is opened. */
+      await page.waitForTimeout(500)
+      expect(await named(), 'a country went past another under the reader').toEqual(was)
     })
   }
 }

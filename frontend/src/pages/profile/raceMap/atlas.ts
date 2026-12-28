@@ -168,8 +168,10 @@ export function atlasOf({
     }
   }
 
+  /* By the runs. The planned races come after the list is drawn (`RaceMap.tsx`), so they order only those he has not run
+     in: among those of the same number of runs nobody changes places under the reader. */
   const byRuns = (left: { runs: Run[]; planned: Named[] }, right: { runs: Run[]; planned: Named[] }) =>
-    right.runs.length - left.runs.length || right.planned.length - left.planned.length
+    right.runs.length - left.runs.length || (left.runs.length > 0 ? 0 : right.planned.length - left.planned.length)
   const drawn = [...places.values()].filter((one) => one.runs.length + one.planned.length > 0).sort(byRuns)
 
   drawn.forEach((one) => countryOf(one.country).places.push(one))
