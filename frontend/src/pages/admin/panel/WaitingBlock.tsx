@@ -1,5 +1,6 @@
-import { useId } from 'react'
-import { Link } from 'react-router'
+import { useId, type ComponentType } from 'react'
+import { Link, type LinkProps } from 'react-router'
+import { RosterLink } from './RosterLink'
 import { useToday } from '../../../clock/useClock'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS, type RosterTaskKind } from '../../../data/types'
@@ -45,6 +46,7 @@ export function WaitingBlock() {
     >
       <div className="panel-waiting">
         <Column
+          as={RosterLink}
           title={t('rosterScreen.title')}
           state={competitors}
           every={rosterAddress('action', ROSTER_TASKS)}
@@ -68,11 +70,14 @@ export function WaitingBlock() {
 }
 
 function Column<K extends Kind>({
+  as: To = Link,
   title,
   state,
   every,
   one,
 }: {
+  /** The link of the column: the one of „Takmičari” opens a list that shows the number it promised. */
+  as?: ComponentType<Omit<LinkProps, 'onClick'>>
   title: string
   state: ResourceState<WaitingWork<K>>
   /** The screen with its whole work list. */
@@ -86,7 +91,7 @@ function Column<K extends Kind>({
   return (
     <section className="panel-waiting__column" aria-labelledby={heading}>
       <h3 className="panel-waiting__screen" id={heading}>
-        <Link to={`/${locale}/${every}`}>{title}</Link>
+        <To to={`/${locale}/${every}`}>{title}</To>
       </h3>
       <Resource inline label={title} state={state}>
         {({ kinds }) =>
@@ -96,10 +101,10 @@ function Column<K extends Kind>({
             <ul className="panel-waiting__kinds">
               {kinds.map(({ kind, count, since }) => (
                 <li className="panel-waiting__kind" key={kind}>
-                  <Link className="panel-waiting__link" to={`/${locale}/${one(kind)}`}>
+                  <To className="panel-waiting__link" to={`/${locale}/${one(kind)}`}>
                     <span className="panel-waiting__count">{count}</span>{' '}
                     <span className="panel-waiting__what">{t(`panel.waiting.${kind}`, { count })}</span>
-                  </Link>
+                  </To>
                   <Since since={since} among={count === 1 ? 'only' : MASCULINE.includes(kind) ? 'masculine' : 'feminine'} />
                 </li>
               ))}

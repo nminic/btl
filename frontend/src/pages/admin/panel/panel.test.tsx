@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../../data/client'
 import type { PanelSeason } from '../../../data/types'
@@ -10,6 +10,7 @@ import { moderatorWith, renderAt } from '../../../test/render'
 import { answeredWith, serverThat, type Asked } from '../../../test/serverAnswers'
 import { SLOW } from '../../../test/slow'
 import { setupUser } from '../../../test/user'
+import { rememberedRosterTerm, rememberRosterTerm } from '../../../session/theRosterChoiceOfTheReader'
 
 /**
  * THE PANEL OF THE ADMINISTRATION (PDL, 27.12.2026, „Početni panel administracije se pravi po nacrtu”).
@@ -321,5 +322,60 @@ describe('„Sezona”', () => {
     await waitFor(() => {
       expect(times()).toBe(2)
     })
+  })
+})
+
+describe('the words searched for on „Takmičari”', () => {
+  const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>('.panel a[href]'))
+  const toTheRoster = (one: HTMLAnchorElement) => one.getAttribute('href')?.startsWith('/sr/administracija/takmicari') === true
+
+  it('are let go of by every link of the panel that opens that list, and by no other', async () => {
+    server = serverThat((path) =>
+      path === '/api/roster'
+        ? Response.json({ ...servedRoster, competitors: PEOPLE })
+        : path === '/api/verification'
+          ? Response.json([...TEAMS, ...COMMENTS])
+          : path === '/api/panel/season'
+            ? Response.json(servedSeason)
+            : path === '/api/panel/notes'
+              ? Response.json({ notes: [{ id: 1, competitorId: 5000, firstName: 'Ana', lastName: 'Ana', memberNumber: null, body: 'x', writtenOn: '2026-12-20' }] })
+              : null,
+    )
+    openPanel()
+    await screen.findByRole('table', { name: 'Po mesecima' })
+    await screen.findByRole('link', { name: 'Ana Ana' })
+
+    const all = links()
+    const roster = all.filter(toTheRoster)
+    const others = all.filter((one) => !toTheRoster(one))
+
+    expect(roster.length).toBeGreaterThan(8)
+    expect(others.length).toBeGreaterThan(0)
+
+    /* A press that opens another tab does not leave the panel, so every link can be pressed on the one drawing of it. */
+    for (const one of roster) {
+      rememberRosterTerm('Petar')
+      fireEvent.click(one, { ctrlKey: true })
+      expect(rememberedRosterTerm(), one.outerHTML).toBe('')
+    }
+
+    for (const one of others) {
+      rememberRosterTerm('Petar')
+      fireEvent.click(one, { ctrlKey: true })
+      expect(rememberedRosterTerm(), one.outerHTML).toBe('Petar')
+    }
+
+    rememberRosterTerm('')
+  })
+
+  it('leave the list a link of the panel opens with everybody the link counted', async () => {
+    serve()
+    openPanel()
+    const user = setupUser()
+
+    rememberRosterTerm('nobody by this name')
+    await user.click(within(await column('Takmičari')).getByRole('link', { name: /^3 / }))
+
+    expect(await screen.findByRole('searchbox')).toHaveValue('')
   })
 })

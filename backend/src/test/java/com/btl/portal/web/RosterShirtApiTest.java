@@ -101,6 +101,8 @@ class RosterShirtApiTest {
 
 		assertThat(write(OVER_THE_MEMBERS, rade, 2027, true).getStatus()).isEqualTo(200);
 		assertThat(write(THE_SUPERADMIN, olga, 2027, true).getStatus()).isEqualTo(200);
+		/* She holds 2027 and 2028 (review of PR 1088): the shirt of one season is not written for the later one too. */
+		assertThat(shirtsOf("Olga")).as("one season, the one asked").singleElement().asString().contains("\"season\":2027");
 	}
 
 	/** What the route answers is what the list then carries: his season, his size, the day and who wrote it down. */
@@ -183,6 +185,8 @@ class RosterShirtApiTest {
 		given(olga, 2027, "M", "2027-03-04 11:00:00+00", "Prvi Beleznik");
 		given(olga, 2028, "L", "2028-03-04 11:00:00+00", "Prvi Beleznik");
 		db.sql("delete from membership where competitor_id = ? and season = 2028").param(olga).update();
+		/* Another man holds the same season (review of PR 1088): taking hers back leaves his. */
+		given(treci, 2028, "S", "2028-03-04 11:00:00+00", "Prvi Beleznik");
 
 		for (int time = 0; time < 2; time++) {
 			MockHttpServletResponse answer = write(OVER_THE_MEMBERS, olga, 2028, false);
@@ -193,7 +197,7 @@ class RosterShirtApiTest {
 
 		assertThat(row("Olga").path("shirts")).hasSize(1);
 		assertThat(row("Olga").path("shirts").get(0).path("season").asInt()).isEqualTo(2027);
-		assertThat(shirtsOf("Treci")).hasSize(1);
+		assertThat(shirtsOf("Treci")).hasSize(2);
 	}
 
 	@Test

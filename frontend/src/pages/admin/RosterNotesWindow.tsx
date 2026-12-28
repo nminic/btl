@@ -281,13 +281,23 @@ export function RosterNotesWindow({ row, onClose }: { row: RosterRow; onClose: (
                           symbol={SYMBOL.pencil}
                           word={t('rosterNotes.edit')}
                           name={t('rosterNotes.editOf', { day: day(note) })}
-                          onClick={() => begin({ act: 'edit', note, text: note.body, gone: false }, 'field')}
+                          aria-disabled={working ? true : undefined}
+                          onClick={() => {
+                            if (!working) {
+                              begin({ act: 'edit', note, text: note.body, gone: false }, 'field')
+                            }
+                          }}
                         />
                         <ActionButton
                           symbol={SYMBOL.cross}
                           word={t('rosterNotes.delete')}
                           name={t('rosterNotes.deleteOf', { day: day(note) })}
-                          onClick={() => begin({ act: 'delete', note }, 'question')}
+                          aria-disabled={working ? true : undefined}
+                          onClick={() => {
+                            if (!working) {
+                              begin({ act: 'delete', note }, 'question')
+                            }
+                          }}
                         />
                       </div>
                     )}
@@ -316,6 +326,9 @@ export function RosterNotesWindow({ row, onClose }: { row: RosterRow; onClose: (
                 required
                 maxLength={limitOf(A_COMPETITOR_NOTE, 'body')}
                 value={text}
+                /* HELD WHILE THE WRITING IS OUT: the answer empties the box or puts back what was sent, so a word
+                   added meanwhile would go without a word (review of PR 1094). */
+                readOnly={working}
                 aria-invalid={emptyPressed ? true : undefined}
                 aria-describedby={emptyPressed ? wrongId : undefined}
                 onChange={(event) => {

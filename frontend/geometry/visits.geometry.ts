@@ -62,7 +62,20 @@ const boxes = (page: Page) =>
       bars: [...chart.querySelectorAll('.visits-chart__quiet, .visits-chart__marked')].map((one) => box(one).width),
     }))
 
+    /* A number of the squares of the week that does not fit its square lies over its neighbour. */
+    const spilled = [...document.querySelectorAll('.visit-count__heat th, .visit-count__heat td')].flatMap((cell) => {
+      const words = document.createRange()
+
+      words.selectNodeContents(cell)
+
+      const [its, of] = [words.getBoundingClientRect(), box(cell)]
+      const shown = !(cell.firstElementChild?.classList.contains('visually-hidden') ?? false)
+
+      return shown && (its.left < of.left - 0.5 || its.right > of.right + 0.5) ? [cell.textContent] : []
+    })
+
     return {
+      spilled,
       lead: document.querySelector('.visit-count__lead')?.getBoundingClientRect().bottom,
       past,
       charts,
@@ -111,6 +124,7 @@ for (const at of SCREENS) {
       expect(probe, 'the page is pushed sideways').toEqual({ widened: 0, sideways: 0 })
       expect(seen.past, 'something runs past the edge of its card').toEqual([])
       expect(wrongWords(seen)).toEqual([])
+      expect(seen.spilled, 'numbers of the week lie over one another').toEqual([])
 
       if (at.text === 100) {
         expect(seen.scrolling, 'a table is wider than its card').toEqual([])
@@ -246,6 +260,17 @@ for (const width of [360, 1280]) {
 
     expect(box !== null && box.x >= 0 && box.x + box.width <= width).toBe(true)
     await picture(page, `posete-${width}-naziv`)
+  })
+}
+
+/* The fullest squares the sample can make, at the largest letters on the narrowest screen (review of PR 1095). */
+for (const text of [100, 150, 200] as const) {
+  test(`the numbers of the week each keep their own square at 360px, text ${text}%, in the thousands`, async ({ open }) => {
+    const { page, probe } = await open({ width: 360, text }, '/sr/administracija/posete', READY, answers(visitsOf({ ...MONTH, times: 40 })))
+
+    expect(probe, 'the page is pushed sideways').toEqual({ widened: 0, sideways: 0 })
+    expect((await boxes(page)).spilled).toEqual([])
+    await picture(page, `posete-360-${text}-nedelja`)
   })
 }
 
