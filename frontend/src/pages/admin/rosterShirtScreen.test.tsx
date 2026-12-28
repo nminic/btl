@@ -2,6 +2,7 @@ import { configure, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Roster, RosterRow } from '../../data/types'
 import { forgetTheRosterChoice } from '../../session/theRosterChoiceOfTheReader'
+import sr from '../../i18n/sr.json'
 import { renderAt } from '../../test/render'
 import { filesIn } from '../../test/filesInAZip'
 import { did, refused } from '../../test/serverAnswers'
@@ -464,6 +465,41 @@ describe('the window „Majice”', () => {
     expect(within(sheet).queryByText(/^Excel je preuzet/)).toBeNull()
     await press(user, sheet, 'Označi kao naručene (5)')
     expect(within(sheet).getByText('Excel za ovu narudžbinu još nije preuzet.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it.each([
+    ['the Excel file is taken', '/api/roster/shirts/file'],
+    ['an order is written down', '/api/roster/shirts/order'],
+    ['an order is taken back', '/api/roster/shirts/order/undo'],
+  ])('says the site is locked where %s, and hands nothing over', async (_, locked) => {
+    const kept = downloads()
+    const roster = sample(withAna)
+    const server = serving(roster, (path) =>
+      path === locked
+        ? new Response('', { status: 401, headers: { 'www-authenticate': 'Basic realm="restricted"' } })
+        : json({ at: '2027-01-20T10:00:00.123456Z' }),
+    )
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await open(user)
+
+    if (locked === '/api/roster/shirts/file') {
+      await press(user, sheet, 'Preuzmi Excel')
+    } else {
+      await press(user, sheet, 'Označi kao naručene (5)')
+      await press(user, sheet, 'Da, naručene su')
+    }
+
+    if (locked === '/api/roster/shirts/order/undo') {
+      await user.click(await within(sheet).findByRole('button', { name: 'Poništi' }))
+    }
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(sr.server.locked)
+    expect(within(sheet).getByRole('link', { name: sr.server.lockedOpen })).toBeVisible()
+    expect(kept).toEqual([])
 
     server.stop()
   }, SLOW)

@@ -180,7 +180,7 @@
 /* A telephone holds the five numbers with the words for men and women under their letters. */
 @media (max-width: 34.99875em) {
   .table.roster-shirts tr > :is(th, td) {
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-2);
   }
 
   .table.roster-shirts thead th {
