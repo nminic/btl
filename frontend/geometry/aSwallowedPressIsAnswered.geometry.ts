@@ -507,9 +507,10 @@ for (const at of LOW) {
 for (const at of SCREENS) {
   for (const circle of ['has moved', 'stands'] as const) {
     test(`a carry under way when the list arrives, where the member's circle ${circle}, ${String(at.width)}px`, async ({ open }) => {
+      const before = { ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }
       const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
         ...ANSWERS,
-        '/api/verification': [PICTURE],
+        '/api/verification': [before],
       })
       const sent: { crop?: unknown; seenCrop?: unknown }[] = []
       const served = { x: circle === 'has moved' ? 0.3 : 0.2, y: 0.6, size: 0.6 }
@@ -522,7 +523,7 @@ for (const at of SCREENS) {
         (url) => url.pathname === '/api/verification',
         async (route) => {
           if (sent.length === 0) {
-            return route.fulfill({ json: [{ ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }] })
+            return route.fulfill({ json: [before] })
           }
 
           await held
@@ -550,6 +551,7 @@ for (const at of SCREENS) {
       const drawn = async () => Promise.all((await sliders.all()).map((one) => one.inputValue()))
 
       await expect(approve).toHaveAttribute('aria-disabled', 'false')
+      await expect.poll(async () => (await drawn())[0]).toBe('0.2')
       await pressAt(page, approve)
       await window.getByText('Stavku trenutno drži drugi moderator.').waitFor({ state: 'attached' })
 
