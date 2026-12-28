@@ -765,16 +765,16 @@ class MemberDataWriteApiTest {
 		assertThat(rowOf(corrected)).contains("|Treca 3|-|");
 	}
 
-	/** Saved as it stands, „Sremski Karlovci” stays typed, and nothing was changed to tell him of. */
+	/** Saved as it stands, „Pejë” stays typed, and nothing was changed to tell him of. */
 	@Test
-	void aMemberFromSremskiKarlovciKeepsHisTownAndIsNotToldItWasChanged() throws Exception {
-		db.sql("update competitor set place_id = null, city = 'Sremski Karlovci',"
+	void aMemberWhoseTownIsOnlyAnEnglishNameKeepsItAndIsNotToldItWasChanged() throws Exception {
+		db.sql("update competitor set place_id = null, city = 'Pejë',"
 				+ " country_id = (select id from country where code = 'RS') where id = ?").param(corrected).update();
 
-		assertThat(corrected("000005", "{\"city\": \"Sremski Karlovci\", \"country\": \"RS\"}", OVER_THE_MEMBERS)
+		assertThat(corrected("000005", "{\"city\": \"Pejë\", \"country\": \"RS\"}", OVER_THE_MEMBERS)
 				.getStatus()).isEqualTo(200);
 		assertThat(db.sql("select coalesce(place_id, 0) || '|' || city from competitor where id = ?").param(corrected)
-				.query(String.class).single()).isEqualTo("0|Sremski Karlovci");
+				.query(String.class).single()).isEqualTo("0|Pejë");
 		assertThat(count("select count(*) from message")).as("a member was told of a change nobody made").isZero();
 	}
 

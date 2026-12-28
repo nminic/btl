@@ -1357,10 +1357,10 @@ class TeamAdministrationWriteApiTest {
 	}
 
 	@Test
-	void aTeamSavedInSremskiKarlovciStaysInTheTownAsItWasTyped() throws Exception {
-		assertThat(changeAs(THE_SUPERADMIN, theTeam(), form("Dunavski trkači", "Sremski Karlovci", "RS", THE_LONGEST))
+	void aTeamSavedUnderAnEnglishNameOfATownStaysAsItWasTyped() throws Exception {
+		assertThat(changeAs(THE_SUPERADMIN, theTeam(), form("Dunavski trkači", "Pejë", "RS", THE_LONGEST))
 				.getStatus()).isEqualTo(200);
-		assertThat(theRowOf(theTeam())).containsSubsequence("no place", "Sremski Karlovci", "RS");
+		assertThat(theRowOf(theTeam())).containsSubsequence("no place", "Pejë", "RS");
 	}
 
 	private String theTownOf(String slug) {

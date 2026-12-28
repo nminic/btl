@@ -42,5 +42,11 @@
   {"mark": 5128581, "country": "US", "serbian": "Njujork", "english": "New York City"},
   {"mark": 5368361, "country": "US", "serbian": "Los Anđeles", "english": "Los Angeles"},
   {"mark": 4887398, "country": "US", "serbian": "Čikago", "english": "Chicago"},
-  {"mark": 5391959, "country": "US", "serbian": "San Francisko", "english": "San Francisco"}
+  {"mark": 5391959, "country": "US", "serbian": "San Francisko", "english": "San Francisco"},
+  {"mark": 261414, "country": "GR", "serbian": "Kalitea (Atina)", "english": "Kallithéa (Athens)"},
+  {"mark": 5125771, "country": "US", "serbian": "Menhetn (Njujork)", "english": "Manhattan (New York City)"},
+  {"mark": 5112540, "country": "US", "serbian": "Chinatown (Njujork)", "english": "Chinatown (New York City)"},
+  {"mark": 5101798, "country": "US", "serbian": "Newark (Njujork)", "english": "Newark (New York City)"},
+  {"mark": 5352423, "country": "US", "serbian": "Glendale (Los Anđeles)", "english": "Glendale (Los Angeles)"},
+  {"mark": 5367929, "country": "US", "serbian": "Long Beach (Los Anđeles)", "english": "Long Beach (Los Angeles)"}
 ]
