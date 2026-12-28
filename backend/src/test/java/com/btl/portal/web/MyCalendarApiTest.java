@@ -633,6 +633,8 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		long serbia = db.sql("select id from country where code = 'RS'").query(Long.class).single();
 
 		assertThat(TypedTown.written(db, null, "Vienna", serbia)).isEqualTo(new TypedTown.Columns(null, "Vienna", serbia));
+		// The one row of that name stands in Austria, so under Serbia it is not that town.
+		assertThat(TypedTown.written(db, null, "Beč", serbia)).isEqualTo(new TypedTown.Columns(null, "Beč", serbia));
 		assertThat(TypedTown.written(db, null, "vienna", austria)).isEqualTo(new TypedTown.Columns(null, "vienna", austria));
 
 		db.sql("update place set english_name = 'Vienna' where id = (select id from place where country_id = ?"
