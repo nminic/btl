@@ -318,17 +318,18 @@ describe('when the route says the text is not the one the card drew', () => {
 
 describe('a text that changes where its card stands', () => {
   /*
-   * Neda's decision is refused, so the list is read again, and Mira's words have changed too: her card holds them with
-   * nothing said about it, and the hand that was deciding is still pressing. The clock the silence reads is held, so no
+   * Neda's decision is refused, so the list is read again, and it is Mira's words that have changed: her card holds them
+   * with nothing said about it, and the hand that was deciding is still pressing. Neda's card is the first of the list and
+   * its words are the same, so a silence asked of the wrong card shows. The clock the silence reads is held, so no
    * machine is slow enough to let the half second go by between two lines of a case.
    */
-  function bothChange() {
+  function hersChange() {
     let read = 0
     const server = serverThat((path) => {
       if (path === '/api/verification') {
         read += 1
 
-        return asTheList(read === 1 ? [neda(), mira()] : [neda(NEDA_CORRECTED), mira('Volim kratke staze.')])
+        return asTheList(read === 1 ? [neda(), mira()] : [neda(), mira('Volim kratke staze.')])
       }
 
       if (path === decisionPath('21')) {
@@ -359,7 +360,7 @@ describe('a text that changes where its card stands', () => {
 
   for (const how of ['the button', 'the letter', 'the box that hands it back'] as const) {
     it(`is not decided by ${how} while the hand does not rest, says why, and is once it has`, async () => {
-      const server = bothChange()
+      const server = hersChange()
 
       try {
         const user = setupUser()
@@ -409,7 +410,7 @@ describe('a text that changes where its card stands', () => {
   }
 
   it('keeps silent longer for any key pressed on the card, one that decides nothing included', async () => {
-    const server = bothChange()
+    const server = hersChange()
 
     try {
       const user = setupUser()
@@ -423,6 +424,9 @@ describe('a text that changes where its card stands', () => {
       await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
 
       expect(server.toMira()).toEqual([])
+      /* And the card whose words did not change is silent about nothing: its next press goes at once. */
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      expect(server.asked.filter((one) => one.path === decisionPath('21'))).toHaveLength(2)
     } finally {
       vi.restoreAllMocks()
       server.stop()

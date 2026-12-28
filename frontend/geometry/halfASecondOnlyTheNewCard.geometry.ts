@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { test } from './support/harness.ts'
+import { inItsMoment } from './support/moment.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
@@ -155,5 +156,59 @@ for (const at of SCREENS) {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('o')
     await expect.poll(() => sent.length).toBe(2)
+  })
+}
+
+/**
+ * A CARD WHOSE TEXT CHANGES WHERE IT STANDS IS NOT APPROVED BY THE HAND THAT IS STILL PRESSING (review of PR 1115): the
+ * first decision is refused as the server refuses one about a text written over, the list read after it holds other words
+ * on every card, and the press that follows at once is not sent and is answered.
+ */
+for (const at of SCREENS) {
+  test(`a biography changed under the hand is sent by no press until the hand rests, ${String(at.width)}px`, async ({ open }) => {
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', TAKMICARI)
+      const sent: string[] = []
+
+      await page.route(
+        (url) => url.pathname === '/api/verification',
+        (route) => route.fulfill({ json: BIOGRAPHIES.map((one) => ({ ...one, body: sent.length === 0 ? 'Stare reči.' : 'Nove reči.' })) }),
+      )
+      await page.route('**/api/verification/*/decision', (route) => {
+        sent.push(String(route.request().postData()))
+
+        return sent.length === 1
+          ? route.fulfill({ status: 409, json: { reason: 'Tekst je promenjen, pogledaj ga ponovo.' } })
+          : route.fulfill({ status: 200, json: {} })
+      })
+
+      const window = await takmicari(page)
+      const second = window.locator('li[tabindex]').nth(1)
+
+      await window.locator('li[tabindex]').first().getByRole('button', { name: 'Odobri' }).click()
+      await second.getByText('Nove reči.').waitFor({ state: 'attached' })
+
+      const approve = second.getByRole('button', { name: 'Odobri' })
+      const why = second.getByText('Tekst je promenjen, pogledaj ga ponovo.')
+      const started = Date.now()
+
+      await expect(why).toHaveCount(0)
+      await approve.click()
+
+      if (Date.now() - started >= 450) {
+        return `the press was made ${String(Date.now() - started)} ms after the new words`
+      }
+
+      expect(sent).toHaveLength(1)
+      await expect(approve).toBeFocused()
+      await expect(why).toHaveCount(1)
+
+      await page.waitForTimeout(600)
+      await approve.click()
+      await expect.poll(() => sent.length).toBe(2)
+      expect(sent[1]).toContain('Nove reči.')
+
+      return null
+    })
   })
 }

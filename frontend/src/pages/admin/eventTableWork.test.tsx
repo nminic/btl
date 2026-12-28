@@ -1749,7 +1749,7 @@ describe('a run its member changes under the open window', () => {
 
       fireEvent.keyDown(document.body, { key: 'o', repeat: true })
       press('Ispravi (I)')
-      const typed = within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Ispravka pre odluke' })).getAllByRole('textbox')[0] as HTMLElement
+      const typed = must(within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Ispravka pre odluke' })).getAllByRole('textbox')[0], 'the first box of the correction')
 
       act(() => typed.focus())
       fireEvent.keyDown(typed, { key: 'o' })
