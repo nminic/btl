@@ -19,9 +19,10 @@
   min-block-size: 20px;
 }
 
-/* Held by the shirt being given: it reads as ticked and quieter, and a press says why it stays. */
+/* Held by the shirt being given: ticked in a quieter colour, and a press says why it stays. The colour and never `opacity`,
+   which dims the focus ring too on a box that is still in the order of focus (`forms/held.test.tsx`). */
 .roster-shirt__box input[aria-disabled='true'] {
-  opacity: 0.65;
+  accent-color: var(--text-muted);
   cursor: not-allowed;
 }
 
@@ -154,11 +155,6 @@
 
 .roster-shirts__buttons .button {
   flex: 1 1 auto;
-}
-
-.roster-shirts__buttons .button[aria-disabled='true'] {
-  opacity: 0.65;
-  cursor: not-allowed;
 }
 
 .roster-shirts__ask {

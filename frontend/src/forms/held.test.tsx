@@ -771,6 +771,9 @@ describe('what a held button wears', () => {
     /* An arrow over the first and under the last section of a written page (23.12.2026), as the arrow of the sponsors; and
        the two beside the choice of a section on a telephone, at the first and the last of them. */
     'src/pages/admin/Pages.css': [".page-editor__step[aria-disabled='true']", ".page-table__icon[aria-disabled='true']"],
+    /* The box „Naručena” of a shirt that is given (28.12.2026): a box and not a `.button`, so its tick takes the quieter
+       colour itself, and a press on it says why it stays. */
+    'src/pages/admin/RosterShirtParts.css': [".roster-shirt__box input[aria-disabled='true']"],
     'src/pages/admin/Sponsors.css': [".sponsor-switch[aria-disabled='true']", ".sponsor-table__arrow[aria-disabled='true']"],
   }
 
