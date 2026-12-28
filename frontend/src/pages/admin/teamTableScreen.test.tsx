@@ -928,6 +928,26 @@ describe('the screen „Timovi”', () => {
     expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(decided('Dunavski galebovi'))
   }, SLOW)
 
+  it('does not say that a proposal was decided where the server said something else of it and it left', async () => {
+    const HELD = 'Stavku trenutno drži drugi moderator.'
+    const queue = [PROPOSAL, EDIT]
+    const server = serving(queue, () => {
+      queue.shift()
+
+      return refused(HELD, 409)
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await user.click(await screen.findByRole('button', { name: 'Fruškogorski vukovi' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })).getByRole('button', { name: /^Odobri/ }))
+
+    const next = await screen.findByRole('dialog', { name: 'Izmena tima: Vardarski krug' })
+    await waitFor(() => expect(must(next.querySelector('.toast'), 'the bubble').textContent).toBe(HELD))
+  }, SLOW)
+
   it('names the team and not the member who asked, where the refusal on its card is out of sight', async () => {
     const HELD = 'Stavku trenutno drži drugi moderator.'
     const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
