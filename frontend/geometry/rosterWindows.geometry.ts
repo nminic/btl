@@ -53,12 +53,20 @@ const SAMPLE: Answers = {
   },
 }
 
+/** The window most readers at a desk have, beside the four below. */
+const WIDEST: { at: At; name: string } = { at: { width: 1440, text: 100, height: 900 }, name: '1440' }
+
 const WIDTHS: { at: At; name: string }[] = [
   { at: { width: 1280, text: 100, height: 800 }, name: '1280' },
   { at: { width: 768, text: 100, height: 1024 }, name: '768' },
   { at: { width: 360, text: 100, height: 780 }, name: '360' },
   { at: { width: 375, text: 100, height: 812 }, name: '375' },
 ]
+
+/** The list of the sample, as far as a case changes it. */
+function readRoster(): { competitors: { memberships: unknown[] }[] } {
+  return JSON.parse(readFileSync(join(MOCK, 'roster.json'), 'utf-8'))
+}
 
 const LANGUAGES = [
   { path: '/sr/administracija/takmicari', all: /^Svi takmičari/, language: 'sr' },
@@ -346,11 +354,11 @@ for (const { at, name } of PHASE_3_WIDTHS) {
 
 /*
  * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”, and 28.12.2026: „dva checkboxa”): the two boxes
- * of a row stand inside its cell, no taller than the first line of the column, and in the table each exactly under its own
- * word in the head; a size that has changed since is drawn whole; the window of the order needs no scroll of its own; and
+ * of a row stand inside its cell, in the table no taller than the first line of the column and each exactly under its own
+ * word in the head, and on a card as tall as a finger needs beside their words; a size that has changed since is drawn whole; the window of the order needs no scroll of its own; and
  * the line stands on the page of a competitor.
  */
-for (const { at, name } of WIDTHS) {
+for (const { at, name } of [...WIDTHS, WIDEST]) {
   for (const { path, all, language } of LANGUAGES) {
     test(`the shirts of the season stand inside the screen, ${language}, at ${label(at)}`, async ({ open }) => {
       const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', SAMPLE)
@@ -362,6 +370,11 @@ for (const { at, name } of WIDTHS) {
       const boxes = page.getByRole('checkbox', { name: /^(Naručena|Predata|Ordered|Given): / })
 
       await expect(boxes).toHaveCount(10)
+
+      const words = page.locator('.roster-shirt__heads > span').filter({ visible: true })
+      const inATable = (await words.count()) > 0
+
+      expect(inATable, 'a list this wide is a table').toBe(at.width >= 1280)
 
       for (const box of await boxes.all()) {
         const measured = await box.evaluate((one) => {
@@ -378,14 +391,13 @@ for (const { at, name } of WIDTHS) {
         })
 
         expect(measured, 'the box has no cell around it').not.toBeNull()
-        expect(measured?.height ?? 0, 'the box makes its line taller').toBeLessThanOrEqual(TWO_LINES.first + 0.5)
+        expect(measured?.height ?? 0, 'the box makes its line taller').toBeLessThanOrEqual(inATable ? TWO_LINES.first + 0.5 : 24.5)
         expect(measured?.out, 'the box stands out of its cell').toBeLessThanOrEqual(0.5)
       }
 
-      const words = page.locator('.roster-shirt__heads > span').filter({ visible: true })
       const starts = (some: Locator) => some.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left))
 
-      if ((await words.count()) > 0) {
+      if (inATable) {
         const [first, second] = await starts(words)
 
         for (const [i, left] of (await starts(boxes)).entries()) {
@@ -425,6 +437,42 @@ for (const { at, name } of WIDTHS) {
     })
   }
 
+  /** The hardest line there is: a long name, the longest standing, and the widest size ordered with another one worn today. */
+  test(`the widest size that was ordered stands whole beside his size of today, at ${label(at)}`, async ({ open }) => {
+    const served = readRoster()
+    const hardest = served.competitors.map((one) =>
+      one.memberships.length === 0
+        ? one
+        : {
+            ...one,
+            firstName: 'Aleksandrina',
+            lastName: 'Hadžistefanović-Vukmirović',
+            shirtSize: 'XXL',
+            shirts: [{ season: 2027, size: 'XXXL', orderedOn: '2027-01-04', orderedBy: 'Nikola Minić' }],
+          },
+    )
+
+    for (const { path, all, language } of LANGUAGES) {
+      const { page, probe } = await open(at, path, 'table.two-lines__table tbody tr, .two-lines__card', {
+        ...SAMPLE,
+        '/api/roster': { ...served, competitors: hardest },
+      })
+
+      await page.getByRole('button', { name: all }).click()
+
+      const sizes = page.locator('.roster-shirt__size')
+
+      await expect(sizes).toHaveCount(5)
+
+      for (const size of await sizes.all()) {
+        expect(await size.evaluate((one) => (one.parentElement?.scrollWidth ?? 0) - (one.parentElement?.clientWidth ?? 0)), 'the size is cut').toBeLessThanOrEqual(0)
+      }
+
+      expect(probe.sideways, 'the page scrolls sideways').toBe(0)
+      await picture(page, `majice-najteze-${language}-${name}.png`)
+    }
+  })
+
   test(`the line of the shirt stands on the page of a competitor, at ${label(at)}`, async ({ open }) => {
     const { page, probe } = await open(at, '/sr/takmicar/000003/podaci', '.roster-page dl, dl', SAMPLE)
     const line = page.getByText('L · naručena 04.01.2027. · Nikola Minić · predata 10.01.2027. · Milena Savić · sada M')
@@ -433,5 +481,38 @@ for (const { at, name } of WIDTHS) {
     await expect(line).toBeInViewport({ ratio: 1 })
     expect(probe.sideways, 'the page scrolls sideways').toBe(0)
     await picture(page, `majice-strana-takmicara-sr-${name}.png`)
+  })
+}
+
+/*
+ * THE EXCEL FILE A BROWSER REALLY KEEPS (owner, 28.12.2026: „dugme eksport koje skine excel”): under its own name, a zip whose
+ * parts are the six a workbook is made of. What stands in its cells is held without a browser (`shirtsWorkbook.test.ts`).
+ */
+for (const { path, all, language, file } of [
+  { ...LANGUAGES[0], file: 'BTL-majice-2027.xlsx' },
+  { ...LANGUAGES[1], file: 'BTL-shirts-2027.xlsx' },
+]) {
+  test(`the order of shirts is kept as an Excel file, ${language}`, async ({ open }) => {
+    const { page } = await open({ width: 1280, text: 100 }, path, 'table.two-lines__table tbody tr', SAMPLE)
+
+    await page.getByRole('button', { name: all }).click()
+    await page.getByRole('button', { name: /^(Majice|Shirts)$/ }).click()
+
+    const kept = page.waitForEvent('download')
+
+    await page.getByRole('button', { name: /^(Preuzmi|Download) Excel$/ }).click()
+
+    const download = await kept
+
+    expect(download.suggestedFilename()).toBe(file)
+
+    const bytes = readFileSync(await download.path())
+
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004')
+    expect(bytes.toString('latin1').split('PK\u0001\u0002')).toHaveLength(7)
+
+    if (PICTURES !== undefined) {
+      await download.saveAs(join(PICTURES, file))
+    }
   })
 }

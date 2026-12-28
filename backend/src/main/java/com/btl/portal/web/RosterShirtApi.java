@@ -67,7 +67,8 @@ class RosterShirtApi {
 	static final String THE_COUNT_HAS_MOVED = "theCountHasMoved";
 
 	private static final String THE_COLUMNS =
-			"insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by, ordered_by_name";
+			"""
+			insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by, ordered_by_name""";
 
 	private final JdbcClient db;
 

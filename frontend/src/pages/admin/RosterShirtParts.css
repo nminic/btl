@@ -182,7 +182,7 @@
   }
 
   .table.roster-shirts thead th {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     letter-spacing: normal;
     text-transform: none;
   }
@@ -190,5 +190,10 @@
   .roster-shirts__whose small {
     display: block;
     font-size: 0.7rem;
+  }
+
+  .roster-shirts__size {
+    min-inline-size: 2.6rem;
+    padding-inline: var(--space-2);
   }
 }
