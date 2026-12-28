@@ -951,7 +951,8 @@ describe('the screen „Timovi”', () => {
     const first = await screen.findByRole('dialog')
     await user.click(within(first).getByRole('button', { name: /^Odobri/ }))
 
-    await waitFor(() => expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).toBe(DECIDED))
+    await waitFor(() => expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).not.toBe(''))
+    expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).toBe(DECIDED)
     /* Once: in the window that came next, and not under the table as well. */
     expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
 
