@@ -173,6 +173,8 @@ class ApiSecurity {
 			   of an event, named by its number and a digest of what it shows (PagePreviewApi, EventCardApi). Anybody, on
 			   the terms of the two above: both say what the calendar and the lists already say to a visitor. */
 			PagePreviewApi.ASKED_AT, EventCards.ASKED_AT,
+			/* And the cards of a team and of a league, on the same terms (TeamAndLeagueCards). */
+			TeamAndLeagueCards.A_TEAM_ASKED_AT, TeamAndLeagueCards.A_LEAGUE_ASKED_AT,
 			/* The short mark of the state of a card, which the address of a member's own profile carries
 			   (CompetitorCardMarkApi, PDL P11, 16.11.2026). Anybody, because it is a piece of the digest the
 			   address of the card above already carries in the head of every profile, and it is there
