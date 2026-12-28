@@ -479,6 +479,71 @@ for (const screen of TALL) {
   })
 }
 
+/* Large letters: the figures over the drawn map take more lines than one, and the card must have held them from the start. */
+for (const screen of [
+  { width: 360, height: 800, text: 150 },
+  { width: 360, height: 800, text: 200 },
+] as const) {
+  for (const many of ['one', 'many'] as const) {
+    test(`with large letters the map at the middle does not move when the places of ${many} come at ${label(screen)}`, async ({ open }) => {
+      const door = `/api/competitors/${HE}/map`
+      let come: (answer: unknown) => void = () => {}
+      const late = new Promise((done) => {
+        come = done
+      })
+      const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap', { ...COUNTRIES[many], [door]: late })
+
+      await page.locator('.racemap__map').evaluate((map) => scrollBy(0, map.getBoundingClientRect().top + map.getBoundingClientRect().height / 2 - innerHeight / 2))
+      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
+      await page.waitForTimeout(300)
+
+      const was = await topOf(page, '.racemap__map')
+
+      come(COUNTRIES[many][door])
+      await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+      await page.waitForTimeout(300)
+      expect(Math.abs((await topOf(page, '.racemap__map')) - was), 'the map moved under his eyes').toBeLessThanOrEqual(1)
+    })
+  }
+}
+
+/** A reader who may see the planned races, and three of them in countries he has not run in. */
+const PLANNED = (['HR', 'ME', 'MK'] as const).map((country, index) => ({ id: 9001 + index, country }))
+const PLANNING: Answers = {
+  ...COUNTRIES.one,
+  [`/api/competitors/${HE}/map`]: {
+    ...(COUNTRIES.one[`/api/competitors/${HE}/map`] as typeof HIS_MAP),
+    planned: PLANNED.map(({ id, country }) => ({ race: id, place: null, country })),
+  },
+  '/api/me': { role: 'superadmin', account: 41, membershipBasis: null },
+  '/api/events': PLANNED.map(({ id, country }) => ({ id, slug: `planned-${id}`, name: `Planirana ${id}`, date: '2027-12-28', city: 'Grad', country, kind: 'race', featured: false, highlighted: false, description: '', link: '', copiedFrom: null, startTime: '', startsAt: '' })),
+  '/api/races': PLANNED.map(({ id }) => ({ id, eventId: id, name: `Planirana ${id}`, renamed: false, date: '2027-12-28', kind: 'length', limitSeconds: 0, distanceKm: 10, ascentM: 0, descentM: 0, category: 'short', dots: ['short'], startTime: '', cutoffSeconds: 0, endsAt: '', startsAt: '' })),
+}
+const GOING = PLANNED.map(({ id }) => ({ raceId: id, memberNumber: HE, resultEntered: false }))
+
+for (const screen of TALL) {
+  for (const read of ['.racemap__years', '.racemap__list'] as const) {
+    test(`when ${read} is at the middle of the screen, it stays as the planned races come at ${label(screen)}`, async ({ open }) => {
+      let come: (answer: unknown) => void = () => {}
+      const late = new Promise((done) => {
+        come = done
+      })
+      const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap canvas', { ...PLANNING, '/api/attendance': late })
+
+      await page.locator(read).evaluate((one) => scrollBy(0, one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2 - innerHeight / 2))
+      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
+      await page.waitForTimeout(300)
+
+      const was = await topOf(page, read)
+
+      come(GOING)
+      await expect(page.locator('.racemap__country')).toHaveCount(4)
+      await page.waitForTimeout(300)
+      expect(Math.abs((await topOf(page, read)) - was), 'what is at the middle of the screen moved').toBeLessThanOrEqual(1)
+    })
+  }
+}
+
 /** Opens the profile with the places still on their way, and hands back the way to send them, or to fail the read. */
 async function onItsWay(open: (at: At, path: string, ready: string, answers: Answers) => Promise<{ page: Page }>, screen: At) {
   const door = `/api/competitors/${HE}/map`

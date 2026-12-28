@@ -348,6 +348,82 @@ describe('the box with the timetable', () => {
     expect(tileOf(FESTIVAL)).toHaveFocus()
   })
 
+  it('goes with the mouse when the reader had put away what the keyboard opened, though the focus is still there', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.keyboard('{Escape}')
+    await user.hover(tileOf(FESTIVAL))
+    await box()
+    await user.unhover(tileOf(FESTIVAL))
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    expect(tileOf(FESTIVAL)).toHaveFocus()
+  })
+
+  it('goes with the mouse where the focus was given by a press and the ring came later', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+
+    const asked = Element.prototype.matches
+    let ring = false
+
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? ring && this === document.activeElement : asked.call(this, selector)
+    })
+    act(() => tileOf(FESTIVAL).focus())
+    /* An arrow pressed after it: the browser now draws the ring, and nothing was opened by the keyboard. */
+    ring = true
+    await user.hover(tileOf(FESTIVAL))
+    await box()
+    await user.unhover(tileOf(FESTIVAL))
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
+  it('stays under the mouse that is on it when the focus leaves its tile, and goes when the mouse does', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+
+    const found = screen.getByRole('tooltip')
+
+    await user.hover(found)
+    act(() => tileOf(FESTIVAL).blur())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(found, 'it went from under the mouse').toBeInTheDocument()
+
+    await user.unhover(found)
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
+  it('stays when the focus leaves a tile the mouse rests on, and goes when the mouse does', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    await user.hover(tileOf(FESTIVAL))
+    await box()
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    act(() => tileOf(FESTIVAL).blur())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+
+    await user.unhover(tileOf(FESTIVAL))
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
+  it('is not held by a mouse it was on before the keyboard took it to another tile', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.hover(screen.getByRole('tooltip'))
+    act(() => tileOf(PLAIN).focus())
+    act(() => tileOf(PLAIN).blur())
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+  })
+
   it('does not open for a focus the reader does not see, which is the one a press gives', async () => {
     await july(EVENTS, RACES)
 

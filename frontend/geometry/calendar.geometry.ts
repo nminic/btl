@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { DOTS } from '../src/data/types.ts'
 import type { BtlEvent, Race } from '../src/data/types.ts'
-import { SLACK, label, test } from './support/harness.ts'
+import { notMeasured, SLACK, label, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
 
 /**
@@ -609,6 +609,78 @@ for (const at of [LIST[0], LIST[2], GRID[3]].filter((one) => one !== undefined))
     await page.mouse.move(1, 1)
     await page.waitForTimeout(600)
     await expect(box(page), 'the mouse took away what the keyboard holds open').toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+  })
+}
+
+/** The tile before `HIS` with the focus the keyboard gave it, and the box it opened. */
+async function openedByTheKeyboard(page: Page) {
+  await page.locator(linkTo(HIS)).focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(box(page)).toBeVisible()
+
+  /* The element itself: an event of several weeks has a tile in each. */
+  const tile = (await page.evaluateHandle(() => document.activeElement)).asElement()
+
+  if (tile === null) {
+    throw notMeasured('no tile has the focus')
+  }
+
+  return tile
+}
+
+for (const at of [LIST[0], GRID[1], GRID[3]].filter((one) => one !== undefined)) {
+  test(`a timetable put away from the keyboard and opened again by the mouse goes with the mouse, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+    const tile = await openedByTheKeyboard(page)
+
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+    await tile.hover()
+    await expect(box(page)).toBeVisible()
+    await page.mouse.move(1, 1)
+    await expect(box(page), 'it stayed after the mouse had left').toHaveCount(0)
+  })
+
+  test(`a timetable stays under the mouse when the focus leaves its tile, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+
+    await openedByTheKeyboard(page)
+
+    const its = await box(page).boundingBox()
+
+    await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await page.waitForTimeout(600)
+    await expect(box(page), 'it closed under the mouse').toBeVisible()
+    await page.mouse.move(1, 1)
+    await expect(box(page)).toHaveCount(0)
+  })
+
+  test(`a timetable that moved away from a resting mouse is not held by it, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+
+    await openedByTheKeyboard(page)
+
+    const its = await box(page).boundingBox()
+
+    await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
+    /* On to the next tile by the keyboard, whose box stands elsewhere, and then off it. */
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(600)
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await page.waitForTimeout(600)
+
+    /* The box is gone, unless the mouse has come to be on it or on its tile. */
+    const left = await page.evaluate(() => {
+      const its = document.querySelector('.timetable')
+      const tiles = its === null ? [] : [...document.querySelectorAll(`[aria-describedby="${its.id}"]`)]
+
+      return its === null ? null : { said: its.textContent, under: [its, ...tiles].some((one) => one.matches(':hover')), hovered: [...document.querySelectorAll(':hover')].at(-1)?.className }
+    })
+
+    expect(left === null || left.under, `a box nobody is on stays: ${JSON.stringify(left)}`).toBe(true)
     await page.keyboard.press('Escape')
     await expect(box(page)).toHaveCount(0)
   })

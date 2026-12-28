@@ -7,11 +7,27 @@ import { useStage } from './useStage'
 
 /** How many countries, places and races, counting up as the years are played. */
 export function Figures({ stage }: { stage: Stage }) {
-  const { t } = useI18n()
   const { countries, places, runs } = useStage(stage, (now) => now.counted)
 
+  return <FiguresLine countries={countries} places={places} runs={runs} />
+}
+
+export function FiguresLine({
+  countries,
+  places,
+  runs,
+  awaited = false,
+}: {
+  countries: number
+  places: number
+  runs: number
+  /** Only its room is taken: the numbers are not known yet. */
+  awaited?: boolean
+}) {
+  const { t } = useI18n()
+
   return (
-    <p className="racemap__figures">
+    <p className={awaited ? 'racemap__figures racemap__figures--awaited' : 'racemap__figures'}>
       <span>
         <b>{countries}</b> {t('profile.map.countryWord', { count: countries })}
       </span>{' '}
