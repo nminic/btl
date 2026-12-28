@@ -343,7 +343,8 @@ describe('the box with the timetable', () => {
     await user.hover(tileOf(PLAIN))
     await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Obična'))
     await user.unhover(tileOf(PLAIN))
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
     expect(tileOf(FESTIVAL)).toHaveFocus()
   })
 
