@@ -1,5 +1,5 @@
-import { useId } from 'react'
-import { Link } from 'react-router'
+import { useId, type ComponentType } from 'react'
+import { Link, type LinkProps } from 'react-router'
 import { RosterLink } from './RosterLink'
 import { useToday } from '../../../clock/useClock'
 import { Resource } from '../../../components/Resource'
@@ -77,7 +77,7 @@ function Column<K extends Kind>({
   one,
 }: {
   /** The link of the column: the one of „Takmičari” opens a list that shows the number it promised. */
-  as?: typeof Link
+  as?: ComponentType<LinkProps>
   title: string
   state: ResourceState<WaitingWork<K>>
   /** The screen with its whole work list. */
