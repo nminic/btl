@@ -10,6 +10,7 @@ import { matches as teamMatches } from '../pages/admin/teamTableList'
 import { membersOffered } from '../pages/event/memberList'
 import { aRace } from '../test/aRace'
 import { aRun } from '../test/aRun'
+import { at } from '../test/at'
 import { aCompetitor } from '../test/theAnswer'
 import { renderWithI18n } from '../test/render'
 import { setupUser } from '../test/user'
@@ -59,7 +60,7 @@ describe('the towns a đ is dropped from', () => {
     const plain = [town(10, 'Dubai'), town(11, 'Dublin')]
     const stroked = [town(12, 'Đurevac'), town(13, 'Đulić')]
 
-    expect(placesLike([stroked[0]!, plain[0]!, stroked[1]!, plain[1]!], 'du')).toEqual([...plain, ...stroked])
+    expect(placesLike([at(stroked, 0), at(plain, 0), at(stroked, 1), at(plain, 1)], 'du')).toEqual([...plain, ...stroked])
   })
 
   it.each([
