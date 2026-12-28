@@ -32,15 +32,15 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 	private static final Map<String, String> WAS_CALLED = Map.of("Atina", "Atena", "Stoni Beograd",
 			"Stolni Biograd", "Sentandreja", "Senandrija");
 
-	/** The list of the portal without the six towns V154 added to it, which are Greek and American towns with a bracket. */
+	/** The list of the portal without the towns V154 and V155 added to it, which are towns with a bracket. */
 	private List<Town> list() {
-		String v154 = migrationSql("154");
+		String later = migrationSql("154") + migrationSql("155");
 		JsonNode rows = new ObjectMapper()
 				.readTree(repositoryRoot().resolve("frontend/src/data/foreignTowns.json"));
 		List<Town> towns = new ArrayList<>();
 
 		for (JsonNode row : rows) {
-			if (v154.contains("(" + row.get("mark").longValue() + ", ")) {
+			if (later.contains("(" + row.get("mark").longValue() + ", ")) {
 				continue;
 			}
 
@@ -86,7 +86,7 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 
 	private static final long ATHENS = 264_371L;
 
-	/** The towns asked for by their English name are those of V152 and V154, read out of the migrations, and Belgrade. */
+	/** The towns asked for by their English name are those of V152, V154 and V155, read out of the migrations, and Belgrade. */
 	@Test
 	void theTownsAskedByTheirEnglishNameAreTheTownsOfTheMigrationAndBelgrade() throws Exception {
 		var rows = java.util.regex.Pattern.compile("\\('([A-Z]{2})', '([^']+)', '([^']+)'\\)[,;]")
@@ -104,12 +104,12 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 		assertThat(marks).hasSize(44);
 		marks.add(792680L);
 
-		var six = java.util.regex.Pattern.compile("\\((\\d+), '[^']+', '[^']+', '[^']+'\\)[,;]")
-				.matcher(migrationSql("154"));
-		while (six.find()) {
-			marks.add(Long.valueOf(six.group(1)));
+		var later = java.util.regex.Pattern.compile("\\((\\d+), '[^']+', '[^']+', '[^']+'\\)[,;]")
+				.matcher(migrationSql("154") + migrationSql("155"));
+		while (later.find()) {
+			marks.add(Long.valueOf(later.group(1)));
 		}
-		assertThat(marks).hasSize(51);
+		assertThat(marks).hasSize(58);
 
 		var list = Class.forName("com.btl.portal.web.TypedTown").getDeclaredField("ASKED_BY_THEIR_ENGLISH_NAME");
 

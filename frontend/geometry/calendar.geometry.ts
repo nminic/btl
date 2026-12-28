@@ -594,6 +594,26 @@ for (const at of [GRID[1], GRID[4]].filter((one) => one !== undefined)) {
   })
 }
 
+for (const at of [LIST[0], LIST[2], GRID[3]].filter((one) => one !== undefined)) {
+  test(`the timetable the keyboard opened stays when the mouse crosses it and goes away, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+
+    await page.locator(linkTo(HIS)).focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(box(page)).toBeVisible()
+
+    const its = await box(page).boundingBox()
+
+    await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
+    await page.waitForTimeout(300)
+    await page.mouse.move(1, 1)
+    await page.waitForTimeout(600)
+    await expect(box(page), 'the mouse took away what the keyboard holds open').toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+  })
+}
+
 for (const at of [{ width: 360, text: 100, touch: true }, { width: 1280, text: 100, touch: true }] satisfies At[]) {
   test(`a finger opens the page of the event at once and never the timetable, ${label(at)}`, async ({ open }) => {
     /* Owner, 27.12.2026: „Neka dodir odmah otvara stranu događaja". The wide one has a mouse as well: the same page then opens

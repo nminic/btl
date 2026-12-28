@@ -161,6 +161,27 @@ class TownsOfTheRegionCarriedOverTest extends DatabaseTest {
 		}
 	}
 
+	/* The country is asked in each of the four tables, and so is the new name (review of PR 1117). */
+	@Test
+	void everyTableTiesTheNewNameOfTheSameCountryAndNoTownOfAnotherCountry() {
+		var typed = new TypedTownInEveryTable(db);
+		List<Long> same = typed.inEveryTable("Novaci", "MK");
+		List<Long> elsewhere = typed.inEveryTable("Novaci", "RO");
+		List<Long> oldElsewhere = typed.inEveryTable("Općina Novaci", "RO");
+
+		v154();
+
+		for (int at = 0; at < TypedTownInEveryTable.TABLES.size(); at++) {
+			String table = TypedTownInEveryTable.TABLES.get(at);
+
+			assertThat(typed.standsAs(table, same.get(at))).as(table + " under the new name").isEqualTo("787624|-");
+			assertThat(typed.standsAs(table, elsewhere.get(at))).as(table + " in another country")
+					.isEqualTo("-|Novaci");
+			assertThat(typed.standsAs(table, oldElsewhere.get(at))).as(table + " under the old name elsewhere")
+					.isEqualTo("-|Općina Novaci");
+		}
+	}
+
 	private String changedAt(String slug) {
 		return db.sql("select changed_at::text from btl_event where slug = ?").param(slug).query(String.class)
 				.single();

@@ -21,8 +21,8 @@ const disc = (name: string) => JSON.parse(readFileSync(join(__dirname, `../test/
 const CODEBOOK: Place[] = disc('places')
 
 describe('the foreign towns the Serbian portal calls by their Serbian names (owner, 27.12.2026)', () => {
-  it('holds every one of the fifty under both names in the codebook', () => {
-    expect(foreignTowns).toHaveLength(50)
+  it('holds every one of the fifty seven under both names in the codebook', () => {
+    expect(foreignTowns).toHaveLength(57)
 
     for (const { mark, country, serbian, english } of foreignTowns) {
       expect(CODEBOOK.filter((place) => place[0] === mark)).toEqual([[mark, serbian, country, english]])

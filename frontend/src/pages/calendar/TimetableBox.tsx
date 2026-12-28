@@ -58,7 +58,15 @@ export function useTimetableBox(): {
     return {
       open: (next: Shown) => now(next),
       openSoon: (next: Shown) => soon(next, OPENS_AFTER),
-      goSoon: () => soon(null, GOES_AFTER),
+      /* The pointer leaving does not take away what the keyboard holds open: the box of a tile with a focus ring stays
+         until the focus or Escape puts it away (WCAG 2.2 SC 1.4.13, „persistent"). */
+      goSoon: () => {
+        window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(
+          () => setShown((now) => (now?.on.matches(':focus-visible') === true ? now : null)),
+          GOES_AFTER,
+        )
+      },
       stay: () => window.clearTimeout(timer.current),
       go: () => now(null),
     }

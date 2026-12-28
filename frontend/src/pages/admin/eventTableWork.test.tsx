@@ -11,6 +11,7 @@ import servedResults from '../../test/mock/results.json'
 import servedRunners from '../../test/mock/results/runners.json'
 import servedVerification from '../../test/mock/verification.json'
 import { renderAt } from '../../test/render'
+import { recordScrolls } from '../../test/scrolls'
 import { forgetTheHand } from './lettersHand'
 import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
@@ -1616,6 +1617,7 @@ describe('a run its member changes under the open window', () => {
    */
   const T1 = '2026-07-04T08:00:00.000001Z'
   const T2 = '2026-07-06T10:20:30.123456Z'
+  const T3 = '2026-07-08T11:30:00.654321Z'
   const NOTE = 'Prijava je promenjena, pogledaj je ponovo.'
   /** The other rows, with moments of their own, so a moment of another row is another value. */
   const OTHERS = [
@@ -1708,6 +1710,7 @@ describe('a run its member changes under the open window', () => {
       await opened()
       fireEvent.click(screen.getByRole('button', { name: one.opened }))
       const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+      const scrolls = recordScrolls()
 
       try {
         list.becomes(one.next)
@@ -1716,18 +1719,45 @@ describe('a run its member changes under the open window', () => {
         one.made()
         expect(screen.queryByText(NOTE), 'the sentence is there before anything was pressed').toBeNull()
 
+        const button = within(screen.getByRole('dialog')).getByRole('button', { name: one.name })
+
+        act(() => button.focus())
         press(one.name)
         /* Time for a decision that was let through to leave. */
         await act(() => new Promise((done) => setTimeout(done, 50)))
 
         expect(list.sent()).toEqual([])
-        expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(NOTE)
+        const said = within(screen.getByRole('dialog')).getByRole('alert')
+        expect(said).toHaveTextContent(NOTE)
 
-        clock.mockReturnValue(1_002_000)
+        /* The sentence is brought into sight, without a jump where it is seen already, and the focus stays on the button. */
+        expect(scrolls.seen).toEqual([{ at: said, how: { block: 'nearest' } }])
+        expect(button).toHaveFocus()
+
+        /* Another press of the same silence shows it again and puts nothing new on the page to be read out. */
+        press(one.name)
+        expect(within(screen.getByRole('dialog')).getByRole('alert')).toBe(said)
+        expect(scrolls.seen).toHaveLength(2)
+
+        /* The next change is another silence: the sentence that stands is put on the page anew, once. */
+        list.becomes({ ...one.next, runSentAt: T3 })
+        await readAgain(list)
+        await drawn()
+        one.made()
+        press(one.name)
+        const again = within(screen.getByRole('dialog')).getByRole('alert')
+        expect(again).not.toBe(said)
+        expect(again).toHaveTextContent(NOTE)
+        press(one.name)
+        expect(within(screen.getByRole('dialog')).getByRole('alert')).toBe(again)
+        expect(list.sent()).toEqual([])
+
+        clock.mockReturnValue(1_004_000)
         press(one.name)
         await waitFor(() => expect(list.sent()).toHaveLength(1))
-        expect(list.sent()[0]).toMatchObject({ seenRunSentAt: T2 })
+        expect(list.sent()[0]).toMatchObject({ seenRunSentAt: T3 })
       } finally {
+        scrolls.stop()
         clock.mockRestore()
       }
     }, SLOW)

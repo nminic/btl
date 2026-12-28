@@ -187,6 +187,17 @@ describe('the countries a name stands in', () => {
     expect(countries.get('menhetn')).toBeUndefined()
   })
 
+  it('reads the label off the Serbian name too, where the English one has none', () => {
+    /* Real rows of Croatia: the English name of the Koprivnica one is „Sveti Petar Ludbreški”, so only the Serbian
+       label says that two towns of the country are „Sveti Petar”. */
+    const countries = countriesByName([
+      [3189292, 'Sveti Petar (Ogulin)', 'HR'],
+      [3189286, 'Sveti Petar (Koprivnica)', 'HR', 'Sveti Petar Ludbreški'],
+    ])
+
+    expect(countries.get('sveti petar')).toEqual(new Set(['HR']))
+  })
+
   it('does not read a bracket that a town wrote itself as a label', () => {
     /* A label is what makes two namesakes two names, so it comes in twos. One
        town with a bracket of its own has no namesake to be told from, and its

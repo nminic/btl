@@ -577,6 +577,24 @@ describe('the picture', () => {
     expect(await written()).toBe(true)
     drawing.see(false)
     expect(await written()).toBe(false)
+    /* The drawn card is asked about by its map and by nothing else of it. */
+    drawing.see(true, '.racemap', '.racemap__list')
+    expect(await written()).toBe(false)
+    drawing.see(true, '.racemap__map')
+    expect(await written()).toBe(true)
+  })
+
+  it('asks about the whole card while the places are on their way', async () => {
+    answers({ map: () => new Promise<Response>(() => {}) })
+    open()
+
+    await waitFor(() => expect(document.querySelector('.racemap__map--awaited')).not.toBeNull())
+    const awaited = htmlElement(document.querySelector('.racemap'))
+
+    drawing.see(true, '.racemap__map')
+    expect(awaited).not.toHaveAttribute('data-watched')
+    drawing.see(true, '.racemap')
+    expect(awaited).toHaveAttribute('data-watched')
   })
 
   it('leaves nothing behind when the page is left or another member is opened', async () => {

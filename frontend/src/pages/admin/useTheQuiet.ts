@@ -11,20 +11,24 @@ import { SECOND_PRESS_WITHIN } from './lettersHand'
  * and for {@link SECOND_PRESS_WITHIN} after that, and every time it is asked while quiet it stays quiet that much longer. A
  * thing seen for the first time is not a changed one, and a thing the screen no longer holds for a moment is not forgotten.
  *
- * @return whether the thing is still not to be acted on, and if so, one more half second from this press
+ * @return false where the thing may be acted on; where it is still not, one more half second from this press and the number
+ * of the silence it is in, counted from one: the same for every press of one silence and another for the next change
  */
-export function useTheQuiet(marks: ReadonlyMap<string, string>): (id: string) => boolean {
-  const held = useRef(new Map<string, { mark: string; until: number }>())
+export function useTheQuiet(marks: ReadonlyMap<string, string>): (id: string) => number | false {
+  const held = useRef(new Map<string, { mark: string; until: number; silence: number }>())
+  const silences = useRef(0)
 
   useLayoutEffect(() => {
     for (const [id, mark] of marks) {
       const own = held.current.get(id)
 
       if (own === undefined) {
-        held.current.set(id, { mark, until: 0 })
+        held.current.set(id, { mark, until: 0, silence: 0 })
       } else if (own.mark !== mark) {
         own.mark = mark
         own.until = Number.POSITIVE_INFINITY
+        silences.current += 1
+        own.silence = silences.current
         /* A change that comes while these two frames are still asked for leaves them be: the later pair is the last to speak. */
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -35,7 +39,7 @@ export function useTheQuiet(marks: ReadonlyMap<string, string>): (id: string) =>
     }
   })
 
-  return useCallback((id: string): boolean => {
+  return useCallback((id: string): number | false => {
     const own = held.current.get(id)
     const now = performance.now()
 
@@ -45,6 +49,6 @@ export function useTheQuiet(marks: ReadonlyMap<string, string>): (id: string) =>
 
     own.until = Math.max(own.until, now + SECOND_PRESS_WITHIN)
 
-    return true
+    return own.silence
   }, [])
 }

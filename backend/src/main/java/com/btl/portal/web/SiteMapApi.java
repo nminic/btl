@@ -137,13 +137,14 @@ class SiteMapApi {
 	}
 
 	/**
-	 * Every event still to come, today's among them, and the held ones enough members ran, by the runs the portal shows
+	 * Every event not yet over, to the day of its last race, today's among them, and the held ones enough members ran, by the runs the portal shows
 	 * ({@link ResultApi#aRunIsServed}): a member with two races at one event is one member. No training is either.
 	 */
 	private List<String> events() {
 		ZonedDateTime now = ZonedDateTime.now(clock).withZoneSameInstant(SeasonClock.ZONE);
 
 		return db.sql("select e.slug from btl_event e where e.kind <> 'training' and (e.date >= :today"
+						+ " or exists (select 1 from race last where last.event_id = e.id and last.date >= :today)"
 						+ " or (select count(distinct r.competitor_id) from result r join race ra on ra.id = r.race_id"
 						+ " where ra.event_id = e.id and " + ResultApi.aRunIsServed("r.competitor_id", "r.race_date", now)
 						+ ") >= :enough) order by e.date, e.id")

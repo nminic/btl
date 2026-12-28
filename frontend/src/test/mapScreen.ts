@@ -16,7 +16,7 @@ export type Stroke = { did: string; with: unknown[]; fill: string; line: string;
 export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infinity } = {}) {
   const strokes: Stroke[] = []
   const frames = new Map<number, FrameRequestCallback>()
-  const sights = new Set<{ tell: (seen: boolean) => void; ahead: boolean }>()
+  const sights = new Set<{ tell: (seen: boolean, only: string[]) => void; ahead: boolean }>()
   const sizes = new Set<() => void>()
   let [now, handed] = [1000, 0]
   let hidden = false
@@ -26,15 +26,25 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
   class Sight {
     private readonly held
 
+    private readonly targets: Element[] = []
+
     constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
       this.held = {
-        tell: (seen: boolean) => tell([intersecting({ isIntersecting: seen })], watcher()),
+        /* Of what it observes, what matches one of these, or all of it: as a browser tells only of what changed. */
+        tell: (seen: boolean, only: string[]) =>
+          tell(
+            this.targets
+              .filter((target) => only.length === 0 || only.some((one) => target.matches(one)))
+              .map((target) => intersecting({ isIntersecting: seen, target })),
+            watcher(),
+          ),
         /* A margin that reaches past the screen is one that looks ahead; one that draws in asks about the screen. */
         ahead: Number.parseFloat(options?.rootMargin ?? '0') > 0,
       }
     }
 
-    observe() {
+    observe(target: Element) {
+      this.targets.push(target)
       sights.add(this.held)
     }
 
@@ -136,10 +146,10 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
     },
   })
 
-  const tellAll = (seen: boolean, ahead: boolean) =>
+  const tellAll = (seen: boolean, ahead: boolean, only: string[] = []) =>
     act(() => {
       for (const one of [...sights].filter((each) => each.ahead === ahead)) {
-        one.tell(seen)
+        one.tell(seen, only)
       }
     })
 
@@ -148,8 +158,8 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
     /** How many frames are asked for and have not come: none is a map that stands still. */
     waiting: () => frames.size,
     watched: () => sights.size + sizes.size,
-    /** The map comes on the screen or leaves it. */
-    see: (seen: boolean) => tellAll(seen, false),
+    /** What is observed comes on the screen or leaves it: all of it, or only what matches. */
+    see: (seen: boolean, ...only: string[]) => tellAll(seen, false, only),
     /** It comes near, which is when the coasts are asked for. */
     comeNear: (near = true) => tellAll(near, true),
     hide: (away: boolean) => {

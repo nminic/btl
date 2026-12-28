@@ -1165,7 +1165,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("153", "V153__a_town_knows_where_it_stands.sql", 1082649083),
 			/* V154. Nineteen towns of the region and of the brackets are called correctly (owner, 28.12.2026), typed
 			   towns of that list are tied to them and Glavica takes a position; nothing is added to the schema. */
-			new Applied("154", "V154__towns_of_the_region_are_called_correctly.sql", 1642834516));
+			new Applied("154", "V154__towns_of_the_region_are_called_correctly.sql", 1642834516),
+			/* V155. Thirteen more towns are called correctly (owner, 28.12.2026), typed towns of that list are tied to them;
+			   nothing is added to the schema. */
+			new Applied("155", "V155__more_towns_are_called_correctly.sql", -1250056944));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

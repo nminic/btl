@@ -1,8 +1,12 @@
+import { useLayoutEffect, useRef } from 'react'
 import { useI18n } from '../../i18n/useI18n'
 import type { Answer } from '../account/askTheServer'
 import { SignedOutWhileSaving } from '../account/SignedOutWhileSaving'
 import { isTheSessionEnded, whatABareNumberSays } from '../account/serverWords'
 import { TheSiteIsLocked } from '../account/TheSiteIsLocked'
+
+/** A press the silence swallowed, and the number of that silence (`useTheQuiet`). A new object for every press. */
+export type Swallowed = { silence: number }
 
 /**
  * WHAT THE SERVER SAID WHEN IT WOULD NOT RECORD THE DECISION.
@@ -39,9 +43,23 @@ import { TheSiteIsLocked } from '../account/TheSiteIsLocked'
  * explains a button before it is pressed and changes while a name is typed, this one answers
  * a press that has already happened. An answer nobody is told about is a moderator watching a card stay where it
  * was with no idea why (WCAG 2.2 SC 4.1.3).
+ *
+ * <p><b>THE ANSWER TO A PRESS THE SILENCE SWALLOWED IS BROUGHT INTO SIGHT</b> (`swallowed`, MY reading, from the review of
+ * PR 1116): the sentence may stand far above or below the button that was pressed, and a press that changes nothing on the
+ * screen looks like one that did nothing. `nearest`, so a reader who already sees it is not moved; nothing is animated
+ * (`scroll-behavior` is not set where these screens are), and the focus stays on the button. The callers also draw the
+ * line under the number of the silence as its `key`, so a sentence that already stood there is put on the page anew once
+ * per silence and a screen reader says it again (WCAG 2.2 SC 4.1.3), not at every press of it.
  */
-export function WhatTheServerSaid({ answer }: { answer: Exclude<Answer, { got: 'done' }> }) {
+export function WhatTheServerSaid({ answer, swallowed }: { answer: Exclude<Answer, { got: 'done' }>; swallowed?: Swallowed }) {
   const { t } = useI18n()
+  const line = useRef<HTMLParagraphElement>(null)
+
+  useLayoutEffect(() => {
+    if (swallowed !== undefined) {
+      line.current?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [swallowed])
 
   /* THE SITE IS LOCKED: the proxy in front of the portal answered, not the route (owner, 22.10.2026).
      Said as everywhere else on the portal, with the way to a new tab beside it, and not as the bare
@@ -74,7 +92,7 @@ export function WhatTheServerSaid({ answer }: { answer: Exclude<Answer, { got: '
   }
 
   return (
-    <p className="field__error" role="alert">
+    <p ref={line} className="field__error" role="alert">
       {said()}
     </p>
   )

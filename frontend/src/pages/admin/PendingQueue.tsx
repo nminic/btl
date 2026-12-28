@@ -24,7 +24,7 @@ import { Prompt } from '../../components/Prompt'
 import { useI18n } from '../../i18n/useI18n'
 import { useSession } from '../../session/useSession'
 import { askTheServer, type Answer } from '../account/askTheServer'
-import { WhatTheServerSaid } from './WhatTheServerSaid'
+import { WhatTheServerSaid, type Swallowed } from './WhatTheServerSaid'
 import { clearResourceCache } from '../../data/client'
 import {
   aRefusal,
@@ -374,7 +374,7 @@ function Refused({ why, id }: { why: string | null; id: string }) {
  * belongs on the card it is about: the card is still among the others, so a sentence
  * drawn anywhere else would be a reason beside the wrong picture.
  */
-type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }> }
+type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }>; swallowed?: Swallowed }
 
 /** The three marks a comment carries, as they are read everywhere else: not a
  *  control, and each one says its number in words for anybody who cannot see the
@@ -992,6 +992,25 @@ export function PendingQueue({
     new Map((state.status === 'ready' ? state.data[0] : []).map((one) => [one.id, JSON.stringify(refusalOf(one, ''))])),
   )
 
+  /* EVERY KEY PRESSED IN A CHANGED CARD KEEPS IT SILENT THAT MUCH LONGER, a held one too, as in the window of a run. Heard
+     on the document on the way down, because the box around a window of cards stops a held letter before the card hears it
+     (`useTheLettersOfAQueue`). */
+  useEffect(() => {
+    const hear = (pressed: globalThis.KeyboardEvent): void => {
+      for (const [id, card] of cardElements.current) {
+        if (pressed.composedPath().includes(card)) {
+          stillQuiet(id)
+        }
+      }
+    }
+
+    document.addEventListener('keydown', hear, true)
+
+    return () => {
+      document.removeEventListener('keydown', hear, true)
+    }
+  }, [stillQuiet])
+
   /**
    * THE LIST READ AGAIN, after the route refused a decision about a picture.
    *
@@ -1214,11 +1233,13 @@ export function PendingQueue({
 
   /** A decision asked about a card that is still silent is not sent, and the card says why in the route's own sentence. */
   const swallowed = (one: PendingItem): boolean => {
-    if (!stillQuiet(one.id)) {
+    const silence = stillQuiet(one.id)
+
+    if (silence === false) {
       return false
     }
 
-    sayIt({ id: one.id, answer: { got: 'refused', reason: changedSentenceOf(one) } })
+    sayIt({ id: one.id, answer: { got: 'refused', reason: changedSentenceOf(one) }, swallowed: { silence } })
 
     return true
   }
@@ -1516,9 +1537,10 @@ export function PendingQueue({
            * NOT asked here: `why` (a team it cannot decide), which `approve` already skips (`refusal`).
            */
           const approveOne = (one: PendingItem): void => {
+            /* The silence first, so a press made while another decision is out is still a hand that has not stopped. */
             if (
-              !outstanding.current &&
               !swallowed(one) &&
+              !outstanding.current &&
               mayApprove(cardPictureOf(one, pictureOutcomesRef.current))
             ) {
               const after = nextAfter(one)
@@ -1547,9 +1569,6 @@ export function PendingQueue({
            * cannot be undone (approved draft 07b).
            */
           const onCardKey = (pressed: KeyboardEvent<HTMLLIElement>, one: PendingItem): void => {
-            /* Every key pressed in a changed card keeps it silent that much longer. */
-            stillQuiet(one.id)
-
             if (pressed.altKey || pressed.ctrlKey || pressed.metaKey || typedInto(pressed.target)) {
               return
             }
@@ -1923,7 +1942,7 @@ export function PendingQueue({
                             {/* WHAT THE ROUTE SAID WHEN IT WOULD NOT TAKE THE DECISION, on the card it is about
                                 (owner, 02.10.2026: the box closes with the answer, the reason stands). */}
                             {said !== null && said.id === one.id && (
-                              <WhatTheServerSaid answer={said.answer} />
+                              <WhatTheServerSaid key={said.swallowed?.silence} answer={said.answer} swallowed={said.swallowed} />
                             )}
 
                             {boxOpen && (

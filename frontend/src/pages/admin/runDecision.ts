@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { Swallowed } from './WhatTheServerSaid'
 import { clearResourceCache } from '../../data/client'
 import type { WaitingRun } from '../../data/types'
 import { inBoxes } from '../../forms/clock'
@@ -24,7 +25,7 @@ import type { Figure } from './amendFields'
 
 /** A row the route would not settle, and what it said about it. Carried with the row's identity because the sentence
  *  belongs on the row it is about. */
-export type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }> }
+export type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }>; swallowed?: Swallowed }
 
 /**
  * Whether this is a run on a race the calendar does not hold: a run, because it carries the day it was run, and on no
