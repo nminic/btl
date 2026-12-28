@@ -40,6 +40,14 @@
   line-height: 1.1;
 }
 
+/* Where one line may not hold all three, each has its own, whatever the numbers: how high they stand is then known before
+   they are (`Awaited`, `RaceMap.tsx`). Three figures of three digits in English take 19em on a telephone. */
+@container (width < 20em) {
+  .racemap__figures {
+    flex-direction: column;
+  }
+}
+
 .racemap__body {
   display: grid;
   gap: var(--space-14) var(--space-20);
