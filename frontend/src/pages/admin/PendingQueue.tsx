@@ -517,6 +517,7 @@ function WaitingPicture({
   moved,
   onMove,
   mayDrag,
+  served,
 }: {
   item: PendingItem
   /** The circle the moderator has moved over this picture, or nothing where he has not
@@ -526,6 +527,8 @@ function WaitingPicture({
   onMove: (crop: Crop) => void
   /** Asked at every press on the picture: false while the card is silent (`useTheQuiet`). */
   mayDrag: () => boolean
+  /** The card's picture and served circle (`circleKeyOf`): a carry begun over another one is let go. */
+  served: string
   /** Whether this picture has already failed to load, read off `PendingQueue`'s own
    *  `pictureOutcomes` rather than kept here. */
   broken: boolean
@@ -576,6 +579,7 @@ function WaitingPicture({
           onLoaded: () => onOutcome('loaded', photoId),
           onFailed: () => onOutcome('failed', photoId),
           mayDrag,
+          served,
         }}
       />
     </div>
@@ -1199,6 +1203,9 @@ export function PendingQueue({
     setSaid([])
   }
 
+  /** The sentences that have stood where they are seen, on their card, so one that outlives its card is not read out again. */
+  const readOnACard = useRef(new WeakSet<ServerRefusal>())
+
   /** A decision the route took: what was said about THAT card goes, and what was said about another stays. */
   const forget = (id: string): void => {
     setSaid((now) => now.filter((one) => one.id !== id))
@@ -1522,17 +1529,20 @@ export function PendingQueue({
           const headingOf = (one: PendingItem) =>
             queue.id === 'teams' ? teamOn(one).name : one.subject
 
+          /** Whether a card is folded shut, so nothing drawn in it is seen: only on a telephone, only a card that folds
+           *  (`foldsAway`) and is not the open one. */
+          const folded = (one: PendingItem): boolean => !wide && foldsAway(queue, one) && shown !== one.id
+
           /** THE CARD THE ROUTE REFUSED WHILE THE MODERATOR READS ANOTHER ONE (owner, 20.10.2026, PDL „Red za
            *  proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"; PENDING 28270):
-           *  the card whose sentence is drawn in a card that is not the open one. Nothing where the open card
-           *  is the refused one (the sentence is in front of him), where nothing was refused, and where the
+           *  the latest card with a sentence that is folded shut. Nothing for a card that is seen - at the width of a
+           *  computer every card is, and a card of a picture or of a comment is at any width - and nothing where the
            *  card has left the queue (the stray sentence below says that).
-           *  On the comments, where no card folds, it is nothing as long as nothing but an answer marks a card as
-           *  the open one, which is why neither „Obriši” nor Enter does. */
+           *  A press the silence swallowed on a folded card is named by the same words, which say it was refused though
+           *  it was never sent: the dictionary holds no sentence for it. */
           const refusedElsewhere = said
-            .filter((each) => each.id !== shown)
             .map((each) => waiting.find((one) => one.id === each.id))
-            .findLast((one) => one !== undefined)
+            .findLast((one) => one !== undefined && folded(one))
 
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
@@ -1652,7 +1662,7 @@ export function PendingQueue({
               {said
                 .filter((each) => !waiting.some((one) => one.id === each.id))
                 .map((each) => (
-                  <WhatTheServerSaid key={each.id} answer={each.answer} />
+                  <WhatTheServerSaid key={each.id} answer={each.answer} quiet={readOnACard.current.has(each)} />
                 ))}
 
               {waiting.length === 0 ? (
@@ -1665,6 +1675,11 @@ export function PendingQueue({
                       /* Worked out once for the card. */
                       const why = refusedFor(one)
                       const sentence = said.find((each) => each.id === one.id)
+
+                      if (sentence !== undefined && !folded(one)) {
+                        readOnACard.current.add(sentence)
+                      }
+
                       const about = teamOf(one)
                       /* One of four (`./cardPicture.ts`): no picture, one on its way, one that arrived, one
                          that did not; read off the state `WaitingPicture` reports into. */
@@ -1942,6 +1957,7 @@ export function PendingQueue({
                               mayDrag={() => stillQuiet(one.id) === false}
                               item={one}
                               moved={circles.get(circleKeyOf(one)) ?? null}
+                              served={circleKeyOf(one)}
                               onMove={(crop) => moveTheCircle(one, crop)}
                               broken={picture === 'failed'}
                               onOutcome={(outcome, photoId) =>

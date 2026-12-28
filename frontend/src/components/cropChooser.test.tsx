@@ -1262,7 +1262,7 @@ describe('the circle of a picture that already stands', () => {
           alt="Slika koja ceka"
           chosen={{ name: 'first.png', picture, crop: WHOLE, file: anImage() }}
           onChange={() => undefined}
-          standing={{ onLoaded: () => undefined, onFailed: () => undefined, mayDrag: () => true }}
+          standing={{ onLoaded: () => undefined, onFailed: () => undefined, mayDrag: () => true, served: 'one' }}
         />
         <button type="button" onClick={() => setPicture('/photos/second.png')}>
           replace

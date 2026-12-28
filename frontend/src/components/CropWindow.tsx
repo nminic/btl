@@ -26,7 +26,7 @@ import './Crop.css'
  * two components drawing the same three numbers is two chances to draw them
  * differently.
  */
-export function CropWindow({ picture, crop, alt, children, onChange, tallest, onLoaded, onFailed, mayDrag }: {
+export function CropWindow({ picture, crop, alt, children, onChange, tallest, onLoaded, onFailed, mayDrag, served }: {
   /** The picture itself. In the prototype this is what the browser read off the
    *  member's own disc; after F5 it is a path, and nothing here changes. */
   picture: string
@@ -97,6 +97,10 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
    *  that answers a swallowed press and puts this picture under the finger, so the next quick click would move a circle
    *  nobody meant to). Missing where nothing can change under the hand. */
   mayDrag?: () => boolean
+  /** What the circle drawn was served as, which moves only when somebody else changes it and never with a carry. A gesture
+   *  begun over another one is over: the circle it was measured against is not on the screen any more, so it moves nothing
+   *  until a new press. Missing where nothing can change under the hand. */
+  served?: string
 }) {
   const { t } = useI18n()
   const cap = tallest ?? (onChange === undefined ? undefined : '60svh')
@@ -119,7 +123,7 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
      every move of the gesture is measured against. Written on the press and read
      until the release; nought before the first press, which no reader can reach,
      because `doing` is nought then too. */
-  const began = useRef<{ from: Spot; start: Crop }>({ from: { across: 0, down: 0 }, start: cropIn(crop) })
+  const began = useRef<{ from: Spot; start: Crop; served?: string }>({ from: { across: 0, down: 0 }, start: cropIn(crop) })
   /**
    * What the pointer looks like over this picture, which is nine answers rather
    * than one and so cannot be a line in the stylesheet.
@@ -283,7 +287,7 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
                    press alone changes nothing: owner, 29.08.2026, „krug ne mrdne
                    dok ja ne počnem da ga resizeujem". Held rather than read again
                    from the crop, which is moving under the hand. */
-                began.current = { from: spot, start: held }
+                began.current = { from: spot, start: held, served }
                 /* And the cursor is locked to it for the rest of the gesture: a
                    closed hand while the circle is carried, the arrows while it is
                    pulled. It stops answering where the pointer is, because from
@@ -312,6 +316,10 @@ export function CropWindow({ picture, crop, alt, children, onChange, tallest, on
             ? undefined
             : (event) => {
                 const spot = spotOf(event)
+
+                if (began.current.served !== served) {
+                  doing.current = null
+                }
 
                 if (doing.current === null) {
                   /* Nothing is held, so nothing moves: this is the pointer
