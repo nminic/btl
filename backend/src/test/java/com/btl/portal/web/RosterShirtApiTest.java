@@ -223,6 +223,10 @@ class RosterShirtApiTest {
 		db.sql("update competitor set gender = case gender when 'M' then 'F' else 'M' end where id in (?, ?)")
 				.params(rade, olga).update();
 
+		/* Ordered as a man's, put right, and only then given. */
+		give(OVER_THE_MEMBERS, rade, 2027, true);
+
+		assertThat(row("Rade").path("shirts").get(0).path("givenOn").isMissingNode()).isFalse();
 		assertThat(row("Rade").path("shirts").get(0).path("gender").asString()).isEqualTo("M");
 		assertThat(row("Olga").path("shirts").get(0).path("gender").asString()).isEqualTo("F");
 		assertThat(row("Rade").path("gender").asString()).isEqualTo("F");
