@@ -109,21 +109,34 @@
   inset-block-start: var(--space-10);
 }
 
-.racemap__far {
+/* The two edges share the foot of the map by what each has to say. */
+.racemap__journeys {
   position: absolute;
+  inset-inline: var(--space-8);
   inset-block-end: var(--space-10);
   display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, auto);
+  justify-content: space-between;
+  align-items: end;
+  column-gap: var(--space-8);
+  pointer-events: none;
+}
+
+.racemap__far {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
   gap: var(--space-8);
-  max-inline-size: calc(50% - var(--space-10));
+}
+
+.racemap__far button {
+  pointer-events: auto;
 }
 
 .racemap__far--left {
-  inset-inline-start: var(--space-8);
   justify-items: start;
 }
 
 .racemap__far--right {
-  inset-inline-end: var(--space-8);
   justify-items: end;
 }
 
@@ -228,9 +241,10 @@
   border-radius: 50%;
 }
 
-/* The list under the map is as long as it turns out to be once the places come. Unless the reader is in the card, the
-   browser holds the page by what stands around it, so whoever is already under it stays where he reads. */
-.racemap:not(:hover, :focus-within) {
+/* The list under the map is as long as it turns out to be once the places come. Unless the reader is in the card, or is
+   watching its map (`data-watched`, `RaceMap.tsx`), the browser holds the page by what stands around it, so whoever is
+   already under it stays where he reads and whoever is watching the map does not see it move. */
+.racemap:not(:hover, :focus-within, [data-watched]) {
   overflow-anchor: none;
 }
 
@@ -468,8 +482,34 @@
   display: none;
 }
 
-/* On a telephone the races of a place lie along the foot of the map, under the place itself. */
+/* On a telephone the three numbers stand in one line, a far journey is named in one, and the races of a place lie along
+   the foot of the map, under the place itself. */
 @container (max-width: 34em) {
+  .racemap__figures {
+    column-gap: var(--space-10);
+    font-size: 0.9rem;
+  }
+
+  .racemap__figures b {
+    font-size: 1.15rem;
+  }
+
+  .racemap__figures span:first-child b {
+    font-size: 1.8rem;
+  }
+
+  .racemap__far button {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .racemap__far-name {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .racemap__tip--pinned {
     inset-inline: var(--space-8);
     inset-block: auto var(--space-8);

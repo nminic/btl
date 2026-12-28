@@ -110,12 +110,14 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
     }
   }, [stage, withPlanned])
 
+  const card = useWatched(stage, map.status)
+
   if (map.status === 'ready' && stage === null) {
     return null
   }
 
   return (
-    <section className="profile__card racemap" aria-labelledby={title} aria-busy={map.status === 'loading'}>
+    <section ref={card} className="profile__card racemap" aria-labelledby={title} aria-busy={map.status === 'loading'}>
       <h2 className="profile__card-title" id={title}>
         {t('profile.map.title')}
       </h2>
@@ -128,6 +130,36 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
       )}
     </section>
   )
+}
+
+/** How much of the map has to be on the screen for the reader to be watching it. */
+const WATCHED = 0.5
+
+/** Writes on the card whether its map is being watched, which decides what the browser holds the page by (`RaceMap.css`).
+ *  Asked again with every picture, since the one on its way and the drawn one are two elements. */
+function useWatched(stage: Stage | null, status: string) {
+  const card = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const map = card.current?.querySelector('.racemap__map')
+
+    if (!map || typeof IntersectionObserver === 'undefined') {
+      return
+    }
+
+    const sight = new IntersectionObserver(
+      (entries) => {
+        card.current?.toggleAttribute('data-watched', entries.some((one) => one.intersectionRatio >= WATCHED))
+      },
+      { threshold: WATCHED },
+    )
+
+    sight.observe(map)
+
+    return () => sight.disconnect()
+  }, [stage, status])
+
+  return card
 }
 
 /** The room of the map while its places are on their way, so that what is under it does not move when they come: the

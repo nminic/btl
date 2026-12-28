@@ -43,20 +43,26 @@ export function FarJourneys({ stage }: { stage: Stage }) {
   const shown = far.filter((_, at) => lit[at] === 'l')
   const west = Math.min(...atlas.lit.filter((one) => !atlas.far.has(one)).map((one) => one.x))
 
-  return ['left', 'right'].map((side) => (
-    <div key={side} className={`racemap__far racemap__far--${side}`}>
-      {shown
-        .filter((place) => place.x < west === (side === 'left'))
-        .map((place) => (
-          <button key={place.id} type="button" className="racemap__over" onClick={(event) => toTheMap(event, () => stage.showAll())}>
-            <span className={`profile__dot profile__dot--${place.runs.at(-1)?.kind}`} aria-hidden="true" />
-            {side === 'left' && <Arrow d="M10 4 5 8l5 4M5 8h8" />}
-            {place.name}
-            {side === 'right' && <Arrow d="M6 4l5 4-5 4M11 8H3" />}
-          </button>
-        ))}
+  return (
+    /* One row for both sides, so that a short name on one edge leaves its room to a long one on the other. */
+    <div className="racemap__journeys">
+      {['left', 'right'].map((side) => (
+        <div key={side} className={`racemap__far racemap__far--${side}`}>
+          {shown
+            .filter((place) => place.x < west === (side === 'left'))
+            .map((place) => (
+              <button key={place.id} type="button" className="racemap__over" onClick={(event) => toTheMap(event, () => stage.showAll())}>
+                <span className={`profile__dot profile__dot--${place.runs.at(-1)?.kind}`} aria-hidden="true" />
+                {side === 'left' && <Arrow d="M10 4 5 8l5 4M5 8h8" />}
+                {/* Cut short where there is no room for it (`RaceMap.css`); whoever hears it is told all of it. */}
+                <span className="racemap__far-name">{place.name}</span>
+                {side === 'right' && <Arrow d="M6 4l5 4-5 4M11 8H3" />}
+              </button>
+            ))}
+        </div>
+      ))}
     </div>
-  ))
+  )
 }
 
 const Arrow = ({ d }: { d: string }) => (

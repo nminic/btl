@@ -322,3 +322,140 @@ for (const at of SCREENS.filter((one) => one.text === 100)) {
     }
   })
 }
+
+/** The same member with these two journeys far from home. */
+const journeys = (west: string, east: string | null): Answers => ({
+  ...ANSWERS,
+  [`/api/competitors/${HE}/map`]: {
+    ...(ANSWERS[`/api/competitors/${HE}/map`] as object),
+    places: places.map((one) => (one.id === 80 ? { ...one, name: west } : one.id === 81 ? { ...one, name: east ?? one.name, ...(east === null ? { longitude: 20, latitude: 44 } : {}) } : one)),
+  },
+})
+
+const LONG = 'Santa Kruz de la Sijera i Puerto Kihare kod Velike Kapele'
+const PHONES: At[] = [360, 390, 412].flatMap((width) => ([100, 150, 200] as const).map((text) => ({ width, height: 844, text })))
+
+/** Each far journey: how many lines its name takes, whether it is cut, and whether its button stays in the map. */
+const namedOnTheEdge = (page: Page) =>
+  page.locator('.racemap__far button').evaluateAll((all) =>
+    all.map((button) => {
+      const name = button.querySelector('.racemap__far-name') ?? button
+      const map = button.closest('.racemap__map')?.getBoundingClientRect() ?? new DOMRect()
+      const { left, right } = button.getBoundingClientRect()
+
+      return {
+        lines: Math.round(name.getBoundingClientRect().height / (parseFloat(getComputedStyle(name).fontSize) * 1.35)),
+        cut: name.scrollWidth > name.clientWidth,
+        marked: getComputedStyle(name).textOverflow,
+        inside: left >= map.left && right <= map.right,
+        /* What is left of the arrow and the dot, which a name that is cut must not take. */
+        signs: [...button.querySelectorAll('svg, .profile__dot')].map((one) => one.getBoundingClientRect()).filter((one) => one.width > 1 && one.left >= left && one.right <= right).length,
+      }
+    }),
+  )
+
+for (const at of PHONES) {
+  test(`a far journey is named in one line at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap__far button', journeys('Los Anđeles', 'Tokio'))
+
+    const two = await namedOnTheEdge(page)
+
+    expect(two.map((one) => [one.lines, one.inside, one.signs])).toEqual([[1, true, 2], [1, true, 2]])
+
+    if (at.text === 100) {
+      expect(two.map((one) => one.cut), 'a short name is cut while there is room for it').toEqual([false, false])
+    }
+  })
+
+  test(`a long name on the edge is cut and still said whole at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap__far button', journeys(LONG, null))
+
+    expect((await namedOnTheEdge(page)).map(({ lines, cut, marked, inside, signs }) => ({ lines, cut, marked, inside, signs }))).toEqual([
+      { lines: 1, cut: true, marked: 'ellipsis', inside: true, signs: 2 },
+    ])
+    await expect(page.getByRole('button', { name: LONG, exact: true })).toBeVisible()
+  })
+}
+
+/** Room left over at the end of the line, for letters wider than these (those of the CI are). */
+const SPARE = 14
+
+for (const at of PHONES.filter((one) => one.text === 100)) {
+  for (const language of ['sr', 'en']) {
+    test(`the three numbers stand in one line, in ${language} at ${label(at)}`, async ({ open }) => {
+      const { page } = await open(at, `/${language}/takmicar/${HE}`, '.racemap__figures', ANSWERS)
+
+      await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+
+      /* Three figures each, which no member of the fixture has. */
+      const seen = await page.locator('.racemap__figures').evaluate((line) => {
+        line.querySelectorAll('b').forEach((one, at) => (one.textContent = ['199', '188', '988'][at] ?? ''))
+        const all = [...line.children].map((one) => one.getBoundingClientRect())
+
+        return { inOne: all.every((one) => one.top < (all[0]?.bottom ?? 0) && one.bottom > (all[0]?.top ?? 0)), spare: line.getBoundingClientRect().right - Math.max(...all.map((one) => one.right)) }
+      })
+
+      expect(seen.inOne, 'the numbers are in more than one line').toBe(true)
+      expect(seen.spare, 'no room is left for wider letters').toBeGreaterThanOrEqual(SPARE)
+    })
+  }
+}
+
+/** A member who ran in one country, and one who ran in many. */
+const COUNTRIES = {
+  one: {
+    ...ANSWERS,
+    [`/api/competitors/${HE}/map`]: {
+      places: places.map((one) => ({ ...one, country: 'RS', ...(one.id > 79 ? { latitude: 44, longitude: 20 } : {}) })),
+      races: runs.map((one) => ({ result: one.id, place: at[one.raceId - 1]?.id ?? null, country: 'RS' })),
+      planned: [],
+    },
+  } satisfies Answers,
+  many: ANSWERS,
+}
+
+for (const screen of [{ width: 360, height: 1100, text: 100 }, { width: 768, height: 1024, text: 100 }] as At[]) {
+  for (const many of ['one', 'many'] as const) {
+    test(`the map being watched does not move when the places of ${many} come at ${label(screen)}`, async ({ open }) => {
+      const door = `/api/competitors/${HE}/map`
+      let come: (answer: unknown) => void = () => {}
+      const late = new Promise((done) => {
+        come = done
+      })
+      const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap', { ...COUNTRIES[many], [door]: late })
+
+      /* The card begins at the head of the screen, and the standing under it is already seen. */
+      await page.locator('.racemap').evaluate((one) => scrollBy(0, one.getBoundingClientRect().top))
+      await page.waitForTimeout(200)
+
+      const map = async () => (await page.locator('.racemap__map').boundingBox())?.y ?? NaN
+      const under = async () => (await page.locator('.racemap + *').boundingBox())?.y ?? NaN
+      const [was, stood] = [await map(), await under()]
+
+      expect(stood, 'the standing is not seen, so nothing is asked').toBeLessThan(screen.height ?? 0)
+      come(COUNTRIES[many][door])
+      await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+      await page.waitForTimeout(200)
+
+      expect(Math.abs((await map()) - was), 'the map moved under his eyes').toBeLessThanOrEqual(1)
+    })
+  }
+
+  test(`what is read under the card does not move when the places of one country come at ${label(screen)}`, async ({ open }) => {
+    const door = `/api/competitors/${HE}/map`
+    let come: (answer: unknown) => void = () => {}
+    const late = new Promise((done) => {
+      come = done
+    })
+    const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap', { ...COUNTRIES.one, [door]: late })
+    const under = page.locator('.racemap + *')
+
+    await under.evaluate((one) => scrollBy(0, one.getBoundingClientRect().top - 200))
+    await page.waitForTimeout(200)
+    expect((await under.boundingBox())?.y).toBeCloseTo(200, 0)
+    come(COUNTRIES.one[door])
+    await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+    await page.waitForTimeout(200)
+    expect((await under.boundingBox())?.y, 'what he reads moved under his eyes').toBeCloseTo(200, 0)
+  })
+}
