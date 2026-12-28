@@ -146,10 +146,11 @@ function useWatched(stage: Stage | null, status: string) {
   const card = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
-    const map = card.current?.querySelector('.racemap__map')
+    const whole = card.current
+    const map = whole?.querySelector('.racemap__map')
 
-    if (!map) {
-      card.current?.removeAttribute('data-watched')
+    if (!whole || !map) {
+      whole?.removeAttribute('data-watched')
 
       return
     }
@@ -160,12 +161,12 @@ function useWatched(stage: Stage | null, status: string) {
 
     const sight = new IntersectionObserver(
       (entries) => {
-        card.current?.toggleAttribute('data-watched', entries.at(-1)?.isIntersecting === true)
+        whole.toggleAttribute('data-watched', entries.at(-1)?.isIntersecting === true)
       },
       { rootMargin: THE_MIDDLE },
     )
 
-    sight.observe(map.classList.contains('racemap__map--awaited') ? (card.current ?? map) : map)
+    sight.observe(map.classList.contains('racemap__map--awaited') ? whole : map)
 
     return () => sight.disconnect()
   }, [stage, status])
