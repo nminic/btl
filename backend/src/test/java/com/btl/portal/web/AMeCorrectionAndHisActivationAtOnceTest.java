@@ -176,7 +176,7 @@ class AMeCorrectionAndHisActivationAtOnceTest {
 		List<String> outcome = anActivationAndACorrection();
 
 		assertThat(outcome).as("the line of his book, then the correction").containsExactly("written", "status 200");
-		assertThat(db.sql("select c.code from competitor m join country c on c.id = m.country_id where m.id = ?")
+		assertThat(db.sql("select c.code from competitor m left join place p on p.id = m.place_id join country c on c.id = coalesce(p.country_id, m.country_id) where m.id = ?")
 				.param(him).query(String.class).single()).as("his country").isEqualTo("DE");
 	}
 }
