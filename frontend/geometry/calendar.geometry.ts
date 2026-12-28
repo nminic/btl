@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { DOTS } from '../src/data/types.ts'
 import type { BtlEvent, Race } from '../src/data/types.ts'
-import { SLACK, label, test } from './support/harness.ts'
+import { notMeasured, SLACK, label, test } from './support/harness.ts'
 import type { At } from './support/harness.ts'
 
 /**
@@ -610,6 +610,54 @@ for (const at of [LIST[0], LIST[2], GRID[3]].filter((one) => one !== undefined))
     await page.waitForTimeout(600)
     await expect(box(page), 'the mouse took away what the keyboard holds open').toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+  })
+}
+
+/** The tile before `HIS` with the focus the keyboard gave it, and the box it opened. */
+async function openedByTheKeyboard(page: Page) {
+  await page.locator(linkTo(HIS)).focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(box(page)).toBeVisible()
+
+  /* The element itself: an event of several weeks has a tile in each. */
+  const tile = (await page.evaluateHandle(() => document.activeElement)).asElement()
+
+  if (tile === null) {
+    throw notMeasured('no tile has the focus')
+  }
+
+  return tile
+}
+
+for (const at of [LIST[0], GRID[1], GRID[3]].filter((one) => one !== undefined)) {
+  test(`a timetable put away from the keyboard and opened again by the mouse goes with the mouse, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+    const tile = await openedByTheKeyboard(page)
+
+    await page.keyboard.press('Escape')
+    await expect(box(page)).toHaveCount(0)
+    await tile.hover()
+    await expect(box(page)).toBeVisible()
+    await page.mouse.move(1, 1)
+    await expect(box(page), 'it stayed after the mouse had left').toHaveCount(0)
+  })
+
+  test(`a timetable stays under the mouse when the focus leaves its tile, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, CALENDAR, READY, ANSWERS)
+
+    await openedByTheKeyboard(page)
+
+    const its = await box(page).boundingBox()
+
+    await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
+    /* The same box and not another: one that closed would be opened again by the tile the mouse then found under it. */
+    const held = await page.locator('.timetable').elementHandle()
+
+    await page.locator(':focus').blur()
+    await page.waitForTimeout(600)
+    expect(await held?.evaluate((one) => one.isConnected), 'it closed under the mouse').toBe(true)
+    await page.mouse.move(1, 1)
     await expect(box(page)).toHaveCount(0)
   })
 }

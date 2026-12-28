@@ -516,6 +516,7 @@ function WaitingPicture({
   onOutcome,
   moved,
   onMove,
+  mayDrag,
 }: {
   item: PendingItem
   /** The circle the moderator has moved over this picture, or nothing where he has not
@@ -523,6 +524,8 @@ function WaitingPicture({
   moved: Crop | null
   /** Where a slider sends the circle he moves. */
   onMove: (crop: Crop) => void
+  /** Asked at every press on the picture: false while the card is silent (`useTheQuiet`). */
+  mayDrag: () => boolean
   /** Whether this picture has already failed to load, read off `PendingQueue`'s own
    *  `pictureOutcomes` rather than kept here. */
   broken: boolean
@@ -572,6 +575,7 @@ function WaitingPicture({
         standing={{
           onLoaded: () => onOutcome('loaded', photoId),
           onFailed: () => onOutcome('failed', photoId),
+          mayDrag,
         }}
       />
     </div>
@@ -829,12 +833,14 @@ export function PendingQueue({
     }
   }
   /**
-   * The one card the route last refused, and what it said.
+   * What was last said about each card that has something to be said, drawn on the card it is about, the latest at the
+   * end.
    *
-   * One rather than a list: a press decides one card, and the sentence is drawn on
-   * the card it is about.
+   * <p><b>One per card and not one for the screen</b> (MY reading, from the review of PR 1118): a press at card B can be
+   * answered while the decision about card A is still out, and the answer about A must neither take B's sentence away
+   * nor stand in its place. The start of a press still empties all of it (`putTheLineAway`).
    */
-  const [said, setSaid] = useState<ServerRefusal | null>(null)
+  const [said, setSaid] = useState<readonly ServerRefusal[]>([])
   /**
    * Which card is open, on the width where they are folded, and WHO OPENED IT. One at a time: two
    * open cards on a telephone are the scrolling this was meant to end.
@@ -1164,8 +1170,8 @@ export function PendingQueue({
         setTeamsWritten((was) => was + 1)
       }
 
-      /* Takes a sentence about the last press off the screen. */
-      sayIt(null)
+      /* Takes a sentence about this card off the screen. */
+      forget(one.id)
 
       return true
     } finally {
@@ -1190,7 +1196,12 @@ export function PendingQueue({
    * refused anything yet.
    */
   const putTheLineAway = (): void => {
-    setSaid(null)
+    setSaid([])
+  }
+
+  /** A decision the route took: what was said about THAT card goes, and what was said about another stays. */
+  const forget = (id: string): void => {
+    setSaid((now) => now.filter((one) => one.id !== id))
   }
 
   /**
@@ -1221,14 +1232,9 @@ export function PendingQueue({
    *
    * <p>Above that width nothing is folded and this changes nothing anybody can see.
    */
-  const sayIt = (refusal: ServerRefusal | null): void => {
-    setSaid(refusal)
-
-    if (refusal !== null) {
-      setUnfolded((now) =>
-        now === null || now.by === 'answer' ? { card: refusal.id, by: 'answer' } : now,
-      )
-    }
+  const sayIt = (refusal: ServerRefusal): void => {
+    setSaid((now) => [...now.filter((one) => one.id !== refusal.id), refusal])
+    setUnfolded((now) => (now === null || now.by === 'answer' ? { card: refusal.id, by: 'answer' } : now))
   }
 
   /** A decision asked about a card that is still silent is not sent, and the card says why in the route's own sentence. */
@@ -1321,7 +1327,7 @@ export function PendingQueue({
     /* For the reason the approval drops it. */
     clearResourceCache('roster')
 
-    sayIt(null)
+    forget(one.id)
 
     settle(one.id, {
       status: 'rejected',
@@ -1523,10 +1529,10 @@ export function PendingQueue({
            *  card has left the queue (the stray sentence below says that).
            *  On the comments, where no card folds, it is nothing as long as nothing but an answer marks a card as
            *  the open one, which is why neither „Obriši” nor Enter does. */
-          const refusedElsewhere =
-            said === null || shown === said.id
-              ? undefined
-              : waiting.find((one) => one.id === said.id)
+          const refusedElsewhere = said
+            .filter((each) => each.id !== shown)
+            .map((each) => waiting.find((one) => one.id === each.id))
+            .findLast((one) => one !== undefined)
 
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
@@ -1643,9 +1649,11 @@ export function PendingQueue({
 
               {/* A SENTENCE ABOUT A CARD THE LIST NO LONGER HOLDS, said over the list where the card
                   stood (`readTheQueueAgain`; `ReviewQueue.tsx` has the same, `saidOfNoRow`). */}
-              {said !== null && !waiting.some((one) => one.id === said.id) && (
-                <WhatTheServerSaid answer={said.answer} />
-              )}
+              {said
+                .filter((each) => !waiting.some((one) => one.id === each.id))
+                .map((each) => (
+                  <WhatTheServerSaid key={each.id} answer={each.answer} />
+                ))}
 
               {waiting.length === 0 ? (
                 <p className="profile__empty">{t('verification.empty')}</p>
@@ -1656,6 +1664,7 @@ export function PendingQueue({
                     {waiting.map((one) => {
                       /* Worked out once for the card. */
                       const why = refusedFor(one)
+                      const sentence = said.find((each) => each.id === one.id)
                       const about = teamOf(one)
                       /* One of four (`./cardPicture.ts`): no picture, one on its way, one that arrived, one
                          that did not; read off the state `WaitingPicture` reports into. */
@@ -1930,6 +1939,7 @@ export function PendingQueue({
                                 moderator moves as she does (owner, 24.11.2026; P2, „Kartice verifikacije, pitanja
                                 P1 do P5": the control stays as it is). `WaitingPicture`'s own doc says the rest. */}
                             <WaitingPicture
+                              mayDrag={() => stillQuiet(one.id) === false}
                               item={one}
                               moved={circles.get(circleKeyOf(one)) ?? null}
                               onMove={(crop) => moveTheCircle(one, crop)}
@@ -1941,8 +1951,8 @@ export function PendingQueue({
 
                             {/* WHAT THE ROUTE SAID WHEN IT WOULD NOT TAKE THE DECISION, on the card it is about
                                 (owner, 02.10.2026: the box closes with the answer, the reason stands). */}
-                            {said !== null && said.id === one.id && (
-                              <WhatTheServerSaid key={said.swallowed?.silence} answer={said.answer} swallowed={said.swallowed} />
+                            {sentence !== undefined && (
+                              <WhatTheServerSaid key={sentence.swallowed?.silence} answer={sentence.answer} swallowed={sentence.swallowed} />
                             )}
 
                             {boxOpen && (

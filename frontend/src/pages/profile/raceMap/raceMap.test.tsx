@@ -577,11 +577,22 @@ describe('the picture', () => {
     expect(await written()).toBe(true)
     drawing.see(false)
     expect(await written()).toBe(false)
-    /* The drawn card is asked about by its map and by nothing else of it. */
-    drawing.see(true, '.racemap', '.racemap__list')
+    /* The drawn card is asked about whole, as the one on its way: the years and the list are the card being read as much
+       as the map is, and the planned races lengthen the list under them. */
+    drawing.see(true, '.racemap__map', '.racemap__list')
     expect(await written()).toBe(false)
-    drawing.see(true, '.racemap__map')
+    drawing.see(true, '.racemap')
     expect(await written()).toBe(true)
+  })
+
+  it('holds the room of the figures with their words, and not shown, while the places are on their way', async () => {
+    answers({ unscored: [['2025-07-05', 'nis'], ['2025-08-05', 'sombor']], map: () => new Promise<Response>(() => {}) })
+    open()
+
+    /* Five runs that score and two that do not. */
+    /* The runs are read before the card is drawn at all. */
+    await waitFor(() => expect(document.querySelector('.racemap__map--awaited')).not.toBeNull())
+    expect(document.querySelector('.racemap__figures--awaited')?.textContent).toBe('1 država 4 mesta 7 trka')
   })
 
   it('asks about the whole card while the places are on their way', async () => {

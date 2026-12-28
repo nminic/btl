@@ -7,7 +7,6 @@ import {
   eventsShown,
   everyResult,
   membersMatching,
-  folded,
   inPeriod,
   onePage,
   periodIn,
@@ -179,7 +178,7 @@ describe('the search', () => {
 
   it('finds a member by his name, the marks of the letters folded both ways', () => {
     expect([...(search(EVENTS, RACES, RESULTS, RUNNERS, 'djordje ilic')?.events ?? [])].sort()).toEqual([1, 4])
-    expect(folded('Đorđe Ilić')).toBe('djordje ilic')
+    expect([...(search(EVENTS, RACES, RESULTS, RUNNERS, 'dorde ilic')?.events ?? [])].sort()).toEqual([1, 4])
   })
 
   it('finds every member of a name, each unfolding his own race', () => {
