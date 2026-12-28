@@ -24,6 +24,12 @@ body:has(.toast) {
   padding-block-end: calc(var(--space-48) * 2);
 }
 
+/* AND AT THE FOOT OF A WINDOW THAT HOLDS A BUBBLE OF ITS OWN (`pages/admin/PendingQueue.tsx`), which scrolls by itself
+   over the page: the same room, for the same reason, always. */
+.prompt:has(.toast) {
+  padding-block-end: calc(var(--space-48) * 2);
+}
+
 .toast__bubble {
   margin: 0;
   padding: var(--space-12) var(--space-16);

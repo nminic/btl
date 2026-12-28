@@ -80,6 +80,12 @@
   margin: 0;
 }
 
+/* The box round the bubble of a refusal nobody saw (`PendingQueue.tsx`, `look`) draws nothing of its own, so it adds no gap
+   between the line over the cards and the list. */
+.pending__unseen {
+  display: contents;
+}
+
 /* The place the picture a moderator is deciding about stands in (`WaitingPicture`
    in `PendingQueue.tsx`): the member's own `CropWindow`, which draws the circle he
    chose with the rest dimmed and still there to be made out (PDL.md, „Odobravanje

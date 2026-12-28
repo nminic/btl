@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -12,6 +13,8 @@ import { useToday } from '../../clock/useClock'
 import { Resource } from '../../components/Resource'
 import { combinePair, dataOr, useCompetitors, useTeams } from '../../data/useResource'
 import { Stars } from '../../components/Stars'
+import { seenPart } from '../../components/seenPart'
+import { Toast } from '../../components/Toast'
 import { CropChooser } from '../../components/CropChooser'
 import type { Crop } from '../../components/crop'
 import { RATING_MARKS } from '../../data/types'
@@ -380,6 +383,31 @@ function Refused({ why, id }: { why: string | null; id: string }) {
  * drawn anywhere else would be a reason beside the wrong picture.
  */
 type ServerRefusal = { id: string; answer: Exclude<Answer, { got: 'done' }>; swallowed?: Swallowed }
+
+/** Where the last render put what is said about one card (`look`). */
+type Placed = {
+  refusal: ServerRefusal
+  /** Whether the list no longer holds the card, so the sentence stands over the list. */
+  gone: boolean
+  /** Whether the sentence of the card is drawn at all: not in a card that is folded shut. */
+  drawn: boolean
+  /** Whether the line over the cards names this card. */
+  named: boolean
+  /** Whether the bubble has words for it (`bubbleOf`). */
+  sayable: boolean
+}
+
+/** Whether the whole of an element is in the part of the window the reader sees, the keyboard of a telephone counted out. */
+function isInSight(one: Element | null | undefined): boolean {
+  if (!one) {
+    return false
+  }
+
+  const drawn = one.getBoundingClientRect()
+  const seen = seenPart()
+
+  return drawn.top >= seen.top - 1 && drawn.bottom <= seen.bottom + 1
+}
 
 /** The three marks a comment carries, as they are read everywhere else: not a
  *  control, and each one says its number in words for anybody who cannot see the
@@ -1216,6 +1244,74 @@ export function PendingQueue({
   /** The sentences the line over the cards has said in the very words they keep once their card is gone. */
   const saidOverTheCards = useRef(new WeakSet<ServerRefusal>())
 
+  /** The sentence about each card, on the card or over the list where the card has left; the box round it, which draws nothing. */
+  const sentences = useRef(new Map<string, HTMLElement>())
+  const lineOverTheCards = useRef<HTMLParagraphElement>(null)
+  const sentenceFor = (id: string) => (box: HTMLElement | null): void => {
+    if (box === null) {
+      sentences.current.delete(id)
+    } else {
+      sentences.current.set(id, box)
+    }
+  }
+  const placed = useRef<readonly Placed[]>([])
+  /** The refusals already asked whether they are in sight, and whether their card had left when they were. */
+  const lookedAt = useRef(new WeakMap<ServerRefusal, boolean>())
+  /**
+   * THE REFUSALS THAT CAME WHERE NOBODY SAW THEM, said in the bubble at the foot of the window (`Toast`: the shape the owner
+   * chose for the outcome of an action on „Takmičari", 20.12.2026, a refusal of the server included). MY reading, from the
+   * reviews of PR 1124, and not a decision of the owner's. The line over the cards and the sentence on the card stand as they
+   * did; the bubble takes no room, so nothing under a finger moves, and nothing is scrolled.
+   */
+  const [unseen, setUnseen] = useState<{ of: readonly ServerRefusal[]; stamp: number }>({ of: [], stamp: 0 })
+  /**
+   * WHETHER WHAT WAS SAID IS IN SIGHT, asked of the page and not of which card is open: a card that is open can be out of
+   * sight. Asked of a refusal when it comes and again when its card leaves the list, because its sentence then stands
+   * somewhere else with other words. One in the bubble is asked again whenever the page is drawn or scrolled, and leaves the
+   * bubble once its own sentence is in sight; it does not come back by scrolling away, because it has been seen.
+   */
+  const look = useCallback((): void => {
+    const fresh = new Set(
+      placed.current.filter((one) => lookedAt.current.get(one.refusal) !== one.gone).map((one) => one.refusal),
+    )
+    const out = placed.current
+      .filter(
+        (one) =>
+          one.sayable &&
+          !(one.drawn && isInSight(sentences.current.get(one.refusal.id))) &&
+          !(one.named && isInSight(lineOverTheCards.current)),
+      )
+      .map((one) => one.refusal)
+    const anew = out.some((one) => fresh.has(one))
+
+    for (const one of placed.current) {
+      lookedAt.current.set(one.refusal, one.gone)
+    }
+
+    setUnseen((now) => {
+      const of = out.filter((one) => fresh.has(one) || now.of.includes(one))
+
+      return anew || of.length !== now.of.length ? { of, stamp: now.stamp + (anew ? 1 : 0) } : now
+    })
+  }, [])
+
+  /* Before the page is painted, and after the button that takes the focus back and a swallowed press have scrolled it. */
+  useLayoutEffect(look)
+
+  const somethingUnseen = unseen.of.length > 0
+
+  useEffect(() => {
+    if (!somethingUnseen) {
+      return undefined
+    }
+
+    document.addEventListener('scroll', look, true)
+
+    return () => {
+      document.removeEventListener('scroll', look, true)
+    }
+  }, [look, somethingUnseen])
+
   /** A decision the route took: what was said about THAT card goes, and what was said about another stays. */
   const forget = (id: string): void => {
     setSaid((now) => now.filter((one) => one.id !== id))
@@ -1590,6 +1686,37 @@ export function PendingQueue({
               : each.answer
           }
 
+          const isGone = (each: ServerRefusal): boolean => !waiting.some((one) => one.id === each.id)
+
+          /**
+           * WHAT THE BUBBLE SAYS OF A REFUSAL NOBODY SAW: the words of the line over the cards, and where the card has left
+           * the list the words that stand over the list. Nothing for a card that left after an answer that brought no words
+           * of the route's own: it was said when it came, and „Otvori karticu" would point at a card that is not there.
+           */
+          const bubbleOf = (each: ServerRefusal): string | null => {
+            if (isGone(each)) {
+              const answer = ofNoCard(each)
+
+              return answer.got === 'refused' ? answer.reason : null
+            }
+
+            /* The card was drawn, so there is a name (`namedAs`). */
+            const name = String(namedAs.current.get(each.id))
+
+            return t(each.swallowed === undefined ? 'verification.refusedCardNamed' : 'verification.changedCardNamed', { name })
+          }
+
+          placed.current = said.map((each) => ({
+            refusal: each,
+            gone: isGone(each),
+            drawn: !waiting.some((one) => one.id === each.id && folded(one)),
+            named: each === elsewhere,
+            sayable: bubbleOf(each) !== null,
+          }))
+
+          /* Read out by the bubble only where nothing else on the screen reads the same words out. */
+          const readElsewhere = unseen.of.every((each) => isGone(each) || each === elsewhere)
+
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
            *
@@ -1697,21 +1824,28 @@ export function PendingQueue({
               {/* THE REFUSAL ON A CARD THE MODERATOR IS NOT LOOKING AT, named over the cards (owner, 20.10.2026,
                   PDL „Red za proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"),
                   standing in the document with nothing in it when there is nothing to say (WCAG 2.2 SC 4.1.3). */}
-              <p className="pending__elsewhere" role="status">
+              <p ref={lineOverTheCards} className="pending__elsewhere" role="status">
                 {overTheCards}
               </p>
 
               {/* A SENTENCE ABOUT A CARD THE LIST NO LONGER HOLDS, said over the list where the card
                   stood (`readTheQueueAgain`; `ReviewQueue.tsx` has the same, `saidOfNoRow`). */}
               {said
-                .filter((each) => !waiting.some((one) => one.id === each.id))
+                .filter(isGone)
                 .map((each) => (
-                  <WhatTheServerSaid
-                    key={each.id}
-                    answer={ofNoCard(each)}
-                    quiet={readOnACard.current.has(each) || saidOverTheCards.current.has(each)}
-                  />
+                  <div key={each.id} ref={sentenceFor(each.id)}>
+                    <WhatTheServerSaid
+                      answer={ofNoCard(each)}
+                      quiet={readOnACard.current.has(each) || saidOverTheCards.current.has(each)}
+                    />
+                  </div>
                 ))}
+
+              <div className="pending__unseen" aria-hidden={somethingUnseen && readElsewhere ? true : undefined}>
+                <Toast
+                  said={somethingUnseen ? { words: unseen.of.map(bubbleOf).join(' '), stamp: unseen.stamp } : null}
+                />
+              </div>
 
               {waiting.length === 0 ? (
                 <p className="profile__empty">{t('verification.empty')}</p>
@@ -2016,7 +2150,9 @@ export function PendingQueue({
                             {/* WHAT THE ROUTE SAID WHEN IT WOULD NOT TAKE THE DECISION, on the card it is about
                                 (owner, 02.10.2026: the box closes with the answer, the reason stands). */}
                             {sentence !== undefined && (
-                              <WhatTheServerSaid key={sentence.swallowed?.silence} answer={sentence.answer} swallowed={sentence.swallowed} />
+                              <div ref={sentenceFor(one.id)}>
+                                <WhatTheServerSaid key={sentence.swallowed?.silence} answer={sentence.answer} swallowed={sentence.swallowed} />
+                              </div>
                             )}
 
                             {boxOpen && (
