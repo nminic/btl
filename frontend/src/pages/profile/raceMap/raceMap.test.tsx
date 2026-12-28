@@ -590,7 +590,9 @@ describe('the picture', () => {
     open()
 
     /* Five runs that score and two that do not. */
-    await waitFor(() => expect(document.querySelector('.racemap__figures--awaited')?.textContent).toBe('1 država 4 mesta 7 trka'))
+    /* The runs are read before the card is drawn at all. */
+    await waitFor(() => expect(document.querySelector('.racemap__map--awaited')).not.toBeNull())
+    expect(document.querySelector('.racemap__figures--awaited')?.textContent).toBe('1 država 4 mesta 7 trka')
   })
 
   it('asks about the whole card while the places are on their way', async () => {

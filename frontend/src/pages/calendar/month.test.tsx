@@ -357,7 +357,8 @@ describe('the box with the timetable', () => {
     await user.hover(tileOf(FESTIVAL))
     await box()
     await user.unhover(tileOf(FESTIVAL))
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
     expect(tileOf(FESTIVAL)).toHaveFocus()
   })
 
@@ -378,7 +379,8 @@ describe('the box with the timetable', () => {
     await user.hover(tileOf(FESTIVAL))
     await box()
     await user.unhover(tileOf(FESTIVAL))
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('stays under the mouse that is on it when the focus leaves its tile, and goes when the mouse does', async () => {
@@ -395,7 +397,8 @@ describe('the box with the timetable', () => {
     expect(found, 'it went from under the mouse').toBeInTheDocument()
 
     await user.unhover(found)
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('stays when the focus leaves a tile the mouse rests on, and goes when the mouse does', async () => {
@@ -410,7 +413,8 @@ describe('the box with the timetable', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
 
     await user.unhover(tileOf(FESTIVAL))
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('is not held by a mouse it was on before the keyboard took it to another tile', async () => {
@@ -421,7 +425,8 @@ describe('the box with the timetable', () => {
     await user.hover(screen.getByRole('tooltip'))
     act(() => tileOf(PLAIN).focus())
     act(() => tileOf(PLAIN).blur())
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it('does not open for a focus the reader does not see, which is the one a press gives', async () => {
