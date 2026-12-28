@@ -117,8 +117,8 @@ class AnOrderOfShirtsSentTwiceAtOnceTest {
 				statuses.add(one.get(30, TimeUnit.SECONDS).getStatus());
 			}
 
-			assertThat(statuses).containsExactlyInAnyOrder(204, 409);
-			assertThat(ordered()).hasSize(3).containsOnly("Sava " + THE_TWO.get(statuses.indexOf(204)));
+			assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+			assertThat(ordered()).hasSize(3).containsOnly("Sava " + THE_TWO.get(statuses.indexOf(200)));
 		}
 		finally {
 			pool.shutdownNow();

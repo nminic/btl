@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -106,11 +107,15 @@ class RosterShirtApiTest {
 		assertThat(http.perform(post("/api/roster/shirts/order").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content(everybody))
 				.andReturn().getResponse().getStatus()).as("a visitor").isEqualTo(401);
+		assertThat(http.perform(post("/api/roster/shirts/order/undo").with(csrf())
+						.contentType(MediaType.APPLICATION_JSON).content("{\"season\":2027,\"at\":\"2027-01-02T11:00:00Z\"}"))
+				.andReturn().getResponse().getStatus()).as("a visitor").isEqualTo(401);
 
 		for (String without : List.of(OVER_THE_EVENTS, A_COMPETITOR)) {
 			assertThat(give(without, rade, 2027, true).getStatus()).isEqualTo(404);
 			assertThat(order(without, rade, 2027, true).getStatus()).isEqualTo(404);
 			assertThat(orderAll(without, everybody).getStatus()).isEqualTo(404);
+			assertThat(undo(without, "{\"season\":2027,\"at\":\"2027-01-02T11:00:00Z\"}").getStatus()).isEqualTo(404);
 		}
 
 		assertThat(shirtsOf("Rade")).as("nobody of them wrote a thing").isEmpty();
@@ -119,7 +124,7 @@ class RosterShirtApiTest {
 		assertThat(give(THE_SUPERADMIN, olga, 2027, true).getStatus()).isEqualTo(200);
 		/* She holds 2027 and 2028 (review of PR 1088): the shirt of one season is not written for the later one too. */
 		assertThat(shirtsOf("Olga")).as("one season, the one asked").singleElement().asString().contains("\"season\":2027");
-		assertThat(orderAll(OVER_THE_MEMBERS, order(2028, olga, "L")).getStatus()).isEqualTo(204);
+		assertThat(orderAll(OVER_THE_MEMBERS, order(2028, olga, "L")).getStatus()).isEqualTo(200);
 	}
 
 	/** What the route answers is what the list then carries: his season, his size, the day and who ordered it. */
@@ -284,8 +289,7 @@ class RosterShirtApiTest {
 
 		MockHttpServletResponse answer = orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", rade, "M"));
 
-		assertThat(answer.getStatus()).isEqualTo(204);
-		assertThat(answer.getContentAsString()).isEmpty();
+		assertThat(OffsetDateTime.parse(read(answer).path("at").asString()).toInstant()).isEqualTo(at("ordered_at", rade));
 
 		String today = day(at("ordered_at", rade));
 
@@ -296,6 +300,36 @@ class RosterShirtApiTest {
 		assertThat(shirtsOf("Nova")).as("she joined after the count").isEmpty();
 		assertThat(db.sql("select distinct ordered_by from member_shirt where competitor_id in (?, ?)").params(rade, olga)
 				.query(Long.class).single()).isEqualTo(accountOf(OVER_THE_MEMBERS));
+	}
+
+	/**
+	 * Of the four the order wrote down, Rade is given his since, and Olga's was made not ordered and ordered again by hand:
+	 * neither is this press's to take back any more. An older order, another season and another administrator's stay.
+	 */
+	@Test
+	void anOrderTakenBackTakesWhatThatPressWroteAndNothingElse() throws Exception {
+		long nova = competitor("000094", "Nova", "M");
+		HeldOn.season(db, nova, 2027, "feeExempt");
+		HeldOn.season(db, nova, 2028, "feeExempt");
+		ordered(nova, 2028, "M", "2027-01-03 11:00:00+00", "Prvi Beleznik");
+		long vera = competitor("000095", "Vera", "S");
+		HeldOn.season(db, vera, 2027, "feeExempt");
+
+		String at = read(orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", rade, "M", nova, "M", vera, "S"))).path("at").asString();
+		db.sql("update member_shirt set ordered_at = ordered_at + interval '1 microsecond' where competitor_id = ?")
+				.param(olga).update();
+		give(OVER_THE_MEMBERS, rade, 2027, true);
+
+		String undo = "{\"season\":2027,\"at\":\"" + at + "\"}";
+
+		assertThat(read(undo(THE_SUPERADMIN, undo)).toString()).as("not his order").isEqualTo("{\"shirts\":0}");
+		assertThat(read(undo(OVER_THE_MEMBERS, undo.replace("2027,", "2028,"))).toString()).isEqualTo("{\"shirts\":0}");
+		assertThat(read(undo(OVER_THE_MEMBERS, undo)).toString()).isEqualTo("{\"shirts\":2}");
+		assertThat(shirtsOf("Vera")).isEmpty();
+		assertThat(shirtsOf("Nova")).singleElement().asString().contains("\"season\":2028");
+		assertThat(shirtsOf("Olga")).hasSize(1);
+		assertThat(shirtsOf("Rade")).singleElement().asString().contains("givenOn");
+		assertThat(shirtsOf("Treci")).containsExactly(OF_THE_THIRD);
 	}
 
 	/** One of them is not as he was counted, whichever way, and then nobody is ordered for. */
@@ -330,6 +364,10 @@ class RosterShirtApiTest {
 			refusedAsNotComplete(silence, orderAll(THE_SUPERADMIN, silence));
 		}
 
+		for (String silence : List.of("{}", "{\"season\":2027}", "{\"at\":\"2027-01-02T11:00:00Z\"}")) {
+			refusedAsNotComplete(silence, undo(THE_SUPERADMIN, silence));
+		}
+
 		assertThat(give(THE_SUPERADMIN, history, 2027, true).getStatus()).isEqualTo(404);
 		assertThat(order(THE_SUPERADMIN, 999_999_999L, 2027, false).getStatus()).isEqualTo(404);
 		assertThat(shirtsOf("Rade")).isEmpty();
@@ -361,7 +399,15 @@ class RosterShirtApiTest {
 	}
 
 	private MockHttpServletResponse orderAll(String email, String body) throws Exception {
-		return http.perform(post("/api/roster/shirts/order").with(csrf())
+		return sent("/api/roster/shirts/order", email, body);
+	}
+
+	private MockHttpServletResponse undo(String email, String body) throws Exception {
+		return sent("/api/roster/shirts/order/undo", email, body);
+	}
+
+	private MockHttpServletResponse sent(String path, String email, String body) throws Exception {
+		return http.perform(post(path).with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(email).secret()))
 						.contentType(MediaType.APPLICATION_JSON).content(body))
 				.andReturn().getResponse();

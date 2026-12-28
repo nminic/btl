@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,7 +35,8 @@ import java.util.Optional;
  * <ul>
  * <li>{@code PUT /api/roster/{competitorId}/shirt}, one box of one member: {@code {season, ordered}} or
  * {@code {season, given}}.</li>
- * <li>{@code POST /api/roster/shirts/order}, everybody the window „Majice” counted, at once.</li>
+ * <li>{@code POST /api/roster/shirts/order}, everybody the window „Majice” counted, at once, and
+ * {@code POST /api/roster/shirts/order/undo}, that one press taken back.</li>
  * </ul>
  *
  * <p><b>Only a member of that season has one</b>, asked in the statement that writes the row, so a season cancelled a
@@ -98,6 +100,18 @@ class RosterShirtApi {
 
 	/** @param shirts everybody the window counted, and nobody else is ordered for */
 	record Order(Integer season, List<Counted> shirts) {
+	}
+
+	/** WHEN AN ORDER WAS WRITTEN DOWN, to the microsecond the table keeps, which is what tells its rows from every other. */
+	record Written(OffsetDateTime at) {
+	}
+
+	/** @param at what {@link Written} answered that order with */
+	record Undo(Integer season, OffsetDateTime at) {
+	}
+
+	/** @param shirts how many are not ordered any more, which is fewer than were when some were given since */
+	record TakenBack(int shirts) {
 	}
 
 	/**
@@ -204,13 +218,14 @@ class RosterShirtApi {
 			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
+		OffsetDateTime at = now();
 		Boolean written = inOneTransaction.execute(committing -> {
 			int rows = db.sql(THE_COLUMNS + ") select c.id, m.season, c.shirt_size, ?, ?, ?"
 							+ " from unnest(cast(? as bigint[]), cast(? as text[])) as counted (id, size)"
 							+ " join competitor c on c.id = counted.id and c.shirt_size = counted.size"
 							+ " join membership m on m.competitor_id = c.id and m.season = ?"
 							+ " order by c.id on conflict (competitor_id, season) do nothing")
-					.params(now(), asking.account(), memberOfAccount.nameOf(asking.account()),
+					.params(at, asking.account(), memberOfAccount.nameOf(asking.account()),
 							shirts.stream().map(Counted::competitorId).toArray(Long[]::new),
 							shirts.stream().map(Counted::size).toArray(String[]::new), order.season())
 					.update();
@@ -222,12 +237,28 @@ class RosterShirtApi {
 			return rows == shirts.size();
 		});
 
-		return Boolean.TRUE.equals(written) ? ResponseEntity.noContent().build()
+		return Boolean.TRUE.equals(written) ? ResponseEntity.ok(new Written(at))
 				: refused(HttpStatus.CONFLICT, THE_COUNT_HAS_MOVED);
 	}
 
+	/**
+	 * ONE ORDER TAKEN BACK BY WHOEVER MADE IT: the rows that press wrote and no others. One given since stays, and so does
+	 * one that was made not ordered and ordered again, which carries another moment.
+	 */
+	@PostMapping("/api/roster/shirts/order/undo")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	ResponseEntity<?> undo(@RequestBody Undo undo, @AuthenticationPrincipal WhoIsAsking.Member asking) {
+		if (undo.season() == null || undo.at() == null) {
+			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		return ResponseEntity.ok(new TakenBack(db
+				.sql("delete from member_shirt where season = ? and ordered_at = ? and ordered_by = ? and given_at is null")
+				.params(undo.season(), undo.at(), asking.account()).update()));
+	}
+
 	private OffsetDateTime now() {
-		return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+		return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
 	}
 
 	private static ResponseEntity<?> refused(HttpStatus status, String reason) {

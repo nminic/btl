@@ -1177,7 +1177,7 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551),
 			/* V159. The shirt of a season is ordered before it is given (owner, 28.12.2026): `shirt_given` becomes `member_shirt`
 			   with every row carried over (MemberShirtCarriedOverTest). 158 is another branch's and goes first. Pinned LAST. */
-			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", ));
+			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", 1989101415));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {
