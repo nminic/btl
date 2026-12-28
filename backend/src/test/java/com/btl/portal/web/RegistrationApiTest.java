@@ -1483,12 +1483,13 @@ class RegistrationApiTest {
 
 		Map<String, Object> stored = theCompetitorBehind(ADDRESS);
 
-		assertThat(stored.get("place_id")).isNull();
-		assertThat(stored.get("city"))
-				.as("a name with a label was changed on its way from the list to the column")
-				.isEqualTo(name);
-		assertThat(db.sql("select code from country where id = ?").param(stored.get("country_id"))
-				.query(String.class).single()).isEqualTo(country);
+		/* Since 27.12.2026 a typed name that is one town of the codebook is written as its row, so the label arriving
+		   whole is read off the row: a label cut on the way would name another Belotic or none. */
+		assertThat(stored.get("place_id"))
+				.as("a name with a label was not taken for the town the list showed")
+				.isEqualTo(db.sql("select id from place where geonames_id = 3204307").query(Long.class).single());
+		assertThat(stored.get("city")).isNull();
+		assertThat(stored.get("country_id")).isNull();
 	}
 
 	/**
