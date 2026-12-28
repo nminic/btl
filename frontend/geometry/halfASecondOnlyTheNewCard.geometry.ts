@@ -199,9 +199,11 @@ for (const at of SCREENS) {
         return `the press was made ${String(Date.now() - started)} ms after the new words`
       }
 
+      /* Time for a decision that was let through to leave. */
+      await page.waitForTimeout(200)
       expect(sent).toHaveLength(1)
       await expect(approve).toBeFocused()
-      await expect(why).toHaveCount(1)
+      await expect(why).toBeInViewport()
 
       await page.waitForTimeout(600)
       await approve.click()

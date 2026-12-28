@@ -539,6 +539,8 @@ for (const at of SCREENS) {
       await expect(why).toHaveCount(0)
       await approve.focus()
       await pressed(() => page.keyboard.press('Enter'))
+      /* The swallowed Enter is answered on the screen (review of PR 1115), before any letter has been pressed. */
+      await expect(why).toBeInViewport()
       await pressed(() => page.keyboard.press('Space'))
       await pressed(() => approve.click())
 
@@ -553,8 +555,6 @@ for (const at of SCREENS) {
       }
 
       expect(sent).toHaveLength(1)
-      /* What the swallowed press is answered with, on the screen (review of PR 1115). */
-      await expect(why).toBeInViewport()
       await expect(approve).toBeFocused()
       expect(Date.now() - started).toBeGreaterThan(1000)
 
