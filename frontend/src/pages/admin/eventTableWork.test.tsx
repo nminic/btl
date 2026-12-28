@@ -1884,7 +1884,12 @@ describe('a run its member changes under the open window', () => {
     const list = await changedUnderTheHand()
 
     for (let at = 0; at < 4; at += 1) {
-      press('Odobri (O)')
+      /* Asked for rather than got: a press that was answered would have taken the window on, and the count below says so. */
+      const approve = within(screen.getByRole('dialog')).queryByRole('button', { name: 'Odobri (O)' })
+
+      if (approve !== null) {
+        fireEvent.click(approve)
+      }
       await wait(200)
     }
 
