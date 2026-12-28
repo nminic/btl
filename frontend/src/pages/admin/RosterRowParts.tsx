@@ -4,6 +4,7 @@ import { theInboxHasChanged } from '../../data/useResource'
 import type {
   MembershipBasis,
   MembershipDue,
+  Roster,
   RosterLetterKind,
   RosterPaid,
   RosterRow,
@@ -367,7 +368,7 @@ export function RosterWindow({
   onGone,
 }: {
   opened: Opened
-  roster: { seasonOnSale: number; competitors: RosterRow[] }
+  roster: Roster
   frozen: readonly number[] | null
   today: string
   onOpen: (opened: Opened) => void
@@ -529,7 +530,15 @@ export function RosterWindow({
     case 'history':
       return <RosterBalanceHistoryWindow row={opened.row} onClose={onClose} />
     case 'shirts':
-      return <RosterShirtsWindow rows={roster.competitors} season={opened.season} onChanged={onChanged} onClose={onClose} />
+      return (
+        <RosterShirtsWindow
+          rows={roster.competitors}
+          season={opened.season}
+          file={roster.shirtFiles?.find((one) => one.season === opened.season)}
+          onChanged={onChanged}
+          onClose={onClose}
+        />
+      )
     case 'notes':
       /* What it writes says itself to whoever draws a note (`rosterNotes.ts`), so the list is not read again on the way out. */
       return <RosterNotesWindow row={opened.row} onClose={onClose} />

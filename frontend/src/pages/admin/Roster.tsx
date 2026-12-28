@@ -308,7 +308,7 @@ export function Roster() {
     })
   }
 
-  function theWindow(roster: { seasonOnSale: number; competitors: RosterRow[] }): ReactNode {
+  function theWindow(roster: ServedRoster): ReactNode {
     return opened === null ? null : (
       <RosterWindow
         opened={opened}

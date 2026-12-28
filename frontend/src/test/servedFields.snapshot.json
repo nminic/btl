@@ -537,6 +537,7 @@
     "competitors.registeredOn",
     "competitors.shirtSize",
     "competitors.shirts",
+    "competitors.shirts.gender",
     "competitors.shirts.givenBy",
     "competitors.shirts.givenOn",
     "competitors.shirts.orderedBy",
@@ -550,7 +551,13 @@
     "competitors.tasks.season",
     "competitors.tasks.since",
     "competitors.viber",
-    "seasonOnSale"
+    "seasonOnSale",
+    "shirtFiles",
+    "shirtFiles.men",
+    "shirtFiles.season",
+    "shirtFiles.takenAt",
+    "shirtFiles.takenBy",
+    "shirtFiles.women"
   ],
   "roster/notes.json": [
     "competitors",

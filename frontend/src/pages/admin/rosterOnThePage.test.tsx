@@ -161,8 +161,8 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
       ...row,
       memberships: [2027, 2028, 2029].map((season) => ({ season, basis: 'feeExempt', ranked: true })),
       shirts: [
-        { season: 2027, size: 'S', orderedOn: '2027-01-03', orderedBy: 'Milena Savić', givenOn: '2027-01-09', givenBy: 'Nikola Minić' },
-        { season: 2029, size: 'XL', orderedOn: '2029-01-04', orderedBy: 'Milena Savić' },
+        { season: 2027, size: 'S', gender: 'M', orderedOn: '2027-01-03', orderedBy: 'Milena Savić', givenOn: '2027-01-09', givenBy: 'Nikola Minić' },
+        { season: 2029, size: 'XL', gender: 'M', orderedOn: '2029-01-04', orderedBy: 'Milena Savić' },
       ],
     })
     const onSale = async (season: number, change: (row: RosterRow) => RosterRow) => {

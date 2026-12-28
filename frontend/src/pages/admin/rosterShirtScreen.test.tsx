@@ -33,7 +33,7 @@ const twoSeasons = (rows: RosterRow[]): RosterRow[] =>
     ...one,
     memberships: one.memberships?.flatMap((held) => [held, { ...held, season: 2028 }]),
     shirts:
-      one.competitorId === 105 ? [{ season: 2028, size: 'S', orderedOn: '2028-01-05', orderedBy: 'Nikola Minić', givenOn: '2028-01-15', givenBy: 'Nikola Minić' }] : one.shirts,
+      one.competitorId === 105 ? [{ season: 2028, size: 'S', gender: 'M', orderedOn: '2028-01-05', orderedBy: 'Nikola Minić', givenOn: '2028-01-15', givenBy: 'Nikola Minić' }] : one.shirts,
   }))
 
 /** The cell of the column „Majica”, found by the place of its head, so a box drawn under another head is not found. */
@@ -101,7 +101,7 @@ describe('the two boxes „Majica” in the row of a member', () => {
       }
 
       const asked = JSON.parse(String(init?.body))
-      const ordered = { season: 2027, size: 'M' as const, orderedOn: '2028-01-20', orderedBy: 'Milena Savić' }
+      const ordered = { season: 2027, size: 'M' as const, gender: 'M' as const, orderedOn: '2028-01-20', orderedBy: 'Milena Savić' }
       const now = asked.given === true ? { ...ordered, givenOn: '2028-01-21', givenBy: 'Milena Savić' } : asked.ordered === false ? null : ordered
 
       roster.competitors = roster.competitors.map((one) =>
@@ -202,12 +202,18 @@ describe('the order by the column „Majica”', () => {
   }, SLOW)
 })
 
-/** A server that orders and takes back as `RosterShirtApi` does, over the rows of the list it serves. */
+/** Ana holds the season as well, so there are three women and two men to order for, and the one number is never the other. */
+const withAna = (rows: RosterRow[]): RosterRow[] =>
+  rows.map((one) => (one.competitorId === 106 ? { ...one, memberships: [{ season: 2027, basis: 'feeExempt', ranked: true }] } : one))
+
+/** A server that keeps the file, orders and takes back as `RosterShirtApi` does, over the rows of the list it serves. */
 function theMaker(roster: Roster, before: () => Response | null = () => null) {
   const orderedOf = (row: RosterRow, size: NonNullable<RosterRow['shirtSize']>): RosterRow => ({
     ...row,
-    shirts: [...(row.shirts ?? []), { season: 2027, size, orderedOn: '2027-01-20', orderedBy: 'Milena Savić' }],
+    shirts: [...(row.shirts ?? []), { season: 2027, size, gender: row.gender, orderedOn: '2027-01-20', orderedBy: 'Milena Savić' }],
   })
+
+  let ordered: Roster['shirtFiles']
 
   return serving(roster, (path, init) => {
     const refusal = before()
@@ -218,7 +224,20 @@ function theMaker(roster: Roster, before: () => Response | null = () => null) {
 
     const asked = JSON.parse(String(init?.body))
 
+    /* One box of one row, which only makes the list be read again. */
+    if (!path.startsWith('/api/roster/shirts/')) {
+      return did()
+    }
+
+    if (path === '/api/roster/shirts/file') {
+      roster.shirtFiles = [{ ...asked, takenAt: '2026-12-28T18:30:00Z', takenBy: 'Milena Savić' }]
+
+      return did()
+    }
+
     if (path === '/api/roster/shirts/order') {
+      ordered = roster.shirtFiles
+      roster.shirtFiles = []
       const sizes = new Map(asked.shirts.map((one: { competitorId: number; size: 'M' }) => [one.competitorId, one.size]))
 
       roster.competitors = roster.competitors.map((one) => (sizes.has(one.competitorId) ? orderedOf(one, one.shirtSize ?? 'M') : one))
@@ -226,12 +245,13 @@ function theMaker(roster: Roster, before: () => Response | null = () => null) {
       return json({ at: '2027-01-20T10:00:00.123456Z' })
     }
 
+    roster.shirtFiles = ordered
     /* Marko was given his in the meantime. */
     roster.competitors = roster.competitors.map((one) =>
       one.competitorId === 101 || one.competitorId === 103 ? one : { ...one, shirts: [] },
     )
 
-    return json({ shirts: 3 })
+    return json({ shirts: 4 })
   })
 }
 
@@ -275,23 +295,23 @@ describe('the window „Majice”', () => {
     return kept
   }
 
-  /* Of the five members Stevan has his (an L, he is an M today), Marko (XL) and Petar (M) are men, and Jovana (S) and Ivana
-     (XXL) women. */
+  /* Of the six members Stevan has his (an L, he is an M today), Marko (XL) and Petar (M) are men, and Jovana (S), Ana (L) and
+     Ivana (XXL) women. */
   const BEFORE = [
     ['Veličina', 'Nenaručeno', 'Naručeno', 'Predato'],
     ['M muške', 'Ž ženske', 'M muške', 'Ž ženske'],
     ['XS', '0', '0', '0', '0', '0'],
     ['S', '0', '1', '0', '0', '0'],
     ['M', '1', '0', '0', '0', '0'],
-    ['L', '0', '0', '1', '0', '1'],
+    ['L', '0', '1', '1', '0', '1'],
     ['XL', '1', '0', '0', '0', '0'],
     ['XXL', '0', '1', '0', '0', '0'],
     ['XXXL', '0', '0', '0', '0', '0'],
-    ['Ukupno', '2', '2', '1', '0', '1'],
+    ['Ukupno', '2', '3', '1', '0', '1'],
   ]
 
   it('counts men and women of every size of the chosen season over the whole list, whatever the search leaves', async () => {
-    const server = serving(sample(twoSeasons, 2028))
+    const server = serving(sample((rows) => twoSeasons(withAna(rows)), 2028))
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
 
@@ -311,7 +331,7 @@ describe('the window „Majice”', () => {
 
   it('hands over the Excel file, orders exactly whom it counted, and takes that order back', async () => {
     const kept = downloads()
-    const roster = sample()
+    const roster = sample(withAna)
     const server = theMaker(roster)
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
@@ -319,19 +339,19 @@ describe('the window „Majice”', () => {
     const sheet = await open(user)
 
     /* Not downloaded yet, so the question says it, and „Odustani” writes nothing. */
-    await press(user, sheet, 'Označi kao naručene (4)')
+    await press(user, sheet, 'Označi kao naručene (5)')
 
     const acts = within(sheet).getByRole('group', { name: 'Narudžbina' })
 
     expect(acts).toHaveFocus()
-    expect(acts).toHaveTextContent('Označiti kao naručene: 4 majice?')
-    expect(acts).toHaveTextContent('Muških 2, ženskih 2. Sve prelaze u kolonu Naručeno.')
+    expect(acts).toHaveTextContent('Označiti kao naručene: 5 majica?')
+    expect(acts).toHaveTextContent('Muških 2, ženskih 3. Sve prelaze u kolonu Naručeno.')
     expect(acts).toHaveTextContent('Excel za ovu narudžbinu još nije preuzet.')
     await press(user, sheet, 'Odustani')
     expect(acts).toHaveFocus()
 
     await press(user, sheet, 'Preuzmi Excel')
-    expect(within(sheet).getByText('Excel je preuzet: 4 majice.').closest('[role="status"]')).not.toBeNull()
+    expect((await within(sheet).findByText('Excel je preuzet: 5 majica.')).closest('[role="status"]')).not.toBeNull()
     expect(kept.map((one) => one.name)).toEqual(['BTL-majice-2027.xlsx'])
 
     const rows = new DOMParser()
@@ -344,38 +364,46 @@ describe('the window „Majice”', () => {
       ...BEFORE.slice(2).map((line) => line.slice(0, 3)),
     ])
 
-    await press(user, sheet, 'Označi kao naručene (4)')
-    expect(acts).not.toHaveTextContent('Excel')
+    await press(user, sheet, 'Označi kao naručene (5)')
+    expect(acts).toHaveTextContent('Excel je preuzet 28.12.2026. 19:30 (Milena Savić). Brojevi u njemu su isti kao sada.')
+    expect(acts).not.toHaveTextContent('Od tada')
     /* Somebody joins after the count and before the press: the order does not name her, and she waits. */
     roster.competitors = roster.competitors.map((one) =>
       one.competitorId === 110 ? { ...one, memberships: [{ season: 2027, basis: 'feeExempt', ranked: true }] } : one,
     )
     await press(user, sheet, 'Da, naručene su')
 
-    await within(sheet).findByText('Označeno kao naručeno: 4 majice.')
-    await waitFor(() => expect(linesOf(sheet).at(-1)).toEqual(['Ukupno', '0', '1', '3', '2', '1']))
+    await within(sheet).findByText('Označeno kao naručeno: 5 majica.')
+    await waitFor(() => expect(linesOf(sheet).at(-1)).toEqual(['Ukupno', '0', '1', '3', '3', '1']))
     expect(acts).toHaveFocus()
 
     await press(user, sheet, 'Poništi')
-    await within(sheet).findByText('Vraćeno među nenaručene: 3 majice. Ostale su u međuvremenu predate ili izmenjene, pa nisu dirane.')
-    await waitFor(() => expect(linesOf(sheet).at(-1)).toEqual(['Ukupno', '1', '3', '2', '0', '1']))
+    await within(sheet).findByText('Vraćeno među nenaručene: 4 majice. Ostale su u međuvremenu predate ili izmenjene, pa nisu dirane.')
+    await waitFor(() => expect(linesOf(sheet).at(-1)).toEqual(['Ukupno', '1', '4', '2', '0', '1']))
     expect(within(sheet).queryByRole('button', { name: 'Poništi' })).toBeNull()
 
-    /* The list is not the one the file was written out of any more. */
-    await press(user, sheet, 'Označi kao naručene (4)')
-    expect(acts).toHaveTextContent('Spisak se promenio od preuzimanja. Preuzmi Excel ponovo.')
+    /* The file is this order's again, and the list is not the one it was written out of: Marko has his, and Sara joined. */
+    await press(user, sheet, 'Označi kao naručene (5)')
+    expect(acts).toHaveTextContent('Excel je preuzet 28.12.2026. 19:30 (Milena Savić). Od tada se spisak promenio:')
+    expect(within(acts).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      'L, ženske: u Excelu 1, sada 2',
+      'XL, muške: u Excelu 1, sada 0',
+    ])
+    expect(acts).toHaveTextContent('Preuzmi Excel ponovo, pa ga pošalji umesto starog.')
 
     expect(written(server.asked).map((one) => [one.path, one.init?.method, bodyOf(one.init)])).toEqual([
+      ['/api/roster/shirts/file', 'POST', { season: 2027, men: [0, 0, 1, 0, 1, 0, 0], women: [0, 1, 0, 1, 0, 1, 0] }],
       [
         '/api/roster/shirts/order',
         'POST',
         {
           season: 2027,
           shirts: [
-            { competitorId: 103, size: 'XL' },
-            { competitorId: 104, size: 'S' },
-            { competitorId: 105, size: 'M' },
-            { competitorId: 107, size: 'XXL' },
+            { competitorId: 103, size: 'XL', gender: 'M' },
+            { competitorId: 104, size: 'S', gender: 'F' },
+            { competitorId: 105, size: 'M', gender: 'M' },
+            { competitorId: 106, size: 'L', gender: 'F' },
+            { competitorId: 107, size: 'XXL', gender: 'F' },
           ],
         },
       ],
@@ -385,8 +413,89 @@ describe('the window „Majice”', () => {
     server.stop()
   }, SLOW)
 
+  it('knows the file when the window is opened again, and says every number that has changed since it was taken', async () => {
+    const kept = downloads()
+    const roster = sample(withAna)
+    const server = theMaker(roster)
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const first = await open(user)
+
+    await press(user, first, 'Preuzmi Excel')
+    await within(first).findByText('Excel je preuzet: 5 majica.')
+    await press(user, first, 'Zatvori')
+
+    const again = await open(user)
+
+    await press(user, again, 'Označi kao naručene (5)')
+    expect(within(again).getByText('Excel je preuzet 28.12.2026. 19:30 (Milena Savić). Brojevi u njemu su isti kao sada.')).toBeVisible()
+
+    /* The same five, and Petar's sex was put right: the number of shirts says nothing of it. */
+    roster.competitors = roster.competitors.map((one) => (one.competitorId === 105 ? { ...one, gender: 'F' } : one))
+    await press(user, again, 'Zatvori')
+    await user.click(boxIn(await theRosterRow(user, 'Stevan Ilić'), 'Predata'))
+    await waitFor(async () => expect(await theRosterRow(user, 'Petar Lazić')).toHaveTextContent('Ž 40-54'))
+
+    const last = await open(user)
+
+    await press(user, last, 'Označi kao naručene (5)')
+    expect(within(last).getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      'M, muške: u Excelu 1, sada 0',
+      'M, ženske: u Excelu 0, sada 1',
+    ])
+    expect(kept).toHaveLength(1)
+
+    server.stop()
+  }, SLOW)
+
+  it('says the file of the chosen season alone, and hands over none the server did not write down', async () => {
+    const kept = downloads()
+    const files = { ...sample(withAna), shirtFiles: [{ season: 2028, takenAt: '2026-12-28T18:30:00Z', takenBy: 'Milena Savić', men: [], women: [] }] }
+    const server = serving(files, () => refused('theFormIsNotComplete', 400))
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await open(user)
+
+    await press(user, sheet, 'Preuzmi Excel')
+    await within(sheet).findByText('Majica nije zabeležena. Osveži stranu i pokušaj ponovo.')
+    expect(kept).toEqual([])
+    expect(within(sheet).queryByText(/^Excel je preuzet/)).toBeNull()
+    await press(user, sheet, 'Označi kao naručene (5)')
+    expect(within(sheet).getByText('Excel za ovu narudžbinu još nije preuzet.')).toBeVisible()
+
+    server.stop()
+  }, SLOW)
+
+  it('keeps the focus and is closed by Escape when a refusal leaves nobody to order for', async () => {
+    const roster = sample(withAna)
+    const server = theMaker(roster, () => {
+      roster.competitors = roster.competitors.map((one) => ({
+        ...one,
+        shirts: [{ season: 2027, size: 'M', gender: one.gender, orderedOn: '2027-01-20', orderedBy: 'Nikola Minić' }],
+      }))
+
+      return refused('theCountHasMoved', 409)
+    })
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin')
+
+    const sheet = await open(user)
+
+    await press(user, sheet, 'Označi kao naručene (5)')
+    await press(user, sheet, 'Da, naručene su')
+    await within(sheet).findByRole('button', { name: 'Označi kao naručene (0)' })
+    expect(within(sheet).queryByRole('button', { name: 'Da, naručene su' })).toBeNull()
+    expect(within(sheet).getByRole('group', { name: 'Narudžbina' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    server.stop()
+  }, SLOW)
+
   it('says that nothing was marked when somebody has changed since, and shows the new numbers', async () => {
-    const roster = sample()
+    const roster = sample(withAna)
     const server = theMaker(roster, () => {
       roster.competitors = roster.competitors.map((one) => (one.competitorId === 105 ? { ...one, shirtSize: 'XXXL' } : one))
 
@@ -397,7 +506,7 @@ describe('the window „Majice”', () => {
 
     const sheet = await open(user)
 
-    await press(user, sheet, 'Označi kao naručene (4)')
+    await press(user, sheet, 'Označi kao naručene (5)')
     await press(user, sheet, 'Da, naručene su')
     await within(sheet).findByText(/^Spisak se u međuvremenu promenio, pa nijedna majica nije označena\./)
     await waitFor(() => expect(linesOf(sheet)[8]).toEqual(['XXXL', '1', '0', '0', '0', '0']))
@@ -408,20 +517,20 @@ describe('the window „Majice”', () => {
 
   it('takes the whole order back, and offers no „Poništi” where the answer does not say which order it was', async () => {
     const answers = [json({ at: '2027-01-20T10:00:00Z' }), json({}), json({})]
-    const server = serving(sample(), () => answers.shift() ?? null)
+    const server = serving(sample(withAna), () => answers.shift() ?? null)
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin')
 
     const sheet = await open(user)
     const mark = async () => {
-      await press(user, sheet, 'Označi kao naručene (4)')
+      await press(user, sheet, 'Označi kao naručene (5)')
       await press(user, sheet, 'Da, naručene su')
-      await within(sheet).findByText('Označeno kao naručeno: 4 majice.')
+      await within(sheet).findByText('Označeno kao naručeno: 5 majica.')
     }
 
     await mark()
     await press(user, sheet, 'Poništi')
-    await within(sheet).findByText('Vraćeno među nenaručene: 4 majice.')
+    await within(sheet).findByText('Vraćeno među nenaručene: 5 majica.')
     await mark()
     expect(within(sheet).queryByRole('button', { name: 'Poništi' })).toBeNull()
 
@@ -463,7 +572,7 @@ describe('the filter „Majica” of the panel', () => {
     const server = serving(
       sample((rows) =>
         rows.map((one) =>
-          one.competitorId === 103 ? { ...one, shirts: [{ season: 2027, size: 'S', orderedOn: '2027-01-04', orderedBy: 'Nikola Minić' }] } : one,
+          one.competitorId === 103 ? { ...one, shirts: [{ season: 2027, size: 'S', gender: 'M', orderedOn: '2027-01-04', orderedBy: 'Nikola Minić' }] } : one,
         ),
       ),
     )

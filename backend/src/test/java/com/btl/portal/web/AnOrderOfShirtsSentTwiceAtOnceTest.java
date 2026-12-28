@@ -82,6 +82,7 @@ class AnOrderOfShirtsSentTwiceAtOnceTest {
 
 	@AfterEach
 	void takeBackWhatWasCommitted() {
+		db.sql("delete from shirt_file").update();
 		members.forEach(one -> db.sql("delete from competitor where id = ?").param(one).update());
 		THE_TWO.forEach(one -> db.sql("delete from account where email = ?").param(one).update());
 	}
@@ -93,8 +94,8 @@ class AnOrderOfShirtsSentTwiceAtOnceTest {
 
 		try {
 			holdingTheRow.executeWithoutResult(heldOpen -> {
-				db.sql("insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by_name)"
-						+ " values (?, 2027, 'M', now(), 'Niko')").param(members.getFirst()).update();
+				db.sql("insert into member_shirt (competitor_id, season, size, gender, ordered_at, ordered_by_name)"
+						+ " values (?, 2027, 'M', 'F', now(), 'Niko')").param(members.getFirst()).update();
 				assertThat(BlockedBehindThisHold.count(db)).isZero();
 
 				submitted.add(pool.submit(() -> order(0, 0, 1, 2)));
@@ -129,12 +130,16 @@ class AnOrderOfShirtsSentTwiceAtOnceTest {
 	@Test
 	void aRefusedOrderLeavesNothingBehind() throws Exception {
 		db.sql("update competitor set shirt_size = 'L' where id = ?").param(members.get(2)).update();
+		db.sql("insert into shirt_file (season, men, women, taken_at, taken_by_name)"
+				+ " values (2027, '{0,0,0,0,0,0,0}', '{0,0,3,0,0,0,0}', now(), 'Sava')").update();
 
 		MockHttpServletResponse answer = order(0, 0, 1, 2);
 
 		assertThat(answer.getStatus()).isEqualTo(409);
 		assertThat(answer.getContentAsString()).isEqualTo("{\"reason\":\"theCountHasMoved\"}");
 		assertThat(ordered()).isEmpty();
+		assertThat(db.sql("select ordered_at is null from shirt_file").query(Boolean.class).single())
+				.as("the file still waits for its order").isTrue();
 	}
 
 	private List<String> ordered() {
@@ -145,8 +150,8 @@ class AnOrderOfShirtsSentTwiceAtOnceTest {
 	private MockHttpServletResponse order(int who, int first, int second, int third) throws Exception {
 		return http.perform(post("/api/roster/shirts/order").with(csrf())
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(who).secret()))
-						.contentType(MediaType.APPLICATION_JSON).content(RosterShirtApiTest.order(2027, members.get(first), "M",
-								members.get(second), "M", members.get(third), "M")))
+						.contentType(MediaType.APPLICATION_JSON).content(RosterShirtApiTest.order(2027, members.get(first), "M", "F",
+								members.get(second), "M", "F", members.get(third), "M", "F")))
 				.andReturn().getResponse();
 	}
 

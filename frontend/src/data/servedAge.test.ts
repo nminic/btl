@@ -549,6 +549,7 @@ describe('what the portal serves about how old somebody is', () => {
        prikazu nosi svoju godinu”): a season of the league, never a year of birth. */
     'roster.json:competitors.tasks.season',
     'roster.json:seasonOnSale',
+    'roster.json:shirtFiles.season',
     /* The first season a team scores in (V11, `team.first_season`), answered to the administration for „boduje od
        2027” (the plan of 20.12.2026): a season of the league and a fact about a team, never anybody's birth. */
     'teams.json:firstSeason',

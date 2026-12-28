@@ -3148,7 +3148,14 @@
       },
       "askSays": "Men’s {men}, women’s {women}. All of them move to the column Ordered.",
       "notDownloaded": "The Excel file for this order has not been downloaded yet.",
-      "changedSinceTheFile": "The list has changed since the download. Download the Excel file again.",
+      "takenOn": "The Excel file was downloaded on {when} ({who}).",
+      "sameAsTheFile": "Its numbers are the same as now.",
+      "changedSinceTheFile": "The list has changed since then:",
+      "difference": {
+        "M": "{size}, men's: {before} in the file, {now} now",
+        "F": "{size}, women's: {before} in the file, {now} now"
+      },
+      "takeItAgain": "Download the Excel file again and send it instead of the old one.",
       "yes": "Yes, they are ordered",
       "no": "Cancel",
       "done": {

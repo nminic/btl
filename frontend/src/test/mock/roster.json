@@ -48,6 +48,7 @@
         {
           "season": 2027,
           "size": "L",
+          "gender": "M",
           "orderedOn": "2027-01-04",
           "orderedBy": "Nikola Minić",
           "givenOn": "2027-01-10",
@@ -561,6 +562,15 @@
       "lastSent": {},
       "shirtSize": "L",
       "shirts": []
+    }
+  ],
+  "shirtFiles": [
+    {
+      "season": 2027,
+      "takenAt": "2026-12-28T18:30:00Z",
+      "takenBy": "Nikola Minić",
+      "men": [0, 0, 1, 0, 1, 0, 0],
+      "women": [0, 1, 0, 0, 0, 1, 0]
     }
   ]
 }

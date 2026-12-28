@@ -37,7 +37,7 @@ function everyAnswer(dir = MOCK, prefix = ''): Record<string, unknown> {
   )
 }
 
-const SERVED: { seasonOnSale: number; competitors: Record<string, unknown>[] } = JSON.parse(
+const SERVED: { seasonOnSale: number; competitors: Record<string, unknown>[]; shirtFiles: Record<string, unknown>[] } = JSON.parse(
   readFileSync(join(MOCK, 'roster.json'), 'utf-8'),
 )
 
@@ -50,6 +50,8 @@ const SAMPLE: Answers = {
   '/api/roster': {
     seasonOnSale: SERVED.seasonOnSale,
     competitors: SERVED.competitors.map((one) => (one.competitorId === 104 ? { ...one, memberNumber: '000010' } : one)),
+    /* Taken before three of the numbers changed, so the question of the shirts is as long as it is with three of them. */
+    shirtFiles: SERVED.shirtFiles.map((one) => ({ ...one, men: [0, 0, 2, 0, 0, 0, 0], women: [0, 1, 0, 0, 0, 0, 0] })),
   },
 }
 
@@ -66,7 +68,7 @@ const WIDTHS: { at: At; name: string }[] = [
 ]
 
 /** The list of the sample, as far as a case changes it. */
-function readRoster(): { competitors: { memberships: unknown[] }[] } {
+function readRoster(): { competitors: { gender: string; memberships: unknown[] }[] } {
   return JSON.parse(readFileSync(join(MOCK, 'roster.json'), 'utf-8'))
 }
 
@@ -464,7 +466,7 @@ for (const { at, name } of [...WIDTHS, WIDEST, NARROWEST]) {
             firstName: 'Aleksandrina',
             lastName: 'Hadžistefanović-Vukmirović',
             shirtSize: 'XXL',
-            shirts: [{ season: 2027, size: 'XXXL', orderedOn: '2027-01-04', orderedBy: 'Nikola Minić' }],
+            shirts: [{ season: 2027, size: 'XXXL', gender: one.gender, orderedOn: '2027-01-04', orderedBy: 'Nikola Minić' }],
           },
     )
 
@@ -503,6 +505,9 @@ for (const { path, all, language, file } of [
 
     await page.getByRole('button', { name: all }).click()
     await page.getByRole('button', { name: /^(Majice|Shirts)$/ }).click()
+
+    /* The server writes the numbers of the file down before the browser is handed it. */
+    await page.route('**/api/roster/shirts/file', (route) => route.fulfill({ status: 204 }))
 
     const kept = page.waitForEvent('download')
 

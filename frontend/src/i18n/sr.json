@@ -3148,7 +3148,14 @@
       },
       "askSays": "Muških {men}, ženskih {women}. Sve prelaze u kolonu Naručeno.",
       "notDownloaded": "Excel za ovu narudžbinu još nije preuzet.",
-      "changedSinceTheFile": "Spisak se promenio od preuzimanja. Preuzmi Excel ponovo.",
+      "takenOn": "Excel je preuzet {when} ({who}).",
+      "sameAsTheFile": "Brojevi u njemu su isti kao sada.",
+      "changedSinceTheFile": "Od tada se spisak promenio:",
+      "difference": {
+        "M": "{size}, muške: u Excelu {before}, sada {now}",
+        "F": "{size}, ženske: u Excelu {before}, sada {now}"
+      },
+      "takeItAgain": "Preuzmi Excel ponovo, pa ga pošalji umesto starog.",
       "yes": "Da, naručene su",
       "no": "Odustani",
       "done": {

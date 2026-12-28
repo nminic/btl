@@ -403,7 +403,7 @@ describe('the order', () => {
 
   it('the shirt by the size the cell writes, and of one size whoever has none first and whoever was given it last, in both directions', () => {
     const held = [{ season: 2027, basis: 'feeExempt' as const, ranked: true }]
-    const ordered = (size: 'XS' | 'S') => ({ season: 2027, size, orderedOn: '2027-01-03', orderedBy: 'Milena Savić' })
+    const ordered = (size: 'XS' | 'S') => ({ season: 2027, size, gender: 'M' as const, orderedOn: '2027-01-03', orderedBy: 'Milena Savić' })
     const given = (size: 'XS' | 'S') => [{ ...ordered(size), givenOn: '2027-01-09', givenBy: 'Milena Savić' }]
     const rows = [
       row({ competitorId: 1, shirtSize: 'XXL', memberships: held }),

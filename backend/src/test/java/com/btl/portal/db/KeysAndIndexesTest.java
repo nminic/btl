@@ -370,6 +370,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("competitor_note_pk", false, "a surrogate key: a member has as many notes as are written, and none has a place"),
 			/* V159. The shirt of a season, and also the other end of member_shirt_competitor_fk, which it leads with. */
 			new Key("member_shirt_pk", false, "one shirt of a season to one member, written when it is ordered and deleted when it was a mistake"),
+			/* V160. The last Excel file of the shirts of a season. */
+			new Key("shirt_file_pk", false, "one file of a season, the next one written over it"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the
 			   strip is an order that is NOT deferred: it moves one swap at a time, through a free place past the
 			   end, so no statement moves a range (V111 says why). */
@@ -787,6 +789,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of member_shirt_ordered_by_fk, which a deleted account empties (V159)"),
 			new Index("member_shirt_given_by_idx",
 					"the other end of member_shirt_given_by_fk, which a deleted account empties (V159)"),
+			new Index("shirt_file_taken_by_idx",
+					"the other end of shirt_file_taken_by_fk, which a deleted account empties (V160)"),
 			new Index("letter_sent_account_idx",
 					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"),
 			new Index("price_change_price_row_idx",

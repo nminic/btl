@@ -40,7 +40,7 @@ class MemberShirtConstraintsTest extends DatabaseTest {
 		}
 	}
 
-	private static final String INSERT = "insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by,"
+	private static final String INSERT = "insert into member_shirt (competitor_id, season, size, gender, ordered_at, ordered_by,"
 			+ " ordered_by_name, given_at, given_by, given_by_name) values ";
 
 	private static final String HE = "(select id from competitor where member_number = '009941')";
@@ -68,25 +68,27 @@ class MemberShirtConstraintsTest extends DatabaseTest {
 	}
 
 	static List<Violation> violations() {
-		String his = "(" + HE + ", 2027, 'M', now(), null, 'Ana'";
+		String his = "(" + HE + ", 2027, 'M', 'M', now(), null, 'Ana'";
 
 		return List.of(
-				Violation.of("member_shirt_pk", his + NOT_GIVEN + ", (" + HE + ", 2027, 'L', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.of("member_shirt_competitor_fk", "(-1, 2027, 'M', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.of("member_shirt_ordered_by_fk", "(" + HE + ", 2027, 'M', now(), -1, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_pk", his + NOT_GIVEN + ", (" + HE + ", 2027, 'L', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_competitor_fk", "(-1, 2027, 'M', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_ordered_by_fk", "(" + HE + ", 2027, 'M', 'M', now(), -1, 'Ana'" + NOT_GIVEN),
 				Violation.of("member_shirt_given_by_fk", his + ", now(), -1, 'Ana')"),
 				Violation.of("member_shirt_season_not_before_the_league",
-						"(" + HE + ", 2026, 'M', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.of("member_shirt_size_known", "(" + HE + ", 2027, 'XXS', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.of("member_shirt_ordered_by_name_not_blank", "(" + HE + ", 2027, 'M', now(), null, '  '" + NOT_GIVEN),
+						"(" + HE + ", 2026, 'M', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_size_known", "(" + HE + ", 2027, 'XXS', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_gender_known", "(" + HE + ", 2027, 'M', 'X', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.of("member_shirt_ordered_by_name_not_blank", "(" + HE + ", 2027, 'M', 'M', now(), null, '  '" + NOT_GIVEN),
 				Violation.of("member_shirt_given_by_name_not_blank", his + ", now(), null, '  ')"),
 				Violation.of("member_shirt_given_is_whole", his + ", now(), null, null)"),
 				Violation.of("member_shirt_nobody_gave_what_was_not_given", his + ", null, " + WHO_WROTE + ", null)"),
-				Violation.missing("competitor_id", "(null, 2027, 'M', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.missing("season", "(" + HE + ", null, 'M', now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.missing("size", "(" + HE + ", 2027, null, now(), null, 'Ana'" + NOT_GIVEN),
-				Violation.missing("ordered_at", "(" + HE + ", 2027, 'M', null, null, 'Ana'" + NOT_GIVEN),
-				Violation.missing("ordered_by_name", "(" + HE + ", 2027, 'M', now(), null, null" + NOT_GIVEN));
+				Violation.missing("competitor_id", "(null, 2027, 'M', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.missing("season", "(" + HE + ", null, 'M', 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.missing("size", "(" + HE + ", 2027, null, 'M', now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.missing("gender", "(" + HE + ", 2027, 'M', null, now(), null, 'Ana'" + NOT_GIVEN),
+				Violation.missing("ordered_at", "(" + HE + ", 2027, 'M', 'M', null, null, 'Ana'" + NOT_GIVEN),
+				Violation.missing("ordered_by_name", "(" + HE + ", 2027, 'M', 'M', now(), null, null" + NOT_GIVEN));
 	}
 
 	@ParameterizedTest
@@ -115,7 +117,7 @@ class MemberShirtConstraintsTest extends DatabaseTest {
 	/** The other half of „whole”: a name with no day is refused by the same constraint. */
 	@Test
 	void aNameWithNoDayIsNotAGiving() {
-		assertThatThrownBy(() -> db.sql(INSERT + "(" + HE + ", 2027, 'M', now(), null, 'Ana', null, null, 'Ana')").update())
+		assertThatThrownBy(() -> db.sql(INSERT + "(" + HE + ", 2027, 'M', 'M', now(), null, 'Ana', null, null, 'Ana')").update())
 				.isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("member_shirt_given_is_whole");
 	}
 
@@ -125,14 +127,14 @@ class MemberShirtConstraintsTest extends DatabaseTest {
 	void everySizeAMemberCanHaveCanBeOrdered(String size) {
 		db.sql("update competitor set shirt_size = ? where member_number = '009941'").param(size).update();
 
-		assertThat(db.sql("insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by_name)"
-				+ " select id, 2027, shirt_size, now(), 'Ana' from competitor where member_number = '009941'").update()).isOne();
+		assertThat(db.sql("insert into member_shirt (competitor_id, season, size, gender, ordered_at, ordered_by_name)"
+				+ " select id, 2027, shirt_size, gender, now(), 'Ana' from competitor where member_number = '009941'").update()).isOne();
 	}
 
 	@Test
 	void itGoesWithTheMemberAndOnlyWithHim() {
-		db.sql(INSERT + "(" + HE + ", 2027, 'M', now(), null, 'Ana'" + NOT_GIVEN + ", (" + HE
-				+ ", 2028, 'L', now(), null, 'Ana', now(), null, 'Ana'), (" + THE_OTHER + ", 2027, 'S', now(), null, 'Ana'"
+		db.sql(INSERT + "(" + HE + ", 2027, 'M', 'M', now(), null, 'Ana'" + NOT_GIVEN + ", (" + HE
+				+ ", 2028, 'L', 'M', now(), null, 'Ana', now(), null, 'Ana'), (" + THE_OTHER + ", 2027, 'S', 'M', now(), null, 'Ana'"
 				+ NOT_GIVEN).update();
 
 		db.sql("delete from competitor where member_number = '009941'").update();
@@ -142,7 +144,7 @@ class MemberShirtConstraintsTest extends DatabaseTest {
 
 	@Test
 	void theNamesStayWhenTheAccountThatWroteThemDownGoes() {
-		db.sql(INSERT + "(" + HE + ", 2027, 'M', now(), " + WHO_WROTE + ", 'Majica Narucila', now(), " + WHO_WROTE
+		db.sql(INSERT + "(" + HE + ", 2027, 'M', 'M', now(), " + WHO_WROTE + ", 'Majica Narucila', now(), " + WHO_WROTE
 				+ ", 'Majica Predala')").update();
 
 		db.sql("delete from account where email = 'majice@primer.rs'").update();

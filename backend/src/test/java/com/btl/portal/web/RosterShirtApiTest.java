@@ -55,8 +55,13 @@ class RosterShirtApiTest {
 
 	private static final String A_COMPETITOR = "takmicar-majice@primer.rs";
 
-	private static final String OF_THE_THIRD = "{\"season\":2027,\"size\":\"XS\",\"orderedOn\":\"2027-01-02\","
+	private static final String OF_THE_THIRD = "{\"season\":2027,\"size\":\"XS\",\"gender\":\"F\",\"orderedOn\":\"2027-01-02\","
 			+ "\"orderedBy\":\"Neko Drugi\",\"givenOn\":\"2027-01-05\",\"givenBy\":\"Neko Treci\"}";
+
+	/** Treci is a man, and the shirt that was ordered for him was a woman's. */
+	private static final List<String> WOMEN = List.of("Olga", "Nova", "Vera");
+
+	private static final String OF_2027 = file(2027, "[0,0,1,0,0,0,0]", "[0,0,0,2,0,0,0]");
 
 	@Autowired
 	private MockMvc http;
@@ -99,7 +104,7 @@ class RosterShirtApiTest {
 
 	@Test
 	void theDoorIsTheScreens() throws Exception {
-		String everybody = order(2027, rade, "M");
+		String everybody = order(2027, rade, "M", "M");
 
 		assertThat(http.perform(put("/api/roster/" + rade + "/shirt").with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content("{\"season\":2027,\"given\":true}"))
@@ -111,7 +116,12 @@ class RosterShirtApiTest {
 						.contentType(MediaType.APPLICATION_JSON).content("{\"season\":2027,\"at\":\"2027-01-02T11:00:00Z\"}"))
 				.andReturn().getResponse().getStatus()).as("a visitor").isEqualTo(401);
 
+		assertThat(http.perform(post("/api/roster/shirts/file").with(csrf())
+						.contentType(MediaType.APPLICATION_JSON).content(OF_2027))
+				.andReturn().getResponse().getStatus()).as("a visitor").isEqualTo(401);
+
 		for (String without : List.of(OVER_THE_EVENTS, A_COMPETITOR)) {
+			assertThat(taken(without, OF_2027).getStatus()).isEqualTo(404);
 			assertThat(give(without, rade, 2027, true).getStatus()).isEqualTo(404);
 			assertThat(order(without, rade, 2027, true).getStatus()).isEqualTo(404);
 			assertThat(orderAll(without, everybody).getStatus()).isEqualTo(404);
@@ -119,12 +129,13 @@ class RosterShirtApiTest {
 		}
 
 		assertThat(shirtsOf("Rade")).as("nobody of them wrote a thing").isEmpty();
+		assertThat(files()).as("nor of the file").isEmpty();
 
 		assertThat(give(OVER_THE_MEMBERS, rade, 2027, true).getStatus()).isEqualTo(200);
 		assertThat(give(THE_SUPERADMIN, olga, 2027, true).getStatus()).isEqualTo(200);
 		/* She holds 2027 and 2028 (review of PR 1088): the shirt of one season is not written for the later one too. */
 		assertThat(shirtsOf("Olga")).as("one season, the one asked").singleElement().asString().contains("\"season\":2027");
-		assertThat(orderAll(OVER_THE_MEMBERS, order(2028, olga, "L")).getStatus()).isEqualTo(200);
+		assertThat(orderAll(OVER_THE_MEMBERS, order(2028, olga, "L", "F")).getStatus()).isEqualTo(200);
 	}
 
 	/** What the route answers is what the list then carries: his season, his size, the day and who ordered it. */
@@ -135,13 +146,13 @@ class RosterShirtApiTest {
 		JsonNode shirt = read(order(OVER_THE_MEMBERS, olga, 2028, true));
 		Instant at = at("ordered_at", olga);
 
-		assertThat(shirt.toString()).isEqualTo("{\"season\":2028,\"size\":\"L\",\"orderedOn\":\"" + day(at)
+		assertThat(shirt.toString()).isEqualTo("{\"season\":2028,\"size\":\"L\",\"gender\":\"F\",\"orderedOn\":\"" + day(at)
 				+ "\",\"orderedBy\":\"Mila Majic\"}");
 		assertThat(at).isBetween(Instant.now().minusSeconds(600), Instant.now());
 		assertThat(db.sql("select ordered_by from member_shirt where competitor_id = ? and season = 2028").param(olga)
 				.query(Long.class).single()).isEqualTo(accountOf(OVER_THE_MEMBERS));
 		assertThat(shirtsOf("Olga")).as("2027 was not touched").containsExactly(
-				"{\"season\":2027,\"size\":\"M\",\"orderedOn\":\"2027-03-04\",\"orderedBy\":\"Prvi Beleznik\"}",
+				"{\"season\":2027,\"size\":\"M\",\"gender\":\"F\",\"orderedOn\":\"2027-03-04\",\"orderedBy\":\"Prvi Beleznik\"}",
 				shirt.toString());
 		assertThat(shirtsOf("Rade")).isEmpty();
 	}
@@ -155,7 +166,7 @@ class RosterShirtApiTest {
 		String today = day(at("given_at", olga));
 
 		assertThat(at("ordered_at", olga)).isEqualTo(at("given_at", olga));
-		assertThat(shirt.toString()).isEqualTo("{\"season\":2028,\"size\":\"L\",\"orderedOn\":\"" + today
+		assertThat(shirt.toString()).isEqualTo("{\"season\":2028,\"size\":\"L\",\"gender\":\"F\",\"orderedOn\":\"" + today
 				+ "\",\"orderedBy\":\"Mila Majic\",\"givenOn\":\"" + today + "\",\"givenBy\":\"Mila Majic\"}");
 		assertThat(db.sql("select given_by from member_shirt where competitor_id = ? and season = 2028").param(olga)
 				.query(Long.class).single()).isEqualTo(accountOf(OVER_THE_MEMBERS));
@@ -186,9 +197,9 @@ class RosterShirtApiTest {
 		given(olga, 2027, "2027-04-05 22:30:00+00", "Treci Beleznik");
 
 		assertThat(shirtsOf("Olga")).containsExactly(
-				"{\"season\":2027,\"size\":\"M\",\"orderedOn\":\"2027-03-05\",\"orderedBy\":\"Prvi Beleznik\","
+				"{\"season\":2027,\"size\":\"M\",\"gender\":\"F\",\"orderedOn\":\"2027-03-05\",\"orderedBy\":\"Prvi Beleznik\","
 						+ "\"givenOn\":\"2027-04-06\",\"givenBy\":\"Treci Beleznik\"}",
-				"{\"season\":2028,\"size\":\"XXL\",\"orderedOn\":\"2028-02-01\",\"orderedBy\":\"Drugi Beleznik\"}");
+				"{\"season\":2028,\"size\":\"XXL\",\"gender\":\"F\",\"orderedOn\":\"2028-02-01\",\"orderedBy\":\"Drugi Beleznik\"}");
 		assertThat(shirtsOf("Treci")).containsExactly(OF_THE_THIRD);
 		assertThat(row("Olga").path("shirtSize").asString()).isEqualTo("L");
 		assertThat(row("Treci").path("shirtSize").asString()).isEqualTo("S");
@@ -202,6 +213,19 @@ class RosterShirtApiTest {
 
 		assertThat(row("Rade").path("shirts").get(0).path("size").asString()).isEqualTo("M");
 		assertThat(row("Rade").path("shirtSize").asString()).isEqualTo("XXXL");
+	}
+
+	/** The maker is sent men's and women's shirts apart, so a sex put right later does not move one that was ordered. */
+	@Test
+	void theSexItWasOrderedInStaysWhenHisIsPutRight() throws Exception {
+		order(OVER_THE_MEMBERS, rade, 2027, true);
+		give(OVER_THE_MEMBERS, olga, 2027, true);
+		db.sql("update competitor set gender = case gender when 'M' then 'F' else 'M' end where id in (?, ?)")
+				.params(rade, olga).update();
+
+		assertThat(row("Rade").path("shirts").get(0).path("gender").asString()).isEqualTo("M");
+		assertThat(row("Olga").path("shirts").get(0).path("gender").asString()).isEqualTo("F");
+		assertThat(row("Rade").path("gender").asString()).isEqualTo("F");
 	}
 
 	/** Two administrators at one table: the second is told what the first wrote. */
@@ -239,7 +263,7 @@ class RosterShirtApiTest {
 		for (int time = 0; time < 2; time++) {
 			assertThat(give(OVER_THE_MEMBERS, rade, 2027, false).getStatus()).isEqualTo(204);
 			assertThat(shirtsOf("Rade")).containsExactly(
-					"{\"season\":2027,\"size\":\"M\",\"orderedOn\":\"2027-01-03\",\"orderedBy\":\"Prvi Beleznik\"}");
+					"{\"season\":2027,\"size\":\"M\",\"gender\":\"M\",\"orderedOn\":\"2027-01-03\",\"orderedBy\":\"Prvi Beleznik\"}");
 		}
 
 		assertThat(shirtsOf("Treci")).as("another man of the season keeps his").containsExactly(OF_THE_THIRD);
@@ -287,15 +311,15 @@ class RosterShirtApiTest {
 		long joined = competitor("000094", "Nova", "M");
 		HeldOn.season(db, joined, 2027, "feeExempt");
 
-		MockHttpServletResponse answer = orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", rade, "M"));
+		MockHttpServletResponse answer = orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", "F", rade, "M", "M"));
 
 		assertThat(OffsetDateTime.parse(read(answer).path("at").asString()).toInstant()).isEqualTo(at("ordered_at", rade));
 
 		String today = day(at("ordered_at", rade));
 
-		assertThat(shirtsOf("Rade")).containsExactly("{\"season\":2027,\"size\":\"M\",\"orderedOn\":\"" + today
+		assertThat(shirtsOf("Rade")).containsExactly("{\"season\":2027,\"size\":\"M\",\"gender\":\"M\",\"orderedOn\":\"" + today
 				+ "\",\"orderedBy\":\"Mila Majic\"}");
-		assertThat(shirtsOf("Olga")).containsExactly("{\"season\":2027,\"size\":\"L\",\"orderedOn\":\"" + today
+		assertThat(shirtsOf("Olga")).containsExactly("{\"season\":2027,\"size\":\"L\",\"gender\":\"F\",\"orderedOn\":\"" + today
 				+ "\",\"orderedBy\":\"Mila Majic\"}");
 		assertThat(shirtsOf("Nova")).as("she joined after the count").isEmpty();
 		assertThat(db.sql("select distinct ordered_by from member_shirt where competitor_id in (?, ?)").params(rade, olga)
@@ -315,7 +339,7 @@ class RosterShirtApiTest {
 		long vera = competitor("000095", "Vera", "S");
 		HeldOn.season(db, vera, 2027, "feeExempt");
 
-		String at = read(orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", rade, "M", nova, "M", vera, "S"))).path("at").asString();
+		String at = read(orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", "F", rade, "M", "M", nova, "M", "F", vera, "S", "F"))).path("at").asString();
 		db.sql("update member_shirt set ordered_at = ordered_at + interval '1 microsecond' where competitor_id = ?")
 				.param(olga).update();
 		give(OVER_THE_MEMBERS, rade, 2027, true);
@@ -335,9 +359,10 @@ class RosterShirtApiTest {
 	/** One of them is not as he was counted, whichever way, and then nobody is ordered for. */
 	@Test
 	void aCountThatMovedOrdersNothing() throws Exception {
-		for (String moved : List.of(order(2027, olga, "L", rade, "S"), order(2028, olga, "L", rade, "M"),
-				order(2027, olga, "L", treci, "S"), order(2027, olga, "L", olga, "L"),
-				order(2027, olga, "L", 999_999_999L, "M"))) {
+		for (String moved : List.of(order(2027, olga, "L", "F", rade, "S", "M"), order(2027, olga, "L", "M", rade, "M", "M"),
+				order(2028, olga, "L", "F", rade, "M", "M"),
+				order(2027, olga, "L", "F", treci, "S", "M"), order(2027, olga, "L", "F", olga, "L", "F"),
+				order(2027, olga, "L", "F", 999_999_999L, "M", "M"))) {
 			MockHttpServletResponse answer = orderAll(OVER_THE_MEMBERS, moved);
 
 			assertThat(answer.getStatus()).as(moved).isEqualTo(409);
@@ -350,6 +375,57 @@ class RosterShirtApiTest {
 		assertThat(shirtsOf("Treci")).containsExactly(OF_THE_THIRD);
 	}
 
+	/** What was in the file, when and by whom it was taken, of every season apart, and the next one written over it. */
+	@Test
+	void theListSaysWhatTheLastFileOfASeasonHeld() throws Exception {
+		assertThat(taken(THE_SUPERADMIN, file(2028, "[7,0,0,0,0,0,0]", "[0,0,0,0,0,0,0]")).getStatus()).isEqualTo(204);
+		assertThat(taken(THE_SUPERADMIN, file(2027, "[1,2,3,4,5,6,7]", "[7,6,5,4,3,2,1]")).getStatus()).isEqualTo(204);
+		db.sql("update shirt_file set taken_at = '2027-01-02 11:00:00+00'").update();
+		assertThat(taken(OVER_THE_MEMBERS, OF_2027).getStatus()).isEqualTo(204);
+
+		List<JsonNode> files = files();
+
+		assertThat(files).hasSize(2);
+		assertThat(OffsetDateTime.parse(files.getFirst().path("takenAt").asString()).toInstant())
+				.isBetween(Instant.now().minusSeconds(600), Instant.now());
+		assertThat(files.getFirst().toString()).startsWith("{\"season\":2027,\"takenAt\":\"")
+				.endsWith("\",\"takenBy\":\"Mila Majic\",\"men\":[0,0,1,0,0,0,0],\"women\":[0,0,0,2,0,0,0]}");
+		assertThat(files.getLast().toString()).isEqualTo("{\"season\":2028,\"takenAt\":\"2027-01-02T11:00:00Z\","
+				+ "\"takenBy\":\"Sava Majic\",\"men\":[7,0,0,0,0,0,0],\"women\":[0,0,0,0,0,0,0]}");
+		assertThat(db.sql("select taken_by from shirt_file where season = 2027").query(Long.class).single())
+				.isEqualTo(accountOf(OVER_THE_MEMBERS));
+	}
+
+	/** The next order has no file until one is taken for it, and an order taken back has its own again. */
+	@Test
+	void aFileBelongsToTheOrderWrittenDownAfterIt() throws Exception {
+		taken(OVER_THE_MEMBERS, OF_2027);
+		taken(OVER_THE_MEMBERS, file(2028, "[7,0,0,0,0,0,0]", "[0,0,0,0,0,0,0]"));
+		List<JsonNode> both = files();
+
+		order(OVER_THE_MEMBERS, rade, 2027, true);
+		assertThat(files()).as("one box is no order of the file").isEqualTo(both);
+		order(OVER_THE_MEMBERS, rade, 2027, false);
+
+		String undo = "{\"season\":2027,\"at\":\"" + read(orderAll(OVER_THE_MEMBERS, order(2027, olga, "L", "F", rade, "M", "M")))
+				.path("at").asString() + "\"}";
+
+		assertThat(files()).containsExactly(both.getLast());
+		undo(THE_SUPERADMIN, undo);
+		assertThat(files()).as("nothing of his was taken back").containsExactly(both.getLast());
+		undo(OVER_THE_MEMBERS, undo);
+		assertThat(files()).isEqualTo(both);
+
+		/* One order has its file, and the other season is ordered and taken back: the first one's stays where it is. */
+		orderAll(OVER_THE_MEMBERS, order(2027, rade, "M", "M"));
+		String ofTheNext = read(orderAll(OVER_THE_MEMBERS, order(2028, olga, "L", "F"))).path("at").asString();
+		undo(OVER_THE_MEMBERS, "{\"season\":2028,\"at\":\"" + ofTheNext + "\"}");
+		assertThat(files()).containsExactly(both.getLast());
+
+		taken(OVER_THE_MEMBERS, OF_2027);
+		assertThat(files()).as("a file for whoever is left").hasSize(2);
+	}
+
 	@Test
 	void aRequestThatDoesNotSayIsRefusedAndAStrangerIsNotThere() throws Exception {
 		for (String silence : List.of("{}", "{\"season\":2027}", "{\"given\":true}", "{\"ordered\":true}",
@@ -358,15 +434,27 @@ class RosterShirtApiTest {
 		}
 
 		for (String silence : List.of("{}", "{\"season\":2027}", "{\"season\":2027,\"shirts\":[]}",
-				"{\"season\":2027,\"shirts\":[null]}", "{\"season\":2027,\"shirts\":[{\"size\":\"M\"}]}",
-				"{\"season\":2027,\"shirts\":[{\"competitorId\":" + rade + "}]}",
-				"{\"shirts\":[{\"competitorId\":" + rade + ",\"size\":\"M\"}]}")) {
+				"{\"season\":2027,\"shirts\":[null]}", "{\"season\":2027,\"shirts\":[{\"size\":\"M\",\"gender\":\"M\"}]}",
+				"{\"season\":2027,\"shirts\":[{\"competitorId\":" + rade + ",\"gender\":\"M\"}]}",
+				"{\"season\":2027,\"shirts\":[{\"competitorId\":" + rade + ",\"size\":\"M\"}]}",
+				order(2027, rade, "M", "M").replace("\"season\":2027,", ""))) {
 			refusedAsNotComplete(silence, orderAll(THE_SUPERADMIN, silence));
 		}
 
 		for (String silence : List.of("{}", "{\"season\":2027}", "{\"at\":\"2027-01-02T11:00:00Z\"}")) {
 			refusedAsNotComplete(silence, undo(THE_SUPERADMIN, silence));
 		}
+
+		String whole = file(2027, "[0,0,0,0,0,0,0]", "[0,0,0,0,0,0,1]");
+
+		for (String silence : List.of("{}", whole.replace("\"season\":2027,", ""), whole.replace("2027", "2026"),
+				whole.replace("\"men\"", "\"nesto\""), whole.replace("\"women\"", "\"nesto\""),
+				file(2027, "[0,0,0,0,0,0]", "[0,0,0,0,0,0,1]"), file(2027, "[0,0,0,0,0,0,null]", "[0,0,0,0,0,0,1]"),
+				file(2027, "[0,0,0,0,0,0,1]", "[0,0,0,0,0,0,-1]"))) {
+			refusedAsNotComplete(silence, taken(THE_SUPERADMIN, silence));
+		}
+
+		assertThat(files()).isEmpty();
 
 		assertThat(give(THE_SUPERADMIN, history, 2027, true).getStatus()).isEqualTo(404);
 		assertThat(order(THE_SUPERADMIN, 999_999_999L, 2027, false).getStatus()).isEqualTo(404);
@@ -386,13 +474,14 @@ class RosterShirtApiTest {
 		return write(email, competitor, "{\"season\":" + season + ",\"ordered\":" + ordered + "}");
 	}
 
-	/** The body of an order: a season, and after it a member and the size he was counted in, in turn. */
-	static String order(int season, Object... membersAndSizes) {
+	/** The body of an order: a season, and after it a member, the size and the sex he was counted in, in turn. */
+	static String order(int season, Object... counted) {
 		StringBuilder shirts = new StringBuilder();
 
-		for (int i = 0; i < membersAndSizes.length; i += 2) {
-			shirts.append(i == 0 ? "" : ",").append("{\"competitorId\":").append(membersAndSizes[i])
-					.append(",\"size\":\"").append(membersAndSizes[i + 1]).append("\"}");
+		for (int i = 0; i < counted.length; i += 3) {
+			shirts.append(i == 0 ? "" : ",").append("{\"competitorId\":").append(counted[i])
+					.append(",\"size\":\"").append(counted[i + 1]).append("\"")
+					.append(",\"gender\":\"").append(counted[i + 2]).append("\"}");
 		}
 
 		return "{\"season\":" + season + ",\"shirts\":[" + shirts + "]}";
@@ -400,6 +489,14 @@ class RosterShirtApiTest {
 
 	private MockHttpServletResponse orderAll(String email, String body) throws Exception {
 		return sent("/api/roster/shirts/order", email, body);
+	}
+
+	private MockHttpServletResponse taken(String email, String body) throws Exception {
+		return sent("/api/roster/shirts/file", email, body);
+	}
+
+	private static String file(int season, String men, String women) {
+		return "{\"season\":" + season + ",\"men\":" + men + ",\"women\":" + women + "}";
 	}
 
 	private MockHttpServletResponse undo(String email, String body) throws Exception {
@@ -437,12 +534,18 @@ class RosterShirtApiTest {
 		return new ObjectMapper().readTree(answer.getContentAsString(StandardCharsets.UTF_8));
 	}
 
-	private JsonNode row(String firstName) throws Exception {
-		JsonNode roster = read(http.perform(get("/api/roster")
+	private JsonNode roster() throws Exception {
+		return read(http.perform(get("/api/roster")
 						.cookie(new Cookie(SessionCookie.NAME, sessions.get(THE_SUPERADMIN).secret())))
 				.andReturn().getResponse());
+	}
 
-		return StreamSupport.stream(roster.path("competitors").spliterator(), false)
+	private List<JsonNode> files() throws Exception {
+		return StreamSupport.stream(roster().path("shirtFiles").spliterator(), false).toList();
+	}
+
+	private JsonNode row(String firstName) throws Exception {
+		return StreamSupport.stream(roster().path("competitors").spliterator(), false)
 				.filter(one -> one.path("firstName").asString().equals(firstName)).findFirst().orElseThrow();
 	}
 
@@ -451,9 +554,9 @@ class RosterShirtApiTest {
 	}
 
 	private void ordered(long competitor, int season, String size, String at, String by) {
-		db.sql("insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by_name)"
-						+ " values (?, ?, ?, ?::timestamptz, ?)")
-				.params(competitor, season, size, at, by).update();
+		db.sql("insert into member_shirt (competitor_id, season, size, gender, ordered_at, ordered_by_name)"
+						+ " values (?, ?, ?, ?, ?::timestamptz, ?)")
+				.params(competitor, season, size, competitor == olga || competitor == treci ? "F" : "M", at, by).update();
 	}
 
 	private void given(long competitor, int season, String at, String by) {
@@ -464,10 +567,10 @@ class RosterShirtApiTest {
 	private long competitor(String number, String first, String size) {
 		return db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
 						+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address,"
-						+ " shirt_size, health_statement_at) values (?, ?, 'Majic', 'M', date '1990-05-05',"
+						+ " shirt_size, health_statement_at) values (?, ?, 'Majic', ?, date '1990-05-05',"
 						+ " (select id from place where rank = 1), 2027, substr(md5(?), 1, 16), '', false, 'none', 'Otac',"
 						+ " 'Ulica 1', ?, timestamptz '2026-09-01 10:00:00+00') returning id")
-				.params(number, first, first, size).query(Long.class).single();
+				.params(number, first, WOMEN.contains(first) ? "F" : "M", first, size).query(Long.class).single();
 	}
 
 	private void staff(String email, String first, String role, String right) {

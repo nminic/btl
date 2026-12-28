@@ -312,6 +312,8 @@ describe('a sentence with a value put into it', () => {
       '? (RosterPanel.tsx)',
       /* „Naručena” and „Predata” of a shirt: the season in figures, the size as it is printed on it and the name as it is. */
       '? (RosterShirtParts.tsx)',
+      /* The size and two counts in figures, for the men's and for the women's of a changed number (28.12.2026). */
+      '? (RosterShirtParts.tsx) <- formatNumber',
       '? (RosterWindows.tsx)',
       /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
          results draw (phase 2 of „Događaji”, 21.12.2026): the same call, with the same values. */
@@ -1144,6 +1146,7 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.shirt.now',
       'rosterScreen.shirt.orderedOn <- formatNumericDate',
       'rosterScreen.shirt.sheet',
+      'rosterScreen.shirt.takenOn <- formatMoment',
       'rosterScreen.shirt.title',
       'rosterScreen.shirt.undone',
       'rosterScreen.standingHead',

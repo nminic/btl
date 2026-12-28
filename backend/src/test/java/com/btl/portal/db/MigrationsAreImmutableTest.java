@@ -1179,8 +1179,11 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			   them (owner, 28.12.2026); nothing is added to the schema. */
 			new Applied("158", "V158__warsaw_alicante_rio_and_shanghai_have_serbian_names.sql", 82651974),
 			/* V159. The shirt of a season is ordered before it is given (owner, 28.12.2026): `shirt_given` becomes `member_shirt`
-			   with every row carried over (MemberShirtCarriedOverTest). Pinned LAST. */
-			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", 1989101415));
+			   with every row carried over (MemberShirtCarriedOverTest). */
+			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", 1989101415),
+			/* V160. An ordered shirt keeps the sex it was ordered in, and `shirt_file` remembers the last Excel file of a
+			   season (OrderedShirtTakesItsSexCarriedOverTest). Pinned LAST. */
+			new Applied("160", "V160__an_ordered_shirt_keeps_its_sex_and_its_excel_file_is_remembered.sql", -1391929426));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

@@ -824,6 +824,8 @@ class CompetitorEventRaceAndResultTest extends DatabaseTest {
 				"season_team_member.season_team_member_team_fk cascade",
 				/* V103. What Facebook was last asked about a profile carries his name in the address, and goes with him. */
 				"shared_card.shared_card_member_fk cascade",
+				/* V160. The administrator who took the file goes, and the name he took it under stays. */
+				"shirt_file.shirt_file_taken_by_fk set null",
 				/* V111. A sponsor's logo empties when its picture goes, as a league's mark does (`league_logo_fk`): a
 				   sponsor with no logo is a row the administration still has, and the front page leaves it out. */
 				"sponsor.sponsor_logo_fk set null",

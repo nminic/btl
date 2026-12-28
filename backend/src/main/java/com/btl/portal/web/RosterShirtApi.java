@@ -37,6 +37,7 @@ import java.util.Optional;
  * {@code {season, given}}.</li>
  * <li>{@code POST /api/roster/shirts/order}, everybody the window „Majice” counted, at once, and
  * {@code POST /api/roster/shirts/order/undo}, that one press taken back.</li>
+ * <li>{@code POST /api/roster/shirts/file}, that the Excel file of the order was taken, and what was in it.</li>
  * </ul>
  *
  * <p><b>Only a member of that season has one</b>, asked in the statement that writes the row, so a season cancelled a
@@ -63,12 +64,15 @@ class RosterShirtApi {
 	/** He has the shirt, so it was ordered. */
 	static final String THE_SHIRT_IS_GIVEN = "theShirtIsGiven";
 
-	/** Somebody of the order is no longer as he was counted: another size, no member any more, or ordered already. */
+	/** Somebody of the order is no longer as he was counted: another size or sex, no member any more, or ordered already. */
 	static final String THE_COUNT_HAS_MOVED = "theCountHasMoved";
+
+	/** The seven of {@code member_shirt_size_known} (V159). */
+	private static final int SIZES = 7;
 
 	private static final String THE_COLUMNS =
 			"""
-			insert into member_shirt (competitor_id, season, size, ordered_at, ordered_by, ordered_by_name""";
+			insert into member_shirt (competitor_id, season, size, gender, ordered_at, ordered_by, ordered_by_name""";
 
 	private final JdbcClient db;
 
@@ -95,8 +99,8 @@ class RosterShirtApi {
 	record Asked(Integer season, Boolean ordered, Boolean given) {
 	}
 
-	/** One member of an order, in the size he was counted in. */
-	record Counted(Long competitorId, String size) {
+	/** One member of an order, in the size and under the sex he was counted in. */
+	record Counted(Long competitorId, String size, String gender) {
 	}
 
 	/** @param shirts everybody the window counted, and nobody else is ordered for */
@@ -111,6 +115,25 @@ class RosterShirtApi {
 	record Undo(Integer season, OffsetDateTime at) {
 	}
 
+	/**
+	 * THE EXCEL FILE AS IT WAS TAKEN: its two columns, each the seven sizes in their order. The numbers are said by whoever
+	 * made the file and are not counted here, because they are what was sent to the maker, right or wrong.
+	 */
+	record TheFile(Integer season, List<Integer> men, List<Integer> women) {
+
+		private boolean isWhole() {
+			return season != null && season >= SeasonClock.FIRST_SEASON && isAColumn(men) && isAColumn(women);
+		}
+
+		private static boolean isAColumn(List<Integer> counts) {
+			return counts != null && counts.size() == SIZES && counts.stream().allMatch(one -> one != null && one >= 0);
+		}
+	}
+
+	/** The last file of a season that no order has been written down after. */
+	record TakenFile(int season, OffsetDateTime takenAt, String takenBy, List<Integer> men, List<Integer> women) {
+	}
+
 	/** @param shirts how many are not ordered any more, which is fewer than were when some were given since */
 	record TakenBack(int shirts) {
 	}
@@ -119,11 +142,12 @@ class RosterShirtApi {
 	 * One shirt of a season.
 	 *
 	 * @param size      the size that was ordered, which is not his size of today when he has changed it since
+	 * @param gender    the sex it was ordered in, which stays when his is put right later
 	 * @param orderedOn the day, in the league's zone
 	 * @param orderedBy the name it was written down under, which outlives the account
 	 * @param givenOn   the day he was given it, or nothing while he was not
 	 */
-	record Shirt(int season, String size, LocalDate orderedOn, String orderedBy,
+	record Shirt(int season, String size, String gender, LocalDate orderedOn, String orderedBy,
 			@JsonInclude(JsonInclude.Include.NON_NULL) LocalDate givenOn,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String givenBy) {
 	}
@@ -152,7 +176,7 @@ class RosterShirtApi {
 
 	private ResponseEntity<?> order(long competitorId, int season, WhoIsAsking.Member asking) {
 		inOneTransaction.executeWithoutResult(committing -> db
-				.sql(THE_COLUMNS + ") select c.id, m.season, c.shirt_size, ?, ?, ? from competitor c"
+				.sql(THE_COLUMNS + ") select c.id, m.season, c.shirt_size, c.gender, ?, ?, ? from competitor c"
 						+ " join membership m on m.competitor_id = c.id and m.season = ? where c.id = ?"
 						+ " on conflict (competitor_id, season) do nothing")
 				.params(now(), asking.account(), memberOfAccount.nameOf(asking.account()), season, competitorId)
@@ -167,7 +191,7 @@ class RosterShirtApi {
 
 		inOneTransaction.executeWithoutResult(committing -> db
 				.sql(THE_COLUMNS + ", given_at, given_by, given_by_name)"
-						+ " select c.id, m.season, c.shirt_size, ?, ?, ?, ?, ?, ? from competitor c"
+						+ " select c.id, m.season, c.shirt_size, c.gender, ?, ?, ?, ?, ?, ? from competitor c"
 						+ " join membership m on m.competitor_id = c.id and m.season = ? where c.id = ?"
 						+ " on conflict (competitor_id, season) do update set given_at = excluded.given_at,"
 						+ " given_by = excluded.given_by, given_by_name = excluded.given_by_name"
@@ -200,11 +224,12 @@ class RosterShirtApi {
 	}
 
 	/**
-	 * EVERYBODY THE WINDOW COUNTED, IN THE SIZE HE WAS COUNTED IN, OR NOBODY.
+	 * EVERYBODY THE WINDOW COUNTED, IN THE SIZE AND THE SEX HE WAS COUNTED IN, OR NOBODY.
 	 *
 	 * <p>The numbers go to the maker before this is pressed, so what is written down has to be those numbers. Whoever
-	 * joined since is not in the request and stays not ordered; whoever changed his size, stopped being a member or was
-	 * ordered by somebody else makes the count another one, and then nothing is written ({@link #THE_COUNT_HAS_MOVED}).
+	 * joined since is not in the request and stays not ordered; whoever changed his size or had his sex put right, stopped
+	 * being a member or was ordered by somebody else makes the count another one, and then nothing is written
+	 * ({@link #THE_COUNT_HAS_MOVED}).
 	 *
 	 * <p>The rows go in by the key, so two orders sent at once queue behind one another and neither holds what the other
 	 * waits for: the second finds the first one's rows and is refused whole.
@@ -215,25 +240,31 @@ class RosterShirtApi {
 		List<Counted> shirts = order.shirts();
 
 		if (order.season() == null || shirts == null || shirts.isEmpty() || shirts.stream()
-				.anyMatch(one -> one == null || one.competitorId() == null || one.size() == null)) {
+				.anyMatch(one -> one == null || one.competitorId() == null || one.size() == null || one.gender() == null)) {
 			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
 		OffsetDateTime at = now();
 		Boolean written = inOneTransaction.execute(committing -> {
-			int rows = db.sql(THE_COLUMNS + ") select c.id, m.season, c.shirt_size, ?, ?, ?"
-							+ " from unnest(cast(? as bigint[]), cast(? as text[])) as counted (id, size)"
+			int rows = db.sql(THE_COLUMNS + ") select c.id, m.season, c.shirt_size, c.gender, ?, ?, ?"
+							+ " from unnest(cast(? as bigint[]), cast(? as text[]), cast(? as text[])) as counted (id, size, gender)"
 							+ " join competitor c on c.id = counted.id and c.shirt_size = counted.size"
+							+ " and c.gender = counted.gender"
 							+ " join membership m on m.competitor_id = c.id and m.season = ?"
 							+ " order by c.id on conflict (competitor_id, season) do nothing")
 					.params(at, asking.account(), memberOfAccount.nameOf(asking.account()),
 							shirts.stream().map(Counted::competitorId).toArray(Long[]::new),
-							shirts.stream().map(Counted::size).toArray(String[]::new), order.season())
+							shirts.stream().map(Counted::size).toArray(String[]::new),
+							shirts.stream().map(Counted::gender).toArray(String[]::new), order.season())
 					.update();
 
 			if (rows != shirts.size()) {
 				committing.setRollbackOnly();
 			}
+
+			/* The file that was taken before this is this order's, and the next order has none until it is taken. */
+			db.sql("update shirt_file set ordered_at = ? where season = ? and ordered_at is null")
+					.params(at, order.season()).update();
 
 			return rows == shirts.size();
 		});
@@ -253,9 +284,45 @@ class RosterShirtApi {
 			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
 		}
 
-		return ResponseEntity.ok(new TakenBack(db
-				.sql("delete from member_shirt where season = ? and ordered_at = ? and ordered_by = ? and given_at is null")
-				.params(undo.season(), undo.at(), asking.account()).update()));
+		return ResponseEntity.ok(inOneTransaction.execute(committing -> {
+			int shirts = db.sql("delete from member_shirt where season = ? and ordered_at = ? and ordered_by = ?"
+					+ " and given_at is null").params(undo.season(), undo.at(), asking.account()).update();
+
+			if (shirts > 0) {
+				db.sql("update shirt_file set ordered_at = null where season = ? and ordered_at = ?")
+						.params(undo.season(), undo.at()).update();
+			}
+
+			return new TakenBack(shirts);
+		}));
+	}
+
+	/** THE EXCEL FILE WAS TAKEN: said before the browser hands it over, so there is no file the portal does not know of. */
+	@PostMapping("/api/roster/shirts/file")
+	@RightIsNeeded(CompetitorApi.OVER_THE_MEMBERS)
+	ResponseEntity<?> taken(@RequestBody TheFile file, @AuthenticationPrincipal WhoIsAsking.Member asking) {
+		if (!file.isWhole()) {
+			return refused(HttpStatus.BAD_REQUEST, THE_FORM_IS_NOT_COMPLETE);
+		}
+
+		db.sql("insert into shirt_file (season, men, women, taken_at, taken_by, taken_by_name) values (?, ?, ?, ?, ?, ?)"
+						+ " on conflict (season) do update set men = excluded.men, women = excluded.women,"
+						+ " taken_at = excluded.taken_at, taken_by = excluded.taken_by,"
+						+ " taken_by_name = excluded.taken_by_name, ordered_at = null")
+				.params(file.season(), file.men().toArray(Integer[]::new), file.women().toArray(Integer[]::new), now(),
+						asking.account(), memberOfAccount.nameOf(asking.account()))
+				.update();
+
+		return ResponseEntity.noContent().build();
+	}
+
+	/** The file every season waits to be ordered by, for the question of the window ({@link RosterApi.Roster}). */
+	static List<TakenFile> files(JdbcClient db) {
+		return db.sql("select season, taken_at, taken_by_name, men, women from shirt_file where ordered_at is null"
+						+ " order by season")
+				.query((row, i) -> new TakenFile(row.getInt(1), row.getObject(2, OffsetDateTime.class), row.getString(3),
+						List.of((Integer[]) row.getArray(4).getArray()), List.of((Integer[]) row.getArray(5).getArray())))
+				.list();
 	}
 
 	private OffsetDateTime now() {
@@ -286,12 +353,13 @@ class RosterShirtApi {
 	static Map<Long, List<Shirt>> shirts(JdbcClient db, Long only) {
 		Map<Long, List<Shirt>> shirts = new HashMap<>();
 
-		db.sql("select competitor_id, season, size, ordered_at, ordered_by_name, given_at, given_by_name from member_shirt"
+		db.sql("select competitor_id, season, size, gender, ordered_at, ordered_by_name, given_at, given_by_name"
+						+ " from member_shirt"
 						+ " where competitor_id = coalesce(cast(? as bigint), competitor_id) order by competitor_id, season")
 				.param(only)
 				.query((row, i) -> shirts.computeIfAbsent(row.getLong(1), any -> new ArrayList<>())
-						.add(new Shirt(row.getInt(2), row.getString(3), day(row, 4), row.getString(5), day(row, 6),
-								row.getString(7))))
+						.add(new Shirt(row.getInt(2), row.getString(3), row.getString(4), day(row, 5), row.getString(6),
+								day(row, 7), row.getString(8))))
 				.list();
 
 		return shirts;
