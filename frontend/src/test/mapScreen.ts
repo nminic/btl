@@ -29,7 +29,8 @@ export function aMapScreen(size = { width: 720, height: 500 }, { canvases = Infi
     constructor(tell: IntersectionObserverCallback, options?: IntersectionObserverInit) {
       this.held = {
         tell: (seen: boolean) => tell([intersecting({ isIntersecting: seen })], watcher()),
-        ahead: options?.rootMargin !== undefined,
+        /* A margin that reaches past the screen is one that looks ahead; one that draws in asks about the screen. */
+        ahead: Number.parseFloat(options?.rootMargin ?? '0') > 0,
       }
     }
 
