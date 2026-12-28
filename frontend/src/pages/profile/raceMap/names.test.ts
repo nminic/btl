@@ -126,6 +126,13 @@ describe('the names of a picture at rest', () => {
     ])
   })
 
+  it('moved off a button still stand on a small light where they are among the first', () => {
+    const off = [spot(beograd, 300, 200), ...[[270, 200], [300, 223], [300, 178]].map(([x = 0, y = 0]) => small('x'.repeat(200), x, y))]
+    const names = resting(picture(off, { buttons: [[310, 190, 400, 210]] }))
+
+    expect(names.map((one) => [one.said, one.side])).toEqual([['Beograd', 1]])
+  })
+
   it('leave the year clear beyond the first ones alone', () => {
     const tenth = small('Deseti', 200, 200)
     const at = (over: Box) => resting(picture([...nine, tenth], { size: TELEPHONE, over: [over] }))
@@ -181,6 +188,7 @@ describe('the names on the way', () => {
 
     expect(names(new Map())[0]).toEqual(['Novi', 0])
     expect(names(new Map([[older.place, 0]]))[0]).toEqual(['Stari', 0])
+    expect(namesOn(picture([older]), LETTERS, nothing, 0, new Map([[older.place, 2]])).map((one) => one.side)).toEqual([2])
   })
 
   it('are no more than there always were, beside those that stay to the end', () => {

@@ -22,6 +22,8 @@ class ARaceStartsByTheClockOfItsTownTest extends ACalendarOfACase {
 
 	private static final long BOSTON = 4930956;
 
+	private static final long RIO = 3451190;
+
 	private static final long BELGRADE = 792680;
 
 	/** A town of the same country that is not in the file. */
@@ -69,6 +71,15 @@ class ARaceStartsByTheClockOfItsTownTest extends ACalendarOfACase {
 		assertThat(read("/api/races", thereRun, "startsAt")).isEqualTo("2027-04-19T13:30:00Z");
 		/* And what is shown is the clock of the place, as it was. */
 		assertThat(read("/api/races", thereRun, "startTime")).isEqualTo("09:30");
+	}
+
+	/** The race of 28.05.2027 in Rio de Janeiro (owner, 28.12.2026), where it is three hours before Greenwich. */
+	@Test
+	void theSameFigureInRioIsFiveHoursAfterTheOneInBelgrade() throws Exception {
+		heldIn(RIO, there);
+
+		assertThat(read("/api/events", there, "startsAt")).isEqualTo("2027-04-19T12:30:00Z");
+		assertThat(read("/api/races", thereRun, "startsAt")).isEqualTo("2027-04-19T12:30:00Z");
 	}
 
 	/** Neither the clock of another town of the country, nor the clock of a town of that name. */

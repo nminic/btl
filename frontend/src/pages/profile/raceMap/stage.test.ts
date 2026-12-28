@@ -572,21 +572,18 @@ describe('the names on the map', () => {
 
     expect(said(latest()).sort()).toEqual(['Beograd', 'Niš', 'Zagreb'])
     stage.chooseCountry(must(stage.atlas.countries.find((one) => one.code === 'HR'), 'HR'))
-    screen.frames(500)
+    screen.frames(1)
+    expect(latest().spots.filter((one) => one.x > 8 && one.x < 712), 'the others are still in the picture').toHaveLength(3)
     expect(said(latest())).toEqual(['Zagreb'])
   })
 
-  it('leave the far journeys their buttons before these come, and the year its room while it is shown', () => {
+  it('beyond the first ones leave the year its room while it is shown', () => {
     const stage = full(1, 326, 360)
     const rest = said(latest())
-    const beyond = must(latest().labels.at(-1), 'the last name')
-    const there = (from: View[]) => from.filter((view) => view.labels.some((one) => one.said === beyond.said && one.side === beyond.side))
 
     /* The year stands over all of the map, so nothing beyond the first names has room until it is gone. */
     screen.stand('.racemap__year', 0, 0, 326, 360)
-
-    const year = over('racemap__year')
-
+    over('racemap__year')
     views.length = 0
     stage.toggle()
     screen.frames(200)
@@ -594,20 +591,36 @@ describe('the names on the map', () => {
     screen.frames(3000)
     expect(stage.playing).toBe(false)
     expect(said(latest()), 'the year that is still on the page keeps names out of the picture at rest').toEqual(rest)
-    year.remove()
 
-    /* A button that stood there at the end and is gone while its journey is not lit. */
-    screen.stand('.racemap__over', beyond.x, beyond.y - 2, 10, 4)
+  })
+
+  it('beyond the first ones keep clear of a button of the end while it is not there yet, also from a chosen country', () => {
+    const stage = full(2, 720, 440)
+    const [country] = stage.atlas.countries
+    const played = () => {
+      views.length = 0
+      stage.toggle()
+      screen.frames(3000)
+
+      return views.filter((view) => view.moment.playing)
+    }
+    const beyond = latest().labels.slice(16)
+    const there = (from: View[], one: View['labels'][number]) =>
+      from.filter((view) => view.labels.length > 16 && view.labels.slice(16).some((name) => name.said === one.said && name.side === one.side)).length
+    const free = played()
+    const seen = must([...beyond].sort((left, right) => there(free, right) - there(free, left))[0], 'the one that is there the longest')
+
+    expect(there(free, seen)).toBeGreaterThan(20)
 
     const button = over('racemap__over')
 
+    screen.stand('.racemap__over', seen.x, seen.y - 2, 10, 4)
     stage.back()
     screen.frames(500)
-    expect(there([latest()])).toHaveLength(0)
-    stage.toggle()
+    /* A country is chosen, and the journeys have no button while it is. */
+    stage.chooseCountry(must(country, 'a country'))
     button.remove()
-    views.length = 0
-    screen.frames(60)
-    expect(there(views)).toHaveLength(0)
+    screen.frames(500)
+    expect(there(played(), seen)).toBe(0)
   })
 })
