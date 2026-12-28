@@ -176,6 +176,13 @@ describe('a race that starts after midnight in Belgrade', () => {
     expect(heard()).toEqual(['Danas je dan trke'])
   })
 
+  it('leaves what stands under the head on the day of the race with it, the boxes of the course and of the plan', async () => {
+    await open(MONDAY, { startsAt: `${MONDAY}T23:00:00Z` })
+
+    expect(await screen.findByRole('region', { name: 'Koliko bodova očekuješ?' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Staza' })).toBeInTheDocument()
+  })
+
   it('is over once it has started, and the day of the race with it', async () => {
     await open(MONDAY, evening)
     await screen.findByRole('heading', { level: 1 })

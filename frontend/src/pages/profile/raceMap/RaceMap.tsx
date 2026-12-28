@@ -110,12 +110,14 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
     }
   }, [stage, withPlanned])
 
+  const card = useWatched(stage, map.status)
+
   if (map.status === 'ready' && stage === null) {
     return null
   }
 
   return (
-    <section className="profile__card racemap" aria-labelledby={title} aria-busy={map.status === 'loading'}>
+    <section ref={card} className="profile__card racemap" aria-labelledby={title} aria-busy={map.status === 'loading'}>
       <h2 className="profile__card-title" id={title}>
         {t('profile.map.title')}
       </h2>
@@ -128,6 +130,44 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
       )}
     </section>
   )
+}
+
+/** The middle line of the screen, as a margin of the root that leaves nothing of it above and below. */
+const THE_MIDDLE = '-50% 0px'
+
+/** Writes on the card whether its map is what is being watched, the thing at the middle of the screen, which decides what
+ *  the browser holds the page by (`RaceMap.css`). Asked again with every picture, since the one on its way and the drawn
+ *  one are two elements; and taken off before the browser lays out a card with no map, so that the words of a read that
+ *  failed stay where the map was. */
+function useWatched(stage: Stage | null, status: string) {
+  const card = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    const map = card.current?.querySelector('.racemap__map')
+
+    if (!map) {
+      card.current?.removeAttribute('data-watched')
+
+      return
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      return
+    }
+
+    const sight = new IntersectionObserver(
+      (entries) => {
+        card.current?.toggleAttribute('data-watched', entries.at(-1)?.isIntersecting === true)
+      },
+      { rootMargin: THE_MIDDLE },
+    )
+
+    sight.observe(map)
+
+    return () => sight.disconnect()
+  }, [stage, status])
+
+  return card
 }
 
 /** The room of the map while its places are on their way, so that what is under it does not move when they come: the

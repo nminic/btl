@@ -95,15 +95,35 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQu
  * first has been painted), and a letter pressed before that is not counted.
  *
  * <p>**A RUN ITS MEMBER CHANGED UNDER THE OPEN WINDOW IS A TASK NOBODY HAS SEEN** ({@code shown} is the moment of the run
- * the window stands on): no letter is heard until it has been drawn and for {@link SECOND_PRESS_WITHIN} after, so a second
+ * the window stands on): nothing is heard until it has been drawn and for {@link SECOND_PRESS_WITHIN} after, so a second
  * O of the press the route refused, or an „o” still being typed into a field that went with the old run, approves nothing.
  * Every letter and not only the one that decided (MY reading, from the review of PR 1089: the hand that was typing decided
  * nothing, so it has no letter to be compared with).
+ *
+ * <p>**THE SILENCE LASTS UNTIL THE HAND HAS STOPPED FOR {@link SECOND_PRESS_WITHIN}, AND IT HOLDS FOR THE BUTTONS THAT
+ * DECIDE AS WELL** (MY reading, from the review of PR 1113, not a decision of the owner's): every key pressed and every
+ * decision asked for while it lasts makes it last that much longer. A hand that goes on typing would otherwise approve the
+ * changed run after half a second, and then the next one, and Enter, the space bar or a click on „Odobri” would approve it
+ * at once. The buttons are not switched off and keep the focus, so nothing is said to a screen reader; {@code stillQuiet}
+ * is what a decision asks before it goes. A window that came on after a decision is not a changed run and is never quiet.
  */
 function useTheKeysOfTheWindow(shown: string | null) {
   /* Heard from this time on. */
   const quietUntil = useRef(0)
   const drawnAs = useRef(shown)
+
+  /* Whether the changed run is still not to be acted on, and if so, one more half second from this press. */
+  const stillQuiet = useCallback((): boolean => {
+    const now = performance.now()
+
+    if (now >= quietUntil.current) {
+      return false
+    }
+
+    quietUntil.current = Math.max(quietUntil.current, now + SECOND_PRESS_WITHIN)
+
+    return true
+  }, [])
 
   useLayoutEffect(() => {
     if (drawnAs.current === shown) {
@@ -125,7 +145,7 @@ function useTheKeysOfTheWindow(shown: string | null) {
     }
   }, [shown])
 
-  return useCallback((body: HTMLDivElement) => {
+  const body = useCallback((body: HTMLDivElement) => {
     let drawn = false
     let shownAt = 0
     let before = theLetterThatCameBefore()
@@ -135,7 +155,8 @@ function useTheKeysOfTheWindow(shown: string | null) {
       putTheLetterDown()
     }
     const hear = (pressed: KeyboardEvent) => {
-      if (drawn && performance.now() >= quietUntil.current) {
+      /* The key first, so one pressed before the window is drawn still counts as a hand that has not stopped. */
+      if (!stillQuiet() && drawn) {
         pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
       }
     }
@@ -157,7 +178,9 @@ function useTheKeysOfTheWindow(shown: string | null) {
       cancelAnimationFrame(second)
       body.ownerDocument.removeEventListener('keydown', hear)
     }
-  }, [])
+  }, [stillQuiet])
+
+  return { body, stillQuiet }
 }
 
 /** What a task is called when the window says which comes next. */
@@ -251,7 +274,7 @@ export function RunWindow({
     }
   }, [one.runSentAt])
 
-  const body = useTheKeysOfTheWindow(one.runSentAt)
+  const { body, stillQuiet } = useTheKeysOfTheWindow(one.runSentAt)
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
   const day = task.day
@@ -267,6 +290,11 @@ export function RunWindow({
 
   /** The window's own decision, and the boxes over it closed on any answer (owner, 02.10.2026). */
   const send = (answered: Parameters<typeof decide>[1]) => {
+    /* Every button that decides comes through here: not yet, on a run changed under the hand (`useTheKeysOfTheWindow`). */
+    if (stillQuiet()) {
+      return
+    }
+
     void decide(one, answered, () => {
       setReason(null)
       setFixing(null)

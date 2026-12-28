@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest'
 import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearResourceCache } from '../../../data/client'
@@ -352,17 +353,37 @@ describe('the words searched for on „Takmičari”', () => {
     expect(roster.length).toBeGreaterThan(8)
     expect(others.length).toBeGreaterThan(0)
 
-    /* A press that opens another tab does not leave the panel, so every link can be pressed on the one drawing of it. */
+    /* A press whose default is already prevented leaves the panel where it stands, so every link can be pressed on the one
+       drawing of it; to the link it is the same plain press. */
+    const stay = (pressed: Event) => {
+      pressed.preventDefault()
+    }
+
+    document.addEventListener('click', stay, true)
+    onTestFinished(() => document.removeEventListener('click', stay, true))
+
     for (const one of roster) {
       rememberRosterTerm('Petar')
-      fireEvent.click(one, { ctrlKey: true })
+      fireEvent.click(one)
       expect(rememberedRosterTerm(), one.outerHTML).toBe('')
     }
 
     for (const one of others) {
       rememberRosterTerm('Petar')
-      fireEvent.click(one, { ctrlKey: true })
+      fireEvent.click(one)
       expect(rememberedRosterTerm(), one.outerHTML).toBe('Petar')
+    }
+
+    /* A press that opens the list elsewhere (another tab or window, a download) leaves this tab on the
+       panel, with its words. */
+    for (const one of roster) {
+      for (const how of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]) {
+        rememberRosterTerm('Petar')
+        fireEvent.click(one, how)
+        /* The middle button makes no click in a browser, only this. */
+        fireEvent(one, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+        expect(rememberedRosterTerm(), `${JSON.stringify(how)} ${one.outerHTML}`).toBe('Petar')
+      }
     }
 
     rememberRosterTerm('')
