@@ -3237,8 +3237,8 @@ class VerificationWriteApiTest {
 				.param(run).update();
 
 		assertThat(decideWith(THE_SUPERADMIN, run, makingTheRaceIn("Planinska trka", "Planinska",
-				"Žabljak", "ME")).getStatus()).isEqualTo(200);
-		assertThat(theEventAt("planinska-trka-2027").city()).isEqualTo("Žabljak");
+				"Žabljačko Polje", "ME")).getStatus()).isEqualTo(200);
+		assertThat(theEventAt("planinska-trka-2027").city()).isEqualTo("Žabljačko Polje");
 	}
 
 	/**

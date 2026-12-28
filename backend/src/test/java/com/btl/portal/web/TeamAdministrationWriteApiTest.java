@@ -1345,6 +1345,7 @@ class TeamAdministrationWriteApiTest {
 	 */
 	@Test
 	void aTownOfTheCodebookTypedByTheAdministrationStandsOnItsRowWhenATeamIsMadeAndWhenItIsChanged() throws Exception {
+		freeMembersInsideTheWindow();
 		assertThat(makeAs(THE_SUPERADMIN, whole("Probni krug", FREE, "", "").replace("  Zemunsko Polje  ", "Vienna")
 				.replace("\"RS\"", "\"AT\"")).getStatus()).isEqualTo(201);
 		assertThat(theTownOf("probni-krug")).isEqualTo("2761369|-");
