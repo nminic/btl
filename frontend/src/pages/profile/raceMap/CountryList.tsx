@@ -20,7 +20,7 @@ export function CountryList({
   onPlace: (place: Place, pressed: HTMLElement) => void
 }) {
   const { t } = useI18n()
-  const { countries } = stage.atlas
+  const { countries } = useStage(stage, (now) => now.atlas)
   const chosen = useStage(stage, (now) => now.chosen)
   const most = Math.max(...countries.map((one) => one.runs.length))
 
@@ -31,7 +31,11 @@ export function CountryList({
         items={countries}
         atFirst={COUNTRIES_AT_FIRST}
         from={COUNTRIES_AT_FIRST + 2}
-        more={(count) => t('profile.map.moreCountries', { count })}
+        more={{
+          ran: (count) => t('profile.map.moreCountries', { count }),
+          planned: (count) => t('profile.map.plannedCountries', { count }),
+          plannedAlone: (count) => t('profile.map.morePlannedCountries', { count }),
+        }}
         keyOf={(country) => country.code}
       >
         {(country) => (
@@ -113,7 +117,11 @@ function Places({
           items={places}
           atFirst={PLACES_AT_FIRST}
           from={PLACES_AT_FIRST + 3}
-          more={(count) => t('profile.map.morePlaces', { count })}
+          more={{
+            ran: (count) => t('profile.map.morePlaces', { count }),
+            planned: (count) => t('profile.map.plannedPlaces', { count }),
+            plannedAlone: (count) => t('profile.map.morePlannedPlaces', { count }),
+          }}
           keyOf={(place) => place.id}
         >
           {(place) => (
@@ -129,9 +137,20 @@ function Places({
   )
 }
 
+/** How the button names what is not shown. The countries and places he ran in are counted apart from the ones he only
+ *  plans to, so that they add up to the number over the map. */
+type More = Record<'ran' | 'planned' | 'plannedAlone', (count: number) => string>
+
+function moreOf(rest: { runs: unknown[] }[], { ran, planned, plannedAlone }: More): string {
+  const ranIn = rest.filter((one) => one.runs.length > 0).length
+  const ahead = rest.length - ranIn
+
+  return ranIn === 0 ? plannedAlone(ahead) : ahead === 0 ? ran(ranIn) : `${ran(ranIn)}, ${planned(ahead)}`
+}
+
 /** A list of which only the first are shown where it stands under the map, and all of it beside the map. The focus goes to
  *  the first of the ones just shown, since the button that showed them is gone. */
-function Folding<T>({
+function Folding<T extends { runs: unknown[] }>({
   label,
   items,
   atFirst,
@@ -145,11 +164,13 @@ function Folding<T>({
   atFirst: number
   /** The length from which it is folded at all. */
   from: number
-  more: (count: number) => string
+  more: More
   keyOf: (item: T) => string | number
   children: (item: T) => ReactNode
 }) {
-  const [unfolded, setUnfolded] = useState(items.length < from)
+  const [opened, setOpened] = useState(false)
+  /* By how many there are now, because the planned ones come later. */
+  const unfolded = opened || items.length < from
   const pressed = useRef(false)
   const list = useRef<HTMLUListElement>(null)
 
@@ -162,8 +183,11 @@ function Folding<T>({
   return (
     <>
       <ul ref={list} aria-label={label} className={unfolded ? undefined : `racemap__folded racemap__folded--${atFirst}`}>
-        {items.map((item) => (
-          <li key={keyOf(item)}>{children(item)}</li>
+        {items.map((item, at) => (
+          /* Whoever stands on one past the first keeps it when the list grows long enough to be folded. */
+          <li key={keyOf(item)} onFocus={at < atFirst ? undefined : () => setOpened(true)}>
+            {children(item)}
+          </li>
         ))}
       </ul>
       {!unfolded && (
@@ -172,10 +196,10 @@ function Folding<T>({
           className="racemap__unfold"
           onClick={() => {
             pressed.current = true
-            setUnfolded(true)
+            setOpened(true)
           }}
         >
-          {more(items.length - atFirst)}
+          {moreOf(items.slice(atFirst), more)}
         </button>
       )}
     </>

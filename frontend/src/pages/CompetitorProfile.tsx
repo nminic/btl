@@ -37,6 +37,7 @@ import {
   useCompetitorsInTheReadersLanguage,
   usePairs,
   useTeams,
+  type ResourceState,
   type Settled,
 } from '../data/useResource'
 import { useHisMap, type HisMap } from '../data/hisMap'
@@ -173,8 +174,8 @@ function ProfileBody({
   unscoredResults: Result[]
   /** His places by month and which of his runs are his records, or the read that did not bring them. */
   standing: Settled<HisStanding>
-  /** Where he ran and where he plans to, or the read that did not bring it. */
-  map: Settled<HisMap>
+  /** Where he ran and where he plans to, or the read of it that did not bring it or is still on its way. */
+  map: ResourceState<HisMap>
   /** The reader is the member himself. */
   own: boolean
   team: Team | undefined
@@ -597,13 +598,14 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
       combineFour(useCompetitorsInTheReadersLanguage(), useHisResults(memberNumber), useTeams(), usePairs()),
       useHisUnscoredResults(memberNumber),
     ),
-    /* Beside the runs and not after them, so that the map stands where it will from the first drawing. */
-    combinePair(settled(useHisStanding(memberNumber)), settled(useHisMap(memberNumber))),
+    settled(useHisStanding(memberNumber)),
   )
+  /* Asked for with the rest and not waited for: its card stands from the first drawing and is filled when it comes. */
+  const map = useHisMap(memberNumber)
 
   return (
     <Resource state={state}>
-      {([[[everybody, results, allTeams, fromFile], unscoredResults], [standing, map]]) => {
+      {([[[everybody, results, allTeams, fromFile], unscoredResults], standing]) => {
         /* Through the overlay, so a choice made in Podešavanja this visit is answered by this
            screen at once rather than only after the data is loaded again.
 

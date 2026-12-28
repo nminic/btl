@@ -442,3 +442,58 @@ it('shows a town he only plans to run in as soon as the years stand at their end
   screen.frames(1)
   expect(latest().spots.map((one) => one.place.name)).not.toContain('Beč')
 })
+
+describe('what is looked at while the slider stands before the end', () => {
+  it.each(['a country', 'a place of the list', 'a place of the map'])('is %s with everything lit', (what) => {
+    const { stage } = stageOf()
+
+    stage.seek(0.4)
+    screen.frames(500)
+    expect(stage.counted.runs).toBeLessThan(3)
+
+    if (what === 'a country') {
+      stage.chooseCountry(must(stage.atlas.countries[0], 'country'))
+    } else {
+      stage.openPlace(placeOf(stage, 'Beograd'), what === 'a place of the list')
+    }
+
+    screen.frames(500)
+    expect(stage.counted.runs).toBe(3)
+    expect(stage.part).toBe(1)
+    expect(latest().moment.end).toBe(true)
+  })
+})
+
+describe('what he plans, coming later', () => {
+  const going = [goingTo(8, 'Bečka desetka', '2099-10-10')]
+  const later = () => anAtlas(RAN, { going: [[8, 'bec']], planned: going })
+
+  it('is drawn beside what stands, and moves nothing', () => {
+    const { stage } = stageOf()
+    const { camera } = latest()
+
+    stage.learn(later())
+    screen.frames(500)
+    expect(latest().camera).toEqual(camera)
+    expect(spotOf('Beč').lit).toBe(0)
+    expect(stage.tip).toBeNull()
+  })
+
+  it('leaves the place that is open open, as the one of the new map', () => {
+    const { stage } = stageOf()
+
+    stage.openPlace(placeOf(stage, 'Niš'), true)
+    stage.learn(later())
+    expect(stage.tip).toEqual({ place: placeOf(stage, 'Niš'), pinned: true })
+    expect(stage.tip?.place).toBe(placeOf(stage, 'Niš'))
+    expect(stage.away).toBe(true)
+  })
+
+  it('closes a place that is on the map no more', () => {
+    const { stage } = stageOf(RAN, true, { going: [[8, 'bec']], planned: going })
+
+    stage.openPlace(placeOf(stage, 'Beč'), true)
+    stage.learn(anAtlas(RAN))
+    expect(stage.tip).toBeNull()
+  })
+})

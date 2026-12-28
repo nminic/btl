@@ -1,4 +1,4 @@
-import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HisMap } from '../../../data/hisMap'
 import { anEvent, goingTo, mapOf, runsOf, SQUARES, TOWNS, type Ran } from '../../../test/aMap'
@@ -27,7 +27,7 @@ const RAN: Ran[] = [
   ['2024-06-05', 'nis', 'ultra'],
   ['2025-06-05', 'SK'],
 ]
-const GOING = [goingTo(8, 'Bečka desetka', '2099-10-10'), goingTo(9, 'Zagrebački maraton', '2099-11-10')]
+const GOING = [goingTo(8, 'Bečka desetka', '2099-10-10'), goingTo(9, 'Zagrebački maraton', '2099-11-10'), goingTo(10, 'Treća trka', '2099-12-10')]
 
 /** Thirty runs near home, beside which a journey across the sea stands apart. */
 const HOME = Array.from({ length: 30 }, (_, index): Ran => [`2024-05-${String((index % 28) + 1).padStart(2, '0')}`, (['beograd', 'nis', 'sombor', 'zagreb'] as const)[index % 4] ?? 'nis'])
@@ -44,9 +44,17 @@ afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
 })
 
-type Answers = { map?: () => Response; ran?: Ran[]; unscored?: Ran[]; going?: boolean; coasts?: () => Response }
+type Answers = {
+  map?: () => Response | Promise<Response>
+  ran?: Ran[]
+  unscored?: Ran[]
+  going?: boolean
+  coasts?: () => Response
+  /** When the answer about who is going comes, for the cases where it is late. */
+  attendance?: Promise<unknown>
+}
 
-function answers({ ran = RAN, unscored = [], going = false, map, coasts }: Answers = {}) {
+function answers({ ran = RAN, unscored = [], going = false, map, coasts, attendance = Promise.resolve() }: Answers = {}) {
   const his: HisMap = mapOf(ran, unscored, going ? [[8, 'bec'], [9, 'zagreb']] : [])
   const server = serverThat((path) => {
     const [, member, door] = /^\/api\/competitors\/(\d+)\/([a-z-]+)$/.exec(path) ?? []
@@ -67,9 +75,9 @@ function answers({ ran = RAN, unscored = [], going = false, map, coasts }: Answe
       return coasts?.() ?? Response.json(SQUARES)
     }
 
-    if (going && path === '/api/attendance') {
+    if (path === '/api/attendance') {
       /* The last is a race whose event the calendar does not hold. */
-      return Response.json([8, 9, 77].map((raceId) => ({ raceId, memberNumber: HE, resultEntered: false })))
+      return attendance.then(() => Response.json((going ? [8, 9, 10, 77] : []).map((raceId) => ({ raceId, memberNumber: HE, resultEntered: false }))))
     }
 
     if (going && path === '/api/races') {
@@ -90,7 +98,15 @@ function answers({ ran = RAN, unscored = [], going = false, map, coasts }: Answe
 
 const open = (member = HE, language = 'sr', reader: 'member' | 'visitor' = 'visitor') =>
   renderAt(`/${language}/takmicar/${member}`, reader === 'member' ? 'competitor' : 'visitor', reader === 'member' ? '000003' : null)
-const card = () => screen.findByRole('region', { name: /Mapa trka|Race map/ })
+/** The card once the places have come: before that it stands and is busy. */
+const card = () =>
+  waitFor(() => {
+    const one = screen.getByRole('region', { name: /Mapa trka|Race map/ })
+
+    expect(one).toHaveAttribute('aria-busy', 'false')
+
+    return one
+  })
 const listOf = async () => within(await screen.findByRole('list', { name: /Trke po državama i mestima|Races by country and place/ }))
 const rows = async () => (await listOf()).getAllByRole('button').map((one) => one.textContent)
 const figures = async () => (await card()).querySelector('.racemap__figures')?.textContent
@@ -172,12 +188,20 @@ describe('the map on a profile', () => {
     expect(await figures()).toBe('3 države 3 mesta 5 trka')
   })
 
-  it('names the races without a place in their country', async () => {
-    answers()
+  it('names the races without a place in their country, and only those', async () => {
+    answers({ ran: [...RAN, ['2025-07-05', 'HR'], ['2025-08-05', 'zagreb'], ['2025-09-05', 'zagreb']] })
     open()
     await card()
-    await press(/^Slovačka/)
+    await press(/^Hrvatska/)
     expect(screen.getByText('Bez mesta: 1 trka')).toBeInTheDocument()
+  })
+
+  it('draws the bar of a country by its races beside those of the first', async () => {
+    answers({ ran: [...HOME.slice(0, 4), ['2025-01-01', 'nis']] })
+    open()
+    await card()
+
+    expect([...document.querySelectorAll<HTMLElement>('.racemap__bar')].map((one) => one.style.getPropertyValue('--long'))).toEqual(['100%', '50%'])
   })
 
   it('is not drawn for a member without a run', async () => {
@@ -211,6 +235,42 @@ describe('the map on a profile', () => {
     })
     await press(/^Austrija/)
     expect(screen.getByRole('button', { name: 'Beč1' })).toBeInTheDocument()
+  })
+})
+
+describe('while its places are on their way', () => {
+  it('the profile stands, the card holds its room, and then it is filled', async () => {
+    let come: (answer: Response) => void = () => {}
+    const { asked } = answers({
+      map: () =>
+        new Promise<Response>((done) => {
+          come = done
+        }),
+    })
+
+    open()
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Trka 1' })).toHaveLength(1)
+
+    const waits = screen.getByRole('region', { name: 'Mapa trka' })
+
+    expect(waits).toHaveAttribute('aria-busy', 'true')
+    expect(within(waits).getByRole('status')).toHaveTextContent('Mapa trka')
+    expect(within(waits).queryByText(/ne može/)).toBeNull()
+    /* With the runs and not after them. */
+    expect(asked.map((one) => one.path)).toContain(`/api/competitors/${HE}/map`)
+
+    come(Response.json(mapOf(RAN)))
+    expect(await figures()).toBe('3 države 3 mesta 5 trka')
+    expect(within(await card()).queryByRole('status')).toBeNull()
+    expect(await card()).toBe(waits)
+  })
+
+  it('no room is held for a member without a run', async () => {
+    answers({ ran: [], map: () => new Promise<Response>(() => {}) })
+    open()
+    await screen.findByRole('heading', { level: 1 })
+    expect(document.querySelector('.racemap')).toBeNull()
   })
 })
 
@@ -304,6 +364,73 @@ describe('the planned races', () => {
     expect(within(races).getByRole('link')).toHaveAttribute('href', '/sr/kalendar/plan-9')
   })
 
+  it('are counted neither among the places of a country nor in the name of the picture', async () => {
+    answers({ ran: [['2025-03-05', 'zagreb'], ['2025-04-05', 'zagreb']], map: () => Response.json(mapOf([['2025-03-05', 'zagreb'], ['2025-04-05', 'zagreb']], [], [[8, 'bec'], [9, 'HR'], [10, 'zagreb']])), going: true })
+    open(HE, 'sr', 'member')
+    await waitFor(async () => {
+      expect(await rows()).toEqual(['Hrvatska 2', 'Austrija planirano1'])
+    })
+    /* Drawn once more with the planned ones already on the map. */
+    await setupUser().selectOptions(screen.getByRole('combobox', { name: 'Godina' }), '2025')
+    expect(await canvas()).toHaveAccessibleName(/^Mapa trka: 1 država, 1 mesto, 2 trke\./)
+  })
+
+  it('are left out of the number of places of a country he ran in', async () => {
+    const ran: Ran[] = [['2025-03-05', 'beograd'], ['2025-04-05', 'nis']]
+
+    answers({ ran, map: () => Response.json(mapOf(ran, [], [[8, 'sombor']])), going: true })
+    open(HE, 'sr', 'member')
+    await card()
+    await press(/^Srbija/)
+    expect(await screen.findByRole('button', { name: 'Somborplanirano' })).toBeInTheDocument()
+    expect((await rows())[0]).toBe('Srbija 2 mesta2')
+  })
+
+  it.each([
+    ['with some', true],
+    ['with none', false],
+  ])('that come late, %s, leave a place open where it was, with the focus in it', async (_, going) => {
+    let come: (of: unknown) => void = () => {}
+
+    answers({ going, attendance: new Promise((done) => { come = done }) })
+    open(HE, 'sr', 'member')
+    await card()
+    await press(/^Srbija/)
+    await press('Niš1')
+
+    const races = screen.getByRole('group', { name: 'Niš 1 trka' })
+
+    await arrive(come)
+    expect((await rows()).filter((one) => one === 'Hrvatska planirano1')).toHaveLength(going ? 1 : 0)
+    expect(screen.getByRole('group', { name: 'Niš 1 trka' })).toBe(races)
+    expect(within(races).getByRole('button', { name: 'Zatvori' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /^Srbija/ })).toHaveAttribute('aria-expanded', 'true')
+
+    await press('Zatvori')
+    expect(screen.getByRole('button', { name: 'Niš1' })).toHaveFocus()
+  })
+
+  it('that come late do not stop the years', async () => {
+    let come: (of: unknown) => void = () => {}
+
+    answers({ going: true, attendance: new Promise((done) => { come = done }) })
+    open(HE, 'sr', 'member')
+    await shown()
+    await press('Pusti godine')
+    drawing.frames(120)
+
+    const slider = screen.getByRole<HTMLInputElement>('slider')
+    const at = Number(slider.value)
+
+    await arrive(come)
+    expect(await rows()).toContain('Hrvatska planirano1')
+    expect(screen.getByRole('button', { name: 'Zaustavi' })).toHaveFocus()
+    expect(at).toBeGreaterThan(0)
+    expect(Number(slider.value)).toBe(at)
+    drawing.frames(60)
+    expect(Number(slider.value)).toBeGreaterThan(at)
+  })
+
   it('are not there for a visitor', async () => {
     const { asked } = answers({ going: true })
 
@@ -312,6 +439,13 @@ describe('the planned races', () => {
     expect(asked.map((one) => one.path)).not.toContain('/api/attendance')
   })
 })
+
+/** The answer about who is going comes, and the page takes it. */
+const arrive = (come: (of: unknown) => void) =>
+  act(async () => {
+    come(null)
+    await new Promise((done) => setTimeout(done, 50))
+  })
 
 describe('the picture', () => {
   it('shows the last races under the mouse, and all of them when it is pressed', async () => {
@@ -361,6 +495,8 @@ describe('the picture', () => {
     expect(within(all).getByRole('button', { name: 'Zatvori' })).not.toHaveFocus()
     await press('Zatvori')
     expect(screen.queryByRole('group', { name: 'Niš 5 trka' })).toBeNull()
+    /* Opened from the map, so the focus stays on the map and does not fall to the top of the page. */
+    expect(picture).toHaveFocus()
   })
 
   it('plays the years, says the year on the slider, and moves by whole years from the keyboard', async () => {
@@ -413,6 +549,13 @@ describe('the picture', () => {
     expect(screen.queryByRole('button', { name: 'Los Angeles' })).toBeNull()
     await press('Početni prikaz')
     expect(screen.getByRole('button', { name: 'Los Angeles' })).toBeInTheDocument()
+  })
+
+  it('dots a far journey by the last race there', async () => {
+    answers({ ran: [...HOME, ...HOME, ['2024-01-02', 'losAngeles', 'half'], ['2025-01-02', 'losAngeles', 'ultra']] })
+    open()
+    await card()
+    expect(screen.getByRole('button', { name: 'Los Angeles' }).querySelector('.profile__dot')).toHaveClass('profile__dot--ultra')
   })
 
   it('stands a journey to the east on the other side', async () => {
@@ -474,5 +617,73 @@ describe('a long list', () => {
     await press(/^Srbija/)
     await press('Još 42 mesta')
     expect(document.activeElement?.textContent).toMatch(/^Mesto \d+1$/)
+  })
+
+  /** Runs in this many countries or towns, one in each, and the same number of races ahead in others. */
+  function spreadOver(ranIn: number, ahead: number, inOne: boolean) {
+    const towns = Array.from({ length: ranIn + ahead }, (_, index) => ({ ...TOWNS.nis, id: 1000 + index, name: `Mesto ${index}`, country: inOne ? 'RS' : must(codes[index], 'code') }))
+    const ran = towns.slice(0, ranIn).map((_, index): Ran => [`20${10 + index}-05-01`, 'nis'])
+
+    answers({
+      ran,
+      going: true,
+      map: () =>
+        Response.json({
+          places: towns,
+          races: towns.slice(0, ranIn).map((one, index) => ({ result: 500 - index, place: one.id, country: one.country })),
+          planned: towns.slice(ranIn).map((one, index) => ({ race: 8 + index, place: one.id, country: one.country })),
+        }),
+    })
+  }
+
+  it.each([
+    [7, 2, 'Još 2 države, 2 planirane', '2 more countries, 2 planned'],
+    [6, 1, 'Još 1 država, 1 planirana', '1 more country, 1 planned'],
+    [7, 0, 'Još 2 države', '2 more countries'],
+    [5, 2, 'Još 2 planirane države', '2 more planned countries'],
+    [4, 3, 'Još 2 planirane države', '2 more planned countries'],
+  ])('of %i countries and %i planned names both on its button, so that they add up to the number over the map', async (ranIn, ahead, said, english) => {
+    spreadOver(ranIn, ahead, false)
+
+    const { router } = open(HE, 'sr', 'member')
+
+    expect(await screen.findByRole('button', { name: said })).toBeInTheDocument()
+    expect(await figures()).toContain(`${ranIn} drž`)
+    await router.navigate(`/en/takmicar/${HE}`)
+    expect(await screen.findByRole('button', { name: english })).toBeInTheDocument()
+  })
+
+  it.each([
+    [10, 2, 'Još 2 mesta, 2 planirana'],
+    [8, 3, 'Još 3 planirana mesta'],
+  ])('of %i places and %i planned does the same', async (ranIn, ahead, said) => {
+    spreadOver(ranIn, ahead, true)
+    open(HE, 'sr', 'member')
+    await card()
+    await press(/^Srbija/)
+    expect(await screen.findByRole('button', { name: said })).toBeInTheDocument()
+  })
+
+  it('says nothing of the planned ones to a visitor', async () => {
+    spreadOver(7, 2, false)
+    open()
+    expect(await screen.findByRole('button', { name: 'Još 2 države' })).toBeInTheDocument()
+  })
+
+  it('that grows long enough to be folded while the reader stands past the first is not folded over him', async () => {
+    let come: (of: unknown) => void = () => {}
+
+    spreadOver(6, 2, false)
+    stops.push(serverThat((path) => (path === '/api/attendance' ? new Promise<Response>((done) => { come = () => done(Response.json([8, 9].map((raceId) => ({ raceId, memberNumber: HE, resultEntered: false })))) }) : null)).stop)
+    open(HE, 'sr', 'member')
+    await card()
+
+    const sixth = at((await listOf()).getAllByRole('button'), 5)
+
+    act(() => sixth.focus())
+    await arrive(come)
+    expect(await rows()).toHaveLength(8)
+    expect(sixth).toHaveFocus()
+    expect(document.querySelector('.racemap__folded')).toBeNull()
   })
 })

@@ -1218,6 +1218,26 @@
         "one": "{count} more place",
         "few": "{count} more places",
         "other": "{count} more places"
+      },
+      "plannedCountries": {
+        "one": "{count} planned",
+        "few": "{count} planned",
+        "other": "{count} planned"
+      },
+      "morePlannedCountries": {
+        "one": "{count} more planned country",
+        "few": "{count} more planned countries",
+        "other": "{count} more planned countries"
+      },
+      "plannedPlaces": {
+        "one": "{count} planned",
+        "few": "{count} planned",
+        "other": "{count} planned"
+      },
+      "morePlannedPlaces": {
+        "one": "{count} more planned place",
+        "few": "{count} more planned places",
+        "other": "{count} more planned places"
       }
     }
   },

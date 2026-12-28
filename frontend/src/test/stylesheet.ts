@@ -426,10 +426,12 @@ const OVERFLOW_PROPERTIES = new Map([
   ['overflow', true],
   ['overflow-x', true],
   ['overflow-y', true],
-  /* And the two of the same family that decide nothing of the sort: where a long word
-     may be broken, and how far outside the box a cut is made once there is one. */
+  /* And the three of the same family that decide nothing of the sort: where a long word
+     may be broken, how far outside the box a cut is made once there is one, and whether
+     the browser may hold the scrolled page by what is in the box. */
   ['overflow-wrap', false],
   ['overflow-clip-margin', false],
+  ['overflow-anchor', false],
 ])
 
 const OVERFLOW_VALUES = new Map([
