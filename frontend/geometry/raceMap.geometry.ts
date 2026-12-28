@@ -516,10 +516,10 @@ async function headOfTheStanding(page: Page, over: number) {
 }
 
 for (const screen of TALL) {
-  for (const [said, scroll, held, watched] of [
-    ['the foot of the map is just under the middle', (page: Page) => footOfTheMap(page, 40), '.racemap__map', true],
-    ['the years are at the middle', (page: Page) => footOfTheMap(page, -40), '.racemap__years', true],
-    ['the standing is at the middle', (page: Page) => headOfTheStanding(page, 40), '.racemap + *', false],
+  for (const [said, scroll, held] of [
+    ['the foot of the map is just under the middle', (page: Page) => footOfTheMap(page, 40), '.racemap__map'],
+    ['the years are at the middle', (page: Page) => footOfTheMap(page, -40), '.racemap__years'],
+    ['the standing is at the middle', (page: Page) => headOfTheStanding(page, 40), '.racemap + *'],
   ] as const) {
     test(`when ${said} of the screen, ${held} stays where it stood at ${label(screen)}`, async ({ open }) => {
       const { page, send } = await onItsWay(open, screen)
@@ -537,7 +537,7 @@ for (const screen of TALL) {
       await footOfTheMap(page, 40)
       await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
       await headOfTheStanding(page, 40)
-      await expect(page.locator('.racemap'), `watched: ${String(watched)}`).not.toHaveAttribute('data-watched', '')
+      await expect(page.locator('.racemap')).not.toHaveAttribute('data-watched', '')
     })
   }
 }

@@ -242,9 +242,10 @@
 }
 
 /* The list under the map is as long as it turns out to be once the places come. Unless the reader is in the card, or
-   what stands at the middle of the screen is the card over that list
+   the card, while its places are on their way, or
+   its map, once drawn, stands at the middle of the screen
    (`data-watched`, `RaceMap.tsx`), the browser holds the page by what stands around it, so whoever is
-   already under it stays where he reads and whoever is watching the card does not see it move. */
+   already under it stays where he reads and whoever is watching the card or the map does not see it move. */
 .racemap:not(:hover, :focus-within, [data-watched]) {
   overflow-anchor: none;
 }

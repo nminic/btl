@@ -136,24 +136,20 @@ function Read({ map, scored, unscored, planned }: His & { planned: Planned[] }) 
 const THE_MIDDLE = '-50% 0px'
 
 /**
- * Writes on the card whether what is being watched, the thing at the middle of the screen, is its map or anything of it
- * over the list, which decides what the browser holds the page by (`RaceMap.css`): the list is what grows when the places
- * come, so what stands over it stays where it is, and from the list down it is what is under the card that stays. The map
- * is asked about by itself as well, because on a desk the list stands beside it.
- *
- * Asked again with every picture, since the one on its way and the drawn one are two elements; and taken off before the
- * browser lays out a card with no map, so that the words of a read that failed stay where the map was.
+ * Writes on the card whether it is what is being watched, the thing at the middle of the screen, which decides what the
+ * browser holds the page by (`RaceMap.css`). While the places are on their way the whole card is asked about: it grows
+ * only at the foot of its list, so whatever of it stands at the middle stays where it is. Of the drawn one the map is
+ * asked about. Taken off before the browser lays out a card with no map, so that the words of a read that failed stay
+ * where the map was.
  */
 function useWatched(stage: Stage | null, status: string) {
   const card = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
-    const whole = card.current
-    const map = whole?.querySelector('.racemap__map')
-    const list = whole?.querySelector('.racemap__list')
+    const map = card.current?.querySelector('.racemap__map')
 
-    if (!whole || !map || !list) {
-      whole?.removeAttribute('data-watched')
+    if (!map) {
+      card.current?.removeAttribute('data-watched')
 
       return
     }
@@ -162,26 +158,14 @@ function useWatched(stage: Stage | null, status: string) {
       return
     }
 
-    /* Which of the three the middle of the screen is on; the browser tells only of those that changed. */
-    const there = new Set<Element>()
     const sight = new IntersectionObserver(
       (entries) => {
-        for (const { target, isIntersecting } of entries) {
-          if (isIntersecting) {
-            there.add(target)
-          } else {
-            there.delete(target)
-          }
-        }
-
-        whole.toggleAttribute('data-watched', there.has(map) || (there.has(whole) && !there.has(list)))
+        card.current?.toggleAttribute('data-watched', entries.at(-1)?.isIntersecting === true)
       },
       { rootMargin: THE_MIDDLE },
     )
 
-    for (const one of [whole, map, list]) {
-      sight.observe(one)
-    }
+    sight.observe(map.classList.contains('racemap__map--awaited') ? (card.current ?? map) : map)
 
     return () => sight.disconnect()
   }, [stage, status])

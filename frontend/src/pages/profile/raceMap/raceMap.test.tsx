@@ -567,7 +567,7 @@ describe('the picture', () => {
   })
 
   /* What the browser does with it is asked of Chrome (`geometry/raceMap.geometry.ts`). */
-  it('writes on the card whether its map, or anything of it over the list, is being watched', async () => {
+  it('writes on the card whether its map is being watched', async () => {
     answers()
     open()
     await shown()
@@ -577,21 +577,24 @@ describe('the picture', () => {
     expect(await written()).toBe(true)
     drawing.see(false)
     expect(await written()).toBe(false)
-
-    /* The years or the figures, on the card and over the list. */
-    drawing.see(true, '.racemap')
-    expect(await written()).toBe(true)
-    drawing.see(true, '.racemap__list')
+    /* The drawn card is asked about by its map and by nothing else of it. */
+    drawing.see(true, '.racemap', '.racemap__list')
     expect(await written()).toBe(false)
-    /* On a desk the list stands beside the map. */
     drawing.see(true, '.racemap__map')
     expect(await written()).toBe(true)
-    drawing.see(false, '.racemap__map')
-    expect(await written()).toBe(false)
-    drawing.see(false, '.racemap__list')
-    expect(await written()).toBe(true)
-    drawing.see(false, '.racemap')
-    expect(await written()).toBe(false)
+  })
+
+  it('asks about the whole card while the places are on their way', async () => {
+    answers({ map: () => new Promise<Response>(() => {}) })
+    open()
+
+    await waitFor(() => expect(document.querySelector('.racemap__map--awaited')).not.toBeNull())
+    const awaited = htmlElement(document.querySelector('.racemap'))
+
+    drawing.see(true, '.racemap__map')
+    expect(awaited).not.toHaveAttribute('data-watched')
+    drawing.see(true, '.racemap')
+    expect(awaited).toHaveAttribute('data-watched')
   })
 
   it('leaves nothing behind when the page is left or another member is opened', async () => {
