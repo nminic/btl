@@ -143,7 +143,7 @@ async function timeTheClicksFromTheChange(page: Page): Promise<void> {
 /** The longest the hand rested since the change, or for ever where the change was never seen. */
 async function longestRest(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const moments = Reflect.get(globalThis, 'moments') as number[]
+    const moments: number[] = Reflect.get(globalThis, 'moments')
 
     return moments.length < 2
       ? Number.MAX_SAFE_INTEGER
