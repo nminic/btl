@@ -150,3 +150,48 @@ for (const one of WINDOWS) {
   })
 }
 
+/* A PROPOSAL SOMEBODY ELSE DECIDED IS NAMED IN THE BUBBLE OF THE NEXT WINDOW (owner, 28.12.2026): with the longest name the
+   form takes and the text at 200 % the bubble is whole on the screen of a telephone, and „Zatvori” stands above it. */
+const LONGEST = LONG.slice(0, 60)
+
+for (const height of [640, 740]) {
+  test(`the bubble that names a decided proposal is whole and over nothing, 360x${String(height)} at 200%`, async ({ open }) => {
+    let waiting = [
+      { ...TEMPLATE, id: '901', date: '2026-12-17', kind: '', subjectId: '', subject: LONGEST },
+      { ...TEMPLATE, id: '903', date: '2026-12-18', kind: '', subjectId: '', subject: 'Dunavski galebovi' },
+    ]
+    const { page } = await open({ width: 360, text: 200, height }, '/sr/administracija/timovi?prikaz=akcija', 'table', { ...ANSWERS, '/api/verification': waiting })
+
+    await page.route((url) => url.pathname === '/api/verification', (route) => route.fulfill({ json: waiting }))
+    await page.route('**/api/verification/*/decision', (route) => {
+      waiting = waiting.slice(1)
+
+      return route.fulfill({ status: 409, json: { reason: 'O stavci je već odlučeno.' } })
+    })
+    await page.getByRole('button', { name: /^Odobri predlog/ }).first().click()
+
+    const first = page.getByRole('dialog', { name: `Predlog tima: ${LONGEST}` })
+
+    await answer(first.getByRole('button', { name: 'Odobri', exact: true }))
+
+    const next = page.getByRole('dialog', { name: 'Predlog tima: Dunavski galebovi' })
+    const bubble = next.locator('.toast__bubble')
+
+    await expect(bubble).toHaveText(`O predlogu "${LONGEST}" je već odlučeno.`)
+    await page.locator('.prompt').evaluate((one) => one.scrollTo(0, one.scrollHeight))
+
+    const foot = await next.getByRole('button', { name: 'Zatvori' }).last().evaluate((one) => one.getBoundingClientRect().bottom)
+    const box = await bubble.evaluate((one) => {
+      const drawn = one.getBoundingClientRect()
+
+      return { top: drawn.top, bottom: drawn.bottom, left: drawn.left, right: drawn.right, cut: one.scrollWidth > one.clientWidth + 1 }
+    })
+
+    expect(box.top).toBeGreaterThanOrEqual(foot)
+    expect(box.top).toBeGreaterThanOrEqual(0)
+    expect(box.bottom).toBeLessThanOrEqual(height)
+    expect(box.left).toBeGreaterThanOrEqual(0)
+    expect(box.right).toBeLessThanOrEqual(360)
+    expect(box.cut).toBe(false)
+  })
+}
