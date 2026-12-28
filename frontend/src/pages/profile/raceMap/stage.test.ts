@@ -513,10 +513,10 @@ describe('the names on the map', () => {
   const said = (view: View) => view.labels.map((one) => one.said)
   const sizeOf = ({ size: { width } }: View) => (width < 500 ? 9 : width < 800 ? 16 : 26)
 
-  function full(seed: number, width: number, height: number) {
+  function full(seed: number, width: number, height: number, places = 50) {
     screen.resize(width, height)
 
-    const stage = new Stage(aFullAtlas(50, seed))
+    const stage = new Stage(aFullAtlas(places, seed))
 
     stage.attach(box, painter)
     screen.see(true)
@@ -550,6 +550,29 @@ describe('the names on the map', () => {
 
     expect(Math.max(...comings)).toBeLessThanOrEqual(2)
     expect(views.slice(0, -1).some((view) => said(view).length > sizeOf(view)), 'none of them is there while the years play').toBe(true)
+  })
+
+  it('are reckoned along the way the picture will go, and not from where it stands', () => {
+    const stage = full(11, 900, 520, 70)
+    const beyond = said(latest()).slice(26)
+
+    views.length = 0
+    stage.toggle()
+    screen.frames(3000)
+
+    const came = beyond.flatMap((one) => views.filter((view, at) => said(view).includes(one) && !(at > 0 && said(must(views[at - 1], 'view')).includes(one))))
+
+    /* One of them is among the first of a moment before it stays. Reckoned from where the picture stands, five come twice. */
+    expect(came.length - beyond.length).toBe(1)
+  })
+
+  it('that had no room come when a place is chosen and the picture goes to it', () => {
+    const stage = full(2, 326, 360)
+    const before = new Set(said(latest()))
+
+    stage.openPlace(must(stage.atlas.lit[0], 'a place'), true)
+    screen.frames(500)
+    expect(said(latest()).filter((one) => !before.has(one)).length).toBeGreaterThan(0)
   })
 
   it('stand under no button, wherever on the screen the map is', () => {
