@@ -600,7 +600,8 @@ describe('what the portal writes down about the codebook of towns', () => {
 
   /**
    * **The Icelandic Eth is not the letter D with stroke**, and the two look alike. „Ðurđevo" written with U+00D0
-   * folds to „durdevo", so nobody who types „đurđevo" or „djurdjevo" finds the town (V155). The one language of
+   * folds to „durdjevo" (the Eth as a plain d, the đ after it as „dj"), so nobody who types „đurđevo" or
+   * „djurdjevo" finds the town (V155). The one language of
    * the codebook's countries that writes the letter is Icelandic (and Faroese), so a name may carry it, capital
    * U+00D0 or small U+00F0, only in IS or FO. That holds of both names of a town; the English names of nine
    * Croatian towns were put right by V156.
@@ -615,7 +616,7 @@ describe('what the portal writes down about the codebook of towns', () => {
     expect(towns.some((town) => town[2] === 'IS' && ETH.test(town[1]))).toBe(true)
   })
 
-  it.each(['đurđevo', 'djurdjevo'])('finds Đurđevo of Serbia by „%s"', (typed) => {
+  it.each(['đurđevo', 'djurdjevo', 'durdevo'])('finds Đurđevo of Serbia by „%s"', (typed) => {
     expect(placesLike(towns, typed).map((town) => town[0])).toContain(790898)
   })
 

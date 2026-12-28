@@ -75,6 +75,27 @@ export function plainly(text: string): string {
   return ON_THEIR_OWN.reduce((so, [letter, plain]) => so.replace(letter, plain), bare)
 }
 
+const WITH_A_STROKE = /[đĐ]/g
+
+/**
+ * The second way a word with đ is typed: „d", as somebody writes it who drops the mark and does not add the j
+ * („durdevo" for Đurđevo, „da lat" for Đà Lạt). Nothing for a word without the letter, whose one spelling
+ * {@link plainly} already is. Read by what searches and by nothing that recognises a name: a country is still
+ * recognised by `plainly` alone (`countriesByName`), so „Dol" written by hand is not taken for „Đol".
+ */
+function withPlainD(text: string): string | undefined {
+  const plain = text.replace(WITH_A_STROKE, 'd')
+
+  return plain === text ? undefined : plainly(plain)
+}
+
+/** Whether a text holds what was typed, without marks, with đ typed as „dj" or as „d": the one search of the portal. */
+export function holds(text: string, typed: string): boolean {
+  const wanted = plainly(typed)
+
+  return plainly(text).includes(wanted) || (withPlainD(text)?.includes(wanted) ?? false)
+}
+
 /** How many suggestions a list may hold. Enough to make the right town likely
  *  and few enough to read without scrolling past the form. */
 export const SUGGESTIONS = 8
@@ -92,6 +113,9 @@ export const TYPED_BEFORE_GUESSING = 2
  * order of size, so the first eight matches are the eight largest, which is why
  * this stops at eight rather than sorting.
  *
+ * Towns found only by reading đ as „d" stand after every town found as before, in what room is left: what
+ * stood in a list keeps its place, and nothing is pushed out of the eight by the second reading.
+ *
  * Both spellings are searched whatever language the page is in, because the
  * keyboard does not change with the page: "belgrade" typed on the Serbian
  * portal finds Beograd.
@@ -104,6 +128,7 @@ export function placesLike(places: Place[], typed: string): Place[] {
   }
 
   const found: Place[] = []
+  const byPlainD: Place[] = []
 
   for (const place of places) {
     if (found.length === SUGGESTIONS) {
@@ -114,10 +139,15 @@ export function placesLike(places: Place[], typed: string): Place[] {
 
     if (plainly(place[1]).startsWith(wanted) || (english !== undefined && plainly(english).startsWith(wanted))) {
       found.push(place)
+    } else if (
+      byPlainD.length < SUGGESTIONS &&
+      (withPlainD(place[1])?.startsWith(wanted) || (english !== undefined && withPlainD(english)?.startsWith(wanted)))
+    ) {
+      byPlainD.push(place)
     }
   }
 
-  return found
+  return [...found, ...byPlainD].slice(0, SUGGESTIONS)
 }
 
 /**

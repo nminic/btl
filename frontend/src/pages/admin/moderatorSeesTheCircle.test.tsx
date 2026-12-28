@@ -1,4 +1,4 @@
-import { configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { CropWindow } from '../../components/CropWindow'
 import { atRest } from '../../test/atRest'
 import { must } from '../../test/at'
@@ -295,6 +295,85 @@ describe('the circle on a card the moderator is deciding about', () => {
         seenCrop: NEDA_DRAGGED,
       })
     } finally {
+      stop()
+    }
+  }, SLOW)
+
+  it('is not carried by a press made while the card that changed is still silent, and is by one made once the hand has rested', async () => {
+    /* The second card is the one that changes, so a silence asked of the first answers for the wrong card. The clock the
+       silence reads is held. A press on the picture and two pixels of the hand: what a quick second click is. */
+    const moved = { x: 0.125, y: 0.3, size: 0.8 }
+    let read = 0
+    const { asked, stop } = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList([neda(), mira(12, read === 1 ? MIRA_CROP : moved)])
+      }
+
+      return path === decisionPath('23')
+        ? read === 1
+          ? refused('Slika je promenjena, pogledaj je ponovo.', 409)
+          : did()
+        : null
+    })
+    const drawn = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    /* The hand comes down in the middle of the circle and goes two pixels of a box 200 by 400. */
+    const carry = (name: string) => {
+      const box = must(pictureOn(cardOf(name)).parentElement, 'the box')
+
+      box.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, width: 200, height: 400, right: 200, bottom: 400, x: 0, y: 0, toJSON: () => '' })
+      fireEvent.pointerDown(box, { clientX: 100, clientY: 200, pointerId: 1 })
+      fireEvent.pointerMove(box, { clientX: 102, clientY: 202, pointerId: 1 })
+      fireEvent.pointerUp(box, { clientX: 102, clientY: 202, pointerId: 1 })
+    }
+    const top = (name: string) => frameOf(cardOf(name)).style.insetBlockStart
+
+    try {
+      const user = setupUser()
+
+      openQueue()
+      await screen.findByRole('list', { name: /Čeka/ })
+      theFileArrives(cardOf('Neda Nedić'), 400, 200)
+      theFileArrives(cardOf('Mira Mirić'), 200, 400)
+
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      /* y 0.3 of the 240 free down: 72 of 400. */
+      await waitFor(() => expect(top('Mira Mirić')).toBe('18%'))
+      await drawn()
+
+      carry('Mira Mirić')
+      expect(top('Mira Mirić'), 'a press on a card just changed carried the circle').toBe('18%')
+
+      /* The card that did not change is carried at once. */
+      const nedaStood = top('Neda Nedić')
+
+      carry('Neda Nedić')
+      expect(top('Neda Nedić')).not.toBe(nedaStood)
+
+      /* Each press inside the silence makes it that much longer. */
+      clock.mockReturnValue(1_000_400)
+      carry('Mira Mirić')
+      clock.mockReturnValue(1_000_800)
+      carry('Mira Mirić')
+      expect(top('Mira Mirić')).toBe('18%')
+
+      clock.mockReturnValue(1_002_000)
+      carry('Mira Mirić')
+      expect(top('Mira Mirić')).not.toBe('18%')
+
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+      await waitFor(() => expect(asked.filter((one) => one.path === decisionPath('23'))).toHaveLength(2))
+
+      const sent = JSON.parse(String(asked.filter((one) => one.path === decisionPath('23'))[1]?.init?.body))
+
+      expect(sent.seenCrop).toEqual(moved)
+      expect(sent.crop.y, 'what is sent is the circle the rested hand carried').toBeGreaterThan(moved.y)
+    } finally {
+      vi.restoreAllMocks()
       stop()
     }
   }, SLOW)

@@ -1651,6 +1651,10 @@ describe('every way through the window of a statement (phase 3)', () => {
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Ispravi' }))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Milica')
     expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja · Subotica' })).toBeVisible()
+    /* Without the marks, as it is typed on a keyboard that has none. */
+    await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
+    await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'tasic')
+    expect(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Milica Tasić · bez broja · Subotica' })).toBeVisible()
     await user.clear(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'))
     await user.type(within(lineOf(sheet, 'NEKO')).getByRole('searchbox'), 'Petar')
     await user.click(within(lineOf(sheet, 'NEKO')).getByRole('button', { name: 'Izaberi: Petar Lazić · 000027 · Beograd' }))

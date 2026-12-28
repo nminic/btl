@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import { nextSeasonOnOffer, seasonShown } from '../../data/season'
 import { byStart } from '../../data/startOrder'
 import type { BtlEvent, League, Race } from '../../data/types'
@@ -56,7 +57,7 @@ export function inOrder(leagues: readonly League[], locale: string): League[] {
 export function matches(league: League, term: string): boolean {
   const asked = term.trim().toLocaleLowerCase()
 
-  return asked === '' || league.name.toLocaleLowerCase().includes(asked)
+  return asked === '' || holds(league.name, asked)
 }
 
 /** The leagues of the year chosen that answer the search, in the order of the table. */

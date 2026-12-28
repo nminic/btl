@@ -506,6 +506,8 @@ describe('a text that changes where its card stands', () => {
 
       act(() => answer(did()))
       await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+      /* The answer about Neda takes nothing from Mira's card. */
+      expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
 
       /* Past the half second of the change, inside the half second of the press made while the other was out. */
       clock.mockReturnValue(1_000_800)
@@ -515,6 +517,150 @@ describe('a text that changes where its card stands', () => {
       clock.mockReturnValue(1_002_000)
       await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
       await waitFor(() => expect(sent('23')).toHaveLength(1))
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  /** Neda's words are refused once, Mira's change with that reading, and Neda's second decision is held until answered. */
+  async function withOneDecisionOut(second: 'approval' | 'refusal') {
+    let read = 0
+    let answer: (response: Response) => void = () => {}
+    const server = serverThat((path) => {
+      if (path === '/api/verification') {
+        read += 1
+
+        return asTheList(read === 1 ? [neda(), mira()] : [neda(), mira('Volim kratke staze.')])
+      }
+
+      return path === decisionPath('21')
+        ? read === 1
+          ? refused(THE_TEXT_WAS_CHANGED, 409)
+          : new Promise<Response>((done) => {
+              answer = done
+            })
+        : null
+    })
+    const user = setupUser()
+
+    openQueue()
+    await screen.findByRole('list', { name: /Čeka/ })
+    vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+    await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+    await screen.findByText('Volim kratke staze.')
+    await drawn()
+
+    if (second === 'approval') {
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+    } else {
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odbij' }))
+      await user.type(screen.getByLabelText('Razlog odbijanja'), 'Prekratko.')
+      await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+    }
+
+    await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+    expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+
+    return { ...server, answer: (response: Response) => act(() => answer(response)) }
+  }
+
+  it('says both what was refused about the card that was out and why the press at the other was not heard', async () => {
+    const server = await withOneDecisionOut('approval')
+
+    try {
+      server.answer(refused('O stavci je već odlučeno.', 409))
+
+      await waitFor(() => expect(cardOf('Neda Nedić').getByRole('alert')).toHaveTextContent('O stavci je već odlučeno.'))
+      expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+      expect(screen.getAllByRole('alert')).toHaveLength(2)
+      /* Neda's answer opened her card, and Mira's, which an answer had opened, is named over the list. */
+      expect(document.querySelector('.pending__elsewhere')).toHaveTextContent('Odgovor za "Mira Mirić"')
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  it('keeps the sentence of the other card when the box that hands a card back is answered', async () => {
+    const server = await withOneDecisionOut('refusal')
+
+    try {
+      server.answer(did())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+
+      expect(cardOf('Mira Mirić').getByRole('alert')).toHaveTextContent(THE_TEXT_WAS_CHANGED)
+      expect(screen.getAllByRole('alert')).toHaveLength(1)
+    } finally {
+      vi.restoreAllMocks()
+      server.stop()
+    }
+  }, SLOW)
+
+  for (const decided of ['the approval', 'the box'] as const) {
+    it(`takes away what was said about a card when ${decided} of that card is taken`, async () => {
+      let approval: (response: Response) => void = () => {}
+      let refusal: (response: Response) => void = () => {}
+      const { asked, stop } = serverThat((path, init) => {
+        if (path === '/api/verification') {
+          return asTheList([neda(), mira()])
+        }
+
+        if (path !== decisionPath('21')) {
+          return null
+        }
+
+        return new Promise<Response>((done) => {
+          if (JSON.parse(String(init?.body)).approved === true) {
+            approval = done
+          } else {
+            refusal = done
+          }
+        })
+      })
+
+      try {
+        const user = setupUser()
+
+        openQueue()
+        await screen.findByRole('list', { name: /Čeka/ })
+        /* Both decisions of one card are out at once, the one thing this queue lets happen (`handBackGuarded`). */
+        await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+        await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odbij' }))
+        await user.type(screen.getByLabelText('Razlog odbijanja'), 'Prekratko.')
+        await user.click(screen.getByRole('button', { name: 'Odbij uz ovaj razlog' }))
+        expect(asked.filter((one) => one.path === decisionPath('21'))).toHaveLength(2)
+
+        const [refusedFirst, takenThen] = decided === 'the approval' ? [refusal, approval] : [approval, refusal]
+
+        act(() => refusedFirst(refused('O stavci je već odlučeno.', 409)))
+        expect(await screen.findByRole('alert')).toHaveTextContent('O stavci je već odlučeno.')
+        act(() => takenThen(did()))
+        await waitFor(() => expect(screen.queryByRole('heading', { name: 'Neda Nedić' })).toBeNull())
+
+        expect(screen.queryByText('O stavci je već odlučeno.')).toBeNull()
+      } finally {
+        stop()
+      }
+    }, SLOW)
+  }
+
+  it('is silent longer only for a key pressed on that card, not for one pressed on another', async () => {
+    const server = hersChange()
+
+    try {
+      const user = setupUser()
+      const clock = await openedAndChanged(user)
+
+      await drawn()
+      act(() => cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }).focus())
+      clock.mockReturnValue(1_000_400)
+      await user.keyboard('z')
+      /* Past the half second of the change, which a key pressed on Neda's card did nothing to. */
+      clock.mockReturnValue(1_000_800)
+      await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
+
+      expect(server.toMira()).toHaveLength(1)
     } finally {
       vi.restoreAllMocks()
       server.stop()

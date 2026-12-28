@@ -111,6 +111,9 @@ type Choosing = {
 export type Standing = {
   onLoaded: () => void
   onFailed: () => void
+  /** Asked at every press on the picture, and false where that press may not carry or size the circle: the card has just
+   *  changed under the hand (`admin/useTheQuiet.ts`). The sliders and the keyboard are not asked. */
+  mayDrag: () => boolean
 }
 
 /**
@@ -160,6 +163,7 @@ function MovingTheCircleOfOneThatStands({ id, alt, chosen, onChange, standing }:
           standing.onLoaded()
         }}
         onFailed={standing.onFailed}
+        mayDrag={standing.mayDrag}
       >
         {shape !== null && (
           <CropSliders

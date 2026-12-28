@@ -32,7 +32,8 @@ export type Held = {
  * the browser would draw a ring for it, which is the keyboard.
  *
  * WCAG 2.2 SC 1.4.13: Escape puts it away and leaves the focus where it was, the pointer may go onto it, and it stays
- * until the pointer or the focus has left. A press anywhere but on the tile or the box puts it away too.
+ * while the pointer is on it or on its tile, or while the focus that opened it is there. A press anywhere but on the tile
+ * or the box puts it away too.
  */
 export function useTimetableBox(): {
   /** What the link by this key is given, and what is drawn in the box while it is open for it. */
@@ -44,6 +45,9 @@ export function useTimetableBox(): {
   const [shown, setShown] = useState<Shown | null>(null)
   const [drawn, setDrawn] = useState<HTMLElement | null>(null)
   const timer = useRef(0)
+  /* What holds the box open: the tile whose focus opened it, and the tile or the box the pointer is on. */
+  const keyboard = useRef<Element | null>(null)
+  const pointer = useRef<Element | 'box' | null>(null)
 
   const box = useMemo(() => {
     const now = (next: Shown | null) => {
@@ -55,24 +59,57 @@ export function useTimetableBox(): {
       timer.current = window.setTimeout(() => setShown(next), after)
     }
 
+    /* The pointer leaving does not take away what the keyboard holds open, nor the focus leaving what the pointer is on
+       (WCAG 2.2 SC 1.4.13, „persistent"). A box that was put away is held by nothing: opened again by the mouse, it goes
+       with the mouse, also where the focus is still on its tile. */
+    const goSoon = () => {
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(
+        () =>
+          setShown((now) =>
+            now !== null && (keyboard.current === now.on || pointer.current === now.on || pointer.current === 'box')
+              ? now
+              : null,
+          ),
+        GOES_AFTER,
+      )
+    }
+
     return {
-      open: (next: Shown) => now(next),
-      openSoon: (next: Shown) => soon(next, OPENS_AFTER),
-      /* The pointer leaving does not take away what the keyboard holds open: the box of a tile with a focus ring stays
-         until the focus or Escape puts it away (WCAG 2.2 SC 1.4.13, „persistent"). */
-      goSoon: () => {
-        window.clearTimeout(timer.current)
-        timer.current = window.setTimeout(
-          () => setShown((now) => (now?.on.matches(':focus-visible') === true ? now : null)),
-          GOES_AFTER,
-        )
+      /** For the keyboard: at once, and held by the focus. The box then stands by another tile, so a mouse that was on it
+       *  no longer is, and the browser says nothing of that to one that does not move. */
+      open: (next: Shown) => {
+        keyboard.current = next.on
+        if (pointer.current === 'box') {
+          pointer.current = null
+        }
+        now(next)
       },
-      stay: () => window.clearTimeout(timer.current),
-      go: () => now(null),
+      openSoon: (next: Shown) => {
+        pointer.current = next.on
+        soon(next, OPENS_AFTER)
+      },
+      pointerLeft: () => {
+        pointer.current = null
+        goSoon()
+      },
+      focusLeft: () => {
+        keyboard.current = null
+        goSoon()
+      },
+      stay: () => {
+        pointer.current = 'box'
+        window.clearTimeout(timer.current)
+      },
+      go: () => {
+        keyboard.current = null
+        pointer.current = null
+        now(null)
+      },
     }
   }, [])
 
-  useEffect(() => box.stay, [box])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   const on = shown?.on ?? null
 
@@ -166,7 +203,7 @@ export function useTimetableBox(): {
       },
       onPointerOut(going) {
         if (going.pointerType !== 'touch' && !within(going)) {
-          box.goSoon()
+          box.pointerLeft()
         }
       },
       onFocus(arrived) {
@@ -174,7 +211,7 @@ export function useTimetableBox(): {
           box.open({ key, on: arrived.currentTarget, draw })
         }
       },
-      onBlur: box.goSoon,
+      onBlur: box.focusLeft,
       'aria-describedby': shown?.key === key ? id : undefined,
     }),
     box:
@@ -187,7 +224,7 @@ export function useTimetableBox(): {
               className="timetable"
               ref={setDrawn}
               onPointerEnter={box.stay}
-              onPointerLeave={box.goSoon}
+              onPointerLeave={box.pointerLeft}
             >
               {shown.draw()}
             </div>,

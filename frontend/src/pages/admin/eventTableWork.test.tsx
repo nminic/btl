@@ -358,6 +358,17 @@ describe('the work list', () => {
     expect(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' })).toBeInTheDocument()
   }, SLOW)
 
+  it('finds a new race in a town with đ typed as a plain d', async () => {
+    const user = setupUser()
+
+    theServer(WAITING.map((one) => (one === F ? { ...F, city: 'Đurđevo' } : one)))
+    await opened()
+    await user.type(screen.getByRole('searchbox'), 'durdevo')
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Podaci događaja: ${E1.name}` })).toBeNull())
+    expect(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' })).toBeInTheDocument()
+  }, SLOW)
+
   it('finds a member by a report he has waiting, where he has no result', async () => {
     const user = setupUser()
 
@@ -1762,6 +1773,38 @@ describe('a run its member changes under the open window', () => {
       }
     }, SLOW)
   }
+
+  it('reads the sentence out once again for the next change, to the letter as to the button', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000_000)
+    const o = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'o' })
+    const said = () => within(screen.getByRole('dialog')).getByRole('alert')
+
+    try {
+      list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+      await readAgain(list)
+      await drawn()
+      o()
+      const first = said()
+
+      expect(first).toHaveTextContent(NOTE)
+      o()
+      expect(said()).toBe(first)
+
+      list.becomes({ ...A, seconds: 3334, runSentAt: T3 })
+      await readAgain(list)
+      await drawn()
+      o()
+      expect(said()).not.toBe(first)
+      expect(said()).toHaveTextContent(NOTE)
+      expect(list.sent()).toEqual([])
+    } finally {
+      clock.mockRestore()
+    }
+  }, SLOW)
 
   it('says why to the letter that would have approved, and nothing to a letter that decides nothing or is typed into a box', async () => {
     const list = aListThatChanges({ ...A, runSentAt: T1 })

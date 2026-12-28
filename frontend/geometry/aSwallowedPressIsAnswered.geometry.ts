@@ -293,3 +293,197 @@ for (const at of [...SCREENS, { width: 360, text: 200 } satisfies At]) {
     })
   })
 }
+
+/* The small telephone with large letters and the low one (review of PR 1118, where the picture came under the finger), and
+   the desktop. */
+const LOW: At[] = [
+  { width: 360, height: 640, text: 150 },
+  { width: 360, height: 480, text: 100 },
+  { width: 1280, text: 100 },
+]
+
+const PICTURE = {
+  ...VERIFICATION.find((one) => one.id === 'ver-bio-1'),
+  id: 'ver-ph-1',
+  memberNumber: '000010',
+  kind: 'photo',
+  body: '',
+  photoId: 9,
+}
+
+const TALL =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#369"/></svg>'
+
+const THREE = [...BIOGRAPHIES, { ...BIOGRAPHIES[0], id: 'ver-bio-3', date: '2026-12-13' }]
+
+for (const at of LOW) {
+  const where = `${String(at.width)}x${String(at.height ?? 900)}, text ${String(at.text)}%`
+
+  test(`a quick second click that lands on the picture does not move the circle of a card just changed, ${where}`, async ({ open }) => {
+    await inItsMoment(async () => {
+      const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+        ...ANSWERS,
+        '/api/verification': [PICTURE],
+      })
+      const sent: { crop?: unknown; seenCrop?: unknown }[] = []
+
+      await page.route(
+        (url) => url.pathname === '/api/verification',
+        (route) =>
+          route.fulfill({ json: [{ ...PICTURE, crop: { x: sent.length === 0 ? 0.2 : 0.3, y: 0.6, size: 0.6 } }] }),
+      )
+      await page.route('**/api/verification/*/photo*', (route) =>
+        route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+      )
+      await page.route('**/api/verification/*/decision', (route) => {
+        sent.push(route.request().postDataJSON())
+
+        return route.fulfill({ status: 409, json: { reason: 'Slika je promenjena, pogledaj je ponovo.' } })
+      })
+      /* The window of her row, which holds what waits about her: here the one picture. */
+      await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+      const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+      await window.waitFor({ state: 'visible' })
+      await page.waitForTimeout(600)
+
+      const approve = window.getByRole('button', { name: 'Odobri' })
+      const sliders = window.locator('.crop__choosing input')
+      const circle = async () => Promise.all((await sliders.all()).map((one) => one.inputValue()))
+
+      await expect(approve).toHaveAttribute('aria-disabled', 'false')
+      await pressAt(page, approve)
+      await expect.poll(async () => (await circle())[0]).toBe('0.3')
+
+      /* Pressed at once, so the press is swallowed and the screen may move to its sentence. */
+      const box = await approve.boundingBox()
+
+      if (box === null) {
+        throw new Error('the button draws no box')
+      }
+
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      const started = Date.now()
+
+      await page.mouse.click(x, y)
+
+      const under = await page.evaluate(([px, py]) => document.elementFromPoint(px ?? 0, py ?? 0)?.className ?? '', [x, y])
+
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 2, y + 2)
+      await page.mouse.up()
+
+      if (Date.now() - started >= 450) {
+        return `the second click came ${String(Date.now() - started)} ms after the first`
+      }
+
+      /* On the two telephones the picture is what the screen brought under the finger. */
+      if (at.width === 360) {
+        expect(under).toContain('crop__')
+      }
+
+      expect(sent).toHaveLength(1)
+      expect(await circle()).toEqual(['0.3', '0.6', '0.6'])
+
+      /* A carry begun once the hand has rested moves it, as ever. */
+      await page.waitForTimeout(700)
+
+      const frame = window.getByText(/Na profilu se vidi deo slike u krugu/).locator('..')
+
+      await frame.scrollIntoViewIfNeeded()
+
+      const lit = await frame.boundingBox()
+
+      if (lit === null) {
+        throw new Error('the circle draws no box')
+      }
+
+      await page.mouse.move(lit.x + lit.width / 2, lit.y + lit.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(lit.x + lit.width / 2 + 20, lit.y + lit.height / 2 - 20, { steps: 4 })
+      await page.mouse.up()
+
+      expect(await circle()).not.toEqual(['0.3', '0.6', '0.6'])
+      await pressAt(page, approve)
+      await expect.poll(() => sent.length).toBe(2)
+      expect(sent[1]?.seenCrop).toEqual({ x: 0.3, y: 0.6, size: 0.6 })
+      expect(sent[1]?.crop).not.toEqual(sent[1]?.seenCrop)
+
+      return null
+    })
+  })
+
+  for (const answered of ['taken', 'refused'] as const) {
+    test(`the answer about the card that was out, ${answered}, leaves what was said about the other, ${where}`, async ({ open }) => {
+      await inItsMoment(async () => {
+        const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', ANSWERS)
+        const sent: string[] = []
+        let release: () => void = () => {}
+        const held = new Promise<void>((done) => {
+          release = done
+        })
+
+        await page.route(
+          (url) => url.pathname === '/api/verification',
+          (route) =>
+            route.fulfill({
+              json: THREE.map((one, place) => ({ ...one, body: place === 1 && sent.length > 0 ? 'Nove reči.' : 'Stare reči.' })),
+            }),
+        )
+        await page.route('**/api/verification/*/decision', async (route) => {
+          sent.push(route.request().url())
+
+          if (sent.length === 1) {
+            return route.fulfill({ status: 409, json: { reason: CHANGED } })
+          }
+
+          await held
+
+          return answered === 'taken'
+            ? route.fulfill({ json: { id: 1, state: 'approved' } })
+            : route.fulfill({ status: 409, json: { reason: 'O stavci je već odlučeno.' } })
+        })
+        await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+        const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+        await window.waitFor({ state: 'visible' })
+        await page.waitForTimeout(600)
+
+        const first = window.locator('li[tabindex]').first()
+        const second = window.locator('li[tabindex]').nth(1)
+        /* The one that is out is a third card: a second press at the same button at once is not heard. */
+        const third = window.locator('li[tabindex]').nth(2)
+
+        await pressAt(page, first.getByRole('button', { name: 'Odobri' }))
+        await second.getByText('Nove reči.').waitFor({ state: 'attached' })
+
+        const started = Date.now()
+
+        await pressAt(page, third.getByRole('button', { name: 'Odobri' }))
+        await pressAt(page, second.getByRole('button', { name: 'Odobri' }))
+
+        if (Date.now() - started >= 450) {
+          return `the press at the other card came ${String(Date.now() - started)} ms after the change`
+        }
+
+        await expect(second.getByRole('alert')).toHaveText(CHANGED)
+        expect(sent).toHaveLength(2)
+        release()
+
+        if (answered === 'taken') {
+          await expect(window.locator('li[tabindex]')).toHaveCount(2)
+        } else {
+          await expect(window.getByText('O stavci je već odlučeno.')).toBeAttached()
+        }
+
+        await expect(window.getByText(CHANGED)).toHaveCount(1)
+
+        return null
+      })
+    })
+  }
+}
