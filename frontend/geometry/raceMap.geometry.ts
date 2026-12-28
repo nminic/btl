@@ -7,7 +7,8 @@ import { SLACK, label, notMeasured, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 
 /**
- * THE MAP OF THE RACES ON A PROFILE, ASKED OF CHROME at 360, 768 and 1280, and at 360 and 1280 with the text at 200%
+ * THE MAP OF THE RACES ON A PROFILE, ASKED OF CHROME at 360, 768 and 1280, at 360, 390 and 412 with the text at
+ * 150% and 200%, and at 1280 with it at 200%
  * (owner, 28.12.2026: „Kreni sa izradom mape, pravac Svetla", over the approved drawing).
  *
  * <ol>
@@ -84,7 +85,12 @@ const SCREENS: At[] = [
   { width: 360, height: 780, text: 100 },
   { width: 768, height: 1024, text: 100 },
   { width: 1280, height: 900, text: 100 },
+  { width: 360, height: 780, text: 150 },
+  { width: 390, height: 844, text: 150 },
+  { width: 412, height: 915, text: 150 },
   { width: 360, height: 780, text: 200 },
+  { width: 390, height: 844, text: 200 },
+  { width: 412, height: 915, text: 200 },
   { width: 1280, height: 900, text: 200 },
 ]
 
@@ -210,6 +216,35 @@ for (const at of SCREENS) {
     expect(open_?.sideways, 'the races of a place push the page sideways').toBeLessThanOrEqual(0)
     expect(open_?.outside, 'the races of a place leave the card').toEqual([])
     expect(open_?.small).toEqual([])
+
+    /* THE NAME OF A RACE HAS ROOM TO BE READ, and its day stands beside it with the usual letters (review of PR 1108: at
+       360 with the text at 200% the day left the name 17 pixels, a letter in a line). */
+    const rows = await page.locator('.racemap__tip--pinned li').evaluateAll((all) =>
+      all.map((row) => {
+        const [name, day] = [row.querySelector('a'), row.querySelector('time')]
+
+        if (name === null || day === null || name.parentElement === null) {
+          return null
+        }
+
+        return {
+          letters: name.parentElement.getBoundingClientRect().width / parseFloat(getComputedStyle(name).fontSize),
+          beside: day.getBoundingClientRect().left >= name.getBoundingClientRect().right,
+          cut: day.getBoundingClientRect().right - row.getBoundingClientRect().right,
+        }
+      }),
+    )
+
+    expect(rows, 'the races of the place were not measured').toHaveLength(12)
+
+    for (const row of rows) {
+      expect(row?.letters, 'the name of a race has no room').toBeGreaterThan(4.5)
+      expect(row?.cut, 'the day leaves its row').toBeLessThanOrEqual(SLACK)
+
+      if (at.text === 100) {
+        expect(row?.beside, 'the day is not beside the name').toBe(true)
+      }
+    }
 
     for (const one of await contrast(page, '.racemap__tip h3, .racemap__tip h3 span, .racemap__tip a, .racemap__tip time, .racemap__back, .racemap__country b, .racemap__country small, .racemap__count, .racemap__place span, .racemap__figures span, .racemap__scale span')) {
       expect(one.ratio, `„${one.said}" is hard to read`).toBeGreaterThanOrEqual(4.5)

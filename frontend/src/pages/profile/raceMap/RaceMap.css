@@ -454,6 +454,23 @@
   }
 }
 
+/* With the letters enlarged on a telephone a day beside the name leaves the name no room, so it goes under it,
+   and the edges give the name what they can. */
+@container (width < 16em) {
+  .racemap__tip--pinned {
+    padding-inline: var(--space-6);
+  }
+
+  .racemap__tip li {
+    grid-template-columns: 0.75rem minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .racemap__tip time {
+    grid-column: 2;
+  }
+}
+
 @container (min-width: 39em) {
   .racemap__map {
     block-size: 440px;
