@@ -7,6 +7,7 @@ import { sayYes } from '../../test/deleteSheet'
 import { arrivedResource } from '../../data/client'
 import { fakeQueue } from '../../test/fakeQueue'
 import { renderAt } from '../../test/render'
+import { atRest } from '../../test/atRest'
 import { refused, serverThat, type Asked } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { typeATownTheCodebookKnows } from '../../test/town'
@@ -787,6 +788,7 @@ describe('a change waiting on the queue of teams', () => {
     /* THE SAME PRESS, OVER WHAT HE SAW NOW, GOES THROUGH. */
     const second = screen.getByRole('heading', { name: 'Dunavski klub' })
 
+    await atRest()
     await user.click(
       within(must(second.closest('li'), 'the card he reads now')).getByRole('button', { name: 'Odobri' }),
     )
@@ -908,6 +910,7 @@ describe('a change waiting on the queue of teams', () => {
     const heading = await theHeadingOfTheCard(user, 'Dunavski klub')
 
     /* The correction is still open over the card read again, so its own button is the one approval. */
+    await atRest()
     await user.click(
       within(must(heading.closest('li'), 'the card he reads now')).getByRole('button', {
         name: 'Odobri sa ispravkom',
