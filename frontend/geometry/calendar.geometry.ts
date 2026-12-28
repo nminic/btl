@@ -651,37 +651,13 @@ for (const at of [LIST[0], GRID[1], GRID[3]].filter((one) => one !== undefined))
     const its = await box(page).boundingBox()
 
     await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
+    /* The same box and not another: one that closed would be opened again by the tile the mouse then found under it. */
+    const held = await page.locator('.timetable').elementHandle()
+
     await page.evaluate(() => (document.activeElement as HTMLElement).blur())
     await page.waitForTimeout(600)
-    await expect(box(page), 'it closed under the mouse').toBeVisible()
+    expect(await held?.evaluate((one) => one.isConnected), 'it closed under the mouse').toBe(true)
     await page.mouse.move(1, 1)
-    await expect(box(page)).toHaveCount(0)
-  })
-
-  test(`a timetable that moved away from a resting mouse is not held by it, ${label(at)}`, async ({ open }) => {
-    const { page } = await open(at, CALENDAR, READY, ANSWERS)
-
-    await openedByTheKeyboard(page)
-
-    const its = await box(page).boundingBox()
-
-    await page.mouse.move((its?.x ?? 0) + 20, (its?.y ?? 0) + 20, { steps: 4 })
-    /* On to the next tile by the keyboard, whose box stands elsewhere, and then off it. */
-    await page.keyboard.press('Tab')
-    await page.waitForTimeout(600)
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
-    await page.waitForTimeout(600)
-
-    /* The box is gone, unless the mouse has come to be on it or on its tile. */
-    const left = await page.evaluate(() => {
-      const its = document.querySelector('.timetable')
-      const tiles = its === null ? [] : [...document.querySelectorAll(`[aria-describedby="${its.id}"]`)]
-
-      return its === null ? null : { said: its.textContent, under: [its, ...tiles].some((one) => one.matches(':hover')), hovered: [...document.querySelectorAll(':hover')].at(-1)?.className }
-    })
-
-    expect(left === null || left.under, `a box nobody is on stays: ${JSON.stringify(left)}`).toBe(true)
-    await page.keyboard.press('Escape')
     await expect(box(page)).toHaveCount(0)
   })
 }

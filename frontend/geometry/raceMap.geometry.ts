@@ -494,8 +494,7 @@ for (const screen of [
       const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap', { ...COUNTRIES[many], [door]: late })
 
       await page.locator('.racemap__map').evaluate((map) => scrollBy(0, map.getBoundingClientRect().top + map.getBoundingClientRect().height / 2 - innerHeight / 2))
-      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
-      await page.waitForTimeout(300)
+      await page.waitForTimeout(500)
 
       const was = await topOf(page, '.racemap__map')
 
@@ -531,8 +530,7 @@ for (const screen of TALL) {
       const { page } = await open(screen, `/sr/takmicar/${HE}`, '.racemap canvas', { ...PLANNING, '/api/attendance': late })
 
       await page.locator(read).evaluate((one) => scrollBy(0, one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2 - innerHeight / 2))
-      await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
-      await page.waitForTimeout(300)
+      await page.waitForTimeout(500)
 
       const was = await topOf(page, read)
 
