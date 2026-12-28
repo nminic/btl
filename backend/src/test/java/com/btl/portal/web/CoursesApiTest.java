@@ -26,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -435,6 +437,26 @@ class CoursesApiTest {
 		assertThat(line.path("lat").path(0).asInt()).isEqualTo(lat[0]);
 		assertThat(sum(line.path("lon"))).isBetween(3_099_000, 3_101_000);
 		assertThat(sum(line.path("ele"))).isBetween(90, 300);
+	}
+
+	/** A point is said where it falls on the length that was typed, as the line under it is, and not where the file has it:
+	 * here the two are seven hundred metres apart at the finish. */
+	@Test
+	void theKilometresOfThePointsAreBroughtToTheTypedLength() throws Exception {
+		db.sql("update race set distance_km = 43.4 where id = ?").param(race).update();
+		read(sent(race, planned("marathon")));
+		int inTheFile = db.sql("select length_m from course where race_id = ?").param(race).query(Integer.class).single();
+		List<String> typed = db.sql("select p.along_m from course_point p join course c on c.id = p.course_id"
+						+ " where c.race_id = ? order by p.along_m, p.position")
+				.param(race).query(Integer.class).list().stream()
+				.map(along -> BigDecimal.valueOf(Math.round(along * (43_400.0 / inTheFile)), 3)
+						.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString())
+				.toList();
+		JsonNode points = theEvent("staze-ova").path("courses").path(0).path("points");
+
+		assertThat(typed).hasSize(11);
+		assertThat(StreamSupport.stream(points.spliterator(), false)
+				.map(point -> point.path("km").decimalValue().stripTrailingZeros().toPlainString()).toList()).isEqualTo(typed);
 	}
 
 	private static int sum(JsonNode numbers) {
