@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * V140 OVER MEMBERS WHO ALREADY STAND (the repository's {@code CLAUDE.md}, section 11): a member with a season, one with
  * none and one who has only raced. The migration leaves every row as it is, says of nobody that he was given a shirt, and
- * a shirt can then be given to a member who was there before it. The undoing is one {@code drop table}.
+ * a shirt can then be given to a member who was there before it. There is nothing to undo: V159 took its table away.
  */
 class ShirtGivenCarriedOverTest extends DatabaseTest {
 
@@ -25,8 +25,6 @@ class ShirtGivenCarriedOverTest extends DatabaseTest {
 
 	@Test
 	void theMigrationRunsOverMembersAndSaysOfNobodyThatHeHasAShirt() {
-		jdbc.execute("drop table shirt_given cascade");
-
 		for (String number : new String[] {"009951", "009952", null}) {
 			db.sql("insert into competitor (member_number, first_name, last_name, gender, birth_date, place_id,"
 							+ " first_season, referral_code, bio, profile_hidden, birthday_shown, father_name, address,"

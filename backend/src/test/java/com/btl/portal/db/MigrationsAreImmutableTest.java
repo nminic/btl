@@ -1174,7 +1174,10 @@ class MigrationsAreImmutableTest extends DatabaseTest {
 			new Applied("156", "V156__the_english_names_of_nine_croatian_towns_lose_the_eth.sql", -940887142),
 			/* V157. Naples is called Napulj, typed towns of Napulj and Valeta are tied to their towns and Jahorina takes a
 			   position (owner, 28.12.2026); nothing is added to the schema. */
-			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551));
+			new Applied("157", "V157__naples_is_called_napulj_and_three_towns_stand_on_the_map.sql", -1455038551),
+			/* V159. The shirt of a season is ordered before it is given (owner, 28.12.2026): `shirt_given` becomes `member_shirt`
+			   with every row carried over (MemberShirtCarriedOverTest). 158 is another branch's and goes first. Pinned LAST. */
+			new Applied("159", "V159__the_shirt_of_a_season_is_ordered_before_it_is_given.sql", ));
 
 	@Test
 	void noMigrationHasChangedSinceItWasWritten() {

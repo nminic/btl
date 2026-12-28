@@ -368,8 +368,8 @@ class KeysAndIndexesTest extends DatabaseTest {
 			new Key("shared_card_pk", false, "one address Facebook read of one member, never two in one row"),
 			/* V146. A note of the administration about a member, who may have several. */
 			new Key("competitor_note_pk", false, "a surrogate key: a member has as many notes as are written, and none has a place"),
-			/* V140. The shirt of a season, and also the other end of shirt_given_competitor_fk, which it leads with. */
-			new Key("shirt_given_pk", false, "one shirt of a season to one member, written once and deleted when it was a mistake"),
+			/* V159. The shirt of a season, and also the other end of member_shirt_competitor_fk, which it leads with. */
+			new Key("member_shirt_pk", false, "one shirt of a season to one member, written when it is ordered and deleted when it was a mistake"),
 			/* V111. A sponsor is looked up by its surrogate from the administration's routes, and its place in the
 			   strip is an order that is NOT deferred: it moves one swap at a time, through a free place past the
 			   end, so no statement moves a range (V111 says why). */
@@ -783,8 +783,10 @@ class KeysAndIndexesTest extends DatabaseTest {
 					"the other end of competitor_note_written_by_fk, which a deleted account empties (V146)"),
 			new Index("competitor_note_edited_by_idx",
 					"the other end of competitor_note_edited_by_fk, which a deleted account empties (V146)"),
-			new Index("shirt_given_given_by_idx",
-					"the other end of shirt_given_given_by_fk, which a deleted account empties (V140)"),
+			new Index("member_shirt_ordered_by_idx",
+					"the other end of member_shirt_ordered_by_fk, which a deleted account empties (V159)"),
+			new Index("member_shirt_given_by_idx",
+					"the other end of member_shirt_given_by_fk, which a deleted account empties (V159)"),
 			new Index("letter_sent_account_idx",
 					"the newest sending of one kind to one account (V128), and the other end of letter_sent_account_fk"),
 			new Index("price_change_price_row_idx",

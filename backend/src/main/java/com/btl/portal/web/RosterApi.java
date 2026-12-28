@@ -207,8 +207,9 @@ class RosterApi {
 	 *                     owner, 21.12.2026, „Poslednje slanje” and „Server odbija drugo slanje ako je u međuvremenu
 	 *                     poslato novije”)
 	 * @param shirtSize    his size of today, one of the seven
-	 * @param shirts       every shirt of a season he was given ({@link RosterShirtApi}), oldest season first; a season
-	 *                     that is not among them is one whose shirt he was not given
+	 * @param shirts       every shirt of a season that was ordered for him, and whether he was given it
+	 *                     ({@link RosterShirtApi}), oldest season first; a season that is not among them is one whose
+	 *                     shirt was not ordered
 	 */
 	record Competitor(long competitorId,
 			@JsonInclude(JsonInclude.Include.NON_NULL) String memberNumber,
