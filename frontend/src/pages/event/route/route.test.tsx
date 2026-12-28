@@ -582,8 +582,9 @@ describe('a race without a course', () => {
     await open({ courses: only(nigdinasCourses(), 8122, 8123) })
     await screen.findByRole('group', { name: 'Trka' })
 
-    /* It opens on the longest that has one, and the longest of all, which has none, can still be chosen. */
-    expect(choice().getByRole('button', { name: /\(32,5 km\)$/ })).toHaveAttribute('aria-pressed', 'true')
+    /* It opens on the longest that has one, once the courses are here, and the longest of all, which has none, can still be
+       chosen. */
+    expect(await choice().findByRole('button', { name: /\(32,5 km\)$/, pressed: true })).toBeVisible()
     expect(document.querySelector('.route')).not.toBeNull()
 
     await choose(/\(42,7 km\)$/)
