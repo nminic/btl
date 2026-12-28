@@ -3,6 +3,7 @@ import { raceLabel, raceMeasure } from '../../data/raceLabel'
 import { inEventOrder } from '../../data/raceOrder'
 import type { Race, RaceCategory } from '../../data/types'
 import { formatNumber } from '../../i18n/format'
+import { intlTag } from '../../i18n/intlTag'
 
 /**
  * ONE COURSE OF AN EVENT THAT A READER CAN CHOOSE: a length with its climb, or a limit.
@@ -82,6 +83,12 @@ function coursesOf(
       const named = twins.filter((one) => one.name === race.name)
       const told = named.length > 1 ? `${race.name} ${String(named.indexOf(race) + 1)}` : race.name
       const twin = twins.length > 1
+      /* Every race the course covers, so that one of its own is not passed over in silence (review of PR 1112): as the
+         map names the races that start at one place (`route/RouteMap.tsx`). */
+      const covered = new Intl.ListFormat(intlTag(locale)).format([
+        told,
+        ...new Set(of.map((one) => one.name).filter((name) => name !== race.name)),
+      ])
 
       return {
         key: String(race.id),
@@ -93,9 +100,9 @@ function coursesOf(
             ? race.name
             : alone
               ? together(measure)
-              : `${together(measure)} · ${twin ? told : together(climbOf(race, locale))}`,
-        name: twin ? told : of.length === 1 ? race.name : '',
-        label: twin ? `${measure}, ${told}` : of.length === 1 ? raceLabel(race, ahead, locale) : measure,
+              : `${together(measure)} · ${twin ? covered : together(climbOf(race, locale))}`,
+        name: twin ? covered : of.length === 1 ? race.name : '',
+        label: twin ? `${measure}, ${covered}` : of.length === 1 ? raceLabel(race, ahead, locale) : measure,
       }
     }),
   )

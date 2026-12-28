@@ -1,6 +1,6 @@
 import type { Race } from '../../data/types'
 import { aRace } from '../../test/aRace'
-import { coursesAhead, openingCourse } from './courseChoice'
+import { coursesAhead, coursesToShow, openingCourse } from './courseChoice'
 
 const TODAY = '2027-04-18'
 
@@ -72,6 +72,43 @@ describe('the courses a reader can choose among', () => {
         aRace({ id: 3, distanceKm: 7.03, category: 'short' }),
       ]).map((one) => one.short),
     ).toEqual(['7,03\u00a0km', "1\u00a0h\u00a030'", "45'"])
+  })
+})
+
+describe('the courses of one length of which only one has a map', () => {
+  const three = [
+    aRace({ id: 1, name: 'Polumaraton' }),
+    aRace({ id: 2, name: 'Parovi' }),
+    aRace({ id: 3, name: 'Trojke' }),
+  ]
+  const shownWithAMapOn = (mapped: number, locale = 'sr') =>
+    coursesToShow(three, TODAY, locale, (race) => (race.id === mapped ? 'put' : undefined))
+
+  it.each([
+    [1, ['Parovi i Trojke', 'Polumaraton']],
+    [2, ['Parovi', 'Polumaraton i Trojke']],
+    [3, ['Parovi i Polumaraton', 'Trojke']],
+  ])('name every race each choice covers, with the map on race %i', (mapped, names) => {
+    const said = shownWithAMapOn(mapped)
+
+    expect(said.map((one) => one.name)).toEqual(names)
+    expect(said.map((one) => one.short)).toEqual(names.map((name) => `21,1\u00a0km · ${name}`))
+    expect(said.map((one) => one.label)).toEqual(names.map((name) => `21,1 km, ${name}`))
+  })
+
+  it('join the names in the language of the reader', () => {
+    expect(shownWithAMapOn(1, 'en')[0]?.name).toBe('Parovi and Trojke')
+  })
+
+  it('name a name said twice only once', () => {
+    const said = coursesToShow(
+      [aRace({ id: 1, name: 'Polumaraton' }), aRace({ id: 2, name: 'Parovi' }), aRace({ id: 3, name: 'Parovi' })],
+      TODAY,
+      'sr',
+      (race) => (race.id === 1 ? 'put' : undefined),
+    )
+
+    expect(said.map((one) => one.name)).toEqual(['Parovi', 'Polumaraton'])
   })
 })
 
