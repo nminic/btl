@@ -350,6 +350,7 @@ const namedOnTheEdge = (page: Page) =>
         cut: name.scrollWidth > name.clientWidth,
         marked: getComputedStyle(name).textOverflow,
         inside: left >= map.left && right <= map.right,
+        share: (right - left) / map.width,
         /* What is left of the arrow and the dot, which a name that is cut must not take. */
         signs: [...button.querySelectorAll('svg, .profile__dot')].map((one) => one.getBoundingClientRect()).filter((one) => one.width > 1 && one.left >= left && one.right <= right).length,
       }
@@ -372,7 +373,10 @@ for (const at of PHONES) {
   test(`a long name on the edge is cut and still said whole at ${label(at)}`, async ({ open }) => {
     const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap__far button', journeys(LONG, null))
 
-    expect((await namedOnTheEdge(page)).map(({ lines, cut, marked, inside, signs }) => ({ lines, cut, marked, inside, signs }))).toEqual([
+    const alone = await namedOnTheEdge(page)
+
+    expect(alone[0]?.share, 'the room of the empty edge is not used').toBeGreaterThan(0.75)
+    expect(alone.map(({ lines, cut, marked, inside, signs }) => ({ lines, cut, marked, inside, signs }))).toEqual([
       { lines: 1, cut: true, marked: 'ellipsis', inside: true, signs: 2 },
     ])
     await expect(page.getByRole('button', { name: LONG, exact: true })).toBeVisible()
