@@ -312,6 +312,19 @@ describe('a refusal nobody sees', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull())
     await looked()
 
+    /* Not even an empty box. */
+    expect(region()).toBeEmptyDOMElement()
+  }, SLOW)
+
+  it('is not said again of a card that left where the sentence over the list is in sight', async () => {
+    onA('desk')
+    server = await theQueue(() => [neda(), ana()])
+    await server.approve('Mira Mirić')
+    await server.answer('Mira Mirić', DECIDED)
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Mira Mirić' })).toBeNull())
+    await looked()
+
+    expect(screen.getByText(DECIDED)).toBeInTheDocument()
     expect(bubble()).toBe('')
   }, SLOW)
 })
