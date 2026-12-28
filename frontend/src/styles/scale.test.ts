@@ -81,6 +81,10 @@ const VALUE = /(-?\d*\.?\d+)(rem|px|em|ch)/g
  */
 const ALLOWED = new Map([
   [
+    'pages/admin/Visits.css | padding-inline | max(0px, calc(var(--space-8) - 8px))',
+    'not a step: what the step is over its own size at the letters a browser starts with, so the hours of the week stand apart only with larger letters',
+  ],
+  [
     'pages/admin/Pages.css | margin-inline-start | -8px',
     'not a step: what the button of an arrow is wider than its drawing by, both held in pixels, so a step in rem would be twice as much at 200% text',
   ],

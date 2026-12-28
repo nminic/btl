@@ -74,8 +74,20 @@ const boxes = (page: Page) =>
       return shown && (its.left < of.left - 0.5 || its.right > of.right + 0.5) ? [cell.textContent] : []
     })
 
+    /* The hours over the squares of the week: on how many lines each stands, and the room between the words of two. */
+    const hours = [...document.querySelectorAll('.visit-count__heat thead th')].slice(1).map((cell) => {
+      const words = document.createRange()
+
+      words.selectNodeContents(cell)
+
+      const rects = [...words.getClientRects()]
+
+      return { lines: new Set(rects.map((one) => Math.round(one.top))).size, left: Math.min(...rects.map((one) => one.left)), right: Math.max(...rects.map((one) => one.right)) }
+    })
+
     return {
       spilled,
+      hours,
       lead: document.querySelector('.visit-count__lead')?.getBoundingClientRect().bottom,
       past,
       charts,
@@ -125,6 +137,15 @@ for (const at of SCREENS) {
       expect(seen.past, 'something runs past the edge of its card').toEqual([])
       expect(wrongWords(seen)).toEqual([])
       expect(seen.spilled, 'numbers of the week lie over one another').toEqual([])
+      expect(seen.hours).toHaveLength(8)
+      expect(
+        Math.min(...seen.hours.slice(1).map((one, i) => one.left - (seen.hours[i]?.right ?? 0))),
+        'the hours of two columns read as one',
+      ).toBeGreaterThanOrEqual(3)
+
+      if (at.text === 100) {
+        expect(seen.hours.map((one) => one.lines), 'an hour is broken over two lines').toEqual(seen.hours.map(() => 1))
+      }
 
       if (at.text === 100) {
         expect(seen.scrolling, 'a table is wider than its card').toEqual([])

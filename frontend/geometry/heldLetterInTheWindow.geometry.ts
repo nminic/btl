@@ -487,3 +487,116 @@ test('a second O 60 ms after the next comment is shown is not counted, and one a
     return null
   })
 })
+
+/**
+ * A RUN ITS MEMBER CHANGED UNDER THE OPEN WINDOW IS SILENT UNTIL THE HAND RESTS FOR HALF A SECOND, TO ENTER, THE SPACE BAR, A
+ * CLICK AND THE LETTERS ALIKE (review of PR 1113). The first decision is refused as the server refuses one about a run that
+ * has changed, and the list read after it carries the changed run.
+ */
+async function changedUnderTheWindow(page: Page): Promise<string[]> {
+  const sent: string[] = []
+
+  await page.route(
+    (url) => url.pathname === '/api/verification',
+    (route) => route.fulfill({ json: REPORTS.map((one, at) => (at === 0 ? { ...one, runSentAt: sent.length === 0 ? '2026-07-08T07:00:00Z' : '2026-07-09T07:00:00Z' } : one)) }),
+  )
+  await page.route('**/api/verification/*/decision', async (route) => {
+    sent.push(String(route.request().postData()))
+
+    return sent.length === 1 ? route.fulfill({ status: 409, json: { reason: 'Prijava je izmenjena.' } }) : route.fulfill({ status: 200, json: {} })
+  })
+
+  await openedAndDrawn(page)
+  await page.getByRole('button', { name: 'Odobri (O)' }).click()
+  await expect(page.getByRole('dialog').getByText('Prijava je izmenjena.')).toBeVisible()
+  await expect.poll(() => page.getByRole('button', { name: 'Odobri (O)' }).getAttribute('aria-disabled')).toBe('false')
+  /* Drawn: two frames, after which the half second of silence begins. */
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
+  return sent
+}
+
+for (const at of SCREENS) {
+  const where = `${String(at.width)}px, text ${String(at.text)}%`
+
+  test(`a changed run is decided by nothing while the hand does not rest, and by Enter once it has, at ${where}`, async ({ open }) => {
+    await inItsMoment(async () => {
+      const { page } = await open(at, PATH, READY, ANSWERS)
+      const sent = await changedUnderTheWindow(page)
+      const approve = page.getByRole('button', { name: 'Odobri (O)' })
+      const started = Date.now()
+      let last = started
+      let longest = 0
+      const pressed = async (press: () => Promise<void>) => {
+        longest = Math.max(longest, Date.now() - last)
+        await press()
+        last = Date.now()
+        await page.waitForTimeout(150)
+      }
+
+      await approve.focus()
+      await pressed(() => page.keyboard.press('Enter'))
+      await pressed(() => page.keyboard.press('Space'))
+      await pressed(() => approve.click())
+
+      for (const letter of ['z', 'i', 'm', 'o', 'v', 'o']) {
+        await pressed(() => page.keyboard.press(letter))
+      }
+
+      await pressed(() => page.keyboard.press('Enter'))
+
+      if (longest >= 450) {
+        return `the hand rested for ${String(longest)} ms between two presses`
+      }
+
+      expect(sent).toHaveLength(1)
+      await expect(approve).toBeFocused()
+      expect(Date.now() - started).toBeGreaterThan(1000)
+
+      await page.waitForTimeout(600)
+      await page.keyboard.press('Enter')
+      await expect.poll(() => sent.length).toBe(2)
+      expect(sent[1]).toContain('2026-07-09')
+
+      return null
+    })
+  })
+
+  test(`five reports take five presses of Enter, each made as the next is drawn, at ${where}`, async ({ open }) => {
+    const { page } = await open(at, PATH, READY, ANSWERS)
+    const sent = await decisionsOf(page)
+
+    await openedAndDrawn(page)
+
+    for (let report = 1; report <= 5; report += 1) {
+      await expect(page.locator('.event-work__who')).toContainText(`Član ${String(report)} `)
+      await page.getByRole('button', { name: 'Odobri (O)' }).focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => sent.length).toBe(report)
+    }
+
+    expect(new Set(sent).size).toBe(5)
+  })
+
+  test(`five reports take five clicks and five letters, each made half a second after the next is drawn, at ${where}`, async ({ open }) => {
+    for (const how of ['click', 'letter']) {
+      const { page } = await open(at, PATH, READY, ANSWERS)
+      const sent = await decisionsOf(page)
+
+      await openedAndDrawn(page)
+
+      for (let report = 1; report <= 5; report += 1) {
+        await expect(page.locator('.event-work__who')).toContainText(`Član ${String(report)} `)
+        await page.waitForTimeout(600)
+
+        if (how === 'click') {
+          await page.getByRole('button', { name: 'Odobri (O)' }).click()
+        } else {
+          await page.keyboard.press('o')
+        }
+
+        await expect.poll(() => sent.length).toBe(report)
+      }
+    }
+  })
+}

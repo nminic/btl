@@ -566,6 +566,19 @@ describe('the picture', () => {
     expect(document.querySelector('.racemap__far--left')).toBeEmptyDOMElement()
   })
 
+  /* What the browser does with it is asked of Chrome (`geometry/raceMap.geometry.ts`). */
+  it('writes on the card whether its map is being watched', async () => {
+    answers()
+    open()
+    await shown()
+
+    const written = async () => (await card()).hasAttribute('data-watched')
+
+    expect(await written()).toBe(true)
+    drawing.see(false)
+    expect(await written()).toBe(false)
+  })
+
   it('leaves nothing behind when the page is left or another member is opened', async () => {
     answers()
     const { router } = open()
@@ -578,13 +591,15 @@ describe('the picture', () => {
     expect(drawing.strokes.length).toBeGreaterThan(0)
 
     await router.navigate(`/sr/takmicar/${ANOTHER}`)
+    /* By what only his map has. The numbers over the first one, a moment into its years, are these same ones, so waiting
+       for them was over while the map that was left still stood and was still being drawn. */
     await waitFor(async () => {
-      expect(await figures()).toBe('1 država 1 mesto 1 trka')
+      expect(await rows()).toEqual(['Srbija 1'])
     })
     drawing.strokes.length = 0
     drawing.frames(50)
     expect(drawing.strokes).toEqual([])
-    expect(await rows()).toEqual(['Srbija 1'])
+    expect(await figures()).toBe('1 država 1 mesto 1 trka')
 
     await router.navigate('/sr/kalendar')
     await waitFor(() => {
@@ -638,6 +653,8 @@ describe('a long list', () => {
 
   it.each([
     [7, 2, 'Još 2 države, 2 planirane', '2 more countries, 2 planned'],
+    /* As many of each as differ, so that the one number cannot stand for the other. */
+    [7, 3, 'Još 2 države, 3 planirane', '2 more countries, 3 planned'],
     [6, 1, 'Još 1 država, 1 planirana', '1 more country, 1 planned'],
     [7, 0, 'Još 2 države', '2 more countries'],
     [5, 2, 'Još 2 planirane države', '2 more planned countries'],
@@ -655,6 +672,7 @@ describe('a long list', () => {
 
   it.each([
     [10, 2, 'Još 2 mesta, 2 planirana'],
+    [10, 3, 'Još 2 mesta, 3 planirana'],
     [8, 3, 'Još 3 planirana mesta'],
   ])('of %i places and %i planned does the same', async (ranIn, ahead, said) => {
     spreadOver(ranIn, ahead, true)
