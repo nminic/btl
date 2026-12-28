@@ -357,8 +357,8 @@ for (const { at, name } of PHASE_3_WIDTHS) {
 /*
  * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”, and 28.12.2026: „dva checkboxa”): the two boxes
  * of a row stand inside its cell, in the table no taller than the first line of the column and each exactly under its own
- * word in the head, and on a card as tall as a finger needs beside their words; a size that has changed since is drawn whole; the window of the order needs no scroll of its own; and
- * the line stands on the page of a competitor.
+ * word in the head, and on a card as tall as a finger needs beside their words; a size that has changed since is drawn
+ * whole; the window of the order needs no scroll of its own; and the line stands on the page of a competitor.
  */
 for (const { at, name } of [...WIDTHS, WIDEST]) {
   for (const { path, all, language } of LANGUAGES) {
