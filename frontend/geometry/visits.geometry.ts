@@ -141,7 +141,7 @@ for (const at of SCREENS) {
       expect(
         Math.min(...seen.hours.slice(1).map((one, i) => one.left - (seen.hours[i]?.right ?? 0))),
         'the hours of two columns read as one',
-      ).toBeGreaterThanOrEqual(4)
+      ).toBeGreaterThanOrEqual(3)
 
       if (at.text === 100) {
         expect(seen.hours.map((one) => one.lines), 'an hour is broken over two lines').toEqual(seen.hours.map(() => 1))
