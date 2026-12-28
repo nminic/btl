@@ -545,10 +545,10 @@ describe('the names on the map', () => {
     expect(said(latest())).toEqual(rest)
 
     const beyond = rest.filter((one) => !first.has(one))
-    /* Shown among the first names of a moment, a name may go again, and one here does so twice before it stays. */
+    /* Shown among the first names of a moment, a name may go again; what is asked is that it does not come back twice. */
     const comings = beyond.map((one) => views.filter((view, at) => said(view).includes(one) && (at === 0 || !said(must(views[at - 1], 'view')).includes(one))).length)
 
-    expect(Math.max(...comings)).toBeLessThanOrEqual(3)
+    expect(Math.max(...comings)).toBeLessThanOrEqual(2)
     expect(views.slice(0, -1).some((view) => said(view).length > sizeOf(view)), 'none of them is there while the years play').toBe(true)
   })
 

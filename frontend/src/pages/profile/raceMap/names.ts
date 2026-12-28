@@ -302,7 +302,8 @@ export function planOf(way: Coming[], rest: Coming, letters: Letters, loose = 0)
     const placesOf = (names: Put[]) => new Set(names.map((one) => one.spot.place))
     const own = placesOf(standing(picture, letters, { first, beyond: new Map() }, [], 0))
     /* While they may stand elsewhere the first names have their room before any beyond them. */
-    const elsewhere = at < loose ? firstNames(picture, letters).filter(({ spot }) => !own.has(spot.place)) : []
+    const waits = ({ spot: { place } }: Put) => plan.first.has(place) && !own.has(place)
+    const elsewhere = at < loose ? firstNames(picture, letters).filter(waits) : []
     const there = placesOf(standing(picture, letters, { first, beyond }, elsewhere, 0))
 
     for (const names of [first, beyond]) {
