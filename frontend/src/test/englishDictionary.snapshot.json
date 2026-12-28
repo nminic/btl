@@ -3152,8 +3152,8 @@
       "sameAsTheFile": "Its numbers are the same as now.",
       "changedSinceTheFile": "The list has changed since then:",
       "difference": {
-        "M": "{size}, men's: {before} in the file, {now} now",
-        "F": "{size}, women's: {before} in the file, {now} now"
+        "M": "{size}, men’s: {before} in the file, {now} now",
+        "F": "{size}, women’s: {before} in the file, {now} now"
       },
       "takeItAgain": "Download the Excel file again and send it instead of the old one.",
       "yes": "Yes, they are ordered",

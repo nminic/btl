@@ -16,10 +16,10 @@ function row(competitorId: number, over: Partial<RosterRow>): RosterRow {
   return { competitorId, firstName: 'Ime', lastName: 'Prezime', gender: 'M', categories: [], tasks: [], ...over }
 }
 
-/* Ordered as a woman's, and his sex was put right since. */
+/* A man's ordered as a woman's and a woman's as a man's: the sex of both was put right since. */
 const given = { season: 2027, size: 'L', gender: 'F', orderedOn: '2027-01-03', orderedBy: 'Nikola Minić', givenOn: '2027-01-10', givenBy: 'Milena Savić' } as const
 const ofTheNext = { season: 2028, size: 'S', gender: 'M', orderedOn: '2028-02-01', orderedBy: 'Nikola Minić' } as const
-const ordered = { season: 2027, size: 'L', gender: 'F', orderedOn: '2027-01-04', orderedBy: 'Milena Savić' } as const
+const ordered = { season: 2027, size: 'L', gender: 'M', orderedOn: '2027-01-04', orderedBy: 'Milena Savić' } as const
 
 const has = row(1, { shirtSize: 'XL', memberships: holds(2027, 2028), shirts: [given, ofTheNext] })
 const waits = row(2, { shirtSize: 'L', memberships: holds(2027, 2028), shirts: [ofTheNext] })
@@ -34,7 +34,7 @@ describe('where a member stands with the shirt of a season', () => {
   it('is the shirt of the season asked about, in the size that was ordered, with his size of today beside it', () => {
     expect(shirtIn(has, 2027)).toEqual({ state: 'given', size: 'L', gender: 'F', now: 'XL', shirt: given })
     expect(shirtIn(has, 2028)).toEqual({ state: 'ordered', size: 'S', gender: 'M', now: 'XL', shirt: ofTheNext })
-    expect(shirtIn(woman, 2027)).toEqual({ state: 'ordered', size: 'L', gender: 'F', now: 'M', shirt: ordered })
+    expect(shirtIn(woman, 2027)).toEqual({ state: 'ordered', size: 'L', gender: 'M', now: 'M', shirt: ordered })
   })
 
   it('is his size of today while that season was not ordered, whatever another one says', () => {
@@ -57,7 +57,7 @@ describe('how many of every size', () => {
 
   it('counts men and women apart, waiting and ordered, a given one among the ordered, under the size and the sex that were ordered', () => {
     expect(shirtsBySize(everybody, 2027).map((one) => one.size)).toEqual([...SHIRT_SIZES])
-    expect(counted(2027)).toEqual([{ size: 'L', waiting: { M: 1, F: 2 }, ordered: { M: 0, F: 2 }, given: 1 }])
+    expect(counted(2027)).toEqual([{ size: 'L', waiting: { M: 1, F: 2 }, ordered: { M: 1, F: 1 }, given: 1 }])
     expect(counted(2028)).toEqual([
       { size: 'S', waiting: nobody, ordered: { M: 2, F: 0 }, given: 0 },
       { size: 'M', waiting: { M: 1, F: 0 }, ordered: nobody, given: 0 },
