@@ -1717,6 +1717,8 @@ describe('a run its member changes under the open window', () => {
         expect(screen.queryByText(NOTE), 'the sentence is there before anything was pressed').toBeNull()
 
         press(one.name)
+        /* Time for a decision that was let through to leave. */
+        await act(() => new Promise((done) => setTimeout(done, 50)))
 
         expect(list.sent()).toEqual([])
         expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(NOTE)

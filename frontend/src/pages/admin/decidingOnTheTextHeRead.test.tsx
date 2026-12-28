@@ -417,6 +417,9 @@ describe('a text that changes where its card stands', () => {
       const clock = await openedAndChanged(user)
 
       await drawn()
+      /* The card whose words did not change is silent about nothing: its press goes at once. */
+      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+      expect(server.asked.filter((one) => one.path === decisionPath('21'))).toHaveLength(2)
       act(() => cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }).focus())
       clock.mockReturnValue(1_000_400)
       await user.keyboard('z')
@@ -424,9 +427,6 @@ describe('a text that changes where its card stands', () => {
       await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
 
       expect(server.toMira()).toEqual([])
-      /* And the card whose words did not change is silent about nothing: its next press goes at once. */
-      await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
-      expect(server.asked.filter((one) => one.path === decisionPath('21'))).toHaveLength(2)
     } finally {
       vi.restoreAllMocks()
       server.stop()
