@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { anAtlas, goingTo, type Ran } from '../../../test/aMap'
 import { must } from '../../../test/at'
 import type { Camera, Size } from './camera'
-import { countedAt, labelsOf, lightAt, lightSize, litBy, placeAt, spotsOf, type Moment, type Spot } from './scene'
+import { countedAt, lightAt, lightSize, litBy, placeAt, spotsOf, type Moment, type Spot } from './scene'
 
 const SIZE: Size = { width: 720, height: 500 }
 const CAMERA: Camera = { x: 20, y: -50, scale: 40 }
@@ -70,44 +70,6 @@ describe('what is lit', () => {
     expect(Math.min(...gaps)).toBeGreaterThan(2 * lightSize(spot))
     expect(Math.max(...lights.map(([x, y]) => Math.hypot(x - 100, y - 100)))).toBeLessThanOrEqual(40)
     expect(lightAt({ ...spot, lit: 1 }, 0)).toEqual([100, 100])
-  })
-})
-
-describe('the names on the picture', () => {
-  const [beograd, nis, zagreb, bec] = spotsOf(atlas, CAMERA, SIZE, END).map((spot) => ({ ...spot, reach: 8 }))
-  const spot = (of: Spot | undefined, x: number, y: number, over: Partial<Spot> = {}): Spot => ({ ...must(of, 'of'), x, y, ...over })
-  const labels = (spots: Spot[], size = SIZE, shown: (one: Spot) => boolean = () => true) =>
-    labelsOf(spots, size, (said) => said.length * 7, 1, shown)
-
-  it('stand to the right, and to the left, under or over where that is taken', () => {
-    expect(labels([spot(beograd, 300, 200)])).toEqual([{ said: 'Beograd', x: 315, y: 200, lit: true }])
-    expect(labels([spot(beograd, 690, 200)])).toEqual([{ said: 'Beograd', x: 690 - 15 - 49, y: 200, lit: true }])
-    expect(labels([spot(beograd, 40, 200)], { width: 80, height: 500 })).toEqual([{ said: 'Beograd', x: 15.5, y: 221, lit: true }])
-    expect(labels([spot(beograd, 40, 480)], { width: 80, height: 500 })).toEqual([{ said: 'Beograd', x: 15.5, y: 460, lit: true }])
-  })
-
-  it('give way to the names before them and to the lights of the others, and are left out where nothing is free', () => {
-    const crowd = [spot(beograd, 300, 200), spot(nis, 340, 200)]
-
-    expect(labels(crowd).map((one) => [one.said, one.x])).toEqual([
-      ['Beograd', 300 - 15 - 49],
-      ['Niš', 355],
-    ])
-    expect(labels([spot(beograd, 40, 20), spot(nis, 45, 25)], { width: 80, height: 40 })).toEqual([])
-    expect(labels([spot(beograd, 300, 200), spot(nis, 380, 203, { reach: 3 })]).map((one) => one.said)).toEqual(['Beograd', 'Niš'])
-  })
-
-  it('say which are only planned, and none for a place outside the picture or a dimmed one', () => {
-    expect(labels([spot(bec, 300, 200, { lit: 0 })])).toEqual([{ said: 'Beč', x: 315, y: 200, lit: false }])
-    expect(labels([spot(zagreb, 720, 200), spot(nis, 300, -5)])).toEqual([])
-    expect(labels([spot(nis, 300, 200), spot(zagreb, 500, 400)], SIZE, (one) => one.place.name === 'Zagreb').map((one) => one.said)).toEqual(['Zagreb'])
-  })
-
-  it('are at most nine on a telephone, sixteen on a tablet and twenty six on a desk', () => {
-    const many = Array.from({ length: 60 }, (_, index) => spot(nis, 30 + (index % 4) * 65, 30 + Math.floor(index / 4) * 40, { reach: 2 }))
-    const count = (width: number) => labels(many, { width, height: 900 }).length
-
-    expect([count(360), count(700), count(1000)]).toEqual([9, 16, 26])
   })
 })
 

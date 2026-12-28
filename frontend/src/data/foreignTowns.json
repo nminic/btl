@@ -56,5 +56,9 @@
   {"mark": 5336477, "country": "US", "serbian": "Chinatown (San Francisko)", "english": "Chinatown (San Francisco)"},
   {"mark": 8715035, "country": "JP", "serbian": "Nakano (Tokio)", "english": "Nakano (Tokyo)"},
   {"mark": 2766447, "country": "AT", "serbian": "Sankt Peter (Klagenfurt)", "english": "Sankt Peter (Klagenfurt am Wörthersee)"},
-  {"mark": 3172394, "country": "IT", "serbian": "Napulj", "english": "Naples"}
+  {"mark": 3172394, "country": "IT", "serbian": "Napulj", "english": "Naples"},
+  {"mark": 756135, "country": "PL", "serbian": "Varšava", "english": "Warsaw"},
+  {"mark": 2521978, "country": "ES", "serbian": "Alikante", "english": "Alicante"},
+  {"mark": 3451190, "country": "BR", "serbian": "Rio de Žaneiro", "english": "Rio de Janeiro"},
+  {"mark": 1796236, "country": "CN", "serbian": "Šangaj", "english": "Shanghai"}
 ]

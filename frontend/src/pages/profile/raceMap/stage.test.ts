@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { anAtlas, goingTo, SQUARES, type Ran } from '../../../test/aMap'
+import { aFullAtlas, anAtlas, goingTo, SQUARES, type Ran } from '../../../test/aMap'
 import { must } from '../../../test/at'
 import { aMapScreen } from '../../../test/mapScreen'
 import { matchingMedia } from '../../../test/media'
@@ -38,7 +38,7 @@ afterEach(() => {
   box.remove()
 })
 
-const painter = () => ({ draw: (view: View) => views.push(view), resize: ({ width }: { width: number }, dots: number) => sizes.push([width, dots]) })
+const painter = () => ({ wide: (said: string) => said.length * 7, draw: (view: View) => views.push(view), resize: ({ width }: { width: number }, dots: number) => sizes.push([width, dots]) })
 
 function stageOf(ran = RAN, seen = true, over: Parameters<typeof anAtlas>[1] = {}) {
   const stage = new Stage(anAtlas(ran, over))
@@ -495,5 +495,155 @@ describe('what he plans, coming later', () => {
     stage.openPlace(placeOf(stage, 'Beč'), true)
     stage.learn(anAtlas(RAN))
     expect(stage.tip).toBeNull()
+  })
+})
+
+/* Owner, 28.12.2026: „zašto se u ovoj animaciji ne ispiše veći broj mesta? Npr, za Sarajevo baš ima prostora da bude lepo
+   ispisano”. */
+describe('the names on the map', () => {
+  /** What stands over the map: the button of a far journey, and the year. */
+  const over = (name: string) => {
+    const one = document.createElement('p')
+
+    one.className = name
+    box.append(one)
+
+    return one
+  }
+  const said = (view: View) => view.labels.map((one) => one.said)
+  const sizeOf = ({ size: { width } }: View) => (width < 500 ? 9 : width < 800 ? 16 : 26)
+
+  function full(seed: number, width: number, height: number, places = 50) {
+    screen.resize(width, height)
+
+    const stage = new Stage(aFullAtlas(places, seed))
+
+    stage.attach(box, painter)
+    screen.see(true)
+    screen.frames(500)
+
+    return stage
+  }
+
+  it.each([
+    [1, 326, 360],
+    [2, 720, 440],
+    [3, 326, 360],
+    [4, 900, 520],
+    [5, 720, 440],
+  ])('come beyond the first ones once and stay to the end while the years play (%i, %i wide)', (seed, width, height) => {
+    const stage = full(seed, width, height)
+    const rest = said(latest())
+    const first = new Set(rest.slice(0, sizeOf(latest())))
+
+    expect(rest.length, 'nothing stands beyond the first names').toBeGreaterThan(first.size)
+
+    views.length = 0
+    stage.toggle()
+    screen.frames(3000)
+    expect(stage.playing).toBe(false)
+    expect(said(latest())).toEqual(rest)
+
+    const beyond = rest.filter((one) => !first.has(one))
+    /* Shown among the first names of a moment, a name may go again; what is asked is that it does not come back twice. */
+    const comings = beyond.map((one) => views.filter((view, at) => said(view).includes(one) && (at === 0 || !said(must(views[at - 1], 'view')).includes(one))).length)
+
+    expect(Math.max(...comings)).toBeLessThanOrEqual(2)
+    expect(views.slice(0, -1).some((view) => said(view).length > sizeOf(view)), 'none of them is there while the years play').toBe(true)
+  })
+
+  it('are reckoned along the way the picture will go, and not from where it stands', () => {
+    const stage = full(11, 900, 520, 70)
+    const beyond = said(latest()).slice(26)
+
+    views.length = 0
+    stage.toggle()
+    screen.frames(3000)
+
+    const came = beyond.flatMap((one) => views.filter((view, at) => said(view).includes(one) && !(at > 0 && said(must(views[at - 1], 'view')).includes(one))))
+
+    /* Two are among the first of a moment before they stay. Reckoned from where the picture stands, eight come again. */
+    expect(came.length - beyond.length).toBe(2)
+  })
+
+  it('that had no room come when a place is chosen and the picture goes to it', () => {
+    const stage = full(2, 326, 360)
+    const before = new Set(said(latest()))
+
+    stage.openPlace(must(stage.atlas.lit[0], 'a place'), true)
+    screen.frames(500)
+    expect(said(latest()).filter((one) => !before.has(one)).length).toBeGreaterThan(0)
+  })
+
+  it('stand under no button, wherever on the screen the map is', () => {
+    const { stage } = stageOf()
+    const label = must(latest().labels[0], 'a name')
+
+    screen.move(300, 1000)
+    screen.stand('.racemap__over', 300 + label.x, 1000 + label.y - 5, 30, 10)
+    over('racemap__over')
+    stage.back()
+    screen.frames(500)
+
+    const moved = must(latest().labels.find((one) => one.said === label.said), 'the name moved')
+
+    expect([label.side, moved.side]).toEqual([0, 1])
+  })
+
+  it('are those of the chosen country alone', () => {
+    const { stage } = stageOf()
+
+    expect(said(latest()).sort()).toEqual(['Beograd', 'Niš', 'Zagreb'])
+    stage.chooseCountry(must(stage.atlas.countries.find((one) => one.code === 'HR'), 'HR'))
+    screen.frames(1)
+    expect(latest().spots.filter((one) => one.x > 8 && one.x < 712), 'the others are still in the picture').toHaveLength(3)
+    expect(said(latest())).toEqual(['Zagreb'])
+  })
+
+  it('beyond the first ones leave the year its room while it is shown', () => {
+    const stage = full(1, 326, 360)
+    const rest = said(latest())
+
+    /* The year stands over all of the map, so nothing beyond the first names has room until it is gone. */
+    screen.stand('.racemap__year', 0, 0, 326, 360)
+    over('racemap__year')
+    views.length = 0
+    stage.toggle()
+    screen.frames(200)
+    expect(Math.max(...views.map((view) => view.labels.length))).toBeLessThanOrEqual(9)
+    screen.frames(3000)
+    expect(stage.playing).toBe(false)
+    expect(said(latest()), 'the year that is still on the page keeps names out of the picture at rest').toEqual(rest)
+
+  })
+
+  it('beyond the first ones keep clear of a button of the end while it is not there yet, also from a chosen country', () => {
+    const stage = full(2, 720, 440)
+    const [country] = stage.atlas.countries
+    const played = () => {
+      views.length = 0
+      stage.toggle()
+      screen.frames(3000)
+
+      return views.filter((view) => view.moment.playing)
+    }
+    const beyond = latest().labels.slice(16)
+    const there = (from: View[], one: View['labels'][number]) =>
+      from.filter((view) => view.labels.length > 16 && view.labels.slice(16).some((name) => name.said === one.said && name.side === one.side)).length
+    const free = played()
+    const seen = must([...beyond].sort((left, right) => there(free, right) - there(free, left))[0], 'the one that is there the longest')
+
+    expect(there(free, seen)).toBeGreaterThan(20)
+
+    const button = over('racemap__over')
+
+    screen.stand('.racemap__over', seen.x, seen.y - 2, 10, 4)
+    stage.back()
+    screen.frames(500)
+    /* A country is chosen, and the journeys have no button while it is. */
+    stage.chooseCountry(must(country, 'a country'))
+    button.remove()
+    screen.frames(500)
+    expect(there(played(), seen)).toBe(0)
   })
 })

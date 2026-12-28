@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { label, test } from './support/harness.ts'
+import { answer, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 import { ROW_HEIGHT, TWO_LINES } from '../src/components/twoLinesMeasures.ts'
 
@@ -248,4 +248,62 @@ for (const at of NARROW) {
       }
     })
   }
+}
+
+/**
+ * HOW AN ACTION WENT IS SEEN WHERE THE READER IS (owner, 28.12.2026, PDL „Poruke o ishodu na strani Timovi u administraciji”:
+ * under a table longer than the screen the sentence was out of sight). Two dozen teams, one deleted from the middle of them: the
+ * bubble is on the screen whole, nothing on the page moves when it comes or goes, also at the very end of the page, and the end
+ * of the page can be read above it. The list is answered as it was, so that what moves is not a row that went.
+ */
+const MANY: Answers = {
+  ...SAMPLE,
+  '/api/teams': Array.from({ length: 24 }, (_, i) => ({ ...TEAMS[i % TEAMS.length], id: 101 + i, name: `Tim ${101 + i}`, logo: null })),
+  '/api/teams/112': {},
+}
+
+const OUTCOME = [
+  { at: { width: 360, text: 100, height: 640 }, of: LANGUAGES[0] },
+  { at: { width: 768, text: 100, height: 800 }, of: LANGUAGES[0] },
+  { at: { width: 1280, text: 100, height: 720 }, of: LANGUAGES[0] },
+  { at: { width: 360, text: 200, height: 640 }, of: LANGUAGES[1] },
+  { at: { width: 768, text: 200, height: 800 }, of: LANGUAGES[1] },
+  { at: { width: 1280, text: 200, height: 720 }, of: LANGUAGES[1] },
+] as const
+
+for (const { at, of } of OUTCOME) {
+  test(`the outcome of an action is on the screen under a long table and moves nothing, ${of.language}, at ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, of.path, 'table.two-lines__table tbody tr', MANY)
+    const where = () =>
+      page.evaluate(() => ({
+        rows: [...document.querySelectorAll('table.two-lines__table tbody tr')].map((one) => Math.round(one.getBoundingClientRect().top)),
+        page: document.documentElement.scrollHeight,
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+
+    await page.getByRole('button', { name: of.all }).click()
+    await page.locator('tr', { hasText: 'Tim 112' }).locator('.team-table__icon').click()
+    const before = await where()
+
+    await answer(page.getByRole('dialog').locator('button').first())
+    const bubble = page.locator('.toast__bubble')
+
+    await expect(bubble).toBeVisible()
+    expect(before.rows.at(-1), 'the table ends below the screen, so the case measures something').toBeGreaterThan(at.height)
+    expect(await where(), 'something moved when the bubble came').toEqual(before)
+    expect(before.sideways).toBe(0)
+    await expect(bubble).toBeInViewport({ ratio: 1 })
+
+    /* The end of the page, above the bubble, and it stays there when the bubble goes. */
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const room = await page.evaluate(() => ({
+      footer: Math.max(...[...document.querySelectorAll('footer a')].map((one) => one.getBoundingClientRect().bottom)),
+      bubble: document.querySelector('.toast__bubble')?.getBoundingClientRect().top ?? NaN,
+    }))
+    const atTheEnd = await where()
+
+    expect(room.footer, 'the footer ends above the bubble').toBeLessThanOrEqual(room.bubble)
+    await expect(bubble).toHaveCount(0, { timeout: 6000 })
+    expect(await where(), 'the page moved when the bubble went').toEqual(atTheEnd)
+  })
 }

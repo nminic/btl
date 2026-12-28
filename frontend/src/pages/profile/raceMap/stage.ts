@@ -1,14 +1,17 @@
 import type { Atlas, Country, Place } from './atlas'
 import {
-  between,
   countryFrame,
+  nearer,
   placeFrame,
   restingFrame,
-  wayTo,
+  there,
   wholeFrame,
   type Camera,
+  type Going,
   type Size,
 } from './camera'
+import type { Box } from './mercator'
+import { namesOn, planOf, type Coming, type Label, type Letters, type Picture, type Plan } from './names'
 import { hopsFrom, type Outlines } from './outlines'
 import type { Painter } from './paint'
 import { countedAt, litBy, placeAt, spotsOf, type Moment, type Spot } from './scene'
@@ -20,6 +23,10 @@ export type Tip = { place: Place; pinned: boolean }
 const AFTERGLOW = 0.9
 /** For a reader who asked for less motion: every year at once, this long each, in milliseconds. */
 const A_YEAR_AT_ONCE = 900
+/** How finely the way of the picture is reckoned ahead for its names, in seconds, and at every which step they are asked. */
+const STEP = 0.032
+const ASKED = 3
+const AT_THE_END: Moment = { second: Infinity, playing: false, end: true }
 
 /** Whether the reader asked for less motion. */
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -49,11 +56,16 @@ export class Stage {
   private second = Infinity
   private size: Size = { width: 0, height: 0 }
   private letter = 1
-  private camera: Camera | null = null
-  /** Follows the goal, and the camera follows it, which is what makes it start as softly as it stops. */
-  private soft: Camera | null = null
-  private goal: Camera | null = null
+  private going: Going | null = null
   private spots: Spot[] = []
+  /** What the names do until the picture comes to rest, and how many seconds ago it was reckoned; none where the picture
+   *  has been sent somewhere else since. */
+  private plan: Plan | null = null
+  private since = 0
+  /** The side each name stood on in the last picture. */
+  private named = new Map<Place, number>()
+  /** Where the buttons stood at the end, which is where the far journeys come while the years play. */
+  private atTheEnd: Box[] = []
   /** Made as the map is seen for the first time; none where the browser gives no drawing. */
   private painter: Painter | null | undefined
   private box: HTMLElement | null = null
@@ -167,6 +179,7 @@ export class Stage {
     const place = [...atlas.lit, ...atlas.ahead].find((one) => one.id === this.tip?.place.id)
 
     this.atlas = atlas
+    this.plan = null
     this.tip = place === undefined || this.tip === null ? null : { ...this.tip, place }
     this.say()
     this.wake()
@@ -214,6 +227,7 @@ export class Stage {
     this.chosen = null
     this.tip = null
     this.playing = true
+    this.plan = null
 
     const fromTheBeginning = this.ended
 
@@ -253,6 +267,7 @@ export class Stage {
 
   private hold() {
     this.playing = false
+    this.plan = null
     clearInterval(this.steps)
   }
 
@@ -278,16 +293,20 @@ export class Stage {
     this.away = false
 
     if (this.size.width > 0) {
-      this.fly(restingFrame(this.atlas, this.size, this.second + (this.playing ? 0.5 : 0), this.outlines), atOnce)
+      this.fly(this.resting(this.second), atOnce)
     }
   }
 
-  private fly(goal: Camera, atOnce = false) {
-    this.goal = goal
+  private resting(second: number): Camera {
+    return restingFrame(this.atlas, this.size, second + (this.playing ? 0.5 : 0), this.outlines)
+  }
 
-    if (atOnce || this.camera === null || still()) {
-      this.camera = goal
-      this.soft = goal
+  private fly(goal: Camera, atOnce = false) {
+    this.going = atOnce || this.going === null || still() ? there(goal) : { ...this.going, goal }
+
+    /* While the years play the whole way is reckoned at once, and not anew with every light. */
+    if (atOnce || !this.moment.playing) {
+      this.plan = null
     }
 
     this.wake()
@@ -319,11 +338,11 @@ export class Stage {
     this.endThePlaying()
     this.tip = { place, pinned: true }
 
-    const { camera } = this
+    const camera = this.going?.camera
     const at = this.spots.find((one) => one.place === place)
     const crowd = this.spots.filter((one) => at !== undefined && Math.hypot(one.x - at.x, one.y - at.y) < 26)
 
-    if (camera !== null && camera.scale < 140 && (fromTheList || crowd.length > 3)) {
+    if (camera !== undefined && camera.scale < 140 && (fromTheList || crowd.length > 3)) {
       this.lookAt(placeFrame(place, this.size, Math.max(fromTheList ? 70 : 0, camera.scale * 3.2)))
     }
 
@@ -410,6 +429,7 @@ export class Stage {
     let moving = false
 
     this.before = time
+    this.since += passed
 
     if (this.moment.playing) {
       moving = true
@@ -424,7 +444,7 @@ export class Stage {
     }
 
     moving = this.follow(passed) || moving
-    this.look()
+    this.look(moving)
 
     if (moving) {
       this.wake()
@@ -435,41 +455,118 @@ export class Stage {
 
   /** The picture a frame nearer to where it is going. */
   private follow(passed: number): boolean {
-    const { camera, soft, goal } = this
+    const next = this.going === null ? null : nearer(this.going, passed, this.playing)
 
-    if (camera === null || soft === null || goal === null || wayTo(camera, goal) <= 0.15) {
-      this.camera = goal
-      this.soft = goal
+    this.going = next ?? (this.going === null ? null : there(this.going.goal))
 
-      return false
-    }
-
-    const part = 1 - Math.exp(-passed * (this.playing ? 4.5 : 9))
-
-    this.soft = between(soft, goal, part)
-    this.camera = between(camera, this.soft, part)
-
-    return true
+    return next !== null
   }
 
-  private look() {
-    if (this.camera === null) {
+  private look(moving: boolean) {
+    const { going, painter } = this
+
+    if (going === null) {
       return
     }
 
-    this.spots = spotsOf(this.atlas, this.camera, this.size, this.moment)
-    this.painter?.draw({
+    this.spots = spotsOf(this.atlas, going.camera, this.size, this.moment)
+    painter?.draw({
       atlas: this.atlas,
       outlines: this.outlines,
       hops: this.hops,
-      camera: this.camera,
+      camera: going.camera,
       size: this.size,
       letter: this.letter,
       moment: this.moment,
       chosen: this.chosen,
       spots: this.spots,
+      labels: this.labels(going, { letter: this.letter, wide: (said) => painter.wide(said, this.letter) }, moving),
     })
     this.placeTheTip()
+  }
+
+  // ---- the names
+
+  private labels(going: Going, letters: Letters, moving: boolean): Label[] {
+    const buttons = this.boxesOf('.racemap__over')
+    /* At the end no year is shown, and the page may still hold the last one in the picture that ends the playing. */
+    const over = this.moment.end ? [] : this.boxesOf('.racemap__year')
+
+    if (this.moment.end && !this.away) {
+      this.atTheEnd = buttons
+    }
+
+    if (this.plan === null) {
+      this.plan = this.planned(going, letters, buttons, over)
+      this.since = 0
+    }
+
+    const picture = this.pictureOf(this.spots, buttons, over)
+    const names = namesOn(picture, letters, this.plan, this.since, moving ? this.named : null)
+
+    this.named = new Map(names.map((one) => [one.place, one.side]))
+
+    return names
+  }
+
+  private pictureOf(spots: Spot[], buttons: Box[], over: Box[]): Picture {
+    return {
+      spots,
+      size: this.size,
+      shown: ({ place }) => this.chosen === null || this.chosen === place.country,
+      buttons,
+      over,
+    }
+  }
+
+  /** Where these stand on the map. Asked of the page, which lays them out by its letters, its language and its width. */
+  private boxesOf(what: string): Box[] {
+    const { box } = this
+    const boxes: Box[] = []
+
+    box?.querySelectorAll(what).forEach((one) => {
+      const [map, at] = [box.getBoundingClientRect(), one.getBoundingClientRect()]
+
+      if (at.width > 0) {
+        boxes.push([at.left - map.left, at.top - map.top, at.right - map.left, at.bottom - map.top])
+      }
+    })
+
+    return boxes
+  }
+
+  /** What the names do from this picture to the one at rest, through the pictures the frames will bring: while the years
+   *  play to the end of them, where the far journeys have their buttons and the year is gone. */
+  private planned(from: Going, letters: Letters, buttons: Box[], over: Box[]): Plan {
+    const { moment, second } = this
+    const { playing } = moment
+    const left = playing ? this.atlas.takes + AFTERGLOW - second : 0
+    const way: Coming[] = []
+    let going = from
+
+    for (let step = 0; ; step++) {
+      const at = step * STEP
+      const plays = at < left
+      const then = !playing ? moment : plays ? { ...moment, second: second + at } : AT_THE_END
+
+      going = playing ? { ...going, goal: this.resting(then.second) } : going
+
+      const next = nearer(going, STEP, plays)
+      const picture = (camera: Camera): Picture => ({
+        ...this.pictureOf(spotsOf(this.atlas, camera, this.size, then), playing ? this.atTheEnd : buttons, over),
+        ...(playing && !plays && { over: [] }),
+      })
+
+      if (next === null && !plays) {
+        return planOf(way, { at, picture: picture(going.goal) }, letters)
+      }
+
+      if (step % ASKED === 0) {
+        way.push({ at, picture: picture(going.camera) })
+      }
+
+      going = next ?? going
+    }
   }
 
   /** Beside its place, on the side with room, and never outside the map. Written on the box and not kept, since it moves

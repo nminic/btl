@@ -96,6 +96,25 @@ export const wayTo = (from: Camera, to: Camera): number =>
   Math.abs(to.y - from.y) * from.scale +
   Math.abs(Math.log(to.scale / from.scale)) * 200
 
+/** The picture that goes and where: `soft` follows the goal and the camera follows it, which is what makes it start as
+ *  softly as it stops. */
+export type Going = { camera: Camera; soft: Camera; goal: Camera }
+
+/** The picture this many seconds nearer to where it is going, or none where it is there. */
+export function nearer({ camera, soft, goal }: Going, passed: number, playing: boolean): Going | null {
+  if (wayTo(camera, goal) <= 0.15) {
+    return null
+  }
+
+  const part = 1 - Math.exp(-passed * (playing ? 4.5 : 9))
+  const next = between(soft, goal, part)
+
+  return { camera: between(camera, next, part), soft: next, goal }
+}
+
+/** A picture that has come. */
+export const there = (goal: Camera): Going => ({ camera: goal, soft: goal, goal })
+
 export const onScreen = (one: { x: number; y: number }, camera: Camera, size: Size): [number, number] => [
   (one.x - camera.x) * camera.scale + size.width / 2,
   (one.y - camera.y) * camera.scale + size.height / 2,
