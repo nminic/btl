@@ -228,8 +228,8 @@ const SHEETS: Sheet[] = [
     loaded: (dialog) => dialog.getByText('Majicu preuzima na trci.', { exact: true }),
   },
   {
-    /* „Majice” (27.12.2026), the window of the sizes of the shirts, which asks nothing: „Zatvori” is its one button,
-       under the table of the sizes. The window stands at the top of the screen and its button below the one that opens
+    /* „Majice” (27.12.2026), the window of the sizes of the shirts, whose own three buttons ask and write inside
+       it (28.12.2026) and whose „Zatvori” stands under them. The window stands at the top of the screen and its button below the one that opens
        it, at every width, so no scroll of the page puts the one under the other (measured 27.12.2026 at 360px: 561px
        against 306px). This row alone therefore stands the opener lower on the page: what is measured is the half second,
        which its place does not change. */

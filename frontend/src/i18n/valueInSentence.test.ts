@@ -310,6 +310,8 @@ describe('a sentence with a value put into it', () => {
       '? (Roster.tsx)',
       '? (RosterBookWindows.tsx)',
       '? (RosterPanel.tsx)',
+      /* „Naručena” and „Predata” of a shirt: the season in figures, the size as it is printed on it and the name as it is. */
+      '? (RosterShirtParts.tsx)',
       '? (RosterWindows.tsx)',
       /* The panel over a run from the calendar, moved unchanged out of `ReviewQueue.tsx` into the module both screens of
          results draw (phase 2 of „Događaji”, 21.12.2026): the same call, with the same values. */
@@ -1128,13 +1130,22 @@ describe('a sentence with a value put into it', () => {
       'rosterScreen.seasonsTitle',
       'rosterScreen.sentBy <- formatNumericDate',
       /* The shirt of a season (owner, 27.12.2026): the season in figures after „Majica”, the size as it is printed on the
-         shirt, the name first and as a subject, and the day in figures after „data”. */
-      'rosterScreen.shirt.boxOf',
+         shirt, the name first and as a subject, and the day in figures after „predata” and „naručena”. And its order
+         (28.12.2026): how many shirts, in figures after a colon with the noun in its three forms, or in brackets with no noun;
+         how many men's and women's, in figures; and the season in the name of the file and of its sheet. */
+      'rosterScreen.shirt.ask',
+      'rosterScreen.shirt.askSays',
+      'rosterScreen.shirt.done',
+      'rosterScreen.shirt.downloaded',
+      'rosterScreen.shirt.file',
       'rosterScreen.shirt.givenOn <- formatNumericDate',
       'rosterScreen.shirt.line',
-      'rosterScreen.shirt.saidGiven',
-      'rosterScreen.shirt.saidTakenBack',
+      'rosterScreen.shirt.mark',
+      'rosterScreen.shirt.now',
+      'rosterScreen.shirt.orderedOn <- formatNumericDate',
+      'rosterScreen.shirt.sheet',
       'rosterScreen.shirt.title',
+      'rosterScreen.shirt.undone',
       'rosterScreen.standingHead',
       'rosterScreen.unconfirmedFor',
       'rosterScreen.viberOf',

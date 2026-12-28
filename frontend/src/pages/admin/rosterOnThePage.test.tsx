@@ -156,11 +156,14 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
   }, SLOW)
 
   /** Owner, 27.12.2026: „Evidencija majica moze”. The season of the page is the one on sale, as his membership beside it. */
-  it('says whether he was given the shirt of the season on sale, when and by whom, and nothing to whoever is not its member', async () => {
+  it('says whether the shirt of the season on sale was ordered and given, when and by whom, his size of today, and nothing to whoever is not its member', async () => {
     const held = (row: RosterRow): RosterRow => ({
       ...row,
-      memberships: [2027, 2028].map((season) => ({ season, basis: 'feeExempt', ranked: true })),
-      shirts: [{ season: 2027, size: 'S', givenOn: '2027-01-09', givenBy: 'Nikola Minić' }],
+      memberships: [2027, 2028, 2029].map((season) => ({ season, basis: 'feeExempt', ranked: true })),
+      shirts: [
+        { season: 2027, size: 'S', orderedOn: '2027-01-03', orderedBy: 'Milena Savić', givenOn: '2027-01-09', givenBy: 'Nikola Minić' },
+        { season: 2029, size: 'XL', orderedOn: '2029-01-04', orderedBy: 'Milena Savić' },
+      ],
     })
     const onSale = async (season: number, change: (row: RosterRow) => RosterRow) => {
       clearResourceCache()
@@ -176,8 +179,10 @@ describe('the blocks of the row under the head, and the deletion at the foot (N5
       return said
     }
 
-    expect(await onSale(2027, held)).toBe('S · data 09.01.2027. · Nikola Minić')
-    expect(await onSale(2028, held)).toBe('M · nije data')
+    expect(await onSale(2027, held)).toBe('S · naručena 03.01.2027. · Milena Savić · predata 09.01.2027. · Nikola Minić · sada M')
+    expect(await onSale(2028, held)).toBe('M · nije naručena')
+    expect(await onSale(2029, held)).toBe('XL · naručena 04.01.2029. · Milena Savić · nije predata · sada M')
+    expect(await onSale(2029, (row) => ({ ...held(row), shirtSize: 'XL' }))).toBe('XL · naručena 04.01.2029. · Milena Savić · nije predata')
     expect(await onSale(2027, (row) => ({ ...held(row), memberships: [] }))).toBeNull()
   }, SLOW)
 

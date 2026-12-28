@@ -36,6 +36,8 @@ export type TwoLinesColumn = {
   key: string
   /** The words over the column, and the label beside the datum on a card. */
   head: string
+  /** A quieter line under the word of the head, drawn in the table and not on a card (the two boxes of „Majica”). */
+  under?: ReactNode
   /** Its width, in per cent of the table. */
   width: number
   /**
@@ -104,6 +106,7 @@ export function TwoLinesTable({
                     </button>
                   </>
                 )}
+                {column.under}
               </th>
             ))}
           </tr>

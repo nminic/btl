@@ -76,7 +76,7 @@ export const FIXED_VALUES = {
     notPaid: 'nije-platio',
   },
   /* The shirt of the chosen season, of its members alone (owner, 27.12.2026). */
-  shirt: { given: 'data', notGiven: 'nije-data' },
+  shirt: { none: 'nije-narucena', ordered: 'narucena', given: 'predata' },
   viber: { yes: 'da', no: 'ne' },
   bio: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
   photo: { none: 'nema', waiting: 'ceka', approved: 'odobrena' },
@@ -358,7 +358,7 @@ export function valuesOf(key: ValuedFilter, row: RosterRow, season: number): str
     case 'shirt': {
       const standing = shirtIn(row, season)
 
-      return standing === null ? [] : [standing.given ? 'given' : 'notGiven']
+      return standing === null ? [] : [standing.state]
     }
     case 'country':
       return row.country === undefined ? [] : [row.country]
@@ -676,8 +676,8 @@ function keyOf(detail: Exclude<SortDetail, 'actions'>, row: RosterRow, season: n
     case 'shirt': {
       const standing = shirtIn(row, season)
 
-      /* By the size the cell writes, in the order of the sizes; of one size, those still to be given it first. */
-      return standing === null ? MISSING : PRESENT(SHIRT_SIZES.indexOf(standing.size), 0, standing.given ? 1 : 0)
+      /* By the size the cell writes, in the order of the sizes; of one size, those still to be ordered first and those given last. */
+      return standing === null ? MISSING : PRESENT(SHIRT_SIZES.indexOf(standing.size), 0, ['none', 'ordered', 'given'].indexOf(standing.state))
     }
   }
 }

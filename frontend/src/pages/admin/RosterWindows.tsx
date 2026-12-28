@@ -101,7 +101,7 @@ type Refused = { answer: Exclude<Answer, { got: 'done' }>; refusals: Record<stri
  * ref set before the request goes out and read before another is sent, so a second press while the first
  * is in the air sends nothing, and the window is told a request is out so it cannot be put away.
  */
-function useOneAtATime(): {
+export function useOneAtATime(): {
   working: boolean
   refused: Refused | null
   send: (
@@ -155,7 +155,7 @@ function useOneAtATime(): {
   return { working, refused, send }
 }
 
-function Said({ refused }: { refused: Refused | null }) {
+export function Said({ refused }: { refused: Refused | null }) {
   return (
     <div className="activate__said" role="status">
       {refused === null ? null : <ServerSaid answer={refused.answer} refusals={refused.refusals} />}

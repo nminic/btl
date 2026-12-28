@@ -93,8 +93,8 @@ import {
   type Opened,
 } from './RosterRowParts'
 import { goneIn } from './rosterGone'
-import { RosterShirtBox } from './RosterShirtParts'
-import { WHEN_GIVING_A_SHIRT } from './rosterShirts'
+import { RosterShirtBoxes, RosterShirtHeads, RosterShirtSize } from './RosterShirtParts'
+import { shirtIn, WHEN_GIVING_A_SHIRT, type ShirtChange } from './rosterShirts'
 import { useRole } from '../../roles/useRole'
 import { useTheFocusAfterTheReview } from './useTheFocusAfterTheReview'
 import '../member/Member.css'
@@ -284,16 +284,24 @@ export function Roster() {
     })
   }
 
-  /** The shirt of the chosen season, given or taken back (owner, 27.12.2026: „Evidencija majica moze”). */
-  function shirt(row: RosterRow, season: number, given: boolean) {
+  /** The shirt of the chosen season, ordered, given or taken back (owner, 27.12.2026: „Evidencija majica moze”, and
+   *  28.12.2026: „dva checkboxa”). */
+  function shirt(row: RosterRow, season: number, change: ShirtChange) {
+    /* The box „Naručena” of a shirt he has: said at once, and the server refuses the same (`theShirtIsGiven`). */
+    if ('ordered' in change && !change.ordered && shirtIn(row, season)?.state === 'given') {
+      setSaid(t('rosterScreen.shirt.refused.theShirtIsGiven'))
+
+      return
+    }
+
     atOnce(async () => {
-      const answer = await askTheServer(`/api/roster/${row.competitorId}/shirt`, { season, given }, 'PUT')
+      const answer = await askTheServer(`/api/roster/${row.competitorId}/shirt`, { season, ...change }, 'PUT')
 
       if (answer.got !== 'done') {
         return { refused: <ServerSaid answer={answer} refusals={WHEN_GIVING_A_SHIRT} announce={false} /> }
       }
 
-      return t(given ? 'rosterScreen.shirt.saidGiven' : 'rosterScreen.shirt.saidTakenBack', {
+      return t(`rosterScreen.shirt.said.${'ordered' in change ? (change.ordered ? 'ordered' : 'notOrdered') : change.given ? 'given' : 'notGiven'}`, {
         season,
         name: `${row.firstName} ${row.lastName}`,
       })
@@ -310,6 +318,7 @@ export function Roster() {
         onOpen={setOpened}
         onClose={() => setOpened(null)}
         onSettled={settled}
+        onChanged={readTheListAgain}
         onGone={(gone) => settled(gone === null ? null : t(GONE_WORDS[gone]))}
       />
     )
@@ -480,6 +489,7 @@ export function Roster() {
                     return {
                       ...column,
                       head: head(column.key),
+                      under: column.key === 'shirt' ? <RosterShirtHeads /> : undefined,
                       sort: {
                         order: here?.order ?? 'none',
                         label: t(`rosterScreen.sort.by.${first}`),
@@ -553,7 +563,7 @@ function RosterLine({
   frozen: readonly number[] | null
   onOpen: (opened: Opened) => void
   onViber: (row: RosterRow, wants: boolean) => void
-  onShirt: (row: RosterRow, season: number, given: boolean) => void
+  onShirt: (row: RosterRow, season: number, change: ShirtChange) => void
   /** How many notes the administration keeps about him, or null where whoever reads is not told. */
   notes: number | null
 }) {
@@ -683,7 +693,8 @@ function RosterLine({
           <TwoLinesCell
             key={column}
             head={head(column)}
-            first={<RosterShirtBox row={row} season={season} onShirt={onShirt} />}
+            first={<RosterShirtBoxes row={row} season={season} onShirt={onShirt} />}
+            second={<RosterShirtSize row={row} season={season} />}
           />
         )
       case 'actions':

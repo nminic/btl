@@ -539,6 +539,8 @@
     "competitors.shirts",
     "competitors.shirts.givenBy",
     "competitors.shirts.givenOn",
+    "competitors.shirts.orderedBy",
+    "competitors.shirts.orderedOn",
     "competitors.shirts.season",
     "competitors.shirts.size",
     "competitors.tasks",

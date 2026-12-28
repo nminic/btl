@@ -1,25 +1,194 @@
 @import '../../styles/table.css';
 
+/* THE COLUMN „MAJICA” (owner, 28.12.2026; the draft „Majice: narudžbina”): the two boxes stand exactly under their two words
+   in the head, so both are the same grid, and the size stands in the line below. On a card the words stand beside the
+   boxes, since a card has no head. */
+.roster-shirt__heads,
+.roster-shirt__boxes {
+  display: grid;
+  grid-template-columns: 3.3rem auto;
+}
+
+.roster-shirt__heads {
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.roster-shirt__box {
+  min-inline-size: 24px;
+  min-block-size: 20px;
+}
+
+/* Held by the shirt being given: it reads as ticked and quieter, and a press says why it stays. */
+.roster-shirt__box input[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.roster-shirt__word,
+.roster-shirt__size-word {
+  display: none;
+}
+
+.roster-shirt__size {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.roster-shirt__now {
+  color: var(--attention);
+}
+
+@container (width < 65em) {
+  .roster-shirt__heads {
+    display: none;
+  }
+
+  .roster .two-lines__first > .roster-shirt__boxes {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-16);
+    min-width: 0;
+  }
+
+  .roster-shirt__box {
+    min-block-size: 24px;
+  }
+
+  .roster-shirt__word,
+  .roster-shirt__size-word {
+    display: inline;
+  }
+}
+
 /* THE WINDOW „MAJICE” (`RosterShirtParts.tsx`): seven short rows and their sum, which fit a telephone as they are. The size
-   is a heading of its row that reads as large as the numbers, and every number stands at the end of its column. */
+   stands in a frame, so a row M is not read as the column M, and what goes into the file is on a surface of its own. */
 .roster-shirts {
   margin-block-start: var(--space-12);
 }
 
-.roster-shirts :is(tbody, tfoot) :is(th, td) {
-  padding-block: var(--space-6);
+.table.roster-shirts tr > :is(th, td) {
+  padding: var(--space-6) var(--space-8);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.table.roster-shirts tr > .roster-shirts__name {
+  text-align: start;
+}
+
+.table.roster-shirts :is(tbody, tfoot) :is(th, td) {
   color: var(--text);
   font-size: inherit;
   letter-spacing: normal;
   text-transform: none;
-  vertical-align: middle;
 }
 
-.table.roster-shirts tr > :not(:first-child) {
-  text-align: end;
+.table.roster-shirts thead tr:first-child > .roster-shirts__group {
+  padding-block-end: 0;
+  border-block-end: 0;
+  color: var(--text);
 }
 
-.roster-shirts tfoot :is(th, td) {
+.table.roster-shirts thead tr:first-child > .roster-shirts__group[rowspan] {
+  padding-block-end: var(--space-6);
+  border-block-end: 2px solid var(--border);
+}
+
+.table.roster-shirts thead .roster-shirts__whose {
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.roster-shirts__whose b {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.roster-shirts__whose small {
+  font-size: 0.75rem;
+}
+
+.table.roster-shirts .roster-shirts__edge {
+  border-inline-start: 1px solid var(--border);
+}
+
+.table.roster-shirts .roster-shirts__waiting {
+  background: var(--mine-surface);
+}
+
+.table.roster-shirts td.roster-shirts__waiting {
+  font-weight: 700;
+}
+
+.table.roster-shirts tfoot :is(th, td) {
   border-block-end: 0;
   font-weight: 700;
+}
+
+.table.roster-shirts :is(tbody, tfoot) td.roster-shirts__nought {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.roster-shirts__size {
+  display: inline-block;
+  min-inline-size: 3rem;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-6);
+  text-align: center;
+}
+
+.roster-shirts__acts {
+  margin-block-start: var(--space-16);
+}
+
+.roster-shirts__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.roster-shirts__buttons .button {
+  flex: 1 1 auto;
+}
+
+.roster-shirts__buttons .button[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.roster-shirts__ask {
+  padding: var(--space-12);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+}
+
+.roster-shirts__ask p {
+  margin: 0 0 var(--space-6);
+}
+
+.roster-shirts__warning {
+  color: var(--attention);
+}
+
+/* A telephone holds the five numbers with the words for men and women under their letters. */
+@media (max-width: 34.99875em) {
+  .table.roster-shirts tr > :is(th, td) {
+    padding-inline: var(--space-4);
+  }
+
+  .table.roster-shirts thead th {
+    font-size: 0.75rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .roster-shirts__whose small {
+    display: block;
+    font-size: 0.7rem;
+  }
 }

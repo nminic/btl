@@ -327,15 +327,15 @@ export const COLUMN_WIDTHS = {
      measures ask (the owner's „Akcioni linkovi se nikad ne skraćuju”, 19.12.2026): nothing of those is cut in the
      narrowest table (about 1140px of content, `Roster.css`), and at 1280px every action keeps 8px to spare even in
      letters as wide as Verdana, which stands in for the wider letters of other systems. */
-  who: 12.65,
-  registered: 11.9,
+  who: 10.85,
+  registered: 11.4,
   location: 7.6,
   phone: 10.1,
-  membership: 17.15,
+  membership: 16.9,
   referrals: 9.15,
-  profile: 13,
-  shirt: 6.35,
-  actions: 12.1,
+  profile: 12.65,
+  shirt: 9.3,
+  actions: 12.05,
 } as const
 
 export type RosterColumn = keyof typeof COLUMN_WIDTHS

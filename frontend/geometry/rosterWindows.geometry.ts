@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { LATER_THAN_THE_SECOND_PRESS, label, test } from './support/harness.ts'
 import type { Answers, At } from './support/harness.ts'
 import { TWO_LINES } from '../src/components/twoLinesMeasures.ts'
@@ -345,9 +345,10 @@ for (const { at, name } of PHASE_3_WIDTHS) {
 }
 
 /*
- * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”): the box in the row stands inside its cell and,
- * in the first line of its own column since the same day, is no taller than that line, the window of the sizes needs no scroll of its own, and the line stands on the page
- * of a competitor.
+ * THE SHIRTS OF THE SEASON (owner, 27.12.2026: „Evidencija majica moze”, and 28.12.2026: „dva checkboxa”): the two boxes
+ * of a row stand inside its cell, no taller than the first line of the column, and in the table each exactly under its own
+ * word in the head; a size that has changed since is drawn whole; the window of the order needs no scroll of its own; and
+ * the line stands on the page of a competitor.
  */
 for (const { at, name } of WIDTHS) {
   for (const { path, all, language } of LANGUAGES) {
@@ -358,9 +359,9 @@ for (const { at, name } of WIDTHS) {
       await expect(page.getByRole('button', { name: all })).toHaveAttribute('aria-pressed', 'true')
       expect(probe.sideways, 'the page scrolls sideways').toBe(0)
 
-      const boxes = page.getByRole('checkbox', { name: /^(Majica|Shirt) 2027/ })
+      const boxes = page.getByRole('checkbox', { name: /^(Naručena|Predata|Ordered|Given): / })
 
-      await expect(boxes).toHaveCount(5)
+      await expect(boxes).toHaveCount(10)
 
       for (const box of await boxes.all()) {
         const measured = await box.evaluate((one) => {
@@ -381,6 +382,21 @@ for (const { at, name } of WIDTHS) {
         expect(measured?.out, 'the box stands out of its cell').toBeLessThanOrEqual(0.5)
       }
 
+      const words = page.locator('.roster-shirt__heads > span').filter({ visible: true })
+      const starts = (some: Locator) => some.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().left))
+
+      if ((await words.count()) > 0) {
+        const [first, second] = await starts(words)
+
+        for (const [i, left] of (await starts(boxes)).entries()) {
+          expect(Math.abs(left - ((i % 2 === 0 ? first : second) ?? 0)), 'the box does not stand under its word').toBeLessThanOrEqual(1)
+        }
+      }
+
+      for (const line of await page.locator('.roster-shirt__size').all()) {
+        expect(await line.evaluate((one) => (one.parentElement?.scrollWidth ?? 0) - (one.parentElement?.clientWidth ?? 0)), 'the size is cut').toBeLessThanOrEqual(0)
+      }
+
       await boxes.first().scrollIntoViewIfNeeded()
       await page.mouse.move(1, 1)
       await picture(page, `majice-tabela-${language}-${name}.png`)
@@ -392,6 +408,10 @@ for (const { at, name } of WIDTHS) {
 
       expect(await table.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sizes scroll sideways').toBe(0)
       await picture(page, `majice-prozor-${language}-${name}.png`)
+      await page.getByRole('button', { name: /^(Označi kao naručene|Mark as ordered) \(4\)$/ }).click()
+      await standsInside(page, 'the question of the window of the shirts')
+      expect(await table.evaluate((one) => one.scrollWidth - one.clientWidth), 'the sizes scroll sideways').toBe(0)
+      await picture(page, `majice-potvrda-${language}-${name}.png`)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
 
@@ -407,7 +427,7 @@ for (const { at, name } of WIDTHS) {
 
   test(`the line of the shirt stands on the page of a competitor, at ${label(at)}`, async ({ open }) => {
     const { page, probe } = await open(at, '/sr/takmicar/000003/podaci', '.roster-page dl, dl', SAMPLE)
-    const line = page.getByText('L · data 10.01.2027. · Milena Savić')
+    const line = page.getByText('L · naručena 04.01.2027. · Nikola Minić · predata 10.01.2027. · Milena Savić · sada M')
 
     await line.scrollIntoViewIfNeeded()
     await expect(line).toBeInViewport({ ratio: 1 })
