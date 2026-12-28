@@ -1794,6 +1794,46 @@ describe('a run its member changes under the open window', () => {
     await waitFor(() => expect(box(/^Uspon/)).toHaveValue('61'))
     expect(within(screen.getByRole('dialog')).queryByRole('textbox', { name: /Razlog odbijanja/ }), 'a reason about the run as it was stands over the run as it is').toBeNull()
   }, SLOW)
+
+  const key = (letter: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key: letter })
+
+  it('approves nothing on a second O in the half second after the run it refused came back changed, and hears the one after', async () => {
+    const list = aListThatChanges({ ...A, runSentAt: T1 })
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: `Odobri prijavu: Ana Prva, ${R1.name}` }))
+    await drawn()
+    list.becomes({ ...A, seconds: 3333, runSentAt: T2 })
+    key('o')
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri (O)' })).toHaveAttribute('aria-disabled', 'false'))
+    await drawn()
+    key('o')
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(list.sent(), 'a run nobody has looked at was approved by the hand that was on the key').toHaveLength(1)
+
+    await halfASecond()
+    key('o')
+    await waitFor(() => expect(list.sent()).toHaveLength(2))
+    expect(list.sent()[1]).toMatchObject({ approved: true, seenRunSentAt: T2 })
+  }, SLOW)
+
+  it('takes no „o” typed into a box that went with the run it was about, though no letter had decided anything', async () => {
+    const list = aListThatChanges(NEW_RACE)
+
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Upiši trku: Zimska trka Zemunski kej, Filip Šesti' }))
+    await drawn()
+    act(() => box(/^Naziv trke/).focus())
+    list.becomes({ ...F, raceId: R1.id, subject: R1.name, raceDate: R1.date, eventName: null, runSentAt: T2 })
+    await readAgain(list)
+    await screen.findByRole('dialog', { name: `Prijava rezultata: ${R1.name}` })
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Odobri (O)' })).toHaveAttribute('aria-disabled', 'false'))
+    await drawn()
+    key('o')
+    await act(() => new Promise((done) => setTimeout(done, 50)))
+    expect(list.sent()).toHaveLength(0)
+  }, SLOW)
 })
 
 describe('the season of a row being entered, and of a result deleted', () => {

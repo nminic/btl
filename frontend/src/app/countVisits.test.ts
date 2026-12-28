@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import ts from 'typescript'
 import { createMemoryRouter, type RouteObject } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Answer } from '../pages/account/askTheServer'
@@ -333,3 +336,65 @@ describe('what goes wrong in the counting', () => {
     expect(said()).toMatchObject([{ page: 'home' }, { page: 'calendar', from: 'home' }])
   })
 })
+
+describe('the count as the portal starts it', () => {
+  const window = (of: { referrer?: string; how?: string; webdriver?: boolean }) => ({
+    location: { hostname: 'portal.example' },
+    document: { referrer: of.referrer ?? '' },
+    navigator: { webdriver: of.webdriver ?? false },
+    performance: { getEntriesByType: (type: string) => (type === 'navigation' && of.how !== undefined ? [{ type: of.how }] : []) },
+  })
+
+  async function started(of: Parameters<typeof window>[0], search = '') {
+    vi.useFakeTimers()
+    portal.countTheVisitsOfThePortal(createMemoryRouter(EVERYWHERE, { initialEntries: ['/sr'] }), window(of), search)
+    await vi.advanceTimersByTimeAsync(499)
+
+    const early = said()
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    return { early, after: said() }
+  }
+
+  it('says nothing for half a second, and then the mark of the post the portal was opened through', async () => {
+    const seen = await started({ referrer: 'https://www.google.com/' }, '?fb=270314')
+
+    expect(seen.early).toEqual([])
+    expect(seen.after).toEqual([{ page: 'home', source: 'facebook', post: '270314', again: false }])
+  })
+
+  it('reads the page the reader came from', async () => {
+    expect((await started({ referrer: 'https://www.google.com/' })).after).toMatchObject([{ source: 'search' }])
+  })
+
+  it('knows its own host from another', async () => {
+    expect((await started({ referrer: 'https://portal.example/sr' })).after).toMatchObject([{ source: 'reopened', again: false }])
+  })
+
+  it('reads how the page was loaded', async () => {
+    expect((await started({ how: 'reload' })).after).toMatchObject([{ source: 'reopened', again: true }])
+  })
+
+  it('says nothing for a browser a program drives', async () => {
+    expect((await started({ webdriver: true })).after).toEqual([])
+  })
+
+  it('is the one the file that starts the portal calls, with the router, the window and the query it was opened with', () => {
+    const file = ts.createSourceFile(
+      'main.tsx',
+      readFileSync(join(process.cwd(), 'src/main.tsx'), 'utf-8'),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    )
+    const calls = file.statements
+      .filter(ts.isExpressionStatement)
+      .map((one) => one.expression)
+      .filter(ts.isCallExpression)
+      .map((call) => `${call.expression.getText(file)}(${call.arguments.map((one) => one.getText(file)).join(', ')})`)
+
+    expect(calls).toContain('countTheVisitsOfThePortal(router, window, openedWith)')
+  })
+})
+

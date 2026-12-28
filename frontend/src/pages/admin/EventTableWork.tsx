@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { SYMBOL } from '../../app/actionSymbol'
 import { ActionButton } from '../../components/ActionButton'
 import { AddressesAsLinks } from '../../components/AddressesAsLinks'
@@ -27,7 +27,14 @@ import { KEY, useRunDecisions, writtenFrom, type Fixing } from './runDecision'
 import { AmendPanel, ProofPicture } from './RunPanels'
 import { aRefusal, anApproval, anApprovalWith } from './verificationWrites'
 import { WhatTheServerSaid } from './WhatTheServerSaid'
-import { hand, isTheQuickSecondPress, putTheLetterDown, theLetterThatCameBefore, windowLeft } from './lettersHand'
+import {
+  hand,
+  isTheQuickSecondPress,
+  putTheLetterDown,
+  SECOND_PRESS_WITHIN,
+  theLetterThatCameBefore,
+  windowLeft,
+} from './lettersHand'
 import { useTheLettersOfAQueue } from './useTheLettersOfAQueue'
 import '../../styles/outsideLink.css'
 
@@ -86,8 +93,38 @@ function pressTheKeyedControl(pressed: KeyboardEvent, within: HTMLElement, wasQu
  * Chrome (`geometry/heldLetterInTheWindow.geometry.ts`): an O pressed 60 ms after the answer approved the next report.
  * The window is heard from the frame after the one that drew it (two frames asked for, the second of which runs after the
  * first has been painted), and a letter pressed before that is not counted.
+ *
+ * <p>**A RUN ITS MEMBER CHANGED UNDER THE OPEN WINDOW IS A TASK NOBODY HAS SEEN** ({@code shown} is the moment of the run
+ * the window stands on): no letter is heard until it has been drawn and for {@link SECOND_PRESS_WITHIN} after, so a second
+ * O of the press the route refused, or an „o” still being typed into a field that went with the old run, approves nothing.
+ * Every letter and not only the one that decided (MY reading, from the review of PR 1089: the hand that was typing decided
+ * nothing, so it has no letter to be compared with).
  */
-function useTheKeysOfTheWindow() {
+function useTheKeysOfTheWindow(shown: string | null) {
+  /* Heard from this time on. */
+  const quietUntil = useRef(0)
+  const drawnAs = useRef(shown)
+
+  useLayoutEffect(() => {
+    if (drawnAs.current === shown) {
+      return
+    }
+
+    drawnAs.current = shown
+    quietUntil.current = Number.POSITIVE_INFINITY
+    let second = 0
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        quietUntil.current = performance.now() + SECOND_PRESS_WITHIN
+      })
+    })
+
+    return () => {
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
+    }
+  }, [shown])
+
   return useCallback((body: HTMLDivElement) => {
     let drawn = false
     let shownAt = 0
@@ -98,7 +135,7 @@ function useTheKeysOfTheWindow() {
       putTheLetterDown()
     }
     const hear = (pressed: KeyboardEvent) => {
-      if (drawn) {
+      if (drawn && performance.now() >= quietUntil.current) {
         pressTheKeyedControl(pressed, body, (letter) => isTheQuickSecondPress(letter, before, shownAt))
       }
     }
@@ -214,7 +251,7 @@ export function RunWindow({
     }
   }, [one.runSentAt])
 
-  const body = useTheKeysOfTheWindow()
+  const body = useTheKeysOfTheWindow(one.runSentAt)
   const working = outFor === one.id
   const proof = cardPictureOf(one, proofs)
   const day = task.day

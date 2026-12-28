@@ -70,10 +70,10 @@ class VisitsApi {
 
 	private final boolean counting;
 
-	VisitsApi(JdbcClient db, Clock clock, @Value("${btl.visits.counting}") boolean counting) {
+	VisitsApi(JdbcClient db, Clock clock, @Value("${btl.visits.counting}") String counting) {
 		this.db = db;
 		this.clock = clock;
-		this.counting = counting;
+		this.counting = VisitCounter.told(counting);
 	}
 
 	record Visits(boolean counting, LocalDate since, LocalDate from, LocalDate to, int today, Totals totals, Compared compared,

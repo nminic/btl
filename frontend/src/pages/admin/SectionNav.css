@@ -151,8 +151,14 @@
 
   /* A column taller than a short window, or than one at 200% text,
      scrolls inside itself; the boxes with the names are drawn into the body of the
-     page (`useTip`), so this does not cut them off. */
+     page (`useTip`), so this does not cut them off.
+
+     ITS BOX REACHES 0.5rem OUT INTO THE GUTTER OF THE PAGE, and gives the same back as padding, so the icons stand where
+     they stood. Without it the scrollbar of a short window took the room left of the fields, and the trail, which stands
+     there, was cut off whole (review of PR 1103). */
   .adminsection__sectors {
+    margin-inline-start: calc(-1 * var(--space-8));
+    padding-inline-start: var(--space-8);
     position: sticky;
     top: var(--space-16);
     max-height: calc(100svh - 2rem);

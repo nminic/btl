@@ -43,14 +43,28 @@ class VisitCounter {
 
 	private final boolean counting;
 
-	VisitCounter(JdbcClient db, Clock clock, @Value("${btl.visits.counting}") boolean counting) {
+	VisitCounter(JdbcClient db, Clock clock, @Value("${btl.visits.counting}") String counting) {
 		this.db = db;
 		this.clock = clock;
-		this.counting = counting;
+		this.counting = told(counting);
 	}
 
 	/** A visit as the totals know it: the five words its row stands under. */
 	record Visit(LocalDate day, VisitSource source, VisitedPage first, boolean signedIn, boolean onPhone) {
+	}
+
+	/**
+	 * THE SWITCH SAYS {@code true} OR {@code false}, TO THE LETTER. Read as a boolean it took „on", „yes" and „1" for
+	 * a yes, and a word it did not know stopped the start with a sentence about types (review of PR 1092); both stacks
+	 * promise that only {@code true} counts.
+	 */
+	static boolean told(String counting) {
+		if (!"true".equals(counting) && !"false".equals(counting)) {
+			throw new IllegalStateException("btl.visits.counting is \"" + counting + "\": it is \"true\", which counts "
+					+ "visits, or \"false\", which does not. A stack sets it by PROD_VISITS_COUNTING or QA_VISITS_COUNTING.");
+		}
+
+		return "true".equals(counting);
 	}
 
 	boolean isCounting() {

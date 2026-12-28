@@ -1,6 +1,6 @@
-import { Link } from 'react-router'
 import { Resource } from '../../../components/Resource'
 import { ROSTER_TASKS, type PanelPeriod, type PanelSeason } from '../../../data/types'
+import { RosterLink } from './RosterLink'
 import { usePanelSeason } from '../../../data/useResource'
 import { formatDayInSentence, formatDayOfTheYearInSentence, formatMonth, formatMonthAlone, money } from '../../../i18n/format'
 import { Sentence } from '../../../i18n/Sentence'
@@ -87,13 +87,13 @@ function Membership({ season }: { season: PanelSeason }) {
       <ul className="panel-season__legend">
         {parts.map(({ key, count, to }) => (
           <li key={key}>
-            <Link to={to}>
+            <RosterLink to={to}>
               <span className={`panel-season__key panel-season__part--${key}`} aria-hidden="true" />
               {/* One run of text: apart, the number and the words are two items of the link, a gap between them and a line under each (owner, 27.12.2026). */}
               <span>
                 <strong>{count}</strong> {t(`panel.season.${key}`)}
               </span>
-            </Link>
+            </RosterLink>
           </li>
         ))}
       </ul>
@@ -115,7 +115,7 @@ function Recent({ season: { season, recent } }: { season: PanelSeason }) {
         })}
         slot="newcomers"
       >
-        {recent.newcomers === 0 ? newcomers : <Link to={at({ from: recent.from })}>{newcomers}</Link>}
+        {recent.newcomers === 0 ? newcomers : <RosterLink to={at({ from: recent.from })}>{newcomers}</RosterLink>}
       </Sentence>
     </p>
   )
@@ -161,7 +161,7 @@ function Months({ season }: { season: PanelSeason }) {
                   {one.from === undefined || one.newcomers === 0 ? (
                     one.newcomers
                   ) : (
-                    <Link to={at({ from: one.from, to: one.to })}>{one.newcomers}</Link>
+                    <RosterLink to={at({ from: one.from, to: one.to })}>{one.newcomers}</RosterLink>
                   )}
                 </td>
                 <td>{one.payments}</td>
@@ -174,13 +174,13 @@ function Months({ season }: { season: PanelSeason }) {
             <tr>
               <th scope="row">{t('panel.season.total')}</th>
               <td>
-                <Link to={at()}>{season.competitors}</Link>
+                <RosterLink to={at()}>{season.competitors}</RosterLink>
               </td>
               <td>
                 {/* The payment of a deleted member is counted and he is on no list, so the two can part, and a link that
                     opens fewer than it says is not drawn. */}
                 {payments > 0 && payments === season.payment ? (
-                  <Link to={at({ values: { ...NO_FILTERS.values, basis: ['payment'] } })}>{payments}</Link>
+                  <RosterLink to={at({ values: { ...NO_FILTERS.values, basis: ['payment'] } })}>{payments}</RosterLink>
                 ) : (
                   payments
                 )}

@@ -252,7 +252,7 @@ services:
       BTL_GOOGLE_CLIENT_ID: ${PROD_GOOGLE_CLIENT_ID:-}
       BTL_GOOGLE_CLIENT_SECRET: ${PROD_GOOGLE_CLIENT_SECRET:-}
       BTL_GOOGLE_TOKEN_KEY: ${PROD_GOOGLE_TOKEN_KEY:-}
-      # Whether visits are counted: `true` counts, anything else does not. Turned on together with the
+      # Whether visits are counted: `true` counts, `false` or nothing does not, any other word stops the backend. Turned on together with the
       # sentence of the privacy policy that says so, and never before it.
       BTL_VISITS_COUNTING: ${PROD_VISITS_COUNTING:-false}
       # AND WHERE THE PICTURES LIVE, which is the mount right below this block.
