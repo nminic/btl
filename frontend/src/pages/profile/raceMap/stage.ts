@@ -42,7 +42,7 @@ export class Stage {
   away = false
   counted: ReturnType<typeof countedAt>
 
-  readonly atlas: Atlas
+  atlas: Atlas
   private outlines: Outlines = new Map()
   private hops = new Map<string, number>()
   /** Infinity is the end: everything lit, nothing playing. */
@@ -160,6 +160,16 @@ export class Stage {
       this.painter = undefined
       this.size = { width: 0, height: 0 }
     }
+  }
+
+  /** The same runs with what he plans beside them, which comes later: what is open, chosen or playing stays as it is. */
+  learn(atlas: Atlas) {
+    const place = [...atlas.lit, ...atlas.ahead].find((one) => one.id === this.tip?.place.id)
+
+    this.atlas = atlas
+    this.tip = place === undefined || this.tip === null ? null : { ...this.tip, place }
+    this.say()
+    this.wake()
   }
 
   /** The coasts, once they have arrived. */
@@ -341,8 +351,10 @@ export class Stage {
     this.wake()
   }
 
+  /** Everything lit again, whether the years play or stand where the slider left them: what is looked at closer is all of
+   *  it. */
   private endThePlaying() {
-    if (this.playing) {
+    if (!this.moment.end) {
       this.finish()
       this.rest()
     }

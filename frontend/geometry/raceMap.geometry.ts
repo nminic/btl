@@ -19,6 +19,8 @@ import type { Answers, At } from './support/harness.ts'
  * <li><b>The lights are drawn</b>: the picture is not one colour, and is as sharp as the screen.
  * <li><b>A finger over the map moves the page</b>: the map takes no gesture for itself.
  * <li><b>What is written over the dark map is read</b>, at 4.5 to 1 (WCAG 1.4.3).
+ * <li><b>The card holds its room while its places are on their way</b>, so nothing on the page moves when they come but
+ * what stands under the list, where the list is under the map.
  * <li><b>What is pressed has room for a finger</b>: 24 by 24 at least (WCAG 2.5.8).
  * </ol>
  */
@@ -32,7 +34,7 @@ const CODES = ['HR', 'BA', 'ME', 'MK', 'GR', 'BG', 'RO', 'HU', 'AT', 'DE', 'IT',
 const places = [
   ...Array.from({ length: 79 }, (_, at) => ({
     id: at + 1,
-    name: at === 0 ? 'Bosansko Petrovo Selo kod Gračanice' : `Mesto ${at}`,
+    name: ['Bosansko Petrovo Selo kod Gračanice', 'Hajdúböszörmény', 'Drégelypalánk'][at] ?? `Mesto ${at}`,
     englishName: null,
     country: at < 50 ? 'RS' : (CODES[at - 50] ?? 'RS'),
     latitude: at < 50 ? 42.5 + (at % 10) * 0.35 : 40 + (at % 7) * 2,
@@ -211,6 +213,18 @@ for (const at of SCREENS) {
     await page.getByRole('button', { name: /^Bosansko Petrovo Selo/ }).last().click()
     await expect(page.locator('.racemap__tip--pinned')).toBeVisible()
 
+    /* A name longer than its row breaks inside it and pushes nothing (review of PR 1108, at 360 with the text at 200%). */
+    const cut = await page.locator('.racemap__place').evaluateAll((all) =>
+      all.flatMap((row) =>
+        [...row.children]
+          /* By the letters as well as by the box: a word that cannot break runs out of a box that stays in the row. */
+          .filter((one) => one.scrollWidth > one.clientWidth + 1 || one.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5)
+          .map((one) => one.textContent),
+      ),
+    )
+
+    expect(cut, 'a name leaves its row').toEqual([])
+
     const open_ = await measure(page)
 
     expect(open_?.sideways, 'the races of a place push the page sideways').toBeLessThanOrEqual(0)
@@ -248,6 +262,63 @@ for (const at of SCREENS) {
 
     for (const one of await contrast(page, '.racemap__tip h3, .racemap__tip h3 span, .racemap__tip a, .racemap__tip time, .racemap__back, .racemap__country b, .racemap__country small, .racemap__count, .racemap__place span, .racemap__figures span, .racemap__scale span')) {
       expect(one.ratio, `„${one.said}" is hard to read`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+}
+
+/** Where everything of the page that is not the list of the countries stands, against the top of the page. */
+const stands = (page: Page) =>
+  page.evaluate(() => {
+    const from = document.querySelector('main')?.getBoundingClientRect().top ?? NaN
+    const top = (one: Element | null | undefined) => Math.round((one?.getBoundingClientRect().top ?? NaN) - from)
+    const card = document.querySelector('.racemap')
+
+    return {
+      busy: card?.getAttribute('aria-busy'),
+      records: top(card?.previousElementSibling),
+      card: top(card),
+      map: top(card?.querySelector('.racemap__map')),
+      years: top(card?.querySelector('.racemap__years')),
+      list: top(card?.querySelector('.racemap__list')),
+      high: Math.round(card?.querySelector('.racemap__map')?.getBoundingClientRect().height ?? NaN),
+      standing: top(card?.nextElementSibling),
+    }
+  })
+
+for (const at of SCREENS.filter((one) => one.text === 100)) {
+  test(`the profile stands before the places come and does not move when they do at ${label(at)}`, async ({ open }) => {
+    const door = `/api/competitors/${HE}/map`
+    let come: (answer: unknown) => void = () => {}
+    const late = new Promise((done) => {
+      come = done
+    })
+    const { page } = await open(at, `/sr/takmicar/${HE}`, '.racemap', { ...ANSWERS, [door]: late })
+    const under = page.locator('.racemap + *')
+    /* The reader is already at the standing, with the foot of the card still over it. */
+    await under.evaluate((one) => scrollBy(0, one.getBoundingClientRect().top - 200))
+    await page.waitForTimeout(200)
+
+    const before = await stands(page)
+    const read = await under.boundingBox()
+
+    expect(read?.y, 'the standing was not scrolled to').toBeCloseTo(200, 0)
+    expect(before.busy, 'the places were already there').toBe('true')
+    come(ANSWERS[door])
+    await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+
+    await page.waitForTimeout(200)
+    expect((await under.boundingBox())?.y, 'what he reads moved under his eyes').toBeCloseTo(200, 0)
+
+    const { standing, busy, ...after } = await stands(page)
+    const { standing: stood, busy: _, ...was } = before
+
+    expect(busy).toBe('false')
+    expect(after, 'the page moved').toEqual(was)
+
+    if (at.width === 1280) {
+      expect(standing, 'what is under the card moved').toBe(stood)
+    } else {
+      expect(standing, 'the card drew back').toBeGreaterThanOrEqual(stood)
     }
   })
 }
