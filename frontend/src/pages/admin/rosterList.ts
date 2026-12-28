@@ -326,11 +326,11 @@ export const COLUMN_WIDTHS = {
      measures ask (the owner's „Akcioni linkovi se nikad ne skraćuju”, 19.12.2026): nothing of those is cut in the
      narrowest table (about 1140px of content, `Roster.css`), and at 1280px every action keeps 8px to spare even in
      letters as wide as Verdana, which stands in for the wider letters of other systems. */
-  who: 10.65,
+  who: 12.65,
   registered: 11.9,
   location: 7.6,
   phone: 10.1,
-  membership: 19.15,
+  membership: 17.15,
   referrals: 9.15,
   profile: 13,
   shirt: 6.35,

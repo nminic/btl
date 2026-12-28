@@ -264,6 +264,48 @@ for (const { width, row } of [
   }
 }
 
+/* ORDINARY NAMES ARE READ WHOLE (review of PR 1104): the columns that carry actions have room to spare, and the name had
+   been left without it, so five of these twelve were cut at 1280px. Drawn in the widths Linux draws with (Arial, Liberation
+   Sans), so the case asks the same of every machine. */
+const ORDINARY = [
+  ['Aleksandar', 'Stojanović'], ['Katarina', 'Milosavljević'], ['Jelena', 'Radosavljević'], ['Marko', 'Petrović'],
+  ['Nikola', 'Jovanović'], ['Milica', 'Nikolić'], ['Stefan', 'Đorđević'], ['Ana', 'Ilić'], ['Vladimir', 'Pavlović'],
+  ['Dragana', 'Stanković'], ['Miloš', 'Marković'], ['Snežana', 'Todorović'],
+]
+
+test('twelve ordinary names are each read whole in the table, at 1366x800', async ({ open }) => {
+  const answers: Answers = {
+    ...SAMPLE,
+    '/api/roster': {
+      seasonOnSale: SERVED.seasonOnSale,
+      competitors: ORDINARY.map(([firstName, lastName], at) => ({
+        ...SERVED.competitors[at % SERVED.competitors.length],
+        competitorId: 9000 + at,
+        firstName,
+        lastName,
+      })),
+    },
+  }
+  const { page } = await open({ width: 1366, text: 100, height: 800 }, '/sr/administracija/takmicari', 'table.two-lines__table tbody tr', answers)
+
+  await page.getByRole('button', { name: /^Svi takmičari/ }).click()
+  await page.addStyleTag({ content: '* { font-family: Arial, "Liberation Sans" !important }' })
+
+  const read = await page.evaluate(() => {
+    const names = [...document.querySelectorAll('table.two-lines__table tbody tr td:first-child .two-lines__first')]
+
+    return {
+      asked: names.length,
+      cut: names
+        .filter((line) => [line, ...line.querySelectorAll('.two-lines__datum')].some((one) => one.scrollWidth > one.clientWidth + 0.5))
+        .map((line) => line.textContent),
+    }
+  })
+
+  expect(read.asked).toBe(12)
+  expect(read.cut, 'an ordinary name is cut').toEqual([])
+})
+
 const NARROW: At[] = [
   { width: 1024, text: 100, height: 768 },
   { width: 375, text: 100, height: 812 },
