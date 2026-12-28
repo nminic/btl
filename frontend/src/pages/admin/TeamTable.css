@@ -56,10 +56,6 @@
   white-space: nowrap;
 }
 
-.team-table__said:empty {
-  display: none;
-}
-
 /* THE NAME OF A TEAM, a button drawn as a link, which opens „Podaci tima”. */
 .team-table__link {
   padding: 0;

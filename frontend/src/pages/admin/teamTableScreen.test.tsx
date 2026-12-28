@@ -106,6 +106,11 @@ function rowOf(name: string): HTMLElement {
   return must(screen.getByRole('button', { name }).closest('tr'), `the row of ${name}`)
 }
 
+/** The bubble of the screen, where every outcome is said, and not the one of a window that stands over it. */
+function theBubble(): Element {
+  return must([...document.querySelectorAll('.toast')].find((one) => one.closest('.prompt') === null), 'the bubble of the screen')
+}
+
 /* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS (`saveWhileSaving.test.tsx`, the precedent): a wait that
    sticks fails on its own words, never on the clock of the case (the repository's `CLAUDE.md`, section 25). */
 configure({ asyncUtilTimeout: SLOW / 2 })
@@ -857,7 +862,7 @@ describe('the screen „Timovi”', () => {
   }, SLOW)
 
   /* THE ITEM GOES, AND ITS WINDOW WITH IT (review of PR 1130, S4): what the server said of it goes on with the window. */
-  it('says of an item somebody else decided that it was decided, in the window that comes next and under the table after the last', async () => {
+  it('says of an item somebody else decided that it was decided, in the window that comes next and in the bubble of the screen after the last', async () => {
     const DECIDED = 'O stavci je već odlučeno.'
     const HELD = 'Stavku trenutno drži drugi moderator.'
     const bubble = (dialog: HTMLElement) => must(dialog.querySelector('.toast'), 'the region of the bubble')
@@ -895,7 +900,7 @@ describe('the screen „Timovi”', () => {
 
     await user.click(within(edit).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toHaveTextContent(DECIDED)
+    expect(theBubble()).toHaveTextContent(DECIDED)
 
     server.stop()
   }, SLOW)
@@ -904,7 +909,7 @@ describe('the screen „Timovi”', () => {
   it.each([
     ['sr', (name: string) => `O predlogu "${name}" je već odlučeno.`],
     ['en', (name: string) => `The proposal "${name}" has already been decided.`],
-  ])('names the proposal somebody else decided, over the next one and under the table after the last (%s)', async (locale, decided) => {
+  ])('names the proposal somebody else decided, over the next one and in the bubble of the screen after the last (%s)', async (locale, decided) => {
     const NEXT = { ...PROPOSAL, id: '21', date: '2026-12-18', subject: 'Dunavski galebovi', who: 'Petar Petrović', memberNumber: '000059' }
     const queue = [PROPOSAL, NEXT]
     const server = serving(queue, () => {
@@ -925,7 +930,7 @@ describe('the screen „Timovi”', () => {
 
     await user.click(within(next).getByRole('button', { name: /^(Odobri|Approve)/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(decided('Dunavski galebovi'))
+    expect(theBubble().textContent).toBe(decided('Dunavski galebovi'))
   }, SLOW)
 
   /* AN EDIT AND A LOGO ARE NOT NAMED, unlike a proposal (owner, 28.12.2026), in either place the sentence stands. */
@@ -953,15 +958,15 @@ describe('the screen „Timovi”', () => {
 
     await waitFor(() => expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).not.toBe(''))
     expect(screen.getByRole('dialog').querySelector('.toast')?.textContent).toBe(DECIDED)
-    /* Once: in the window that came next, and not under the table as well. */
-    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+    /* Once: in the bubble of the window that came next, and not in that of the screen as well. */
+    expect(theBubble()).toBeEmptyDOMElement()
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(DECIDED)
+    expect(theBubble().textContent).toBe(DECIDED)
   }, SLOW)
 
-  it('says nothing under the table after an answer on the last item was taken', async () => {
+  it('says nothing in the bubble after an answer on the last item was taken', async () => {
     const queue = [PROPOSAL]
     const server = serving(queue, () => {
       queue.shift()
@@ -979,12 +984,16 @@ describe('the screen „Timovi”', () => {
 
     expect(await screen.findByText('Nema više zahteva.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+    expect(theBubble()).toBeEmptyDOMElement()
   }, SLOW)
 
-  /* THE SENTENCE UNDER THE TABLE IS ABOUT THE LAST ANSWER, so it goes when the next one is begun and not before
-     (review of PR 1131, S1). */
-  it('takes the sentence from under the table when the next item is opened, and not before', async () => {
+  /* WHAT WAS SAID IS ABOUT THE LAST ANSWER, so it goes when the next one is begun, of whatever kind, and not before (review of
+     PR 1131, S1): within its four seconds it would read as the outcome of the next, and stand over the bubble of the window. */
+  it.each([
+    ['a proposal', PROPOSAL, 'Fruškogorski vukovi', /^Odobri predlog/],
+    ['a change', { ...EDIT, id: '11' }, 'Vardarski krug', /^Odobri izmenu/],
+    ['a logo', LOGO, 'Nišavski maraton klub', /^Odobri logo/],
+  ])('takes what was said away when %s is opened next, and not before', async (_kind, item, name, open) => {
     const DECIDED = 'O stavci je već odlučeno.'
     const queue: (typeof PROPOSAL)[] = [EDIT]
     const answers = [refused(DECIDED, 409), did()]
@@ -997,32 +1006,28 @@ describe('the screen „Timovi”', () => {
     onTestFinished(server.stop)
 
     const user = setupUser()
-    renderAt(ADDRESS.replace('?prikaz=akcija', ''), 'superadmin', null, undefined, '2026-12-20')
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
     await table()
-    const said = () => must(document.querySelector('.team-table__said'), 'the outcome').textContent
-    const open = () => user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
-
-    await open()
-    queue.push({ ...PROPOSAL })
+    await user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
+    queue.push(item)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(said()).toBe(DECIDED)
+    expect(theBubble().textContent).toBe(DECIDED)
 
-    /* Another view and a search are no answer, and leave it where it is. */
+    /* Another view is no answer, and leaves it where it is. */
     await user.click(screen.getByRole('button', { name: /^Svi timovi/ }))
-    await user.type(screen.getByRole('searchbox'), 'vukovi')
-    expect(said()).toBe(DECIDED)
+    expect(theBubble().textContent).toBe(DECIDED)
 
-    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
-    const next = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
-    expect(said()).toBe('')
+    await user.click(within(rowOf(name)).getByRole('button', { name: open }))
+    const next = await screen.findByRole('dialog')
+    expect(theBubble()).toBeEmptyDOMElement()
 
     await user.click(within(next).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(said()).toBe('')
+    expect(theBubble()).toBeEmptyDOMElement()
   }, SLOW)
 
-  it('takes the sentence from under the table when the group review is opened', async () => {
+  it('takes what was said away when the group review is opened', async () => {
     const DECIDED = 'O stavci je već odlučeno.'
     const queue: (typeof PROPOSAL)[] = [EDIT]
     const server = serving(queue, () => {
@@ -1039,11 +1044,158 @@ describe('the screen „Timovi”', () => {
     await user.click(within(rowOf('Vardarski krug')).getByRole('button', { name: /^Odobri izmenu/ }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(must(document.querySelector('.team-table__said'), 'the outcome').textContent).toBe(DECIDED)
+    expect(theBubble().textContent).toBe(DECIDED)
 
     await user.click(await screen.findByRole('button', { name: /^Odobri sve/ }))
     await screen.findByRole('dialog')
-    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toBeEmptyDOMElement()
+    expect(theBubble()).toBeEmptyDOMElement()
+  }, SLOW)
+
+  /* THE BUBBLE OF „TAKMIČARI” (owner, 28.12.2026): its four seconds, after which nothing is left on the screen, and the same
+     words said of the next team are said anew (a new element in the region, which is what a screen reader announces). */
+  it('says each deletion anew in the bubble, which goes by itself, and nothing of it stands in the page', async () => {
+    let served = teams()
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        served = served.filter((one) => path !== `/api/teams/${String(one.id)}`)
+
+        return did()
+      }
+
+      return path === '/api/teams' ? json(served) : path === '/api/competitors' ? json(competitorsServed) : path === '/api/verification' ? json([]) : null
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    expect(theBubble()).toBeEmptyDOMElement()
+    expect(theBubble()).toHaveAttribute('role', 'status')
+
+    const remove = async (name: string) => {
+      await user.click(within(rowOf(name)).getByRole('button', { name: `Obriši tim ${name}` }))
+      await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+
+    await remove('Nišavski maraton klub')
+    const first = theBubble().firstElementChild
+    expect(first).toHaveTextContent('Tim je obrisan.')
+    expect(screen.getAllByText('Tim je obrisan.')).toHaveLength(1)
+
+    await remove('Vardarski krug')
+    expect(theBubble().firstElementChild).not.toBe(first)
+    expect(screen.getAllByText('Tim je obrisan.')).toHaveLength(1)
+
+    await waitFor(() => expect(theBubble()).toBeEmptyDOMElement())
+    expect(screen.queryByText('Tim je obrisan.')).toBeNull()
+  }, SLOW)
+
+  /* THE BUBBLE STANDS OUTSIDE OF THE LISTS, which are read again after a deletion: what became of the press is said also where
+     the list could not be read then. */
+  it('says a team was deleted though the list cannot be read after it', async () => {
+    let gone = false
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        gone = true
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? gone
+          ? new Response(null, { status: 500 })
+          : json(teams())
+        : path === '/api/competitors'
+          ? json(competitorsServed)
+          : path === '/api/verification'
+            ? json([])
+            : null
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Obriši tim Nišavski maraton klub' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Obriši tim?' })).getByRole('button', { name: 'Obriši' }))
+
+    await screen.findByRole('button', { name: 'Pokušaj ponovo' })
+    expect(theBubble()).toHaveTextContent('Tim je obrisan.')
+  }, SLOW)
+
+  /* THE TWO BUBBLES STAND AT ONE PLACE. That a team is gone is new when it comes late over a window that stands, so an answer
+     taken there leaves it; what the next window says takes its place. */
+  it.each([
+    ['stays where the answer given meanwhile was taken', 'taken'],
+    ['gives its place to what the next window says', 'decided'],
+  ])('a team said to be gone over a window of moderation %s', async (_what, answered) => {
+    const NEXT = { ...PROPOSAL, id: '21', date: '2026-12-18', subject: 'Dunavski galebovi' }
+    const queue = [PROPOSAL, NEXT]
+    let served = teams().toReversed()
+    let competitors = competitorsServed.filter((one) => one.teamId !== 1 || one.memberNumber === '000001')
+    const waits: (() => void)[] = []
+    let slow = false
+    const held = (body: unknown): Response | Promise<Response> =>
+      slow ? new Promise((done) => waits.push(() => done(json(body)))) : json(body)
+    clearResourceCache()
+    const server = serverThat((path, init) => {
+      if ((init?.method ?? 'GET') !== 'GET') {
+        if (path.startsWith('/api/verification')) {
+          queue.shift()
+
+          return answered === 'taken' ? did() : refused('O stavci je već odlučeno.', 409)
+        }
+
+        served = served.filter((one) => one.id !== 1)
+        competitors = competitors.filter((one) => one.memberNumber !== '000001')
+        slow = true
+
+        return did()
+      }
+
+      return path === '/api/teams'
+        ? held(served)
+        : path === '/api/competitors'
+          ? held(competitors)
+          : path === '/api/verification'
+            ? json(queue)
+            : null
+    })
+
+    onTestFinished(server.stop)
+
+    const user = setupUser()
+    renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-20')
+    await table()
+    await user.click(screen.getByRole('button', { name: /^Svi timovi/ }))
+    await user.click(within(rowOf('Dunavski trkači')).getByRole('button', { name: '1 član' }))
+    const window = await screen.findByRole('dialog', { name: 'Članovi tima Dunavski trkači (1)' })
+    await user.click(within(window).getByRole('button', { name: /Vladan Đurišić/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: /Izbaci/ })).getByRole('button', { name: 'Da' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Izbaci/ })).toBeNull())
+    await user.keyboard('{Escape}')
+    await user.click(within(rowOf('Fruškogorski vukovi')).getByRole('button', { name: 'Fruškogorski vukovi' }))
+    const proposal = await screen.findByRole('dialog', { name: 'Predlog tima: Fruškogorski vukovi' })
+    slow = false
+    waits.forEach((answer) => answer())
+    await waitFor(() => expect(theBubble()).toHaveTextContent('Tim je obrisan.'))
+
+    await user.click(within(proposal).getByRole('button', { name: /^Odobri/ }))
+    const next = await screen.findByRole('dialog', { name: 'Predlog tima: Dunavski galebovi' })
+    const ofTheWindow = must(next.querySelector('.toast'), 'the bubble of the window')
+
+    if (answered === 'taken') {
+      expect(theBubble()).toHaveTextContent('Tim je obrisan.')
+      expect(ofTheWindow).toBeEmptyDOMElement()
+    } else {
+      await waitFor(() => expect(ofTheWindow).toHaveTextContent('O predlogu "Fruškogorski vukovi" je već odlučeno.'))
+      expect(theBubble()).toBeEmptyDOMElement()
+    }
   }, SLOW)
 
   it('names the team, not its member, on the box that sends a proposal back', async () => {
@@ -1138,7 +1290,7 @@ describe('the screen „Timovi”', () => {
 
     await user.click(within(again).getByRole('button', { name: /^Odobri/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(must(document.querySelector('.team-table__said'), 'the outcome')).toHaveTextContent(DECIDED)
+    expect(theBubble()).toHaveTextContent(DECIDED)
 
     await user.click(within(rowOf('Nišavski maraton klub')).getByRole('button', { name: 'Odobri logo' }))
     const logo = await screen.findByRole('dialog', { name: 'Logo tima: Nišavski maraton klub' })
