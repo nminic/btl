@@ -1,6 +1,7 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { CropWindow } from '../../components/CropWindow'
 import { atRest } from '../../test/atRest'
+import { onA } from '../../test/band'
 import { must } from '../../test/at'
 import { renderAt, renderWithI18n } from '../../test/render'
 import { did, refused, serverThat } from '../../test/serverAnswers'
@@ -487,7 +488,12 @@ describe('the circle on a card the moderator is deciding about', () => {
     }
   }, SLOW)
 
-  it('names no card over the list for a card of a picture, which is never folded', async () => {
+  for (const [where, band] of [
+    ['on a telephone', 'phone'],
+    ['on a computer', 'desk'],
+  ] as const) {
+  it(`names a card of a picture over the list as well, for one that is not folded may stand out of sight, ${where}`, async () => {
+    onA(band)
     const { stop } = serverThat((path) =>
       path === '/api/verification'
         ? asTheList([aBiography, mira()])
@@ -502,16 +508,17 @@ describe('the circle on a card the moderator is deciding about', () => {
       openQueue()
       await screen.findByRole('list', { name: /Čeka/ })
       theFileArrives(cardOf('Mira Mirić'), 200, 400)
-      await user.click(cardOf('Petar Petrović').getByRole('button', { name: /^Prikaži: / }))
+      await user.click(cardOf('Petar Petrović').getByRole('button', { name: 'Odbij' }))
       await atRest()
       await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odobri' }))
       await cardOf('Mira Mirić').findByRole('alert')
 
-      expect(document.querySelector('.pending__elsewhere')).toBeEmptyDOMElement()
+      expect(document.querySelector('.pending__elsewhere')).toHaveTextContent('Odgovor za "Mira Mirić"')
     } finally {
       stop()
     }
   }, SLOW)
+  }
 
   it('takes a drag and is capped in height as the member’s is, since the owner gave him the circle to move', async () => {
     /* Owner, 24.11.2026, chosen between the outcomes offered: „Na kartici slike koja čeka administrator krug

@@ -601,3 +601,90 @@ for (const at of SCREENS) {
     })
   }
 }
+
+/*
+ * A REFUSAL THE ROUTE SENT IS IN SIGHT ON ONE OF THE TWO, the card or the line over the cards (review of PR 1124). The
+ * moderator writes a reason on the other card when the answer comes, and on a window taller than the screen the refused
+ * card is out of sight though nothing folds it.
+ */
+const HELD = 'Stavku trenutno drži drugi moderator.'
+
+const PATHS = [
+  { at: { width: 1280, text: 100 }, first: 'picture', refused: 'biography' },
+  { at: { width: 1280, text: 100 }, first: 'biography', refused: 'picture' },
+  { at: { width: 1280, height: 720, text: 100 }, first: 'picture', refused: 'biography' },
+  { at: { width: 1280, height: 720, text: 100 }, first: 'biography', refused: 'picture' },
+  { at: { width: 360, height: 740, text: 100 }, first: 'biography', refused: 'picture' },
+] satisfies { at: At; first: string; refused: string }[]
+
+for (const { at, first, refused } of PATHS) {
+  const where = `${String(at.width)}x${String(at.height ?? 900)}`
+
+  test(`the refusal of the ${refused} is in sight while he writes on the other card, ${first} first, ${where}`, async ({ open }) => {
+    const bio = { ...VERIFICATION.find((one) => one.id === 'ver-bio-1'), id: 'ver-bio-1', memberNumber: '000010', body: 'Trčim od 2010. godine i volim duge staze. '.repeat(8) }
+    const picture = { ...PICTURE, crop: { x: 0.2, y: 0.6, size: 0.6 } }
+    const list =
+      first === 'picture'
+        ? [{ ...picture, date: '2026-12-11' }, { ...bio, date: '2026-12-12' }]
+        : [{ ...bio, date: '2026-12-11' }, { ...picture, date: '2026-12-12' }]
+    const { page } = await open(at, '/sr/administracija/takmicari?prikaz=akcija', 'table tbody tr', {
+      ...ANSWERS,
+      '/api/verification': list,
+    })
+    let release: () => void = () => {}
+    const held = new Promise<void>((done) => {
+      release = done
+    })
+
+    await page.route(
+      (url) => url.pathname === '/api/verification',
+      (route) => route.fulfill({ json: list }),
+    )
+    await page.route('**/api/verification/*/photo*', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/svg+xml', body: TALL }),
+    )
+    await page.route('**/api/verification/*/decision', async (route) => {
+      await held
+
+      return route.fulfill({ status: 409, json: { reason: HELD } })
+    })
+    await page.getByRole('button', { name: 'Odobri biografiju' }).filter({ visible: true }).first().click()
+
+    const window = page.getByRole('dialog', { name: 'Moderacija profila: Jovana Radić' })
+
+    await window.waitFor({ state: 'visible' })
+    await page.waitForTimeout(600)
+
+    const cards = window.locator('li.pending__item')
+    const has = { has: page.locator('.pending__picture') }
+    const pictured = cards.filter(has)
+    const written = cards.filter({ hasNot: page.locator('.pending__picture') })
+    const [asked, other] = refused === 'picture' ? [pictured, written] : [written, pictured]
+
+    await expect(pictured.getByRole('button', { name: 'Odobri' })).toHaveAttribute('aria-disabled', 'false')
+    await pressAt(page, asked.getByRole('button', { name: 'Odobri' }))
+    await other.getByRole('button', { name: /^(Odbij|Vrati)/ }).first().click()
+
+    const box = window.getByRole('textbox').last()
+
+    await box.scrollIntoViewIfNeeded()
+    await box.fill('Razlog koji pišem')
+    release()
+    await expect(window.getByText(HELD)).toBeAttached()
+
+    const inSight = (one: Element) => {
+      const drawn = one.getBoundingClientRect()
+
+      return drawn.height > 0 && drawn.top >= 0 && drawn.bottom <= innerHeight
+    }
+
+    await expect
+      .poll(async () => {
+        const onTheCard = await window.getByText(HELD).evaluate(inSight)
+        const overTheCards = await window.locator('.pending__elsewhere').evaluate(inSight)
+
+        return onTheCard || overTheCards
+      })
+      .toBe(true)
+  })
+}

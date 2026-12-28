@@ -796,6 +796,47 @@ describe('what is said over the list', () => {
     }
   }, SLOW)
 
+  for (const [how, answered] of [
+    ['the route refused', () => refused('Stavku trenutno drži drugi moderator.', 409)],
+    ['the connection did not bring', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ] as const) {
+    for (const [where, band] of [
+      ['on a telephone', 'phone'],
+      ['on a computer', 'desk'],
+    ] as const) {
+      it(`names the card whose answer ${how} while he writes on another, ${where}`, async () => {
+        onA(band)
+        let answer: () => void = () => {}
+        const server = serverThat((path) => {
+          if (path === '/api/verification') {
+            return asTheList([neda(), mira()])
+          }
+
+          return path === decisionPath('21')
+            ? new Promise<Response>((done, failed) => {
+                answer = () => void Promise.resolve(answered()).then(done, failed)
+              })
+            : null
+        })
+
+        try {
+          const user = setupUser()
+
+          openQueue()
+          await screen.findByRole('list', { name: /Čeka/ })
+          await user.click(cardOf('Neda Nedić').getByRole('button', { name: 'Odobri' }))
+          await user.click(cardOf('Mira Mirić').getByRole('button', { name: 'Odbij' }))
+          expect(lineOverTheCards()).toBeEmptyDOMElement()
+          await act(async () => answer())
+
+          await waitFor(() => expect(lineOverTheCards()).toHaveTextContent('Odgovor za "Neda Nedić"'))
+        } finally {
+          server.stop()
+        }
+      }, SLOW)
+    }
+  }
+
   /** Neda's approval is refused, and the list read after it no longer holds her. */
   async function nedaLeaves(folded: boolean) {
     let read = 0

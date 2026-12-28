@@ -1535,14 +1535,17 @@ export function PendingQueue({
 
           /** THE CARD THE ROUTE REFUSED WHILE THE MODERATOR READS ANOTHER ONE (owner, 20.10.2026, PDL „Red za
            *  proveru: kad server odbije odgovor na kartici A dok moderator čita karticu B"; PENDING 28270):
-           *  the latest card with a sentence that is folded shut. Nothing for a card that is seen - at the width of a
-           *  computer every card is, and a card of a picture or of a comment is at any width - and nothing where the
-           *  card has left the queue (the stray sentence below says that).
-           *  A press the silence swallowed on a folded card is named by the same words, which say it was refused though
-           *  it was never sent: the dictionary holds no sentence for it. */
-          const refusedElsewhere = said
-            .map((each) => waiting.find((one) => one.id === each.id))
-            .findLast((one) => one !== undefined && folded(one))
+           *  the latest card, not the open one, whose answer the route refused or the connection did not bring, at
+           *  every width. A card that is not folded is still not a card that is seen: a window taller than the
+           *  screen holds it out of sight. Nothing where the card has left the queue (the stray sentence below says
+           *  that).
+           *  A press the silence swallowed was never sent, so the card is named for it only where it is folded shut,
+           *  by the same words, which say it was refused: the dictionary holds no sentence for it. */
+          const namedFor = (each: ServerRefusal) =>
+            waiting.find(
+              (one) => one.id === each.id && (each.swallowed === undefined ? shown !== one.id : folded(one)),
+            )
+          const refusedElsewhere = said.map(namedFor).findLast((one) => one !== undefined)
 
           /**
            * ONE PRESS OF A CARD'S OWN „ODOBRI", from the head or from the correction of a team.
