@@ -136,10 +136,13 @@ for (const at of SCREENS) {
       let last = Date.now()
       let longest = 0
 
+      /* From before one press to after the next: what a slow machine spends inside a press is rest of the hand too. */
       for (let press = 0; press < 9; press += 1) {
-        longest = Math.max(longest, Date.now() - last)
+        const begun = Date.now()
+
         await pressAt(page, approve)
-        last = Date.now()
+        longest = Math.max(longest, Date.now() - last)
+        last = begun
         await page.waitForTimeout(180)
       }
 
@@ -173,16 +176,18 @@ for (const at of SCREENS) {
 
       /* The first press of the held key is the decision the server refuses; the rest are repeats over the change. */
       for (let repeat = 0; repeat < 28; repeat += 1) {
-        longest = Math.max(longest, Date.now() - last)
+        const begun = Date.now()
+
         await page.keyboard.down('o')
-        last = Date.now()
+        longest = Math.max(longest, Date.now() - last)
+        last = begun
         await page.waitForTimeout(50)
       }
 
       await page.keyboard.up('o')
       await page.waitForTimeout(30)
-      longest = Math.max(longest, Date.now() - last)
       await page.keyboard.press('o')
+      longest = Math.max(longest, Date.now() - last)
 
       if (longest >= 450) {
         return `the key rested for ${String(longest)} ms`
@@ -264,8 +269,8 @@ for (const at of [...SCREENS, { width: 360, text: 200 } satisfies At]) {
       await approve.scrollIntoViewIfNeeded()
       await window.getByRole('button', { name: 'Odbij uz ovaj razlog' }).click()
       await window.getByText('Prijava je izmenjena.').waitFor({ state: 'attached' })
-      /* The panel is put on the page anew for the run sent again, and drawn. */
-      await approve.scrollIntoViewIfNeeded()
+      /* The panel is put on the page anew for the run sent again, so the button may be taken away while it is reached. */
+      await expect(() => approve.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass({ intervals: [20], timeout: 10_000 })
 
       const started = Date.now()
 

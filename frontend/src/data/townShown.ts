@@ -8,7 +8,7 @@ import foreignTowns from './foreignTowns.json'
  * is a Valencia in Venezuela), is written as it arrived.
  *
  * `foreignTowns.json` is the list the owner approved, each with its GeoNames mark, country and both names; the
- * migration V152 renames those towns and `btl-produkt/istorijski-podaci/napravi-mesta.py` reads the same file,
+ * migrations V152, V154 and V155 rename those towns and `btl-produkt/istorijski-podaci/napravi-mesta.py` reads the same file,
  * so that a rebuilt codebook keeps the Serbian names.
  */
 const TOWNS = new Map<string, { serbian: string; english: string }>()
