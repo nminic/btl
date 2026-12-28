@@ -58,6 +58,7 @@ export const anEvent = (id: number, slug: string): BtlEvent => ({
   link: '',
   copiedFrom: null,
   startTime: '',
+  startsAt: '',
 })
 
 export const goingTo = (id: number, name: string, date: string): Planned => ({
