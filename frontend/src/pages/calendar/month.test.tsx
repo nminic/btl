@@ -379,6 +379,19 @@ describe('the box with the timetable', () => {
     expect(tileOf(FESTIVAL)).toHaveFocus()
   })
 
+  it('is still held by the keyboard after the mouse has rested on its own tile and left', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+    await user.hover(tileOf(FESTIVAL))
+    /* Long enough for the mouse to open it over again. */
+    await nothingOpensFor(OPENS_AFTER * 2)
+    await user.unhover(tileOf(FESTIVAL))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+  })
+
   it('is still held by the keyboard when the mouse only passes another tile', async () => {
     const user = setupUser()
 
