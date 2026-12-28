@@ -71,6 +71,9 @@ function asked<T>(hook: () => T, role: Role, rights: string[] | null): T {
 const ids = (list: { id: string }[]) => list.map((one) => one.id)
 const EVERY_QUEUE = ids(QUEUES)
 
+/** What no box opens: assigning rights (PDL P21) and how the portal is visited (owner, 27.12.2026), WRITTEN OUT. */
+const ONLY_THE_SUPERADMINS = ['visits', 'moderators']
+
 /** Which section works on each queue, WRITTEN OUT from the owner's decision (26.12.2026: „Moderatori treba da imaju pune
     pristupe gornjim sekcijama”) and not read off `needs.ts`, which is what is asked. */
 const HIS_BY: [right: string, queues: string[]][] = [
@@ -111,13 +114,13 @@ describe('who holds what, asked of every place that asks', () => {
     expect(asked(useMayAskWhatWaits, 'moderator', old)).toBe(false)
   })
 
-  it('which records he may open: the one of his box, and never the moderators', () => {
+  it('which records he may open: the one of his box, and never the visits or the moderators', () => {
     for (const { id } of ENTITY_FORMS) {
-      expect(ids(asked(usePermittedEntities, 'moderator', [`entity:${id}`])), id).toEqual(id === 'moderators' ? [] : [id])
+      expect(ids(asked(usePermittedEntities, 'moderator', [`entity:${id}`])), id).toEqual(ONLY_THE_SUPERADMINS.includes(id) ? [] : [id])
     }
 
     expect(ids(asked(usePermittedEntities, 'moderator', RIGHTS.map((one) => one.key)))).toEqual(
-      ids(ENTITY_FORMS).filter((id) => id !== 'moderators'),
+      ids(ENTITY_FORMS).filter((id) => !ONLY_THE_SUPERADMINS.includes(id)),
     )
     expect(ids(asked(usePermittedEntities, 'superadmin', null))).toEqual(ids(ENTITY_FORMS))
     expect(ids(asked(usePermittedEntities, 'visitor', null))).toEqual([])
@@ -137,8 +140,11 @@ describe('who holds what, asked of every place that asks', () => {
     }
 
     expect(holding()).toBe(false)
-    /* The one record no box opens is no way in either (PDL P21). */
-    expect(holding('entity:moderators')).toBe(false)
+    /* What no box opens is no way in either (PDL P21). */
+    for (const id of ONLY_THE_SUPERADMINS) {
+      expect(holding(`entity:${id}`), id).toBe(false)
+    }
+
     expect(mayOpen(wayIn, 'superadmin', () => false)).toBe(true)
     expect(mayOpen(wayIn, 'competitor', () => true)).toBe(false)
   })
@@ -149,7 +155,7 @@ describe('who holds what, asked of every place that asks', () => {
     for (const { id, path } of ENTITY_FORMS) {
       const his = asked(useMayOpen, 'moderator', [`entity:${id}`])
 
-      expect(screens.filter((one) => his(one)), id).toEqual(id === 'moderators' ? [] : [path])
+      expect(screens.filter((one) => his(one)), id).toEqual(ONLY_THE_SUPERADMINS.includes(id) ? [] : [path])
     }
 
     const hers = asked(useMayOpen, 'superadmin', null)
@@ -161,6 +167,7 @@ describe('who holds what, asked of every place that asks', () => {
     ['administracija/takmicari', 'entity:events'],
     ['administracija/dogadjaji', 'entity:teams'],
     ['administracija/timovi', 'entity:members'],
+    ['administracija/posete', 'entity:members'],
     ['administracija/moderatori', 'entity:members'],
   ])('and %s turns away a moderator who holds %s', async (path, right) => {
     const { router } = renderAt(`/sr/${path}`, 'moderator', null, moderatorWith([right]))

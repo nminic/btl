@@ -308,8 +308,9 @@ describe('what administration and the member forms offer', () => {
        (PDL, „Strana za upravljanje sponzorima"), which it asks for as well, and twenty two since 19.12.2026,
        with the roster of competitors (`administracija/takmicari`), which it asks for as well, and twenty three since
        20.12.2026, with the screen „Događaji” (`administracija/dogadjaji-pregled`), which it asks for as well, and twenty four since 20.12.2026, with the screen „Timovi” (`administracija/timovi-pregled`), which it asks for as well.
-       Thirteen since 23.12.2026, when the eleven old addresses that only sent on went (PDL „osam strana administracije”, (f)). */
-    expect(BEHIND).toHaveLength(13)
+       Thirteen since 23.12.2026, when the eleven old addresses that only sent on went (PDL „osam strana administracije”, (f)),
+       and fourteen since 27.12.2026, with the screen „Posete” (`administracija/posete`), which it asks for as well. */
+    expect(BEHIND).toHaveLength(14)
   })
 
   it.each(BEHIND)('offers no way of its own up a level on %s', async (

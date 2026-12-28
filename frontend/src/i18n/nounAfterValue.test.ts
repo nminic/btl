@@ -46,7 +46,7 @@ const A_DATE_OR_A_TIME = `
   leagueTable.frozenSince memberData.categoryHeRunsIn rosterScreen.historyReactivated
   rosterScreen.bookSays.membership eventTable.season.frozen eventTable.season.frozenDelete pageText.announced
   pageText.replacedSince pageText.isAnnounced pagePublish.doneLater priceTable.next priceWindow.startsOn
-  priceWindow.referralLocks priceWindow.referralOpens
+  priceWindow.referralLocks priceWindow.referralOpens visits.lead visits.leadSeason
 `
 
 /** A number that names or orders, or one side of „at of so many": the word after it does not count it. */
@@ -58,7 +58,7 @@ const A_NUMBER_THAT_COUNTS_NOTHING_AFTER_IT = `
   pageEditor.withoutVersion pagePublish.kept pagePublish.done pageNumbers.article.one.are
   pageNumbers.article.one.will pageNumbers.article.many.are pageNumbers.article.many.will
   pageNumbers.section.one.are pageNumbers.section.one.will pageNumbers.section.many.are
-  pageNumbers.section.many.will panelMail.meter panelMail.spent
+  pageNumbers.section.many.will visits.tiles.perDay visits.tiles.perVisit visits.tiles.phoneOrNot visits.tiles.perHundred panelMail.meter panelMail.spent
 `
 
 /** An abbreviation of a unit or of a currency, „odsto", or an amount that already carries its own. */
@@ -76,6 +76,7 @@ const AN_ABBREVIATION_OR_AN_AMOUNT = `
 const A_FIXED_NUMBER = `
   form.errors.minLength form.errors.maxLength newPassword.passwordHint newPassword.formIsNotComplete
   account.passwordFormIsNotComplete membership.firstSeasonClosed memberData.categoryClosed crop.tooSmall
+  visits.posts.hint visits.tiles.more visits.tiles.less visits.tiles.same
 `
 
 /** Whether a branch is one sentence in its forms: „other" beside nothing but the names of forms. `rosterScreen.reason`
