@@ -1614,6 +1614,9 @@ class MeWriteApiTest {
 	/**
 	 * AND WHAT COMES BACK IS THE ROW AND NOT THE REQUEST.
 	 *
+	 * <p><b>Since 27.12.2026 the town comes back with both halves of what it is</b>: the codebook's mark, and the name
+	 * and country of that row, which the request did not carry.
+	 *
 	 * <p>The same claim {@code Changed} already makes about the biography, asked of the
 	 * fields added on 24.09.2026. <b>The mutation this is written against is the one that
 	 * would pass otherwise:</b> answering off {@code typed} instead of off the table. It is
@@ -1637,10 +1640,20 @@ class MeWriteApiTest {
 		assertThat(answered.path("lastName").asString())
 				.as("a field this request never named came back changed")
 				.isEqualTo(MY_SURNAME);
-		assertThat(answered.path("city").isNull())
-				.as("a town out of the codebook answered a typed name beside it, which is the one"
-						+ " shape V7 refuses")
-				.isTrue();
+		assertThat(List.of(answered.path("city").asString(), answered.path("country").asString()))
+				.as("the town of the row is not answered with its name and country, which the request did not send")
+				.containsExactly(db.sql("select p.name || '' from place p where p.geonames_id = ?").param(town)
+						.query(String.class).single(), db.sql("select c.code from place p join country c"
+						+ " on c.id = p.country_id where p.geonames_id = ?").param(town).query(String.class).single());
+	}
+
+	/** A town typed in English is written as its row, and the answer says what the row says and not what was typed. */
+	@Test
+	void aTownTypedByItsEnglishNameIsAnsweredAsTheRowItWasWrittenAs() throws Exception {
+		JsonNode answered = answerIn(changeAs(ME, changing("city", "Vienna", "country", "AT")));
+
+		assertThat(List.of(answered.path("placeId").asString(), answered.path("city").asString(),
+				answered.path("country").asString())).containsExactly("2761369", "Beč", "AT");
 	}
 
 	/**

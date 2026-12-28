@@ -643,6 +643,21 @@ class MyCalendarApiTest extends ACalendarOfACase {
 		assertThat(TypedTown.written(db, null, "Vienna", austria)).isEqualTo(new TypedTown.Columns(null, "Vienna", austria));
 	}
 
+	/** „Sremski Karlovci” is the English column of a town called „Srijemski Karlovci”, so it is kept as typed. */
+	@Test
+	void aDomesticNameTheCodebookHoldsAsEnglishOnlyIsKeptAsTypedOnAnEvent() {
+		var standing = db.sql("select name, date from btl_event where id = ?").param(hisEvent)
+				.query((row, one) -> Map.entry(row.getString(1), row.getDate(2).toLocalDate())).single();
+
+		for (int saved = 0; saved < 2; saved++) {
+			events.change(hisEvent, new EventWriteApi.Upsert(standing.getKey(), standing.getValue(), null,
+					"Sremski Karlovci", "RS", "race", false, "", "", null, null));
+
+			assertThat(db.sql("select coalesce(place_id, 0) || '|' || city from btl_event where id = ?").param(hisEvent)
+					.query(String.class).single()).isEqualTo("0|Sremski Karlovci");
+		}
+	}
+
 	/** The town of a member, at registration and entry and at his own and the administration's change. */
 	@Test
 	void theTownOfAMemberTypedByEitherNameIsTheCodebooksRow() {

@@ -80,6 +80,28 @@ class ForeignTownsAreSerbianCarriedOverTest extends DatabaseTest {
 
 	private static final long ATHENS = 264_371L;
 
+	/** The list of towns asked for by their English name is the list of V152, read out of the migration, and Belgrade. */
+	@Test
+	void theTownsAskedByTheirEnglishNameAreTheTownsOfTheMigrationAndBelgrade() throws Exception {
+		var rows = java.util.regex.Pattern.compile("\\('([A-Z]{2})', '([^']+)', '([^']+)'\\)[,;]")
+				.matcher(migrationSql("152"));
+		java.util.List<Long> marks = new java.util.ArrayList<>();
+
+		while (rows.find()) {
+			marks.add(jdbc.queryForObject("select p.geonames_id from place p join country c on c.id = p.country_id"
+					+ " where c.code = ? and p.name = ?", Long.class, rows.group(1), rows.group(3)));
+		}
+
+		assertThat(marks).hasSize(44);
+		marks.add(792680L);
+
+		var list = Class.forName("com.btl.portal.web.TypedTown").getDeclaredField("ASKED_BY_THEIR_ENGLISH_NAME");
+
+		list.setAccessible(true);
+
+		assertThat((java.util.List<?>) list.get(null)).map(mark -> (Long) mark).containsExactlyInAnyOrderElementsOf(marks);
+	}
+
 	@Test
 	void everyTownOfTheListIsRenamedWithItsEnglishNameKeptAndNoOtherTownMoves() {
 		List<Town> towns = list();

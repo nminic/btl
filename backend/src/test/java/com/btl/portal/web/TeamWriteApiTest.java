@@ -3081,7 +3081,7 @@ class TeamWriteApiTest {
 		String raised = whenTheCardWasRaised(cards.get(0));
 
 		MockHttpServletResponse second = askForAChangeAs("sedi-u-sedistu@primer.rs", team,
-				form("Tim sa dva člana Zemun", "Drugi opis", "https://dva.example", "Karlovačko Polje", "RS"));
+				form("Tim sa dva člana Zemun", "Drugi opis", "https://dva.example", "Sremski Karlovci", "RS"));
 
 		assertThat(List.of(first.getStatus(), second.getStatus())).containsExactly(201, 201);
 		assertThat(theCardsOf(A_TEAM_WITH_TWO))
@@ -3094,7 +3094,7 @@ class TeamWriteApiTest {
 						+ " where p.team_id = ?")
 				.param(team).query(String.class).single())
 				.as("what waits is not the words that were sent last")
-				.isEqualTo("Tim sa dva člana Zemun|Drugi opis|https://dva.example|Karlovačko Polje"
+				.isEqualTo("Tim sa dva člana Zemun|Drugi opis|https://dva.example|Sremski Karlovci"
 						+ "|Tim sa dva člana Zemun");
 		assertThat(whenTheCardWasRaised(cards.get(0)))
 				.as("the card went to the back of the queue: it was opened again and not repointed")
