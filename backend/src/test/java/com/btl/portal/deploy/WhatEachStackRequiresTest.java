@@ -436,6 +436,40 @@ class WhatEachStackRequiresTest {
 	}
 
 	/**
+	 * AND THE SWITCH OF THE VISITS REACHES THE BACKEND UNDER THE NAME SPRING READS (review of PR 1092). A letter
+	 * missing on the left of the colon and the switch is turned on, nothing is counted and nothing anywhere says why.
+	 * The name is made from the property's own, as Spring makes it, and the value is the stack's own setting.
+	 */
+	@Test
+	void everyDeployedStackHandsItsBackendTheSwitchOfTheVisitsUnderTheNameSpringReads() throws Exception {
+		assertThat(Files.readAllLines(Path.of("src", "main", "resources", "application.properties")))
+				.contains("btl.visits.counting=false");
+
+		List<Path> asked = new ArrayList<>();
+
+		for (Path stack : everyStackThisRunbookGivesARecipeFor().toList()) {
+			Map<String, String> distinct = new LinkedHashMap<>();
+
+			settingsOf(stack).forEach(one -> distinct.put(one, PLACEHOLDER + "-" + one));
+
+			Ran rendered = compose(stack, List.of("config"), distinct);
+
+			assertThat(rendered.code()).as("%s could not be rendered:%n%s", stack, rendered.errors()).isZero();
+
+			String setting = settingsOf(stack).stream().filter(one -> one.endsWith("_VISITS_COUNTING")).findFirst()
+					.orElseThrow(() -> new AssertionError(stack + " asks for no switch of the visits"));
+
+			assertThat(backendEnvironmentOf(rendered.output(), stack).get("BTL_VISITS_COUNTING"))
+					.as("%s hands its backend no BTL_VISITS_COUNTING carrying %s", stack, setting)
+					.isEqualTo(distinct.get(setting));
+
+			asked.add(stack);
+		}
+
+		assertThat(asked).hasSizeGreaterThanOrEqualTo(2);
+	}
+
+	/**
 	 * AND EVERY SETTING EVERY STACK ASKS FOR HAS A LINE IN THE FILE THE RUNBOOK SAYS TO
 	 * COPY.
 	 *

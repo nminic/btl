@@ -3,6 +3,7 @@ import { isLocale } from '../i18n/config'
 import { askTheServer } from '../pages/account/askTheServer'
 import { canonicalPath } from './head'
 import { seoKeyFor } from './routes'
+import { howThePageWasLoaded, type APage } from './staleChunks'
 import { arrival, type Opened, type VisitSource } from './whereFrom'
 
 /**
@@ -119,6 +120,35 @@ function quietly(counting: () => void): void {
  */
 export function countVisits(router: ARouter, read: () => ABrowser, settled: Promise<unknown>): void {
   quietly(() => listen(router, read(), settled))
+}
+
+/** As much of the window as the count reads. */
+export type AWindowOfAVisit = Pick<APage, 'performance'> & {
+  location: { hostname: string }
+  document: { referrer: string }
+  navigator: { webdriver: boolean }
+}
+
+/**
+ * THE COUNT JOINED TO THE BROWSER IT RUNS IN, the one call `main.tsx` makes. Here and not there, because that file is
+ * outside every case: handed the wrong field, or nothing, the count would be wrong or silent and no case would know.
+ * The first word goes out half a second later, because nothing about a total may stand in front of what the reader came
+ * for.
+ *
+ * @param search the query the portal was opened with, the mark of a post still in it (`router.ts`)
+ */
+export function countTheVisitsOfThePortal(router: ARouter, page: AWindowOfAVisit, search: string): void {
+  countVisits(
+    router,
+    () => ({
+      search,
+      host: page.location.hostname,
+      referrer: page.document.referrer,
+      how: howThePageWasLoaded(page),
+      automated: page.navigator.webdriver,
+    }),
+    new Promise((settled) => setTimeout(settled, 500)),
+  )
 }
 
 function listen(router: ARouter, browser: ABrowser, settled: Promise<unknown>): void {
