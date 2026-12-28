@@ -147,6 +147,37 @@ describe('a race that started while it is still the day before in Belgrade', () 
   })
 })
 
+/* Eight on Sunday evening in Boston is one in the night of Monday here, and noon on Monday is read an hour before it
+   would be had it been run a day later. */
+describe('a race that starts after midnight in Belgrade', () => {
+  const evening = { startsAt: `${SUNDAY}T23:00:00Z` }
+  const MONDAY = '2027-04-19'
+
+  it('is still counted to, on the page of its day', async () => {
+    await open(SUNDAY, evening)
+    await screen.findByText('Danas je dan trke')
+
+    expect(seen()).toEqual(['13:00:00', 'do starta'])
+  })
+
+  it('is counted to after that midnight too, on the same page', async () => {
+    /* Noon on Monday by the clock of the machine, and the start is that evening. */
+    await open(MONDAY, { startsAt: `${MONDAY}T23:00:00Z` })
+    await screen.findByText('Danas je dan trke')
+
+    expect(seen()).toEqual(['13:00:00', 'do starta'])
+    expect(heard()).toEqual(['Danas je dan trke'])
+  })
+
+  it('is over once it has started, and the day of the race with it', async () => {
+    await open(MONDAY, evening)
+    await screen.findByRole('heading', { level: 1 })
+
+    expect(document.querySelector('.event-head .countdown')).toBeNull()
+    expect(document.body).not.toHaveTextContent('Danas je dan trke')
+  })
+})
+
 describe('the countdown while the page of the day is waited for', () => {
   const rooms = () => [...document.querySelectorAll('.event-count-room > .countdown.event-count--room')].map((one) => one.textContent)
 
