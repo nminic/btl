@@ -193,9 +193,10 @@ export function countriesByName(places: Place[]): Map<string, Set<string>> {
       add(plainly(english), country)
     }
 
-    const bare = nameBeforeItsBracket(name)
+    /* The label of a town that has two names is read off both: „Menhetn (Njujork)” is „Manhattan” too (V154). */
+    const bares = [name, english ?? name].map(nameBeforeItsBracket).filter((bare) => bare !== undefined)
 
-    if (bare !== undefined) {
+    for (const bare of new Set(bares)) {
       const folded = plainly(bare)
       const key = `${country}:${folded}`
       const carried = underABracket.get(key)

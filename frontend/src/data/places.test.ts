@@ -175,6 +175,29 @@ describe('the countries a name stands in', () => {
     expect(countries.get('belotic (sabac)')).toEqual(new Set(['RS']))
   })
 
+  it('reads the label off the English name too, where the two names differ (V154)', () => {
+    /* „Manhattan (New York City)” is „Menhetn (Njujork)” in Serbian: a person who types „Manhattan” is
+       still in the country of the two Manhattans, and „Menhetn” alone, borne by one town, is nobody's. */
+    const countries = countriesByName([
+      [5125771, 'Menhetn (Njujork)', 'US', 'Manhattan (New York City)'],
+      [4274277, 'Manhattan (Topeka)', 'US'],
+    ])
+
+    expect(countries.get('manhattan')).toEqual(new Set(['US']))
+    expect(countries.get('menhetn')).toBeUndefined()
+  })
+
+  it('reads the label off the Serbian name too, where the English one has none', () => {
+    /* Real rows of Croatia: the English name of the Koprivnica one is „Sveti Petar Ludbreški”, so only the Serbian
+       label says that two towns of the country are „Sveti Petar”. */
+    const countries = countriesByName([
+      [3189292, 'Sveti Petar (Ogulin)', 'HR'],
+      [3189286, 'Sveti Petar (Koprivnica)', 'HR', 'Sveti Petar Ludbreški'],
+    ])
+
+    expect(countries.get('sveti petar')).toEqual(new Set(['HR']))
+  })
+
   it('does not read a bracket that a town wrote itself as a label', () => {
     /* A label is what makes two namesakes two names, so it comes in twos. One
        town with a bracket of its own has no namesake to be told from, and its

@@ -16,9 +16,9 @@ import java.util.stream.Stream;
  *
  * <p>The name must be the codebook's {@code name} of that country letter for letter, or, for the towns of
  * {@link #ASKED_BY_THEIR_ENGLISH_NAME} only, its {@code english_name}; and it must be EXACTLY ONE town's. Anything else
- * stays as typed. The English column is not another spelling of the same town everywhere: it holds the right domestic
- * name of „Sremski Karlovci” (whose {@code name} is „Srijemski Karlovci”), so reading it for every town would rewrite
- * what was typed correctly (my reasoning, after the review of PR 1106).
+ * stays as typed. The English column is not another spelling of the same town everywhere: it held the right domestic
+ * name of „Sremski Karlovci” while that town's {@code name} was „Srijemski Karlovci” (until V154), so reading it for
+ * every town would rewrite what was typed correctly (my reasoning, after the review of PR 1106).
  */
 final class TypedTown {
 
@@ -27,10 +27,9 @@ final class TypedTown {
 	}
 
 	/**
-	 * The marks ({@code geonames_id}) of the towns that are asked for by their English name too: the 44 foreign towns
-	 * of V152 ({@link ForeignTowns}), which a case reads out of that migration in both directions, and Belgrade (792680),
-	 * which
-	 * portal called so until the foreign towns got their two names.
+	 * The marks ({@code geonames_id}) of the towns that are asked for by their English name too: the foreign towns
+	 * of V152, V154 and V155 ({@link ForeignTowns}), which a case reads out of those migrations in both directions, and
+	 * Belgrade (792680), which the portal called so until the foreign towns got their two names.
 	 */
 	static final List<Long> ASKED_BY_THEIR_ENGLISH_NAME =
 			Stream.concat(ForeignTowns.MARKS.stream(), Stream.of(792680L)).toList();

@@ -119,16 +119,17 @@ class SameNamedTownsAreToldApartTest extends DatabaseTest {
 	 * THE TWO LABELS A PERSON WROTE INSTEAD OF THE RULE'S, by GeoNames mark, and why each one is here.
 	 *
 	 * <p>Dolga Vas (3201809) and Dolenja vas (3201849) are two villages of Slovenia whose nearest bigger
-	 * town is Kočevje. The codebook calls that town "Općina Kočevje", because the Croatian alternate name
-	 * GeoNames holds for it is the name of the municipality, and gives "Kočevje" as its English name. The
-	 * rule therefore gives "Općina Kočevje" and a person would write the town. Dolga Vas was approved on
+	 * town is Kočevje. When the labels were given the codebook called that town "Općina Kočevje", because the
+	 * Croatian alternate name GeoNames holds for it is the name of the municipality, and gave "Kočevje" as its
+	 * English name (V154 has since renamed it to "Kočevje"). The rule therefore gave "Općina Kočevje" and a
+	 * person would write the town. Dolga Vas was approved on
 	 * 02.10.2026 as a manual correction, and Dolenja vas the same day in the review of PR 464, derived from
 	 * it: the same label town and the same fault. Both approvals are the coordinator's and neither is the
 	 * owner's, whose sentence says nothing about municipalities.
 	 *
 	 * <p><b>Why they need a pin of their own.</b> A label is accepted when it is the name of the bigger town
-	 * or its English name, so the rule's own output would pass every question in this class: "Općina Kočevje"
-	 * is the name of that town and "Kočevje" is its English name. Held by MARK, since the name is what is
+	 * or its English name, so the rule's own output passed every question in this class: "Općina Kočevje"
+	 * was the name of that town and "Kočevje" its English name. Held by MARK, since the name is what is
 	 * asserted, and the way to remove an entry from {@code MANUAL_LABELS} in the tool is to change this list
 	 * in the same commit.
 	 */
