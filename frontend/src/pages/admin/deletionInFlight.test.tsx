@@ -439,7 +439,13 @@ describe('a deletion that is out with the server', () => {
     /* `TeamLogoModeration.tsx` draws it over the window „Logo tima” of the screen „Timovi” since phase 3, where a second dialog stands
        under the sheet and the walk below, which asks the one dialog on the page, cannot tell them apart; the removal of a logo by
        the administration, with the sheet it asks in, is measured in `admin/teamLogoModeration.test.tsx`. */
-    const found = whoDraws('pages/admin/DeleteSheet.tsx', 'DeleteSheet', ['pages/admin/EntityEditor.tsx', 'pages/admin/TeamLogoModeration.tsx'])
+    /* `RaceCourse.tsx` likewise, over the window of an event (27.12.2026): the course of a race and the sheet it asks in, held
+       while the deletion is out, are measured in `admin/raceCourse.test.tsx`. */
+    const found = whoDraws('pages/admin/DeleteSheet.tsx', 'DeleteSheet', [
+      'pages/admin/EntityEditor.tsx',
+      'pages/admin/TeamLogoModeration.tsx',
+      'pages/admin/RaceCourse.tsx',
+    ])
 
     expect(found.reExports).toEqual([])
     expect(found.draws).toEqual(SCREENS.map((each) => `pages/${each.source}`).sort())

@@ -405,7 +405,7 @@ class ConstraintsTest extends DatabaseTest {
 						BalanceConstraintsTest.TABLES, BankStatementConstraintsTest.TABLES,
 						CalendarConstraintsTest.TABLES,
 						CategoryWishConstraintsTest.TABLES, PointsAtTheFreezeConstraintsTest.TABLES,
-						SharedCardConstraintsTest.TABLES, SponsorConstraintsTest.TABLES,
+						SharedCardConstraintsTest.TABLES, SponsorConstraintsTest.TABLES, CourseConstraintsTest.TABLES,
 						TextTranslationConstraintsTest.TABLES, LetterSentConstraintsTest.TABLES,
 						EmailChangeTokenConstraintsTest.TABLES, GoogleCalendarConstraintsTest.TABLES,
 						ShirtGivenConstraintsTest.TABLES, VisitConstraintsTest.TABLES, CompetitorNoteConstraintsTest.TABLES,

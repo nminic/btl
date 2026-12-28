@@ -198,11 +198,19 @@ class CompetitorCards {
 			return new NothingIsHere();
 		}
 
-		SmallPictures.Answer answer = drawn.of(new SmallPictures.Key(face.get().card().digest(), "card"),
+		return answerOf(drawn.of(new SmallPictures.Key(face.get().card().digest(), "card"),
 				() -> Optional.of(new SmallPicture.Cut(
 						CompetitorCard.jpeg(face.get().card(), portraitOf(face.get().portrait(), CompetitorCard.PORTRAIT)),
-						"image/jpeg")));
+						"image/jpeg"))));
+	}
 
+	/** The queue and the memory of the cards, which the cards of the events stand in as well ({@link EventCards}). */
+	SmallPictures drawings() {
+		return drawn;
+	}
+
+	/** What the queue said, as what a request for a card comes to. */
+	static Answer answerOf(SmallPictures.Answer answer) {
 		if (answer.busy()) {
 			return new NotNow();
 		}

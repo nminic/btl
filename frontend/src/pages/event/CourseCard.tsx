@@ -11,19 +11,23 @@ import { floorsOf, hasAClimb, hillinessOf, lapsOf, stairsOf } from './courseFigu
 /**
  * „STAZA": what one course is like, told by something everybody knows (owner, 25.12.2026, the approved draft). A climb is
  * floors of a building; a course with no climb entered is laps of an athletics track, and a timed race is that track with
- * no number of laps.
+ * no number of laps. A course with a map is told by the map (`route/RouteOfARace.tsx`), in the same box under the same
+ * choice, so that whoever goes from one course to another keeps the button he is on.
  */
 export function CourseCard({
   course,
   all,
   compared,
   choice,
+  route,
 }: {
   course: Course
   all: readonly Race[]
   /** Whether the course is set against the others of its length: those of a swim or a ride are not the league's. */
   compared: boolean
   choice: ReactNode
+  /** Its map and its heights, which stand here instead of everything else where the course has them. */
+  route?: ReactNode
 }) {
   const { t } = useI18n()
   const title = useId()
@@ -37,14 +41,18 @@ export function CourseCard({
         {choice}
       </div>
 
-      <p className="event-course__what">
-        <b>{course.measure}</b> <span>{course.name}</span>
-      </p>
+      {route ?? (
+        <>
+          <p className="event-course__what">
+            <b>{course.measure}</b> <span>{course.name}</span>
+          </p>
 
-      {hasAClimb(course.race) ? (
-        <Climb race={course.race} hilliness={compared ? hillinessOf(course.race, all) : null} />
-      ) : (
-        <Track race={course.race} />
+          {hasAClimb(course.race) ? (
+            <Climb race={course.race} hilliness={compared ? hillinessOf(course.race, all) : null} />
+          ) : (
+            <Track race={course.race} />
+          )}
+        </>
       )}
     </section>
   )

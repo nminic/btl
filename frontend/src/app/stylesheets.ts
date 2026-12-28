@@ -70,6 +70,8 @@ import '../pages/TopBoards.css'
 import '../components/TeamMark.css'
 import '../pages/StaticPage.css'
 import '../pages/WhenItChanges.css'
+/* The golden trail (27.12.2026): before the two sheets that say where it stands, so they win. */
+import '../styles/goldenTrail.css'
 import '../pages/admin/SectionNav.css'
 import '../pages/admin/Activation.css'
 import '../pages/admin/Rights.css'
@@ -150,3 +152,8 @@ import '../pages/admin/panel/SeasonBlock.css'
 import '../pages/admin/panel/MailBlock.css'
 import '../pages/admin/panel/HealthBlock.css'
 import '../pages/admin/panel/NotesBlock.css'
+/* The course of a race on the page of its event, and the course of one race in the window of its event (27.12.2026):
+   placed last, so each wins only the ties it is in; every selector is its own (`route`, `race-course`) but the name under
+   `.event-course__what`, which `EventPage.css` stands before. */
+import '../pages/event/route/Route.css'
+import '../pages/admin/RaceCourse.css'

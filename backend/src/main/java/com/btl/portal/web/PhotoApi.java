@@ -495,7 +495,9 @@ class PhotoApi {
 				+ " or exists (select 1 from league its where its.logo_id = p.id"
 				+ "  and (cast(:overTheLeagues as boolean) or its.season <= :latestPublicLeague))"
 				+ " or exists (select 1 from sponsor its where its.logo_id = p.id)"
-				+ " or exists (select 1 from sponsor_logo_cut its where its.photo_id = p.id))";
+				+ " or exists (select 1 from sponsor_logo_cut its where its.photo_id = p.id)"
+				/* the ground under a course (V150): the event it is of is public whole */
+				+ " or exists (select 1 from event_map_picture its where its.photo_id = p.id))";
 	}
 
 	/**

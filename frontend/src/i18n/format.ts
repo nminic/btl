@@ -34,7 +34,7 @@ function kept<T>(cache: Map<string, T>, key: string, build: () => T): T {
 
 /** The shapes of date this portal shows, named rather than repeated. A
  *  name and not a string, so a fifth one cannot be asked for by typo. */
-type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month' | 'dayAndMonthShort'
+type DateShape = 'long' | 'short' | 'monthYear' | 'year' | 'weekday' | 'weekdayAndDay' | 'monthShort' | 'month' | 'dayAndMonth' | 'dayAndMonthShort'
 
 /**
  * **Every one of them reads its date in UTC, and that is not a detail.**
@@ -65,6 +65,8 @@ const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
   weekday: { weekday: 'long', timeZone: 'UTC' },
   weekdayAndDay: { weekday: 'short', day: 'numeric', timeZone: 'UTC' },
   monthShort: { month: 'short', timeZone: 'UTC' },
+  /* „17. april", the day of an event in its title, which carries the year beside the name (27.12.2026). */
+  dayAndMonth: { day: 'numeric', month: 'long', timeZone: 'UTC' },
   /* „decembar”, a month in a table of months of one year (the panel of the administration, 27.12.2026). */
   month: { month: 'long', timeZone: 'UTC' },
   /* „14. mar”, under the bars of the charts of the screen „Posete” (27.12.2026). */
@@ -299,6 +301,11 @@ export function formatWeekday(isoDate: string, locale: string): string {
 /** „sub 12.", a day told apart from the other days of one event. */
 export function formatWeekdayAndDay(isoDate: string, locale: string): string {
   return dateFormat(locale, 'weekdayAndDay').format(new Date(isoDate))
+}
+
+/** „17. april" and „17 April", a day with no year. */
+export function formatDayAndMonth(isoDate: string, locale: string): string {
+  return dateFormat(locale, 'dayAndMonth').format(new Date(isoDate))
 }
 
 /** „dec", the month as a leaf of a calendar has it. */

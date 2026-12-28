@@ -311,7 +311,7 @@ describe('the screen „Takmičari”', () => {
     server.stop()
   }, SLOW)
 
-  it('draws the eight columns of two lines, each datum where the decisions put it', async () => {
+  it('draws the nine columns of two lines, each datum where the decisions put it', async () => {
     const server = serving(sample())
     const user = setupUser()
     renderAt(ADDRESS, 'superadmin', null, undefined, '2026-12-19')
@@ -326,6 +326,7 @@ describe('the screen „Takmičari”', () => {
       'Članstvo',
       'Preporuke',
       'Profil',
+      'Majica',
       'Akcije',
     ])
 

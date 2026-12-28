@@ -28,14 +28,29 @@ export type Course = {
   label: string
 }
 
+/** What „Sve staze" is chosen by, beside the courses themselves, whose keys are the numbers of races. */
+export const EVERY_COURSE = 'all'
+
 /** The courses somebody still has ahead of him, in the order of the races. A race with no measure has nothing to say about
  *  its course and nothing to plan, so it is not one of them. */
-export function coursesAhead(races: readonly Race[], today: string, locale: string): Course[] {
-  const ahead = inEventOrder(races.filter((race) => raceKind(race.kind) !== 'free' && race.date >= today))
+export const coursesAhead = (races: readonly Race[], today: string, locale: string): Course[] =>
+  coursesOf(races, (race) => isAhead(race, today), locale)
+
+/** What the box „Staza" shows: the courses still ahead, and every other one that has a map (owner, 27.12.2026), whether its
+ *  race was run already or has no measure at all. Without a single map the two are the same. */
+export const coursesToShow = (races: readonly Race[], today: string, locale: string, mapped: (race: Race) => boolean): Course[] =>
+  coursesOf(races, (race) => isAhead(race, today) || mapped(race), locale)
+
+const isAhead = (race: Race, today: string): boolean => raceKind(race.kind) !== 'free' && race.date >= today
+
+function coursesOf(races: readonly Race[], keep: (race: Race) => boolean, locale: string): Course[] {
+  const ahead = inEventOrder(races.filter(keep))
   const groups = new Map<string, Race[]>()
 
   for (const race of ahead) {
-    const same = [raceKind(race.kind), extentOf(race), race.ascentM, race.descentM].join('|')
+    /* Two races of no measure have nothing to be one course by. */
+    const extent = raceKind(race.kind) === 'free' ? race.id : extentOf(race)
+    const same = [raceKind(race.kind), extent, race.ascentM, race.descentM].join('|')
 
     groups.set(same, [...(groups.get(same) ?? []), race])
   }
@@ -53,7 +68,7 @@ export function coursesAhead(races: readonly Race[], today: string, locale: stri
         race,
         races: of,
         measure,
-        short: alone ? together(measure) : `${together(measure)} · ${together(climbOf(race, locale))}`,
+        short: measure === '' ? race.name : alone ? together(measure) : `${together(measure)} · ${together(climbOf(race, locale))}`,
         name: of.length === 1 ? race.name : '',
         label: of.length === 1 ? raceLabel(race, ahead, locale) : measure,
       }

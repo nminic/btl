@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Competitor } from '../data/types'
 import { CARD_MARK } from '../pages/profile/cardMark'
 import { profilePath } from '../pages/profileAddress'
+import { EXTRA_ADDRESSES, FOOTER_ROUTES, NAV, ROUTES, TEAMS_ADDRESS } from '../app/routes'
 import held from './serverConfig.snapshot.json'
 import { PHONE_CALENDAR_ON } from '../app/phoneCalendarSwitch'
 
@@ -182,6 +183,42 @@ describe('what the server in front of the portal is told', () => {
     expect(String(block?.[1])).toContain('limit_req zone=passport burst=20 nodelay;')
     expect(conf).toContain('limit_req_zone $btl_counted_as zone=passport:10m rate=30r/m;')
     expect(String(block?.[1]), 'the passport never reaches the backend').toContain('nginx-to-backend.conf')
+  })
+
+  /**
+   * AND EVERY OTHER PUBLIC PAGE IS ASKED FOR ITS OWN BLOCK (owner, 27.12.2026, step 2 of the SEO package). The addresses are
+   * the portal's own (`app/routes.ts`), so a page that joins the menu or the footer stops here until nginx and the server
+   * (`PagePreviewApi`) know it; and a page only its reader opens is never asked for.
+   */
+  it('asks for the block of every public page and of no other', () => {
+    const conf = readFileSync(join(process.cwd(), 'nginx.conf'), 'utf8')
+    const found = /location\s+~\s+"([^"]*takmicari[^"]*)"\s*\{([^}]*)\}/.exec(conf)
+    const pattern = new RegExp(String(found?.[1]).replace('(?i:', '(?:').replaceAll('\\n', '\n'))
+    const server = readFileSync(join(process.cwd(), '../backend/src/main/java/com/btl/portal/web/PagePreviewApi.java'), 'utf8')
+    const known = [...server.matchAll(/Map\.entry\("([^"]*)", "(\w+)"\)/g)].map((one) => `${String(one[1])} ${String(one[2])}`)
+    const standing = [
+      ...EXTRA_ADDRESSES.filter(({ path }) => path === ''),
+      ...NAV.filter(({ id }) => id !== 'admin'),
+      ...FOOTER_ROUTES,
+      ...ROUTES.filter(({ path }) => path === TEAMS_ADDRESS || path === 'registracija'),
+    ]
+
+    expect(known.sort()).toEqual(standing.map(({ path, seoKey }) => `${path} ${seoKey}`).sort())
+    expect(String(found?.[2])).toContain('set $btl_preview_path /api/previews/page/$btl_preview_locale?address=$uri;')
+
+    for (const locale of ['sr', 'en']) {
+      for (const path of [...standing.map((one) => one.path), 'kalendar/a-2027', 'kalendar/dan/2027-04-17', 'tim/a', 'liga/a', 'registracija/ABC']) {
+        const address = path === '' ? `/${locale}` : `/${locale}/${path}`
+
+        expect(pattern.exec(address)?.groups?.btl_preview_locale, address).toBe(locale)
+        expect(pattern.test(`${address}/`), `${address}/`).toBe(true)
+      }
+    }
+
+    for (const elsewhere of ['/', '/de/kalendar', '/sr/prijava', '/sr/poruke/1', '/sr/administracija/timovi', '/sr/takmicar/000127',
+      '/sr/kalendar/a&b', '/sr/kalendar/a\n', '/sr/kalendar-u-telefonu', '/sr/podesavanja']) {
+      expect(pattern.test(elsewhere), elsewhere).toBe(false)
+    }
   })
 
   /**
