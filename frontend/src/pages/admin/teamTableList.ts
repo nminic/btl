@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import type { Competitor, LeadingGround, PendingItem, Team } from '../../data/types'
 
 /**
@@ -170,7 +171,7 @@ export function matches(line: TeamLine, competitors: readonly Competitor[], term
   const organizer = organizerOf(line, competitors)
   const town = line.sort === 'team' ? line.team.city : line.item.city
 
-  return [nameOf(line), town, organizer?.name ?? ''].some((one) => one.toLocaleLowerCase('sr').includes(asked))
+  return [nameOf(line), town, organizer?.name ?? ''].some((one) => holds(one, asked))
 }
 
 export const OPERATIONAL_PARAM = 'prikaz'

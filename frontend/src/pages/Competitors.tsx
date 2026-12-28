@@ -8,6 +8,7 @@ import { useCompetitors } from '../data/useResource'
 import { MEMBERS, recordsOf } from './admin/entityForms'
 import { useOverlay } from './admin/overlay'
 import { useI18n } from '../i18n/useI18n'
+import { holds } from '../data/places'
 import { townBothWays, townShown } from '../data/townShown'
 import './Rankings.css'
 import './Competitors.css'
@@ -39,7 +40,7 @@ function CompetitorCards({
   const { locale, t } = useI18n()
 
   const cards = useMemo(() => {
-    const needle = search.trim().toLowerCase()
+    const needle = search.trim()
 
     /* Members, not everybody who ever was one: a card leads to a profile, and an
        inactive member has none (PDL P11). It put the newest inactive member on
@@ -51,9 +52,10 @@ function CompetitorCards({
        out of (owner, 13.09.2026). A function that answers everything it is asked
        is a sentence dressed as a guard, so the sentence is written here. */
     return competitors.filter((competitor) =>
-      `${competitor.firstName} ${competitor.lastName} ${competitor.memberNumber} ${competitor.city} ${townBothWays(competitor.city, competitor.country)}`
-        .toLowerCase()
-        .includes(needle),
+      holds(
+        `${competitor.firstName} ${competitor.lastName} ${competitor.memberNumber} ${competitor.city} ${townBothWays(competitor.city, competitor.country)}`,
+        needle,
+      ),
     )
   }, [competitors, search, locale])
 

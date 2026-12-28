@@ -147,7 +147,7 @@ describe('the public screens write a town by the language of the page', () => {
     const stop = everybodyInVienna(served)
 
     try {
-      for (const typed of ['Beč', 'Vienna']) {
+      for (const typed of ['Beč', 'bec', 'Vienna']) {
         const page = renderAt(`/${locale}/takmicari?trazi=${encodeURIComponent(typed)}`)
 
         await screen.findAllByText(written)
@@ -161,6 +161,19 @@ describe('the public screens write a town by the language of the page', () => {
       await waitFor(() => {
         expect(document.querySelectorAll('.card__city')).toHaveLength(0)
       })
+    } finally {
+      stop()
+    }
+  })
+
+  /* A town with đ in it, typed without the mark in both ways it is done. */
+  it.each(['djurdjevo', 'durdevo'])('finds a competitor of Đurđevo by „%s”', async (typed) => {
+    const stop = everybodyInVienna('Đurđevo')
+
+    try {
+      renderAt(`/sr/takmicari?trazi=${typed}`)
+
+      await screen.findAllByText('Đurđevo')
     } finally {
       stop()
     }

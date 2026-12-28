@@ -1,3 +1,4 @@
+import { holds } from '../../data/places'
 import {
   ROSTER_TASKS,
   type DeactivationReason,
@@ -201,7 +202,7 @@ export function matches(row: RosterRow, term: string): boolean {
 
   return (
     (row.memberNumber ?? '').includes(asked) ||
-    `${row.firstName} ${row.lastName}`.toLocaleLowerCase('sr').includes(asked)
+    holds(`${row.firstName} ${row.lastName}`, asked)
   )
 }
 
