@@ -321,6 +321,33 @@ describe('the box with the timetable', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
   })
 
+  it('is not taken away by the pointer while the keyboard holds it open', async () => {
+    const user = setupUser()
+
+    await july(EVENTS, RACES)
+    aFocusTheReaderSees(tileOf(FESTIVAL))
+
+    const found = screen.getByRole('tooltip')
+
+    await user.hover(tileOf(FESTIVAL))
+    await user.unhover(tileOf(FESTIVAL))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+
+    await user.hover(found)
+    await user.unhover(found)
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Festival')
+
+    /* The box of another tile the pointer opened goes as it always did, and the focus is where it was. */
+    await user.hover(tileOf(PLAIN))
+    await waitFor(() => expect(screen.getByRole('tooltip')).toHaveTextContent('Obična'))
+    await user.unhover(tileOf(PLAIN))
+    await nothingOpensFor(GOES_AFTER * 1.5)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(tileOf(FESTIVAL)).toHaveFocus()
+  })
+
   it('does not open for a focus the reader does not see, which is the one a press gives', async () => {
     await july(EVENTS, RACES)
 

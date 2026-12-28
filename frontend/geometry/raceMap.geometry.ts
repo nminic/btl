@@ -509,15 +509,22 @@ async function footOfTheMap(page: Page, fromTheMiddle: number) {
 
 const topOf = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())?.y ?? NaN
 
+/** Scrolls until the head of what is under the card stands this far over the middle line of the screen. */
+async function headOfTheStanding(page: Page, over: number) {
+  await page.locator('.racemap + *').evaluate((under, by) => scrollBy(0, under.getBoundingClientRect().top - innerHeight / 2 + by), over)
+  await page.waitForTimeout(300)
+}
+
 for (const screen of TALL) {
-  for (const [said, by, held] of [
-    ['just reaches the middle', 40, '.racemap__map'],
-    ['has just left the middle', -40, '.racemap + *'],
+  for (const [said, scroll, held] of [
+    ['the foot of the map is just under the middle', (page: Page) => footOfTheMap(page, 40), '.racemap__map'],
+    ['the years are at the middle', (page: Page) => footOfTheMap(page, -40), '.racemap__years'],
+    ['the standing is at the middle', (page: Page) => headOfTheStanding(page, 40), '.racemap + *'],
   ] as const) {
-    test(`a map whose foot ${said} of the screen leaves ${held} where it stood at ${label(screen)}`, async ({ open }) => {
+    test(`when ${said} of the screen, ${held} stays where it stood at ${label(screen)}`, async ({ open }) => {
       const { page, send } = await onItsWay(open, screen)
 
-      await footOfTheMap(page, by)
+      await scroll(page)
 
       const was = await topOf(page, held)
 
@@ -529,10 +536,38 @@ for (const screen of TALL) {
       /* And the drawn map is asked about as the one on its way was. */
       await footOfTheMap(page, 40)
       await expect(page.locator('.racemap')).toHaveAttribute('data-watched', '')
-      await footOfTheMap(page, -40)
+      await headOfTheStanding(page, 40)
       await expect(page.locator('.racemap')).not.toHaveAttribute('data-watched', '')
     })
   }
+}
+
+/* A tall telephone, a taller tablet: the whole card as it waits is on the screen over its middle line or across it, and the
+   standing is seen under it. */
+for (const screen of [
+  { width: 360, height: 1100, text: 100 },
+  { width: 430, height: 932, text: 100 },
+  { width: 768, height: 1024, text: 100 },
+  { width: 1280, height: 900, text: 100 },
+] as const) {
+  test(`a card that begins at the head of a tall screen keeps what is at the middle where it was at ${label(screen)}`, async ({ open }) => {
+    const { page, send } = await onItsWay(open, screen)
+
+    await page.locator('.racemap').evaluate((one) => scrollBy(0, one.getBoundingClientRect().top))
+    await page.waitForTimeout(300)
+
+    const atTheMiddle = await page.evaluate(() => {
+      const card = document.querySelector('.racemap')?.getBoundingClientRect()
+
+      return (card?.bottom ?? 0) > innerHeight / 2 ? '.racemap__map' : '.racemap + *'
+    })
+    const was = await topOf(page, atTheMiddle)
+
+    send(200)
+    await expect(page.locator('.racemap')).toHaveAttribute('aria-busy', 'false')
+    await page.waitForTimeout(300)
+    expect(Math.abs((await topOf(page, atTheMiddle)) - was), `${atTheMiddle} moved`).toBeLessThanOrEqual(1)
+  })
 }
 
 for (const screen of [...TALL, { width: 1280, height: 900, text: 100 as const }]) {
