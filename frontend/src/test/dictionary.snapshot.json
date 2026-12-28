@@ -1209,6 +1209,57 @@
       "noPlacesBefore": "Mesta se vode od sezone {season}, zato za ovu godinu nema plasmana.",
       "nothingTitle": "Plasman, rekordi i grafikon",
       "nothingYet": "Još nemaš nijednu trku. Čim ti prva bude potvrđena, ovde će stajati tvoje mesto, tvoji lični rekordi i grafikon po mesecima."
+    },
+    "map": {
+      "title": "Mapa trka",
+      "unreadable": "Mapa trka se ne može učitati.",
+      "noCoasts": "Granice država se ne mogu učitati, pa su na mapi samo svetla. Spisak država je potpun.",
+      "countryWord": {
+        "one": "država",
+        "few": "države",
+        "other": "država"
+      },
+      "placeWord": {
+        "one": "mesto",
+        "few": "mesta",
+        "other": "mesta"
+      },
+      "countries": {
+        "one": "{count} država",
+        "few": "{count} države",
+        "other": "{count} država"
+      },
+      "places": {
+        "one": "{count} mesto",
+        "few": "{count} mesta",
+        "other": "{count} mesta"
+      },
+      "races": {
+        "one": "{count} trka",
+        "few": "{count} trke",
+        "other": "{count} trka"
+      },
+      "said": "Mapa trka: {countries}, {places}, {races}. Isti podaci su u spisku država.",
+      "play": "Pusti godine",
+      "stop": "Zaustavi",
+      "untilYear": "Trke do godine",
+      "upTo": "{year}., {races}",
+      "allYears": "sve godine, {races}",
+      "back": "Početni prikaz",
+      "andMore": "i još {count}",
+      "list": "Trke po državama i mestima",
+      "planned": "planirano",
+      "noPlace": "Bez mesta: {races}",
+      "moreCountries": {
+        "one": "Još {count} država",
+        "few": "Još {count} države",
+        "other": "Još {count} država"
+      },
+      "morePlaces": {
+        "one": "Još {count} mesto",
+        "few": "Još {count} mesta",
+        "other": "Još {count} mesta"
+      }
     }
   },
   "teams": {

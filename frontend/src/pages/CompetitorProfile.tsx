@@ -3,6 +3,7 @@ import { HisOwnRecord } from './profile/HisOwnRecord'
 import { InvitesToHim } from './profile/InvitesToHim'
 import { PlannedRaces } from './profile/PlannedRaces'
 import { Progress } from './profile/Progress'
+import { RaceMap } from './profile/raceMap/RaceMap'
 import { memberNumberIn, redirectTo } from './profileAddress'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
@@ -38,6 +39,7 @@ import {
   useTeams,
   type Settled,
 } from '../data/useResource'
+import { useHisMap, type HisMap } from '../data/hisMap'
 import { useHisStanding, type HisStanding } from '../data/hisStanding'
 import { useHisResults, useHisUnscoredResults } from '../data/hisResults'
 import { formatDuration, formatNumber, formatPoints, formatShortDate } from '../i18n/format'
@@ -156,6 +158,7 @@ function ProfileBody({
   results,
   unscoredResults,
   standing,
+  map,
   own,
   team,
   teams,
@@ -171,6 +174,8 @@ function ProfileBody({
   unscoredResults: Result[]
   /** His places by month and which of his runs are his records, or the read that did not bring them. */
   standing: Settled<HisStanding>
+  /** Where he ran and where he plans to, or the read that did not bring it. */
+  map: Settled<HisMap>
   /** The reader is the member himself. */
   own: boolean
   team: Team | undefined
@@ -320,7 +325,7 @@ function ProfileBody({
       </div>
 
       {/* His records, his standing and his bars, in that order (owner, 25.12.2026: „stavi lične rekorde između
-          gornja tri i nova dva widgeta"). */}
+          gornja tri i nova dva widgeta"), and the map of his races between the records and the standing (28.12.2026). */}
       <Progress
         competitor={competitor}
         runs={mine}
@@ -328,6 +333,7 @@ function ProfileBody({
         standing={standing}
         own={own}
         neverRan={mine.length + unscoredMine.length === 0}
+        map={<RaceMap memberNumber={competitor.memberNumber} map={map} scored={mine} unscored={unscoredMine} />}
       />
 
       {/* THE RACES HE SAID HE IS GOING TO, in a table of their own above the results (owner, 28.11.2026: „Da, ali
@@ -592,12 +598,13 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
       combineFour(useCompetitorsInTheReadersLanguage(), useHisResults(memberNumber), useTeams(), usePairs()),
       useHisUnscoredResults(memberNumber),
     ),
-    settled(useHisStanding(memberNumber)),
+    /* Beside the runs and not after them, so that the map stands where it will from the first drawing. */
+    combinePair(settled(useHisStanding(memberNumber)), settled(useHisMap(memberNumber))),
   )
 
   return (
     <Resource state={state}>
-      {([[[everybody, results, allTeams, fromFile], unscoredResults], standing]) => {
+      {([[[everybody, results, allTeams, fromFile], unscoredResults], [standing, map]]) => {
         /* Through the overlay, so a choice made in Podešavanja this visit is answered by this
            screen at once rather than only after the data is loaded again.
 
@@ -709,6 +716,7 @@ function TheProfileOf({ memberNumber }: { memberNumber: string }) {
                 results={results}
                 unscoredResults={unscoredResults}
                 standing={standing}
+                map={map}
                 own={readerNumber === competitor.memberNumber}
                 team={teams.find((one) => one.id === competitor.teamId)}
                 teams={teams}

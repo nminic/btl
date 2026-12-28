@@ -584,6 +584,11 @@ const OPENING: { file: string; how: How; why: string; calls?: { shape: Shape; ca
     why: 'Held by `pages/profile/progress.test.tsx` („says so when the places and the records cannot be read, asks again, and draws the bars all the same"): the standing and the records of a profile (owner, 25.12.2026) are read off `/api/competitors/{number}/standing`; a failure says `profile.progress.unreadable` in one card in their place, through `Unreadable` with the button that asks again. The bars beside it are worked out from his own runs, which the page has.',
   },
   {
+    file: 'pages/profile/raceMap/RaceMap.tsx',
+    how: 'says',
+    why: 'Held by `pages/profile/raceMap/raceMap.test.tsx` („says so when the map cannot be read, and draws it once it can"): where a member ran is read off `/api/competitors/{number}/map` (owner, 28.12.2026); a failure says `profile.map.unreadable` in the card of the map, through `Unreadable` with the button that asks again, and the rest of the profile stands. The other read it opens, the races he is going to, is said by the table of the planned races on the same page (`PlannedRaces.tsx`), and the map is drawn without them.',
+  },
+  {
     file: 'pages/CompetitorProfile.tsx',
     how: 'boundary',
     why: 'MY REASONING: the mark „lični rekord” beside a run says what the card of the records says, and that card says the failure (`pages/profile/Progress.tsx`, the row above), so a run without the mark beside it is not a claim that there is no record.',
