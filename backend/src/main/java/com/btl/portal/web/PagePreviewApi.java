@@ -6,6 +6,7 @@ import com.btl.portal.domain.card.WhatAPageSays;
 import com.btl.portal.domain.card.WhatAnEventSays;
 import com.btl.portal.domain.mail.WhatTheMessageSays.Portal;
 import com.btl.portal.domain.season.SeasonClock;
+import com.btl.portal.domain.town.ForeignTowns;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
@@ -177,13 +178,14 @@ class PagePreviewApi {
 	}
 
 	private Page team(WhatACardSays language, String slug) {
-		return db.sql("select t.name, coalesce(town.name, t.city), town.english_name"
+		return db.sql("select t.name, coalesce(town.name, t.city), town.english_name, town.geonames_id"
 						+ " from team t left join place town on town.id = t.place_id"
 						+ " where t.slug = ?")
 				.param(slug)
 				.query((row, one) -> Map.of("name", row.getString(1), "city",
 						language == WhatACardSays.SERBIAN ? row.getString(2)
-								: Objects.toString(row.getString(3), row.getString(2))))
+								: Objects.toString(ForeignTowns.englishName(row.getObject(4, Long.class), row.getString(3)),
+										row.getString(2))))
 				.optional()
 				.map(values -> record(language, "team", values, "tim/" + slug))
 				.orElseGet(() -> missing(language, "team", "tim/" + slug));

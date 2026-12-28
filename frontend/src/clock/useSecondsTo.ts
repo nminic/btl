@@ -16,6 +16,19 @@ export function atThisHourOf(day: string, now: number): number {
   return moved + ahead(now) - ahead(moved)
 }
 
+const reading = () => ({ now: realNow() })
+
+/**
+ * WHETHER A MOMENT WAS STILL TO COME WHEN THIS WAS OPENED, by the same clock as the seconds. Read once and never again, so
+ * that nothing on a page somebody is reading changes places at the moment itself.
+ */
+export function useWasAhead(moment: string): boolean {
+  const { simulated } = useClock()
+  const [now] = useState(realNow)
+
+  return Date.parse(moment) > (simulated === null ? now : atThisHourOf(simulated, now))
+}
+
 /**
  * HOW MANY SECONDS ARE LEFT TO A MOMENT, and nought or less once it has come; null where there is no moment.
  *
@@ -31,7 +44,10 @@ export function atThisHourOf(day: string, now: number): number {
  */
 export function useSecondsTo(moment: string): number | null {
   const { simulated } = useClock()
-  const [now, setNow] = useState(realNow)
+  /* A new object at every reading, so that the next one is asked for even where the clock has not moved: a browser may
+     hand out its time in steps coarser than a timer is late by. */
+  const [read, setReading] = useState(reading)
+  const { now } = read
   const then = Date.parse(moment)
   /* No moment is no instant, and neither is a field an older server does not answer with. */
   const away = Number.isNaN(then) ? null : then - (simulated === null ? now : atThisHourOf(simulated, now))
@@ -43,17 +59,17 @@ export function useSecondsTo(moment: string): number | null {
       return
     }
 
-    const next = setTimeout(() => setNow(realNow()), away % 1000 || 1000)
+    const next = setTimeout(() => setReading(reading()), away % 1000 || 1000)
 
     return () => clearTimeout(next)
-  }, [waiting, away])
+  }, [waiting, away, read])
 
   useEffect(() => {
     if (!waiting) {
       return
     }
 
-    const look = () => setNow(realNow())
+    const look = () => setReading(reading())
 
     document.addEventListener('visibilitychange', look)
 

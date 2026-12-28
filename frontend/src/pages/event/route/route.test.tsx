@@ -554,7 +554,12 @@ describe('every course of the event together', () => {
   it('calls a course by its measure where more than one race is run over it', async () => {
     const twin = { ...at(RACES, 1), id: 8199, name: 'Nigdina 30 km, parovi' }
 
-    await open({ races: [...RACES, twin] })
+    const served = nigdinasCourses()
+
+    await open({
+      races: [...RACES, twin],
+      courses: { ...served, courses: [...served.courses, { ...at(served.courses, 1), raceId: twin.id }] },
+    })
     await screen.findByRole('img', { name: LOOP })
     await choose('Sve staze')
 
@@ -563,7 +568,7 @@ describe('every course of the event together', () => {
 
   it('has a colour for each, however many are of one length', () => {
     const five = Array.from({ length: 5 }, (_, index): Race => ({ ...at(RACES, 2), id: index, ascentM: index }))
-    const colours = coloursOf(coursesToShow(five, BEFORE, 'sr', () => true))
+    const colours = coloursOf(coursesToShow(five, BEFORE, 'sr', () => 'one way'))
 
     expect(new Set(colours.slice(0, 4)).size).toBe(4)
     expect(colours[4]).toBe(colours[0])
@@ -577,14 +582,41 @@ describe('a race without a course', () => {
     await open({ courses: only(nigdinasCourses(), 8122, 8123) })
     await screen.findByRole('group', { name: 'Trka' })
 
-    /* It opens on the first, which has none. */
-    expect(choice().getByRole('button', { name: /\(42,7 km\)$/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(document.querySelector('.route')).toBeNull()
-
-    await choose(/\(32,5 km\)$/)
+    /* It opens on the longest that has one, and the longest of all, which has none, can still be chosen. */
+    expect(choice().getByRole('button', { name: /\(32,5 km\)$/ })).toHaveAttribute('aria-pressed', 'true')
     expect(document.querySelector('.route')).not.toBeNull()
+
+    await choose(/\(42,7 km\)$/)
+    expect(document.querySelector('.route')).toBeNull()
     await choose('Sve staze')
     expect(rows()).toHaveLength(2)
+  })
+
+  it('is what the box opens on all the same where the reader says he is going to it', async () => {
+    await open({
+      courses: only(nigdinasCourses(), 8122, 8123),
+      going: [{ raceId: 8121, memberNumber: '000002', resultEntered: false }],
+      as: 'competitor',
+      member: '000002',
+    })
+    await screen.findByRole('group', { name: 'Trka' })
+
+    expect(choice().getByRole('button', { name: /\(42,7 km\)$/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(document.querySelector('.route')).toBeNull()
+  })
+
+  /* The first morning is behind the reader, and its race has a map. */
+  const twoMornings = RACES.map((race): Race => (race.id === 8121 ? race : { ...race, date: '2027-01-17' }))
+
+  it.each<[string, number[], RegExp]>([
+    ['one still ahead has one', [8121, 8123], /\(15,9 km\)$/],
+    ['none still ahead has one', [8121], /\(42,7 km\)$/],
+  ])('is passed over for a course still ahead before one that was run, where %s', async (_, mapped, opened) => {
+    await open({ races: twoMornings, today: '2027-01-17', courses: only(nigdinasCourses(), ...mapped) })
+    await screen.findByRole('group', { name: 'Trka' })
+    await waitFor(() => expect(document.querySelector('.route')).not.toBeNull())
+
+    expect(choice().getByRole('button', { name: opened })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it.each<[string, Page]>([
@@ -612,6 +644,77 @@ describe('a race without a course', () => {
     known()
 
     await waitFor(() => expect(document.querySelector('.event-page__pair--route')).not.toHaveClass('event-page__pair--waiting'))
+  })
+})
+
+describe('two races of one length and one climb', () => {
+  /* The two legs of a relay: what is entered for them is the same, and only their maps can part them. */
+  const relay = (name: string): Race[] => [...RACES, { ...at(RACES, 2), id: 8126, name }]
+
+  /** The maps, with one for the second leg: the way of another race, under the numbers of points of its own. */
+  function withTheSecondLeg(of: number, mapped: readonly number[] = [8123]): EventCourses {
+    const served = nigdinasCourses()
+    const way = must(served.courses.find((one) => one.raceId === of), 'a course')
+
+    return only(
+      {
+        ...served,
+        courses: [...served.courses, { ...way, raceId: 8126, points: way.points.map((point) => ({ ...point, id: point.id + 1000 })) }],
+      },
+      ...mapped,
+      8126,
+    )
+  }
+
+  const buttons = () => choice().getAllByRole('button').map(text)
+
+  const ofTheLegs = () => buttons().filter((one) => one.includes('15,9'))
+
+  it('are two courses, told apart by their names, where each has a map of its own', async () => {
+    await open({ races: relay('Nigdina 15 km, drugi deo'), courses: withTheSecondLeg(8124) })
+    await screen.findByRole('group', { name: 'Trka' })
+    await waitFor(() => expect(ofTheLegs()).toHaveLength(2))
+
+    expect(ofTheLegs()).toEqual([
+      '15,9 km · Nigdina 15 km15,9 km, Nigdina 15 km',
+      '15,9 km · Nigdina 15 km, drugi deo15,9 km, Nigdina 15 km, drugi deo',
+    ])
+  })
+
+  it('are told apart by their places where they share a name too', async () => {
+    await open({ races: relay('Nigdina 15 km'), courses: withTheSecondLeg(8124) })
+    await screen.findByRole('group', { name: 'Trka' })
+    await waitFor(() => expect(ofTheLegs()).toHaveLength(2))
+
+    expect(ofTheLegs()).toEqual([
+      '15,9 km · Nigdina 15 km 115,9 km, Nigdina 15 km 1',
+      '15,9 km · Nigdina 15 km 215,9 km, Nigdina 15 km 2',
+    ])
+  })
+
+  it('are two where one has a map and the other has none', async () => {
+    await open({ races: relay('Nigdina 15 km, drugi deo'), courses: withTheSecondLeg(8123, []) })
+    await screen.findByRole('group', { name: 'Trka' })
+
+    await waitFor(() => expect(ofTheLegs()).toHaveLength(2))
+  })
+
+  it.each<[string, EventCourses]>([
+    ['their maps are one way', withTheSecondLeg(8123)],
+    ['neither has a map', only(nigdinasCourses(), 8124)],
+  ])('are one course where %s', async (_, courses) => {
+    await open({ races: relay('Nigdina 15 km, drugi deo'), courses })
+    await screen.findByRole('group', { name: 'Trka' })
+    await waitFor(() => expect(document.querySelector('.event-page__pair--route')).not.toBeNull())
+
+    expect(ofTheLegs()).toEqual(['15,9 km15,9 km'])
+  })
+
+  it('are two once the event has been run, each with its map', async () => {
+    await open({ today: AFTER, races: relay('Nigdina 15 km, drugi deo'), courses: withTheSecondLeg(8124) })
+    await screen.findByRole('group', { name: 'Trka' })
+
+    expect(ofTheLegs()).toHaveLength(2)
   })
 })
 

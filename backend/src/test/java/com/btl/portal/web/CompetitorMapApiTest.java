@@ -118,11 +118,22 @@ class CompetitorMapApiTest {
 		assertThat(text(VISITOR, OPEN)).isEqualTo("{\"places\":["
 				+ "{\"id\":789107,\"name\":\"Kraljevo\",\"englishName\":null,\"country\":\"RS\","
 				+ "\"latitude\":43.7258,\"longitude\":20.6894},"
-				+ "{\"id\":792680,\"name\":\"Beograd\",\"englishName\":\"Belgrade\",\"country\":\"RS\","
+				+ "{\"id\":792680,\"name\":\"Beograd\",\"englishName\":null,\"country\":\"RS\","
 				+ "\"latitude\":44.8040,\"longitude\":20.4651}],"
 				+ "\"races\":[{\"result\":" + first + ",\"place\":789107,\"country\":\"RS\"},"
 				+ "{\"result\":" + second + ",\"place\":792680,\"country\":\"RS\"},"
 				+ "{\"result\":" + third + ",\"place\":792680,\"country\":\"RS\"}],\"planned\":[]}");
+	}
+
+	/** Owner, 27.12.2026: a foreign town goes by two names, and the map on a profile is handed both. */
+	@Test
+	void aForeignTownIsAnsweredWithTheNameTheEnglishPortalWritesItBy() throws Exception {
+		run(OPEN, inTheCodebook(2761369, "2027-05-05"));
+
+		JsonNode town = answer(VISITOR, OPEN).at("/places/0");
+
+		assertThat(town.get("name").asString()).isEqualTo("Beč");
+		assertThat(town.get("englishName").asString()).isEqualTo("Vienna");
 	}
 
 	@Test

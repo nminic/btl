@@ -2,6 +2,7 @@ package com.btl.portal.domain.card;
 
 import com.btl.portal.domain.card.EventCard.Cell;
 import com.btl.portal.domain.card.EventFacts.Race;
+import com.btl.portal.domain.town.ForeignTowns;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -14,6 +15,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.stream.Stream;
@@ -56,9 +58,12 @@ class WhatAnEventSaysTest {
 
 			assertThat(SERBIAN.title(event)).isEqualTo(one.get("sr").get("title").asString());
 			assertThat(SERBIAN.description(event)).isEqualTo(one.get("sr").get("description").asString());
-			/* The server reads the town of each language out of the codebook; a case says the English one where it differs. */
-			EventFacts inEnglish = one.get("event").has("englishCity")
-					? new EventFacts(event.name(), event.date(), one.get("event").get("englishCity").asString(),
+			/* The server reads the town out of the codebook: a case of a town of it says its mark and the English name the
+			   codebook holds, and the server's rule says which of the two names an English page writes. */
+			EventFacts inEnglish = one.get("event").has("mark")
+					? new EventFacts(event.name(), event.date(),
+							Objects.toString(ForeignTowns.englishName(one.get("event").get("mark").asLong(),
+									one.get("event").get("englishCity").asString()), event.city()),
 							event.country(), event.kind(), event.startTime(), event.races())
 					: event;
 

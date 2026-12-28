@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { PageMeta } from '../app/PageMeta'
+import { belgradeDay } from '../clock/context'
 import { useToday } from '../clock/useClock'
+import { useWasAhead } from '../clock/useSecondsTo'
 import { Markdown } from '../components/Markdown'
 import { Resource } from '../components/Resource'
 import { daysOf, momentOf, ranOnTheLastDay, type EventDays, type EventMoment } from '../data/eventDays'
@@ -92,10 +94,16 @@ function EventPage({
   races: ResourceState<Race[]>
   results: ResourceState<Result[]>
 }) {
-  const today = useToday()
+  const portalDay = useToday()
   const deletion = useRunDeletion(event.kind === 'unscored')
   const entered = races.status === 'ready' ? races.data : []
   const days = daysOf(event, entered)
+  /* AN EVENING WEST OF HERE STARTS AFTER BELGRADE'S MIDNIGHT: the day of its race is over in Belgrade and nobody has set
+     off. Opened before the first start, which the server says by the clock of the place (`startsAt`), the page is that of
+     the last day until the day of that start is over in Belgrade, and from then on it moves on as any page left open. */
+  const toStart = useWasAhead(event.startsAt)
+  const today =
+    toStart && portalDay > days.last && portalDay <= belgradeDay(new Date(event.startsAt)) ? days.last : portalDay
   const ran = results.status === 'ready' && ranOnTheLastDay(event, days, entered, results.data)
   const moment = momentOf(days, today, ran)
   /* Nothing of races at all for a gathering or a training (owner, 23.08.2026: such an event „i dalje stoji u kalendaru,
@@ -163,7 +171,15 @@ function EventPage({
         </EventHead>
 
         {hasRaces ? (
-          <UnderTheHead event={event} races={races} days={days} moment={taken} waits={waits} deletion={deletion} />
+          <UnderTheHead
+            event={event}
+            races={races}
+            days={days}
+            today={today}
+            moment={taken}
+            waits={waits}
+            deletion={deletion}
+          />
         ) : (
           <>
             <Description event={event} />
@@ -209,6 +225,7 @@ function UnderTheHead({
   event,
   races,
   days,
+  today,
   moment,
   waits,
   deletion,
@@ -216,12 +233,13 @@ function UnderTheHead({
   event: BtlEvent
   races: ResourceState<Race[]>
   days: EventDays
+  /** The day the page of this event is read on, which the head is told as well. */
+  today: string
   moment: EventMoment
   waits: boolean
   deletion: RunDeletion
 }) {
   const { t } = useI18n()
-  const today = useToday()
   const { signedIn } = useSession()
   const { role } = useRole()
   const read = useAfterTheRace(event, deletion)

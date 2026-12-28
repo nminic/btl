@@ -37,20 +37,33 @@ export const coursesAhead = (races: readonly Race[], today: string, locale: stri
   coursesOf(races, (race) => isAhead(race, today), locale)
 
 /** What the box „Staza" shows: the courses still ahead, and every other one that has a map (owner, 27.12.2026), whether its
- *  race was run already or has no measure at all. Without a single map the two are the same. */
-export const coursesToShow = (races: readonly Race[], today: string, locale: string, mapped: (race: Race) => boolean): Course[] =>
-  coursesOf(races, (race) => isAhead(race, today) || mapped(race), locale)
+ *  race was run already or has no measure at all. Races of one measure are one course here only where their maps are the
+ *  same way, or none of them has one: two legs of a relay are two ways of one length. Without a single map the two are the
+ *  same.
+ *
+ *  @param wayOf what tells the way a race goes from every other, and nothing where it has no map (`route/routes.ts`) */
+export const coursesToShow = (
+  races: readonly Race[],
+  today: string,
+  locale: string,
+  wayOf: (race: Race) => string | undefined,
+): Course[] => coursesOf(races, (race) => isAhead(race, today) || wayOf(race) !== undefined, locale, wayOf)
 
 const isAhead = (race: Race, today: string): boolean => raceKind(race.kind) !== 'free' && race.date >= today
 
-function coursesOf(races: readonly Race[], keep: (race: Race) => boolean, locale: string): Course[] {
+function coursesOf(
+  races: readonly Race[],
+  keep: (race: Race) => boolean,
+  locale: string,
+  wayOf: (race: Race) => string | undefined = () => undefined,
+): Course[] {
   const ahead = inEventOrder(races.filter(keep))
   const groups = new Map<string, Race[]>()
 
   for (const race of ahead) {
     /* Two races of no measure have nothing to be one course by. */
     const extent = raceKind(race.kind) === 'free' ? race.id : extentOf(race)
-    const same = [raceKind(race.kind), extent, race.ascentM, race.descentM].join('|')
+    const same = [raceKind(race.kind), extent, race.ascentM, race.descentM, wayOf(race) ?? ''].join('|')
 
     groups.set(same, [...(groups.get(same) ?? []), race])
   }
@@ -62,15 +75,27 @@ function coursesOf(races: readonly Race[], keep: (race: Race) => boolean, locale
     of.slice(0, 1).map((race) => {
       const measure = measureOf(race)
       const alone = first.filter((one) => measureOf(one) === measure).length === 1
+      const climbs = (one: Race) => `${measureOf(one)}|${climbOf(one, locale)}`
+      /* Courses that the measure and the climb do not tell apart, which only their maps part: they go by their names, and
+         by their places among those of one name. */
+      const twins = measure === '' ? [] : first.filter((one) => climbs(one) === climbs(race))
+      const named = twins.filter((one) => one.name === race.name)
+      const told = named.length > 1 ? `${race.name} ${String(named.indexOf(race) + 1)}` : race.name
+      const twin = twins.length > 1
 
       return {
         key: String(race.id),
         race,
         races: of,
         measure,
-        short: measure === '' ? race.name : alone ? together(measure) : `${together(measure)} · ${together(climbOf(race, locale))}`,
-        name: of.length === 1 ? race.name : '',
-        label: of.length === 1 ? raceLabel(race, ahead, locale) : measure,
+        short:
+          measure === ''
+            ? race.name
+            : alone
+              ? together(measure)
+              : `${together(measure)} · ${twin ? told : together(climbOf(race, locale))}`,
+        name: twin ? told : of.length === 1 ? race.name : '',
+        label: twin ? `${measure}, ${told}` : of.length === 1 ? raceLabel(race, ahead, locale) : measure,
       }
     }),
   )

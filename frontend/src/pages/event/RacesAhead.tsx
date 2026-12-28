@@ -6,15 +6,40 @@ import { useI18n } from '../../i18n/useI18n'
 import { useServerIsStillBeingAsked } from '../../session/useServerIsStillBeingAsked'
 import { useSession } from '../../session/useSession'
 import { ChooseCourse } from './ChooseCourse'
-import { coursesAhead, coursesToShow, EVERY_COURSE, openingCourse } from './courseChoice'
+import { coursesAhead, coursesToShow, EVERY_COURSE, openingCourse, type Course } from './courseChoice'
 import { earlierRunnersOf, slowestBefore } from './earlierRunners'
 import { expectedOn, hisRunsBefore, lastOnLimit } from './expected'
 import { isGoing, type Going } from './GoingToEvent'
 import { PlanCard } from './PlanCard'
 import { RouteCard } from './route/RouteCard'
-import { useRoutes } from './route/routes'
+import { routedOf, useRoutes, type Routes } from './route/routes'
 
 const classes = (...names: (string | false)[]) => names.filter(Boolean).join(' ')
+
+/**
+ * WHAT THE BOX „STAZA" OPENS ON. The race the reader says he is going to, with a map or without one, since he chose it.
+ * Where he said nothing, it is chosen as the plan's course is (`openingCourse`) but among the courses that have a map,
+ * those still ahead before the others: a box opened on a course without one hides that the event has maps at all.
+ */
+function openingOfTheBox(
+  shown: readonly Course[],
+  ahead: readonly Course[],
+  goingTo: (race: Race) => boolean,
+  ranBefore: (race: Race) => boolean,
+  routes: Routes,
+): Course | undefined {
+  const his = openingCourse(ahead.filter((one) => one.races.some(goingTo)), goingTo, ranBefore)
+
+  if (his !== undefined) {
+    return shown.find((one) => one.races.some((race) => his.races.includes(race) && goingTo(race)))
+  }
+
+  const mapped = routedOf(shown, routes).map((one) => one.course)
+  const soon = mapped.filter((one) => one.races.some((race) => ahead.some((other) => other.races.includes(race))))
+  const among = [soon, mapped, shown].find((list) => list.length > 0) ?? shown
+
+  return openingCourse(among, () => false, ranBefore)
+}
 
 /**
  * „STAZA" AND „KOLIKO BODOVA OČEKUJEŠ?", each with its own choice of course (owner, 26.12.2026: „Izbor dužine sa widgeta
@@ -74,13 +99,11 @@ export function RacesAhead({
   const results = useResults()
   const before = (race: Race) => earlierRunnersOf(editions, event, race, ofTheEvent, members)
   const courses = coursesAhead(ofTheEvent, today, locale)
-  const opening = openingCourse(
-    courses,
-    (race) => going !== null && isGoing(going, race.id, memberNumber),
-    (race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber),
-  )
-  const shown = coursesToShow(ofTheEvent, today, locale, (race) => routes.of(race) !== undefined)
-  const course = shown.find((one) => one.key === picked.course) ?? shown.find((one) => opening?.races.some((race) => one.races.includes(race))) ?? shown[0]
+  const goingTo = (race: Race) => going !== null && isGoing(going, race.id, memberNumber)
+  const ranBefore = (race: Race) => memberNumber !== null && before(race).some((one) => one.memberNumber === memberNumber)
+  const opening = openingCourse(courses, goingTo, ranBefore)
+  const shown = coursesToShow(ofTheEvent, today, locale, routes.wayOf)
+  const course = shown.find((one) => one.key === picked.course) ?? openingOfTheBox(shown, courses, goingTo, ranBefore, routes)
   const planned = courses.find((one) => one.key === picked.plan) ?? opening
   const scored = event.kind !== 'unscored'
   const waiting =

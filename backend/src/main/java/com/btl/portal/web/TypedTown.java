@@ -1,8 +1,10 @@
 package com.btl.portal.web;
 
+import com.btl.portal.domain.town.ForeignTowns;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A TOWN TYPED BY NAME AND COUNTRY THAT THE CODEBOOK HOLDS IS WRITTEN AS THE CODEBOOK'S ROW.
@@ -26,17 +28,12 @@ final class TypedTown {
 
 	/**
 	 * The marks ({@code geonames_id}) of the towns that are asked for by their English name too: the 44 foreign towns
-	 * of V152, which a case reads out of that migration in both directions, and Belgrade (792680), which the English
-	 * portal calls so.
+	 * of V152 ({@link ForeignTowns}), which a case reads out of that migration in both directions, and Belgrade (792680),
+	 * which
+	 * portal called so until the foreign towns got their two names.
 	 */
-	static final List<Long> ASKED_BY_THEIR_ENGLISH_NAME = List.of(
-			264371L, 3044774L, 3044681L, 7522499L, 726287L, 2761369L, 2766824L, 2774326L,
-			2766429L, 2800866L, 146400L, 146384L, 146268L, 146214L, 3067696L, 2867714L,
-			2910831L, 2925533L, 2618425L, 3128760L, 2509954L, 2514256L, 2988507L, 2990440L,
-			281184L, 3169070L, 3173435L, 3176959L, 3165185L, 1850147L, 2562305L, 2756253L,
-			2747891L, 3094802L, 2267057L, 524901L, 498817L, 2673730L, 2666199L, 1668341L,
-			5128581L, 5368361L, 4887398L, 5391959L,
-			792680L);
+	static final List<Long> ASKED_BY_THEIR_ENGLISH_NAME =
+			Stream.concat(ForeignTowns.MARKS.stream(), Stream.of(792680L)).toList();
 
 	private TypedTown() {
 	}
