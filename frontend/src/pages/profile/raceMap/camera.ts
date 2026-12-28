@@ -56,8 +56,9 @@ export function restingFrame(atlas: Atlas, size: Size, second: number, outlines:
 function firstFrame(atlas: Atlas, size: Size, outlines: Outlines): Camera {
   const country = outlines.get(atlas.first)?.main
 
-  /* The middle of the Balkans, until the outline of that country arrives. */
-  return country === undefined ? { x: 21, y: -47, scale: size.width / 16 } : frame(size, [], NARROWEST, country)
+  /* The middle of the Balkans, until the outline of that country arrives. A map of no width has a scale all the same: from
+     a scale of nought there is no way to any other picture. */
+  return country === undefined ? { x: 21, y: -47, scale: Math.max(1, size.width) / 16 } : frame(size, [], NARROWEST, country)
 }
 
 /** All of it, the far journeys too. */

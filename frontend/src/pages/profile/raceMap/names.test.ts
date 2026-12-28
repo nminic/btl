@@ -331,25 +331,76 @@ describe('the names on the way', () => {
     expect(said(namesOn(FREE, LETTERS, played, 1, new Map()))).toEqual([...names9, 'Deseti'])
   })
 
-  it('do not come where a light passes nearer than a name may be sure of', () => {
+  it('do not come where a light passes nearer than their own', () => {
     const near = (x: number) => said(namesOn(FREE, LETTERS, planOf([{ at: 0, picture: at(x) }], { at: 1, picture: FREE }, LETTERS), 0, new Map()))
 
     /* The name ends at 200 + 3 + 7 + 42 + 4, as far from another light as from its own, and the light reaches 3. */
-    expect(near(256 + 3 + 3 + 2.9)).toEqual(names9)
-    expect(near(256 + 3 + 3 + 3)).toEqual([...names9, 'Deseti'])
+    expect(near(256 + 3 + 2.9)).toEqual(names9)
+    expect(near(256 + 3 + 3)).toEqual([...names9, 'Deseti'])
   })
 
-  it('keep the side they had while it is free, and take the one of the end when the picture is at rest', () => {
+  it('do not blink where a light comes a little nearer than was reckoned', () => {
+    const free = planOf([{ at: 0, picture: FREE }], { at: 1, picture: FREE }, LETTERS)
+    const near = (x: number) => said(namesOn(at(x), LETTERS, free, 0, new Map()))
+
+    expect(near(256 + 3 + 1.1)).toEqual([...names9, 'Deseti'])
+    expect(near(256 + 3 + 0.9)).toEqual(names9)
+    /* Among the first ones too: this name ends at 300 + 8 + 7 + 49 + 4, and a large light reaches 8. */
+    const wide = (x: number) => picture([spot(beograd, 300, 200), { ...small('x'.repeat(200), x, 200), reach: 8 }])
+    const one = planOf([{ at: 0, picture: wide(500) }], { at: 1, picture: wide(500) }, LETTERS)
+    const first = (x: number) => said(namesOn(wide(x), LETTERS, one, 0, new Map()))
+
+    expect(first(368 + 8 - 1.9)).toEqual(['Beograd'])
+    expect(first(368 + 8 - 2.1)).toEqual([])
+  })
+
+  /* Coordinator of the work, 28.12.2026, on the owner's map: a name does not go over to another side as the picture stops. */
+  it('stand from the beginning on the side they have at the end, where it is free all the way', () => {
     const [first] = nine
     const before = new Map([[must(first, 'first').place, 2]])
     const sideOf = (names: Label[]) => names.find((one) => one.said === 'P0')?.side
 
-    expect(sideOf(on(FREE, 0, before))).toBe(2)
+    expect(sideOf(on(FREE, 0, before))).toBe(0)
     expect(sideOf(on(FREE, 0, null))).toBe(0)
   })
 
+  it('come when their side is free to the end, and are not on another one until then', () => {
+    const one = spot(beograd, 300, 200)
+    const wall = { ...small('x'.repeat(200), 330, 200), reach: 8 }
+    const [taken, free] = [picture([one, wall]), picture([one])]
+    const waits = planOf([taken, free, taken, free, free].map((each, step) => ({ at: step, picture: each })), { at: 5, picture: free }, LETTERS)
+    const stood = (since: number, from: Picture, before: [Spot['place'], number][]) =>
+      namesOn(from, LETTERS, waits, since, new Map(before)).map((name) => [name.said, name.side])
+
+    expect(stood(0, taken, [[one.place, 1]])).toEqual([])
+    expect(stood(1, free, [])).toEqual([])
+    expect(stood(1, free, [[one.place, 0]]), 'one that stands there already leaves only when it has to').toEqual([['Beograd', 0]])
+    expect(stood(3, free, [])).toEqual([['Beograd', 0]])
+  })
+
+  it('stand on another side while the years play, and go over to their own before the end', () => {
+    const one = spot(beograd, 300, 200)
+    const [taken, free] = [picture([one, { ...small('x'.repeat(200), 330, 200), reach: 8 }]), picture([one])]
+    const plays = planOf([taken, taken, taken, free].map((each, step) => ({ at: step, picture: each })), { at: 4, picture: free }, LETTERS, 2)
+    const stood = (since: number, from: Picture, before: [Spot['place'], number][]) =>
+      namesOn(from, LETTERS, plays, since, new Map(before)).map((name) => [name.said, name.side])
+
+    expect(stood(1, taken, [])).toEqual([['Beograd', 1]])
+    expect(stood(1.99, taken, [[one.place, 2]])).toEqual([['Beograd', 2]])
+    expect(stood(2, taken, [[one.place, 1]])).toEqual([])
+    expect(stood(3, free, [])).toEqual([['Beograd', 0]])
+  })
+
+  it('that will not be there at the end stay while they have room, and none of them comes', () => {
+    const one = spot(beograd, 300, 200)
+    const goes = planOf([], { at: 1, picture: picture([]) }, LETTERS)
+
+    expect(said(namesOn(picture([one]), LETTERS, goes, 0, new Map([[one.place, 1]])))).toEqual(['Beograd'])
+    expect(said(namesOn(picture([one]), LETTERS, goes, 0, new Map()))).toEqual([])
+  })
+
   it('come on a side of their own, and do not leave the one they had for it', () => {
-    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS)
+    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS, 1)
     const one = spot(beograd, 300, 200)
     const sides = (before: Map<Spot['place'], number>) =>
       namesOn(picture([one, small('x'.repeat(200), 330, 200)]), LETTERS, nothing, 0, before).map((name) => name.side)
@@ -361,7 +412,7 @@ describe('the names on the way', () => {
   it('keep their place ahead of the ones of more runs that were not there', () => {
     const [older, newer] = [small('Stari', 200, 200), small('Novi', 200, 214)]
     const tight = picture([newer, older], { size: { width: 300, height: 500 }, buttons: [[0, 0, 199, 500]] })
-    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS)
+    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS, 1)
     const names = (before: Map<Spot['place'], number>) => namesOn(tight, LETTERS, nothing, 0, before).map((one) => [one.said, one.side])
 
     expect(names(new Map())[0]).toEqual(['Novi', 0])
@@ -371,7 +422,7 @@ describe('the names on the way', () => {
 
   it('are no more than there always were, beside those that stay to the end', () => {
     const crowd = Array.from({ length: 30 }, (_, one) => small(`M${one}`, 30 + (one % 4) * 65, 30 + Math.floor(one / 4) * 40))
-    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS)
+    const nothing = planOf([], { at: 0, picture: picture([]) }, LETTERS, 1)
     const all = new Map(crowd.map((one) => [one.place, 0]))
 
     expect(namesOn(picture(crowd, { size: TELEPHONE }), LETTERS, nothing, 0, all)).toHaveLength(9)

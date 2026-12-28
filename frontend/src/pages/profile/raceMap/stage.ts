@@ -26,6 +26,11 @@ const A_YEAR_AT_ONCE = 900
 /** How finely the way of the picture is reckoned ahead for its names, in seconds, and at every which step they are asked. */
 const STEP = 0.032
 const ASKED = 3
+/** The most steps from where nothing plays any more: every picture comes in far fewer, and none that goes nowhere is waited
+ *  for. */
+const MOST = 1000
+/** How long before the playing ends its names begin to stand as they will at rest, in seconds. */
+const SETTLES = 1
 const AT_THE_END: Moment = { second: Infinity, playing: false, end: true }
 
 /** Whether the reader asked for less motion. */
@@ -544,6 +549,8 @@ export class Stage {
     const way: Coming[] = []
     let going = from
 
+    const most = Math.ceil(left / STEP) + MOST
+
     for (let step = 0; ; step++) {
       const at = step * STEP
       const plays = at < left
@@ -557,8 +564,8 @@ export class Stage {
         ...(playing && !plays && { over: [] }),
       })
 
-      if (next === null && !plays) {
-        return planOf(way, { at, picture: picture(going.goal) }, letters)
+      if ((next === null && !plays) || step === most) {
+        return planOf(way, { at, picture: picture(going.goal) }, letters, left - SETTLES)
       }
 
       if (step % ASKED === 0) {

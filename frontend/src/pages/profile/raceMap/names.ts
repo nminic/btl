@@ -25,11 +25,12 @@ export type Letters = { letter: number; wide: (said: string) => number }
 /** A name and where it begins; `y` is the middle of its height, and `side` where it stands by its light. */
 export type Label = { place: Place; said: string; side: number; x: number; y: number; lit: boolean }
 
-/** What the names do until the picture comes to rest: the first ones there and those beyond them, each with the side it
- *  stands on, and the second from which a name beyond the first ones stands to the end. */
-export type Plan = { first: Map<Place, number>; beyond: Map<Place, Beyond> }
+/** What the names do until the picture comes to rest: the first ones there and those beyond them, and the second until which
+ *  a name may stand otherwise than it will at the end. */
+export type Plan = { first: Map<Place, Stands>; beyond: Map<Place, Stands>; loose: number }
 
-type Beyond = { side: number; from: number }
+/** The side a name has at rest, and the second from which it stands there to the end. */
+type Stands = { side: number; from: number }
 
 type Put = { spot: Spot; label: Label; box: Box }
 
@@ -37,9 +38,9 @@ type Put = { spot: Spot; label: Label; box: Box }
 const SIDES = [0, 1, 2, 3]
 /** And after those aslant: over the light and then under it, where the name begins at the light, or ends at it. */
 const ASLANT = [4, 5, 6, 7]
-/** How near to touching a name beyond the first ones may come on the way, in pixels, so that it does not blink where the
- *  frames go a little otherwise than was reckoned. */
-const APART = 3
+/** How far into the room about another a name may come on the way, in pixels, so that it does not blink where the frames go
+ *  a little otherwise than was reckoned. Letters do not touch by it: that room is wider. */
+const APART = -2
 
 /** How many names stand with only the large lights kept clear. */
 const firstOf = ({ width }: Size) => (width < 500 ? 9 : width < 800 ? 16 : 26)
@@ -218,8 +219,9 @@ function atRest(picture: Picture, letters: Letters): Plan {
   const [there, beyond] = [names.filter((one) => first.has(one.spot)), names.filter((one) => !first.has(one.spot))]
 
   return {
-    first: new Map(there.map(({ label }) => [label.place, label.side])),
+    first: new Map(there.map(({ label }) => [label.place, { side: label.side, from: -Infinity }])),
     beyond: new Map(beyond.map(({ label }) => [label.place, { side: label.side, from: -Infinity }])),
+    loose: 0,
   }
 }
 
@@ -230,22 +232,44 @@ const sidesFrom = (...wished: (number | undefined)[]) => [
   ...new Set([...wished.flatMap((one) => (one === undefined ? [] : [one])), ...SIDES]),
 ]
 
-/** What is named at the end of the way, as it stands in this picture: the first names there, and these beyond them. */
-function lasting(
-  picture: Picture,
-  letters: Letters,
-  first: Plan['first'],
-  beyond: Plan['beyond'],
-  before: Before,
-  apart = 0,
-): Put[] {
+/** These names on the sides they have at rest, the first ones before those beyond them, where each has its room there. The
+ *  ones that stand already have theirs. */
+function standing(picture: Picture, letters: Letters, { first, beyond }: Pick<Plan, 'first' | 'beyond'>, loose: Put[], apart: number): Put[] {
   const large = largeOf(picture)
   const named = namedOf(picture)
   const names: Put[] = []
 
-  for (const spot of named.filter((one) => first.has(one.place))) {
+  for (const spot of named) {
+    const known = first.get(spot.place)
+    const one = known && put(spot, known.side, letters)
+
+    if (one !== undefined && isClear(one, picture.size, boxesOf(names, picture.buttons), large, apart)) {
+      names.push(one)
+    }
+  }
+
+  for (const spot of named) {
+    const known = beyond.get(spot.place)
+    const taken = boxesOf([...names, ...loose], [...picture.buttons, ...picture.over])
+    const one = known && onItsOwn([put(spot, known.side, letters)], picture, taken, apart)
+
+    if (one !== undefined) {
+      names.push(one)
+    }
+  }
+
+  return names
+}
+
+/** What is named at the end of the way, as it stands in the picture at rest. A first name goes to another side where the page
+ *  has put something over its own since the plan was made. */
+function atTheEnd(picture: Picture, letters: Letters, { first, beyond }: Plan): Put[] {
+  const large = largeOf(picture)
+  const names: Put[] = []
+
+  for (const spot of namedOf(picture).filter((one) => first.has(one.place))) {
     const taken = boxesOf(names, picture.buttons)
-    const free = sidesFrom(before?.get(spot.place), first.get(spot.place))
+    const free = sidesFrom(first.get(spot.place)?.side)
       .map((side) => put(spot, side, letters))
       .find((one) => isClear(one, picture.size, taken, large))
 
@@ -254,42 +278,36 @@ function lasting(
     }
   }
 
-  for (const spot of named) {
-    const known = beyond.get(spot.place)
-
-    if (known !== undefined) {
-      const free = onItsOwn([put(spot, known.side, letters)], picture, boxesOf(names, [...picture.buttons, ...picture.over]), apart)
-
-      if (free !== undefined) {
-        names.push(free)
-      }
-    }
-  }
-
-  return names
+  return [...names, ...standing(picture, letters, { first: new Map(), beyond }, names, 0)]
 }
 
 /**
  * WHAT THE NAMES DO ON THE WAY TO A PICTURE AT REST (owner, 28.12.2026: „zašto se u ovoj animaciji ne ispiše veći broj
  * mesta? Npr, za Sarajevo baš ima prostora da bude lepo ispisano”).
  *
- * At rest every name stands that has room, however many they are. On the way there a name beyond the first ones comes ONCE
- * AND STAYS: it is shown from the moment after which nothing on the rest of the way takes its room.
+ * At rest every name stands that has room, however many they are. On the way there a name COMES ONCE AND STAYS, on the side
+ * it has at rest: it is shown there from the moment after which nothing on the rest of the way takes its room. So no name
+ * goes over to another side as the picture stops.
  *
- * @param way  the pictures on the way, in the order they come
- * @param rest the one at rest, where the way ends
+ * @param way   the pictures on the way, in the order they come
+ * @param rest  the one at rest, where the way ends
+ * @param loose until which second the first names may stand elsewhere, which is while the years play
  */
-export function planOf(way: Coming[], rest: Coming, letters: Letters): Plan {
-  const plan = atRest(rest.picture, letters)
-  const still = new Map(plan.beyond)
+export function planOf(way: Coming[], rest: Coming, letters: Letters, loose = 0): Plan {
+  const plan = { ...atRest(rest.picture, letters), loose }
+  const [first, beyond] = [new Map(plan.first), new Map(plan.beyond)]
   let later = rest.at
 
   for (const { at, picture } of [...way].reverse()) {
-    const standing = new Set(lasting(picture, letters, plan.first, still, null, APART).map((one) => one.spot.place))
+    /* While they may stand elsewhere the first names have their room before any beyond them. */
+    const elsewhere = at < loose ? firstNames(picture, letters).filter(({ spot }) => !first.has(spot.place)) : []
+    const there = new Set(standing(picture, letters, { first, beyond }, elsewhere, 0).map((one) => one.spot.place))
 
-    for (const [place, one] of [...still].filter(([place]) => !standing.has(place))) {
-      one.from = later
-      still.delete(place)
+    for (const names of [first, beyond]) {
+      for (const [place, one] of [...names].filter(([place]) => !there.has(place))) {
+        one.from = later
+        names.delete(place)
+      }
     }
 
     later = at
@@ -299,32 +317,36 @@ export function planOf(way: Coming[], rest: Coming, letters: Letters): Plan {
 }
 
 /**
- * The names of this picture, so many seconds after the plan was made: what is named at the end of the way, and in the room
- * that is left the first names of this moment, as many as there always were. The ones that stood in the picture before
- * keep their place and their side while they have the room, so that names do not take turns.
+ * The names of this picture, so many seconds after the plan was made: what is named at the end of the way, on the side it
+ * has there. In the room that is left the first names of this moment, as many as there always were, while the years play;
+ * and otherwise what stood in the picture before and will stand nowhere else. Those keep their side while they have the
+ * room, so that names do not take turns.
  */
 export function namesOn(picture: Picture, letters: Letters, plan: Plan, since: number, before: Before): Label[] {
-  const { first, beyond } = plan
+  const large = largeOf(picture)
 
   if (before === null) {
-    return lasting(picture, letters, first, beyond, null).map((one) => one.label)
+    return atTheEnd(picture, letters, plan).map((one) => one.label)
   }
 
-  const come = new Map([...beyond].filter(([, one]) => one.from <= since))
-  const names = lasting(picture, letters, first, come, before)
-  const large = largeOf(picture)
+  const come = (names: Plan['first']) => new Map([...names].filter(([, one]) => one.from <= since))
+  const names = standing(picture, letters, { first: come(plan.first), beyond: come(plan.beyond) }, [], APART)
   const written = new Set(names.map((one) => one.spot.place))
   const now = new Set(firstNames(picture, letters).map((one) => one.spot.place))
   const others = namedOf(picture).filter(({ place }) => !written.has(place))
-  const most = firstOf(picture.size) + names.filter((one) => !first.has(one.spot.place)).length
+  const most = firstOf(picture.size) + names.filter((one) => !plan.first.has(one.spot.place)).length
+  const sideOf = (place: Place) => (plan.first.get(place) ?? plan.beyond.get(place))?.side
+  const isLoose = since < plan.loose
 
   for (const spot of [
     ...others.filter(({ place }) => before.has(place)),
-    ...others.filter(({ place }) => !before.has(place) && now.has(place)),
+    ...others.filter(({ place }) => isLoose && !before.has(place) && now.has(place)),
   ]) {
+    const [was, will] = [before.get(spot.place), sideOf(spot.place)]
     const taken = boxesOf(names, picture.buttons)
-    const tried = sidesFrom(before.get(spot.place), beyond.get(spot.place)?.side).map((side) => put(spot, side, letters))
-    const own = before.has(spot.place) ? undefined : onItsOwn(tried, picture, taken)
+    const sides = isLoose || will === undefined ? sidesFrom(was, will) : was === will ? [will] : []
+    const tried = sides.map((side) => put(spot, side, letters))
+    const own = was === undefined ? onItsOwn(tried, picture, taken) : undefined
     const free = own ?? tried.find((one) => isClear(one, picture.size, taken, large))
 
     if (free !== undefined && names.length < most) {
