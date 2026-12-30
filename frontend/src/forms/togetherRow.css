@@ -18,8 +18,16 @@
   row-gap: var(--space-4);
 }
 
+/* The names begin on one line whatever the letters of the device are, also where one of them breaks, and a head is as many
+   columns as it has parts: the empty ones of the head elsewhere take their gaps all the same, and in letters as wide as
+   Arial those gaps broke „The kind of race" and „Dužina (km)" at 360px. */
 .form__row--together > .field > .field__head {
-  align-self: end;
+  align-self: start;
+  grid-template-columns: none;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  justify-content: start;
+  column-gap: var(--space-2);
 }
 
 .form__row--together .field__control {
