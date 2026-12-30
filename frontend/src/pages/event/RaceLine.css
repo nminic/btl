@@ -12,6 +12,16 @@
   background: var(--surface);
 }
 
+/* Over a form it stands closer to its title and to the first box than two fields stand to one another (the draft of
+   30.12.2026), so the button is reached sooner on a telephone. The title itself stays where every title of the portal is. */
+.form__title:has(+ :is(.race-line, .form__chosen)) {
+  margin-block-end: calc(-1 * var(--space-12));
+}
+
+.form > :is(.race-line, .form__chosen) {
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
 .race-line__words {
   flex: 1;
   min-inline-size: 0;

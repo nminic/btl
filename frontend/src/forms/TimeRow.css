@@ -1,6 +1,7 @@
 /* THE TIME OF A RESULT AND WHAT IS SAID UNDER IT (`TimeRow.tsx`): the frame of three boxes is `timeParts.css`, and what is
    wrong stands once under all three. */
-.timerow {
-  display: grid;
-  gap: var(--space-6);
+/* No gap of its own: the place where the time is spoken of always stands (`aria-live`) and takes no room while it is empty. */
+.timerow > .field__error,
+.timerow > .timerow__said > * {
+  margin-block-start: var(--space-6);
 }

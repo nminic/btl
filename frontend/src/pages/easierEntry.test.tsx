@@ -197,6 +197,11 @@ describe('the form of a new result', () => {
     expect(under()).toBe('3:30:30 je duže od limita trke, koji je 3 sata. Proveri vreme.')
 
     await user.click(screen.getByRole('button', { name: 'Promeni' }))
+    /* What the race filled is empty, and what the member chose and typed himself stays. */
+    expect(
+      [/^Događaj/, /^Naziv trke/, /^Datum/, /^Dužina/, /^Uspon/, /^Spust/, 'Sati'].map((one) => screen.getByLabelText<HTMLInputElement>(one).value),
+    ).toEqual(['Dan trčanja', '', '', '', '', '', '3'])
+    expect(screen.getByLabelText(/^Naziv trke/)).toHaveFocus()
     /* No race and no length: the time alone, and the limit went with the race. */
     expect(under()).toBe('3:30:30')
 
