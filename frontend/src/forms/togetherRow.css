@@ -1,0 +1,62 @@
+/* A ROW THAT STAYS A ROW ON A TELEPHONE (`FieldDef.together`; the rest of a row is in FormRenderer.css), because its boxes are
+   short enough to stand beside one another there as well: the length, the climb and the fall (owner, 16.10.2026: „u JEDNOM
+   redu"), and the day beside the kind of a race (the draft of 30.12.2026).
+   The name, the box and what is wrong with it are three lines the fields share, so a name that breaks moves no box. */
+.form__row--together {
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  column-gap: var(--space-8);
+  /* As wide as a field that stands on no row of the same form (`.form > .field`, FormRenderer.css), so all of them end at one
+     edge: the form itself is wider, for rows of four. */
+  max-inline-size: 34rem;
+}
+
+.form__row--together > .field {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  min-inline-size: 0;
+  row-gap: var(--space-4);
+}
+
+/* The names begin on one line whatever the letters of the device are, also where one of them breaks, and a head is as many
+   columns as it has parts: the empty ones of the head elsewhere take their gaps all the same, and in letters as wide as
+   Arial those gaps broke „The kind of race" and „Dužina (km)" at 360px. */
+.form__row--together > .field > .field__head {
+  align-self: start;
+  grid-template-columns: none;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  justify-content: start;
+}
+
+/* And two pixels nearer to the star, without which „The kind of race" in those letters is one pixel wider than its half. */
+.form__row--together > .field > .field__head > .hint {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+.form__row--together .field__control {
+  min-inline-size: 0;
+}
+
+@media (max-width: 34.99875em) {
+  /* In one row as long as each box has room for what is written in it, which is so from 320px up; with the letters enlarged
+     they go one under another, because there the row was wider than the screen (measured at 200 %, 360px). The room is
+     asked in letters and shared by the number of boxes, so no width of a screen is named for it. */
+  .form__row--together {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(16.5rem / var(--columns))), 1fr));
+  }
+
+  /* Three names in a third of a telephone each: „Dužina (km)" with its star and „Descent (m)" break at 360px in the size of
+     the other names and stand in one line in this one (measured, both languages). A pair keeps the size of the rest. */
+  .form__row--together > .field:first-child:nth-last-child(3) .field__label,
+  .form__row--together > .field:first-child:nth-last-child(3) ~ .field .field__label {
+    font-size: 0.95rem;
+  }
+
+  /* The day is a box and a button, and in half a row of a telephone the box gives way and not the row: „dd/mm/gggg" is
+     written whole at 360px with this and not with what stands around it elsewhere. */
+  .form__row--together .datepicker .field__control {
+    inline-size: 100%;
+    padding-inline: var(--space-4);
+  }
+}

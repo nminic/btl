@@ -11,6 +11,7 @@ import { renderAt } from '../test/render'
 import { theSeasonsOpenAre } from '../test/setup'
 import { openTheFirstEvent } from '../test/theScreenOfEvents'
 import { setupUser } from '../test/user'
+import { proofBox } from '../test/proof'
 
 /**
  * What the screens do with a race that fixes no length.
@@ -406,7 +407,7 @@ describe('a race that fixes no length', () => {
       await user.type(await screen.findByLabelText(/^Dužina/), '60')
       await user.type(screen.getByLabelText(/^Uspon/), '2000')
       await user.type(screen.getByLabelText(/^Spust/), '500')
-      await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
       const earned = btlPoints(60, 2_000, 500, 86_400) ?? 0

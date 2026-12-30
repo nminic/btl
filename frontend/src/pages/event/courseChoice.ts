@@ -123,7 +123,7 @@ const COLOURS: Record<RaceCategory, string> = {
   ultra: 'var(--length-ultra)',
 }
 
-export function colourOf(race: Race): string {
+export function colourOf(race: Pick<Race, 'kind' | 'category'>): string {
   return raceKind(race.kind) === 'length' ? COLOURS[race.category] : 'var(--length-unmeasured)'
 }
 

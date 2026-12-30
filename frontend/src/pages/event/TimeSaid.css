@@ -1,0 +1,30 @@
+/* WHAT IS SAID UNDER THE TIME OF A RESULT (`TimeSaid.tsx`): how it was read, or that it can hardly be so. */
+.time-said {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* Something to look at again, which stops nothing: in the gold of the portal and with a mark in front of it, because it is
+   not a refusal and a colour alone would not say so. */
+.time-said--check {
+  display: flex;
+  gap: var(--space-6);
+  font-weight: 500;
+  color: var(--gold-text);
+}
+
+.time-said--check::before {
+  content: '!';
+  content: '!' / '';
+  flex: none;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+}

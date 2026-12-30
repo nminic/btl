@@ -49,23 +49,6 @@ describe('the box a list is typed into', () => {
   })
 })
 
-describe('the way out of a picture attached by mistake', () => {
-  it('stands at the end of the row it is in', () => {
-    /* Owner, 23.08.2026: „dugme Obriši na kraju reda". An automatic margin in
-       front of it, the same way the calculator keeps its Reset at the end of its
-       row: `justify-content: space-between` has nothing to hold apart on a row
-       where the button is not drawn at all, which is every row until a picture is
-       chosen. Measured at 1280 before this rule existed: the row was 544px and the
-       button sat at 320px, against the box and 157px short of the end. */
-    expect(ruleFor(fields, '.field__photo', 'FormRenderer.css').getPropertyValue('display')).toBe(
-      'flex',
-    )
-    expect(
-      ruleFor(fields, '.field__clear', 'FormRenderer.css').getPropertyValue('margin-inline-start'),
-    ).toBe('auto')
-  })
-})
-
 describe('the box a town is typed into', () => {
   it('takes the room it was given and no more', () => {
     /* The column already refuses to grow for it (`min-inline-size: 0` on

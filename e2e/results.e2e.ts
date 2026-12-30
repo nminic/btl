@@ -60,7 +60,7 @@ import {
 import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from './support/opening.ts'
 import { POINTS, literally, theCellUnder, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import { entersOn, hisRunIs, press, quiet, shown, theRacesOnTheProfile, theRunsOf, withVisits } from './support/visits.ts'
+import { entersOn, hisRunIs, press, quiet, shown, theLink, theRacesOnTheProfile, theRunsOf, withVisits } from './support/visits.ts'
 import { noticeWords, words } from './support/words.ts'
 
 const day = theDay()
@@ -100,7 +100,7 @@ async function reportsFromTheEvent(visit: Visit, slug: string, race: string, tim
   await shown(visit.page.getByRole('heading', { level: 1, name: words('report.title') }))
   await untilItStopsTalking(visit)
   await theTime(visit.page, ...time)
-  await visit.page.getByLabel(words('newResult.link'), { exact: true }).fill('https://btl-e2e.test/rezultati')
+  await (await theLink(visit.page)).fill('https://btl-e2e.test/rezultati')
   await press(visit.page.getByRole('button', { name: words('report.submit'), exact: true }))
   await sent(visit)
 }
@@ -393,7 +393,7 @@ if (aMemberReports) {
       await theTime(page, '0', '48', '30')
 
       /* THE PICTURE, THROUGH THE BROWSER'S OWN CHOOSER, which is what the button opens; with it the comment becomes the proof's word. */
-      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: startingWith('newResult.photo') }).click()])
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: words('form.proof.photo'), exact: true }).click()])
 
       await chooser.setFiles({ name: 'sat.png', mimeType: 'image/png', buffer: aPicture(96, 64) })
       await page.getByLabel(words('newResult.comment'), { exact: true }).fill('Snimak sa sata, e2e.')
@@ -509,6 +509,7 @@ if (aMemberReports) {
       await press(sentIn.getByRole('link', { name: words('myResults.sendAgainNamed', { name: refused.name }), exact: true }))
       await shown(his.page.getByRole('heading', { level: 1, name: words('newResult.title') }))
       await untilItStopsTalking(his)
+      /* The link he sent the first time stands in its open box. */
       await his.page.getByLabel(startingWith('newResult.link')).fill(theRightLink)
       await press(his.page.getByRole('button', { name: words('newResult.submit'), exact: true }))
       await sent(his)
@@ -568,7 +569,7 @@ if (aMemberReports) {
       await shown(his.page.getByRole('heading', { level: 1, name: words('newResult.title') }))
       await untilItStopsTalking(his)
       await theTime(his.page, '1', '50', '0')
-      await his.page.getByLabel(startingWith('newResult.link')).fill(`https://btl-e2e.test/ispravka-${mark}`)
+      await (await theLink(his.page)).fill(`https://btl-e2e.test/ispravka-${mark}`)
       await press(his.page.getByRole('button', { name: words('newResult.submit'), exact: true }))
       await sent(his)
 

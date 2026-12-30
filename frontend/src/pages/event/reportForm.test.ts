@@ -122,10 +122,13 @@ describe('the lines the measures of a result stand on', () => {
     )
   })
 
+  /* And the three ways to prove it on one of their own, which is what makes them one choice (`forms/ProofFields.tsx`). */
   it('puts nothing else on a line', () => {
     for (const kind of RACE_KINDS) {
       for (const one of reportForm(kind).fields) {
-        expect(one.row !== undefined, `${kind}: ${one.name}`).toBe([...MEASURED, ...TIME].includes(one.name))
+        expect(one.row !== undefined, `${kind}: ${one.name}`).toBe(
+          [...MEASURED, ...TIME, 'link', 'photo', 'comment'].includes(one.name),
+        )
       }
     }
   })

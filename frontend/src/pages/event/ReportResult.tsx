@@ -6,10 +6,12 @@ import { useFilterParams } from '../../app/useFilterParams'
 import { combinePair, useEvents, useRaces } from '../../data/useResource'
 import { FormRenderer } from '../../forms/FormRenderer'
 import { noTime } from '../../forms/clock'
+import { aboutTheTime, kmInTheBox } from './TimeSaid'
+import { RaceLine } from './RaceLine'
 import { reportForm } from './reportForm'
 import { reportedResult } from './reportedResult'
 import { raceKind } from '../../data/raceKind'
-import type { FormValues } from '../../forms/types'
+import type { FieldError, FormValues } from '../../forms/types'
 import { useI18n } from '../../i18n/useI18n'
 import { useSend, useSent } from '../sent'
 import { NotRunYet } from './NotRunYet'
@@ -17,6 +19,7 @@ import { useActiveMemberScreen } from '../member/memberScreen'
 import { WhileAReportIsOpen } from '../member/WhileAReportIsOpen'
 import type { Answer } from '../account/askTheServer'
 import { ServerSaid } from '../account/ServerSaid'
+import { ChangeWhatWasSent, proofIn, whatIsSent, WhatWasSent } from '../member/WhatWasSent'
 import { thePictureTheFormHolds, theRunWasSentIn, WHEN_A_RESULT_IS_WRITTEN } from '../member/resultWrites'
 import '../member/Member.css'
 
@@ -51,16 +54,14 @@ export function ReportResult() {
   const today = useToday()
   const who = useActiveMemberScreen()
   const state = combinePair(useEvents(), useRaces())
-  /* THAT there has been an entry, and nothing about it. Held by the address rather than
+  /* THAT there has been an entry, and what was sent. Held by the address rather than
      by the screen, because the way back from this confirmation is the member's own list of
      results and not the form they have already sent (PDL, 05.09.2026).
    *
-     **A bare marker since 28.09.2026**, the same shape `RateEvent.tsx` next door keeps.
-     What travelled here until then was the number of points the entry earned, and it
-     travelled because the confirmation printed it; the owner ended that on 28.09.2026
-     („Ne vidim razlog da se ispisuju bilo kome prilikom unosa parametara prijave
-     rezultata"), so there is nothing left for it to carry. */
-  const done = useSent() !== undefined
+     **What was sent travels with it since 30.12.2026** (`WhatWasSent.tsx`), and never what it is
+     worth: the points were printed here until 28.09.2026, when the owner ended that („Ne vidim
+     razlog da se ispisuju bilo kome prilikom unosa parametara prijave rezultata"). */
+  const sent = useSent()
   const confirm = useSend()
   /* What the server answered, where it answered anything but „done". A run that went
      through leaves this screen altogether (`confirm` below), so the only answer this ever
@@ -88,7 +89,7 @@ export function ReportResult() {
     return who.instead
   }
 
-  if (done) {
+  if (sent !== undefined) {
     return (
       <div className="member" role="status">
         <h1>{t('newResult.doneTitle')}</h1>
@@ -101,10 +102,12 @@ export function ReportResult() {
             kalkulatorom na naslovnoj strani portala." The caveat went with it, there
             being no number left for it to stand beside. */}
         <p>{t('newResult.doneWaiting')}</p>
+        <WhatWasSent sent={sent} />
         <p className="member__actions">
           <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
             {t('newResult.toMine')}
-          </Link>
+          </Link>{' '}
+          <ChangeWhatWasSent sent={sent} />
         </p>
       </div>
     )
@@ -237,7 +240,10 @@ export function ReportResult() {
               /* That it went, and nothing about what it was worth. `true` rather than a
                  figure since 28.09.2026, which is the shape `RateEvent.tsx` has always
                  used for the same question. */
-              confirm(`/${locale}/moji-rezultati`, true)
+              confirm(
+                `/${locale}/moji-rezultati`,
+                whatIsSent({ ...race, distanceKm: run.distanceKm }, run.seconds, proofIn(values), answer.body),
+              )
             }
 
             function onSubmit(values: FormValues) {
@@ -256,12 +262,14 @@ export function ReportResult() {
               <>
                 <FormRenderer
                   form={reportForm(kind, event.kind !== 'unscored')}
-                  /* NOTHING ABOVE THE FIELDS since 16.10.2026. The sentence that stood here told
-                     the member which race this was and what the portal already knew about it;
-                     the owner took it off the page: „Ceo disclaimer sa vrha strane obriši". What
-                     the portal asks for is now said by the rows themselves (`reportForm.ts`): the
-                     length, the climb and the fall in one, the hours, minutes and seconds in
-                     another, and on each kind the row it does not ask for is not drawn. */
+                  /* WHICH RACE THIS IS, on one line and with no sentence (owner, 30.12.2026, chosen between the
+                     outcomes offered). Until that day nothing stood above the fields: the sentence that did was
+                     taken off on 16.10.2026 („Ceo disclaimer sa vrha strane obriši"), and it stays off. */
+                  above={<RaceLine race={race} />}
+                  aboutTheTime={aboutTheTime(
+                    kind === 'length' ? () => race.distanceKm : kmInTheBox,
+                    () => race.cutoffSeconds,
+                  )}
                   /* The third road a time reaches a submission by, and the one that
                      was left out when the rule was written: a race run in no time is
                      not a result (owner, 31.08.2026), and no single box can refuse
@@ -279,8 +287,8 @@ export function ReportResult() {
                      form, the one away from the calendar (`racesToOffer.ts`); it is
                      named here because an earlier note put it on this screen, where
                      it does not happen. */
-                  alsoRefuses={(values) =>
-                    kind === 'time' || !noTime(values) ? undefined : 'newResult.needsTime'
+                  check={(values): Record<string, FieldError> =>
+                    kind === 'time' || !noTime(values) ? {} : { minutes: { key: 'newResult.needsTime' } }
                   }
                   onPicture={keepThePicture}
                   onSubmit={onSubmit}

@@ -9,6 +9,7 @@ import { must } from '../../test/at'
 import { sayYes } from '../../test/deleteSheet'
 import { SLOW } from '../../test/slow'
 import { answeredWith, did, refused, serverThat, type Asked } from '../../test/serverAnswers'
+import { proofBox } from '../../test/proof'
 
 /**
  * A MEMBER'S OWN RESULT REACHING THE SERVER, WHICH BEFORE 28.09.2026 IT NEVER DID.
@@ -93,7 +94,7 @@ async function describeARace(user: ReturnType<typeof setupUser>, name = 'Trka kr
   await user.type(screen.getByLabelText('Sati'), '1')
   await user.type(screen.getByLabelText('Minuti'), '52')
   await user.type(screen.getByLabelText('Sekunde'), '10')
-  await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/rezultati')
+  await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 }
 
 /* The two forms do not share a submit label - „Pošalji rezultat" away from the calendar
@@ -237,7 +238,7 @@ describe('a run entered away from the calendar', () => {
    * route as another number. Both are refused under their own box and nothing is sent.
    */
   it(
-    'refuses a separator in the seconds and in the climb, and sends nothing',
+    'takes no separator into the seconds, refuses one in the climb, and sends nothing',
     async () => {
       const user = setupUser()
 
@@ -251,8 +252,9 @@ describe('a run entered away from the calendar', () => {
       await user.type(screen.getByLabelText(/Uspon/), '1.200')
       await send(user)
 
-      expect(await screen.findAllByText('Unesi ceo broj.')).toHaveLength(2)
-      expect(screen.getByLabelText('Sekunde')).toHaveAttribute('aria-invalid', 'true')
+      expect(await screen.findAllByText('Unesi ceo broj.')).toHaveLength(1)
+      /* The box of the seconds holds two digits and nothing else since 30.12.2026, so what stands in it is what was read. */
+      expect(screen.getByLabelText('Sekunde')).toHaveValue('30')
       expect(screen.getByLabelText(/Uspon/)).toHaveAttribute('aria-invalid', 'true')
       expect(writes()).toHaveLength(0)
     },
@@ -438,7 +440,7 @@ describe('a run picked from the calendar, on the form away from the event page',
       await user.type(screen.getByLabelText('Sati'), '3')
       await user.type(screen.getByLabelText('Minuti'), '30')
       await user.type(screen.getByLabelText('Sekunde'), '0')
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await send(user)
 
       await waitFor(() => {
@@ -510,7 +512,7 @@ describe('a run reported from the event it was run at', () => {
         '2026-08-23',
       )
 
-      await user.type(await screen.findByLabelText(/Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 
       if (race.kind !== 'time') {
         await user.type(screen.getByLabelText('Sati'), '0')
@@ -565,7 +567,7 @@ describe('a run reported from the event it was run at', () => {
         '2026-08-23',
       )
 
-      await user.type(await screen.findByLabelText(/Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 
       if (race.kind !== 'time') {
         await user.type(screen.getByLabelText('Sati'), '0')
@@ -606,7 +608,7 @@ describe('a run reported from the event it was run at', () => {
         '2026-08-23',
       )
 
-      await user.type(await screen.findByLabelText(/Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 
       if (race.kind !== 'time') {
         await user.type(screen.getByLabelText('Sati'), '0')
@@ -647,7 +649,7 @@ describe('a run reported from the event it was run at', () => {
         '2026-08-23',
       )
 
-      await user.type(await screen.findByLabelText(/Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
 
       if (race.kind !== 'time') {
         await user.type(screen.getByLabelText('Sati'), '0')
@@ -752,7 +754,7 @@ describe('a counted result the member asks to have put right', () => {
       expect(screen.getByLabelText(/^Naziv trke/)).toHaveValue(target.raceName)
       expect(screen.getByLabelText(/Dužina/)).toHaveValue(String(target.distanceKm))
 
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/nov-dokaz')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
       await send(user)
 
       await waitFor(() => {
@@ -799,7 +801,7 @@ describe('a counted result the member asks to have put right', () => {
 
       const correcting = await openTheCorrection(user, router)
 
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/nov-dokaz')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
       await send(user)
 
       await waitFor(() => {
@@ -849,7 +851,7 @@ describe('a counted result the member asks to have put right', () => {
       )
 
       await openTheCorrection(user, router)
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/nov-dokaz')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
       await send(user)
 
       expect(
@@ -952,8 +954,8 @@ describe('a run sent back, sent again', () => {
     expect(screen.getByLabelText(/^Događaj/)).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByLabelText('Mesto'), 'a run on a chosen event asks for a town').toBeNull()
 
-    await user.clear(screen.getByLabelText(/Link/))
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/ispravno')
+    await user.clear(await proofBox(user, 'Link'))
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/ispravno')
     await send(user)
 
     await waitFor(() => {
@@ -1047,8 +1049,8 @@ describe('a run sent back, sent again', () => {
   }, SLOW)
 
   it('goes again on the event typed over the one of a race of the calendar, with no key of the old event or of the race', async () => {
-    /* The run was sent back on race 126 of event 1133, "Beogradski maraton". Typing another name
-       over the event breaks both links: the key of the old event and the id of the race go with it,
+    /* The run was sent back on race 126 of event 1133, "Beogradski maraton". Letting go of the race and typing
+       another name over the event breaks both links: the key of the old event and the id of the race go with it,
        and the name typed is the one that travels. A body that kept either of the two numbers, or
        read the name off the run, fails here. */
     const user = setupUser()
@@ -1069,6 +1071,7 @@ describe('a run sent back, sent again', () => {
     renderAt('/sr/rezultat/novi?ponovo=97', 'competitor', ME, undefined, '2027-08-23')
 
     await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
+    await user.click(screen.getByRole('button', { name: 'Promeni' }))
     await user.clear(screen.getByLabelText(/^Događaj/))
     await user.type(screen.getByLabelText(/^Događaj/), 'Nov događaj')
     /* The kind of the event he typed, emptied when the event he had chosen went (V101). */
@@ -1198,8 +1201,8 @@ describe('a run sent back, sent again', () => {
 
       await user.clear(screen.getByLabelText('Minuti'))
       await user.type(screen.getByLabelText('Minuti'), '49')
-      await user.clear(screen.getByLabelText(/Link/))
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/ispravno')
+      await user.clear(await proofBox(user, 'Link'))
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/ispravno')
       await send(user)
 
       await waitFor(() => {
@@ -1272,8 +1275,8 @@ describe('a run sent back, sent again', () => {
       /* THE NAMES LEFT, which is the half that has not moved: a member who corrects only the link
          sends the race the run was sent with, in the words it was sent with. The names are open
          (`ownResult.test.tsx`) and the case below is the member who changes them. */
-      await user.clear(screen.getByLabelText(/Link/))
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/ispravno')
+      await user.clear(await proofBox(user, 'Link'))
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/ispravno')
       await send(user)
 
       await waitFor(() => {
@@ -1370,7 +1373,7 @@ describe('a run sent back, sent again', () => {
       renderAt('/sr/rezultat/novi?ponovo=95', 'competitor', ME, undefined, '2027-08-23')
 
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/^Naziv trke/))
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
       await user.type(screen.getByLabelText(/^Naziv trke/), 'Beogradski')
 
       const rows = await screen.findAllByRole('button', { name: /Beogradski maraton – / }, SOON)
@@ -1414,7 +1417,7 @@ describe('a run sent back, sent again', () => {
       renderAt('/sr/rezultat/novi?ponovo=96', 'competitor', ME, undefined, '2027-08-23')
 
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/^Naziv trke/))
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
       await user.type(screen.getByLabelText(/^Naziv trke/), 'Neka moja trka')
 
       for (const handedBack of [/^Datum trke/, /^Dužina/, /^Uspon/, /^Spust/]) {
@@ -1473,8 +1476,8 @@ describe('a run sent back, sent again', () => {
       renderAt('/sr/rezultat/novi?ponovo=77', 'competitor', HIS, undefined, '2027-08-23')
 
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/Link/))
-      await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/nov-dokaz')
+      await user.clear(await proofBox(user, 'Link'))
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
       await send(user)
 
       await waitFor(() => {
@@ -1835,7 +1838,7 @@ describe('a refusal that says the counted result is not there', () => {
 
     const before = reads()
 
-    await user.type(screen.getByLabelText(/Link/), 'https://primer.rs/nov-dokaz')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
     await send(user)
 
     expect(await screen.findByText(said, undefined, SOON)).toBeVisible()

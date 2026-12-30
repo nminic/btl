@@ -159,3 +159,11 @@ import '../pages/admin/panel/NotesBlock.css'
    `.event-course__what`, which `EventPage.css` stands before. */
 import '../pages/event/route/Route.css'
 import '../pages/admin/RaceCourse.css'
+/* The easier entry of a result (30.12.2026): after `FormRenderer.css`, `DatePicker.css`, `PlaceField.css`, `timeParts.css` and
+   `ActionButton.css`, whose fields they set side by side and whose buttons they size; every selector is their own (`form__row--together`,
+   `timerow`, `proof`, `race-line`, `time-said`) but the parts of a field and the title of a form inside them. */
+import '../forms/togetherRow.css'
+import '../forms/TimeRow.css'
+import '../forms/ProofFields.css'
+import '../pages/event/RaceLine.css'
+import '../pages/event/TimeSaid.css'

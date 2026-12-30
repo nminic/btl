@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import { renderAt } from '../test/render'
 import { setupUser } from '../test/user'
+import { proofBox } from '../test/proof'
 
 /**
  * A race carrying a word that is not one of the three kinds, on the screens that
@@ -109,7 +110,7 @@ describe('a race whose kind is a word the portal does not know', () => {
     await user.type(await screen.findByLabelText(/^Sati/), '3')
     await user.type(screen.getByLabelText(/^Minuti/), '12')
     await user.type(screen.getByLabelText(/^Sekunde/), '5')
-    await user.type(screen.getByLabelText(/^Link ka zvani/), 'https://primer.rs/rezultat')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultat')
     await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
 
     await screen.findByRole('heading', { name: 'Rezultat je poslat' })

@@ -12,23 +12,6 @@
       "maxLength": 120
     },
     {
-      "name": "eventKind",
-      "type": "select",
-      "labelKey": "admin.field.kind",
-      "required": true,
-      "options": [
-        {
-          "value": "race",
-          "labelKey": "event.kind.race"
-        },
-        {
-          "value": "unscored",
-          "labelKey": "event.kind.unscored"
-        }
-      ],
-      "showWhenEmpty": "eventId"
-    },
-    {
       "name": "raceName",
       "type": "text",
       "labelKey": "newResult.raceName",
@@ -40,7 +23,9 @@
       "name": "date",
       "type": "date",
       "labelKey": "newResult.date",
-      "required": true
+      "required": true,
+      "row": 4,
+      "together": true
     },
     {
       "name": "raceKind",
@@ -61,7 +46,8 @@
           "value": "free",
           "labelKey": "race.kind.free"
         }
-      ]
+      ],
+      "row": 4
     },
     {
       "name": "city",
@@ -69,6 +55,24 @@
       "labelKey": "newResult.city",
       "required": true,
       "maxLength": 80,
+      "showWhenEmpty": "eventId",
+      "together": true
+    },
+    {
+      "name": "eventKind",
+      "type": "select",
+      "labelKey": "admin.field.kind",
+      "required": true,
+      "options": [
+        {
+          "value": "race",
+          "labelKey": "event.kind.race"
+        },
+        {
+          "value": "unscored",
+          "labelKey": "event.kind.unscored"
+        }
+      ],
       "showWhenEmpty": "eventId"
     },
     {
@@ -78,7 +82,8 @@
       "required": true,
       "min": 0.1,
       "max": 1000,
-      "row": 1
+      "row": 1,
+      "together": true
     },
     {
       "name": "ascentM",
@@ -105,7 +110,7 @@
       "partOfATime": true,
       "type": "number",
       "labelKey": "newResult.hours",
-      "required": true,
+      "noOptionalWord": true,
       "min": 0,
       "max": 200,
       "integer": true,
@@ -144,13 +149,19 @@
         "field": "photo",
         "orField": "comment"
       },
-      "maxLength": 500
+      "maxLength": 500,
+      "proof": true,
+      "row": 3,
+      "address": true,
+      "patternKey": "form.proof.linkShape"
     },
     {
       "name": "photo",
       "type": "photo",
       "labelKey": "newResult.photo",
-      "hintKey": "newResult.photoHint"
+      "hintKey": "newResult.photoHint",
+      "proof": true,
+      "row": 3
     },
     {
       "name": "comment",
@@ -158,8 +169,12 @@
       "labelKey": "newResult.comment",
       "maxLength": 600,
       "requiredWhenFilled": {
-        "field": "photo"
-      }
+        "field": "photo",
+        "errorKey": "form.proof.photoAlone"
+      },
+      "proof": true,
+      "row": 3,
+      "lines": 2
     }
   ]
 }

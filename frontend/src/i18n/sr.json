@@ -369,6 +369,26 @@
     "empty": "Ovde još nema ničega."
   },
   "form": {
+    "runTime": {
+      "name": "Vreme",
+      "missing": "Upiši vreme. Ako je trka trajala manje od sata, sate preskoči.",
+      "minutesPast": "Minuti i sekunde idu do {max}.",
+      "hoursPast": "Sati idu do {max}."
+    },
+    "proof": {
+      "name": "Dokaz",
+      "oneIsEnough": "Dovoljan je jedan. Uz sliku ide i kratak komentar.",
+      "link": "Link",
+      "photo": "Slika",
+      "comment": "Komentar",
+      "dropLink": "Ukloni link",
+      "dropPhoto": "Ukloni sliku",
+      "dropComment": "Ukloni komentar",
+      "commentNote": "Napiši odakle je rezultat, na primer sa sata ili sa table organizatora.",
+      "missing": "Nedostaje dokaz. Dodaj link, sliku ili komentar.",
+      "photoAlone": "Uz sliku napiši odakle je rezultat.",
+      "linkShape": "Link mora da počinje sa http:// ili https://."
+    },
     "required": "Obavezno polje",
     "optional": "neobavezno",
     "dateShape": "dd/mm/gggg",
@@ -429,7 +449,6 @@
     "explain": "Objašnjenje",
     "country": "Država",
     "explainMark": "i",
-    "clearPhoto": "Obriši",
     "suggested": {
       "one": "{count} trka iz kalendara odgovara",
       "few": "{count} trke iz kalendara odgovaraju",
@@ -1537,6 +1556,17 @@
     "unscored": "Nebodovane trke"
   },
   "newResult": {
+    "timeAndPace": "{time}, tempo {pace} po kilometru",
+    "tooFast": "{time} je brže od svetskog vrha na ovoj dužini. Proveri da li su sati upisani.",
+    "tooLong": "{time} je duže od limita trke, koji je {limit}. Proveri vreme.",
+    "changeTheRace": "Promeni",
+    "changeTheSent": "Izmeni",
+    "proofGiven": "Dokaz: {proof}",
+    "proofOf": {
+      "link": "link",
+      "photo": "slika",
+      "comment": "komentar"
+    },
     "title": "Unos rezultata",
     "notOpen": "Prijava rezultata još nije otvorena",
     "notOpenWhy": "Prijava rezultata se otvara sa prvom sezonom lige.",

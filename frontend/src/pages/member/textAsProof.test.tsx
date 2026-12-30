@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { must } from '../../test/at'
 import { renderAt } from '../../test/render'
 import { serverThat } from '../../test/serverAnswers'
@@ -6,6 +6,7 @@ import { setupUser } from '../../test/user'
 import en from '../../i18n/en.json'
 import sr from '../../i18n/sr.json'
 import { SLOW } from '../../test/slow'
+import { proofBox } from '../../test/proof'
 
 /**
  * WORDS ALONE ARE A PROOF, on the form of a profile, on both roads it sends a run by (PDL P9, „Dokaz uz
@@ -72,7 +73,7 @@ describe('a new run, proved by words alone', () => {
 
     try {
       await aRunWithNoProofYet(user)
-      await user.type(screen.getByLabelText(/Komentar/), 'Sat je stao na 12. km, vreme je sa mog sata.')
+      await user.type(await proofBox(user, 'Komentar'), 'Sat je stao na 12. km, vreme je sa mog sata.')
       await user.click(screen.getByRole('button', SEND))
       await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
 
@@ -93,14 +94,14 @@ describe('a new run, proved by words alone', () => {
     try {
       await aRunWithNoProofYet(user)
 
-      const link = screen.getByLabelText(/^Link/)
+      const link = await proofBox(user, 'Link')
 
       expect(link, 'with nothing else the link is asked for').toBeRequired()
 
-      await user.type(screen.getByLabelText(/Komentar/), '   ')
+      await user.type(await proofBox(user, 'Komentar'), '   ')
       expect(link, 'blanks let the link go').toBeRequired()
 
-      await user.type(screen.getByLabelText(/Komentar/), 'Sat')
+      await user.type(await proofBox(user, 'Komentar'), 'Sat')
       expect(link, 'a word did not let the link go').not.toBeRequired()
     } finally {
       route.stop()
@@ -118,11 +119,11 @@ describe('a new run, proved by words alone', () => {
       await aRunWithNoProofYet(user)
 
       if (comment !== '') {
-        await user.type(screen.getByLabelText(/Komentar/), comment)
+        await user.type(await proofBox(user, 'Komentar'), comment)
       }
 
       await user.click(screen.getByRole('button', SEND))
-      await waitFor(() => expect(screen.getByLabelText(/^Link/)).toHaveAttribute('aria-invalid', 'true'), SOON)
+      expect(await screen.findByText(sr.form.proof.missing, undefined, SOON)).toBeVisible()
 
       expect(route.sent()).toEqual([])
     } finally {
@@ -136,10 +137,10 @@ describe('a new run, proved by words alone', () => {
 
     try {
       await aRunWithNoProofYet(user)
-      await user.type(screen.getByLabelText(/^Link/), 'pogledaj kod mene')
-      await user.type(screen.getByLabelText(/Komentar/), 'Sat je stao.')
+      await user.type(await proofBox(user, 'Link'), 'pogledaj kod mene')
+      await user.type(await proofBox(user, 'Komentar'), 'Sat je stao.')
       await user.click(screen.getByRole('button', SEND))
-      await waitFor(() => expect(screen.getByLabelText(/^Link/)).toHaveAttribute('aria-invalid', 'true'), SOON)
+      expect(await screen.findByText(sr.form.proof.linkShape, undefined, SOON)).toBeVisible()
 
       expect(route.sent()).toEqual([])
     } finally {
@@ -198,9 +199,9 @@ describe('a run sent back, sent again with words alone', () => {
     try {
       renderAt(`${NEW}?ponovo=77`, 'competitor', ME, undefined, TODAY)
       await screen.findByText(/Slika se ne vidi/, undefined, SOON)
-      await user.clear(screen.getByLabelText(/Komentar/))
+      await user.clear(await proofBox(user, 'Komentar'))
       await user.click(screen.getByRole('button', SEND))
-      await waitFor(() => expect(screen.getByLabelText(/^Link/)).toHaveAttribute('aria-invalid', 'true'), SOON)
+      expect(await screen.findByText(sr.form.proof.missing, undefined, SOON)).toBeVisible()
 
       expect(route.sent()).toEqual([])
     } finally {

@@ -464,6 +464,9 @@ describe('how tall a control in a form is', () => {
          at 360, 768, 1280 and 1366 and at 360 with twice the text, and held there by `geometry/writtenPages.geometry.ts`. */
       'components/markdownEditor/ReferenceDialog.tsx',
       'forms/FormRenderer.tsx',
+      /* THE THREE BOXES OF THE TIME OF A RESULT (30.12.2026), taken out of the renderer into a row of their own. Measured in Chrome
+         over the built package at 360, 768 and 1280: each is as tall as the frame that holds the three (`timeParts.css`). */
+      'forms/TimeRow.tsx',
       /* THE FOURTH SCREEN THIS CASE STOPPED, on the day the races of an event stopped being a table
          and became a group of fields per race (owner, 16.10.2026). Measured in Chrome over the built
          package at 360, 768 and 1280, for a new event, a change and a copy, with a race of each of the

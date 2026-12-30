@@ -13,6 +13,7 @@ import { renderAt } from '../../test/render'
 import { setupUser } from '../../test/user'
 import { useSession } from '../../session/useSession'
 import { answeredWith, did, serverThat, type Asked } from '../../test/serverAnswers'
+import { proofBox } from '../../test/proof'
 
 /**
  * What a member may do with a result of their own after sending it.
@@ -359,11 +360,11 @@ describe('a run a moderator sent back', () => {
    * out of the file: the calendar the disc serves holds no race to a limit.
    */
   it.each([
-    ['a length', 'length', 'Polumaraton iz kalendara', [/^Dužina/, /^Uspon/, /^Spust/], [/^Sati/, /^Minuti/, /^Sekunde/]],
-    ['a limit', 'time', 'Šestočasovna trka iz kalendara', [/^Sati/, /^Minuti/, /^Sekunde/], [/^Dužina/, /^Uspon/, /^Spust/]],
+    ['a length', 'length', 'Polumaraton iz kalendara', [/^Dužina/, /^Uspon/, /^Spust/], [/^Sati/, /^Minuti/, /^Sekunde/], '10. 5. 2026. · 21,1 km'],
+    ['a limit', 'time', 'Šestočasovna trka iz kalendara', [/^Sati/, /^Minuti/, /^Sekunde/], [/^Dužina/, /^Uspon/, /^Spust/], '10. 5. 2026. · 6 h'],
   ] as const)(
     'holds the day and every figure a race of %s fixes, where the race is in the calendar',
-    async (_what, kind, name, held, open) => {
+    async (_what, kind, name, held, open, line) => {
       const user = setupUser()
 
       answering(() => [
@@ -379,14 +380,23 @@ describe('a run a moderator sent back', () => {
       await user.click(await screen.findByRole('link', { name: `Ispravi i pošalji ponovo: ${name}` }, SOON))
       await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
 
-      for (const locked of [/^Datum trke/, ...held]) {
-        expect(screen.getByLabelText(locked), String(locked)).toHaveAttribute('readonly')
+      /* On the one line of the race (30.12.2026), which says them, and in no box. */
+      for (const said of [/^Naziv trke/, /^Datum trke/, ...held]) {
+        expect(screen.queryByLabelText(said), String(said)).toBeNull()
       }
 
-      /* And the name of the race is not among them: the day and the figures are held for as long as
-         the race is the one it was (the link the form opens with), and the name is his to change. */
-      for (const free of [/^Naziv trke/, ...open]) {
+      expect(screen.getByText(name)).toBeVisible()
+      expect(screen.getByText(line)).toBeVisible()
+
+      for (const free of open) {
         expect(screen.getByLabelText(free), String(free)).not.toHaveAttribute('readonly')
+      }
+
+      /* And the race is his to change: the day and the figures are the race's only for as long as it is that race. */
+      await user.click(screen.getByRole('button', { name: 'Promeni' }))
+      for (const free of [/^Naziv trke/, /^Datum trke/, ...held]) {
+        expect(screen.getByLabelText(free), String(free)).not.toHaveAttribute('readonly')
+        expect(screen.getByLabelText(free), String(free)).toHaveValue('')
       }
     },
     SLOW,
@@ -438,8 +448,8 @@ describe('a run a moderator sent back', () => {
       screen.getByRole('link', { name: 'Ispravi i pošalji ponovo: Trka oko Palićkog jezera' }),
     )
     await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-    await user.clear(screen.getByLabelText(/^Link/))
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/ispravno')
+    await user.clear(await proofBox(user, 'Link'))
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/ispravno')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     expect(await screen.findByText('Rezultat je ponovo poslat.', undefined, SOON)).toBeVisible()
@@ -512,8 +522,8 @@ describe('a run a moderator sent back', () => {
       screen.getByRole('link', { name: `Ispravi i pošalji ponovo: ${sentBackFor.raceName}` }),
     )
     await screen.findByText(/Ispravljaš rezultat koji je odbijen/, undefined, SOON)
-    await user.clear(screen.getByLabelText(/^Link/))
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/nov-dokaz')
+    await user.clear(await proofBox(user, 'Link'))
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/nov-dokaz')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     expect(await screen.findByText('Rezultat je ponovo poslat.', undefined, SOON)).toBeVisible()
@@ -831,7 +841,7 @@ describe('a result that has been counted', () => {
 
     fireEvent.change(screen.getByLabelText(/^Datum trke/), { target: { value: '01/01/2020' } })
 
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
     await screen.findByText('Rezultat je ponovo poslat.')
 
@@ -944,7 +954,7 @@ describe('a result that has been counted', () => {
 
     await user.click(row.getByRole('link', { name: /^Izmeni rezultat/ }))
     await screen.findByText(/Menjaš rezultat koji je već uračunat/)
-    await user.type(screen.getByLabelText(/^Link/), '   ')
+    await user.type(await proofBox(user, 'Link'), '   ')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     expect(
@@ -973,7 +983,7 @@ describe('a result that has been counted', () => {
 
     fireEvent.change(screen.getByLabelText(/^Naziv trke/), { target: { value: 'Sasvim druga trka' } })
 
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
     await screen.findByText('Rezultat je ponovo poslat.')
 
@@ -1002,7 +1012,7 @@ describe('a result that has been counted', () => {
       await screen.findByText(/mora da ide dokaz: link ka zvaničnim rezultatima, slika ili komentar/),
     ).toBeVisible()
 
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     expect(await screen.findByText('Rezultat je ponovo poslat.')).toBeVisible()
@@ -1022,7 +1032,7 @@ describe('a result that has been counted', () => {
 
     await user.click(row.getByRole('link', { name: /^Izmeni rezultat/ }))
     await screen.findByText(/Menjaš rezultat koji je već uračunat/)
-    await user.type(screen.getByLabelText(/Komentar/), '   ')
+    await user.type(await proofBox(user, 'Komentar'), '   ')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     /* Waits of half the case's clock, so a screen that never says it fails on its own assertion and
@@ -1038,7 +1048,7 @@ describe('a result that has been counted', () => {
     ).toBeVisible()
     expect(writes()).toHaveLength(0)
 
-    await user.type(screen.getByLabelText(/Komentar/), 'Sat je stao, vreme je sa telefona.')
+    await user.type(await proofBox(user, 'Komentar'), 'Sat je stao, vreme je sa telefona.')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
     expect(await screen.findByText('Rezultat je ponovo poslat.', undefined, SOON)).toBeVisible()
@@ -1073,7 +1083,7 @@ describe('a result that has been counted', () => {
 
     await user.click(row.getByRole('link', { name: /^Izmeni rezultat/ }))
     await screen.findByText(/Menjaš rezultat koji je već uračunat/)
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
     await screen.findByText('Rezultat je ponovo poslat.')
 
@@ -1359,7 +1369,7 @@ describe('a result that has been counted', () => {
 
       await user.click(row.getByRole('link', { name: /^Izmeni rezultat/ }))
       await screen.findByText(/Menjaš rezultat koji je već uračunat/)
-      await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+      await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
       await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
 
       expect(await screen.findByText('Rezultat je ponovo poslat.')).toBeVisible()

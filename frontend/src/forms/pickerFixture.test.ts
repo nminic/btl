@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { screen, within } from '@testing-library/react'
-import { first, htmlElement, must } from '../test/at'
+import { cleanup, screen, within } from '@testing-library/react'
+import results from '../test/mock/results.json'
+import { htmlElement, must } from '../test/at'
 import { chainToShell, controlsOf, markupOf, nameOf } from '../test/chain'
 import { renderAt } from '../test/render'
-import { setupUser } from '../test/user'
 
 /**
  * The chain the calendar button really stands in, held against the one the browser
@@ -40,6 +40,9 @@ const ME = '000007'
 /* In the first season, where the event of the race is offered (PDL P9, 19.10.2026). */
 const TODAY = '2027-08-23'
 
+/** A counted result of his, whose correction holds the day. */
+const COUNTED = must(results.find((one) => one.memberNumber === ME), 'a counted result of the member')
+
 /** The classes of an element, in an order neither document chose. */
 function classesOf(one: Element): string {
   return [...one.classList].sort().join(' ')
@@ -65,13 +68,11 @@ describe('the calendar button a browser measures', () => {
 
     holder.innerHTML = markupOf(script, 'LOCKED_DATE')
 
-    const user = setupUser()
-
     renderAt('/sr/rezultat/novi', 'competitor', ME, undefined, TODAY)
 
-    /* The live one before the race is chosen and the refused one after, out of the same
-       screen: this form has one date field, and the fixture stands them side by side
-       because a difference needs two controls the same sheet reaches the same way. */
+    /* The live one of a new result and the refused one of a correction: this form has one date
+       field, and the fixture stands them side by side because a difference needs two controls
+       the same sheet reaches the same way. */
     await screen.findByLabelText(/^Naziv trke/)
 
     /* The whole chain of the live one and not its name alone. The walk below goes upward
@@ -85,10 +86,11 @@ describe('the calendar button a browser measures', () => {
        because a moment later this very form will lock it. */
     const freeBox = classesOf(screen.getByLabelText(/^Datum/))
 
-    await user.type(screen.getByLabelText(/^Događaj/), 'beogradski maraton')
-    await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
-    await user.type(screen.getByLabelText(/^Naziv trke/), 'beogradski maraton')
-    await user.click(first(within(screen.getByRole('list', { name: '' })).getAllByRole('button')))
+    /* The refused one out of the same form on its other road, the correction of a counted result, which holds the day: the
+       race chosen on a new one is one line since 30.12.2026 and draws no date. */
+    cleanup()
+    renderAt(`/sr/rezultat/novi?ispravka=${COUNTED.id}`, 'competitor', ME, undefined, TODAY)
+    await screen.findByText(/Menjaš rezultat koji je već uračunat/)
 
     const held = opener()
 

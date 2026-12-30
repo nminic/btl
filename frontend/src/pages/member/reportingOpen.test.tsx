@@ -8,6 +8,7 @@ import { setupUser } from '../../test/user'
 import { serverThat } from '../../test/serverAnswers'
 import { SLOW } from '../../test/slow'
 import { myOwnRecordFromMe, whoIAm } from '../../test/theAnswer'
+import { proofBox } from '../../test/proof'
 
 /**
  * THE WAY TO REPORT A RESULT, WHILE THE SERVER NAMES NO SEASON OPEN FOR IT AND ONCE IT DOES.
@@ -271,7 +272,7 @@ describe('the confirmation after a correction of a counted result', () => {
 
     await screen.findByText(/Menjaš rezultat koji je već uračunat/, undefined, SOON)
     await theAnswerHasArrived()
-    await user.type(screen.getByLabelText(/^Link/), 'https://primer.rs/rezultati')
+    await user.type(await proofBox(user, 'Link'), 'https://primer.rs/rezultati')
     await user.click(screen.getByRole('button', { name: /^Pošalji/ }))
     await screen.findByText('Rezultat je ponovo poslat.', undefined, SOON)
   }

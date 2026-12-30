@@ -187,6 +187,19 @@ export function formatDuration(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${padded}` : padded
 }
 
+/** Several things in one sentence, with the word of the language before the last: „slika i komentar". */
+export function formatList(things: string[], locale: string): string {
+  return new Intl.ListFormat(intlTag(locale), { type: 'conjunction' }).format(things)
+}
+
+/** How long one kilometre took, „5:00": the minutes as they are said, never with a nought in front, and past an hour still
+ *  minutes, which is how a pace is spoken. */
+export function formatPace(totalSeconds: number, kilometers: number): string {
+  const seconds = Math.round(totalSeconds / kilometers)
+
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 /* Time on the course, in the shape the owner asked for: 299 h 49' 43''. Not the
  * same as a race time, which is a clock reading and stays hh:mm:ss; this is a
  * quantity of time, and the marks say so. */

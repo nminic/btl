@@ -1,0 +1,94 @@
+/* THE PROOF OF A RESULT AS ONE CHOICE (`ProofFields.tsx`, the draft of 30.12.2026): three equal buttons in a row at every
+   width, and under them only what was opened, each field with its cross at the end. */
+.proof {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-inline-size: 34rem;
+}
+
+.proof__rule,
+.proof__note {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.proof__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+
+.proof__choice {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: 3.75rem;
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.proof__choice:hover {
+  border-color: var(--text-muted);
+}
+
+/* Open, in the dress of a taken choice (`.choice__input:checked` in FormRenderer.css, where the two are measured), and said
+   by `aria-expanded` to whoever does not see it. */
+.proof__choice[aria-expanded='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.proof--missing .proof__choice {
+  border-color: var(--down);
+}
+
+.proof__icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+/* The name over the box, the box and its cross on one line, and what is said about it under both. The field and what it is
+   made of stand on the one grid, so the cross is beside the box however tall the name grows. */
+.proof__one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-8);
+  margin-block-start: var(--space-12);
+}
+
+.proof__one > .field {
+  display: contents;
+}
+
+.proof__one > .field > *,
+.proof__note {
+  grid-column: 1 / -1;
+}
+
+.proof__one > .field > .field__control {
+  grid-column: 1;
+  grid-row: 2;
+  min-inline-size: 0;
+}
+
+.proof__one > .proof__drop.action {
+  grid-column: 2;
+  grid-row: 2;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+}

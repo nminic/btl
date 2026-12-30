@@ -20,6 +20,7 @@ import { useI18n } from '../i18n/useI18n'
 export function LongBox({
   value,
   maxLength,
+  lines,
   leftId,
   onChange,
   ...rest
@@ -31,6 +32,8 @@ export function LongBox({
    *  so the counting is drawn only where there is something to count down
    *  from. */
   maxLength: number | undefined
+  /** How tall it is, where the definition says so and it is not worked out from the room (`FieldDef.lines`). */
+  lines?: number
   /** The id of the line that counts the room down, which the field points at
    *  with `aria-describedby`: the count is read on the way in rather than left
    *  to whoever can see it. */
@@ -70,7 +73,7 @@ export function LongBox({
            being a box and becomes the screen: the page editor holds eight
            thousand characters, which at sixty to a line is a hundred and
            thirty-four rows. */
-        rows={maxLength === undefined ? undefined : Math.min(10, Math.ceil(maxLength / 60))}
+        rows={lines ?? (maxLength === undefined ? undefined : Math.min(10, Math.ceil(maxLength / 60)))}
         value={value}
         maxLength={maxLength}
         /* What the browser is about to throw away, counted before it does. The

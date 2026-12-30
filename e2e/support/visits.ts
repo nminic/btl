@@ -28,6 +28,13 @@ export async function press(control: Locator): Promise<void> {
   await control.click()
 }
 
+/** The box of the link of a result, which stands closed until its button under „Dokaz" is pressed (`ProofFields.tsx`). */
+export async function theLink(page: Page): Promise<Locator> {
+  await press(page.getByRole('button', { name: words('form.proof.link'), exact: true }))
+
+  return page.getByLabel(new RegExp(`^${literally(words('newResult.link'))}`))
+}
+
 /** Waits for what only the next screen has, by an assertion and with a wait shorter than the case's own. */
 export const shown = (what: Locator, why?: string) => expect(what, why).toBeVisible({ timeout: 30_000 })
 

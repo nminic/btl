@@ -9,7 +9,7 @@ import { unosRezultata } from '../../forms/definitions'
 import type { FieldError, FormValues } from '../../forms/types'
 import { fieldDate } from '../../forms/dateField'
 import { raceKind } from '../../data/raceKind'
-import type { RaceKind, Result, SentRun } from '../../data/types'
+import type { Race, RaceKind, Result, SentRun } from '../../data/types'
 import { useUnscoredResults } from '../../data/unscoredResults'
 import {
   combinePair,
@@ -22,7 +22,10 @@ import {
 } from '../../data/useResource'
 import { Resource } from '../../components/Resource'
 import { useToday } from '../../clock/useClock'
-import { fromBoxes, inBoxes, noTime } from '../../forms/clock'
+import { fromBoxes, inWrittenBoxes, noTime } from '../../forms/clock'
+import { RaceLine, type NamedRace } from '../event/RaceLine'
+import { aboutTheTime, kmInTheBox } from '../event/TimeSaid'
+import { ChangeWhatWasSent, proofIn, whatIsSent, WhatWasSent } from './WhatWasSent'
 import { eventsToOffer, racesOfTheChosenEvent } from './eventsToOffer'
 import { aReportIsOpen } from './reportingOpen'
 import { useSeasonsOpenForAReport } from './useSeasonsOpenForAReport'
@@ -57,6 +60,8 @@ import './Member.css'
  * as a prop, and a fresh object every render is a changed prop every render. */
 const ISPRAVKA_PREBROJANOG = {
   ...unosRezultata,
+  /* The owner chose this sentence for a correction (28.11.2026), so it stays where the new form has one of its own. */
+  proofMissingKey: 'newResult.needsProof',
   /* And not the kind of its event either, which is the race's (V101): a correction is the same run at the
      same race („Menja se sve osim trke"). */
   fields: unosRezultata.fields.filter(
@@ -92,6 +97,17 @@ function aFigureOrNothing(box: unknown): number | null {
  *  waiting draws the form at once. */
 const NOTHING_TO_WAIT_FOR: ResourceState<unknown> = { status: 'ready', data: null }
 
+/** The race of a run already sent, as the run carries it, for as long as the calendar has not been read. */
+function asARace(one: SentRun): NamedRace {
+  return {
+    name: one.raceName,
+    date: one.raceDate,
+    kind: raceKind(one.raceKind),
+    distanceKm: one.distanceKm,
+    limitSeconds: one.seconds,
+  }
+}
+
 /**
  * A result that has already been counted, put back into the form.
  *
@@ -111,7 +127,9 @@ function filledFromCounted(one: Result): FormValues {
     distanceKm: String(one.distanceKm),
     ascentM: String(one.ascentM),
     descentM: String(one.descentM),
-    ...inBoxes(one.seconds),
+    ...inWrittenBoxes(one.seconds),
+    /* No box draws it: it says which race the limit is read off. */
+    raceId: String(one.raceId),
     link: '',
     photo: '',
     comment: '',
@@ -168,7 +186,7 @@ function filledFrom(one: SentRun): FormValues {
     distanceKm: String(one.distanceKm),
     ascentM: String(one.ascentM),
     descentM: String(one.descentM),
-    ...inBoxes(one.seconds),
+    ...inWrittenBoxes(one.seconds),
     link: one.link,
     /* No picture: the route answers none, because a picture is deleted once it has been
        decided (ADL A12), and none can be sent to the server yet (`tellTheServer` below says
@@ -266,41 +284,80 @@ export function NewResult() {
 
   /* A screen of its own below, because the runs sent back are asked for BY WHOM
      (`useMyResultSubmissions` takes the member), and a hook cannot wait for the check above. */
-  return <TheForm me={who.memberNumber} />
+  return <TheFormOrItsConfirmation me={who.memberNumber} />
 }
 
-function TheForm({ me }: { me: string }) {
-  const { locale, t } = useI18n()
-  /**
-   * THAT there has been an entry, and whether it was a correction or a run sent again, once
-   * there has been one.
-   *
-   * The second cannot be worked out afterwards: a run sent again is a new row on the list
-   * beside the one that was sent back, so the screen would say the ordinary thing about it. So
-   * it travels.
-   *
-   * **What no longer travels is the number of points.** It did until 28.09.2026,
-   * and only because the confirmation printed it; the owner ended that („Ne vidim
-   * razlog da se ispisuju bilo kome prilikom unosa parametara prijave rezultata"),
-   * so what is left is the presence of an entry, read the way `RateEvent.tsx` and
-   * `ReportResult.tsx` read theirs.
-   */
-  /* **Held by the address, not by the screen.** Drawn in place, the entry under the
-     confirmation was this form, filled in and already sent, so the browser's own way back
-     offered the member the chance to send the same result a second time. That is exactly
-     the case the owner named on 05.09.2026: „Nazad sa potvrde poslatog rezultata treba da
-     vodi na formu Moji rezultati, a ne na formu za slanje rezultata."
-
-     Read without asserting a type over a value this screen did not make (ADL A14), the
-     same way `pages/sent.ts` reads it. */
+function TheFormOrItsConfirmation({ me }: { me: string }) {
+  /* Held by the address and not by the screen (`pages/sent.ts`), so the browser's own way back leads to „Moji rezultati" and
+     not to a form already sent (owner, 05.09.2026). */
   const confirmed = useSent()
-  const done =
-    confirmed === undefined
-      ? null
-      : {
-          again: Reflect.get(Object(confirmed), 'again') === true,
-          changed: Reflect.get(Object(confirmed), 'changed') === true,
-        }
+  /* THE SEASONS HE MAY SEND A RUN OF, which the server says (`/api/me`). Read once over the two, so the confirmation has its
+     links at once and does not wait for an answer the form already had. */
+  const open = useSeasonsOpenForAReport(me)
+
+  return confirmed === undefined ? <TheForm me={me} open={open} /> : <TheConfirmation open={open} sent={confirmed} />
+}
+
+/**
+ * WHAT STANDS AFTER THE SENDING. Not a face of the form but a screen in its place: „Izmeni" and „Unesi još jedan" lead from
+ * here to the address of the form, and a form kept under this one would open with the list of runs it read before the
+ * sending, on which what was just sent is not yet, or stands with its old figures.
+ *
+ * <p>Which of the three it was travels with it (`again`, `changed`), because it cannot be worked out afterwards: a run sent
+ * again is a new row beside the one that was sent back.
+ */
+function TheConfirmation({ open, sent }: { open: ResourceState<number[]>; sent: unknown }) {
+  const { locale, t } = useI18n()
+  const seasons = open.status === 'ready' ? open.data : null
+  const again = Reflect.get(Object(sent), 'again') === true
+  const changed = Reflect.get(Object(sent), 'changed') === true
+
+  return (
+    <div className="member" role="status">
+      <h1>{t(changed ? 'newResult.changedTitle' : 'newResult.doneTitle')}</h1>
+      {/* What happens next, and not what the run is worth. This said the number
+          the browser had worked out, and then took it back in the next breath,
+          „Račun nije konačan" - because the administration settles the kind and
+          the time at verification, and on a timed race the time is the race's own
+          limit, so a result sent as 1:52:10 could be counted as 3:00:00 and be
+          worth a third of what the line said.
+
+          Owner, 28.09.2026, asked about the timed race alone and answering over
+          both kinds: „bodovi ni na dužinskoj ni na vremenskoj trci ne ulaze u
+          obračun pre verifikacije. Ne vidim razlog da se ispisuju bilo kome
+          prilikom unosa parametara prijave rezultata. Ako ga zanima koliko će
+          bodova dobiti, neka se igra kalkulatorom na naslovnoj strani portala."
+          The caveat went with the number, there being nothing left for it to
+          stand beside. */}
+      <p>
+        {changed
+          ? t('newResult.changedWaiting')
+          : again
+            ? t('newResult.againDone')
+            : t('newResult.doneWaiting')}
+      </p>
+      <WhatWasSent sent={sent} />
+      <p className="member__actions">
+        <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
+          {t('newResult.toMine')}
+        </Link>{' '}
+        <ChangeWhatWasSent sent={sent} />{' '}
+        {/* „UNESI JOŠ JEDAN" LEADS TO THE FORM FOR A NEW RESULT, so it stands on the same condition as the three
+            other ways to it (PDL P9, 24.11.2026; independent review of PR 828, 24.11.2026): after the correction
+            of a counted result, which stays open to a member while no season is, the link would lead him to
+            „Prijava rezultata još nije otvorena". Not drawn until the server has said a season is open. */}
+        {seasons !== null && aReportIsOpen(seasons) && (
+          <Link className="button button--secondary" to={`/${locale}/rezultat/novi`}>
+            {t('newResult.another')}
+          </Link>
+        )}
+      </p>
+    </div>
+  )
+}
+
+function TheForm({ me, open }: { me: string; open: ResourceState<number[]> }) {
+  const { locale, t } = useI18n()
   const confirm = useSend()
   /* What the server answered, where it answered anything but „done". A result that went
      through leaves this screen for the confirmation, so the only answer this ever holds is
@@ -351,12 +408,11 @@ function TheForm({ me }: { me: string }) {
      typed one (the box is drawn only then, `showWhenEmpty`). Nothing until the form has said anything. */
   const [inTheBoxes, setInTheBoxes] = useState<{ eventId: string; eventKind: string; chosen: string } | null>(null)
   const sent = useMyResultSubmissions(me, revision)
-  /* THE SEASONS HE MAY SEND A RUN OF, which the server says (`/api/me`): the lists offer nothing of
+  /* The seasons (`open`): the lists offer nothing of
      any other, and the day is held to them (PDL P9, 19.10.2026). Not waited for: the form is drawn
      without them, the box for the event says it when they could not be read (`offeringEvents`), and
      the day is held to them only once they are known - the server holds it either way
      (`theRaceIsOutsideTheSeason`). */
-  const open = useSeasonsOpenForAReport(me)
   const seasons = open.status === 'ready' ? open.data : null
   /* The two reads the list of events is made from, as one: a failure of either says so. */
   const offeringEvents = combinePair(events, open)
@@ -489,6 +545,11 @@ function TheForm({ me }: { me: string }) {
    * `theRaceIsNamedTwice` when a kind, a town or a country arrives beside a `raceId`, so a body
    * that carried them on every road would have been turned away on every race of the calendar.
    */
+  /** The race of the calendar the form is about, once the calendar has been read. */
+  function raceOf(values: FormValues): Race | undefined {
+    return races.status === 'ready' ? races.data.find((one) => String(one.id) === values.raceId) : undefined
+  }
+
   function whereItGoes(values: FormValues): Promise<Answer> {
     const figures = {
       distanceKm: Number(values.distanceKm),
@@ -615,6 +676,20 @@ function TheForm({ me }: { me: string }) {
        comment on `done` above says cannot be worked out afterwards. Not what the run is worth:
        nothing prints that any more (owner, 28.09.2026). */
     confirm(`/${locale}/moji-rezultati`, {
+      ...whatIsSent(
+        {
+          name: String(values.raceName),
+          date: String(values.date),
+          /* The race's own where it is one of the calendar: the box of the kind is not drawn there and still holds what the form
+             started with. */
+          kind: raceKind(String(raceOf(values)?.kind ?? values.raceKind)),
+          distanceKm: Number(values.distanceKm),
+        },
+        fromBoxes(values),
+        /* The picture sent before stays with a run that waits, unless a new one takes its place. */
+        waitingOne?.hasPicture === true ? [...proofIn(values), 'photo'] : proofIn(values),
+        answer.body,
+      ),
       again: named !== undefined && waitingOne === undefined,
       changed: waitingOne !== undefined,
     })
@@ -628,49 +703,6 @@ function TheForm({ me }: { me: string }) {
     }
 
     void tellTheServer(values)
-  }
-
-  if (done !== null) {
-    return (
-      <div className="member" role="status">
-        <h1>{t(done.changed ? 'newResult.changedTitle' : 'newResult.doneTitle')}</h1>
-        {/* What happens next, and not what the run is worth. This said the number
-            the browser had worked out, and then took it back in the next breath,
-            „Račun nije konačan" - because the administration settles the kind and
-            the time at verification, and on a timed race the time is the race's own
-            limit, so a result sent as 1:52:10 could be counted as 3:00:00 and be
-            worth a third of what the line said.
-
-            Owner, 28.09.2026, asked about the timed race alone and answering over
-            both kinds: „bodovi ni na dužinskoj ni na vremenskoj trci ne ulaze u
-            obračun pre verifikacije. Ne vidim razlog da se ispisuju bilo kome
-            prilikom unosa parametara prijave rezultata. Ako ga zanima koliko će
-            bodova dobiti, neka se igra kalkulatorom na naslovnoj strani portala."
-            The caveat went with the number, there being nothing left for it to
-            stand beside. */}
-        <p>
-          {done.changed
-            ? t('newResult.changedWaiting')
-            : done.again
-              ? t('newResult.againDone')
-              : t('newResult.doneWaiting')}
-        </p>
-        <p className="member__actions">
-          <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
-            {t('newResult.toMine')}
-          </Link>{' '}
-          {/* „UNESI JOŠ JEDAN" LEADS TO THE FORM FOR A NEW RESULT, so it stands on the same condition as the three
-              other ways to it (PDL P9, 24.11.2026; independent review of PR 828, 24.11.2026): after the correction
-              of a counted result, which stays open to a member while no season is, the link would lead him to
-              „Prijava rezultata još nije otvorena". Not drawn until the server has said a season is open. */}
-          {seasons !== null && aReportIsOpen(seasons) && (
-            <Link className="button button--secondary" to={`/${locale}/rezultat/novi`}>
-              {t('newResult.another')}
-            </Link>
-          )}
-        </p>
-      </div>
-    )
   }
 
   /* THE FORM IS NOT DRAWN WHILE THE SERVER NAMES NO SEASON OPEN FOR HIS REPORT (PDL P9, owner,
@@ -802,44 +834,36 @@ function TheForm({ me }: { me: string }) {
                Only a new run or a run sent again: a correction of a counted result keeps the day it
                was counted on, which is not his to change. */
             check={(values): Record<string, FieldError> =>
-              correctsACountedResult || seasons === null || !outsideTheSeasons(values.date, seasons)
-                ? {}
-                : { date: { key: 'newResult.outsideTheSeason' } }
+              ({
+                ...(correctsACountedResult || seasons === null || !outsideTheSeasons(values.date, seasons)
+                  ? {}
+                  : { date: { key: 'newResult.outsideTheSeason' } }),
+                ...(noTime(values) ? { minutes: { key: 'newResult.needsTime' } } : {}),
+              })
             }
-            /* And a counted result does not go back into the queue on somebody's
-               word alone: „menja i dostavlja dokaz za tu izmenu" (owner,
-               27.08.2026). Any of the three proofs will do, which is the set the portal
-               already treats as one (PDL P9: a link, a picture that carries a comment
-               with it, or words alone: owner, 09.10.2026, „tekst sam je dovoljan dokaz
-               i bez slike", on every road of sending, 03.10.2026).
-
-               Refused rather than the fields made required, because the requirement
-               is about this one road in: on every other road both are optional, and a
-               form definition is one shape for all of them. */
-            alsoRefuses={(values) =>
-              /* Trimmed here, because what arrives here is not. The form hands this
-                 function what is on the screen and hands `onSubmit` the trimmed copy
-                 (`FormRenderer`), so three spaces in Link read as proof and the
-                 sentence that explains what is missing never appeared: the member saw
-                 only the general complaint about an empty field, which is true and
-                 says nothing about this road in particular. Measured by a review on
-                 28.08.2026; the sending itself was refused either way, so what was
-                 lost was the explanation and not the guard. */
-              fixingOne !== undefined &&
-              String(values.link).trim() === '' &&
-              String(values.photo).trim() === '' &&
-              String(values.comment).trim() === ''
-                ? 'newResult.needsProof'
-                : /* And a result run in no time at all, which no single box can refuse
-                     because each of the three is right to take nought on its own: a
-                     race of forty five minutes has nought hours (owner, 31.08.2026:
-                     „Ne sme da se popuni 0:0:0!"). Asked of the one place that holds
-                     that rule, so this form and the panel in the verification queue
-                     refuse the same thing. */
-                  noTime(values)
-                  ? 'newResult.needsTime'
-                  : undefined
-            }
+            /* The rule that a time is a time (owner, 31.08.2026: „Ne sme da se popuni 0:0:0!") stands with
+               it since 30.12.2026, said under the boxes it is about. That a counted result does not go back
+               into the queue on somebody's word alone („menja i dostavlja dokaz za tu izmenu", owner,
+               27.08.2026) is asked by the definition, on every road the same, and said in the owner's own
+               sentence on this one (`proofMissingKey` above). */
+            aboutTheTime={aboutTheTime(kmInTheBox, (values) => raceOf(values)?.cutoffSeconds ?? 0)}
+            /* THE CHOSEN RACE IS ONE LINE AND „PROMENI" (owner, 30.12.2026, chosen between the outcomes
+               offered), in place of the four fields it held from 23.08.2026. What the race does not say is
+               still asked for under it: the length of a timed race, all of it on a free one. */
+            chosen={{
+              field: 'raceName',
+              hides: ['eventName', 'raceKind'],
+              draw: (values, change) =>
+                [raceOf(values) ?? (reopened && asARace(reopened))]
+                  .filter((one) => one !== undefined)
+                  .map((one) => (
+                    <RaceLine key="race" race={one}>
+                      <button type="button" className="button button--secondary" onClick={change}>
+                        {t('newResult.changeTheRace')}
+                      </button>
+                    </RaceLine>
+                  )),
+            }}
             /* THE LIST OF RACES, OR THE WAY IT FAILED TO COME. A list that could not be read says so,
                beside the box it is typed against, with the button that asks again (decision of
                03.10.2026, chosen between the outcomes offered, in the words of the PDL's record of it
