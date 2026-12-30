@@ -27,7 +27,11 @@
   grid-auto-columns: auto;
   grid-auto-flow: column;
   justify-content: start;
-  column-gap: var(--space-2);
+}
+
+/* And two pixels nearer to the star, without which „The kind of race" in those letters is one pixel wider than its half. */
+.form__row--together > .field > .field__head > .hint {
+  margin-inline-start: calc(-1 * var(--space-2));
 }
 
 .form__row--together .field__control {
