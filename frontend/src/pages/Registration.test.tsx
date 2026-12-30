@@ -27,6 +27,7 @@ import { SessionProvider } from '../session/SessionProvider'
 import { Registration } from './Registration'
 import { OLD_ENOUGH } from './account/formOpened'
 import { typeATownTheCodebookKnows } from '../test/town'
+import { proofBox } from '../test/proof'
 
 /* EVERY WAIT OF THIS FILE IS GIVEN HALF OF THE TIME A CASE HAS, the shape of `pages/admin/saveWhileSaving.test.tsx`
    (review of PR 814, finding on the cases that go through without a telephone). The global is `SLOW` for both
@@ -1410,7 +1411,7 @@ describe('Registration once it is open', () => {
       </ClockProvider>,
     )
 
-    const field = inputElement(await screen.findByLabelText(/Slika kao dokaz/))
+    const field = inputElement(await proofBox(user, 'Slika'))
     const file = new File(['sadržaj'], 'sat.jpg', { type: 'image/jpeg' })
 
     await user.upload(field, file)
@@ -1420,9 +1421,9 @@ describe('Registration once it is open', () => {
        fails saying the list was empty rather than passing on an undefined. */
     expect(first(field.files ?? []).name).toBe('sat.jpg')
 
-    // Clearing it must leave nothing behind rather than the word undefined.
-    await user.upload(field, [])
-    expect(field.files).toHaveLength(0)
+    /* Taken back by the cross beside it, and opened again it holds nothing. */
+    await user.click(screen.getByRole('button', { name: sr.form.proof.dropPhoto }))
+    expect(inputElement(await proofBox(user, 'Slika')).files).toHaveLength(0)
   })
 
   it('puts the confirmation box before the words it confirms', () => {
