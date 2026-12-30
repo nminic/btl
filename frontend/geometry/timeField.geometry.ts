@@ -340,9 +340,9 @@ for (const { language } of LANGUAGES) {
           pairs: [...form.querySelectorAll('.form__row--together, .field--place')]
             .filter((row) => row.querySelectorAll('.field__label').length === 2)
             .map((row) => [...row.querySelectorAll('.field__label')].map((name) => {
-              const { left, top } = name.getBoundingClientRect()
+              const { left, top, height } = name.getBoundingClientRect()
 
-              return { left, top, size: getComputedStyle(name).fontSize }
+              return { left, top, height, size: getComputedStyle(name).fontSize }
             })),
           size: getComputedStyle(form.querySelector('.field__label') ?? form).fontSize,
         }
@@ -358,6 +358,7 @@ for (const { language } of LANGUAGES) {
       /* With the text at 200 % on a telephone the two stand one under the other. */
       if (at.text === 100) {
         expect(seen.pairs.map(([one, other]) => Math.round((one?.top ?? 0) - (other?.top ?? 0))), 'the names of a pair stand apart').toEqual([0, 0])
+        expect(new Set(seen.pairs.flat().map((name) => Math.round(name.height))).size, 'a name of a pair breaks').toBe(1)
         expect(Math.abs((seen.pairs[0]?.[1]?.left ?? 0) - (seen.pairs[1]?.[1]?.left ?? 1)), 'the two pairs part at two places').toBeLessThanOrEqual(0.5)
       }
     })
