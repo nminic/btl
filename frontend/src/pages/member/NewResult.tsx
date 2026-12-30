@@ -642,7 +642,9 @@ function TheForm({ me }: { me: string }) {
         {
           name: String(values.raceName),
           date: String(values.date),
-          kind: raceKind(String(values.raceKind ?? raceOf(values)?.kind)),
+          /* The race's own where it is one of the calendar: the box of the kind is not drawn there and still holds what the form
+             started with. */
+          kind: raceKind(String(raceOf(values)?.kind ?? values.raceKind)),
           distanceKm: Number(values.distanceKm),
         },
         fromBoxes(values),
