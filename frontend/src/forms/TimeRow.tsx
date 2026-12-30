@@ -125,10 +125,6 @@ export function TimeRow({
   }
 
   function typed(box: Box, text: string) {
-    if (locked) {
-      return
-    }
-
     const was = boxes[box]
     const added = text.startsWith(was) && text.length === was.length + 1 ? text.slice(-1) : ''
     const alone = BOXES.every((one) => one === box || boxes[one] === '')
@@ -185,7 +181,7 @@ export function TimeRow({
     if (event.key === 'Backspace' && boxes[box] === '' && box !== 'hours') {
       event.preventDefault()
       run.current = null
-      drawn.current[box === 'seconds' ? 'minutes' : 'hours']?.focus()
+      goBackTo(drawn.current[box === 'seconds' ? 'minutes' : 'hours'])
     }
 
     if (event.key === 'Enter' && box !== 'seconds') {
@@ -198,6 +194,12 @@ export function TimeRow({
       event.preventDefault()
       closed(box)
     }
+  }
+
+  /** Behind the last digit and not over all of them, so the next Backspace takes one digit and not the whole box. */
+  function goBackTo(one: HTMLInputElement | null | undefined) {
+    one?.focus()
+    one?.setSelectionRange(one.value.length, one.value.length)
   }
 
   function closesAsHours(): boolean {

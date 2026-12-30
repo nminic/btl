@@ -50,6 +50,8 @@ describe('the choice of the proof', () => {
     await user.click(button('Link'))
     expect(open()).toEqual(['Link'])
     expect(link()).toHaveFocus()
+    /* The keyboard of an address on a telephone, and never the check of an address by the browser. */
+    expect([link().getAttribute('inputmode'), link().getAttribute('type')]).toEqual(['url', 'text'])
     expect(button('Link')).toHaveAttribute('aria-controls', 'proof-link')
 
     await user.click(button('Link'))

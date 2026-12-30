@@ -127,7 +127,8 @@ describe('a time typed in one go', () => {
     /* The cursor waits in the seconds, which are empty: that press goes back to the minutes. */
     expect([stands(), cursor()]).toEqual(['1|45|', 'Minuti'])
 
-    await user.keyboard('{End}{Backspace}')
+    /* One digit and not the whole box. */
+    await user.keyboard('{Backspace}')
     expect(stands()).toBe('1|4|')
 
     await user.keyboard('{Backspace}{Backspace}')
