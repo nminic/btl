@@ -294,6 +294,29 @@ for (const { language } of LANGUAGES) {
   }
 }
 
+/* A CLICK IN A BOX OF THE TIME, THE ONE THE CURSOR IS IN AS WELL, WRITES THAT BOX AND NO OTHER, with a real mouse: Chrome takes
+   the marking off a box pressed inside its marking after the click, which no component test sees. */
+for (const at of SCREENS) {
+  test(`a box of the time clicked again is written over, ${label(at)}`, async ({ open }) => {
+    const { page } = await open(at, '/sr/rezultat/novi', '.timeparts input', A_MEMBER)
+    const stands = () => page.locator('.timeparts input').evaluateAll((all) => all.map((box) => (box instanceof HTMLInputElement ? box.value : null)))
+    const boxes = page.locator('.timeparts input')
+
+    await boxes.nth(0).click()
+    await page.keyboard.type('4530')
+    await boxes.nth(2).click()
+    await page.keyboard.type('59')
+    expect(await stands(), 'the seconds the cursor was walked into').toEqual(['', '45', '59'])
+
+    await boxes.nth(1).click()
+    /* Longer than a double click, or the second press marks the word by itself. */
+    await page.waitForTimeout(600)
+    await boxes.nth(1).click()
+    await page.keyboard.type('38')
+    expect(await stands(), 'the minutes clicked twice').toEqual(['', '38', '59'])
+  })
+}
+
 /* EVERY ROW OF THE FORM OF A RESULT ENDS WHERE THE EVENT ENDS (30.12.2026), the time apart, which is as wide as its figures;
    and the names of a pair stand on one line, in the size of the rest. Three names in a third of a telephone may be smaller. */
 for (const { language } of LANGUAGES) {

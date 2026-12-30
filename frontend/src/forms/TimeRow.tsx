@@ -240,6 +240,13 @@ export function TimeRow({
     event.currentTarget.select()
   }
 
+  /** Chrome takes the marking off a box pressed inside it only after the click, so none is left for it to take. */
+  function onMouseDown(event: MouseEvent<HTMLInputElement>) {
+    const { value } = event.currentTarget
+
+    event.currentTarget.setSelectionRange(value.length, value.length)
+  }
+
   function onFocus(event: FocusEvent<HTMLInputElement>) {
     if (!walking.current) {
       chosen()
@@ -296,6 +303,7 @@ export function TimeRow({
                 onFocus={onFocus}
                 /* A finger held on the box moves the cursor in it and clicks nothing. */
                 onPointerDown={chosen}
+                onMouseDown={onMouseDown}
                 onClick={onClick}
                 onKeyDown={(event) => onKeyDown(box, event)}
                 onChange={(event) => typed(box, event.target.value)}
