@@ -277,6 +277,9 @@ function heldByTheRace(kind: RaceKind): string[] {
 
 export function NewResult() {
   const who = useActiveMemberScreen()
+  /* Held by the address and not by the screen (`pages/sent.ts`), so the browser's own way back leads to „Moji rezultati" and
+     not to a form already sent (owner, 05.09.2026). */
+  const confirmed = useSent()
 
   if (who.memberNumber === null) {
     return who.instead
@@ -284,41 +287,70 @@ export function NewResult() {
 
   /* A screen of its own below, because the runs sent back are asked for BY WHOM
      (`useMyResultSubmissions` takes the member), and a hook cannot wait for the check above. */
-  return <TheForm me={who.memberNumber} />
+  return confirmed === undefined ? <TheForm me={who.memberNumber} /> : <TheConfirmation me={who.memberNumber} sent={confirmed} />
+}
+
+/**
+ * WHAT STANDS AFTER THE SENDING. Not a face of the form but a screen in its place: „Izmeni" and „Unesi još jedan" lead from
+ * here to the address of the form, and a form kept under this one would open with the list of runs it read before the
+ * sending, on which what was just sent is not yet, or stands with its old figures.
+ *
+ * <p>Which of the three it was travels with it (`again`, `changed`), because it cannot be worked out afterwards: a run sent
+ * again is a new row beside the one that was sent back.
+ */
+function TheConfirmation({ me, sent }: { me: string; sent: unknown }) {
+  const { locale, t } = useI18n()
+  const open = useSeasonsOpenForAReport(me)
+  const seasons = open.status === 'ready' ? open.data : null
+  const again = Reflect.get(Object(sent), 'again') === true
+  const changed = Reflect.get(Object(sent), 'changed') === true
+
+  return (
+    <div className="member" role="status">
+      <h1>{t(changed ? 'newResult.changedTitle' : 'newResult.doneTitle')}</h1>
+      {/* What happens next, and not what the run is worth. This said the number
+          the browser had worked out, and then took it back in the next breath,
+          „Račun nije konačan" - because the administration settles the kind and
+          the time at verification, and on a timed race the time is the race's own
+          limit, so a result sent as 1:52:10 could be counted as 3:00:00 and be
+          worth a third of what the line said.
+
+          Owner, 28.09.2026, asked about the timed race alone and answering over
+          both kinds: „bodovi ni na dužinskoj ni na vremenskoj trci ne ulaze u
+          obračun pre verifikacije. Ne vidim razlog da se ispisuju bilo kome
+          prilikom unosa parametara prijave rezultata. Ako ga zanima koliko će
+          bodova dobiti, neka se igra kalkulatorom na naslovnoj strani portala."
+          The caveat went with the number, there being nothing left for it to
+          stand beside. */}
+      <p>
+        {changed
+          ? t('newResult.changedWaiting')
+          : again
+            ? t('newResult.againDone')
+            : t('newResult.doneWaiting')}
+      </p>
+      <WhatWasSent sent={sent} />
+      <p className="member__actions">
+        <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
+          {t('newResult.toMine')}
+        </Link>{' '}
+        <ChangeWhatWasSent sent={sent} />{' '}
+        {/* „UNESI JOŠ JEDAN" LEADS TO THE FORM FOR A NEW RESULT, so it stands on the same condition as the three
+            other ways to it (PDL P9, 24.11.2026; independent review of PR 828, 24.11.2026): after the correction
+            of a counted result, which stays open to a member while no season is, the link would lead him to
+            „Prijava rezultata još nije otvorena". Not drawn until the server has said a season is open. */}
+        {seasons !== null && aReportIsOpen(seasons) && (
+          <Link className="button button--secondary" to={`/${locale}/rezultat/novi`}>
+            {t('newResult.another')}
+          </Link>
+        )}
+      </p>
+    </div>
+  )
 }
 
 function TheForm({ me }: { me: string }) {
   const { locale, t } = useI18n()
-  /**
-   * THAT there has been an entry, and whether it was a correction or a run sent again, once
-   * there has been one.
-   *
-   * The second cannot be worked out afterwards: a run sent again is a new row on the list
-   * beside the one that was sent back, so the screen would say the ordinary thing about it. So
-   * it travels.
-   *
-   * **What no longer travels is the number of points.** It did until 28.09.2026,
-   * and only because the confirmation printed it; the owner ended that („Ne vidim
-   * razlog da se ispisuju bilo kome prilikom unosa parametara prijave rezultata"),
-   * so what is left is the presence of an entry, read the way `RateEvent.tsx` and
-   * `ReportResult.tsx` read theirs.
-   */
-  /* **Held by the address, not by the screen.** Drawn in place, the entry under the
-     confirmation was this form, filled in and already sent, so the browser's own way back
-     offered the member the chance to send the same result a second time. That is exactly
-     the case the owner named on 05.09.2026: „Nazad sa potvrde poslatog rezultata treba da
-     vodi na formu Moji rezultati, a ne na formu za slanje rezultata."
-
-     Read without asserting a type over a value this screen did not make (ADL A14), the
-     same way `pages/sent.ts` reads it. */
-  const confirmed = useSent()
-  const done =
-    confirmed === undefined
-      ? null
-      : {
-          again: Reflect.get(Object(confirmed), 'again') === true,
-          changed: Reflect.get(Object(confirmed), 'changed') === true,
-        }
   const confirm = useSend()
   /* What the server answered, where it answered anything but „done". A result that went
      through leaves this screen for the confirmation, so the only answer this ever holds is
@@ -665,51 +697,6 @@ function TheForm({ me }: { me: string }) {
     }
 
     void tellTheServer(values)
-  }
-
-  if (done !== null) {
-    return (
-      <div className="member" role="status">
-        <h1>{t(done.changed ? 'newResult.changedTitle' : 'newResult.doneTitle')}</h1>
-        {/* What happens next, and not what the run is worth. This said the number
-            the browser had worked out, and then took it back in the next breath,
-            „Račun nije konačan" - because the administration settles the kind and
-            the time at verification, and on a timed race the time is the race's own
-            limit, so a result sent as 1:52:10 could be counted as 3:00:00 and be
-            worth a third of what the line said.
-
-            Owner, 28.09.2026, asked about the timed race alone and answering over
-            both kinds: „bodovi ni na dužinskoj ni na vremenskoj trci ne ulaze u
-            obračun pre verifikacije. Ne vidim razlog da se ispisuju bilo kome
-            prilikom unosa parametara prijave rezultata. Ako ga zanima koliko će
-            bodova dobiti, neka se igra kalkulatorom na naslovnoj strani portala."
-            The caveat went with the number, there being nothing left for it to
-            stand beside. */}
-        <p>
-          {done.changed
-            ? t('newResult.changedWaiting')
-            : done.again
-              ? t('newResult.againDone')
-              : t('newResult.doneWaiting')}
-        </p>
-        <WhatWasSent sent={confirmed} />
-        <p className="member__actions">
-          <Link className="button button--primary" to={`/${locale}/moji-rezultati`}>
-            {t('newResult.toMine')}
-          </Link>{' '}
-          <ChangeWhatWasSent sent={confirmed} />{' '}
-          {/* „UNESI JOŠ JEDAN" LEADS TO THE FORM FOR A NEW RESULT, so it stands on the same condition as the three
-              other ways to it (PDL P9, 24.11.2026; independent review of PR 828, 24.11.2026): after the correction
-              of a counted result, which stays open to a member while no season is, the link would lead him to
-              „Prijava rezultata još nije otvorena". Not drawn until the server has said a season is open. */}
-          {seasons !== null && aReportIsOpen(seasons) && (
-            <Link className="button button--secondary" to={`/${locale}/rezultat/novi`}>
-              {t('newResult.another')}
-            </Link>
-          )}
-        </p>
-      </div>
-    )
   }
 
   /* THE FORM IS NOT DRAWN WHILE THE SERVER NAMES NO SEASON OPEN FOR HIS REPORT (PDL P9, owner,

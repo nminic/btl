@@ -100,6 +100,7 @@ afterEach(() => {
   server.stop()
 })
 
+const boxesOfTheTime = () => ['Sati', 'Minuti', 'Sekunde'].map((one) => screen.getByLabelText<HTMLInputElement>(one).value)
 const line = () => [...document.querySelectorAll('.race-line__words > *')].map((one) => one.textContent)
 const under = () => document.querySelector('.timerow__said')?.textContent
 const type = (user: ReturnType<typeof setupUser>, keys: string) => user.type(screen.getByLabelText('Sati'), keys)
@@ -244,6 +245,31 @@ describe('the form of a new result', () => {
     await screen.findByRole('heading', { name: 'Rezultat je poslat' }, SOON)
 
     expect(line()).toEqual(['Kratka staza', '9. 5. 2027. · 21,1 km', '59:30', 'Dokaz: komentar'])
+  }, SLOW)
+
+  it('leads from the confirmation to what was just sent, as the server holds it, and twice', async () => {
+    const user = await choose(SHORT)
+
+    await user.type(screen.getByLabelText('Sati'), '14530')
+    await user.type(await proofBox(user, 'Komentar'), 'Sat')
+    runs = [{ ...WAITS, id: 501, seconds: 6330, hasPicture: false }]
+    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
+    await user.click(await screen.findByRole('link', { name: 'Izmeni' }, SOON))
+    await screen.findByRole('group', { name: 'Dokaz' }, SOON)
+    expect(boxesOfTheTime()).toEqual(['1', '45', '30'])
+
+    await user.clear(screen.getByLabelText('Sekunde'))
+    await user.type(screen.getByLabelText('Sekunde'), '09')
+    runs = [{ ...WAITS, id: 501, seconds: 6309, hasPicture: false }]
+    await user.click(screen.getByRole('button', { name: 'Pošalji rezultat' }))
+    await user.click(await screen.findByRole('link', { name: 'Izmeni' }, SOON))
+    await screen.findByRole('group', { name: 'Dokaz' }, SOON)
+    expect(boxesOfTheTime()).toEqual(['1', '45', '09'])
+
+    expect(server.asked.flatMap((one) => (['POST', 'PUT'].includes(String(one.init?.method)) ? [`${one.init?.method} ${one.path}`] : []))).toEqual([
+      'POST /api/results',
+      'PUT /api/me/result-submissions/501',
+    ])
   }, SLOW)
 
   it('sends nothing and says two things where only the race was chosen', async () => {

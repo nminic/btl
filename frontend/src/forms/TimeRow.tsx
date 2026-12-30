@@ -69,6 +69,8 @@ export function TimeRow({
   const walking = useRef(false)
   /** The cursor was moved here by the row and nothing was typed since. */
   const arrived = useRef(false)
+  /** The minutes were closed with a colon and no hours in front of them, so a second colon says that they were the hours. */
+  const headless = useRef(false)
   const pace = paceOf(about?.km(values) ?? null)
   const boxes: WrittenBoxes = {
     hours: String(values.hours),
@@ -135,7 +137,7 @@ export function TimeRow({
       goTo('seconds')
       onChange(whole)
     } else if (CLOSES_A_BOX.test(added)) {
-      closed(box)
+      parted(box)
     } else if (box === 'hours' && alone && /^\d$/.test(text)) {
       readTheRun(box, text)
     } else if (run.current !== null && added !== '') {
@@ -156,7 +158,25 @@ export function TimeRow({
     }
   }
 
-  /** The reader says this box is done, with a colon, Enter or Tab. */
+  /**
+   * A colon in the middle of a time typed in one go. „45:" on a race an hour of one digit is usual on is 45 minutes, as it is
+   * when 45:30 is pasted, and not 45 hours; a second colon („10:05:") says it was hours after all.
+   */
+  function parted(box: Box) {
+    if (box === 'seconds' && headless.current && boxes.seconds !== '') {
+      headless.current = false
+      onChange({ hours: boxes.minutes, minutes: boxes.seconds, seconds: '' })
+    } else if (closesAsHours() && Number(run.current) < 60) {
+      onChange({ hours: '', minutes: String(run.current), seconds: '' })
+      run.current = null
+      goTo('seconds')
+      headless.current = true
+    } else {
+      closed(box)
+    }
+  }
+
+  /** The reader says this box is done, with Enter or Tab, or with a colon that parts nothing. */
   function closed(box: Box) {
     const digits = run.current
     const hours = digits === null ? null : closedAsHours(digits, boxes)
@@ -210,6 +230,7 @@ export function TimeRow({
     if (!walking.current) {
       run.current = null
       arrived.current = false
+      headless.current = false
     }
 
     event.currentTarget.select()

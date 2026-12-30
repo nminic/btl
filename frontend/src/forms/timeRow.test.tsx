@@ -125,6 +125,10 @@ describe('a time typed in one go', () => {
     ['dots', '1.45.30', '1|45|30'],
     ['commas', '1,45,30', '1|45|30'],
     ['ten hours', '10:05:09', '10|05|09'],
+    ['no hours', '45:30', '|45|30'],
+    ['no hours, and a second of one digit', '45:3', '|45|3'],
+    ['two colons one after the other', '10::05', '|10|05'],
+    ['more minutes than an hour has', '72:', '72||'],
   ])('takes %s between the parts', async (_, keys, whole) => {
     const user = inTheRow()
 
@@ -132,6 +136,18 @@ describe('a time typed in one go', () => {
     await user.keyboard(keys)
 
     expect(stands()).toBe(whole)
+  })
+
+  it('forgets a colon once the reader has gone elsewhere', async () => {
+    const user = inTheRow()
+
+    await user.click(box('Sati'))
+    await user.keyboard('45:30')
+    await user.click(box('Minuti'))
+    await user.click(box('Sekunde'))
+    await user.keyboard('{End}:')
+
+    expect(stands()).toBe('|45|30')
   })
 
   it('spreads a pasted time over the three, wherever it was pasted', async () => {
