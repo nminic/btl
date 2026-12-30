@@ -150,6 +150,20 @@ describe('the cross beside a proof', () => {
     expect(files.mock.calls).toEqual([[PICTURE], [null]])
   })
 
+  it('holds no picture once the choice of another is given up, which empties the box in Chrome', async () => {
+    const { user, files, sent, send } = theProof()
+
+    await user.click(button('Slika'))
+    await user.upload(picture(), PICTURE)
+    fireEvent.change(picture(), { target: { files: [] } })
+    await send()
+
+    expect(files.mock.calls).toEqual([[PICTURE], [null]])
+    expect(open()).toEqual(['Slika', 'Komentar'])
+    expect(said()).toEqual(['Nedostaje dokaz. Dodaj link, sliku ili komentar.'])
+    expect(sent).not.toHaveBeenCalled()
+  })
+
   it('leaves a written comment, which is a proof of its own, and says nothing more about it', async () => {
     const { user, send } = theProof()
 
