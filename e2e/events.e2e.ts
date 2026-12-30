@@ -29,7 +29,7 @@ import { aVisitor, aVisitorWith, open, untilItStopsTalking, type Visit } from '.
 import { aModeratorWith } from './support/profile.ts'
 import { literally, theRowWith } from './support/reading.ts'
 import { notMeasured, readState, stackIsUp, theDay, type State } from './support/stack.ts'
-import { entersOn, press, quiet, shown, theLaneOf, withVisits } from './support/visits.ts'
+import { entersOn, press, quiet, shown, theLaneOf, theLink, withVisits } from './support/visits.ts'
 import { words } from './support/words.ts'
 
 const day = theDay()
@@ -328,7 +328,7 @@ test('E4: „Idem" puts a race on his profile, a second press takes it off, and 
       await his.page.getByLabel(words('newResult.hours'), { exact: true }).fill('0')
       await his.page.getByLabel(words('newResult.minutes'), { exact: true }).fill('45')
       await his.page.getByLabel(words('newResult.seconds'), { exact: true }).fill('0')
-      await his.page.getByLabel(words('newResult.link'), { exact: true }).fill('https://btl-e2e.test/rezultati')
+      await (await theLink(his.page)).fill('https://btl-e2e.test/rezultati')
       await press(his.page.getByRole('button', { name: words('report.submit'), exact: true }))
       await expect(his.page.getByRole('heading', { level: 1, name: words('newResult.doneTitle') }), 'the screen does not say the run was sent').toBeVisible()
 
