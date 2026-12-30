@@ -277,9 +277,6 @@ function heldByTheRace(kind: RaceKind): string[] {
 
 export function NewResult() {
   const who = useActiveMemberScreen()
-  /* Held by the address and not by the screen (`pages/sent.ts`), so the browser's own way back leads to „Moji rezultati" and
-     not to a form already sent (owner, 05.09.2026). */
-  const confirmed = useSent()
 
   if (who.memberNumber === null) {
     return who.instead
@@ -287,7 +284,18 @@ export function NewResult() {
 
   /* A screen of its own below, because the runs sent back are asked for BY WHOM
      (`useMyResultSubmissions` takes the member), and a hook cannot wait for the check above. */
-  return confirmed === undefined ? <TheForm me={who.memberNumber} /> : <TheConfirmation me={who.memberNumber} sent={confirmed} />
+  return <TheFormOrItsConfirmation me={who.memberNumber} />
+}
+
+function TheFormOrItsConfirmation({ me }: { me: string }) {
+  /* Held by the address and not by the screen (`pages/sent.ts`), so the browser's own way back leads to „Moji rezultati" and
+     not to a form already sent (owner, 05.09.2026). */
+  const confirmed = useSent()
+  /* THE SEASONS HE MAY SEND A RUN OF, which the server says (`/api/me`). Read once over the two, so the confirmation has its
+     links at once and does not wait for an answer the form already had. */
+  const open = useSeasonsOpenForAReport(me)
+
+  return confirmed === undefined ? <TheForm me={me} open={open} /> : <TheConfirmation open={open} sent={confirmed} />
 }
 
 /**
@@ -298,9 +306,8 @@ export function NewResult() {
  * <p>Which of the three it was travels with it (`again`, `changed`), because it cannot be worked out afterwards: a run sent
  * again is a new row beside the one that was sent back.
  */
-function TheConfirmation({ me, sent }: { me: string; sent: unknown }) {
+function TheConfirmation({ open, sent }: { open: ResourceState<number[]>; sent: unknown }) {
   const { locale, t } = useI18n()
-  const open = useSeasonsOpenForAReport(me)
   const seasons = open.status === 'ready' ? open.data : null
   const again = Reflect.get(Object(sent), 'again') === true
   const changed = Reflect.get(Object(sent), 'changed') === true
@@ -349,7 +356,7 @@ function TheConfirmation({ me, sent }: { me: string; sent: unknown }) {
   )
 }
 
-function TheForm({ me }: { me: string }) {
+function TheForm({ me, open }: { me: string; open: ResourceState<number[]> }) {
   const { locale, t } = useI18n()
   const confirm = useSend()
   /* What the server answered, where it answered anything but „done". A result that went
@@ -401,12 +408,11 @@ function TheForm({ me }: { me: string }) {
      typed one (the box is drawn only then, `showWhenEmpty`). Nothing until the form has said anything. */
   const [inTheBoxes, setInTheBoxes] = useState<{ eventId: string; eventKind: string; chosen: string } | null>(null)
   const sent = useMyResultSubmissions(me, revision)
-  /* THE SEASONS HE MAY SEND A RUN OF, which the server says (`/api/me`): the lists offer nothing of
+  /* The seasons (`open`): the lists offer nothing of
      any other, and the day is held to them (PDL P9, 19.10.2026). Not waited for: the form is drawn
      without them, the box for the event says it when they could not be read (`offeringEvents`), and
      the day is held to them only once they are known - the server holds it either way
      (`theRaceIsOutsideTheSeason`). */
-  const open = useSeasonsOpenForAReport(me)
   const seasons = open.status === 'ready' ? open.data : null
   /* The two reads the list of events is made from, as one: a failure of either says so. */
   const offeringEvents = combinePair(events, open)
