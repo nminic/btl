@@ -412,6 +412,23 @@ describe('a time typed again from the hours', () => {
     expect(cursor()).toBe(keys.endsWith(':') ? 'Minuti' : 'Sekunde')
   })
 
+  it.each([
+    ['{End}3', '145|10|30'],
+    ['{Home}1', '114|10|30'],
+    ['{ArrowRight}3', '145|10|30'],
+    ['{End}{Backspace}6', '146|10|30'],
+  ])('mends the hours alone once the cursor was moved inside them, %s', async (keys, whole) => {
+    const user = inTheRow({ km: null, start: { hours: '145', minutes: '10', seconds: '30' } })
+
+    await user.click(box('Sati'))
+    await user.keyboard(keys)
+    expect([stands(), cursor()]).toEqual([whole, 'Sati'])
+
+    await user.click(box('Sati'))
+    await user.keyboard('15010')
+    expect(stands()).toBe('1|50|10')
+  })
+
   it('walks from the new hours with Tab and with Enter to the minutes that stand', async () => {
     const user = inTheRow({ start: { hours: '1', minutes: '45', seconds: '30' } })
 

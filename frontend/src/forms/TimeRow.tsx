@@ -46,7 +46,7 @@ function paceOf(km: number | null): Pace {
  *
  * <p><b>The hours hold three digits, so a fourth one typed after them, or a colon, says that a whole time is being typed over
  * what stood here,</b> and it is read as in an empty row; up to three digits change the hours and nothing else, and the cursor
- * waits there. The minutes and the seconds are always their own box: what is typed in them is never a whole time.
+ * waits there. An arrow, Home or End ends that: a digit put into the hours after it mends them. The minutes and the seconds are always their own box: what is typed in them is never a whole time.
  */
 export function TimeRow({
   fields,
@@ -75,6 +75,8 @@ export function TimeRow({
   const arrived = useRef(false)
   /** The minutes were closed with a colon and no hours in front of them, so a second colon says that they were the hours. */
   const headless = useRef(false)
+  /** The cursor was moved inside the box, so a digit put in there mends what stands and begins nothing. */
+  const mended = useRef(false)
   const pace = paceOf(about?.km(values) ?? null)
   const boxes: WrittenBoxes = {
     hours: String(values.hours),
@@ -134,7 +136,9 @@ export function TimeRow({
     const was = boxes[box]
     const added = text.startsWith(was) && text.length === was.length + 1 ? text.slice(-1) : ''
     const nothing = BOXES.every((one) => boxes[one] === '')
-    const whole = added === '' ? readWhole(text) : null
+    /* One digit put between those that stand is never a paste, whatever length the box comes to. */
+    const mends = mended.current && text.length === was.length + 1
+    const whole = added === '' && !mends ? readWhole(text) : null
 
     if (whole !== null) {
       run.current = null
@@ -142,7 +146,7 @@ export function TimeRow({
       onChange(whole)
     } else if (CLOSES_A_BOX.test(added)) {
       parted(box)
-    } else if (box === 'hours' && (nothing ? /^\d$/ : /^\d{4}$/).test(text)) {
+    } else if (box === 'hours' && (nothing ? /^\d$/.test(text) : /^\d{4}$/.test(text) && !mends)) {
       readTheRun(box, text)
     } else if (run.current !== null && added !== '') {
       readTheRun(box, `${run.current}${added}`)
@@ -210,6 +214,10 @@ export function TimeRow({
   }
 
   function onKeyDown(box: Box, event: KeyboardEvent<HTMLInputElement>) {
+    if (/^(Arrow|Home$|End$)/.test(event.key)) {
+      mended.current = true
+    }
+
     if (event.key === 'Backspace' && boxes[box] === '' && box !== 'hours') {
       event.preventDefault()
       run.current = null
@@ -243,6 +251,7 @@ export function TimeRow({
     run.current = null
     arrived.current = false
     headless.current = false
+    mended.current = false
   }
 
   /** The box the cursor is already in gets no focus from a click, and is chosen by it all the same: all of it is written over. */
